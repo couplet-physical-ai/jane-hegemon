@@ -961,7 +961,9 @@ class JobRun:
         for bid, b in boxes.items():
             if b.get("starved") or self.bad_box.get(bid, 0) > self.now():
                 continue
-            free = int(b.get("lanes_fit") or 0) - held.get(bid, 0)
+            # our lanes there: what the ledger holds, or what the fleet saw running (~/jane-lanes, e.g. a parity batch
+            # outside the ledger), whichever is larger
+            free = int(b.get("lanes_fit") or 0) - max(held.get(bid, 0), int(b.get("lanes_ours") or 0))
             if free <= 0:
                 continue
             try:

@@ -182,6 +182,14 @@ class LanesTest(unittest.TestCase):
         self.run_job(self.job([spec("nominal", 960000), spec("nominal", 960001)]), fleet, ops)
         self.assertEqual({b for _, b, _, _ in ops.launched}, {"i-2"})          # i-1 is full with the other job's lanes
 
+    def test_capacity_counts_lanes_outside_the_ledger(self):
+        b1 = box(1, 3)
+        b1["lanes_ours"] = 3                    # e.g. a parity batch under ~/jane-lanes, not in our ledger
+        fleet = FakeFleet([b1, box(2, 1)])
+        ops = FakeOps(self.clock)
+        self.run_job(self.job([spec("nominal", 960000)]), fleet, ops)
+        self.assertEqual({b for _, b, _, _ in ops.launched}, {"i-2"})
+
     def test_reg_and_hard_of_one_seed_never_share_a_lane(self):
         lanes.CELLS_PER_LANE = 4
         fleet = FakeFleet([box(1, 1)])
