@@ -25,6 +25,11 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D16](#d16-only-real-work-moves-in-the-console) | Only real work moves in the console | accepted |
 | [D17](#d17-this-repo-is-separate-from-physical-ai-lab) | This repo is separate from physical-ai-lab | accepted |
 | [D18](#d18-gpus-are-shared-we-need-cycles-not-exclusivity) | GPUs are shared; we need cycles, not exclusivity | accepted |
+| [D19](#d19-lineage-1-exam-p4a-21-conditions-reg-and-hard-seed-ranges-disjoint-from-robo-novel) | Lineage-1 exam: P4a, 21 conditions × reg/hard, seed ranges disjoint from robo-novel | accepted |
+| [D20](#d20-lineage-1-climbs-one-harness-domain-every-round-dreams-once-from-r1) | Lineage 1 climbs one `harness` domain; every round dreams once from r1 | accepted |
+| [D21](#d21-xhigh-drafting-works-d3-risk-closed-for-now) | `xhigh` drafting works (D3 risk closed for now) | accepted |
+| [D22](#d22-jane-floor-one-item-per-day-not-per-shift) | `jane-floor`: one item per candidate day, not per shift | accepted |
+| [D23](#d23-share-the-jev-gateway-politely-12-l2-on-lanes-seeded-faults) | Share the Jev gateway politely: ≤ 12 L2-on lanes, seeded faults | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -189,3 +194,45 @@ starvation has to be measured, not assumed. Lanes have to report progress (`~/ja
 we own can stay up after `down` until its shutoff tag while someone else works on it.
 **In the repo.** `fleet/share.py`, `fleet/health.py` (probe, idle-only autostart cleanup, stop-our-lanes),
 `ops.observe`, `guard.guest_reason`; runbook [GPU fleet → Shared GPUs](../infra/gpu-fleet.md#shared-gpus).
+
+## D19. Lineage-1 exam: P4a, 21 conditions, reg and hard, seed ranges disjoint from robo-novel
+
+**Decision.** Lineage 1 measures P4a on the 21 E1 conditions (nominal, 11 chaos v1, 9 chaos v2 outside the
+held-out families), each compiled `reg` and `hard` (`stage/variants/*.toml`): 42 dev scenarios × 3 reps
+(seeds 960000-960002), guard = the `reg` scenarios × 3 (961000-961002), train day = 42 × 2 (940100-940101),
+held-out = 42 opaque Vault tokens × 3 seeds drawn inside 970000-979999. Score = L2-off referee success.
+**Why.** robo-novel owns the E1/E2/proof verdicts (900000-959999, P1, v2 physics/compound/restart_*); a disjoint
+exam lets both run at once without touching each other's numbers (agreed with robo-novel Nov 16).
+**Costs.** P4a only; other tasks come in later lineages as `scenarios` proposals.
+
+## D20. Lineage 1 climbs one harness domain; every round dreams once from r1
+
+**Decision.** The climbed domain is `harness` (the realtime and crystallizer skills, `settings.json`,
+`recipe.json`); "one mechanism per candidate" is enforced by the drafter skill, not by splitting domains. Every
+round (seed and candidates) runs one day on the train pool and one night from the same base library (Jane's r1,
+physical-ai-lab `be72532c`); a champion keeps the library its night produced. Rounds whose day-time harness is
+identical share their day, and every night's rehearsal baseline (r1, L2 off) is shared per cell.
+**Why.** The thing climbed is how Jane learns; a fixed starting library makes candidates comparable.
+**Costs.** Library gains do not compound within a lineage; the next lineage starts from the adopted champion's
+library.
+
+## D21. xhigh drafting works (D3 risk closed for now)
+
+**Decision.** Hegemon drafts at `xhigh`. The first smoke (Nov 16, 22:47Z, 3 candidates in one call) came back
+clean, not `content_filtered`, $0.51 per generation. The core's re-send-on-filter stays; if filtering returns, a
+new entry decides the fallback.
+
+## D22. jane-floor: one item per day, not per shift
+
+**Decision.** The `jane-floor` Feads board (created Nov 16) gets one work-order item per candidate day, with the
+day's shift summaries and the night report as comments, all fail-open (`stage/feads.py`).
+**Why.** One item per shift is ~250 items per generation on a board people read; the day is the unit lab ops
+would file.
+
+## D23. Share the Jev gateway politely: 12 L2-on lanes, seeded faults
+
+**Decision.** At most 12 lanes that call Jev run at once across the fleet (`stage/lanes.py`, a flock'd
+reservation); L2 latency, outages and 429s in our runs come only from seeded injection (`floor/faults.py`),
+never from load. Any real 429 is reported to robo-novel.
+**Why.** robo-novel's validation and E2 runs share the Jev gateway; our load must not change their answers.
+
