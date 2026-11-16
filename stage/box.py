@@ -1,0 +1,478 @@
+"""Prepare one of OUR fleet boxes (or an opted-in guest) for lanes, and the small ssh/rsync layer the lane runner uses.
+
+    python -m stage prepare --box i-...  [--lab-commit cb81121] [--src-dir DIR] [--wait-hydrate] [--jev-check]
+
+Box layout (user ubuntu, everything under ~/jh; nothing else on the box is touched):
+
+    ~/jh/lab/<commit>/      physical-ai-lab at the pinned commit (git archive: LFS assets smudged, the openyam-bench
+                            submodule at its gitlink, ResNet-18 weights for learning.novel.judges, REVISION.json)
+    ~/jh/src/               our bundle: floor/ veil/ jane/{AGENT.md, skills/realtime/SKILL.md, settings.json}
+    ~/jh/libs/jhlib_<sha8>/ library packages (install_library), ~/jh/harness/<sha8>/ candidate harnesses
+    ~/jh/pydeps/            pip deps the Isaac venv lacks (uv pip --target)
+    ~/jh/runs/<job>/<lane>/ lane batch run dirs;   ~/jane-lanes/<lane>/{pid,progress}: the fleet's view of our lanes
+    ~/jh/READY.json         what prepare verified (lab commit, src commit, imports, gpu, hydrated)
+
+The lab tree is built on the devbox from ~/src/physical-ai-lab (read only: `git archive`, never a checkout or a
+write there) into /data/jane-hegemon/lab/<commit>/ (the same tree stage/exam.py compiles plans with), then rsynced.
+
+Secrets: the Jev key (Secrets Manager exo-ani/jev-gate, as learning/novel/box.sh key_to_box) and the gateway key
+(`phi auth token`) are piped over ssh STDIN into /dev/shm/jh_env_<name> (umask 077) right before an L2-on lane
+starts; the lane sources and deletes it. Never argv, disk, a log or git. L2-off lanes get no key at all.
+
+Every ssh: fleet.health.ssh_argv (BatchMode, ConnectTimeout=10, ServerAliveInterval=15, pinned host key per instance
+id, a remote `timeout N` and a local `timeout N+15`); every rsync/git/aws/phi call has a `timeout`.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from fleet import config as fconfig
+from fleet import health
+from fleet import state as fstate
+
+from . import exam
+
+REPO = Path(__file__).resolve().parents[1]
+LAB_SRC = Path(os.environ.get("JH_LAB_SRC", str(Path.home() / "src/physical-ai-lab")))
+OYB_SRC = Path(os.environ.get("JH_OYB_SRC", str(Path.home() / "src/openyam-bench")))
+R18 = Path(os.environ.get("JH_R18", str(Path.home() / ".cache/torch/hub/checkpoints/resnet18-f37072fd.pth")))
+GATEWAY_URL = os.environ.get("JH_GATEWAY_URL", "https://llm.dev.exowatt.com")
+LAB_EXCLUDE = ("renders", "orb", "droid", "demo/runs", "demo/videos", "demo/episodes", "demo/results/loop", "scan/raw",
+               "learning/eval/runs", "learning/eval/_gen", "learning/data/_gen")
+SRC_PATHS = ("floor", "veil", "jane/AGENT.md", "jane/skills/realtime", "jane/settings.json")
+PYDEPS = ("av", "mcap", "mcap-ros2-support", "pyarrow", "lz4", "zstandard", "pytest")
+HOME = "~/jh"
+
+
+def log(msg: str) -> None:
+    print(f"[{time.strftime('%H:%M:%SZ', time.gmtime())}] {msg}", file=sys.stderr, flush=True)
+
+
+def run(cmd: list[str], timeout: int, cwd=None, input=None, env=None, check=True) -> subprocess.CompletedProcess:
+    """A bounded local command (argv list, `timeout` prepended, stdin closed unless input is given)."""
+    p = subprocess.run(["timeout", str(timeout), *cmd], cwd=cwd, input=input, capture_output=True, text=input is None
+                       or isinstance(input, str), env={**os.environ, "GIT_TERMINAL_PROMPT": "0", **(env or {})},
+                       stdin=None if input is not None else subprocess.DEVNULL, timeout=timeout + 30)
+    if check and p.returncode != 0:
+        err = p.stderr if isinstance(p.stderr, str) else (p.stderr or b"").decode(errors="replace")
+        raise RuntimeError(f"{cmd[0]} {' '.join(cmd[1:3])}… rc={p.returncode}: {err[-600:]}")
+    return p
+
+
+# ------------------------------------------------------------------------------------------------ boxes
+@dataclass
+class Box:
+    id: str
+    ip: str
+    name: str = ""
+    region: str = ""
+    type: str = ""
+    role: str = "own"              # own | guest
+    user: str = fconfig.BOX_USER
+    key: str | None = None
+    usd_h: float | None = None
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def kh_name(self) -> str:
+        return self.id if self.role == "own" else "guest-" + self.name
+
+    def argv(self, remote: str, timeout: int) -> list[str]:
+        return health.ssh_argv(self.ip, self.kh_name, remote, timeout, self.user, self.key)
+
+    def ssh_cmd(self) -> str:
+        """`ssh …` for rsync -e (the same options and pinned host key as every other ssh to this box)."""
+        a = self.argv("true", 10)
+        return shlex.join(a[2:-2])
+
+    def target(self) -> str:
+        return f"{self.user}@{self.ip}"
+
+
+_ssh_runner = None   # tests: set_ssh_runner(fn(box, remote, timeout, stdin) -> (rc, out, err))
+_rsync_runner = None  # tests: set_rsync_runner(fn(argv, timeout) -> rc)
+
+
+def set_ssh_runner(fn) -> None:
+    global _ssh_runner
+    _ssh_runner = fn
+
+
+def set_rsync_runner(fn) -> None:
+    global _rsync_runner
+    _rsync_runner = fn
+
+
+def ssh(box: Box, remote: str, timeout: int = 60, stdin: str | None = None) -> tuple[int, str, str]:
+    if _ssh_runner is not None:
+        return _ssh_runner(box, remote, timeout, stdin)
+    argv = box.argv(remote, timeout)
+    try:
+        p = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout + 30,
+                           stdin=None if stdin is not None else subprocess.DEVNULL,
+                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return 124, "", "local timeout"
+    return p.returncode, p.stdout, p.stderr
+
+
+def bash(box: Box, script: str, timeout: int = 60) -> tuple[int, str, str]:
+    """Run a bash script on the box (the script travels on stdin; the remote command line is just `bash -s`)."""
+    return ssh(box, "bash -s", timeout, stdin=script)
+
+
+def rsync(box: Box, src: str, dest: str, timeout: int = 900, down: bool = False, extra: list[str] | None = None) -> int:
+    """rsync to (or with down=True, from) the box; bounded; the fleet's ssh options."""
+    remote = f"{box.target()}:{dest if not down else src}"
+    argv = ["timeout", str(timeout), "rsync", "-a", "--partial", "--timeout=120", *(extra or []), "-e", box.ssh_cmd()]
+    argv += [remote, dest] if down else [src, remote]
+    if _rsync_runner is not None:
+        return _rsync_runner(argv, timeout)
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout + 30, stdin=subprocess.DEVNULL,
+                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return 124
+    if p.returncode not in (0, 24):   # 24: some source files vanished (a live run dir): fine
+        log(f"rsync {box.name or box.id} rc={p.returncode}: {(p.stderr or '')[-300:]}")
+    return 0 if p.returncode == 24 else p.returncode
+
+
+def own_box(box_id: str, st: dict | None = None) -> Box:
+    """One of OUR boxes: recorded in the fleet state file, active and running with an ip. Anything else is refused."""
+    st = st if st is not None else fstate.load()
+    rec = (st.get("boxes") or {}).get(box_id)
+    if not rec:
+        raise SystemExit(f"refused: {box_id} is not in the fleet state file (only boxes the controller launched)")
+    if not rec.get("active", True) or rec.get("state") != "running" or not rec.get("ip"):
+        raise SystemExit(f"refused: {box_id} is not running (state {rec.get('state')}, ip {rec.get('ip')})")
+    return Box(id=box_id, ip=rec["ip"], name=rec.get("name") or box_id, region=rec.get("region", ""),
+               type=rec.get("type", ""), usd_h=rec.get("usd_h"), extra={"campaign": rec.get("campaign")})
+
+
+def guest_box(name: str) -> Box:
+    g = fconfig.guest(name)
+    if not g:
+        raise SystemExit(f"refused: {name} is not in the guest pool")
+    return Box(id=g.get("id") or name, ip=g["host"], name=name, region=g.get("region", ""), role="guest",
+               user=g.get("user") or fconfig.BOX_USER, key=g.get("key"), usd_h=0.0)
+
+
+def resolve(ident: str) -> Box:
+    return own_box(ident) if ident.startswith("i-") else guest_box(ident)
+
+
+# ------------------------------------------------------------------------------------------------ the lab tree
+def lab_full_sha(commit: str) -> str:
+    return run(["git", "-C", str(LAB_SRC), "rev-parse", "--verify", f"{commit}^{{commit}}"], 30).stdout.strip()
+
+
+def build_lab(commit: str | None = None, out: Path | None = None) -> Path:
+    """/data/jane-hegemon/lab/<commit>/ = physical-ai-lab at <commit> (read-only `git archive` from LAB_SRC; LFS
+    assets smudged), the openyam-bench submodule at its gitlink (from OYB_SRC), the ResNet-18 weights the r1 hand
+    judge loads, and REVISION.json. Idempotent (a finished tree carries .jh-snapshot.json)."""
+    commit = commit or exam.lab_commit()
+    out = Path(out) if out else exam.lab_dir(commit)
+    mark = out / ".jh-snapshot.json"
+    if mark.exists():
+        return out
+    full = lab_full_sha(commit)
+    tmp = out.with_name(out.name + f".tmp-{os.getpid()}")
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir(parents=True)
+    tar = tmp.with_suffix(".tar")
+    pathspec = ["--", "."] + [f":(exclude){x}" for x in LAB_EXCLUDE]
+    log(f"lab {commit}: git archive {full[:12]} (LFS smudged) -> {out}")
+    with open(tar, "wb") as f:
+        p = subprocess.run(["timeout", "900", "git", "-C", str(LAB_SRC), "archive", "--format=tar", full, *pathspec],
+                           stdout=f, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=930,
+                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    if p.returncode != 0:
+        raise RuntimeError(f"git archive failed: {p.stderr.decode(errors='replace')[-400:]}")
+    with tarfile.open(tar) as t:
+        t.extractall(tmp, filter="data")
+    tar.unlink()
+    pointers = [str(x.relative_to(tmp)) for x in tmp.rglob("*") if x.is_file() and x.stat().st_size < 400
+                and x.read_bytes()[:40].startswith(b"version https://git-lfs")]
+    if pointers:
+        raise RuntimeError(f"lab {commit}: {len(pointers)} LFS pointer files (assets missing locally), e.g. {pointers[:3]}")
+    sub = run(["git", "-C", str(LAB_SRC), "ls-tree", full, "robots/vendor/openyam-bench"], 30).stdout.split()
+    oyb = sub[2] if len(sub) >= 3 and sub[1] == "commit" else None
+    if oyb:
+        dest = tmp / "robots" / "vendor" / "openyam-bench"
+        dest.mkdir(parents=True, exist_ok=True)
+        st = tmp.with_suffix(".oyb.tar")
+        with open(st, "wb") as f:
+            p = subprocess.run(["timeout", "300", "git", "-C", str(OYB_SRC), "archive", "--format=tar", oyb], stdout=f,
+                               stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=330)
+        if p.returncode != 0:
+            raise RuntimeError(f"openyam-bench {oyb[:12]} not in {OYB_SRC}: {p.stderr.decode(errors='replace')[-300:]}")
+        with tarfile.open(st) as t:
+            t.extractall(dest, filter="data")
+        st.unlink()
+    models = tmp / "learning" / "novel" / "models"
+    if R18.exists():
+        digest = hashlib.sha256(R18.read_bytes()).hexdigest()
+        if not digest.startswith("f37072fd"):
+            raise RuntimeError(f"{R18}: sha256 {digest[:8]} is not the torchvision IMAGENET1K_V1 resnet18 (f37072fd)")
+        models.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(R18, models / R18.name)
+    else:
+        log(f"WARNING: {R18} missing: the r1 hand judge cannot load on the box")
+    rev = {"repo_commit": full, "assets_dirty": False, "openyam_bench_commit": oyb, "source": "git archive (jane-hegemon stage)"}
+    (tmp / "REVISION.json").write_text(json.dumps(rev) + "\n")
+    (tmp / ".jh-snapshot.json").write_text(json.dumps({**rev, "commit": commit, "built": int(time.time()),
+                                                        "excluded": list(LAB_EXCLUDE)}) + "\n")
+    if out.exists():
+        shutil.rmtree(out)
+    tmp.rename(out)
+    log(f"lab {commit}: ready at {out}")
+    return out
+
+
+def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path | None = None) -> tuple[Path, str]:
+    """Our bundle (floor/ veil/ jane/{AGENT.md, skills/realtime, settings.json}) from this repo at REF (git archive,
+    read-only), or from SRC_DIR as is (a worktree under test). Returns (dir, version)."""
+    out = Path(out) if out else Path("/data/jane-hegemon/stage/src") / (ref.replace("/", "_") if not src_dir else "dir")
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    if src_dir:
+        src_dir = Path(src_dir)
+        for rel in SRC_PATHS:
+            s = src_dir / rel
+            if s.is_dir():
+                shutil.copytree(s, out / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests"))
+            elif s.is_file():
+                (out / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(s, out / rel)
+        version = "dir:" + exam.files_sha(out)
+    else:
+        full = run(["git", "-C", str(REPO), "rev-parse", "--verify", f"{ref}^{{commit}}"], 30).stdout.strip()
+        have = run(["git", "-C", str(REPO), "ls-tree", "--name-only", full, "--", *SRC_PATHS], 30).stdout.split()
+        if have:
+            tar = out.with_suffix(".tar")
+            with open(tar, "wb") as f:
+                p = subprocess.run(["timeout", "120", "git", "-C", str(REPO), "archive", "--format=tar", full, "--", *have],
+                                   stdout=f, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=150)
+            if p.returncode != 0:
+                raise RuntimeError(f"git archive {ref}: {p.stderr.decode(errors='replace')[-300:]}")
+            with tarfile.open(tar) as t:
+                t.extractall(out, filter="data")
+            tar.unlink()
+        version = full[:12]
+    (out / "VERSION").write_text(version + "\n")
+    return out, version
+
+
+# ------------------------------------------------------------------------------------------------ install
+def install_library(box: Box, lib_dir: Path) -> str:
+    """Install a library package {library/rK.py, models/*} as ~/jh/libs/jhlib_<sha8>/ (idempotent). Returns the module
+    prefix `jhlib_<sha8>` (so crystal.library = f"{prefix}.library.rK")."""
+    lib_dir = Path(lib_dir)
+    prefix = f"jhlib_{exam.files_sha(lib_dir)}"
+    dest = f"{HOME}/libs/{prefix}"
+    rc, out, _ = ssh(box, f"test -f {dest}/.jh-complete && echo have", 30)
+    if rc == 0 and "have" in out:
+        return prefix
+    bash(box, f"mkdir -p {dest}", 30)
+    rc = rsync(box, f"{lib_dir}/", f"{dest.replace('~/', '')}/", 600, extra=["--delete", "--exclude", "__pycache__"])
+    if rc != 0:
+        raise RuntimeError(f"install_library {prefix} on {box.name}: rsync rc={rc}")
+    rc, out, err = bash(box, f"set -e; cd {dest}; touch __init__.py; echo {prefix} > .jh-complete; echo ok", 30)
+    if rc != 0 or "ok" not in out:
+        raise RuntimeError(f"install_library {prefix} on {box.name}: {err[-200:]}")
+    return prefix
+
+
+def install_harness(box: Box, harness_dir: Path | None) -> str:
+    """The candidate harness subset a lane needs (settings.json, skills/realtime/SKILL.md, AGENT.md) as
+    ~/jh/harness/<sha8>/ (idempotent). Returns the box path."""
+    d, files = exam.harness_files(harness_dir)
+    sha = exam.harness_sha8(harness_dir)
+    dest = f"{HOME}/harness/{sha}"
+    rc, out, _ = ssh(box, f"test -f {dest}/.jh-complete && echo have", 30)
+    if rc == 0 and "have" in out:
+        return dest
+    stage_dir = Path("/data/jane-hegemon/stage/harness") / sha
+    if not stage_dir.exists():
+        tmp = stage_dir.with_name(f"{sha}.tmp-{os.getpid()}")
+        for f in files:
+            (tmp / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(d / f, tmp / f)
+        tmp.mkdir(parents=True, exist_ok=True)
+        tmp.rename(stage_dir)
+    bash(box, f"mkdir -p {dest}", 30)
+    rc = rsync(box, f"{stage_dir}/", f"{dest.replace('~/', '')}/", 300, extra=["--delete"])
+    if rc != 0:
+        raise RuntimeError(f"install_harness {sha} on {box.name}: rsync rc={rc}")
+    bash(box, f"echo {sha} > {dest}/.jh-complete", 30)
+    return dest
+
+
+# ------------------------------------------------------------------------------------------------ secrets
+_secret_cache: dict = {}
+
+
+def _secret_env(gateway_url: str = GATEWAY_URL) -> str:
+    """The env file text for an L2-on lane (Jev key + gateway key). In memory only, cached 10 min; never logged."""
+    c = _secret_cache.get(gateway_url)
+    if c and time.time() - c[0] < 600:
+        return c[1]
+    env = {"AWS_PROFILE": os.environ.get("AWS_PROFILE", fconfig.DEFAULT_PROFILE), "AWS_PAGER": ""}
+    p = run(["aws", "secretsmanager", "get-secret-value", "--region", "us-east-1", "--secret-id", "exo-ani/jev-gate",
+             "--query", "SecretString", "--output", "text", "--no-cli-pager"], 30, env=env, check=False)
+    if p.returncode != 0:
+        raise RuntimeError("Jev key: Secrets Manager exo-ani/jev-gate unreadable (SSO expired?)")
+    jev = json.loads(p.stdout)["JEV_API_KEY"]
+    p = run(["bash", "-c", "timeout 20 phi auth token | tail -1"], 30, check=False)
+    gw = (p.stdout or "").strip()
+    if p.returncode != 0 or not gw or " " in gw:
+        raise RuntimeError("gateway key: `phi auth token` failed")
+    text = (f"export TYPESAFE_API_KEY={shlex.quote(jev)}\nexport JH_GATEWAY_KEY={shlex.quote(gw)}\n"
+            f"export JH_GATEWAY_URL={shlex.quote(gateway_url)}\n")
+    _secret_cache[gateway_url] = (time.time(), text)
+    return text
+
+
+def push_secrets(box: Box, name: str, gateway_url: str = GATEWAY_URL) -> str:
+    """Pipe the keys over ssh STDIN into /dev/shm/jh_env_<name> (umask 077) on the box; the lane sources + deletes it."""
+    path = f"/dev/shm/jh_env_{name}"
+    rc, _, err = ssh(box, f"bash -c 'umask 077; cat > {path}'", 30, stdin=_secret_env(gateway_url))
+    if rc != 0:
+        raise RuntimeError(f"push_secrets {box.name}: rc={rc} {err[-200:]}")
+    return path
+
+
+# ------------------------------------------------------------------------------------------------ prepare
+def env_prelude(commit: str) -> str:
+    """Shell lines that put a lane (or a check) in the Isaac venv, in the lab tree, with our PYTHONPATH."""
+    lab = f"$HOME/jh/lab/{commit}"
+    pp = ":".join([lab, f"{lab}/robots/vendor/openyam-bench", f"{lab}/robots", "$HOME/jh/src", "$HOME/jh/libs",
+                   "$HOME/jh/pydeps"])
+    return (f"source ~/isaaclab3/env.sh >/dev/null 2>&1; cd {lab} || exit 7; export PYTHONPATH={pp}; "
+            "export GIT_TERMINAL_PROMPT=0 PYTHONDONTWRITEBYTECODE=1")
+
+
+HYDRATE = r'''
+mkdir -p ~/.jane-hegemon/jobs ~/jh
+if [ -f ~/.jh-hydrated ]; then echo HYDRATE=done; exit 0; fi
+P=$(cat ~/.jane-hegemon/jobs/hydrate.pid 2>/dev/null)
+if [ -n "$P" ] && kill -0 "$P" 2>/dev/null; then echo HYDRATE=running; exit 0; fi
+nohup setsid bash -c 'T0=$(date +%s); timeout 2400 bash -c "find ~/isaaclab3 ~/.cache/ov ~/IsaacSim -xdev -type f -print0 2>/dev/null | xargs -0 -P 16 -n 64 cat > /dev/null"; rc=$?; echo "hydrate rc=$rc s=$(( $(date +%s) - T0 ))" >> ~/jh/hydrate.log; { [ $rc = 0 ] || [ $rc = 123 ]; } && touch ~/.jh-hydrated; rm -f ~/.jane-hegemon/jobs/hydrate.pid' > /dev/null 2>&1 < /dev/null &
+echo $! > ~/.jane-hegemon/jobs/hydrate.pid
+echo HYDRATE=started
+'''
+
+
+def hydrate(box: Box) -> str:
+    """EBS hydration (pre-read the Isaac venv + shader cache; cold snapshot blocks time the first server out). Runs
+    detached as a controller job (~/.jane-hegemon/jobs/hydrate.pid: the idle sweep counts it as our work)."""
+    rc, out, _ = bash(box, HYDRATE, 60)
+    for line in out.splitlines():
+        if line.startswith("HYDRATE="):
+            return line.split("=", 1)[1]
+    return f"unknown (rc={rc})"
+
+
+def check_script(commit: str, lib_prefix: str | None) -> str:
+    mods = ["learning.eval.batch", "learning.eval.episode", "learning.novel.crystal", "learning.novel.judges",
+            "learning.vla.jev.client", "veil.core", "floor.hook"]
+    if lib_prefix:
+        mods.append(f"{lib_prefix}.library.r1")
+    py = ("import importlib, json, time\nres = {}\nfor m in %r:\n    t = time.time()\n    try:\n        importlib.import_module(m)\n"
+          "        res[m] = 'ok %%.1fs' %% (time.time() - t)\n    except Exception as e:\n        res[m] = 'FAIL ' + repr(e)[:300]\n"
+          "print('IMPORTS=' + json.dumps(res))\n") % (mods,)
+    return (f"{env_prelude(commit)}\ntimeout 900 python - <<'PYEOF'\n{py}PYEOF\n"
+            "nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader | head -1 | sed 's/^/GPU=/'\n"
+            f"echo GATEWAY=$(curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 {GATEWAY_URL} || echo none)\n"
+            "echo HYDRATED=$([ -f ~/.jh-hydrated ] && echo yes || echo no)\n")
+
+
+def _marked(out: str, key: str) -> str | None:
+    for line in (out or "").splitlines():
+        if line.startswith(key + "="):
+            return line.split("=", 1)[1].strip()
+    return None
+
+
+def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", src_dir: Path | None = None,
+            wait_hydrate: bool = False, jev_check: bool = False, libs: list[Path] | None = None) -> dict:
+    t0 = time.time()
+    commit = commit or exam.lab_commit()
+    lab = build_lab(commit)
+    rep = {"box": box.id, "name": box.name, "lab_commit": commit}
+    rc, out, err = bash(box, f"mkdir -p {HOME}/lab {HOME}/src {HOME}/libs {HOME}/harness {HOME}/runs {HOME}/pydeps "
+                             f"~/jane-lanes ~/.jane-hegemon/jobs && echo ok", 30)
+    if rc != 0:
+        raise RuntimeError(f"{box.name}: ssh failed rc={rc} {err[-200:]}")
+    rep["hydrate"] = hydrate(box)
+    if box.role == "own":   # the gateway is on-prem: lanes reach it through the runner's reverse tunnel (stage.lanes)
+        bash(box, "grep -q ' llm.dev.exowatt.com$' /etc/hosts || echo '127.0.0.1 llm.dev.exowatt.com' | "
+                  "sudo -n tee -a /etc/hosts >/dev/null", 30)
+    log(f"{box.name}: hydrate {rep['hydrate']}; rsync lab {commit}")
+    have = _marked(bash(box, f"cat {HOME}/lab/{commit}/.jh-snapshot.json 2>/dev/null | head -c 2000 | sed 's/^/SNAP=/'", 30)[1], "SNAP")
+    if not have or json.loads(have).get("repo_commit") != json.loads((lab / ".jh-snapshot.json").read_text())["repo_commit"]:
+        rc = rsync(box, f"{lab}/", f"jh/lab/{commit}/", 2400, extra=["--delete", "-z", "--exclude", "__pycache__",
+                                                                    "--exclude", ".jh-snapshot.json"])
+        if rc != 0:
+            raise RuntimeError(f"{box.name}: rsync lab rc={rc}")
+        rsync(box, str(lab / ".jh-snapshot.json"), f"jh/lab/{commit}/.jh-snapshot.json", 60)
+    log(f"{box.name}: our bundle")
+    sdir, sver = build_src(src_ref, src_dir)
+    rc = rsync(box, f"{sdir}/", "jh/src/", 300, extra=["--delete", "--exclude", "__pycache__"])
+    if rc != 0:
+        raise RuntimeError(f"{box.name}: rsync src rc={rc}")
+    rep["src"] = sver
+    log(f"{box.name}: pydeps")
+    rc, out, err = bash(box, "source ~/isaaclab3/env.sh >/dev/null 2>&1; [ -d ~/jh/pydeps/mcap ] && echo have || "
+                             f"{{ timeout 900 uv pip install -q --python \"$(which python)\" --target ~/jh/pydeps {' '.join(PYDEPS)} "
+                             "&& echo installed; }", 960)
+    rep["pydeps"] = (out.strip().splitlines() or ["?"])[-1] if rc == 0 else f"FAILED rc={rc}: {err[-200:]}"
+    lib_prefix = None
+    for lib in libs or []:
+        lib_prefix = install_library(box, lib)
+        rep.setdefault("libs", []).append(lib_prefix)
+    install_harness(box, None)
+    if wait_hydrate:
+        end = time.time() + 2700
+        while time.time() < end and hydrate(box) != "done":
+            time.sleep(60)
+    log(f"{box.name}: import check (cold EBS: up to 15 min)")
+    rc, out, err = bash(box, check_script(commit, lib_prefix), 960)
+    rep["imports"] = json.loads(_marked(out, "IMPORTS") or "{}")
+    rep["gpu"] = _marked(out, "GPU")
+    rep["gateway_http"] = _marked(out, "GATEWAY")
+    rep["hydrated"] = _marked(out, "HYDRATED") == "yes"
+    if jev_check:
+        name = f"check{os.getpid()}"
+        push_secrets(box, name)
+        rc, out, err = bash(box, f"{env_prelude(commit)}; set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}; "
+                                 "timeout 120 python -m learning.vla.jev.box_check 2>&1 | tail -3", 200)
+        bash(box, f"rm -f /dev/shm/jh_env_{name}", 20)
+        rep["jev_check"] = out.strip()[-300:]
+    bad = [m for m, v in rep["imports"].items() if not str(v).startswith("ok") and m != "floor.hook"]
+    rep["ready"] = not bad and rep["pydeps"] != "?" and not str(rep["pydeps"]).startswith("FAILED")
+    rep["wall_s"] = round(time.time() - t0, 1)
+    rep["ts"] = int(time.time())
+    ssh(box, f"bash -c 'cat > {HOME}/READY.json'", 30, stdin=json.dumps(rep, indent=1) + "\n")
+    return rep
+
+
+def ready_info(box: Box) -> dict | None:
+    rc, out, _ = ssh(box, f"cat {HOME}/READY.json", 30)
+    try:
+        return json.loads(out) if rc == 0 else None
+    except ValueError:
+        return None

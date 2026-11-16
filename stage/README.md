@@ -1,16 +1,101 @@
-# stage/: scenario + variant compiler
+# stage/: the exam compiler, box provisioning and the lane runner
 
-Design only; nothing is built. Design: [docs/concepts/scenarios.md](../docs/concepts/scenarios.md).
+Interfaces: [pack/CONTRACT.md](../pack/CONTRACT.md) ("Episode spec additions", "Library packages", "Lane runner
+API"). Design: [docs/concepts/scenarios.md](../docs/concepts/scenarios.md), [docs/infra/gpu-fleet.md](../docs/infra/gpu-fleet.md).
+Python 3.12 stdlib; shells out to `git`, `rsync`, `ssh` (through `fleet.health.ssh_argv`), `aws` and `phi`.
+`stage/round.py` (the Jane round driver) is Hegemon's; everything else here is the stage worker's.
 
-Compiles the scenario library (`scenarios/*.toml`, authored additively by Hegemon's `scenarios`
-domain) × the interference profiles (`variants/*.toml`, regular and hard) into specs the existing
-runners take: arch-bench (`learning/arch`, Collin's harness of record) and `learning.eval.batch`
-with the Jane hook (`learning.novel.crystal:make_hook`), on the same referee.
+| file | what |
+|---|---|
+| `exam.py` | cells (scenario + seed) → `learning.eval.batch` episode specs: physical-ai-lab's own plan builder (`learning.eval.plan --train-seeds`, as `learning/novel/plans.py` builds P4a), then hooks `floor.hook:make_hook`, `jev`, `crystal`, `floor`; refuses sealed seeds, P1, unknown/held-out-family conditions, held-out without the Vault's release |
+| `variants/reg.toml`, `variants/hard.toml` | the fault profiles (keys fixed, implemented by `floor/`); frozen into the exam digest |
+| `box.py` | builds the lab tree, prepares a box (`~/jh/…`), installs library packages and harnesses, pipes keys |
+| `lanes.py` | `run_job(job) -> rows`: dispatch over the fleet's lanes, L2-on cap, pulls, retries, events, resume |
+| `__main__.py` | the CLI below |
+| `round.py` | Hegemon's round driver (day → night → dev L2 off/on → guard), calls `exam.compile_cells` + `lanes.run_job` |
 
-- A scenario is data: task × scene seed × start state × event timeline, with at least one checkable
-  expectation and a learnability proof.
-- Each scenario compiles twice, regular and hard; the profile is applied identically to every arm.
-- Chaos v1/v2 knobs are reused through the arch-bench seam; the missing knobs (L2 path faults,
-  actuation transport, proprioception, depth, optics, session drift, appearance) are built first as
-  world-side perturbations, never as limits in robot or sim models.
-- Severity is set before the lineage, never tuned on results.
+## CLI
+
+```bash
+cd ~/src/jane-hegemon
+python3 -m stage lab [--commit cb81121]          # /data/jane-hegemon/lab/<commit> (git archive of ~/src/physical-ai-lab, read-only)
+python3 -m stage prepare --box i-… [--lab-commit C] [--src-ref origin/main | --src-dir DIR] [--lib DIR]… [--jev-check]
+python3 -m stage install-library --box i-… DIR   # -> jhlib_<sha8>
+python3 -m stage compile --scenarios P4a/nominal/reg P4a/v2:stall_long/hard --seeds 960000 960001 --split dev \
+    --phase dev-on --l2 on --library-pkg DIR [--harness-dir CAND] [--candidate ID] [--release RUN/heldout/cells.json] -o plan.json
+python3 -m stage run-job JOB.json                # rows JSON on the last stdout line; shift-* events to job.events_path
+python3 -m stage status [--reap] [--json]        # our lanes per box + L2-on reservations vs the cap of 12
+python3 -m stage smoke --box i-… [--hook floor|crystal]   # 1 real episode: P4a nominal reg, train 940100, L2 off, r1 library
+python3 -m unittest discover -s stage/tests -t . # offline tests (CI: stage-tests)
+```
+
+## Seeds, scenarios, profiles (refused at compile time)
+
+| split | seeds | note |
+|---|---|---|
+| train | 940100-940999 | the only block allowed inside robo-novel's 900000-959999 |
+| dev | 960000-960999 | 960000 + rep |
+| guard | 961000-961999 | 961000 + rep |
+| parity | 962000-962999 | scripted-teacher sim-backend parity runs (D24), never held-out |
+| heldout | 970000-979999 | only with `release=RUN/heldout/cells.json` (mode 600, `RUN/vault-release.json`, `finalStarted`), every token + seed in it; rows keep the token |
+
+Never: 900000-929999, 930000-930999, 940000-940099, 950000-959999; task P1 (any task but P4a); a condition outside the
+21 E1 conditions; v2 families `physics`, `compound`, `restart_*`.
+
+Scenario `P4a/<cond>/<profile>`; cell key `P4a-v2_stall_long-hard-s960001`. Each spec carries `cell_key` and `jh`
+(`scenario` or held-out token, `rep`, `seed`, `candidate`, `phase`, `split`, `library`, `harness_sha8`); `floor.realtime`
+= `{on (= L2 on), settings (harness settings.json), jane_dir: /home/ubuntu/jh/harness/<sha8>, harness_dir, harness_sha8}`;
+`floor.shift_id` = sha8(cell_key, phase, candidate). `video` is off by default (render time; `--video` turns it on).
+
+## A box (`python -m stage prepare`)
+
+Own fleet boxes only (in `/data/jane-hegemon/fleet/state.json`, running) or an opted-in guest by name.
+
+```
+~/jh/lab/<commit>/       physical-ai-lab at exam.json lab_commit: git archive (LFS smudged), openyam-bench at its gitlink,
+                         learning/novel/models/resnet18-f37072fd.pth, REVISION.json; 400 MB, rsync ~5 s from the devbox
+~/jh/src/                floor/ veil/ jane/{AGENT.md, skills/realtime/SKILL.md, settings.json} at origin/main
+~/jh/libs/jhlib_<sha8>/  library packages (sha = stage/round.py files_sha); ~/jh/harness/<sha8>/ candidate harnesses
+~/jh/pydeps/             av mcap mcap-ros2-support pyarrow lz4 zstandard pytest (uv pip --target; the venv has no pip)
+~/jh/runs/<job>/<lane>/  lane run dirs;  ~/jane-lanes/<lane>/{pid,progress}: what the fleet counts as our work
+~/jh/READY.json          prepare's report (imports, gpu, hydrated, lab/src versions)
+```
+
+EBS hydration = a parallel pre-read of `~/isaaclab3`, `~/.cache/ov`, `~/IsaacSim` (16 readers): **278 s** on a fresh
+g7e.4xlarge (vs ~25 min for the serial `tar` in `learning/arch/box.sh setup`). It runs detached as a controller job
+(`~/.jane-hegemon/jobs/hydrate.pid`), marker `~/.jh-hydrated`. The first Isaac server on a new box still compiles shaders
+(~3 min) and its first episode can fail `warm_camera` (infra; the batch retries it).
+
+Keys: the Jev key (Secrets Manager `exo-ani/jev-gate`) and the gateway key (`phi auth token`) go over ssh **stdin** into
+`/dev/shm/jh_env_<lane>` (umask 077) right before an L2-on lane starts; the lane sources and deletes it. L2-off lanes
+get no key. **The Exowatt gateway is on-prem** (llm.dev.exowatt.com is 192.168.56.10 from the devbox, unresolvable from
+AWS): while L2-on lanes run on a box the runner keeps one reverse tunnel (`ssh -N -R 127.0.0.1:18443:llm.dev.exowatt.com:443`,
+pid in `/data/jane-hegemon/stage/tunnels/<box>.json`, `timeout 12h`), prepare adds `127.0.0.1 llm.dev.exowatt.com` to
+the box's `/etc/hosts`, and lanes get `JH_GATEWAY_URL=https://llm.dev.exowatt.com:18443` (TLS stays valid).
+
+## Lanes (`stage/lanes.py`)
+
+- A lane = one `learning.eval.batch --lanes 1` (one Isaac server at a time, a fresh one per episode) fed ≤ 2 cells
+  (`JH_CELLS_PER_LANE`), started `nohup setsid` with its pid in `~/jane-lanes/<lane>/pid` and a box-side loop keeping
+  `progress` = `{units, unit: "episode", expected_per_h: 3600/540, ts}`.
+- Free lanes per box = fleet `capacity.lanes_fit` (status.json, refreshed when > 10 min old) − every lane our ledger
+  holds there. Ledger: `/data/jane-hegemon/fleet/stage-lanes.json`; the fleet-wide L2-on cap of **12**:
+  `/data/jane-hegemon/fleet/l2on.json`; both flock'd, shared by every job (threads or processes).
+- Starved boxes (status.json `rebalance`) get no new lanes; the advised number of lanes is stopped there (once per box
+  per 15 min) and their cells requeued. Lanes are stopped only by recorded pid / process group (and the lane's
+  recorded Isaac server pids).
+- Lost box (left the fleet: spot interruption, stopped) or a dead lane → its cells go back to the queue, no attempt
+  charged (≤ 3 losses per cell). Unreachable for 5 min → requeued too, but its reservations are held until the box
+  answers (then its lanes are stopped) or leaves the fleet: it may still be calling Jev.
+- Invalid episode → retried once on another lane (another box when one has room); the first attempt moves to
+  `out_dir/_attempts/<cell_key>.a1/`. Valid failures are never retried.
+- Pulls: `out_dir/<cell_key>/` (rsync, 600 s cap, no `server_*.log`/`*.mp4`).
+- Events (`job.events_path`): `shift-started` and `shift-scored` with `ts, event, gen, examDigest, shift, backend,
+  candidate, split, phase, cell ("<scenario>#<rep>"), box (instance id), lane`; scored adds `success, strict, valid,
+  llm_calls, l1_ms_p95 (when measured), usd, wall_s`. A lost shift is closed with `valid: false`.
+- Resume: the same job id reuses pulled results, re-adopts its lanes in flight, runs only what is missing.
+- Rows: `{scenario, seed, rep, cell_key, phase, valid, success, strict, llm_calls, jev_calls, realtime_calls,
+  l1_ms_p95, wall_s, lane_s, box, box_id, gpu, usd, usd_box, usd_realtime, attempts, invalid_reason, failure_mode,
+  backend}`; `usd` = box $/h × lane_s / our lanes on the box + `hook_results.floor.realtime_usd`.
+- Backends (D24): `job.backend` defaults to `isaac`; a `mujoco` job needs its own ops (`run_job(job, ops=…)`, CPU lanes
+  via `sim/mujoco/batch.py`): the queue, ledger, events and rows are backend-agnostic.

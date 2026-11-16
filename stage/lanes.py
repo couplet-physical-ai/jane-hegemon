@@ -1,0 +1,1117 @@
+"""The lane runner over our GPU fleet (pack/CONTRACT.md "Lane runner API").
+
+    rows = run_job({"id", "run_dir", "phase", "l2_on", "cells": [episode spec], "out_dir", "events_path",
+                    "max_attempts": 2, "candidate", "split", "library_pkg", "harness_dir"})
+
+A **lane** = one `learning.eval.batch --lanes 1` process on a box (one Isaac server at a time, a fresh one per
+episode), fed a few cells, launched detached with setsid. Its pid is the setsid leader in ~/jane-lanes/<lane>/pid and
+it keeps ~/jane-lanes/<lane>/progress = {units, unit: "episode", expected_per_h, ts} current (a box-side loop), so the
+fleet's status / idle-sweep count it as our live work and measure its throughput.
+
+- Dispatch: cells go to ready own boxes (prepared: ~/jh/READY.json at the job's lab commit, EBS hydrated) by free
+  lanes = fleet capacity `lanes_fit` (status.json, refreshed when stale) minus every lane our ledger already holds on
+  the box. Per-box accounting and the fleet-wide L2-on cap (12 lanes; robo-novel shares the Jev gateway) are
+  reservations under flock: /data/jane-hegemon/fleet/stage-lanes.json and /data/jane-hegemon/fleet/l2on.json.
+  Several jobs (one per candidate, threads or processes) share boxes safely through them.
+- Starved boxes (status.json `rebalance`) get no new lanes, and the advised number of lanes is stopped there (once per
+  box per window, coordinated in the ledger); their unfinished cells go back to the queue.
+- A lost box (gone from the fleet: spot interruption, stopped, terminated; or unreachable for 5 min) or a dead lane:
+  its unfinished cells go back to the queue (invalid is not failure; no attempt is charged).
+- Finished episode dirs are pulled (bounded rsync) to out_dir/<cell_key>/; an invalid episode is retried once on
+  another lane (another box when one has room); the earlier attempt moves to out_dir/_attempts/.
+- Events (job.events_path, JSON lines): shift-started {candidate, split, phase, cell, lane, box} when the episode
+  starts on the box, shift-scored {..., success, strict, llm_calls, l1_ms_p95, usd, valid} when it is pulled.
+- Resumable: re-running the same job id reuses pulled results, re-adopts its lanes still in flight (ledger), and
+  runs only what is missing.
+
+Rows: {scenario, seed, rep, cell_key, valid, success (success_referee), strict (success_referee_strict), llm_calls
+(Jev L2 questions + Jane realtime calls: floor's hook_results.crystal.llm_calls), jev_calls, l1_ms_p95, realtime_calls, wall_s (episode), lane_s (claim to
+result, incl. the server boot), box, gpu, usd (box $/h x lane_s / our lanes on the box + floor realtime_usd), usd_box,
+usd_realtime, attempts, invalid_reason, failure_mode, phase}.
+"""
+from __future__ import annotations
+
+import contextlib
+import fcntl
+import hashlib
+import json
+import math
+import os
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from fleet import config as fconfig
+from fleet import state as fstate
+
+from . import box as B
+from . import exam
+
+L2ON_CAP = 12
+PORT0, PORT_SPAN = 8900, 100
+EXPECTED_EPISODE_S = float(os.environ.get("JH_EXPECTED_EPISODE_S", "540"))   # P4a ~6-9 min per lane (INFRA.md)
+CELLS_PER_LANE = int(os.environ.get("JH_CELLS_PER_LANE", "2"))
+POLL_S = float(os.environ.get("JH_POLL_S", "30"))
+EPISODE_TIMEOUT_S = 3600
+LOST_AFTER_S = 300
+MAX_LOST = 3
+STATUS_MAX_AGE_S = 600
+CAPACITY_FRESH_S = fconfig.CAPACITY_FRESH_S
+REBALANCE_WINDOW_S = fconfig.STARVED_WINDOW_S
+TUNNEL_PORT = 18443
+GATEWAY_HOST = "llm.dev.exowatt.com"
+PULL_EXCLUDE = ("server_*.log", "*.mp4")
+
+
+def log(msg: str) -> None:
+    print(f"[{time.strftime('%H:%M:%SZ', time.gmtime())}] lanes: {msg}", file=sys.stderr, flush=True)
+
+
+def fleet_dir() -> Path:
+    return Path(fconfig.fleet_dir())
+
+
+def ledger_path() -> Path:
+    return fleet_dir() / "stage-lanes.json"
+
+
+def l2on_path() -> Path:
+    return fleet_dir() / "l2on.json"
+
+
+def iso(ts: float | None = None) -> str:
+    t = time.time() if ts is None else ts
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1000):03d}Z"
+
+
+# ------------------------------------------------------------------------------------------------ flock'd json files
+@contextlib.contextmanager
+def locked_json(path: Path, empty: dict):
+    """Exclusive flock + read-modify-write (atomic rename) of a small JSON file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(str(path) + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            data = json.loads(path.read_text())
+        except (FileNotFoundError, ValueError):
+            data = json.loads(json.dumps(empty))
+        for k, v in empty.items():
+            data.setdefault(k, json.loads(json.dumps(v)))
+        yield data
+        tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}.{threading.get_ident()}")
+        tmp.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+        os.replace(tmp, path)
+
+
+def read_json(path: Path, default):
+    try:
+        return json.loads(Path(path).read_text())
+    except (FileNotFoundError, ValueError):
+        return default
+
+
+def runner_id() -> dict:
+    return {"host": socket.gethostname(), "pid": os.getpid(), "start": _proc_start(os.getpid())}
+
+
+def _proc_start(pid: int) -> str | None:
+    try:
+        s = Path(f"/proc/{pid}/stat").read_text()
+        return s[s.rindex(")") + 2:].split()[19]
+    except (OSError, IndexError):
+        return None
+
+
+def runner_alive(r: dict | None) -> bool:
+    """Is the runner that holds a reservation still alive? (other hosts: assumed alive; pid reuse: start time)."""
+    if not r:
+        return False
+    if r.get("host") != socket.gethostname():
+        return True
+    try:
+        os.kill(int(r["pid"]), 0)
+    except (ProcessLookupError, ValueError, TypeError):
+        return False
+    except PermissionError:
+        return True
+    return r.get("start") is None or _proc_start(int(r["pid"])) == r.get("start")
+
+
+class Ledger:
+    """Per-box lane accounting + the fleet-wide L2-on cap. Lock order: stage-lanes.json, then l2on.json."""
+
+    EMPTY = {"lanes": {}, "rebalanced": {}}
+    EMPTY_L2 = {"cap": L2ON_CAP, "lanes": {}}
+
+    def __init__(self, path: Path | None = None, l2_path: Path | None = None, cap: int = L2ON_CAP):
+        self.path, self.l2_path, self.cap = path or ledger_path(), l2_path or l2on_path(), cap
+
+    @contextlib.contextmanager
+    def both(self):
+        with locked_json(self.path, self.EMPTY) as led, locked_json(self.l2_path, self.EMPTY_L2) as l2:
+            l2["cap"] = self.cap
+            yield led, l2
+
+    def snapshot(self) -> tuple[dict, dict]:
+        return read_json(self.path, dict(self.EMPTY)), read_json(self.l2_path, dict(self.EMPTY_L2))
+
+    def box_lanes(self, box_id: str) -> int:
+        led, _ = self.snapshot()
+        return sum(1 for e in led.get("lanes", {}).values() if e.get("box") == box_id)
+
+    def reserve(self, job_id: str, name: str, box_id: str, l2_on: bool, capacity: int, cells: list[str]) -> int | None:
+        """Atomically reserve one lane on box_id; None when the box is full or (l2_on) the fleet-wide L2-on cap is hit.
+        Returns the lane's port."""
+        with self.both() as (led, l2):
+            on_box = [e for e in led["lanes"].values() if e.get("box") == box_id]
+            if len(on_box) >= capacity:
+                return None
+            if l2_on and len(l2["lanes"]) >= self.cap:
+                return None
+            used = {e.get("port") for e in on_box}
+            port = next((p for p in range(PORT0, PORT0 + PORT_SPAN) if p not in used), None)
+            if port is None:
+                return None
+            ent = {"job": job_id, "box": box_id, "l2_on": bool(l2_on), "port": port, "ts": int(time.time()),
+                   "runner": runner_id(), "cells": list(cells)}
+            led["lanes"][name] = ent
+            if l2_on:
+                l2["lanes"][name] = {"job": job_id, "box": box_id, "ts": ent["ts"], "runner": ent["runner"]}
+            return port
+
+    def release(self, name: str) -> None:
+        with self.both() as (led, l2):
+            led["lanes"].pop(name, None)
+            l2["lanes"].pop(name, None)
+
+    def adopt(self, job_id: str) -> dict:
+        """Take over this job's lanes left by an earlier runner (same job id): {lane: entry}."""
+        me = runner_id()
+        with self.both() as (led, l2):
+            out = {}
+            for name, e in led["lanes"].items():
+                if e.get("job") == job_id:
+                    e["runner"] = me
+                    if name in l2["lanes"]:
+                        l2["lanes"][name]["runner"] = me
+                    out[name] = dict(e)
+            return out
+
+    def l2_count(self) -> int:
+        return len(self.snapshot()[1].get("lanes", {}))
+
+    def claim_rebalance(self, box_id: str, now: float) -> bool:
+        """One rebalance action per starved box per window, whichever runner sees it first."""
+        with self.both() as (led, _):
+            last = led["rebalanced"].get(box_id) or 0
+            if now - last < REBALANCE_WINDOW_S:
+                return False
+            led["rebalanced"][box_id] = int(now)
+            return True
+
+
+# ------------------------------------------------------------------------------------------------ the fleet view
+class FleetView:
+    """Ready boxes and their capacity, from the fleet controller's status.json (refreshed when stale, one refresher at a
+    time) + state.json. Own boxes only for lanes (guests get no gateway tunnel and no prepare)."""
+
+    def __init__(self, refresh: bool = True):
+        self.refresh = refresh
+        self._last_refresh = 0.0
+
+    def status(self) -> dict:
+        p = fleet_dir() / "status.json"
+        st = read_json(p, {})
+        age = time.time() - float(st.get("ts") or 0)
+        if self.refresh and age > STATUS_MAX_AGE_S and time.time() - self._last_refresh > STATUS_MAX_AGE_S:
+            self._last_refresh = time.time()
+            self._refresh()
+            st = read_json(p, st)
+        return st
+
+    def _refresh(self) -> None:
+        lk = open(fleet_dir() / "stage-status.lock", "a")
+        try:
+            fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            lk.close()
+            return
+        try:
+            subprocess.run(["timeout", "600", sys.executable, "-m", "fleet", "status", "--json", "--no-quota"],
+                           cwd=str(B.REPO), capture_output=True, text=True, timeout=630, stdin=subprocess.DEVNULL)
+        except (subprocess.TimeoutExpired, OSError) as e:
+            log(f"fleet status refresh failed: {e!r}")
+        finally:
+            lk.close()
+
+    def boxes(self) -> list[dict]:
+        """[{id, ip, name, type, region, usd_h, lanes_fit, lanes_ours, ready, starved}] for our running, gated boxes."""
+        st = self.status()
+        fs = fstate.load()
+        now = time.time()
+        out = []
+        for b in st.get("boxes") or []:
+            rec = (fs.get("boxes") or {}).get(b.get("id")) or {}
+            if not rec or not rec.get("active", True):
+                continue
+            if b.get("state") != "running" or not b.get("ready") or rec.get("state") != "running":
+                continue
+            cap = b.get("capacity") or {}
+            fresh = cap and now - float(st.get("ts") or 0) <= CAPACITY_FRESH_S
+            fit = cap.get("lanes_fit") if fresh else None
+            if fit is None:
+                fit = rec.get("lanes_fit") if rec.get("capacity_ts") and now - rec["capacity_ts"] <= CAPACITY_FRESH_S else None
+            if fit is None:
+                fit = rec.get("lanes") or fconfig.lanes_for(b.get("type") or "")
+            out.append({"id": b["id"], "ip": rec.get("ip") or b.get("ip"), "name": b.get("name") or b["id"],
+                        "type": b.get("type"), "region": b.get("region"), "usd_h": b.get("usd_h") or rec.get("usd_h") or 0.0,
+                        "lanes_fit": int(fit), "lanes_ours": int(cap.get("lanes_ours") or 0) if fresh else 0,
+                        "starved": bool((b.get("throughput") or {}).get("starved")), "role": "own"})
+        return out
+
+    def rebalance(self) -> list[dict]:
+        return list(self.status().get("rebalance") or [])
+
+    @staticmethod
+    def box_obj(b: dict) -> B.Box:
+        return B.Box(id=b["id"], ip=b["ip"], name=b.get("name") or b["id"], region=b.get("region") or "",
+                     type=b.get("type") or "", usd_h=b.get("usd_h"))
+
+
+# ------------------------------------------------------------------------------------------------ box-side operations
+PROBE = r'''
+import json, os
+Q = json.loads(QJSON)
+H = os.path.expanduser("~")
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        st = open("/proc/%d/stat" % pid).read()
+        return st[st.rindex(")") + 2] != "Z"
+    except Exception:
+        return False
+def mt(p):
+    try:
+        return os.stat(p).st_mtime
+    except Exception:
+        return None
+out = {"hydrated": os.path.exists(H + "/.jh-hydrated"), "lanes": {}}
+try:
+    out["ready"] = json.load(open(H + "/jh/READY.json"))
+except Exception:
+    out["ready"] = None
+for name, ln in Q.items():
+    run = ln["run"].replace("~", H, 1)
+    try:
+        pid = int(open(H + "/jane-lanes/" + name + "/pid").read().split()[0])
+    except Exception:
+        pid = None
+    try:
+        ex = open(run + "/EXIT").read().strip()
+    except Exception:
+        ex = None
+    cells = {}
+    for key, rel in ln["cells"].items():
+        d = run + "/" + rel
+        cells[key] = {"claim": mt(d + "/.claim"), "spec": mt(d + "/spec.json"), "result": mt(d + "/result.json")}
+    out["lanes"][name] = {"pid": pid, "alive": bool(pid) and alive(pid), "exit": ex, "cells": cells}
+print("JHPROBE=" + json.dumps(out))
+'''
+
+# Stop OUR lanes by recorded pid only: the setsid leader in ~/jane-lanes/<lane>/pid (its process group) and the
+# lane's Isaac servers (run/servers/*.pid, their own process groups), after checking they belong to us.
+STOP = r'''
+import glob, json, os, signal, time
+Q = json.loads(QJSON)
+H = os.path.expanduser("~")
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        st = open("/proc/%d/stat" % pid).read()
+        return st[st.rindex(")") + 2] != "Z"
+    except Exception:
+        return False
+def pids(name, run):
+    out = []
+    for pf in [H + "/jane-lanes/" + name + "/pid"] + sorted(glob.glob(run + "/servers/*.pid")):
+        try:
+            out.append(int(open(pf).read().split()[0]))
+        except Exception:
+            pass
+    return out
+targets, res = [], {}
+for name, run in Q.items():
+    run = run.replace("~", H, 1)
+    for pid in pids(name, run):
+        if not alive(pid) or os.stat("/proc/%d" % pid).st_uid != os.getuid():
+            continue
+        try:
+            os.killpg(pid, signal.SIGTERM) if os.getpgid(pid) == pid else os.kill(pid, signal.SIGTERM)
+            targets.append(pid)
+        except Exception:
+            pass
+    try:
+        os.unlink("/dev/shm/jh_env_" + name)
+    except Exception:
+        pass
+end = time.time() + 25
+while time.time() < end and any(alive(p) for p in targets):
+    time.sleep(1)
+for pid in targets:
+    if alive(pid):
+        try:
+            os.killpg(pid, signal.SIGKILL) if os.getpgid(pid) == pid else os.kill(pid, signal.SIGKILL)
+        except Exception:
+            pass
+print("JHSTOP=" + json.dumps({"signalled": targets}))
+'''
+
+
+def ep_rel(spec: dict) -> str:
+    """The episode dir inside a batch run dir (learning/eval/batch.py _ep_dir, scripted policy)."""
+    cond = ((spec.get("chaos") or {}).get("name") or "nominal").replace(":", "_")
+    who = spec.get("policy", "scripted")
+    return f"{spec['task']}/{cond}/{who}/s{spec['seed']}"
+
+
+def launch_script(lane: dict) -> str:
+    name, run, port = lane["name"], lane["run"], int(lane["port"])
+    plan = json.dumps({"episodes": lane["specs"]}, default=str)
+    n = len(lane["specs"])
+    run_timeout = n * (lane["episode_timeout"] + 900) + 600
+    keys = (f"set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}\n" if lane["l2_on"]
+            else f"rm -f /dev/shm/jh_env_{name}\n")
+    return f"""set -u
+L={run}; D=~/jane-lanes/{name}
+mkdir -p "$L" "$D"
+cat > "$L/plan.json" <<'JH_PLAN_EOF'
+{plan}
+JH_PLAN_EOF
+cat > "$L/lane.sh" <<'JH_LANE_EOF'
+#!/bin/bash
+# one jane-hegemon lane (stage/lanes.py): the setsid session leader; batch + progress loop are its children
+L={run}; D=~/jane-lanes/{name}
+{keys}{B.env_prelude(lane["lab_commit"])}
+prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units": %s, "unit": "episode", "expected_per_h": %s, "ts": %s}}\\n' "$n" {lane["expected_per_h"]:.3f} "$(date +%s)" > "$D/progress.tmp" && mv "$D/progress.tmp" "$D/progress"; }}
+prog
+( while sleep 60; do prog; done ) &
+LOOP=$!
+timeout {run_timeout} python -u -m learning.eval.batch --plan "$L/plan.json" --out "$L" --lanes 1 --port0 {port} --episode-timeout {lane["episode_timeout"]}
+rc=$?
+prog
+echo "$rc" > "$L/EXIT"
+kill "$LOOP" 2>/dev/null
+exit 0
+JH_LANE_EOF
+nohup setsid bash "$L/lane.sh" > "$L/lane.log" 2>&1 < /dev/null &
+echo $! > "$D/pid"
+sleep 1
+echo "LAUNCHED=$(cat "$D/pid")"
+"""
+
+
+class BoxOps:
+    """Everything the runner does on a box, over stage.box ssh/rsync (tests swap in a fake)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._installed: set = set()
+        self._preparing: dict = {}
+        self._gpu: dict = {}
+
+    # readiness ------------------------------------------------------------------------------------------------
+    def ensure_ready(self, b: dict, job: dict, probe: dict | None = None) -> bool:
+        box = FleetView.box_obj(b)
+        if probe is None:
+            probe = self.probe(b, {})
+        if probe is None:
+            return False
+        ready, commit = probe.get("ready") or {}, job["lab_commit"]
+        if not ready.get("ready") or ready.get("lab_commit") != commit:
+            self._prepare_bg(box, commit)
+            return False
+        if not probe.get("hydrated"):
+            B.hydrate(box)
+            return False
+        self._gpu[b["id"]] = (ready.get("gpu") or "").split(",")[0].strip() or b.get("type")
+        with self._lock:
+            for kind, src in (("lib", job.get("library_pkg")), ("harness", job.get("harness_dir") or "")):
+                if kind == "lib" and not src:
+                    continue
+                key = (b["id"], kind, str(src))
+                if key in self._installed:
+                    continue
+                if kind == "lib":
+                    B.install_library(box, Path(src))
+                else:
+                    B.install_harness(box, Path(src) if src else None)
+                self._installed.add(key)
+        return True
+
+    def _prepare_bg(self, box: B.Box, commit: str) -> None:
+        with self._lock:
+            t = self._preparing.get(box.id)
+            if t is not None and t.is_alive():
+                return
+
+            def go():
+                lk = open(Path("/data/jane-hegemon/stage") / f"prepare-{box.id}.lock", "a")
+                try:
+                    fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return
+                try:
+                    log(f"{box.name}: not prepared for lab {commit}: preparing")
+                    rep = B.prepare(box, commit)
+                    log(f"{box.name}: prepared ready={rep.get('ready')} ({rep.get('wall_s')} s)")
+                except Exception as e:  # noqa: BLE001 - a failed prepare leaves the box unused
+                    log(f"{box.name}: prepare failed: {e!r}")
+                finally:
+                    lk.close()
+
+            Path("/data/jane-hegemon/stage").mkdir(parents=True, exist_ok=True)
+            t = threading.Thread(target=go, daemon=True)
+            self._preparing[box.id] = t
+            t.start()
+
+    def gpu(self, box_id: str) -> str | None:
+        return self._gpu.get(box_id)
+
+    # lanes ----------------------------------------------------------------------------------------------------
+    def launch(self, b: dict, lane: dict) -> int:
+        box = FleetView.box_obj(b)
+        if lane["l2_on"]:
+            ensure_tunnel(box)
+            B.push_secrets(box, lane["name"], gateway_url=f"https://{GATEWAY_HOST}:{TUNNEL_PORT}")
+        rc, out, err = B.bash(box, launch_script(lane), 90)
+        pid = B._marked(out, "LAUNCHED")
+        if rc != 0 or not pid or not pid.isdigit():
+            B.ssh(box, f"rm -f /dev/shm/jh_env_{lane['name']}", 20)
+            raise RuntimeError(f"launch {lane['name']} on {b['name']}: rc={rc} {(err or out)[-300:]}")
+        return int(pid)
+
+    def probe(self, b: dict, lanes: dict) -> dict | None:
+        """lanes {name: {run, cells: {key: rel}}} -> {hydrated, ready, lanes: {name: {pid, alive, exit, cells}}} or None."""
+        box = FleetView.box_obj(b)
+        rc, out, _ = B.ssh(box, "python3 -", 60, stdin=PROBE.replace("QJSON", repr(json.dumps(lanes))))
+        res = B._marked(out, "JHPROBE")
+        if rc != 0 or res is None:
+            return None
+        try:
+            return json.loads(res)
+        except ValueError:
+            return None
+
+    def pull(self, b: dict, run: str, rel: str, dest: Path) -> dict | None:
+        """rsync one finished episode dir to dest (atomically); returns its result.json or None."""
+        box = FleetView.box_obj(b)
+        tmp = dest.with_name(f".pull-{dest.name}")
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        tmp.mkdir(parents=True)
+        ex = [x for p in PULL_EXCLUDE for x in ("--exclude", p)]
+        rc = B.rsync(box, f"{run.replace('~/', '')}/{rel}/", str(tmp) + "/", 600, down=True, extra=ex)
+        if rc != 0 or not (tmp / "result.json").exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+            return None
+        if dest.exists():
+            shutil.rmtree(dest)
+        tmp.rename(dest)
+        return read_json(dest / "result.json", None)
+
+    def stop(self, b: dict, lanes: dict) -> None:
+        """lanes {name: run}: stop OUR lane processes (recorded pids/process groups only)."""
+        if not lanes:
+            return
+        box = FleetView.box_obj(b)
+        B.ssh(box, "python3 -", 90, stdin=STOP.replace("QJSON", repr(json.dumps(lanes))))
+
+    def cleanup(self, b: dict, name: str) -> None:
+        box = FleetView.box_obj(b)
+        B.ssh(box, f"rm -rf ~/jane-lanes/{shlex.quote(name)} /dev/shm/jh_env_{shlex.quote(name)}", 30)
+
+
+# ------------------------------------------------------------------------------------------------ the gateway tunnel
+def tunnel_dir() -> Path:
+    return Path(os.environ.get("JH_STAGE_DIR", "/data/jane-hegemon/stage")) / "tunnels"
+
+
+def ensure_tunnel(box: B.Box) -> None:
+    """The Exowatt gateway is on-prem (not reachable from AWS boxes): one reverse tunnel per box while L2-on lanes run
+    there (box 127.0.0.1:18443 -> devbox -> llm.dev.exowatt.com:443), and `127.0.0.1 llm.dev.exowatt.com` in the box's
+    /etc/hosts (prepare), so JH_GATEWAY_URL=https://llm.dev.exowatt.com:18443 keeps TLS valid. Bounded (timeout 12 h),
+    pid-recorded, shared by every job on the box."""
+    d = tunnel_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    pf = d / f"{box.id}.json"
+    with open(str(pf) + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        t = read_json(pf, {})
+        if t.get("ip") == box.ip and _tunnel_alive(t):
+            return
+        if t.get("pid") and _tunnel_alive(t):
+            _kill_tunnel(t)
+        B.ssh(box, "grep -q ' llm.dev.exowatt.com$' /etc/hosts || echo '127.0.0.1 llm.dev.exowatt.com' | sudo -n tee -a /etc/hosts >/dev/null", 30)
+        argv = ["timeout", "43200", *shlex.split(box.ssh_cmd()), "-N", "-o", "ExitOnForwardFailure=yes",
+                "-R", f"127.0.0.1:{TUNNEL_PORT}:{GATEWAY_HOST}:443", box.target()]
+        logf = open(d / f"{box.id}.log", "a")
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, start_new_session=True)
+        logf.close()
+        pf.write_text(json.dumps({"pid": p.pid, "ip": box.ip, "start": _proc_start(p.pid), "ts": int(time.time())}))
+        time.sleep(4)
+        if p.poll() is not None:
+            raise RuntimeError(f"gateway tunnel to {box.name} exited rc={p.returncode} (see {d / (box.id + '.log')})")
+        rc, out, _ = B.ssh(box, f"curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 https://{GATEWAY_HOST}:{TUNNEL_PORT}/", 30)
+        if rc != 0 or not out.strip().isdigit() or out.strip() == "000":
+            raise RuntimeError(f"gateway tunnel to {box.name} up but the gateway does not answer through it ({out.strip()!r})")
+
+
+def _tunnel_alive(t: dict) -> bool:
+    pid = t.get("pid")
+    if not pid:
+        return False
+    try:
+        os.kill(int(pid), 0)
+    except (ProcessLookupError, PermissionError, ValueError):
+        return False
+    return t.get("start") is None or _proc_start(int(pid)) == t.get("start")
+
+
+def _kill_tunnel(t: dict) -> None:
+    try:
+        os.killpg(int(t["pid"]), 15)
+    except (ProcessLookupError, PermissionError, ValueError, KeyError):
+        pass
+
+
+def stop_tunnel_if_idle(box_id: str, ledger: Ledger) -> None:
+    led, _ = ledger.snapshot()
+    if any(e.get("box") == box_id and e.get("l2_on") for e in led.get("lanes", {}).values()):
+        return
+    pf = tunnel_dir() / f"{box_id}.json"
+    if not pf.exists():
+        return
+    with open(str(pf) + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        t = read_json(pf, {})
+        if _tunnel_alive(t):
+            _kill_tunnel(t)
+        pf.unlink(missing_ok=True)
+
+
+# ------------------------------------------------------------------------------------------------ rows + events
+def _hook_parts(res: dict) -> tuple[dict, dict]:
+    """(crystal accounting, floor accounting) from result.json hook_results, whatever the floor hook calls itself."""
+    hr = res.get("hook_results") or {}
+    crystal = next((v for k, v in hr.items() if isinstance(v, dict) and "llm_calls" in v), {})
+    floor = hr.get("floor") if isinstance(hr.get("floor"), dict) else None
+    if floor is None:
+        floor = next((v["floor"] for v in hr.values() if isinstance(v, dict) and isinstance(v.get("floor"), dict)), {})
+    return crystal or {}, floor or {}
+
+
+def build_row(spec: dict, res: dict | None, meta: dict) -> dict:
+    jh = spec.get("jh") or {}
+    res = res or {}
+    crystal, floor = _hook_parts(res)
+    rt = int(floor.get("realtime_calls") or 0)
+    if "llm_calls_jev" in crystal:   # floor.hook: llm_calls already counts Jev + Jane
+        jev, total = int(crystal.get("llm_calls_jev") or 0), int(crystal.get("llm_calls") or 0)
+    else:                            # the plain crystal hook: Jev only
+        jev = int(crystal.get("llm_calls") or 0)
+        total = jev + rt
+    rt_usd = float(floor.get("realtime_usd") or 0.0)
+    lane_s = meta.get("lane_s")
+    if lane_s is None:
+        lane_s = res.get("wall_s")
+    usd_box = float(meta.get("usd_h") or 0.0) * float(lane_s or 0.0) / 3600.0 / max(1, int(meta.get("lanes_on_box") or 1))
+    valid = bool(res.get("valid")) and not meta.get("invalid_reason")
+    return {
+        "scenario": jh.get("scenario") or (spec.get("floor") or {}).get("scenario"), "seed": int(spec["seed"]),
+        "rep": int(jh.get("rep", 0)), "cell_key": spec["cell_key"], "phase": jh.get("phase"),
+        "valid": valid,
+        "success": bool(res.get("success_referee", res.get("success"))) if valid else False,
+        "strict": bool(res.get("success_referee_strict", res.get("success_strict"))) if valid else False,
+        "llm_calls": total, "jev_calls": jev, "realtime_calls": rt,
+        "l1_ms_p95": crystal.get("l1_ms_p95"),
+        "wall_s": res.get("wall_s"), "lane_s": round(float(lane_s), 1) if lane_s is not None else None,
+        "box": meta.get("box"), "gpu": meta.get("gpu"),
+        "usd": round(usd_box + rt_usd, 4), "usd_box": round(usd_box, 4), "usd_realtime": round(rt_usd, 4),
+        "attempts": meta.get("attempts", 1),
+        "invalid_reason": meta.get("invalid_reason") or (None if res.get("valid") else res.get("invalid_reason")),
+        "failure_mode": res.get("failure_mode"),
+    }
+
+
+def append_event(path: str | os.PathLike | None, ev: dict) -> None:
+    if not path:
+        return
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(ev, default=str) + "\n"
+    with open(p, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.write(line)
+        f.flush()
+        fcntl.flock(f, fcntl.LOCK_UN)
+
+
+# ------------------------------------------------------------------------------------------------ the job
+class JobRun:
+    def __init__(self, job: dict, fleet=None, ops=None, ledger: Ledger | None = None, sleep=time.sleep, now=time.time):
+        self.job = dict(job)
+        self.job.setdefault("max_attempts", 2)
+        self.job.setdefault("lab_commit", exam.lab_commit())
+        self.job.setdefault("episode_timeout", EPISODE_TIMEOUT_S)
+        self.id = str(self.job["id"])
+        self.slug = "jh-" + hashlib.sha256(self.id.encode()).hexdigest()[:8]
+        self.fleet = fleet if fleet is not None else FleetView()
+        self.ops = ops if ops is not None else BoxOps()
+        self.ledger = ledger or Ledger()
+        self.sleep, self.now = sleep, now
+        self.out = Path(self.job["out_dir"])
+        self.sdir = self.out / "_lanes"
+        self.specs: dict[str, dict] = {}
+        self.order: list[str] = []
+        for s in self.job["cells"]:
+            s = dict(s)
+            s.setdefault("cell_key", exam.cell_key((s.get("jh") or {}).get("scenario") or s["floor"]["scenario"], s["seed"]))
+            s.setdefault("jh", {"scenario": (s.get("floor") or {}).get("scenario"), "rep": 0, "seed": s["seed"]})
+            if s["cell_key"] in self.specs:
+                raise ValueError(f"job {self.id}: duplicate cell {s['cell_key']}")
+            self.specs[s["cell_key"]] = s
+            self.order.append(s["cell_key"])
+        self.cells = {k: {"status": "todo", "attempts": 0, "lost": 0, "avoid": [], "lane": None, "started": False,
+                          "pull_fail": 0} for k in self.order}
+        self.rows: dict[str, dict] = {}
+        self.lanes: dict[str, dict] = {}
+        self.zombies: dict[str, dict] = {}
+        self.unreach: dict[str, float] = {}
+        self.bad_box: dict[str, float] = {}
+        self.seq = 0
+        self.l2_full_logged = False
+
+    # persistence -----------------------------------------------------------------------------------------------
+    def save(self) -> None:
+        self.sdir.mkdir(parents=True, exist_ok=True)
+        st = {"id": self.id, "seq": self.seq, "rows": self.rows,
+              "cells": {k: {x: c[x] for x in ("status", "attempts", "lost", "avoid", "started")} for k, c in self.cells.items()}}
+        tmp = self.sdir / f"state.json.tmp.{os.getpid()}.{threading.get_ident()}"
+        tmp.write_text(json.dumps(st, indent=1, default=str))
+        os.replace(tmp, self.sdir / "state.json")
+
+    def resume(self) -> None:
+        st = read_json(self.sdir / "state.json", {})
+        self.seq = int(st.get("seq") or 0)
+        for k, c in (st.get("cells") or {}).items():
+            if k in self.cells:
+                self.cells[k].update(attempts=int(c.get("attempts") or 0), lost=int(c.get("lost") or 0),
+                                     avoid=list(c.get("avoid") or []), started=bool(c.get("started")))
+        rows = st.get("rows") or {}
+        for k in self.order:
+            res = read_json(self.out / k / "result.json", None)
+            if res is None:
+                if k in rows and not rows[k].get("valid") and self.cells[k]["lost"] >= MAX_LOST:
+                    self.rows[k], self.cells[k]["status"] = rows[k], "done"    # lost too often: final invalid row
+                continue
+            c = self.cells[k]
+            c["attempts"] = max(c["attempts"], 1)
+            if res.get("valid") or c["attempts"] >= self.job["max_attempts"]:
+                self.rows[k] = rows.get(k) or build_row(self.specs[k], res, {"attempts": c["attempts"]})
+                self.rows[k].setdefault("backend", self.job.get("backend") or "isaac")
+                c["status"] = "done"
+        done = sum(1 for c in self.cells.values() if c["status"] == "done")
+        if done:
+            log(f"{self.id}: resumed, {done}/{len(self.order)} cells already pulled")
+
+    def adopt(self) -> None:
+        for name, e in self.ledger.adopt(self.id).items():
+            keys = [k for k in e.get("cells") or [] if k in self.cells and self.cells[k]["status"] != "done"]
+            self.lanes[name] = {"name": name, "box": e["box"], "port": e.get("port"), "l2_on": e.get("l2_on"),
+                                "run": f"~/jh/runs/{self.slug}/{name}", "cells": keys, "handled": set(),
+                                "ts": e.get("ts") or self.now(), "box_name": e["box"]}
+            for k in keys:
+                self.cells[k].update(status="running", lane=name)
+            log(f"{self.id}: re-adopted lane {name} on {e['box']} ({len(keys)} cells)")
+
+    # the loop --------------------------------------------------------------------------------------------------
+    def done(self) -> bool:
+        return all(c["status"] == "done" for c in self.cells.values())
+
+    def run(self) -> list[dict]:
+        self.resume()
+        self.adopt()
+        for k, c in self.cells.items():   # a shift the last runner saw start but never closed: close it (lost)
+            if c["started"] and c["status"] == "todo":
+                self._requeue_lost(k, "runner restarted", "")
+                c["avoid"] = [x for x in c["avoid"] if x]
+        deadline = self.now() + float(self.job.get("timeout_s") or 48 * 3600)
+        self.save()
+        while not self.done():
+            if self.now() > deadline:
+                self.give_up("job timeout")
+                break
+            boxes = {b["id"]: b for b in self.fleet.boxes()}
+            self.poll(boxes)
+            self.act_rebalance(boxes)
+            self.dispatch(boxes)
+            self.save()
+            if self.done():
+                break
+            self.sleep(POLL_S)
+        self.finish()
+        return [self.rows[k] for k in self.order]
+
+    def give_up(self, why: str) -> None:
+        by_box: dict[str, dict] = {}
+        for name, ln in self.lanes.items():
+            by_box.setdefault(ln["box"], {})[name] = ln["run"]
+        for box_id, lanes in by_box.items():
+            b = self._box_dict(box_id)
+            if b:
+                with contextlib.suppress(Exception):
+                    self.ops.stop(b, lanes)
+            for name in lanes:
+                self.ledger.release(name)
+        self.lanes.clear()
+        for k, c in self.cells.items():
+            if c["status"] != "done":
+                self._final_invalid(k, why)
+
+    def finish(self) -> None:
+        self.save()
+        boxes = {ln["box"] for ln in self.lanes.values()} | {z["box"] for z in self.zombies.values()}
+        if self.job.get("l2_on"):
+            for b in {r.get("box_id") for r in self.rows.values() if r.get("box_id")} | boxes:
+                with contextlib.suppress(Exception):
+                    stop_tunnel_if_idle(b, self.ledger)
+
+    def _box_dict(self, box_id: str) -> dict | None:
+        return next((b for b in self.fleet.boxes() if b["id"] == box_id), None)
+
+    # poll -----------------------------------------------------------------------------------------------------
+    def poll(self, boxes: dict) -> None:
+        self._poll_zombies(boxes)
+        by_box: dict[str, list[str]] = {}
+        for name, ln in self.lanes.items():
+            by_box.setdefault(ln["box"], []).append(name)
+        for box_id, names in by_box.items():
+            b = boxes.get(box_id)
+            if b is None:
+                self.lose(names, "box left the fleet (spot interruption / stopped)", release=True)
+                continue
+            q = {n: {"run": self.lanes[n]["run"], "cells": {k: ep_rel(self.specs[k]) for k in self.lanes[n]["cells"]}}
+                 for n in names}
+            res = self.ops.probe(b, q)
+            if res is None:
+                since = self.unreach.setdefault(box_id, self.now())
+                if self.now() - since > LOST_AFTER_S:
+                    self.lose(names, f"box unreachable for {int(self.now() - since)} s", release=False)
+                continue
+            self.unreach.pop(box_id, None)
+            for n in names:
+                self._poll_lane(b, n, (res.get("lanes") or {}).get(n))
+
+    def _poll_lane(self, b: dict, name: str, lr: dict | None) -> None:
+        ln = self.lanes[name]
+        lr = lr or {"alive": False, "cells": {}}
+        for k in list(ln["cells"]):
+            if k in ln["handled"]:
+                continue
+            c = (lr.get("cells") or {}).get(k) or {}
+            if (c.get("spec") or c.get("result")) and not self.cells[k]["started"]:
+                self.cells[k]["started"] = True
+                self.cells[k]["started_box"], self.cells[k]["started_lane"] = b["id"], name
+                self.cells[k]["started_ts"] = c.get("spec") or c.get("result")
+                self._event("shift-started", k, {"box": b["id"], "box_name": b.get("name"), "lane": name},
+                            attempt=self.cells[k]["attempts"] + 1, ts=c.get("spec") or c.get("result"))
+            if c.get("result"):
+                res = self.ops.pull(b, ln["run"], ep_rel(self.specs[k]), self.out / k)
+                if res is None:
+                    self.cells[k]["pull_fail"] += 1
+                    if self.cells[k]["pull_fail"] >= 3:
+                        ln["handled"].add(k)
+                        self._requeue_lost(k, "pull failed 3 times", b["id"])
+                    continue
+                ln["handled"].add(k)
+                start = c.get("claim") or c.get("spec")
+                lane_s = (c["result"] - start) if start else None
+                self._scored(k, res, b, name, lane_s)
+        if not lr.get("alive"):
+            for k in ln["cells"]:
+                if k not in ln["handled"] and self.cells[k]["status"] == "running":
+                    ln["handled"].add(k)
+                    self._requeue_lost(k, f"lane ended without a result (exit {lr.get('exit')})", b["id"])
+            if all(k in ln["handled"] for k in ln["cells"]):
+                with contextlib.suppress(Exception):
+                    self.ops.cleanup(b, name)
+                self.ledger.release(name)
+                del self.lanes[name]
+
+    def _poll_zombies(self, boxes: dict) -> None:
+        """Lanes on an unreachable box: their cells are requeued, their reservations held (they may still run and
+        call Jev) until the box answers (stop them) or leaves the fleet."""
+        for name, z in list(self.zombies.items()):
+            b = boxes.get(z["box"])
+            if b is None:
+                self.ledger.release(name)
+                del self.zombies[name]
+                continue
+            if self.ops.probe(b, {}) is not None:
+                with contextlib.suppress(Exception):
+                    self.ops.stop(b, {name: z["run"]})
+                    self.ops.cleanup(b, name)
+                self.ledger.release(name)
+                del self.zombies[name]
+
+    def lose(self, names: list[str], why: str, release: bool) -> None:
+        for name in names:
+            ln = self.lanes.pop(name)
+            for k in ln["cells"]:
+                if k not in ln["handled"] and self.cells[k]["status"] == "running":
+                    self._requeue_lost(k, why, ln["box"])
+            if release:
+                self.ledger.release(name)
+            else:
+                self.zombies[name] = ln
+            log(f"{self.id}: lane {name} on {ln['box']} lost: {why}")
+
+    def _requeue_lost(self, k: str, why: str, box_id: str) -> None:
+        c = self.cells[k]
+        if c["started"]:   # close the shift in the console: lost is invalid, never a failure
+            t0 = c.get("started_ts")
+            self._event("shift-scored", k, {"box": c.get("started_box") or box_id, "lane": c.get("started_lane"),
+                                            "valid": False, "success": False, "strict": False, "llm_calls": 0,
+                                            "usd": 0.0, "wall_s": round(self.now() - t0, 1) if t0 else 0.0,
+                                            "invalid_reason": f"lost: {why}"}, attempt=c["attempts"] + 1)
+            c["started"] = False
+        c["lost"] += 1
+        if c["lost"] >= MAX_LOST:
+            self._final_invalid(k, f"lost {c['lost']} times ({why})")
+            return
+        c.update(status="todo", lane=None)
+        if box_id not in c["avoid"]:
+            c["avoid"].append(box_id)
+
+    def _final_invalid(self, k: str, why: str) -> None:
+        self.rows[k] = build_row(self.specs[k], None, {"invalid_reason": why, "attempts": self.cells[k]["attempts"]})
+        self.rows[k]["backend"] = self.job.get("backend") or "isaac"
+        self.cells[k].update(status="done", lane=None)
+
+    def _scored(self, k: str, res: dict, b: dict, lane: str, lane_s: float | None) -> None:
+        c = self.cells[k]
+        c["attempts"] += 1
+        meta = {"lane_s": lane_s, "usd_h": b.get("usd_h"), "lanes_on_box": max(1, self.ledger.box_lanes(b["id"])),
+                "box": b.get("name") or b["id"], "gpu": self.ops.gpu(b["id"]) or b.get("type"), "attempts": c["attempts"]}
+        row = build_row(self.specs[k], res, meta)
+        row["box_id"] = b["id"]
+        row["backend"] = self.job.get("backend") or "isaac"
+        self._event("shift-scored", k, {"box": b["id"], "box_name": b.get("name"), "lane": lane}
+                    | {x: row[x] for x in ("valid", "success", "strict", "llm_calls", "l1_ms_p95", "usd", "wall_s")}
+                    | {"realtime_calls": row["realtime_calls"], "invalid_reason": row["invalid_reason"]},
+                    attempt=c["attempts"])
+        c["started"] = False
+        if row["valid"] or c["attempts"] >= self.job["max_attempts"]:
+            self.rows[k] = row
+            c.update(status="done", lane=None)
+            return
+        # invalid: one more attempt on another lane; keep this attempt's episode dir aside
+        dst = self.out / "_attempts" / f"{k}.a{c['attempts']}"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.exists():
+            shutil.rmtree(dst)
+        (self.out / k).rename(dst)
+        c.update(status="todo", lane=None)
+        if b["id"] not in c["avoid"]:
+            c["avoid"].append(b["id"])
+        log(f"{self.id}: {k} invalid ({row['invalid_reason']}): retry {c['attempts'] + 1}/{self.job['max_attempts']}")
+
+    # rebalance -------------------------------------------------------------------------------------------------
+    def act_rebalance(self, boxes: dict) -> None:
+        for r in self.fleet.rebalance():
+            box_id = r.get("from")
+            mine = sorted((n for n, ln in self.lanes.items() if ln["box"] == box_id), key=lambda n: -self.lanes[n]["ts"])
+            move = int(r.get("lanes") or 0)
+            if not mine or move <= 0 or not self.ledger.claim_rebalance(box_id, self.now()):
+                continue
+            pick = mine[:move]
+            b = boxes.get(box_id)
+            if b is not None:
+                with contextlib.suppress(Exception):
+                    self.ops.stop(b, {n: self.lanes[n]["run"] for n in pick})
+                    for n in pick:
+                        self.ops.cleanup(b, n)
+            self.lose(pick, f"rebalanced off starved box {r.get('name') or box_id}", release=True)
+
+    # dispatch --------------------------------------------------------------------------------------------------
+    def dispatch(self, boxes: dict) -> None:
+        todo = [k for k in self.order if self.cells[k]["status"] == "todo"]
+        if not todo:
+            return
+        led, _ = self.ledger.snapshot()
+        held: dict[str, int] = {}
+        for e in led.get("lanes", {}).values():
+            held[e.get("box")] = held.get(e.get("box"), 0) + 1
+        avail = {}
+        for bid, b in boxes.items():
+            if b.get("starved") or self.bad_box.get(bid, 0) > self.now():
+                continue
+            free = int(b.get("lanes_fit") or 0) - held.get(bid, 0)
+            if free <= 0:
+                continue
+            try:
+                ok = self.ops.ensure_ready(b, self.job)
+            except Exception as e:  # noqa: BLE001 - a box that can't be readied is skipped this round
+                log(f"{self.id}: {b.get('name')} not usable: {e!r}")
+                self.bad_box[bid] = self.now() + 300
+                ok = False
+            if ok:
+                avail[bid] = free
+        total = sum(avail.values())
+        if total <= 0:
+            return
+        per = max(1, min(CELLS_PER_LANE, math.ceil(len(todo) / total)))
+        while todo and any(v > 0 for v in avail.values()):
+            progressed = False
+            for bid in sorted(avail, key=lambda x: (-avail[x], x)):
+                if avail[bid] <= 0 or not todo:
+                    continue
+                others = any(v > 0 for x, v in avail.items() if x != bid)
+                pick, rels = [], set()
+                for k in todo:
+                    if bid in self.cells[k]["avoid"] and others:
+                        continue
+                    rel = ep_rel(self.specs[k])
+                    if rel in rels:
+                        continue
+                    pick.append(k)
+                    rels.add(rel)
+                    if len(pick) >= per:
+                        break
+                if not pick:
+                    continue
+                r = self._launch(boxes[bid], pick, int(boxes[bid].get("lanes_fit") or 0))
+                if r == "l2cap":
+                    if not self.l2_full_logged:
+                        log(f"{self.id}: fleet-wide L2-on cap ({self.ledger.cap}) reached; waiting")
+                        self.l2_full_logged = True
+                    return
+                if r != "ok":
+                    avail[bid] = 0
+                    continue
+                self.l2_full_logged = False
+                avail[bid] -= 1
+                todo = [k for k in todo if k not in pick]
+                progressed = True
+            if not progressed:
+                break
+
+    def _launch(self, b: dict, keys: list[str], capacity: int) -> str:
+        self.seq += 1
+        name = f"{self.slug}-{self.seq:03d}"
+        l2 = bool(self.job.get("l2_on"))
+        port = self.ledger.reserve(self.id, name, b["id"], l2, capacity, keys)
+        if port is None:
+            self.seq -= 1
+            return "l2cap" if l2 and self.ledger.l2_count() >= self.ledger.cap else "full"
+        lane = {"name": name, "run": f"~/jh/runs/{self.slug}/{name}", "port": port, "l2_on": l2,
+                "specs": [self.specs[k] for k in keys], "lab_commit": self.job["lab_commit"],
+                "expected_per_h": 3600.0 / EXPECTED_EPISODE_S, "episode_timeout": int(self.job["episode_timeout"])}
+        try:
+            self.ops.launch(b, lane)
+        except Exception as e:  # noqa: BLE001 - the cells stay queued; the box sits out 5 min
+            log(f"{self.id}: launch {name} on {b.get('name')} failed: {e!r}")
+            self.ledger.release(name)
+            self.bad_box[b["id"]] = self.now() + 300
+            return "error"
+        self.lanes[name] = {"name": name, "box": b["id"], "port": port, "l2_on": l2, "run": lane["run"], "cells": list(keys),
+                            "handled": set(), "ts": self.now(), "box_name": b.get("name")}
+        for k in keys:
+            self.cells[k].update(status="running", lane=name)
+        log(f"{self.id}: lane {name} on {b.get('name')} :{port} {'L2-on' if l2 else 'L2-off'}: {', '.join(keys)}")
+        return "ok"
+
+    # events ----------------------------------------------------------------------------------------------------
+    def _event(self, kind: str, k: str, extra: dict, attempt: int, ts: float | None = None) -> None:
+        """shift-started / shift-scored (Ansible contract/CONTRACT.md section 1): ts, event, gen, examDigest, a `shift` id
+        shared by the started/scored pair of one attempt, candidate, split, phase, cell = "<scenario>#<rep>" (the
+        string round.py's arm-started lists), box = instance id, lane; scored adds success, strict, valid, llm_calls,
+        l1_ms_p95 (only when measured), usd, wall_s."""
+        s = self.specs[k]
+        jh = s.get("jh") or {}
+        shift = hashlib.sha256(f"{self.id}|{k}|a{attempt}|l{self.cells[k]['lost']}".encode()).hexdigest()[:16]
+        ev = {"ts": iso(ts), "event": kind}
+        for f, env in (("gen", "JH_GEN"), ("examDigest", "JH_EXAM_DIGEST"), ("lineage", None)):
+            v = self.job.get(f)
+            if v is None and env and os.environ.get(env):
+                v = int(os.environ[env]) if f == "gen" and os.environ[env].isdigit() else os.environ[env]
+            if v is not None:
+                ev[f] = v
+        ev.update({"shift": shift, "backend": self.job.get("backend") or "isaac",
+                   "candidate": self.job.get("candidate") or jh.get("candidate"),
+                   "split": self.job.get("split") or jh.get("split"), "phase": self.job.get("phase") or jh.get("phase"),
+                   "cell": f"{jh.get('scenario')}#{int(jh.get('rep', 0))}", "cell_key": k, "seed": s["seed"],
+                   "attempt": attempt})
+        ev.update({x: v for x, v in extra.items() if not (x == "l1_ms_p95" and v is None)})
+        ev["id"] = f"{shift}:{kind}"
+        append_event(self.job.get("events_path"), ev)
+
+
+BACKENDS = {"isaac"}   # D24: "mujoco" will dispatch to CPU lanes via sim/mujoco/batch.py (a BoxOps/FleetView pair of its own)
+
+
+def run_job(job: dict, fleet=None, ops=None, ledger: Ledger | None = None, sleep=time.sleep, now=time.time) -> list[dict]:
+    """Run every cell of the job across the fleet's lanes; one row per cell, in job order (see the module doc).
+
+    job["backend"] (default "isaac") selects the sim backend. Seam for MuJoCo (D24): pass a fleet/ops pair for its CPU
+    lanes (ops.launch runs sim/mujoco/batch.py instead of learning.eval.batch); the queue, retries, ledger, events and
+    rows here are backend-agnostic. Not built yet: an unknown backend without its own ops is refused."""
+    backend = job.get("backend") or "isaac"
+    if backend not in BACKENDS and ops is None:
+        raise NotImplementedError(f"backend {backend!r}: no lane ops yet (only {sorted(BACKENDS)}); pass ops=")
+    return JobRun(job, fleet=fleet, ops=ops, ledger=ledger, sleep=sleep, now=now).run()
+
+
+# ------------------------------------------------------------------------------------------------ status / reap
+def status(reap: bool = False, ops=None, fleet=None) -> dict:
+    """Our lanes per box (ledger), the L2-on reservations against the cap; reap=True drops reservations whose runner
+    is dead and whose lane is not alive on its box (or whose box left the fleet)."""
+    ledger = Ledger()
+    fleet = fleet or FleetView(refresh=False)
+    if reap:
+        ops = ops or BoxOps()
+        boxes = {b["id"]: b for b in fleet.boxes()}
+        led, _ = ledger.snapshot()
+        stale = {n: e for n, e in led.get("lanes", {}).items() if not runner_alive(e.get("runner"))}
+        by_box: dict[str, dict] = {}
+        for n, e in stale.items():
+            by_box.setdefault(e["box"], {})[n] = e
+        for bid, ents in by_box.items():
+            b = boxes.get(bid)
+            if b is None:
+                for n in ents:
+                    ledger.release(n)
+                continue
+            res = ops.probe(b, {n: {"run": f"~/jh/runs/x/{n}", "cells": {}} for n in ents})
+            if res is None:
+                continue
+            for n in ents:
+                if not ((res.get("lanes") or {}).get(n) or {}).get("alive"):
+                    ledger.release(n)
+                    with contextlib.suppress(Exception):
+                        ops.cleanup(b, n)
+    led, l2 = ledger.snapshot()
+    per_box: dict[str, dict] = {}
+    for n, e in sorted(led.get("lanes", {}).items()):
+        d = per_box.setdefault(e.get("box"), {"lanes": 0, "l2_on": 0, "jobs": set()})
+        d["lanes"] += 1
+        d["l2_on"] += 1 if e.get("l2_on") else 0
+        d["jobs"].add(e.get("job"))
+    return {"boxes": {k: {**v, "jobs": sorted(v["jobs"])} for k, v in per_box.items()},
+            "l2_on": {"lanes": len(l2.get("lanes", {})), "cap": l2.get("cap", L2ON_CAP)},
+            "lanes": led.get("lanes", {})}

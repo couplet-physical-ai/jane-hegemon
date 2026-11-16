@@ -1,0 +1,470 @@
+"""stage/lanes.py: splitting, retry/requeue, lost boxes, the L2-on cap, resumability, rows, events (fake fleet + fake
+box ops; no network, no ssh)."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from stage import lanes
+
+
+def spec(cond: str, seed: int, profile: str = "reg", rep: int = 0) -> dict:
+    sid = f"P4a/{cond}/{profile}"
+    chaos = None if cond == "nominal" else {"name": cond[3:] if cond.startswith("v1:") else cond, "params": None}
+    return {"task": "P4a", "policy": "scripted", "seed": seed, "chaos": chaos, "params": {},
+            "hooks": ["floor.hook:make_hook"], "crystal": {"library": "jhlib_x.library.r1", "l2": "off"},
+            "floor": {"scenario": sid, "profile": profile, "cell_seed": seed},
+            "cell_key": f"{sid.replace('/', '-').replace(':', '_')}-s{seed}",
+            "jh": {"scenario": sid, "rep": rep, "seed": seed, "phase": "dev-off", "split": "dev"}}
+
+
+def result(valid=True, success=True, strict=True, llm=3, rt=1, rt_usd=0.02, wall=300.0, why=None):
+    return {"valid": valid, "success": success, "success_referee": success, "success_referee_strict": strict,
+            "wall_s": wall, "invalid_reason": why, "failure_mode": None if success else "dropped",
+            "hook_results": {"crystal": {"llm_calls": llm + rt, "llm_calls_jev": llm, "llm_calls_jane": rt,
+                                         "l1_ms_p95": 4.5, "floor": {"realtime_calls": rt, "realtime_usd": rt_usd}},
+                             "floor": {"realtime_calls": rt, "realtime_usd": rt_usd}}}
+
+
+class FakeFleet:
+    def __init__(self, boxes):
+        self._boxes = {b["id"]: b for b in boxes}
+        self.reb = []
+
+    def boxes(self):
+        return [dict(b) for b in self._boxes.values()]
+
+    def rebalance(self):
+        return list(self.reb)
+
+    def drop(self, box_id):
+        self._boxes.pop(box_id)
+
+
+def box(i, fit, usd_h=2.0):
+    return {"id": f"i-{i}", "ip": f"10.0.0.{i}", "name": f"jh-{i}", "type": "g7e.4xlarge", "region": "us-east-2",
+            "usd_h": usd_h, "lanes_fit": fit, "lanes_ours": 0, "starved": False, "role": "own"}
+
+
+class FakeOps:
+    """A box world: a launched lane finishes one cell per probe (claim at t, result at t + 300 s of fake time)."""
+
+    def __init__(self, clock, results=None, ready=True):
+        self.clock = clock
+        self.results = results or {}         # cell_key -> [result per attempt]
+        self.attempt: dict[str, int] = {}
+        self.lanes: dict[str, dict] = {}     # name -> {box, cells, done: [], alive}
+        self.launched: list[tuple[str, str, list[str], bool]] = []
+        self.down: set[str] = set()
+        self.stopped: list[str] = []
+        self.ready = ready
+        self.lock = threading.Lock()
+
+    def ensure_ready(self, b, job, probe=None):
+        return self.ready
+
+    def gpu(self, box_id):
+        return "RTX PRO 6000"
+
+    def launch(self, b, lane):
+        with self.lock:
+            keys = [s["cell_key"] for s in lane["specs"]]
+            self.lanes[lane["name"]] = {"box": b["id"], "cells": keys, "done": {}, "started": {}, "alive": True,
+                                        "t0": self.clock()}
+            self.launched.append((lane["name"], b["id"], keys, lane["l2_on"]))
+            assert "TYPESAFE" not in lanes.launch_script(lane) and "JH_GATEWAY_KEY" not in lanes.launch_script(lane)
+            return 1000 + len(self.launched)
+
+    def probe(self, b, q):
+        if b["id"] in self.down:
+            return None
+        out = {"hydrated": True, "ready": {"ready": True}, "lanes": {}}
+        with self.lock:
+            for name in q:
+                ln = self.lanes.get(name)
+                if ln is None:
+                    out["lanes"][name] = {"pid": None, "alive": False, "cells": {}}
+                    continue
+                todo = [k for k in ln["cells"] if k not in ln["done"]]
+                if todo and ln["alive"]:      # a cell starts on one probe and has its result on the next
+                    if todo[0] in ln["started"]:
+                        ln["done"][todo[0]] = self.clock()
+                    else:
+                        ln["started"][todo[0]] = self.clock()
+                cells = {k: {"claim": t - 30, "spec": t, "result": ln["done"].get(k)} for k, t in ln["started"].items()}
+                ln["alive"] = ln["alive"] and len(ln["done"]) < len(ln["cells"])
+                out["lanes"][name] = {"pid": 1, "alive": ln["alive"], "exit": None if ln["alive"] else "0", "cells": cells}
+        return out
+
+    def pull(self, b, run, rel, dest):
+        k = dest.name
+        n = self.attempt.get(k, 0)
+        self.attempt[k] = n + 1
+        seq = self.results.get(k) or [result()]
+        res = seq[min(n, len(seq) - 1)]
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "result.json").write_text(json.dumps(res))
+        return res
+
+    def stop(self, b, lanes_):
+        with self.lock:
+            for n in lanes_:
+                self.stopped.append(n)
+                if n in self.lanes:
+                    self.lanes[n]["alive"] = False
+
+    def cleanup(self, b, name):
+        pass
+
+
+class LanesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-lanes-"))
+        self.old_env = {k: os.environ.get(k) for k in ("FLEET_DIR", "JH_STAGE_DIR", "JH_GEN", "JH_EXAM_DIGEST")}
+        os.environ["FLEET_DIR"] = str(self.tmp / "fleet")
+        os.environ["JH_STAGE_DIR"] = str(self.tmp / "stage")
+        self.t = [1_800_000_000.0]
+        self.old_cpl = lanes.CELLS_PER_LANE
+
+    def tearDown(self):
+        lanes.CELLS_PER_LANE = self.old_cpl
+        for k, v in self.old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def clock(self):
+        return self.t[0]
+
+    def tick(self, s):
+        self.t[0] += 60
+
+    def job(self, cells, jid="run1-c1-dev-off-abc", l2=False, **kw):
+        return {"id": jid, "run_dir": str(self.tmp / "run"), "phase": "dev-off", "l2_on": l2, "cells": cells,
+                "out_dir": str(self.tmp / "out" / jid), "events_path": str(self.tmp / "run" / "events.jsonl"),
+                "candidate": "c1", "split": "dev", "max_attempts": 2, "lab_commit": "cb81121", **kw}
+
+    def run_job(self, job, fleet, ops, ledger=None):
+        return lanes.run_job(job, fleet=fleet, ops=ops, ledger=ledger, sleep=self.tick, now=self.clock)
+
+    def events(self):
+        p = self.tmp / "run" / "events.jsonl"
+        return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+
+    # ------------------------------------------------------------------ splitting
+    def test_split_by_free_lanes(self):
+        lanes.CELLS_PER_LANE = 2
+        fleet = FakeFleet([box(1, 3), box(2, 1)])
+        ops = FakeOps(self.clock)
+        cells = [spec("nominal", 960000 + i) for i in range(8)]
+        rows = self.run_job(self.job(cells), fleet, ops)
+        first = ops.launched[:4]
+        self.assertEqual(sorted(b for _, b, _, _ in first), ["i-1", "i-1", "i-1", "i-2"])
+        self.assertTrue(all(len(k) == 2 for _, _, k, _ in first))            # ceil(8 cells / 4 free lanes)
+        self.assertEqual(len(rows), 8)
+        self.assertTrue(all(r["valid"] and r["success"] for r in rows))
+        self.assertEqual([r["seed"] for r in rows], [960000 + i for i in range(8)])   # job order
+        self.assertEqual(lanes.Ledger().snapshot()[0]["lanes"], {})             # every reservation released
+
+    def test_capacity_counts_other_jobs_lanes(self):
+        led = lanes.Ledger()
+        self.assertIsNotNone(led.reserve("other-job", "jh-other-001", "i-1", False, 2, ["x"]))
+        self.assertIsNotNone(led.reserve("other-job", "jh-other-002", "i-1", False, 2, ["y"]))
+        fleet = FakeFleet([box(1, 2), box(2, 1)])
+        ops = FakeOps(self.clock)
+        self.run_job(self.job([spec("nominal", 960000), spec("nominal", 960001)]), fleet, ops)
+        self.assertEqual({b for _, b, _, _ in ops.launched}, {"i-2"})          # i-1 is full with the other job's lanes
+
+    def test_reg_and_hard_of_one_seed_never_share_a_lane(self):
+        lanes.CELLS_PER_LANE = 4
+        fleet = FakeFleet([box(1, 1)])
+        ops = FakeOps(self.clock)
+        self.run_job(self.job([spec("v2:stall_long", 960001, "reg"), spec("v2:stall_long", 960001, "hard")]), fleet, ops)
+        self.assertEqual([len(k) for _, _, k, _ in ops.launched], [1, 1])      # same batch ep dir: separate lanes
+
+    # ------------------------------------------------------------------ retry / requeue
+    def test_invalid_retried_once_on_another_box(self):
+        fleet = FakeFleet([box(1, 1), box(2, 1)])
+        c = spec("nominal", 960000)
+        ops = FakeOps(self.clock, {c["cell_key"]: [result(valid=False, why="infra: server did not start"), result()]})
+        rows = self.run_job(self.job([c]), fleet, ops)
+        self.assertEqual(len(ops.launched), 2)
+        self.assertNotEqual(ops.launched[0][1], ops.launched[1][1])           # another lane on another box
+        self.assertTrue(rows[0]["valid"])
+        self.assertEqual(rows[0]["attempts"], 2)
+        out = self.tmp / "out" / "run1-c1-dev-off-abc"
+        self.assertTrue((out / "_attempts" / f"{c['cell_key']}.a1" / "result.json").exists())
+        scored = [e for e in self.events() if e["event"] == "shift-scored"]
+        self.assertEqual([e["valid"] for e in scored], [False, True])
+
+    def test_invalid_twice_stays_invalid(self):
+        fleet = FakeFleet([box(1, 2)])
+        c = spec("nominal", 960000)
+        ops = FakeOps(self.clock, {c["cell_key"]: [result(valid=False, why="infra: x")] * 3})
+        rows = self.run_job(self.job([c]), fleet, ops)
+        self.assertEqual(len(ops.launched), 2)
+        self.assertFalse(rows[0]["valid"])
+        self.assertFalse(rows[0]["success"])
+        self.assertEqual(rows[0]["attempts"], 2)
+
+    def test_lost_box_requeues_without_charging_an_attempt(self):
+        fleet = FakeFleet([box(1, 1), box(2, 1)])
+        ops = FakeOps(self.clock)
+        a, b = spec("nominal", 960000), spec("nominal", 960001)
+        jr = lanes.JobRun(self.job([a, b]), fleet=fleet, ops=ops, sleep=self.tick, now=self.clock)
+        jr.resume()
+        boxes = {x["id"]: x for x in fleet.boxes()}
+        jr.dispatch(boxes)
+        self.assertEqual(len(jr.lanes), 2)
+        jr.poll(boxes)                                   # both cells start
+        lost_box = ops.launched[0][1]
+        lost_key = ops.launched[0][2][0]
+        fleet.drop(lost_box)                             # spot interruption: the box leaves the fleet
+        rows = jr.run()
+        self.assertTrue(all(r["valid"] for r in rows))
+        self.assertEqual(jr.cells[lost_key]["lost"], 1)
+        self.assertEqual(jr.cells[lost_key]["attempts"], 1)                    # lost is not an attempt
+        relaunch = [x for x in ops.launched[2:] if lost_key in x[2]]
+        self.assertTrue(relaunch and relaunch[0][1] != lost_box)
+        ev = [e for e in self.events() if e["cell_key"] == lost_key]
+        kinds = [(e["event"], e["valid"] if "valid" in e else None) for e in ev]
+        self.assertEqual(kinds, [("shift-started", None), ("shift-scored", False), ("shift-started", None),
+                                 ("shift-scored", True)])
+        self.assertEqual(ev[0]["shift"], ev[1]["shift"])
+        self.assertNotEqual(ev[1]["shift"], ev[2]["shift"])
+
+    def test_unreachable_box_holds_reservation_until_it_answers(self):
+        fleet = FakeFleet([box(1, 1), box(2, 1)])
+        ops = FakeOps(self.clock)
+        jr = lanes.JobRun(self.job([spec("nominal", 960000)], l2=True), fleet=fleet, ops=ops, sleep=self.tick,
+                          now=self.clock)
+        jr.resume()
+        boxes = {x["id"]: x for x in fleet.boxes()}
+        jr.dispatch(boxes)
+        name, bid = ops.launched[0][0], ops.launched[0][1]
+        ops.down.add(bid)
+        for _ in range(7):
+            jr.poll(boxes)
+            self.t[0] += 60
+        self.assertIn(name, jr.zombies)
+        self.assertEqual(lanes.Ledger().l2_count(), 1)   # it may still be calling Jev: the L2-on slot stays held
+        self.assertEqual(jr.cells[ops.launched[0][2][0]]["status"], "todo")
+        ops.down.clear()
+        jr.poll(boxes)
+        self.assertIn(name, ops.stopped)
+        self.assertEqual(lanes.Ledger().l2_count(), 0)
+
+    def test_rebalance_moves_lanes_off_a_starved_box(self):
+        fleet = FakeFleet([box(1, 2), box(2, 2)])
+        ops = FakeOps(self.clock)
+        cells = [spec("nominal", 960000 + i) for i in range(4)]
+        jr = lanes.JobRun(self.job(cells), fleet=fleet, ops=ops, sleep=self.tick, now=self.clock)
+        jr.resume()
+        boxes = {x["id"]: x for x in fleet.boxes()}
+        lanes.CELLS_PER_LANE = 1
+        jr.dispatch(boxes)
+        self.assertEqual(len(jr.lanes), 4)
+        fleet.reb = [{"from": "i-1", "name": "jh-1", "lanes": 1, "keep": 1, "to": []}]
+        fleet._boxes["i-1"]["starved"] = True
+        jr.act_rebalance({x["id"]: x for x in fleet.boxes()})
+        self.assertEqual(len(ops.stopped), 1)
+        self.assertEqual(sum(1 for ln in jr.lanes.values() if ln["box"] == "i-1"), 1)
+        jr.act_rebalance({x["id"]: x for x in fleet.boxes()})               # once per window
+        self.assertEqual(len(ops.stopped), 1)
+
+    # ------------------------------------------------------------------ L2-on cap
+    def test_l2_on_cap_fleet_wide(self):
+        led = lanes.Ledger()
+        for i in range(11):
+            self.assertIsNotNone(led.reserve("robo-other", f"jh-o-{i:03d}", "i-9", True, 99, ["x"]))
+        self.assertEqual(led.l2_count(), 11)
+        fleet = FakeFleet([box(1, 4)])
+        ops = FakeOps(self.clock)
+        lanes.CELLS_PER_LANE = 1
+        jr = lanes.JobRun(self.job([spec("nominal", 960000 + i) for i in range(3)], l2=True), fleet=fleet, ops=ops,
+                          sleep=self.tick, now=self.clock)
+        jr.resume()
+        jr.dispatch({x["id"]: x for x in fleet.boxes()})
+        self.assertEqual(len(ops.launched), 1)                                 # 11 + 1 = 12: the cap
+        self.assertEqual(led.l2_count(), 12)
+        self.assertIsNone(led.reserve("x", "jh-x-1", "i-8", True, 99, ["y"]))
+        self.assertIsNotNone(led.reserve("x", "jh-x-2", "i-8", False, 99, ["y"]))   # L2-off lanes are not capped
+        led.release("jh-o-000")
+        jr.dispatch({x["id"]: x for x in fleet.boxes()})
+        self.assertEqual(len(ops.launched), 2)
+
+    def test_l2_cap_under_concurrent_reservations(self):
+        led = lanes.Ledger()
+        got = []
+
+        def grab(i):
+            got.append(led.reserve(f"job{i % 3}", f"jh-c-{i:03d}", f"i-{i % 4}", True, 99, ["x"]))
+        th = [threading.Thread(target=grab, args=(i,)) for i in range(30)]
+        [t.start() for t in th]
+        [t.join() for t in th]
+        self.assertEqual(sum(1 for g in got if g is not None), 12)
+        self.assertEqual(led.l2_count(), 12)
+        per_box_ports = {}
+        for n, e in led.snapshot()[0]["lanes"].items():
+            per_box_ports.setdefault(e["box"], []).append(e["port"])
+        self.assertTrue(all(len(p) == len(set(p)) for p in per_box_ports.values()))
+
+    def test_two_jobs_share_boxes(self):
+        fleet = FakeFleet([box(1, 2)])
+        res = {}
+
+        def go(jid):
+            ops = FakeOps(self.clock)
+            res[jid] = (ops, self.run_job(self.job([spec("nominal", 960000 + i) for i in range(3)], jid=jid), fleet, ops))
+        lanes.CELLS_PER_LANE = 1
+        th = [threading.Thread(target=go, args=(j,)) for j in ("jobA", "jobB")]
+        [t.start() for t in th]
+        [t.join() for t in th]
+        self.assertTrue(all(r["valid"] for _, rows in res.values() for r in rows))
+        self.assertEqual(lanes.Ledger().snapshot()[0]["lanes"], {})
+
+    # ------------------------------------------------------------------ resumability
+    def test_resume_runs_only_missing_cells(self):
+        fleet = FakeFleet([box(1, 4)])
+        cells = [spec("nominal", 960000 + i) for i in range(3)]
+        job = self.job(cells)
+        out = Path(job["out_dir"])
+        (out / cells[0]["cell_key"]).mkdir(parents=True)
+        (out / cells[0]["cell_key"] / "result.json").write_text(json.dumps(result(success=False)))
+        (out / cells[1]["cell_key"]).mkdir(parents=True)                       # invalid once: one retry left
+        (out / cells[1]["cell_key"] / "result.json").write_text(json.dumps(result(valid=False, why="infra")))
+        ops = FakeOps(self.clock)
+        rows = self.run_job(job, fleet, ops)
+        ran = sorted(k for _, _, keys, _ in ops.launched for k in keys)
+        self.assertEqual(ran, sorted([cells[1]["cell_key"], cells[2]["cell_key"]]))
+        self.assertFalse(rows[0]["success"])
+        self.assertTrue(rows[1]["valid"])
+        ops2 = FakeOps(self.clock)
+        rows2 = self.run_job(job, fleet, ops2)                                  # everything pulled: nothing runs
+        self.assertEqual(ops2.launched, [])
+        self.assertEqual([r["success"] for r in rows2], [r["success"] for r in rows])
+
+    def test_resume_adopts_lanes_in_flight(self):
+        fleet = FakeFleet([box(1, 2)])
+        ops = FakeOps(self.clock)
+        job = self.job([spec("nominal", 960000)])
+        jr = lanes.JobRun(job, fleet=fleet, ops=ops, sleep=self.tick, now=self.clock)
+        jr.resume()
+        jr.dispatch({x["id"]: x for x in fleet.boxes()})
+        jr.save()
+        self.assertEqual(len(ops.launched), 1)                                  # ... and the runner dies here
+        rows = self.run_job(job, fleet, ops)
+        self.assertEqual(len(ops.launched), 1)                                  # re-adopted, not relaunched
+        self.assertTrue(rows[0]["valid"])
+
+    # ------------------------------------------------------------------ rows + events
+    def test_row_building(self):
+        s = spec("v2:stall_long", 960001, "hard", rep=1)
+        row = lanes.build_row(s, result(llm=5, rt=2, rt_usd=0.10, wall=320.0),
+                              {"lane_s": 360.0, "usd_h": 2.0, "lanes_on_box": 4, "box": "jh-1", "gpu": "RTX", "attempts": 1})
+        self.assertEqual((row["scenario"], row["seed"], row["rep"]), ("P4a/v2:stall_long/hard", 960001, 1))
+        self.assertEqual((row["valid"], row["success"], row["strict"]), (True, True, True))
+        self.assertEqual((row["jev_calls"], row["realtime_calls"], row["llm_calls"]), (5, 2, 7))
+        self.assertEqual(row["l1_ms_p95"], 4.5)
+        self.assertAlmostEqual(row["usd_box"], 2.0 * 360 / 3600 / 4)
+        self.assertAlmostEqual(row["usd"], round(2.0 * 360 / 3600 / 4 + 0.10, 4))
+        nested = {"valid": True, "success_referee": False, "success_referee_strict": False, "wall_s": 10,
+                  "hook_results": {"crystal": {"llm_calls": 4, "l1_ms_p95": 3.0, "floor": {"realtime_calls": 1,
+                                                                                          "realtime_usd": 0.05}}}}
+        r2 = lanes.build_row(s, nested, {"lane_s": 0})
+        self.assertEqual((r2["llm_calls"], r2["realtime_calls"], r2["usd_realtime"], r2["success"]), (5, 1, 0.05, False))
+        inv = lanes.build_row(s, {"valid": False, "success_referee": True, "invalid_reason": "infra: x"}, {})
+        self.assertEqual((inv["valid"], inv["success"], inv["invalid_reason"]), (False, False, "infra: x"))
+
+    def test_events_contract(self):
+        os.environ["JH_GEN"] = "3"
+        os.environ["JH_EXAM_DIGEST"] = "sha256:abc"
+        fleet = FakeFleet([box(1, 1)])
+        ops = FakeOps(self.clock)
+        s = spec("v1:nudge_ball", 960002, "hard", rep=2)
+        self.run_job(self.job([s], backend="isaac"), fleet, ops)
+        ev = self.events()
+        self.assertEqual([e["event"] for e in ev], ["shift-started", "shift-scored"])
+        st, sc = ev
+        for e in ev:
+            for f in ("ts", "event", "gen", "examDigest", "shift", "candidate", "split", "phase", "cell", "box", "lane",
+                      "backend", "id"):
+                self.assertIn(f, e)
+            self.assertEqual(e["cell"], "P4a/v1:nudge_ball/hard#2")
+            self.assertEqual(e["box"], "i-1")
+            self.assertEqual((e["gen"], e["examDigest"], e["backend"]), (3, "sha256:abc", "isaac"))
+            self.assertTrue(e["ts"].endswith("Z"))
+        self.assertEqual(st["shift"], sc["shift"])
+        self.assertNotEqual(st["id"], sc["id"])
+        for f in ("success", "strict", "valid", "llm_calls", "l1_ms_p95", "usd", "wall_s"):
+            self.assertIn(f, sc)
+
+    def test_backend_seam(self):
+        with self.assertRaises(NotImplementedError):
+            lanes.run_job(self.job([spec("nominal", 960000)], backend="mujoco"), fleet=FakeFleet([]))
+
+    # ------------------------------------------------------------------ box-side scripts
+    def test_launch_script_shape(self):
+        lane = {"name": "jh-abc-001", "run": "~/jh/runs/jh-abc/jh-abc-001", "port": 8901, "l2_on": True,
+                "specs": [spec("nominal", 960000)], "lab_commit": "cb81121", "expected_per_h": 6.667,
+                "episode_timeout": 3600}
+        s = lanes.launch_script(lane)
+        self.assertIn("nohup setsid bash", s)
+        self.assertIn('echo $! > "$D/pid"', s)
+        self.assertIn("--lanes 1 --port0 8901", s)
+        self.assertIn(". /dev/shm/jh_env_jh-abc-001; set +a; rm -f /dev/shm/jh_env_jh-abc-001", s)
+        self.assertIn('"unit": "episode"', s)
+        self.assertNotIn("pkill", s)
+        self.assertNotIn("killall", s)
+        off = lanes.launch_script({**lane, "l2_on": False})
+        self.assertNotIn(". /dev/shm/jh_env", off)
+        plan = s.split("<<'JH_PLAN_EOF'\n", 1)[1].split("\nJH_PLAN_EOF", 1)[0]
+        self.assertEqual(json.loads(plan)["episodes"][0]["seed"], 960000)
+        self.assertEqual(lanes.ep_rel(spec("v2:stall_long", 960001)), "P4a/v2_stall_long/scripted/s960001")
+        self.assertEqual(lanes.ep_rel(spec("v1:nudge_ball", 960001)), "P4a/nudge_ball/scripted/s960001")
+
+    def test_no_pattern_kills_and_no_keys_in_sources(self):
+        import re
+        d = Path(lanes.__file__).resolve().parent
+        for f in sorted(d.glob("*.py")):
+            src = f.read_text()
+            self.assertIsNone(re.search(r"\b(pkill|killall)\b", src), f.name)
+            self.assertIsNone(re.search(r"(sk-|hg_|ani_)[A-Za-z0-9]{16,}", src), f.name)
+
+    def test_probe_and_stop_scripts_run(self):
+        """The real box-side PROBE and STOP scripts against a temp home (no ssh)."""
+        import subprocess
+        import sys
+        home = self.tmp / "home"
+        run = home / "jh/runs/jh-x/jh-x-001"
+        ep = run / "P4a/nominal/scripted/s960000"
+        ep.mkdir(parents=True)
+        (ep / ".claim").write_text("1")
+        (ep / "result.json").write_text("{}")
+        (home / "jane-lanes/jh-x-001").mkdir(parents=True)
+        p = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        (home / "jane-lanes/jh-x-001/pid").write_text(str(p.pid))
+        env = {**os.environ, "HOME": str(home)}
+        q = {"jh-x-001": {"run": "~/jh/runs/jh-x/jh-x-001", "cells": {"k": "P4a/nominal/scripted/s960000"}}}
+        out = subprocess.run([sys.executable, "-"], input=lanes.PROBE.replace("QJSON", repr(json.dumps(q))),
+                             capture_output=True, text=True, env=env, timeout=30).stdout
+        res = json.loads(out.split("JHPROBE=", 1)[1])
+        ln = res["lanes"]["jh-x-001"]
+        self.assertTrue(ln["alive"])
+        self.assertIsNotNone(ln["cells"]["k"]["result"])
+        self.assertIsNone(ln["cells"]["k"]["spec"])
+        out = subprocess.run([sys.executable, "-"], input=lanes.STOP.replace("QJSON", repr(json.dumps(
+            {"jh-x-001": "~/jh/runs/jh-x/jh-x-001"}))), capture_output=True, text=True, env=env, timeout=60).stdout
+        self.assertIn(p.pid, json.loads(out.split("JHSTOP=", 1)[1])["signalled"])
+        p.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    unittest.main()
