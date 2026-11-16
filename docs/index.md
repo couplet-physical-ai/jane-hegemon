@@ -15,19 +15,28 @@ with real outcomes and real Feads work orders.
 
 ```mermaid
 flowchart TB
-  subgraph outer["Hegemon lineage (days)"]
-    direction LR
-    fr["freeze exam"] --> g0["gen 0: score the seed"] --> gn["gen n: dossier, draft K candidates, lint, screen"]
-    gn --> gate["paired gate vs champion, guard, promote"] --> diag["exam diagnostics"]
-    diag --> gn
-    gate --> fin["final: one held-out touch"]
+  classDef default fill:#f7f7f7,stroke:#9a9a9a,color:#1f1f1f
+  classDef held fill:#ffffff,stroke:#9a9a9a,stroke-dasharray:4 3,color:#1f1f1f
+  F["Felipe: objective, bar, budget, GPU go"]
+  subgraph outer["Hegemon lineage (days), Opus 5.5 xhigh"]
+    direction TB
+    D["gen n: dossier, draft K candidates, lint, screen"]
+    G["paired gate vs champion, guard, promote"]
+    X["exam diagnostics; repairs between lineages"]
+    D ~~~ G --> X
   end
-  subgraph inner["Jane round (per candidate)"]
-    direction LR
-    day["day: shifts on TRAIN, L2 on"] --> night["night: crystallizer dreams, rK+1"] --> sc["score: DEV with L2 on and off, GUARD pass/fail"]
+  subgraph inner["Jane round, per candidate, Opus 5.5 high"]
+    direction TB
+    Day["day: shifts on train, L2 on"] --> N["night: crystallizer writes rK+1, rehearses"] --> S["score: dev with L2 on and off, then guard"]
   end
-  gn -- "each candidate" --> day
-  sc -- "per-cell rows, llm_calls, latency" --> gate
+  V["Vault: sealed held-out"]:::held
+  F --> D
+  D -- "each candidate" --> Day
+  S -- "per-cell rows" --> G
+  X -- "next generation" --> D
+  V -. "final only" .-> G
+  style outer fill:#ffffff,stroke:#cfcfcf
+  style inner fill:#ffffff,stroke:#cfcfcf
 ```
 
 ## Where to start

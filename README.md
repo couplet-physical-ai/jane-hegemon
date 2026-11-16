@@ -13,6 +13,7 @@ This is the Ender ↔ Hegemon pattern (site-EMS lineages 17–21) moved from a s
 
 ```mermaid
 flowchart LR
+  classDef default fill:#f7f7f7,stroke:#9a9a9a,color:#1f1f1f
   F["Felipe: objective, bar, budget, GPU go"] --> H
   subgraph H["Hegemon (Opus 5.5 xhigh): hegemon core + pack/"]
     D["draft K Jane candidates"] --> G["gates: paired bootstrap, guard, promote"]
