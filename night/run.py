@@ -206,8 +206,14 @@ class BwrapIsolation(Isolation):
             pass
 
     def cleanup(self) -> None:
+        """Idempotent: close the gateway relay and remove the gateway key (also on a failed night)."""
         if self.relay is not None:
             self.relay.close()
+            self.relay = None
+        key = getattr(self, "home", None)
+        if key is not None:
+            subprocess.run(["sudo", "-n", "rm", "-f", str(key / ".phi" / "gateway.key")], timeout=30,
+                           capture_output=True, stdin=subprocess.DEVNULL)
 
 
 class LocalIsolation(Isolation):
@@ -462,6 +468,34 @@ def lint_tree(d: Path, allow=("learning.novel.judges",)) -> dict:
 # ---------------------------------------------------------------------------------------------------- the night
 def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, *, library_out=None,
               events_path=None, candidate=None, driver: dict | None = None, isolation: Isolation | None = None) -> dict:
+    """One candidate's night (see the module doc). On any failure the sandbox's key and relay are removed and the
+    night dir is deleted (unless driver keep_night_dir), then the error propagates (fail closed)."""
+    state: dict = {}
+    try:
+        return _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, library_out=library_out,
+                          events_path=events_path, candidate=candidate, driver=driver, isolation=isolation, _state=state)
+    except BaseException as exc:
+        if state.get("ev") is not None:  # the console never keeps a dream open
+            state["ev"].emit("dream-finished", round=state.get("k_in"), library_sha=state.get("lib_sha_in"),
+                             rehearsal_wins=0, rehearsal_losses=0, shipped=False, usd=0.0,
+                             wall_s=round(time.time() - state["t0"], 1), error=f"{type(exc).__name__}: {exc}"[:300])
+        iso, nd = state.get("isolation"), state.get("night_dir")
+        if iso is not None:
+            try:
+                iso.cleanup()
+            except Exception as e:  # noqa: BLE001
+                log(f"cleanup after a failed night: {e!r}")
+        if nd is not None and not (driver or {}).get("keep_night_dir"):
+            try:
+                SB.sudo_rm(nd) if isinstance(iso, BwrapIsolation) else shutil.rmtree(nd, ignore_errors=True)
+            except Exception as e:  # noqa: BLE001
+                log(f"night dir cleanup after a failure: {e!r}")
+        raise
+
+
+def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, *, library_out=None,
+               events_path=None, candidate=None, driver: dict | None = None, isolation: Isolation | None = None,
+               _state: dict | None = None) -> dict:
     """One candidate's night. `settings` = the candidate's recipe.json (dict). `driver` = operator knobs: floor_root,
     runtime (night.sandbox.RuntimeSources fields), wo_map, train_min, day (YYYY-MM-DD), agent_cmd (tests), network,
     keep_night_dir, lineage."""
@@ -480,6 +514,8 @@ def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse
     max_cells = int(min(168, max(1, int(recipe_value(recipe, "max_cells")))))
     lib_sha_in = files_sha(library_in)
     ev.emit("dream-started", round=k_in, library_sha=lib_sha_in, night_max_min=cap_min)
+    if _state is not None:
+        _state.update(ev=ev, k_in=k_in, lib_sha_in=lib_sha_in, t0=t_start)
     log(f"{candidate}: night starts (r{k_in} {lib_sha_in}, cap {cap_min} min)")
 
     # ---- the workspace
@@ -493,6 +529,8 @@ def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse
     else:
         raw_root = Path(drv["raw_root"]) if drv.get("raw_root") else None
     isolation.prepare(night_dir)
+    if _state is not None:
+        _state.update(isolation=isolation, night_dir=night_dir)
     work = isolation.work
     wos = WorkOrderMap(Path(drv.get("wo_map") or (round_dir.parents[1] / "veil" / "work-orders.json")))
     day = dt.date.fromisoformat(drv["day"]) if drv.get("day") else dt.datetime.now(dt.timezone.utc).date()

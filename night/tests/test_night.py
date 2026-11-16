@@ -229,9 +229,10 @@ class Usage(unittest.TestCase):
 class FakeNight(unittest.TestCase):
     """A whole night with a fake agent and a fake rehearsal rig."""
 
-    def night(self, mode="ship", **kw):
+    def night(self, mode="ship", break_harness=False, **kw):
         tmp = Path(tempfile.mkdtemp())
         run = tmp / "runs" / "lineage-1"
+        self.last_run = run
         rd = run / "rounds" / "c3"
         day = rd / "shifts" / "day"
         make_day(day, n=4)
@@ -240,6 +241,8 @@ class FakeNight(unittest.TestCase):
         for rel in ("AGENT.md", "skills/crystallizer/SKILL.md", "skills/realtime/SKILL.md"):
             (harness / rel).parent.mkdir(parents=True, exist_ok=True)
             (harness / rel).write_text((SB.Path(__file__).resolve().parents[2] / "jane" / rel).read_text())
+        if break_harness:  # a candidate whose skill breaks the Veil never gets a night
+            (harness / "skills/crystallizer/SKILL.md").write_text("Rehearse on the simulator, then ship.\n")
         calls = []
 
         def rehearse_fn(cells, library_pkg_dir, baseline_pkg_dir):
@@ -255,7 +258,7 @@ class FakeNight(unittest.TestCase):
         os.environ["JH_EXAM_DIGEST"] = "abc123"
         os.environ["FAKE_MODE"] = mode
         drv = {"floor_root": str(tmp / "floor"), "agent_cmd": [sys.executable, str(HERE / "fake_agent.py")],
-               "day": "2026-11-17", "keep_night_dir": True}
+               "day": "2026-11-17", "keep_night_dir": not break_harness}
         iso = LocalIsolation(test_cmd=[sys.executable, "-m", "unittest", "discover", "-s", "library", "-p", "{test}",
                                        "-t", "."])
         res = run_night(rd, lib_in, [day], harness, recipe, rehearse_fn, library_out=tmp / "libs" / "out",
@@ -321,6 +324,15 @@ class FakeNight(unittest.TestCase):
         res, *_ = self.night("norehearse")
         self.assertFalse(res["shipped"])
         self.assertEqual(res["ship_reason"], "no completed rehearsal")
+
+    def test_a_failed_night_cleans_up_and_raises(self):
+        from veil.core import VeilError
+        with self.assertRaises(VeilError):
+            self.night("ship", break_harness=True)
+        evs = [json.loads(x) for x in (self.last_run / "events.jsonl").read_text().splitlines()]
+        self.assertEqual([e["event"] for e in evs], ["dream-started", "dream-finished"])
+        self.assertFalse(evs[-1]["shipped"])
+        self.assertIn("forbidden words", evs[-1]["error"])
 
     def test_ships_what_was_rehearsed(self):
         res, *_ = self.night("revise_after")
