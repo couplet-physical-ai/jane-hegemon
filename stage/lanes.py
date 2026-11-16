@@ -277,6 +277,16 @@ class FleetView:
     def rebalance(self) -> list[dict]:
         return list(self.status().get("rebalance") or [])
 
+    def box_any(self, box_id: str) -> dict | None:
+        """A box we may still have lanes on even if it is not dispatchable now (gate re-run, not ready): running in
+        the fleet state with an ip. None = it left the fleet (stopped, terminated, spot interruption)."""
+        rec = (fstate.load().get("boxes") or {}).get(box_id) or {}
+        if not rec.get("active", True) or rec.get("state") != "running" or not rec.get("ip"):
+            return None
+        return {"id": box_id, "ip": rec["ip"], "name": rec.get("name") or box_id, "type": rec.get("type"),
+                "region": rec.get("region"), "usd_h": rec.get("usd_h") or 0.0, "lanes_fit": 0, "lanes_ours": 0,
+                "starved": False, "role": "own"}
+
     @staticmethod
     def box_obj(b: dict) -> B.Box:
         return B.Box(id=b["id"], ip=b["ip"], name=b.get("name") or b["id"], region=b.get("region") or "",
@@ -791,6 +801,10 @@ class JobRun:
                 with contextlib.suppress(Exception):
                     stop_tunnel_if_idle(b, self.ledger)
 
+    def _box_any(self, box_id: str) -> dict | None:
+        fn = getattr(self.fleet, "box_any", None)
+        return fn(box_id) if fn else None
+
     def _box_dict(self, box_id: str) -> dict | None:
         return next((b for b in self.fleet.boxes() if b["id"] == box_id), None)
 
@@ -801,7 +815,7 @@ class JobRun:
         for name, ln in self.lanes.items():
             by_box.setdefault(ln["box"], []).append(name)
         for box_id, names in by_box.items():
-            b = boxes.get(box_id)
+            b = boxes.get(box_id) or self._box_any(box_id)
             if b is None:
                 self.lose(names, "box left the fleet (spot interruption / stopped)", release=True)
                 continue
@@ -857,7 +871,7 @@ class JobRun:
         """Lanes on an unreachable box: their cells are requeued, their reservations held (they may still run and
         call Jev) until the box answers (stop them) or leaves the fleet."""
         for name, z in list(self.zombies.items()):
-            b = boxes.get(z["box"])
+            b = boxes.get(z["box"]) or self._box_any(z["box"])
             if b is None:
                 self.ledger.release(name)
                 del self.zombies[name]

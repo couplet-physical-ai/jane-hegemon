@@ -45,6 +45,9 @@ class FakeFleet:
     def drop(self, box_id):
         self._boxes.pop(box_id)
 
+    def box_any(self, box_id):
+        return dict(self.hidden[box_id]) if box_id in getattr(self, "hidden", {}) else None
+
 
 def box(i, fit, usd_h=2.0):
     return {"id": f"i-{i}", "ip": f"10.0.0.{i}", "name": f"jh-{i}", "type": "g7e.4xlarge", "region": "us-east-2",
@@ -247,6 +250,19 @@ class LanesTest(unittest.TestCase):
                                  ("shift-scored", True)])
         self.assertEqual(ev[0]["shift"], ev[1]["shift"])
         self.assertNotEqual(ev[1]["shift"], ev[2]["shift"])
+
+    def test_not_ready_box_keeps_its_lanes(self):
+        fleet = FakeFleet([box(1, 1)])
+        ops = FakeOps(self.clock)
+        jr = lanes.JobRun(self.job([spec("nominal", 960000)]), fleet=fleet, ops=ops, sleep=self.tick, now=self.clock)
+        jr.resume()
+        jr.dispatch({x["id"]: x for x in fleet.boxes()})
+        fleet.hidden = {"i-1": fleet._boxes["i-1"]}
+        fleet.drop("i-1")                       # e.g. the gate re-runs: not dispatchable, still running
+        rows = jr.run()
+        self.assertEqual(len(ops.launched), 1)
+        self.assertTrue(rows[0]["valid"])
+        self.assertEqual(jr.cells[ops.launched[0][2][0]]["lost"], 0)
 
     def test_unreachable_box_holds_reservation_until_it_answers(self):
         fleet = FakeFleet([box(1, 1), box(2, 1)])
