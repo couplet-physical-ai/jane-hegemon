@@ -50,6 +50,7 @@
 \bscoring\b
 \brubric
 \bbenchmark
+\bbake-?offs?\b
 \bground[ _-]?truth
 \bharness
 

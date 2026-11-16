@@ -1,0 +1,678 @@
+"""The crystallizer night: one candidate's L3 dream, end to end.
+
+    from night.run import run_night
+    res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn,
+                    library_out=..., events_path=..., candidate=...)
+    -> {library_out, shipped, report, usd, wall_s, rehearsal: {wins, losses, n, orders}, ...}
+
+1. Build a veiled workspace for user `jane` (veil.logs + veil.reading): today's train shift logs as work orders,
+   the current library (runnable reading copy), API references, the `rehearse` client, a README.
+2. Run `phi -p` as Jane inside bubblewrap (night.sandbox): Opus 5.5 at effort high through the Exowatt gateway, the
+   candidate's AGENT.md + crystallizer SKILL.md + recipe values as the system prompt, tools read/bash/edit/write,
+   wall cap = recipe night_max_min. The only network route is the gateway.
+3. Serve `rehearse` requests (night.spool) with the injected rehearse_fn(cells, library_pkg_dir, baseline_pkg_dir)
+   -> {"new": rows, "old": rows}; Jane only ever sees the veiled per-order table.
+4. Ship rule, enforced here: library_out = the snapshot of Jane's library that the LAST completed rehearsal ran, only
+   if that rehearsal had wins - losses >= recipe ship.wins_minus_losses_min (floor 0), covered at least
+   ship.full_set_frac of the day's orders (capped by max_cells), has a new rK+1.py, and its test_rK+1.py passes in
+   the sandbox. Otherwise library_out = library_in (shipped false).
+5. Lint Jane's library and night report (hits reported, not fatal), copy everything to round_dir/night/, emit
+   dream-started / dream-finished (+ veil-violation) to events.jsonl, price the night from phi's usage.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from veil.core import VeilError, allow_rules, lint
+from veil.logs import OUTSIDE, VeilWriter, WorkOrderMap, build_shiftlogs, hits
+from veil.reading import copy_library, write_references
+from night import sandbox as SB
+from night.spool import CLIENT, RehearsalService, tree_sha
+
+REPO = Path(__file__).resolve().parents[1]
+MODEL = "claude-opus-5-5"
+THINKING = "high"
+TOOLS = "read,bash,edit,write"
+DEFAULT_COST = {"input": 4.0, "output": 20.0, "cacheRead": 0.2, "cacheWrite": 5.0}  # USD / M tokens (gateway list)
+
+RECIPE_DEFAULTS = {"night_max_min": 120, "max_rehearsals": 3, "max_cells": 84,
+                   "ship": {"wins_minus_losses_min": 0, "full_set_frac": 1.0},
+                   "unit_check_max_min": 15, "rehearse_wait_max_min": 90}
+
+
+def log(msg: str) -> None:
+    print(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} night: {msg}", file=sys.stderr, flush=True)
+
+
+def recipe_value(recipe: dict, path: str, default=None):
+    cur = recipe
+    for k in path.split("."):
+        if not isinstance(cur, dict) or k not in cur:
+            d = RECIPE_DEFAULTS
+            for kk in path.split("."):
+                d = d.get(kk) if isinstance(d, dict) else None
+            return default if d is None else d
+        cur = cur[k]
+    return cur
+
+
+def lib_versions(pkg: Path) -> list[int]:
+    return sorted(int(m.group(1)) for p in (Path(pkg) / "library").glob("r*.py")
+                  if (m := re.fullmatch(r"r(\d+)\.py", p.name)))
+
+
+def files_sha(d: Path) -> str:
+    """Same digest as stage/round.py files_sha (8 hex)."""
+    h = hashlib.sha256()
+    for p in sorted(x for x in Path(d).rglob("*") if x.is_file() and "__pycache__" not in x.parts):
+        h.update(str(p.relative_to(d)).encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()[:8]
+
+
+# ---------------------------------------------------------------------------------------------------- events
+@dataclass
+class Events:
+    path: Path | None
+    candidate: str | None
+
+    def emit(self, event: str, **fields) -> dict:
+        gen = os.environ.get("JH_GEN")
+        ev = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": event,
+              "gen": int(gen) if gen and gen.isdigit() else gen, "examDigest": os.environ.get("JH_EXAM_DIGEST"),
+              "candidate": self.candidate, **fields}
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.path, "a") as f:
+                f.write(json.dumps(ev, default=str) + "\n")
+        return ev
+
+    def violations(self, surface: str, writer_summary: dict, cap: int = 50) -> int:
+        n = 0
+        for v in writer_summary.get("violations", [])[:cap]:
+            rule = "outside-path" if any(OUTSIDE.search(w) for w in v["words"]) else "vocabulary"
+            self.emit("veil-violation", surface=surface, rule=rule, where=v["where"], words=v["words"][:10],
+                      action=v["action"], n=v["n"])
+            n += 1
+        return n
+
+
+# ---------------------------------------------------------------------------------------------------- isolation
+class Isolation:
+    """Where Jane runs. Real nights: BwrapIsolation (user jane, bubblewrap). Tests: LocalIsolation (no sandbox)."""
+
+    work_inside = SB.S_WORK
+    spool_inside = SB.S_WORK + "/.rehearse"
+
+    def prepare(self, night_dir: Path) -> None: ...
+    def handover(self) -> None: ...
+    def agent(self, cmd: list[str], *, timeout_s: float, stdout, stderr, env: dict) -> subprocess.Popen: ...
+    def run_tests(self, pkg: Path, test: str, module: str, timeout_s: float) -> dict: ...
+    def copy_in(self, inside: str, dst: Path) -> None: ...
+    def copy_out(self, dst: Path) -> None: ...
+    def cleanup(self) -> None: ...
+    def stop(self, proc) -> None:
+        SB.stop(proc)
+
+
+class BwrapIsolation(Isolation):
+    def __init__(self, rt: Path, network: bool = True, test_cmd: list[str] | None = None):
+        self.rt = Path(rt)
+        self.network = network
+        self.test_cmd = test_cmd
+        self.relay: SB.GatewayRelay | None = None
+
+    def prepare(self, night_dir: Path) -> None:
+        SB.ensure_bwrap()
+        self.uid, self.gid = SB.ensure_jane()
+        self.dir = night_dir
+        self.work, self.home, self.spool = night_dir / "work", night_dir / "home", night_dir / "spool"
+        for d in (self.work, self.home, self.spool / "req", self.spool / "resp", night_dir / "gw"):
+            d.mkdir(parents=True, exist_ok=True)
+        os.chmod(night_dir, 0o755)
+        (self.work / ".rehearse").mkdir(exist_ok=True)  # mount point of the spool
+
+    def handover(self) -> None:
+        """Workspace and home become Jane's (the driver built them as itself)."""
+        SB.chown_tree(self.work)
+        SB.chown_tree(self.home)
+        SB.chown_tree(self.spool / "req")
+        subprocess.run(["sudo", "-n", "chmod", "700", str(self.home)], check=True, timeout=30)
+        self.sandbox = SB.Sandbox(rt=self.rt, work=self.work, home=self.home, uid=self.uid, gid=self.gid,
+                                  gw_dir=self.dir / "gw", rw=[(self.spool, self.spool_inside)])
+
+    def install_key(self, key: str, model_cost: dict) -> None:
+        cfg = self.home / ".phi" / "agent"
+        subprocess.run(["sudo", "-n", "mkdir", "-p", str(cfg), str(self.home / ".phi" / "sessions")], check=True, timeout=30)
+        models = {"providers": {"lab": {"name": "Lab gateway", "baseUrl": f"https://{SB.GATEWAY_HOST}",
+                                        "api": "anthropic-messages", "apiKey": f"!cat {SB.S_HOME}/.phi/gateway.key",
+                                        "models": [{"id": MODEL, "name": "Claude Opus 5.5", "reasoning": True,
+                                                    "input": ["text", "image"], "contextWindow": 1000000,
+                                                    "maxTokens": 64000, "cost": model_cost}]}}}
+        settings = {"quietStartup": True}
+        for path, text in ((self.home / ".phi" / "gateway.key", key.strip() + "\n"),
+                           (cfg / "models.json", json.dumps(models, indent=1) + "\n"),
+                           (cfg / "settings.json", json.dumps(settings) + "\n")):
+            subprocess.run(["sudo", "-n", "tee", str(path)], input=text, text=True, stdout=subprocess.DEVNULL,
+                           check=True, timeout=30)
+            subprocess.run(["sudo", "-n", "chmod", "600", str(path)], check=True, timeout=30)
+        SB.chown_tree(self.home)
+
+    def agent(self, cmd, *, timeout_s, stdout, stderr, env):
+        if self.network:
+            self.relay = SB.GatewayRelay(self.dir / "gw").start()
+        return self.sandbox.run(cmd, timeout_s=timeout_s, network=self.network, env=env, stdout=stdout, stderr=stderr)
+
+    def run_tests(self, pkg: Path, test: str, module: str, timeout_s: float) -> dict:
+        tdir = self.dir / "unit"
+        if tdir.exists():
+            shutil.rmtree(tdir)
+        shutil.copytree(pkg, tdir, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+        subprocess.run(["chmod", "-R", "a+rX", str(tdir)], check=True, timeout=60)
+        sb = SB.Sandbox(rt=self.rt, work=self.work, home=self.home, uid=self.uid, gid=self.gid, ro=[(tdir, "/pkg")])
+        env = {"PYTHONPATH": f"/pkg:{SB.S_LAB}:{SB.S_LAB}/robots:{SB.S_LAB}/vendor"}
+        smoke = (f"import importlib, types; m = importlib.import_module('library.{module}'); "
+                 f"lib = m.make(types.SimpleNamespace(ccfg={{}}, stask=None, bench=None, task='P4a', cfg={{}})); "
+                 f"assert getattr(lib, 'version', None) == '{module}', getattr(lib, 'version', None); print('make ok')")
+        cmd = self.test_cmd or ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", f"/pkg/library/{test}"]
+        script = f"cd /tmp && python3 -c \"{smoke}\" && {' '.join(cmd)}"
+        r = sb.call(["/bin/bash", "-c", script], timeout_s=timeout_s, network=False, env=env, cwd="/tmp")
+        return {"ok": r.returncode == 0, "rc": r.returncode, "out": (r.stdout + r.stderr)[-6000:]}
+
+    def copy_in(self, inside: str, dst: Path) -> None:
+        rel = os.path.relpath(inside, self.work_inside)
+        if rel.startswith(".."):
+            raise OSError("outside the workspace")
+        SB.sudo_copy_out(self.work / rel, dst)
+
+    def copy_out(self, dst: Path) -> None:
+        SB.sudo_copy_out(self.work, dst)
+
+    def session_files(self, dst: Path) -> None:
+        src = self.home / ".phi" / "sessions"
+        try:
+            SB.sudo_copy_out(src, dst)
+        except subprocess.SubprocessError:
+            pass
+
+    def cleanup(self) -> None:
+        if self.relay is not None:
+            self.relay.close()
+
+
+class LocalIsolation(Isolation):
+    """No sandbox, no other user: for the offline tests (a fake agent) only."""
+
+    def __init__(self, test_cmd: list[str] | None = None):
+        self.test_cmd = test_cmd
+
+    def prepare(self, night_dir: Path) -> None:
+        self.dir = night_dir
+        self.work, self.home, self.spool = night_dir / "work", night_dir / "home", night_dir / "spool"
+        for d in (self.work, self.home, self.spool / "req", self.spool / "resp"):
+            d.mkdir(parents=True, exist_ok=True)
+        self.work_inside = str(self.work)
+        self.spool_inside = str(self.spool)
+
+    def handover(self) -> None:
+        pass
+
+    def agent(self, cmd, *, timeout_s, stdout, stderr, env):
+        e = {**os.environ, **env, "REHEARSE_SPOOL": str(self.spool), "REHEARSE_WORK": str(self.work),
+             "NIGHT_WORK": str(self.work), "NIGHT_HOME": str(self.home)}
+        return subprocess.Popen(["timeout", "--kill-after=10", str(int(timeout_s)), *cmd], cwd=self.work, env=e,
+                                stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr, start_new_session=True)
+
+    def run_tests(self, pkg: Path, test: str, module: str, timeout_s: float) -> dict:
+        cmd = self.test_cmd or [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"library/{test}"]
+        smoke = [sys.executable, "-c", f"import importlib, types; m = importlib.import_module('library.{module}'); "
+                 f"lib = m.make(types.SimpleNamespace(ccfg={{}}, stask=None, bench=None, task='P4a', cfg={{}})); "
+                 f"assert lib.version == '{module}'"]
+        env = {**os.environ, "PYTHONPATH": str(pkg), "PYTHONDONTWRITEBYTECODE": "1"}
+        out, rc = "", 0
+        for c in (smoke, [x.replace("{test}", test) for x in cmd]):
+            r = subprocess.run(c, cwd=pkg, env=env, capture_output=True, text=True, timeout=timeout_s)
+            out += r.stdout + r.stderr
+            rc = r.returncode
+            if rc:
+                break
+        return {"ok": rc == 0, "rc": rc, "out": out[-6000:]}
+
+    def copy_in(self, inside: str, dst: Path) -> None:
+        src = Path(inside)
+        if not str(src.resolve()).startswith(str(self.work.resolve())):
+            raise OSError("outside the workspace")
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst, symlinks=True)
+
+    def copy_out(self, dst: Path) -> None:
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(self.work, dst, symlinks=True)
+
+    def session_files(self, dst: Path) -> None:
+        pass
+
+    def cleanup(self) -> None:
+        pass
+
+
+# ---------------------------------------------------------------------------------------------------- harness
+def harness_file(harness_dir: Path | None, rel: str) -> Path:
+    for base in [harness_dir, (harness_dir / "jane") if harness_dir else None, REPO / "jane"]:
+        if base is not None and (Path(base) / rel).is_file():
+            return Path(base) / rel
+    raise FileNotFoundError(rel)
+
+
+def _strip_frontmatter(text: str) -> str:
+    if text.startswith("---\n"):
+        end = text.find("\n---\n", 4)
+        if end > 0:
+            return text[end + 5:].lstrip()
+    return text
+
+
+def harness_texts(harness_dir: Path | None) -> dict:
+    """The candidate's Jane-facing files, each linted with its own allow-list (fail closed: VeilError)."""
+    out = {}
+    for rel in ("AGENT.md", "skills/crystallizer/SKILL.md", "skills/realtime/SKILL.md", "skills/crystallizer/recipe.json",
+                "settings.json"):
+        try:
+            p = harness_file(harness_dir, rel)
+        except FileNotFoundError:
+            if rel in ("AGENT.md", "skills/crystallizer/SKILL.md"):
+                raise
+            continue
+        text = p.read_text()
+        h = lint(text, where=rel, allow_prefix=f"jane/{rel}")
+        if h:
+            raise VeilError(f"veil: the candidate's {rel} uses forbidden words: "
+                            + ", ".join(sorted({x.word.lower() for x in h}))[:200])
+        out[rel] = text
+    return out
+
+
+def flat(d, prefix="") -> list[tuple[str, object]]:
+    out = []
+    for k, v in (d or {}).items():
+        if isinstance(v, dict):
+            out += flat(v, f"{prefix}{k}.")
+        else:
+            out.append((f"{prefix}{k}", v))
+    return out
+
+
+def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int) -> str:
+    nr, mc = int(recipe_value(recipe, "max_rehearsals")), int(recipe_value(recipe, "max_cells"))
+    frac = float(recipe_value(recipe, "ship.full_set_frac"))
+    need = max(1, math.ceil(frac * min(n_orders, mc)))
+    k1 = k + 1
+    return f"""# Tonight
+
+Your crystallizer pass over today's shifts. Everything you need is in this folder.
+
+- `shiftlogs/`: today's {n_orders} work orders. `index.md` (one line per order), `digest.md` (decision points grouped
+  by the routine's failure text, the answer given and what happened next), `calls.jsonl` (one row per question: who
+  answered, `src` l1 = fast layer, l2 = Jev; the answer; `dir` + `log` = the frames; sensors, caption, failure text,
+  next attempt, how the order ended), and one folder per order: `order.json`, `shift.log` (the routine's own notes on
+  the shift clock), `frames/`.
+- `lib/`: your library as the robot runs it today. `lib/library/r{k}.py`, its checks `lib/library/test_r{k}.py`, the
+  checker files in `lib/models/`. Write `lib/library/r{k1}.py` and `lib/library/test_r{k1}.py` next to them, and any new
+  checker files in `lib/models/`. Inside the package import your own modules relatively (`from .r{k} import ...`); on
+  the robot the package is installed under another name. Load model files the way r{k} does
+  (`Path(__file__).resolve().parents[1] / "models" / ...`).
+- `reference/`: the interfaces your code runs against: `library-api.md`, `checkers.md`, `robot-primitives.md`,
+  `perception.md`, `back-off.md`.
+- `rehearse` (in `bin/`, on your PATH): the rehearsal rig. `timeout 7200 rehearse --all --wait-min 110` runs `lib/`
+  against the robot's current library on the same orders, fast layer alone, and prints wins and losses per order.
+  `--orders WO-1234,WO-5678` runs a subset; `rehearse --wait ID` picks up an answer you stopped waiting for.
+  Tonight: {nr} rehearsals, up to {mc} orders each.
+- `night-report.md`: write your night report here.
+
+Python: `python3` has numpy, torch, torchvision, PIL, scikit-learn and pytest, and imports the robot's modules
+(`learning.novel.crystal`, `learning.novel.judges`, `lab_autonomy.*`) as the robot does. There is no GPU here:
+checkers run on the CPU (slower than on the robot). Run your checks with
+`timeout 900 python3 -m pytest -q lib/library/test_r{k1}.py`. No network.
+
+What ships: in the morning lab ops ships the `lib/` your LAST rehearsal ran, only if that rehearsal covered at least
+{need} orders, its wins minus losses is at least 0, it contains `library/r{k1}.py`, and `test_r{k1}.py` passes.
+Otherwise the robot keeps r{k}. Changes you make after your last rehearsal do not ship.
+
+The night ends at {ends} ({minutes} minutes from the start). Every command you run has a timeout.
+"""
+
+
+def system_prompt(h: dict, recipe: dict, brief: str) -> str:
+    rec = "\n".join(f"- {k}: {json.dumps(v)}" for k, v in flat(recipe))
+    parts = [h["AGENT.md"].strip(), "---", _strip_frontmatter(h["skills/crystallizer/SKILL.md"]).strip(), "---",
+             brief.strip(), "## Tonight's settings (your crystallizer recipe)", rec]
+    return "\n\n".join(parts) + "\n"
+
+
+def task_prompt(k: int, ends: str) -> str:
+    return (f"Good evening, Jane. Today's shift logs are in /work/shiftlogs and your library r{k} is in /work/lib "
+            f"(read /work/README.md first). Run tonight's crystallizer pass: mine, checkers, library r{k + 1}, "
+            f"rehearse, ship or keep, and write your night report to /work/night-report.md. The night ends at {ends}.")
+
+
+# ---------------------------------------------------------------------------------------------------- usage
+def phi_usage(stream: Path) -> dict:
+    """USD and tokens from phi's JSON event stream (assistant message_end usage, compaction usage)."""
+    tot = {"usd": 0.0, "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "messages": 0, "tool_calls": 0,
+           "errors": 0}
+    if not stream.exists():
+        return tot
+
+    def add(u):
+        if not isinstance(u, dict):
+            return
+        tot["usd"] += float(((u.get("cost") or {}).get("total")) or 0.0)
+        for k in ("input", "output", "cacheRead", "cacheWrite"):
+            tot[k] += int(u.get(k) or 0)
+
+    with open(stream, "rb") as f:
+        for raw in f:
+            if b'"message_end"' not in raw and b'"compaction_end"' not in raw and b'"tool_execution_end"' not in raw:
+                continue
+            try:
+                e = json.loads(raw)
+            except ValueError:
+                continue
+            t = e.get("type")
+            if t == "message_end" and (e.get("message") or {}).get("role") == "assistant":
+                tot["messages"] += 1
+                add(e["message"].get("usage"))
+                if (e["message"].get("stopReason") or "") == "error":
+                    tot["errors"] += 1
+            elif t == "compaction_end":
+                add(((e.get("result") or {}).get("usage")))
+            elif t == "tool_execution_end":
+                tot["tool_calls"] += 1
+    tot["usd"] = round(tot["usd"], 4)
+    return tot
+
+
+def gateway_key() -> str:
+    r = subprocess.run(["phi", "auth", "token"], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+    lines = [x.strip() for x in r.stdout.splitlines() if x.strip()]
+    if r.returncode or not lines:
+        raise RuntimeError("no gateway key from `phi auth token`")
+    return lines[-1]
+
+
+def gateway_cost() -> dict:
+    """The gateway's list price for Opus 5.5 from the operator's phi models.json (no key read)."""
+    try:
+        d = json.loads((Path.home() / ".pi/agent/models.json").read_text())
+        for m in d["providers"]["exowatt"]["models"]:
+            if m.get("id") == "opus" and m.get("cost"):
+                return {k: float(m["cost"][k]) for k in ("input", "output", "cacheRead", "cacheWrite")}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return dict(DEFAULT_COST)
+
+
+# ---------------------------------------------------------------------------------------------------- ship rule
+def ship_check(last, n_orders: int, recipe: dict, k_in: int) -> tuple[bool, str, int | None]:
+    """The mechanical part of the ship rule (before the unit checks). -> (ok, reason, new version)."""
+    if last is None:
+        return False, "no completed rehearsal", None
+    sc = last.score or {}
+    floor = max(0, int(recipe_value(recipe, "ship.wins_minus_losses_min")))
+    frac = min(1.0, max(0.25, float(recipe_value(recipe, "ship.full_set_frac"))))
+    need = max(1, math.ceil(frac * min(n_orders, int(recipe_value(recipe, "max_cells")))))
+    if len(last.orders) < need:
+        return False, f"last rehearsal covered {len(last.orders)} orders, {need} needed", None
+    if sc.get("wins", 0) - sc.get("losses", 0) < floor:
+        return False, f"last rehearsal wins - losses = {sc.get('wins', 0) - sc.get('losses', 0)} < {floor}", None
+    vs = lib_versions(last.snapshot)
+    if not vs or vs[-1] <= k_in:
+        return False, f"no new library version above r{k_in} in the rehearsed library", None
+    if not (Path(last.snapshot) / "library" / f"test_r{vs[-1]}.py").exists():
+        return False, f"no library/test_r{vs[-1]}.py", vs[-1]
+    return True, "ok", vs[-1]
+
+
+def lint_tree(d: Path, allow=("learning.novel.judges",)) -> dict:
+    out = {}
+    for p in sorted(Path(d).rglob("*")):
+        if not p.is_file() or p.suffix not in (".py", ".md", ".json", ".txt") or "__pycache__" in p.parts:
+            continue
+        text = p.read_text(errors="replace")
+        for a in allow:
+            text = text.replace(a, "")
+        h = hits(text)
+        if h:
+            out[str(p.relative_to(d))] = sorted({w.lower() for w in h})
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- the night
+def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, *, library_out=None,
+              events_path=None, candidate=None, driver: dict | None = None, isolation: Isolation | None = None) -> dict:
+    """One candidate's night. `settings` = the candidate's recipe.json (dict). `driver` = operator knobs: floor_root,
+    runtime (night.sandbox.RuntimeSources fields), wo_map, train_min, day (YYYY-MM-DD), agent_cmd (tests), network,
+    keep_night_dir, lineage."""
+    t_start = time.time()
+    round_dir, library_in = Path(round_dir), Path(library_in)
+    recipe = dict(settings or {})
+    drv = dict(driver or {})
+    candidate = candidate or round_dir.name
+    ev = Events(Path(events_path) if events_path else None, candidate)
+    out_dir = round_dir / "night"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    library_out = Path(library_out) if library_out else out_dir / "library"
+    k_in = (lib_versions(library_in) or [0])[-1]
+    cap_min = int(min(240, max(5, float(recipe_value(recipe, "night_max_min")))))
+    max_reh = int(min(5, max(1, int(recipe_value(recipe, "max_rehearsals")))))
+    max_cells = int(min(168, max(1, int(recipe_value(recipe, "max_cells")))))
+    lib_sha_in = files_sha(library_in)
+    ev.emit("dream-started", round=k_in, library_sha=lib_sha_in, night_max_min=cap_min)
+    log(f"{candidate}: night starts (r{k_in} {lib_sha_in}, cap {cap_min} min)")
+
+    # ---- the workspace
+    floor = Path(drv.get("floor_root") or SB.FLOOR)
+    nid = hashlib.sha256(f"{round_dir}|{time.time()}|{os.getpid()}".encode()).hexdigest()[:10]
+    night_dir = floor / f"n-{nid}"
+    if isolation is None:
+        rt = SB.stage_runtime(SB.RuntimeSources.from_settings(drv.get("runtime")), root=floor / "rt", log=log)
+        isolation = BwrapIsolation(rt, network=bool(drv.get("network", True)), test_cmd=drv.get("test_cmd"))
+        raw_root = rt / "src-raw"
+    else:
+        raw_root = Path(drv["raw_root"]) if drv.get("raw_root") else None
+    isolation.prepare(night_dir)
+    work = isolation.work
+    wos = WorkOrderMap(Path(drv.get("wo_map") or (round_dir.parents[1] / "veil" / "work-orders.json")))
+    day = dt.date.fromisoformat(drv["day"]) if drv.get("day") else dt.datetime.now(dt.timezone.utc).date()
+    w = VeilWriter(work, allow={"": ["learning.novel.judges"]})
+    shifts = build_shiftlogs(list(shift_dirs), w, wos, day=day,
+                             train_min=int(drv.get("train_min", 940100)))
+    if not shifts["orders"]:
+        raise VeilError("night: no valid train shifts to dream on")
+    orders = {o["wo"]: _cell(o, round_dir) for o in shifts["orders"]}
+    lib_copy = copy_library(library_in, w, "lib")
+    refs = write_references(raw_root, w, "reference") if raw_root and raw_root.exists() else {}
+    ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
+    ends = ends_dt.strftime("%H:%M")
+    brief = readme(k_in, len(orders), recipe, ends, cap_min)
+    w.text("README.md", brief)
+    w.text("bin/rehearse", CLIENT, mode=0o755)
+    h = harness_texts(Path(harness_dir) if harness_dir else None)
+    hw = VeilWriter(isolation.home, allow={p.replace("jane/", "", 1): [ph] for p, ph in allow_rules()})
+    for rel, text in h.items():
+        hw.text(rel, text)
+    sp = system_prompt(h, recipe, brief)
+    check = sp.replace("learning.novel.judges", "")
+    for prefix, phrase in allow_rules():
+        if "jane/skills/crystallizer/SKILL.md".startswith(prefix):
+            check = re.sub(re.escape(phrase), "", check, flags=re.IGNORECASE)
+    if hits(check):
+        raise VeilError("night: the system prompt would carry forbidden words: " + ", ".join(sorted(set(hits(check))))[:200])
+    prompt = task_prompt(k_in, ends)
+    if hits(prompt):
+        raise VeilError("night: the task prompt would carry forbidden words")
+    (out_dir / "system-prompt.md").write_text(sp)
+    wsum = w.summary()
+    ev.violations("night-workspace", wsum)
+    log(f"workspace: {len(orders)} orders, {shifts['rows']} rows, {wsum['files']} files, "
+        f"{wsum['n_violations']} redactions")
+    isolation.handover()
+    key_ok = True
+    if isinstance(isolation, BwrapIsolation) and not drv.get("agent_cmd"):
+        try:
+            isolation.install_key(gateway_key(), gateway_cost())
+        except (RuntimeError, subprocess.SubprocessError, OSError) as e:
+            key_ok = False
+            log(f"gateway key: {type(e).__name__}")
+
+    # ---- the rehearsal service
+    snaps = night_dir / "snaps"
+    snaps.mkdir(exist_ok=True)
+    events_log = []
+    reh_dir = out_dir / "rehearsals"
+
+    def on_event(e):
+        events_log.append({"t": round(time.time() - t_start, 1), **e})
+        log(f"rehearse: {json.dumps(e)[:300]}")
+
+    svc = RehearsalService(spool=isolation.spool, orders=orders, rehearse_fn=rehearse_fn, baseline_pkg=library_in,
+                           snap_root=snaps, copy_in=isolation.copy_in, max_rehearsals=max_reh, max_cells=max_cells,
+                           work_inside=isolation.work_inside, on_event=on_event)
+
+    # ---- Jane
+    stream = out_dir / "phi.jsonl"
+    errf = out_dir / "agent.stderr.log"
+    cmd = list(drv.get("agent_cmd") or [
+        f"{SB.S_PHI}/phi", "-p", "--mode", "json", "--model", f"lab/{MODEL}", "--thinking", THINKING,
+        "--no-extensions", "--no-skills", "--no-context-files", "--no-mcp", "--no-prompt-templates", "--no-themes",
+        "--tools", TOOLS, "--session-dir", f"{SB.S_HOME}/.phi/sessions", "--system-prompt", sp]) + [prompt]
+    agent_rc, killed = None, False
+    t_agent = time.time()
+    if key_ok:
+        wait_min = float(recipe_value(recipe, "rehearse_wait_max_min"))
+        with open(stream, "wb") as so, open(errf, "wb") as se:
+            proc = isolation.agent(cmd, timeout_s=cap_min * 60 + 30, stdout=so, stderr=se,
+                                   env={"REHEARSE_WAIT_MIN": str(int(wait_min))})
+            deadline = t_agent + cap_min * 60 + 90
+            while proc.poll() is None:
+                svc.poll()
+                if time.time() > deadline:
+                    killed = True
+                    isolation.stop(proc)
+                    break
+                time.sleep(1.0)
+            svc.poll()
+            agent_rc = proc.returncode if proc.returncode is not None else proc.wait(timeout=60)
+    agent_wall = time.time() - t_agent
+    # a rehearsal still running when the night ended still counts (bounded wait)
+    svc.wait(timeout_s=60 * float(recipe_value(recipe, "rehearse_wait_max_min")))
+    if isinstance(isolation, BwrapIsolation) and isolation.relay is not None:
+        gw_stats = dict(isolation.relay.stats)
+    else:
+        gw_stats = {}
+    isolation.cleanup()
+
+    # ---- what Jane left
+    ws_copy = out_dir / "workspace"
+    isolation.copy_out(ws_copy)
+    if hasattr(isolation, "session_files"):
+        isolation.session_files(out_dir / "sessions")
+    report_p = ws_copy / "night-report.md"
+    report = report_p.read_text(errors="replace") if report_p.exists() else ""
+    (out_dir / "report.md").write_text(report or "(no night report)\n")
+    last = svc.last_ok()
+    ok, why, k_new = ship_check(last, len(orders), recipe, k_in)
+    tests = None
+    if ok:
+        tests = isolation.run_tests(last.snapshot, f"test_r{k_new}.py", f"r{k_new}",
+                                    timeout_s=60 * float(recipe_value(recipe, "unit_check_max_min")))
+        if not tests["ok"]:
+            ok, why = False, f"test_r{k_new}.py failed in the sandbox (rc {tests['rc']})"
+    final_lib = ws_copy / "lib"
+    final_sha = tree_sha(final_lib) if final_lib.is_dir() else None
+    if library_out.exists():
+        shutil.rmtree(library_out)
+    if ok:
+        shutil.copytree(last.snapshot, library_out, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    else:
+        shutil.copytree(library_in, library_out, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    lib_sha_out = files_sha(library_out)
+    lint_lib = lint_tree(last.snapshot) if last is not None and last.snapshot else {}
+    lint_report = sorted({x.lower() for x in hits(report)}) if report else []
+    if lint_lib or lint_report:
+        ev.emit("veil-violation", surface="night-output", rule="vocabulary", where="jane-library+report",
+                words=sorted({w_ for v in lint_lib.values() for w_ in v} | set(lint_report))[:20],
+                action="reported", n=len(lint_lib) + bool(lint_report))
+    usage = phi_usage(stream)
+    reh_usd = round(sum((r.score or {}).get("usd", 0.0) for r in svc.done if r.score), 4)
+    wall = round(time.time() - t_start, 1)
+    sc = (last.score if last else None) or {}
+    rehearsals = [{"n": r.n, "id": r.id, "status": r.status, "orders": len(r.orders), "sha": r.sha,
+                   "wins": (r.score or {}).get("wins"), "losses": (r.score or {}).get("losses"),
+                   "paired": (r.score or {}).get("paired"), "error": r.error,
+                   "wall_s": round((r.t1 or time.time()) - r.t0, 1)} for r in svc.done]
+    reh_dir.mkdir(parents=True, exist_ok=True)
+    for r in svc.done:
+        if r.rows is not None:
+            (reh_dir / f"rehearsal-{r.n}.json").write_text(json.dumps({"cells": r.cells, "rows": r.rows,
+                                                                       "score": r.score}, default=str, indent=1))
+    res = {
+        "library_out": str(library_out), "shipped": bool(ok), "ship_reason": why, "report": str(out_dir / "report.md"),
+        "usd": round(usage["usd"] + reh_usd, 4), "llm_usd": usage["usd"], "rehearsal_usd": reh_usd, "wall_s": wall,
+        "agent_wall_s": round(agent_wall, 1), "agent_rc": agent_rc, "agent_killed": killed, "key_ok": key_ok,
+        "rehearsal": {"wins": sc.get("wins", 0), "losses": sc.get("losses", 0), "n": len(rehearsals),
+                      "orders": len(last.orders) if last else 0, "sha": last.sha if last else None},
+        "rehearsals": rehearsals, "library_in": str(library_in), "library_sha_in": lib_sha_in,
+        "library_sha_out": lib_sha_out, "version_out": f"r{k_new}" if ok else f"r{k_in}",
+        "final_workspace_lib_sha": final_sha, "shipped_is_final": bool(ok and last and final_sha == last.sha),
+        "tests": tests, "usage": usage, "gateway": gw_stats, "orders": len(orders), "shift_rows": shifts["rows"],
+        "workspace": {"files": wsum["files"], "redactions": wsum["n_violations"], "violations": wsum["violations"][:50],
+                      "code_debt": sorted({d["phrase"] for d in wsum["code_debt"]}), "library_copy": lib_copy,
+                      "references": refs},
+        "lint": {"library": lint_lib, "report": lint_report}, "events": events_log[-200:], "night_dir": str(night_dir),
+        "candidate": candidate,
+    }
+    (out_dir / "night.json").write_text(json.dumps(res, indent=1, default=str))
+    ev.emit("dream-finished", round=k_in, library_sha=lib_sha_out, rehearsal_wins=res["rehearsal"]["wins"],
+            rehearsal_losses=res["rehearsal"]["losses"], shipped=res["shipped"], usd=res["usd"], wall_s=wall,
+            llm_usd=usage["usd"], rehearsals=len(rehearsals), reason=why)
+    log(f"{candidate}: night done in {wall:.0f} s: shipped={ok} ({why}), usd {res['usd']}")
+    if not drv.get("keep_night_dir"):
+        try:
+            if isinstance(isolation, BwrapIsolation):
+                SB.sudo_rm(night_dir)
+            else:
+                shutil.rmtree(night_dir, ignore_errors=True)
+        except (SB.SandboxError, subprocess.SubprocessError, OSError) as e:
+            log(f"night dir cleanup: {e!r}")
+    return res
+
+
+def _cell(order: dict, round_dir: Path) -> dict:
+    """The day's cell for a work order {scenario, seed, rep}; rep from the order's spec or the day's arm rows."""
+    c = dict(order["cell"])
+    if c.get("rep") is None:
+        arms = round_dir / "arms" / "day.json"
+        rep = None
+        if arms.exists():
+            try:
+                for r in json.loads(arms.read_text()):
+                    if str(r.get("scenario")) == c["scenario"] and int(r.get("seed", -1)) == int(c["seed"]):
+                        rep = r.get("rep")
+                        break
+            except (ValueError, TypeError):
+                rep = None
+        c["rep"] = rep if rep is not None else 0
+    return c

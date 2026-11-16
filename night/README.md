@@ -1,0 +1,59 @@
+# night/: the crystallizer night (one candidate's L3 dream)
+
+`run_night` takes a candidate's day shift dirs (train pool, L2 on), its harness (AGENT.md, crystallizer SKILL.md,
+recipe.json) and the current library package, and returns the next library package + a night report.
+
+```python
+from night.run import run_night
+res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn,
+                library_out=None, events_path=None, candidate=None, driver=None, isolation=None)
+# -> {library_out, shipped, ship_reason, report, usd, llm_usd, rehearsal_usd, wall_s,
+#     rehearsal: {wins, losses, n, orders, sha}, rehearsals: [...], tests, usage, version_out, ...}
+```
+
+- `settings` = the candidate's `recipe.json` (dict): `night_max_min` (wall cap), `max_rehearsals`, `max_cells` (orders
+  per rehearsal), `ship.wins_minus_losses_min` (floor 0, cannot go lower), `ship.full_set_frac` (the last rehearsal
+  must cover this share of the day's orders, capped by `max_cells`), `unit_check_max_min`, `rehearse_wait_max_min`;
+  everything else is shown to Jane as her recipe.
+- `rehearse_fn(cells, library_pkg_dir, baseline_pkg_dir) -> {"new": rows, "old": rows}` (or a list of rows with
+  `arm`). `cells` = the day's train cells `[{scenario, seed, rep}]` behind the work orders Jane named; rows per cell
+  `{scenario, seed, rep, valid, success, strict, usd?}`. Done = valid and success and strict is not False; a win = new
+  done and current not, a loss = the reverse; cells invalid in either arm are not counted.
+- `driver` (operator knobs): `floor_root` (default `/data/floor`), `runtime` (lab_repo, lab_commit, openyam_repo, venv,
+  phi_dir, r18_weights), `wo_map` (default `<run>/veil/work-orders.json`), `train_min` (940100), `day`, `network`,
+  `keep_night_dir`, `agent_cmd`/`test_cmd` (tests only).
+- Events (`events_path`): `dream-started`, `dream-finished` (`round, library_sha, rehearsal_wins, rehearsal_losses,
+  shipped, usd, wall_s`), `veil-violation` (`surface, rule, where, words, action, n`); every event has `ts, event, gen,
+  examDigest, candidate` (`JH_GEN`, `JH_EXAM_DIGEST` from the environment).
+- Outputs in `round_dir/night/`: `night.json`, `report.md` (Jane's), `system-prompt.md`, `phi.jsonl` (the JSON event
+  stream), `agent.stderr.log`, `sessions/`, `workspace/` (the workspace as Jane left it), `rehearsals/*.json`.
+
+## The pieces
+
+| file | what |
+|---|---|
+| `run.py` | the driver: workspace, Jane (phi), rehearsal service, ship rule, unit checks, lint, outputs, events |
+| `sandbox.py` | user `jane`, bubblewrap command, the staged runtime under `/data/floor/rt/<key>`, the gateway relay |
+| `spool.py` | the `rehearse` client (in the workspace) and the driver's service |
+| `../veil/logs.py` | shift dirs -> veiled shift logs (work orders, shift clock, outcomes, digest), the workspace writer |
+| `../veil/reading.py`, `../veil/code.py` | the library reading copy and API references (comments/docstrings stripped) |
+| `VEIL_DEBT.md` | what Jane can still read that the Veil could not scrub |
+
+## The sandbox
+
+Jane runs as unix user `jane` (created on first use) in bubblewrap, started as root through `sudo -n` (unprivileged
+user namespaces are AppArmor-restricted on the devbox) and dropped to jane with `setpriv` (no capabilities, no new
+privileges). She sees `/work` (rw), `/home/jane` (her phi config and the gateway key, mode 600), `/opt/py` (the lab
+venv, hardlinked), `/opt/cpython`, `/opt/lab` (the runtime modules, comments and docstrings stripped), `/opt/phi`,
+`/usr` and a few `/etc` files. No `/data/jane-hegemon`, `/data/robo-novel`, `/data/vla-bakeoff`, `/home/farce`, run,
+dev, guard or held-out dirs: every bind source lives under `/data/floor` and is refused if it does not. The network is
+unshared; the one route out is the gateway: `/etc/hosts` maps `llm.dev.exowatt.com` to a forwarder on 127.0.0.1:443
+inside, which relays over a unix socket to the driver's `GatewayRelay`, which connects only to the gateway on 443 (TLS
+end to end). Jane's model: provider `lab`, `anthropic-messages` API, `claude-opus-5-5`, thinking `high` (adaptive +
+effort high on Bedrock).
+
+## Tests
+
+`python -m unittest discover -s night/tests -t .` (and `veil/tests`): sandbox command construction, the spool
+protocol and budgets, the ship rule, usage parsing, and whole fake nights (a fake agent writes r2 and rehearses
+through the real client, a fake rehearsal rig). No network, GPU or sudo.
