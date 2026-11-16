@@ -42,7 +42,7 @@ CPU starvation there takes all of them down.
 - **Never** run a CPU lane pool, a parallel sweep or a heavy build on the devbox without those caps.
 
 MuJoCo lanes ([Backends](../concepts/backends.md)) are CPU lanes: the controller launches and tracks CPU boxes like GPU
-boxes (`--class cpu`), with the same ownership, tags, shutoff and idle-sweep.
+boxes (`--class cpu`), with the same ownership, tags, shutoff and idle-sweep: see [CPU boxes](#cpu-boxes-class-cpu).
 
 ## Account, regions, ids
 
@@ -80,6 +80,10 @@ boxes (`--class cpu`), with the same ownership, tags, shutoff and idle-sweep.
 | us-east-2 | 64 (0 used) | 256 (0 used) | 0 | 0 |
 | us-west-2 | **0** | 128 (0 used) | 0 | 0 |
 | ap-northeast-1 | 64 (0 used) | **0** | 0 | 0 |
+
+Standard (CPU boxes, class `STD`), snapshot 2026-11-16 23:20Z: on-demand `L-1216C47A` and spot `L-34B43A08` are
+256 vCPU each in all four regions; used: us-east-1 on-demand 176 (headroom 48 after the 32 margin), every other
+region and market ~0 (us-east-2 on-demand 2), so CPU plans have 224–256 vCPU of spot headroom per region.
 
 Requests already filed by humans (not by the controller): us-east-1 spot G → 384 (`CASE_OPENED` 2026-11-11),
 us-west-2 spot G → 256 (`CASE_OPENED` 2026-11-15). Spot quotas count running/pending spot instances;
@@ -211,7 +215,7 @@ The core safety property of the fleet controller:
 
 ## The controller: `python -m fleet`
 
-Built 2026-11-16 in `fleet/` (Python 3 stdlib, shells out to the `aws` CLI and `ssh`; 65 unit tests with
+Built 2026-11-16 in `fleet/` (Python 3 stdlib, shells out to the `aws` CLI and `ssh`; 93 unit tests with
 mocked AWS and ssh, plus the real on-box scripts run against a temp home, in Roadrunner CI). Full reference, file formats and the `status.json` schema the
 console reads: [`fleet/README.md`](https://github.com/Exowatt-Labs/jane-hegemon/blob/main/fleet/README.md).
 
@@ -244,6 +248,44 @@ Plan order: spare capacity on guest boxes ($0, nothing started) → restart the 
 first, us-east-1 → us-east-2 → us-west-2 (region AMI copies) → on-demand only with `--on-demand-ok`. Lanes per
 box = min(vCPU / 4, cap) when empty (g7e.4xlarge 4, g7.8xlarge 6); on a running box, what fits now. Headroom = quota − max(described, CloudWatch) − margin
 (32 vCPU in us-east-1, which today leaves **0** for both G classes there, so plans go to us-east-2).
+
+## CPU boxes (`--class cpu`)
+
+MuJoCo lanes ([Backends](../concepts/backends.md)) run on CPU spot boxes launched by the controller, never on
+devbox-farce ([the HARD RULE](#cpu-lanes-and-the-devbox-never-starve-devbox-farce-hard-rule-felipe-nov-16-2026)).
+Added 2026-11-16 (`fleet/cpu.py`); GPU behaviour is unchanged and a golden test pins GPU plan output byte for byte.
+
+```bash
+cd ~/src/jane-hegemon
+python3 -m fleet quota                                          # STD rows = Standard on-demand / spot
+python3 -m fleet plan --class cpu --lanes 32 --hours 4 [--region us-east-2] [--cpu-per-lane 2]
+python3 -m fleet up   --class cpu --campaign mj-1 --lanes 32 --hours 4 --max-usd 5 --approve [--spot-type one-time]
+python3 -m fleet status; python3 -m fleet extend --campaign mj-1 --hours 2; python3 -m fleet down --campaign mj-1
+```
+
+| item | CPU class |
+|---|---|
+| types, in ladder order | `c7i.8xlarge` (32 vCPU, 64 GiB, $1.428/h on-demand), `c7a.8xlarge` (32, 64 GiB, $1.642), `c7i.16xlarge` (64, 128 GiB, $2.856), `c7a.16xlarge` (64, 128 GiB, $3.284); x86_64, one AMI family. Prices: AWS Price List API, Linux, 2026-11-16, identical in us-east-1/2 and us-west-2. Spot c7i.8xlarge in us-east-2: $0.29–0.31/h. Graviton c8g needs an arm64 AMI per region and is not on the ladder yet. |
+| lanes | one MuJoCo lane per 2 vCPU (`--cpu-per-lane`): 16 per 8xlarge, 32 per 16xlarge. On a running box, what fits now: free vCPU and free RAM (2 GiB per lane, or our lanes' measured mean when larger; 4 GiB kept for the OS; another process tree's use reserved × 1.25), from the probe |
+| quota | Standard family: `L-1216C47A` (Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances), `L-34B43A08` (All Standard Spot Instance Requests); usage = max(described running Standard instances, CloudWatch `AWS/Usage` `Standard/OnDemand` / `Standard/Spot`); same per-region margin. `--class cpu` plans only on STD headroom. No increase is ever requested. |
+| AMI | plain Ubuntu 24.04 amd64, per region from the public SSM parameter `/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id` (2026-11-16: us-east-1 `ami-08b275ac6cc5dbefb`, us-east-2 `ami-096d6538c463eb1db`, us-west-2 `ami-0346507e743a5ffc6`); the guard refuses any other AMI for a CPU type. Same key pair, SG, subnets and `praxis-lab-box` profile as the region's GPU boxes |
+| disk | 200 GB gp3 root at baseline, deleted on terminate (vs 1000 GB on GPU boxes) |
+| user-data | cloud-init installs the autooff guard first, then `python3-venv build-essential` (bounded `apt-get -y`); MuJoCo itself comes from the lane bootstrap. Nothing is limited (no ulimits, cgroup caps or rate limits) |
+| autooff | `jh-autooff.timer` (every 60 s) reads `exowatt:shutoff-at` from IMDS: deadline = min(tag, first sight of that value + 12 h); without a usable tag (IMDS tags off, missing, ISO string, older than this boot) boot + 12 h; at the deadline `systemctl poweroff`. IMDS instance-metadata tags are enabled at launch, as for GPU boxes ([gotcha 1](#gotchas)). `gpubox-autooff` is a symlink to it, so the gate, `status` and `extend` verify `source=tag` exactly as on GPU boxes |
+| gate | ssh, cloud-init finished, python3 + venv present, the timer active, `source=tag`. No GPU or driver check, no DCV or Isaac autostart handling (lab AMI only). Ready in ~46 s from launch in the smoke |
+| lifecycle | `status`, `idle-sweep`, `extend`, `down` treat CPU boxes like GPU boxes: same owner/controller/lane-pool tags (plus `exowatt:lane-class=cpu`), state file, guard and deny-list. `status` shows GPU util `-`. A CPU box is idle when none of our lanes or jobs run and no other tenant is active (ssh user, ≥ 2 vCPU of another process tree) |
+
+Smoke, 2026-11-16 23:25Z (log `/data/jane-hegemon/fleet/cpu-smoke-20261116T2325Z.log`):
+
+| step | result |
+|---|---|
+| `up --class cpu --campaign jh-cpu-smoke --lanes 8 --hours 1 --max-usd 3 --region us-east-2 --spot-type one-time --approve` | plan: one spot c7i.8xlarge, 16 lanes, $0.29/h; 2c returned `InsufficientInstanceCapacity`, launched `i-03e4cc64a83a020a2` in **us-east-2a at $0.3071/h**; ssh 18 s, cloud-init done 44 s, **READY 46 s after launch** (`source=tag`, 63 GB RAM, 16 lanes fit) |
+| on the box | `systemctl list-timers jh-autooff.timer`: next run in 54 s, last 5 s ago, enabled; journal: `deadline=1794875129 source=tag action=none`; build-essential and python3-venv installed; no limits (`ulimit` unlimited) |
+| `status`, `extend --hours 1` | ready, GPU `-`, deadline from the tag; extend wrote a new epoch and the box read it back (`verified: true`) |
+| `down --campaign jh-cpu-smoke` | one-time spot → **terminated** 104 s after launch, root volume deleted, spot request closed; est. $0.01 |
+| autooff end to end | a second box (`i-07066d3cff38919cf`, `--hours 0.05`) was ready in 45 s and then **powered off by its own timer** at the tag deadline: terminated, `Client.InstanceInitiatedShutdown`; $0.03 |
+
+Total smoke cost about **$0.04**.
 
 ## Shared GPUs
 

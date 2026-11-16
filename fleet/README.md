@@ -1,4 +1,4 @@
-# fleet/: the GPU fleet controller
+# fleet/: the GPU (and CPU) fleet controller
 
 `python -m fleet <cmd>` (or `fleet/fleet <cmd>` from anywhere). Python 3 stdlib only; it shells out to
 the `aws` CLI and `ssh`. Runbook and design: [docs/infra/gpu-fleet.md](../docs/infra/gpu-fleet.md).
@@ -16,6 +16,7 @@ The devbox runs every agent session. Bulk CPU work (MuJoCo lanes, parity batches
 launched by this controller (c7i/c8g/c7a; Standard quota, separate from G/P; never request increases). On the devbox
 only tiny, capped things: 4 cores + 8 GB total (`systemd-run --user --scope -p CPUQuota=400% -p MemoryMax=8G`), and
 skip when available memory < 16 GB or load > half the cores. Details: [gpu-fleet.md](../docs/infra/gpu-fleet.md).
+CPU boxes: [CPU boxes](#cpu-boxes---class-cpu) below.
 
 ## Hard rules (enforced in code, not just written here)
 
@@ -34,17 +35,20 @@ skip when available memory < 16 GB or load > half the cores. Details: [gpu-fleet
 | No limits in robot/sim code. | nothing here touches robots or sims |
 | `up` needs `--approve` (Felipe's go for that run) and `--max-usd`; it refuses a plan whose estimate exceeds it. | `ops.cmd_up` |
 | Every box: IMDSv2 + `InstanceMetadataTags=enabled`, `exowatt:shutoff-at` a Unix epoch ≤ now + 12 h, owner tags, volume and spot-request tags, `ClientToken`. | `guard.authorize_launch` refuses a request missing any of them |
+| A CPU box launches only from the Ubuntu AMI resolved from the public SSM parameter in this process, with the `jh-autooff` timer in its user-data. | `guard.authorize_launch` |
 
 ## Commands
 
 ```bash
 python -m fleet audit [--json]           # every GPU instance in us-east-1/us-east-2/us-west-2/ap-northeast-1:
                                          # name, id, type, state, lifecycle, owner, launched, "controller may touch: yes/no (why)"
-python -m fleet quota [--json]           # per region × G/P × on-demand/spot: quota, used (describe + CloudWatch AWS/Usage),
+python -m fleet quota [--json]           # per region × G/P/STD × on-demand/spot: quota, used (describe + CloudWatch AWS/Usage),
                                          # safety margin (32 vCPU in us-east-1), headroom; over-limit reads headroom 0
 python -m fleet plan --lanes N --hours H [--campaign X] [--region R]… [--type T]… [--on-demand-ok] [--spot-type one-time]
+                     [--class gpu|cpu] [--cpu-per-lane N]
                                          # read-only: restart own stopped boxes first, then the spot ladder
                                          # g7.8xlarge → g7e.4xlarge over AZs (cheapest spot AZ first), us-east-1 → us-east-2 → us-west-2
+                                         # --class cpu: c7i.8xlarge → c7a.8xlarge → c7i.16xlarge → c7a.16xlarge on Standard quota
 python -m fleet up --campaign X --lanes N --hours H --max-usd D --approve [plan flags] [--no-gate]
 python -m fleet status [--json] [--no-quota]   # also writes /data/jane-hegemon/fleet/status.json; the tick for
                                          # capacity/throughput/guests: */5 * * * * … timeout 600 python3 -m fleet status --no-quota
@@ -94,6 +98,38 @@ also records a throughput sample.
 
 **`extend`** writes a **new** `exowatt:shutoff-at` = now + min(H, 12) h (gpubox-autooff caps each value at 12 h
 after it first sees it) and re-verifies over ssh that the agent reads `source=tag` with that deadline.
+
+## CPU boxes (`--class cpu`)
+
+MuJoCo lanes ([backends](../docs/concepts/backends.md)) run on CPU spot boxes, never on devbox-farce. `--class cpu` on
+`plan` and `up` (default `gpu`, unchanged); code: `fleet/cpu.py` plus the `is_cpu_type` branches.
+
+```bash
+python -m fleet plan --class cpu --lanes 32 --hours 4 [--region us-east-2] [--cpu-per-lane 2]
+python -m fleet up   --class cpu --campaign mj-1 --lanes 32 --hours 4 --max-usd 5 --approve [--spot-type one-time]
+python -m fleet status | extend --campaign mj-1 --hours 2 | down --campaign mj-1    # same as GPU boxes
+```
+
+| item | CPU class |
+|---|---|
+| types (ladder) | `c7i.8xlarge` (32 vCPU, 64 GiB, $1.428/h on-demand) → `c7a.8xlarge` (32, 64 GiB, $1.642) → `c7i.16xlarge` (64, 128 GiB, $2.856) → `c7a.16xlarge` (64, 128 GiB, $3.284). x86_64 only. List prices: AWS Price List API (`aws pricing get-products`, Linux, shared tenancy, 2026-11-16), same in us-east-1/2 and us-west-2. Spot was $0.29–0.31/h for c7i.8xlarge in us-east-2. c8g (Graviton) is not on the ladder: it needs an arm64 AMI per region. |
+| lanes | vCPU // `--cpu-per-lane` (default 2): 16 on an 8xlarge, 32 on a 16xlarge. On a running box: what fits now = min(free vCPU // cpu-per-lane, free RAM // 2 GiB per lane (a larger measured mean of our lanes wins), type count); free RAM = total − the rest of the box's use × 1.25 − 4 GiB, from the probe's `/proc/meminfo` |
+| quota | Standard: on-demand `L-1216C47A`, spot `L-34B43A08`, usage = max(described running Standard instances, CloudWatch `Standard/OnDemand` / `Standard/Spot`); class `STD` in `quota` and `status.json` `quota[]`; same margin per region as G/P (32 vCPU in us-east-1). `plan --class cpu` uses only STD headroom, `--class gpu` only G/P. Never requests an increase. |
+| AMI | plain Ubuntu 24.04 amd64 gp3, resolved per region from the public SSM parameter `/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id` (read-only `ssm get-parameter`, cached per process). Same key pair, SG, subnets and `praxis-lab-box` instance profile as the region's GPU config. |
+| root disk | 200 GB gp3 at baseline (3000 IOPS, 125 MB/s), deleted on terminate; $0.022/h |
+| user-data | cloud-init: writes `/usr/local/sbin/jh-autooff` + `jh-autooff.{service,timer}`, links `gpubox-autooff` → `jh-autooff`, enables the timer, then `apt-get -y install python3-venv build-essential` (bounded). MuJoCo is the lane bootstrap's job. No ulimits, cgroup caps or any other limit. Tag `exowatt:lane-class=cpu`. |
+| autooff | `jh-autooff.timer` runs every 60 s: reads `exowatt:shutoff-at` from IMDS (instance-metadata tags are enabled at launch, as on GPU boxes), deadline = min(tag, first time that value was seen + 12 h), no usable tag → boot + 12 h, then `systemctl poweroff` (stop; terminate for one-time spot). Same contract and `--dry-run` line as the lab AMI's gpubox-autooff, so the gate, `status` and `extend` read it unchanged. |
+| gate | ssh → `cloud-init status --wait` → python3 + venv present, `jh-autooff.timer` active, `gpubox-autooff --dry-run` says `source=tag`. No GPU/driver checks, no boot-settle wait, no DCV/Isaac autostart handling (lab AMI only). |
+| status / idle-sweep / down / extend | as GPU boxes (same tags, state file and guard). `gpu` is `[]` (`-` in the table); `capacity` carries `mem_*`/`lane_mem_mb`/`cpu_per_lane` instead of `gpu_mem_*`, `limit` is `vcpu`/`mem`/`cap`. Idle = none of our lanes or jobs and no active tenant (ssh user or ≥ 2 vCPU of another process tree); there is no GPU term. |
+
+State records of CPU boxes add `box_class: "cpu"`, `cpu_per_lane`, `cloud_init`, `mem_mb`; the campaign record adds
+`box_class` and `cpu_per_lane`. GPU records, GPU plans and their AWS calls are unchanged (`tests/test_gpu_golden.py`
+pins a GPU plan's text, JSON and AWS calls byte for byte to the pre-CPU controller).
+
+Smoke, 2026-11-16: `i-03e4cc64a83a020a2`, one-time spot c7i.8xlarge in us-east-2a at $0.3071/h (2c had no spot
+capacity), ssh 18 s, cloud-init done 44 s, ready 46 s after launch; `down` terminated it after 104 s ($0.01). A second
+box launched with `--hours 0.05` was powered off by its own `jh-autooff.timer` at the tag deadline and terminated
+(`Client.InstanceInitiatedShutdown`). Log: `/data/jane-hegemon/fleet/cpu-smoke-20261116T2325Z.log`.
 
 ## Shared tenancy
 
@@ -181,7 +217,10 @@ mutating call and launch name that matches a guest; nothing else ever runs on a 
   and answered the probe. `mem_*` in MiB, `util` in %.
 - `usd_h`: compute price (current spot price of its AZ, or on-demand list price) + root EBS while running;
   root EBS only while stopped. `usd_h_total` sums them.
-- `quota`: one row per region × class (`G`/`P`) × market (`on-demand`/`spot`); `quota` is `null` when unreadable.
+- `quota`: one row per region × class (`G`/`P`/`STD`) × market (`on-demand`/`spot`); `quota` is `null` when unreadable.
+- CPU boxes (`--class cpu`): `gpu` is `[]`; `capacity` has `vcpu`, `vcpu_other`, `vcpu_free`, `mem_total_mb`,
+  `mem_other_mb`, `mem_ours_mb`, `mem_free_mb`, `lane_mem_mb`, `cpu_per_lane`, `lanes_fit`, `lanes_ours`, `lanes_free`,
+  `over_capacity`, `limit` (`vcpu`/`mem`/`cap`).
 - `role`, `tenants`, `capacity`, `throughput`, `deferred` (additive, still `v1`): see
   [Shared tenancy](#shared-tenancy). `capacity`/`throughput` are `null` for a box that wasn't probed.
   `tenants` = other users seen on the box (presence; not an error).
