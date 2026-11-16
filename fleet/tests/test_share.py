@@ -120,11 +120,17 @@ class CoTenancyOpsTest(FleetTest):
         rec = state.load()["boxes"][b["id"]]
         self.assertEqual(rec["tenants"], ["puranjay"])
 
-    def test_autostart_cleanup_never_touches_dcv_docker_or_sessions(self):
-        src = health.AUTOSTART
-        for word in ("dcv", "docker", "loginctl", "kill"):
-            self.assertNotIn(word, src.lower())
-        self.assertIn("left running", src)                      # unprovable -> left running
+    def test_autostart_cleanup_scope(self):
+        """Our own boxes: the image's autostart units are stopped and turned off for good (overseer, Nov 16: they are the
+        AMI's services, not a colleague); the autologin console session ends only when no DCV client is connected. It
+        never stops the DCV server, docker, or anyone's process by kill."""
+        src = health.AUTOSTART.lower()
+        for word in ("docker", "kill", "dcvserver", "systemctl stop dcv", "terminate-user"):
+            self.assertNotIn(word, src)
+        self.assertIn("no clients connected", src)              # the console session only without a DCV client
+        self.assertIn("external client connected", src)        # a real (non-loopback) client keeps a unit running
+        self.assertIn("left running", src)
+        self.assertIn("jh-autostart-off", src)                  # turned off for good via a drop-in condition
         self.assertEqual(config.AUTOSTART_SYSTEM_UNITS, ["isaac-real-page.service"])
 
     def test_status_reports_capacity_and_plan_uses_it(self):

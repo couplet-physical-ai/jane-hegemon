@@ -315,6 +315,18 @@ Decision [D18](../decisions/index.md#d18-gpus-are-shared-we-need-cycles-not-excl
 Not built yet: the lane runner that writes `~/jane-lanes/<lane>/{pid,progress}` and acts on `rebalance`. Until it
 exists, `rebalance` is advice in `status.json`.
 
+### The lab AMI's own autostart (Nov 16 finding)
+
+On every box the controller launches fresh from the lab AMI, the "other tenant" in status was the image itself, not a
+colleague: user `puranjay`'s autostarted units (`isaac-lab-stream.service` = `kit isaacsim.exp.full.streaming.kit`, ~10
+cores and 3.3 GB of GPU at 47-89 % utilisation, plus `isaac-sim-page`/`isaac-sim-live`, system `isaac-real-page`) and the
+GDM autologin console session with its DCV agent (573 MB). The only "client" was the kit talking to itself on
+127.0.0.1:49100; `dcv list-connections console` showed no client. On our own boxes the gate now stops these units and turns
+them off for good (a drop-in `ConditionPathExists=!/etc/jh-autostart-off`; `systemctl mask` refuses unit files that live
+in `/etc/systemd/system` or `~/.config/systemd/user`), disables the GDM autologin and ends the autologin console session
+when no DCV client is connected. A unit with a real (non-loopback) client is left running. Co-tenancy (D18) still applies
+to real people on shared boxes.
+
 ## Smoke test, 2026-11-16
 
 Felipe's go for one box, cap $5. Transcript: `/data/jane-hegemon/fleet/smoke-20261116T2157Z.log` on devbox-farce.

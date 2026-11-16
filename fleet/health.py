@@ -161,9 +161,11 @@ print("FLEET_PROBE=" + json.dumps(out))
 '''.replace("JOBDIR", config.BOX_JOB_DIR).replace("LANEDIR", config.LANE_DIR).replace(
     "DCVPORT", str(config.DCV_PORT)).replace("SAMPLE", "2")
 
-# Runs on OUR boxes only (after the ownership gate): stop an AMI-autostarted Isaac unit only when it is provably
-# idle: nobody logged in over ssh, no established TCP connection and no GPU use by any process of the unit.
-# Anything unprovable is left running. Never touches DCV, desktops, docker or anyone's session.
+# Runs on OUR boxes only (after the ownership gate): the lab AMI autostarts its own Isaac units (owned by the image's
+# user, not a colleague) on every boot; on a box the controller launched they are our image's services eating our GPU.
+# Stop, disable and turn them off for good (a drop-in condition; `mask` refuses these unit paths), and turn off the image's GDM autologin, unless a real client is connected to the unit
+# (an established TCP connection from a non-loopback peer: the units' own localhost self-connections do not count).
+# Never touches DCV clients, docker or anyone's ssh session.
 AUTOSTART = r'''
 import json, os, re, subprocess
 def sh(cmd, t=30):
@@ -175,7 +177,15 @@ def sh(cmd, t=30):
 SYSUNITS, USER, USERUNITS = SYSUNITS_, USER_, USERUNITS_
 res = []
 rc, s = sh("sudo -n timeout 20 ss -tnpH state established")
-conns = {int(x) for x in re.findall(r"pid=(\d+)", s)} if rc == 0 else None
+conns = None
+if rc == 0:
+    conns = set()
+    for line in s.splitlines():
+        f = line.split()
+        peer = f[3] if len(f) >= 4 else ""
+        if peer.startswith(("127.", "[::1]", "::1", "[::ffff:127.")):
+            continue  # the unit talking to itself
+        conns |= {int(x) for x in re.findall(r"pid=(\d+)", line)}
 rc, s = sh("nvidia-smi pmon -c 1 -s u")
 gpu_busy = set()
 for line in s.splitlines():
@@ -200,29 +210,64 @@ def handle(kind, unit, ctl):
     if state != "active":
         return {"unit": unit, "kind": kind, "result": "not running (" + state + ")"}
     why = []
-    if logged_in:
-        why.append("ssh users " + ",".join(logged_in))
     if conns is None:
         why.append("unsure: cannot read connections")
     rc, cg = sh(ctl + " show -p ControlGroup --value " + unit, 20)
     pids = cg_pids(cg.strip()) if rc == 0 and cg.strip() else set()
-    if not pids:
-        why.append("unsure: no pids")
     if conns and pids & conns:
-        why.append("client connected")
-    if pids & gpu_busy:
-        why.append("using the GPU")
+        why.append("external client connected")
     if why:
         return {"unit": unit, "kind": kind, "result": "left running (" + "; ".join(why) + ")"}
     rc, _ = sh(ctl + " disable --now " + unit, 90)
-    return {"unit": unit, "kind": kind, "result": "stopped (idle)" if rc == 0 else "left running (stop failed rc=%d)" % rc}
+    rc2 = off(kind, unit, ctl)
+    gpu = " (was using the GPU)" if pids & gpu_busy else ""
+    return {"unit": unit, "kind": kind, "result": ("stopped+off" + gpu) if rc == 0 and rc2 == 0
+            else "left running (stop rc=%d, off rc=%d)" % (rc, rc2)}
+def off(kind, unit, ctl):
+    """Never start again on this box: a drop-in ConditionPathExists=!/etc/jh-autostart-off (systemctl mask refuses
+    units whose file lives in /etc/systemd/system or ~/.config/systemd/user). System units: /etc/systemd/system/<u>.d,
+    user units: /etc/systemd/user/<u>.d (read by every user manager)."""
+    d = ("/etc/systemd/system/" if kind == "system" else "/etc/systemd/user/") + unit + ".d"
+    body = "[Unit]\\nConditionPathExists=!/etc/jh-autostart-off\\n"
+    rc, _ = sh("sudo -n timeout 20 bash -c 'touch /etc/jh-autostart-off && mkdir -p %s && printf \"%s\" > %s/jh-off.conf'" % (d, body, d))
+    sh(ctl + " daemon-reload", 30)
+    return rc
+def mask_inactive(kind, unit, ctl):
+    rc, s = sh(ctl + " is-enabled " + unit, 20)
+    if s.strip() in ("enabled", "disabled", "static", "indirect", "linked"):
+        sh(ctl + " disable " + unit, 30)
+        rc = off(kind, unit, ctl)
+        return {"unit": unit, "kind": kind, "result": "turned off (was " + s.strip() + ")" if rc == 0 else "turn-off failed"}
+    return None
 for u in SYSUNITS:
-    res.append(handle("system", u, "sudo -n timeout 60 systemctl"))
+    r = handle("system", u, "sudo -n timeout 60 systemctl")
+    if r["result"].startswith("not running"):
+        r = mask_inactive("system", u, "sudo -n timeout 60 systemctl") or r
+    res.append(r)
 rc, uid = sh("id -u " + USER)
 if rc == 0 and uid.strip():
     env = "sudo -n -u %s XDG_RUNTIME_DIR=/run/user/%s DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%s/bus timeout 60 systemctl --user" % (USER, uid.strip(), uid.strip())
     for u in USERUNITS:
-        res.append(handle("user:" + USER, u, env))
+        r = handle("user:" + USER, u, env)
+        if r["result"].startswith("not running"):
+            r = mask_inactive("user:" + USER, u, env) or r
+        res.append(r)
+# the image's console autologin (it starts the user session the units hang off): off for the next boots
+rc, _ = sh("sudo -n timeout 20 sed -i 's/^\\s*AutomaticLoginEnable\\s*=.*/AutomaticLoginEnable=false/' /etc/gdm3/custom.conf")
+res.append({"unit": "gdm3 autologin", "kind": "system", "result": "disabled" if rc == 0 else "unchanged (rc=%d)" % rc})
+# the autologin console session itself (Xorg + the DCV console agent on the GPU): end it when no DCV client is connected
+rc, s = sh("sudo -n timeout 20 dcv list-connections console")
+if rc == 0 and "no clients connected" in s.lower():
+    rc, s = sh("loginctl list-sessions --no-legend")
+    ended = []
+    for line in s.splitlines():
+        f = line.split()
+        if len(f) >= 3 and f[2] == USER and "seat0" in line:
+            if sh("sudo -n timeout 20 loginctl terminate-session " + f[0])[0] == 0:
+                ended.append(f[0])
+    res.append({"unit": "autologin console session", "kind": "system", "result": ("ended " + ",".join(ended)) if ended else "none"})
+else:
+    res.append({"unit": "autologin console session", "kind": "system", "result": "left (a DCV client is connected or dcv unreadable)"})
 print("AUTOSTART=" + json.dumps(res))
 '''.replace("SYSUNITS_", json.dumps(config.AUTOSTART_SYSTEM_UNITS)).replace(
     "USERUNITS_", json.dumps(config.AUTOSTART_USER_UNITS)).replace("USER_", json.dumps(config.AUTOSTART_USER))
