@@ -1,3 +1,243 @@
 # GPU fleet
 
-This page is being written; the [Overview](../architecture/index.md) has the full design.
+The runbook for the AWS GPU boxes that run Jane's Isaac Sim lanes, and the design of the fleet
+controller Hegemon owns. Source: `ingest/aws-infra.md`, a read-only snapshot taken from `devbox-farce`
+on **2026-11-16 ~21:13 UTC** (describe/list/get only; nothing was started, stopped, created or
+quota-requested). Tracking: Feads `robot-8sr`.
+
+**Fleet state changes hourly.** The quota and box tables below are a snapshot; re-run the read-only
+inventory commands before acting on them. The rules, ids, recipes and gotchas are durable.
+
+## The rules that never bend
+
+- **Never request an AWS quota increase.** Quota is a human decision (Felipe/Collin). The controller packs
+  lanes onto the headroom that exists.
+- **Never touch a foreign box**: not started, stopped, re-tagged or logged into. The controller acts only on
+  instances it launched and tagged (see [Ownership](#ownership-model)).
+- **No GPU spend without an explicit go from Felipe for that run, and never without `--max-usd`.**
+- **Never stop a busy box**: foreign GPU processes, SSH users, DCV clients or ≥ 10 % GPU util.
+- Every AWS call: `timeout 60 aws … --no-cli-pager --region <r>`. Every ssh:
+  `ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 <alias> 'timeout N …'`.
+- No pattern kills (`pkill -f`); kill by recorded PID or process group only.
+
+## Account, regions, ids
+
+| item | value |
+|---|---|
+| AWS account | **340752802981** (all GPU boxes) |
+| profile on devbox-farce | `AWS_PROFILE=exowatt-sso`, default region us-east-1. SSO re-login: `aws sso login --sso-session exowatt-sso --use-device-code` (a human approves with a passkey) |
+| instance profile | `praxis-lab-box` (S3 results + Secrets Manager) |
+| results bucket | `s3://exowatt-ml-models-340752802981/robot-bench/` |
+| key pair | `isaac-sim-farce` |
+| regions | **us-east-1** (primary), us-east-2 and us-west-2 (overflow, AMI copies), ap-northeast-1 (g6e on-demand only) |
+
+| region | VPC | subnets | SGs for our boxes |
+|---|---|---|---|
+| us-east-1 | `vpc-08ce799dfd0410c48` (default) | 1a `subnet-0a4334a6a026d23dd`, 1b `subnet-0b245a0009c4cc235`, 1c `subnet-0aa2ae8b6c11d936c`, 1d `subnet-0b1825c0011e233b6`, 1e `subnet-0cca609667d9af593`, 1f `subnet-047bc94fdec9f0e54` | `isaac-sim-felipe` `sg-0627531ade50bd325`; `praxis-train` `sg-074731e20eb121fbb` |
+| us-east-2 | `vpc-0be327a3734aeba45` | 2a `subnet-031494c20d1b3c3f4`, 2b `subnet-07ad51beee3a9af6c`, 2c `subnet-0320529e3388ef1d6` | `vla-bench-use2` `sg-0bd35be54b832e7a6` |
+| us-west-2 | `vpc-062125e03067144d5` | 2a `subnet-0742a3928109535a2`, 2b `subnet-054003fadd3e3c8a4`, 2c `subnet-0e9cfcdb19b04d9a3`, 2d `subnet-084b62dbb55983128` | `vla-data-usw2` `sg-03a40d5ff83b2361f` |
+| ap-northeast-1 | `vpc-0fba06991ac2bc56a` | 1a `subnet-0722ab0af6d2efde6` | (foreign SGs only) |
+
+### AMIs
+
+| region | AMI | what |
+|---|---|---|
+| us-east-1 | **`ami-0059939897ef44b82`** `openyam-render-20261111-1941` | the Isaac lab AMI: Isaac Sim 6.1 `/opt/IsaacSim`, Isaac Lab 3.0 / Sim 6.2 `~/isaaclab3`, driver **R580**, gpubox-autooff agent |
+| us-east-2 | `ami-048a9ac8bf2c10d14` | copy of the lab AMI |
+| us-west-2 | `ami-096c7ec178e5414ce` | copy of the lab AMI |
+| us-east-1 | `ami-0bc3ef36d18721261` | devboxes pool golden image; not for our lanes |
+| us-east-1 | `ami-0d641985b0baa6246` | NVIDIA marketplace image; ships R595, Isaac 5.1 crashes on it |
+
+## Quotas (vCPU), snapshot 21:13Z
+
+| region | G on-demand | G spot | P on-demand | P spot |
+|---|---|---|---|---|
+| us-east-1 | 128 (**160 used**: treat as full) | 256 (232 used, **24 free**) | 0 | 128 |
+| us-east-2 | 64 (0 used) | 256 (0 used) | 0 | 0 |
+| us-west-2 | **0** | 128 (0 used) | 0 | 0 |
+| ap-northeast-1 | 64 (0 used) | **0** | 0 | 0 |
+
+Requests already filed by humans (not by the controller): us-east-1 spot G → 384 (`CASE_OPENED` 2026-11-11),
+us-west-2 spot G → 256 (`CASE_OPENED` 2026-11-15). Spot quotas count running/pending spot instances;
+stopped persistent spot instances do not count until started. Service Quotas can disagree with reality
+(us-east-1 on-demand G reads 128 while 160 vCPU run): trust the launch-time API error and the
+CloudWatch `AWS/Usage ResourceCount` metric.
+
+```bash
+# read-only: quota values
+for r in us-east-1 us-east-2 us-west-2 ap-northeast-1; do for q in L-DB2E81BA L-3819A6DF L-417A185B L-7212CCBC; do
+  timeout 60 aws service-quotas get-service-quota --no-cli-pager --region $r --service-code ec2 --quota-code $q \
+    --query '[Quota.QuotaCode,Quota.QuotaName,Quota.Value]' --output text | sed "s/^/$r\t/"; done; done
+# read-only: live G spot usage in us-east-1 (Class: G/OnDemand, G/Spot, P/OnDemand, P/Spot)
+timeout 60 aws cloudwatch get-metric-statistics --no-cli-pager --region us-east-1 --namespace AWS/Usage --metric-name ResourceCount \
+  --dimensions Name=Service,Value=EC2 Name=Type,Value=Resource Name=Resource,Value=vCPU Name=Class,Value=G/Spot \
+  --start-time $(date -u -d -15min +%FT%TZ) --end-time $(date -u +%FT%TZ) --period 300 --statistics Maximum --output text
+```
+
+## The fleet, snapshot 21:13Z
+
+11 GPU boxes running (all us-east-1, ≈ $34/h), 32 stopped (18 us-east-1, 8 us-east-2, 4 us-west-2,
+2 ap-northeast-1). None belong to jane-hegemon yet.
+
+| group | boxes | jane-hegemon may |
+|---|---|---|
+| Felipe's running work | `vla-bench-1..5` (VLA bake-off), `superdroid-sim`, `superdroid-sim-2`, `nemotron-transcribe-ec2` (ASG `rgs-gpu`) | nothing |
+| Felipe's stopped boxes | `yam-render`, `yam-render-3`, `yam-sim`, `lab-robots`, `lab-render`, `praxis-*`, `vla-cosmos-1`, `vla-fineart-1`, `vla-flexpi-1`, `vla-mr0-1`, `vla-bench-u2-*`, `vla-praxis-u2-*`, `vla-data-5..8` | adopt only with Felipe's explicit approval per box (he adds the controller tag by hand) |
+| **foreign: never touch** | `dodo-sim`, `dodo-sim-2`, `dodo-sim-3` (shared devboxes pool; Puranjay's live services), `dodo-sim-4` (rhammond), `arch-bench-hg`, `athena-isaac-v3`, `emu-build-box`, `dsv4-serve` (crijock), `ercot-analyst-vllm`, `eden-eval-1`, `exowatt-omniverse-render` (kboussaid) | nothing, ever |
+
+```bash
+# read-only inventory: the source of truth
+for r in us-east-1 us-east-2 us-west-2 ap-northeast-1; do
+ timeout 60 aws ec2 describe-instances --no-cli-pager --region $r \
+  --filters "Name=instance-type,Values=g4dn.*,g5.*,g6.*,g6e.*,gr6.*,g7.*,g7e.*,p4d.*,p5.*,p5e.*,p5en.*,p6-b200.*,p6-b300.*" \
+            "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+  --query 'Reservations[].Instances[].[Tags[?Key==`Name`]|[0].Value,InstanceId,InstanceType,State.Name,Placement.AvailabilityZone,InstanceLifecycle,Tags[?Key==`exowatt:shutoff-at`]|[0].Value,MetadataOptions.InstanceMetadataTags,PublicIpAddress]' \
+  --output text | sed "s/^/$r\t/"; done
+```
+
+## Cost (USD/h, Linux)
+
+| type | vCPU | GPU | on-demand us-east-1 | spot us-east-1, 24 h range (cheapest AZ now) |
+|---|---|---|---|---|
+| **g7.8xlarge** | 32 | 1× RTX PRO 4500 32 GB | **4.086** | **0.72–0.82 (1b 0.72)** |
+| g7.4xlarge | 16 | 1× RTX PRO 4500 32 GB | 3.042 | 0.42–0.57 (1b 0.42) |
+| g7e.4xlarge | 16 | 1× RTX PRO 6000 96 GB | 3.998 | 1.24–1.58 (1d 1.32) |
+| g7e.12xlarge | 48 | 2× RTX PRO 6000 | 8.286 | 4.36–5.41 (1b 4.49) |
+| g6e.4xlarge | 16 | 1× L40S 48 GB | 3.004 | 1.53–1.77 |
+
+Spot g7.8xlarge in us-east-1 is ~18 % of on-demand: prefer spot. Measured rules of thumb: a scripted
+Isaac eval episode ≈ $0.05 on g7e.4xlarge spot; a learned-policy episode ≈ $1. Stopped boxes still bill
+EBS (a 1000 GB gp3 root ≈ $80/month).
+
+## Launching a box (mutating: needs Felipe's go)
+
+Every box jane-hegemon launches carries:
+
+| requirement | how |
+|---|---|
+| `Name` | the ssh alias |
+| `owner`, `exowatt:owner` | `farce` / `farce@exowatt.com` (or the real requester); never blank |
+| **`exowatt:shutoff-at`** | **Unix epoch seconds** (ISO strings are silently ignored), e.g. `$(( $(date +%s) + 12*3600 ))` |
+| **`exowatt:controller=jane-hegemon`** + `exowatt:lane-pool=<campaign>` | the only tags the controller ever acts on |
+| `purpose`, `exowatt:purpose`, `thread`, `Project` | e.g. `exowatt:purpose=jane-hegemon` |
+| IMDS | `--metadata-options 'HttpTokens=required,HttpEndpoint=enabled,InstanceMetadataTags=enabled'` |
+| volume and spot-request tags | `ResourceType=volume,…` and `ResourceType=spot-instances-request,…` |
+| instance profile | `--iam-instance-profile Name=praxis-lab-box` |
+
+Lane box shape: spot **g7.8xlarge** from `ami-0059939897ef44b82`, SG `sg-0627531ade50bd325`, key
+`isaac-sim-farce`, us-east-1b (walk 1a, 1d, … on capacity errors), persistent spot with stop on
+interruption, no data volume. This is Recipe A of the runbook (`learning/vla/cosmos/tools/launch.sh`)
+with the eval-box changes. Collin's `learning/arch/hegemon/box.sh launch` does not set IMDS tags or
+`exowatt:shutoff-at`: fine for his throw-away boxes, wrong for ours.
+
+No launch template exists; the recommendation is one `jane-hegemon-isaac-lane` template per region, a
+human-approved create.
+
+Post-launch checklist:
+
+```bash
+timeout 600 aws ec2 wait instance-running --region $R --instance-ids $ID
+timeout 60 aws ec2 describe-instances --region $R --instance-ids $ID \
+  --query 'Reservations[0].Instances[0].[PublicIpAddress,MetadataOptions.InstanceMetadataTags]'
+# only if 'disabled':
+timeout 60 aws ec2 modify-instance-metadata-options --region $R --instance-id $ID --instance-metadata-tags enabled
+ssh -o BatchMode=yes -o ConnectTimeout=10 $ALIAS 'sudo -n timeout 20 gpubox-autooff --dry-run'   # MUST print source=tag
+ssh -o BatchMode=yes -o ConnectTimeout=10 $ALIAS 'nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total --format=csv,noheader'
+# then: stop the AMI's autostarted Isaac units (gotcha 7), hydrate EBS (box.sh setup, ~25 min)
+```
+
+## Start, stop, terminate (own boxes only)
+
+Ownership gate before any of these: the instance carries the controller's tag (or is named in an explicit
+allow-list from Felipe) and is not on the deny-list.
+
+| action | command | notes |
+|---|---|---|
+| start | `timeout 60 aws ec2 start-instances --region $R --instance-ids $ID` | re-write `exowatt:shutoff-at` **first**; new public IP; persistent spot may return `IncorrectSpotRequestState` for ~20 s–5 min after a stop (retry every 10 s; not a capacity signal) |
+| extend | `timeout 60 aws ec2 create-tags --region $R --resources $ID --tags Key=exowatt:shutoff-at,Value=$(( $(date +%s) + 12*3600 ))` | must be a **new** value; re-tag every few hours for > 12 h jobs |
+| stop | `timeout 60 aws ec2 stop-instances --region $R --instance-ids $ID` | never a busy box; copy results off first |
+| terminate (on-demand / one-time spot) | `timeout 60 aws ec2 terminate-instances --region $R --instance-ids $ID` | volumes are deleted |
+| terminate persistent spot | `cancel-spot-instance-requests` **then** `terminate-instances` | otherwise AWS relaunches it |
+
+### gpubox-autooff: the 12 h cap
+
+Baked into the Isaac AMIs (`/usr/local/sbin/gpubox-autooff`, systemd timer every 60 s). Each minute it
+reads `exowatt:shutoff-at` from IMDS; deadline = min(tag, first time this value was seen + 12 h). With no
+usable tag (IMDS tags disabled, missing, ISO string, older than this boot) the deadline is boot + 12 h. At
+the deadline it powers off (EC2 stop, disk kept). **A box never runs more than 12 h past boot or its last
+re-tag.** This killed boxes in both hegemon dodo rounds and stopped `vla-bench-u2-5/6` mid-bake-off on
+2026-11-16 ~09:30Z.
+
+## Ownership model
+
+The core safety property of the fleet controller:
+
+- It acts **only** on instances that carry `exowatt:controller=jane-hegemon` **and** an
+  `exowatt:lane-pool=<campaign>` it created, recorded with the spot request id in a local state file
+  (`/data/jane-hegemon/fleet/state.json`); both the tag and the state file must match before any
+  mutation.
+- Hard deny-list, checked before every mutating call even if tags match: `dodo-sim`, `dodo-sim-2`,
+  `dodo-sim-3`, `dodo-sim-4`, anything tagged `exowatt:app=gpuboxes` or `exowatt:gpubox-slot`, anything in
+  an autoscaling group (`dsv4-serve`, nemotron), `eden-eval-1`, `exowatt-omniverse-render`,
+  `arch-bench*`, `athena-*`, `emu-build-box`, `ercot-analyst-vllm`, and any owner other than the
+  controller's.
+- Felipe's existing boxes are adopt-only, with his explicit approval per box.
+
+## The controller loop (design; not built)
+
+Every 60 s, every AWS call `timeout 60`, every ssh `BatchMode=yes ConnectTimeout=10`:
+
+1. **Inventory** controller-tagged instances and their spot requests; reconcile with the state file.
+2. **Headroom** per region and class = quota − live usage − a safety margin (32 vCPU in us-east-1). us-east-1
+   on-demand G reads over-limit → 0. Never plan beyond headroom; never file quota requests.
+3. **Plan** lanes wanted vs lanes healthy. Isaac evals are CPU-bound: **≤ 1 Isaac server per 4 vCPU**
+   (≤ 4 per 16 vCPU), 3–7 GB GPU each, staggered starts; for Jane **≤ 6 lanes per g7.8xlarge**; one GPU
+   per lane (Kit multi-GPU rendering changes the scene). Preference: restart own stopped boxes → spot
+   g7.8xlarge us-east-1b/1a/1d → spot g7e.4xlarge → us-east-2 / us-west-2 spot → on-demand where quota
+   allows. Never Tokyo spot (quota 0).
+4. **Launch / start** only with an approved budget, `ClientToken=<campaign>-<slot>` for idempotency,
+   `exowatt:shutoff-at = min(now + 12 h, campaign end)`. Error classes: `InsufficientInstanceCapacity` →
+   next AZ/type; `MaxSpotInstanceCountExceeded` / `VcpuLimitExceeded` → stop trying that region/class this
+   tick; `IncorrectSpotRequestState` → retry 10 s for ≤ 5 min.
+5. **Health gate**: ssh reachable; `gpubox-autooff --dry-run` says `source=tag`; `nvidia-smi` shows the
+   expected GPU and driver R580; AMI autostart units stopped; EBS hydrated; one smoke Isaac server comes up
+   within 120 s.
+6. **Keep-alive**: while lanes have work and the campaign is open, write a new shutoff epoch every ~3 h and
+   re-verify.
+7. **Idle stop**: no controller job, GPU util < 10 %, no other SSH ptys or DCV for ≥ 15 min → pull results,
+   stop or terminate. Anything foreign on the box → do not stop; alert.
+8. **Spot interruption**: the job runner polls IMDS `spot/instance-action` (2-min notice), checkpoints and
+   marks the lane lost; the controller reschedules those cells. Pair results only within one GPU class.
+9. **Teardown**: drain → pull → stop/terminate own boxes → verify the controller-tagged running set is
+   empty → report cost (Σ type-hours × price).
+
+Interfaces: `fleet plan --lanes N --until <epoch>` (read-only), `fleet up` (requires an `--approve`
+token), `fleet status` (JSON), `fleet extend <hours ≤ 12>`, `fleet down [--box id]`, `fleet audit` (every
+GPU instance in the account with owner and "controller may touch: yes/no").
+
+## Gotchas
+
+| # | gotcha | fix |
+|---|---|---|
+| 1 | IMDS instance-metadata tags disabled → autooff ignores `exowatt:shutoff-at`, stops at boot + 12 h | `modify-instance-metadata-options --instance-metadata-tags enabled`, then `--dry-run` must say `source=tag` |
+| 2 | the tag is an epoch with a 12 h cap per value; rewriting the same value does not extend | write a new epoch; after a long stop, re-tag before start |
+| 3 | quota errors are frequent (`MaxSpotInstanceCountExceeded` ×16 in us-east-1 in 14 days; `VcpuLimitExceeded` today) | plan within headroom; treat the error as truth |
+| 4 | capacity (ICE) is the other wall; g7 is easier to get than g7e | walk AZs and types; pair results within one GPU class |
+| 5 | spot interruptions happen (20 `BidEvictedEvent`s in us-east-1 since 10-31) | independent lanes, checkpoint to S3, boot hook |
+| 6 | NCCL 2.26.2 dies on 2-GPU g7e | `timeout 600 uv pip install -q --no-deps nvidia-nccl-cu12==2.27.7` |
+| 7 | the lab AMI autostarts Puranjay's Isaac services (they come back after stop/start) | on **our** boxes only: disable `isaac-real-page.service` and the `puranjay` user units, `docker update --restart=no` (`learning/arch/box.sh setup`); never on dodo-sim/-2/-3 |
+| 8 | stopping a busy box | refuse: foreign GPU processes, SSH users, DCV, ≥ 10 % GPU util |
+| 9 | foreign boxes look like ours | the deny-list and the controller tag, every call |
+| 10 | Isaac evals are CPU-bound (7 servers on 16 vCPU → `camera wrist_l produced no image`) | ≤ 4 servers per 16 vCPU, staggered starts, one fresh server per counted episode |
+| 11 | cold EBS: the first Isaac start times out | pre-read `~/isaaclab3` and `~/.cache/ov` (~25 min) before counting anything |
+| 12 | Isaac Sim 5.1 crashes on R595 drivers | driver pin R580; never `apt upgrade` nvidia packages |
+| 13 | public IP changes on every start | resolve from `describe-instances` every time |
+| 14 | persistent spot start race | retry `IncorrectSpotRequestState` with backoff |
+| 15 | persistent spot terminate relaunches | cancel the spot request first |
+| 16 | shared GPU render lock `/tmp/yam-gpu-render.lock` | wiped by stop/reboot |
+| 17 | `pkill -f` killed a sibling worker (2026-10-26) | kill by recorded PID/process group only |
+| 18 | `ssh host 'setsid nohup … &'` can hang the client | `nohup setsid bash -c '…' >log 2>&1 </dev/null &` with a pidfile, or `ssh -f` |
+| 19 | secrets | the Jev key comes from Secrets Manager `exo-ani/jev-gate`, piped over ssh stdin into `/dev/shm` (mode 600) and deleted after sourcing; never argv, disk or git |
+| 20 | Service Quotas disagrees with reality | trust the launch-time error and CloudWatch usage |
+| 21 | SageMaker is a separate quota pool | not used here |
+| 22 | GPU acquisition is the long pole | provision in the first wave; assign a teardown owner |
