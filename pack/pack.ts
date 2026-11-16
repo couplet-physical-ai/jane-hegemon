@@ -19,6 +19,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -224,11 +225,22 @@ export function lintCandidate(candidate: Files): string[] {
 
 // ---------------------------------------------------------------- the round driver (python)
 
-function runPy(args: string[], logPath: string): Promise<string> {
+/** Event context for the python side (every event carries gen + examDigest; the console needs both). */
+const eventEnv: { gen?: number; examDigest?: string } = {};
+
+function genOfTag(tag: string): number | undefined {
+  const m = /^g(\d+)-/.exec(tag);
+  return m ? Number(m[1]) : undefined;
+}
+
+function runPy(args: string[], logPath: string, gen?: number): Promise<string> {
   return new Promise((resolvePromise, reject) => {
+    const env: Record<string, string | undefined> = { ...process.env, PYTHONPATH: [REPO, process.env.PYTHONPATH].filter(Boolean).join(":") };
+    if (gen !== undefined) env.JH_GEN = String(gen);
+    if (eventEnv.examDigest) env.JH_EXAM_DIGEST = eventEnv.examDigest;
     const child = spawn(PY, ["-m", "stage.round", ...args], {
       cwd: REPO,
-      env: { ...process.env, PYTHONPATH: [REPO, process.env.PYTHONPATH].filter(Boolean).join(":") },
+      env,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
@@ -249,7 +261,8 @@ function runPy(args: string[], logPath: string): Promise<string> {
 }
 
 async function event(runDir: string, ev: Record<string, unknown>): Promise<void> {
-  await appendFile(join(runDir, "events.jsonl"), `${JSON.stringify({ ts: new Date().toISOString(), ...ev })}\n`);
+  const line = { ts: new Date().toISOString(), ...(eventEnv.examDigest ? { examDigest: eventEnv.examDigest } : {}), ...ev };
+  await appendFile(join(runDir, "events.jsonl"), `${JSON.stringify(line)}\n`);
 }
 
 function candArgs(c: CandidateRef, runDir: string): string[] {
@@ -345,11 +358,15 @@ export default function janePack(): Pack {
   const fake = process.env.JH_FAKE === "1";
   const started = new Map<string, Promise<string>>();
 
-  const ensureRound = (c: CandidateRef, runDir: string): Promise<string> => {
+  const digest = async (): Promise<string> => {
+    if (!eventEnv.examDigest) eventEnv.examDigest = await examDigest(pack);
+    return eventEnv.examDigest;
+  };
+  const ensureRound = (c: CandidateRef, runDir: string, gen?: number): Promise<string> => {
     const existing = started.get(c.id);
     if (existing) return existing;
-    const p = mkdir(join(runDir, "rounds", c.id), { recursive: true }).then(() =>
-      runPy(["round", ...candArgs(c, runDir), ...(fake ? ["--fake"] : [])], join(runDir, "rounds", c.id, "round.log")),
+    const p = mkdir(join(runDir, "rounds", c.id), { recursive: true }).then(digest).then(() =>
+      runPy(["round", ...candArgs(c, runDir), ...(fake ? ["--fake"] : [])], join(runDir, "rounds", c.id, "round.log"), gen),
     );
     started.set(c.id, p);
     return p;
@@ -382,12 +399,15 @@ export default function janePack(): Pack {
       await mkdir(join(runDir, "rounds", candidate.id), { recursive: true });
       // Every dev arm of a drafted candidate (and gen 0) is its round's dev; re-scores and final arms re-run.
       const isRoundDev = split === "dev" && (tag === "g0-dev" || tag === `${tag.split("-")[0]}-${candidate.id}-dev`);
-      if (isRoundDev) await ensureRound(candidate, runDir);
+      await digest();
+      const gen = genOfTag(tag) ?? (existsSync(join(runDir, "state.json")) ? (JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { gen: number }).gen : 0);
+      if (isRoundDev) await ensureRound(candidate, runDir, gen);
       const scenFile = join(runDir, "rounds", candidate.id, `${tag}.scenarios.json`);
       await writeFile(scenFile, JSON.stringify({ scenarios: req.scenarios, reps: req.reps }));
       const out = await runPy(
         ["eval", ...candArgs(candidate, runDir), "--split", split, "--tag", tag, "--scenarios", scenFile, ...(fake ? ["--fake"] : [])],
         join(runDir, "rounds", candidate.id, `${tag}.log`),
+        gen,
       );
       const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
       return runs;
@@ -397,8 +417,9 @@ export default function janePack(): Pack {
       // Not a filter: the parallel start of every candidate's Jane round (day -> night -> dev), so K rounds share
       // the fleet at once. Advisory by contract; on failure the core evaluates every candidate anyway.
       const runDir = dirname(dirname(dirname(dirname(candidates[0]?.dir ?? champion.dir))));
+      await digest();
       await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
-      const results = await Promise.allSettled(candidates.map((c) => ensureRound(c, runDir)));
+      const results = await Promise.allSettled(candidates.map((c) => ensureRound(c, runDir, generation)));
       results.forEach((r, i) => {
         if (r.status === "rejected") void event(runDir, { event: "candidate-rejected", gen: generation, candidate: candidates[i].id, reason: String(r.reason).slice(0, 300) });
       });

@@ -47,8 +47,18 @@ def jdump(p: Path, obj) -> None:
     tmp.replace(p)
 
 
+def ctx() -> dict:
+    """gen + examDigest for every event (set by pack.ts; the console needs both)."""
+    out = {}
+    if os.environ.get("JH_GEN"):
+        out["gen"] = int(os.environ["JH_GEN"])
+    if os.environ.get("JH_EXAM_DIGEST"):
+        out["examDigest"] = os.environ["JH_EXAM_DIGEST"]
+    return out
+
+
 def event(run: Path, ev: dict) -> None:
-    ev = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **ev}
+    ev = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **ctx(), **ev}
     with open(run / "events.jsonl", "a") as f:
         f.write(json.dumps(ev, default=str) + "\n")
 
@@ -138,7 +148,7 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     job = {"id": f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells])}",
            "run_dir": str(run), "phase": phase, "l2_on": l2_on, "cells": specs, "out_dir": str(out_dir),
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
-           "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None}
+           "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None, **ctx()}
     return lanes.run_job(job)
 
 
