@@ -1,7 +1,8 @@
 # GPU fleet
 
 The runbook for the AWS GPU boxes that run Jane's Isaac Sim lanes, and the fleet controller Hegemon
-owns (`fleet/`, `python -m fleet`; [usage](#the-controller-python-m-fleet), [smoke test](#smoke-test-2026-11-16)).
+owns (`fleet/`, `python -m fleet`; [usage](#the-controller-python-m-fleet), [shared GPUs](#shared-gpus),
+[smoke test](#smoke-test-2026-11-16)).
 Source: `ingest/aws-infra.md`, a read-only snapshot taken from `devbox-farce` on **2026-11-16 ~21:13 UTC**
 (describe/list/get only; nothing was started, stopped, created or quota-requested). Tracking: Feads
 `robot-8sr`.
@@ -13,10 +14,13 @@ inventory commands before acting on them. The rules, ids, recipes and gotchas ar
 
 - **Never request an AWS quota increase.** Quota is a human decision (Felipe/Collin). The controller packs
   lanes onto the headroom that exists.
-- **Never touch a foreign box**: not started, stopped, re-tagged or logged into. The controller acts only on
-  instances it launched and tagged (see [Ownership](#ownership-model)).
+- **Never start, stop, terminate or re-tag a box we did not launch.** Lifecycle changes only on instances the
+  controller launched and tagged (see [Ownership](#ownership-model)).
+- **GPUs are shared; never evict anyone.** Other tenants on a box are normal. We run lanes where they fit,
+  including as a guest on shared boxes, and stop only our own processes (see [Shared GPUs](#shared-gpus)).
 - **No GPU spend without an explicit go from Felipe for that run, and never without `--max-usd`.**
-- **Never stop a busy box**: foreign GPU processes, SSH users, DCV clients or ≥ 10 % GPU util.
+- **Never stop a box someone is working on**: an ssh user, a DCV viewer, another tenant's GPU util ≥ 10 % or
+  ≥ 2 vCPU. Stop our lanes instead and leave the box to them.
 - Every AWS call: `timeout 60 aws … --no-cli-pager --region <r>`. Every ssh:
   `ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 <alias> 'timeout N …'`.
 - No pattern kills (`pkill -f`); kill by recorded PID or process group only.
@@ -84,7 +88,7 @@ timeout 60 aws cloudwatch get-metric-statistics --no-cli-pager --region us-east-
 |---|---|---|
 | Felipe's running work | `vla-bench-1..5` (VLA bake-off), `superdroid-sim`, `superdroid-sim-2`, `nemotron-transcribe-ec2` (ASG `rgs-gpu`) | nothing |
 | Felipe's stopped boxes | `yam-render`, `yam-render-3`, `yam-sim`, `lab-robots`, `lab-render`, `praxis-*`, `vla-cosmos-1`, `vla-fineart-1`, `vla-flexpi-1`, `vla-mr0-1`, `vla-bench-u2-*`, `vla-praxis-u2-*`, `vla-data-5..8` | adopt only with Felipe's explicit approval per box (he adds the controller tag by hand) |
-| **foreign: never touch** | `dodo-sim`, `dodo-sim-2`, `dodo-sim-3` (shared devboxes pool; Puranjay's live services), `dodo-sim-4` (rhammond), `arch-bench-hg`, `athena-isaac-v3`, `emu-build-box`, `dsv4-serve` (crijock), `ercot-analyst-vllm`, `eden-eval-1`, `exowatt-omniverse-render` (kboussaid) | nothing, ever |
+| **not ours: never started, stopped or re-tagged** (guest lanes only if listed in the opt-in guest pool) | `dodo-sim`, `dodo-sim-2`, `dodo-sim-3` (shared devboxes pool; Puranjay's live services), `dodo-sim-4` (rhammond), `arch-bench-hg`, `athena-isaac-v3`, `emu-build-box`, `dsv4-serve` (crijock), `ercot-analyst-vllm`, `eden-eval-1`, `exowatt-omniverse-render` (kboussaid) | no lifecycle action, ever; our lanes as a guest only if Felipe lists the box in the guest pool |
 
 ```bash
 # read-only inventory: the source of truth
@@ -183,11 +187,13 @@ The core safety property of the fleet controller:
   `arch-bench*`, `athena-*`, `emu-build-box`, `ercot-analyst-vllm`, and any owner other than the
   controller's.
 - Felipe's existing boxes are adopt-only, with his explicit approval per box.
+- Guest-pool boxes (opt-in, [Shared GPUs](#shared-gpus)) are never mutated, even if a tag or record matched: the
+  guard refuses them before any other check. Only our own lane processes on them are managed.
 
 ## The controller: `python -m fleet`
 
-Built 2026-11-16 in `fleet/` (Python 3 stdlib, shells out to the `aws` CLI and `ssh`; 41 unit tests with
-mocked AWS and ssh run in Roadrunner CI). Full reference, file formats and the `status.json` schema the
+Built 2026-11-16 in `fleet/` (Python 3 stdlib, shells out to the `aws` CLI and `ssh`; 65 unit tests with
+mocked AWS and ssh, plus the real on-box scripts run against a temp home, in Roadrunner CI). Full reference, file formats and the `status.json` schema the
 console reads: [`fleet/README.md`](https://github.com/Exowatt-Labs/jane-hegemon/blob/main/fleet/README.md).
 
 ```bash
@@ -201,6 +207,7 @@ python3 -m fleet extend --hours 6 --campaign X
 python3 -m fleet down --campaign X [--terminate]
 python3 -m fleet idle-sweep        # cron every 5 min: stops own boxes idle ≥ 15 min
 python3 -m fleet gate --box i-…    # re-run the health gate
+python3 -m fleet lanes-stop --box i-… | --guest NAME   # stop OUR lane processes only
 ```
 
 | property | how it holds |
@@ -210,13 +217,42 @@ python3 -m fleet gate --box i-…    # re-run the health gate
 | never hangs | every AWS call `timeout 60 aws … --no-cli-pager` (waits ≤ 600 s); every ssh `BatchMode=yes ConnectTimeout=10` with a remote and a local timeout; SSO expiry stops the command with exit 3 |
 | stays inside budget | `up` needs `--approve` and `--max-usd`, refuses a plan over the cap, and skips any capacity fallback that would cross it |
 | no double launches | a pending launch is recorded before `run-instances` with a `ClientToken`; a lost reply is adopted on the next run by its `exowatt:launch-token` tag |
-| never stops a busy box | `down`/`idle-sweep` refuse a box with another user's GPU process or SSH pty, or one ssh cannot verify |
+| never evicts a tenant | `down`/`idle-sweep` never stop a box another tenant is working on: `down` stops our lanes and records `deferred`; a box ssh cannot verify needs `--unreachable-ok` |
+| never mutates a guest box | guest-pool names/ids are on the guard's deny path; only the read-only probe and stop-our-lanes run there |
 | leaves a trail | `mutations.jsonl`: every mutating call with ids, reason and result |
 
-Plan order: restart the campaign's own stopped boxes → spot g7.8xlarge → spot g7e.4xlarge, cheapest spot AZ
+Plan order: spare capacity on guest boxes ($0, nothing started) → restart the campaign's own stopped boxes → spot g7.8xlarge → spot g7e.4xlarge, cheapest spot AZ
 first, us-east-1 → us-east-2 → us-west-2 (region AMI copies) → on-demand only with `--on-demand-ok`. Lanes per
-box = min(vCPU / 4, cap): g7e.4xlarge 4, g7.8xlarge 6. Headroom = quota − max(described, CloudWatch) − margin
+box = min(vCPU / 4, cap) when empty (g7e.4xlarge 4, g7.8xlarge 6); on a running box, what fits now. Headroom = quota − max(described, CloudWatch) − margin
 (32 vCPU in us-east-1, which today leaves **0** for both G classes there, so plans go to us-east-2).
+
+## Shared GPUs
+
+Decision [D18](../decisions/index.md#d18-gpus-are-shared-we-need-cycles-not-exclusivity) (Nov 16, 2026, Felipe):
+*"our GPUs are shared — it's OK to share as long as we are still getting cycles in."*
+
+- **Co-tenancy is normal.** Another user's GPU process, an ssh user or the lab AMI's DCV autologin desktop on a
+  box doesn't fail the health gate and doesn't block our lanes there. `status` lists them as `tenants`.
+- **Capacity, not exclusivity.** Lanes per box = what fits right now: ≤ 1 Isaac server per 4 free vCPU, 5 GB
+  GPU per lane (3–7 GB; a larger measured mean wins), the other tenant's measured use reserved × 1.25, 1.5 GB
+  headroom per GPU. Measured on every probe; `plan` counts it for running boxes.
+- **Throughput.** Each lane keeps a progress counter in `~/jane-lanes/<lane>/progress` (cumulative shifts or
+  episodes plus its `expected_per_h`). Every `status` / `idle-sweep` samples it: units/h over 15 min, ratio to
+  expected, and our share of the GPU's SM time.
+- **Starved** = our lanes below 50 % of their expected rate over 15 min. The controller then advises moving the
+  lanes the box isn't delivering to boxes with free capacity, or adding capacity (`status.json` `rebalance`). It
+  never evicts the other tenant.
+- **Guest boxes.** Shared boxes we don't own (the `dodo-sim` pool, a teammate's box) can run our lanes when they
+  have spare capacity, if Felipe lists them in the opt-in guest pool (`config.GUEST_POOL` or
+  `/data/jane-hegemon/fleet/guests.json`, empty by default). We ssh in, run our lanes under `~/jane-lanes/`, and
+  clean up only our own processes (`lanes-stop --guest`). A guest box is never started, stopped, terminated or
+  re-tagged.
+- **Stopping our own box while someone else works on it**: `down` doesn't stop it. It stops our lanes, leaves
+  the box running for them and records `deferred`. The box still auto-offs at its `exowatt:shutoff-at`.
+  `idle-sweep` stops a box only when nobody is working: none of our lanes, no active tenant, GPU util < 10 %.
+
+Not built yet: the lane runner that writes `~/jane-lanes/<lane>/{pid,progress}` and acts on `rebalance`. Until it
+exists, `rebalance` is advice in `status.json`.
 
 ## Smoke test, 2026-11-16
 
@@ -234,11 +270,11 @@ Cost: about **$0.15** (3.8 min of spot at $1.84/h plus the 1000 GB root for ~10 
 conservative estimate, which then still counted the 6 min terminate wait, said $0.32. Wall time of the whole
 smoke: ~11 min. Time to ready with the fixed gate (it now waits for boot to settle): ~3.5 min.
 
-Finding (fixed in `94854d6`): about 2 minutes after boot the lab AMI autologins `puranjay` into GDM and
-Amazon DCV attaches a console session; its `dcvagent` holds ~570 MiB of GPU as a compute process. It lands
-after a fast health gate, so `down` correctly saw another user's GPU process and refused. The gate now waits
-for uptime ≥ 180 s and `systemctl is-system-running`, then disables `dcvserver` and `dcvsessionlauncher`
-along with the Isaac autostart units (our boxes only; lanes are headless).
+Finding: about 2 minutes after boot the lab AMI autologins `puranjay` into GDM and Amazon DCV attaches a
+console session; its `dcvagent` holds ~570 MiB of GPU as a compute process. Under the exclusive model `down`
+saw another user's GPU process and refused, and `94854d6` made the gate disable DCV. Since
+[D18](#shared-gpus) that desktop is just co-tenancy: the gate leaves DCV alone, the idle desktop costs ~0.7 GB of
+capacity, and it doesn't block a stop unless someone is viewing it.
 
 ## The controller loop
 
@@ -249,7 +285,8 @@ keep-alive re-tag, EBS hydration and the smoke Isaac server in the gate, and spo
 1. **Inventory** controller-tagged instances and their spot requests; reconcile with the state file.
 2. **Headroom** per region and class = quota − live usage − a safety margin (32 vCPU in us-east-1). us-east-1
    on-demand G reads over-limit → 0. Never plan beyond headroom; never file quota requests.
-3. **Plan** lanes wanted vs lanes healthy. Isaac evals are CPU-bound: **≤ 1 Isaac server per 4 vCPU**
+3. **Plan** lanes wanted vs lanes that fit now (capacity, measured each tick; starved boxes rebalanced). Isaac
+   evals are CPU-bound: **≤ 1 Isaac server per 4 free vCPU**
    (≤ 4 per 16 vCPU), 3–7 GB GPU each, staggered starts; for Jane **≤ 6 lanes per g7.8xlarge**; one GPU
    per lane (Kit multi-GPU rendering changes the scene). Preference: restart own stopped boxes → spot
    g7.8xlarge us-east-1b/1a/1d → spot g7e.4xlarge → us-east-2 / us-west-2 spot → on-demand where quota
@@ -259,12 +296,12 @@ keep-alive re-tag, EBS hydration and the smoke Isaac server in the gate, and spo
    next AZ/type; `MaxSpotInstanceCountExceeded` / `VcpuLimitExceeded` → stop trying that region/class this
    tick; `IncorrectSpotRequestState` → retry 10 s for ≤ 5 min.
 5. **Health gate**: ssh reachable; `gpubox-autooff --dry-run` says `source=tag`; `nvidia-smi` shows the
-   expected GPU and driver R580; AMI autostart units stopped; EBS hydrated; one smoke Isaac server comes up
-   within 120 s.
+   expected GPU and driver R580; idle AMI autostart units stopped; co-tenants recorded, never a failure;
+   EBS hydrated; one smoke Isaac server comes up within 120 s.
 6. **Keep-alive**: while lanes have work and the campaign is open, write a new shutoff epoch every ~3 h and
    re-verify.
-7. **Idle stop**: no controller job, GPU util < 10 %, no other SSH ptys or DCV for ≥ 15 min → pull results,
-   stop or terminate. Anything foreign on the box → do not stop; alert.
+7. **Idle stop**: no work from anyone (no lane or controller job of ours, no active tenant, GPU util < 10 %) for
+   ≥ 15 min → pull results, stop or terminate. Another tenant working → stop our lanes, leave the box, record it.
 8. **Spot interruption**: the job runner polls IMDS `spot/instance-action` (2-min notice), checkpoints and
    marks the lane lost; the controller reschedules those cells. Pair results only within one GPU class.
 9. **Teardown**: drain → pull → stop/terminate own boxes → verify the controller-tagged running set is
@@ -284,9 +321,9 @@ GPU instance in the account with owner and "controller may touch: yes/no").
 | 4 | capacity (ICE) is the other wall; g7 is easier to get than g7e | walk AZs and types; pair results within one GPU class |
 | 5 | spot interruptions happen (20 `BidEvictedEvent`s in us-east-1 since 10-31) | independent lanes, checkpoint to S3, boot hook |
 | 6 | NCCL 2.26.2 dies on 2-GPU g7e | `timeout 600 uv pip install -q --no-deps nvidia-nccl-cu12==2.27.7` |
-| 7 | the lab AMI autostarts Puranjay's Isaac services (they come back after stop/start) | on **our** boxes only: disable `isaac-real-page.service` and the `puranjay` user units, `docker update --restart=no` (`learning/arch/box.sh setup`); never on dodo-sim/-2/-3 |
-| 8 | stopping a busy box | refuse: foreign GPU processes, SSH users, DCV, ≥ 10 % GPU util |
-| 9 | foreign boxes look like ours | the deny-list and the controller tag, every call |
+| 7 | the lab AMI autostarts Puranjay's Isaac services (they come back after stop/start) | on **our** boxes only, and only when each unit is provably idle (no client, no GPU use, nobody logged in): disable `isaac-real-page.service` and the `puranjay` user units. Unsure → leave it and count it against capacity. Never on boxes we don't own; docker left alone |
+| 8 | stopping a box someone is working on | don't: ssh user, DCV viewer, their GPU util ≥ 10 % or ≥ 2 vCPU → stop our lanes, leave the box, record `deferred` |
+| 9 | other people's boxes look like ours | the deny-list, the guest pool and the controller tag, every call |
 | 10 | Isaac evals are CPU-bound (7 servers on 16 vCPU → `camera wrist_l produced no image`) | ≤ 4 servers per 16 vCPU, staggered starts, one fresh server per counted episode |
 | 11 | cold EBS: the first Isaac start times out | pre-read `~/isaaclab3` and `~/.cache/ov` (~25 min) before counting anything |
 | 12 | Isaac Sim 5.1 crashes on R595 drivers | driver pin R580; never `apt upgrade` nvidia packages |
@@ -300,4 +337,4 @@ GPU instance in the account with owner and "controller may touch: yes/no").
 | 20 | Service Quotas disagrees with reality | trust the launch-time error and CloudWatch usage |
 | 21 | SageMaker is a separate quota pool | not used here |
 | 22 | GPU acquisition is the long pole | provision in the first wave; assign a teardown owner |
-| 23 | ~2 min after boot the lab AMI autologins `puranjay` into GDM and DCV's `dcvagent` takes ~570 MiB of GPU: another user's GPU process on our box, so the controller refuses to stop it | the gate waits for boot to settle, then disables `dcvserver` + `dcvsessionlauncher` on **our** boxes (smoke 2026-11-16) |
+| 23 | ~2 min after boot the lab AMI autologins `puranjay` into GDM and DCV's `dcvagent` takes ~570 MiB of GPU | co-tenancy, not an error ([Shared GPUs](#shared-gpus)): the gate leaves DCV alone, capacity reserves ~0.7 GB for it, and it blocks a stop only while someone is viewing the desktop |

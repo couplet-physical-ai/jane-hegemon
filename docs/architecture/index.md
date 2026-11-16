@@ -94,7 +94,7 @@ The headline bar stays E1.4: ≥ 93/105 on the P4a validation pool with **no LLM
 | Veil rules (what is scrubbed) | **Hegemon** `veil` | no | tighten-only |
 | Scoring weights, promotion rule | **Hegemon** `scoring` (propose-only), `promotion-policy` | no | propose / apply between lineages |
 | Pipeline code (this repo, pack, fleet) | **Hegemon** `pipeline` | no | PRs, CI green, revert bundle |
-| GPU fleet (start/stop/size within quota) | **Hegemon fleet controller** | no | yes, within quota and `--max-usd`; never foreign boxes; never asks for quota |
+| GPU fleet (start/stop/size within quota) | **Hegemon fleet controller** | no | yes, within quota and `--max-usd`; starts/stops only boxes it launched; GPUs shared, never evicts anyone (D18); never asks for quota |
 | Jane harness: SKILLs, harness config, crystallizer recipe | **Jane** (student artifacts) | yes, it is Jane | **climbs** them: drafts K candidates per generation |
 | L1 library `rK.py`, judge models | **Jane crystallizer** | yes | no: Hegemon never writes reflexes; it changes how Jane learns, not what Jane learned |
 | L2 decisions in a shift | **Jane realtime** + Jev | yes | no |

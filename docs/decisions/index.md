@@ -21,9 +21,10 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D12](#d12-a-clean-digital-twin-for-rehearsal-a-messier-floor) | A clean digital twin for rehearsal; a messier floor | accepted |
 | [D13](#d13-real-feads-work-orders-on-jane-floor-fail-open) | Real Feads work orders on `jane-floor`, fail open | accepted |
 | [D14](#d14-three-new-instrument-domains-variants-veil-pipeline) | Three new instrument domains: `variants`, `veil`, `pipeline` | accepted |
-| [D15](#d15-hegemon-owns-a-quota-bound-tag-owned-gpu-fleet) | Hegemon owns a quota-bound, tag-owned GPU fleet | accepted |
+| [D15](#d15-hegemon-owns-a-quota-bound-tag-owned-gpu-fleet) | Hegemon owns a quota-bound, tag-owned GPU fleet | accepted; tenancy superseded by D18 |
 | [D16](#d16-only-real-work-moves-in-the-console) | Only real work moves in the console | accepted |
 | [D17](#d17-this-repo-is-separate-from-physical-ai-lab) | This repo is separate from physical-ai-lab | accepted |
+| [D18](#d18-gpus-are-shared-we-need-cycles-not-exclusivity) | GPUs are shared; we need cycles, not exclusivity | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -145,6 +146,8 @@ onto what the quota allows, keeps every box tagged with an owner and `exowatt:sh
 boxes, and never touches a box it did not launch. It never requests quota and never spends without
 Felipe's go and `--max-usd`.
 **Runbook.** [GPU fleet](../infra/gpu-fleet.md).
+**Superseded in part by [D18](#d18-gpus-are-shared-we-need-cycles-not-exclusivity)** (Nov 16, 2026): boxes are
+shared, not exclusive. Ownership still gates every lifecycle change (start, stop, terminate, re-tag).
 
 ## D16. Only real work moves in the console
 
@@ -157,3 +160,32 @@ Felipe's go and `--max-usd`.
 **Decision.** `Exowatt-Labs/jane-hegemon` holds the pack, Jane's harness, the Veil, the Vault, stage and
 the fleet. `physical-ai-lab` stays the home of Jane's L1 library, Jev and arch-bench; evals go through
 arch-bench / `learning.eval` (Collin's harness of record) via published CLIs only.
+
+## D18. GPUs are shared; we need cycles, not exclusivity
+
+**Date.** Nov 16, 2026. **Decided by.** Felipe: "our GPUs are shared — it's OK to share as long as we are
+still getting cycles in."
+**Decision.** Shared tenancy replaces the exclusive-box model of D15:
+
+- Co-tenancy is normal, not an error. Another user's GPU process, an ssh user or a DCV desktop on a box doesn't
+  fail the health gate and doesn't block our lanes there. We don't evict anyone: no killing or disabling other
+  users' processes, services or sessions. The AMI's autostarted Isaac units are stopped on our own boxes only
+  when they're provably idle.
+- Capacity, not exclusivity: lanes per box = what fits in free vCPU and free GPU memory right now, measured on
+  every probe.
+- Throughput is the signal. A box is starved when our lanes make < 50 % of their expected rate for 15 min.
+  Then lanes move elsewhere or capacity is added; the other tenant keeps the box.
+- Our lanes may run on shared boxes we don't own (an opt-in guest pool, empty by default) as a non-mutating
+  guest: ssh in, run under our own dir, clean up only our own processes.
+- Lifecycle safety is unchanged: the controller starts, stops, terminates and re-tags only boxes it owns
+  (controller tag + state file + deny-list). A box we own that another tenant is actively using isn't
+  stopped: our lanes stop, the box stays up for them, the deferral is recorded, and it still auto-offs on its
+  shutoff tag. Idle means no work from anyone.
+
+**Why.** The GPUs are a shared Exowatt pool and quota is the binding constraint. Waiting for an empty box, or
+clearing one, wastes cycles we could use and breaks other people's work. What we need is progress on our lanes.
+**Costs.** Throughput per lane varies with the neighbours, so results are paired only within one GPU class and
+starvation has to be measured, not assumed. Lanes have to report progress (`~/jane-lanes/<lane>/progress`). A box
+we own can stay up after `down` until its shutoff tag while someone else works on it.
+**In the repo.** `fleet/share.py`, `fleet/health.py` (probe, idle-only autostart cleanup, stop-our-lanes),
+`ops.observe`, `guard.guest_reason`; runbook [GPU fleet → Shared GPUs](../infra/gpu-fleet.md#shared-gpus).
