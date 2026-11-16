@@ -353,7 +353,7 @@ export default function janePack(): Pack {
       "learning/vla/jev/mainline_t1t2.py", "learning/vla/jev/client.py"].map((p) => join(labDir, p)),
     // What decides what is measured (the world, its faults, Jane's L2 path, the Veil, the compiler). Orchestration
     // (pack.ts, stage/round.py, stage/lanes.py) is not frozen: fixing a runner bug mid-lineage must not change the exam.
-    ...["floor/hook.py", "floor/faults.py", "floor/realtime.py", "veil/core.py", "stage/exam.py"].map((p) => join(REPO, p)),
+    ...["floor/hook.py", "floor/faults.py", "floor/realtime.py", "veil/core.py", "veil/camera.py", "stage/exam.py", "jane/AGENT.md"].map((p) => join(REPO, p)),
   ];
   const fake = process.env.JH_FAKE === "1";
   const started = new Map<string, Promise<string>>();
