@@ -26,7 +26,7 @@ fleet's status / idle-sweep count it as our live work and measure its throughput
 
 Rows: {scenario, seed, rep, cell_key, valid, success (success_referee), strict (success_referee_strict), llm_calls
 (Jev L2 questions + Jane realtime calls: floor's hook_results.crystal.llm_calls), jev_calls, l1_ms_p95, realtime_calls, wall_s (episode), lane_s (claim to
-result, incl. the server boot), box, gpu, usd (box $/h x lane_s / our lanes on the box + floor realtime_usd), usd_box,
+result, incl. the server boot), box, gpu, usd (box $/h x lane_s / the box's lane slots + floor realtime_usd), usd_box,
 usd_realtime, attempts, invalid_reason, failure_mode, phase}.
 """
 from __future__ import annotations
@@ -54,7 +54,7 @@ from . import exam
 
 L2ON_CAP = 12
 PORT0, PORT_SPAN = 8900, 100
-EXPECTED_EPISODE_S = float(os.environ.get("JH_EXPECTED_EPISODE_S", "540"))   # P4a ~6-9 min per lane (INFRA.md)
+EXPECTED_EPISODE_S = float(os.environ.get("JH_EXPECTED_EPISODE_S", "300"))   # measured ~200-215 s per lane, 4 lanes on g7e.4xlarge
 CELLS_PER_LANE = int(os.environ.get("JH_CELLS_PER_LANE", "2"))
 POLL_S = float(os.environ.get("JH_POLL_S", "30"))
 EPISODE_TIMEOUT_S = 3600
@@ -920,7 +920,10 @@ class JobRun:
     def _scored(self, k: str, res: dict, b: dict, lane: str, lane_s: float | None) -> None:
         c = self.cells[k]
         c["attempts"] += 1
-        meta = {"lane_s": lane_s, "usd_h": b.get("usd_h"), "lanes_on_box": max(1, self.ledger.box_lanes(b["id"])),
+        # the box's $/h split over its lane slots (capacity, or more if we hold more): a stable per-cell price that
+        # does not depend on how full the box happened to be when the cell finished (paired arms compare usd)
+        slots = max(1, int(b.get("lanes_fit") or 0), self.ledger.box_lanes(b["id"]))
+        meta = {"lane_s": lane_s, "usd_h": b.get("usd_h"), "lanes_on_box": slots,
                 "box": b.get("name") or b["id"], "gpu": self.ops.gpu(b["id"]) or b.get("type"), "attempts": c["attempts"]}
         row = build_row(self.specs[k], res, meta)
         row["box_id"] = b["id"]

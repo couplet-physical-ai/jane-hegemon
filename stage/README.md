@@ -73,11 +73,28 @@ AWS): while L2-on lanes run on a box the runner keeps one reverse tunnel (`ssh -
 pid in `/data/jane-hegemon/stage/tunnels/<box>.json`, `timeout 12h`), prepare adds `127.0.0.1 llm.dev.exowatt.com` to
 the box's `/etc/hosts`, and lanes get `JH_GATEWAY_URL=https://llm.dev.exowatt.com:18443` (TLS stays valid).
 
+## Measured (jh-jh-l1-1, g7e.4xlarge spot us-east-2b, RTX PRO 6000, $2.25/h, 2026-11-16)
+
+| run | result |
+|---|---|
+| prepare (fresh box) | lab rsync 400 MB ~5 s, pydeps ~10 s, imports ok; hydration 278 s (parallel pre-read) |
+| smoke, floor hook, P4a nominal reg 940100, L2 off, r1 as `jhlib_ca293f89` | valid, success, strict; episode 164 s, lane 173 s (server boot ~9 s warm), $0.11 |
+| 4 lanes x 2 cells, L2 off, nominal/v1/v2, train 940100-940101 | 8/8 valid, 8/8 success (7 strict); second cells 180-200 s episode, 195-209 s lane; 935 s for 8 cells |
+
+Per episode (warm box, video off): server boot ~10 s, episode setup ~14 s, ~13 s of sim time stepped in ~140 s (render-
+bound: the robot cameras every frame), scoring ~10 s. Server reuse across cells would save ~10 s (5 %) and breaks the
+referee's one-fresh-server-per-episode rule (sim.reset does not restore equipment joints): not done. Steady state
+~17 episodes/h per lane, 4 lanes per g7e.4xlarge (CPU: 16 vCPU) ≈ 65-70 episodes/h per box.
+
+First use of a scene variant on a new box compiles its shaders: the first server boot of a chaos v1/v2 lane took
+> 300 s and the batch's second try came up in ~10 s (lane 650-690 s for that cell). One-time per box and variant;
+the batch retries it (infra), it is never an invalid row.
+
 ## Lanes (`stage/lanes.py`)
 
 - A lane = one `learning.eval.batch --lanes 1` (one Isaac server at a time, a fresh one per episode) fed ≤ 2 cells
   (`JH_CELLS_PER_LANE`), started `nohup setsid` with its pid in `~/jane-lanes/<lane>/pid` and a box-side loop keeping
-  `progress` = `{units, unit: "episode", expected_per_h: 3600/540, ts}`.
+  `progress` = `{units, unit: "episode", expected_per_h: 3600/300, ts}`.
 - Free lanes per box = fleet `capacity.lanes_fit` (status.json, refreshed when > 10 min old) − every lane our ledger
   holds there. Ledger: `/data/jane-hegemon/fleet/stage-lanes.json`; the fleet-wide L2-on cap of **12**:
   `/data/jane-hegemon/fleet/l2on.json`; both flock'd, shared by every job (threads or processes).
@@ -96,6 +113,6 @@ the box's `/etc/hosts`, and lanes get `JH_GATEWAY_URL=https://llm.dev.exowatt.co
 - Resume: the same job id reuses pulled results, re-adopts its lanes in flight, runs only what is missing.
 - Rows: `{scenario, seed, rep, cell_key, phase, valid, success, strict, llm_calls, jev_calls, realtime_calls,
   l1_ms_p95, wall_s, lane_s, box, box_id, gpu, usd, usd_box, usd_realtime, attempts, invalid_reason, failure_mode,
-  backend}`; `usd` = box $/h × lane_s / our lanes on the box + `hook_results.floor.realtime_usd`.
+  backend}`; `usd` = box $/h × lane_s / the box's lane slots (`lanes_fit`, or our lanes there if more) + `hook_results.floor.realtime_usd`.
 - Backends (D24): `job.backend` defaults to `isaac`; a `mujoco` job needs its own ops (`run_job(job, ops=…)`, CPU lanes
   via `sim/mujoco/batch.py`): the queue, ledger, events and rows are backend-agnostic.
