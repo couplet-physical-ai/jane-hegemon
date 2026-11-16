@@ -1,0 +1,7 @@
+# Veil exceptions: <path prefix relative to the repo root><TAB><exact phrase, case-insensitive>.
+# The phrase is removed from that file's text before veil-lint matches the vocabulary, so the rest of
+# the file is still checked. Keep this list tiny; every line needs a reason.
+#
+# The crystallizer rehearses on the lab's digital twin, like a real lab would (architecture: "twin
+# outside the rehearsal tool" is forbidden; inside it, it is the tool's name).
+jane/skills/crystallizer/	digital twin

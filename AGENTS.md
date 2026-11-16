@@ -1,0 +1,93 @@
+# AGENTS.md: hard rules for jane-hegemon
+
+Read this before you change anything here, draft a candidate, start a GPU box or run a lineage. These
+rules come from `Exowatt-Labs/hegemon` `AGENTS.md`, the Teacher Covenant
+(`Exowatt-EMS/site-ems-ui` `hegemon/TEACHER-COVENANT.md`), the architecture in
+`docs/architecture/index.md`, and Felipe's standing rules. Where they overlap, the stricter one wins.
+
+## Models
+
+- **Jane** runs on Claude Opus 5.5 (`global.anthropic.claude-opus-5-5`) at effort **`high`**.
+- **Hegemon** (the agent in charge and its drafter) runs on Claude Opus 5.5 at effort **`xhigh`**.
+  Known risk: `xhigh` drafts came back `content_filtered` on Bedrock in lineages 15–21. A filtered
+  draft is re-sent identically; it is never "repaired blind". The first smoke test checks `xhigh`.
+- **Never draft or write code with Fable.** Not for Jane, not for Hegemon, not for any helper.
+  `core/drafter.ts` refuses any model id matching `/fable/i`; keep it that way.
+
+## Never
+
+- **Never let Jane learn that it is in a simulation.** Every Jane-facing byte passes the Veil (tool
+  results, images, captions, logs, file paths, timestamps, Feads tickets, error messages). Nothing
+  under `jane/` may use a word from `veil/vocabulary.txt`; CI (`scripts/veil-lint.sh`) fails closed.
+  A Hegemon candidate that breaks the Veil is rejected like Ender's exam-text lint. The vocabulary
+  is tighten-only.
+- **Never build limits into a robot, sim server, backend, shared motion code or robot model** (URDF,
+  MJCF, USD, OrbLang): no joint, velocity or effort limits, clamps, workspace bounds, rate limiting
+  or e-stop latches. Safety limits live only in the controls layer. Interference profiles are
+  world-side perturbations, never limits.
+- **Never touch the referee (`learning/eval/referee.py`), physics or robot models.** They are human
+  owned (Felipe/Collin) and frozen into the exam digest.
+- **Never spend GPU without an explicit go from Felipe for that run,** and never start a run without
+  `--max-usd`. Smoke tests use fake evaluators.
+- **Never request an AWS quota increase.** Quota is a human decision (Felipe/Collin). The fleet packs
+  lanes onto what the quota allows today.
+- **Never touch a box you did not launch.** The fleet controller acts only on instances tagged
+  `exowatt:controller=jane-hegemon`. Foreign boxes (the devboxes `dodo-sim*` pool, `arch-bench*`,
+  `dsv4-serve`, `nemotron-transcribe-ec2`, `athena-*`, `emu-build-box`, `ercot-analyst-*`,
+  `eden-eval-*`, `exowatt-omniverse-*`, and Felipe's own `vla-*`/`superdroid-*`/`yam-*` boxes unless
+  he names them) are never started, stopped, re-tagged or logged into. `docs/infra/gpu-fleet.md`
+  has the list.
+- **Never let a generation, the drafter or the crystallizer see held-out.** Held-out lives in the
+  Vault, is touched once per lineage by `final`, under an `ADOPTION-RULE.md` written into the run
+  dir before `final` starts. `evaluate` refuses held-out outside `final`.
+- **Never let dev or guard logs reach the crystallizer.** Jane dreams on the train pool only,
+  enforced by filesystem permissions on the box, not just a sentence in a brief.
+- **Never compare scores across exam digests, never edit an exam mid-lineage, never select an exam
+  change by the score it produces.** Instrument domains are `propose`d and `apply`d between lineages.
+- **Never tune interference severity on results.** Severity is set before the lineage from physics and
+  lab observation.
+- **Never let Hegemon write reflexes or judges.** Hegemon changes how Jane learns, not what Jane
+  learned. The L1 library `rK.py` and judge models belong to Jane's crystallizer.
+- **Never publish outside Exowatt.** The repo is private; the docs go only to
+  `jane-hegemon.docs.exowatt.com`. No Vercel, Netlify, GitHub Pages or any other external host.
+- **Never use Docker PostgreSQL** (or any containerized PostgreSQL). Native PostgreSQL only, if a
+  database is ever needed.
+- **Never run a command that can hang or prompt.** Every shell command gets a `timeout`; ssh uses
+  `-o BatchMode=yes -o ConnectTimeout=10`; git uses `GIT_TERMINAL_PROMPT=0`; Postgres CLIs use `-w`.
+
+## The Teacher Covenant (applies in full)
+
+1. The teacher never grades its own homework: the exam is never selected by scores.
+2. The answer key is locked away: referee, ground truth, frozen suite, held-out and guardrails are
+   frozen, and a cross-domain check enforces the same list a second time.
+3. Grades are only compared under the same exam digest.
+4. The exam is set before the course starts and verified byte-identical every generation.
+5. Exam changes may make the test harder or saner, never kinder to the current student.
+6. The judge only sees ground truth, never anything the student can influence.
+7. The final exam is touched exactly once.
+8. Everything is reversible and auditable: a revert bundle before every write, a ledger row after.
+9. The student can't be quietly handed the answers: allowlists at draft time and at the write path.
+10. Gate-passing changes may apply autonomously; the gates are the fairness review.
+11. The teacher must look for an unfair exam and fix it (duty to look, act and track).
+12. The student is on the operator's side: a candidate's claim must hold for a real lab whose events,
+    evaluation boundary and scorer are undisclosed.
+
+Quoted in full, with the Jane-specific reading of each, in `docs/concepts/exam-repair.md`.
+
+## Always
+
+- Ship small: commit, push to main, let CI and the docs publish run, verify. No finished work left in
+  a worktree.
+- Robot evals and training go through arch-bench / the `learning.eval` referee (Collin's harness of
+  record), through published CLIs only. Never edit another team's code, boxes or models from a pack.
+- Record spend: every run row carries `usd`; the drafter's tokens are priced in hegemon core.
+- New non-trivial logic gets a test.
+- In the console: motion is data (idle is still) and no coloured borders, rails or tinted boxes.
+- Simplest thing that works. Reuse before adding; delete before adding.
+
+## CI/CD
+
+This repo builds and publishes its docs (https://jane-hegemon.docs.exowatt.com) on **Roadrunner** (Exowatt's Woodpecker + Dagger CI, `.woodpecker/`). Check builds with `gh rr status`, `gh rr watch`, `gh rr logs`, `gh rr rerun` (install: `gh extension install Exowatt-Labs/gh-roadrunner && gh alias set rr roadrunner --clobber`) — `gh run` only sees GitHub Actions, where docs publishing is a manual emergency path only (`gh workflow run deploy-docs.yml --ref main` if the Roadrunner publish is down). Console: https://cicd.apps.exowatt.com.
+
+CI (`.woodpecker/ci.yaml`) runs the Veil lint on every pull request and push, and a strict docs build
+on pull requests that touch the docs.

@@ -1,0 +1,9 @@
+site/
+.cache/
+__pycache__/
+node_modules/
+.DS_Store
+# run dirs, held-out material and secrets never live in this repo
+runs/
+*.env
+heldout*

@@ -1,0 +1,34 @@
+# Theme, plugins and branding come from exowatt-mkdocs via INHERIT; this file holds identity + nav only.
+# site_url is omitted on purpose: the Roadrunner docs publish derives https://jane-hegemon.docs.exowatt.com.
+INHERIT: !ENV EXOWATT_MKDOCS_BASE
+
+site_name: "Jane ↔ Hegemon"
+
+repo_url: https://github.com/Exowatt-Labs/jane-hegemon
+edit_uri: edit/main/docs/
+
+extra:
+  canonical_base: https://jane-hegemon.docs.exowatt.com
+
+nav:
+  - Home: index.md
+  - Overview: architecture/index.md
+  - Concepts:
+      - Jane: concepts/jane.md
+      - Hegemon: concepts/hegemon.md
+      - Who controls what: concepts/control.md
+      - The two loops: concepts/loops.md
+      - Scenarios & variants: concepts/scenarios.md
+      - Splits & the Vault: concepts/splits-vault.md
+      - The Veil: concepts/veil.md
+      - Generations & parallelism: concepts/generations.md
+      - Exam diagnostics & repair: concepts/exam-repair.md
+      - Observability: concepts/observability.md
+      - Lessons carried from Ender: concepts/lessons.md
+  - Infra:
+      - GPU fleet: infra/gpu-fleet.md
+      - Console: infra/console.md
+  - Reference:
+      - Repo layout: reference/repo-layout.md
+      - Source index: reference/sources.md
+      - Decisions log: decisions/index.md

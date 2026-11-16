@@ -1,0 +1,20 @@
+name: Emergency docs deploy (GitHub Actions)
+
+# EMERGENCY ONLY. This repo's docs publish on Roadrunner (Woodpecker + Dagger): .woodpecker/docs.yaml
+# builds them with exowatt-mkdocs and publishes https://jane-hegemon.docs.exowatt.com on every push to
+# main that touches docs/**, mkdocs.yml or docs-requirements.txt. Run this workflow by hand only when
+# Roadrunner is down: it calls the org's reusable deploy-docs workflow in Exowatt-Labs/.github (the
+# docs-builder runner on the docs host), which publishes the same site the same way.
+# Docs: https://cicd.docs.exowatt.com/roadrunner/
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: Exowatt-Labs/.github/.github/workflows/deploy-docs.yml@main
+    with:
+      repo-name: ${{ github.event.repository.name }}
