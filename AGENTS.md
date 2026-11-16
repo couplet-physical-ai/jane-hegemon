@@ -31,12 +31,30 @@ rules come from `Exowatt-Labs/hegemon` `AGENTS.md`, the Teacher Covenant
   `--max-usd`. Smoke tests use fake evaluators.
 - **Never request an AWS quota increase.** Quota is a human decision (Felipe/Collin). The fleet packs
   lanes onto what the quota allows today.
-- **Never touch a box you did not launch.** The fleet controller acts only on instances tagged
-  `exowatt:controller=jane-hegemon`. Foreign boxes (the devboxes `dodo-sim*` pool, `arch-bench*`,
+- **Never start, stop, terminate or re-tag a box you did not launch.** The fleet controller changes the
+  lifecycle only of instances tagged `exowatt:controller=jane-hegemon`, recorded in its state file and
+  not on the deny-list. Everyone else's boxes (the devboxes `dodo-sim*` pool, `arch-bench*`,
   `dsv4-serve`, `nemotron-transcribe-ec2`, `athena-*`, `emu-build-box`, `ercot-analyst-*`,
   `eden-eval-*`, `exowatt-omniverse-*`, and Felipe's own `vla-*`/`superdroid-*`/`yam-*` boxes unless
-  he names them) are never started, stopped, re-tagged or logged into. `docs/infra/gpu-fleet.md`
-  has the list.
+  he names them) are never started, stopped, terminated or re-tagged. `docs/infra/gpu-fleet.md` has
+  the list.
+- **Never evict another tenant.** Don't kill, disable or log out anyone's processes, services, desktops
+  or DCV sessions, on any box, ours included. Stop only our own lane processes, by recorded PID.
+
+## GPUs are shared (decision D18, Nov 16, 2026)
+
+Felipe: "our GPUs are shared — it's OK to share as long as we are still getting cycles in."
+
+- **Co-tenancy is normal, not an error.** Another user's GPU process, an ssh user or a DCV desktop on a
+  box doesn't fail the health gate and doesn't stop our lanes from being scheduled there.
+- **Capacity, not exclusivity.** Lanes per box = what fits in free GPU memory and free vCPU right now
+  (≤ 1 Isaac server per 4 free vCPU, 3–7 GB GPU each, with headroom), measured on every probe.
+- **We need cycles.** When our lanes on a box run below 50 % of their expected rate for 15 min, the box
+  is *starved*: move our lanes elsewhere or add capacity. The other tenant keeps the box.
+- **Guest boxes.** Our lanes may run on shared boxes we don't own (the opt-in guest pool) as a
+  non-mutating guest: ssh in, run our lanes under `~/jane-lanes/`, clean up only our own processes.
+- **Stopping a box we own that another tenant is actively using:** don't. Stop our lanes, leave the
+  box to them, and record it. It still auto-offs at its `exowatt:shutoff-at`.
 - **Never let a generation, the drafter or the crystallizer see held-out.** Held-out lives in the
   Vault, is touched once per lineage by `final`, under an `ADOPTION-RULE.md` written into the run
   dir before `final` starts. `evaluate` refuses held-out outside `final`.
