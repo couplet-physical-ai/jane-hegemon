@@ -29,6 +29,15 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `change-applied` / `change-reverted` | `change id, examDigestBefore/After` | core ledger (teacher side) |
 | `fleet` **new** | `box, state, gpu util` | none: the fleet controller |
 | `veil-violation` **new** | `surface, rule, where` | none: the Veil proxy and lint |
+| `generation-started` **new** | `champion, k` | the Jane pack (`events.jsonl`) |
+| `arm-started` **new** | `candidate, split, phase, n, cells[]` (cell ids in order) | the Jane pack: lets the console draw the paired matrix before a shift lands |
+| `candidate-rejected` | `candidate, reason` | core ledger (declared; the Jane pack emits it) |
+| `fleet-status` **new** | `source: controller\|inventory, boxes[], quotas[]` | `fleet/status.json` (controller) and a read-only AWS inventory, via the publisher |
+| `note` | `side, actor, summary` | core ledger `note` |
+
+Every event also carries a stable `id` (dedupe key: the same id twice is one event). `phase` is one
+of `screen | day | dev-on | dev-off | guard | heldout` (the night is `dream-*`): **day** shifts are
+train-split shifts with L2 on; **dev-on / dev-off** are dev-split shifts with L2 on / off.
 
 `shift-*` replace Ender's `run-started` / `run-scored`, which never existed in the core either: per-run
 start and finish must come from the lanes. That matches the "motion is data" rule.
@@ -91,3 +100,30 @@ What the pack's `evaluate.ts` turns into a `RunScore` (`metrics.usd` required), 
 From the site-EMS exam-integrity design: show the teacher lane and the student lane on one timeline,
 with **exam re-freezes as epoch boundaries; score curves are never drawn across them**. Each teacher
 event links its evidence and PR. For Jane an epoch is one `examDigest`.
+
+## How events reach the console
+
+The console is **Ansible** (Feads `robot-wlj`; [Console](../infra/console.md)). Its wire contract,
+field by field, is `contract/CONTRACT.md` in `Exowatt-Labs/ansible`; this page stays the list of
+events and where each comes from, and the two must agree.
+
+- **Publisher.** `ansible-publisher` runs on devbox-farce as a systemd user unit. It tails every run
+  dir under `/data/jane-hegemon/runs/`: `state.json`, `gens/gen-<n>/record.json` and `final.json` on
+  change; `change-ledger.jsonl`, `spend.jsonl` and **`events.jsonl`** line by line. It forwards the
+  core records raw (`core-state`, `core-record`, `core-final`, `core-ledger`, `core-spend`), so live
+  runs and replays share one mapping in the server. It also reads `fleet/status.json` and a read-only
+  AWS inventory (describe and get calls only).
+- **`<run>/events.jsonl`** is where the Jane pack and harness append the events the core has no
+  record for (`generation-started`, `arm-started`, `shift-*`, `dream-*`, `arm-complete`,
+  `exam-diagnostic`, `veil-violation`, `fleet`), one JSON object per line with `ts` and `event`. The
+  publisher fills `id` (`<run>:events.jsonl:<byte offset>`) and `lineage` (the run dir's name) when a
+  line has none.
+- **Ingest.** The publisher sends `POST https://ansible.apps.exowatt.com/api/v1/ingest` with an
+  ingest token (`ani_…`; the server keeps only its sha256). Events may arrive late, twice or out of
+  order: the server dedupes by `id`, and an older event never overwrites a newer value.
+- **Clients.** The web and macOS clients get one snapshot plus numbered delta frames over a WebSocket
+  (Switchyard's protocol). Only the transient events `shift-start`, `shift-end`, `dream-start`,
+  `dream-end`, `decision`, `change`, `box` and `veil` animate anything.
+- **Replay.** Recorded real runs (Jane E1 r0→r1, Hegemon dodo rounds 1 and 2) are converted to this
+  event format and replayed through the same reducer. The console labels them `REPLAY` on every
+  screen. Live mode shows only ingested events.
