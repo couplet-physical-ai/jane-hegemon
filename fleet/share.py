@@ -10,7 +10,8 @@ import math
 from . import config
 
 
-def capacity(p: dict | None, itype: str = "", max_lanes: int | None = None) -> dict | None:
+def capacity(p: dict | None, itype: str = "", max_lanes: int | None = None,
+             cpu_per_lane: int | None = None) -> dict | None:
     """How many of OUR lanes fit on this box right now, from one probe.
 
     vCPU: <= 1 Isaac server per VCPU_PER_LANE free vCPU, where free = vCPU − (the other tenant's measured use
@@ -20,6 +21,8 @@ def capacity(p: dict | None, itype: str = "", max_lanes: int | None = None) -> d
     lanes_fit is the total our lanes may use (running ones included); lanes_free = what can still be added."""
     if p is None:
         return None
+    if config.is_cpu_type(itype):
+        return cpu_capacity(p, itype, max_lanes, cpu_per_lane)
     ncpu = p.get("ncpu") or config.type_info(itype)[0]
     cpu = p.get("cpu") or {}
     other_vcpu = max(0.0, (cpu.get("busy_vcpu") or 0) - (cpu.get("ours_vcpu") or 0))
@@ -45,6 +48,38 @@ def capacity(p: dict | None, itype: str = "", max_lanes: int | None = None) -> d
             "gpu_mem_free_mb": int(gpu_free), "lane_gpu_mb": int(per_lane),
             "lanes_fit": fit, "lanes_ours": lanes_ours, "lanes_free": max(0, fit - lanes_ours),
             "over_capacity": lanes_ours > fit, "limit": limit}
+
+
+def cpu_capacity(p: dict, itype: str, max_lanes: int | None = None, cpu_per_lane: int | None = None) -> dict:
+    """CPU box (MuJoCo lanes): one lane per `cpu_per_lane` free vCPU (config.CPU_PER_LANE), RAM-checked from the
+    probe's /proc/meminfo: free = total − the rest of the box's use × TENANT_MARGIN − CPU_MEM_HEADROOM_MB, per lane
+    CPU_LANE_MB (or the measured mean of our running lanes when larger). No GPU terms."""
+    cpl = max(1, cpu_per_lane or config.CPU_PER_LANE)
+    ncpu = p.get("ncpu") or config.type_info(itype)[0]
+    cpu = p.get("cpu") or {}
+    other_vcpu = max(0.0, (cpu.get("busy_vcpu") or 0) - (cpu.get("ours_vcpu") or 0))
+    vcpu_free = max(0.0, ncpu - max(0.0, other_vcpu - config.CPU_NOISE_VCPU) * config.TENANT_MARGIN)
+    by_cpu = int(vcpu_free // cpl)
+    lanes_ours = sum(1 for ln in p.get("lanes", []) if ln.get("alive"))
+    mem = p.get("mem") or {}
+    per_lane = config.CPU_LANE_MB
+    if mem.get("total_mb"):
+        ours_mb = mem.get("ours_mb") or 0
+        other_mb = max(0, mem["total_mb"] - (mem.get("avail_mb") or 0) - ours_mb)
+        if lanes_ours and ours_mb:
+            per_lane = max(per_lane, ours_mb / lanes_ours)
+        mem_free = max(0.0, mem["total_mb"] - other_mb * config.TENANT_MARGIN - config.CPU_MEM_HEADROOM_MB)
+        by_mem = int(mem_free // per_lane)
+    else:
+        ours_mb, other_mb, mem_free, by_mem = None, None, None, None     # not measured: vCPU decides
+    cap = max_lanes if max_lanes is not None else config.lanes_for(itype, ncpu, cpl)
+    fit = max(0, min(x for x in (by_cpu, by_mem, cap) if x is not None))
+    limit = "vcpu" if fit == by_cpu else "mem" if fit == by_mem else "cap"
+    return {"vcpu": ncpu, "vcpu_other": round(other_vcpu, 2), "vcpu_free": round(vcpu_free, 2),
+            "mem_total_mb": mem.get("total_mb"), "mem_other_mb": other_mb, "mem_ours_mb": ours_mb,
+            "mem_free_mb": None if mem_free is None else int(mem_free), "lane_mem_mb": int(per_lane),
+            "cpu_per_lane": cpl, "lanes_fit": fit, "lanes_ours": lanes_ours,
+            "lanes_free": max(0, fit - lanes_ours), "over_capacity": lanes_ours > fit, "limit": limit}
 
 
 def sample(p: dict | None, now: int) -> dict | None:

@@ -126,6 +126,25 @@ TYPES = {
     "p5.4xlarge": (16, 1, 6.880),
     "p5.48xlarge": (192, 8, 55.040),
 }
+# CPU box class (`--class cpu`, MuJoCo lanes; docs/concepts/backends.md). x86_64 only, one AMI family (plain Ubuntu
+# 24.04 from the public SSM parameter below). vCPU, GPUs (0), on-demand USD/h: AWS Price List API
+# (`aws pricing get-products`, Linux, shared tenancy, 2026-11-16), identical in us-east-1/us-east-2/us-west-2.
+# c7a has no SMT (1 vCPU = 1 core); c7i vCPU are hyperthreads.
+CPU_TYPES = {
+    "c7i.8xlarge": (32, 0, 1.428),
+    "c7a.8xlarge": (32, 0, 1.64224),
+    "c7i.16xlarge": (64, 0, 2.856),
+    "c7a.16xlarge": (64, 0, 3.28448),
+}
+TYPES.update(CPU_TYPES)
+CPU_LAUNCH_TYPES = ["c7i.8xlarge", "c7a.8xlarge", "c7i.16xlarge", "c7a.16xlarge"]   # ladder order
+CPU_PER_LANE = 2          # one MuJoCo lane per 2 vCPU (`--cpu-per-lane`)
+CPU_LANE_MB = 2048        # planning RAM per MuJoCo lane; a measured larger mean of our lanes wins
+CPU_MEM_HEADROOM_MB = 4096  # RAM never planned for lanes (OS, page cache, the probe)
+CPU_AMI_SSM = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
+CPU_ROOT_EBS = {"VolumeSize": 200, "VolumeType": "gp3", "DeleteOnTermination": True}   # gp3 baseline IOPS
+CLASS_TAG = "exowatt:lane-class"   # "cpu" on CPU boxes (GPU boxes carry no such tag)
+
 # Tokyo on-demand differs (only types we have seen there).
 OD_PRICE_OVERRIDE = {
     ("ap-northeast-1", "g6e.4xlarge"): 4.357,
@@ -138,9 +157,16 @@ QUOTA_CODES = {
     ("G", "spot"): "L-3819A6DF",
     ("P", "on-demand"): "L-417A185B",
     ("P", "spot"): "L-7212CCBC",
+    # Standard (A, C, D, H, I, M, R, T, Z): CPU boxes. "Running On-Demand Standard … instances" and
+    # "All Standard … Spot Instance Requests".
+    ("STD", "on-demand"): "L-1216C47A",
+    ("STD", "spot"): "L-34B43A08",
 }
 CW_CLASS = {("G", "on-demand"): "G/OnDemand", ("G", "spot"): "G/Spot",
-            ("P", "on-demand"): "P/OnDemand", ("P", "spot"): "P/Spot"}
+            ("P", "on-demand"): "P/OnDemand", ("P", "spot"): "P/Spot",
+            ("STD", "on-demand"): "Standard/OnDemand", ("STD", "spot"): "Standard/Spot"}
+GPU_CLASSES = ("G", "P")
+CPU_CLASSES = ("STD",)
 
 # Hard deny-list: checked before every mutating call, even when the controller tags match.
 DENY_NAME_GLOBS = [
@@ -205,12 +231,31 @@ def od_price(region: str, itype: str) -> float | None:
     return OD_PRICE_OVERRIDE.get((region, itype), type_info(itype)[2])
 
 
-def lanes_for(itype: str, vcpu: int | None = None) -> int:
+def is_cpu_type(itype: str | None) -> bool:
+    """A CPU box type of the controller's `--class cpu` (MuJoCo lanes, no GPU)."""
+    return (itype or "") in CPU_TYPES
+
+
+def box_class(itype: str | None) -> str:
+    return "cpu" if is_cpu_type(itype) else "gpu"
+
+
+def lanes_for(itype: str, vcpu: int | None = None, cpu_per_lane: int | None = None) -> int:
     v = vcpu if vcpu else type_info(itype)[0]
+    if is_cpu_type(itype):
+        return v // max(1, cpu_per_lane or CPU_PER_LANE)
     lanes = v // VCPU_PER_LANE
     cap = LANE_CAP.get(itype)
     return min(lanes, cap) if cap else lanes
 
 
+_NOT_STANDARD = ("inf", "dl", "trn", "mac", "hpc")   # own quota classes despite their first letter
+
+
 def instance_class(itype: str) -> str:
-    return "P" if itype.startswith("p") else "G"
+    """Quota class: P, STD (Standard A/C/D/H/I/M/R/T/Z families) or G (every other type, as before)."""
+    if itype.startswith("p"):
+        return "P"
+    if itype[:1] in "acdhimrtz" and itype[:1] and not itype.startswith(_NOT_STANDARD):
+        return "STD"
+    return "G"

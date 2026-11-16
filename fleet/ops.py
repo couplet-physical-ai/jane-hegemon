@@ -11,7 +11,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import aws, config, guard, health, inventory, plan as planner, quota, share, state
+from . import aws, config, cpu, guard, health, inventory, plan as planner, quota, share, state
 
 _now = time.time
 _sleep = time.sleep
@@ -19,6 +19,12 @@ CAMPAIGN_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
 # root EBS while the box exists (gp3 1000 GB + IOPS/throughput above baseline), USD/h
 EBS_USD_H = round((1000 * 0.08 + (config.ROOT_EBS["Iops"] - 3000) * 0.005
                    + (config.ROOT_EBS["Throughput"] - 125) * 0.04) / 730, 3)
+# CPU boxes: gp3 200 GB at baseline IOPS/throughput
+CPU_EBS_USD_H = round(config.CPU_ROOT_EBS["VolumeSize"] * 0.08 / 730, 3)
+
+
+def ebs_usd_h(itype: str | None) -> float:
+    return CPU_EBS_USD_H if config.is_cpu_type(itype) else EBS_USD_H
 
 
 class Refused(RuntimeError):
@@ -102,17 +108,20 @@ def _accrue(rec: dict, at: int | None = None) -> None:
         rec["started_at"] = None
     rec["usd"] = round(rec.get("run_s", 0) / 3600 * (rec.get("usd_h") or 0)
                        + max(0, (rec.get("ended_at") or int(_now())) - rec.get("created", int(_now())))
-                       / 3600 * EBS_USD_H, 3)
+                       / 3600 * ebs_usd_h(rec.get("type")), 3)
 
 
 def _new_record(i: dict, pend: dict) -> dict:
-    return {"region": i["region"], "az": i["az"], "type": i["type"], "name": i["name"],
-            "campaign": i["campaign"], "lifecycle": i["lifecycle"], "spot_type": pend.get("spot_type"),
-            "spot_request_id": i["spot_request_id"], "client_token": i["tags"].get(config.TOKEN_KEY),
-            "launched_at": int(_now()), "started_at": int(_now()), "last_start_at": int(_now()),
-            "lanes": config.lanes_for(i["type"]),
-            "usd_h": pend.get("usd_h"), "ready": False, "state": i["state"], "ip": i["ip"],
-            "vcpu": i["vcpu"]}
+    rec = {"region": i["region"], "az": i["az"], "type": i["type"], "name": i["name"],
+           "campaign": i["campaign"], "lifecycle": i["lifecycle"], "spot_type": pend.get("spot_type"),
+           "spot_request_id": i["spot_request_id"], "client_token": i["tags"].get(config.TOKEN_KEY),
+           "launched_at": int(_now()), "started_at": int(_now()), "last_start_at": int(_now()),
+           "lanes": config.lanes_for(i["type"], cpu_per_lane=pend.get("cpu_per_lane")),
+           "usd_h": pend.get("usd_h"), "ready": False, "state": i["state"], "ip": i["ip"],
+           "vcpu": i["vcpu"]}
+    if config.is_cpu_type(i["type"]):
+        rec.update(box_class="cpu", cpu_per_lane=pend.get("cpu_per_lane") or config.CPU_PER_LANE)
+    return rec
 
 
 def _sync() -> tuple[dict, dict]:
@@ -165,29 +174,53 @@ def cmd_audit(regions=None) -> dict:
                        "may_touch": sum(r["may_touch"] for r in rows)}}
 
 
-def quota_rows(regions=None, instances=None, use_cache=False) -> list[dict]:
+def quota_rows(regions=None, instances=None, use_cache=False, classes=None) -> list[dict]:
+    """classes: None = every class (G, P, STD); `plan`/`up` ask only for their box class's quota classes."""
     regions = regions or config.REGIONS
-    instances = inventory.gpu_instances(regions) if instances is None else instances
-    return quota.rows(regions, instances, quota.quota_values(regions, use_cache), quota.cw_usage(regions))
+    want = set(classes or {c for c, _ in config.QUOTA_CODES})
+    if instances is None:
+        instances = inventory.gpu_instances(regions) if want & set(config.GPU_CLASSES) else []
+        if "STD" in want:
+            instances = instances + inventory.std_instances(regions)
+    return quota.rows(regions, instances, quota.quota_values(regions, use_cache, classes),
+                      quota.cw_usage(regions, classes), classes)
+
+
+def class_types(cls: str, types=None) -> list[str]:
+    """The type ladder of a box class; --type values must belong to it."""
+    if cls not in ("gpu", "cpu"):
+        raise Refused(f"refused: --class must be gpu or cpu, not {cls!r}")
+    if not types:
+        return list(config.CPU_LAUNCH_TYPES if cls == "cpu" else config.LAUNCH_TYPES)
+    wrong = [t for t in types if config.box_class(t) != cls]
+    if wrong:
+        raise Refused(f"refused: --type {', '.join(wrong)} is not a {cls} box type"
+                      + (f" (CPU types: {', '.join(config.CPU_LAUNCH_TYPES)})" if cls == "cpu" else ""))
+    return list(types)
 
 
 def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=False,
-               spot_type="persistent", st=None, tagged=None) -> dict:
+               spot_type="persistent", st=None, tagged=None, cls="gpu", cpu_per_lane=None) -> dict:
+    types = class_types(cls, types)
+    if cpu_per_lane is not None and (cls != "cpu" or cpu_per_lane < 1):
+        raise Refused("refused: --cpu-per-lane needs --class cpu and a value >= 1")
     if st is None:
         st, rec = _sync()
         tagged = rec["tagged"]
-    qrows = quota_rows()
+    qrows = quota_rows(classes=config.CPU_CLASSES if cls == "cpu" else config.GPU_CLASSES)
     head = quota.headroom_map(qrows)
     regions = regions or config.LAUNCH_REGIONS
-    types = types or config.LAUNCH_TYPES
     with ThreadPoolExecutor(max_workers=len(regions)) as ex:
         spot = dict(zip(regions, ex.map(lambda r: quota.spot_prices(r, types), regions)))
-    own = own_view(st, tagged or [], campaign)
+    own = [b for b in own_view(st, tagged or [], campaign) if config.box_class(b["type"]) == cls]
     p = planner.make_plan(lanes, hours, own, head, spot, regions, types, allow_od, spot_type,
-                          guests=guest_spare(st))
+                          guests=guest_spare(st) if cls == "gpu" else [], cpu_per_lane=cpu_per_lane)
     p["quota"] = qrows
     p["campaign"] = campaign
     p["ebs_usd_h_per_box"] = EBS_USD_H
+    if cls == "cpu":                      # GPU plans keep their exact v1 shape
+        p.update({"class": "cpu", "cpu_per_lane": cpu_per_lane or config.CPU_PER_LANE,
+                  "ebs_usd_h_per_box": CPU_EBS_USD_H})
     return p
 
 
@@ -205,15 +238,21 @@ def launch_request(region, subnet, itype, market, spot_type, name, campaign, tok
               "Tags": tagl(base | {config.SHUTOFF_KEY: shutoff, config.TOKEN_KEY: token})},
              {"ResourceType": "volume", "Tags": tagl(base)}]
     one_time = market == "spot" and spot_type == "one-time"
+    is_cpu = config.is_cpu_type(itype)
+    if is_cpu:   # plain Ubuntu, 200 GB root, cloud-init with the autooff timer; same key/SG/subnets/profile
+        specs[0]["Tags"].append({"Key": config.CLASS_TAG, "Value": "cpu"})
     req = {
-        "ImageId": cfg["ami"], "InstanceType": itype, "KeyName": cfg["key"], "MinCount": 1, "MaxCount": 1,
+        "ImageId": cpu.resolve_ami(region) if is_cpu else cfg["ami"], "InstanceType": itype, "KeyName": cfg["key"], "MinCount": 1, "MaxCount": 1,
         "ClientToken": token, "SubnetId": subnet, "SecurityGroupIds": list(cfg["sgs"]),
         "MetadataOptions": {"HttpTokens": "required", "HttpEndpoint": "enabled",
                             "InstanceMetadataTags": "enabled", "HttpPutResponseHopLimit": 2},
-        "BlockDeviceMappings": [{"DeviceName": config.ROOT_DEVICE, "Ebs": dict(config.ROOT_EBS)}],
+        "BlockDeviceMappings": [{"DeviceName": config.ROOT_DEVICE,
+                                 "Ebs": dict(config.CPU_ROOT_EBS if is_cpu else config.ROOT_EBS)}],
         "InstanceInitiatedShutdownBehavior": "terminate" if one_time else "stop",
         "TagSpecifications": specs,
     }
+    if is_cpu:
+        req["UserData"] = cpu.user_data()    # raw text: botocore base64-encodes RunInstances UserData itself
     if cfg.get("profile"):
         req["IamInstanceProfile"] = {"Name": cfg["profile"]}
     if market == "spot":
@@ -231,7 +270,8 @@ def _next_slot(st: dict, campaign: str) -> int:
     return max(nums, default=0) + 1
 
 
-def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rungs, nonce, spot, budget):
+def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rungs, nonce, spot, budget,
+                cpu_per_lane=None):
     """Walk AZs of the planned rung, then later rungs, until one launch succeeds. A fallback that would
     push the run's estimate over --max-usd is skipped."""
     for ri in range(item["rung"], len(rungs)):
@@ -243,7 +283,7 @@ def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rung
         subnets = dict(config.REGION_CFG[region]["subnets"])
         for ai, (az, price) in enumerate(planner.az_order(region, itype, market, spot.get(region, {}))):
             usd_h = price or config.od_price(region, itype) or 0
-            if (budget["usd_h"] + usd_h + EBS_USD_H) * budget["hours"] > budget["max_usd"]:
+            if (budget["usd_h"] + usd_h + ebs_usd_h(itype)) * budget["hours"] > budget["max_usd"]:
                 log(f"  skip {az} {itype}: ${usd_h}/h would exceed --max-usd {budget['max_usd']}")
                 continue
             with state.locked() as st:
@@ -253,6 +293,8 @@ def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rung
                 st["pending"][token] = {"campaign": campaign, "region": region, "az": az, "type": itype,
                                         "name": name, "market": market, "spot_type": spot_type if market == "spot" else None,
                                         "usd_h": price or config.od_price(region, itype), "created": int(_now())}
+                if config.is_cpu_type(itype):
+                    st["pending"][token]["cpu_per_lane"] = cpu_per_lane or config.CPU_PER_LANE
             shutoff = int(_now() + hours_eff * 3600)
             req = launch_request(region, subnets[az], itype, market, spot_type, name, campaign, token, shutoff)
             permit = guard.authorize_launch(region, req)
@@ -281,11 +323,13 @@ def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rung
                     spot_type=spot_type if market == "spot" else None,
                     spot_request_id=inst.get("SpotInstanceRequestId"), client_token=token,
                     launched_at=int(_now()), started_at=int(_now()), last_start_at=int(_now()),
-                    lanes=config.lanes_for(itype),
+                    lanes=config.lanes_for(itype, cpu_per_lane=cpu_per_lane),
                     usd_h=price or config.od_price(region, itype), ready=False, state="pending",
                     shutoff_at=shutoff, vcpu=vcpu)
+                if config.is_cpu_type(itype):
+                    rec.update(box_class="cpu", cpu_per_lane=cpu_per_lane or config.CPU_PER_LANE)
             live_head[k] = live_head.get(k, 0) - vcpu
-            budget["usd_h"] += usd_h + EBS_USD_H
+            budget["usd_h"] += usd_h + ebs_usd_h(itype)
             log(f"  launched {inst['InstanceId']} ({name}) in {rec['az']}"
                 + (f", spot request {rec['spot_request_id']}" if rec.get("spot_request_id") else ""))
             return inst["InstanceId"]
@@ -321,7 +365,7 @@ def _start_one(item, hours_eff) -> str | None:
 
 
 def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, spot_type="persistent",
-           allow_od=False, gate=True) -> dict:
+           allow_od=False, gate=True, cls="gpu", cpu_per_lane=None) -> dict:
     if not approve:
         raise Refused("refused: `up` launches GPU boxes; it needs --approve (Felipe's go for this run)")
     if max_usd is None or max_usd <= 0:
@@ -333,11 +377,13 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
     hours_eff = min(hours, config.MAX_HOURS)
     if hours > config.MAX_HOURS:
         log(f"note: shutoff-at is capped at {config.MAX_HOURS} h; keep the campaign alive with `extend`")
+    types = class_types(cls, types)
     check_account()
     st, rec = _sync()
-    p = build_plan(lanes, hours, campaign, regions, types, allow_od, spot_type, st, rec["tagged"])
+    p = build_plan(lanes, hours, campaign, regions, types, allow_od, spot_type, st, rec["tagged"], cls, cpu_per_lane)
     acts = [i for i in p["items"] if i["action"] in ("start", "launch")]
-    est = p["est_usd"] + len(acts) * EBS_USD_H * hours
+    n_cpu = sum(1 for i in acts if config.is_cpu_type(i["type"]))
+    est = p["est_usd"] + (len(acts) - n_cpu) * EBS_USD_H * hours + n_cpu * CPU_EBS_USD_H * hours
     if est > max_usd:
         raise Refused(f"refused: plan costs ~${est:.2f} for {hours} h > --max-usd {max_usd}")
     if not acts:
@@ -346,20 +392,22 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
         s["campaigns"][campaign] = {"created": s["campaigns"].get(campaign, {}).get("created", int(_now())),
                                    "hours": hours, "end": int(_now() + hours * 3600), "lanes": lanes,
                                    "max_usd": max_usd}
-    rungs = planner.ladder(regions or config.LAUNCH_REGIONS, types or config.LAUNCH_TYPES, allow_od)
+        if cls == "cpu":
+            s["campaigns"][campaign].update(box_class="cpu", cpu_per_lane=cpu_per_lane or config.CPU_PER_LANE)
+    rungs = planner.ladder(regions or config.LAUNCH_REGIONS, types, allow_od)
     live_head = {tuple(k.split("|")): v for k, v in p["headroom_before"].items()}
     exhausted: set = set()
     nonce = format(int(_now()) % 46656, "x")
-    spot = {r: quota.spot_prices(r, types or config.LAUNCH_TYPES) for r in {i["region"] for i in acts}
+    spot = {r: quota.spot_prices(r, types) for r in {i["region"] for i in acts}
             | set(regions or config.LAUNCH_REGIONS)}
     budget = {"usd_h": 0.0, "hours": hours, "max_usd": max_usd}
     ids = []
     for item in acts:
         if item["action"] == "start":
-            budget["usd_h"] += (item["usd_h"] or 0) + EBS_USD_H
+            budget["usd_h"] += (item["usd_h"] or 0) + ebs_usd_h(item["type"])
         iid = (_start_one(item, hours_eff) if item["action"] == "start"
                else _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rungs, nonce, spot,
-                                budget))
+                                budget, cpu_per_lane))
         if iid:
             ids.append(iid)
         else:
@@ -400,6 +448,8 @@ def cmd_gate(iid: str) -> dict:
         return _gate_done(iid, False, steps | {"ssh": False}, "ssh never came up")
     steps["ssh_s"] = round(_now() - t0)
     log(f"gate {iid}: ssh ok after {steps['ssh_s']} s")
+    if config.is_cpu_type(rec.get("type")):
+        return _gate_cpu(iid, rec, region, ip, steps, t0)
     steps["uptime_at_cleanup_s"] = health.wait_settled(ip, iid)
     guard.authorize("ssh-setup", region, iid, state.load())
     res = health.stop_autostart(ip, iid)
@@ -438,6 +488,46 @@ def cmd_gate(iid: str) -> dict:
     return _gate_done(iid, not problems, steps, "; ".join(problems) or "ready")
 
 
+def _gate_cpu(iid, rec, region, ip, steps, t0) -> dict:
+    """CPU box gate (plain Ubuntu, no GPU, no DCV/Isaac autostart): cloud-init finished, python3 + venv present,
+    the jh-autooff timer active and reading the shutoff tag (source=tag). Ready = ssh + python ok + autooff."""
+    guard.authorize("ssh-verify", region, iid, state.load())
+    rc, out, _ = health.ssh(ip, iid, cpu.GATE_CMD, timeout=900)
+    g = cpu.parse_gate(out)
+    steps.update(cloud_init_s=round(_now() - t0), **{k: g[k] for k in ("cloud_init", "python3", "venv", "timer")})
+    log(f"gate {iid}: cloud-init {g['cloud_init']} after {steps['cloud_init_s']} s; python3 {g['python3']}, "
+        f"venv {'ok' if g['venv'] else 'missing'}, {cpu.AUTOOFF_TIMER} {g['timer']}")
+    p, src = None, None
+    for attempt in range(6):
+        p = health.probe(ip, iid)
+        src = (p or {}).get("autooff_parsed", {}).get("source")
+        if src == "tag":
+            break
+        _sleep(15)
+    if p is None:
+        return _gate_done(iid, False, steps, "probe failed")
+    ao = p.get("autooff_parsed", {})
+    cap = share.capacity(p, rec.get("type", ""), cpu_per_lane=rec.get("cpu_per_lane"))
+    act = health.activity(p, gpu=False)
+    steps.update(autooff=p.get("autooff"), mem=p.get("mem"), tenants=act["tenants"], capacity=cap)
+    problems = []
+    if not g["python3"].startswith("/"):
+        problems.append("python3 missing")
+    elif not g["venv"]:
+        problems.append(f"python3-venv missing (cloud-init {g['cloud_init']})")
+    if g["timer"] != "active":
+        problems.append(f"{cpu.AUTOOFF_TIMER} is {g['timer']} (want active)")
+    if src != "tag":
+        problems.append(f"jh-autooff source={src} (want tag)")
+    with state.locked() as s:
+        state.record_box(s, iid, deadline=ao.get("deadline"), deadline_source=src, tenants=act["tenants"],
+                         lanes_fit=(cap or {}).get("lanes_fit"), capacity_ts=int(_now()), cloud_init=g["cloud_init"],
+                         mem_mb=(p.get("mem") or {}).get("total_mb"))
+    log(f"gate {iid}: autooff '{p.get('autooff')}'; RAM {(p.get('mem') or {}).get('total_mb')} MB; "
+        f"lanes fit now {(cap or {}).get('lanes_fit')}")
+    return _gate_done(iid, not problems, steps, "; ".join(problems) or "ready")
+
+
 def _gate_done(iid, ok, steps, why) -> dict:
     with state.locked() as s:
         rec = state.record_box(s, iid, ready=ok, gate=why)
@@ -470,13 +560,14 @@ def _probe_guests(guests) -> dict:
         return dict(zip([g["name"] for g in guests], ex.map(health.probe_guest, guests)))
 
 
-def observe(kind: str, key: str, p: dict | None, itype: str = "", max_lanes: int | None = None) -> dict:
+def observe(kind: str, key: str, p: dict | None, itype: str = "", max_lanes: int | None = None,
+            cpu_per_lane: int | None = None) -> dict:
     """One tick of the shared-tenancy signals for a box (kind own|guest): capacity now, a progress sample,
     throughput over the trailing window, starvation. Recorded in the state file (own: boxes[id], guest:
     guests[name]); an unreachable box keeps its samples and gets no new one."""
     now = int(_now())
-    act = health.activity(p)
-    cap = share.capacity(p, itype, max_lanes)
+    act = health.activity(p, gpu=not config.is_cpu_type(itype))
+    cap = share.capacity(p, itype, max_lanes, cpu_per_lane)
     with state.locked() as s:
         rec = s["boxes"][key] if kind == "own" else s.setdefault("guests", {}).setdefault(key, {"name": key})
         if p is not None:
@@ -507,7 +598,7 @@ def cmd_status(with_quota: bool = True) -> dict:
         ao = (p or {}).get("autooff_parsed") or {}
         live = b.get("state") in config.RUNNING_STATES
         price = (quota.box_price(b, spot_cache) or 0.0) if live else 0.0
-        sig = observe("own", b["id"], p, b.get("type", "")) if b["id"] in probes else \
+        sig = observe("own", b["id"], p, b.get("type", ""), cpu_per_lane=b.get("cpu_per_lane")) if b["id"] in probes else \
             {"activity": {"tenants": b.get("tenants") or []}, "capacity": None, "throughput": None}
         rows.append({
             "id": b["id"], "name": b.get("name"), "region": b.get("region"), "type": b.get("type"),
@@ -517,7 +608,7 @@ def cmd_status(with_quota: bool = True) -> dict:
                     for g in (p or {}).get("gpus", [])],
             "deadline": ao.get("deadline") or b.get("shutoff_at"),
             "deadline_source": ao.get("source") if p else ("tag-unverified" if b.get("shutoff_at") else None),
-            "usd_h": round(price + EBS_USD_H, 3),
+            "usd_h": round(price + ebs_usd_h(b.get("type")), 3),
             "ready": bool(b.get("ready")) and b.get("state") == "running",
             "role": "own", "tenants": sig["activity"].get("tenants") or [],
             "capacity": sig["capacity"], "throughput": sig["throughput"], "deferred": b.get("deferred"),
@@ -644,7 +735,7 @@ def take_down(b: dict, terminate=False, unreachable_ok=False, why="down") -> dic
     res = {"id": iid, "name": b.get("name"), "from": stname}
     if stname == "running":
         ip = inst.get("PublicIpAddress")
-        act = health.activity(health.probe(ip, iid) if ip else None)
+        act = health.activity(health.probe(ip, iid) if ip else None, gpu=not config.is_cpu_type(b.get("type")))
         res["activity"] = act["why"]
         if act.get("tenant_active"):
             # D18: we never evict another tenant. Stop OUR lanes, leave the box running for them, record it;
@@ -729,7 +820,7 @@ def cmd_idle_sweep(dry_run=False) -> dict:
             out.append({"id": b["id"], "result": "skipped: not verifiably ours or no ip"})
             continue
         p = probes[b["id"]]
-        act = observe("own", b["id"], p, b.get("type", ""))["activity"]
+        act = observe("own", b["id"], p, b.get("type", ""), cpu_per_lane=b.get("cpu_per_lane"))["activity"]
         uptime = (p or {}).get("uptime_s") or 0
         idle_since = None
         if act["idle"]:

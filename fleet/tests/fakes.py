@@ -40,6 +40,7 @@ class FakeAws:
         self.fail = {}            # (op, az or None) -> [error code, ...] consumed in order
         self.account = ACCOUNT
         self.sso_expired = False
+        self.ssm = {r: f"ami-0c{n:015x}" for n, r in enumerate(config.REGIONS)}   # CPU AMI per region
 
     # -- helpers
     def add(self, region, d, sir_type=None):
@@ -120,6 +121,11 @@ class FakeAws:
             if ok:
                 out.append(d)
         return {"Reservations": [{"Instances": out}] if out else []}
+
+    def h_get_parameter(self, args, region):
+        name = self._vals(args, "--name")[0]
+        assert name == config.CPU_AMI_SSM, name
+        return {"Parameter": {"Name": name, "Type": "String", "Value": self.ssm[region]}}
 
     def h_describe_spot_instance_requests(self, args, region):
         ids = self._vals(args, "--spot-instance-request-ids")
@@ -240,6 +246,7 @@ class FakeSsh:
         self.probe = {}
         self.down = set()
         self.lanes_stopped = []
+        self.cpu_gate = "cloud_init=done\npython3=/usr/bin/python3\nvenv=ok\ntimer=active\n"
 
     def __call__(self, argv, timeout, stdin):
         assert argv[0] == "timeout" and argv[2] == "ssh"
@@ -254,6 +261,8 @@ class FakeSsh:
             return 0, "", ""
         if "/proc/uptime" in argv[-1]:
             return 0, "3600\nrunning\n", ""
+        if "cloud-init status" in argv[-1]:
+            return 0, self.cpu_gate, ""
         if stdin and "LANES_STOPPED=" in stdin:
             self.lanes_stopped.append((iid, argv[-1]))
             return 0, 'LANES_STOPPED=[{"lane": "l1", "pid": 100, "result": "stopped"}]\n', ""

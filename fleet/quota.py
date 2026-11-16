@@ -1,4 +1,5 @@
-"""Quota, live usage and headroom per region × class (G/P) × market (on-demand/spot). Read-only.
+"""Quota, live usage and headroom per region × class (G/P GPU, STD Standard for CPU boxes) × market
+(on-demand/spot). Read-only.
 
 usage = max(vCPU of running/pending instances from describe-instances, CloudWatch AWS/Usage
 ResourceCount latest). headroom = max(0, quota − usage − margin). Service Quotas can disagree with
@@ -22,16 +23,23 @@ def _cache_path() -> str:
     return os.path.join(config.fleet_dir(), "quota-cache.json")
 
 
-def quota_values(regions, use_cache: bool = False) -> dict:
+def _codes(classes=None) -> dict:
+    return {k: v for k, v in config.QUOTA_CODES.items() if classes is None or k[0] in classes}
+
+
+def quota_values(regions, use_cache: bool = False, classes=None) -> dict:
+    codes = _codes(classes)
+    want = {cls for cls, _ in codes}
     if use_cache:
         try:
             with open(_cache_path()) as f:
                 c = json.load(f)
-            if time.time() - c["ts"] < CACHE_TTL and set(c["regions"]) >= set(regions):
+            if time.time() - c["ts"] < CACHE_TTL and set(c["regions"]) >= set(regions) \
+                    and set(c.get("classes") or config.GPU_CLASSES) >= want:
                 return {tuple(k.split("|")): v for k, v in c["values"].items()}
         except (OSError, ValueError, KeyError):
             pass
-    jobs = [(r, cls, mkt, code) for r in regions for (cls, mkt), code in config.QUOTA_CODES.items()]
+    jobs = [(r, cls, mkt, code) for r in regions for (cls, mkt), code in codes.items()]
 
     def one(job):
         r, cls, mkt, code = job
@@ -47,18 +55,22 @@ def quota_values(regions, use_cache: bool = False) -> dict:
     with ThreadPoolExecutor(max_workers=8) as ex:
         vals = dict(ex.map(one, jobs))
     try:
-        state.write_json(_cache_path(), {"ts": time.time(), "regions": list(regions),
-                                         "values": {"|".join(k): v for k, v in vals.items()}})
+        cache = {"ts": time.time(), "regions": list(regions),
+                 "values": {"|".join(k): v for k, v in vals.items()}}
+        if "STD" in want:               # older readers ignore the extra class; GPU-only writes stay as before
+            cache["classes"] = sorted(want)
+        state.write_json(_cache_path(), cache)
     except OSError:
         pass
     return vals
 
 
-def cw_usage(regions) -> dict:
+def cw_usage(regions, classes=None) -> dict:
     end = dt.datetime.now(dt.timezone.utc)
     start = end - dt.timedelta(minutes=20)
     queries = []
-    for (cls, mkt), cwc in config.CW_CLASS.items():
+    cw_class = {k: v for k, v in config.CW_CLASS.items() if classes is None or k[0] in classes}
+    for (cls, mkt), cwc in cw_class.items():
         queries.append({
             "Id": f"{cls.lower()}_{'od' if mkt == 'on-demand' else 'spot'}",
             "MetricStat": {"Metric": {"Namespace": "AWS/Usage", "MetricName": "ResourceCount", "Dimensions": [
@@ -66,7 +78,7 @@ def cw_usage(regions) -> dict:
                 {"Name": "Resource", "Value": "vCPU"}, {"Name": "Class", "Value": cwc}]},
                 "Period": 300, "Stat": "Maximum"},
             "ReturnData": True})
-    ids = {q["Id"]: k for q, k in zip(queries, config.CW_CLASS)}
+    ids = {q["Id"]: k for q, k in zip(queries, cw_class)}
 
     def one(r):
         out = {}
@@ -104,12 +116,12 @@ def described_usage(instances) -> dict:
     return used
 
 
-def rows(regions, instances, quotas: dict, cw: dict) -> list[dict]:
+def rows(regions, instances, quotas: dict, cw: dict, classes=None) -> list[dict]:
     desc = described_usage(instances)
     out = []
     for r in regions:
         margin = config.REGION_CFG.get(r, {}).get("margin", 0)
-        for (cls, mkt) in config.QUOTA_CODES:
+        for (cls, mkt) in _codes(classes):
             k = (r, cls, mkt)
             q = quotas.get(k)
             d, c = desc.get(k, 0), cw.get(k)

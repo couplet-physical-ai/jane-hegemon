@@ -110,6 +110,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--on-demand-ok", action="store_true", help="add on-demand rungs after spot")
         p.add_argument("--spot-type", choices=["persistent", "one-time"], default="persistent",
                        help="persistent (stop on interruption; default) or one-time (terminate)")
+        p.add_argument("--class", dest="box_class", choices=["gpu", "cpu"], default="gpu",
+                       help="gpu (Isaac lanes, lab AMI; default) or cpu (MuJoCo lanes: c7i/c7a, plain Ubuntu, "
+                            "Standard quota)")
+        p.add_argument("--cpu-per-lane", type=int, default=None,
+                       help=f"--class cpu: vCPU per MuJoCo lane (default {config.CPU_PER_LANE})")
         p.add_argument("--json", action="store_true")
 
     p = sub.add_parser("plan", help="read-only: what `up` would start/launch")
@@ -165,11 +170,13 @@ def main(argv=None) -> int:
             print(json.dumps(rows, indent=2)) if args.json else show_quota(rows)
         elif args.cmd == "plan":
             p = ops.build_plan(args.lanes, args.hours, args.campaign, args.region, args.types,
-                               args.on_demand_ok, args.spot_type)
+                               args.on_demand_ok, args.spot_type, cls=args.box_class,
+                               cpu_per_lane=args.cpu_per_lane)
             print(json.dumps(p, indent=2)) if args.json else show_plan(p)
         elif args.cmd == "up":
             r = ops.cmd_up(args.campaign, args.lanes, args.hours, args.max_usd, args.approve, args.region,
-                           args.types, args.spot_type, args.on_demand_ok, gate=not args.no_gate)
+                           args.types, args.spot_type, args.on_demand_ok, gate=not args.no_gate,
+                           cls=args.box_class, cpu_per_lane=args.cpu_per_lane)
             if args.json:
                 print(json.dumps(r, indent=2))
             else:

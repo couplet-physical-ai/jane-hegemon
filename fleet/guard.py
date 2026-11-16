@@ -13,7 +13,7 @@ import fnmatch
 import json
 import time
 
-from . import aws, config
+from . import aws, config, cpu
 
 
 def tags(inst: dict) -> dict:
@@ -134,7 +134,14 @@ def authorize_launch(region: str, request: dict) -> aws.Permit:
     cfg = config.REGION_CFG.get(region, {})
     if "ami" not in cfg:
         raise aws.GuardError(f"refused: no launch config for {region}")
-    if request.get("ImageId") != cfg["ami"]:
+    if config.is_cpu_type(request.get("InstanceType")):
+        # CPU box: the Ubuntu AMI this process resolved from the public SSM parameter, and the autooff guard
+        # in its user-data (without it nothing on the box honours exowatt:shutoff-at).
+        if not cpu.resolved_ami(region) or request.get("ImageId") != cpu.resolved_ami(region):
+            raise aws.GuardError(f"refused: AMI {request.get('ImageId')} is not the resolved {region} Ubuntu AMI")
+        if cpu.AUTOOFF_TIMER not in (request.get("UserData") or ""):
+            raise aws.GuardError("refused: CPU launch without the jh-autooff user-data")
+    elif request.get("ImageId") != cfg["ami"]:
         raise aws.GuardError(f"refused: AMI {request.get('ImageId')} is not the {region} lab AMI")
     if not request.get("ClientToken"):
         raise aws.GuardError("refused: launch without ClientToken")

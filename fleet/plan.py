@@ -27,15 +27,16 @@ def az_order(region: str, itype: str, market: str, spot: dict) -> list[tuple[str
 
 def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by_region: dict,
               regions=None, types=None, allow_od: bool = False, spot_type: str = "persistent",
-              guests: list[dict] | None = None) -> dict:
+              guests: list[dict] | None = None, cpu_per_lane: int | None = None) -> dict:
     """own: the campaign's controller-owned boxes (normalized + 'lanes' = what fits now); headroom: {(region,
     class, market): vCPU}; spot_by_region: {region: {(az, type): usd_h}}; guests: guest-pool boxes with spare
-    capacity [{name, region, lanes_free}] — used before anything is started or launched (no AWS action)."""
+    capacity [{name, region, lanes_free}] — used before anything is started or launched (no AWS action).
+    cpu_per_lane: vCPU per lane on CPU box types (config.CPU_PER_LANE when None); GPU types ignore it."""
     head = dict(headroom)
     items, have = [], 0
     for b in own:
         if b["state"] in config.RUNNING_STATES:
-            have += b.get("lanes") or config.lanes_for(b["type"], b.get("vcpu"))
+            have += b.get("lanes") or config.lanes_for(b["type"], b.get("vcpu"), cpu_per_lane)
     need = max(0, lanes - have)
 
     # 0. spare capacity on shared guest boxes: free, nothing to start (we run there as a non-mutating guest)
@@ -64,7 +65,7 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
                           "market": b["lifecycle"], "why": f"no {k[1]} {k[2]} headroom in {k[0]}"})
             continue
         head[k] -= config.type_info(b["type"])[0]
-        n = config.lanes_for(b["type"], b.get("vcpu"))
+        n = config.lanes_for(b["type"], b.get("vcpu"), cpu_per_lane)
         price = (spot_by_region.get(b["region"], {}).get((b.get("az"), b["type"]))
                  if b["lifecycle"] == "spot" else None) or config.od_price(b["region"], b["type"])
         items.append({"action": "start", "id": b["id"], "name": b.get("name"), "region": b["region"],
@@ -86,7 +87,7 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
         (region, itype, market), k = chosen
         head[k] -= config.type_info(itype)[0]
         azs = az_order(region, itype, market, spot_by_region.get(region, {}))
-        n = config.lanes_for(itype)
+        n = config.lanes_for(itype, cpu_per_lane=cpu_per_lane)
         price = azs[0][1] if azs and azs[0][1] is not None else config.od_price(region, itype)
         items.append({"action": "launch", "region": region, "type": itype, "market": market,
                       "spot_type": spot_type if market == "spot" else None,

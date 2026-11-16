@@ -57,6 +57,16 @@ def gpu_instances(regions=None, states=None) -> list[dict]:
     return [i for p in parts for i in p]
 
 
+def std_instances(regions=None) -> list[dict]:
+    """Running/pending Standard-family instances (anyone's; read-only), for the STD quota usage. EC2 has no
+    family filter, so this describes the region's running set and keeps instance_class == STD."""
+    regions = regions or config.REGIONS
+    filters = [state_filter(list(config.RUNNING_STATES))]
+    with ThreadPoolExecutor(max_workers=len(regions)) as ex:
+        parts = list(ex.map(lambda r: _scan(r, filters), regions))
+    return [i for p in parts for i in p if config.instance_class(i["type"]) == "STD"]
+
+
 def controller_instances(regions=None, states=None) -> list[dict]:
     """Everything tagged exowatt:controller=jane-hegemon (any type), live states by default."""
     regions = regions or config.REGIONS

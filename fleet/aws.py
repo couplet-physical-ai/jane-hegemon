@@ -26,6 +26,7 @@ READ_OPS = {
     ("service-quotas", "get-service-quota"),
     ("cloudwatch", "get-metric-data"),
     ("sts", "get-caller-identity"),
+    ("ssm", "get-parameter"),          # the public Ubuntu AMI parameter for CPU boxes (fleet.cpu)
 }
 MUTATING_OPS = {
     ("ec2", "run-instances"),

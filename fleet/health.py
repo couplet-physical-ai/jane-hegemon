@@ -100,6 +100,20 @@ ncpu = out["ncpu"] or 1
 out["cpu"] = {"busy_vcpu": round((b1[1] - b0[1]) / max(b1[0] - b0[0], 1) * ncpu, 2),
               "ours_vcpu": round(sum(max(0, v[3] - p0.get(p, (0, 0, 0, v[3]))[3]) for p, v in p1.items() if p in ours) / hz / dt, 2)}
 out["ours_pids"] = len(ours)
+try:
+    mi = {}
+    for line in open("/proc/meminfo"):
+        k, v = line.split(":", 1)
+        mi[k] = int(v.split()[0])
+    page, rss = os.sysconf("SC_PAGE_SIZE"), 0
+    for p in ours:
+        try:
+            rss += int(open("/proc/%d/statm" % p).read().split()[1]) * page
+        except Exception:
+            pass
+    out["mem"] = {"total_mb": mi["MemTotal"] // 1024, "avail_mb": mi["MemAvailable"] // 1024, "ours_mb": rss // 1048576}
+except Exception:
+    pass
 rc, s = sh("nvidia-smi --query-gpu=name,driver_version,utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits")
 out["nvidia_rc"] = rc
 for line in s.splitlines():
@@ -373,13 +387,15 @@ def probe_guest(g: dict) -> dict | None:
     return _finish_probe(out)
 
 
-def activity(p: dict | None) -> dict:
+def activity(p: dict | None, gpu: bool = True) -> dict:
     """Who is using the box, from one probe. Shared tenancy: another tenant's presence is normal; only their
     *active work* matters (it defers a stop). Ours = processes in our lane/job process trees.
 
     tenant_active: someone logged in over ssh, a DCV viewer connected, another tenant's GPU util >= 10 % or
     >= 2 vCPU of their CPU. An idle desktop session (the lab AMI's DCV autologin) is presence, not work.
-    idle (idle-sweep): no work from anyone: none of ours, no active tenant, total GPU util < 10 %."""
+    idle (idle-sweep): no work from anyone: none of ours, no active tenant, total GPU util < 10 %.
+    gpu=False (a CPU box): there is no GPU to read; idle = none of ours and no active tenant (ssh user or another
+    process tree using >= 2 vCPU)."""
     if p is None:
         return {"reachable": False, "idle": False, "tenant_active": None, "tenants": [], "ours_active": None,
                 "why": "probe failed (unreachable)"}
@@ -387,7 +403,7 @@ def activity(p: dict | None) -> dict:
     others = [a for a in apps if not a.get("ours")]
     ptys = p.get("ptys", [])
     utils = [g["util"] for g in p.get("gpus", []) if g.get("util") is not None]
-    util = max(utils) if utils else None
+    util = max(utils) if utils else (None if gpu else 0)
     ours_lanes = sum(1 for ln in p.get("lanes", []) if ln.get("alive"))
     ours_active = bool(ours_lanes or p.get("jobs") or p.get("ours_pids"))
     if p.get("pmon_rc") == 0:
