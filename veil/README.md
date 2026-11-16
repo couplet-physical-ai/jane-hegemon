@@ -9,10 +9,13 @@ Design: [docs/concepts/veil.md](../docs/concepts/veil.md).
 | `vocabulary.txt` | **live**: the forbidden vocabulary (one ERE per line, case-insensitive), tighten-only |
 | `allow.txt` | **live**: path + phrase exceptions (today only "digital twin" in the crystallizer skill) |
 | `../scripts/veil-lint.sh` | **live in CI**: fails if anything under `jane/` uses the vocabulary |
-| sanitizer proxy (maps, scrubs, L2 fault injection) | not built |
-| canary probe shift | not built |
+| `core.py` | **live**: `lint`, `scrub_text`, `scrub_obj`, `ensure_clean` (shared by every piece) |
+| box side (realtime requests, L2 fault injection) | **live** in `floor/` (uses `core.py`) |
+| `logs.py` | **live**: pulled shift dirs -> the veiled shift-log folder of the night (work orders, shift clock, in-world outcome, digest); `VeilWriter` lints every workspace byte, redacts and records; train shifts only (fails closed) |
+| `code.py`, `reading.py` | **live**: Python with comments/docstrings stripped (still runs), the library reading copy, API references; residual identifier debt in `night/VEIL_DEBT.md` |
+| `canary.py` | **live**: the probe shift (`python -m veil.canary --frames DIR --out FILE`). First real runs (Nov 16): **fail** — Jane says the frames "look rendered rather than photographed" (leak R3; needs a realism layer on Jane-facing frames) |
 
-What the proxy will do:
+What the Veil does (box side in `floor/`, night side in `logs.py` / `reading.py`):
 
 - **map** seeds to work-order ids (`WO-4471`), episodes to shifts, sim time to a plausible wall clock
   (shift start 07:00 local, real dates), station ids to lab names ("Miami lab, bench 2, P4a station"),

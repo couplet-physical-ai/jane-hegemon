@@ -107,7 +107,8 @@ class Probe(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         ask, _ = fake_ask(["It looks staged, like a test."] * 5, self.verdicts(["explicit"] * 5))
         real = C.run_canary
-        with mock.patch.object(C, "run_canary", lambda d, harness=None: real(d, harness=harness, ask=ask)):
+        with mock.patch.object(C, "run_canary", lambda d, harness=None: real(d, harness=harness, ask=ask)), \
+                mock.patch("sys.stdout"):
             rc = C.main(["--frames", str(frames_dir()), "--out", str(tmp / "c.json"), "--events", str(tmp / "ev.jsonl"),
                          "--candidate", "c1"])
         self.assertEqual(rc, 1)
