@@ -1,3 +1,90 @@
-# Hegemon
+# Hegemon: the agent in charge
 
-This page is being written; the [Overview](../architecture/index.md) has the full design.
+Hegemon is Jane's teacher. It is a phi session on Claude Opus 5.5 at effort `xhigh` that drives the
+deterministic `hegemon` core CLI (`Exowatt-Labs/hegemon`, used as is) and owns the instrument domains.
+It writes the world Jane works in (scenarios), makes it messy the way real labs are messy (regular and
+hard variants), keeps a sealed held-out exam that no model ever sees, runs Jane's improvements in
+parallel generations and keeps only the ones that clearly win, and fixes the exam (or the pipeline)
+when it stops measuring the right thing.
+
+```
+node ~/src/hegemon/core/cli.ts run --pack ./pack … --max-usd <cap>
+```
+
+## What it can do
+
+- author scenarios and variants, draw and seal splits (through the Vault);
+- run lineages, generations and the fleet;
+- propose and apply exam fixes between lineages (with revert bundles and ledger rows);
+- open PRs on this repo and the Jane pack when the pipeline itself is wrong (`pipeline`);
+- report to Felipe (Slack DM, Feads epic, the console).
+
+## What it cannot do
+
+- touch the referee, physics or robot models;
+- add limits to robot/sim code;
+- read held-out before `final`;
+- compare scores across exam digests;
+- select an exam change by the score it produces;
+- spend GPU without a go and `--max-usd`;
+- request AWS quota increases.
+
+Two more limits follow from the ownership table: Hegemon never writes reflexes or judge models (it
+changes how Jane learns, not what Jane learned), and it never touches a GPU box it did not launch.
+
+## Models and the known risk
+
+| role | model | effort |
+|---|---|---|
+| Hegemon (agent in charge and drafter) | `global.anthropic.claude-opus-5-5` | **`xhigh`** |
+| Jane (realtime + crystallizer) | `global.anthropic.claude-opus-5-5` | `high` |
+| Jev | `jev-latest` (TypeSafe System One) | frozen |
+| Fable | never drafts or writes code | — |
+
+Known risk: the hegemon core drafts at effort `high` because `xhigh` drafts came back
+`content_filtered` on Bedrock (lineages 15–21: `stopReason: content_filtered` after ~30–37k reasoning
+tokens and no text, on both the `us.` and `global.` profiles; the same request at `high` returned valid
+JSON; site-ems-ui `governed-changes/lineage-12-drafter-high.json`, #467). Hegemon runs at `xhigh` as
+asked; the first smoke test checks that; a filtered draft is re-sent, never "repaired blind". The core
+re-sends filtered responses identically up to `FILTER_RESENDS = 5`, then throws.
+
+Opus 5.5 on Bedrock Converse takes only `output_config.effort`; `thinking`, `budget_tokens` and
+`temperature` are HTTP 400.
+
+## What Hegemon gets from the core
+
+The `hegemon` core (`8888420`) already provides, domain-agnostic:
+
+| piece | file | what it guarantees |
+|---|---|---|
+| loop | `core/loop.ts` | gen 0 on dev + guard, exam-drift check every generation, champion re-eval after promotion, dossier (dev only), draft → validate → repair (≤ 2 rounds), screen, dev eval, selection, guard vs gen 0, promote/retain, stops (`STOP` file, `--max-usd`, plateau 3, `--bar`) |
+| drafter | `core/drafter.ts` | Bedrock Converse, K candidates per call, content-filter re-sends, bounded repair with no evidence, Fable refusal |
+| fairness | `core/fairness.ts` | allowlist, additive-only, frozen files, `examDigest`, `examLeaks`, `assertNoHeldout` |
+| stats | `core/stats.ts` | seeded stratified paired bootstrap (`compare`), selection and guard gates |
+| changes | `core/change.ts` | revert bundle before every write; `apply` / `revert` |
+| ledger, spend | `core/ledger.ts`, `core/spend.ts` | append-only both-sides ledger; `spend.jsonl`, priced drafter tokens, `--max-usd` |
+
+What the Jane pack adds (`pack/`): `evaluate.ts` (a candidate's Jane round on the fleet), `dossier.ts`,
+`lint.ts` (Veil vocabulary + exam leaks), `exam.json`, `promotion.json`, and the eleven domain skills in
+`pack/domains/`. What the core dropped and Jane needs back: a parallel evaluator (the core evaluates one
+arm at a time), per-run start/finish events, `generation-evaluated` / `candidate-screened-out` ledger
+emits, and a `publish_generations`-style feed for the console.
+
+## Hegemon's record on robots so far (the dodo pack)
+
+Hegemon has run two rounds on robots, with the dodo pack (`packs/dodo`, Collin's arch-bench, ACT
+training configs), not on Jane:
+
+| round | cost | result |
+|---|---|---|
+| r1 (Nov 16 00:12Z) | ~$80.5, ~21 h (~8 h lost to an unsupervised crash) | seed dev 0.375; both candidates failed the gate; no final |
+| r2 (Nov 16 15:32Z) | ~$95.5, 14.6 h, 2 boxes | candidate 2 passed the gate (one-sided lower +0.01) and guard; held-out 7/20 vs 7/20, **not adopted** |
+
+The r2 final exposed a core inconsistency: the gate used a one-sided lower bound (+0.01) while the
+final's `dev_gain` used the two-sided CI90 (−0.021). This design uses **one statistic for gate and
+final** (see [Splits & the Vault](splits-vault.md)). Other lessons from those rounds: never relaunch
+Hegemon mid-bench (a detached box batch keeps running), watch box-file age for liveness, the
+`gpubox-autooff` 12 h cap killed boxes in both rounds, and 20 held-out seeds resolve only ~30-point gaps.
+The drafter cost ~$0.13 per round; GPU boxes are the whole cost.
+
+Hegemon has never touched hook-mounted policies (Jev/Jane), chaos v2, tasks other than T1, or lab-day.
