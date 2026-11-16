@@ -255,9 +255,14 @@ class FleetView:
         fs = fstate.load()
         now = time.time()
         out = []
+        camps = {c for c in os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1").split(",") if c}
         for b in st.get("boxes") or []:
             rec = (fs.get("boxes") or {}).get(b.get("id")) or {}
             if not rec or not rec.get("active", True):
+                continue
+            # only the campaigns this runner may use (default jh-l1): other campaigns' boxes (e.g. jh-parity, a
+            # worker's dedicated box) are never dispatched to; JH_LANE_CAMPAIGNS=* allows all
+            if "*" not in camps and (rec.get("campaign") or b.get("campaign")) not in camps:
                 continue
             if b.get("state") != "running" or not b.get("ready") or rec.get("state") != "running":
                 continue
