@@ -2,6 +2,7 @@
 # - veil-lint: nothing under jane/ (every byte Jane can read) may carry the forbidden vocabulary in
 #   veil/vocabulary.txt (scripts/veil-lint.sh; its --self-test proves the lint still catches a leak).
 # - fleet-tests: the GPU fleet controller's unit tests (mocked AWS + ssh, stdlib only, no network).
+# - vault-tests: the held-out Vault's unit tests (mocked AWS + openssl, stdlib only, no network).
 # - docs-build: the mkdocs site builds strictly (no key, nothing published) on pull requests.
 # Every PR step is a ci-dagger call (PR host guard). `$$` escapes `$` for Woodpecker.
 # Docs: https://cicd.docs.exowatt.com/roadrunner/
@@ -30,6 +31,15 @@ steps:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
         --run='python -m unittest discover -s fleet/tests -t . -v'
+  - name: vault-tests
+    image: bash
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python -m unittest discover -s vault/tests -t . -v'
   - name: docs-build
     image: bash
     when:
