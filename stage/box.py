@@ -24,6 +24,7 @@ id, a remote `timeout N` and a local `timeout N+15`); every rsync/git/aws/phi ca
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -32,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -183,9 +185,17 @@ def build_lab(commit: str | None = None, out: Path | None = None) -> Path:
     judge loads, and REVISION.json. Idempotent (a finished tree carries .jh-snapshot.json)."""
     commit = commit or exam.lab_commit()
     out = Path(out) if out else exam.lab_dir(commit)
-    mark = out / ".jh-snapshot.json"
-    if mark.exists():
+    if (out / ".jh-snapshot.json").exists():
         return out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out.parent / f".{out.name}.lock", "a") as lk:   # concurrent prepares build it once
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        if (out / ".jh-snapshot.json").exists():
+            return out
+        return _build_lab(commit, out)
+
+
+def _build_lab(commit: str, out: Path) -> Path:
     full = lab_full_sha(commit)
     tmp = out.with_name(out.name + f".tmp-{os.getpid()}")
     if tmp.exists():
@@ -244,10 +254,15 @@ def build_lab(commit: str | None = None, out: Path | None = None) -> Path:
 def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path | None = None) -> tuple[Path, str]:
     """Our bundle (floor/ veil/ jane/{AGENT.md, skills/realtime, settings.json}) from this repo at REF (git archive,
     read-only), or from SRC_DIR as is (a worktree under test). Returns (dir, version)."""
-    out = Path(out) if out else Path("/data/jane-hegemon/stage/src") / (ref.replace("/", "_") if not src_dir else "dir")
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
+    if out is None:   # a private dir per invocation (concurrent prepares never share it); the caller removes it
+        base = Path(os.environ.get("JH_STAGE_DIR", "/data/jane-hegemon/stage")) / "src"
+        base.mkdir(parents=True, exist_ok=True)
+        out = Path(tempfile.mkdtemp(prefix=(ref.replace("/", "_") if not src_dir else "dir") + "-", dir=base))
+    else:
+        out = Path(out)
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
     if src_dir:
         src_dir = Path(src_dir)
         for rel in SRC_PATHS:
@@ -262,7 +277,7 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
         full = run(["git", "-C", str(REPO), "rev-parse", "--verify", f"{ref}^{{commit}}"], 30).stdout.strip()
         have = run(["git", "-C", str(REPO), "ls-tree", "--name-only", full, "--", *SRC_PATHS], 30).stdout.split()
         if have:
-            tar = out.with_suffix(".tar")
+            tar = out.parent / f"{out.name}.tar"
             with open(tar, "wb") as f:
                 p = subprocess.run(["timeout", "120", "git", "-C", str(REPO), "archive", "--format=tar", full, "--", *have],
                                    stdout=f, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=150)
@@ -312,7 +327,10 @@ def install_harness(box: Box, harness_dir: Path | None) -> str:
             (tmp / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(d / f, tmp / f)
         tmp.mkdir(parents=True, exist_ok=True)
-        tmp.rename(stage_dir)
+        try:
+            tmp.rename(stage_dir)
+        except OSError:   # another prepare made it first (same sha = same content)
+            shutil.rmtree(tmp, ignore_errors=True)
     bash(box, f"mkdir -p {dest}", 30)
     rc = rsync(box, f"{stage_dir}/", f"{dest.replace('~/', '')}/", 300, extra=["--delete"])
     if rc != 0:
@@ -431,7 +449,10 @@ def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", s
         rsync(box, str(lab / ".jh-snapshot.json"), f"jh/lab/{commit}/.jh-snapshot.json", 60)
     log(f"{box.name}: our bundle")
     sdir, sver = build_src(src_ref, src_dir)
-    rc = rsync(box, f"{sdir}/", "jh/src/", 300, extra=["--delete", "--exclude", "__pycache__"])
+    try:
+        rc = rsync(box, f"{sdir}/", "jh/src/", 300, extra=["--delete", "--exclude", "__pycache__"])
+    finally:
+        shutil.rmtree(sdir, ignore_errors=True)
     if rc != 0:
         raise RuntimeError(f"{box.name}: rsync src rc={rc}")
     rep["src"] = sver

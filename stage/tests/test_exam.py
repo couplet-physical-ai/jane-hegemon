@@ -189,5 +189,36 @@ class ExamTest(unittest.TestCase):
         self.assertNotEqual(exam.harness_sha8(h), sha)
 
 
+class BoxBuildTest(unittest.TestCase):
+    def test_concurrent_build_src_dirs_are_private(self):
+        import threading
+        from stage import box
+        tmp = Path(tempfile.mkdtemp(prefix="jh-src-"))
+        old = os.environ.get("JH_STAGE_DIR")
+        os.environ["JH_STAGE_DIR"] = str(tmp)
+        try:
+            out, errs = [], []
+
+            def go():
+                try:
+                    out.append(box.build_src("origin/main", src_dir=exam.REPO)[0])
+                except Exception as e:  # noqa: BLE001
+                    errs.append(e)
+            th = [threading.Thread(target=go) for _ in range(6)]
+            [t.start() for t in th]
+            [t.join() for t in th]
+            self.assertEqual(errs, [])
+            self.assertEqual(len({str(d) for d in out}), 6)
+            for d in out:
+                self.assertTrue((d / "veil" / "core.py").exists() and (d / "jane" / "AGENT.md").exists())
+                self.assertFalse((d / "jane" / "skills" / "crystallizer").exists())   # never the night's skill
+        finally:
+            if old is None:
+                os.environ.pop("JH_STAGE_DIR", None)
+            else:
+                os.environ["JH_STAGE_DIR"] = old
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()
