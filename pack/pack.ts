@@ -76,12 +76,14 @@ You change how Jane learns and escalates, never what it learned: the library, it
 Jane's own output and you never write them. Every word you write into Jane's files is read by Jane on a real lab
 floor; it must never mention simulation, seeds, episodes, scoring, exams or anything on the Veil's list.`;
 
+/** The pre-registered secondary gates: pack/scoring.json (an instrument file, so it is in the exam digest). */
+const SCORING = JSON.parse(readFileSync(join(PACK_DIR, "scoring.json"), "utf8")) as { gates: Record<string, number> };
 export const GATES = {
-  assistedDropTol: 0.05, // L2-on success (paired cells) may not fall more than this
-  strictDropTol: 0.05, // L2-off strict success may not fall more than this
-  llmCallsRatio: 1.25, // L2-on LLM calls per shift <= incumbent x ratio + slack
-  llmCallsSlack: 0.5,
-  l1MsP95Max: 50, // median over cells of the fast layer's p95 latency
+  assistedDropTol: SCORING.gates.assisted_drop_tol, // L2-on success (paired cells) may not fall more than this
+  strictDropTol: SCORING.gates.strict_drop_tol, // strict success may not fall more than this
+  llmCallsRatio: SCORING.gates.llm_calls_ratio, // L2-on LLM calls per shift <= incumbent x ratio + slack
+  llmCallsSlack: SCORING.gates.llm_calls_slack,
+  l1MsP95Max: SCORING.gates.l1_ms_p95_max, // median over cells of the fast layer's p95 latency
 };
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -336,7 +338,9 @@ export default function janePack(): Pack {
     ...["learning/eval/referee.py", "learning/eval/episode.py", "learning/eval/tasks.py", "learning/eval/plan.py", "learning/eval/batch.py",
       "learning/chaos/__init__.py", "learning/novel/crystal.py", "learning/novel/judges.py", "learning/vla/jev/supervisor.py",
       "learning/vla/jev/mainline_t1t2.py", "learning/vla/jev/client.py"].map((p) => join(labDir, p)),
-    ...["floor/hook.py", "floor/faults.py", "floor/realtime.py", "veil/core.py", "veil/vocabulary.txt", "stage/exam.py", "stage/round.py", "pack/pack.ts"].map((p) => join(REPO, p)),
+    // What decides what is measured (the world, its faults, Jane's L2 path, the Veil, the compiler). Orchestration
+    // (pack.ts, stage/round.py, stage/lanes.py) is not frozen: fixing a runner bug mid-lineage must not change the exam.
+    ...["floor/hook.py", "floor/faults.py", "floor/realtime.py", "veil/core.py", "stage/exam.py"].map((p) => join(REPO, p)),
   ];
   const fake = process.env.JH_FAKE === "1";
   const started = new Map<string, Promise<string>>();

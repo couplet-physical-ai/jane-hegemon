@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Run a Hegemon <-> Jane lineage under systemd --user (never a shell: a lineage outlives sessions).
+#
+#   scripts/lineage.sh start N [--generations G] [--candidates K] [--max-usd D] [--bar B]   (resumable: same N resumes)
+#   scripts/lineage.sh status N        unit state, last log lines, state.json summary, spend
+#   scripts/lineage.sh stop N REASON   writes RUN/STOP (the core stops before the next generation; a running round
+#                                      finishes its current arm); `systemctl --user stop` only if you must
+#   scripts/lineage.sh final N         the one held-out touch (needs RUN/ADOPTION-RULE.md, registered with the Vault)
+#
+# Run dir: /data/jane-hegemon/runs/lineage-N. Drafter: Opus 5.5 xhigh on Bedrock (profile exowatt-sso).
+set -euo pipefail
+cmd=${1:?start|status|stop|final}; N=${2:?lineage number}; shift 2 || true
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+CORE=${HEGEMON_CORE:-$HOME/src/hegemon/core/cli.ts}
+RUN=/data/jane-hegemon/runs/lineage-$N
+UNIT=jane-lineage-$N
+GENS=8; K=3; USD=3000; BAR=0.95
+while [ $# -gt 0 ]; do
+  case $1 in
+    --generations) GENS=$2; shift 2 ;;
+    --candidates) K=$2; shift 2 ;;
+    --max-usd) USD=$2; shift 2 ;;
+    --bar) BAR=$2; shift 2 ;;
+    *) break ;;
+  esac
+done
+ENVS=(--setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
+      --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}")
+case $cmd in
+  start)
+    mkdir -p "$RUN"
+    [ -f "$RUN/ADOPTION-RULE.md" ] || { echo "refusing: $RUN/ADOPTION-RULE.md must be pre-registered before gen 0" >&2; exit 2; }
+    timeout 30 systemd-run --user --unit="$UNIT" --collect --working-directory="$REPO" "${ENVS[@]}" \
+      --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
+      node "$CORE" run --pack "$REPO/pack" --domain harness --out "$RUN" --generations "$GENS" --candidates "$K" \
+        --drafter bedrock --effort xhigh --max-usd "$USD" --bar "$BAR"
+    echo "started $UNIT -> $RUN (log $RUN/lineage.log)" ;;
+  status)
+    timeout 10 systemctl --user --no-pager status "$UNIT" 2>/dev/null | head -5 || true
+    tail -n 15 "$RUN/lineage.log" 2>/dev/null || true
+    [ -f "$RUN/state.json" ] && timeout 10 python3 -c "import json;s=json.load(open('$RUN/state.json'));print('gen',s['gen'],'champion',s['champion']['id'],'promotions',len(s['promotions']),'streak',s['streak'],'exam',s['examDigest'])"
+    timeout 30 node "$CORE" spend --out "$RUN" 2>/dev/null | head -12 || true ;;
+  stop)
+    echo "${1:-stopped by Hegemon}" > "$RUN/STOP"; echo "wrote $RUN/STOP" ;;
+  final)
+    timeout 30 systemd-run --user --unit="$UNIT-final" --collect --working-directory="$REPO" "${ENVS[@]}" \
+      --property=StandardOutput=append:"$RUN/final.log" --property=StandardError=append:"$RUN/final.log" \
+      node "$CORE" final --pack "$REPO/pack" --domain harness --out "$RUN"
+    echo "final started ($RUN/final.log)" ;;
+  *) sed -n 2,12p "$0"; exit 2 ;;
+esac
