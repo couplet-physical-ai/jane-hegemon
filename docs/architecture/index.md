@@ -4,6 +4,9 @@ Status: **draft v1** (Nov 16, 2026). Feads epic `robot-cdc` (follows `robot-94q`
 Sources: `ingest/ender-hegemon.md` (hegemon `8888420`, site-ems-ui `b3a7677`),
 `ingest/jane-state.md` (physical-ai-lab `4272406`), `ingest/aws-infra.md`, `ingest/switchyard.md`.
 
+This page is the whole design on one page. The Concepts pages expand each section with the
+evidence behind it; the [decisions log](../decisions/index.md) lists each decision on its own.
+
 ## One paragraph
 
 Jane is an agent that runs robots. It is a phi harness on Claude Opus 5.5 at effort
