@@ -1,0 +1,412 @@
+/**
+ * The Jane pack for the hegemon core (Exowatt-Labs/hegemon core/pack.ts).
+ *
+ *   node ~/src/hegemon/core/cli.ts run --pack ~/src/jane-hegemon/pack --domain harness \
+ *        --out /data/jane-hegemon/runs/lineage-1 --generations 8 --candidates 3 --effort xhigh --max-usd 3000
+ *
+ * A candidate is a Jane harness variant (the realtime and crystallizer skills, settings.json, recipe.json).
+ * Its score is earned after its own night: `stage/round.py` runs the whole Jane round (day shifts on train,
+ * crystallizer night, dev L2 on + L2 off, guard on demand) on the GPU fleet and returns per-cell rows.
+ * The core evaluates arm by arm; parallelism lives in `screen`, which starts every candidate's round at
+ * once, so the per-arm `evaluate` calls afterwards read finished rounds.
+ *
+ * JH_FAKE=1 swaps the fleet, the night and the vault for deterministic stand-ins (offline smoke, $0).
+ */
+
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
+
+const PACK_DIR = dirname(fileURLToPath(import.meta.url));
+export const REPO = resolve(PACK_DIR, "..");
+const JANE = join(REPO, "jane");
+const PY = process.env.JH_PYTHON ?? "python3";
+
+export const HARNESS_FILES = [
+  "skills/realtime/SKILL.md",
+  "skills/crystallizer/SKILL.md",
+  "settings.json",
+  "skills/crystallizer/recipe.json",
+];
+
+// ---------------------------------------------------------------- exam
+
+interface ExamFile {
+  task: string;
+  conditions: string[];
+  profiles: string[];
+  guard_profiles: string[];
+  reps: number;
+  seeds: { train: number[]; dev_base: number; guard_base: number };
+  lab_commit: string;
+  heldout_tokens_file: string;
+}
+
+export function loadExamFile(path = join(PACK_DIR, "exam.json")): ExamFile {
+  return JSON.parse(readFileSync(path, "utf8")) as ExamFile;
+}
+
+export const scenarioId = (task: string, cond: string, profile: string) => `${task}/${cond}/${profile}`;
+
+export function buildExam(exam: ExamFile) {
+  const dev = exam.conditions.flatMap((c) => exam.profiles.map((p) => scenarioId(exam.task, c, p)));
+  const guard = exam.conditions.flatMap((c) => exam.guard_profiles.map((p) => scenarioId(exam.task, c, p)));
+  const tokensPath = resolve(REPO, process.env.JH_HELDOUT_TOKENS ?? exam.heldout_tokens_file);
+  // Held-out ids are the Vault's opaque tokens (they name nothing); without a drawn Vault the lineage cannot start.
+  const heldout = existsSync(tokensPath) ? (JSON.parse(readFileSync(tokensPath, "utf8")) as { tokens: string[] }).tokens : [];
+  return { dev, guard, heldout, reps: exam.reps };
+}
+
+// ---------------------------------------------------------------- objective, gates
+
+export const OBJECTIVE = `## Lineage objective (Jane, lineage 1)
+
+Jane runs two-arm lab robots. Success is the referee's ground truth: the ball at rest in the boat (strict: and no
+station disturbed by more than 3 mm). The primary score is success with the language model switched OFF: what the
+robot can do on its own after Jane's night of learning (autonomy). A harness earns promotion only when the robot,
+after the night that harness produced, completes more work orders without any LLM, on paired cells, by a margin the
+one-sided 90 % paired bootstrap resolves; and it must not lose success with the LLM on as a backup, must not need
+more LLM calls per shift, must keep the fast layer under 50 ms (p95) and must not disturb more stations.
+
+You change how Jane learns and escalates, never what it learned: the library, its reflexes and checkers are
+Jane's own output and you never write them. Every word you write into Jane's files is read by Jane on a real lab
+floor; it must never mention simulation, seeds, episodes, scoring, exams or anything on the Veil's list.`;
+
+export const GATES = {
+  assistedDropTol: 0.05, // L2-on success (paired cells) may not fall more than this
+  strictDropTol: 0.05, // L2-off strict success may not fall more than this
+  llmCallsRatio: 1.25, // L2-on LLM calls per shift <= incumbent x ratio + slack
+  llmCallsSlack: 0.5,
+  l1MsP95Max: 50, // median over cells of the fast layer's p95 latency
+};
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const key = (r: RunScore) => `${r.scenarioId}#${r.rep}`;
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : Number.NaN);
+const median = (xs: number[]) => {
+  if (!xs.length) return Number.NaN;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor((s.length - 1) / 2)];
+};
+
+/** Paired values of one metric: cells valid in both arms that carry it in both. */
+export function pairedMetric(cand: RunScore[], inc: RunScore[], metric: string): [number[], number[]] {
+  const other = new Map(inc.filter((r) => r.valid).map((r) => [key(r), r] as const));
+  const a: number[] = [];
+  const b: number[] = [];
+  for (const r of cand.filter((x) => x.valid)) {
+    const o = other.get(key(r));
+    const x = num(r.metrics?.[metric]);
+    const y = num(o?.metrics?.[metric]);
+    if (o && x !== null && y !== null) {
+      a.push(x);
+      b.push(y);
+    }
+  }
+  return [a, b];
+}
+
+/** The pre-registered secondary gates (ADOPTION-RULE.md criteria 2 and 5; the same code in selection and final). */
+export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">): string[] {
+  const reasons: string[] = [];
+  const [sa, sb] = pairedMetric(cand, inc, "strict");
+  if (sa.length && mean(sa) < mean(sb) - GATES.strictDropTol) {
+    reasons.push(`strict success ${mean(sa).toFixed(3)} < ${mean(sb).toFixed(3)} - ${GATES.strictDropTol} (${sa.length} paired cells)`);
+  }
+  if (context.split === "heldout") return reasons; // held-out runs are L2 off only: strict is the secondary there
+  const [oa, ob] = pairedMetric(cand, inc, "success_on");
+  if (oa.length && mean(oa) < mean(ob) - GATES.assistedDropTol) {
+    reasons.push(`L2-on success ${mean(oa).toFixed(3)} < ${mean(ob).toFixed(3)} - ${GATES.assistedDropTol} (${oa.length} paired cells)`);
+  }
+  const [ca, cb] = pairedMetric(cand, inc, "llm_calls_on");
+  if (ca.length && mean(ca) > mean(cb) * GATES.llmCallsRatio + GATES.llmCallsSlack) {
+    reasons.push(`LLM calls/shift ${mean(ca).toFixed(2)} > ${mean(cb).toFixed(2)} x ${GATES.llmCallsRatio} + ${GATES.llmCallsSlack}`);
+  }
+  const lat = cand.filter((r) => r.valid).map((r) => num(r.metrics?.l1_ms_p95)).filter((x): x is number => x !== null);
+  if (lat.length && median(lat) > GATES.l1MsP95Max) reasons.push(`fast layer p95 ${median(lat).toFixed(1)} ms > ${GATES.l1MsP95Max} ms`);
+  return reasons;
+}
+
+// ---------------------------------------------------------------- the Veil on candidates
+
+function loadVocabulary(): RegExp[] {
+  const text = readFileSync(join(REPO, "veil/vocabulary.txt"), "utf8");
+  return text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"))
+    .map((l) => new RegExp(l, "gi"));
+}
+
+function loadAllow(): [string, string][] {
+  const p = join(REPO, "veil/allow.txt");
+  if (!existsSync(p)) return [];
+  return readFileSync(p, "utf8")
+    .split("\n")
+    .filter((l) => l.trim() && !l.trimStart().startsWith("#") && l.includes("\t"))
+    .map((l) => {
+      const i = l.indexOf("\t");
+      return [l.slice(0, i), l.slice(i + 1).trim()] as [string, string];
+    });
+}
+
+/** Veil hits in one Jane-facing file (path relative to the repo, e.g. jane/settings.json). */
+export function veilHits(repoPath: string, text: string): string[] {
+  let t = text;
+  for (const [prefix, phrase] of loadAllow()) {
+    if (repoPath.startsWith(prefix)) t = t.replace(new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "");
+  }
+  const hits: string[] = [];
+  const lines = t.split("\n");
+  for (const re of loadVocabulary()) {
+    lines.forEach((line, i) => {
+      for (const m of line.matchAll(re)) hits.push(`${repoPath}:${i + 1}: "${m[0]}" is on the Veil's list (Jane reads this file)`);
+    });
+  }
+  return hits;
+}
+
+const BOUNDS: Record<string, Record<string, [number, number]>> = {
+  "settings.json": {
+    escalate_below: [0.2, 0.9],
+    max_calls_per_shift: [0, 20],
+    timeout_s: [5, 120],
+    max_images: [1, 3],
+    image_side: [256, 1024],
+  },
+  "skills/crystallizer/recipe.json": {
+    night_max_min: [30, 240],
+    max_rehearsals: [1, 5],
+    max_cells: [21, 168],
+  },
+};
+
+function walkNumbers(obj: unknown, path: string, out: [string, number][]): void {
+  if (typeof obj === "number") out.push([path, obj]);
+  else if (Array.isArray(obj)) obj.forEach((v, i) => walkNumbers(v, `${path}[${i}]`, out));
+  else if (obj && typeof obj === "object") for (const [k, v] of Object.entries(obj)) walkNumbers(v, path ? `${path}.${k}` : k, out);
+}
+
+/** Content checks on a candidate: Veil vocabulary on every Jane-facing file, JSON shape and bounds, no sealed seeds. */
+export function lintCandidate(candidate: Files): string[] {
+  const problems: string[] = [];
+  for (const [path, text] of Object.entries(candidate)) {
+    problems.push(...veilHits(`jane/${path}`, text));
+    for (const m of text.matchAll(/(?<![\w.])\d{6,}(?!\w|\.\d)/g)) {
+      if (Number(m[0]) >= 900000) problems.push(`${path}: names ${m[0]}; numbers in that range are reserved, never written into Jane's files`);
+    }
+    if (path.endsWith(".json")) {
+      let value: unknown;
+      try {
+        value = JSON.parse(text);
+      } catch (error) {
+        problems.push(`${path}: invalid JSON (${error instanceof Error ? error.message : String(error)})`);
+        continue;
+      }
+      const bounds = BOUNDS[path] ?? {};
+      const nums: [string, number][] = [];
+      walkNumbers(value, "", nums);
+      for (const [p, v] of nums) {
+        const leaf = p.split(".").pop() ?? p;
+        const b = bounds[leaf];
+        if (b && (v < b[0] || v > b[1])) problems.push(`${path}: ${p} = ${v} outside [${b[0]}, ${b[1]}]`);
+      }
+    }
+  }
+  return problems;
+}
+
+// ---------------------------------------------------------------- the round driver (python)
+
+function runPy(args: string[], logPath: string): Promise<string> {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(PY, ["-m", "stage.round", ...args], {
+      cwd: REPO,
+      env: { ...process.env, PYTHONPATH: [REPO, process.env.PYTHONPATH].filter(Boolean).join(":") },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    const log = (chunk: Buffer) => void appendFile(logPath, chunk).catch(() => undefined);
+    child.stdout.on("data", (c: Buffer) => {
+      out += c.toString();
+    });
+    child.stderr.on("data", log);
+    // A Jane round is hours long; the round driver bounds every step itself. This is the last-resort cap.
+    const cap = setTimeout(() => child.kill("SIGTERM"), Number(process.env.JH_ROUND_CAP_S ?? 36 * 3600) * 1000);
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(cap);
+      if (code === 0) resolvePromise(out);
+      else reject(new Error(`stage.round ${args[0]} exited ${code} (log ${logPath})`));
+    });
+  });
+}
+
+async function event(runDir: string, ev: Record<string, unknown>): Promise<void> {
+  await appendFile(join(runDir, "events.jsonl"), `${JSON.stringify({ ts: new Date().toISOString(), ...ev })}\n`);
+}
+
+function candArgs(c: CandidateRef, runDir: string): string[] {
+  return ["--run", runDir, "--cand-id", c.id, "--cand-dir", c.dir];
+}
+
+// ---------------------------------------------------------------- dossier
+
+async function dossier(context: DossierContext): Promise<string> {
+  const lines: string[] = ["## Jane-specific evidence (dev aggregates; cells are referenced by scenario only)", ""];
+  const runs = context.championRuns;
+  const byScen = new Map<string, RunScore[]>();
+  for (const r of runs) byScen.set(r.scenarioId, [...(byScen.get(r.scenarioId) ?? []), r]);
+  lines.push("| scenario | n | L2-off success | strict | L2-on success | LLM calls/shift (L2 on) | Jane calls/shift |", "|---|---|---|---|---|---|---|");
+  for (const [s, rs] of [...byScen.entries()].sort()) {
+    const m = (k: string) => {
+      const xs = rs.map((r) => num(r.metrics?.[k])).filter((x): x is number => x !== null);
+      return xs.length ? mean(xs).toFixed(2) : "-";
+    };
+    lines.push(`| ${s} | ${rs.length} | ${mean(rs.map((r) => r.score)).toFixed(2)} | ${m("strict")} | ${m("success_on")} | ${m("llm_calls_on")} | ${m("realtime_calls_on")} |`);
+  }
+  const roundPath = join(context.runDir, "rounds", context.champion.id, "round.json");
+  if (existsSync(roundPath)) {
+    const round = JSON.parse(await readFile(roundPath, "utf8")) as Record<string, unknown>;
+    lines.push("", "## The champion's last night (train pool only)", "", "```json", JSON.stringify(round.night ?? {}, null, 1).slice(0, 4000), "```");
+    const report = join(context.runDir, "rounds", context.champion.id, "night", "report.md");
+    if (existsSync(report)) lines.push("", "### Its night report (Jane's own words)", "", (await readFile(report, "utf8")).slice(0, 6000));
+    const fail = join(context.runDir, "rounds", context.champion.id, "arms", "failures.md");
+    if (existsSync(fail)) lines.push("", "### Dev failures by kind (routine's own failure text, aggregated)", "", (await readFile(fail, "utf8")).slice(0, 4000));
+  }
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------- scripted drafts (offline smoke, $0)
+
+function scriptedDraft(_domain: Domain, champion: Files, count: number, generation: number): DraftedCandidate[] {
+  const settings = JSON.parse(champion["settings.json"] ?? "{}") as Record<string, Record<string, unknown>>;
+  const recipe = JSON.parse(champion["skills/crystallizer/recipe.json"] ?? "{}") as Record<string, unknown>;
+  const out: DraftedCandidate[] = [];
+  const esc = { ...(settings.escalation ?? {}) } as Record<string, unknown>;
+  esc.escalate_below = Math.min(0.9, Number(esc.escalate_below ?? 0.55) + 0.05);
+  out.push({
+    label: `escalate a little earlier (g${generation})`,
+    rationale: "Ask Jane when the coworker's next-step confidence is below a slightly higher line.",
+    files: { "settings.json": `${JSON.stringify({ ...settings, escalation: esc }, null, 2)}\n` },
+  });
+  out.push({
+    label: `one more practice run at night (g${generation})`,
+    rationale: "A third practice run lets a revised routine be checked before it ships.",
+    files: { "skills/crystallizer/recipe.json": `${JSON.stringify({ ...recipe, max_rehearsals: Math.min(5, Number(recipe.max_rehearsals ?? 3) + 1) }, null, 2)}\n` },
+  });
+  const skill = champion["skills/realtime/SKILL.md"] ?? "";
+  out.push({
+    label: `name the frame first (g${generation})`,
+    rationale: "Answers that name the frame they rely on are easier to turn into routines at night.",
+    files: { "skills/realtime/SKILL.md": `${skill.trimEnd()}\n\nWhen you answer, name the camera that decided it first.\n` },
+  });
+  return out.slice(0, count);
+}
+
+// ---------------------------------------------------------------- the pack
+
+const STUDENT = (name: string, artifacts: string[], skill: string): Domain => ({
+  name,
+  kind: "student",
+  skill: join(PACK_DIR, "domains", skill, "SKILL.md"),
+  root: JANE,
+  artifacts,
+});
+
+const INSTRUMENT = (name: string, root: string, artifacts: string[], extra: Partial<Domain> = {}): Domain => ({
+  name,
+  kind: "instrument",
+  skill: join(PACK_DIR, "domains", name, "SKILL.md"),
+  root,
+  artifacts,
+  ...extra,
+});
+
+export default function janePack(): Pack {
+  const examFile = loadExamFile();
+  const exam = buildExam(examFile);
+  const promotion = JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8"));
+  const labDir = process.env.JH_LAB_DIR ?? `/data/jane-hegemon/lab/${examFile.lab_commit}`;
+  const frozen = [
+    ...["learning/eval/referee.py", "learning/eval/episode.py", "learning/eval/tasks.py", "learning/eval/plan.py", "learning/eval/batch.py",
+      "learning/chaos/__init__.py", "learning/novel/crystal.py", "learning/novel/judges.py", "learning/vla/jev/supervisor.py",
+      "learning/vla/jev/mainline_t1t2.py", "learning/vla/jev/client.py"].map((p) => join(labDir, p)),
+    ...["floor/hook.py", "floor/faults.py", "floor/realtime.py", "veil/core.py", "veil/vocabulary.txt", "stage/exam.py", "stage/round.py", "pack/pack.ts"].map((p) => join(REPO, p)),
+  ];
+  const fake = process.env.JH_FAKE === "1";
+  const started = new Map<string, Promise<string>>();
+
+  const ensureRound = (c: CandidateRef, runDir: string): Promise<string> => {
+    const existing = started.get(c.id);
+    if (existing) return existing;
+    const p = mkdir(join(runDir, "rounds", c.id), { recursive: true }).then(() =>
+      runPy(["round", ...candArgs(c, runDir), ...(fake ? ["--fake"] : [])], join(runDir, "rounds", c.id, "round.log")),
+    );
+    started.set(c.id, p);
+    return p;
+  };
+
+  const pack: Pack = {
+    name: "jane",
+    dir: PACK_DIR,
+    domains: [
+      STUDENT("harness", HARNESS_FILES, "harness"),
+      STUDENT("realtime-skill", ["skills/realtime/SKILL.md"], "realtime-skill"),
+      STUDENT("crystallizer-skill", ["skills/crystallizer/SKILL.md"], "crystallizer-skill"),
+      STUDENT("harness-config", ["settings.json"], "harness-config"),
+      STUDENT("crystallizer-recipe", ["skills/crystallizer/recipe.json"], "crystallizer-recipe"),
+      INSTRUMENT("scenarios", join(REPO, "stage"), ["scenarios/prop-*.toml"], { additiveOnly: true }),
+      INSTRUMENT("variants", join(REPO, "stage"), ["variants/reg.toml", "variants/hard.toml", "variants/prop-*.toml"]),
+      INSTRUMENT("veil", join(REPO, "veil"), ["vocabulary.txt"]),
+      INSTRUMENT("scoring", PACK_DIR, ["scoring.json"], { proposeOnly: "scoring is propose-only for Jane (the covenant's most reward-hack-prone surface)" }),
+      INSTRUMENT("exam-calibration", PACK_DIR, ["exam.json"]),
+      INSTRUMENT("promotion-policy", PACK_DIR, ["promotion.json"]),
+      INSTRUMENT("pipeline", REPO, ["pipeline/prop-*.md"], { proposeOnly: "pipeline changes land as pull requests with green CI" }),
+    ],
+    exam,
+    promotion,
+    objective: OBJECTIVE,
+    frozen,
+
+    async evaluate(req: EvaluateRequest): Promise<RunScore[]> {
+      const { candidate, split, tag, runDir } = req;
+      await mkdir(join(runDir, "rounds", candidate.id), { recursive: true });
+      // Every dev arm of a drafted candidate (and gen 0) is its round's dev; re-scores and final arms re-run.
+      const isRoundDev = split === "dev" && (tag === "g0-dev" || tag === `${tag.split("-")[0]}-${candidate.id}-dev`);
+      if (isRoundDev) await ensureRound(candidate, runDir);
+      const scenFile = join(runDir, "rounds", candidate.id, `${tag}.scenarios.json`);
+      await writeFile(scenFile, JSON.stringify({ scenarios: req.scenarios, reps: req.reps }));
+      const out = await runPy(
+        ["eval", ...candArgs(candidate, runDir), "--split", split, "--tag", tag, "--scenarios", scenFile, ...(fake ? ["--fake"] : [])],
+        join(runDir, "rounds", candidate.id, `${tag}.log`),
+      );
+      const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
+      return runs;
+    },
+
+    async screen(candidates: CandidateRef[], champion: CandidateRef, generation: number): Promise<string[]> {
+      // Not a filter: the parallel start of every candidate's Jane round (day -> night -> dev), so K rounds share
+      // the fleet at once. Advisory by contract; on failure the core evaluates every candidate anyway.
+      const runDir = dirname(dirname(dirname(dirname(candidates[0]?.dir ?? champion.dir))));
+      await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
+      const results = await Promise.allSettled(candidates.map((c) => ensureRound(c, runDir)));
+      results.forEach((r, i) => {
+        if (r.status === "rejected") void event(runDir, { event: "candidate-rejected", gen: generation, candidate: candidates[i].id, reason: String(r.reason).slice(0, 300) });
+      });
+      return candidates.map((c) => c.id);
+    },
+
+    dossier,
+    lint: (candidate: Files) => lintCandidate(candidate),
+    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context),
+    scriptedDraft,
+  };
+  return pack;
+}
+
+export const _internal = { scriptedDraft, sha: (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 8) };

@@ -1,0 +1,5 @@
+{
+ "_doc": "Lineage-1 scoring, frozen into the exam digest (pack/pack.ts janeGate implements it; ADOPTION-RULE.md pre-registers it). Score per cell = referee success with L2 OFF (0/1). Objective = mean over paired cells. Gates are pre-registered tolerances, tighten-only.",
+ "score": "success_referee, L2 off",
+ "gates": {"assisted_drop_tol": 0.05, "strict_drop_tol": 0.05, "llm_calls_ratio": 1.25, "llm_calls_slack": 0.5, "l1_ms_p95_max": 50}
+}

@@ -1,0 +1,8 @@
+{
+ "confidence": 0.9,
+ "resamples": 4000,
+ "seed": 7,
+ "paired": true,
+ "guardTol": 0.05,
+ "plateau": 3
+}

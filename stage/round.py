@@ -1,0 +1,327 @@
+"""The Jane round driver: one candidate's day -> night -> dev (L2 off + L2 on), and the per-arm evaluations the
+hegemon core asks for (pack/pack.ts spawns this).
+
+    python -m stage.round round --run RUN --cand-id ID --cand-dir DIR [--fake]
+    python -m stage.round eval  --run RUN --cand-id ID --cand-dir DIR --split dev|guard|heldout --tag TAG
+                                --scenarios FILE [--fake]          (last stdout line = RunScore[] JSON)
+
+Every round starts from the lineage's BASE library (lineage 1: Jane's r1), so all candidates and the seed have had
+exactly one night from the same library: what differs is the harness (how Jane escalated during the day and how it
+dreamed), which is what Hegemon climbs. A champion re-score or a final arm re-runs the cells with the library that
+candidate's own night produced (no second night).
+
+Rows (stage.lanes) are per cell: {scenario, seed, rep, valid, success, strict, llm_calls, l1_ms_p95, realtime_calls,
+usd, ...}. RunScore per (scenario, rep): score = L2-off success; metrics carry strict, success_on, llm_calls_on,
+realtime_calls_on, l1_ms_p95 and usd (cell cost + the round's day/night overhead spread over the dev cells).
+
+--fake: deterministic stand-ins for the fleet, the night and the vault ($0), for the offline smoke.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import hashlib
+import json
+import os
+import random
+import shutil
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+EXAM = json.loads((REPO / "pack" / "exam.json").read_text())
+LIBS = Path(os.environ.get("JH_LIBS", "/data/jane-hegemon/libs"))
+LAB = Path(os.environ.get("JH_LAB_DIR", f"/data/jane-hegemon/lab/{EXAM['lab_commit']}"))
+HARNESS_FILES = ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json", "skills/crystallizer/recipe.json"]
+
+
+def log(msg: str) -> None:
+    print(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} {msg}", file=sys.stderr, flush=True)
+
+
+def jdump(p: Path, obj) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=1, default=str))
+    tmp.replace(p)
+
+
+def event(run: Path, ev: dict) -> None:
+    ev = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **ev}
+    with open(run / "events.jsonl", "a") as f:
+        f.write(json.dumps(ev, default=str) + "\n")
+
+
+def sha8(*parts: str) -> str:
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:8]
+
+
+def files_sha(d: Path) -> str:
+    h = hashlib.sha256()
+    for p in sorted(x for x in d.rglob("*") if x.is_file() and "__pycache__" not in x.parts):
+        h.update(str(p.relative_to(d)).encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()[:8]
+
+
+def scenario_parts(sid: str) -> tuple[str, str, str]:
+    task, cond, profile = sid.split("/")
+    return task, cond, profile
+
+
+# ---------------------------------------------------------------------------------------------------- libraries
+def base_library() -> Path:
+    """The lineage's base library package {library/r1.py, library/test_r1.py, models/*} from the frozen lab tree."""
+    d = LIBS / "base-r1"
+    if (d / "library" / "r1.py").exists():
+        return d
+    src = LAB / "learning" / "novel"
+    if not (src / "library" / "r1.py").exists():
+        src = Path(os.environ.get("JH_LAB_SRC", str(Path.home() / "src/physical-ai-lab"))) / "learning" / "novel"
+    (d / "library").mkdir(parents=True, exist_ok=True)
+    (d / "models").mkdir(parents=True, exist_ok=True)
+    (d / "library" / "__init__.py").write_text("")
+    for f in ("r1.py", "test_r1.py"):
+        shutil.copy2(src / "library" / f, d / "library" / f)
+    for f in ("hand_r1.json", "monitor_r1.json"):
+        if (src / "models" / f).exists():
+            shutil.copy2(src / "models" / f, d / "models" / f)
+    log(f"base library r1 -> {d} ({files_sha(d)})")
+    return d
+
+
+def library_module(pkg: Path) -> str:
+    rs = sorted((pkg / "library").glob("r*.py"), key=lambda p: int("".join(c for c in p.stem[1:] if c.isdigit()) or 0))
+    rs = [p for p in rs if not p.stem.startswith("test")]
+    return f"jhlib_{files_sha(pkg)}.library.{rs[-1].stem}"
+
+
+# ---------------------------------------------------------------------------------------------------- cells
+def cells_for(split: str, scenarios: list[str], reps: list[int]) -> list[dict]:
+    base = {"dev": EXAM["seeds"]["dev_base"], "guard": EXAM["seeds"]["guard_base"]}[split]
+    return [{"scenario": s, "rep": r, "seed": base + r} for s in scenarios for r in reps]
+
+
+def train_cells() -> list[dict]:
+    scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
+    return [{"scenario": s, "rep": i, "seed": seed} for s in scen for i, seed in enumerate(EXAM["seeds"]["train"])]
+
+
+# ---------------------------------------------------------------------------------------------------- fake world
+def _fake_rows(cells: list[dict], cand_sha: str, lib_sha: str, l2_on: bool, phase: str) -> list[dict]:
+    rows = []
+    for c in cells:
+        rng = random.Random(f"{c['scenario']}|{c['seed']}")
+        hard = c["scenario"].endswith("/hard")
+        base = 0.55 + 0.35 * rng.random() - (0.12 if hard else 0.0)
+        uplift = (int(hashlib.sha256(lib_sha.encode()).hexdigest()[:4], 16) / 0xFFFF - 0.4) * 0.25
+        p = min(0.98, max(0.02, base + uplift + (0.12 if l2_on else 0.0)))
+        u = random.Random(f"{c['scenario']}|{c['seed']}|draw").random()  # same draw for every arm: paired cells
+        ok = u < p
+        rows.append({**c, "phase": phase, "valid": True, "success": ok, "strict": ok and u < p - 0.03,
+                     "llm_calls": (6 + 30 * rng.random()) if l2_on else 0, "realtime_calls": (1 if l2_on and not ok else 0),
+                     "l1_ms_p95": 4 + 8 * rng.random(), "usd": 0.06 if not l2_on else 0.15})
+    return rows
+
+
+# ---------------------------------------------------------------------------------------------------- real world
+def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
+              cand_dir: Path | None, fake: bool, out_dir: Path) -> list[dict]:
+    if fake:
+        lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
+        return _fake_rows(cells, cand_id, lib_sha, l2_on, phase)
+    from stage import exam as stage_exam  # noqa: PLC0415 - real path only
+    from stage import lanes  # noqa: PLC0415
+    specs = stage_exam.compile_cells(cells=cells, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
+                                     harness_dir=cand_dir, candidate=cand_id)
+    job = {"id": f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells])}",
+           "run_dir": str(run), "phase": phase, "l2_on": l2_on, "cells": specs, "out_dir": str(out_dir),
+           "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
+           "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None}
+    return lanes.run_job(job)
+
+
+def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
+        cand_dir: Path | None, fake: bool, cache_name: str | None = None) -> list[dict]:
+    rd = run / "rounds" / cand_id
+    cache = rd / "arms" / f"{cache_name or phase}.json"
+    if cache.exists():
+        return json.loads(cache.read_text())
+    event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "n": len(cells),
+                "cells": [f"{c['scenario']}#{c['rep']}" for c in cells]})
+    t0 = time.time()
+    rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase))
+    jdump(cache, rows)
+    event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "n": len(rows),
+                "valid": sum(1 for r in rows if r.get("valid")), "success": sum(1 for r in rows if r.get("valid") and r.get("success")),
+                "wall_s": round(time.time() - t0, 1)})
+    return rows
+
+
+def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, fake: bool) -> dict:
+    rd = run / "rounds" / cand_id
+    done = rd / "night" / "night.json"
+    if done.exists():
+        return json.loads(done.read_text())
+    out_pkg = LIBS / "rounds" / run.name / cand_id
+    if fake:
+        event(run, {"event": "dream-started", "candidate": cand_id, "round": 1, "library_sha": files_sha(lib_in)})
+        if out_pkg.exists():
+            shutil.rmtree(out_pkg)
+        shutil.copytree(lib_in, out_pkg)
+        # the fake night "learns" a different amount per harness: a marker file changes the library sha
+        (out_pkg / "models" / "night.txt").write_text(f"{cand_id} {files_sha(cand_dir)}\n")
+        res = {"library_out": str(out_pkg), "shipped": True, "usd": 0.0, "wall_s": 0, "rehearsal": {"wins": 1, "losses": 0}}
+        event(run, {"event": "dream-finished", "candidate": cand_id, "round": 1, "library_sha": files_sha(out_pkg),
+                    "rehearsal_wins": 1, "rehearsal_losses": 0, "shipped": True, "usd": 0.0, "wall_s": 0})
+    else:
+        from night.run import run_night  # noqa: PLC0415
+
+        def rehearse_fn(cells: list[dict], library_pkg_dir, baseline_pkg_dir) -> dict:
+            tag = sha8(str(library_pkg_dir), str(time.time()))
+            with cf.ThreadPoolExecutor(2) as ex:
+                a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(library_pkg_dir), False, cand_dir, False, f"rehearse-{tag}-new")
+                b = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(baseline_pkg_dir), False, cand_dir, False, f"rehearse-{tag}-old")
+                return {"new": a.result(), "old": b.result()}
+
+        recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
+        res = run_night(round_dir=rd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
+                        rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl", candidate=cand_id)
+    jdump(done, res)
+    return res
+
+
+def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
+    rd = run / "rounds" / cand_id
+    rd.mkdir(parents=True, exist_ok=True)
+    rj = rd / "round.json"
+    state = json.loads(rj.read_text()) if rj.exists() else {"cand": cand_id, "cand_dir": str(cand_dir), "phases": {}}
+    lib_in = base_library() if not fake else _fake_base()
+    state["library_in"] = str(lib_in)
+    jdump(rj, state)
+    log(f"round {cand_id}: day")
+    day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake)
+    state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
+    jdump(rj, state)
+    log(f"round {cand_id}: night")
+    nres = night(run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake)
+    lib_out = Path(nres["library_out"])
+    state["library_out"] = str(lib_out)
+    state["night"] = {k: nres.get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")}
+    jdump(rj, state)
+    log(f"round {cand_id}: dev L2 off + L2 on")
+    scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
+    with cf.ThreadPoolExecutor(2) as ex:
+        off = ex.submit(arm, run, cand_id, "dev-off", "dev", cells_for("dev", scen, list(range(EXAM["reps"]))), lib_out, False, cand_dir, fake)
+        on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])), lib_out, True, cand_dir, fake)
+        off_rows, on_rows = off.result(), on.result()
+    state["phases"]["dev-off"] = {"n": len(off_rows), "valid": sum(r["valid"] for r in off_rows)}
+    state["phases"]["dev-on"] = {"n": len(on_rows), "valid": sum(r["valid"] for r in on_rows)}
+    state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + float(nres.get("usd") or 0), 4)
+    state["done"] = True
+    jdump(rj, state)
+    log(f"round {cand_id}: done")
+    return state
+
+
+def _fake_base() -> Path:
+    d = LIBS / "fake-base"
+    (d / "library").mkdir(parents=True, exist_ok=True)
+    (d / "models").mkdir(parents=True, exist_ok=True)
+    (d / "library" / "__init__.py").write_text("")
+    (d / "library" / "r1.py").write_text("# fake r1\n")
+    return d
+
+
+# ---------------------------------------------------------------------------------------------------- RunScore
+def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_usd: float = 0.0) -> list[dict]:
+    on = {(r["scenario"], r["rep"]): r for r in on_rows}
+    n = max(1, len(off_rows))
+    out = []
+    for r in off_rows:
+        o = on.get((r["scenario"], r["rep"]))
+        m = {"strict": float(bool(r.get("strict"))), "l1_ms_p95": r.get("l1_ms_p95"),
+             "usd": round(float(r.get("usd") or 0) + float((o or {}).get("usd") or 0) + overhead_usd / n, 4)}
+        if o is not None and o.get("valid"):
+            m.update(success_on=float(bool(o.get("success"))), llm_calls_on=o.get("llm_calls"),
+                     realtime_calls_on=o.get("realtime_calls"))
+        out.append({"scenarioId": r["scenario"], "rep": int(r["rep"]), "runId": f"{tag}:{r['scenario']}#{r['rep']}",
+                    "score": float(bool(r.get("success"))) if r.get("valid") else 0.0, "valid": bool(r.get("valid")),
+                    "metrics": m})
+    return out
+
+
+def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
+    spec = json.loads(scen_file.read_text())
+    scenarios, reps = spec["scenarios"], int(spec["reps"])
+    rd = run / "rounds" / cand_id
+    rj = rd / "round.json"
+    state = json.loads(rj.read_text()) if rj.exists() else {}
+    round_dev = split == "dev" and (tag == "g0-dev" or tag.endswith(f"-{cand_id}-dev"))
+    if round_dev:
+        if not state.get("done"):
+            state = do_round(run, cand_id, cand_dir, fake)
+        off = json.loads((rd / "arms" / "dev-off.json").read_text())
+        on = json.loads((rd / "arms" / "dev-on.json").read_text())
+        want = set(scenarios)
+        return to_runscores([r for r in off if r["scenario"] in want], [r for r in on if r["scenario"] in want], tag,
+                            float(state.get("overhead_usd") or 0))
+    if not state.get("library_out"):
+        raise SystemExit(f"{cand_id} has no round (library_out) to evaluate {tag} with")
+    lib = Path(state["library_out"])
+    if split == "dev":  # champion re-score / final dev: same cells, the library its own night produced
+        with cf.ThreadPoolExecutor(2) as ex:
+            off = ex.submit(arm, run, cand_id, f"{tag}-off", "dev", cells_for("dev", scenarios, list(range(reps))), lib, False, cand_dir, fake)
+            on = ex.submit(arm, run, cand_id, f"{tag}-on", "dev", cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0])), lib, True, cand_dir, fake)
+            return to_runscores(off.result(), on.result(), tag)
+    if split == "guard":
+        rows = arm(run, cand_id, tag, "guard", cells_for("guard", scenarios, list(range(reps))), lib, False, cand_dir, fake)
+        return to_runscores(rows, [], tag)
+    if split == "heldout":
+        cells = heldout_cells(run, scenarios, fake)
+        rows = arm(run, cand_id, tag, "heldout", cells, lib, False, cand_dir, fake)
+        return to_runscores(rows, [], tag)
+    raise SystemExit(f"unknown split {split}")
+
+
+def heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
+    """Token -> {scenario, seeds} from the Vault's release (final only). Rows keep the TOKEN as scenario id."""
+    path = run / "heldout" / "cells.json"
+    if fake and not path.exists():
+        return [{"scenario": t, "rep": r, "seed": 970000 + i * 10 + r, "real_scenario": f"{EXAM['task']}/nominal/reg"}
+                for i, t in enumerate(tokens) for r in range(EXAM["reps"])]
+    if not path.exists():
+        from vault.__main__ import main as vault_main  # noqa: PLC0415
+        vault_main(["release", "--lineage", run.name.split("-")[-1], "--run", str(run)])
+    m = json.loads(path.read_text())
+    m = m.get("tokens", m)
+    return [{"scenario": t, "rep": r, "seed": int(s), "real_scenario": m[t]["scenario"]}
+            for t in tokens for r, s in enumerate(m[t]["seeds"])]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["round", "eval", "base"])
+    ap.add_argument("--run")
+    ap.add_argument("--cand-id")
+    ap.add_argument("--cand-dir")
+    ap.add_argument("--split")
+    ap.add_argument("--tag")
+    ap.add_argument("--scenarios")
+    ap.add_argument("--fake", action="store_true")
+    a = ap.parse_args(argv)
+    if a.cmd == "base":
+        print(base_library())
+        return 0
+    run = Path(a.run).resolve()
+    if a.cmd == "round":
+        st = do_round(run, a.cand_id, Path(a.cand_dir), a.fake)
+        print(json.dumps({"done": st.get("done"), "library_out": st.get("library_out")}))
+        return 0
+    rows = do_eval(run, a.cand_id, Path(a.cand_dir), a.split, a.tag, Path(a.scenarios), a.fake)
+    print(json.dumps(rows))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
