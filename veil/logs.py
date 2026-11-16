@@ -36,7 +36,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from veil.core import LEAK_KEYS, VeilError, lint, scrub_text
+from veil.core import LEAK_KEYS, VeilError, lint, scrub_text, shift_slot
 
 REDACTED = "[redacted]"
 WORKSPACE = "/work"  # where the workspace sits inside Jane's sandbox
@@ -447,8 +447,12 @@ def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.da
     for i, (wo, s) in enumerate(keyed):
         seen[wo] += 1
         name = wo if seen[wo] == 1 else f"{wo}-{seen[wo]}"
-        bench, slot = (2, 0) if benches <= 1 else (1 + i % benches, i // benches)
-        start = dt.datetime.combine(day, dt.time(h0, m0)) + dt.timedelta(minutes=slot * slot_min)
+        if _FLOOR_WO.match(wo):  # the slot Jane was told during the day (floor/realtime, veil.core.shift_slot)
+            bench, hhmm = shift_slot(wo)
+            start = dt.datetime.combine(day, dt.time(*(int(x) for x in hhmm.split(":"))))
+        else:
+            bench, slot = (2, 0) if benches <= 1 else (1 + i % benches, i // benches)
+            start = dt.datetime.combine(day, dt.time(h0, m0)) + dt.timedelta(minutes=slot * slot_min)
         clock = ShiftClock(start)
         orders.append(_one_shift(s, name, wo, bench, clock, w, f"{subdir}/{name}", lab, max_frames, all_rows))
     w.jsonl(f"{subdir}/calls.jsonl", all_rows, keep=("dir",))

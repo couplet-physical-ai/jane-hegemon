@@ -17,6 +17,7 @@ from unittest import mock
 from floor.tests import fakes
 from floor import realtime as R
 from veil.core import lint
+from veil.core import shift_slot
 
 FAKE_KEY = "unit-test-not-a-key-7f3a"
 
@@ -116,7 +117,8 @@ class TestFrame(unittest.TestCase):
         self.assertNotIn("withheld", t.lower())
         self.assertNotIn("thermal model", t)
         self.assertIn("WO-4471", t)
-        self.assertIn("07:01:01", t)
+        h, m = map(int, shift_slot("WO-4471")[1].split(":"))
+        self.assertIn(f"{h:02d}:{m + 1:02d}:01", t)  # the order's slot + 61 s
         self.assertIn('"chosen_by": "Jev"', t)
         self.assertIn("RETRY_STAGE | REGRASP | REPLAN_TO_OBSERVED | WAIT_CLEAR | GIVE_UP", t)
         t2 = self._decide_text(jev={"ok": False, "error": "TimeoutError: timed out"}, reason="error")

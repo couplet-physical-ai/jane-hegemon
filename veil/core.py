@@ -128,3 +128,15 @@ def ensure_clean(text: str, where: str = "", allow_prefix: str | None = None) ->
         raise VeilError(f"veil: {len(hits)} forbidden word(s) in {where or 'text'}: "
                         + ", ".join(sorted({h.word.lower() for h in hits}))[:300])
     return text
+
+
+def shift_slot(work_order: str, benches: int = 4, first: str = "07:00", slots: int = 27, slot_min: int = 20) -> tuple[int, str]:
+    """Where and when a work order runs, stable per work-order id: (bench 1..benches, start "HH:MM" from `first` in
+    `slot_min` steps). Shared by the day (floor/realtime) and the night (veil/logs) so they never contradict."""
+    import hashlib
+
+    h = int(hashlib.sha256(str(work_order).encode()).hexdigest()[:8], 16)
+    h0, m0 = (int(x) for x in first.split(":"))
+    m = h0 * 60 + m0 + (h // benches % slots) * slot_min
+    return 1 + h % benches, f"{m // 60:02d}:{m % 60:02d}"
+

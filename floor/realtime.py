@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from veil.core import VeilError, ensure_clean, lint, scrub_obj, scrub_text
+from veil.core import VeilError, ensure_clean, lint, scrub_obj, scrub_text, shift_slot
 
 GATEWAY_URL = "https://llm.dev.exowatt.com/v1/chat/completions"
 MODEL = "claude-opus-5-5"   # Jane is Opus 5.5 at effort high (AGENTS.md): not a climbable setting
@@ -85,8 +85,8 @@ def shift_clock(elapsed_s: float, today: _dt.date | None = None, start: str = "0
     return t.strftime("%A %d %B %Y, %H:%M:%S")
 
 
-def station_name(task: str) -> str:
-    return f"Miami lab, bench 2, {task} station"
+def station_name(task: str, bench: int = 2) -> str:
+    return f"Miami lab, bench {bench}, {task} station"
 
 
 def _jev_note(err: str | None) -> str:
@@ -128,7 +128,8 @@ def decide_message(*, work_order: str, task: str, task_text: str, elapsed_s: flo
         jv = {"answer": None, "note": _jev_note(jev.get("error"))}
     why = {"give_up": "Jev chose to give up on this order", "low": "Jev is not confident about the next step",
            "error": _jev_note(jev.get("error"))}.get(reason, "the robot asked for help")
-    state = {"work_order": work_order, "station": station_name(task), "local_time": shift_clock(elapsed_s, today),
+    bench, start = shift_slot(work_order)
+    state = {"work_order": work_order, "station": station_name(task, bench), "local_time": shift_clock(elapsed_s, today, start),
              "procedure": task_text, "stage": stage or "(starting)",
              "failure": failure or "the robot's own check failed", "history": history, "sensors": sensors, "jev": jv,
              "images": [f"cameras.{c}" for c in cams]}
@@ -142,7 +143,8 @@ def accept_message(*, work_order: str, task: str, task_text: str, elapsed_s: flo
                    question: tuple, sensors: dict, jev: dict, cams: list, today=None) -> str:
     """The user message for a 'good enough?' check where Jev's GO_ON probability sits in the uncertain band."""
     lead, go, stop = question
-    state = {"work_order": work_order, "station": station_name(task), "local_time": shift_clock(elapsed_s, today),
+    bench, start = shift_slot(work_order)
+    state = {"work_order": work_order, "station": station_name(task, bench), "local_time": shift_clock(elapsed_s, today, start),
              "procedure": task_text, "stage": stage or "(starting)", "question": "The robot: " + lead,
              "check": check, "GO_ON": go, "STOP": stop, "sensors": sensors,
              "jev": {"answer": jev.get("action"), "p_go_on": jev.get("p")},

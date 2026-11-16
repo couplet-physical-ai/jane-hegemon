@@ -89,6 +89,9 @@ class FloorSupervisor(C.CrystalSupervisor):
         self._frozen: dict = {}
         self._warned: set = set()
         self._fcache: tuple | None = None   # (policy time, faulted frames): one fault pass per sim instant
+        # the bench cameras' sensor model (veil/camera.py, leak R3): on unless the spec turns it off explicitly
+        self.camera_model = (f.get("camera") or {}).get("model", "usb-v1") if isinstance(f.get("camera", {}), dict) else None
+        self._cam_key = f"{f.get('scenario') or ''}|{f.get('cell_seed', spec.get('seed'))}"
         self.floor_out = None
         super().__init__(spec)
         rt = f.get("realtime") or {}
@@ -140,17 +143,35 @@ class FloorSupervisor(C.CrystalSupervisor):
                 self._frozen.pop(c, None)
             elif c in names and (self._frozen.get(c) or (None,))[0] != w[0]:
                 rgb = self.bench.cameras[c].read(encoding="raw").rgb
+                rgb = self._camera({c: rgb}, tr).get(c, rgb)  # the frozen frame went through the same camera
                 self._frozen[c] = (w[0], getattr(rgb, "copy", lambda: rgb)(), w[1])
 
+    def _camera(self, frames: dict, tr: float) -> dict:
+        """The sensor model on raw frames (before any sensing fault): one consistent camera for every consumer."""
+        if not self.camera_model or not frames:
+            return frames
+        from veil.camera import apply as cam_apply  # noqa: PLC0415 - numpy/PIL only on the box
+
+        idx = int(round(tr * 30))
+        out = {}
+        for c, rgb in frames.items():
+            try:
+                out[c] = cam_apply(rgb, c, self._cam_key, idx)
+            except Exception as e:  # noqa: BLE001 - the frame passes through, reported once
+                if ("cam", c) not in self._warned:
+                    self._warned.add(("cam", c))
+                    log.warning("camera model on %s failed: %r", c, e)
+                out[c] = rgb
+        return out
+
     def _frames(self) -> dict:
-        if not self.faults.sense_on:
-            return super()._frames()
         tr = self._t_rel()
         if self._fcache is not None and self._fcache[0] == tr:  # L1 and L2 read the same instant twice per tick
             return dict(self._fcache[1])
-        frames = super()._frames()
-        if not frames:
-            return frames
+        frames = self._camera(super()._frames(), tr)
+        if not self.faults.sense_on or not frames:
+            self._fcache = (tr, frames)
+            return dict(frames)
         out = {}
         for c, rgb in frames.items():
             t_img = tr

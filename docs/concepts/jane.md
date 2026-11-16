@@ -151,8 +151,9 @@ r2 L2-off ≥ r0 L2-on (headline); **E1.5** (stretch) r2 L2-off ≥ teacher and 
 
 ## What is open
 
-- Jane realtime (an Opus L2 path) and the harness that runs both skills: not built.
-- The r1 train pool (99 cells), r1 validation and round 2: running or pending in the robo-novel thread.
+- Jane realtime: built (`floor/realtime.py`, decide + accept moments; Opus 5.5 `high`, ~4 s and ~$0.022 per call);
+  the shift-start and shift-end moments are not wired yet. The crystallizer night: built (`night/`).
+- robo-novel's final library is r1 (`be72532c`; round 2 was stopped and will not exist): the seed of lineage 1.
 - L3 wall time and cost per round: required by PREREG_E1, not reported yet.
 - r1 reflexes are P4a-only; the hand judge is generic.
 - arch-bench's `bench` CLI serves ACT checkpoints only; hook-mounted policies (Jev, Jane) run through

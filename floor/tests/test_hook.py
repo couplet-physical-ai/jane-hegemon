@@ -14,7 +14,8 @@ import unittest
 from floor.tests import fakes
 from floor.tests.fakes import HARD, REG, SCENARIO, SEED, FakeGateway, FakeJev, build, failed_attempt
 from floor import hook as H
-from veil.core import lint
+from veil.core import shift_slot, lint
+import re
 
 GIVE_UP = ("GIVE_UP", {"GIVE_UP": 0.9, "RETRY_STAGE": 0.1})
 LOW = ("RETRY_STAGE", {"RETRY_STAGE": 0.45, "REGRASP": 0.40, "GIVE_UP": 0.15})
@@ -97,7 +98,8 @@ class TestDecide(Base):
                      "T1.retry_after_pick_fail", "thermal model", "sim_t", '"split"', '"phase"'):
             self.assertNotIn(leak, t)
         self.assertRegex(t, r'"work_order": "WO-\d{4}"')
-        self.assertIn("07:00:0", t)  # shift clock: 07:00 + a few seconds of policy time
+        wo = re.search(r'"work_order": "(WO-\d{4})"', t).group(1)
+        self.assertIn(shift_slot(wo)[1] + ":0", t)  # shift clock: the order's slot + a few seconds of policy time
         self.assertIn("nothing between the fingers after the lift", t)
         if fakes.HAVE_NUMPY and fakes.HAVE_PIL:
             self.assertEqual([c for c, _ in req["images"]], ["top", "wrist_l", "wrist_r"])

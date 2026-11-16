@@ -1,3 +1,4 @@
+import re
 """The shift-log Veil: no forbidden word reaches the workspace, the WO mapping is stable, outcomes map right."""
 import datetime as dt
 import json
@@ -73,7 +74,7 @@ class WorkspaceIsClean(unittest.TestCase):
 
     def test_shift_clock_and_log(self):
         log = (self.ws / "shiftlogs" / self.res["orders"][0]["name"] / "shift.log").read_text().splitlines()
-        self.assertTrue(log[0].startswith("07:") and " routine grip_check" in log[0], log)
+        self.assertTrue(re.match(r"(0[7-9]|1[0-5]):", log[0]) and " routine grip_check" in log[0], log)
         self.assertFalse(any("colliders" in x or "EPISODE" in x or "would fire" in x for x in log))
         self.assertTrue(any(" library r1 search failed" in x for x in log))
         self.assertTrue(any(x.endswith("note {'caption': 'heating'}") for x in log), log)
@@ -111,7 +112,8 @@ class FloorWorkOrders(unittest.TestCase):
         self.assertNotIn("prompt", mine[0])
         order = json.loads((tmp / "ws" / "shiftlogs" / "WO-4471" / "order.json").read_text())
         self.assertEqual(order["attempts"][0]["next_step"]["by"], "you")
-        self.assertEqual(order["station"], "Miami lab, bench 2, P4a station")
+        from veil.core import shift_slot
+        self.assertEqual(order["station"], f"Miami lab, bench {shift_slot('WO-4471')[0]}, P4a station")
         self.assertEqual(order["calls_to_you"], 1)
 
 

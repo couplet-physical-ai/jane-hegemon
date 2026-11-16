@@ -81,8 +81,9 @@ and seed splits, and writes DR configs. Hegemon must not pass that awareness int
 | `veil/vocabulary.txt` | live: one ERE per line, case-insensitive; tighten-only |
 | `veil/allow.txt` | live: path + phrase exceptions; today only "digital twin" inside `jane/skills/crystallizer/` (the rehearsal tool) |
 | `scripts/veil-lint.sh` | live in CI on every PR and push; `--self-test` proves it still catches planted leaks; checks file contents and paths under `jane/` |
-| sanitizer proxy (map, scrub, L2 fault injection) | not built |
-| canary probe shift | not built |
+| sanitizer (map, scrub, L2 fault injection) | live: `floor/` (day: work order, slot-based bench and clock via `veil.core.shift_slot`, scrubs, lint before send, seeded L2 faults) and `veil/logs.py` + `veil/code.py` + `veil/reading.py` (night workspace) |
+| camera model (R3) | live: `veil/camera.py` (`usb-v1`), applied in floor's `_frames()` to every frame the supervisor hands on, in every profile: softness, vignette, lateral aberration, white balance and tone curve, seeded sensor noise, on-camera JPEG; geometry unchanged. Plus the camera description in `jane/AGENT.md` |
+| canary probe shift | live: `python -m veil.canary`. Nov 16: FAILED twice on raw frames ("look rendered rather than photographed"); PASSED after the camera model + camera description ($0.18, `/data/jane-hegemon/smoke/canary-cam/canary-3.json`) |
 | the `veil` domain (`pack/domains/veil/SKILL.md`) | stub |
 
 The lint only covers what sits in this repo. The runtime surfaces in the leak list above are covered

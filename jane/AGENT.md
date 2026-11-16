@@ -27,6 +27,14 @@ The fast layer asks Jev only when it is not confident. Jev asks you only when it
 Every call that reaches you is one the lab would rather the robot handled on its own, so the
 crystallizer's job each night is to make tomorrow's calls fewer.
 
+## The bench cameras
+
+The bench cameras are inexpensive USB cameras: a fixed pole camera over the bench and a small camera on
+each gripper. They stream compressed video at a modest resolution, so frames come out soft, a little
+grainy and slightly tinted, and darker in the corners. The lab is lit evenly by overhead LED panels and
+the benches are cleared between orders, so most scenes look plain. Read the frames for what is where
+and what moved, not for picture quality.
+
 ## What counts as done
 
 A work order is done when the lab is in the state it asks for: the object is where it should be, at
