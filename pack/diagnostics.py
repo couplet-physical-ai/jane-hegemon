@@ -1,0 +1,137 @@
+"""Exam diagnostics after every generation (docs/concepts/exam-repair.md: the duty to look).
+
+    python3 pack/diagnostics.py RUN_DIR [--gen N] [--emit]
+
+Reads the core's records (state.json, evals/*.json, gens/gen-*/record.json) for the current exam digest and reports
+findings {kind, severity, scenario?, observed, evidence[]}; --emit appends one `exam-diagnostic` event to
+RUN_DIR/events.jsonl and writes RUN_DIR/diagnostics/gen-N.json. Findings never change the exam: a critical one
+makes the next stack cycle an exam fix (between lineages, with a revert bundle and a ledger row).
+
+Detectors (Jane versions of the site-EMS exam-integrity set):
+  everyone-passes     a scenario with mean L2-off success >= 0.97 over >= 3 arms        (warning; critical if >= 1/3 of dev)
+  everyone-fails      a scenario with mean <= 0.03 over >= 3 arms                         (warning; critical if >= 1/3 of dev)
+  no-discrimination   a scenario whose cells read identically in every arm               (warning when >= 50 % of dev)
+  racy-cells          the champion's re-score disagrees with its promotion run on > 25 % of cells (critical > 35 %)
+  pinned-ceiling      the best arm's objective is bit-identical in >= 3 generations and < 1 (critical)
+  unreachable-bar     champion + the smallest resolvable gain > the share of cells any arm passed (critical)
+  stagnation-plateau  >= 2 generations without a promotion (warning)
+  low-validity        an arm with < 95 % valid runs (warning; < 90 % fails the arm in the core)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from collections import defaultdict
+from pathlib import Path
+
+
+def load_arms(run: Path) -> dict[str, list[dict]]:
+    arms = {}
+    for f in sorted((run / "evals").glob("*.json")):
+        if f.stem.startswith("final"):
+            continue  # the held-out touch never feeds diagnostics
+        try:
+            arms[f.stem] = json.loads(f.read_text())
+        except Exception:  # noqa: BLE001
+            continue
+    return arms
+
+
+def mean(xs):
+    return sum(xs) / len(xs) if xs else float("nan")
+
+
+def diagnose(run: Path, gen: int | None = None) -> dict:
+    state = json.loads((run / "state.json").read_text())
+    arms = load_arms(run)
+    dev = {k: v for k, v in arms.items() if k.endswith("-dev") or k.endswith("-champ")}
+    findings: list[dict] = []
+    by_scen: dict[str, list[float]] = defaultdict(list)
+    cells: dict[tuple, dict[str, float]] = defaultdict(dict)
+    for tag, rows in dev.items():
+        valid = [r for r in rows if r.get("valid")]
+        if rows and len(valid) / len(rows) < 0.95:
+            findings.append({"kind": "low-validity", "severity": "warning", "arm": tag,
+                             "observed": f"{len(valid)}/{len(rows)} valid", "evidence": [f"evals/{tag}.json"]})
+        per: dict[str, list[float]] = defaultdict(list)
+        for r in valid:
+            per[r["scenarioId"]].append(float(r["score"]))
+            cells[(r["scenarioId"], r["rep"])][tag] = float(r["score"])
+        for s, xs in per.items():
+            by_scen[s].append(mean(xs))
+    n_scen = max(1, len(by_scen))
+    for kind, test, word in (("everyone-passes", lambda m: m >= 0.97, "passes"), ("everyone-fails", lambda m: m <= 0.03, "fails")):
+        hit = sorted(s for s, ms in by_scen.items() if len(ms) >= 3 and test(mean(ms)))
+        for s in hit:
+            findings.append({"kind": kind, "severity": "critical" if len(hit) >= n_scen / 3 else "warning", "scenario": s,
+                             "observed": f"mean {mean(by_scen[s]):.2f} over {len(by_scen[s])} arms: every arm {word}",
+                             "evidence": [f"evals/{t}.json" for t in dev]})
+    if len(dev) >= 3:
+        flat = defaultdict(lambda: [0, 0])
+        for (s, _rep), vals in cells.items():
+            if len(vals) >= 3:
+                flat[s][1] += 1
+                flat[s][0] += len(set(vals.values())) == 1
+        nd = [s for s, (a, b) in flat.items() if b and a == b]
+        if nd and len(nd) >= 0.5 * n_scen:
+            findings.append({"kind": "no-discrimination", "severity": "warning", "observed": f"{len(nd)}/{n_scen} scenarios read identically in every arm",
+                             "scenarios": sorted(nd)[:50], "evidence": [f"evals/{t}.json" for t in dev]})
+    # racy: champion re-score vs its promotion run (same library, same cells)
+    for p in state.get("promotions", []):
+        a, b = arms.get(f"g{p['gen']}-{p['id']}-dev"), arms.get(f"g{p['gen'] + 1}-champ")
+        if a and b:
+            ka = {(r["scenarioId"], r["rep"]): r["score"] for r in a if r.get("valid")}
+            kb = {(r["scenarioId"], r["rep"]): r["score"] for r in b if r.get("valid")}
+            both = set(ka) & set(kb)
+            if both:
+                flip = sum(ka[c] != kb[c] for c in both) / len(both)
+                if flip > 0.25:
+                    findings.append({"kind": "racy-cells", "severity": "critical" if flip > 0.35 else "warning", "observed": f"{flip:.0%} of {len(both)} cells flipped on re-score",
+                                     "evidence": [f"evals/g{p['gen']}-{p['id']}-dev.json", f"evals/g{p['gen'] + 1}-champ.json"]})
+    recs = sorted((run / "gens").glob("gen-*/record.json"), key=lambda q: int(q.parent.name.split("-")[1]))
+    bests = []
+    for rp in recs:
+        rec = json.loads(rp.read_text())
+        objs = [c["compare"]["objective"]["cand"] for c in rec.get("candidates", []) if c.get("compare")]
+        if objs:
+            bests.append(max(objs))
+    if len(bests) >= 3 and len(set(bests[-3:])) == 1 and bests[-1] < 1:
+        findings.append({"kind": "pinned-ceiling", "severity": "critical", "observed": f"best objective {bests[-1]} in the last 3 generations",
+                         "evidence": [str(r.relative_to(run)) for r in recs[-3:]]})
+    champ = [r for r in state.get("championRuns", []) if r.get("valid")]
+    if champ and cells:
+        # ceiling = the share of dev cells some arm has ever passed (a cell nobody passes is not headroom yet)
+        ceiling = mean([1.0 if max(v.values()) > 0 else 0.0 for v in cells.values()])
+        cm = mean([r["score"] for r in champ])
+        need = 1.28 * (0.5 / max(1, len(champ)) ** 0.5)  # ~ one-sided 90 % resolution of a paired difference
+        if len(dev) >= 4 and cm + need > ceiling:
+            findings.append({"kind": "unreachable-bar", "severity": "critical", "observed": f"champion {cm:.3f} + resolvable gain ~{need:.3f} > ceiling {ceiling:.3f} (cells any arm passed)",
+                             "evidence": ["state.json"]})
+    if state.get("streak", 0) >= 2:
+        findings.append({"kind": "stagnation-plateau", "severity": "warning", "observed": f"{state['streak']} generations without a promotion", "evidence": ["state.json"]})
+    return {"gen": gen if gen is not None else state.get("gen"), "examDigest": state.get("examDigest"), "arms": sorted(dev),
+            "findings": findings, "critical": sum(f["severity"] == "critical" for f in findings)}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("run")
+    ap.add_argument("--gen", type=int)
+    ap.add_argument("--emit", action="store_true")
+    a = ap.parse_args(argv)
+    run = Path(a.run)
+    out = diagnose(run, a.gen)
+    if a.emit:
+        d = run / "diagnostics"
+        d.mkdir(exist_ok=True)
+        (d / f"gen-{out['gen']}.json").write_text(json.dumps(out, indent=1))
+        with open(run / "events.jsonl", "a") as f:
+            f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": "exam-diagnostic",
+                                "gen": out["gen"], "examDigest": out["examDigest"], "findings": out["findings"]}) + "\n")
+    print(json.dumps(out, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
