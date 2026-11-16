@@ -26,15 +26,27 @@ def az_order(region: str, itype: str, market: str, spot: dict) -> list[tuple[str
 
 
 def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by_region: dict,
-              regions=None, types=None, allow_od: bool = False, spot_type: str = "persistent") -> dict:
-    """own: the campaign's controller-owned boxes (normalized + 'lanes'); headroom: {(region, class,
-    market): vCPU}; spot_by_region: {region: {(az, type): usd_h}}."""
+              regions=None, types=None, allow_od: bool = False, spot_type: str = "persistent",
+              guests: list[dict] | None = None) -> dict:
+    """own: the campaign's controller-owned boxes (normalized + 'lanes' = what fits now); headroom: {(region,
+    class, market): vCPU}; spot_by_region: {region: {(az, type): usd_h}}; guests: guest-pool boxes with spare
+    capacity [{name, region, lanes_free}] — used before anything is started or launched (no AWS action)."""
     head = dict(headroom)
     items, have = [], 0
     for b in own:
         if b["state"] in config.RUNNING_STATES:
             have += b.get("lanes") or config.lanes_for(b["type"], b.get("vcpu"))
     need = max(0, lanes - have)
+
+    # 0. spare capacity on shared guest boxes: free, nothing to start (we run there as a non-mutating guest)
+    for g in guests or []:
+        if need <= 0:
+            break
+        n = min(need, g["lanes_free"])
+        items.append({"action": "guest", "name": g["name"], "region": g.get("region") or "-", "type": "-",
+                      "market": "guest", "azs": [], "vcpu": None, "lanes": n, "usd_h": 0.0,
+                      "why": "spare capacity on a shared box; we run as a guest"})
+        need -= n
 
     def fits(region, itype, market):
         k = (region, config.instance_class(itype), market)
@@ -86,7 +98,8 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
     usd_h = round(sum(i["usd_h"] or 0 for i in acts), 3)
     return {
         "lanes_wanted": lanes, "lanes_existing": have,
-        "lanes_planned": sum(i["lanes"] for i in acts), "shortfall": max(0, need),
+        "lanes_planned": sum(i["lanes"] for i in items if i["action"] in ("start", "launch", "guest")),
+        "shortfall": max(0, need),
         "items": items, "usd_h_total": usd_h, "hours": hours,
         "est_usd": round(usd_h * hours, 2),
         "headroom_before": {"|".join(k): v for k, v in sorted(headroom.items())},

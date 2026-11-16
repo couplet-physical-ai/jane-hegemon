@@ -46,7 +46,7 @@ def show_quota(rows):
 def show_plan(p):
     rows = []
     for i in p["items"]:
-        rows.append([i["action"], i.get("id") or "new", i["region"], i["type"], i["market"]
+        rows.append([i["action"], i.get("id") or (i.get("name") if i["action"] == "guest" else "new"), i["region"], i["type"], i["market"]
                      + (f"/{i['spot_type']}" if i.get("spot_type") else ""), ",".join(a or "-" for a in i.get("azs", [])),
                      i.get("vcpu"), i.get("lanes"), i.get("usd_h"), i.get("why", "")])
     print(table(rows, ["action", "box", "region", "type", "market", "AZ ladder", "vCPU", "lanes", "$/h", "note"]))
@@ -59,13 +59,34 @@ def show_plan(p):
     print("headroom (vCPU, before→after): " + "; ".join(ch))
 
 
+def _cap(c):
+    return "-" if not c else f"{c['lanes_ours']}/{c['lanes_fit']} ({c['limit']})"
+
+
+def _thr(t):
+    if not t or t.get("units_per_h") is None:
+        return "-" if not t else f"warming {round((t.get('window_s') or 0) / 60)}m"
+    return (f"{t['units_per_h']}/h" + (f" x{t['ratio']}" if t.get("ratio") is not None else "")
+            + (" STARVED" if t.get("starved") else ""))
+
+
 def show_status(d):
     print(table([[b["name"], b["id"], b["region"], b["type"], b["lifecycle"], b["state"], b["ip"], b["campaign"],
-                  b["lanes"], " ".join(f"{g['util']}%/{g['mem_used']}of{g['mem_total']}MB" for g in b["gpu"]) or "-",
+                  _cap(b.get("capacity")), " ".join(f"{g['util']}%/{g['mem_used']}of{g['mem_total']}MB" for g in b["gpu"]) or "-",
+                  ",".join(b.get("tenants") or []) or "-", _thr(b.get("throughput")),
                   _utc(b["deadline"]) + f" ({b['deadline_source']})", b["usd_h"], "yes" if b["ready"] else "no"]
                  for b in d["boxes"]],
-                ["name", "id", "region", "type", "lifecycle", "state", "ip", "campaign", "lanes", "gpu util/mem",
-                 "deadline (source)", "$/h", "ready"]))
+                ["name", "id", "region", "type", "lifecycle", "state", "ip", "campaign", "lanes ours/fit",
+                 "gpu util/mem", "co-tenants", "throughput", "deadline (source)", "$/h", "ready"]))
+    if d.get("guests"):
+        print("\nguest pool (shared boxes we never mutate):")
+        print(table([[g["name"], g["host"], "yes" if g["reachable"] else "no", _cap(g.get("capacity")),
+                      ",".join(g.get("tenants") or []) or "-", _thr(g.get("throughput"))] for g in d["guests"]],
+                    ["guest", "host", "reachable", "lanes ours/fit", "co-tenants", "throughput"]))
+    for r in d.get("rebalance") or []:
+        print(f"rebalance: {r['name']} starved → move {r['lanes']} lane(s) to "
+              + (", ".join(f"{t['name']} +{t['lanes']}" for t in r["to"]) or "-")
+              + (f"; add capacity for {r['add_lanes']} lane(s)" if r["add_lanes"] else "") + f" ({r['why']})")
     print(f"\nusd_h_total {d['usd_h_total']}; orphans (tagged, not in state, never touched): "
           f"{', '.join(d['orphans']) or 'none'}; wrote {ops.status_path()}")
 
@@ -119,11 +140,16 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--terminate", action="store_true", help="terminate instead of stop (cancels persistent spot first)")
     d.add_argument("--unreachable-ok", action="store_true", help="allow stopping a box ssh cannot verify")
 
-    i = sub.add_parser("idle-sweep", help="stop own boxes idle ≥ 15 min (run every few minutes)")
+    i = sub.add_parser("idle-sweep", help="stop own boxes idle ≥ 15 min, no work from anyone (run every few minutes)")
     i.add_argument("--dry-run", action="store_true")
 
     g = sub.add_parser("gate", help="re-run the health gate on one own box")
     g.add_argument("--box", required=True)
+
+    ls = sub.add_parser("lanes-stop", help="stop OUR lane processes on an own box or a guest box (nothing else)")
+    ls.add_argument("--box")
+    ls.add_argument("--guest")
+    ls.add_argument("--lane", action="append", dest="lanes", help="only these lanes (repeatable); default all")
     return ap
 
 
@@ -163,10 +189,14 @@ def main(argv=None) -> int:
                 print(f"{x['id']} ({x.get('name')}): {x['result']}")
             print("controller-tagged pending/running/stopping now: "
                   + (", ".join(f"{i['id']}={i['state']}" for i in r["controller_running"]) or "none"))
-            if any(str(x["result"]).startswith("refused") for x in r["results"]):
+            if any(str(x["result"]).startswith(("refused", "deferred")) for x in r["results"]):
                 return EXIT_REFUSED
         elif args.cmd == "idle-sweep":
             print(json.dumps(ops.cmd_idle_sweep(args.dry_run), indent=2))
+        elif args.cmd == "lanes-stop":
+            r = ops.cmd_lanes_stop(args.box, args.guest, args.lanes)
+            print(json.dumps(r, indent=2))
+            return EXIT_OK if r["results"] is not None else EXIT_ERR
         elif args.cmd == "gate":
             r = ops.cmd_gate(args.box)
             print(json.dumps(r, indent=2))

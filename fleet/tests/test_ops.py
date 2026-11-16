@@ -112,12 +112,11 @@ class UpTest(FleetTest):
         # gate ran: ssh true, autostart cleanup, probe
         cmds = [c[1] for c in self.ssh.calls]
         self.assertTrue(any("/proc/uptime" in c for c in cmds))             # waited for boot to settle
-        self.assertTrue(any(c.endswith("bash -s") for c in cmds))
-        script = [c[2] for c in self.ssh.calls if c[1].endswith("bash -s")][0]
-        for unit in ("isaac-real-page.service", "dcvserver.service", "dcvsessionlauncher.service",
-                     "isaac-lab-stream.service"):
+        scripts = [c[2] or "" for c in self.ssh.calls]
+        script = [x for x in scripts if "AUTOSTART=" in x][0]
+        for unit in ("isaac-real-page.service", "isaac-lab-stream.service"):
             self.assertIn(unit, script)
-        self.assertTrue(any(c.endswith("python3 -") for c in cmds))
+        self.assertTrue(any("FLEET_PROBE=" in x for x in scripts))
 
     def test_capacity_walks_azs_then_quota_skips_region(self):
         self.aws.fail[("run-instances", ("us-east-2a", "g7e.4xlarge"))] = ["InsufficientInstanceCapacity"]
@@ -151,11 +150,11 @@ class UpTest(FleetTest):
         self.assertEqual(r["result"], "partial")
         self.assertIn("source=boot", r["boxes"][0]["why"])
 
-    def test_gate_fails_on_wrong_driver_and_foreign_gpu(self):
+    def test_gate_fails_on_wrong_driver_not_on_cotenant(self):
         self.ssh.probe["*"] = probe_out(driver="595.10", apps=[{"pid": 9, "user": "puranjay", "name": "kit"}])
         r = self.up()
         self.assertIn("driver", r["boxes"][0]["why"])
-        self.assertIn("puranjay", r["boxes"][0]["why"])
+        self.assertNotIn("puranjay", r["boxes"][0]["why"])
 
     def test_crash_between_launch_and_state_write_is_adopted(self):
         # simulate: pending recorded, instance exists with the token, state write lost
@@ -215,13 +214,12 @@ class DownExtendIdleTest(FleetTest):
         self.assertEqual(r["results"][0]["result"], "stopped")
         self.assertTrue(state.load()["boxes"][d["InstanceId"]]["active"])
 
-    def test_down_refuses_foreign_activity_and_unreachable(self):
+    def test_down_defers_for_active_tenant_and_refuses_unreachable(self):
         d = self.own_box()
         self.ssh.probe["*"] = probe_out(ptys=[{"user": "puranjay", "tty": "pts/0", "from": "1.2.3.4"}])
-        r = ops.cmd_down(campaign="smoke")
-        self.assertTrue(r["results"][0]["result"].startswith("refused"))
-        self.ssh.probe["*"] = probe_out(apps=[{"pid": 1, "user": "rhammond", "name": "python"}])
-        self.assertTrue(ops.cmd_down(campaign="smoke")["results"][0]["result"].startswith("refused"))
+        self.assertTrue(ops.cmd_down(campaign="smoke")["results"][0]["result"].startswith("deferred"))
+        self.ssh.probe["*"] = probe_out(util=60, apps=[{"pid": 1, "user": "rhammond", "name": "python", "sm": 60}])
+        self.assertTrue(ops.cmd_down(campaign="smoke")["results"][0]["result"].startswith("deferred"))
         self.ssh.down.add(d["InstanceId"])
         self.assertTrue(ops.cmd_down(campaign="smoke")["results"][0]["result"].startswith("refused"))
         self.assertEqual(self.aws.mutating(), [])
@@ -271,13 +269,15 @@ class DownExtendIdleTest(FleetTest):
             self.assertIn("idle 0 min", r["results"][0]["result"])
             t[0] += 16 * 60
             self.assertEqual(ops.cmd_idle_sweep(dry_run=True)["results"][0]["result"], "would stop (dry run)")
-            self.ssh.probe["*"] = probe_out(util=55, uptime=7200)
+            self.ssh.probe["*"] = probe_out(util=55, uptime=7200)     # unattributed GPU work = someone's
+            self.assertIn("another tenant", ops.cmd_idle_sweep()["results"][0]["result"])
+            self.ssh.probe["*"] = probe_out(util=55, uptime=7200, lanes=[{"lane": "l1", "alive": True}])
             self.assertEqual(ops.cmd_idle_sweep()["results"][0]["result"], "busy")
             self.assertIsNone(state.load()["boxes"][d["InstanceId"]]["idle_since"])
             self.ssh.probe["*"] = probe_out(util=0, jobs=1, uptime=7200)
             self.assertEqual(ops.cmd_idle_sweep()["results"][0]["result"], "busy")
             self.ssh.probe["*"] = probe_out(util=0, ptys=[{"user": "x", "tty": "pts/1", "from": "1.1.1.1"}])
-            self.assertIn("foreign", ops.cmd_idle_sweep()["results"][0]["result"])
+            self.assertIn("another tenant", ops.cmd_idle_sweep()["results"][0]["result"])
             self.ssh.probe["*"] = probe_out(util=0, uptime=7200)
             ops.cmd_idle_sweep()
             t[0] += 15 * 60
@@ -294,10 +294,13 @@ class StatusTest(FleetTest):
         with open(os.path.join(self.tmp, "status.json")) as f:
             disk = json.load(f)
         self.assertEqual(disk, out)
-        self.assertTrue({"ts", "boxes", "quota", "usd_h_total"} <= set(out))
+        self.assertTrue({"ts", "boxes", "guests", "rebalance", "quota", "usd_h_total"} <= set(out))
         (b,) = out["boxes"]
         self.assertEqual(set(b), {"id", "name", "region", "type", "lifecycle", "state", "ip", "campaign", "lanes",
-                                  "gpu", "deadline", "deadline_source", "usd_h", "ready"})
+                                  "gpu", "deadline", "deadline_source", "usd_h", "ready", "role", "tenants",
+                                  "capacity", "throughput", "deferred"})
+        self.assertEqual(out["guests"], [])
+        self.assertEqual(out["rebalance"], [])
         self.assertEqual(b["id"], d["InstanceId"])
         self.assertEqual(b["gpu"], [{"util": 37, "mem_used": 500, "mem_total": 97887}])
         self.assertEqual((b["deadline"], b["deadline_source"]), (1_900_000_000, "tag"))

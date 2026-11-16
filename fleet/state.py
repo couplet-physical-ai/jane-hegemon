@@ -28,7 +28,7 @@ def ensure_dir() -> str:
 
 
 def empty() -> dict:
-    return {"version": VERSION, "boxes": {}, "pending": {}, "campaigns": {}}
+    return {"version": VERSION, "boxes": {}, "pending": {}, "campaigns": {}, "guests": {}}
 
 
 def load() -> dict:

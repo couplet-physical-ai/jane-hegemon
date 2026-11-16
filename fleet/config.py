@@ -24,8 +24,22 @@ SSH_CONNECT_TIMEOUT = 10
 MAX_HOURS = 12            # gpubox-autooff caps every shutoff value at 12 h after it first sees it
 IDLE_MINUTES = 15
 IDLE_GPU_UTIL = 10        # percent
-VCPU_PER_LANE = 4         # <= 1 Isaac server per 4 vCPU (evals are CPU-bound)
+VCPU_PER_LANE = 4         # <= 1 Isaac server per 4 free vCPU (evals are CPU-bound)
 LANE_CAP = {"g7.8xlarge": 6}   # Jane: <= 6 lanes per g7.8xlarge
+
+# Shared tenancy (decision D18, 2026-11-16): GPUs are shared; we need cycles, not exclusivity. Lanes per box are
+# what fits right now next to whatever else runs there, measured on every probe.
+LANE_GPU_MB = 5000        # planning GPU memory per Isaac lane (3-7 GB each); a measured larger mean wins
+GPU_HEADROOM_MB = 1536    # per GPU, never planned for lanes
+TENANT_MARGIN = 1.25      # the other tenant's measured vCPU and GPU memory are reserved x1.25 (room to burst)
+TENANT_BUSY_VCPU = 2.0    # another tenant using >= this many vCPU is active work
+CPU_NOISE_VCPU = 1.0      # system daemons + the probe itself: not counted against our lanes
+DCV_PORT = 8443           # an established connection here = someone is viewing the desktop
+STARVED_RATIO = 0.5       # our lanes below 50 % of their expected rate ...
+STARVED_WINDOW_S = 15 * 60  # ... averaged over a 15 min window = starved
+SAMPLE_KEEP_S = 40 * 60   # progress samples kept per box
+CAPACITY_FRESH_S = 15 * 60  # a capacity measurement older than this is not used for planning
+LANE_DIR = "~/jane-lanes"   # our lanes on any box: <lane>/pid (setsid leader), <lane>/progress, <lane>/log
 EXPECT_DRIVER_MAJOR = "580"    # Isaac Sim 5.1 crashes on R595; the lab AMIs ship R580
 
 REGIONS = ["us-east-1", "us-east-2", "us-west-2", "ap-northeast-1"]
@@ -138,10 +152,11 @@ DENY_TAG_KEYS = ["exowatt:gpubox-slot", "aws:autoscaling:groupName", "aws:ec2lau
 DENY_TAG_VALUES = {"exowatt:app": "gpuboxes"}
 
 # The lab AMI autostarts another user's Isaac services (gotcha 7) and, ~2 min after boot, a GDM autologin
-# desktop for that user with an Amazon DCV console session whose dcvagent holds GPU memory (a compute
-# process owned by someone else, so `down` would refuse the box). Lanes are headless: on OUR boxes only,
-# the gate stops all of them.
-AUTOSTART_SYSTEM_UNITS = ["isaac-real-page.service", "dcvserver.service", "dcvsessionlauncher.service"]
+# desktop for that user with an Amazon DCV console session (its dcvagent holds ~570 MiB of GPU). That is
+# co-tenancy, not an error: the gate never touches DCV or anyone's session. On OUR boxes only, it stops the
+# autostarted Isaac units below when they are idle (no client connection, no GPU use, nobody logged in);
+# anything it cannot prove idle is left running and simply counted against capacity.
+AUTOSTART_SYSTEM_UNITS = ["isaac-real-page.service"]
 SETTLE_UPTIME_S = 180     # the gate waits for boot to settle (desktop autologin lands ~2 min after boot)
 AUTOSTART_USER = "puranjay"
 AUTOSTART_USER_UNITS = ["isaac-lab-stream.service", "isaac-sim-live.service", "isaac-sim-page.service"]
@@ -149,8 +164,32 @@ BOX_USER = "ubuntu"
 BOX_JOB_DIR = "~/.jane-hegemon/jobs"   # the lane runner writes <job>.pid here; idle-sweep reads it
 
 
+# Guest pool: shared boxes we do NOT own (e.g. the dodo-sim pool, a teammate's box) where our lanes may run
+# as a non-mutating guest when they have spare capacity. Opt-in, empty by default. The controller never
+# starts, stops, terminates or re-tags a guest box; over ssh it only reads (probe) and stops OUR lane
+# processes under LANE_DIR by their recorded pid. Entry: {"name": "dodo-sim-2", "host": "<ip or dns>",
+# "user": "ubuntu", "key": "~/.ssh/..." (default FLEET_SSH_KEY), "max_lanes": 4 (optional),
+# "id": "i-..." (optional)}. $FLEET_DIR/guests.json (a JSON list of entries) is appended when present.
+GUEST_POOL: list[dict] = []
+
+
 def fleet_dir() -> str:
     return os.environ.get("FLEET_DIR", "/data/jane-hegemon/fleet")
+
+
+def guest_pool() -> list[dict]:
+    import json
+    out = [dict(g) for g in GUEST_POOL]
+    try:
+        with open(os.path.join(fleet_dir(), "guests.json")) as f:
+            out += [dict(g) for g in json.load(f)]
+    except FileNotFoundError:
+        pass
+    return [g for g in out if g.get("name") and g.get("host")]
+
+
+def guest(name: str) -> dict | None:
+    return next((g for g in guest_pool() if g["name"] == name), None)
 
 
 def ssh_key() -> str:

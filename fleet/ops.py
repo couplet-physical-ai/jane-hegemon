@@ -11,7 +11,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import aws, config, guard, health, inventory, plan as planner, quota, state
+from . import aws, config, guard, health, inventory, plan as planner, quota, share, state
 
 _now = time.time
 _sleep = time.sleep
@@ -127,7 +127,26 @@ def own_view(st: dict, tagged: list[dict], campaign: str | None = None) -> list[
     for i in tagged:
         ok, _ = guard.may_touch(i["raw"], st)
         if ok and (campaign is None or i["campaign"] == campaign):
-            out.append(i | {"lanes": st["boxes"][i["id"]].get("lanes") or config.lanes_for(i["type"])})
+            out.append(i | {"lanes": box_lanes(st["boxes"][i["id"]], i["type"])})
+    return out
+
+
+def box_lanes(rec: dict, itype: str) -> int:
+    """Lanes a box gives us: what fits right now next to its other tenants (measured by the last probe, if
+    fresh), else the recorded/type default for an empty box."""
+    if rec.get("lanes_fit") is not None and _now() - (rec.get("capacity_ts") or 0) <= config.CAPACITY_FRESH_S:
+        return rec["lanes_fit"]
+    return rec.get("lanes") or config.lanes_for(itype)
+
+
+def guest_spare(st: dict) -> list[dict]:
+    """Guest-pool boxes with fresh, non-starved spare capacity (from the last `status`)."""
+    out = []
+    for g in config.guest_pool():
+        rec = st.get("guests", {}).get(g["name"]) or {}
+        if (rec.get("lanes_free") or 0) > 0 and not rec.get("starved_since") \
+                and _now() - (rec.get("capacity_ts") or 0) <= config.CAPACITY_FRESH_S:
+            out.append({"name": g["name"], "region": g.get("region"), "lanes_free": rec["lanes_free"]})
     return out
 
 
@@ -164,7 +183,8 @@ def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=F
     with ThreadPoolExecutor(max_workers=len(regions)) as ex:
         spot = dict(zip(regions, ex.map(lambda r: quota.spot_prices(r, types), regions)))
     own = own_view(st, tagged or [], campaign)
-    p = planner.make_plan(lanes, hours, own, head, spot, regions, types, allow_od, spot_type)
+    p = planner.make_plan(lanes, hours, own, head, spot, regions, types, allow_od, spot_type,
+                          guests=guest_spare(st))
     p["quota"] = qrows
     p["campaign"] = campaign
     p["ebs_usd_h_per_box"] = EBS_USD_H
@@ -382,22 +402,25 @@ def cmd_gate(iid: str) -> dict:
     log(f"gate {iid}: ssh ok after {steps['ssh_s']} s")
     steps["uptime_at_cleanup_s"] = health.wait_settled(ip, iid)
     guard.authorize("ssh-setup", region, iid, state.load())
-    out = health.stop_autostart(ip, iid)
-    steps["autostart"] = [ln for ln in out.splitlines() if ln.strip()][-8:]
+    res = health.stop_autostart(ip, iid)
+    steps["autostart"] = [f"{r.get('kind', '')} {r['unit']}: {r['result']}".strip() for r in res]
     log(f"gate {iid}: autostart units: " + " | ".join(steps["autostart"]))
     p, src = None, None
     for attempt in range(6):
         p = health.probe(ip, iid)
         src = (p or {}).get("autooff_parsed", {}).get("source")
-        if src == "tag" and not [a for a in p.get("apps", []) if a.get("user") != config.BOX_USER]:
+        if src == "tag":
             break
         _sleep(15)
     if p is None:
         return _gate_done(iid, False, steps, "probe failed")
     gpus = p.get("gpus", [])
-    foreign = [a for a in p.get("apps", []) if a.get("user") != config.BOX_USER]
     ao = p.get("autooff_parsed", {})
-    steps.update(autooff=p.get("autooff"), gpus=gpus, foreign_gpu=foreign)
+    # Co-tenancy is normal (D18): other users' GPU processes / sessions never fail the gate; they only reduce
+    # how many of our lanes fit, which is measured here and on every later probe.
+    cap = share.capacity(p, rec.get("type", ""))
+    act = health.activity(p)
+    steps.update(autooff=p.get("autooff"), gpus=gpus, tenants=act["tenants"], capacity=cap)
     problems = []
     if src != "tag":
         problems.append(f"gpubox-autooff source={src} (want tag)")
@@ -405,14 +428,13 @@ def cmd_gate(iid: str) -> dict:
         problems.append("nvidia-smi shows no GPU")
     elif not all(str(g.get("driver", "")).startswith(config.EXPECT_DRIVER_MAJOR) for g in gpus):
         problems.append(f"driver {gpus[0].get('driver')} is not R{config.EXPECT_DRIVER_MAJOR}")
-    if foreign:
-        problems.append("foreign GPU processes after autostart cleanup: "
-                        + ",".join(f"{a['user']}:{a['name']}" for a in foreign))
     with state.locked() as s:
         state.record_box(s, iid, gpu=[g.get("name") for g in gpus], driver=gpus[0].get("driver") if gpus else None,
-                         deadline=ao.get("deadline"), deadline_source=src)
+                         deadline=ao.get("deadline"), deadline_source=src, tenants=act["tenants"],
+                         lanes_fit=(cap or {}).get("lanes_fit"), capacity_ts=int(_now()))
     log(f"gate {iid}: autooff '{p.get('autooff')}', GPU {[g.get('name') for g in gpus]} driver "
-        f"{gpus[0].get('driver') if gpus else None}")
+        f"{gpus[0].get('driver') if gpus else None}; co-tenants {act['tenants'] or 'none'}; "
+        f"lanes fit now {(cap or {}).get('lanes_fit')}")
     return _gate_done(iid, not problems, steps, "; ".join(problems) or "ready")
 
 
@@ -441,18 +463,52 @@ def _probe_owned(boxes, tagged_by_id, st) -> dict:
         return dict(zip([b["id"] for b in targets], ex.map(lambda b: health.probe(b["ip"], b["id"]), targets)))
 
 
+def _probe_guests(guests) -> dict:
+    if not guests:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(8, len(guests))) as ex:
+        return dict(zip([g["name"] for g in guests], ex.map(health.probe_guest, guests)))
+
+
+def observe(kind: str, key: str, p: dict | None, itype: str = "", max_lanes: int | None = None) -> dict:
+    """One tick of the shared-tenancy signals for a box (kind own|guest): capacity now, a progress sample,
+    throughput over the trailing window, starvation. Recorded in the state file (own: boxes[id], guest:
+    guests[name]); an unreachable box keeps its samples and gets no new one."""
+    now = int(_now())
+    act = health.activity(p)
+    cap = share.capacity(p, itype, max_lanes)
+    with state.locked() as s:
+        rec = s["boxes"][key] if kind == "own" else s.setdefault("guests", {}).setdefault(key, {"name": key})
+        if p is not None:
+            rec["progress_samples"] = share.add_sample(rec.get("progress_samples"), share.sample(p, now), now)
+            rec["tenants"] = act["tenants"]
+        thr = share.throughput(rec.get("progress_samples") or [], p, now)
+        if cap is not None:
+            rec.update(lanes_fit=cap["lanes_fit"], lanes_free=cap["lanes_free"], capacity_ts=now)
+        if thr["starved"]:
+            rec["starved_since"] = rec.get("starved_since") or now
+        elif thr["starved"] is False:
+            rec["starved_since"] = None
+        starved_since = rec.get("starved_since")
+    return {"activity": act, "capacity": cap, "throughput": thr | {"starved_since": starved_since}}
+
+
 def cmd_status(with_quota: bool = True) -> dict:
     st, rec = _sync()
     by_id = {i["id"]: i for i in rec["tagged"]}
     boxes = state.active_boxes(st)
     probes = _probe_owned(boxes, by_id, st)
+    guests = config.guest_pool()
+    gprobes = _probe_guests(guests)
     spot_cache: dict = {}
-    rows = []
+    rows, sig_rows = [], []
     for b in boxes:
         p = probes.get(b["id"])
         ao = (p or {}).get("autooff_parsed") or {}
         live = b.get("state") in config.RUNNING_STATES
         price = (quota.box_price(b, spot_cache) or 0.0) if live else 0.0
+        sig = observe("own", b["id"], p, b.get("type", "")) if b["id"] in probes else \
+            {"activity": {"tenants": b.get("tenants") or []}, "capacity": None, "throughput": None}
         rows.append({
             "id": b["id"], "name": b.get("name"), "region": b.get("region"), "type": b.get("type"),
             "lifecycle": b.get("lifecycle"), "state": b.get("state"), "ip": b.get("ip"),
@@ -463,13 +519,64 @@ def cmd_status(with_quota: bool = True) -> dict:
             "deadline_source": ao.get("source") if p else ("tag-unverified" if b.get("shutoff_at") else None),
             "usd_h": round(price + EBS_USD_H, 3),
             "ready": bool(b.get("ready")) and b.get("state") == "running",
+            "role": "own", "tenants": sig["activity"].get("tenants") or [],
+            "capacity": sig["capacity"], "throughput": sig["throughput"], "deferred": b.get("deferred"),
         })
-    out = {"schema": "jane-hegemon.fleet.status/v1", "ts": int(_now()), "boxes": rows,
+        sig_rows.append({"key": b["id"], "name": b.get("name"), "role": "own", "capacity": sig["capacity"],
+                         "throughput": sig["throughput"]})
+    grows = []
+    for g in guests:
+        p = gprobes.get(g["name"])
+        sig = observe("guest", g["name"], p, "", g.get("max_lanes"))
+        grows.append({"name": g["name"], "host": g["host"], "region": g.get("region"), "role": "guest",
+                      "reachable": p is not None, "tenants": sig["activity"].get("tenants") or [],
+                      "gpu": [{"util": x.get("util"), "mem_used": x.get("mem_used"), "mem_total": x.get("mem_total")}
+                              for x in (p or {}).get("gpus", [])],
+                      "capacity": sig["capacity"], "throughput": sig["throughput"]})
+        sig_rows.append({"key": g["name"], "name": g["name"], "role": "guest", "capacity": sig["capacity"],
+                         "throughput": sig["throughput"]})
+    out = {"schema": "jane-hegemon.fleet.status/v1", "ts": int(_now()), "boxes": rows, "guests": grows,
+           "rebalance": share.rebalance(sig_rows),
            "quota": quota_rows(use_cache=True) if with_quota else [],
            "usd_h_total": round(sum(r["usd_h"] for r in rows), 3),
            "orphans": [i["id"] for i in rec["orphans"]]}
+    for r in out["rebalance"]:
+        log(f"starved {r['name']}: move {r['lanes']} lane(s) → "
+            + (", ".join(f"{t['name']} +{t['lanes']}" for t in r["to"]) or "nowhere free")
+            + (f"; add capacity for {r['add_lanes']} (fleet plan --lanes {r['add_lanes']})" if r["add_lanes"] else ""))
     state.write_json(status_path(), out)
     return out
+
+
+# ---------------------------------------------------------------- lanes-stop
+
+def cmd_lanes_stop(box_id=None, guest=None, lanes=None) -> dict:
+    """Stop OUR lane processes (recorded pid / process group under ~/jane-lanes) on one own box or one guest
+    box. Touches nothing else: no AWS call for a guest, no other process, no instance state."""
+    if bool(box_id) == bool(guest):
+        raise Refused("refused: lanes-stop needs exactly one of --box or --guest")
+    if guest:
+        g = config.guest(guest)
+        if not g:
+            raise Refused(f"refused: {guest} is not in the guest pool (config.GUEST_POOL / $FLEET_DIR/guests.json)")
+        res = health.stop_our_lanes_guest(g, lanes)
+        target = guest
+    else:
+        st = state.load()
+        rec = st["boxes"].get(box_id)
+        if not rec:
+            raise Refused(f"refused: {box_id} is not in the state file")
+        _, inst = guard.authorize("ssh-lanes-stop", rec["region"], box_id, st)
+        ip = inst.get("PublicIpAddress")
+        if not ip:
+            raise Refused(f"refused: {box_id} has no public ip (not running)")
+        res = health.stop_our_lanes(ip, box_id, lanes)
+        target = box_id
+    if res is None:
+        log(f"lanes-stop {target}: script failed (ssh?)")
+    else:
+        log(f"lanes-stop {target}: " + ("; ".join(f"{r['lane']} {r['result']}" for r in res) or "no lanes"))
+    return {"target": target, "results": res}
 
 
 # ---------------------------------------------------------------- extend
@@ -539,11 +646,20 @@ def take_down(b: dict, terminate=False, unreachable_ok=False, why="down") -> dic
         ip = inst.get("PublicIpAddress")
         act = health.activity(health.probe(ip, iid) if ip else None)
         res["activity"] = act["why"]
-        if act.get("foreign"):
-            res["result"] = f"refused: busy with foreign activity ({act['why']}); not stopped"
-            if "foreign GPU" in act["why"] and not act["why"].startswith("ssh users"):
-                res["result"] += (f" — if it is only the lab AMI's desktop (dcvagent), `fleet gate --box {iid}` "
-                                  "stops it on our box; then retry")
+        if act.get("tenant_active"):
+            # D18: we never evict another tenant. Stop OUR lanes, leave the box running for them, record it;
+            # the box still auto-offs at its exowatt:shutoff-at (gpubox-autooff).
+            stopped = []
+            if act.get("ours_active"):
+                guard.authorize("ssh-lanes-stop", region, iid, state.load())
+                stopped = health.stop_our_lanes(ip, iid)
+            res["lanes_stopped"] = stopped
+            n = "?" if stopped is None else sum(1 for r in stopped if r["result"].startswith(("stopped", "killed")))
+            res["result"] = (f"deferred: another tenant is working ({act['tenant_why']}); stopped {n} of our lane "
+                             "process(es) and left the box running for them (it auto-offs at its shutoff tag)")
+            with state.locked() as s:
+                state.record_box(s, iid, deferred={"ts": int(_now()), "why": act["tenant_why"],
+                                                   "tenants": act["tenants"], "lanes_stopped": n})
             log(f"{why} {iid}: {res['result']}")
             return res
         if not act["reachable"] and not unreachable_ok:
@@ -613,7 +729,7 @@ def cmd_idle_sweep(dry_run=False) -> dict:
             out.append({"id": b["id"], "result": "skipped: not verifiably ours or no ip"})
             continue
         p = probes[b["id"]]
-        act = health.activity(p)
+        act = observe("own", b["id"], p, b.get("type", ""))["activity"]
         uptime = (p or {}).get("uptime_s") or 0
         idle_since = None
         if act["idle"]:
@@ -621,8 +737,9 @@ def cmd_idle_sweep(dry_run=False) -> dict:
         with state.locked() as s:
             state.record_box(s, b["id"], idle_since=idle_since)
         row = {"id": b["id"], "name": b.get("name"), "activity": act["why"], "idle_since": idle_since}
-        if act.get("foreign"):
-            row["result"] = "busy (foreign activity): never stopped by the controller"
+        if act.get("tenant_active"):
+            row["result"] = (f"busy: another tenant is working ({act['tenant_why']}); never stopped while they are "
+                             "(it auto-offs at its shutoff tag)")
         elif not act["idle"]:
             row["result"] = "busy"
         elif now - idle_since < config.IDLE_MINUTES * 60 or uptime < config.IDLE_MINUTES * 60:

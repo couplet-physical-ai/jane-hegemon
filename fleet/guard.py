@@ -1,7 +1,8 @@
 """Ownership gate. Every mutating AWS call (and every mutating ssh command) goes through here.
 
 A box may be touched only if ALL hold, re-checked against a fresh describe right before each call:
-  1. not on the hard deny-list (names, devboxes pool tags, ASG members, owner other than farce);
+  1. not on the hard deny-list (names, devboxes pool tags, ASG members, owner other than farce) and not a
+     guest-pool box (config.guest_pool: we may run lanes there, never mutate the instance);
   2. tagged exowatt:controller=jane-hegemon;
   3. recorded (active) in the controller's state file, same region;
   4. its exowatt:lane-pool tag equals the campaign recorded for it.
@@ -31,9 +32,18 @@ def name_denied(name: str) -> str | None:
     return None
 
 
+def guest_reason(inst: dict) -> str | None:
+    """Guest-pool boxes run our lanes as a non-mutating guest: never started, stopped, terminated or re-tagged."""
+    name, iid = tags(inst).get("Name", ""), inst.get("InstanceId")
+    for g in config.guest_pool():
+        if (name and g["name"] == name) or (iid and g.get("id") == iid):
+            return f"guest box {g['name']} (never mutated; only our lane processes on it are managed)"
+    return None
+
+
 def deny_reason(inst: dict) -> str | None:
     t = tags(inst)
-    r = name_denied(t.get("Name", ""))
+    r = guest_reason(inst) or name_denied(t.get("Name", ""))
     if r:
         return r
     for k in config.DENY_TAG_KEYS:
@@ -143,6 +153,8 @@ def authorize_launch(region: str, request: dict) -> aws.Permit:
         raise aws.GuardError("refused: launch needs Name, lane-pool and launch-token tags")
     if name_denied(it["Name"]):
         raise aws.GuardError(f"refused: name {it['Name']} is on the deny-list")
+    if any(g["name"] == it["Name"] for g in config.guest_pool()):
+        raise aws.GuardError(f"refused: name {it['Name']} is a guest-pool box")
     try:
         epoch = int(it.get(config.SHUTOFF_KEY, ""))
     except ValueError:

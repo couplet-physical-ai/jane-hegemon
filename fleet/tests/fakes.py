@@ -208,21 +208,38 @@ class FakeAws:
         return {}
 
 
-def probe_out(util=0, apps=(), ptys=(), jobs=0, source="tag", deadline=None, driver="580.95.05", uptime=3600):
-    p = {"gpus": [{"name": "NVIDIA RTX PRO 6000", "driver": driver, "util": util, "mem_used": 500,
-                   "mem_total": 97887}], "apps": list(apps), "ptys": list(ptys), "jobs": jobs,
+def probe_out(util=0, apps=(), ptys=(), jobs=0, source="tag", deadline=None, driver="580.95.05", uptime=3600,
+              lanes=(), busy_vcpu=0.5, ours_vcpu=0.0, ncpu=32, mem_used=500, mem_total=97887, pmon=None,
+              dcv_clients=0):
+    """lanes: [{"lane", "alive", "units", "expected_per_h"}]; apps: [{"pid", "user", "name", "mem", "ours", "sm"}].
+    pmon (per-process SM %) is on when any app carries "sm" unless given."""
+    apps = list(apps)
+    if pmon is None:
+        pmon = any("sm" in a for a in apps)
+    p = {"gpus": [{"name": "NVIDIA RTX PRO 6000", "driver": driver, "util": util, "mem_used": mem_used,
+                   "mem_total": mem_total}], "apps": apps, "ptys": list(ptys), "jobs": jobs,
+         "lanes": [{"pid": 100 + i, **ln} for i, ln in enumerate(lanes)], "ncpu": ncpu,
+         "cpu": {"busy_vcpu": busy_vcpu, "ours_vcpu": ours_vcpu},
+         "ours_pids": sum(1 for ln in lanes if ln.get("alive")) + jobs, "pmon_rc": 0 if pmon else 127,
+         "dcv_clients": dcv_clients,
          "autooff": f"deadline={deadline or 0} source={source} now=1 action=none", "uptime_s": uptime,
          "load1": 0.1, "nvidia_rc": 0}
     return "FLEET_PROBE=" + json.dumps(p) + "\n"
 
 
+DCV_AGENT = {"pid": 4242, "user": "puranjay", "name": "/usr/lib/x86_64-linux-gnu/dcv/dcvagent", "mem": 570,
+             "ours": False, "sm": 0}
+
+
 class FakeSsh:
-    """Answers `true`, the probe and the autostart script. probe[iid or '*'] = probe_out(...)."""
+    """Answers `true`, uptime, the probe, the autostart cleanup and the lanes-stop script.
+    probe[iid or 'guest-<name>' or '*'] = probe_out(...)."""
 
     def __init__(self):
         self.calls = []
         self.probe = {}
         self.down = set()
+        self.lanes_stopped = []
 
     def __call__(self, argv, timeout, stdin):
         assert argv[0] == "timeout" and argv[2] == "ssh"
@@ -237,10 +254,13 @@ class FakeSsh:
             return 0, "", ""
         if "/proc/uptime" in argv[-1]:
             return 0, "3600\nrunning\n", ""
-        if argv[-1].endswith("python3 -"):
+        if stdin and "LANES_STOPPED=" in stdin:
+            self.lanes_stopped.append((iid, argv[-1]))
+            return 0, 'LANES_STOPPED=[{"lane": "l1", "pid": 100, "result": "stopped"}]\n', ""
+        if stdin and "AUTOSTART=" in stdin:
+            return 0, 'AUTOSTART=[{"unit": "isaac-real-page.service", "kind": "system", "result": "stopped (idle)"}]\n', ""
+        if stdin and "FLEET_PROBE=" in stdin:
             return 0, self.probe.get(iid, self.probe.get("*", probe_out())), ""
-        if argv[-1].endswith("bash -s"):
-            return 0, "system isaac-real-page.service: inactive\nAUTOSTART_DONE\n", ""
         raise AssertionError(argv[-1])
 
 
