@@ -26,7 +26,7 @@ LOG = """2026-11-16 21:45:05,956 lab_autonomy.collision environment_from_usd: 14
 
 
 def make_shift(root: Path, scenario: str, seed: int, *, success=True, strict=True, valid=True, rep=0,
-               split="train", calls: list | None = None, floor_block=True) -> Path:
+               split="train", calls: list | None = None, floor_block=True, floor_wo: str | None = None) -> Path:
     d = root / f"{scenario.replace('/', '_')}_{seed}"
     (d / "crystal_frames").mkdir(parents=True, exist_ok=True)
     task, cond, profile = (scenario.split("/") + ["reg"])[:3]
@@ -48,6 +48,9 @@ def make_shift(root: Path, scenario: str, seed: int, *, success=True, strict=Tru
                 {"n": 2, "t0": 7.7, "t1": 34.8, "success": success, "reason": "" if success else "placement not verified"},
             ]}},
     }
+    if floor_wo:
+        result["hook_results"]["floor"] = {"work_order": floor_wo, "profile": profile, "realtime_calls": 1}
+        result["hook_results"]["crystal"]["attempts"][0]["jev_next"]["src"] = "l2j"
     spec = {"task": task, "seed": seed, "params": {"prompt": "Pick up the white ball from the dish, then place the ball "
                                                               "in the alumina boat", "split": "dev", "seed": seed}}
     if floor_block:
@@ -68,7 +71,9 @@ def make_shift(root: Path, scenario: str, seed: int, *, success=True, strict=Tru
          "log": ["crystal_frames/00003_m2_top.jpg"], "dir": f"/data/robo-novel/runs/x/{cond}/s{seed}"},
         {"kind": "accept", "src": "l1", "id": "T1.recentre_iterate", "go_on": True, "p_go_on": 0.85,
          "check": "ball still 1.0 mm off the aim", "log": []},
-    ]
+    ] + ([{"kind": "decide", "src": "l2j", "t_apply": 20.0, "ok": True, "choice": "REGRASP", "why": "the ball sits in "
+           "the dish", "prompt": "a long veiled prompt", "usd": 0.02, "usage": {"input": 9}, "failure": "grasp missed"}]
+         if floor_wo else [])
     (d / "jev_calls.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     for name in ("00001_m1_top.jpg", "00002_d1_top.jpg", "00003_m2_top.jpg"):
         (d / "crystal_frames" / name).write_bytes(JPEG)

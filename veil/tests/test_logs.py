@@ -97,6 +97,24 @@ class WorkspaceIsClean(unittest.TestCase):
         self.assertTrue(all(isinstance(c["rep"], int) for c in cells))
 
 
+class FloorWorkOrders(unittest.TestCase):
+    def test_the_work_order_jane_saw_during_the_day_is_kept(self):
+        tmp = Path(tempfile.mkdtemp())
+        make_shift(tmp / "in", "P4a/nominal/reg", 940100, floor_wo="WO-4471")
+        make_shift(tmp / "in", "P4a/nominal/hard", 940100, floor_wo="WO-4471")  # a hash collision on the floor
+        res = build_shiftlogs([tmp / "in"], VeilWriter(tmp / "ws"), WorkOrderMap(tmp / "wo.json"))
+        self.assertEqual(sorted(o["name"] for o in res["orders"]), ["WO-4471", "WO-4471-2"])
+        rows = [json.loads(x) for x in (tmp / "ws" / "shiftlogs" / "calls.jsonl").read_text().splitlines()]
+        mine = [r for r in rows if r["who"] == "you"]
+        self.assertEqual(len(mine), 2)
+        self.assertEqual(mine[0]["why"], "the ball sits in the dish")
+        self.assertNotIn("prompt", mine[0])
+        order = json.loads((tmp / "ws" / "shiftlogs" / "WO-4471" / "order.json").read_text())
+        self.assertEqual(order["attempts"][0]["next_step"]["by"], "you")
+        self.assertEqual(order["station"], "Miami lab, bench 2, P4a station")
+        self.assertEqual(order["calls_to_you"], 1)
+
+
 class Outcomes(unittest.TestCase):
     def test_outcome_mapping(self):
         self.assertEqual(outcome({"success_referee": True, "success_referee_strict": True}), "done")

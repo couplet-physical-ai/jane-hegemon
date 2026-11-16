@@ -501,7 +501,7 @@ def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse
                              train_min=int(drv.get("train_min", 940100)))
     if not shifts["orders"]:
         raise VeilError("night: no valid train shifts to dream on")
-    orders = {o["wo"]: _cell(o, round_dir) for o in shifts["orders"]}
+    orders = {o["name"]: _cell(o, round_dir) for o in shifts["orders"]}
     lib_copy = copy_library(library_in, w, "lib")
     refs = write_references(raw_root, w, "reference") if raw_root and raw_root.exists() else {}
     ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)

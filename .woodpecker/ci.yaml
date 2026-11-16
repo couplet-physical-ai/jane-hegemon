@@ -6,6 +6,8 @@
 # - vault-tests: the held-out Vault's unit tests (mocked AWS + openssl, stdlib only, no network).
 # - floor-tests: the box-side hook's unit tests (seeded faults, Jane realtime, Veil fail-closed; fakes, a local
 #   fake gateway, no key; numpy-only cases skip when the image has no numpy).
+# - night-tests: the Veil's shift-log / code scrubs and the crystallizer night driver (sandbox command, rehearse
+#   spool, ship rule, whole fake nights with a fake agent); stdlib only, no sudo, no network.
 # - docs-build: the mkdocs site builds strictly (no key, nothing published) on pull requests.
 # Every PR step is a ci-dagger call (PR host guard). `$$` escapes `$` for Woodpecker.
 # Docs: https://cicd.docs.exowatt.com/roadrunner/
@@ -61,6 +63,15 @@ steps:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
         --run='python -m unittest discover -s stage/tests -t . -v'
+  - name: night-tests
+    image: bash
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python -m unittest discover -s veil/tests -t . -v && python -m unittest discover -s night/tests -t . -v'
   - name: docs-build
     image: bash
     when:

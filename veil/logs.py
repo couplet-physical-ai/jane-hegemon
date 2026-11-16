@@ -354,7 +354,7 @@ def outcome(r: dict) -> str:
     return "done"
 
 
-WHO = {"l1": "fast layer", "l2": "Jev", "jane": "you", "realtime": "you", "rt": "you", "l2r": "you", "you": "you"}
+WHO = {"l1": "fast layer", "l2": "Jev", "l2j": "you", "jane": "you", "realtime": "you", "you": "you"}
 
 
 def who(c: dict) -> str:
@@ -385,7 +385,8 @@ class ShiftClock:
 
 
 ROW_KEYS = ("kind", "src", "ok", "latency_ms", "stage", "sensors", "choice", "probs", "confidence", "hand", "failure",
-            "reflex", "rule", "go_on", "p_go_on", "check", "id", "history", "l1", "log")
+            "reflex", "rule", "go_on", "p_go_on", "check", "id", "history", "l1", "log", "why", "jev", "jev_p")
+_FLOOR_WO = re.compile(r"^WO-[A-Za-z0-9]{1,6}$")
 _LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)[,.]\d+ (\S+) (.*)$")
 _T = re.compile(r"^\[t=([\d.]+)\]\s*(.*)$")
 _LOGGERS = {"lab_autonomy.transfer": "routine", "lab_autonomy.resume": "routine", "lab_autonomy.executor": "routine",
@@ -418,23 +419,35 @@ DEFAULT_ASK = "Pick up the white ball from the dish, then place the ball in the 
 
 
 def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.date | None = None,
-                    subdir: str = "shiftlogs", lab: str = "Miami lab", benches: int = 4, slot_min: int = 20,
+                    subdir: str = "shiftlogs", lab: str = "Miami lab", benches: int = 1, slot_min: int = 0,
                     first_start: str = "07:00", train_min: int = TRAIN_MIN_DEFAULT, max_frames: int = 400) -> dict:
-    """Veil every shift under `roots` into `<workspace>/<subdir>/`. -> {orders: [{wo, cell, outcome, ...}], ...}
-    Raises SplitError (before writing anything) if any shift is not train material."""
+    """Veil every shift under `roots` into `<workspace>/<subdir>/`. -> {orders: [{wo, name, cell, outcome, ...}], ...}
+    Raises SplitError (before writing anything) if any shift is not train material.
+
+    Work order ids: the one Jane saw during the shift (hook_results.floor.work_order, set by floor/realtime from the
+    shift id) when there is one, else the lineage map. Clock and station follow floor/realtime (07:00 + the robot's
+    elapsed time, bench 2) so the night never contradicts what Jane was told during the day; `benches` / `slot_min`
+    stagger shifts when no floor block exists."""
     day = day or dt.date.today()
     shifts = [s for s in (load_shift(d) for d in shift_dirs(roots)) if s is not None]
     for s in shifts:
         check_train(s, train_min)
     shifts = [s for s in shifts if s.result.get("valid", True)]
-    keyed = sorted(((wos.wo(s.key), s) for s in shifts), key=lambda x: (x[1].key, str(x[1].dir)))
+
+    def wo_of(s: Shift) -> str:
+        fwo = ((s.result.get("hook_results") or {}).get("floor") or {}).get("work_order")
+        if isinstance(fwo, str) and _FLOOR_WO.match(fwo) and not lint(fwo):
+            return fwo
+        return wos.wo(s.key)
+
+    keyed = sorted(((wo_of(s), s) for s in shifts), key=lambda x: (x[1].key, str(x[1].dir)))
     h0, m0 = (int(x) for x in first_start.split(":"))
     seen: Counter = Counter()
     orders, all_rows = [], []
     for i, (wo, s) in enumerate(keyed):
         seen[wo] += 1
         name = wo if seen[wo] == 1 else f"{wo}-{seen[wo]}"
-        bench, slot = 1 + i % benches, i // benches
+        bench, slot = (2, 0) if benches <= 1 else (1 + i % benches, i // benches)
         start = dt.datetime.combine(day, dt.time(h0, m0)) + dt.timedelta(minutes=slot * slot_min)
         clock = ShiftClock(start)
         orders.append(_one_shift(s, name, wo, bench, clock, w, f"{subdir}/{name}", lab, max_frames, all_rows))
@@ -478,7 +491,7 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
         row["src"] = str(c.get("src", "l2"))
         row["who"] = who(c)
         row["time"] = clock.at(c.get("t_obs", c.get("t_apply")))
-        row["work_order"] = wo
+        row["work_order"] = name
         row["dir"] = f"{WORKSPACE}/{rel}"
         row["log"] = [f"frames/{Path(p).name}" for p in c.get("log") or [] if Path(p).name in frames_ok]
         if c.get("kind") == "decide":
@@ -514,7 +527,7 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
     help_ = defaultdict(dict)
     for (kind, by), n in sorted(asked.items()):
         help_[kind][by] = n
-    order = {"work_order": wo, "station": f"{lab}, bench {bench}, {s.task} station", "procedure": s.task,
+    order = {"work_order": name, "station": f"{lab}, bench {bench}, {s.task} station", "procedure": s.task,
              "asked": params.get("prompt") or DEFAULT_ASK, "date": clock.start.date().isoformat(),
              "start": clock.at(0), "end": clock.at(t_end), "outcome": out,
              "routine_says": r.get("robot_reason") or ("done" if r.get("success_robot") else ""),
