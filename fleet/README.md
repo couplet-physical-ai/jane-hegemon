@@ -10,6 +10,13 @@ and `exowatt:shutoff-at`, stops idle boxes, and never starts, stops or re-tags a
 capacity (what fits next to them right now), watches our throughput, and never evicts anyone. See
 [Shared tenancy](#shared-tenancy).
 
+## Never starve devbox-farce (HARD RULE)
+
+The devbox runs every agent session. Bulk CPU work (MuJoCo lanes, parity batches, sweeps) runs on CPU spot boxes
+launched by this controller (c7i/c8g/c7a; Standard quota, separate from G/P; never request increases). On the devbox
+only tiny, capped things: 4 cores + 8 GB total (`systemd-run --user --scope -p CPUQuota=400% -p MemoryMax=8G`), and
+skip when available memory < 16 GB or load > half the cores. Details: [gpu-fleet.md](../docs/infra/gpu-fleet.md).
+
 ## Hard rules (enforced in code, not just written here)
 
 | rule | where it is enforced |

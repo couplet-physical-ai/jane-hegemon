@@ -75,5 +75,5 @@ and failure text); never fake camera frames. If a decision needs vision, that sh
 
 ## Fleet
 
-MuJoCo lanes run on CPU: the devbox's spare cores (at most half of them; it is shared) and CPU spot boxes
-(c7i/c8g) through `python -m fleet`, many lanes per box. GPU boxes keep the Isaac lanes.
+MuJoCo lanes run on dedicated CPU spot boxes (c7i/c8g/c7a) launched through `python -m fleet`, many lanes per
+box. **Never on devbox-farce** beyond tiny capped probes (4 cores, 8 GB; see AGENTS.md). GPU boxes keep the Isaac lanes.

@@ -25,6 +25,25 @@ inventory commands before acting on them. The rules, ids, recipes and gotchas ar
   `ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 <alias> 'timeout N …'`.
 - No pattern kills (`pkill -f`); kill by recorded PID or process group only.
 
+## CPU lanes and the devbox: never starve devbox-farce (HARD RULE, Felipe, Nov 16, 2026)
+
+devbox-farce runs every agent session (Hegemon, the overseer, the console, robo-novel and others). An OOM kill or
+CPU starvation there takes all of them down.
+
+- **Bulk CPU work runs on dedicated boxes**: MuJoCo lanes, parity batches, sweeps, DR and data generation go on CPU
+  spot boxes (c7i / c8g / c7a; on-demand only if spot is unavailable) launched through `python -m fleet` with the
+  usual owner tags, `exowatt:shutoff-at` and idle-sweep. CPU (Standard family) quota is separate from the G/P GPU
+  quotas; check it with `python -m fleet quota`. Never request a quota increase.
+- **On the devbox, only tiny things**: unit tests, small parity probes, builds. Cap them at **4 cores and 8 GB in
+  total** (`systemd-run --user --scope -p CPUQuota=400% -p MemoryMax=8G -- <cmd>`, or `nice -n 19` plus
+  `ulimit -v`), and keep them short.
+- **Check first**: before any local run, read `free -g` and the load (`nproc`, `uptime`); skip the run if available
+  memory is under 16 GB or the 1-minute load is above half the cores.
+- **Never** run a CPU lane pool, a parallel sweep or a heavy build on the devbox without those caps.
+
+MuJoCo lanes ([Backends](../concepts/backends.md)) are CPU lanes: the controller launches and tracks CPU boxes like GPU
+boxes (`--class cpu`), with the same ownership, tags, shutoff and idle-sweep.
+
 ## Account, regions, ids
 
 | item | value |
