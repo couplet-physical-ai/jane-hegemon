@@ -132,8 +132,9 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
         return _fake_rows(cells, cand_id, lib_sha, l2_on, phase)
     from stage import exam as stage_exam  # noqa: PLC0415 - real path only
     from stage import lanes  # noqa: PLC0415
+    release = run / "heldout" / "cells.json" if split == "heldout" else None
     specs = stage_exam.compile_cells(cells=cells, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
-                                     harness_dir=cand_dir, candidate=cand_id)
+                                     harness_dir=cand_dir, candidate=cand_id, release=release)
     job = {"id": f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells])}",
            "run_dir": str(run), "phase": phase, "l2_on": l2_on, "cells": specs, "out_dir": str(out_dir),
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
@@ -141,8 +142,42 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     return lanes.run_job(job)
 
 
+def cell_key(c: dict) -> str:
+    return f"{c['scenario']}#{c['rep']}#{c['seed']}"
+
+
+def shared_cells(run: Path, key: str, cells: list[dict], runner) -> list[dict]:
+    """Rows for `cells` from the lineage's shared cache run/shared/<key>.json (cell -> row); only missing cells run,
+    under a flock so parallel candidate rounds never run the same shared cells twice. Used where two arms are the
+    same measurement: the day of candidates whose day-time harness is identical, and the rehearsal baseline (the
+    lineage's base library, L2 off) that every candidate's night compares against."""
+    import fcntl  # noqa: PLC0415
+
+    d = run / "shared"
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / f"{key}.json"
+    with open(d / f"{key}.lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        have = json.loads(path.read_text()) if path.exists() else {}
+        missing = [c for c in cells if cell_key(c) not in have]
+        if missing:
+            for r in runner(missing):
+                have[cell_key(r)] = r
+            jdump(path, have)
+    return [have[cell_key(c)] for c in cells if cell_key(c) in have]
+
+
+def day_key(cand_dir: Path, lib_pkg: Path) -> str:
+    """What the day depends on: Jane's identity, her realtime skill, the escalation settings, the library."""
+    h = hashlib.sha256()
+    for p in (REPO / "jane" / "AGENT.md", cand_dir / "skills/realtime/SKILL.md", cand_dir / "settings.json"):
+        h.update(p.read_bytes() if p.exists() else b"(missing)")
+    h.update(files_sha(lib_pkg).encode() if lib_pkg.exists() else lib_pkg.name.encode())
+    return h.hexdigest()[:12]
+
+
 def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
-        cand_dir: Path | None, fake: bool, cache_name: str | None = None) -> list[dict]:
+        cand_dir: Path | None, fake: bool, cache_name: str | None = None, shared: str | None = None) -> list[dict]:
     rd = run / "rounds" / cand_id
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
@@ -150,7 +185,16 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "n": len(cells),
                 "cells": [f"{c['scenario']}#{c['rep']}" for c in cells]})
     t0 = time.time()
-    rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase))
+    if shared:
+        out = run / "shared" / shared
+        rows = shared_cells(run, shared, cells, lambda miss: run_cells(run, cand_id, phase, split, miss, lib_pkg, l2_on,
+                                                                       cand_dir, fake, out))
+        (rd / "shifts").mkdir(parents=True, exist_ok=True)
+        link = rd / "shifts" / (cache_name or phase)
+        if not link.exists() and out.exists():
+            link.symlink_to(out)
+    else:
+        rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase))
     jdump(cache, rows)
     event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "n": len(rows),
                 "valid": sum(1 for r in rows if r.get("valid")), "success": sum(1 for r in rows if r.get("valid") and r.get("success")),
@@ -181,7 +225,9 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
             tag = sha8(str(library_pkg_dir), str(time.time()))
             with cf.ThreadPoolExecutor(2) as ex:
                 a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(library_pkg_dir), False, cand_dir, False, f"rehearse-{tag}-new")
-                b = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(baseline_pkg_dir), False, cand_dir, False, f"rehearse-{tag}-old")
+                base = Path(baseline_pkg_dir)
+                b = ex.submit(arm, run, cand_id, "rehearse", "train", cells, base, False, cand_dir, False, f"rehearse-{tag}-old",
+                              f"rehearse-base-{files_sha(base)}")
                 return {"new": a.result(), "old": b.result()}
 
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
@@ -200,7 +246,7 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     state["library_in"] = str(lib_in)
     jdump(rj, state)
     log(f"round {cand_id}: day")
-    day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake)
+    day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake, shared=f"day-{day_key(cand_dir, lib_in)}")
     state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
     jdump(rj, state)
     log(f"round {cand_id}: night")
