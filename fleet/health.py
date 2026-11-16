@@ -129,6 +129,22 @@ def wait_ssh(ip: str, inst_id: str, budget: int = 600) -> bool:
     return False
 
 
+def wait_settled(ip: str, inst_id: str, min_uptime: int = config.SETTLE_UPTIME_S, budget: int = 420) -> int | None:
+    """Wait until the box has been up min_uptime seconds and systemd finished booting. Returns uptime."""
+    end = _now() + budget
+    up = None
+    while _now() < end:
+        rc, out, _ = ssh(ip, inst_id, "bash -c 'cut -d. -f1 /proc/uptime; systemctl is-system-running'",
+                         timeout=20)
+        lines = (out or "").split()
+        if rc in (0, 1) and lines and lines[0].isdigit():
+            up = int(lines[0])
+            if up >= min_uptime and (lines[1:] or ["?"])[0] in ("running", "degraded"):
+                return up
+        _sleep(10)
+    return up
+
+
 def parse_autooff(line: str) -> dict:
     kv = dict(re.findall(r"(\w+)=(\S+)", line or ""))
     out = {"source": kv.get("source"), "action": kv.get("action")}

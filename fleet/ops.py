@@ -377,6 +377,7 @@ def cmd_gate(iid: str) -> dict:
         return _gate_done(iid, False, steps | {"ssh": False}, "ssh never came up")
     steps["ssh_s"] = round(_now() - t0)
     log(f"gate {iid}: ssh ok after {steps['ssh_s']} s")
+    steps["uptime_at_cleanup_s"] = health.wait_settled(ip, iid)
     guard.authorize("ssh-setup", region, iid, state.load())
     out = health.stop_autostart(ip, iid)
     steps["autostart"] = [ln for ln in out.splitlines() if ln.strip()][-8:]
@@ -537,6 +538,9 @@ def take_down(b: dict, terminate=False, unreachable_ok=False, why="down") -> dic
         res["activity"] = act["why"]
         if act.get("foreign"):
             res["result"] = f"refused: busy with foreign activity ({act['why']}); not stopped"
+            if "foreign GPU" in act["why"] and not act["why"].startswith("ssh users"):
+                res["result"] += (f" — if it is only the lab AMI's desktop (dcvagent), `fleet gate --box {iid}` "
+                                  "stops it on our box; then retry")
             log(f"{why} {iid}: {res['result']}")
             return res
         if not act["reachable"] and not unreachable_ok:

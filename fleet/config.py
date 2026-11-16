@@ -137,8 +137,12 @@ DENY_NAME_GLOBS = [
 DENY_TAG_KEYS = ["exowatt:gpubox-slot", "aws:autoscaling:groupName", "aws:ec2launchtemplate:id-asg"]
 DENY_TAG_VALUES = {"exowatt:app": "gpuboxes"}
 
-# The lab AMI autostarts another user's Isaac services (gotcha 7); stopped on OUR boxes only.
-AUTOSTART_SYSTEM_UNITS = ["isaac-real-page.service"]
+# The lab AMI autostarts another user's Isaac services (gotcha 7) and, ~2 min after boot, a GDM autologin
+# desktop for that user with an Amazon DCV console session whose dcvagent holds GPU memory (a compute
+# process owned by someone else, so `down` would refuse the box). Lanes are headless: on OUR boxes only,
+# the gate stops all of them.
+AUTOSTART_SYSTEM_UNITS = ["isaac-real-page.service", "dcvserver.service", "dcvsessionlauncher.service"]
+SETTLE_UPTIME_S = 180     # the gate waits for boot to settle (desktop autologin lands ~2 min after boot)
 AUTOSTART_USER = "puranjay"
 AUTOSTART_USER_UNITS = ["isaac-lab-stream.service", "isaac-sim-live.service", "isaac-sim-page.service"]
 BOX_USER = "ubuntu"

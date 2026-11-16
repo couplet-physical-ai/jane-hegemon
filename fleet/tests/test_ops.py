@@ -111,7 +111,12 @@ class UpTest(FleetTest):
         self.assertEqual(st["pending"], {})
         # gate ran: ssh true, autostart cleanup, probe
         cmds = [c[1] for c in self.ssh.calls]
+        self.assertTrue(any("/proc/uptime" in c for c in cmds))             # waited for boot to settle
         self.assertTrue(any(c.endswith("bash -s") for c in cmds))
+        script = [c[2] for c in self.ssh.calls if c[1].endswith("bash -s")][0]
+        for unit in ("isaac-real-page.service", "dcvserver.service", "dcvsessionlauncher.service",
+                     "isaac-lab-stream.service"):
+            self.assertIn(unit, script)
         self.assertTrue(any(c.endswith("python3 -") for c in cmds))
 
     def test_capacity_walks_azs_then_quota_skips_region(self):
@@ -200,6 +205,13 @@ class DownExtendIdleTest(FleetTest):
         self.assertTrue(ops.cmd_down(campaign="smoke")["results"][0]["result"].startswith("refused"))
         self.assertEqual(self.aws.mutating(), [])
         self.assertEqual(ops.cmd_down(campaign="smoke", unreachable_ok=True)["results"][0]["result"], "terminated")
+
+    def test_settle_waits_for_uptime_and_boot(self):
+        from fleet import health
+        seq = [(0, "40\nstarting\n", ""), (0, "150\nrunning\n", ""), (1, "200\ndegraded\n", "")]
+        health.set_ssh_runner(lambda argv, t, s: seq.pop(0))
+        self.assertEqual(health.wait_settled("1.2.3.4", "i-x", min_uptime=180), 200)
+        self.assertEqual(seq, [])
 
     def test_down_never_touches_foreign_boxes(self):
         foreign = self.aws.add("us-east-2", inst("vla-bench-u2-1", "us-east-2", tags={"owner": "farce"}))

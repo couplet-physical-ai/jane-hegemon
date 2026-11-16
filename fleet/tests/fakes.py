@@ -235,6 +235,8 @@ class FakeSsh:
             return 255, "", "ssh: connect timed out"
         if argv[-1].endswith(" true"):
             return 0, "", ""
+        if "/proc/uptime" in argv[-1]:
+            return 0, "3600\nrunning\n", ""
         if argv[-1].endswith("python3 -"):
             return 0, self.probe.get(iid, self.probe.get("*", probe_out())), ""
         if argv[-1].endswith("bash -s"):
