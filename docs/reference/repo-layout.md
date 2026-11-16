@@ -24,9 +24,10 @@ jane-hegemon/
 | `jane/AGENT.md`, `jane/skills/{realtime,crystallizer}/SKILL.md` | first drafts, written in-world; the seed of lineage 1 |
 | `pack/README.md`, `pack/domains/*/SKILL.md` | the pack contract and 11 domain stubs (artifact, levers, cheating rules); no code |
 | `veil/vocabulary.txt`, `veil/allow.txt` | live, enforced in CI |
-| `veil/README.md`, `vault/README.md`, `stage/README.md`, `fleet/README.md` | design only, no code |
+| `veil/README.md`, `vault/README.md`, `stage/README.md` | design only, no code |
+| `fleet/` | the GPU fleet controller, `python -m fleet` (audit, quota, plan, up, status, extend, down, idle-sweep); tests in CI; live smoke 2026-11-16 |
 | `ADOPTION-RULE.md` | template |
-| `.woodpecker/ci.yaml` | Roadrunner CI: Veil lint (PRs and main), strict docs build (PRs touching docs) |
+| `.woodpecker/ci.yaml` | Roadrunner CI: Veil lint and fleet tests (PRs and main), strict docs build (PRs touching docs) |
 | `.woodpecker/docs.yaml` | Roadrunner docs publish on main |
 | `.github/workflows/deploy-docs.yml` | emergency manual docs publish via GitHub Actions |
 

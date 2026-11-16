@@ -182,6 +182,27 @@ class DownExtendIdleTest(FleetTest):
         self.assertEqual(self.aws.ops("cancel-spot-instance-requests"), [])
         self.assertFalse(state.load()["boxes"][d["InstanceId"]]["active"])
 
+    def test_cost_accrues_until_terminate_is_sent(self):
+        import time
+        d = self.own_box()
+        t = [1_800_000_000]
+        with state.locked() as st:
+            st["boxes"][d["InstanceId"]].update(started_at=t[0] - 3600, created=t[0] - 3600, usd_h=2.0)
+        real_wait = self.aws.h_wait
+
+        def slow_wait(args, region):      # the terminate waiter takes 6 minutes
+            t[0] += 360
+            return real_wait(args, region)
+        self.aws.h_wait = slow_wait
+        ops._now = lambda: t[0]
+        try:
+            ops.cmd_down(campaign="smoke")
+        finally:
+            ops._now = time.time
+        rec = state.load()["boxes"][d["InstanceId"]]
+        self.assertEqual(rec["run_s"], 3600)
+        self.assertAlmostEqual(rec["usd"], 2.0 + (3600 + 360) / 3600 * ops.EBS_USD_H, places=2)
+
     def test_down_persistent_spot_terminate_cancels_request_first(self):
         d = self.own_box(sir_type="persistent")
         ops.cmd_down(box_id=d["InstanceId"], terminate=True)

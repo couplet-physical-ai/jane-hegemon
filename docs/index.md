@@ -56,8 +56,9 @@ flowchart TB
 ## Status
 
 Design: **draft v1** (Nov 16, 2026), Feads epic `robot-cdc` (follows `robot-94q`). The repo holds the
-architecture, Jane's first skill drafts, the domain stubs and the Veil lint. No pack code, Vault, Veil
-proxy, stage compiler or fleet controller exists yet; each page says what is built and what is not.
+architecture, Jane's first skill drafts, the domain stubs, the Veil lint and the GPU fleet controller
+(`fleet/`, smoke-tested on one box). No pack code, Vault, Veil proxy or stage compiler exists yet; each page
+says what is built and what is not.
 
 The sources behind every number on this site, with exact revisions, are in the
 [source index](reference/sources.md).

@@ -1,9 +1,10 @@
 # GPU fleet
 
-The runbook for the AWS GPU boxes that run Jane's Isaac Sim lanes, and the design of the fleet
-controller Hegemon owns. Source: `ingest/aws-infra.md`, a read-only snapshot taken from `devbox-farce`
-on **2026-11-16 ~21:13 UTC** (describe/list/get only; nothing was started, stopped, created or
-quota-requested). Tracking: Feads `robot-8sr`.
+The runbook for the AWS GPU boxes that run Jane's Isaac Sim lanes, and the fleet controller Hegemon
+owns (`fleet/`, `python -m fleet`; [usage](#the-controller-python-m-fleet), [smoke test](#smoke-test-2026-11-16)).
+Source: `ingest/aws-infra.md`, a read-only snapshot taken from `devbox-farce` on **2026-11-16 ~21:13 UTC**
+(describe/list/get only; nothing was started, stopped, created or quota-requested). Tracking: Feads
+`robot-8sr`.
 
 **Fleet state changes hourly.** The quota and box tables below are a snapshot; re-run the read-only
 inventory commands before acting on them. The rules, ids, recipes and gotchas are durable.
@@ -183,9 +184,67 @@ The core safety property of the fleet controller:
   controller's.
 - Felipe's existing boxes are adopt-only, with his explicit approval per box.
 
-## The controller loop (design; not built)
+## The controller: `python -m fleet`
 
-Every 60 s, every AWS call `timeout 60`, every ssh `BatchMode=yes ConnectTimeout=10`:
+Built 2026-11-16 in `fleet/` (Python 3 stdlib, shells out to the `aws` CLI and `ssh`; 41 unit tests with
+mocked AWS and ssh run in Roadrunner CI). Full reference, file formats and the `status.json` schema the
+console reads: [`fleet/README.md`](https://github.com/Exowatt-Labs/jane-hegemon/blob/main/fleet/README.md).
+
+```bash
+cd ~/src/jane-hegemon
+python3 -m fleet audit             # every GPU instance in the 4 regions + "controller may touch: yes/no (why)"
+python3 -m fleet quota             # quota, used (describe + CloudWatch AWS/Usage), margin, headroom per region/class/market
+python3 -m fleet plan --lanes 8 --hours 6 [--campaign X] [--region us-east-2]… [--type g7e.4xlarge]…
+python3 -m fleet up --campaign X --lanes 8 --hours 6 --max-usd 40 --approve [--spot-type one-time]
+python3 -m fleet status [--json]   # also writes /data/jane-hegemon/fleet/status.json
+python3 -m fleet extend --hours 6 --campaign X
+python3 -m fleet down --campaign X [--terminate]
+python3 -m fleet idle-sweep        # cron every 5 min: stops own boxes idle ≥ 15 min
+python3 -m fleet gate --box i-…    # re-run the health gate
+```
+
+| property | how it holds |
+|---|---|
+| touches only its own boxes | a mutation needs a permit from `fleet/guard.py`, issued after a **fresh** describe shows `exowatt:controller=jane-hegemon`, a matching record (region, lane pool) in `/data/jane-hegemon/fleet/state.json`, and no deny-list hit (names, `exowatt:app=gpuboxes`, slot tags, ASG members, owner ≠ farce). The permit binds one op, one region and the exact ids. |
+| never asks for quota | `fleet/aws.py` runs only an allow-list of read ops plus 7 EC2 mutations; Service Quotas writes cannot be expressed |
+| never hangs | every AWS call `timeout 60 aws … --no-cli-pager` (waits ≤ 600 s); every ssh `BatchMode=yes ConnectTimeout=10` with a remote and a local timeout; SSO expiry stops the command with exit 3 |
+| stays inside budget | `up` needs `--approve` and `--max-usd`, refuses a plan over the cap, and skips any capacity fallback that would cross it |
+| no double launches | a pending launch is recorded before `run-instances` with a `ClientToken`; a lost reply is adopted on the next run by its `exowatt:launch-token` tag |
+| never stops a busy box | `down`/`idle-sweep` refuse a box with another user's GPU process or SSH pty, or one ssh cannot verify |
+| leaves a trail | `mutations.jsonl`: every mutating call with ids, reason and result |
+
+Plan order: restart the campaign's own stopped boxes → spot g7.8xlarge → spot g7e.4xlarge, cheapest spot AZ
+first, us-east-1 → us-east-2 → us-west-2 (region AMI copies) → on-demand only with `--on-demand-ok`. Lanes per
+box = min(vCPU / 4, cap): g7e.4xlarge 4, g7.8xlarge 6. Headroom = quota − max(described, CloudWatch) − margin
+(32 vCPU in us-east-1, which today leaves **0** for both G classes there, so plans go to us-east-2).
+
+## Smoke test, 2026-11-16
+
+Felipe's go for one box, cap $5. Transcript: `/data/jane-hegemon/fleet/smoke-20261116T2157Z.log` on devbox-farce.
+
+| step | result |
+|---|---|
+| `plan --lanes 4 --hours 1` | one spot g7.8xlarge in us-east-2 (us-east-1 G headroom 0), 6 lanes, $1.84/h |
+| `up --campaign smoke … --region us-east-2 --region us-west-2 --spot-type one-time --max-usd 5` | `i-0d9197cbb785ef3c6` (`jh-smoke-1`), one-time spot **g7.8xlarge, us-east-2c**, first AZ tried; running 16 s after launch, ssh 68 s, gate passed at 90 s (`source=tag`, RTX PRO 4500, driver 580.178.04) |
+| `status` / `extend --hours 1` / `idle-sweep --dry-run` | `ready`, GPU 0 %, deadline from the tag; extend wrote a new epoch and the agent read it back; idle 0 min, left running |
+| `down --campaign smoke` | **refused**: a `puranjay` GPU process had appeared (finding below). After the gate fix and `gate --box`, `down` terminated it: terminate sent 3 min 47 s after launch |
+| `audit` after | 43 GPU instances before and after, **no state changes**; controller-tagged running set empty; spot request closed, root volume deleted; the mutation journal holds 3 calls, all on `i-0d9197cbb785ef3c6` |
+
+Cost: about **$0.15** (3.8 min of spot at $1.84/h plus the 1000 GB root for ~10 min); the controller's
+conservative estimate, which then still counted the 6 min terminate wait, said $0.32. Wall time of the whole
+smoke: ~11 min. Time to ready with the fixed gate (it now waits for boot to settle): ~3.5 min.
+
+Finding (fixed in `94854d6`): about 2 minutes after boot the lab AMI autologins `puranjay` into GDM and
+Amazon DCV attaches a console session; its `dcvagent` holds ~570 MiB of GPU as a compute process. It lands
+after a fast health gate, so `down` correctly saw another user's GPU process and refused. The gate now waits
+for uptime ≥ 180 s and `systemctl is-system-running`, then disables `dcvserver` and `dcvsessionlauncher`
+along with the Isaac autostart units (our boxes only; lanes are headless).
+
+## The controller loop
+
+Every 60 s, every AWS call `timeout 60`, every ssh `BatchMode=yes ConnectTimeout=10`. Built today as
+one-shot commands (`status`, `extend`, `idle-sweep` from cron); not yet a daemon. Not built: the automatic
+keep-alive re-tag, EBS hydration and the smoke Isaac server in the gate, and spot-interruption rescheduling.
 
 1. **Inventory** controller-tagged instances and their spot requests; reconcile with the state file.
 2. **Headroom** per region and class = quota − live usage − a safety margin (32 vCPU in us-east-1). us-east-1
@@ -241,3 +300,4 @@ GPU instance in the account with owner and "controller may touch: yes/no").
 | 20 | Service Quotas disagrees with reality | trust the launch-time error and CloudWatch usage |
 | 21 | SageMaker is a separate quota pool | not used here |
 | 22 | GPU acquisition is the long pole | provision in the first wave; assign a teardown owner |
+| 23 | ~2 min after boot the lab AMI autologins `puranjay` into GDM and DCV's `dcvagent` takes ~570 MiB of GPU: another user's GPU process on our box, so the controller refuses to stop it | the gate waits for boot to settle, then disables `dcvserver` + `dcvsessionlauncher` on **our** boxes (smoke 2026-11-16) |

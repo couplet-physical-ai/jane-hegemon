@@ -93,9 +93,12 @@ def _int(x):
         return None
 
 
-def _accrue(rec: dict) -> None:
+def _accrue(rec: dict, at: int | None = None) -> None:
+    """Add compute time since started_at up to `at` (when the stop/terminate was sent: EC2 stops billing
+    the instance at stopping/shutting-down) and refresh the cost estimate (+ root EBS while it existed)."""
+    at = int(_now()) if at is None else at
     if rec.get("started_at"):
-        rec["run_s"] = rec.get("run_s", 0) + max(0, int(_now()) - rec["started_at"])
+        rec["run_s"] = rec.get("run_s", 0) + max(0, at - rec["started_at"])
         rec["started_at"] = None
     rec["usd"] = round(rec.get("run_s", 0) / 3600 * (rec.get("usd_h") or 0)
                        + max(0, (rec.get("ended_at") or int(_now())) - rec.get("created", int(_now())))
@@ -550,6 +553,7 @@ def take_down(b: dict, terminate=False, unreachable_ok=False, why="down") -> dic
     sir = inst.get("SpotInstanceRequestId")
     stype = b.get("spot_type") or _spot_type(region, sir)
     do_terminate = terminate or stype == "one-time"
+    sent_at = int(_now())
     if stname in ("terminated", "shutting-down") or (stname in ("stopped", "stopping") and not do_terminate):
         res["result"] = f"already {stname}"
     elif do_terminate:
@@ -560,12 +564,14 @@ def take_down(b: dict, terminate=False, unreachable_ok=False, why="down") -> dic
                     region=region, permit=permit)
             log(f"{why} {iid}: cancelled persistent spot request {sir}")
         permit, _ = guard.authorize("terminate-instances", region, iid, state.load())
+        sent_at = int(_now())
         aws.run("ec2", "terminate-instances", ["--instance-ids", iid], region=region, permit=permit)
         log(f"{why} {iid}: terminate sent; waiting")
         _wait(region, iid, "instance-terminated")
         res["result"] = "terminated"
     else:
         permit, _ = guard.authorize("stop-instances", region, iid, state.load())
+        sent_at = int(_now())
         aws.run("ec2", "stop-instances", ["--instance-ids", iid], region=region, permit=permit)
         log(f"{why} {iid}: stop sent; waiting")
         _wait(region, iid, "instance-stopped")
@@ -575,7 +581,7 @@ def take_down(b: dict, terminate=False, unreachable_ok=False, why="down") -> dic
         if res["result"] in ("terminated", "stopped"):
             if res["result"] == "terminated":
                 rec.update(active=False, ended_at=int(_now()))
-            _accrue(rec)
+            _accrue(rec, sent_at)
             rec.update(state=res["result"], ready=False, idle_since=None, ip=None)
         res["usd"] = rec.get("usd")
         res["run_s"] = rec.get("run_s")
