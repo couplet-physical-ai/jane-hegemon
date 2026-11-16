@@ -148,7 +148,8 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     job = {"id": f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells])}",
            "run_dir": str(run), "phase": phase, "l2_on": l2_on, "cells": specs, "out_dir": str(out_dir),
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
-           "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None, **ctx()}
+           "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None,
+           "backend": EXAM.get("backend", "isaac"), **ctx()}
     return lanes.run_job(job)
 
 
@@ -192,7 +193,7 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
         return json.loads(cache.read_text())
-    event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "n": len(cells),
+    event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "backend": EXAM.get("backend", "isaac"), "n": len(cells),
                 "cells": [f"{c['scenario']}#{c['rep']}" for c in cells]})
     t0 = time.time()
     if shared:
@@ -206,7 +207,7 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     else:
         rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase))
     jdump(cache, rows)
-    event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "n": len(rows),
+    event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": EXAM.get("backend", "isaac"), "n": len(rows),
                 "valid": sum(1 for r in rows if r.get("valid")), "success": sum(1 for r in rows if r.get("valid") and r.get("success")),
                 "wall_s": round(time.time() - t0, 1)})
     return rows

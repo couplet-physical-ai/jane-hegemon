@@ -14,10 +14,10 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `draft-attempt` | `round, slots, errors` | core `draft-attempts.jsonl` |
 | `candidate-drafted` | `id, label, rationale, changed[]` | core ledger |
 | `screen-verdict` | `keep[], deltas` | core `screen.ts` (`verdict.json`) |
-| `shift-started` **new** | `candidate, split, cell, lane, box` | none: must come from the lane runner |
-| `shift-scored` **new** | `success, strict, llm_calls, l1_ms_p95, usd` | none: from `learning/novel/score.py` rows via the pack |
+| `shift-started` **new** | `shift, candidate, split, phase, cell, lane, box, backend` (`mujoco` \| `isaac`) | none: must come from the lane runner |
+| `shift-scored` **new** | `shift, candidate, split, phase, cell, box, backend, success, strict, valid, llm_calls, l1_ms_p95, usd, wall_s` | none: from `learning/novel/score.py` rows via the pack |
 | `dream-started` / `dream-finished` **new** | `candidate, round, library sha, rehearsal wins/losses` | none: from the Jane harness |
-| `arm-complete` | `candidate, split, n, valid` | none: must come from the evaluator |
+| `arm-complete` | `candidate, split, phase, backend, n, valid, success, wall_s` | none: must come from the evaluator |
 | `selection` | `candidate, compare, gate reasons, passed` | core `record.json` |
 | `guard` | `candidate, guard, incumbent, passed` | core `record.json` |
 | `promoted` \| `retained` | `streak` | core ledger |
@@ -127,3 +127,13 @@ events and where each comes from, and the two must agree.
 - **Replay.** Recorded real runs (Jane E1 r0→r1, Hegemon dodo rounds 1 and 2) are converted to this
   event format and replayed through the same reducer. The console labels them `REPLAY` on every
   screen. Live mode shows only ingested events.
+
+
+## The `backend` field (D24)
+
+Every shift and arm event carries `backend`: `mujoco` or `isaac`. Cell ids that cross backends carry it too
+(`P4a/<cond>/<profile>@<backend>`); a paired comparison never mixes backends. Parity results
+(`sim/parity/results/*.json`: `{condition, n, isaac{success,strict}, mujoco{success,strict}, agree, discordant,
+traj_mm_p50, pass}`) are published as `parity` events so the console can show the gap per condition. CPU boxes
+appear in `fleet` events like GPU boxes, with `gpu: null`.
+

@@ -16,6 +16,12 @@
 \bsimulat
 \bisaac
 \bphysx
+\bmujoco
+\bmjcf\b
+\bmjspec
+\borblang
+\.orb\b
+\bgenesis\b
 \bomniverse
 \brender
 \bheadless\b

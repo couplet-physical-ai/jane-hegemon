@@ -26,6 +26,15 @@ plant to a robot lab, with three additions: Jane learns on its own between gener
 (the crystallizer), the world is visual and physical (GPU sim fleet), and there is a
 "Veil" between the simulator and everything Jane can see.
 
+
+## Backends (D24, Nov 16)
+
+Two sim backends from one Orb source: **MuJoCo** for the bulk that needs no RGB camera (state-based shifts,
+rehearsals, calibration, physics-only interference, CPU lanes) and **Isaac** for the last mile where cameras
+matter (Jev monitor, hand checker, camera interference, camera-dependent final confirmation and held-out). Every
+scenario declares `backends` and `needs`; a per-condition parity gate decides what may run on MuJoCo; comparisons
+stay within one backend and exam digest. See [Backends](../concepts/backends.md).
+
 ## What carries over from Ender ↔ Hegemon, and what changes
 
 | | Ender ↔ Hegemon | Hegemon ↔ Jane |

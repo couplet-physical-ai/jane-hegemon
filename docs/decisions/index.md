@@ -30,6 +30,7 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D21](#d21-xhigh-drafting-works-d3-risk-closed-for-now) | `xhigh` drafting works (D3 risk closed for now) | accepted |
 | [D22](#d22-jane-floor-one-item-per-day-not-per-shift) | `jane-floor`: one item per candidate day, not per shift | accepted |
 | [D23](#d23-share-the-jev-gateway-politely-12-l2-on-lanes-seeded-faults) | Share the Jev gateway politely: ≤ 12 L2-on lanes, seeded faults | accepted |
+| [D24](#d24-two-sim-backends-mujoco-for-bulk-isaac-for-cameras-orb-as-the-single-source) | Two sim backends: MuJoCo for bulk, Isaac for cameras, Orb as the single source (Felipe) | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -235,4 +236,22 @@ would file.
 reservation); L2 latency, outages and 429s in our runs come only from seeded injection (`floor/faults.py`),
 never from load. Any real 429 is reported to robo-novel.
 **Why.** robo-novel's validation and E2 runs share the Jev gateway; our load must not change their answers.
+
+## D24. Two sim backends: MuJoCo for bulk, Isaac for cameras, Orb as the single source
+
+**Decision (Felipe, Nov 16, 2026).** MuJoCo becomes a first-class backend next to Isaac Sim. The bulk of the work
+that does not need cameras (state-based shifts, rehearsal of reflexes that read proprio/planner/state,
+learnability proofs, variant calibration, screen tiers, physics-only interference, DR and data volume) runs in
+MuJoCo on CPU lanes; Isaac is the last mile, used only when RGB cameras are needed (what Jane, Jev or L1 checkers
+see; camera interference; final confirmation of camera-dependent cells; the held-out final where cameras
+matter). Every scenario declares `backends` and `needs`; the stage compiler routes. The lab, robots and scenario
+props are authored once in OrbLang and compiled to MJCF and USD. A per-task parity gate (scripted teacher, same
+seeds, both backends) decides which conditions may run on MuJoCo; gates and scores compare only within one
+backend and exam digest (the backend is in both). No MuJoCo or Isaac strings reach Jane.
+**Why.** Throughput: CPU lanes are cheap and plentiful, GPU quota is the binding constraint; one source keeps the
+two worlds from drifting apart.
+**Costs.** A second physics engine to keep in parity; camera-dependent cells still need Isaac. Lineage 1 started
+on Isaac; MuJoCo enters through a recorded instrument change at a generation boundary or from lineage 2.
+**In the repo.** [Backends](../concepts/backends.md); `orb/lab-p4a/`, `sim/mujoco/`, `sim/parity/` (in progress).
+(The overseer's message called this D19; D19-D23 were already taken by the lineage-1 entries, so it is D24.)
 

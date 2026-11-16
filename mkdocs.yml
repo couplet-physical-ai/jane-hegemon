@@ -19,6 +19,7 @@ nav:
       - Who controls what: concepts/control.md
       - The two loops: concepts/loops.md
       - Scenarios & variants: concepts/scenarios.md
+      - "Backends: MuJoCo + Isaac via Orb": concepts/backends.md
       - Splits & the Vault: concepts/splits-vault.md
       - The Veil: concepts/veil.md
       - Generations & parallelism: concepts/generations.md

@@ -1,16 +1,49 @@
 {
- "_doc": "Lineage-1 exam (frozen into the digest). Scenario = task/cond/profile; cell = scenario + seed (dev: dev_base + rep, guard: guard_base + rep). Held-out ids are the Vault's opaque tokens. robo-novel's sealed ranges (900000-959999) and P1 are refused by stage/exam.py.",
+ "_doc": "Lineage-1 exam (frozen into the digest). Scenario = task/cond/profile; cell = scenario + seed (dev: dev_base + rep, guard: guard_base + rep). Held-out ids are the Vault's opaque tokens. robo-novel's sealed ranges (900000-959999) and P1 are refused by stage/exam.py. Backend (D24) is part of the digest; lineage 1 is Isaac-only, so scenario ids carry no @backend suffix (mixed-backend exams use P4a/<cond>/<profile>@<backend>).",
  "task": "P4a",
- "conditions": ["nominal",
-  "v1:nudge_ball", "v1:nudge_boat", "v1:pose_far", "v1:distractors_near", "v1:light_change", "v1:camera_noise",
-  "v1:camera_dropout", "v1:different_ball", "v1:friction_low", "v1:cart_offset", "v1:obstacle_mid_reach",
-  "v2:camera_dropouts", "v2:cart_parked_badly", "v2:hand_block_path", "v2:hand_steal_relocate", "v2:light_flicker",
-  "v2:missing_object", "v2:pose_far", "v2:stall_long", "v2:stall_short"],
- "profiles": ["reg", "hard"],
- "guard_profiles": ["reg"],
+ "backend": "isaac",
+ "conditions": [
+  "nominal",
+  "v1:nudge_ball",
+  "v1:nudge_boat",
+  "v1:pose_far",
+  "v1:distractors_near",
+  "v1:light_change",
+  "v1:camera_noise",
+  "v1:camera_dropout",
+  "v1:different_ball",
+  "v1:friction_low",
+  "v1:cart_offset",
+  "v1:obstacle_mid_reach",
+  "v2:camera_dropouts",
+  "v2:cart_parked_badly",
+  "v2:hand_block_path",
+  "v2:hand_steal_relocate",
+  "v2:light_flicker",
+  "v2:missing_object",
+  "v2:pose_far",
+  "v2:stall_long",
+  "v2:stall_short"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "guard_profiles": [
+  "reg"
+ ],
  "reps": 3,
- "seeds": {"train": [940100, 940101], "dev_base": 960000, "guard_base": 961000},
- "dev_on_reps": [0],
+ "seeds": {
+  "train": [
+   940100,
+   940101
+  ],
+  "dev_base": 960000,
+  "guard_base": 961000
+ },
+ "dev_on_reps": [
+  0
+ ],
  "lab_commit": "cb81121",
  "heldout_tokens_file": "vault/digests/lineage-1.tokens.json"
 }
