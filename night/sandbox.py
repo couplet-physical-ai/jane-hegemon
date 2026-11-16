@@ -148,8 +148,14 @@ class RuntimeSources:
 
     @classmethod
     def from_settings(cls, s: dict | None) -> "RuntimeSources":
+        """Defaults: the lab commit frozen in the exam (JH_EXAM or pack/exam.json `lab_commit`), the lab venv, phi."""
         s = dict(s or {})
         out = cls()
+        try:
+            exam = Path(os.environ.get("JH_EXAM") or Path(__file__).resolve().parents[1] / "pack" / "exam.json")
+            out.lab_commit = str(json.loads(exam.read_text()).get("lab_commit") or "HEAD")
+        except (OSError, ValueError):
+            pass
         for k in ("lab_repo", "openyam_repo", "venv", "phi_dir", "r18_weights"):
             if s.get(k):
                 setattr(out, k, Path(s[k]).expanduser())
