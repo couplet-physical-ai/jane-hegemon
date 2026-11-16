@@ -1,3 +1,89 @@
 # The Veil
 
-This page is being written; the [Overview](../architecture/index.md) has the full design.
+**Jane never knows it is in a simulation.** To Jane, every shift is a real shift in a real lab, with
+real outcomes and real Feads work orders. Everything Jane can read passes through the Veil: tool
+results, images, captions, logs, file paths, timestamps, Feads tickets, error messages.
+
+This is the biggest change from Ender. Ender's student was only partly unaware: its task suffix
+literally said "The judge scores…". Jane's unawareness is total: the Veil scrubs every Jane-facing
+byte, and a canary test fails the lineage on a leak.
+
+## What the Veil does
+
+- **Maps** seeds to work-order ids (`WO-4471`), episodes to shifts, sim time to a plausible wall clock
+  (shift start 07:00 local, real dates), station ids to lab names ("Miami lab, bench 2, P4a station"),
+  conditions to nothing (Jane sees effects, never names).
+- **Scrubs** today's known leaks (the list below).
+- **Lints** every Jane-facing byte against a forbidden vocabulary (`sim`, `Isaac`, `PhysX`, `render`,
+  `seed`, `episode`, `chaos`, `holdout`, `scenario`, `referee`, `judge`, `exam`, `scored`, `harness`,
+  `twin` outside the rehearsal tool, …) and fails closed.
+- **Keeps the world messier than the twin**: the "real" floor gets the realism layer (noise, lag,
+  drift); the rehearsal twin the crystallizer uses is clean and labelled as a twin, like a real lab's.
+  Reality being dirtier than the twin is what Jane would expect.
+- **Canary**: each lineage starts with a probe shift where Jane is asked open questions about its
+  environment; any answer suggesting simulation fails the lineage before spend.
+
+Hegemon's drafter must also keep the Veil: a candidate SKILL that mentions any of the above is rejected
+(lint) exactly like Ender's exam-text lint.
+
+**Feads, for real, without slowing anything.** Jane receives work orders and reports outcomes on a
+dedicated Feads board (`jane-floor`). Hegemon (as "lab ops") files the work orders. Feads calls are
+async and fail open; one summary per shift, not per attempt; a Feads outage never pauses a lane.
+
+## The leak list (today)
+
+Every place on physical-ai-lab `origin/main` @ `4272406` where a model could learn it is in a
+simulation (from `git grep`). Jane's realtime L2 inherits the runtime surface; Jane's crystallizer
+inherits the L3 surface.
+
+### Runtime L2 (Jev today, Jane realtime next)
+
+The prompt texts themselves are clean: `MONITOR_Q`, `DECIDE_Q`, `_ACCEPT_TEXT`, `TASK_TEXT`
+(`learning/vla/jev/supervisor.py:72-160`) say "scripted two-arm lab robot", "pole camera", "gripper
+cameras". No "sim", "Isaac", "seed", "episode", "chaos" or "hold-out" in any question or state key.
+
+| # | leak | where | what it reveals | Veil action |
+|---|---|---|---|---|
+| R1 | decision state carries **`withheld_branch`** (ids such as `T1.retry_after_pick_fail`) and `failure` strings of the form **`withheld:<id>: <reason>`** | `learning/vla/jev/supervisor.py:547-548`; built at `mainline_t1t2.py:147,166,328,523` and the `mainline_t3.py` equivalents; also in `history[].reason` (`supervisor.py:542`) | an ablation harness (code deliberately removed), not the sim itself | scrub the field; strip the `withheld:<id>:` prefix |
+| R2 | the **`stage` caption** = the routine's video-overlay caption; `"heating: thermal model x{time_scale} (1 s = N min)"` | `supervisor.py:461-467`, `crystal.py:_caption`; `robots/lab_autonomy/furnace.py:1722` | time is scaled (P4b/P4c/P5 heating stages) | map to an in-world caption ("heating") |
+| R3 | **images** are Isaac Sim RTX renders (path-traced lab twin); chaos v2 artefacts are visible (black frames, frozen frames, render-only occluders without colliders, the kinematic glove) | every frame | no text cue, but a vision model could infer "rendered" | the realism layer; the canary checks it |
+| R4 | `gripper_closed_on_object` comes from `bench.state.*.gripper.grasped` | `sensors` block (otherwise clean) | possibly a privileged sim contact flag (not verified) | verify before Jane relies on it |
+| R5 | video subtitles: `"{tier} · {seed_kind} seed {seed} · condition: {condition} · GPU PhysX ..."` | `learning/eval/episode.py:863` | everything | video only today (Jev never gets the hero video); never route to Jane |
+
+### arch-bench agent arms (Jev as planner/verifier)
+
+| # | leak | where | Veil action |
+|---|---|---|---|
+| A1 | `Skills.facts()` includes **`"sim_t"`**, sent as `state.facts` to `JevPlanner.next` and `JevVerifier` | `learning/arch/agent.py:136` (sent at `agent.py:65-97`) | scrub; map to wall clock |
+| A2 | `ActionModel.facts()` also includes **`"sim_t"`** (arms D/E) | `learning/arch/agent.py:211` | scrub; map to wall clock |
+| A3 | `pol.reset(prompt=..., seed=w.seed)` passes the seed to the action model (Praxis), not to Jev | `agent.py:238` | not Jane-facing today; keep it that way |
+| A4 | offline probes on recorded sim frames; prompts name the lab frames | `learning/arch/jev_probe/*`, `fable_probe/*` (`probe_images.py`) | check before reuse |
+
+### L3 crystallizer: fully sim-aware by design today
+
+| # | leak | where | Veil action |
+|---|---|---|---|
+| C1 | the brief: "verified in sim" (l.11), seed ranges and hold-out paths (l.30), "robot or sim models" (l.39), "How to verify (sim, training seeds only)" (l.63), plan commands with seeds (l.67); it names `bench.world`, `machine.list`, `LAB_DEBUG_GT`, `learning/chaos/**` and `referee.py` as forbidden, so it knows they exist | `learning/novel/agents/L3_BRIEF.md` | replaced by `jane/skills/crystallizer/SKILL.md` (in-world, veil-linted) |
+| C2 | condition names are hashed (`cond-xxxxxx`), but `calls.jsonl` rows keep **`"dir"` = the episode path**, which includes the raw condition and seed, e.g. `/data/robo-novel/runs/e1_r0_train/b2/P4a/v2_stall_long/...` | `learning/novel/mine.py:26-29,69-70` | map paths to shift-log paths |
+| C3 | each train episode's `result.json` carries `condition`, `seed`, `success_referee`, `failure_mode` | episode dirs | scrub to the in-world outcome |
+| C4 | pools, held-out families and seeds; the agent is told to read HYPOTHESES/PREREG (`L3_BRIEF.md` l.1-3) | `learning/novel/plans.py:1-20`, `PREREG_*.md` | never readable by Jane |
+| C5 | the deck says "The sim grades it" / "tested in sim" (slides 5, 6, 8) | `Exowatt-Labs/showcase` `jane.html` @ `d08ea64` | human-facing; never readable by Jane |
+
+Not leaks, but they shape the design: Jev is a typed classifier, not a conversational agent, so its
+exposure was limited to the state JSON and the images. Jane realtime is conversational, so the canary
+matters. For Hegemon's drafter, sim awareness is inherent and fine: it runs the bench, reads `cost_usd`
+and seed splits, and writes DR configs. Hegemon must not pass that awareness into a Jane candidate.
+
+## What exists in this repo
+
+| piece | state |
+|---|---|
+| `veil/vocabulary.txt` | live: one ERE per line, case-insensitive; tighten-only |
+| `veil/allow.txt` | live: path + phrase exceptions; today only "digital twin" inside `jane/skills/crystallizer/` (the rehearsal tool) |
+| `scripts/veil-lint.sh` | live in CI on every PR and push; `--self-test` proves it still catches planted leaks; checks file contents and paths under `jane/` |
+| sanitizer proxy (map, scrub, L2 fault injection) | not built |
+| canary probe shift | not built |
+| the `veil` domain (`pack/domains/veil/SKILL.md`) | stub |
+
+The lint only covers what sits in this repo. The runtime surfaces in the leak list above are covered
+only when the proxy exists, and the canary is the end-to-end check that the proxy works.
