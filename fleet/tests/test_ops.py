@@ -1,0 +1,330 @@
+import json
+import os
+import re
+import unittest
+
+from fleet import aws, cli, config, ops, plan, state
+from fleet.tests.fakes import FleetTest, inst, probe_out
+
+
+class QuotaPlanTest(FleetTest):
+    def test_over_limit_reads_zero_and_margin_applies(self):
+        # 160 vCPU of on-demand G running in us-east-1 against a 128 quota
+        for n in range(5):
+            self.aws.add("us-east-1", inst(f"vla-bench-{n}", "us-east-1", tags={"owner": "farce"}))
+        # 232 of 256 spot G used in us-east-1 (CloudWatch), margin 32 → 0
+        self.aws.cw[("us-east-1", "G/Spot")] = 232
+        rows = {(r["region"], r["class"], r["market"]): r for r in ops.quota_rows()}
+        od = rows[("us-east-1", "G", "on-demand")]
+        self.assertTrue(od["over_limit"])
+        self.assertEqual(od["used"], 160)
+        self.assertEqual(od["headroom"], 0)
+        self.assertEqual(rows[("us-east-1", "G", "spot")]["headroom"], 0)
+        self.assertEqual(rows[("us-east-2", "G", "spot")]["headroom"], 256)
+        self.assertEqual(rows[("us-west-2", "G", "on-demand")]["headroom"], 0)
+        self.assertEqual(rows[("us-east-1", "G", "spot")]["margin"], 32)
+
+    def test_plan_skips_full_us_east_1_and_walks_cheapest_az(self):
+        self.aws.cw[("us-east-1", "G/Spot")] = 232
+        self.aws.prices["us-east-2"] = [("us-east-2a", "g7.8xlarge", 1.9), ("us-east-2c", "g7.8xlarge", 1.8)]
+        p = ops.build_plan(4, 1)
+        launches = [i for i in p["items"] if i["action"] == "launch"]
+        self.assertEqual(len(launches), 1)
+        self.assertEqual((launches[0]["region"], launches[0]["type"], launches[0]["market"]),
+                         ("us-east-2", "g7.8xlarge", "spot"))
+        self.assertEqual(launches[0]["azs"][:2], ["us-east-2c", "us-east-2a"])
+        self.assertEqual(launches[0]["lanes"], 6)          # Jane cap on g7.8xlarge
+        self.assertEqual(p["shortfall"], 0)
+        self.assertEqual(p["est_usd"], 1.8)
+
+    def test_lanes_per_box(self):
+        self.assertEqual(config.lanes_for("g7e.4xlarge"), 4)
+        self.assertEqual(config.lanes_for("g7.8xlarge"), 6)
+        self.assertEqual(config.lanes_for("g7e.12xlarge"), 12)
+
+    def test_plan_restarts_own_stopped_first_and_respects_headroom(self):
+        own = [{"id": "i-own", "state": "stopped", "region": "us-east-2", "type": "g7.8xlarge",
+                "lifecycle": "spot", "az": "us-east-2a", "vcpu": 32, "name": "jh-x-1"}]
+        head = {("us-east-2", "G", "spot"): 64, ("us-west-2", "G", "spot"): 32}
+        p = plan.make_plan(14, 2, own, head, {}, ["us-east-2", "us-west-2"], ["g7.8xlarge"])
+        acts = [(i["action"], i["region"]) for i in p["items"]]
+        self.assertEqual(acts, [("start", "us-east-2"), ("launch", "us-east-2"), ("launch", "us-west-2")])
+        self.assertEqual(p["shortfall"], 0)
+        p = plan.make_plan(40, 2, own, head, {}, ["us-east-2", "us-west-2"], ["g7.8xlarge"])
+        self.assertEqual(p["shortfall"], 40 - 18)          # refuses to plan beyond headroom
+
+    def test_plan_counts_existing_running_lanes(self):
+        own = [{"id": "i-own", "state": "running", "region": "us-east-2", "type": "g7e.4xlarge",
+                "lifecycle": "spot", "lanes": 4, "vcpu": 16}]
+        p = plan.make_plan(4, 1, own, {("us-east-2", "G", "spot"): 64}, {}, ["us-east-2"])
+        self.assertEqual(p["items"], [])
+
+
+class UpTest(FleetTest):
+    def up(self, **kw):
+        a = dict(campaign="smoke", lanes=4, hours=1, max_usd=5, approve=True, regions=["us-east-2"],
+                 types=["g7e.4xlarge"], spot_type="one-time")
+        a.update(kw)
+        return ops.cmd_up(**a)
+
+    def test_refusals(self):
+        with self.assertRaises(ops.Refused):
+            self.up(approve=False)
+        with self.assertRaises(ops.Refused):
+            self.up(max_usd=0)
+        with self.assertRaises(ops.Refused):
+            self.up(max_usd=0.5)                       # plan costs more than the cap
+        with self.assertRaises(ops.Refused):
+            self.up(campaign="Bad Name!")
+        self.aws.account = "999999999999"
+        with self.assertRaises(ops.Refused):
+            self.up()
+        self.assertEqual(self.aws.ops("run-instances"), [])
+
+    def test_launch_tags_imds_token_and_gate(self):
+        r = self.up()
+        self.assertEqual(r["result"], "ok", r)
+        (call,) = self.aws.ops("run-instances")
+        req = json.loads(call[2][call[2].index("--cli-input-json") + 1])
+        specs = {s["ResourceType"]: {t["Key"]: t["Value"] for t in s["Tags"]} for s in req["TagSpecifications"]}
+        it = specs["instance"]
+        self.assertEqual(it[config.CONTROLLER_KEY], "jane-hegemon")
+        self.assertEqual(it[config.POOL_KEY], "smoke")
+        self.assertEqual(it["owner"], "farce")
+        self.assertEqual(it["exowatt:owner"], "farce@exowatt.com")
+        self.assertLessEqual(int(it[config.SHUTOFF_KEY]), ops._now() + 12 * 3600)
+        self.assertIn("volume", specs)
+        self.assertEqual(specs["spot-instances-request"][config.CONTROLLER_KEY], "jane-hegemon")
+        self.assertEqual(req["MetadataOptions"]["InstanceMetadataTags"], "enabled")
+        self.assertEqual(req["InstanceMarketOptions"]["SpotOptions"],
+                         {"SpotInstanceType": "one-time", "InstanceInterruptionBehavior": "terminate"})
+        self.assertEqual(req["InstanceInitiatedShutdownBehavior"], "terminate")
+        self.assertTrue(req["ClientToken"].startswith("jh-smoke-1-"))
+        self.assertLessEqual(len(req["ClientToken"]), 64)
+        st = state.load()
+        (box,) = st["boxes"].values()
+        self.assertTrue(box["ready"])
+        with open(os.path.join(self.tmp, "mutations.jsonl")) as f:
+            journal = [json.loads(x) for x in f]
+        self.assertEqual([(j["op"], j["ids"]) for j in journal], [("ec2 run-instances", [box["id"]])])
+        self.assertEqual(box["spot_type"], "one-time")
+        self.assertEqual(st["pending"], {})
+        # gate ran: ssh true, autostart cleanup, probe
+        cmds = [c[1] for c in self.ssh.calls]
+        self.assertTrue(any(c.endswith("bash -s") for c in cmds))
+        self.assertTrue(any(c.endswith("python3 -") for c in cmds))
+
+    def test_capacity_walks_azs_then_quota_skips_region(self):
+        self.aws.fail[("run-instances", ("us-east-2a", "g7e.4xlarge"))] = ["InsufficientInstanceCapacity"]
+        self.aws.fail[("run-instances", ("us-east-2b", "g7e.4xlarge"))] = ["InsufficientInstanceCapacity"]
+        r = self.up()
+        self.assertEqual(r["result"], "ok")
+        azs = [json.loads(c[2][1])["SubnetId"] for c in self.aws.ops("run-instances")]
+        self.assertEqual(len(azs), 3)
+
+    def test_quota_error_stops_that_region_class(self):
+        self.aws.fail[("run-instances", None)] = ["MaxSpotInstanceCountExceeded"]
+        r = self.up(regions=["us-east-2", "us-west-2"])
+        regions = [c[3] for c in self.aws.ops("run-instances")]
+        self.assertEqual(regions, ["us-east-2", "us-west-2"])
+        self.assertEqual(r["result"], "ok")
+
+    def test_fallback_never_exceeds_max_usd(self):
+        # cheap AZs full; the only AZ left is priced so the run would pass the cap
+        self.aws.prices["us-east-2"] = [("us-east-2a", "g7e.4xlarge", 2.0), ("us-east-2b", "g7e.4xlarge", 2.1),
+                                        ("us-east-2c", "g7e.4xlarge", 9.0)]
+        self.aws.fail[("run-instances", ("us-east-2a", "g7e.4xlarge"))] = ["InsufficientInstanceCapacity"]
+        self.aws.fail[("run-instances", ("us-east-2b", "g7e.4xlarge"))] = ["InsufficientInstanceCapacity"]
+        r = self.up(max_usd=5)
+        self.assertEqual(len(self.aws.ops("run-instances")), 2)
+        self.assertEqual(r["launched"], [])
+        self.assertEqual(r["result"], "partial")
+
+    def test_gate_fails_when_autooff_not_tag(self):
+        self.ssh.probe["*"] = probe_out(source="boot")
+        r = self.up()
+        self.assertEqual(r["result"], "partial")
+        self.assertIn("source=boot", r["boxes"][0]["why"])
+
+    def test_gate_fails_on_wrong_driver_and_foreign_gpu(self):
+        self.ssh.probe["*"] = probe_out(driver="595.10", apps=[{"pid": 9, "user": "puranjay", "name": "kit"}])
+        r = self.up()
+        self.assertIn("driver", r["boxes"][0]["why"])
+        self.assertIn("puranjay", r["boxes"][0]["why"])
+
+    def test_crash_between_launch_and_state_write_is_adopted(self):
+        # simulate: pending recorded, instance exists with the token, state write lost
+        with state.locked() as st:
+            st["pending"]["tok-1"] = {"campaign": "smoke", "region": "us-east-2", "created": int(ops._now()),
+                                      "spot_type": "one-time", "usd_h": 2.0}
+        tags = {"owner": "farce", "exowatt:owner": "farce@exowatt.com", config.CONTROLLER_KEY: config.CONTROLLER,
+                config.POOL_KEY: "smoke", config.TOKEN_KEY: "tok-1"}
+        d = self.aws.add("us-east-2", inst("jh-smoke-1", "us-east-2", tags=tags, spot=True))
+        orphan = self.aws.add("us-east-2", inst("jh-smoke-9", "us-east-2", tags=tags | {config.TOKEN_KEY: "zzz"}))
+        st, rec = ops._sync()
+        self.assertIn(d["InstanceId"], st["boxes"])
+        self.assertEqual(rec["adopted"], [d["InstanceId"]])
+        self.assertEqual([o["id"] for o in rec["orphans"]], [orphan["InstanceId"]])
+        self.assertNotIn(orphan["InstanceId"], st["boxes"])
+
+
+class DownExtendIdleTest(FleetTest):
+    def test_down_one_time_terminates_and_verifies(self):
+        d = self.own_box()
+        r = ops.cmd_down(campaign="smoke")
+        self.assertEqual(r["results"][0]["result"], "terminated")
+        self.assertEqual(r["controller_running"], [])
+        self.assertEqual(self.aws.ops("cancel-spot-instance-requests"), [])
+        self.assertFalse(state.load()["boxes"][d["InstanceId"]]["active"])
+
+    def test_down_persistent_spot_terminate_cancels_request_first(self):
+        d = self.own_box(sir_type="persistent")
+        ops.cmd_down(box_id=d["InstanceId"], terminate=True)
+        muts = [c[1] for c in self.aws.mutating()]
+        self.assertEqual(muts, ["cancel-spot-instance-requests", "terminate-instances"])
+
+    def test_down_persistent_default_is_stop(self):
+        d = self.own_box(sir_type="persistent")
+        r = ops.cmd_down(campaign="smoke")
+        self.assertEqual(r["results"][0]["result"], "stopped")
+        self.assertTrue(state.load()["boxes"][d["InstanceId"]]["active"])
+
+    def test_down_refuses_foreign_activity_and_unreachable(self):
+        d = self.own_box()
+        self.ssh.probe["*"] = probe_out(ptys=[{"user": "puranjay", "tty": "pts/0", "from": "1.2.3.4"}])
+        r = ops.cmd_down(campaign="smoke")
+        self.assertTrue(r["results"][0]["result"].startswith("refused"))
+        self.ssh.probe["*"] = probe_out(apps=[{"pid": 1, "user": "rhammond", "name": "python"}])
+        self.assertTrue(ops.cmd_down(campaign="smoke")["results"][0]["result"].startswith("refused"))
+        self.ssh.down.add(d["InstanceId"])
+        self.assertTrue(ops.cmd_down(campaign="smoke")["results"][0]["result"].startswith("refused"))
+        self.assertEqual(self.aws.mutating(), [])
+        self.assertEqual(ops.cmd_down(campaign="smoke", unreachable_ok=True)["results"][0]["result"], "terminated")
+
+    def test_down_never_touches_foreign_boxes(self):
+        foreign = self.aws.add("us-east-2", inst("vla-bench-u2-1", "us-east-2", tags={"owner": "farce"}))
+        with state.locked() as st:   # even if someone wrote it into the state file
+            state.record_box(st, foreign["InstanceId"], region="us-east-2", campaign="smoke")
+        with self.assertRaises(aws.GuardError):
+            ops.cmd_down(campaign="smoke")
+        self.assertEqual(self.aws.mutating(), [])
+        with self.assertRaises(ops.Refused):
+            ops.cmd_down()
+
+    def test_extend_writes_new_epoch_capped_and_verifies(self):
+        d = self.own_box()
+        now = 1_800_000_000
+        ops._now = lambda: now
+        try:
+            self.ssh.probe["*"] = probe_out(deadline=now + 12 * 3600)
+            r = ops.cmd_extend(30, campaign="smoke")
+        finally:
+            import time
+            ops._now = time.time
+        epoch = r["results"][0]["shutoff_at"]
+        self.assertEqual(epoch, now + 12 * 3600)
+        self.assertTrue(r["results"][0]["verified"])
+        tags = {t["Key"]: t["Value"] for t in d["Tags"]}
+        self.assertEqual(tags[config.SHUTOFF_KEY], str(epoch))
+
+    def test_idle_sweep_needs_15_minutes(self):
+        import time
+        d = self.own_box(sir_type="persistent")
+        t = [1_800_000_000]
+        ops._now = lambda: t[0]
+        try:
+            self.ssh.probe["*"] = probe_out(util=2, uptime=7200)
+            r = ops.cmd_idle_sweep()
+            self.assertIn("idle 0 min", r["results"][0]["result"])
+            t[0] += 16 * 60
+            self.assertEqual(ops.cmd_idle_sweep(dry_run=True)["results"][0]["result"], "would stop (dry run)")
+            self.ssh.probe["*"] = probe_out(util=55, uptime=7200)
+            self.assertEqual(ops.cmd_idle_sweep()["results"][0]["result"], "busy")
+            self.assertIsNone(state.load()["boxes"][d["InstanceId"]]["idle_since"])
+            self.ssh.probe["*"] = probe_out(util=0, jobs=1, uptime=7200)
+            self.assertEqual(ops.cmd_idle_sweep()["results"][0]["result"], "busy")
+            self.ssh.probe["*"] = probe_out(util=0, ptys=[{"user": "x", "tty": "pts/1", "from": "1.1.1.1"}])
+            self.assertIn("foreign", ops.cmd_idle_sweep()["results"][0]["result"])
+            self.ssh.probe["*"] = probe_out(util=0, uptime=7200)
+            ops.cmd_idle_sweep()
+            t[0] += 15 * 60
+            self.assertEqual(ops.cmd_idle_sweep()["results"][0]["result"], "stopped")
+        finally:
+            ops._now = time.time
+
+
+class StatusTest(FleetTest):
+    def test_status_schema_and_file(self):
+        d = self.own_box()
+        self.ssh.probe["*"] = probe_out(util=37, deadline=1_900_000_000)
+        out = ops.cmd_status()
+        with open(os.path.join(self.tmp, "status.json")) as f:
+            disk = json.load(f)
+        self.assertEqual(disk, out)
+        self.assertTrue({"ts", "boxes", "quota", "usd_h_total"} <= set(out))
+        (b,) = out["boxes"]
+        self.assertEqual(set(b), {"id", "name", "region", "type", "lifecycle", "state", "ip", "campaign", "lanes",
+                                  "gpu", "deadline", "deadline_source", "usd_h", "ready"})
+        self.assertEqual(b["id"], d["InstanceId"])
+        self.assertEqual(b["gpu"], [{"util": 37, "mem_used": 500, "mem_total": 97887}])
+        self.assertEqual((b["deadline"], b["deadline_source"]), (1_900_000_000, "tag"))
+        self.assertGreater(b["usd_h"], 0)
+        self.assertEqual(out["usd_h_total"], b["usd_h"])
+        self.assertTrue(out["quota"])
+
+    def test_status_never_ssh_to_foreign(self):
+        self.aws.add("us-east-2", inst("vla-bench-u2-1", "us-east-2", tags={"owner": "farce"}))
+        ops.cmd_status(with_quota=False)
+        self.assertEqual(self.ssh.calls, [])
+
+    def test_cli_exit_codes(self):
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.aws.sso_expired = True
+            self.assertEqual(cli.main(["audit"]), cli.EXIT_AUTH)
+            self.aws.sso_expired = False
+            self.assertEqual(cli.main(["up", "--campaign", "x", "--lanes", "1", "--hours", "1", "--max-usd", "5"]),
+                             cli.EXIT_REFUSED)
+            self.assertEqual(cli.main(["audit", "--json"]), cli.EXIT_OK)
+
+
+class SourceRulesTest(unittest.TestCase):
+    """Static checks over fleet/*.py: the hard rules hold in the code itself."""
+
+    def sources(self):
+        d = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for n in sorted(os.listdir(d)):
+            if n.endswith(".py"):
+                with open(os.path.join(d, n)) as f:
+                    yield n, f.read()
+
+    def test_no_pattern_kills_and_no_quota_requests(self):
+        for n, src in self.sources():
+            self.assertIsNone(re.search(r"\b(pkill|killall)\b", src), n)
+            self.assertNotIn("request-service-quota-increase", src.replace("never", ""), n)
+
+    def test_subprocess_only_in_wrappers_and_always_timeboxed(self):
+        for n, src in self.sources():
+            if "subprocess.run(" in src and n not in ("aws.py", "health.py"):
+                self.fail(f"{n} spawns processes outside the timeboxed wrappers")
+        aws_src = dict(self.sources())["aws.py"]
+        self.assertIn('"--no-cli-pager"', aws_src)
+        self.assertIn('["timeout", str(timeout), "aws"', aws_src)
+        ssh_src = dict(self.sources())["health.py"]
+        self.assertIn('"BatchMode=yes"', ssh_src)
+        self.assertIn("ConnectTimeout=", ssh_src)
+
+    def test_mutating_aws_calls_carry_permits(self):
+        seen = 0
+        for n, src in self.sources():
+            for m in re.finditer(r'aws\.run\("ec2", "([a-z-]+)"(.*?)\)\s*$', src, re.S | re.M):
+                op = m.group(1)
+                if ("ec2", op) in aws.MUTATING_OPS:
+                    seen += 1
+                    self.assertIn("permit=", src[m.start():m.start() + 400], f"{n}: {op}")
+        self.assertGreaterEqual(seen, 7)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -44,7 +44,7 @@ flowchart LR
 | `veil/` | the forbidden vocabulary, its allow-list, and the Veil's design | vocabulary + lint live; proxy not built |
 | `vault/` | sealed held-out: draw, seal, release on `final` | design only |
 | `stage/` | scenario + variant compiler to arch-bench / `learning.eval` specs | design only |
-| `fleet/` | quota-aware, tag-owned GPU fleet controller | design only |
+| `fleet/` | quota-aware, tag-owned GPU fleet controller (`python -m fleet audit\|quota\|plan\|up\|status\|extend\|down\|idle-sweep`) | built, unit-tested in CI |
 | `ADOPTION-RULE.md` | template; the pre-registered copy goes into each run dir | template |
 | `scripts/veil-lint.sh` | CI check: nothing under `jane/` may use `veil/vocabulary.txt` | live in CI |
 
@@ -55,6 +55,7 @@ The hegemon core is used as is (`node ~/src/hegemon/core/cli.ts run --pack ./pac
 
 ```bash
 bash scripts/veil-lint.sh --self-test && bash scripts/veil-lint.sh     # the Veil lint, as CI runs it
+python3 -m unittest discover -s fleet/tests -t .                        # the fleet controller tests, as CI runs them
 uvx --index-url https://pypi.dev.exowatt.com/exowatt/stable/+simple/ \
   --with exowatt-mkdocs --from exowatt-mkdocs exowatt-mkdocs build --strict   # the docs site
 ```

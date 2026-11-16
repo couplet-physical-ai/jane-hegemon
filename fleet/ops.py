@@ -1,0 +1,626 @@
+"""Commands: audit, quota, plan, up, status, extend, down, idle-sweep, gate.
+
+Mutations always: fresh describe → guard (tag + state file + deny-list) → one permitted aws call.
+State-file writes are short locked sections; nothing is held locked across waits or ssh.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from . import aws, config, guard, health, inventory, plan as planner, quota, state
+
+_now = time.time
+_sleep = time.sleep
+CAMPAIGN_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
+# root EBS while the box exists (gp3 1000 GB + IOPS/throughput above baseline), USD/h
+EBS_USD_H = round((1000 * 0.08 + (config.ROOT_EBS["Iops"] - 3000) * 0.005
+                   + (config.ROOT_EBS["Throughput"] - 125) * 0.04) / 730, 3)
+
+
+class Refused(RuntimeError):
+    """A safety rule said no. Exit code 2."""
+
+
+def log(msg: str) -> None:
+    print(f"[{time.strftime('%H:%M:%SZ', time.gmtime(_now()))}] {msg}", flush=True)
+
+
+def check_account() -> None:
+    d = aws.run("sts", "get-caller-identity", []) or {}
+    if d.get("Account") != config.ACCOUNT_ID:
+        raise Refused(f"refused: AWS account {d.get('Account')} is not {config.ACCOUNT_ID}")
+
+
+# ---------------------------------------------------------------- reconcile
+
+def reconcile(st: dict, regions=None) -> dict:
+    """Sync the state file with the controller-tagged instances. Adopts a tagged instance only when
+    its launch-token matches a pending launch recorded here (a crash between run-instances and
+    the state write); any other tagged-but-unrecorded instance is an orphan and is never touched."""
+    tagged = inventory.controller_instances(regions)
+    seen = {i["id"]: i for i in tagged}
+    adopted, orphans = [], []
+    for i in tagged:
+        rec = st["boxes"].get(i["id"])
+        if rec is None:
+            tok = i["tags"].get(config.TOKEN_KEY)
+            pend = st["pending"].get(tok) if tok else None
+            if pend and pend.get("region") == i["region"] and pend.get("campaign") == i["campaign"]:
+                rec = state.record_box(st, i["id"], **_new_record(i, pend))
+                st["pending"].pop(tok, None)
+                adopted.append(i["id"])
+            else:
+                orphans.append(i)
+                continue
+        if not rec.get("active", True):
+            continue
+        prev = rec.get("state")
+        rec.update(state=i["state"], ip=i["ip"], az=i["az"], shutoff_at=_int(i["shutoff_at"]),
+                   spot_request_id=i["spot_request_id"] or rec.get("spot_request_id"))
+        if prev in config.RUNNING_STATES and i["state"] not in config.RUNNING_STATES:
+            _accrue(rec)
+        if i["state"] in config.RUNNING_STATES and not rec.get("started_at"):
+            rec["started_at"] = int(_now())
+    for rec in state.active_boxes(st):
+        if rec["id"] in seen:
+            continue
+        try:
+            found = aws.paginate_instances(rec["region"], [], [rec["id"]])
+        except aws.AwsError as e:
+            if e.kind == "auth":
+                raise
+            found = [] if "NotFound" in e.code else None
+        if found is None:
+            continue
+        stname = (found[0].get("State") or {}).get("Name") if found else "gone"
+        if stname in ("terminated", "gone"):
+            _accrue(rec)
+            rec.update(state=stname, active=False, ended_at=rec.get("ended_at") or int(_now()))
+    for tok, pend in list(st["pending"].items()):
+        if _now() - pend.get("created", 0) > 3600:
+            st["pending"].pop(tok)
+    return {"tagged": tagged, "adopted": adopted, "orphans": orphans}
+
+
+def _int(x):
+    try:
+        return int(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def _accrue(rec: dict) -> None:
+    if rec.get("started_at"):
+        rec["run_s"] = rec.get("run_s", 0) + max(0, int(_now()) - rec["started_at"])
+        rec["started_at"] = None
+    rec["usd"] = round(rec.get("run_s", 0) / 3600 * (rec.get("usd_h") or 0)
+                       + max(0, (rec.get("ended_at") or int(_now())) - rec.get("created", int(_now())))
+                       / 3600 * EBS_USD_H, 3)
+
+
+def _new_record(i: dict, pend: dict) -> dict:
+    return {"region": i["region"], "az": i["az"], "type": i["type"], "name": i["name"],
+            "campaign": i["campaign"], "lifecycle": i["lifecycle"], "spot_type": pend.get("spot_type"),
+            "spot_request_id": i["spot_request_id"], "client_token": i["tags"].get(config.TOKEN_KEY),
+            "launched_at": int(_now()), "started_at": int(_now()), "last_start_at": int(_now()),
+            "lanes": config.lanes_for(i["type"]),
+            "usd_h": pend.get("usd_h"), "ready": False, "state": i["state"], "ip": i["ip"],
+            "vcpu": i["vcpu"]}
+
+
+def _sync() -> tuple[dict, dict]:
+    with state.locked() as st:
+        rec = reconcile(st)
+    return state.load(), rec
+
+
+def own_view(st: dict, tagged: list[dict], campaign: str | None = None) -> list[dict]:
+    """Controller-tagged instances that also pass the guard, with recorded lanes."""
+    out = []
+    for i in tagged:
+        ok, _ = guard.may_touch(i["raw"], st)
+        if ok and (campaign is None or i["campaign"] == campaign):
+            out.append(i | {"lanes": st["boxes"][i["id"]].get("lanes") or config.lanes_for(i["type"])})
+    return out
+
+
+# ---------------------------------------------------------------- read-only commands
+
+def cmd_audit(regions=None) -> dict:
+    st = state.load()
+    inst = inventory.gpu_instances(regions)
+    tagged_extra = [i for i in inventory.controller_instances(regions) if i["id"] not in {x["id"] for x in inst}]
+    rows = inventory.audit_rows(inst + tagged_extra, st)
+    running_ctl = [r for r in rows if r["state"] in config.RUNNING_STATES
+                   and any(i["id"] == r["id"] and i["controller"] == config.CONTROLLER
+                           for i in inst + tagged_extra)]
+    return {"ts": int(_now()), "rows": rows, "controller_running": running_ctl,
+            "counts": {"total": len(rows), "running": sum(r["state"] == "running" for r in rows),
+                       "may_touch": sum(r["may_touch"] for r in rows)}}
+
+
+def quota_rows(regions=None, instances=None, use_cache=False) -> list[dict]:
+    regions = regions or config.REGIONS
+    instances = inventory.gpu_instances(regions) if instances is None else instances
+    return quota.rows(regions, instances, quota.quota_values(regions, use_cache), quota.cw_usage(regions))
+
+
+def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=False,
+               spot_type="persistent", st=None, tagged=None) -> dict:
+    if st is None:
+        st, rec = _sync()
+        tagged = rec["tagged"]
+    qrows = quota_rows()
+    head = quota.headroom_map(qrows)
+    regions = regions or config.LAUNCH_REGIONS
+    types = types or config.LAUNCH_TYPES
+    with ThreadPoolExecutor(max_workers=len(regions)) as ex:
+        spot = dict(zip(regions, ex.map(lambda r: quota.spot_prices(r, types), regions)))
+    own = own_view(st, tagged or [], campaign)
+    p = planner.make_plan(lanes, hours, own, head, spot, regions, types, allow_od, spot_type)
+    p["quota"] = qrows
+    p["campaign"] = campaign
+    p["ebs_usd_h_per_box"] = EBS_USD_H
+    return p
+
+
+# ---------------------------------------------------------------- up
+
+def launch_request(region, subnet, itype, market, spot_type, name, campaign, token, shutoff) -> dict:
+    cfg = config.REGION_CFG[region]
+
+    def tagl(d):
+        return [{"Key": k, "Value": str(v)} for k, v in d.items()]
+    base = {"Name": name, "owner": config.OWNER, "exowatt:owner": config.OWNER_EMAIL,
+            "purpose": "jane-hegemon", "exowatt:purpose": "jane-hegemon-lanes", "thread": "jane-hegemon",
+            "Project": "jane-hegemon", config.CONTROLLER_KEY: config.CONTROLLER, config.POOL_KEY: campaign}
+    specs = [{"ResourceType": "instance",
+              "Tags": tagl(base | {config.SHUTOFF_KEY: shutoff, config.TOKEN_KEY: token})},
+             {"ResourceType": "volume", "Tags": tagl(base)}]
+    one_time = market == "spot" and spot_type == "one-time"
+    req = {
+        "ImageId": cfg["ami"], "InstanceType": itype, "KeyName": cfg["key"], "MinCount": 1, "MaxCount": 1,
+        "ClientToken": token, "SubnetId": subnet, "SecurityGroupIds": list(cfg["sgs"]),
+        "MetadataOptions": {"HttpTokens": "required", "HttpEndpoint": "enabled",
+                            "InstanceMetadataTags": "enabled", "HttpPutResponseHopLimit": 2},
+        "BlockDeviceMappings": [{"DeviceName": config.ROOT_DEVICE, "Ebs": dict(config.ROOT_EBS)}],
+        "InstanceInitiatedShutdownBehavior": "terminate" if one_time else "stop",
+        "TagSpecifications": specs,
+    }
+    if cfg.get("profile"):
+        req["IamInstanceProfile"] = {"Name": cfg["profile"]}
+    if market == "spot":
+        req["InstanceMarketOptions"] = {"MarketType": "spot", "SpotOptions": {
+            "SpotInstanceType": "one-time" if one_time else "persistent",
+            "InstanceInterruptionBehavior": "terminate" if one_time else "stop"}}
+        specs.append({"ResourceType": "spot-instances-request", "Tags": tagl(base)})
+    return req
+
+
+def _next_slot(st: dict, campaign: str) -> int:
+    used = [b.get("name", "") for b in st["boxes"].values() if b.get("campaign") == campaign]
+    used += [p.get("name", "") for p in st["pending"].values() if p.get("campaign") == campaign]
+    nums = [int(m.group(1)) for n in used if (m := re.search(r"-(\d+)$", n))]
+    return max(nums, default=0) + 1
+
+
+def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rungs, nonce, spot, budget):
+    """Walk AZs of the planned rung, then later rungs, until one launch succeeds. A fallback that would
+    push the run's estimate over --max-usd is skipped."""
+    for ri in range(item["rung"], len(rungs)):
+        region, itype, market = rungs[ri]
+        k = (region, config.instance_class(itype), market)
+        vcpu = config.type_info(itype)[0]
+        if k in exhausted or live_head.get(k, 0) < vcpu:
+            continue
+        subnets = dict(config.REGION_CFG[region]["subnets"])
+        for ai, (az, price) in enumerate(planner.az_order(region, itype, market, spot.get(region, {}))):
+            usd_h = price or config.od_price(region, itype) or 0
+            if (budget["usd_h"] + usd_h + EBS_USD_H) * budget["hours"] > budget["max_usd"]:
+                log(f"  skip {az} {itype}: ${usd_h}/h would exceed --max-usd {budget['max_usd']}")
+                continue
+            with state.locked() as st:
+                slot = _next_slot(st, campaign)
+                name = f"jh-{campaign}-{slot}"
+                token = f"jh-{campaign}-{slot}-{nonce}-{ri}{ai}"[:64]
+                st["pending"][token] = {"campaign": campaign, "region": region, "az": az, "type": itype,
+                                        "name": name, "market": market, "spot_type": spot_type if market == "spot" else None,
+                                        "usd_h": price or config.od_price(region, itype), "created": int(_now())}
+            shutoff = int(_now() + hours_eff * 3600)
+            req = launch_request(region, subnets[az], itype, market, spot_type, name, campaign, token, shutoff)
+            permit = guard.authorize_launch(region, req)
+            log(f"launch {name}: {market}{'/' + spot_type if market == 'spot' else ''} {itype} {az} "
+                f"(~${price or config.od_price(region, itype)}/h, shutoff-at {shutoff})")
+            try:
+                out = aws.run("ec2", "run-instances", ["--cli-input-json", json.dumps(req)],
+                              region=region, permit=permit) or {}
+            except aws.AwsError as e:
+                if e.kind != "retry":
+                    with state.locked() as st:
+                        st["pending"].pop(token, None)
+                log(f"  {az} {itype}: {e.code} ({e.kind}) {e.message[:160]}")
+                if e.kind == "capacity":
+                    continue
+                if e.kind == "quota":
+                    exhausted.add(k)
+                    break
+                raise
+            inst = out["Instances"][0]
+            with state.locked() as st:
+                st["pending"].pop(token, None)
+                rec = state.record_box(
+                    st, inst["InstanceId"], region=region, az=inst.get("Placement", {}).get("AvailabilityZone", az),
+                    type=itype, name=name, campaign=campaign, lifecycle="spot" if market == "spot" else "on-demand",
+                    spot_type=spot_type if market == "spot" else None,
+                    spot_request_id=inst.get("SpotInstanceRequestId"), client_token=token,
+                    launched_at=int(_now()), started_at=int(_now()), last_start_at=int(_now()),
+                    lanes=config.lanes_for(itype),
+                    usd_h=price or config.od_price(region, itype), ready=False, state="pending",
+                    shutoff_at=shutoff, vcpu=vcpu)
+            live_head[k] = live_head.get(k, 0) - vcpu
+            budget["usd_h"] += usd_h + EBS_USD_H
+            log(f"  launched {inst['InstanceId']} ({name}) in {rec['az']}"
+                + (f", spot request {rec['spot_request_id']}" if rec.get("spot_request_id") else ""))
+            return inst["InstanceId"]
+    return None
+
+
+def _start_one(item, hours_eff) -> str | None:
+    region, iid = item["region"], item["id"]
+    epoch = int(_now() + hours_eff * 3600)
+    st = state.load()
+    if st["boxes"][iid].get("shutoff_at") == epoch:
+        epoch += 1
+    aws.run("ec2", "create-tags", ["--resources", iid, "--tags", f"Key={config.SHUTOFF_KEY},Value={epoch}"],
+            region=region, permit=guard.authorize_extend_tag(region, iid, st, epoch, _now()))
+    end = _now() + 300
+    while True:
+        permit, _ = guard.authorize("start-instances", region, iid, state.load())
+        try:
+            aws.run("ec2", "start-instances", ["--instance-ids", iid], region=region, permit=permit)
+            break
+        except aws.AwsError as e:
+            if e.code == "IncorrectSpotRequestState" and _now() < end:
+                log(f"  {iid}: IncorrectSpotRequestState, retry in 10 s")
+                _sleep(10)
+                continue
+            log(f"  start {iid} failed: {e.code} ({e.kind})")
+            return None
+    with state.locked() as st:
+        state.record_box(st, iid, shutoff_at=epoch, started_at=int(_now()), last_start_at=int(_now()),
+                         ready=False, state="pending")
+    log(f"started {iid} ({item.get('name')}), shutoff-at {epoch}")
+    return iid
+
+
+def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, spot_type="persistent",
+           allow_od=False, gate=True) -> dict:
+    if not approve:
+        raise Refused("refused: `up` launches GPU boxes; it needs --approve (Felipe's go for this run)")
+    if max_usd is None or max_usd <= 0:
+        raise Refused("refused: `up` needs --max-usd")
+    if not CAMPAIGN_RE.match(campaign or ""):
+        raise Refused("refused: --campaign must match [a-z0-9][a-z0-9-]{0,23}")
+    if hours <= 0:
+        raise Refused("refused: --hours must be > 0")
+    hours_eff = min(hours, config.MAX_HOURS)
+    if hours > config.MAX_HOURS:
+        log(f"note: shutoff-at is capped at {config.MAX_HOURS} h; keep the campaign alive with `extend`")
+    check_account()
+    st, rec = _sync()
+    p = build_plan(lanes, hours, campaign, regions, types, allow_od, spot_type, st, rec["tagged"])
+    acts = [i for i in p["items"] if i["action"] in ("start", "launch")]
+    est = p["est_usd"] + len(acts) * EBS_USD_H * hours
+    if est > max_usd:
+        raise Refused(f"refused: plan costs ~${est:.2f} for {hours} h > --max-usd {max_usd}")
+    if not acts:
+        return {"plan": p, "boxes": [], "result": "nothing to do" if p["shortfall"] == 0 else "no headroom"}
+    with state.locked() as s:
+        s["campaigns"][campaign] = {"created": s["campaigns"].get(campaign, {}).get("created", int(_now())),
+                                   "hours": hours, "end": int(_now() + hours * 3600), "lanes": lanes,
+                                   "max_usd": max_usd}
+    rungs = planner.ladder(regions or config.LAUNCH_REGIONS, types or config.LAUNCH_TYPES, allow_od)
+    live_head = {tuple(k.split("|")): v for k, v in p["headroom_before"].items()}
+    exhausted: set = set()
+    nonce = format(int(_now()) % 46656, "x")
+    spot = {r: quota.spot_prices(r, types or config.LAUNCH_TYPES) for r in {i["region"] for i in acts}
+            | set(regions or config.LAUNCH_REGIONS)}
+    budget = {"usd_h": 0.0, "hours": hours, "max_usd": max_usd}
+    ids = []
+    for item in acts:
+        if item["action"] == "start":
+            budget["usd_h"] += (item["usd_h"] or 0) + EBS_USD_H
+        iid = (_start_one(item, hours_eff) if item["action"] == "start"
+               else _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rungs, nonce, spot,
+                                budget))
+        if iid:
+            ids.append(iid)
+        else:
+            log(f"no capacity/quota for {item['action']} {item['type']} {item['region']}; continuing")
+    results = []
+    for iid in ids:
+        results.append(cmd_gate(iid) if gate else {"id": iid, "ready": False, "gate": "skipped"})
+    return {"plan": p, "boxes": results, "launched": ids,
+            "result": "ok" if ids and all(r.get("ready") for r in results) else "partial"}
+
+
+# ---------------------------------------------------------------- health gate
+
+def _wait(region, iid, what) -> None:
+    aws.run("ec2", "wait", [what, "--instance-ids", iid], region=region, timeout=config.WAIT_TIMEOUT)
+
+
+def cmd_gate(iid: str) -> dict:
+    st = state.load()
+    rec = st["boxes"].get(iid)
+    if not rec:
+        raise Refused(f"refused: {iid} is not in the state file")
+    region = rec["region"]
+    t0 = _now()
+    _wait(region, iid, "instance-running")
+    inst = guard.authorize("gate", region, iid, state.load())[1]     # ownership check before any ssh
+    ip = inst.get("PublicIpAddress")
+    steps = {"running_s": round(_now() - t0)}
+    with state.locked() as s:
+        state.record_box(s, iid, ip=ip, state="running")
+    log(f"gate {iid}: running, ip {ip}")
+    if (inst.get("MetadataOptions") or {}).get("InstanceMetadataTags") != "enabled":
+        permit, _ = guard.authorize("modify-instance-metadata-options", region, iid, state.load())
+        aws.run("ec2", "modify-instance-metadata-options",
+                ["--instance-id", iid, "--instance-metadata-tags", "enabled"], region=region, permit=permit)
+        log(f"gate {iid}: enabled IMDS instance tags")
+    if not ip or not health.wait_ssh(ip, iid, budget=600):
+        return _gate_done(iid, False, steps | {"ssh": False}, "ssh never came up")
+    steps["ssh_s"] = round(_now() - t0)
+    log(f"gate {iid}: ssh ok after {steps['ssh_s']} s")
+    guard.authorize("ssh-setup", region, iid, state.load())
+    out = health.stop_autostart(ip, iid)
+    steps["autostart"] = [ln for ln in out.splitlines() if ln.strip()][-8:]
+    log(f"gate {iid}: autostart units: " + " | ".join(steps["autostart"]))
+    p, src = None, None
+    for attempt in range(6):
+        p = health.probe(ip, iid)
+        src = (p or {}).get("autooff_parsed", {}).get("source")
+        if src == "tag" and not [a for a in p.get("apps", []) if a.get("user") != config.BOX_USER]:
+            break
+        _sleep(15)
+    if p is None:
+        return _gate_done(iid, False, steps, "probe failed")
+    gpus = p.get("gpus", [])
+    foreign = [a for a in p.get("apps", []) if a.get("user") != config.BOX_USER]
+    ao = p.get("autooff_parsed", {})
+    steps.update(autooff=p.get("autooff"), gpus=gpus, foreign_gpu=foreign)
+    problems = []
+    if src != "tag":
+        problems.append(f"gpubox-autooff source={src} (want tag)")
+    if not gpus:
+        problems.append("nvidia-smi shows no GPU")
+    elif not all(str(g.get("driver", "")).startswith(config.EXPECT_DRIVER_MAJOR) for g in gpus):
+        problems.append(f"driver {gpus[0].get('driver')} is not R{config.EXPECT_DRIVER_MAJOR}")
+    if foreign:
+        problems.append("foreign GPU processes after autostart cleanup: "
+                        + ",".join(f"{a['user']}:{a['name']}" for a in foreign))
+    with state.locked() as s:
+        state.record_box(s, iid, gpu=[g.get("name") for g in gpus], driver=gpus[0].get("driver") if gpus else None,
+                         deadline=ao.get("deadline"), deadline_source=src)
+    log(f"gate {iid}: autooff '{p.get('autooff')}', GPU {[g.get('name') for g in gpus]} driver "
+        f"{gpus[0].get('driver') if gpus else None}")
+    return _gate_done(iid, not problems, steps, "; ".join(problems) or "ready")
+
+
+def _gate_done(iid, ok, steps, why) -> dict:
+    with state.locked() as s:
+        rec = state.record_box(s, iid, ready=ok, gate=why)
+        if ok:
+            rec["ready_at"] = int(_now())
+            rec["time_to_ready_s"] = int(_now()) - (rec.get("last_start_at") or rec.get("launched_at") or int(_now()))
+    log(f"gate {iid}: {'READY' if ok else 'NOT READY'} ({why})")
+    return {"id": iid, "ready": ok, "why": why, "steps": steps}
+
+
+# ---------------------------------------------------------------- status
+
+def status_path() -> str:
+    return os.path.join(config.fleet_dir(), "status.json")
+
+
+def _probe_owned(boxes, tagged_by_id, st) -> dict:
+    targets = [b for b in boxes if b.get("state") == "running" and b.get("ip") and b["id"] in tagged_by_id
+               and guard.may_touch(tagged_by_id[b["id"]]["raw"], st)[0]]
+    if not targets:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(8, len(targets))) as ex:
+        return dict(zip([b["id"] for b in targets], ex.map(lambda b: health.probe(b["ip"], b["id"]), targets)))
+
+
+def cmd_status(with_quota: bool = True) -> dict:
+    st, rec = _sync()
+    by_id = {i["id"]: i for i in rec["tagged"]}
+    boxes = state.active_boxes(st)
+    probes = _probe_owned(boxes, by_id, st)
+    spot_cache: dict = {}
+    rows = []
+    for b in boxes:
+        p = probes.get(b["id"])
+        ao = (p or {}).get("autooff_parsed") or {}
+        live = b.get("state") in config.RUNNING_STATES
+        price = (quota.box_price(b, spot_cache) or 0.0) if live else 0.0
+        rows.append({
+            "id": b["id"], "name": b.get("name"), "region": b.get("region"), "type": b.get("type"),
+            "lifecycle": b.get("lifecycle"), "state": b.get("state"), "ip": b.get("ip"),
+            "campaign": b.get("campaign"), "lanes": b.get("lanes"),
+            "gpu": [{"util": g.get("util"), "mem_used": g.get("mem_used"), "mem_total": g.get("mem_total")}
+                    for g in (p or {}).get("gpus", [])],
+            "deadline": ao.get("deadline") or b.get("shutoff_at"),
+            "deadline_source": ao.get("source") if p else ("tag-unverified" if b.get("shutoff_at") else None),
+            "usd_h": round(price + EBS_USD_H, 3),
+            "ready": bool(b.get("ready")) and b.get("state") == "running",
+        })
+    out = {"schema": "jane-hegemon.fleet.status/v1", "ts": int(_now()), "boxes": rows,
+           "quota": quota_rows(use_cache=True) if with_quota else [],
+           "usd_h_total": round(sum(r["usd_h"] for r in rows), 3),
+           "orphans": [i["id"] for i in rec["orphans"]]}
+    state.write_json(status_path(), out)
+    return out
+
+
+# ---------------------------------------------------------------- extend
+
+def cmd_extend(hours: float, campaign=None, box_id=None, all_=False) -> dict:
+    if not (campaign or box_id or all_):
+        raise Refused("refused: extend needs --campaign, --box or --all")
+    if hours <= 0:
+        raise Refused("refused: --hours must be > 0")
+    if hours > config.MAX_HOURS:
+        log(f"note: capped at {config.MAX_HOURS} h (gpubox-autooff caps every value at 12 h)")
+    hours = min(hours, config.MAX_HOURS)
+    check_account()
+    st, rec = _sync()
+    results = []
+    for b in state.active_boxes(st, campaign, box_id):
+        region, iid = b["region"], b["id"]
+        epoch = int(_now() + hours * 3600)
+        if epoch == b.get("shutoff_at"):
+            epoch += 1
+        permit = guard.authorize_extend_tag(region, iid, state.load(), epoch, _now())
+        aws.run("ec2", "create-tags", ["--resources", iid, "--tags", f"Key={config.SHUTOFF_KEY},Value={epoch}"],
+                region=region, permit=permit)
+        with state.locked() as s:
+            state.record_box(s, iid, shutoff_at=epoch)
+            if b.get("campaign") in s["campaigns"]:
+                s["campaigns"][b["campaign"]]["end"] = max(epoch, s["campaigns"][b["campaign"]].get("end", 0))
+        res = {"id": iid, "shutoff_at": epoch, "verified": None}
+        if b.get("state") == "running" and b.get("ip"):
+            _, inst = guard.authorize("ssh-verify", region, iid, state.load())
+            if (inst.get("MetadataOptions") or {}).get("InstanceMetadataTags") != "enabled":
+                permit, _ = guard.authorize("modify-instance-metadata-options", region, iid, state.load())
+                aws.run("ec2", "modify-instance-metadata-options",
+                        ["--instance-id", iid, "--instance-metadata-tags", "enabled"], region=region, permit=permit)
+            ao = {}
+            for _ in range(4):
+                ao = (health.probe(b["ip"], iid) or {}).get("autooff_parsed") or {}
+                if ao.get("source") == "tag" and ao.get("deadline") == epoch:
+                    break
+                _sleep(10)
+            res["verified"] = ao.get("source") == "tag" and ao.get("deadline") == epoch
+            res["autooff"] = ao
+            with state.locked() as s:
+                state.record_box(s, iid, deadline=ao.get("deadline"), deadline_source=ao.get("source"))
+        log(f"extend {iid}: shutoff-at {epoch}" + ("" if res["verified"] is None else
+                                                   f", autooff verified={res['verified']}"))
+        results.append(res)
+    return {"results": results}
+
+
+# ---------------------------------------------------------------- down / idle-sweep
+
+def _spot_type(region, sir) -> str | None:
+    if not sir:
+        return None
+    d = aws.run("ec2", "describe-spot-instance-requests", ["--spot-instance-request-ids", sir], region=region) or {}
+    reqs = d.get("SpotInstanceRequests", [])
+    return reqs[0].get("Type") if reqs else None
+
+
+def take_down(b: dict, terminate=False, unreachable_ok=False, why="down") -> dict:
+    region, iid = b["region"], b["id"]
+    _, inst = guard.authorize("down-check", region, iid, state.load())
+    stname = (inst.get("State") or {}).get("Name")
+    res = {"id": iid, "name": b.get("name"), "from": stname}
+    if stname == "running":
+        ip = inst.get("PublicIpAddress")
+        act = health.activity(health.probe(ip, iid) if ip else None)
+        res["activity"] = act["why"]
+        if act.get("foreign"):
+            res["result"] = f"refused: busy with foreign activity ({act['why']}); not stopped"
+            log(f"{why} {iid}: {res['result']}")
+            return res
+        if not act["reachable"] and not unreachable_ok:
+            res["result"] = "refused: cannot verify the box is free (ssh failed); pass --unreachable-ok"
+            log(f"{why} {iid}: {res['result']}")
+            return res
+    sir = inst.get("SpotInstanceRequestId")
+    stype = b.get("spot_type") or _spot_type(region, sir)
+    do_terminate = terminate or stype == "one-time"
+    if stname in ("terminated", "shutting-down") or (stname in ("stopped", "stopping") and not do_terminate):
+        res["result"] = f"already {stname}"
+    elif do_terminate:
+        if sir and stype == "persistent":
+            # cancel first, or AWS relaunches the instance
+            permit = guard.authorize_spot_cancel(region, iid, sir, state.load())
+            aws.run("ec2", "cancel-spot-instance-requests", ["--spot-instance-request-ids", sir],
+                    region=region, permit=permit)
+            log(f"{why} {iid}: cancelled persistent spot request {sir}")
+        permit, _ = guard.authorize("terminate-instances", region, iid, state.load())
+        aws.run("ec2", "terminate-instances", ["--instance-ids", iid], region=region, permit=permit)
+        log(f"{why} {iid}: terminate sent; waiting")
+        _wait(region, iid, "instance-terminated")
+        res["result"] = "terminated"
+    else:
+        permit, _ = guard.authorize("stop-instances", region, iid, state.load())
+        aws.run("ec2", "stop-instances", ["--instance-ids", iid], region=region, permit=permit)
+        log(f"{why} {iid}: stop sent; waiting")
+        _wait(region, iid, "instance-stopped")
+        res["result"] = "stopped"
+    with state.locked() as s:
+        rec = s["boxes"][iid]
+        if res["result"] in ("terminated", "stopped"):
+            if res["result"] == "terminated":
+                rec.update(active=False, ended_at=int(_now()))
+            _accrue(rec)
+            rec.update(state=res["result"], ready=False, idle_since=None, ip=None)
+        res["usd"] = rec.get("usd")
+        res["run_s"] = rec.get("run_s")
+    log(f"{why} {iid}: {res['result']} (run {res.get('run_s')} s, est ${res.get('usd')})")
+    return res
+
+
+def cmd_down(box_id=None, campaign=None, all_=False, terminate=False, unreachable_ok=False) -> dict:
+    if not (box_id or campaign or all_):
+        raise Refused("refused: down needs --box, --campaign or --all")
+    check_account()
+    st, _ = _sync()
+    targets = state.active_boxes(st, campaign, box_id)
+    results = [take_down(b, terminate, unreachable_ok) for b in targets]
+    live = inventory.controller_instances(states=["pending", "running", "stopping", "shutting-down"])
+    return {"results": results, "controller_running": [{"id": i["id"], "name": i["name"], "state": i["state"]}
+                                                       for i in live]}
+
+
+def cmd_idle_sweep(dry_run=False) -> dict:
+    st, rec = _sync()
+    by_id = {i["id"]: i for i in rec["tagged"]}
+    boxes = [b for b in state.active_boxes(st) if b.get("state") == "running"]
+    probes = _probe_owned(boxes, by_id, st)
+    now = int(_now())
+    out = []
+    for b in boxes:
+        if b["id"] not in probes:
+            out.append({"id": b["id"], "result": "skipped: not verifiably ours or no ip"})
+            continue
+        p = probes[b["id"]]
+        act = health.activity(p)
+        uptime = (p or {}).get("uptime_s") or 0
+        idle_since = None
+        if act["idle"]:
+            idle_since = b.get("idle_since") or now
+        with state.locked() as s:
+            state.record_box(s, b["id"], idle_since=idle_since)
+        row = {"id": b["id"], "name": b.get("name"), "activity": act["why"], "idle_since": idle_since}
+        if act.get("foreign"):
+            row["result"] = "busy (foreign activity): never stopped by the controller"
+        elif not act["idle"]:
+            row["result"] = "busy"
+        elif now - idle_since < config.IDLE_MINUTES * 60 or uptime < config.IDLE_MINUTES * 60:
+            row["result"] = f"idle {round((now - idle_since) / 60)} min (< {config.IDLE_MINUTES})"
+        elif dry_run:
+            row["result"] = "would stop (dry run)"
+        else:
+            row["result"] = take_down(b, why="idle-sweep").get("result")
+        log(f"idle-sweep {b['id']} ({b.get('name')}): {row['result']}")
+        out.append(row)
+    return {"results": out}

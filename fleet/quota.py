@@ -1,0 +1,158 @@
+"""Quota, live usage and headroom per region × class (G/P) × market (on-demand/spot). Read-only.
+
+usage = max(vCPU of running/pending instances from describe-instances, CloudWatch AWS/Usage
+ResourceCount latest). headroom = max(0, quota − usage − margin). Service Quotas can disagree with
+reality (us-east-1 on-demand G reads 128 while 160 run): usage over the limit means headroom 0.
+This module never requests a quota change; aws.py refuses every Service Quotas write anyway.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from . import aws, config, state
+
+CACHE_TTL = 900
+
+
+def _cache_path() -> str:
+    return os.path.join(config.fleet_dir(), "quota-cache.json")
+
+
+def quota_values(regions, use_cache: bool = False) -> dict:
+    if use_cache:
+        try:
+            with open(_cache_path()) as f:
+                c = json.load(f)
+            if time.time() - c["ts"] < CACHE_TTL and set(c["regions"]) >= set(regions):
+                return {tuple(k.split("|")): v for k, v in c["values"].items()}
+        except (OSError, ValueError, KeyError):
+            pass
+    jobs = [(r, cls, mkt, code) for r in regions for (cls, mkt), code in config.QUOTA_CODES.items()]
+
+    def one(job):
+        r, cls, mkt, code = job
+        try:
+            d = aws.run("service-quotas", "get-service-quota",
+                        ["--service-code", "ec2", "--quota-code", code], region=r) or {}
+            return (r, cls, mkt), float(d.get("Quota", {}).get("Value", 0))
+        except aws.AuthExpired:
+            raise
+        except aws.AwsError:
+            return (r, cls, mkt), None
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        vals = dict(ex.map(one, jobs))
+    try:
+        state.write_json(_cache_path(), {"ts": time.time(), "regions": list(regions),
+                                         "values": {"|".join(k): v for k, v in vals.items()}})
+    except OSError:
+        pass
+    return vals
+
+
+def cw_usage(regions) -> dict:
+    end = dt.datetime.now(dt.timezone.utc)
+    start = end - dt.timedelta(minutes=20)
+    queries = []
+    for (cls, mkt), cwc in config.CW_CLASS.items():
+        queries.append({
+            "Id": f"{cls.lower()}_{'od' if mkt == 'on-demand' else 'spot'}",
+            "MetricStat": {"Metric": {"Namespace": "AWS/Usage", "MetricName": "ResourceCount", "Dimensions": [
+                {"Name": "Service", "Value": "EC2"}, {"Name": "Type", "Value": "Resource"},
+                {"Name": "Resource", "Value": "vCPU"}, {"Name": "Class", "Value": cwc}]},
+                "Period": 300, "Stat": "Maximum"},
+            "ReturnData": True})
+    ids = {q["Id"]: k for q, k in zip(queries, config.CW_CLASS)}
+
+    def one(r):
+        out = {}
+        try:
+            d = aws.run("cloudwatch", "get-metric-data", [
+                "--metric-data-queries", json.dumps(queries),
+                "--start-time", start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "--end-time", end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "--scan-by", "TimestampDescending"], region=r) or {}
+        except aws.AuthExpired:
+            raise
+        except aws.AwsError:
+            return out
+        for res in d.get("MetricDataResults", []):
+            vals = res.get("Values") or []
+            if res.get("Id") in ids and vals:
+                cls, mkt = ids[res["Id"]]
+                out[(r, cls, mkt)] = float(vals[0])
+        return out
+
+    merged = {}
+    with ThreadPoolExecutor(max_workers=len(regions)) as ex:
+        for part in ex.map(one, regions):
+            merged.update(part)
+    return merged
+
+
+def described_usage(instances) -> dict:
+    used = {}
+    for i in instances:
+        if i["state"] not in config.RUNNING_STATES:
+            continue
+        k = (i["region"], config.instance_class(i["type"]), i["lifecycle"])
+        used[k] = used.get(k, 0) + i["vcpu"]
+    return used
+
+
+def rows(regions, instances, quotas: dict, cw: dict) -> list[dict]:
+    desc = described_usage(instances)
+    out = []
+    for r in regions:
+        margin = config.REGION_CFG.get(r, {}).get("margin", 0)
+        for (cls, mkt) in config.QUOTA_CODES:
+            k = (r, cls, mkt)
+            q = quotas.get(k)
+            d, c = desc.get(k, 0), cw.get(k)
+            used = max(d, c or 0)
+            head = 0 if q is None else max(0, int(q - used - margin))
+            out.append({"region": r, "class": cls, "market": mkt, "quota": q,
+                        "used": int(used), "used_described": int(d),
+                        "used_cloudwatch": None if c is None else int(c),
+                        "margin": margin, "headroom": head,
+                        "over_limit": q is not None and used > q})
+    return out
+
+
+def headroom_map(qrows) -> dict:
+    return {(r["region"], r["class"], r["market"]): r["headroom"] for r in qrows}
+
+
+def spot_prices(region: str, types) -> dict:
+    """Latest Linux spot price per (az, type)."""
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        d = aws.run("ec2", "describe-spot-price-history", [
+            "--instance-types", *sorted(set(types)), "--product-descriptions", "Linux/UNIX",
+            "--start-time", now], region=region) or {}
+    except aws.AuthExpired:
+        raise
+    except aws.AwsError:
+        return {}
+    best = {}
+    for p in d.get("SpotPriceHistory", []):
+        k = (p["AvailabilityZone"], p["InstanceType"])
+        if k not in best or p["Timestamp"] > best[k][1]:
+            best[k] = (float(p["SpotPrice"]), p["Timestamp"])
+    return {k: v[0] for k, v in best.items()}
+
+
+def box_price(box: dict, spot_cache: dict) -> float | None:
+    """USD/h of one box: spot price of its AZ when spot, on-demand list price otherwise."""
+    if box.get("lifecycle") == "spot":
+        key = (box["region"], box.get("type"))
+        if key not in spot_cache:
+            spot_cache[key] = spot_prices(key[0], [key[1]])
+        p = spot_cache[key].get((box.get("az"), box.get("type")))
+        if p is not None:
+            return p
+    return config.od_price(box.get("region", ""), box.get("type", ""))
