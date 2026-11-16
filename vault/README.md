@@ -12,7 +12,7 @@ the repo, and hands the seeds to `final` exactly once, under the pre-registered 
 # 1. Draw + seal (Hegemon, before generation 0). FILE: one P4a/<cond>/<profile> per line (# comments ok) or a JSON array.
 python -m vault draw --lineage 1 --scenarios FILE --reps 3
 #    -> vault/digests/lineage-1.json         digest (commit it)
-#    -> vault/digests/lineage-1.tokens.json  ["H1-<sha8>", ...]  -> the pack's exam.heldout ids
+#    -> vault/digests/lineage-1.tokens.json  {lineage, reps, tokens: ["H1-<sha8>", ...]}  -> pack exam.heldout
 # 2. Register the filled rule (before final starts; refused once state.json has finalStarted or final.json exists)
 python -m vault register-rule --lineage 1 --rule RUN/ADOPTION-RULE.md
 # 3. The one held-out touch, inside final (after finalStarted, before final.json)

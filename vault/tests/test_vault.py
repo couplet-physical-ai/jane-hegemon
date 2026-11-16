@@ -147,7 +147,8 @@ class TestDraw(Base):
         self.assertEqual(d["s3_uri"], f"s3://{BUCKET}/jane-hegemon/vault/lineage-t1/heldout.enc")
         self.assertEqual(d["secret_id"], "jane-hegemon/vault/lineage-t1")
         self.assertEqual(self.world.objects[core.blob_key("t1")][2], "aws:kms")
-        self.assertEqual(json.loads((self.dig / "lineage-t1.tokens.json").read_text()), d["tokens"])
+        self.assertEqual(json.loads((self.dig / "lineage-t1.tokens.json").read_text()),
+                         {"lineage": "t1", "reps": 3, "tokens": d["tokens"]})      # pack.ts reads .tokens
         self.assertEqual(core.sha256(core.canonical(sealed)), d["plaintext_sha256"])
         self.assertIn("salt", sealed)            # the plaintext hash is salted
         # nothing in the repo files, stdout or argv names a seed, the salt, a key or a condition
@@ -350,6 +351,14 @@ class TestRelease(Base):
         self.assertEqual(rc, 4, err)
         self.assertEqual(self.digest()["releases"], [])
         self.assertFalse((run / "vault-release.json").exists())
+
+
+class TestEntryPoint(unittest.TestCase):
+    def test_main_module_is_importable(self):
+        # stage/round.py does `from vault.__main__ import main`; importing must not run the CLI.
+        import importlib
+        mod = importlib.import_module("vault.__main__")
+        self.assertIs(mod.main, cli.main)
 
 
 class TestVerify(Base):

@@ -299,7 +299,8 @@ def draw(lineage: str, scenarios: list[str], reps: int, *, store: Store, digests
         "releases": [],
     }
     digests.save(lineage, digest)
-    _atomic_write(digests.tokens_path(lineage), (json.dumps(tokens, indent=2) + "\n").encode())
+    _atomic_write(digests.tokens_path(lineage),
+                  (json.dumps({"lineage": lineage, "reps": reps, "tokens": tokens}, indent=2) + "\n").encode())
     return {"tokens": len(tokens), "reps": reps, "cells": digest["n_cells"]}
 
 
