@@ -61,8 +61,13 @@ On top of a `learning.eval.plan` episode (`policy: scripted`, task, seed, chaos)
 seeded L2 path faults on every Jev call (replacing the wall latency the robot waits for); applies the hard-profile
 sensing faults to `_frames()` / `_sensors()`; escalates to **Jane realtime** (Opus 5.5 `high` through the Exowatt
 gateway, model `claude-opus-5-5`) per `jane/settings.json`; scrubs every Jane-facing byte with `veil.core`; adds
-`hook_results["floor"]` = `{realtime_calls, realtime_ms_p50/p95, realtime_usd, faults_applied, jev_injected}`.
-With `crystal.l2 = "off"` nothing calls Jev or Jane.
+`hook_results["floor"]` = `{realtime_calls, realtime_ms_p50/p95, realtime_usd, faults_applied, jev_injected,
+jev_real_errors, veil_violations, ...}`. With `crystal.l2 = "off"` nothing calls Jev or Jane.
+`hook_results["crystal"].llm_calls` counts Jev questions + Jane calls (also apart: `llm_calls_jev`, `llm_calls_jane`).
+`floor.realtime.settings` = the candidate's `settings.json` (`escalation` block); optional `floor.realtime.jane_dir` =
+the candidate harness dir on the box (its `skills/realtime/SKILL.md`; AGENT.md from the repo `jane/`). The
+lane needs the repo root on `PYTHONPATH` and `JH_GATEWAY_KEY` in the episode's environment (never on disk). The hook
+refuses a reserved seed. Fault semantics (outage = the client's timeout path, 429 `burst` = seconds): `floor/README.md`.
 
 ## Library packages
 
