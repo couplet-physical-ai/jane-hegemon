@@ -1,0 +1,165 @@
+"""sim/ unit tests (unittest). Pure-python parts always run; the model / backend parts skip cleanly without mujoco, the
+Orb build (orb/lab-p4a/build, sim/mujoco/build.sh) or the lab's openyam_bench on PYTHONPATH.
+
+    python -m unittest discover -s sim/tests -t .
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import math
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HAVE_MJ = importlib.util.find_spec("mujoco") is not None
+HAVE_OYB = importlib.util.find_spec("openyam_bench") is not None
+HAVE_NP = importlib.util.find_spec("numpy") is not None
+SCENE = ROOT / "orb" / "lab-p4a" / "build" / "mujoco" / "scene.xml"
+
+
+class TestRouting(unittest.TestCase):
+    def test_rgb_goes_to_isaac(self):
+        from sim.mujoco import routing as R
+
+        for c, (needs, _, _) in R.P4A.items():
+            r = R.route("P4a", c)
+            if "rgb" in needs:
+                self.assertEqual(r["backend"], "isaac", c)
+
+    def test_ported_physics_conditions_run_on_mujoco_for_parity(self):
+        from sim.mujoco import routing as R
+
+        for c in ("nominal", "nudge_ball", "nudge_boat", "friction_low", "cart_offset", "pose_far"):
+            self.assertEqual(R.route("P4a", c)["backend"], "mujoco", c)
+
+    def test_stage_compiler_needs_a_passed_gate(self):
+        from sim.mujoco import routing as R
+
+        for c in R.P4A:
+            r = R.route("P4a", c, require_parity=True)
+            if r["backend"] == "mujoco":
+                p = R.parity(c)
+                self.assertTrue(p and p.get("pass"), c)
+
+    def test_other_tasks_stay_on_isaac(self):
+        from sim.mujoco import routing as R
+
+        self.assertEqual(R.route("P2", "nominal")["backend"], "isaac")
+
+
+class TestNoLimitsInOrb(unittest.TestCase):
+    """HARD RULE: no joint range / effort / velocity limit in any robot model source (vendor ranges = reference data)."""
+
+    def test_orb_sources_have_no_joint_limits(self):
+        bad = []
+        for f in (ROOT / "orb").rglob("*.orb"):
+            depth, in_joint = 0, []
+            for i, line in enumerate(f.read_text().splitlines(), 1):
+                s = line.split("#")[0]
+                if re.match(r'\s*joint\s+"', s):
+                    in_joint.append(depth)
+                if in_joint and re.match(r"\s*(range|effort|velocity|lower|upper)\s*=", s):
+                    bad.append(f"{f.relative_to(ROOT)}:{i}: {line.strip()}")
+                depth += s.count("{") - s.count("}")
+                while in_joint and depth <= in_joint[-1]:
+                    in_joint.pop()
+        self.assertEqual(bad, [])
+
+    @unittest.skipUnless(SCENE.exists(), "no Orb build (sim/mujoco/build.sh)")
+    def test_mjcf_has_no_limits(self):
+        x = SCENE.read_text()
+        for attr in ("range=", "ctrlrange=", "forcerange=", "actuatorfrcrange=", 'limited="true"', 'ctrllimited="true"', 'forcelimited="true"'):
+            self.assertNotIn(attr, x, attr)
+
+    @unittest.skipUnless((SCENE.parent.parent / "usd" / "scene.usda").exists(), "no Orb USD build")
+    def test_usd_has_no_limits(self):
+        txt = (SCENE.parent.parent / "usd" / "scene.usda").read_text()
+        for line in txt.splitlines():
+            for attr in ("physics:lowerLimit", "physics:upperLimit", "maxForce", "maxJointVelocity"):
+                if attr in line and "=" in line:
+                    v = line.split("=", 1)[1].strip()
+                    self.assertTrue(v in ("inf", "-inf") or "inf" in v, line)
+
+
+@unittest.skipUnless(HAVE_NP, "numpy missing")
+class TestContactMath(unittest.TestCase):
+    def test_restitution_to_dampratio(self):
+        from sim.mujoco.model import restitution_to_dampratio
+
+        for e in (0.1, 0.45, 0.7, 0.84):
+            z = restitution_to_dampratio(e)
+            self.assertAlmostEqual(math.exp(-math.pi * z / math.sqrt(1 - z * z)), e, places=6)
+        self.assertEqual(restitution_to_dampratio(0.0), 1.0)
+
+
+@unittest.skipUnless(HAVE_MJ and SCENE.exists(), "mujoco or the Orb build missing")
+class TestModel(unittest.TestCase):
+    def test_model_has_no_limits_and_the_station(self):
+        from sim.mujoco import model as M
+
+        b = M.build()
+        rep = M.model_report(b)
+        self.assertEqual(rep["limited_joints"], [])
+        self.assertEqual(rep["ctrllimited_actuators"], [])
+        self.assertEqual(rep["forcelimited_actuators"], [])
+        self.assertEqual(rep["nu"], 14)
+        self.assertAlmostEqual(rep["timestep"], 1 / 480)
+        for body in (M.BALL, M.DISH, M.BOAT, "bench_mobile_3"):
+            self.assertIn(body, [b.model.body(i).name for i in range(b.model.nbody)])
+
+    def test_dr_moves_cart_dish_boat_and_ball(self):
+        import numpy as np
+
+        from sim.mujoco import model as M
+
+        p = {"cart": {"xy": [-1.98, 0.25], "yaw_deg": 181.0}, "dish": {"xy": [-2.43, 0.12], "yaw_deg": 30.0, "z": 0.865},
+             "boat": {"xy": [-2.235, 0.37], "yaw_deg": 2.0, "z": 0.865},
+             "ball": {"size": "d19", "mass_kg": None, "static_mu": 0.15, "dynamic_mu": 0.14}}
+        b = M.build(params=p)
+        m = b.model
+        br = m.body("bench/bracket/bracket")
+        self.assertTrue(np.allclose(m.body_pos[br.id][:2], [-1.98, 0.25], atol=1e-6))
+        self.assertTrue(np.allclose(m.body_pos[m.body(M.DISH).id][:2], [-2.43, 0.12]))
+        self.assertAlmostEqual(b.meta["applied"]["ball"]["radius"], 0.01434 * 0.01902 / 0.028, places=6)
+        self.assertAlmostEqual(b.meta["applied"]["ball"]["contact_mu"], 0.5 * (0.15 + 0.5))
+
+
+@unittest.skipUnless(HAVE_MJ and HAVE_OYB and SCENE.exists(), "mujoco, openyam_bench (lab tree) or the Orb build missing")
+class TestBackend(unittest.TestCase):
+    def test_holds_home_reads_depth_refuses_rgb(self):
+        import numpy as np
+        from openyam_bench.description import default_description
+        from openyam_bench.server.backend import ArmCommand, Unsupported
+
+        from sim.mujoco.backend import MuJoCoBackend
+
+        be = MuJoCoBackend(default_description("mujoco"))
+        be.start()
+        try:
+            r0 = be.read()
+            cmd = {s: ArmCommand("position", r0[s].q, np.zeros(6), None, r0[s].gripper_q, 0.0) for s in ("left", "right")}
+            for _ in range(120):
+                be.write(cmd)
+                be.tick()
+            r1 = be.read()
+            for s in ("left", "right"):
+                self.assertLess(float(np.abs(r1[s].q - r0[s].q).max()), 2e-3)
+            self.assertAlmostEqual(be.now(), 0.5, places=6)
+            with self.assertRaises(Unsupported):
+                be.read_camera("top", depth=False)
+            try:
+                f = be.read_camera("top", depth=True)
+            except Exception as e:  # noqa: BLE001 - no GL on this machine (MUJOCO_GL)
+                self.skipTest(f"no offscreen GL: {e!r}")
+            self.assertEqual(f.depth.shape, (480, 640))
+            self.assertFalse(f.rgb.any())
+            ms = {m["id"]: m for m in be.machines()}
+            self.assertEqual(len([k for k in ms["alumina_boat_crucible"]["affordances"] if "aff_ball_" in k]), 6)
+        finally:
+            be.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

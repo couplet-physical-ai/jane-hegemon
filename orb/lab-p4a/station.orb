@@ -1,0 +1,97 @@
+# The P4a station (dish -> alumina boat at the furnace bench's staging area of the Physical AI R&D Lab) with the
+# bimanual OpenYAM bench, in OrbLang: the single source both sims are built from.
+#
+#   orb validate orb/lab-p4a && orb plan orb/lab-p4a
+#   orb apply orb/lab-p4a --seam mujoco      # build/mujoco/scene.xml   (sim/mujoco loads it; sim/README.md)
+#   orb apply orb/lab-p4a --seam usd         # build/usd/scene.usda     (geometry/mass parity vs the Isaac lab: sim/parity/geometry.py)
+#
+# What comes from where:
+#   - the arms, gripper, bracket, lift base: ../anvil-openyam (Orb Cloud shared orb, revision 7, vendored; generated
+#     from yam-model twin v2 by openyam-bench's urdf2orb). Never re-authored here.
+#   - bench_mobile_3, sample_dish, densetone, the alumina boat and the clutter round them: station.gen.orb, GENERATED
+#     from the Isaac lab tree (physical-ai-lab cb81121, robots/stages/lab_boat_fill.usda) by tools/lab2orb.py:
+#     sizes, poses, masses, inertias, PhysX materials (static / dynamic friction, restitution, combine modes).
+#   - this file: the composition (lab frame), the cart placement, and the contact model MuJoCo needs on top of the
+#     PhysX materials (rolling / torsional resistance, restitution as contact damping): `contact_model` blocks below.
+#
+# NO LIMITS (openyam-bench CONTRACT + Felipe): nothing here or in ../anvil-openyam carries a joint range, effort or
+# velocity limit in any seam (no MJCF range/ctrlrange/forcerange, no USD lower/upperLimit/maxForce/maxJointVelocity).
+# sim/tests/test_orb_station.py fails the build if one appears. Vendor ranges stay reference data in anvil-openyam.
+
+include "../anvil-openyam"
+
+site "lab" {
+  floor = [8, 6] m
+  color = "#8a8a86"
+}
+
+# The lift runs at max (yam-world's composed stage and the lab stage: Bench variant lift_height = "max").
+let lab_p4a_lift = openyam_spec.lift_base.stage_height
+
+# The cart (the bench's lift base) at the furnace staging spot: lab (-2.00, 0.24), turned 180 deg to face the bench
+# (physical-ai-lab robots/stages/lab_boat_fill.usda /World/Bench; learning.data.randomize TASKS T1 cart). The episode's
+# DR moves it (+-15 mm, +-1.5 deg) at load time, as the Isaac episode stage does.
+let lab_p4a_cart = { xy = [-2.0, 0.24] m, yaw = 180 deg }
+
+fn lab_p4a(cart_xy: list = lab_p4a_cart.xy, cart_yaw: angle = lab_p4a_cart.yaw) -> scene {
+  let P = lab_p4a_poses
+  return compose(
+    instance(openyam_bench(lift_height = lab_p4a_lift), id = "bench", at = [cart_xy[0], cart_xy[1], 0 m], yaw = cart_yaw),
+    instance(part.bench_mobile_3, id = "bench_mobile_3", at = P.bench_mobile_3.at, rpy = P.bench_mobile_3.rpy, body = "static"),
+    instance(assembly.sample_dish, id = "sample_dish", at = P.sample_dish.at, rpy = P.sample_dish.rpy, body = "dynamic"),
+    instance(part.densetone, id = "densetone", at = P.densetone.at, rpy = P.densetone.rpy, body = "dynamic"),
+    instance(assembly.alumina_boat_crucible, id = "alumina_boat_crucible", at = P.alumina_boat_crucible.at,
+             rpy = P.alumina_boat_crucible.rpy, body = "dynamic"),
+    instance(part.power_unit_black_case, id = "power_unit_black_case", at = P.power_unit_black_case.at,
+             rpy = P.power_unit_black_case.rpy, body = "dynamic"),
+    instance(part.gray_disc_with_rod, id = "gray_disc_with_rod", at = P.gray_disc_with_rod.at, rpy = P.gray_disc_with_rod.rpy,
+             body = "dynamic"),
+    instance(part.steel_fittings_on_bench, id = "steel_fittings_on_bench", at = P.steel_fittings_on_bench.at,
+             rpy = P.steel_fittings_on_bench.rpy, body = "dynamic"),
+    instance(part.thermocouple_bundle_on_bench_mobile_3, id = "thermocouple_bundle_on_bench_mobile_3",
+             at = P.thermocouple_bundle_on_bench_mobile_3.at, rpy = P.thermocouple_bundle_on_bench_mobile_3.rpy, body = "static"),
+    instance(part.braided_cable_bundle_on_bench_mobile_3, id = "braided_cable_bundle_on_bench_mobile_3",
+             at = P.braided_cable_bundle_on_bench_mobile_3.at, rpy = P.braided_cable_bundle_on_bench_mobile_3.rpy, body = "static"),
+    instance(part.paper_bag_on_bench_mobile_3, id = "paper_bag_on_bench_mobile_3", at = P.paper_bag_on_bench_mobile_3.at,
+             rpy = P.paper_bag_on_bench_mobile_3.rpy, body = "static"),
+    label = "P4a station: dish -> alumina boat, bimanual OpenYAM",
+  )
+}
+
+output "lab_p4a" {
+  prefix = ""
+  label  = "P4a station (lab frame)"
+  value  = lab_p4a()
+}
+
+# ---------------------------------------------------------------------------------------------- contact model
+# PhysX (Isaac) and MuJoCo model contact differently; these say what MuJoCo needs to behave like the lab's PhysX scene
+# (TGS, 240 Hz, patch friction) for the objects the task touches. sim/mujoco/model.py reads them from `orb ir`.
+#   rolling   MuJoCo rolling-friction length: the densetone's PhysX collider is a FACETED convex hull (56 points,
+#             108 faces; tip_tan_mean 0.184, lab-equip densetone facets) that resists rolling by tipping face to face;
+#             MuJoCo gets a sphere (its mean width) with the same resistance: r x tip_tan = 14.34 mm x 0.184 = 2.6 mm.
+#             (CIC D6.1 measured rolling onset tan 0.216 +/- 0.106 on the real balls: 3.1 mm.)
+#   torsional MuJoCo torsional-friction length (spin about the normal); PhysX patch friction resists spin by the patch.
+#   restitution  PhysX restitution after its combine mode (the boat's and bench's "min"): MuJoCo contact damping ratio
+#             zeta with e = exp(-pi zeta / sqrt(1 - zeta^2)) (sim/mujoco/model.py restitution_to_dampratio).
+contact_model "densetone" {
+  rolling   = 2.6 mm
+  torsional = 1.0 mm
+  note      = "faceted PhysX hull -> sphere + rolling resistance (r * tip_tan_mean)"
+}
+
+contact_model "defaults" {
+  timestep   = 2.0833333 ms     # 1/480 s: two MuJoCo steps per 240 Hz control tick (eden sim2sim: dt 1/480 worked)
+  integrator = "implicitfast"
+  solver     = "Newton"
+  cone       = "elliptic"
+  impratio   = 10
+  iterations = 50
+  stiff_timeconst = 4.1666667 ms   # 2 * timestep: PhysX contacts are rigid (refsafe floor)
+  pad_timeconst   = 4.0 ms         # finger pads: Anvil's MJCF pads solref (eden sim2sim)
+  note = "options + contact softness for every pair; friction = PhysX combine of the two materials (static, used for both)"
+}
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
