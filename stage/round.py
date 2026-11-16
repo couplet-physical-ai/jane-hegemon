@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-EXAM = json.loads((REPO / "pack" / "exam.json").read_text())
+EXAM = json.loads(Path(os.environ.get("JH_EXAM", str(REPO / "pack" / "exam.json"))).read_text())
 LIBS = Path(os.environ.get("JH_LIBS", "/data/jane-hegemon/libs"))
 LAB = Path(os.environ.get("JH_LAB_DIR", f"/data/jane-hegemon/lab/{EXAM['lab_commit']}"))
 HARNESS_FILES = ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json", "skills/crystallizer/recipe.json"]

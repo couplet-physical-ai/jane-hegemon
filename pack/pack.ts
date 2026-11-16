@@ -47,7 +47,7 @@ interface ExamFile {
   heldout_tokens_file: string;
 }
 
-export function loadExamFile(path = join(PACK_DIR, "exam.json")): ExamFile {
+export function loadExamFile(path = process.env.JH_EXAM ?? join(PACK_DIR, "exam.json")): ExamFile {
   return JSON.parse(readFileSync(path, "utf8")) as ExamFile;
 }
 
