@@ -15,7 +15,7 @@
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -284,6 +284,19 @@ async function dossier(context: DossierContext): Promise<string> {
     };
     lines.push(`| ${s} | ${rs.length} | ${mean(rs.map((r) => r.score)).toFixed(2)} | ${m("strict")} | ${m("success_on")} | ${m("llm_calls_on")} | ${m("realtime_calls_on")} |`);
   }
+  // Rounds the operator voided (an instrument defect decided them): say so, so a good mechanism is not written off
+  const voided: string[] = [];
+  const roundsDir = join(context.runDir, "rounds");
+  if (existsSync(roundsDir)) {
+    for (const id of readdirSync(roundsDir)) {
+      const v = join(roundsDir, id, "instrument-void.json");
+      if (!existsSync(v)) continue;
+      const cj = join(context.runDir, "gens", `gen-${id.split("-")[0].slice(1)}`, "cands", id, "candidate.json");
+      const label = existsSync(cj) ? String((JSON.parse(readFileSync(cj, "utf8")) as { label?: string }).label ?? id) : id;
+      voided.push(`- ${label} (${id}): not measured. ${String((JSON.parse(readFileSync(v, "utf8")) as { reason?: string }).reason ?? "")}`);
+    }
+  }
+  if (voided.length) lines.push("", "## Candidates whose round was voided (instrument defect; the mechanism was never measured and may be resubmitted)", "", ...voided);
   const roundPath = join(context.runDir, "rounds", context.champion.id, "round.json");
   if (existsSync(roundPath)) {
     const round = JSON.parse(await readFile(roundPath, "utf8")) as Record<string, unknown>;
