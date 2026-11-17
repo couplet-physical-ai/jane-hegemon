@@ -36,3 +36,34 @@ Exam 8f733e677d6e442c, two nights per round (D27), every cell its own layout (D2
   - `ship-by-change` (person-in-work-area: hand checker vs gloves);
   - `ask-jane-on-confident-retry` (station/object moved, no grasp);
   - `mine-from-lost-orders` (nudges).
+
+## Gen 1: champion retained (Nov 17, 22:14Z)
+
+The seed r1 harness stays champion (streak 1 of 3 to plateau). No candidate reached the guard.
+
+| Candidate | Nights | Dev L2-off | L2-on | LLM calls/shift (L2 on) | Jane calls/shift | Gate |
+|---|---|---|---|---|---|---|
+| champion (seed) | r1 ×2 | 0.857 | 0.857 | 0.27 | 0.012 | — |
+| `ship-by-change` | n0 shipped r2 (5W/2L), n1 kept r1 (4W/5L) | 0.842 (Δ −0.015, 90% CI [−0.042, 0.012]) | 0.893 | **5.94** | 0.024 | fails: objective lower bound ≤ 0; LLM-calls gate (5.94 > 0.27×1.25+0.5) |
+| `ask-jane-on-confident-retry` | r1 ×2 (n0 4W/6L, n1 3W/8L) | 0.845 (Δ −0.012, CI [−0.033, 0.009]) | 0.845 | 0.48 | **0.155** | fails: objective lower bound ≤ 0 |
+| `mine-from-lost-orders` | r1 ×2 | not measured (D28: nothing changed) | | | | screened out |
+
+- **What it shows.**
+  - `ship-by-change`'s shipped r2 makes the fast layer defer much more often. That buys +0.036 L2-on success at 22× the
+    Jev calls and costs autonomy (L2-off −0.015).
+  - `ask-jane-on-confident-retry` reached Jane 13× more often (0.155 vs 0.012 calls/shift, the D25 lever), but L2-on
+    success did not move. Asking Jane on Jev's confident retries alone is not enough; lineage 3's repeat-family trigger
+    (D32/D36) asks on repeated failures whichever layer answered.
+- **Diagnostics** (gen 1, `diagnostics/gen-1.json`).
+  - Critical: `everyone-passes` on 14 of 42 dev scenarios (all 3 measured arms at 1.00). This could not fire at gen 0
+    with one arm. The saturated scenarios are nominal reg/hard, camera_dropout hard, different_ball reg,
+    distractors_near reg, friction_low reg/hard, light_change hard, v2 camera_dropouts reg/hard, cart_parked_badly hard,
+    light_flicker hard, stall_short reg/hard. The objective can only move on the other 28.
+  - Warnings: sim-blowups 34, blowup-decides 2, llm-errors 4, rehearsal-noise 1. Night-variance: the nights disagree
+    on 16-17/168 dev cells per arm (~0.10), the noise-floor finding again.
+  - The `exam-diagnostic` event for gen 1 was emitted twice (22:20:17Z and 22:20:21Z, identical findings; an operator
+    re-run). The console shows it twice.
+- **Incident.** At 20:21Z earlyoom (devbox out of memory) killed the round processes and the lineage exited. It resumed
+  at 20:42Z with the same candidates and no rework (hegemon#12; ops page "Devbox guard"). D28 is live from that restart.
+- **Spend.** Honest total for the whole effort: $446.58 of $5,000 at 22:15Z (scripts/spend.py).
+- **Gen 2**, drafted 22:18Z: `rehearse-twice-the-orders`, `open-groups-tried-on-twin`, `log-every-third-frame`.
