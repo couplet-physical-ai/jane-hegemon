@@ -450,6 +450,10 @@ class BoxOps:
         if not ready.get("ready") or ready.get("lab_commit") != commit:
             self._prepare_bg(box, commit)
             return False
+        want = job.get("src_content") or B.want_src()
+        if want and B.src_content(ready.get("src")) != want:   # every box runs the same floor/veil/jane bundle
+            self._sync_bg(box, want, B.src_content(ready.get("src")))
+            return False
         if not probe.get("hydrated"):
             B.hydrate(box)
             return False
@@ -486,6 +490,32 @@ class BoxOps:
                     log(f"{box.name}: prepared ready={rep.get('ready')} ({rep.get('wall_s')} s)")
                 except Exception as e:  # noqa: BLE001 - a failed prepare leaves the box unused
                     log(f"{box.name}: prepare failed: {e!r}")
+                finally:
+                    lk.close()
+
+            Path("/data/jane-hegemon/stage").mkdir(parents=True, exist_ok=True)
+            t = threading.Thread(target=go, daemon=True)
+            self._preparing[box.id] = t
+            t.start()
+
+    def _sync_bg(self, box: B.Box, want: str, have: str | None) -> None:
+        with self._lock:
+            t = self._preparing.get(box.id)
+            if t is not None and t.is_alive():
+                return
+
+            def go():
+                lk = open(Path("/data/jane-hegemon/stage") / f"prepare-{box.id}.lock", "a")
+                try:
+                    fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return
+                try:
+                    log(f"{box.name}: bundle {have} != {want}: re-syncing ~/jh/src")
+                    v = B.sync_src(box)
+                    log(f"{box.name}: bundle now {v}")
+                except Exception as e:  # noqa: BLE001 - the box stays unused until a sync succeeds
+                    log(f"{box.name}: bundle sync failed: {e!r}")
                 finally:
                     lk.close()
 

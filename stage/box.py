@@ -287,8 +287,50 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
                 t.extractall(out, filter="data")
             tar.unlink()
         version = full[:12]
+    # the bundle's identity is its content (what the lanes actually import), not the commit it came from: a box whose
+    # ~/jh/src differs from the runner's bundle is re-synced before it gets lanes (stage.lanes.ensure_ready)
+    version = "c" + exam.files_sha(out) + ":" + version
     (out / "VERSION").write_text(version + "\n")
     return out, version
+
+
+def src_content(version: str | None) -> str | None:
+    """'c<sha8>:<commit-or-dir>' -> 'c<sha8>' (None for bundles built before content versions)."""
+    v = str(version or "")
+    return v.split(":", 1)[0] if v.startswith("c") and ":" in v else None
+
+
+_WANT_SRC: dict = {}
+
+
+def want_src(ref: str | None = None) -> str:
+    """The content version this runner process dispatches with: the bundle at JH_SRC_REF (default origin/main), computed
+    once per process (a round never mixes bundles because main moved under it)."""
+    ref = ref or os.environ.get("JH_SRC_REF", "origin/main")
+    if ref not in _WANT_SRC:
+        d, v = build_src(ref)
+        shutil.rmtree(d, ignore_errors=True)
+        _WANT_SRC[ref] = src_content(v)
+    return _WANT_SRC[ref]
+
+
+def sync_src(box: Box, ref: str | None = None) -> str:
+    """Re-sync only our bundle (~/jh/src) to `ref` and record it in READY.json; returns the new version."""
+    ref = ref or os.environ.get("JH_SRC_REF", "origin/main")
+    sdir, sver = build_src(ref)
+    try:
+        rc = rsync(box, f"{sdir}/", "jh/src/", 300, extra=["--delete", "--exclude", "__pycache__"])
+    finally:
+        shutil.rmtree(sdir, ignore_errors=True)
+    if rc != 0:
+        raise RuntimeError(f"{box.name}: rsync src rc={rc}")
+    upd = ("import json,os,time; p=os.path.expanduser('~/jh/READY.json'); d=json.load(open(p)); "
+           f"d['src']={sver!r}; d['src_synced_ts']=int(time.time()); open(p+'.tmp','w').write(json.dumps(d, indent=1)); "
+           "os.replace(p+'.tmp', p)")
+    rc, _, err = ssh(box, "python3 -", 30, stdin=upd)
+    if rc != 0:
+        raise RuntimeError(f"{box.name}: READY.json update rc={rc} {err[-200:]}")
+    return sver
 
 
 # ------------------------------------------------------------------------------------------------ install

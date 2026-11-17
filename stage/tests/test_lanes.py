@@ -492,3 +492,31 @@ class LanesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BundleVersion(unittest.TestCase):
+    """Every box runs the runner's bundle: a box whose ~/jh/src content differs is re-synced before it gets lanes."""
+
+    def test_src_content(self):
+        from stage import box as B
+        self.assertEqual(B.src_content("cdeadbeef:0123456789ab"), "cdeadbeef")
+        self.assertIsNone(B.src_content("e1ebebf12345"))      # bundles from before content versions
+        self.assertIsNone(B.src_content(None))
+
+    def test_mismatched_bundle_is_resynced_not_dispatched(self):
+        from unittest import mock
+        from stage import box as B
+        from stage import lanes as L
+        ops = L.BoxOps()
+        b = {"id": "i-1", "ip": "10.0.0.1", "name": "jh-1", "region": "us-east-2", "type": "g7e.4xlarge"}
+        probe = {"hydrated": True, "ready": {"ready": True, "lab_commit": "cb81121", "src": "e1ebebf12345", "gpu": "L40S"}}
+        calls = []
+        with mock.patch.object(B, "want_src", return_value="cabcdef12"), \
+                mock.patch.object(ops, "_sync_bg", side_effect=lambda box, want, have: calls.append((want, have))):
+            self.assertFalse(ops.ensure_ready(b, {"lab_commit": "cb81121"}, probe))
+        self.assertEqual(calls, [("cabcdef12", None)])
+        probe["ready"]["src"] = "cabcdef12:aaaa"
+        with mock.patch.object(B, "want_src", return_value="cabcdef12"), \
+                mock.patch.object(B, "install_harness", return_value="h"), \
+                mock.patch.object(ops, "_sync_bg", side_effect=AssertionError("no sync when the bundle matches")):
+            self.assertTrue(ops.ensure_ready(b, {"lab_commit": "cb81121"}, probe))
