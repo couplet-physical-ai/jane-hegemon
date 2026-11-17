@@ -302,6 +302,38 @@ class RoutedJobs(unittest.TestCase):
             self.assertEqual(seen[-1].get("routing"), want)
             self.assertEqual(seen[-1]["backend"], "isaac")
 
+    def test_arm_events_per_backend(self):
+        """A routed arm declares one arm-started / arm-complete per backend with that backend's cells (the console keys
+        arms by phase + backend); lineages 1-2 and L2-on arms: one isaac pair, exactly as before."""
+        from stage import round as R
+        cells = [{"scenario": "P4a/nominal/reg", "rep": 0, "seed": 960000},
+                 {"scenario": "P4a/v1:camera_noise/reg", "rep": 0, "seed": 960240},
+                 {"scenario": "P4a/nominal/hard", "rep": 1, "seed": 960021}]
+        cases = ((exam_file("exams/lineage-2.json"), False, [("isaac", 3)]),
+                 (lineage3(), False, [("mujoco", 2), ("isaac", 1)]),
+                 (lineage3(), True, [("isaac", 3)]))
+        for ex, l2, want in cases:
+            run = Path(tempfile.mkdtemp(dir=self.tmp))
+            with mock.patch.object(R, "EXAM", ex):
+                rows = R.arm(run, "c1", "dev-off", "dev", cells, run / "nolib", l2, None, True)
+            self.assertEqual(len(rows), 3)
+            evs = [json.loads(x) for x in (run / "events.jsonl").read_text().splitlines()]
+            started = [e for e in evs if e["event"] == "arm-started"]
+            done = [e for e in evs if e["event"] == "arm-complete"]
+            self.assertEqual([(e["backend"], e["n"]) for e in started], want)
+            self.assertEqual([(e["backend"], e["n"]) for e in done], want)
+            self.assertEqual(sum(len(e["cells"]) for e in started), 3)
+            if len(want) == 2:
+                self.assertEqual(started[0]["cells"], ["P4a/nominal/reg#0", "P4a/nominal/hard#1"])
+                self.assertEqual(started[1]["cells"], ["P4a/v1:camera_noise/reg#0"])
+            else:   # the lineage-2 event, field for field
+                self.assertEqual(list(started[0]), [*(["ts"]), *[k for k in ("gen", "examDigest") if k in started[0]],
+                                                    "event", "candidate", "split", "phase", "backend", "n", "cells"])
+                self.assertEqual(started[0]["cells"], [f"{c['scenario']}#{c['rep']}" for c in cells])
+        held = [{"scenario": "tok1", "rep": 0, "seed": 970000, "real_scenario": "P4a/nominal/reg"}]
+        with mock.patch.object(R, "EXAM", lineage3()):
+            self.assertEqual([(b, len(c)) for b, c in R.arm_backends(held, False)], [("mujoco", 1)])   # by the real one
+
     # ------------------------------------------------------------------ MuJoCo lane ops
     def test_mj_lane_refuses_l2_on(self):
         lane = {"name": "jh-x-001", "run": "~/jh/runs/jh-x/jh-x-001", "port": 8900, "l2_on": True,

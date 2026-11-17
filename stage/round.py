@@ -266,8 +266,10 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
         return json.loads(cache.read_text())
-    event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "backend": EXAM.get("backend", "isaac"), "n": len(cells),
-                "cells": [f"{c['scenario']}#{c['rep']}" for c in cells]})
+    groups = arm_backends(cells, l2_on)
+    for backend, cs in groups:
+        event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(cs),
+                    "cells": [f"{c['scenario']}#{c['rep']}" for c in cs]})
     t0 = time.time()
     if shared:
         out = run / "shared" / shared
@@ -281,10 +283,41 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
         rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase),
                          timeout_s)
     jdump(cache, rows)
-    event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": EXAM.get("backend", "isaac"), "n": len(rows),
-                "valid": sum(1 for r in rows if r.get("valid")), "success": sum(1 for r in rows if r.get("valid") and r.get("success")),
-                "wall_s": round(time.time() - t0, 1)})
+    for backend, rs in arm_rows_by_backend(groups, rows):
+        event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(rs),
+                    "valid": sum(1 for r in rs if r.get("valid")), "success": sum(1 for r in rs if r.get("valid") and r.get("success")),
+                    "wall_s": round(time.time() - t0, 1)})
     return rows
+
+
+def arm_backends(cells: list[dict], l2_on: bool) -> list[tuple[str, list[dict]]]:
+    """[(backend, cells)] for an arm's events. Without the exam's `routing` key (lineages 1-2): one group, the exam's
+    backend, every cell, so the arm events are exactly as before. With it (lineage 3+, D33) one group per backend its
+    cells route to (stage/routing.py, by the real scenario and L2), in first-seen order: the console keys an arm by phase
+    AND backend (Ansible contract 2.4), and the shifts of a routed cell carry backend mujoco, so one arm-started naming
+    every cell "isaac" left half the isaac arm never run and the MuJoCo arm with no declared cells (dress-l3, Nov 17)."""
+    if not EXAM.get("routing"):
+        return [(EXAM.get("backend", "isaac"), cells)]
+    from stage import routing  # noqa: PLC0415
+
+    groups: dict[str, list[dict]] = {}
+    for c in cells:
+        b = routing.route_scenario(c.get("real_scenario") or c["scenario"], l2_on, EXAM["routing"])
+        groups.setdefault(b, []).append(c)
+    return list(groups.items()) or [(EXAM.get("backend", "isaac"), [])]
+
+
+def arm_rows_by_backend(groups: list[tuple[str, list[dict]]], rows: list[dict]) -> list[tuple[str, list[dict]]]:
+    """The arm's rows split like its arm-started events: one group = every row (as before); several = each row under the
+    group its cell was declared in (by scenario + rep)."""
+    if len(groups) <= 1:
+        return [(groups[0][0] if groups else EXAM.get("backend", "isaac"), rows)]
+    where = {(c["scenario"], int(c["rep"])): b for b, cs in groups for c in cs}
+    out: dict[str, list[dict]] = {b: [] for b, _ in groups}
+    for r in rows:
+        b = where.get((r.get("scenario"), int(r.get("rep") or 0))) or r.get("backend") or groups[0][0]
+        out.setdefault(b, []).append(r)
+    return list(out.items())
 
 
 def night_dir(run: Path, cand_id: str, k: int) -> Path:

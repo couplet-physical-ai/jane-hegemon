@@ -31,7 +31,7 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `fleet` **new** | `box, state, gpu util` | none: the fleet controller |
 | `veil-violation` **new** | `surface, rule, where` | none: the Veil proxy and lint |
 | `generation-started` **new** | `champion, k` | the Jane pack (`events.jsonl`) |
-| `arm-started` **new** | `candidate, split, phase, n, cells[]` (cell ids in order) | the Jane pack: lets the console draw the paired matrix before a shift lands |
+| `arm-started` **new** | `candidate, split, phase, backend, n, cells[]` (cell ids in order) | the Jane pack: lets the console draw the paired matrix before a shift lands. A routed arm (lineage 3+, D33) sends one `arm-started` and one `arm-complete` per backend, each with that backend's cells (the console keys arms by phase and backend) |
 | `candidate-rejected` | `candidate, reason` | core ledger (declared; the Jane pack emits it) |
 | `fleet-status` **new** | `source: controller\|inventory, boxes[], quotas[]` | `fleet/status.json` (controller) and a read-only AWS inventory, via the publisher |
 | `note` | `side, actor, summary` | core ledger `note` |
