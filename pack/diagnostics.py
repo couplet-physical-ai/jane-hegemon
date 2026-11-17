@@ -21,6 +21,8 @@ Detectors (Jane versions of the site-EMS exam-integrity set):
                       carries one (the outcome ran without the model it asked), warning when only invalid, retried
                       attempts did (Nov 17: a wrong gateway path made every Jane call fail open for an hour)
   night-no-llm        a dream-finished whose night made no model call (llm_usd 0)                     (critical)
+  seed-dominated      in one arm, one rep (= one seed's layout across every condition) passes < 30 % while the
+                      other reps pass > 60 %: the split measures that layout more than the conditions   (warning)
 """
 from __future__ import annotations
 
@@ -71,7 +73,8 @@ def llm_findings(run: Path, gen: int | None = None) -> list[dict]:
     out = []
     for (g, cand, split, phase), a in sorted(arms.items(), key=lambda kv: str(kv[0])):
         if a["jane_err"] or a["jev_err"]:
-            out.append({"kind": "llm-errors", "severity": "critical" if a["valid"] else "warning",
+            sev = "critical" if a["valid"] and (a["jane_err"] or a["jev_err"] > max(2, 0.05 * a["n"])) else "warning"
+            out.append({"kind": "llm-errors", "severity": sev,
                         "arm": f"g{g}:{cand}:{split}:{phase}",
                         "observed": f"jane_err {a['jane_err']}, jev_err {a['jev_err']} over {a['n']} shifts "
                                     f"({a['valid']} valid shift(s) affected, {a['invalid']} invalid/retried); jane_ok {a['jane_ok']}",
@@ -153,6 +156,20 @@ def diagnose(run: Path, gen: int | None = None) -> dict:
             findings.append({"kind": "unreachable-bar", "severity": "critical", "observed": f"champion {cm:.3f} + resolvable gain ~{need:.3f} > ceiling {ceiling:.3f} (cells any arm passed)",
                              "evidence": ["state.json"]})
     findings += llm_findings(run, gen)
+    for tag, rows in arms.items():
+        reps: dict = defaultdict(list)
+        for r in rows:
+            if r.get("valid"):
+                reps[r.get("rep")].append(float(r["score"]))
+        if len(reps) >= 3:
+            rate = {k: mean(v) for k, v in reps.items() if v}
+            low = [k for k, x in rate.items() if x < 0.3]
+            if low and all(x > 0.6 for k, x in rate.items() if k not in low):
+                findings.append({"kind": "seed-dominated", "severity": "warning", "arm": tag,
+                                 "observed": "rep " + ", ".join(str(k) for k in low) + " passes "
+                                             + ", ".join(f"{rate[k]:.2f}" for k in low) + " vs "
+                                             + ", ".join(f"{rate[k]:.2f}" for k in rate if k not in low) + " for the other reps",
+                                 "evidence": [f"evals/{tag}.json"]})
     if state.get("streak", 0) >= 2:
         findings.append({"kind": "stagnation-plateau", "severity": "warning", "observed": f"{state['streak']} generations without a promotion", "evidence": ["state.json"]})
     return {"gen": gen if gen is not None else state.get("gen"), "examDigest": state.get("examDigest"), "arms": sorted(dev),
