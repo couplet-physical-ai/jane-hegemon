@@ -1,34 +1,35 @@
 {
  "condition": "friction_low",
- "n": 19,
+ "n": 20,
  "isaac": {
-  "success": 0.895,
-  "strict": 0.895
+  "success": 0.9,
+  "strict": 0.85
  },
  "mujoco": {
-  "success": 0.947,
-  "strict": 0.947
+  "success": 0.95,
+  "strict": 0.95
  },
- "agree": 0.947,
+ "agree": 0.95,
  "discordant": 1,
- "traj_mm_p50": 7.2,
- "pass": false,
+ "traj_mm_p50": 7.1,
+ "pass": true,
  "detail": {
-  "status": "pending",
+  "status": "pass",
   "rule": "agree >= 0.85 and |success diff| <= 0.10 over n >= 20",
-  "success_diff": 0.053,
-  "both_succeed": 17,
+  "success_diff": 0.05,
+  "both_succeed": 18,
   "both_fail": 1,
   "isaac_only": 0,
   "mujoco_only": 1,
-  "strict_agree": 0.947,
-  "ball_final_mm_p50": 7.7,
-  "traj_n": 16,
+  "strict_agree": 0.9,
+  "ball_final_mm_p50": 7.6,
+  "traj_n": 17,
   "wall_s_p50": {
-   "isaac": 317.9,
-   "mujoco": 139.6
+   "isaac": 321.45,
+   "mujoco": 139.0
   },
   "seeds": [
+   962000,
    962001,
    962002,
    962003,
@@ -54,6 +55,25 @@
   "scene_sha256": "4ef1f048297e1a88fb822ae4eee624bf374ff874404518f6aa472d80989596dc",
   "lab_commit": "cb81121",
   "per_seed": [
+   {
+    "seed": 962000,
+    "isaac": [
+     true,
+     false,
+     "station_disturbed"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 5.2,
+    "ball_final_mm": 3.3,
+    "sim_s": [
+     13.63,
+     12.9
+    ]
+   },
    {
     "seed": 962001,
     "isaac": [
