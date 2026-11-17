@@ -631,7 +631,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     report = report_p.read_text(errors="replace") if report_p.exists() else ""
     (out_dir / "report.md").write_text(report or "(no night report)\n")
     last = svc.last_ok()
-    ok, why, k_new = ship_check(last, len(orders), recipe, k_in)
+    # the full set is the day's distinct jobs (a repeated day shift is one job; the rehearsal rig runs each job once)
+    n_jobs = len({(str(c.get("scenario")), int(c.get("seed", -1))) for c in orders.values()})
+    ok, why, k_new = ship_check(last, n_jobs, recipe, k_in)
     tests = None
     if ok:
         tests = isolation.run_tests(last.snapshot, f"test_r{k_new}.py", f"r{k_new}",

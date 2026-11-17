@@ -214,6 +214,10 @@ class ShipRule(unittest.TestCase):
         self.assertFalse(ship_check(self.reh(5, 0, 84, k=None), 84, recipe, 1)[0])   # no new version
         self.assertFalse(ship_check(self.reh(5, 0, 84, test=False), 84, recipe, 1)[0])
         self.assertFalse(ship_check(None, 84, recipe, 1)[0])
+        # Nov 17 (g1-5e75): 87 day orders were 84 distinct jobs; with max_cells 96 the old rule asked for 87 and no
+        # rehearsal could ever cover them. run_night now passes the distinct-job count.
+        self.assertTrue(ship_check(self.reh(3, 3, 84), 84, {**recipe, "max_cells": 96}, 1)[0])
+        self.assertFalse(ship_check(self.reh(3, 3, 84), 87, {**recipe, "max_cells": 96}, 1)[0])
         # the floor cannot be lowered below 0 by a recipe
         self.assertFalse(ship_check(self.reh(0, 2, 84), 84, {**recipe, "ship": {"wins_minus_losses_min": -5}}, 1)[0])
         # max_cells caps the full set

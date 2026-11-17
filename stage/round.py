@@ -347,6 +347,19 @@ def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_u
     return out
 
 
+def instrument_void(run: Path, rd: Path, cand_id: str, tag: str, rows: list[dict]) -> list[dict]:
+    """rounds/<cand>/instrument-void.json {reason, by, ts} = an operator ruling, recorded in the change ledger, that
+    this round did not measure the candidate (an instrument defect decided its outcome). Every run is then invalid
+    with that reason, so the core rejects the candidate for validity, never on a score it did not earn."""
+    p = rd / "instrument-void.json"
+    if not p.exists():
+        return rows
+    v = json.loads(p.read_text())
+    event(run, {"event": "instrument-void", "candidate": cand_id, "tag": tag, "reason": v.get("reason"), "n": len(rows)})
+    return [{**r, "valid": False, "score": 0.0, "metrics": {**(r.get("metrics") or {}), "invalid_reason": f"instrument: {v.get('reason')}"}}
+            for r in rows]
+
+
 def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
     spec = json.loads(scen_file.read_text())
     scenarios, reps = spec["scenarios"], int(spec["reps"])
@@ -360,8 +373,9 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
         off = json.loads((rd / "arms" / "dev-off.json").read_text())
         on = json.loads((rd / "arms" / "dev-on.json").read_text())
         want = set(scenarios)
-        return to_runscores([r for r in off if r["scenario"] in want], [r for r in on if r["scenario"] in want], tag,
+        rows = to_runscores([r for r in off if r["scenario"] in want], [r for r in on if r["scenario"] in want], tag,
                             float(state.get("overhead_usd") or 0))
+        return instrument_void(run, rd, cand_id, tag, rows)
     if not state.get("library_out"):
         raise SystemExit(f"{cand_id} has no round (library_out) to evaluate {tag} with")
     lib = Path(state["library_out"])

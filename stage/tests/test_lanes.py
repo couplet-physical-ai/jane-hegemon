@@ -707,3 +707,20 @@ class StallWatchdog(unittest.TestCase):
         self.assertNotEqual((L / "episode_rc").read_text(), "0")         # the episode was stopped (timeout forwards TERM)
         self.assertTrue((L / "EXIT").exists())
         shutil.rmtree(t, ignore_errors=True)
+
+
+class InstrumentVoid(unittest.TestCase):
+    def test_marker_makes_every_run_invalid(self):
+        import tempfile
+        from stage import round as R
+        run = Path(tempfile.mkdtemp(prefix="jh-void-"))
+        rd = run / "rounds" / "g1-x"
+        rd.mkdir(parents=True)
+        rows = [{"scenarioId": "P4a/nominal/reg", "rep": 0, "runId": "a", "score": 1.0, "valid": True, "metrics": {}}]
+        self.assertEqual(R.instrument_void(run, rd, "g1-x", "g1-g1-x-dev", rows), rows)
+        (rd / "instrument-void.json").write_text(json.dumps({"reason": "ship gate unreachable"}))
+        out = R.instrument_void(run, rd, "g1-x", "g1-g1-x-dev", rows)
+        self.assertEqual((out[0]["valid"], out[0]["score"]), (False, 0.0))
+        self.assertIn("instrument: ship gate unreachable", out[0]["metrics"]["invalid_reason"])
+        self.assertIn('"instrument-void"', (run / "events.jsonl").read_text())
+        shutil.rmtree(run, ignore_errors=True)
