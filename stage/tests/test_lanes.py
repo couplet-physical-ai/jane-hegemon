@@ -598,3 +598,17 @@ class CapFile(unittest.TestCase):
         (d / "l2on-cap.json").write_text(_j.dumps({"cap": 2, "why": "test"}))
         self.assertIsNotNone(led.reserve("j", "b", "i-1", True, 8, ["y"]))
         self.assertEqual(led.cap_now(), 2)
+
+
+class PortCooldown(unittest.TestCase):
+    def test_released_port_is_not_reused_at_once(self):
+        import tempfile
+        from pathlib import Path as _P
+        from stage import lanes as L
+        d = _P(tempfile.mkdtemp())
+        led = L.Ledger(d / "stage-lanes.json", d / "l2on.json", cap=10)
+        p1 = led.reserve("j", "a", "i-1", False, 8, ["x"])
+        led.release("a")
+        p2 = led.reserve("j", "b", "i-1", False, 8, ["y"])
+        self.assertNotEqual(p1, p2)
+        self.assertEqual(led.reserve("j", "c", "i-2", False, 8, ["z"]), p1)   # other boxes are unaffected

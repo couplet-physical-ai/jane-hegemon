@@ -54,6 +54,7 @@ from . import exam
 
 L2ON_CAP = 12
 PORT0, PORT_SPAN = 8900, 100
+PORT_COOLDOWN_S = 120
 EXPECTED_EPISODE_S = float(os.environ.get("JH_EXPECTED_EPISODE_S", "300"))   # measured ~200-215 s per lane, 4 lanes on g7e.4xlarge
 CELLS_PER_LANE = int(os.environ.get("JH_CELLS_PER_LANE", "2"))
 POLL_S = float(os.environ.get("JH_POLL_S", "30"))
@@ -183,6 +184,11 @@ class Ledger:
             if l2_on and len(l2["lanes"]) >= l2["cap"]:
                 return None
             used = {e.get("port") for e in on_box}
+            # Nov 17: a port reused right after its lane was released hit "network server failed to start" (the old
+            # server still bound): ports cool down for PORT_COOLDOWN_S on their box before reuse
+            now = time.time()
+            used |= {int(k.split(":")[1]) for k, t in (led.get("cooling") or {}).items()
+                     if k.startswith(f"{box_id}:") and now - t < PORT_COOLDOWN_S}
             port = next((p for p in range(PORT0, PORT0 + PORT_SPAN) if p not in used), None)
             if port is None:
                 return None
@@ -195,8 +201,14 @@ class Ledger:
 
     def release(self, name: str) -> None:
         with self.both() as (led, l2):
-            led["lanes"].pop(name, None)
+            e = led["lanes"].pop(name, None)
             l2["lanes"].pop(name, None)
+            if e and e.get("port"):   # the lane's Isaac server may still be shutting down on that port
+                cool = led.setdefault("cooling", {})
+                cool[f"{e.get('box')}:{e['port']}"] = int(time.time())
+                now = time.time()
+                for k in [k for k, t in cool.items() if now - t > 3 * PORT_COOLDOWN_S]:
+                    cool.pop(k, None)
 
     def adopt(self, job_id: str) -> dict:
         """Take over this job's lanes left by an earlier runner (same job id): {lane: entry}."""
