@@ -61,7 +61,8 @@ def route(task: str, cond: str, *, require_parity: bool = False) -> dict:
     if require_parity:
         p = parity(cond)
         if not (p and p.get("pass")):
-            return {"backend": "isaac", "needs": needs, "why": "parity gate not passed yet" if not p else f"parity FAIL ({p.get('agree')})"}
+            st = ((p or {}).get("detail") or {}).get("status", "fail") if p else None
+            return {"backend": "isaac", "needs": needs, "why": "parity gate not run yet" if not p else f"parity {st} (n={p.get('n')}, agree {p.get('agree')})"}
     return {"backend": "mujoco", "needs": needs, "why": what}
 
 
@@ -69,7 +70,8 @@ def table() -> str:
     rows = ["| condition | needs | MuJoCo port | parity | routes to |", "|---|---|---|---|---|"]
     for c, (needs, status, what) in P4A.items():
         p = parity(c)
-        ps = "-" if p is None else ("PASS" if p.get("pass") else "FAIL") + f" (n={p.get('n')}, agree {p.get('agree')})"
+        st = None if p is None else ((p.get("detail") or {}).get("status") or ("pass" if p.get("pass") else "fail")).upper()
+        ps = "-" if p is None else f"{st} (n={p.get('n')}, agree {p.get('agree')})"
         rows.append(f"| {c} | {', '.join(needs)} | {status} | {ps} | {route('P4a', c, require_parity=True)['backend']} |")
     return "\n".join(rows)
 

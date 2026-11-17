@@ -147,6 +147,13 @@ python -m sim.mujoco.batch --plan plan.json --out RUN_M --lanes 16              
 python -m sim.parity.compare --isaac RUN_I --mujoco RUN_M --write sim/parity/results --md sim/parity/RESULTS.md
 ```
 
+Collect (pulls the Isaac runs from the parity box, merges with the MuJoCo runs on /data, writes the gate table to
+`sim/parity/RESULTS.md` + `sim/parity/results/P4a__<cond>.json`; seconds of compute, fine on the devbox):
+
+```bash
+python3 -m sim.parity collect --box i-0e6e3591d8002c44c        # --no-pull: recompute from what is on /data
+```
+
 Current numbers: `sim/parity/RESULTS.md`.
 
 ## Tests
