@@ -1,26 +1,44 @@
-"""floor.escalation: the floor hook plus a Jane trigger Jev's confidence cannot hide (lineage 3+, D32).
+"""floor.escalation: the floor hook plus a Jane trigger that confidence cannot hide (lineage 3+, D32, D36).
 
     "hooks": ["floor.escalation:make_hook"]      (stage/round.py swaps it in when the exam has
                                                    "escalation_triggers": ["repeat_family"])
 
 Lineages 1-2 reached Jane realtime only through Jev's own answer (GIVE_UP, p < escalate_below, Jev out; an accept in
 accept_band). Jev answers confidently wrong: RETRY_STAGE at p 0.86-0.88 on a geometric failure that retrying does not
-fix, so Jane was asked about 5 times in 84 day shifts (D25). This subclass adds one decide trigger:
+fix, so Jane was asked about 5 times in 84 day shifts (D25). And most failure decisions never reach Jev at all: the
+fast layer (L1, the library) settled 13 of 16 in lineage 1. This subclass adds one decide trigger:
 
 - `repeat`: the harness setting `escalation.repeat_family_after` = N (int; 0 = off, the default when absent). At a
-  decide that reached Jev, when the attempt just failed is attempt >= N and its failure family equals the previous
-  attempt's, Jane is asked even though Jev is confident. Family = veil.logs.failure_kind (the routine's own failure
-  text, scrubbed, numbers stripped: the clustering key Jane sees at night). `max_calls_per_shift` still caps every
-  call (Realtime.ask skips with "budget" and Jev's answer stands).
+  decide that Jev answered (D32) OR that L1 settled while L2 is on (D36), when the attempt just failed is attempt >= N
+  and its failure family equals the previous attempt's, Jane is asked even though Jev or L1 is confident. Family =
+  veil.logs.failure_kind (the routine's own failure text, scrubbed, numbers stripped: the clustering key Jane sees at
+  night). `max_calls_per_shift` still caps every call (Realtime.ask skips with "budget" and the first answer stands).
+
+The L1 path (D36). CrystalSupervisor's L1 branch has already logged its call record, may have run the reflex's `pre`
+motion (it cannot be undone; att["reflex_pre"] keeps its record) and has set `_pending_reflex` (the recovery code that
+runs after the back-off) and `_skip_back_off`. Then:
+- Jane not asked or the ask not sent (budget, Veil filter, no key): no record, L1's answer and its side effects stand
+  exactly; Realtime counts the skip (`realtime_skipped`).
+- Jane sent but failed (error, timeout, unparseable): the Jane record is kept (it was a call); L1's answer stands.
+- Jane answered the same step as L1: L1's pending recovery and skip_back_off stand (Jane agreed with that step).
+- Jane answered another step: the pending recovery is dropped and skip_back_off cleared (the next attempt gets the
+  normal back-off and Jane's step, never L1's recovery code for a step that was not taken); the returned act's
+  `reflex` is None. The Jane record carries `l1: {action, reflex}` (what L1 had chosen) either way.
+
+Records: Jane records from this trigger carry `trigger: "repeat"` and `asked_after` = the src of the answer Jane was
+asked after ("l1" or "l2"). With the trigger on, every Jane decide record carries `asked_after` (also the Jev-answer
+triggers), so veil.logs keeps a re-asked decision on the same next attempt and marks the replaced answer
+(`replaced_by`). With the setting at 0 (or absent) every decide is exactly FloorSupervisor's.
 
 It is a separate module, not an edit of floor/hook.py, because hook.py / realtime.py are frozen into the lineage-2
-exam digest. With the setting at 0 (or absent) every decide is exactly FloorSupervisor's.
+exam digest.
 """
 from __future__ import annotations
 
+import json
 import logging
 
-from veil.core import scrub_text
+from veil.core import lint, scrub_obj, scrub_text
 from veil.logs import failure_kind
 
 from . import hook as H
@@ -29,6 +47,8 @@ from . import realtime as R
 log = logging.getLogger("jane.floor")
 
 REPEAT_WHY = "the same failure came back on attempt {n}, though Jev still suggests a step"
+REPEAT_WHY_L1 = "the same failure came back on attempt {n}, though the robot's own routine still suggests a step"
+_ASKED = ": the robot asked for help."   # decide_message's lead for a reason it has no words for ("repeat")
 
 
 def make_hook(spec: dict):
@@ -57,14 +77,36 @@ def repeat_trigger(s: dict, attempts: list) -> str | None:
     return "repeat" if failure_kind(cur.get("reason") or "") == failure_kind(prev.get("reason") or "") else None
 
 
+def l1_message(text: str, n, l1: dict) -> str:
+    """realtime.decide_message's text for a decision L1 settled: the lead says the robot's own routine still suggests a
+    step, and the `jev` block (Jev was not asked) becomes `fast_layer`, the step L1 chose. Raises ValueError when the
+    message is not in decide_message's layout (lead, state JSON, reply spec), so the caller fails open to L1."""
+    parts = text.split("\n\n", 2)
+    if len(parts) != 3 or _ASKED not in parts[0]:
+        raise ValueError("decide_message layout changed")
+    state = json.loads(parts[1])
+    if not isinstance(state, dict) or "jev" not in state:
+        raise ValueError("decide_message has no jev block")
+    rid = l1.get("reflex")
+    block = scrub_obj({"answer": l1.get("action"), "recovery": rid if rid and not lint(str(rid)) else None,
+                       "confident": True})
+    out = {("fast_layer" if k == "jev" else k): (block if k == "jev" else v) for k, v in state.items()}
+    lead = parts[0].replace(_ASKED, ": " + REPEAT_WHY_L1.format(n=n) + ".", 1)
+    return lead + "\n\n" + json.dumps(out, indent=1, ensure_ascii=False) + "\n\n" + parts[2]
+
+
 class RepeatFloorSupervisor(H.FloorSupervisor):
     def _decide(self, ex, verdict: dict, att: dict) -> dict:
         n0, nj0 = len(self.calls), len(self.jane_records)
+        self._dec_n0 = n0
         act = super()._decide(ex, verdict, att)
-        if self.rt is None or act.get("src") != "l2" or not self._l2() or len(self.jane_records) > nj0:
-            return act   # not a Jev answer, or a Jev trigger already asked (or tried to ask) Jane
-        if repeat_trigger(self.rt.s, self.attempts) is None:
+        if self.rt is None or not self._l2() or len(self.jane_records) > nj0:
+            return act   # L2 off, or a Jev trigger already asked (or tried to ask) Jane
+        src = act.get("src")
+        if src not in ("l1", "l2") or repeat_trigger(self.rt.s, self.attempts) is None:
             return act
+        if src == "l1":
+            return self._jane_repeat_l1(ex, att, act, n0)
         rec = self.calls[-1] if len(self.calls) > n0 else {}
         ok = bool(rec.get("ok"))
         jev = {"ok": ok, "action": act.get("action") if ok else None, "p": act.get("p") if ok else None,
@@ -72,6 +114,27 @@ class RepeatFloorSupervisor(H.FloorSupervisor):
                "hand": act.get("hand"), "error": rec.get("error")}
         return self._jane_repeat(ex, att, act, jev)
 
+    # ------------------------------------------------------------------ records
+    def _first_src(self) -> str | None:
+        """The src of this decision point's own answer (the L1 or Jev record logged since _decide began)."""
+        n0 = getattr(self, "_dec_n0", None)
+        if n0 is None:
+            return None
+        for c in reversed(self.calls[n0:]):
+            if c.get("kind") == "decide" and c.get("src") in ("l1", "l2"):
+                return c["src"]
+        return None
+
+    def _jane_record(self, ex, kind: str, res: dict, frames: dict, sensors: dict, stage: str, **extra) -> dict:
+        # trigger on: every Jane decide record says which answer it was asked after, so the night keeps the re-asked
+        # decision on the same next attempt (veil.logs). Off: the record is FloorSupervisor's exactly.
+        if kind == "decide" and "asked_after" not in extra and self.rt is not None and repeat_after(self.rt.s) > 0:
+            first = self._first_src()
+            if first:
+                extra["asked_after"] = first
+        return super()._jane_record(ex, kind, res, frames, sensors, stage, **extra)
+
+    # ------------------------------------------------------------------ the Jev path (D32)
     def _jane_repeat(self, ex, att: dict, act: dict, jev: dict) -> dict:
         """FloorSupervisor._jane_decide with trigger "repeat" and its own lead line for Jane."""
         frames, sensors, stage = self._frames(), self._sensors(), scrub_text(self._caption(ex))
@@ -82,12 +145,12 @@ class RepeatFloorSupervisor(H.FloorSupervisor):
                                     stage=stage, failure=scrub_text(att.get("reason") or ""),
                                     history=R.history_rows(self.attempts[:-1]), sensors=sensors, jev=jev, reason="repeat",
                                     cams=[c for c, _ in images])
-            text = text.replace(": the robot asked for help.", ": " + REPEAT_WHY.format(n=att.get("n")) + ".", 1)
+            text = text.replace(_ASKED, ": " + REPEAT_WHY.format(n=att.get("n")) + ".", 1)
         except Exception as e:  # noqa: BLE001 - fail open to Jev
             log.warning("jane repeat message failed: %r", e)
             return act
         res = self._ask_jane(ex, text, images, R.DECIDE_ACTIONS, "decide")
-        rec = self._jane_record(ex, "decide", res, frames, sensors, stage, trigger="repeat",
+        rec = self._jane_record(ex, "decide", res, frames, sensors, stage, trigger="repeat", asked_after="l2",
                                 jev={k: jev.get(k) for k in ("ok", "action", "p", "error")},
                                 failure=scrub_text(str(att.get("reason") or ""))[:300])
         if not res.get("ok"):
@@ -97,3 +160,38 @@ class RepeatFloorSupervisor(H.FloorSupervisor):
                     extra={"src": "l2j", "jev": jev.get("action"), "failure": str(att.get("reason") or "")[:160]})
         return {**act, "action": res["action"], "p": None, "src": "l2j", "why": res.get("why"),
                 "jev": {"action": act.get("action"), "p": act.get("p")}}
+
+    # ------------------------------------------------------------------ the L1 path (D36)
+    def _jane_repeat_l1(self, ex, att: dict, act: dict, n0: int) -> dict:
+        """A decision L1 settled with L2 on: ask Jane (trigger "repeat", asked_after "l1"). See the module doc for what
+        happens to L1's pending recovery and skip_back_off."""
+        l1 = {"action": act.get("action"), "reflex": act.get("reflex")}
+        frames, sensors, stage = self._frames(), self._sensors(), scrub_text(self._caption(ex))
+        images = self._images(frames)
+        try:
+            text = R.decide_message(work_order=self.work_order, task=self.task,
+                                    task_text=H.S.TASK_TEXT.get(self.task, self.task), elapsed_s=self._t_rel(),
+                                    stage=stage, failure=scrub_text(att.get("reason") or ""),
+                                    history=R.history_rows(self.attempts[:-1]), sensors=sensors,
+                                    jev={"ok": False}, reason="repeat", cams=[c for c, _ in images])
+            text = l1_message(text, att.get("n"), l1)
+        except Exception as e:  # noqa: BLE001 - fail open to L1
+            log.warning("jane repeat (fast layer) message failed: %r", e)
+            return act
+        res = self._ask_jane(ex, text, images, R.DECIDE_ACTIONS, "decide")
+        if not res.get("sent"):
+            return act   # budget / Veil filter / no key: L1's answer and its side effects stand, no record
+        rec = self._jane_record(ex, "decide", res, frames, sensors, stage, trigger="repeat", asked_after="l1", l1=l1,
+                                failure=scrub_text(str(att.get("reason") or ""))[:300])
+        if not res.get("ok"):
+            return act
+        rec["choice"] = res["action"]
+        same = res["action"] == l1["action"]
+        if not same:   # L1's recovery code belongs to L1's step: it must not run before Jane's
+            self._pending_reflex = None
+            self._skip_back_off = False
+        self._event(ex, res["action"].lower().replace("_", " "), "Jane: " + (res.get("why") or "")[:120], frames=None,
+                    extra={"src": "l2j", "trigger": "repeat", "asked_after": "l1", "l1": l1["action"],
+                           "failure": str(att.get("reason") or "")[:160]})
+        return {**act, "action": res["action"], "p": None, "src": "l2j", "why": res.get("why"), "l1": l1,
+                "reflex": act.get("reflex") if same else None}

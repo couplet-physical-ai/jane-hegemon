@@ -69,6 +69,9 @@ class StubCrystal:
         self.q, self.ev = Counter(), Counter()
         self.stats = {"decisions": 0, "accept_asks": 0, "accepted": 0, "pause_s": 0.0}
         self.active, self.t_first, self.n_logged = False, None, 0
+        self.lib = None            # the empty library (r0): decide answers nothing; tests set a FakeLib
+        self._pending_reflex, self._skip_back_off = None, False
+        self.back_offs = 0
 
     def _l2(self):
         return self.ccfg["l2"] == "on" and self.jev is not None
@@ -112,6 +115,26 @@ class StubCrystal:
         self.events.append({"t": ex.t, "action": action, "reason": reason, **(extra or {})})
 
     def _decide(self, ex, verdict, att):
+        r = None
+        if self.lib is not None:
+            frames, sensors, stage = self._frames(), self._sensors(), self._caption(ex)
+            r = self.lib.decide(self.task, verdict, att, [], sensors, frames, stage)
+        if r is not None and (r.get("confident", True) or not self._l2()):   # crystal.py's L1 branch, condensed
+            self.stats["decisions"] += 1
+            self.q["decide:l1"] += 1
+            self.ev["decide:l1"] += 1
+            act = {"action": r["action"], "p": r.get("p"), "reflex": r.get("reflex"), "src": "l1"}
+            self.calls.append({"kind": "decide", "src": "l1", "t_apply": round(float(ex.t), 3), "ok": True,
+                               "failure": att["reason"], "choice": act["action"], "reflex": r.get("reflex"),
+                               "latency_ms": 0.02, "log": self._log_frames(frames, "d1"), "sensors": sensors,
+                               "stage": stage})
+            self._event(ex, act["action"].lower().replace("_", " "), f"L1 reflex {r.get('reflex')}", frames=None,
+                        extra={"failure": att["reason"][:160], "src": "l1"})
+            if callable(r.get("pre")):
+                self._run_reflex(r["pre"], ex, att, "reflex_pre")
+            self._pending_reflex = (r.get("run"), att) if callable(r.get("run")) else None
+            self._skip_back_off = bool(r.get("skip_back_off"))
+            return act
         if not self._l2():
             self.q["decide:l1"] += 1
             self.ev["decide:l1"] += 1
@@ -144,6 +167,22 @@ class StubCrystal:
         self.calls.append(rec)
         act["src"] = "l2"
         return act
+
+    def _run_reflex(self, fn, ex, att, key):
+        try:
+            out = fn(self, ex)
+            att[key] = out if isinstance(out, (dict, str, list, bool, int, float)) or out is None else str(out)
+        except Exception as e:  # noqa: BLE001
+            att[key] = f"error {e!r}"
+
+    def _back_off(self, ex):
+        if self._skip_back_off:
+            self._skip_back_off = False
+        else:
+            self.back_offs += 1
+        pr, self._pending_reflex = self._pending_reflex, None
+        if pr is not None:
+            self._run_reflex(pr[0], ex, pr[1], "reflex_run")
 
     def _accept(self, wid, reason, sensors=None):
         if wid not in self.cfg["accept_ids"] or self.ex is None:
@@ -342,6 +381,44 @@ class FakeJev:
         return {"ok": True, "latency_ms": self.lat, "answers": {"hand": {"noul": 0.05}}}
 
 
+class FakeLib:
+    """A library whose decide answers every failure with one confident step (the L1 path), with an optional recovery
+    `run` (after the back-off), a `pre` motion (before it) and skip_back_off. Records what its reflexes ran."""
+
+    version = "r9"
+
+    def __init__(self, action="RETRY_STAGE", reflex="r9:approach:sweep", confident=True, run=True, pre=False,
+                 skip_back_off=False):
+        self.action, self.reflex, self.confident = action, reflex, confident
+        self.run, self.pre, self.skip = run, pre, skip_back_off
+        self.n, self.ran = 0, []
+
+    def decide(self, task, verdict, att, history, sensors, frames, stage):
+        self.n += 1
+        n = att.get("n")
+        r = {"action": self.action, "reflex": self.reflex, "confident": self.confident}
+        if self.run:
+            r["run"] = lambda sup, ex, n=n: self.ran.append(("run", n)) or {"plan": "sweep"}
+        if self.pre:
+            r["pre"] = lambda sup, ex, n=n: self.ran.append(("pre", n)) or {"plan": "lift"}
+        if self.skip:
+            r["skip_back_off"] = True
+        return r
+
+    # the rest of the Library interface: no answer
+    def monitor(self, frames, sensors, stage):
+        return None
+
+    def hold(self, frames, sensors, stage):
+        return None
+
+    def accept(self, wid, reason, sensors, frames, stage):
+        return None
+
+    def default_decide(self, task, verdict, att):
+        return {"action": "GIVE_UP", "reflex": "default:give_up"}
+
+
 class FakeGateway:
     """Stands in for floor.realtime.Gateway: records every request; replies with `reply` (or fails with `error`)."""
 
@@ -386,12 +463,15 @@ def spec(out, *, l2="on", rt_on=True, faults=None, settings=None, seed=SEED, sce
                       "shift_id": shift_id}}
 
 
-def build(out, *, jev=None, gateway=None, caption="carry: ball to the boat", make=None, **kw):
+def build(out, *, jev=None, gateway=None, caption="carry: ball to the boat", make=None, lib=None, **kw):
     """-> (hook, ctx, ex, bench). Policy clock started, Jev (fake) wrapped with the cell's faults, gateway faked.
-    `make`: the hook factory (default floor.hook.make_hook; floor.escalation.make_hook for lineage 3+)."""
+    `make`: the hook factory (default floor.hook.make_hook; floor.escalation.make_hook for lineage 3+).
+    `lib`: a library object (FakeLib) in place of the empty r0."""
     from floor import hook as H
 
     h = (make or H.make_hook)(spec(out, **kw))
+    if lib is not None:
+        h.lib = lib
     ctx = types.SimpleNamespace(t0=None, video=None, status="", hooks=[h])
     bench = Bench()
     stask = Routine()

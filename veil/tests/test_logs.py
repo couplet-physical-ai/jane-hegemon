@@ -260,3 +260,73 @@ class ReflexKey(unittest.TestCase):
             exam_reflex_key(tmp / "bad.json")
         with mock.patch.dict(os.environ, {"JH_EXAM": str(tmp / "l3.json")}):
             self.assertEqual(exam_reflex_key(), "plan")
+
+
+class ReAskedDecision(unittest.TestCase):
+    """D36: Jane asked again on a decision the fast layer (or Jev) already answered (floor.escalation's records carry
+    `asked_after`) shares that decision's next attempt, and the answer she changed is marked `replaced_by` and left out
+    of the digest's decision clusters. Records without the key (lineages 1-2) render exactly as before."""
+
+    GEOM = "no collision-free grasp found for the ball (clearance 4.2 mm)"
+
+    def _shift(self, root: Path, marked: bool, jane_choice="REGRASP"):
+        d = make_shift(root, "P4a/nominal/reg", 940100, floor_wo="WO-7311")
+        res = json.loads((d / "result.json").read_text())
+        res["hook_results"]["crystal"]["attempts"] = [
+            {"n": 1, "t0": 1.0, "t1": 4.0, "success": False, "reason": self.GEOM,
+             "jev_next": {"action": "RETRY_STAGE", "reflex": "r1:approach:sweep", "src": "l1"}},
+            {"n": 2, "t0": 6.0, "t1": 9.0, "success": False, "reason": self.GEOM.replace("4.2", "3.9"),
+             "jev_next": {"action": jane_choice, "reflex": None, "src": "l2j"}},
+            {"n": 3, "t0": 18.0, "t1": 30.0, "success": True, "reason": ""}]
+        (d / "result.json").write_text(json.dumps(res))
+        jane = {"kind": "decide", "src": "l2j", "t_apply": 16.0, "ok": True, "sent": True, "choice": jane_choice,
+                "why": "the ball sits in the dish", "trigger": "repeat", "failure": self.GEOM.replace("4.2", "3.9"),
+                "l1": {"action": "RETRY_STAGE", "reflex": "r1:approach:sweep"}}
+        if marked:
+            jane["asked_after"] = "l1"
+        rows = [{"kind": "decide", "src": "l1", "t_apply": 4.0, "ok": True, "failure": self.GEOM, "choice": "RETRY_STAGE",
+                 "reflex": "r1:approach:sweep"},
+                {"kind": "decide", "src": "l1", "t_apply": 9.0, "ok": True, "failure": self.GEOM.replace("4.2", "3.9"),
+                 "choice": "RETRY_STAGE", "reflex": "r1:approach:sweep"},
+                {"kind": "monitor", "src": "l1", "t_obs": 12.0, "ok": True, "choice": "CONTINUE"},   # during Jane's call
+                jane]
+        (d / "jev_calls.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return d
+
+    def _build(self, marked: bool, **kw):
+        from veil.tests import fixtures as F
+        tmp = Path(tempfile.mkdtemp())
+        clean_log = "".join(x + "\n" for x in F.LOG.splitlines() if "sim_t" not in x)   # the deliberately dirty line
+        with mock.patch.object(F, "LOG", clean_log):
+            self._shift(tmp / "in", marked, **kw)
+        w = VeilWriter(tmp / "ws")
+        build_shiftlogs([tmp / "in"], w, WorkOrderMap(tmp / "wo.json"), day=dt.date(2026, 11, 17))
+        self.assertEqual([(v.where, v.words) for v in w.violations], [])
+        sl = tmp / "ws" / "shiftlogs"
+        rows = [json.loads(x) for x in (sl / "calls.jsonl").read_text().splitlines()]
+        return [r for r in rows if r["kind"] == "decide"], (sl / "digest.md").read_text()
+
+    def test_marked_reask_shares_the_next_attempt(self):
+        dec, digest = self._build(True)
+        self.assertEqual([(r["who"], r.get("choice"), (r["next_attempt"] or {}).get("done")) for r in dec],
+                         [("fast layer", "RETRY_STAGE", False), ("fast layer", "RETRY_STAGE", True), ("you", "REGRASP", True)])
+        self.assertEqual([r.get("replaced_by") for r in dec], [None, "you", None])
+        self.assertEqual(dec[2]["l1"], {"action": "RETRY_STAGE", "reflex": "r1:approach:sweep"})
+        self.assertNotIn("asked_after", dec[2])
+        self.assertNotIn("trigger", dec[2])
+        line = next(x for x in digest.splitlines() if x.startswith("| no collision-free grasp"))
+        self.assertEqual(line, "| no collision-free grasp found for the ball (clearance # mm) | 2 | "
+                               "fast layer:RETRY_STAGE 1 (0/1), you:REGRASP 1 (1/1) |")
+        self.assertIn("- decide: fast layer 2", digest)    # L1 still answered both: the questions table counts it
+
+    def test_jane_agreeing_replaces_nothing(self):
+        dec, digest = self._build(True, jane_choice="RETRY_STAGE")
+        self.assertEqual([r.get("replaced_by") for r in dec], [None, None, None])
+        self.assertEqual([(r["next_attempt"] or {}).get("done") for r in dec], [False, True, True])
+
+    def test_unmarked_rows_render_as_before(self):
+        """Lineage 2's records (no `asked_after`): every decide row is its own decision point, nothing replaced."""
+        dec, digest = self._build(False)
+        self.assertEqual([(r["next_attempt"] or {}).get("done") for r in dec], [False, True, None])
+        self.assertEqual([r.get("replaced_by") for r in dec], [None, None, None])
+        self.assertIn("fast layer:RETRY_STAGE 2 (1/2)", digest)

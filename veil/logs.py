@@ -527,6 +527,7 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
                 except ValueError:
                     continue
     n_dec = 0
+    first = None   # the row of the current decision point's own answer (the fast layer's or Jev's)
     asked = Counter()
     for c in calls:
         row = {k: c[k] for k in ROW_KEYS if k in c}
@@ -539,11 +540,21 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
         row["dir"] = f"{WORKSPACE}/{rel}"
         row["log"] = [f"frames/{Path(p).name}" for p in c.get("log") or [] if Path(p).name in frames_ok]
         if c.get("kind") == "decide":
-            n_dec += 1
+            # lineage 3+ (floor.escalation, D36): a record with `asked_after` is Jane asked again on the decision point
+            # of the decide row before it, so it shares that row's next attempt, and an answer she changed is marked
+            # `replaced_by` (it was not the step taken). Records without the key (lineages 1-2): one decision point per
+            # decide row, as always.
+            again = bool(c.get("asked_after")) and first is not None
+            if not again:
+                n_dec += 1
             nxt = atts[n_dec] if n_dec < len(atts) else None
             row["next_attempt"] = None if nxt is None else {"done": bool(nxt.get("success")),
                                                             "reason": nxt.get("reason") or ""}
             row["failure_kind"] = failure_kind(c.get("failure", ""))
+            if not again:
+                first = row
+            elif c.get("ok") and c.get("choice") and c.get("choice") != first.get("choice"):
+                first["replaced_by"] = row["who"]
         if c.get("kind") == "accept":
             row["check_kind"] = failure_kind(c.get("check", ""))[:50]
         row["order_outcome"] = out
@@ -611,7 +622,7 @@ def digest(orders: list[dict], rows: list[dict], day: dt.date) -> str:
     L += [f"- {k}: {by} {n}" for (k, by), n in sorted(q.items(), key=lambda x: (str(x[0][0]), str(x[0][1])))]
     clusters: dict = defaultdict(lambda: defaultdict(Counter))
     for r in rows:
-        if r.get("kind") != "decide":
+        if r.get("kind") != "decide" or r.get("replaced_by"):   # a replaced answer did not decide the next attempt
             continue
         fk = r.get("failure_kind") or "(no reason)"
         ans = f"{r.get('who')}:{r.get('choice') or '?'}"
