@@ -159,7 +159,8 @@ Current numbers: `sim/parity/RESULTS.md`.
 
 Jane's stack on top (the floor hook, L1 library r2, L2 off, the profile faults; lineage-1's 66 dev-off cells):
 `sim/parity/jane/RESULTS.md`. Everything runs unchanged and agreement is 0.955 pooled. Without RGB the L1 hand
-checker abstains and the hard profile's camera faults do nothing.
+checker abstains and the hard profile's camera faults do nothing. The GATE.md rule at n = 20 per profile (parity seeds,
+`sim/parity/jane/GATE-n20.md`): 8 of 9 conditions pass, v1:pose_far fails; `routing.route(..., stack="jane")` reads it.
 
 ## Tests
 

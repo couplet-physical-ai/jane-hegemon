@@ -72,6 +72,10 @@ friction.
   - Jev is not called with L2 off. Without RGB, the supervisor's frames are empty, so the L1 hand checker abstains
     and the hard profile's camera faults have nothing to act on. Frame-reading judges and camera faults stay
     Isaac-only.
+  - **Gate at n = 20** (`sim/parity/jane/GATE-n20.md`, parity seeds 962000-962019, reg and hard): 8 of 9 conditions
+    pass (nominal, v1:different_ball, v1:friction_low, v1:distractors_near, v1:nudge_boat, v2:stall_short,
+    v2:stall_long, v2:missing_object); v1:pose_far fails (6 MuJoCo-only successes in 40). On MuJoCo, hard has the
+    same outcome as reg in 180/180 pairs, so it measures outcome parity, not the profile's camera faults.
 
 ## The Veil
 

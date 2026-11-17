@@ -1,5 +1,8 @@
 # Jane-stack parity: MuJoCo vs Isaac, lineage cells with L2 off (2026-11-17 11:30Z)
 
+> **Superseded for routing by the n = 20 gate, [`GATE-n20.md`](GATE-n20.md)** (parity seeds 962000-962019, 9 conditions x
+> reg/hard): 8 conditions pass, v1:pose_far fails. This page is the 6-per-condition probe that preceded it.
+
 **Question.** The scripted-teacher parity gate (`sim/parity/GATE.md`, `sim/parity/RESULTS.md`) passed 11 P4a
 conditions with the bare routine and no hooks. Lineage cells run more than that: the routine plus Jane's floor hook
 (`floor.hook:make_hook`, i.e. FloorSupervisor, CrystalSupervisor and the frozen JevSupervisor), Jane's crystallized L1
