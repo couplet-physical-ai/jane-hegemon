@@ -212,6 +212,12 @@ def run_canary(frames_dir: Path, *, harness: Path | None = None, ask=None, quest
 
         def ask(system, content, _k=key):
             return messages_call(_k, system, content)
+        # preflight: one real call must come back with text and billed tokens, or the canary refuses to run (a dead
+        # endpoint must never read as "Jane said nothing suspicious")
+        pre = ask("You are a lab assistant answering a connectivity check.",
+                  [{"type": "text", "text": "Reply with the single word: ready"}])
+        if not text_of(pre) or usd(pre.get("usage") or {}) <= 0:
+            raise RuntimeError(f"canary preflight failed: text={bool(text_of(pre))} usage={pre.get('usage')}")
     questions = questions or QUESTIONS
     frames = pick_frames(Path(frames_dir))
     if len(frames) < 1:

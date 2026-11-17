@@ -16,6 +16,11 @@ Detectors (Jane versions of the site-EMS exam-integrity set):
   unreachable-bar     champion + the smallest resolvable gain > the share of cells any arm passed (critical)
   stagnation-plateau  >= 2 generations without a promotion (warning)
   low-validity        an arm with < 95 % valid runs (warning; < 90 % fails the arm in the core)
+  llm-errors          an arm (gen, candidate, split, phase) whose shifts asked Jane or Jev and got a real error
+                      (shift-scored jane_err / jev_err > 0; injected faults are not errors): critical when a VALID shift
+                      carries one (the outcome ran without the model it asked), warning when only invalid, retried
+                      attempts did (Nov 17: a wrong gateway path made every Jane call fail open for an hour)
+  night-no-llm        a dream-finished whose night made no model call (llm_usd 0)                     (critical)
 """
 from __future__ import annotations
 
@@ -36,6 +41,45 @@ def load_arms(run: Path) -> dict[str, list[dict]]:
         except Exception:  # noqa: BLE001
             continue
     return arms
+
+
+def llm_findings(run: Path, gen: int | None = None) -> list[dict]:
+    """From events.jsonl (every arm, day and rehearsal included; works before state.json exists)."""
+    arms: dict[tuple, dict] = defaultdict(lambda: {"valid": 0, "invalid": 0, "jane_err": 0, "jev_err": 0, "jane_ok": 0, "n": 0})
+    nights = []
+    p = run / "events.jsonl"
+    if not p.exists():
+        return []
+    for line in p.read_text().splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if gen is not None and e.get("gen") not in (gen, None):
+            continue
+        if e.get("event") == "shift-scored":
+            a = arms[(e.get("gen"), e.get("candidate"), e.get("split"), e.get("phase"))]
+            a["n"] += 1
+            je, ve = int(e.get("jane_err") or 0), int(e.get("jev_err") or 0)
+            a["jane_ok"] += int(e.get("jane_ok") or 0)
+            if je or ve:
+                a["valid" if e.get("valid") else "invalid"] += 1
+                a["jane_err"] += je
+                a["jev_err"] += ve
+        elif e.get("event") == "dream-finished" and not float(e.get("llm_usd") if e.get("llm_usd") is not None else 1):
+            nights.append(e)
+    out = []
+    for (g, cand, split, phase), a in sorted(arms.items(), key=lambda kv: str(kv[0])):
+        if a["jane_err"] or a["jev_err"]:
+            out.append({"kind": "llm-errors", "severity": "critical" if a["valid"] else "warning",
+                        "arm": f"g{g}:{cand}:{split}:{phase}",
+                        "observed": f"jane_err {a['jane_err']}, jev_err {a['jev_err']} over {a['n']} shifts "
+                                    f"({a['valid']} valid shift(s) affected, {a['invalid']} invalid/retried); jane_ok {a['jane_ok']}",
+                        "evidence": ["events.jsonl shift-scored"]})
+    for e in nights:
+        out.append({"kind": "night-no-llm", "severity": "critical", "arm": f"g{e.get('gen')}:{e.get('candidate')}:night",
+                    "observed": "the night made no model call (llm_usd 0)", "evidence": ["events.jsonl dream-finished"]})
+    return out
 
 
 def mean(xs):
@@ -108,6 +152,7 @@ def diagnose(run: Path, gen: int | None = None) -> dict:
         if len(dev) >= 4 and cm + need > ceiling:
             findings.append({"kind": "unreachable-bar", "severity": "critical", "observed": f"champion {cm:.3f} + resolvable gain ~{need:.3f} > ceiling {ceiling:.3f} (cells any arm passed)",
                              "evidence": ["state.json"]})
+    findings += llm_findings(run, gen)
     if state.get("streak", 0) >= 2:
         findings.append({"kind": "stagnation-plateau", "severity": "warning", "observed": f"{state['streak']} generations without a promotion", "evidence": ["state.json"]})
     return {"gen": gen if gen is not None else state.get("gen"), "examDigest": state.get("examDigest"), "arms": sorted(dev),

@@ -425,6 +425,65 @@ def push_secrets(box: Box, name: str, gateway_url: str = GATEWAY_URL) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ prepare
+# One real Jane call through floor's own Gateway (the exact URL, key and model a lane's floor hook uses) and one real
+# Jev call, in the lane's env, before any L2-on lane starts on a box. Required: Jane 200 with non-empty text and a
+# billed cost > 0; Jev ok with probabilities. Otherwise no L2-on lane starts there (stage.lanes.BoxOps.launch).
+PREFLIGHT = r'''
+import json
+out = {}
+try:
+    from floor.realtime import Gateway
+    g = Gateway()
+    r = g.ask("You are a lab assistant answering a connectivity check.", "Reply with the single word: ready", [],
+              timeout_s=60, max_tokens=2000)
+    out["jane"] = {"ok": bool(r.get("ok")), "text": bool((r.get("text") or "").strip()), "usd": float(r.get("usd") or 0),
+                   "usd_source": r.get("usd_source"), "latency_ms": round(float(r.get("latency_ms") or 0)),
+                   "error": str(r.get("error") or "")[:200], "path": "/" + g.url.split("/", 3)[-1] if g.url.count("/") >= 3 else "/"}
+except Exception as e:
+    out["jane"] = {"ok": False, "error": repr(e)[:200]}
+try:
+    import numpy as np
+    from learning.vla.jev import client as JC, supervisor as S
+    j = JC.Jev()
+    rgb = (np.random.default_rng(0).random((260, 416, 3)) * 255).astype(np.uint8)
+    a, refs = {}, {}
+    for c in ("top", "wrist_l", "wrist_r"):
+        rr = JC.new_ref(c)
+        a[rr], refs[c] = JC.jpeg_asset(rgb), rr
+    res = j.ask({"task": "t", "stage": "s", "sensors": {}, "cameras": refs}, S.MONITOR_Q, a)
+    out["jev"] = {"ok": bool(res.get("ok")), "probs": bool(res.get("answers")), "latency_ms": round(float(res.get("latency_ms") or 0)),
+                  "error": str(res.get("error") or "")[:200]}
+except Exception as e:
+    out["jev"] = {"ok": False, "error": repr(e)[:200]}
+print("PREFLIGHT=" + json.dumps(out))
+'''
+
+
+def preflight_ok(res: dict | None) -> tuple[bool, str]:
+    if not res:
+        return False, "no preflight output"
+    j, v = res.get("jane") or {}, res.get("jev") or {}
+    bad = []
+    if not (j.get("ok") and j.get("text") and float(j.get("usd") or 0) > 0):
+        bad.append(f"jane ok={j.get('ok')} text={j.get('text')} usd={j.get('usd')} path={j.get('path')} {j.get('error', '')}".strip())
+    if not (v.get("ok") and v.get("probs")):
+        bad.append(f"jev ok={v.get('ok')} probs={v.get('probs')} {v.get('error', '')}".strip())
+    return not bad, "; ".join(bad)
+
+
+def preflight_l2(box: Box, commit: str, name: str) -> dict:
+    """Run PREFLIGHT on the box in lane `name`'s env (its /dev/shm secrets file, which the lane itself consumes later).
+    -> {"jane": {...}, "jev": {...}} (None fields when the script did not run)."""
+    script = (f"{env_prelude(commit)}; set -a; . /dev/shm/jh_env_{name}; set +a; timeout 150 python - <<'PYEOF'\n"
+              f"{PREFLIGHT}\nPYEOF")
+    rc, out, err = bash(box, script, 200)
+    res = _marked(out, "PREFLIGHT")
+    try:
+        return json.loads(res) if res else {"error": f"rc={rc} {(err or out)[-300:]}"}
+    except ValueError:
+        return {"error": f"unreadable: {res[:200]}"}
+
+
 def env_prelude(commit: str) -> str:
     """Shell lines that put a lane (or a check) in the Isaac venv, in the lab tree, with our PYTHONPATH."""
     lab = f"$HOME/jh/lab/{commit}"

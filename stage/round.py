@@ -242,10 +242,35 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                 return {"new": a.result(), "old": b.result()}
 
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
-        res = run_night(round_dir=rd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
-                        rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl", candidate=cand_id)
+        night_preflight()
+        for attempt in (1, 2):
+            res = run_night(round_dir=rd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
+                            rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl", candidate=cand_id)
+            u = res.get("usage") or {}
+            if int(u.get("output") or 0) > 0 and int(u.get("messages") or 0) > 0:
+                break
+            # the night's model never answered (relay, key or endpoint): an apparatus failure, never a "no change" night
+            event(run, {"event": "night-failed", "candidate": cand_id, "attempt": attempt,
+                        "reason": f"no model output (messages {u.get('messages')}, output tokens {u.get('output')}, errors {u.get('errors')})"})
+            if attempt == 2:
+                raise RuntimeError(f"night {cand_id}: the model never answered twice: {u}")
+            log(f"night {cand_id}: no model output; preflight + one retry")
+            night_preflight()
     jdump(done, res)
     return res
+
+
+def night_preflight() -> None:
+    """One real call with the night's gateway key, endpoint and model (Anthropic messages, as Jane's phi uses it):
+    text and billed tokens, or the night does not start."""
+    from night.run import gateway_key  # noqa: PLC0415
+    from veil import canary as C  # noqa: PLC0415
+
+    r = C.messages_call(gateway_key(), "You are a lab assistant answering a connectivity check.",
+                        [{"type": "text", "text": "Reply with the single word: ready"}], max_tokens=2000, timeout=120)
+    if not C.text_of(r) or C.usd(r.get("usage") or {}) <= 0:
+        raise RuntimeError(f"night preflight failed: text={bool(C.text_of(r))} usage={r.get('usage')}")
+    log(f"night preflight ok (${C.usd(r.get('usage') or {})})")
 
 
 def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:

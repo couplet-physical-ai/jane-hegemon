@@ -64,6 +64,7 @@ STATUS_MAX_AGE_S = 600
 CAPACITY_FRESH_S = fconfig.CAPACITY_FRESH_S
 REBALANCE_WINDOW_S = fconfig.STARVED_WINDOW_S
 TUNNEL_PORT = 18443
+PREFLIGHT_TTL_S = 1200
 GATEWAY_HOST = "llm.dev.exowatt.com"
 PULL_EXCLUDE = ("server_*.log", "*.mp4")
 
@@ -438,6 +439,7 @@ class BoxOps:
         self._installed: set = set()
         self._preparing: dict = {}
         self._gpu: dict = {}
+        self._pre_ok: dict = {}
 
     # readiness ------------------------------------------------------------------------------------------------
     def ensure_ready(self, b: dict, job: dict, probe: dict | None = None) -> bool:
@@ -524,6 +526,31 @@ class BoxOps:
             self._preparing[box.id] = t
             t.start()
 
+    def _preflight(self, b: dict, box: B.Box, lane: dict) -> None:
+        """One real Jane + Jev call in this lane's exact env before L2-on lanes start on a box (passes are cached
+        PREFLIGHT_TTL_S per box in this runner). A failure removes the lane's secrets and raises: the launch fails, the
+        box sits out, and no L2-on lane runs anywhere the language models do not really answer."""
+        with self._lock:
+            ok_ts = self._pre_ok.get(b["id"], 0.0)
+        if time.time() - ok_ts < PREFLIGHT_TTL_S:
+            return
+        res = B.preflight_l2(box, lane["lab_commit"], lane["name"])
+        ok, why = B.preflight_ok(res)
+        rec = {"ts": int(time.time()), "box": b["id"], "name": b.get("name"), "ok": ok, "why": why, "res": res}
+        with contextlib.suppress(Exception):
+            d = Path(os.environ.get("JH_STAGE_DIR", "/data/jane-hegemon/stage")) / "preflight"
+            d.mkdir(parents=True, exist_ok=True)
+            with open(d / f"{b['id']}.jsonl", "a") as f:
+                f.write(json.dumps(rec) + "\n")
+        if ok:
+            j, v = res.get("jane") or {}, res.get("jev") or {}
+            log(f"{b.get('name')}: L2 preflight ok (Jane {j.get('latency_ms')} ms ${j.get('usd')}, Jev {v.get('latency_ms')} ms)")
+            with self._lock:
+                self._pre_ok[b["id"]] = time.time()
+            return
+        B.ssh(box, f"rm -f /dev/shm/jh_env_{lane['name']}", 20)
+        raise RuntimeError(f"L2 preflight failed on {b.get('name')}: {why}")
+
     def gpu(self, box_id: str) -> str | None:
         return self._gpu.get(box_id)
 
@@ -533,6 +560,7 @@ class BoxOps:
         if lane["l2_on"]:
             ensure_tunnel(box)
             B.push_secrets(box, lane["name"], gateway_url=f"https://{GATEWAY_HOST}:{TUNNEL_PORT}")
+            self._preflight(b, box, lane)
         rc, out, err = B.bash(box, launch_script(lane), 90)
         pid = B._marked(out, "LAUNCHED")
         if rc != 0 or not pid or not pid.isdigit():
@@ -689,6 +717,8 @@ def build_row(spec: dict, res: dict | None, meta: dict) -> dict:
         "success": bool(res.get("success_referee", res.get("success"))) if valid else False,
         "strict": bool(res.get("success_referee_strict", res.get("success_strict"))) if valid else False,
         "llm_calls": total, "jev_calls": jev, "realtime_calls": rt,
+        "jane_ok": int(floor.get("realtime_ok") or 0), "jane_err": max(0, rt - int(floor.get("realtime_ok") or 0)),
+        "jev_err": int((floor.get("jev_real_errors") or {}).get("errors") or 0) + int((floor.get("jev_real_errors") or {}).get("r429") or 0),
         "l1_ms_p95": crystal.get("l1_ms_p95"),
         "wall_s": res.get("wall_s"), "lane_s": round(float(lane_s), 1) if lane_s is not None else None,
         "box": meta.get("box"), "gpu": meta.get("gpu"),
@@ -971,7 +1001,7 @@ class JobRun:
         row["backend"] = self.job.get("backend") or "isaac"
         self._event("shift-scored", k, {"box": b["id"], "box_name": b.get("name"), "lane": lane}
                     | {x: row[x] for x in ("valid", "success", "strict", "llm_calls", "l1_ms_p95", "usd", "wall_s")}
-                    | {"realtime_calls": row["realtime_calls"], "invalid_reason": row["invalid_reason"]},
+                    | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")},
                     attempt=c["attempts"])
         c["started"] = False
         if row["valid"] or c["attempts"] >= self.job["max_attempts"]:

@@ -540,3 +540,46 @@ class JaneEndpoint(unittest.TestCase):
         self.assertIn("jane unreachable", row["invalid_reason"])
         res["hook_results"]["floor"].update(realtime_ok=1, realtime_usd=0.02)
         self.assertTrue(L.build_row(spec, res, {})["valid"])
+
+
+class Preflight(unittest.TestCase):
+    def test_preflight_rule(self):
+        from stage import box as B
+        good = {"jane": {"ok": True, "text": True, "usd": 0.02}, "jev": {"ok": True, "probs": True}}
+        self.assertTrue(B.preflight_ok(good)[0])
+        for bad in ({"jane": {"ok": False, "error": "http_405"}, "jev": good["jev"]},
+                    {"jane": {"ok": True, "text": False, "usd": 0.0}, "jev": good["jev"]},   # empty refusal
+                    {"jane": {"ok": True, "text": True, "usd": 0.0}, "jev": good["jev"]},    # nothing billed
+                    {"jane": good["jane"], "jev": {"ok": False}}, None):
+            self.assertFalse(B.preflight_ok(bad)[0], bad)
+
+    def test_row_carries_llm_error_counts(self):
+        from stage import lanes as L
+        spec = {"seed": 940100, "cell_key": "k", "jh": {"scenario": "P4a/nominal/reg", "rep": 0, "phase": "day"}}
+        res = {"valid": True, "success": True, "hook_results": {"crystal": {"llm_calls": 4, "llm_calls_jev": 2},
+               "floor": {"realtime_calls": 2, "realtime_ok": 1, "realtime_usd": 0.02, "jev_real_errors": {"errors": 1, "r429": 1}}}}
+        row = L.build_row(spec, res, {})
+        self.assertEqual((row["jane_ok"], row["jane_err"], row["jev_err"]), (1, 1, 2))
+        self.assertTrue(row["valid"])   # partly answered: valid, but diagnostics flag the arm critical
+
+
+class LlmDiagnostics(unittest.TestCase):
+    def test_llm_errors_and_dead_night(self):
+        import json as _j
+        import tempfile
+        from pathlib import Path as _P
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("diag", _P(__file__).resolve().parents[2] / "pack" / "diagnostics.py")
+        D = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(D)
+        d = _P(tempfile.mkdtemp())
+        evs = [{"event": "shift-scored", "gen": 0, "candidate": "s", "split": "dev", "phase": "dev-on", "valid": True, "jane_err": 1, "jev_err": 0},
+               {"event": "shift-scored", "gen": 0, "candidate": "s", "split": "train", "phase": "day", "valid": False, "jane_err": 1},
+               {"event": "shift-scored", "gen": 0, "candidate": "s", "split": "dev", "phase": "dev-off", "valid": True},
+               {"event": "dream-finished", "gen": 0, "candidate": "s", "llm_usd": 0.0},
+               {"event": "dream-finished", "gen": 0, "candidate": "t", "llm_usd": 2.9}]
+        (d / "events.jsonl").write_text("".join(_j.dumps(e) + "\n" for e in evs))
+        f = D.llm_findings(d)
+        kinds = sorted((x["kind"], x["severity"], x["arm"]) for x in f)
+        self.assertEqual(kinds, [("llm-errors", "critical", "g0:s:dev:dev-on"), ("llm-errors", "warning", "g0:s:train:day"),
+                                 ("night-no-llm", "critical", "g0:s:night")])
