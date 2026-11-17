@@ -27,7 +27,10 @@ done
 # the exam file this lineage runs (D26): pack/exams/lineage-N.json when it exists, else pack/exam.json (lineage 1)
 EXAM=$REPO/pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=$REPO/pack/exam.json
 ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
-      --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}" --setenv=JH_MAX_USD="$USD")
+      --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}" --setenv=JH_MAX_USD="$USD"
+      # the box bundle (floor/ veil/ jane/) is the commit this lineage runs from, never a moving origin/main: other
+      # workers' commits must not reach a running lineage's boxes (stage/box.py want_src / sync_src, mjlanes)
+      --setenv=JH_SRC_REF="${JH_SRC_REF:-$(git -C "$REPO" rev-parse HEAD)}")
 # a lineage the lineage driver seeded from the previous one (D35: scripts/lineages.py writes RUN/seed-library): every
 # round's base library. Absent (lineages 1 and 2): stage/round.py's default, r1 from the frozen lab tree.
 if [ -d "$RUN/seed-library" ]; then

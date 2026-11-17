@@ -79,10 +79,10 @@ def fake_night(mode: str = "ship", rehearse_fn=None, **night_kw) -> dict:
         (run / "veil" / "work-orders.json").write_text(json.dumps({"salt": "00" * 16, "orders": {}}))
         lib_in = make_library(tmp / "libs" / "base-r1")
         harness = tmp / "cand"
-        repo = HERE.parents[1]
         for rel in ("AGENT.md", "skills/crystallizer/SKILL.md", "skills/realtime/SKILL.md"):
             (harness / rel).parent.mkdir(parents=True, exist_ok=True)
-            (harness / rel).write_text((repo / "jane" / rel).read_text())
+            # lineage 2's seed harness as it was frozen (04966b7), not today's jane/: the lineage-3 seed edits jane/
+            (harness / rel).write_text((HERE / "data" / "l2-harness" / rel).read_text())
 
         def default_fn(cells, library_pkg_dir, baseline_pkg_dir, **kw):
             bad = "BAD" in (Path(library_pkg_dir) / "library" / "r2.py").read_text()

@@ -182,3 +182,15 @@ systemctl --user daemon-reload && systemctl --user enable --now jane-lineages
 Tests: `timeout 300 python3 -m unittest discover -s scripts/tests` (a fake world: fake units, `lineage.sh` and
 `freeze.sh`, real git against a local bare origin: STOP, crash backoff and BLOCKED, real end with and without a
 promotion, adoption, the boundary, a hand-written exam, the budget stop, a dirty checkout, a digest mismatch).
+
+## The box bundle is pinned to the lineage's commit
+
+The boxes run our bundle (`floor/`, `veil/`, `jane/{AGENT.md, skills/realtime, settings.json}`) from `~/jh/src`.
+`stage/box.py` `want_src()` picks the bundle at `JH_SRC_REF`, which defaults to `origin/main`. `scripts/lineage.sh`
+pins it to the HEAD of the checkout the lineage runs from, so other workers' commits on main never reach a running
+lineage's boxes. One bundle per box means two runners with different bundles on the same box would re-sync it back
+and forth, so side runs (smokes, dress rehearsals) use their own campaign (`JH_LANE_CAMPAIGNS`), never `jh-l1`.
+
+Lineage 2 started before the pin and follows origin/main at each round start. None of its frozen files (`floor/hook.py`,
+`floor/realtime.py`, `floor/faults.py`, `veil/core.py`, `veil/camera.py`, `jane/AGENT.md`) has changed since its
+checkout `04966b7`. `pack/test/pack.test.ts`'s path-independent lineage-2 fingerprint fails CI if one ever does.
