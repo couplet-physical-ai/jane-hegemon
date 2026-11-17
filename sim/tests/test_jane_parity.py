@@ -95,6 +95,34 @@ class TestCompare(unittest.TestCase):
         self.assertEqual(pc["isaac"], {"n": 2, "agree": 0.5, "differ": ["c/s1"]})
         self.assertEqual(pc["mujoco"]["agree"], 1.0)
 
+    def test_batch_layout_isaac_and_condition_profile(self):
+        """Parity-seed run: Isaac rows in learning.eval.batch run dirs (one or more per profile), n = 20 per
+        condition x profile is a gate row, the condition row pools both profiles (n = 40)."""
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            seeds = list(range(962000, 962020))
+            for prof in ("reg", "hard"):
+                for s in seeds:
+                    k = s - 962000
+                    for root, ok in ((t / f"i-{prof}-{k % 2}", True), (t / f"m-{prof}", not (prof == "hard" and k < 3))):
+                        d = root / "P4a" / "nudge_boat" / "scripted" / f"s{s}"
+                        d.mkdir(parents=True)
+                        (d / "result.json").write_text(json.dumps(_row(ok)))
+            isaac = {p: [t / f"i-{p}-0", t / f"i-{p}-1"] for p in ("reg", "hard")}
+            res = J.compare(isaac, {"reg": [t / "m-reg"], "hard": [t / "m-hard"]}, ["v1:nudge_boat"], seeds)
+            reg, hard = res["per_condition_profile"]["v1:nudge_boat|reg"], res["per_condition_profile"]["v1:nudge_boat|hard"]
+            self.assertEqual((reg["n"], reg["agree"], reg["detail"]["status"]), (20, 1.0, "pass"))
+            self.assertEqual((hard["n"], hard["agree"], hard["detail"]["status"]), (20, 0.85, "fail"))  # diff 0.15
+            both = res["per_condition"]["v1:nudge_boat"]
+            self.assertEqual((both["n"], both["agree"], both["detail"]["status"]), (40, 0.925, "pass"))
+            self.assertIn("v1:nudge_boat, hard", J.md_table(res))
+
+    def test_plan_specs_by_profile(self):
+        specs = [ISAAC_SPEC, {**ISAAC_SPEC, "floor": {**ISAAC_SPEC["floor"], "profile": "reg"}}]
+        out = J.plan_specs(specs, "sha")
+        self.assertEqual(sorted(out), ["hard", "reg"])
+        self.assertNotIn("target", out["reg"][0])
+
     def test_invalid_rows_not_paired(self):
         pairs = [{"cell": "a", "condition": "c", "profile": "reg", "seed": 1, "isaac": J.summary(_row(True)),
                   "mujoco": J.summary(_row(False, valid=False))}]

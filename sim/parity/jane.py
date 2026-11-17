@@ -9,6 +9,16 @@ runs on top, given that MuJoCo has no RGB (sim/mujoco/episode.py).
                                                       layout is <task>/<cond>/<policy>/s<seed>, no profile)
     python -m sim.parity.jane compare --isaac SHIFT_DIR --mujoco reg=RUN_REG hard=RUN_HARD --json OUT.json [--md OUT.md]
 
+Parity seeds (the GATE.md n >= 20 run, sim/parity/jane/GATE-n20.md): no shift dir has them, so the cells are compiled
+the way a lineage compiles them and both backends run the same specs:
+
+    python -m stage compile --scenarios P4a/<cond>/<profile> ... --seeds 962000 ... 962019 --split parity \
+        --phase parity-n20 --l2 off --library-pkg LIB --harness-dir HARNESS --candidate C --lab-commit cb81121 -o SPECS
+    python -m learning.eval.batch --plan SPECS ...                    (Isaac; one run dir per profile)
+    python -m sim.parity.jane plan --specs SPECS --scene-sha256 SHA --out-dir PLANS      (-> the MuJoCo plans)
+    python -m sim.parity.jane compare --isaac-runs reg=DIR[,DIR] hard=DIR[,DIR] --mujoco reg=DIR[,DIR] hard=... \
+        --conditions ... --seeds 962000:962020 --json OUT.json --md OUT.md
+
 SHIFT_DIR is a stage.lanes shift dir (P4a-<cond>-<profile>-s<seed>/{spec.json,result.json}, e.g. lineage-1 g0's
 dev-off). The MuJoCo spec is the Isaac cell's own spec.json minus the Isaac-only transport fields (target, stage, out,
 server_env, server_script): same params, chaos, hooks, jev, crystal (library, l2), floor (profile, faults, realtime).
@@ -84,6 +94,14 @@ def plan(isaac: Path, conditions: list[str], seeds: list[int], profiles: list[st
     return out
 
 
+def plan_specs(specs: list[dict], scene_sha256: str | None) -> dict:
+    """Compiled lineage-cell specs (stage compile output) -> {profile: [MuJoCo spec]} (profile from floor.profile)."""
+    out: dict[str, list] = {}
+    for sp in specs:
+        out.setdefault((sp.get("floor") or {}).get("profile") or "reg", []).append(mujoco_spec(sp, scene_sha256))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ compare
 def summary(r: dict | None) -> dict | None:
     """What one row says about the run and the hook (crystal / floor accounting)."""
@@ -137,23 +155,42 @@ def table(pairs: list[dict], gate: bool = True) -> dict:
                                    "mujoco": sum(1 for p in pairs if not (p["mujoco"] or {}).get("valid"))}}}
 
 
-def compare(isaac: Path, mujoco: dict[str, Path], conditions: list[str], seeds: list[int]) -> dict:
+def _dirs(x) -> list[Path]:
+    return [Path(d) for d in (x if isinstance(x, (list, tuple)) else str(x).split(",")) if str(d)]
+
+
+def _batch_row(runs, cond: str, seed: int) -> dict | None:
+    """The result.json of (cond, seed) in batch-layout run dirs (<run>/P4a/<chaos>/scripted/s<seed>); the first hit."""
+    for r in _dirs(runs):
+        f = r / "P4a" / chaos_name(cond) / "scripted" / f"s{seed}" / "result.json"
+        if f.exists():
+            return json.loads(f.read_text())
+    return None
+
+
+def compare(isaac, mujoco: dict, conditions: list[str], seeds: list[int]) -> dict:
+    """isaac: a stage.lanes shift dir (Path), or {profile: batch run dir(s)}; mujoco: {profile: batch run dir(s)}."""
     pairs = []
     for c in conditions:
         for prof, run in mujoco.items():
             for s in seeds:
-                di = Path(isaac) / cell_dir_name(c, prof, s)
-                dm = Path(run) / "P4a" / chaos_name(c) / "scripted" / f"s{s}"
-                ri = json.loads((di / "result.json").read_text()) if (di / "result.json").exists() else None
-                rm = json.loads((dm / "result.json").read_text()) if (dm / "result.json").exists() else None
+                if isinstance(isaac, dict):
+                    ri = _batch_row(isaac.get(prof) or [], c, s)
+                else:
+                    di = Path(isaac) / cell_dir_name(c, prof, s)
+                    ri = json.loads((di / "result.json").read_text()) if (di / "result.json").exists() else None
+                rm = _batch_row(run, c, s)
                 pairs.append({"cell": cell_dir_name(c, prof, s), "condition": c, "profile": prof, "seed": s,
                               "isaac": summary(ri), "mujoco": summary(rm)})
     per_cond = {c: table([p for p in pairs if p["condition"] == c]) for c in conditions}
+    per_cp = {f"{c}|{pr}": table([p for p in pairs if p["condition"] == c and p["profile"] == pr])
+              for c in conditions for pr in mujoco}
     per_prof = {pr: table([p for p in pairs if p["profile"] == pr], gate=False) for pr in mujoco}
     disc = [p for p in pairs if p["isaac"] and p["mujoco"] and p["isaac"]["valid"] and p["mujoco"]["valid"]
             and p["isaac"]["success"] != p["mujoco"]["success"]]
     modes = {b: Counter((p[b] or {}).get("failure_mode") for p in pairs) for b in ("isaac", "mujoco")}
-    return {"rule": RULE, "pooled": table(pairs, gate=False), "per_condition": per_cond, "per_profile": per_prof,
+    return {"rule": RULE, "pooled": table(pairs, gate=False), "per_condition": per_cond,
+            "per_condition_profile": per_cp, "per_profile": per_prof,
             "profile_consistency": profile_consistency(pairs),
             "discordant": [{k: p[k] for k in ("cell", "isaac", "mujoco")} for p in disc],
             "failure_modes": {b: dict(v) for b, v in modes.items()}, "cells": pairs}
@@ -192,6 +229,9 @@ def md_table(res: dict) -> str:
 
     for c, t in res["per_condition"].items():
         lines.append(row(c, t))
+    for k, t in (res.get("per_condition_profile") or {}).items():
+        c, p = k.split("|")
+        lines.append(row(f"{c}, {p}", t))
     for p, t in res["per_profile"].items():
         lines.append(row(f"*all, {p}*", t))
     lines.append(row("**pooled**", res["pooled"]))
@@ -202,15 +242,17 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan")
-    p.add_argument("--isaac", required=True)
-    p.add_argument("--conditions", nargs="+", required=True)
-    p.add_argument("--seeds", required=True)
+    p.add_argument("--isaac", help="a stage.lanes shift dir with the Isaac rows (or --specs)")
+    p.add_argument("--specs", help="compiled specs (stage compile -o FILE) instead of a shift dir")
+    p.add_argument("--conditions", nargs="+")
+    p.add_argument("--seeds")
     p.add_argument("--profiles", nargs="+", default=["reg", "hard"])
     p.add_argument("--scene-sha256")
     p.add_argument("--out-dir", required=True)
     c = sub.add_parser("compare")
-    c.add_argument("--isaac", required=True)
-    c.add_argument("--mujoco", nargs="+", required=True, help="profile=RUN_DIR ...")
+    c.add_argument("--isaac", help="a stage.lanes shift dir (or --isaac-runs)")
+    c.add_argument("--isaac-runs", nargs="+", help="profile=RUN_DIR[,RUN_DIR] ... (learning.eval.batch run dirs)")
+    c.add_argument("--mujoco", nargs="+", required=True, help="profile=RUN_DIR[,RUN_DIR] ...")
     c.add_argument("--conditions", nargs="+", required=True)
     c.add_argument("--seeds", required=True)
     c.add_argument("--json", required=True)
@@ -219,13 +261,25 @@ def main(argv=None) -> int:
     if a.cmd == "plan":
         out = Path(a.out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        for prof, eps in plan(Path(a.isaac), a.conditions, parse_seeds(a.seeds), a.profiles, a.scene_sha256).items():
-            (out / f"plan-{prof}.json").write_text(json.dumps({"episodes": eps, "source": str(a.isaac)}, indent=1))
+        if a.specs:
+            plans = plan_specs(json.loads(Path(a.specs).read_text())["episodes"], a.scene_sha256)
+        elif a.isaac and a.conditions and a.seeds:
+            plans = plan(Path(a.isaac), a.conditions, parse_seeds(a.seeds), a.profiles, a.scene_sha256)
+        else:
+            raise SystemExit("plan needs --specs, or --isaac with --conditions and --seeds")
+        for prof, eps in plans.items():
+            (out / f"plan-{prof}.json").write_text(json.dumps({"episodes": eps, "source": str(a.specs or a.isaac)}, indent=1))
             print(f"{prof}: {len(eps)} episodes -> {out / f'plan-{prof}.json'}")
         return 0
     runs = dict(x.split("=", 1) for x in a.mujoco)
-    res = compare(Path(a.isaac), {k: Path(v) for k, v in runs.items()}, a.conditions, parse_seeds(a.seeds))
-    res["sources"] = {"isaac": a.isaac, "mujoco": runs}
+    if a.isaac_runs:
+        isaac = {k: _dirs(v) for k, v in (x.split("=", 1) for x in a.isaac_runs)}
+    elif a.isaac:
+        isaac = Path(a.isaac)
+    else:
+        raise SystemExit("compare needs --isaac or --isaac-runs")
+    res = compare(isaac, {k: _dirs(v) for k, v in runs.items()}, a.conditions, parse_seeds(a.seeds))
+    res["sources"] = {"isaac": a.isaac_runs or a.isaac, "mujoco": runs}
     Path(a.json).write_text(json.dumps(res, indent=1, default=str))
     if a.md:
         Path(a.md).write_text(md_table(res))
