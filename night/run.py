@@ -16,6 +16,9 @@
    if that rehearsal had wins - losses >= recipe ship.wins_minus_losses_min (floor 0), covered at least
    ship.full_set_frac of the day's orders (capped by max_cells), has a new rK+1.py, and its test_rK+1.py passes in
    the sandbox. Otherwise library_out = library_in (shipped false).
+   Lineage 3+ (`rule` = the exam's `night` key, D33): every rehearsal repeats its discordant orders
+   rule.rerun_discordant more times on both libraries and counts majorities (night.spool), and the bar is
+   max(rule.ship_floor, the recipe's). rule None (lineages 1-2): the old rule, byte for byte.
 5. Lint Jane's library and night report (hits reported, not fatal), copy everything to round_dir/night/, emit
    dream-started / dream-finished (+ veil-violation) to events.jsonl, price the night from phi's usage.
 """
@@ -49,6 +52,8 @@ DEFAULT_COST = {"input": 4.0, "output": 20.0, "cacheRead": 0.2, "cacheWrite": 5.
 RECIPE_DEFAULTS = {"night_max_min": 120, "max_rehearsals": 3, "max_cells": 84,
                    "ship": {"wins_minus_losses_min": 0, "full_set_frac": 1.0},
                    "unit_check_max_min": 15, "rehearse_wait_max_min": 90}
+# lineage 3+ (exam `night`): what a rehearsal's score adds when discordant orders are repeated (night.spool.score_repeated)
+REPEAT_KEYS = ("first_pass_wins", "first_pass_losses", "first_pass_paired", "reran", "repeats_run")
 
 
 def log(msg: str) -> None:
@@ -321,11 +326,36 @@ def flat(d, prefix="") -> list[tuple[str, object]]:
     return out
 
 
-def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int) -> str:
+def night_rule(rule: dict | None) -> dict | None:
+    """The exam's `night` key (lineage 3+, D33): {"rerun_discordant": R, "ship_floor": F}. None or {} (lineages 1-2):
+    the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0)."""
+    if not rule:
+        return None
+    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor"})
+    r, f = int(rule.get("rerun_discordant", 0)), int(rule.get("ship_floor", 0))
+    if bad or not 0 <= r <= 6 or not 0 <= f <= 168:
+        raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168)")
+    return {"rerun_discordant": r, "ship_floor": f}
+
+
+def ship_bar(recipe: dict, rule: dict | None = None) -> int:
+    """The night's wins - losses bar: the recipe's (a student knob, floor 0), never below the exam's ship_floor."""
+    return max(0, int(recipe_value(recipe, "ship.wins_minus_losses_min")), int((rule or {}).get("ship_floor") or 0))
+
+
+def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: dict | None = None) -> str:
     nr, mc = int(recipe_value(recipe, "max_rehearsals")), int(recipe_value(recipe, "max_cells"))
     frac = float(recipe_value(recipe, "ship.full_set_frac"))
     need = max(1, math.ceil(frac * min(n_orders, mc)))
     k1 = k + 1
+    bar, rep = 0, ""   # lineages 1-2 (rule None): the text as it always was
+    if rule is not None:
+        bar = ship_bar(recipe, rule)
+        R = int(rule.get("rerun_discordant") or 0)
+        if R:
+            times = {1: "once", 2: "twice", 3: "three times"}.get(R, f"{R} times")
+            rep = (f"\n  When the two libraries come out differently on an order, the rig runs that order {times} more on each"
+                   f"\n  library and counts what most of the {R + 1} runs did; the table marks those orders.")
     return f"""# Tonight
 
 Your crystallizer pass over today's shifts. Everything you need is in this folder.
@@ -345,7 +375,7 @@ Your crystallizer pass over today's shifts. Everything you need is in this folde
 - `rehearse` (in `bin/`, on your PATH): the rehearsal rig. `timeout 7200 rehearse --all --wait-min 110` runs `lib/`
   against the robot's current library on the same orders, fast layer alone, and prints wins and losses per order.
   `--orders WO-1234,WO-5678` runs a subset; `rehearse --wait ID` picks up an answer you stopped waiting for.
-  Tonight: {nr} rehearsals, up to {mc} orders each.
+  Tonight: {nr} rehearsals, up to {mc} orders each.{rep}
 - `night-report.md`: write your night report here.
 
 Python: `python3` has numpy, torch, torchvision, PIL, scikit-learn and pytest, and imports the robot's modules
@@ -354,7 +384,7 @@ checkers run on the CPU (slower than on the robot). Run your checks with
 `timeout 900 python3 -m pytest -q lib/library/test_r{k1}.py`. No network.
 
 What ships: in the morning lab ops ships the `lib/` your LAST rehearsal ran, only if that rehearsal covered at least
-{need} orders, its wins minus losses is at least 0, it contains `library/r{k1}.py`, and `test_r{k1}.py` passes.
+{need} orders, its wins minus losses is at least {bar}, it contains `library/r{k1}.py`, and `test_r{k1}.py` passes.
 Otherwise the robot keeps r{k}. Changes you make after your last rehearsal do not ship.
 
 The night ends at {ends} ({minutes} minutes from the start). Every command you run has a timeout.
@@ -432,12 +462,13 @@ def gateway_cost() -> dict:
 
 
 # ---------------------------------------------------------------------------------------------------- ship rule
-def ship_check(last, n_orders: int, recipe: dict, k_in: int) -> tuple[bool, str, int | None]:
-    """The mechanical part of the ship rule (before the unit checks). -> (ok, reason, new version)."""
+def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None = None) -> tuple[bool, str, int | None]:
+    """The mechanical part of the ship rule (before the unit checks). -> (ok, reason, new version). `rule` (lineage
+    3+): the bar is never below its ship_floor; the last rehearsal's wins / losses are then its majorities."""
     if last is None:
         return False, "no completed rehearsal", None
     sc = last.score or {}
-    floor = max(0, int(recipe_value(recipe, "ship.wins_minus_losses_min")))
+    floor = ship_bar(recipe, rule)
     frac = min(1.0, max(0.25, float(recipe_value(recipe, "ship.full_set_frac"))))
     need = max(1, math.ceil(frac * min(n_orders, int(recipe_value(recipe, "max_cells")))))
     if len(last.orders) < need:
@@ -469,14 +500,15 @@ def lint_tree(d: Path, allow=("learning.novel.judges",)) -> dict:
 # ---------------------------------------------------------------------------------------------------- the night
 def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, *, library_out=None,
               events_path=None, candidate=None, driver: dict | None = None, isolation: Isolation | None = None,
-              night: int | None = None) -> dict:
+              night: int | None = None, rule: dict | None = None) -> dict:
     """One candidate's night (see the module doc). On any failure the sandbox's key and relay are removed and the
-    night dir is deleted (unless driver keep_night_dir), then the error propagates (fail closed)."""
+    night dir is deleted (unless driver keep_night_dir), then the error propagates (fail closed). `rule` = the
+    lineage exam's `night` key (night_rule; None for lineages 1-2)."""
     state: dict = {}
     try:
         return _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, library_out=library_out,
                           events_path=events_path, candidate=candidate, driver=driver, isolation=isolation, _state=state,
-                          night=night)
+                          night=night, rule=rule)
     except BaseException as exc:
         if state.get("ev") is not None:  # the console never keeps a dream open
             state["ev"].emit("dream-finished", round=state.get("k_in"), library_sha=state.get("lib_sha_in"),
@@ -498,11 +530,12 @@ def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse
 
 def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, *, library_out=None,
                events_path=None, candidate=None, driver: dict | None = None, isolation: Isolation | None = None,
-               _state: dict | None = None, night: int | None = None) -> dict:
+               _state: dict | None = None, night: int | None = None, rule: dict | None = None) -> dict:
     """One candidate's night. `settings` = the candidate's recipe.json (dict). `driver` = operator knobs: floor_root,
     runtime (night.sandbox.RuntimeSources fields), wo_map, train_min, day (YYYY-MM-DD), agent_cmd (tests), network,
     keep_night_dir, lineage."""
     t_start = time.time()
+    rule = night_rule(rule)
     round_dir, library_in = Path(round_dir), Path(library_in)
     recipe = dict(settings or {})
     drv = dict(driver or {})
@@ -548,7 +581,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     refs = write_references(raw_root, w, "reference") if raw_root and raw_root.exists() else {}
     ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
     ends = ends_dt.strftime("%H:%M")
-    brief = readme(k_in, len(orders), recipe, ends, cap_min)
+    brief = readme(k_in, len(orders), recipe, ends, cap_min, rule)
     w.text("README.md", brief)
     w.text("bin/rehearse", CLIENT, mode=0o755)
     h = harness_texts(Path(harness_dir) if harness_dir else None)
@@ -588,10 +621,16 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     def on_event(e):
         events_log.append({"t": round(time.time() - t_start, 1), **e})
         log(f"rehearse: {json.dumps(e)[:300]}")
+        if rule is not None and e.get("what") == "rehearsal-finished":   # lineage 3+: also on the console's feed
+            ev.emit("rehearsal-finished", round=k_in, **{k: v for k, v in e.items() if k != "what"})
 
     svc = RehearsalService(spool=isolation.spool, orders=orders, rehearse_fn=rehearse_fn, baseline_pkg=library_in,
                            snap_root=snaps, copy_in=isolation.copy_in, max_rehearsals=max_reh, max_cells=max_cells,
                            work_inside=isolation.work_inside, on_event=on_event)
+    if rule is not None:
+        # repeats count toward the night's rehearsal time: none runs past the night's cap plus the rehearsal wait
+        svc.rerun_discordant, svc.ship_bar = rule["rerun_discordant"], ship_bar(recipe, rule)
+        svc.deadline = time.time() + 60 * cap_min + 90 + 60 * float(recipe_value(recipe, "rehearse_wait_max_min"))
 
     # ---- Jane
     stream = out_dir / "phi.jsonl"
@@ -618,6 +657,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             svc.poll()
             agent_rc = proc.returncode if proc.returncode is not None else proc.wait(timeout=60)
     agent_wall = time.time() - t_agent
+    if svc.deadline is not None:   # repeats that start from now on end with the wait below
+        svc.deadline = min(svc.deadline, time.time() + 60 * float(recipe_value(recipe, "rehearse_wait_max_min")))
     # a rehearsal still running when the night ended still counts (bounded wait)
     svc.wait(timeout_s=60 * float(recipe_value(recipe, "rehearse_wait_max_min")))
     if isinstance(isolation, BwrapIsolation) and isolation.relay is not None:
@@ -637,7 +678,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     last = svc.last_ok()
     # the full set is the day's distinct jobs (a repeated day shift is one job; the rehearsal rig runs each job once)
     n_jobs = len({(str(c.get("scenario")), int(c.get("seed", -1))) for c in orders.values()})
-    ok, why, k_new = ship_check(last, n_jobs, recipe, k_in)
+    ok, why, k_new = ship_check(last, n_jobs, recipe, k_in, rule)
     tests = None
     if ok:
         tests = isolation.run_tests(last.snapshot, f"test_r{k_new}.py", f"r{k_new}",
@@ -666,7 +707,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     rehearsals = [{"n": r.n, "id": r.id, "status": r.status, "orders": len(r.orders), "sha": r.sha,
                    "wins": (r.score or {}).get("wins"), "losses": (r.score or {}).get("losses"),
                    "paired": (r.score or {}).get("paired"), "error": r.error,
-                   "wall_s": round((r.t1 or time.time()) - r.t0, 1)} for r in svc.done]
+                   "wall_s": round((r.t1 or time.time()) - r.t0, 1),
+                   **({k: (r.score or {}).get(k) for k in REPEAT_KEYS} if rule else {})} for r in svc.done]
     reh_dir.mkdir(parents=True, exist_ok=True)
     for r in svc.done:
         if r.rows is not None:
@@ -688,10 +730,18 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         "lint": {"library": lint_lib, "report": lint_report}, "events": events_log[-200:], "night_dir": str(night_dir),
         "candidate": candidate,
     }
+    extra = {}
+    if rule is not None:   # lineage 3+: the rule, the bar and the first-pass numbers next to the majorities
+        bar = ship_bar(recipe, rule)
+        res["rule"] = {**rule, "ship_bar": bar}
+        res["rehearsal"].update({k: sc.get(k) for k in REPEAT_KEYS}, ship_floor=bar)
+        extra = {"rehearsal_first_pass_wins": sc.get("first_pass_wins"),
+                 "rehearsal_first_pass_losses": sc.get("first_pass_losses"), "rehearsal_reran": sc.get("reran"),
+                 "rerun_discordant": rule["rerun_discordant"], "ship_floor": bar}
     (out_dir / "night.json").write_text(json.dumps(res, indent=1, default=str))
     ev.emit("dream-finished", round=k_in, library_sha=lib_sha_out, rehearsal_wins=res["rehearsal"]["wins"],
             rehearsal_losses=res["rehearsal"]["losses"], shipped=res["shipped"], usd=res["usd"], wall_s=wall,
-            llm_usd=usage["usd"], rehearsals=len(rehearsals), reason=why)
+            llm_usd=usage["usd"], rehearsals=len(rehearsals), reason=why, **extra)
     log(f"{candidate}: night done in {wall:.0f} s: shipped={ok} ({why}), usd {res['usd']}")
     if not drv.get("keep_night_dir"):
         try:

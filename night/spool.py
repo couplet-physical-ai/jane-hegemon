@@ -11,6 +11,12 @@ up again). The service snapshots the library Jane named (host side, symlinks ref
 day's cells, calls the injected rehearse_fn(cells, library_pkg_dir, baseline_pkg_dir) and writes back only the veiled
 table: per work order, done / not done / disturbed station for the new and the current library, wins and losses.
 Budgets (recipe): max_rehearsals per night, max_cells per rehearsal.
+
+Lineage 3+ (exam `night.rerun_discordant` = R, D33): after the first pass, every order where the two libraries
+disagree in the done sense (a first-pass win or loss) runs R more times on BOTH libraries, fresh (the baseline too,
+never from a cache), via rehearse_fn(cells, library, baseline, rerun=i, deadline=t). Each library's outcome on such an
+order is the strict majority of its 1 + R runs (`majority`; a run that did not finish does not vote; no majority =
+"not run"). Wins and losses count the majorities; the first pass is kept as first_pass_*. R = 0: the old service.
 """
 from __future__ import annotations
 
@@ -141,6 +147,100 @@ def score(cells: list[dict], res, wo_of: dict) -> dict:
     return {"orders": orders, "wins": wins, "losses": losses, "paired": paired, "usd": round(usd, 4)}
 
 
+NOT_DONE = ("not done", "disturbed station")
+
+
+def majority(states: list[str], runs: int) -> str:
+    """One library's outcome on a repeated order: what a strict majority of its `runs` runs agree on in the done sense
+    ("done", or not done: "not done" / "disturbed station", the more frequent of the two, "not done" on a tie).
+    "not run" without such a majority: a run that did not finish (or never ran) does not vote."""
+    need = int(runs) // 2 + 1
+    nd = [s for s in states if s in NOT_DONE]
+    if sum(s == "done" for s in states) >= need:
+        return "done"
+    if len(nd) >= need:
+        return "disturbed station" if nd.count("disturbed station") > nd.count("not done") else "not done"
+    return "not run"
+
+
+def _index(rows: list[dict]) -> dict:
+    return {(str(r.get("scenario")), int(r.get("seed"))): r for r in rows if r.get("seed") is not None}
+
+
+def discordant(cells: list[dict], first: dict) -> list[dict]:
+    """The cells whose first pass (score()) was a win or a loss: the two libraries disagreed in the done sense."""
+    return [c for c, o in zip(cells, first["orders"]) if o["win"] or o["loss"]]
+
+
+def score_repeated(cells: list[dict], res, reruns: list, wo_of: dict, rerun: int) -> dict:
+    """score() with the discordant orders repeated (lineage 3+). `res` = the first pass on every cell, `reruns` = one
+    answer per repeat ({"new", "old"} on the discordant cells only; fewer than `rerun` when the night had no time).
+    -> score()'s keys on the majority outcomes, plus first_pass_{wins,losses,paired}, reran (orders repeated), rerun
+    (repeats asked per order), repeats_run (repeats that ran); per order first_* and, if repeated, runs_new/runs_old."""
+    fp = score(cells, res, wo_of)
+    runs = 1 + int(rerun)
+    ridx = [{a: _index(rows) for a, rows in rows_by_arm(r).items()} for r in reruns]
+    orders, wins, losses, paired, reran = [], 0, 0, 0, 0
+    for c, o in zip(cells, fp["orders"]):
+        o = {**o, "first_new": o["new"], "first_old": o["old"], "first_win": o["win"], "first_loss": o["loss"]}
+        if o["win"] or o["loss"]:
+            k = (str(c["scenario"]), int(c["seed"]))
+            sn = [o["new"]] + [_done(r["new"].get(k)) for r in ridx]
+            so = [o["old"]] + [_done(r["old"].get(k)) for r in ridx]
+            new, old = majority(sn, runs), majority(so, runs)
+            o.update(discordant=True, repeated=bool(ridx), runs_new=sn, runs_old=so, new=new, old=old,
+                     win=new == "done" and old in NOT_DONE, loss=old == "done" and new in NOT_DONE)
+            reran += 1
+        paired += o["new"] != "not run" and o["old"] != "not run"
+        wins += o["win"]
+        losses += o["loss"]
+        orders.append(o)
+    usd = fp["usd"] + sum(float(r.get("usd") or 0) for x in reruns for rows in rows_by_arm(x).values() for r in rows)
+    return {"orders": orders, "wins": wins, "losses": losses, "paired": paired, "usd": round(usd, 4),
+            "first_pass_wins": fp["wins"], "first_pass_losses": fp["losses"], "first_pass_paired": fp["paired"],
+            "reran": reran, "rerun": int(rerun), "repeats_run": len(reruns)}
+
+
+def _times(n: int) -> str:
+    return {1: "once", 2: "twice", 3: "three times"}.get(int(n), f"{int(n)} times")
+
+
+def table_repeated(sc: dict, n: int, left: int, lib_name: str, bar: int) -> str:
+    """The veiled table when discordant orders are repeated (lineage 3+): per order the majority outcome, the repeats
+    spelled out, the first-run and final counts, and the ship bar."""
+    R = int(sc["rerun"])
+    L = [f"rehearsal {n}: {lib_name} vs the robot's current library, fast layer alone, {len(sc['orders'])} orders",
+         "", "| work order | new | current | |", "|---|---|---|---|"]
+    for o in sorted(sc["orders"], key=lambda o: o["work_order"]):
+        mark = "win" if o["win"] else "loss" if o["loss"] else ""
+        if o.get("repeated"):
+            rn, ro = (sum(s != "not run" for s in o[x]) for x in ("runs_new", "runs_old"))
+            dn, do = (sum(s == "done" for s in o[x]) for x in ("runs_new", "runs_old"))
+            rep = f"repeated: new done {dn} of {rn}, current done {do} of {ro}"
+            mark = f"{mark}, {rep}" if mark else rep
+        elif o.get("discordant"):
+            mark = f"first time: new {o['first_new']}, current {o['first_old']}; not repeated"
+        L.append(f"| {o['work_order']} | {o['new']} | {o['old']} | {mark} |")
+    nd = sum(o["new"] == "done" for o in sc["orders"])
+    od = sum(o["old"] == "done" for o in sc["orders"])
+    if not sc["reran"]:
+        note = "Every order came out the same on the two libraries the first time, so nothing was repeated."
+    elif sc["repeats_run"]:
+        note = (f"The {sc['reran']} orders where the two libraries came out differently the first time were run "
+                f"{_times(R)} more on each library; the table shows what most of the {R + 1} runs did. An order with no "
+                f"clear majority on a library counts as not run.")
+    else:
+        note = (f"The {sc['reran']} orders where the two libraries came out differently the first time could not be "
+                f"repeated before the night ends; they count as not run.")
+    L += ["", note, "",
+          f"done: new {nd}, current {od}; wins {sc['wins']}, losses {sc['losses']}, "
+          f"wins - losses = {sc['wins'] - sc['losses']}; both ran: {sc['paired']} of {len(sc['orders'])}",
+          f"first time, before the repeats: wins {sc['first_pass_wins']}, losses {sc['first_pass_losses']}",
+          f"lab ops ships at wins - losses of {bar} or more (README.md)",
+          f"rehearsals left tonight: {left}"]
+    return "\n".join(L) + "\n"
+
+
 def table(sc: dict, n: int, left: int, lib_name: str) -> str:
     L = [f"rehearsal {n}: {lib_name} vs the robot's current library, fast layer alone, {len(sc['orders'])} orders",
          "", "| work order | new | current | |", "|---|---|---|---|"]
@@ -216,6 +316,10 @@ class RehearsalService:
     work_inside: str = "/work"
     on_event: object = None      # fn(dict) for the driver's log / events
     veil_logs: object = None     # fn(rehearsal, rows) -> None: veiled rehearsal shift logs (optional)
+    rerun_discordant: int = 0    # lineage 3+ (exam night.rerun_discordant): repeats of each discordant order, both arms
+    ship_bar: int | None = None  # the night's wins - losses bar (shown in the table, recorded in the events)
+    deadline: float | None = None  # epoch s: the night's last moment for rehearsal shifts (repeats are bounded by it)
+    rerun_min_s: float = 300.0   # no repeats start with less than this left before the deadline
     done: list = field(default_factory=list)
     seen: set = field(default_factory=set)
     threads: list = field(default_factory=list)
@@ -351,7 +455,10 @@ class RehearsalService:
             self.on_event({"what": "rehearsal-started", "n": n, "id": rid, "orders": len(orders), "sha": reh.sha})
         res = self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg))
         reh.rows = res
-        sc = score(reh.cells, res, self.wo_of)
+        if self.rerun_discordant:
+            sc = self._repeat(reh, rid, res)
+        else:
+            sc = score(reh.cells, res, self.wo_of)
         reh.score, reh.status, reh.t1 = sc, "ok", time.time()
         if self.veil_logs:
             try:
@@ -360,13 +467,55 @@ class RehearsalService:
                 if self.on_event:
                     self.on_event({"what": "rehearsal-logs-failed", "n": n, "error": repr(e)[:200]})
         left = max(0, self.max_rehearsals - self.used())
-        text = table(sc, n, left, lib.replace(self.work_inside + "/", "") or "lib")
+        name = lib.replace(self.work_inside + "/", "") or "lib"
+        rep = {k: sc[k] for k in ("first_pass_wins", "first_pass_losses", "reran")} if self.rerun_discordant else {}
+        text = table_repeated(sc, n, left, name, int(self.ship_bar or 0)) if self.rerun_discordant else table(sc, n, left, name)
         self._respond(rid, {"id": rid, "status": "ok", "text": text, "wins": sc["wins"], "losses": sc["losses"],
-                            "orders": sc["orders"], "rehearsal": n, "left": left})
+                            "orders": sc["orders"], "rehearsal": n, "left": left, **rep})
         self._status()
         if self.on_event:
+            extra = {**rep, "rerun": sc["rerun"], "repeats_run": sc["repeats_run"], "orders": len(sc["orders"]),
+                     "ship_floor": self.ship_bar} if self.rerun_discordant else {}
             self.on_event({"what": "rehearsal-finished", "n": n, "id": rid, "wins": sc["wins"], "losses": sc["losses"],
-                           "paired": sc["paired"], "wall_s": round(reh.t1 - reh.t0, 1)})
+                           "paired": sc["paired"], "wall_s": round(reh.t1 - reh.t0, 1), **extra})
+
+    def _repeat(self, reh: Rehearsal, rid: str, first) -> dict:
+        """Lineage 3+: run the first pass's discordant orders `rerun_discordant` more times on both libraries (fresh
+        shifts, in parallel, each bounded by the night's deadline) and score the majorities. No time left before the
+        deadline: no repeats, and those orders count as not run. A rig failure in a repeat fails the rehearsal (an error
+        answer that does not count against tonight's rehearsals), as in the first pass."""
+        R = int(self.rerun_discordant)
+        disc = discordant(reh.cells, score(reh.cells, first, self.wo_of))
+        reruns: list = []
+        left_s = None if self.deadline is None else self.deadline - time.time()
+        if disc and left_s is not None and left_s < self.rerun_min_s:
+            if self.on_event:
+                self.on_event({"what": "rehearsal-repeats-skipped", "n": reh.n, "id": rid, "orders": len(disc),
+                               "left_s": round(left_s, 1)})
+        elif disc:
+            if self.on_event:
+                self.on_event({"what": "rehearsal-repeats-started", "n": reh.n, "id": rid, "orders": len(disc),
+                               "repeats": R, "left_s": None if left_s is None else round(left_s, 1)})
+            out: list = [None] * R
+            errs: list = []
+
+            def one(i: int) -> None:
+                try:
+                    out[i - 1] = rows_by_arm(self.rehearse_fn([dict(c) for c in disc], str(reh.snapshot),
+                                                              str(self.baseline_pkg), rerun=i, deadline=self.deadline))
+                except BaseException as e:  # noqa: BLE001 - re-raised below, in the rehearsal's own thread
+                    errs.append(e)
+
+            ts = [threading.Thread(target=one, args=(i,), daemon=True, name=f"rehearse-{rid}-r{i}") for i in range(1, R + 1)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+            if errs:
+                raise errs[0]
+            reruns = out
+        reh.rows = {**rows_by_arm(first), "reruns": reruns}
+        return score_repeated(reh.cells, first, reruns, self.wo_of, R)
 
     def wait(self, timeout_s: float) -> None:
         t_end = time.time() + timeout_s

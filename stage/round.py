@@ -157,7 +157,7 @@ def _fake_rows(cells: list[dict], cand_sha: str, lib_sha: str, l2_on: bool, phas
 
 # ---------------------------------------------------------------------------------------------------- real world
 def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
-              cand_dir: Path | None, fake: bool, out_dir: Path) -> list[dict]:
+              cand_dir: Path | None, fake: bool, out_dir: Path, timeout_s: float | None = None) -> list[dict]:
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
         return _fake_rows(cells, cand_id, lib_sha, l2_on, phase)
@@ -177,6 +177,8 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
            "backend": EXAM.get("backend", "isaac"), **ctx()}
     if phase == "rehearse":   # Jane's night feedback only; scored arms always run every cell (lanes.JobRun.tail_cutoff)
         job["tail_cutoff"] = {"after_s": REHEARSAL_TAIL_S}
+    if timeout_s:   # a rehearsal repeat (lineage 3+): bounded by the night's deadline; unfinished cells end invalid
+        job["timeout_s"] = float(timeout_s)
     job.update(exam_job_keys(EXAM))
     return lanes.run_job(job)
 
@@ -246,7 +248,8 @@ def day_key(cand_dir: Path, lib_pkg: Path) -> str:
 
 
 def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
-        cand_dir: Path | None, fake: bool, cache_name: str | None = None, shared: str | None = None) -> list[dict]:
+        cand_dir: Path | None, fake: bool, cache_name: str | None = None, shared: str | None = None,
+        timeout_s: float | None = None) -> list[dict]:
     rd = run / "rounds" / cand_id
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
@@ -263,7 +266,8 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
         if not link.exists() and out.exists():
             link.symlink_to(out)
     else:
-        rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase))
+        rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase),
+                         timeout_s)
     jdump(cache, rows)
     event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": EXAM.get("backend", "isaac"), "n": len(rows),
                 "valid": sum(1 for r in rows if r.get("valid")), "success": sum(1 for r in rows if r.get("valid") and r.get("success")),
@@ -307,13 +311,20 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                     "rehearsal_wins": 1, "rehearsal_losses": 0, "shipped": True, "usd": 0.0, "wall_s": 0, **nk})
     else:
         from night.run import run_night  # noqa: PLC0415
+        tags: dict = {}   # a rehearsal's library snapshot -> its first pass's tag (its repeats' arm names follow it)
 
-        def rehearse_fn(cells: list[dict], library_pkg_dir, baseline_pkg_dir) -> dict:
+        def rehearse_fn(cells: list[dict], library_pkg_dir, baseline_pkg_dir, rerun: int = 0,
+                        deadline: float | None = None) -> dict:
             uniq = {}
             for c in cells:   # one job, one cell (the spool dedupes too; a repeated day shift is the same job)
                 uniq.setdefault((c["scenario"], int(c["seed"])), c)
             cells = list(uniq.values())
+            if rerun:   # lineage 3+ (exam night.rerun_discordant): repeat `rerun` of the discordant cells
+                tag = tags.get(str(library_pkg_dir)) or sha8(str(library_pkg_dir), str(time.time()))
+                return rehearse_repeat(run, cand_id, cand_dir, cells, Path(library_pkg_dir), Path(baseline_pkg_dir), tag,
+                                       rerun, deadline)
             tag = sha8(str(library_pkg_dir), str(time.time()))
+            tags[str(library_pkg_dir)] = tag
             with cf.ThreadPoolExecutor(2) as ex:
                 a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(library_pkg_dir), False, cand_dir, False, f"rehearse-{tag}-new")
                 base = Path(baseline_pkg_dir)
@@ -326,7 +337,7 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
         for attempt in (1, 2):
             res = run_night(round_dir=nd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
                             rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl", candidate=cand_id,
-                            night=k if n_nights() > 1 else None)
+                            night=k if n_nights() > 1 else None, rule=exam_night_rule(EXAM))
             u = res.get("usage") or {}
             if int(u.get("output") or 0) > 0 and int(u.get("messages") or 0) > 0:
                 break
@@ -339,6 +350,28 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
             night_preflight()
     jdump(done, res)
     return res
+
+
+def exam_night_rule(exam: dict) -> dict | None:
+    """The exam's `night` key (lineage 3+, D33), e.g. {"rerun_discordant": 2, "ship_floor": 2}: every rehearsal repeats
+    its discordant orders on both libraries and the night ships only at majority wins - losses >= the floor. None
+    (lineages 1-2, no key): the old rule, byte for byte. night.run.night_rule validates it."""
+    return dict(exam["night"]) if exam.get("night") else None
+
+
+def rehearse_repeat(run: Path, cand_id: str, cand_dir: Path, cells: list[dict], lib: Path, base: Path, tag: str, i: int,
+                    deadline: float | None) -> dict:
+    """Lineage 3+: repeat i of a rehearsal's discordant cells on BOTH libraries as fresh shifts (the same seeds; the
+    baseline too, never from the shared cache run/shared/rehearse-base-*). Arm names rehearse-<tag>-{new,old}-r<i> give
+    every repeat its own out dir and so its own lane-job id (and stay out of the diagnostics' rehearse-*-new.json
+    glob). Each job is bounded by the night's deadline (lanes `timeout_s`: unfinished cells end invalid = missing)."""
+    timeout_s = None if deadline is None else max(60.0, float(deadline) - time.time())
+    with cf.ThreadPoolExecutor(2) as ex:
+        a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, lib, False, cand_dir, False,
+                      f"rehearse-{tag}-new-r{i}", None, timeout_s)
+        b = ex.submit(arm, run, cand_id, "rehearse", "train", cells, base, False, cand_dir, False,
+                      f"rehearse-{tag}-old-r{i}", None, timeout_s)
+        return {"new": a.result(), "old": b.result()}
 
 
 def night_preflight() -> None:
