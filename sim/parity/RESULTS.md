@@ -1,4 +1,4 @@
-# Parity results: P4a, scripted teacher, MuJoCo vs Isaac (2026-11-17 03:48Z)
+# Parity results: P4a, scripted teacher, MuJoCo vs Isaac (2026-11-17 04:48Z)
 
 Rule (sim/parity/GATE.md, pre-registered): PASS when n >= 20 paired valid seeds (962000-962999), paired agreement on `success_referee` >= 0.85 and |success diff| <= 0.10; n < 20 = PENDING. Strict, trajectory (max TCP distance at grasp / lift / place, bench frame) and final ball distance are reported, not gated.
 
@@ -12,6 +12,7 @@ Rule (sim/parity/GATE.md, pre-registered): PASS when n >= 20 paired valid seeds 
 | pose_far | 20 | 0.65 / 0.60 | 0.60 / 0.60 | 0.85 | 11 / 6 / 3 (2, 1) | 4.9 | 7.1 | 286.4 / 107.05 | **PASS** |
 | obstacle_mid_reach | 20 | 0.55 / 0.50 | 0.35 / 0.15 | 0.65 | 7 / 6 / 7 (4, 3) | 18.6 | 59.6 | 369.4 / 92.35 | **FAIL** |
 | different_ball | 20 | 0.00 / 0.00 | 0.00 / 0.00 | 1.00 | 0 / 20 / 0 (0, 0) | None | 3.4 | 98.2 / 7.7 | **PASS** |
+| distractors_near | 20 | 0.90 / 0.95 | 0.85 / 0.95 | 0.95 | 18 / 1 / 1 (0, 1) | 5.3 | 11.4 | 413.70000000000005 / 108.75 | **PASS** |
 | v2:pose_far | 20 | 0.40 / 0.50 | 0.35 / 0.50 | 0.90 | 8 / 10 / 2 (0, 2) | 5.2 | 7.9 | 251.05 / 58.25 | **PASS** |
 | v2:cart_parked_badly | 20 | 0.70 / 0.65 | 0.60 / 0.65 | 0.95 | 13 / 6 / 1 (1, 0) | 6.3 | 7.3 | 282.15 / 115.75 | **PASS** |
 | v2:stall_short | 20 | 0.90 / 0.90 | 0.85 / 0.90 | 1.00 | 18 / 2 / 0 (0, 0) | 22.5 | 10.6 | 333.45 / 107.69999999999999 | **PASS** |
@@ -20,7 +21,7 @@ Rule (sim/parity/GATE.md, pre-registered): PASS when n >= 20 paired valid seeds 
 
 Isaac: learning.eval.batch on jh-jh-parity-1 (g7.8xlarge, RTX PRO 4500, 7 L2-off lanes). MuJoCo: sim.mujoco.batch on jh-mj CPU boxes (c7i/c7a, 16-32 lanes). Rows per seed: results/P4a__<cond>.json `detail.per_seed`.
 
-Episodes collected: {"isaac_rows": 279, "mujoco_rows": 280}
+Episodes collected: {"isaac_rows": 300, "mujoco_rows": 280}
 
 ## Routing (stage compiler, `require_parity=True`)
 
@@ -34,7 +35,7 @@ Episodes collected: {"isaac_rows": 279, "mujoco_rows": 280}
 | cart_offset | depth, proprio, state | ported | FAIL (n=20, agree 0.7) | isaac |
 | pose_far | depth, proprio, state | ported | PASS (n=20, agree 0.85) | mujoco |
 | obstacle_mid_reach | depth, proprio, state | ported | FAIL (n=20, agree 0.65) | isaac |
-| distractors_near | depth, proprio, state | ported | - | isaac |
+| distractors_near | depth, proprio, state | ported | PASS (n=20, agree 0.95) | mujoco |
 | light_change | rgb, depth, proprio, state | isaac-only | - | isaac |
 | camera_noise | rgb, depth, proprio, state | isaac-only | - | isaac |
 | camera_dropout | rgb, depth, proprio, state | isaac-only | - | isaac |
