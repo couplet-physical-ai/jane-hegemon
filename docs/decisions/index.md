@@ -736,3 +736,21 @@ final if promoted, `ended.json` (`budget_stop: true`), STATUS, archive, then `ru
 Every other STOP keeps its meaning (its owner acts; the driver waits). `LAST.md` shows the honest total and remaining
 on every tick. Docs: [Spend](../operations/spend.md#the-budget-stop), [Lineage driver](../operations/lineages.md#two-budgets).
 Tests: `scripts/tests/test_spend.py`, `scripts/tests/test_lineages.py` `BudgetStop`.
+
+## D39: lineage 3 keeps the saturated dev scenarios (Nov 17, lineage 2 gen 1)
+
+**Finding.** Lineage 2's gen-1 diagnostics flag `everyone-passes` (critical) on 14 of 42 dev scenarios. Every arm
+measured so far (r1 seed, ship-by-change, ask-jane-on-confident-retry) scores 1.00 on nominal reg/hard, camera_dropout
+hard, different_ball reg, distractors_near reg, friction_low reg/hard, light_change hard, v2 camera_dropouts reg/hard,
+cart_parked_badly hard, light_flicker hard and stall_short reg/hard. The detector needs two or more arms, so it could
+not fire at gen 0.
+
+**Decision.** Lineage 3's exam keeps these scenarios.
+- **Why keep them.**
+  - They are the regression check: a candidate that breaks nominal or friction_low must lose there.
+  - In lineage 3, 9 of the 14 are routed to MuJoCo CPU lanes (D33), so keeping them is cheap.
+  - Dropping them would change what the pre-registered bar (0.95) means.
+- **The cost.** The objective can move on only 28 scenarios. The bar needs those near 0.93 from 0.79 today.
+- **When to revisit.** At lineage 4: if `everyone-passes` still covers a third of dev, replace the saturated
+  (condition, profile) pairs with harder variants of the same conditions. The lab's chaos knobs allow that. It is an
+  instrument change chosen from saturation only, never from any arm's relative score.
