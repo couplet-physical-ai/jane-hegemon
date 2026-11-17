@@ -191,9 +191,41 @@ def compare(isaac, mujoco: dict, conditions: list[str], seeds: list[int]) -> dic
     modes = {b: Counter((p[b] or {}).get("failure_mode") for p in pairs) for b in ("isaac", "mujoco")}
     return {"rule": RULE, "pooled": table(pairs, gate=False), "per_condition": per_cond,
             "per_condition_profile": per_cp, "per_profile": per_prof,
-            "profile_consistency": profile_consistency(pairs),
+            "profile_consistency": profile_consistency(pairs), "diagnostics": diagnostics(pairs),
             "discordant": [{k: p[k] for k in ("cell", "isaac", "mujoco")} for p in disc],
             "failure_modes": {b: dict(v) for b, v in modes.items()}, "cells": pairs}
+
+
+def _p50(xs: list) -> float | None:
+    xs = sorted(x for x in xs if x is not None)
+    return round(xs[len(xs) // 2], 1) if xs else None
+
+
+def diagnostics(pairs: list[dict]) -> dict:
+    """What the stack did on each backend x profile (valid rows only): the L1 questions it asked, pauses, the faults
+    the profile applied, withheld-branch firings, hook errors, LLM calls; plus per-cell decision-sequence agreement."""
+    out: dict = {}
+    for b in ("isaac", "mujoco"):
+        for pr in sorted({p["profile"] for p in pairs}):
+            rows = [p[b] for p in pairs if p["profile"] == pr and p[b] and p[b]["valid"]]
+            q, f, w = Counter(), Counter(), Counter()
+            for x in rows:
+                q.update({k: v for k, v in (x.get("questions") or {}).items() if isinstance(v, (int, float))})
+                f.update({k: v for k, v in (x.get("faults_applied") or {}).items() if isinstance(v, (int, float))})
+                w.update(set(x.get("withheld_fired") or []))
+            out[f"{b}|{pr}"] = {
+                "cells": len(rows), "questions": dict(q), "faults_applied": dict(f), "withheld_fired_cells": dict(w),
+                "pauses": sum(int(x.get("pauses") or 0) for x in rows),
+                "cells_with_pause": sum(1 for x in rows if x.get("pauses")),
+                "decisions": sum(len(x.get("decisions") or []) for x in rows),
+                "llm_calls": sum(int(x.get("llm_calls") or 0) for x in rows),
+                "hook_errors": sum(1 for x in rows if x.get("hook_error")),
+                "wall_s_p50": _p50([x.get("wall_s") for x in rows]),
+                "wall_h_total": round(sum(x.get("wall_s") or 0 for x in rows) / 3600, 2)}
+    ok = [p for p in pairs if p["isaac"] and p["mujoco"] and p["isaac"]["valid"] and p["mujoco"]["valid"]]
+    same = sum(1 for p in ok if [tuple(d) for d in p["isaac"]["decisions"] or []] == [tuple(d) for d in p["mujoco"]["decisions"] or []])
+    out["decision_sequence_same"] = {"n": len(ok), "same": same}
+    return out
 
 
 def profile_consistency(pairs: list[dict]) -> dict:

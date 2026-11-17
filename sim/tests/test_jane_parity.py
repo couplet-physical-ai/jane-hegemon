@@ -116,6 +116,11 @@ class TestCompare(unittest.TestCase):
             both = res["per_condition"]["v1:nudge_boat"]
             self.assertEqual((both["n"], both["agree"], both["detail"]["status"]), (40, 0.925, "pass"))
             self.assertIn("v1:nudge_boat, hard", J.md_table(res))
+            dg = res["diagnostics"]
+            self.assertEqual(dg["isaac|hard"]["cells"], 20)
+            self.assertEqual(dg["isaac|hard"]["questions"], {"monitor:l1": 60})
+            self.assertEqual(dg["mujoco|reg"]["faults_applied"], {"grip": 20})
+            self.assertEqual(dg["decision_sequence_same"], {"n": 40, "same": 40})
 
     def test_plan_specs_by_profile(self):
         specs = [ISAAC_SPEC, {**ISAAC_SPEC, "floor": {**ISAAC_SPEC["floor"], "profile": "reg"}}]
