@@ -25,6 +25,17 @@ inventory commands before acting on them. The rules, ids, recipes and gotchas ar
   `ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 <alias> 'timeout N …'`.
 - No pattern kills (`pkill -f`); kill by recorded PID or process group only.
 
+**Signal hygiene.** Every signal sent from repo code goes through `stage/safekill.py`: `safe_kill(pid, sig)` and
+`safe_killpg(pgid, sig)` refuse (log, return False, never raise) a pid ≤ 1 (0 is our own process group, -1 every
+process we own, 1 init), a pgid ≤ 1, our own process group and our own pid, and `alive(pid)` answers False for
+pid ≤ 1 (`os.kill(-1, 0)` "succeeds"). Code that cannot import it carries the same guard inline: the box-side
+scripts (`stage/lanes.py` STOP/PROBE, `fleet/health.py` STOP_LANES/PROBE), `sim/mujoco/batch.py` (its box bundle has
+no `stage/`), and the bash in the lane launcher and HYDRATE (`[[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -gt 1 ]` before every
+`kill`). Tests run one suite at a time under `setsid -w` in a memory-capped `systemd-run --user --scope`, and every
+test package installs `stage/testguard.py`, which makes any `os.kill`/`os.killpg` of pid ≤ 1 or our own group fail
+the test that made it. This is hardening only: the lineage that died at 20:21Z on Nov 17 was killed by earlyoom
+under memory pressure (several suites ran in parallel on the devbox), not by a stray signal.
+
 ## CPU lanes and the devbox: never starve devbox-farce (HARD RULE, Felipe, Nov 16, 2026)
 
 devbox-farce runs every agent session (Hegemon, the overseer, the console, robo-novel and others). An OOM kill or
