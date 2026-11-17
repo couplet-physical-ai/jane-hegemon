@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -662,3 +663,38 @@ class ConcurrentArms(unittest.TestCase):
         for j in (ida, idb):
             self.assertEqual(len(out[j]), 12)
             self.assertTrue(all(r["valid"] for r in out[j]))
+
+
+class StallWatchdog(unittest.TestCase):
+    def test_lane_script_kills_a_wedged_episode_and_the_lane_finishes(self):
+        import re
+        import subprocess
+        import tempfile
+        import textwrap
+        t = Path(tempfile.mkdtemp(prefix="jh-stall-"))
+        L, D = t / "run", t / "lane"
+        (L / "P4a" / "c" / "scripted" / "s1").mkdir(parents=True)
+        D.mkdir()
+        lane = {"name": "jh-test-001", "run": str(L), "port": 8900, "specs": [{"x": 1}], "episode_timeout": 3600,
+                "l2_on": False, "lab_commit": "cb81121", "expected_per_h": 12.0}
+        body = lanes.launch_script(lane).split("cat > \"$L/lane.sh\" <<'JH_LANE_EOF'\n")[1].split("JH_LANE_EOF")[0]
+        body = body.replace(f"D=~/jane-lanes/{lane['name']}", f"D={D}")
+        body = "\n".join(x for x in body.splitlines() if "isaaclab3/env.sh" not in x)
+        fake = textwrap.dedent(f"""
+            import subprocess, sys
+            open("{L}/P4a/c/scripted/s1/episode.log", "w").write("start\\n")
+            # like learning.eval.batch: the episode runs under `timeout`, its args name learning.eval.episode
+            rc = subprocess.run(["timeout", "600", sys.executable, "-c", "import time; time.sleep(600)", "learning.eval.episode"]).returncode
+            open("{L}/episode_rc", "w").write(str(rc))
+        """)
+        (t / "fake_batch.py").write_text(fake)
+        body, n = re.subn(r"python -u -m learning\.eval\.batch [^&]*&", f"{sys.executable} {t / 'fake_batch.py'} &", body)
+        self.assertEqual(n, 1)
+        body = body.replace(f"STALL_S={lanes.STALL_S}", "STALL_S=2").replace("while sleep 60", "while sleep 1")
+        (t / "lane.sh").write_text(body)
+        r = subprocess.run(["timeout", "60", "bash", str(t / "lane.sh")], capture_output=True, text=True, timeout=90)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertIn("killing episode pid", (L / "STALLS").read_text())
+        self.assertNotEqual((L / "episode_rc").read_text(), "0")         # the episode was stopped (timeout forwards TERM)
+        self.assertTrue((L / "EXIT").exists())
+        shutil.rmtree(t, ignore_errors=True)

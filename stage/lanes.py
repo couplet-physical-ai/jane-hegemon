@@ -59,6 +59,7 @@ EXPECTED_EPISODE_S = float(os.environ.get("JH_EXPECTED_EPISODE_S", "300"))   # m
 CELLS_PER_LANE = int(os.environ.get("JH_CELLS_PER_LANE", "2"))
 POLL_S = float(os.environ.get("JH_POLL_S", "30"))
 EPISODE_TIMEOUT_S = 3600
+STALL_S = int(os.environ.get("JH_STALL_S", "600"))   # an episode log silent this long = wedged (box-side watchdog)
 LOST_AFTER_S = 300
 MAX_LOST = 3
 STATUS_MAX_AGE_S = 600
@@ -434,10 +435,22 @@ cat > "$L/lane.sh" <<'JH_LANE_EOF'
 L={run}; D=~/jane-lanes/{name}
 {keys}{B.env_prelude(lane["lab_commit"])}
 prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units": %s, "unit": "episode", "expected_per_h": %s, "ts": %s}}\\n' "$n" {lane["expected_per_h"]:.3f} "$(date +%s)" > "$D/progress.tmp" && mv "$D/progress.tmp" "$D/progress"; }}
+# stall watchdog: an episode whose log has not moved for STALL_S is wedged (Nov 17: a sim hung 30 min at t=30 s with a
+# 60 min episode cap). Kill that episode (the batch's own child, by exact pid); the batch re-attempts it, then scores it
+# invalid (infra) if it wedges again. Legit episodes log every plan step (longest valid shift so far: 31 min, never silent).
+STALL_S={STALL_S}
+stall() {{ [ -n "$BATCH" ] || return; local f age pyb ep
+  f=$(ls -t $(find "$L" -name episode.log 2>/dev/null) 2>/dev/null | head -1); [ -n "$f" ] || return
+  [ -f "$(dirname "$f")/result.json" ] && return
+  age=$(( $(date +%s) - $(stat -c %Y "$f") )); [ "$age" -ge "$STALL_S" ] || return
+  for pyb in $(pgrep -P "$BATCH"); do for ep in $(pgrep -P "$pyb" -f 'learning[.]eval[.]episode'); do
+    echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($f)" >> "$L/STALLS"; kill -TERM "$ep"; done; done; }}
 prog
-( while sleep 60; do prog; done ) &
+timeout {run_timeout} python -u -m learning.eval.batch --plan "$L/plan.json" --out "$L" --lanes 1 --port0 {port} --episode-timeout {lane["episode_timeout"]} &
+BATCH=$!
+( while sleep 60; do prog; stall; done ) &
 LOOP=$!
-timeout {run_timeout} python -u -m learning.eval.batch --plan "$L/plan.json" --out "$L" --lanes 1 --port0 {port} --episode-timeout {lane["episode_timeout"]}
+wait "$BATCH"
 rc=$?
 prog
 echo "$rc" > "$L/EXIT"
