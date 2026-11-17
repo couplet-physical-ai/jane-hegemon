@@ -40,3 +40,4 @@ nav:
       - Decisions log: decisions/index.md
   - Findings:
       - "obstacle_mid_reach freeze (Nov 17)": findings/2026-11-17-obstacle-mid-reach-hang.md
+      - "Lineage-3 dress rehearsal (Nov 17)": findings/2026-11-17-lineage-3-dress-rehearsal.md
