@@ -64,3 +64,46 @@ test("D28: the screen drops a no-change round and the dossier lists it as not me
   assert.match(text, /label-g1-b \(g1-b\): not measured, not falsified\. night 0: kept the champion's library, night 1: kept/);
   assert.doesNotMatch(text, /label-g1-a/);
 });
+
+test("digest_paths=relative: two checkouts of the same commit in different dirs give the same exam digest", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { existsSync, mkdtempSync, mkdirSync, symlinkSync, readFileSync, writeFileSync, rmSync, realpathSync } = await import("node:fs");
+  const { join, resolve, dirname } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const core = realpathSync(resolve(repo, "..", "hegemon"));          // pack.ts imports ../../hegemon/core
+  const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 60_000 }).toString().trim();
+  const head = git(repo, "rev-parse", "HEAD");
+  const base = mkdtempSync(join(dirname(repo), ".jh-digest-"));       // a sibling, on the same disk
+  const tops = [join(base, "x"), join(base, "y", "deeper")];
+  try {
+    const digests: Record<string, string[]> = { legacy: [], relative: [] };
+    for (const top of tops) {
+      mkdirSync(top, { recursive: true });
+      symlinkSync(core, join(top, "hegemon"));
+      const co = join(top, "jane-hegemon");
+      git(repo, "worktree", "add", "-q", "--detach", co, head);
+      const l2 = JSON.parse(readFileSync(join(co, "pack", "exams", "lineage-2.json"), "utf8"));
+      writeFileSync(join(co, "pack", "exams", "t-relative.json"), JSON.stringify({ ...l2, digest_paths: "relative" }, null, 1));
+      for (const [k, f] of [["legacy", "lineage-2.json"], ["relative", "t-relative.json"]] as const) {
+        const out = execFileSync("node", [join(core, "core", "cli.ts"), "domains", "--pack", join(co, "pack")], {
+          cwd: co, env: { ...process.env, JH_EXAM: join(co, "pack", "exams", f) }, timeout: 120_000 }).toString();
+        digests[k].push((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1]);
+      }
+    }
+    assert.ok(digests.relative[0] && digests.relative[0] === digests.relative[1], `relative: ${digests.relative}`);
+    assert.notEqual(digests.legacy[0], digests.legacy[1], "legacy digests depend on the checkout path (lineage 1-2 keep that)");
+  } finally {
+    for (const top of tops) {
+      const co = join(top, "jane-hegemon");
+      if (existsSync(co)) git(repo, "worktree", "remove", "--force", co);
+    }
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("frozenRootsFor: only when the exam opts in", async () => {
+  const { frozenRootsFor } = await import("../pack.ts");
+  assert.equal(frozenRootsFor({}, "/lab"), undefined);
+  assert.deepEqual(Object.keys(frozenRootsFor({ digest_paths: "relative" }, "/lab") ?? {}), ["repo", "lab"]);
+});

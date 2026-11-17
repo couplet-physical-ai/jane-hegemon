@@ -342,6 +342,7 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
   decision: MuJoCo has no RGB, so the L1 hand checker never runs there (Isaac: 20 false PAUSE votes in 360 cells),
   and hard = reg on MuJoCo (camera faults inert). A routed exam measures Jane without her frame judge.
   `v1:pose_far`, `v2:pose_far`, `v2:cart_parked_badly`, L2-on and the RGB conditions stay on Isaac.
+- **Checkout-independent exam digest**: built (D29, exam key `"digest_paths": "relative"`), enabled in lineage 3.
 - **A night ship rule above the noise floor** (`docs/findings/2026-11-17-rehearsal-noise-floor.md`).
   - Measured: r1 vs r1 disagree on 9.5 % of cells, so a rehearsal of 84 expects 8 discordant pairs from noise. Under
     `wins - losses >= 0` on one rehearsal, P(ship | no effect) = 0.57, and a library that breaks 2 cells ships 30 % of
@@ -380,3 +381,21 @@ crashed the core, because the round promise is memoized and evaluating its dev t
 fleet, but its runs are answered invalid (not measured). The core's generic gate text for it is "fewer than 90% valid
 dev runs"; the real reason is in the change ledger and events. The screen and dossier part needs the new `pack.ts`, so
 the lineage restarts at the gen-1/gen-2 boundary (STOP, then `start` with `--generations 7`, keeping 8 in total).
+
+## D29: a checkout-independent exam digest for lineage 3+ (Nov 17)
+
+**Finding.** The core hashed frozen files by their absolute path (`core/fairness.ts` `examDigest`). The same commit
+therefore gave a different digest in another directory: lineage 2 is `8f733e677d6e442c` only from `~/src/jane-hegemon`,
+and the same commit gives `5095234215021ed5` from a worktree. Freezing in one checkout and resuming in another dies with
+"exam drift".
+
+**Decision.**
+- **Core.** Exowatt-Labs/hegemon#11 (`0359c55`) adds an opt-in `Pack.frozenRoots`. With roots, a frozen path under a
+  root is digested as `<label>:<relative path>` plus its content, sorted by name. Without roots, the digest is the
+  legacy one, byte for byte.
+- **Pack.** `pack.ts` `frozenRootsFor` sets `{repo, lab}` roots only when the exam file says
+  `"digest_paths": "relative"`. Lineage 3+ sets it.
+- **Lineages 1-2.** They keep their absolute-path digests, verified unchanged with the new core: `57ad792e569a01be`
+  and `8f733e677d6e442c`. Lineage 2's restart still guards on its digest and must run from `~/src/jane-hegemon`.
+- **Test.** `pack/test/pack.test.ts` makes two git worktrees of HEAD in different directories. With
+  `digest_paths: relative` they give the same digest; with the lineage-2 exam they do not.

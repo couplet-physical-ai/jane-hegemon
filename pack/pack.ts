@@ -47,6 +47,14 @@ interface ExamFile {
   nights?: number;
   lab_commit: string;
   heldout_tokens_file: string;
+  /** "relative" (lineage 3+): frozen files digest by repo-/lab-relative path, so the digest is checkout-independent. */
+  digest_paths?: "relative";
+}
+
+/** Hegemon core `Pack.frozenRoots` for the exam: only when the exam opts in (absent = legacy absolute-path digest, which
+ * keeps lineages 1-2 byte-identical). */
+export function frozenRootsFor(examFile: Pick<ExamFile, "digest_paths">, labDir: string): Record<string, string> | undefined {
+  return examFile.digest_paths === "relative" ? { repo: REPO, lab: labDir } : undefined;
 }
 
 export const EXAM_PATH = process.env.JH_EXAM ? resolve(process.env.JH_EXAM) : join(PACK_DIR, "exam.json");
@@ -467,6 +475,7 @@ export default function janePack(): Pack {
     promotion,
     objective: OBJECTIVE,
     frozen,
+    frozenRoots: frozenRootsFor(examFile, labDir),
 
     async evaluate(req: EvaluateRequest): Promise<RunScore[]> {
       const { candidate, split, tag, runDir } = req;
