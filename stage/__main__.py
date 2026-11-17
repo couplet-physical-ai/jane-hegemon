@@ -116,7 +116,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("prepare")
     p.add_argument("--box", required=True, help="an own fleet box id (i-...) or a guest-pool name")
     p.add_argument("--lab-commit")
-    p.add_argument("--src-ref", default="origin/main")
+    p.add_argument("--src-ref", default=None, help="default: JH_SRC_REF, else origin/main")
     p.add_argument("--src-dir")
     p.add_argument("--lib", action="append", default=[])
     p.add_argument("--wait-hydrate", action="store_true")

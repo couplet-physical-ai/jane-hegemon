@@ -618,7 +618,7 @@ def _marked(out: str, key: str) -> str | None:
     return None
 
 
-def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", src_dir: Path | None = None,
+def prepare(box: Box, commit: str | None = None, src_ref: str | None = None, src_dir: Path | None = None,
             wait_hydrate: bool = False, jev_check: bool = False, libs: list[Path] | None = None) -> dict:
     t0 = time.time()
     commit = commit or exam.lab_commit()
@@ -641,7 +641,9 @@ def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", s
             raise RuntimeError(f"{box.name}: rsync lab rc={rc}")
         rsync(box, str(lab / ".jh-snapshot.json"), f"jh/lab/{commit}/.jh-snapshot.json", 60)
     log(f"{box.name}: our bundle")
-    sdir, sver = build_src(src_ref, src_dir)
+    # the runner's own bundle (JH_SRC_REF, as want_src / sync_src): a lineage pinned to its checkout (scripts/lineage.sh)
+    # never gets main's bundle import-checked in its place
+    sdir, sver = build_src(src_ref or os.environ.get("JH_SRC_REF", "origin/main"), src_dir)
     content = src_content(sver)
     try:
         _put_bundle(box, sdir, content)

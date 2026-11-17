@@ -142,6 +142,27 @@ class Preflight(unittest.TestCase):
         self.assertTrue(rep["ready"])
         self.assertIsNone(B.job_import_problem(B.bundle_ready(fake.bundle("cdeadbee")), L3_JOB))
 
+    def test_prepare_installs_the_runners_ref(self):
+        """prepare builds the bundle at JH_SRC_REF (a lineage pinned to its checkout), like want_src / sync_src."""
+        refs = []
+        fake = FakeBox({})
+        B.set_ssh_runner(fake.ssh)
+        B.set_rsync_runner(lambda argv, timeout: 0)
+
+        def build_src(ref="origin/main", src_dir=None, out=None):
+            refs.append(ref)
+            return Path(tempfile.mkdtemp(dir=self.tmp)), "cdeadbee:0123456789ab"
+        with mock.patch.object(B, "build_lab", return_value=self.lab), \
+                mock.patch.object(B, "build_src", side_effect=build_src), \
+                mock.patch.object(B, "install_harness", return_value="h0"):
+            with mock.patch.dict(os.environ, {"JH_SRC_REF": "0123456789abcdef"}):
+                B.prepare(self.box, "cb81121")
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("JH_SRC_REF", None)
+                B.prepare(self.box, "cb81121")
+                B.prepare(self.box, "cb81121", "v1")
+        self.assertEqual(refs, ["0123456789abcdef", "origin/main", "v1"])
+
     def test_prepare_never_writes_the_legacy_bundle(self):
         """prepare installs ~/jh/srcs/<content> and keeps READY.json's src (an older runner's ~/jh/src) as it was."""
         old = {"box": self.box.id, "ready": True, "lab_commit": "cb81121", "src": "c5baecb11:ba9cfaf5f62d",
