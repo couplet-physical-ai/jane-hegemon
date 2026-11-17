@@ -1,0 +1,2371 @@
+{
+ "_doc": "A recorded lineage-2 rehearsal (g1-20ee7525fe2beb33 night 0, rehearsal 4: 84 orders, 5 wins, 2 losses; rows trimmed to the fields the night reads). Used to prove the lineage-2 night is unchanged by the lineage-3 rule (D29).",
+ "orders": {
+  "WO-1387": {
+   "scenario": "P4a/v1:obstacle_mid_reach/hard",
+   "seed": 940561,
+   "rep": 1
+  },
+  "WO-1573": {
+   "scenario": "P4a/nominal/reg",
+   "seed": 940101,
+   "rep": 1
+  },
+  "WO-1574": {
+   "scenario": "P4a/v1:pose_far/hard",
+   "seed": 940240,
+   "rep": 0
+  },
+  "WO-1698": {
+   "scenario": "P4a/v1:nudge_boat/hard",
+   "seed": 940200,
+   "rep": 0
+  },
+  "WO-1817": {
+   "scenario": "P4a/v2:camera_dropouts/reg",
+   "seed": 940581,
+   "rep": 1
+  },
+  "WO-2030": {
+   "scenario": "P4a/v1:light_change/hard",
+   "seed": 940321,
+   "rep": 1
+  },
+  "WO-2031": {
+   "scenario": "P4a/v2:cart_parked_badly/hard",
+   "seed": 940640,
+   "rep": 0
+  },
+  "WO-2051": {
+   "scenario": "P4a/v1:obstacle_mid_reach/reg",
+   "seed": 940540,
+   "rep": 0
+  },
+  "WO-2122": {
+   "scenario": "P4a/v1:cart_offset/hard",
+   "seed": 940520,
+   "rep": 0
+  },
+  "WO-2205": {
+   "scenario": "P4a/v2:stall_short/reg",
+   "seed": 940900,
+   "rep": 0
+  },
+  "WO-2242": {
+   "scenario": "P4a/v2:hand_block_path/hard",
+   "seed": 940680,
+   "rep": 0
+  },
+  "WO-2290": {
+   "scenario": "P4a/v2:light_flicker/reg",
+   "seed": 940741,
+   "rep": 1
+  },
+  "WO-2298": {
+   "scenario": "P4a/v2:hand_steal_relocate/reg",
+   "seed": 940700,
+   "rep": 0
+  },
+  "WO-2358": {
+   "scenario": "P4a/v1:friction_low/hard",
+   "seed": 940480,
+   "rep": 0
+  },
+  "WO-2612": {
+   "scenario": "P4a/v2:pose_far/hard",
+   "seed": 940840,
+   "rep": 0
+  },
+  "WO-2637": {
+   "scenario": "P4a/v2:missing_object/hard",
+   "seed": 940800,
+   "rep": 0
+  },
+  "WO-2949": {
+   "scenario": "P4a/v2:hand_steal_relocate/hard",
+   "seed": 940720,
+   "rep": 0
+  },
+  "WO-3086": {
+   "scenario": "P4a/v2:stall_short/reg",
+   "seed": 940901,
+   "rep": 1
+  },
+  "WO-3185": {
+   "scenario": "P4a/v1:different_ball/hard",
+   "seed": 940441,
+   "rep": 1
+  },
+  "WO-3188": {
+   "scenario": "P4a/v1:obstacle_mid_reach/hard",
+   "seed": 940560,
+   "rep": 0
+  },
+  "WO-3477": {
+   "scenario": "P4a/v2:stall_long/hard",
+   "seed": 940881,
+   "rep": 1
+  },
+  "WO-3963": {
+   "scenario": "P4a/v2:stall_short/hard",
+   "seed": 940921,
+   "rep": 1
+  },
+  "WO-4050": {
+   "scenario": "P4a/v1:light_change/reg",
+   "seed": 940300,
+   "rep": 0
+  },
+  "WO-4092": {
+   "scenario": "P4a/nominal/hard",
+   "seed": 940121,
+   "rep": 1
+  },
+  "WO-4199": {
+   "scenario": "P4a/v1:pose_far/reg",
+   "seed": 940221,
+   "rep": 1
+  },
+  "WO-4266": {
+   "scenario": "P4a/v1:nudge_ball/reg",
+   "seed": 940141,
+   "rep": 1
+  },
+  "WO-4279": {
+   "scenario": "P4a/v2:cart_parked_badly/hard",
+   "seed": 940641,
+   "rep": 1
+  },
+  "WO-4349": {
+   "scenario": "P4a/v2:stall_short/hard",
+   "seed": 940920,
+   "rep": 0
+  },
+  "WO-4414": {
+   "scenario": "P4a/nominal/hard",
+   "seed": 940120,
+   "rep": 0
+  },
+  "WO-4417": {
+   "scenario": "P4a/v2:light_flicker/hard",
+   "seed": 940761,
+   "rep": 1
+  },
+  "WO-4506": {
+   "scenario": "P4a/v2:missing_object/reg",
+   "seed": 940781,
+   "rep": 1
+  },
+  "WO-4680": {
+   "scenario": "P4a/v2:pose_far/hard",
+   "seed": 940841,
+   "rep": 1
+  },
+  "WO-4728": {
+   "scenario": "P4a/v1:friction_low/reg",
+   "seed": 940461,
+   "rep": 1
+  },
+  "WO-4729": {
+   "scenario": "P4a/v2:cart_parked_badly/reg",
+   "seed": 940620,
+   "rep": 0
+  },
+  "WO-4801": {
+   "scenario": "P4a/v2:hand_block_path/hard",
+   "seed": 940681,
+   "rep": 1
+  },
+  "WO-4836": {
+   "scenario": "P4a/v1:nudge_boat/hard",
+   "seed": 940201,
+   "rep": 1
+  },
+  "WO-4847": {
+   "scenario": "P4a/v2:hand_block_path/reg",
+   "seed": 940661,
+   "rep": 1
+  },
+  "WO-4909": {
+   "scenario": "P4a/v1:pose_far/hard",
+   "seed": 940241,
+   "rep": 1
+  },
+  "WO-5246": {
+   "scenario": "P4a/v1:different_ball/reg",
+   "seed": 940421,
+   "rep": 1
+  },
+  "WO-5318": {
+   "scenario": "P4a/v2:pose_far/reg",
+   "seed": 940820,
+   "rep": 0
+  },
+  "WO-5391": {
+   "scenario": "P4a/v1:cart_offset/hard",
+   "seed": 940521,
+   "rep": 1
+  },
+  "WO-5394": {
+   "scenario": "P4a/v1:light_change/reg",
+   "seed": 940301,
+   "rep": 1
+  },
+  "WO-5539": {
+   "scenario": "P4a/v1:distractors_near/reg",
+   "seed": 940260,
+   "rep": 0
+  },
+  "WO-5681": {
+   "scenario": "P4a/v1:obstacle_mid_reach/reg",
+   "seed": 940541,
+   "rep": 1
+  },
+  "WO-5763": {
+   "scenario": "P4a/v2:missing_object/reg",
+   "seed": 940780,
+   "rep": 0
+  },
+  "WO-5865": {
+   "scenario": "P4a/v2:hand_steal_relocate/hard",
+   "seed": 940721,
+   "rep": 1
+  },
+  "WO-5921": {
+   "scenario": "P4a/v1:nudge_boat/reg",
+   "seed": 940180,
+   "rep": 0
+  },
+  "WO-5923": {
+   "scenario": "P4a/v1:camera_noise/hard",
+   "seed": 940360,
+   "rep": 0
+  },
+  "WO-5974": {
+   "scenario": "P4a/v2:light_flicker/reg",
+   "seed": 940740,
+   "rep": 0
+  },
+  "WO-6137": {
+   "scenario": "P4a/v1:camera_dropout/reg",
+   "seed": 940380,
+   "rep": 0
+  },
+  "WO-6216": {
+   "scenario": "P4a/v1:pose_far/reg",
+   "seed": 940220,
+   "rep": 0
+  },
+  "WO-6393": {
+   "scenario": "P4a/v2:hand_steal_relocate/reg",
+   "seed": 940701,
+   "rep": 1
+  },
+  "WO-6458": {
+   "scenario": "P4a/v1:different_ball/reg",
+   "seed": 940420,
+   "rep": 0
+  },
+  "WO-6500": {
+   "scenario": "P4a/v1:friction_low/reg",
+   "seed": 940460,
+   "rep": 0
+  },
+  "WO-6561": {
+   "scenario": "P4a/v1:distractors_near/hard",
+   "seed": 940280,
+   "rep": 0
+  },
+  "WO-6655": {
+   "scenario": "P4a/v2:pose_far/reg",
+   "seed": 940821,
+   "rep": 1
+  },
+  "WO-6683": {
+   "scenario": "P4a/v2:camera_dropouts/hard",
+   "seed": 940601,
+   "rep": 1
+  },
+  "WO-6716": {
+   "scenario": "P4a/v1:camera_noise/reg",
+   "seed": 940340,
+   "rep": 0
+  },
+  "WO-6933": {
+   "scenario": "P4a/v1:light_change/hard",
+   "seed": 940320,
+   "rep": 0
+  },
+  "WO-7004": {
+   "scenario": "P4a/v1:friction_low/hard",
+   "seed": 940481,
+   "rep": 1
+  },
+  "WO-7156": {
+   "scenario": "P4a/v2:cart_parked_badly/reg",
+   "seed": 940621,
+   "rep": 1
+  },
+  "WO-7551": {
+   "scenario": "P4a/v2:hand_block_path/reg",
+   "seed": 940660,
+   "rep": 0
+  },
+  "WO-7563": {
+   "scenario": "P4a/v1:different_ball/hard",
+   "seed": 940440,
+   "rep": 0
+  },
+  "WO-7586": {
+   "scenario": "P4a/v1:camera_noise/reg",
+   "seed": 940341,
+   "rep": 1
+  },
+  "WO-7609": {
+   "scenario": "P4a/v1:nudge_ball/hard",
+   "seed": 940161,
+   "rep": 1
+  },
+  "WO-7638": {
+   "scenario": "P4a/v1:cart_offset/reg",
+   "seed": 940500,
+   "rep": 0
+  },
+  "WO-8038": {
+   "scenario": "P4a/v2:stall_long/hard",
+   "seed": 940880,
+   "rep": 0
+  },
+  "WO-8050": {
+   "scenario": "P4a/v2:missing_object/hard",
+   "seed": 940801,
+   "rep": 1
+  },
+  "WO-8195": {
+   "scenario": "P4a/nominal/reg",
+   "seed": 940100,
+   "rep": 0
+  },
+  "WO-8235": {
+   "scenario": "P4a/v1:cart_offset/reg",
+   "seed": 940501,
+   "rep": 1
+  },
+  "WO-8363": {
+   "scenario": "P4a/v1:nudge_ball/hard",
+   "seed": 940160,
+   "rep": 0
+  },
+  "WO-8450": {
+   "scenario": "P4a/v1:nudge_ball/reg",
+   "seed": 940140,
+   "rep": 0
+  },
+  "WO-8861": {
+   "scenario": "P4a/v1:distractors_near/hard",
+   "seed": 940281,
+   "rep": 1
+  },
+  "WO-8951": {
+   "scenario": "P4a/v1:camera_dropout/reg",
+   "seed": 940381,
+   "rep": 1
+  },
+  "WO-9029": {
+   "scenario": "P4a/v1:camera_noise/hard",
+   "seed": 940361,
+   "rep": 1
+  },
+  "WO-9312": {
+   "scenario": "P4a/v1:camera_dropout/hard",
+   "seed": 940400,
+   "rep": 0
+  },
+  "WO-9322": {
+   "scenario": "P4a/v2:light_flicker/hard",
+   "seed": 940760,
+   "rep": 0
+  },
+  "WO-9397": {
+   "scenario": "P4a/v1:distractors_near/reg",
+   "seed": 940261,
+   "rep": 1
+  },
+  "WO-9470": {
+   "scenario": "P4a/v2:stall_long/reg",
+   "seed": 940860,
+   "rep": 0
+  },
+  "WO-9509": {
+   "scenario": "P4a/v1:nudge_boat/reg",
+   "seed": 940181,
+   "rep": 1
+  },
+  "WO-9513": {
+   "scenario": "P4a/v1:camera_dropout/hard",
+   "seed": 940401,
+   "rep": 1
+  },
+  "WO-9515": {
+   "scenario": "P4a/v2:stall_long/reg",
+   "seed": 940861,
+   "rep": 1
+  },
+  "WO-9751": {
+   "scenario": "P4a/v2:camera_dropouts/reg",
+   "seed": 940580,
+   "rep": 0
+  },
+  "WO-9966": {
+   "scenario": "P4a/v2:camera_dropouts/hard",
+   "seed": 940600,
+   "rep": 0
+  }
+ },
+ "cells": [
+  {
+   "scenario": "P4a/v1:obstacle_mid_reach/hard",
+   "seed": 940561,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/nominal/reg",
+   "seed": 940101,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:pose_far/hard",
+   "seed": 940240,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:nudge_boat/hard",
+   "seed": 940200,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:camera_dropouts/reg",
+   "seed": 940581,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:light_change/hard",
+   "seed": 940321,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:cart_parked_badly/hard",
+   "seed": 940640,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:obstacle_mid_reach/reg",
+   "seed": 940540,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:cart_offset/hard",
+   "seed": 940520,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:stall_short/reg",
+   "seed": 940900,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:hand_block_path/hard",
+   "seed": 940680,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:light_flicker/reg",
+   "seed": 940741,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:hand_steal_relocate/reg",
+   "seed": 940700,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:friction_low/hard",
+   "seed": 940480,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:pose_far/hard",
+   "seed": 940840,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:missing_object/hard",
+   "seed": 940800,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:hand_steal_relocate/hard",
+   "seed": 940720,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:stall_short/reg",
+   "seed": 940901,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:different_ball/hard",
+   "seed": 940441,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:obstacle_mid_reach/hard",
+   "seed": 940560,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:stall_long/hard",
+   "seed": 940881,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:stall_short/hard",
+   "seed": 940921,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:light_change/reg",
+   "seed": 940300,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/nominal/hard",
+   "seed": 940121,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:pose_far/reg",
+   "seed": 940221,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:nudge_ball/reg",
+   "seed": 940141,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:cart_parked_badly/hard",
+   "seed": 940641,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:stall_short/hard",
+   "seed": 940920,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/nominal/hard",
+   "seed": 940120,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:light_flicker/hard",
+   "seed": 940761,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:missing_object/reg",
+   "seed": 940781,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:pose_far/hard",
+   "seed": 940841,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:friction_low/reg",
+   "seed": 940461,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:cart_parked_badly/reg",
+   "seed": 940620,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:hand_block_path/hard",
+   "seed": 940681,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:nudge_boat/hard",
+   "seed": 940201,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:hand_block_path/reg",
+   "seed": 940661,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:pose_far/hard",
+   "seed": 940241,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:different_ball/reg",
+   "seed": 940421,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:pose_far/reg",
+   "seed": 940820,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:cart_offset/hard",
+   "seed": 940521,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:light_change/reg",
+   "seed": 940301,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:distractors_near/reg",
+   "seed": 940260,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:obstacle_mid_reach/reg",
+   "seed": 940541,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:missing_object/reg",
+   "seed": 940780,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:hand_steal_relocate/hard",
+   "seed": 940721,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:nudge_boat/reg",
+   "seed": 940180,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:camera_noise/hard",
+   "seed": 940360,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:light_flicker/reg",
+   "seed": 940740,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:camera_dropout/reg",
+   "seed": 940380,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:pose_far/reg",
+   "seed": 940220,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:hand_steal_relocate/reg",
+   "seed": 940701,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:different_ball/reg",
+   "seed": 940420,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:friction_low/reg",
+   "seed": 940460,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:distractors_near/hard",
+   "seed": 940280,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:pose_far/reg",
+   "seed": 940821,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:camera_dropouts/hard",
+   "seed": 940601,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:camera_noise/reg",
+   "seed": 940340,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:light_change/hard",
+   "seed": 940320,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:friction_low/hard",
+   "seed": 940481,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:cart_parked_badly/reg",
+   "seed": 940621,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:hand_block_path/reg",
+   "seed": 940660,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:different_ball/hard",
+   "seed": 940440,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:camera_noise/reg",
+   "seed": 940341,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:nudge_ball/hard",
+   "seed": 940161,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:cart_offset/reg",
+   "seed": 940500,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:stall_long/hard",
+   "seed": 940880,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:missing_object/hard",
+   "seed": 940801,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/nominal/reg",
+   "seed": 940100,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:cart_offset/reg",
+   "seed": 940501,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:nudge_ball/hard",
+   "seed": 940160,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:nudge_ball/reg",
+   "seed": 940140,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:distractors_near/hard",
+   "seed": 940281,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:camera_dropout/reg",
+   "seed": 940381,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:camera_noise/hard",
+   "seed": 940361,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:camera_dropout/hard",
+   "seed": 940400,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:light_flicker/hard",
+   "seed": 940760,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:distractors_near/reg",
+   "seed": 940261,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:stall_long/reg",
+   "seed": 940860,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v1:nudge_boat/reg",
+   "seed": 940181,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v1:camera_dropout/hard",
+   "seed": 940401,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:stall_long/reg",
+   "seed": 940861,
+   "rep": 1
+  },
+  {
+   "scenario": "P4a/v2:camera_dropouts/reg",
+   "seed": 940580,
+   "rep": 0
+  },
+  {
+   "scenario": "P4a/v2:camera_dropouts/hard",
+   "seed": 940600,
+   "rep": 0
+  }
+ ],
+ "rows": {
+  "new": [
+   {
+    "scenario": "P4a/v1:obstacle_mid_reach/hard",
+    "seed": 940561,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0333
+   },
+   {
+    "scenario": "P4a/nominal/reg",
+    "seed": 940101,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0571
+   },
+   {
+    "scenario": "P4a/v1:pose_far/hard",
+    "seed": 940240,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0105
+   },
+   {
+    "scenario": "P4a/v1:nudge_boat/hard",
+    "seed": 940200,
+    "rep": 0,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0134
+   },
+   {
+    "scenario": "P4a/v2:camera_dropouts/reg",
+    "seed": 940581,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0268
+   },
+   {
+    "scenario": "P4a/v1:light_change/hard",
+    "seed": 940321,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.02
+   },
+   {
+    "scenario": "P4a/v2:cart_parked_badly/hard",
+    "seed": 940640,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.039
+   },
+   {
+    "scenario": "P4a/v1:obstacle_mid_reach/reg",
+    "seed": 940540,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.031
+   },
+   {
+    "scenario": "P4a/v1:cart_offset/hard",
+    "seed": 940520,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0595
+   },
+   {
+    "scenario": "P4a/v2:stall_short/reg",
+    "seed": 940900,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0391
+   },
+   {
+    "scenario": "P4a/v2:hand_block_path/hard",
+    "seed": 940680,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0588
+   },
+   {
+    "scenario": "P4a/v2:light_flicker/reg",
+    "seed": 940741,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0411
+   },
+   {
+    "scenario": "P4a/v2:hand_steal_relocate/reg",
+    "seed": 940700,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.012
+   },
+   {
+    "scenario": "P4a/v1:friction_low/hard",
+    "seed": 940480,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0085
+   },
+   {
+    "scenario": "P4a/v2:pose_far/hard",
+    "seed": 940840,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0263
+   },
+   {
+    "scenario": "P4a/v2:missing_object/hard",
+    "seed": 940800,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0216
+   },
+   {
+    "scenario": "P4a/v2:hand_steal_relocate/hard",
+    "seed": 940720,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0325
+   },
+   {
+    "scenario": "P4a/v2:stall_short/reg",
+    "seed": 940901,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0282
+   },
+   {
+    "scenario": "P4a/v1:different_ball/hard",
+    "seed": 940441,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0898
+   },
+   {
+    "scenario": "P4a/v1:obstacle_mid_reach/hard",
+    "seed": 940560,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0454
+   },
+   {
+    "scenario": "P4a/v2:stall_long/hard",
+    "seed": 940881,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0127
+   },
+   {
+    "scenario": "P4a/v2:stall_short/hard",
+    "seed": 940921,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0094
+   },
+   {
+    "scenario": "P4a/v1:light_change/reg",
+    "seed": 940300,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0289
+   },
+   {
+    "scenario": "P4a/nominal/hard",
+    "seed": 940121,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0277
+   },
+   {
+    "scenario": "P4a/v1:pose_far/reg",
+    "seed": 940221,
+    "rep": 1,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0237
+   },
+   {
+    "scenario": "P4a/v1:nudge_ball/reg",
+    "seed": 940141,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0259
+   },
+   {
+    "scenario": "P4a/v2:cart_parked_badly/hard",
+    "seed": 940641,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0232
+   },
+   {
+    "scenario": "P4a/v2:stall_short/hard",
+    "seed": 940920,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0247
+   },
+   {
+    "scenario": "P4a/nominal/hard",
+    "seed": 940120,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0245
+   },
+   {
+    "scenario": "P4a/v2:light_flicker/hard",
+    "seed": 940761,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0312
+   },
+   {
+    "scenario": "P4a/v2:missing_object/reg",
+    "seed": 940781,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0109
+   },
+   {
+    "scenario": "P4a/v2:pose_far/hard",
+    "seed": 940841,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0098
+   },
+   {
+    "scenario": "P4a/v1:friction_low/reg",
+    "seed": 940461,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.047
+   },
+   {
+    "scenario": "P4a/v2:cart_parked_badly/reg",
+    "seed": 940620,
+    "rep": 0,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.088
+   },
+   {
+    "scenario": "P4a/v2:hand_block_path/hard",
+    "seed": 940681,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0122
+   },
+   {
+    "scenario": "P4a/v1:nudge_boat/hard",
+    "seed": 940201,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0277
+   },
+   {
+    "scenario": "P4a/v2:hand_block_path/reg",
+    "seed": 940661,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0586
+   },
+   {
+    "scenario": "P4a/v1:pose_far/hard",
+    "seed": 940241,
+    "rep": 1,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0597
+   },
+   {
+    "scenario": "P4a/v1:different_ball/reg",
+    "seed": 940421,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0311
+   },
+   {
+    "scenario": "P4a/v2:pose_far/reg",
+    "seed": 940820,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0153
+   },
+   {
+    "scenario": "P4a/v1:cart_offset/hard",
+    "seed": 940521,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0494
+   },
+   {
+    "scenario": "P4a/v1:light_change/reg",
+    "seed": 940301,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0124
+   },
+   {
+    "scenario": "P4a/v1:distractors_near/reg",
+    "seed": 940260,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0093
+   },
+   {
+    "scenario": "P4a/v1:obstacle_mid_reach/reg",
+    "seed": 940541,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0109
+   },
+   {
+    "scenario": "P4a/v2:missing_object/reg",
+    "seed": 940780,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0213
+   },
+   {
+    "scenario": "P4a/v2:hand_steal_relocate/hard",
+    "seed": 940721,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0241
+   },
+   {
+    "scenario": "P4a/v1:nudge_boat/reg",
+    "seed": 940180,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0442
+   },
+   {
+    "scenario": "P4a/v1:camera_noise/hard",
+    "seed": 940360,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0393
+   },
+   {
+    "scenario": "P4a/v2:light_flicker/reg",
+    "seed": 940740,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.028
+   },
+   {
+    "scenario": "P4a/v1:camera_dropout/reg",
+    "seed": 940380,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0205
+   },
+   {
+    "scenario": "P4a/v1:pose_far/reg",
+    "seed": 940220,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0111
+   },
+   {
+    "scenario": "P4a/v2:hand_steal_relocate/reg",
+    "seed": 940701,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0176
+   },
+   {
+    "scenario": "P4a/v1:different_ball/reg",
+    "seed": 940420,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0116
+   },
+   {
+    "scenario": "P4a/v1:friction_low/reg",
+    "seed": 940460,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.008
+   },
+   {
+    "scenario": "P4a/v1:distractors_near/hard",
+    "seed": 940280,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0288
+   },
+   {
+    "scenario": "P4a/v2:pose_far/reg",
+    "seed": 940821,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0206
+   },
+   {
+    "scenario": "P4a/v2:camera_dropouts/hard",
+    "seed": 940601,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.01
+   },
+   {
+    "scenario": "P4a/v1:camera_noise/reg",
+    "seed": 940340,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0087
+   },
+   {
+    "scenario": "P4a/v1:light_change/hard",
+    "seed": 940320,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.072
+   },
+   {
+    "scenario": "P4a/v1:friction_low/hard",
+    "seed": 940481,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0246
+   },
+   {
+    "scenario": "P4a/v2:cart_parked_badly/reg",
+    "seed": 940621,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0182
+   },
+   {
+    "scenario": "P4a/v2:hand_block_path/reg",
+    "seed": 940660,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0141
+   },
+   {
+    "scenario": "P4a/v1:different_ball/hard",
+    "seed": 940440,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.064
+   },
+   {
+    "scenario": "P4a/v1:camera_noise/reg",
+    "seed": 940341,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0301
+   },
+   {
+    "scenario": "P4a/v1:nudge_ball/hard",
+    "seed": 940161,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0632
+   },
+   {
+    "scenario": "P4a/v1:cart_offset/reg",
+    "seed": 940500,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.024
+   },
+   {
+    "scenario": "P4a/v2:stall_long/hard",
+    "seed": 940880,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0604
+   },
+   {
+    "scenario": "P4a/v2:missing_object/hard",
+    "seed": 940801,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0628
+   },
+   {
+    "scenario": "P4a/nominal/reg",
+    "seed": 940100,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0258
+   },
+   {
+    "scenario": "P4a/v1:cart_offset/reg",
+    "seed": 940501,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0246
+   },
+   {
+    "scenario": "P4a/v1:nudge_ball/hard",
+    "seed": 940160,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.01
+   },
+   {
+    "scenario": "P4a/v1:nudge_ball/reg",
+    "seed": 940140,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.022
+   },
+   {
+    "scenario": "P4a/v1:distractors_near/hard",
+    "seed": 940281,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.05
+   },
+   {
+    "scenario": "P4a/v1:camera_dropout/reg",
+    "seed": 940381,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0281
+   },
+   {
+    "scenario": "P4a/v1:camera_noise/hard",
+    "seed": 940361,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0277
+   },
+   {
+    "scenario": "P4a/v1:camera_dropout/hard",
+    "seed": 940400,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0239
+   },
+   {
+    "scenario": "P4a/v2:light_flicker/hard",
+    "seed": 940760,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0469
+   },
+   {
+    "scenario": "P4a/v1:distractors_near/reg",
+    "seed": 940261,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0216
+   },
+   {
+    "scenario": "P4a/v2:stall_long/reg",
+    "seed": 940860,
+    "rep": 0,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0958
+   },
+   {
+    "scenario": "P4a/v1:nudge_boat/reg",
+    "seed": 940181,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0353
+   },
+   {
+    "scenario": "P4a/v1:camera_dropout/hard",
+    "seed": 940401,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0197
+   },
+   {
+    "scenario": "P4a/v2:stall_long/reg",
+    "seed": 940861,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0634
+   },
+   {
+    "scenario": "P4a/v2:camera_dropouts/reg",
+    "seed": 940580,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0101
+   },
+   {
+    "scenario": "P4a/v2:camera_dropouts/hard",
+    "seed": 940600,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0103
+   }
+  ],
+  "old": [
+   {
+    "scenario": "P4a/v1:obstacle_mid_reach/hard",
+    "seed": 940561,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0107
+   },
+   {
+    "scenario": "P4a/nominal/reg",
+    "seed": 940101,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.012
+   },
+   {
+    "scenario": "P4a/v1:pose_far/hard",
+    "seed": 940240,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0106
+   },
+   {
+    "scenario": "P4a/v1:nudge_boat/hard",
+    "seed": 940200,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0088
+   },
+   {
+    "scenario": "P4a/v2:camera_dropouts/reg",
+    "seed": 940581,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0317
+   },
+   {
+    "scenario": "P4a/v1:light_change/hard",
+    "seed": 940321,
+    "rep": 1,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0231
+   },
+   {
+    "scenario": "P4a/v2:cart_parked_badly/hard",
+    "seed": 940640,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0422
+   },
+   {
+    "scenario": "P4a/v1:obstacle_mid_reach/reg",
+    "seed": 940540,
+    "rep": 0,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0593
+   },
+   {
+    "scenario": "P4a/v1:cart_offset/hard",
+    "seed": 940520,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0305
+   },
+   {
+    "scenario": "P4a/v2:stall_short/reg",
+    "seed": 940900,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0082
+   },
+   {
+    "scenario": "P4a/v2:hand_block_path/hard",
+    "seed": 940680,
+    "rep": 0,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0836
+   },
+   {
+    "scenario": "P4a/v2:light_flicker/reg",
+    "seed": 940741,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0113
+   },
+   {
+    "scenario": "P4a/v2:hand_steal_relocate/reg",
+    "seed": 940700,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0245
+   },
+   {
+    "scenario": "P4a/v1:friction_low/hard",
+    "seed": 940480,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0349
+   },
+   {
+    "scenario": "P4a/v2:pose_far/hard",
+    "seed": 940840,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0311
+   },
+   {
+    "scenario": "P4a/v2:missing_object/hard",
+    "seed": 940800,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0256
+   },
+   {
+    "scenario": "P4a/v2:hand_steal_relocate/hard",
+    "seed": 940720,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0104
+   },
+   {
+    "scenario": "P4a/v2:stall_short/reg",
+    "seed": 940901,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0197
+   },
+   {
+    "scenario": "P4a/v1:different_ball/hard",
+    "seed": 940441,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0323
+   },
+   {
+    "scenario": "P4a/v1:obstacle_mid_reach/hard",
+    "seed": 940560,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0096
+   },
+   {
+    "scenario": "P4a/v2:stall_long/hard",
+    "seed": 940881,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.013
+   },
+   {
+    "scenario": "P4a/v2:stall_short/hard",
+    "seed": 940921,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0088
+   },
+   {
+    "scenario": "P4a/v1:light_change/reg",
+    "seed": 940300,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.011
+   },
+   {
+    "scenario": "P4a/nominal/hard",
+    "seed": 940121,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0177
+   },
+   {
+    "scenario": "P4a/v1:pose_far/reg",
+    "seed": 940221,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0076
+   },
+   {
+    "scenario": "P4a/v1:nudge_ball/reg",
+    "seed": 940141,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0115
+   },
+   {
+    "scenario": "P4a/v2:cart_parked_badly/hard",
+    "seed": 940641,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0093
+   },
+   {
+    "scenario": "P4a/v2:stall_short/hard",
+    "seed": 940920,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0195
+   },
+   {
+    "scenario": "P4a/nominal/hard",
+    "seed": 940120,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.019
+   },
+   {
+    "scenario": "P4a/v2:light_flicker/hard",
+    "seed": 940761,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0473
+   },
+   {
+    "scenario": "P4a/v2:missing_object/reg",
+    "seed": 940781,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.042
+   },
+   {
+    "scenario": "P4a/v2:pose_far/hard",
+    "seed": 940841,
+    "rep": 1,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0252
+   },
+   {
+    "scenario": "P4a/v1:friction_low/reg",
+    "seed": 940461,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0211
+   },
+   {
+    "scenario": "P4a/v2:cart_parked_badly/reg",
+    "seed": 940620,
+    "rep": 0,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0184
+   },
+   {
+    "scenario": "P4a/v2:hand_block_path/hard",
+    "seed": 940681,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0128
+   },
+   {
+    "scenario": "P4a/v1:nudge_boat/hard",
+    "seed": 940201,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0883
+   },
+   {
+    "scenario": "P4a/v2:hand_block_path/reg",
+    "seed": 940661,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0415
+   },
+   {
+    "scenario": "P4a/v1:pose_far/hard",
+    "seed": 940241,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0087
+   },
+   {
+    "scenario": "P4a/v1:different_ball/reg",
+    "seed": 940421,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0718
+   },
+   {
+    "scenario": "P4a/v2:pose_far/reg",
+    "seed": 940820,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.03
+   },
+   {
+    "scenario": "P4a/v1:cart_offset/hard",
+    "seed": 940521,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0286
+   },
+   {
+    "scenario": "P4a/v1:light_change/reg",
+    "seed": 940301,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0477
+   },
+   {
+    "scenario": "P4a/v1:distractors_near/reg",
+    "seed": 940260,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0286
+   },
+   {
+    "scenario": "P4a/v1:obstacle_mid_reach/reg",
+    "seed": 940541,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0095
+   },
+   {
+    "scenario": "P4a/v2:missing_object/reg",
+    "seed": 940780,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0371
+   },
+   {
+    "scenario": "P4a/v2:hand_steal_relocate/hard",
+    "seed": 940721,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0329
+   },
+   {
+    "scenario": "P4a/v1:nudge_boat/reg",
+    "seed": 940180,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0462
+   },
+   {
+    "scenario": "P4a/v1:camera_noise/hard",
+    "seed": 940360,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0304
+   },
+   {
+    "scenario": "P4a/v2:light_flicker/reg",
+    "seed": 940740,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0562
+   },
+   {
+    "scenario": "P4a/v1:camera_dropout/reg",
+    "seed": 940380,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0089
+   },
+   {
+    "scenario": "P4a/v1:pose_far/reg",
+    "seed": 940220,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0103
+   },
+   {
+    "scenario": "P4a/v2:hand_steal_relocate/reg",
+    "seed": 940701,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0463
+   },
+   {
+    "scenario": "P4a/v1:different_ball/reg",
+    "seed": 940420,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0205
+   },
+   {
+    "scenario": "P4a/v1:friction_low/reg",
+    "seed": 940460,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0312
+   },
+   {
+    "scenario": "P4a/v1:distractors_near/hard",
+    "seed": 940280,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0364
+   },
+   {
+    "scenario": "P4a/v2:pose_far/reg",
+    "seed": 940821,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0217
+   },
+   {
+    "scenario": "P4a/v2:camera_dropouts/hard",
+    "seed": 940601,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0249
+   },
+   {
+    "scenario": "P4a/v1:camera_noise/reg",
+    "seed": 940340,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0204
+   },
+   {
+    "scenario": "P4a/v1:light_change/hard",
+    "seed": 940320,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0494
+   },
+   {
+    "scenario": "P4a/v1:friction_low/hard",
+    "seed": 940481,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0365
+   },
+   {
+    "scenario": "P4a/v2:cart_parked_badly/reg",
+    "seed": 940621,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.031
+   },
+   {
+    "scenario": "P4a/v2:hand_block_path/reg",
+    "seed": 940660,
+    "rep": 0,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0412
+   },
+   {
+    "scenario": "P4a/v1:different_ball/hard",
+    "seed": 940440,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0194
+   },
+   {
+    "scenario": "P4a/v1:camera_noise/reg",
+    "seed": 940341,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0098
+   },
+   {
+    "scenario": "P4a/v1:nudge_ball/hard",
+    "seed": 940161,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.1112
+   },
+   {
+    "scenario": "P4a/v1:cart_offset/reg",
+    "seed": 940500,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0244
+   },
+   {
+    "scenario": "P4a/v2:stall_long/hard",
+    "seed": 940880,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0353
+   },
+   {
+    "scenario": "P4a/v2:missing_object/hard",
+    "seed": 940801,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0139
+   },
+   {
+    "scenario": "P4a/nominal/reg",
+    "seed": 940100,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0103
+   },
+   {
+    "scenario": "P4a/v1:cart_offset/reg",
+    "seed": 940501,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0097
+   },
+   {
+    "scenario": "P4a/v1:nudge_ball/hard",
+    "seed": 940160,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0089
+   },
+   {
+    "scenario": "P4a/v1:nudge_ball/reg",
+    "seed": 940140,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0132
+   },
+   {
+    "scenario": "P4a/v1:distractors_near/hard",
+    "seed": 940281,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0532
+   },
+   {
+    "scenario": "P4a/v1:camera_dropout/reg",
+    "seed": 940381,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0293
+   },
+   {
+    "scenario": "P4a/v1:camera_noise/hard",
+    "seed": 940361,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0108
+   },
+   {
+    "scenario": "P4a/v1:camera_dropout/hard",
+    "seed": 940400,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0117
+   },
+   {
+    "scenario": "P4a/v2:light_flicker/hard",
+    "seed": 940760,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0223
+   },
+   {
+    "scenario": "P4a/v1:distractors_near/reg",
+    "seed": 940261,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0083
+   },
+   {
+    "scenario": "P4a/v2:stall_long/reg",
+    "seed": 940860,
+    "rep": 0,
+    "valid": true,
+    "success": false,
+    "strict": false,
+    "usd": 0.0182
+   },
+   {
+    "scenario": "P4a/v1:nudge_boat/reg",
+    "seed": 940181,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0097
+   },
+   {
+    "scenario": "P4a/v1:camera_dropout/hard",
+    "seed": 940401,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0197
+   },
+   {
+    "scenario": "P4a/v2:stall_long/reg",
+    "seed": 940861,
+    "rep": 1,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0489
+   },
+   {
+    "scenario": "P4a/v2:camera_dropouts/reg",
+    "seed": 940580,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": false,
+    "usd": 0.0362
+   },
+   {
+    "scenario": "P4a/v2:camera_dropouts/hard",
+    "seed": 940600,
+    "rep": 0,
+    "valid": true,
+    "success": true,
+    "strict": true,
+    "usd": 0.0165
+   }
+  ]
+ },
+ "score": {
+  "wins": 5,
+  "losses": 2,
+  "paired": 84,
+  "usd": 4.8919
+ }
+}
