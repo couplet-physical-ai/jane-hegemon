@@ -335,6 +335,11 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
   `blowup-decides` diagnostics show whether the physics, not Jane, decides a comparison. Pending physical-ai-lab#3
   (end the episode at the detected divergence). Today every blow-up is P4a `v2:hand_block_path`. In lineage 1 one
   blow-up cell was discordant in one comparison (g1-15f4, net −1; it did not change the sign).
-- **MuJoCo routing** for L2-off cells of the 9 conditions the Jane-stack probe agreed on (`sim/parity/jane/`),
-  pending the n = 20 gate. `v2:pose_far`, `v2:cart_parked_badly`, L2-on and camera-fault cells stay on Isaac.
+- **MuJoCo routing** for L2-off lineage cells. The Jane-stack n = 20 gate (`sim/parity/jane/GATE-n20.md`, 5b7b8f8)
+  passed 8 conditions on reg, hard and pooled: nominal, v1:different_ball, v1:friction_low, v1:distractors_near,
+  v1:nudge_boat, v2:stall_short, v2:stall_long, v2:missing_object. v1:pose_far FAILS (Isaac's fixture-wall grasp
+  check vs MuJoCo, 6 MuJoCo-only successes in 40). `route(..., stack="jane")` (80e19c2) encodes it. Caveat for the
+  decision: MuJoCo has no RGB, so the L1 hand checker never runs there (Isaac: 20 false PAUSE votes in 360 cells),
+  and hard = reg on MuJoCo (camera faults inert). A routed exam measures Jane without her frame judge.
+  `v1:pose_far`, `v2:pose_far`, `v2:cart_parked_badly`, L2-on and the RGB conditions stay on Isaac.
 - **The reflex record's key** (`variant`, dropped from the night workspace since 12348b6) shown to Jane as `plan`.
