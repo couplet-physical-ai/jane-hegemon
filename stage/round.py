@@ -176,7 +176,14 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
            "backend": EXAM.get("backend", "isaac"), **ctx()}
     if phase == "rehearse":   # Jane's night feedback only; scored arms always run every cell (lanes.JobRun.tail_cutoff)
         job["tail_cutoff"] = {"after_s": REHEARSAL_TAIL_S}
+    job.update(exam_job_keys(EXAM))
     return lanes.run_job(job)
+
+
+def exam_job_keys(exam: dict) -> dict:
+    """Lineage-3 job keys from the exam file; {} when absent (lineages 1-2: the job is unchanged).
+    `blowup: "invalid"`: a physics blow-up is apparatus (invalid, no retry), never the robot's failure (D29)."""
+    return {"blowup": exam["blowup"]} if exam.get("blowup") else {}
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))

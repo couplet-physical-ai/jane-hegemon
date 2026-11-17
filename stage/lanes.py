@@ -739,9 +739,29 @@ def _hook_parts(res: dict) -> tuple[dict, dict]:
     return crystal or {}, floor or {}
 
 
-def build_row(spec: dict, res: dict | None, meta: dict) -> dict:
+BLOWUP_INVALID = "apparatus: physics blow-up"
+
+
+def physics_blowup(res: dict | None) -> bool:
+    """Did the lab say the physics diverged on this episode? (learning/eval/episode.py BAKEOFF A3: `sim_blowup` on the
+    row, failure_mode "sim_blowup (second time on this episode)" when scored, or an invalid_reason "sim_blowup at ...")"""
+    res = res or {}
+    return bool(res.get("sim_blowup")) or any("sim_blowup" in str(res.get(k) or "") for k in ("failure_mode", "invalid_reason"))
+
+
+def blowup_final(res: dict | None, blowup: str | None) -> bool:
+    """Exam `blowup: "invalid"` (lineage 3+): a physics blow-up ends the cell invalid with no further retry (the
+    divergence is deterministic per layout: the same seed blew up under different libraries)."""
+    return blowup == "invalid" and physics_blowup(res)
+
+
+def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = None) -> dict:
+    """One row per cell. `blowup` is the exam's `blowup` key: None (lineages 1-2) keeps the lab's BAKEOFF A3 scoring (a
+    second blow-up is a valid failure); "invalid" marks any blow-up row invalid (apparatus, not the robot's failure)."""
     jh = spec.get("jh") or {}
     res = res or {}
+    if blowup_final(res, blowup) and not meta.get("invalid_reason"):
+        meta = {**meta, "invalid_reason": BLOWUP_INVALID}
     crystal, floor = _hook_parts(res)
     rt = int(floor.get("realtime_calls") or 0)
     if "llm_calls_jev" in crystal:   # floor.hook: llm_calls already counts Jev + Jane
@@ -853,8 +873,8 @@ class JobRun:
                 continue
             c = self.cells[k]
             c["attempts"] = max(c["attempts"], 1)
-            if res.get("valid") or c["attempts"] >= self.job["max_attempts"]:
-                self.rows[k] = rows.get(k) or build_row(self.specs[k], res, {"attempts": c["attempts"]})
+            if res.get("valid") or c["attempts"] >= self.job["max_attempts"] or blowup_final(res, self.job.get("blowup")):
+                self.rows[k] = rows.get(k) or build_row(self.specs[k], res, {"attempts": c["attempts"]}, self.job.get("blowup"))
                 self.rows[k].setdefault("backend", self.job.get("backend") or "isaac")
                 c["status"] = "done"
         done = sum(1 for c in self.cells.values() if c["status"] == "done")
@@ -1083,7 +1103,8 @@ class JobRun:
             c["avoid"].append(box_id)
 
     def _final_invalid(self, k: str, why: str) -> None:
-        self.rows[k] = build_row(self.specs[k], None, {"invalid_reason": why, "attempts": self.cells[k]["attempts"]})
+        self.rows[k] = build_row(self.specs[k], None, {"invalid_reason": why, "attempts": self.cells[k]["attempts"]},
+                                 self.job.get("blowup"))
         self.rows[k]["backend"] = self.job.get("backend") or "isaac"
         self.cells[k].update(status="done", lane=None)
 
@@ -1095,7 +1116,7 @@ class JobRun:
         slots = max(1, int(b.get("lanes_fit") or 0), self.ledger.box_lanes(b["id"]))
         meta = {"lane_s": lane_s, "usd_h": b.get("usd_h"), "lanes_on_box": slots,
                 "box": b.get("name") or b["id"], "gpu": self.ops.gpu(b["id"]) or b.get("type"), "attempts": c["attempts"]}
-        row = build_row(self.specs[k], res, meta)
+        row = build_row(self.specs[k], res, meta, self.job.get("blowup"))
         row["box_id"] = b["id"]
         row["backend"] = self.job.get("backend") or "isaac"
         self._event("shift-scored", k, {"box": b["id"], "box_name": b.get("name"), "lane": lane}
@@ -1103,7 +1124,7 @@ class JobRun:
                     | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")},
                     attempt=c["attempts"])
         c["started"] = False
-        if row["valid"] or c["attempts"] >= self.job["max_attempts"]:
+        if row["valid"] or c["attempts"] >= self.job["max_attempts"] or row["invalid_reason"] == BLOWUP_INVALID:
             self.rows[k] = row
             c.update(status="done", lane=None)
             return

@@ -23,8 +23,9 @@ Detectors (Jane versions of the site-EMS exam-integrity set):
   night-no-llm        a dream-finished whose night made no model call (llm_usd 0)                     (critical)
   night-variance      with >= 2 nights per round (D27): the share of cells whose nights' libraries disagree, per arm
                       (warning >= 0.10: one night alone would have moved that many cells)
-  sim-blowups         per round arm, valid cells whose failure is a physics blow-up (the lab scores a second blow-up
-                      as the robot's failure, BAKEOFF A3): info, warning when an arm has any
+  sim-blowups         per round arm, cells hit by a physics blow-up: valid ones (the lab scores a second blow-up as the
+                      robot's failure, BAKEOFF A3) and invalid ones (exam `blowup: "invalid"`, lineage 3+: apparatus,
+                      dropped from both arms of every paired comparison): warning when an arm has any
   blowup-decides      a candidate-vs-champion dev comparison (L2 off, paired per night) whose discordant cells include
                       blow-ups: warning; critical when dropping those cells flips the sign of the paired delta
   rehearsal-noise     the night's ship rule against the measured noise floor: the r1-vs-r1 discordance (the two nights'
@@ -94,8 +95,14 @@ def llm_findings(run: Path, gen: int | None = None) -> list[dict]:
     return out
 
 
+def _blow_any(r: dict) -> bool:
+    """A physics blow-up, scored (valid failure) or invalid (exam `blowup: "invalid"`: stage/lanes.py BLOWUP_INVALID)."""
+    return "blowup" in str(r.get("failure_mode") or "") or "blow-up" in str(r.get("invalid_reason") or "") \
+        or "sim_blowup" in str(r.get("invalid_reason") or "")
+
+
 def _blow(r: dict) -> bool:
-    return bool(r.get("valid")) and "blowup" in str(r.get("failure_mode") or "")
+    return bool(r.get("valid")) and _blow_any(r)
 
 
 def blowup_findings(run: Path, gen: int | None = None) -> list[dict]:
@@ -125,11 +132,15 @@ def blowup_findings(run: Path, gen: int | None = None) -> list[dict]:
             except ValueError:
                 continue
             nb = sum(1 for r in rows if _blow(r))
-            if nb:
+            ni = sum(1 for r in rows if _blow_any(r) and not r.get("valid"))
+            if nb or ni:
+                hit = sorted({r['scenario'] + '#' + str(r.get('seed')) for r in rows if _blow_any(r)})[:6]
+                obs = f"{nb} of {sum(1 for r in rows if r.get('valid'))} valid cells failed by a physics blow-up"
+                if ni:
+                    obs = (f"{obs}; {ni} cells invalid by a physics blow-up (apparatus, dropped from paired comparisons)"
+                           if nb else f"{ni} cells invalid by a physics blow-up (apparatus, dropped from paired comparisons)")
                 out.append({"kind": "sim-blowups", "severity": "warning", "arm": f"{cid}:{f.stem}",
-                            "observed": f"{nb} of {sum(1 for r in rows if r.get('valid'))} valid cells failed by a physics blow-up "
-                                        f"({sorted({r['scenario'] + '#' + str(r.get('seed')) for r in rows if _blow(r)})[:6]})",
-                            "evidence": [str(f.relative_to(run))]})
+                            "observed": f"{obs} ({hit})", "evidence": [str(f.relative_to(run))]})
     if champ and cands:
         def arm(cid: str, k: int) -> dict:
             p = rounds / cid / "arms" / ("dev-off.json" if k == 0 else f"dev-off-n{k}.json")

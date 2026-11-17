@@ -266,6 +266,45 @@ class LanesTest(unittest.TestCase):
         self.assertFalse(rows[0]["success"])
         self.assertEqual(rows[0]["attempts"], 2)
 
+    # ------------------------------------------------------------------ D29: a physics blow-up is apparatus (exam key)
+    def _blowup_res(self, valid=True):
+        r = result(success=False)
+        if valid:   # the lab's second blow-up on the episode: scored as a valid failure (BAKEOFF A3)
+            r.update(failure_mode="sim_blowup (second time on this episode)", sim_blowup={"t": 12.0, "attempt": 2})
+        else:       # a first blow-up the lab could not re-run
+            r.update(valid=False, invalid_reason="sim_blowup at 12.0 s (nan; policy precursor None): re-run once",
+                     sim_blowup={"t": 12.0, "attempt": 1})
+        return r
+
+    def test_blowup_invalid_ends_the_cell_without_retry(self):
+        fleet = FakeFleet([box(1, 1), box(2, 1)])
+        c, d = spec("v2:hand_block_path", 960000), spec("v2:hand_block_path", 960001)
+        ops = FakeOps(self.clock, {c["cell_key"]: [self._blowup_res(), result()],
+                                   d["cell_key"]: [self._blowup_res(valid=False), result()]})
+        rows = self.run_job(self.job([c, d], blowup="invalid"), fleet, ops)
+        self.assertEqual(len(ops.launched), 2)                                   # one launch per cell: no retry
+        for r in rows:
+            self.assertFalse(r["valid"])
+            self.assertFalse(r["success"])
+            self.assertEqual(r["invalid_reason"], lanes.BLOWUP_INVALID)
+            self.assertEqual(r["attempts"], 1)
+        self.assertEqual(rows[0]["failure_mode"], "sim_blowup (second time on this episode)")
+
+    def test_blowup_without_the_key_is_todays_behaviour(self):
+        """Lineage 2 (no `blowup` key): the lab's scored blow-up stays a valid failure and an invalid one is retried."""
+        fleet = FakeFleet([box(1, 1), box(2, 1)])
+        c, d = spec("v2:hand_block_path", 960000), spec("v2:hand_block_path", 960001)
+        ops = FakeOps(self.clock, {c["cell_key"]: [self._blowup_res(), result()],
+                                   d["cell_key"]: [self._blowup_res(valid=False), result()]})
+        rows = self.run_job(self.job([c, d]), fleet, ops)
+        self.assertEqual(len(ops.launched), 3)
+        self.assertTrue(rows[0]["valid"])
+        self.assertFalse(rows[0]["success"])
+        self.assertIsNone(rows[0]["invalid_reason"])
+        self.assertTrue(rows[1]["valid"] and rows[1]["success"] and rows[1]["attempts"] == 2)
+        spec_, res = spec("nominal", 960000), self._blowup_res()
+        self.assertEqual(lanes.build_row(spec_, res, {}), lanes.build_row(spec_, res, {}, None))
+
     def test_lost_box_requeues_without_charging_an_attempt(self):
         fleet = FakeFleet([box(1, 1), box(2, 1)])
         ops = FakeOps(self.clock)
@@ -656,6 +695,28 @@ class BlowupDiagnostics(unittest.TestCase):
         kinds = sorted((x["kind"], x["severity"], x["arm"]) for x in f)
         self.assertEqual(kinds, [("blowup-decides", "critical", "g1-x vs g0-seed"), ("sim-blowups", "warning", "g1-x:dev-off")])
 
+    def test_invalid_blowups_still_counted(self):
+        """Exam `blowup: "invalid"` (D29): the cell is invalid in that arm, so no comparison pairs it, but sim-blowups
+        still counts it."""
+        import importlib.util
+        import tempfile
+        spec = importlib.util.spec_from_file_location("diag2b", Path(__file__).resolve().parents[2] / "pack" / "diagnostics.py")
+        D = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(D)
+        run = Path(tempfile.mkdtemp(prefix="jh-blow-"))
+        row = lambda sc, ok, **kw: {"scenario": sc, "rep": 0, "seed": 960000, "valid": True, "success": ok, **kw}  # noqa: E731
+        champ = [row("P4a/a/reg", True), row("P4a/b/hard", True)]
+        cand = [row("P4a/a/reg", True), row("P4a/b/hard", False, valid=False, failure_mode="sim_blowup (second time on this episode)",
+                                            invalid_reason=lanes.BLOWUP_INVALID)]
+        for cid, rows in (("g0-seed", champ), ("g1-x", cand)):
+            (run / "rounds" / cid / "arms").mkdir(parents=True)
+            (run / "rounds" / cid / "arms" / "dev-off.json").write_text(json.dumps(rows))
+        (run / "gens" / "gen-1").mkdir(parents=True)
+        (run / "gens" / "gen-1" / "record.json").write_text(json.dumps({"championBefore": "g0-seed", "candidates": [{"id": "g1-x"}]}))
+        f = D.blowup_findings(run, 1)
+        self.assertEqual([(x["kind"], x["arm"]) for x in f], [("sim-blowups", "g1-x:dev-off")])
+        self.assertIn("1 cells invalid by a physics blow-up", f[0]["observed"])
+
 
 class RehearsalNoise(unittest.TestCase):
     def test_null_and_sign_tests(self):
@@ -957,3 +1018,29 @@ class TwoNights(unittest.TestCase):
             self.assertEqual(len(g), len(scen) * 2)
             self.assertTrue((run / "rounds" / "g1-x" / "arms" / "g1-guard-n1.json").exists())
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+class Lineage3ExamKeys(unittest.TestCase):
+    """D29: the lineage-3 exam keys reach the job / the specs; the lineage-2 exam leaves both byte-identical."""
+
+    L2 = json.loads((Path(__file__).resolve().parents[2] / "pack" / "exams" / "lineage-2.json").read_text())
+
+    def _run_cells(self, exam: dict):
+        from stage import round as R
+        from stage import exam as E
+        seen = {}
+        specs = [spec("nominal", 960000), spec("v2:stall_long", 960001)]
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(E, "compile_cells", return_value=json.loads(json.dumps(specs))), \
+                mock.patch.object(lanes, "run_job", side_effect=lambda job: seen.setdefault("job", job) and []):
+            R.run_cells(Path("/tmp/jh-l3-run"), "g1-x", "dev-off", "dev", [], Path("/tmp/jh-l3-lib"), False, None, False,
+                        Path("/tmp/jh-l3-out"))
+        return seen["job"], specs
+
+    def test_lineage2_exam_unchanged(self):
+        job, specs = self._run_cells(self.L2)
+        self.assertNotIn("blowup", job)
+        self.assertEqual(job["cells"], specs)                     # hooks untouched: floor.hook:make_hook
+
+    def test_lineage3_keys(self):
+        job, specs = self._run_cells({**self.L2, "blowup": "invalid"})
+        self.assertEqual(job["blowup"], "invalid")
