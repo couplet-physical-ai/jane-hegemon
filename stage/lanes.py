@@ -445,6 +445,9 @@ prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units
 # 60 min episode cap). Kill that episode (the batch's own child, by exact pid); the batch re-attempts it, then scores it
 # invalid (infra) if it wedges again. Legit episodes log every plan step (longest valid shift so far: 31 min, never silent).
 STALL_S={STALL_S}
+# children of pid $1, read straight from /proc/<pid>/stat (field 4 = ppid): no procps (pgrep/ps) needed on the box
+kids() {{ local s r; for s in /proc/[0-9]*/stat; do read -r r < "$s" 2>/dev/null || continue; r=${{r##*") "}}; r=${{r#* }}
+  if [ "${{r%% *}}" = "$1" ]; then s=${{s#/proc/}}; echo "${{s%/stat}}"; fi; done; }}
 stall() {{ [ -n "$BATCH" ] || return; local f age pyb ep
   f=$(ls -t $(find "$L" -name episode.log 2>/dev/null) 2>/dev/null | head -1); [ -n "$f" ] || return
   [ -f "$(dirname "$f")/result.json" ] && return
@@ -452,7 +455,7 @@ stall() {{ [ -n "$BATCH" ] || return; local f age pyb ep
   # exact PID, never a pattern: walk the batch's own process tree by parent pid and kill only the child whose argv is
   # this episode's spec (`... --spec <episode dir>/spec.json`)
   local spec="$(dirname "$f")/spec.json"
-  for pyb in $(pgrep -P "$BATCH"); do for ep in $(pgrep -P "$pyb"); do
+  for pyb in $(kids "$BATCH"); do for ep in $(kids "$pyb"); do
     if tr '\0' '\n' < /proc/$ep/cmdline 2>/dev/null | grep -qxF "$spec"; then
       echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($spec)" >> "$L/STALLS"; kill -TERM "$ep"; fi; done; done; }}
 prog
