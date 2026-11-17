@@ -27,6 +27,9 @@ Detectors (Jane versions of the site-EMS exam-integrity set):
                       as the robot's failure, BAKEOFF A3): info, warning when an arm has any
   blowup-decides      a candidate-vs-champion dev comparison (L2 off, paired per night) whose discordant cells include
                       blow-ups: warning; critical when dropping those cells flips the sign of the paired delta
+  rehearsal-noise     the night's ship rule against the measured noise floor: the r1-vs-r1 discordance (the two nights'
+                      dev L2-off arms of a round whose nights kept the same library), each full rehearsal's W/L with an
+                      exact sign-test p, and P(ship | no effect) for the current rule: warning when that exceeds 0.3
   seed-dominated      in one arm, one rep (= one seed's layout across every condition) passes < 30 % while the
                       other reps pass > 60 %: the split measures that layout more than the conditions   (warning)
 """
@@ -161,6 +164,85 @@ def blowup_findings(run: Path, gen: int | None = None) -> list[dict]:
     return out
 
 
+def _night_done(r: dict | None) -> bool:      # night/spool.py _done == "done"
+    return bool(r and r.get("valid", True) and r.get("success") and r.get("strict") is not False)
+
+
+def sign_p(w: int, l: int) -> float:
+    import math  # noqa: PLC0415
+    n = w + l
+    if not n:
+        return 1.0
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(w, l) + 1)) / 2 ** n)
+
+
+def p_ship_null(n: int, p0: float, margin: int = 0) -> float:
+    """P(wins - losses >= margin) when the new library is no different: D ~ Bin(n, p0) discordant cells, each a coin."""
+    import math  # noqa: PLC0415
+    tot = 0.0
+    for d in range(n + 1):
+        pd = math.comb(n, d) * p0 ** d * (1 - p0) ** (n - d)
+        if pd < 1e-12:
+            continue
+        tot += pd * sum(math.comb(d, w) for w in range(d + 1) if 2 * w - d >= margin) / 2 ** d
+    return tot
+
+
+def rehearsal_noise_findings(run: Path, gen: int | None = None) -> list[dict]:
+    rounds = run / "rounds"
+    if not rounds.exists():
+        return []
+    # the null: a round whose two nights kept the same library (both dev L2-off arms ran it)
+    null = []
+    for rd in sorted(p for p in rounds.iterdir() if p.is_dir() and ".n" not in p.name):
+        a, b = rd / "arms" / "dev-off.json", rd / "arms" / "dev-off-n1.json"
+        da, db = rd / "night" / "night.json", rd.with_name(rd.name + ".n1") / "night" / "night.json"
+        if not (a.exists() and b.exists()):
+            continue
+        try:
+            same = all(not json.loads(x.read_text()).get("shipped") for x in (da, db)) if da.exists() and db.exists() else False
+        except ValueError:
+            same = False
+        if not same:
+            continue
+        ra = {(r["scenario"], r["rep"]): r for r in json.loads(a.read_text()) if r.get("valid")}
+        rb = {(r["scenario"], r["rep"]): r for r in json.loads(b.read_text()) if r.get("valid")}
+        keys = ra.keys() & rb.keys()
+        null.append((rd.name, len(keys), sum(_night_done(ra[k]) != _night_done(rb[k]) for k in keys)))
+    if not null:
+        return []
+    n_all, d_all = sum(x[1] for x in null), sum(x[2] for x in null)
+    p0 = d_all / n_all
+    reh = []
+    want = None if gen is None else f"g{gen}-"
+    for f in sorted(rounds.glob("*/arms/rehearse-*-new.json")):
+        cid = f.parts[-3]
+        if want and not cid.startswith(want):
+            continue
+        old = f.with_name(f.name.replace("-new.json", "-old.json"))
+        if not old.exists():
+            continue
+        new_r = {(r["scenario"], int(r["seed"])): r for r in json.loads(f.read_text()) if r.get("valid")}
+        old_r = {(r["scenario"], int(r["seed"])): r for r in json.loads(old.read_text()) if r.get("valid")}
+        keys = new_r.keys() & old_r.keys()
+        if len(keys) < 60:
+            continue
+        w = sum(_night_done(new_r[k]) and not _night_done(old_r[k]) for k in keys)
+        lo = sum(_night_done(old_r[k]) and not _night_done(new_r[k]) for k in keys)
+        reh.append((cid, f.stem.replace("-new", ""), len(keys), w, lo))
+    n = 84
+    ps = p_ship_null(n, p0)
+    lines = [f"{c[:7]} {t}: n {k}, W {w} L {lo}, sign p {sign_p(w, lo):.2f}" for c, t, k, w, lo in reh]
+    min_p = min((sign_p(w, lo) for *_, w, lo in reh), default=1.0)
+    return [{"kind": "rehearsal-noise", "severity": "warning" if ps > 0.3 else "info", "arm": "night ship rule",
+             "observed": f"r1-vs-r1 discordance {d_all}/{n_all} = {p0:.3f} per cell (dev L2-off, two nights with the same "
+                         f"library: {', '.join(x[0][:7] for x in null)}); a rehearsal of {n} orders expects "
+                         f"{p0 * n:.1f} discordant pairs from noise alone; P(ship | no effect) = {ps:.2f} under "
+                         f"wins - losses >= 0 ({p_ship_null(n, p0, 3):.2f} at >= 3); {len(reh)} full rehearsal(s), "
+                         f"smallest sign-test p {min_p:.2f}: " + "; ".join(lines),
+             "evidence": ["rounds/*/arms/dev-off*.json", "rounds/*/arms/rehearse-*.json"]}]
+
+
 def mean(xs):
     return sum(xs) / len(xs) if xs else float("nan")
 
@@ -233,6 +315,7 @@ def diagnose(run: Path, gen: int | None = None) -> dict:
                              "evidence": ["state.json"]})
     findings += llm_findings(run, gen)
     findings += blowup_findings(run, gen)
+    findings += rehearsal_noise_findings(run, gen)
     for tag, rows in arms.items():
         ns = [r["metrics"]["night_scores"] for r in rows if r.get("valid") and len((r.get("metrics") or {}).get("night_scores") or []) >= 2]
         if ns:

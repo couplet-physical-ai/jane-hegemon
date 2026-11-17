@@ -657,6 +657,37 @@ class BlowupDiagnostics(unittest.TestCase):
         self.assertEqual(kinds, [("blowup-decides", "critical", "g1-x vs g0-seed"), ("sim-blowups", "warning", "g1-x:dev-off")])
 
 
+class RehearsalNoise(unittest.TestCase):
+    def test_null_and_sign_tests(self):
+        import importlib.util
+        import tempfile
+        spec = importlib.util.spec_from_file_location("diag3", Path(__file__).resolve().parents[2] / "pack" / "diagnostics.py")
+        D = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(D)
+        run = Path(tempfile.mkdtemp(prefix="jh-noise-"))
+        rd = run / "rounds" / "g0-seed"
+        (rd / "arms").mkdir(parents=True)
+        (rd / "night").mkdir()
+        (run / "rounds" / "g0-seed.n1" / "night").mkdir(parents=True)
+        for d in (rd / "night", run / "rounds" / "g0-seed.n1" / "night"):
+            (d / "night.json").write_text(json.dumps({"shipped": False}))
+        dev = lambda flip: [{"scenario": f"P4a/c{i}/reg", "rep": 0, "valid": True, "success": not (i in flip),  # noqa: E731
+                             "strict": True} for i in range(100)]
+        (rd / "arms" / "dev-off.json").write_text(json.dumps(dev({1, 2, 3, 4, 5})))
+        (rd / "arms" / "dev-off-n1.json").write_text(json.dumps(dev({6, 7, 8, 9, 10})))    # 10/100 discordant
+        reh = lambda bad: [{"scenario": f"P4a/c{i}/reg", "seed": 940100 + i, "valid": True, "success": i not in bad,  # noqa: E731
+                            "strict": True} for i in range(84)]
+        (rd / "arms" / "rehearse-abc-new.json").write_text(json.dumps(reh({0, 1, 2, 3})))
+        (rd / "arms" / "rehearse-abc-old.json").write_text(json.dumps(reh({10, 11})))
+        f = D.rehearsal_noise_findings(run, 0)
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["severity"], "warning")
+        self.assertIn("10/100 = 0.100", f[0]["observed"])
+        self.assertIn("W 2 L 4", f[0]["observed"])
+        self.assertAlmostEqual(D.p_ship_null(84, 0.095), 0.571, places=2)
+        self.assertAlmostEqual(D.sign_p(2, 7), 0.1797, places=3)
+
+
 class CapFile(unittest.TestCase):
     def test_operator_cap_file_moves_the_cap(self):
         import json as _j

@@ -342,4 +342,11 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
   decision: MuJoCo has no RGB, so the L1 hand checker never runs there (Isaac: 20 false PAUSE votes in 360 cells),
   and hard = reg on MuJoCo (camera faults inert). A routed exam measures Jane without her frame judge.
   `v1:pose_far`, `v2:pose_far`, `v2:cart_parked_badly`, L2-on and the RGB conditions stay on Isaac.
+- **A night ship rule above the noise floor** (`docs/findings/2026-11-17-rehearsal-noise-floor.md`).
+  - Measured: r1 vs r1 disagree on 9.5 % of cells, so a rehearsal of 84 expects 8 discordant pairs from noise. Under
+    `wins - losses >= 0` on one rehearsal, P(ship | no effect) = 0.57, and a library that breaks 2 cells ships 30 % of
+    the time. No lineage-2 rehearsal so far has a sign-test p below 0.18.
+  - Every rehearsal pairs against one cached baseline run.
+  - Proposal: re-run only the discordant cells twice on both arms (majority of 3, about +40 % shifts), then ship at
+    W − L ≥ 2. Modelled: false ship 0.22, harmful (−2) 0.04, power at +2 0.60 and at +4 0.90.
 - **The reflex record's key** (`variant`, dropped from the night workspace since 12348b6) shown to Jane as `plan`.
