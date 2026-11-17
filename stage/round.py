@@ -243,6 +243,10 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
         from night.run import run_night  # noqa: PLC0415
 
         def rehearse_fn(cells: list[dict], library_pkg_dir, baseline_pkg_dir) -> dict:
+            uniq = {}
+            for c in cells:   # one job, one cell (the spool dedupes too; a repeated day shift is the same job)
+                uniq.setdefault((c["scenario"], int(c["seed"])), c)
+            cells = list(uniq.values())
             tag = sha8(str(library_pkg_dir), str(time.time()))
             with cf.ThreadPoolExecutor(2) as ex:
                 a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(library_pkg_dir), False, cand_dir, False, f"rehearse-{tag}-new")

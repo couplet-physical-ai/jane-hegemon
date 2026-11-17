@@ -152,6 +152,21 @@ class Spool(unittest.TestCase):
         st = json.loads((self.spool / "status.json").read_text())
         self.assertEqual(st["rehearsals_left"], 0)
 
+    def test_duplicate_jobs_rehearse_once_and_rig_errors_are_free(self):
+        self.svc.orders["WO-1004"] = {"scenario": "P4a/nominal/reg", "seed": 940100, "rep": 0}   # same job as WO-1001
+        self.svc.wo_of = {(str(c["scenario"]), int(c["seed"])): o for o, c in sorted(self.svc.orders.items(), reverse=True)}
+        r = self.client("--orders", "WO-1001,WO-1004")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.calls[0][0]), 1)                       # one job, one cell
+        real = self.svc.rehearse_fn
+        self.svc.rehearse_fn = lambda *a: (_ for _ in ()).throw(RuntimeError("rig down"))
+        r = self.client("--orders", "WO-1002")
+        self.assertIn("does not count", r.stdout)
+        self.svc.rehearse_fn = real
+        self.assertEqual(self.svc.used(), 1)                             # the rig's failure is not Jane's
+        r = self.client("--orders", "WO-1002")
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_library_outside_or_with_links_refused(self):
         r = subprocess.run([sys.executable, str(self.work / "bin" / "rehearse"), "--library", "/etc", "--orders",
                             "WO-1001", "--wait-min", "0.5"], capture_output=True, text=True, timeout=60,

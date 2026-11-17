@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import re
 import subprocess
 import threading
@@ -227,7 +228,8 @@ class RehearsalService:
         self._status()
 
     def used(self) -> int:
-        return len([r for r in self.done if r.status != "refused"])
+        # a rehearsal the rig failed to run ("error") is not Jane's: it never counts against tonight's budget
+        return len([r for r in self.done if r.status not in ("refused", "error")])
 
     def _status(self) -> None:
         st = {"rehearsals_used": self.used(), "rehearsals_left": max(0, self.max_rehearsals - self.used()),
@@ -286,10 +288,16 @@ class RehearsalService:
         try:
             self._handle_inner(rid, req)
         except Exception as e:  # noqa: BLE001 - a broken rehearsal is an error answer, never a crash of the night
+            with self.lock:
+                for r in self.done:
+                    if r.id == rid and r.status not in ("ok", "refused"):
+                        r.status, r.error, r.t1 = "error", repr(e)[:200], time.time()
+            self._status()
             if self.on_event:
                 self.on_event({"what": "rehearsal-error", "id": rid, "error": repr(e)[:300],
                                "trace": traceback.format_exc()[-1500:]})
-            self._respond(rid, {"id": rid, "status": "error", "text": "the rehearsal rig failed on this run\n"})
+            self._respond(rid, {"id": rid, "status": "error",
+                                "text": "the rehearsal rig failed on this run; it does not count against tonight's rehearsals\n"})
 
     def _handle_inner(self, rid: str, req: dict) -> None:
         orders = req.get("orders", "all")
@@ -301,6 +309,15 @@ class RehearsalService:
         if bad:
             return self._refuse(rid, "unknown work orders: " + ", ".join(sorted(str(b) for b in bad)[:10]))
         orders = sorted(set(orders))
+        # two orders can be the same job (a shift that was repeated in the day): rehearse each job once
+        seen, uniq = set(), []
+        for o in orders:
+            c = self.orders[o]
+            k = (str(c.get("scenario")), int(c.get("seed", -1)))
+            if k not in seen:
+                seen.add(k)
+                uniq.append(o)
+        orders = uniq
         if len(orders) > self.max_cells:
             return self._refuse(rid, f"at most {self.max_cells} orders per rehearsal ({len(orders)} asked)")
         lib = str(req.get("library") or f"{self.work_inside}/lib")
@@ -318,6 +335,8 @@ class RehearsalService:
             return self._refuse(rid, f"tonight's {self.max_rehearsals} rehearsals are used up")
         self._status()
         snap = self.snap_root / f"rehearsal-{n}"
+        if snap.exists():   # left by a rehearsal the rig failed (its number is reused: it did not count)
+            shutil.rmtree(snap, ignore_errors=True)
         try:
             self.copy_in(lib, snap)
             check_snapshot(snap)
