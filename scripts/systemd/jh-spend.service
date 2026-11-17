@@ -1,0 +1,21 @@
+# jane-hegemon total spend tracker (docs/operations/spend.md). Installed into ~/.config/systemd/user/.
+# Runs scripts/spend.py from a detached worktree of origin/main at /data/jane-hegemon/spend/repo (refreshed before
+# each run; never the live lineage checkout). Read-only on AWS; bounded and low priority.
+[Unit]
+Description=jane-hegemon spend tracker (total vs the $5,000 budget)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=AWS_PROFILE=exowatt-sso
+Environment=GIT_TERMINAL_PROMPT=0
+Environment=JH_ROOT=/data/jane-hegemon
+WorkingDirectory=/data/jane-hegemon/spend/repo
+ExecStartPre=-/usr/bin/timeout 60 /usr/bin/git -C /data/jane-hegemon/spend/repo fetch -q origin main
+ExecStartPre=-/usr/bin/timeout 30 /usr/bin/git -C /data/jane-hegemon/spend/repo checkout -q --detach origin/main
+ExecStart=/usr/bin/timeout 170 /usr/bin/python3 scripts/spend.py run
+TimeoutStartSec=300
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=1G

@@ -1,0 +1,94 @@
+# Spend
+
+Felipe set one budget for the whole Jane-Hegemon effort: **$5,000**, across every lineage, campaign and model
+call. `scripts/spend.py` keeps the running total and raises a flag when it passes **$4,000**.
+
+## Spend
+
+The core's `spend.jsonl` (`node core/cli.ts spend --out <run>`) is not the total. It prices cells, not boxes:
+each shift is charged its share of a box while it runs, so idle box time (Jane's nights between rehearsals,
+gaps between generations), boot and gate time, the parity/probe/smoke campaigns, root EBS and public IPv4 never
+reach it, and Jev's model calls are not priced at all. On Nov 17 the tracker put lineage 1 at about 2× the core's
+figure and lineage 2 (mid gen 1) at about 3.5×.
+
+### Where the numbers come from
+
+| category | source | price |
+|---|---|---|
+| `gpu_boxes`, `cpu_boxes` | Every instance the fleet controller ever ran: `fleet/state.json` boxes, `fleet/mutations.jsonl` launches, and a live `describe-instances` on the `exowatt:controller=jane-hegemon` tag in each fleet region. Running intervals come from **CloudTrail** `lookup-events` per instance (RunInstances, StartInstances, StopInstances, TerminateInstances, including spot interruptions, which show up as Stop/Start by user `InstanceTermination`). | Spot: the AZ's **spot price history** (Linux/UNIX), integrated piecewise over each interval. On-demand: list price (`fleet/config.py` `TYPES`). Fleet `usd_h` only when no history exists. |
+| `ebs` | Root volume from the RunInstances request in CloudTrail (GPU boxes: 1000 GB gp3, 8000 IOPS, 700 MB/s; CPU boxes: 200 GB gp3). Billed from launch to termination, **stopped boxes included**. | gp3 list: $0.08/GB-month, $0.005 per IOPS-month above 3000, $0.04 per MB/s-month above 125 (≈ $0.178/h per GPU box). |
+| `ipv4` | One public IPv4 per box while running. | $0.005/h. |
+| `jane_nights` | `rounds/*/night/night.json` `llm_usd` (phi's own usage cost). A night without a `night.json` (killed, voided, still running) is priced from its `phi.jsonl` usage, as `night/run.py` does. `rehearsal_usd` is **not** added: rehearsal cells ran on the boxes, which are already counted. | Gateway Opus 5.5 list, as recorded by phi. |
+| `jane_realtime` | Cell rows `usd_realtime` in every `rounds/*/arms/*.json` (dev, guard, day and rehearsal arms). | As the floor's realtime client priced it (gateway cost header, else Opus list). |
+| `jev` | `jev_calls.jsonl` token `usage` of every Jev call (`src` `l2`), across `runs/`, `janegate/`, `smoke/`, `mjprobe/`; identical copies count once (by content hash). | **Assumed** $4 / $20 per M input/output tokens (the gateway's Opus 5.5 list). Jev is TypeSafe System One (`api.typesafe.ai/v1/systemone`, `learning/vla/jev/client.py`); TypeSafe publishes no per-token rate, so the tracker uses a deliberately high one. Override with `JH_JEV_USD_PER_MTOK=in,out`. |
+| `drafter` | The core's `spend.jsonl` `drafter` rows: Bedrock tokens at list (`core/spend.ts`), content-filtered re-sends included (`core/drafter.ts` records every request). | Bedrock Opus 5.5 list. |
+
+### Attribution
+
+- **Per lineage.** Box time of the lineage lane campaign (`jh-l<N>`, default `jh-l1`) goes to the lineage whose
+  window it falls in: a lineage owns the time from its first `events.jsonl` row to the next lineage's first row
+  (the newest lineage: to now). Box time before lineage 1 and every other campaign (parity, MuJoCo, probes,
+  smoke) is `outside-lineages`. LLM spend goes to the lineage of the run dir it was logged in; `smoke-real-1`,
+  `janegate/` and the other non-lineage dirs are `outside-lineages`.
+- **Per campaign.** Box costs by the box's `exowatt:lane-pool` campaign. LLM spend logged under `runs/` counts
+  to the lane campaign; `janegate/`, `smoke/`, `mjprobe/` to their own.
+
+### Known gaps
+
+- **Hegemon's own agent sessions** (overseer, workers, reviewers on phi) are not counted. They bill to Felipe's
+  gateway key along with every other session and cannot be separated.
+- **Jev's rate is assumed** (above). Jev calls that logged no usage (the `l1` fallbacks) count as zero.
+- **Retried cells:** a retried attempt's row is replaced, so its Jane realtime calls are lost (a few cents so
+  far). The call logs' own `l2j` usd is kept in `total.json` (`llm.jane_realtime_call_log_usd`) as a check.
+- Data transfer, snapshots, CloudWatch and CloudTrail are not priced (small at our volume).
+- An instance-initiated shutdown leaves no CloudTrail event. The interval is then closed at the live state's
+  transition time, else at the fleet's `ended_at` (`end_source` in `boxes[]` says which). A Start seen while
+  already running (a missed stop) is counted as running, an upper bound, and warned.
+- Repeated interruption Stops (`InstanceTermination` retries every minute) are ignored after the first: billing
+  stops when the instance enters `stopping`.
+- **No Cost Explorer cross-check.** The fleet's tags (`exowatt:controller`, `Project`, `exowatt:lane-pool`) are not
+  activated as cost-allocation tags in the payer account (checked Nov 17: all spend lands in the empty tag
+  bucket), and resource-level Cost Explorer data is not enabled. The tracker re-checks every 6 h and reports
+  `cost_explorer.status`. Activating `exowatt:controller` in the payer account would give an exact daily check
+  about 24 h behind.
+- When AWS auth fails (an expired SSO session) the run keeps the last cached CloudTrail and describe data and
+  counts a box last seen running as running until now (an upper bound), with a warning.
+
+### Outputs
+
+All under `/data/jane-hegemon/spend/`:
+
+| file | what |
+|---|---|
+| `total.json` | `total`, `budget` (5000), `remaining`, `alert_4000`, `as_of`; `by_category`, `by_lineage`, `by_campaign` (each with every category and `total`); `burn_usd_per_h` (boxes running and stopped right now); `core` and `core_vs_tracker` (the core's own per-lineage figure next to ours); `boxes[]` (per instance: intervals, run hours, compute/EBS/IPv4 USD, price and end sources); `llm` detail (nights, Jev tokens, assumed rate); `cost_explorer`; `warnings`; `gaps`. |
+| `history.jsonl` | One line per run: `as_of`, `total`, `remaining`, `by_category`, `by_lineage`, `burn_usd_per_h`. |
+| `SUMMARY.md` | The same as tables, for people. |
+| `ALERT-4000` | Written once, the first time the total reaches $4,000 (timestamp and total). The same run appends a change-ledger row (`side: teacher`, `actor: spend-tracker`, `kind: note`, `subject: budget`) to the active lineage's `change-ledger.jsonl`. |
+| `cache/` | CloudTrail per instance (frozen an hour after termination), spot price history per AZ and type, describe state, per-file scan results keyed by size and mtime. Deleting it forces a full rebuild (about 30 s). |
+
+### Commands
+
+```bash
+python3 scripts/spend.py              # run: refresh and write total.json, history.jsonl, SUMMARY.md
+python3 scripts/spend.py remaining    # prints budget - total, e.g. 4584.32 (recomputes if total.json is > 20 min old)
+python3 scripts/spend.py show         # print SUMMARY.md
+python3 scripts/spend.py selftest     # arithmetic checks (intervals, lineage split, spot integration, EBS)
+python3 scripts/spend.py --no-aws     # cache and fleet state only
+```
+
+The lineage driver sets the next lineage's `--max-usd` from `spend.py remaining` (leave headroom: the number is
+the whole effort's remaining budget, not the lineage's).
+
+### Schedule
+
+`jh-spend.timer` (systemd user) runs `jh-spend.service` every 15 min with `Persistent=true`. The service is a
+oneshot at `Nice=19`, idle I/O, `CPUQuota=100%`, `MemoryMax=1G`, with `timeout 170` on the script. It runs
+from a detached worktree of `origin/main` at `/data/jane-hegemon/spend/repo` and refreshes it first, so it is
+never the live lineage checkout. A cached run takes a few seconds; a run with cold caches about 30 s.
+
+```bash
+cp scripts/systemd/jh-spend.* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now jh-spend.timer
+systemctl --user list-timers jh-spend.timer
+journalctl --user -u jh-spend.service -n 20
+```

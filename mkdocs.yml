@@ -29,6 +29,8 @@ nav:
   - Infra:
       - GPU fleet: infra/gpu-fleet.md
       - Console: infra/console.md
+  - Operations:
+      - Spend: operations/spend.md
   - Reference:
       - Repo layout: reference/repo-layout.md
       - Source index: reference/sources.md
