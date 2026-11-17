@@ -34,7 +34,8 @@ no `stage/`), and the bash in the lane launcher and HYDRATE (`[[ "$p" =~ ^[0-9]+
 `kill`). Tests run one suite at a time under `setsid -w` in a memory-capped `systemd-run --user --scope`, and every
 test package installs `stage/testguard.py`, which makes any `os.kill`/`os.killpg` of pid ≤ 1 or our own group fail
 the test that made it. This is hardening only: the lineage that died at 20:21Z on Nov 17 was killed by earlyoom
-under memory pressure (several suites ran in parallel on the devbox), not by a stray signal.
+under memory pressure (several suites ran in parallel on the devbox), not by a stray signal
+([the incident](../operations/devbox.md#the-nov-17-2021z-incident)).
 
 ## CPU lanes and the devbox: never starve devbox-farce (HARD RULE, Felipe, Nov 16, 2026)
 
