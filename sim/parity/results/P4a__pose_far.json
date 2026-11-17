@@ -1,32 +1,32 @@
 {
  "condition": "pose_far",
- "n": 15,
+ "n": 20,
  "isaac": {
-  "success": 0.667,
-  "strict": 0.667
+  "success": 0.65,
+  "strict": 0.6
  },
  "mujoco": {
-  "success": 0.667,
-  "strict": 0.667
+  "success": 0.6,
+  "strict": 0.6
  },
- "agree": 0.867,
- "discordant": 2,
+ "agree": 0.85,
+ "discordant": 3,
  "traj_mm_p50": 4.9,
- "pass": false,
+ "pass": true,
  "detail": {
-  "status": "pending",
+  "status": "pass",
   "rule": "agree >= 0.85 and |success diff| <= 0.10 over n >= 20",
-  "success_diff": 0.0,
-  "both_succeed": 9,
-  "both_fail": 4,
-  "isaac_only": 1,
+  "success_diff": -0.05,
+  "both_succeed": 11,
+  "both_fail": 6,
+  "isaac_only": 2,
   "mujoco_only": 1,
-  "strict_agree": 0.867,
+  "strict_agree": 0.8,
   "ball_final_mm_p50": 7.1,
-  "traj_n": 9,
+  "traj_n": 11,
   "wall_s_p50": {
-   "isaac": 277.0,
-   "mujoco": 106.8
+   "isaac": 286.4,
+   "mujoco": 107.05
   },
   "seeds": [
    962000,
@@ -42,8 +42,13 @@
    962010,
    962011,
    962012,
+   962013,
    962014,
-   962015
+   962015,
+   962016,
+   962017,
+   962018,
+   962019
   ],
   "isaac_run": "/data/jane-hegemon/mj/runs/isaac",
   "mujoco_run": "/data/jane-hegemon/mj/runs/mujoco",
@@ -298,6 +303,25 @@
     ]
    },
    {
+    "seed": 962013,
+    "isaac": [
+     true,
+     false,
+     "station_disturbed"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 7.4,
+    "ball_final_mm": 6.2,
+    "sim_s": [
+     20.8,
+     10.97
+    ]
+   },
+   {
     "seed": 962014,
     "isaac": [
      true,
@@ -330,6 +354,82 @@
     ],
     "traj_mm": null,
     "ball_final_mm": 7.1,
+    "sim_s": [
+     0.5,
+     0.5
+    ]
+   },
+   {
+    "seed": 962016,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 2.9,
+    "ball_final_mm": 14.8,
+    "sim_s": [
+     12.5,
+     12.13
+    ]
+   },
+   {
+    "seed": 962017,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 294.7,
+    "sim_s": [
+     12.2,
+     2.67
+    ]
+   },
+   {
+    "seed": 962018,
+    "isaac": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 1.6,
+    "sim_s": [
+     0.5,
+     0.5
+    ]
+   },
+   {
+    "seed": 962019,
+    "isaac": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 6.7,
     "sim_s": [
      0.5,
      0.5
