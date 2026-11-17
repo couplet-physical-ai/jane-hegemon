@@ -49,7 +49,8 @@ CORE = Path(os.environ.get("HEGEMON_CORE", str(HOME / "src/hegemon/core/cli.ts")
 LIBS = Path(os.environ.get("JH_LIBS", str(ROOT / "libs")))
 TOTAL_USD = float(os.environ.get("JH_TOTAL_USD", "5000"))
 SPEND_DIR = Path(os.environ.get("JH_SPEND_DIR", str(ROOT / "spend")))   # scripts/spend.py outputs (total.json)
-SPEND_STALE_S = 1800
+SPEND_STALE_S = 3600             # spend.py needs the same AWS SSO as the archive: an hour without a run is loud
+ARCHIVE_DIR = Path(os.environ.get("JH_ARCHIVE_DIR", str(ROOT / "archive")))   # scripts/archive.sh state
 BUDGET_STOP = "budget:"          # RUN/STOP text written by scripts/spend.py at the honest budget stop
 FINAL_RESERVE_USD = 150.0
 MIN_START_USD = 300.0
@@ -90,13 +91,46 @@ def spend_line(now: float) -> str:
         age = now - parse_iso(at)
     except (TypeError, ValueError):
         age = None
-    flags = [f for f, name in (("ALERT-4000", "ALERT-4000"), ("BUDGET-STOP", "BUDGET-STOP"))
-             if (SPEND_DIR / name).exists()]
-    return (f"- spend (honest, scripts/spend.py as of {at}"
-            + (f", STALE {age / 60:.0f} min" if age is not None and age > SPEND_STALE_S else "")
-            + f"): ${float(t['total']):,.2f} of ${float(t.get('budget', TOTAL_USD)):,.0f}; remaining "
-            f"${float(t.get('remaining', TOTAL_USD - float(t['total']))):,.2f}; budget stop at "
-            f"${float(t.get('stop_at', TOTAL_USD - 400)):,.0f}" + (f" [{', '.join(flags)}]" if flags else ""))
+    flags = [name for name in ("ALERT-4000", "BUDGET-STOP") if (SPEND_DIR / name).exists()]
+    money = (f"${float(t['total']):,.2f} of ${float(t.get('budget', TOTAL_USD)):,.0f}; remaining "
+             f"${float(t.get('remaining', TOTAL_USD - float(t['total']))):,.2f}; budget stop at "
+             f"${float(t.get('stop_at', TOTAL_USD - 400)):,.0f}" + (f" [{', '.join(flags)}]" if flags else ""))
+    if age is None or age > SPEND_STALE_S:
+        return f"- spend: STALE since {at} (spend.py needs AWS SSO too); last honest total {money}"
+    return f"- spend (honest, scripts/spend.py as of {at}): {money}"
+
+
+def archive_status() -> tuple[str | None, str]:
+    """(a STALLED headline for LAST.md line 1 or None, the archive line), from scripts/archive.sh's files: STALLED
+    (first auth failure time), STALLED-1H (the stall passed 1 h), INDEX.json `updated`, archive.log `sync done`."""
+    since = ""
+    try:
+        since = (ARCHIVE_DIR / "STALLED").read_text().strip()
+    except OSError:
+        pass
+    if (ARCHIVE_DIR / "STALLED-1H").exists():
+        if not since:
+            m = re.search(r"since (\S+)", (ARCHIVE_DIR / "STALLED-1H").read_text(errors="replace"))
+            since = m.group(1) if m else "?"
+        head = (f"STALLED: archive sync cannot authenticate for over 1 h (since {since}); needs "
+                "`aws sso login --profile exowatt-sso`")
+        return head, f"- archive: auth failing since {since} (STALLED-1H)"
+    if (ARCHIVE_DIR / "STALLED").exists():
+        return None, f"- archive: auth failing since {since or '?'}"
+    last = None
+    try:
+        with open(ARCHIVE_DIR / "archive.log", "rb") as f:
+            f.seek(max(0, f.seek(0, 2) - 65536))
+            for ln in f.read().decode(errors="replace").splitlines():
+                m = re.match(r"\[(\S+)\] sync done (.*)$", ln)
+                if m:
+                    last = f"{m.group(1)} ({m.group(2).strip()})"
+    except OSError:
+        pass
+    if last is None:
+        upd = (jload(ARCHIVE_DIR / "INDEX.json", {}) or {}).get("updated")
+        last = f"{upd} (INDEX.json)" if upd else None
+    return None, f"- archive: ok, last sync {last}" if last else "- archive: no sync recorded yet"
 
 
 def jload(p: Path, default=None):
@@ -475,20 +509,25 @@ class Driver:
     def last_md(self, state: str, blocked: str | None = None) -> None:
         t = self.w.now()
         if self.w.dry:
-            self.w.out((f"BLOCKED: {blocked}\n" if blocked else "") + f"STATE: {state}\nNEXT: {self.next or '—'}\n"
-                       + spend_line(t))
+            stalled, arch = archive_status()
+            self.w.out((f"BLOCKED: {blocked}\n" if blocked else "") + (f"{stalled}\n" if stalled else "")
+                       + f"STATE: {state}\nNEXT: {self.next or '—'}\n" + spend_line(t) + "\n" + arch)
             return
         if blocked and not (DRIVER_DIR / "BLOCKED").exists():
             self.w.write(DRIVER_DIR / "BLOCKED", f"{iso(t)} {blocked}\n")
         prev = jload(DRIVER_DIR / "last.json", {}) or {}
         last_action, last_at = (self.action, iso(t)) if self.action else (prev.get("action", "—"), prev.get("at", "—"))
         lines = []
+        stalled, arch = archive_status()
         if blocked:
             lines.append(f"BLOCKED: {blocked}")
+        if stalled:                      # line 1 unless the driver is BLOCKED (then line 2)
+            lines.append(stalled)
+        if lines:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
                   f"- checked: {iso(t)}", f"- state: {state}", f"- last action: {last_action} ({last_at})",
-                  f"- next: {self.next or '—'}", spend_line(t), "",
+                  f"- next: {self.next or '—'}", spend_line(t), arch, "",
                   "Pause the loop: `systemctl --user stop jane-lineages`. Docs: docs/operations/lineages.md."]
         self.w.write(DRIVER_DIR / "LAST.md", "\n".join(lines) + "\n")
         if self.action:

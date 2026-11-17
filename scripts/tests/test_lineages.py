@@ -149,7 +149,7 @@ class World_(unittest.TestCase):
         self.base = lib(self.libs / "base-r1", ["r1"])
         self.patch = mock.patch.multiple(L, RUNS=self.runs, DRIVER_DIR=t / "driver", LIVE=self.live,
                                          SCRATCH=t / "scratch", REMOTE=str(self.origin), LIBS=self.libs,
-                                         SPEND_DIR=t / "spend")
+                                         SPEND_DIR=t / "spend", ARCHIVE_DIR=t / "archive")
         self.patch.start()
         self.env = mock.patch.dict(os.environ, GIT)
         self.env.start()
@@ -572,7 +572,40 @@ class BudgetStop(World_):
         self.assertNotIn("STALE", md)
         self.w.t += 3600
         self.d.tick()
-        self.assertIn("STALE 65 min", self.last_md())
+        self.assertIn(f"- spend: STALE since {L.iso(self.w.t - 3900)}", self.last_md())
+        self.assertIn("last honest total $4,123.45", self.last_md())
+
+    def test_last_md_shows_the_archive(self):
+        self.w.active.add("jane-lineage-2.service")
+        a = self.tmp / "archive"
+        self.d.tick()
+        self.assertIn("- archive: no sync recorded yet", self.last_md())
+        a.mkdir()
+        (a / "INDEX.json").write_text(json.dumps({"updated": "2026-11-17T21:04:16Z"}))
+        self.d.tick()
+        self.assertIn("- archive: ok, last sync 2026-11-17T21:04:16Z (INDEX.json)", self.last_md())
+        (a / "archive.log").write_text("[2026-11-17T21:02:35Z] sync done reason=timer failures=0\n"
+                                       "[2026-11-17T21:04:13Z] sync start reason=restore-index\n"
+                                       "[2026-11-17T21:04:17Z] sync done reason=restore-index only=findings failures=0\n")
+        self.d.tick()
+        self.assertIn("- archive: ok, last sync 2026-11-17T21:04:17Z (reason=restore-index only=findings failures=0)",
+                      self.last_md())
+        (a / "STALLED").write_text("2026-11-17T22:00:00Z\n")
+        self.d.tick()
+        self.assertIn("- archive: auth failing since 2026-11-17T22:00:00Z", self.last_md())
+        self.assertTrue(self.last_md().startswith("# Lineage driver"))
+        (a / "STALLED-1H").write_text("stalled since 2026-11-17T22:00:00Z (61 min)\n")
+        self.d.tick()
+        self.assertTrue(self.last_md().startswith(
+            "STALLED: archive sync cannot authenticate for over 1 h (since 2026-11-17T22:00:00Z); needs "
+            "`aws sso login --profile exowatt-sso`\n"))
+        self.assertIn("lineage 2: running", self.last_md())
+        # a BLOCKED driver keeps line 1; STALLED follows
+        (self.runs / "BLOCKED-budget").write_text("x\n")
+        self.d.tick()
+        lines = self.last_md().splitlines()
+        self.assertTrue(lines[0].startswith("BLOCKED: budget"))
+        self.assertTrue(lines[1].startswith("STALLED: archive sync"))
 
 
 class Helpers(unittest.TestCase):

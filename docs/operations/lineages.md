@@ -82,8 +82,18 @@ Felipe's $5,000 is for the whole effort, and it is enforced at two levels:
   and removes `runs/BLOCKED-budget`.
 
 `LAST.md` shows the honest total on every tick (`- spend (honest, scripts/spend.py as of …): $T of $5,000; remaining
-$R; budget stop at $4,600 [ALERT-4000, BUDGET-STOP]`, read from `/data/jane-hegemon/spend/total.json`; `STALE` when it
-is over 30 min old), so Hegemon sees the money on its heartbeats.
+$R; budget stop at $4,600 [ALERT-4000, BUDGET-STOP]`, read from `/data/jane-hegemon/spend/total.json`), so Hegemon
+sees the money on its heartbeats. When `total.json` is over 1 h old the line reads `- spend: STALE since <as_of>`
+(spend.py needs the same AWS SSO as the archive) with the last numbers.
+
+The next line is the archive (`scripts/archive.sh` files in `/data/jane-hegemon/archive/`): `- archive: ok, last
+sync <time> (<reason>)` (the last `sync done` in `archive.log`, else `INDEX.json` `updated`); `- archive: auth
+failing since <time>` while `STALLED` exists; and once `STALLED-1H` exists, **line 1** of `LAST.md` (line 2 when the
+driver is `BLOCKED`) becomes:
+
+```text
+STALLED: archive sync cannot authenticate for over 1 h (since <time>); needs `aws sso login --profile exowatt-sso`
+```
 
 To end a lineage that is stopped for good (a STOP that nobody will lift): `scripts/lineages.py end N --reason TEXT`.
 It writes `RUN/END-REQUEST`; the driver then ends the lineage as above (final if promoted) and moves on.
@@ -144,7 +154,7 @@ pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main eve
 
 | file | written by | what |
 |---|---|---|
-| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the honest spend total and remaining; `BLOCKED: …` on line 1 when blocked. Hegemon reads it on its heartbeats |
+| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the honest spend total and remaining, the archive's state; `BLOCKED: …` on line 1 when blocked, `STALLED: …` when the archive cannot authenticate for over 1 h. Hegemon reads it on its heartbeats |
 | `/data/jane-hegemon/driver/driver.log` | on change | one line per state change or action |
 | `/data/jane-hegemon/driver/BLOCKED` | a blocked tick | the first blocking reason (cleared on progress) |
 | `runs/lineage-N/driver.json` | the driver | invocation (id, arguments, log offset), `args`, `checkout`, `restarts[]`, `final_starts[]`, `boundary{…}` (lineage N → N+1 steps), `planned`/`start_argv`/`commit`/`examDigest`/`seed`/`budget` for lineages it started |
