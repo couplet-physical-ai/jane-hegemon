@@ -356,6 +356,8 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
   Built (D31, exam key `"veil": {"reflex_key": "plan"}`, 03c9e49).
 - **An escalation trigger Jev's confidence cannot hide** (D25). Built (D32, exam key
   `"escalation_triggers": ["repeat_family"]` plus the harness setting `escalation.repeat_family_after`, 28594d2).
+  D36 extends the same key to the decisions the fast layer settles (13 of 16 in lineage 1) and checks the import before
+  any shift.
 
 ## D28: a candidate whose nights changed nothing is not measured (Nov 17, lineage 2 gen 1)
 
@@ -459,6 +461,9 @@ confidently wrong: RETRY_STAGE at p 0.86-0.88 on a geometric failure that retryi
   core digest from the same worktree is the same before and after (`f17dfad04f2d22cd` at
   `/data/jane-hegemon/wt/l3fixes`, which is `8f733e677d6e442c` in `~/src/jane-hegemon`). `pack/test/pack.test.ts` pins a
   path-independent lineage-2 instrument fingerprint (`pack/test/l2-fingerprint.ts`, `79fc89244b8bb94a`).
+
+**Extended by D36.** The same exam key now also covers decisions the fast layer settles, so "a decide that Jev
+answered" above reads "a decide that Jev answered or that the fast layer settled while L2 is on".
 
 ## D33: L2-off cells of the gated conditions run on MuJoCo lanes (lineage 3+, Nov 17)
 
@@ -608,3 +613,83 @@ total budget. Until now every boundary was a hand-run sequence (STATUS, exam, ru
   cap as the lineage.
 - **Reporting.** `/data/jane-hegemon/driver/LAST.md` (state, last action, next; `BLOCKED: …` on line 1), which
   Hegemon reads on its heartbeats. The driver messages nobody.
+
+## D36: a repeated failure reaches Jane even when the fast layer settled it; the box pre-flight imports the hook (lineage 3+, Nov 17)
+
+**Finding.** D32 asks Jane only at decisions that reached Jev (`src == "l2"`). In lineage 1 the fast layer (L1, the
+library: `learning.novel.crystal.CrystalSupervisor._decide`) settled 13 of 16 failure decisions itself, so the trigger
+missed most repeats. The overseer's requirement for lineage 3: when the same failure family repeats at attempt ≥ N,
+ask Jane even if L1 or Jev is confident, still under `max_calls_per_shift`.
+
+**Decision.**
+- **The key.** The existing exam value `"escalation_triggers": ["repeat_family"]` now means both paths. No second
+  value. The key has not gated any run yet (only `pack/exams/lineage-2.json` exists, without it), so it has no measured
+  meaning to preserve. `floor/escalation.py` is frozen into the digest of every lineage that sets it, which pins its
+  behaviour per lineage. A second value would have to travel from the exam into the box spec through `stage/round.py`.
+  Lineage 3's exam sets `"escalation_triggers": ["repeat_family"]`. Its seed `settings.json` must set
+  `escalation.repeat_family_after` (2-5); absent or 0 is off.
+- **The L1 path** (`RepeatFloorSupervisor._jane_repeat_l1`) applies when `act["src"] == "l1"`, L2 is on, realtime is
+  on and `repeat_trigger` fires.
+  - **Jane's message.** Jane gets `realtime.decide_message`, with the lead "the same failure came back on attempt N,
+    though the robot's own routine still suggests a step". The `jev` block (Jev was not asked) is replaced by
+    `fast_layer: {answer, recovery, confident}`, where `recovery` is the reflex id, shown only if it is Veil-clean.
+    The history shows "chosen by the fast layer". If the message is not in decide_message's layout, the code fails
+    open to L1.
+- **L1's side effects.** By the time Jane is asked, CrystalSupervisor's L1 branch has already logged its call record,
+  may have run the reflex's `pre` motion, and has set `_pending_reflex` and `_skip_back_off`. What happens next
+  depends on Jane's call:
+  - **Not sent** (budget, Veil filter, no key): no Jane record. L1's answer and every side effect stand. Realtime
+    counts the skip (`realtime_skipped`).
+  - **Sent but failed** (error, timeout, unparseable): the Jane record is kept, because it was a call and is counted
+    as one. L1's answer stands, its recovery still runs and `skip_back_off` still holds.
+  - **Jane picks L1's step**: the pending recovery and `skip_back_off` stand. She agreed with that step, and the
+    recovery is that step's code.
+  - **Jane picks another step**: the pending recovery is dropped and `skip_back_off` is cleared. The next attempt gets
+    the normal back-off, then Jane's step, and never L1's recovery code for a step that was not taken. The returned
+    act's `reflex` is None, so `order.json` shows no recovery for that step.
+  - **The `pre` motion** has already happened and cannot be undone. It stays in `att["reflex_pre"]`. Asking Jane
+    before it would change L1's behaviour even when Jane is out of budget.
+- **Records and events.** Records and events use the existing schema: `src: "l2j"` and `trigger: "repeat"`, plus
+  `asked_after: "l1"` (the decision came from L1) and `l1: {action, reflex}` (what L1 chose). The event carries `src`,
+  `trigger`, `asked_after`, `l1` and `failure`. With the trigger on, every Jane decide record carries `asked_after`
+  (`"l2"` for Jev's own triggers and D32's path). With it off, the hook is exactly `floor.hook` (test, also with a
+  library answering).
+- **Accounting.** No change was needed. Jane calls are counted by `Realtime.n_calls`, so `realtime_calls` and
+  `llm_calls` (Jev + Jane) count them, and so does `stage.lanes.build_row`'s row (test through `build_row`). The
+  question counter gets `decide:l2j`. The fast layer's `decide:l1` counters still count its answer, as Jev's
+  `decide:l2` do on the D32 path.
+- **The night (`veil.logs`).** `who()` renders `l2j` as "you".
+  - **A misalignment, before this change.** `_one_shift` advanced the decision counter on every decide row. So a Jane
+    row that re-answered a decision took the next decision's attempt, and every later row shifted by one. This already
+    happens in lineages 1-2 whenever Jane is asked on a decide, which is rare. With L1 included it would be common.
+  - **The fix.** A record with `asked_after` shares the next attempt of the decide row before it. A first answer that
+    Jane changed gets `replaced_by: "you"` and is left out of the digest's decision clusters, because it did not decide
+    the next attempt. The questions table still counts it. Jane's row shows `l1`.
+  - **Lineages 1-2.** Rows without the key render exactly as before (test; the lineage-2 night goldens pass).
+  - **The Veil.** Zero hits end to end, from the hook's own records to the workspace (test).
+- **Box pre-flight** (`stage/box.py`, `lanes.BoxOps` / `mjlanes.MjBoxOps.ensure_ready`). It is fail-closed per job,
+  not per box:
+  - **What every box imports.** The bundle's modules `veil.core`, `floor.hook` and `floor.escalation`, in prepare's
+    check and again after every bundle sync. Before this change a sync never re-checked imports, so a box prepared
+    earlier and synced to a newer bundle carried stale results. READY.json's `imports_src` names the bundle the
+    results are for.
+  - **The box-wide `ready`** ignores `floor.escalation` (`box_ready`). `READY.json` is shared by every runner that uses
+    the box, lineage 2's included, so a module lineage 2 does not load must never mark its box unready.
+  - **The per-job check.** `job_import_problem(ready, job)` applies to a job whose cells load `floor.escalation`, as
+    `stage/round.py` `exam_hooks` compiles them. Such a job gets a box only when the import succeeded there at the
+    box's current bundle. Stale results re-sync (Isaac) or re-prepare (MuJoCo). A failure means the box sits out for
+    that job, logged once. A broken import therefore fails pre-flight, never mid-shift. A lineage-2 job never consults
+    the check.
+- **Why `floor.hook` is tolerated** (`m != "floor.hook"`, since the stage's first commit 366cb81, Nov 16). The stage
+  landed while `floor/` was still being written (`stage smoke --hook crystal` ran the plain crystal hook "before
+  floor/ lands"), so a box had to be ready without it. Every exam cell has loaded `floor.hook` since then, so the
+  tolerance is obsolete: a broken `floor.hook` now fails each lane's episodes (invalid, retried) instead of failing
+  the pre-flight. It is left as is, because lineage 2's boxes are prepared under this rule. In lineage 3 the per-job
+  `floor.escalation` check covers it, since `floor.escalation` imports `floor.hook`.
+- **Lineage 2.** Unchanged:
+  - The `floor.hook`, `realtime` and `faults` modules are not edited.
+  - The exam digest from one directory is the same before and after: `0c084bb63f9fe9ce`, at
+    `/data/jane-hegemon/wt/l1-digest` checked out at f4bc21f and then at this change (`8f733e677d6e442c` in
+    `~/src/jane-hegemon`).
+  - The pack tests (lineage-2 fingerprint) pass, and so do the night goldens.
+  - The drafter text `pack/domains/harness/repeat-family.md` reaches only an exam with the key.

@@ -58,7 +58,9 @@ Own fleet boxes only (in `/data/jane-hegemon/fleet/state.json`, running) or an o
 ~/jh/libs/jhlib_<sha8>/  library packages (sha = stage/round.py files_sha); ~/jh/harness/<sha8>/ candidate harnesses
 ~/jh/pydeps/             av mcap mcap-ros2-support pyarrow lz4 zstandard pytest (uv pip --target; the venv has no pip)
 ~/jh/runs/<job>/<lane>/  lane run dirs;  ~/jane-lanes/<lane>/{pid,progress}: what the fleet counts as our work
-~/jh/READY.json          prepare's report (imports, gpu, hydrated, lab/src versions)
+~/jh/READY.json          prepare's report (imports, gpu, hydrated, lab/src versions); a bundle sync re-imports
+                         veil.core/floor.hook/floor.escalation, `imports_src` = the bundle they were checked at
+                         (a job whose cells load floor.escalation needs it ok there: box.job_import_problem, D36)
 ```
 
 EBS hydration = a parallel pre-read of `~/isaaclab3`, `~/.cache/ov`, `~/IsaacSim` (16 readers): **278 s** on a fresh
