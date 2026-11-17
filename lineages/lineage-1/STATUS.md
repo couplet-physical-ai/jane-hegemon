@@ -65,3 +65,18 @@ on the same dev cells = 2 W / 8 L, so the night carries the gain and each candid
 night. Repair goes to lineage 2 (the core refuses instrument changes mid-lineage); lineage 1 runs on to its plateau.
 
 Lineage restarted 10:20Z at the gen-2 draft (lane-free) to load the voided-round dossier section (43810a9).
+
+## Closed — Nov 17, 10:33Z: not adopted, superseded by lineage 2 (exam defect D26)
+
+Stopped at the gen-2 draft, as the overseer directed: a gen-2 promotion under an exam that measures 3 layouts would
+mean nothing. The three gen-2 rounds were abandoned unscored and marked instrument-void. The champion is the seed, so
+there is no final, and the lineage-1 Vault set stays sealed and unused. Events: `lineage-not-adopted`; change ledger:
+`lineage-superseded`. Spend ≈ $100 of $3000.
+
+What lineage 1 established:
+- r1 → r2 (one night) = +8/−2 cells.
+- Jane realtime is barely reached (D25).
+- Night luck rivals a harness change (D27).
+- The exam's layout confound (D26).
+- Apparatus fixes: Jane endpoint, preflights, job ids, stall watchdog, night dedupe, ship rule.
+- obstacle_mid_reach freeze (physical-ai-lab#2).
