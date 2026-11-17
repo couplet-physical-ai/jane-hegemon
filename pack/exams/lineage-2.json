@@ -1,0 +1,51 @@
+{
+ "_doc": "Lineage-2 exam (D26; frozen into the digest when lineage 2 starts, selected with JH_EXAM). Changes from lineage 1, all instrument repairs from the gen-1 diagnostics, none tuned on any arm's score: (1) per-cell seeds: lineage 1 set every cell's layout by seed = base + rep, so dev measured 3 layouts x 21 conditions and guard's 961000 layout failed 16/21; now each (condition, profile, rep) gets its own layout (stage/round.py cell_seed). (2) reps 3 -> 4 for every split (dev 168 L2-off cells and guard 84, each cell its own layout). Scenario = task/cond/profile; held-out ids are the Vault's opaque tokens. Sealed ranges (900000-959999 except our train block 940100-940999) and P1 are refused by stage/exam.py. Backend isaac (Jane-stack MuJoCo parity is not yet measured).",
+ "task": "P4a",
+ "backend": "isaac",
+ "conditions": [
+  "nominal",
+  "v1:nudge_ball",
+  "v1:nudge_boat",
+  "v1:pose_far",
+  "v1:distractors_near",
+  "v1:light_change",
+  "v1:camera_noise",
+  "v1:camera_dropout",
+  "v1:different_ball",
+  "v1:friction_low",
+  "v1:cart_offset",
+  "v1:obstacle_mid_reach",
+  "v2:camera_dropouts",
+  "v2:cart_parked_badly",
+  "v2:hand_block_path",
+  "v2:hand_steal_relocate",
+  "v2:light_flicker",
+  "v2:missing_object",
+  "v2:pose_far",
+  "v2:stall_long",
+  "v2:stall_short"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "guard_profiles": [
+  "reg"
+ ],
+ "reps": 4,
+ "seeds": {
+  "train_base": 940100,
+  "train_reps": 2,
+  "dev_base": 960000,
+  "guard_base": 961000
+ },
+ "dev_on_reps": [
+  0
+ ],
+ "lab_commit": "cb81121",
+ "heldout_tokens_file": "vault/digests/lineage-2.tokens.json",
+ "seed_scheme": {
+  "kind": "per-cell",
+  "stride": 20
+ }
+}

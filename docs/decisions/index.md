@@ -279,3 +279,31 @@ robo-novel session is closed), so the fleet-wide L2-on cap goes from 12 to 20, a
 `/data/jane-hegemon/fleet/l2on-cap.json`, read on every reservation; any real 429 (`jev_err` in shift-scored, the
 `llm-errors` diagnostic) sends it back down.
 
+
+## D26. Lineage 2: per-cell seeds (the exam measured 3 layouts); lineage 1 stops after gen 2
+
+**Finding (gen-1 diagnostics, Nov 17 10:19Z).** Two critical findings: `everyone-passes` (24 of 42 dev scenarios
+passed every cell in every arm, 4 arms including r1) and `unreachable-bar` (champion 0.849 plus the smallest
+resolvable gain, ~6 net paired cells at ~13 discordant pairs, exceeds 0.897, the share of cells any arm passed).
+The cause is in the instrument. A cell's seed alone sets the episode's layout (ball, dish, densetone start). Lineage 1
+used seed = base + rep for every condition, so for each dev seed 19 of 21 conditions start from the exact same ball
+position (only the two pose_far conditions move it). Dev therefore measured **3 layouts × 21 perturbations**, not 126
+independent shifts. Guard did the same, and its seed 961000 layout fails 16 of 21 conditions (`seed-dominated`,
+rep 0 = 0.24 vs 0.90 / 0.67). The night's day shifts used 2 layouts (940100, 940101) for all 42 scenarios.
+
+**Decision.**
+- **Per-cell seeds.** Lineage 2 (`pack/exams/lineage-2.json`, selected with `JH_EXAM` by `scripts/lineage.sh` and
+  `scripts/freeze.sh`) gives every (condition, profile, rep) its own seed and layout. `stage/round.py` `cell_seed`:
+  base + 20 × (condition index × 2 + profile index) + rep. All blocks are unchanged (train 940100-940939, dev
+  960000-960839, guard 961000-961839). Lineage 1's cells are unchanged (legacy scheme, tested). The exam-calibration
+  domain now digests the file the lineage runs (`pack.ts` `EXAM_PATH`); lineage 1's digest stays `57ad792e569a01be`.
+- **Reps 3 → 4 for every split.** That's 168 dev L2-off cells and 84 guard cells, each its own layout.
+- **Severity unchanged** (conditions, profiles, faults): harder or saner, never kinder. No scenario was dropped or
+  re-seeded on results. v2:pose_far (0/24 in every lineage-1 arm) stays: the scripted teacher passes it 8/20 on the
+  parity seeds, so it is learnable.
+- **Backend stays Isaac.** The D24 parity gate measured the scripted teacher. Jane's stack (floor hook, library, Jev)
+  on MuJoCo is being measured separately (`sim/parity/jane/`); routing waits for that result.
+- **Lineage 1 stops after gen 2** (STOP file 10:25Z). A third generation on 3 layouts would spend about $40 and 3.5 h
+  measuring the defect. Gen 2 runs while lineage 2 is prepared, so the fleet isn't idle. If gen 2 promotes, the
+  lineage-1 final runs under its own frozen exam. Otherwise lineage 1 is not adopted and lineage 2 starts from the
+  same seed (r1 `be72532c` + the seed harness) on the repaired exam.

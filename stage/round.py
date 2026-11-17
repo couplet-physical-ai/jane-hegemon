@@ -107,14 +107,35 @@ def library_module(pkg: Path) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------- cells
+def cell_seed(split: str, scenario: str, rep: int, exam: dict | None = None) -> int:
+    """The seed of one cell. The seed alone sets the episode's layout (ball, dish, densetone start), so the legacy
+    scheme (lineage 1: seed = base + rep for every scenario) measured only `reps` layouts per split, each under all 21
+    conditions (D26). `seed_scheme: {"kind": "per-cell", "stride": S}` gives every (condition, profile, rep) its own
+    layout: seed = base + S * (condition index * n_profiles + profile index) + rep, rep < S."""
+    e = exam or EXAM
+    seeds = e["seeds"]
+    sch = e.get("seed_scheme") or {}
+    if sch.get("kind") != "per-cell":
+        if split == "train":
+            return int(seeds["train"][rep])
+        return int({"dev": seeds["dev_base"], "guard": seeds["guard_base"]}[split]) + int(rep)
+    stride = int(sch.get("stride", 20))
+    if not 0 <= int(rep) < stride:
+        raise ValueError(f"rep {rep} outside the per-cell stride {stride}")
+    base = int({"train": seeds["train_base"], "dev": seeds["dev_base"], "guard": seeds["guard_base"]}[split])
+    _task, cond, prof = scenario.split("@")[0].split("/", 2)
+    idx = e["conditions"].index(cond) * len(e["profiles"]) + e["profiles"].index(prof)
+    return base + stride * idx + int(rep)
+
+
 def cells_for(split: str, scenarios: list[str], reps: list[int]) -> list[dict]:
-    base = {"dev": EXAM["seeds"]["dev_base"], "guard": EXAM["seeds"]["guard_base"]}[split]
-    return [{"scenario": s, "rep": r, "seed": base + r} for s in scenarios for r in reps]
+    return [{"scenario": s, "rep": r, "seed": cell_seed(split, s, r)} for s in scenarios for r in reps]
 
 
 def train_cells() -> list[dict]:
     scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
-    return [{"scenario": s, "rep": i, "seed": seed} for s in scen for i, seed in enumerate(EXAM["seeds"]["train"])]
+    n = int(EXAM["seeds"].get("train_reps") or len(EXAM["seeds"].get("train") or []))
+    return [{"scenario": s, "rep": i, "seed": cell_seed("train", s, i)} for s in scen for i in range(n)]
 
 
 # ---------------------------------------------------------------------------------------------------- fake world

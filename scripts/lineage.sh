@@ -24,7 +24,9 @@ while [ $# -gt 0 ]; do
     *) break ;;
   esac
 done
-ENVS=(--setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
+# the exam file this lineage runs (D26): pack/exams/lineage-N.json when it exists, else pack/exam.json (lineage 1)
+EXAM=$REPO/pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=$REPO/pack/exam.json
+ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
       --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}" --setenv=JH_MAX_USD="$USD")
 case $cmd in
   start)

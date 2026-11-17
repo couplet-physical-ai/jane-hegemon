@@ -47,7 +47,9 @@ interface ExamFile {
   heldout_tokens_file: string;
 }
 
-export function loadExamFile(path = process.env.JH_EXAM ?? join(PACK_DIR, "exam.json")): ExamFile {
+export const EXAM_PATH = process.env.JH_EXAM ? resolve(process.env.JH_EXAM) : join(PACK_DIR, "exam.json");
+
+export function loadExamFile(path = EXAM_PATH): ExamFile {
   return JSON.parse(readFileSync(path, "utf8")) as ExamFile;
 }
 
@@ -417,7 +419,8 @@ export default function janePack(): Pack {
       INSTRUMENT("variants", join(REPO, "stage"), ["variants/reg.toml", "variants/hard.toml", "variants/prop-*.toml"]),
       INSTRUMENT("veil", join(REPO, "veil"), ["vocabulary.txt"]),
       INSTRUMENT("scoring", PACK_DIR, ["scoring.json"], { proposeOnly: "scoring is propose-only for Jane (the covenant's most reward-hack-prone surface)" }),
-      INSTRUMENT("exam-calibration", PACK_DIR, ["exam.json"]),
+      // the exam file this lineage runs (JH_EXAM; lineage 1 = pack/exam.json), so its seeds/scheme are in the digest
+      INSTRUMENT("exam-calibration", dirname(EXAM_PATH), [basename(EXAM_PATH)]),
       INSTRUMENT("promotion-policy", PACK_DIR, ["promotion.json"]),
       INSTRUMENT("pipeline", REPO, ["pipeline/prop-*.md"], { proposeOnly: "pipeline changes land as pull requests with green CI" }),
     ],

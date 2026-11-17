@@ -724,3 +724,33 @@ class InstrumentVoid(unittest.TestCase):
         self.assertIn("instrument: ship gate unreachable", out[0]["metrics"]["invalid_reason"])
         self.assertIn('"instrument-void"', (run / "events.jsonl").read_text())
         shutil.rmtree(run, ignore_errors=True)
+
+
+class PerCellSeeds(unittest.TestCase):
+    """D26: lineage 1's seed = base + rep gave every condition the same 3 layouts; the per-cell scheme must give every
+    (condition, profile, rep) its own seed, inside its split's block, and leave lineage 1's cells unchanged."""
+
+    def _exams(self):
+        repo = Path(__file__).resolve().parents[2]
+        return json.loads((repo / "pack" / "exam.json").read_text()), json.loads((repo / "pack" / "exams" / "lineage-2.json").read_text())
+
+    def test_lineage1_cells_unchanged(self):
+        from stage import round as R
+        e1, _ = self._exams()
+        self.assertEqual(R.cell_seed("dev", "P4a/v1:nudge_ball/hard", 2, e1), 960002)
+        self.assertEqual(R.cell_seed("guard", "P4a/nominal/reg", 0, e1), 961000)
+        self.assertEqual(R.cell_seed("train", "P4a/nominal/reg", 1, e1), e1["seeds"]["train"][1])
+
+    def test_per_cell_seeds_distinct_and_in_block(self):
+        from stage import exam as X
+        from stage import round as R
+        _, e2 = self._exams()
+        scen = [f"{e2['task']}/{c}/{p}" for c in e2["conditions"] for p in e2["profiles"]]
+        for split, reps in (("train", e2["seeds"]["train_reps"]), ("dev", e2["reps"]), ("guard", e2["reps"])):
+            seeds = [R.cell_seed(split, s, r, e2) for s in scen for r in range(reps)]
+            self.assertEqual(len(set(seeds)), len(seeds), split)
+            lo, hi = X.SPLITS[split]
+            self.assertTrue(all(lo <= x <= hi for x in seeds), (split, min(seeds), max(seeds)))
+            self.assertFalse(any(900000 <= x <= 959999 and not 940100 <= x <= 940999 for x in seeds), split)
+        with self.assertRaises(ValueError):
+            R.cell_seed("dev", scen[0], 20, e2)

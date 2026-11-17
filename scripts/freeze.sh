@@ -15,21 +15,25 @@ timeout 60 git fetch -q origin
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "refusing: HEAD is not origin/main" >&2; exit 2; }
 [ -f "$RUN/final.json" ] && { echo "refusing: final already ran" >&2; exit 2; }
 mkdir -p "$RUN"
+# the exam file this lineage runs: pack/exams/lineage-N.json when it exists (D26), else pack/exam.json (lineage 1)
+EXAM=pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=pack/exam.json
+export JH_EXAM="$REPO/$EXAM"
 
 # 1. held-out: the dev scenario list, drawn fresh by the Vault (opaque tokens)
 if [ ! -f "vault/digests/lineage-$N.json" ]; then
   scen=$(mktemp)
   timeout 30 python3 -c "
-import json; e=json.load(open('pack/exam.json'))
+import json, os; e=json.load(open(os.environ['JH_EXAM']))
 print('\n'.join(f\"{e['task']}/{c}/{p}\" for c in e['conditions'] for p in e['profiles']))" > "$scen"
-  timeout 900 python3 -m vault draw --lineage "$N" --scenarios "$scen" --reps "$(python3 -c "import json;print(json.load(open('pack/exam.json'))['reps'])")"
+  timeout 900 python3 -m vault draw --lineage "$N" --scenarios "$scen" --reps "$(python3 -c "import json, os;print(json.load(open(os.environ['JH_EXAM']))['reps'])")"
   rm -f "$scen"
 fi
 timeout 300 python3 -m vault verify --lineage "$N"
 TOK=vault/digests/lineage-$N.tokens.json
 python3 - "$N" <<'EOF'
 import json, sys
-n = sys.argv[1]; p = 'pack/exam.json'; e = json.load(open(p))
+import os
+n = sys.argv[1]; p = os.environ['JH_EXAM']; e = json.load(open(p))
 want = f"vault/digests/lineage-{n}.tokens.json"
 if e.get('heldout_tokens_file') != want:
     e['heldout_tokens_file'] = want
@@ -44,7 +48,7 @@ NT=$(python3 -c "import json;print(len(json.load(open('$TOK'))['tokens']))")
 REPS=$(python3 -c "import json;print(json.load(open('$TOK'))['reps'])")
 
 # 3. commit the digest files first so the rule can name the commit they are in
-git add vault/digests/lineage-$N.json "$TOK" vault/digests/lineage-$N.log.jsonl pack/exam.json 2>/dev/null || true
+git add vault/digests/lineage-$N.json "$TOK" vault/digests/lineage-$N.log.jsonl "$EXAM" 2>/dev/null || true
 git diff --cached --quiet || { git commit -qm "lineage $N: Vault digest ($NT held-out tokens x $REPS), exam $DIGEST"; timeout 60 git push -q origin HEAD:main; }
 COMMIT=$(git rev-parse --short HEAD); CORE_COMMIT=$(git -C "$CORE_DIR" rev-parse --short HEAD)
 
