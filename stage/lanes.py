@@ -1451,7 +1451,9 @@ def status(reap: bool = False, ops=None, fleet=None) -> dict:
         for n, e in stale.items():
             by_box.setdefault(e["box"], {})[n] = e
         for bid, ents in by_box.items():
-            b = boxes.get(bid)
+            # a box outside this view (another campaign: a side run's own, a MuJoCo CPU box) is still probed when it
+            # is running in the fleet: released without a look, a lane still alive there lost its reservation
+            b = boxes.get(bid) or fleet.box_any(bid)
             if b is None:
                 for n in ents:
                     ledger.release(n)

@@ -1105,3 +1105,40 @@ class Lineage3ExamKeys(unittest.TestCase):
         self.assertEqual(job["blowup"], "invalid")
         self.assertEqual([c["hooks"] for c in job["cells"]], [["floor.escalation:make_hook"]] * 2)
         self.assertEqual([{**c, "hooks": None} for c in job["cells"]], [{**c, "hooks": None} for c in specs])
+
+
+class Reap(unittest.TestCase):
+    """`stage status --reap`: a dead runner's reservation is released only when its lane is not alive on its box,
+    also on a box outside the runner's campaign view (a side run's campaign, a MuJoCo CPU box)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-reap-"))
+        self.env = mock.patch.dict(os.environ, {"FLEET_DIR": str(self.tmp / "fleet"), "JH_STAGE_DIR": str(self.tmp / "stage")})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_reap_probes_boxes_outside_the_view(self):
+        import socket
+        led = lanes.Ledger()
+        dead = {"host": socket.gethostname(), "pid": 2 ** 22 + 12345, "start": "1"}
+        with led.both() as (d, _):
+            for name, bid in (("jh-a-001", "i-9"), ("jh-b-001", "i-9"), ("jh-c-001", "i-gone")):
+                d["lanes"][name] = {"job": "j", "box": bid, "l2_on": False, "port": 8900, "ts": 1, "runner": dead, "cells": []}
+        fleet = FakeFleet([box(1, 4)])                      # the view: jh-l1 only
+        fleet.hidden = {"i-9": box(9, 6)}                    # running in the fleet, another campaign
+        probed, cleaned = [], []
+
+        class Ops:
+            def probe(self, b, q):
+                probed.append(b["id"])
+                return {"lanes": {"jh-a-001": {"alive": True}, "jh-b-001": {"alive": False}}}
+
+            def cleanup(self, b, name):
+                cleaned.append(name)
+        st = lanes.status(reap=True, ops=Ops(), fleet=fleet)
+        self.assertEqual(probed, ["i-9"])
+        self.assertEqual(sorted(st["lanes"]), ["jh-a-001"])  # alive there: kept; dead: released; box gone: released
+        self.assertEqual(cleaned, ["jh-b-001"])
