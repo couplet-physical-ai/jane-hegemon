@@ -272,3 +272,10 @@ mechanism goes to the crystallizer skill or `recipe.json`. The dossier already s
 **For lineage 2.** Add escalation triggers Jev's confidence cannot hide (a repeated failure family, attempt >= 2)
 and exam cells that defeat r1's reflexes, so the realtime skill carries signal; consider deprioritising the
 realtime sub-domain in slot assignment while its signal is near zero.
+
+**D23 amended (Nov 17, 01:20Z).** robo-novel's proof benchmark finished (its overseer reported 8:35 PM ET; the
+robo-novel session is closed), so the fleet-wide L2-on cap goes from 12 to 20. Jev load per L2-on lane is small
+(16 L2 Jev calls in the seed's first 40 day shifts). The cap is an operator file,
+`/data/jane-hegemon/fleet/l2on-cap.json`, read on every reservation; any real 429 (`jev_err` in shift-scored, the
+`llm-errors` diagnostic) sends it back down.
+

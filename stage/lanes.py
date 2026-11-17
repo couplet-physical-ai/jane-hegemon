@@ -152,10 +152,18 @@ class Ledger:
     def __init__(self, path: Path | None = None, l2_path: Path | None = None, cap: int = L2ON_CAP):
         self.path, self.l2_path, self.cap = path or ledger_path(), l2_path or l2on_path(), cap
 
+    def cap_now(self) -> int:
+        """The fleet-wide L2-on cap: the operator file l2on-cap.json {"cap": N, "why": ...} next to the ledger when it
+        exists (read on every reservation, so the cap moves without restarting runners), else the constructor's."""
+        f = self.l2_path.with_name("l2on-cap.json")
+        with contextlib.suppress(Exception):
+            return max(0, int(json.loads(f.read_text())["cap"]))
+        return self.cap
+
     @contextlib.contextmanager
     def both(self):
         with locked_json(self.path, self.EMPTY) as led, locked_json(self.l2_path, self.EMPTY_L2) as l2:
-            l2["cap"] = self.cap
+            l2["cap"] = self.cap_now()
             yield led, l2
 
     def snapshot(self) -> tuple[dict, dict]:
@@ -172,7 +180,7 @@ class Ledger:
             on_box = [e for e in led["lanes"].values() if e.get("box") == box_id]
             if len(on_box) >= capacity:
                 return None
-            if l2_on and len(l2["lanes"]) >= self.cap:
+            if l2_on and len(l2["lanes"]) >= l2["cap"]:
                 return None
             used = {e.get("port") for e in on_box}
             port = next((p for p in range(PORT0, PORT0 + PORT_SPAN) if p not in used), None)
@@ -1088,7 +1096,7 @@ class JobRun:
                 r = self._launch(boxes[bid], pick, int(boxes[bid].get("lanes_fit") or 0))
                 if r == "l2cap":
                     if not self.l2_full_logged:
-                        log(f"{self.id}: fleet-wide L2-on cap ({self.ledger.cap}) reached; waiting")
+                        log(f"{self.id}: fleet-wide L2-on cap ({self.ledger.cap_now()}) reached; waiting")
                         self.l2_full_logged = True
                     return
                 if r != "ok":

@@ -583,3 +583,18 @@ class LlmDiagnostics(unittest.TestCase):
         kinds = sorted((x["kind"], x["severity"], x["arm"]) for x in f)
         self.assertEqual(kinds, [("llm-errors", "critical", "g0:s:dev:dev-on"), ("llm-errors", "warning", "g0:s:train:day"),
                                  ("night-no-llm", "critical", "g0:s:night")])
+
+
+class CapFile(unittest.TestCase):
+    def test_operator_cap_file_moves_the_cap(self):
+        import json as _j
+        import tempfile
+        from pathlib import Path as _P
+        from stage import lanes as L
+        d = _P(tempfile.mkdtemp())
+        led = L.Ledger(d / "stage-lanes.json", d / "l2on.json", cap=1)
+        self.assertIsNotNone(led.reserve("j", "a", "i-1", True, 8, ["x"]))
+        self.assertIsNone(led.reserve("j", "b", "i-1", True, 8, ["y"]))
+        (d / "l2on-cap.json").write_text(_j.dumps({"cap": 2, "why": "test"}))
+        self.assertIsNotNone(led.reserve("j", "b", "i-1", True, 8, ["y"]))
+        self.assertEqual(led.cap_now(), 2)
