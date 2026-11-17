@@ -1,0 +1,24 @@
+# Per-episode lab assets for sim/mujoco: the props a chaos scenario puts on the bench for one episode (chaos v1
+# distractors_near; learning.data.randomize.DISTRACTORS: a 4 in stainless crucible, a SiC foam sample). Parts are
+# GENERATED from the Isaac lab tree's asset USDs by ../lab-p4a/tools/lab2orb.py --props (props.gen.orb: masses,
+# inertias with their principal axes, colliders, PhysX materials). Each stands at its asset root's origin here;
+# sim/mujoco/model.py attaches the bodies an episode asks for at (x, y, 0.865) rotated by yaw, like randomize's
+# stage reference does in Isaac. Never simulated on its own (the two overlap at the origin).
+#
+#   orb validate orb/lab-props && orb apply orb/lab-props --seam mujoco      (sim/mujoco/build.sh does both projects)
+
+output "lab_props" {
+  prefix = ""
+  label  = "per-episode lab props (distractors)"
+  value  = compose(
+    instance(part.ss_crucible_4in, id = "ss_crucible_4in", at = lab_props_poses.ss_crucible_4in.at,
+             rpy = lab_props_poses.ss_crucible_4in.rpy, body = "dynamic"),
+    instance(part.sic_foam_sample, id = "sic_foam_sample", at = lab_props_poses.sic_foam_sample.at,
+             rpy = lab_props_poses.sic_foam_sample.rpy, body = "dynamic"),
+    label = "lab props",
+  )
+}
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

@@ -26,7 +26,7 @@ P4A: dict[str, tuple[list, str, str]] = {
     "cart_offset": (BASE, "ported", "cart pose override at model build (every bench body moved rigidly)"),
     "pose_far": (BASE, "ported", "dish / ball pose override at model build + apply()"),
     "obstacle_mid_reach": (BASE, "ported", "world.spawn of a static 4x4x25 cm box mid-episode (mjSpec recompile, state kept)"),
-    "distractors_near": (BASE, "not-ported", "two lab assets (ss_crucible_4in, sic_foam_sample) not in orb/lab-p4a yet: physical obstacles, not visual"),
+    "distractors_near": (BASE, "ported", "two lab asset props (orb/lab-props, generated from the lab's USDs) attached at build at the scenario's spots"),
     "light_change": (["rgb", *BASE], "isaac-only", "rendering only (lights)"),
     "camera_noise": (["rgb", *BASE], "isaac-only", "RGB pixel noise (the routine's depth is untouched, but the condition exists for RGB)"),
     "camera_dropout": (["rgb", *BASE], "isaac-only", "RGB frame dropout"),

@@ -41,6 +41,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 ORB_PROJECT = ROOT / "orb" / "lab-p4a"
 DEFAULT_SCENE = ORB_PROJECT / "build" / "mujoco" / "scene.xml"
+# per-episode lab props (chaos v1 distractors_near: randomize.DISTRACTORS), their own Orb project
+PROPS_PROJECT = ROOT / "orb" / "lab-props"
+PROPS_SCENE = PROPS_PROJECT / "build" / "mujoco" / "scene.xml"
+PROP_PREFIXES = ("chaos_distractor_", "distractor_")
 
 # learning.data.randomize TASKS["T1"] nominal placements (lab frame) = the Orb station's lab_p4a_poses / lab_p4a_cart
 NOMINAL_CART = {"xy": [-2.0, 0.24], "yaw_deg": 180.0}
@@ -208,6 +212,24 @@ def build(scene_xml: str | Path | None = None, params: dict | None = None, overr
             spec.delete(spec.mesh(mn))
     if removed:
         meta["applied"]["removed"] = removed
+    # distractors (randomize level 2 / chaos distractors_near): lab asset props referenced at (x, y, z) + yaw
+    for dd in p.get("distractors") or []:
+        if not PROPS_SCENE.exists():
+            raise FileNotFoundError(f"{PROPS_SCENE}: build it first (sim/mujoco/build.sh)")
+        child = mujoco.MjSpec.from_file(str(PROPS_SCENE))  # a fresh copy per prop (attach moves the body)
+        mdir = PROPS_SCENE.parent / (child.compiler.meshdir or "")
+        for m in child.meshes:  # the parent resolves mesh files against its own meshdir: make them absolute
+            m.file = str((mdir / m.file).resolve())
+        child.option.impratio = spec.option.impratio  # the parent's options win anyway: say so, no attach warning
+        child.visual.map.znear = spec.visual.map.znear
+        meta["props_sha256"] = scene_digest(PROPS_SCENE)
+        src = child.body(dd["asset"])
+        if src is None:
+            raise KeyError(f"distractor asset {dd['asset']!r} not in {PROPS_SCENE} (orb/lab-props)")
+        fr = spec.worldbody.add_frame(pos=[float(dd["xy"][0]), float(dd["xy"][1]), float(dd.get("z", 0.865))],
+                                      quat=_yaw_quat(math.radians(float(dd.get("yaw_deg", 0.0)))))
+        fr.attach_body(src, f"{dd['name']}/", "")
+        meta["applied"].setdefault("distractors", []).append(dd)
     for key, body, nominal in (("dish", DISH, NOMINAL_DISH), ("boat", BOAT, NOMINAL_BOAT)):
         d = p.get(key)
         if d:
@@ -286,6 +308,10 @@ def build(scene_xml: str | Path | None = None, params: dict | None = None, overr
                     pads += 1
             elif b.name == BALL:
                 continue
+            elif b.name.startswith(PROP_PREFIXES):  # free lab props: like the free clutter (PhysX average on the bench)
+                dyn = prop_mu_dynamic().get(b.name.split("/")[-1], float(g.friction[0]))
+                g.friction = [0.5 * (dyn + bench_dyn), 0.005, 0.0001]
+                g.priority = 1
             elif b.name in DYNAMIC_STATION:
                 item = b.name.split("/")[0]
                 m = mats.get(item if item in mats else item + "_body", {})
@@ -331,6 +357,20 @@ def build(scene_xml: str | Path | None = None, params: dict | None = None, overr
     model.vis.map.zfar = 20.0 / max(model.stat.extent, 1e-6)
     meta["nbody"], meta["ngeom"], meta["nv"] = int(model.nbody), int(model.ngeom), int(model.nv)
     return Built(model=model, spec=spec, meta=meta)
+
+
+def prop_mu_dynamic() -> dict:
+    """PhysX dynamic friction of each lab prop (orb/lab-props/props.gen.orb, generated from the lab's assets)."""
+    out, cur = {}, None
+    f = PROPS_PROJECT / "props.gen.orb"
+    for line in f.read_text().splitlines() if f.exists() else []:
+        m = re.match(r'part "([^"]+)"', line)
+        if m:
+            cur = m.group(1)
+        m = re.search(r"mu_dynamic = ([0-9.]+)", line)
+        if m and cur:
+            out[cur] = float(m.group(1))
+    return out
 
 
 def add_box(spec, name: str, size, pos, quat=(1, 0, 0, 0), mass: float = 0.0, friction: float = 0.8, rgba=(0.32, 0.33, 0.36, 1)):

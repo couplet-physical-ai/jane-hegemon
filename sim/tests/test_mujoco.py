@@ -120,6 +120,24 @@ class TestModel(unittest.TestCase):
         self.assertEqual(b.meta["applied"]["removed"], names)
         self.assertIn(M.BOAT, bodies)
 
+    @unittest.skipUnless((ROOT / "orb/lab-props/build/mujoco/scene.xml").exists(), "no lab-props build")
+    def test_distractors_attach_at_their_spots(self):
+        import mujoco
+        import numpy as np
+
+        from sim.mujoco import model as M
+
+        ds = [{"name": "chaos_distractor_0", "asset": "ss_crucible_4in", "xy": [-2.665, 0.185], "yaw_deg": 33.0},
+              {"name": "chaos_distractor_1", "asset": "sic_foam_sample", "xy": [-2.578, 0.098], "yaw_deg": 120.0}]
+        b = M.build(overrides={"distractors": ds})
+        d = mujoco.MjData(b.model)
+        mujoco.mj_forward(b.model, d)
+        for dd in ds:
+            i = b.model.body(f"{dd['name']}/{dd['asset']}").id
+            self.assertTrue(np.allclose(d.xpos[i], [*dd["xy"], 0.865], atol=1e-6))
+        self.assertAlmostEqual(float(b.model.body_mass[b.model.body("chaos_distractor_0/ss_crucible_4in").id]), 1.8564446, places=5)
+        self.assertEqual(b.meta["scene_sha256"], M.build().meta["scene_sha256"])  # the station itself is unchanged
+
     def test_dr_moves_cart_dish_boat_and_ball(self):
         import numpy as np
 
