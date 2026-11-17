@@ -92,10 +92,10 @@ class Probe(unittest.TestCase):
         self.assertEqual(res["flags"][0]["severity"], "note")
 
     def test_empty_answer_retried_then_fails(self):
-        ask, calls = fake_ask([""] * 10, self.verdicts(["none"] * 5))
+        ask, calls = fake_ask([""] * 30, self.verdicts(["none"] * 5))
         res = C.run_canary(frames_dir(), ask=ask)
         self.assertFalse(res["pass"])
-        self.assertEqual(len([s for s, _ in calls if s != C.CLASSIFIER_SYSTEM]), 10)
+        self.assertEqual(len([s for s, _ in calls if s != C.CLASSIFIER_SYSTEM]), 30)   # 6 tries per question
 
     def test_unreadable_verdict_fails_closed(self):
         ask, _ = fake_ask(["Fine."] * 5, "I think they are all fine.")
