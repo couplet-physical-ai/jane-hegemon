@@ -529,7 +529,15 @@ class JaneEndpoint(unittest.TestCase):
         from stage import box as B
         self.assertEqual(B.chat_url("https://llm.dev.exowatt.com:18443"), "https://llm.dev.exowatt.com:18443/v1/chat/completions")
         self.assertEqual(B.chat_url("https://x/v1/chat/completions"), "https://x/v1/chat/completions")
-        env = B._secret_env("https://llm.dev.exowatt.com:18443")
+        import subprocess
+        from unittest import mock
+
+        def fake_run(cmd, timeout, cwd=None, input=None, env=None, check=True):   # no AWS / `phi` in unit tests
+            out = '{"JEV_API_KEY": "jev-test"}\n' if cmd[0] == "aws" else "gw-test\n"
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+
+        with mock.patch.object(B, "run", side_effect=fake_run), mock.patch.dict(B._secret_cache, clear=True):
+            env = B._secret_env("https://llm.dev.exowatt.com:18443")
         self.assertIn("JH_GATEWAY_URL=https://llm.dev.exowatt.com:18443/v1/chat/completions", env)
 
     def test_jane_never_answered_is_invalid(self):
