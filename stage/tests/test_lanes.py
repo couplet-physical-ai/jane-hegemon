@@ -288,11 +288,11 @@ class LanesTest(unittest.TestCase):
     def test_rebalance_moves_lanes_off_a_starved_box(self):
         fleet = FakeFleet([box(1, 2), box(2, 2)])
         ops = FakeOps(self.clock)
-        cells = [spec("nominal", 960000 + i) for i in range(4)]
+        cells = [spec("nominal", 960000 + i) for i in range(8)]
         jr = lanes.JobRun(self.job(cells), fleet=fleet, ops=ops, sleep=self.tick, now=self.clock)
         jr.resume()
         boxes = {x["id"]: x for x in fleet.boxes()}
-        lanes.CELLS_PER_LANE = 1
+        lanes.CELLS_PER_LANE = 2     # one-cell lanes are never moved (restarting an episode is never faster)
         jr.dispatch(boxes)
         self.assertEqual(len(jr.lanes), 4)
         fleet.reb = [{"from": "i-1", "name": "jh-1", "lanes": 1, "keep": 1, "to": []}]

@@ -1043,7 +1043,9 @@ class JobRun:
     def act_rebalance(self, boxes: dict) -> None:
         for r in self.fleet.rebalance():
             box_id = r.get("from")
-            mine = sorted((n for n, ln in self.lanes.items() if ln["box"] == box_id), key=lambda n: -self.lanes[n]["ts"])
+            # only lanes with >= 2 cells: moving a one-cell lane restarts its episode from zero, never faster
+            mine = sorted((n for n, ln in self.lanes.items() if ln["box"] == box_id and len(ln.get("cells") or []) >= 2),
+                          key=lambda n: -self.lanes[n]["ts"])
             move = int(r.get("lanes") or 0)
             if not mine or move <= 0 or not self.ledger.claim_rebalance(box_id, self.now()):
                 continue

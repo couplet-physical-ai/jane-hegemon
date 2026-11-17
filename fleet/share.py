@@ -130,6 +130,11 @@ def throughput(samples: list, p: dict | None = None, now: int | None = None) -> 
     for lane, (units, exp) in new["lanes"].items():
         if lane not in base["lanes"]:
             continue
+        if base["lanes"][lane][0] <= 0 and units <= 0:
+            # a lane that has not finished its first unit yet is warming up (server boot, shader cache, a long first
+            # episode), not starved; a one-cell lane is always in this state. Nov 17: one-cell stage lanes alive for
+            # 15 min with 0 units were read as starved and moved, restarting their episode from zero elsewhere.
+            continue
         done += max(0.0, units - base["lanes"][lane][0])
         if exp is not None:
             expected += exp

@@ -330,3 +330,12 @@ class RemoteScriptsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WarmUp(unittest.TestCase):
+    def test_lane_without_a_first_unit_is_not_starved(self):
+        t0 = 1_800_000_000
+        s = [{"ts": t0 + k * 300, "lanes": {"one-cell": [0, 12.0]}} for k in range(5)]
+        self.assertNotEqual(share.throughput(s)["starved"], True)   # one-cell lane mid-episode: warming up
+        s = [{"ts": t0 + k * 300, "lanes": {"one-cell": [0, 12.0], "busy": [k * 0.1, 12.0]}} for k in range(5)]
+        self.assertTrue(share.throughput(s)["starved"])             # a lane that does progress, too slowly: judged
