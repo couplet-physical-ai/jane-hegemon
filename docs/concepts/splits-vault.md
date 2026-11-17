@@ -31,6 +31,21 @@ The seed blocks above are carved from pools already pre-registered in physical-a
 The crystallizer brief already forbids seeds 900000–929999 and `/data/vla-bakeoff/**/score` and
 `bench/refs`. That rule moves from a sentence in a brief into the Vault and into filesystem permissions.
 
+## Seed offsets inside a cell's block
+
+Since lineage 2 every (condition, profile) cell has its own 20-seed block (`seed_scheme: {"kind": "per-cell",
+"stride": 20}`): seed = base + 20 × cell index + rep. A lineage owns a range of offsets inside every block
+(`seed_scheme.owned`, enforced by `cell_seed`), so each lineage measures fresh layouts and the freeze's seed check
+(`stage/seedcheck.py`) proves it.
+
+| block offsets | who |
+|---|---|
+| +0..+3 | lineages 1-2 (and the lineage-3 dress rehearsal, +0..+1) |
+| +4..+9 dev, +4..+7 guard | lineage 3 (D40) |
+| +10..+15 dev, +8..+11 guard | lineage 4 (the driver's generated exam) |
+| +12..+15 guard | lineage 5 (dev has no window left: widen `stage/exam.py` SPLITS by hand) |
+| **+16..+19** | **reserved: smoke / test runs only, never a lineage (D41)** |
+
 ## How held-out stays sealed
 
 Every layer is independent:

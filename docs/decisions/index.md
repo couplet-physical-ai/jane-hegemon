@@ -820,3 +820,22 @@ byte-identical: digest unchanged, tests pin its cells, rule and gates).
   count toward the critical third.
 
 D26 as committed has no "(b)" clause to quote; the per-cell seeds it introduced are what make this allocation possible.
+
+## D41: block offsets +16..+19 are reserved for smoke and test runs (Nov 17)
+
+**Context.** Every dev and guard cell owns a 20-seed block (per-cell stride 20, D26). Lineages 1-2 used offsets
++0..+3, lineage 3 owns dev +4..+9 / guard +4..+7 and lineage 4 takes dev +10..+15 / guard +8..+11 (D40). A real
+smoke of lineage 3's exam on its own offsets would burn the fresh layouts D40 is built on, and the freeze's seed
+check would then refuse lineage 3 (as designed). The D40 smoke ran on +16..+19 instead.
+
+**Decision.** Offsets **+16..+19** of every cell's block are permanently the **smoke / test offsets**. No lineage
+may own them.
+- **Smokes and tests** of a lineage exam's code path (routing, per-scenario reps, the objective, gates) run on a copy
+  of the exam moved to +16..+19, marked "NOT a lineage exam" in its `_doc`. Their seeds land in the used set, which is
+  correct: nobody owns them.
+- **The driver's offset allocator** (`scripts/lineages.py` `next_window`) skips them: a generated next-lineage exam
+  takes the first window after the last owned offsets that misses +16..+19 and fits the stride. Lineage 4: dev +10..+15
+  and guard +8..+11; lineage 5: guard +12..+15, dev has no window left, so the driver BLOCKs with "widen
+  `stage/exam.py` SPLITS". A widened scheme (a larger stride) jumps over the reserved offsets too.
+- **The freeze's seed check** (`stage/seedcheck.py` `RESERVED_OFFSETS`) refuses a lineage exam whose `owned`
+  offsets intersect +16..+19 or any of whose seeds lands there. The two constants are tested to match.

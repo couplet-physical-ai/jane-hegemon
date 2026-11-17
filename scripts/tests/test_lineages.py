@@ -707,6 +707,25 @@ class GeneratedExamSeeds(unittest.TestCase):
         with self.assertRaises(L.Blocked):     # dev +16..+21 does not fit a stride of 20
             L.generated_exam(4, 5, e4, 0.0)
 
+    def test_allocator_skips_the_reserved_smoke_offsets(self):
+        self.assertEqual(L.next_window(10, 6, 20), (10, 15))
+        self.assertEqual(L.next_window(12, 4, 20), (12, 15))
+        self.assertIsNone(L.next_window(16, 6, 20))           # +16..+19 reserved, +20.. past the stride
+        self.assertEqual(L.next_window(16, 6, 40), (20, 25))  # a widened scheme jumps over the reserved offsets
+        self.assertEqual(L.next_window(14, 4, 40), (20, 23))  # a window that would straddle them moves past them
+        e3 = json.loads((REPO / "pack/exams/lineage-3.json").read_text())
+        e4 = L.generated_exam(3, 4, e3, 0.0)
+        g4 = dict(e4, seed_scheme=dict(e4["seed_scheme"], owned={"guard": [8, 11]}))
+        self.assertEqual(L.next_owned_seeds(g4)["seed_scheme"]["owned"]["guard"], [12, 15])
+        g5 = dict(e4, seed_scheme=dict(e4["seed_scheme"], owned={"guard": [12, 15]}))
+        with self.assertRaises(L.Blocked):                   # guard +16..+19 would be the reserved offsets
+            L.next_owned_seeds(g5)
+
+    def test_reserved_offsets_match_the_seed_check(self):
+        sys.path.insert(0, str(REPO))
+        from stage import seedcheck
+        self.assertEqual(sorted(L.RESERVED_OFFSETS), sorted(seedcheck.RESERVED_OFFSETS.values()))
+
     def test_lineage2_exam_copied_with_the_same_seeds(self):
         e2 = json.loads((REPO / "pack/exams/lineage-2.json").read_text())
         e = L.generated_exam(2, 3, e2, 0.0)

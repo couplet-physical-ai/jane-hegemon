@@ -47,6 +47,10 @@ SCAN_ROOTS = ("runs", "mjprobe", "janegate", "mj", "smoke", "mujoco", "stage", "
 RANGES = (("sealed robo-novel / bake-off block (stage/exam.py)", 900000, 959999),
           ("train block (day shifts, rehearsals)", 940100, 940999),
           ("Vault held-out block (every sealed held-out seed; vault check_seeds)", 970000, 979999))
+# Block offsets no lineage may own: +16..+19 of every cell's 20-seed block are the smoke / test offsets (D41). Smokes of
+# a lineage's exam run there so they never burn a lineage's fresh layouts; scripts/lineages.py's offset allocator skips
+# them (its RESERVED_OFFSETS must match: scripts/tests/test_lineages.py checks).
+RESERVED_OFFSETS = {"smoke/test (D41)": (16, 19)}
 MIN_SEED = 100000
 SCALAR = r'"(seed|cell_seed)": *[0-9]+'
 SCAN_TIMEOUT_S = int(os.environ.get("JH_SEEDCHECK_TIMEOUT_S", "900"))
@@ -170,6 +174,10 @@ def repo_parity_seeds(repo: Path) -> set[int]:
 
 
 # ------------------------------------------------------------------------------------------------ the check
+def fresh_all(new: dict[str, set[int]]) -> set[int]:
+    return new["dev-off"] | new["dev-on"] | new["guard"]
+
+
 def check(exam_path: Path, n: int, root: Path, repo: Path = REPO) -> dict:
     e = json.loads(Path(exam_path).read_text())
     new_by = exam_seeds(e)
@@ -185,6 +193,17 @@ def check(exam_path: Path, n: int, root: Path, repo: Path = REPO) -> dict:
                 bad.append(str(err))
         if bad:
             problems.append(f"{len(bad)} {key} seed(s) refused by the frozen compiler (stage/exam.py), e.g. {bad[0]}")
+    sch = e.get("seed_scheme") or {}
+    if sch.get("kind") == "per-cell":
+        stride = int(sch.get("stride", 20))
+        for label, (lo, hi) in RESERVED_OFFSETS.items():
+            for split, (olo, ohi) in sorted((sch.get("owned") or {}).items()):
+                if int(olo) <= hi and lo <= int(ohi):
+                    problems.append(f"{split} owned offsets +{olo}..+{ohi} intersect the reserved {label} offsets "
+                                    f"+{lo}..+{hi}")
+            hits = sorted(s for s in fresh_all(new) if lo <= s % stride <= hi)
+            if hits:
+                problems.append(f"{len(hits)} seed(s) at the reserved {label} block offsets +{lo}..+{hi}")
     if new["dev-off"] & new["guard"]:
         problems.append(f"dev and guard share {len(new['dev-off'] & new['guard'])} seed(s)")
     if not new["dev-on"] <= new["dev-off"]:

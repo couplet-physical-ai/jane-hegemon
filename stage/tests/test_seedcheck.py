@@ -98,6 +98,16 @@ class SeedCheck(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("refused by the frozen compiler", err)
 
+    def test_reserved_smoke_offsets_are_refused_for_a_lineage(self):
+        # D41: +16..+19 of every block are smoke / test offsets; a lineage that owns or lands on them fails the freeze
+        e = {**L3, "seeds": {**L3["seeds"], "dev_base": 960016, "guard_base": 961004},
+             "seed_scheme": {"kind": "per-cell", "stride": 20, "owned": {"dev": [16, 19], "guard": [4, 7]}},
+             "dev_reps": {**L3["dev_reps"], "default": 4}}
+        rc, _, err = self.main("--exam", str(self.exam(e)), "--lineage", "3")
+        self.assertEqual(rc, 1)
+        self.assertIn("reserved smoke/test (D41) offsets +16..+19", err)
+        self.assertIn("seed(s) at the reserved", err)
+
     def test_skipped_without_seed_check(self):
         rc, out, _ = self.main("--exam", str(self.exam(L2, "lineage-2.json")), "--lineage", "2")
         self.assertEqual(rc, 0)

@@ -301,6 +301,24 @@ def exam_diff(a: dict, b: dict, prefix: str = "") -> list[str]:
     return out
 
 
+# Block offsets no lineage may own (D41): +16..+19 of every cell's block are the smoke / test offsets. Must match
+# stage/seedcheck.py RESERVED_OFFSETS (checked by scripts/tests/test_lineages.py).
+RESERVED_OFFSETS = ((16, 19),)
+
+
+def next_window(start: int, width: int, stride: int) -> tuple[int, int] | None:
+    """The first window of `width` offsets at or after `start` that misses every reserved range and fits the stride."""
+    lo = start
+    while True:
+        hi = lo + width - 1
+        if hi >= stride:
+            return None
+        clash = [r for r in RESERVED_OFFSETS if lo <= r[1] and r[0] <= hi]
+        if not clash:
+            return lo, hi
+        lo = max(r[1] for r in clash) + 1
+
+
 def next_owned_seeds(exam_m: dict) -> dict | None:
     """Lineage m's seeds moved to the next unused offsets inside every cell's block (D40: lineage 3 owns dev +4..+9 and
     guard +4..+7; lineage 4 then takes dev +10..+15 and guard +8..+11), so a generated exam measures fresh layouts and
@@ -318,10 +336,12 @@ def next_owned_seeds(exam_m: dict) -> dict | None:
             continue
         lo, hi = int(owned[split][0]), int(owned[split][1])
         width = hi - lo + 1
-        nlo, nhi = hi + 1, hi + width
-        if nhi >= stride:
-            raise Blocked(f"no fresh {split} seed offsets left: lineage needs +{nlo}..+{nhi} but the per-cell stride is "
-                          f"{stride}; hand-write the next exam with a widened compiler range (stage/exam.py SPLITS)")
+        win = next_window(hi + 1, width, stride)
+        if win is None:
+            raise Blocked(f"no fresh {split} seed offsets left: the next lineage needs {width} offsets after +{hi}, "
+                          f"outside the reserved smoke/test offsets (D41), within the per-cell stride {stride}; "
+                          f"hand-write the next exam with a widened compiler range (stage/exam.py SPLITS)")
+        nlo, nhi = win
         block = int(seeds[key]) - (int(seeds[key]) % stride)
         seeds[key] = block + nlo
         new_owned[split] = [nlo, nhi]

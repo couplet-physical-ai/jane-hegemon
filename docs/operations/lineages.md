@@ -219,7 +219,7 @@ checkout `04966b7`. `pack/test/pack.test.ts`'s path-independent lineage-2 finger
 
 When no hand-written `pack/exams/lineage-N.json` exists, the driver copies lineage N−1's exam. If that exam names the
 seed offsets it owns (`seed_scheme.owned`, D40), the copy moves to the next unused offsets inside every cell's 20-seed
-block (lineage 3: dev +4..+9 and guard +4..+7; lineage 4: dev +10..+15 and guard +8..+11), so the freeze's seed
-check passes and every layout is new. When the next offsets no longer fit in the block (lineage 5 with 6 dev reps), the
+block (lineage 3: dev +4..+9 and guard +4..+7; lineage 4: dev +10..+15 and guard +8..+11), skipping the reserved
+smoke / test offsets +16..+19 (D41), so the freeze's seed check passes and every layout is new. When the next offsets no longer fit in the block (lineage 5 with 6 dev reps), the
 driver writes BLOCKED: the next exam has to be hand-written with a widened compiler range (`stage/exam.py` `SPLITS`).
 That edit is allowed only at a boundary where no lineage that freezes `stage/exam.py` is running.
