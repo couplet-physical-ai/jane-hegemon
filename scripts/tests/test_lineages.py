@@ -59,6 +59,7 @@ class FakeWorld(L.World):
         self.calls: list[tuple] = []
         self.remaining = 4000.0
         self.digest = DIGEST3
+        self.digest2 = "8f733e677d6e442c"
         self.templates = {"jh-archive-boundary@.path"}
 
     def now(self):
@@ -105,7 +106,7 @@ class FakeWorld(L.World):
         return 0
 
     def core_digest(self, n):
-        return self.digest
+        return self.digest if n != 2 else self.digest2
 
     def spend_remaining(self):
         return self.remaining, "fake"
@@ -303,6 +304,21 @@ class Crashes(World_):
         self.w.t += 3600
         self.d.tick()
         self.assertEqual(len(self.starts()), 6)
+
+    def test_exam_drift_or_another_checkout_blocks_the_restart(self):
+        (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 5000.0, "bar": 0.95}}))
+        self.w.digest2 = "5095234215021ed5"            # e.g. the same commit in another directory
+        self.crash()
+        self.d.tick()
+        self.assertEqual(self.starts(), [])
+        self.assertTrue(self.last_md().startswith("BLOCKED: "))
+        self.assertIn("not restarting", self.last_md())
+        self.w.digest2 = "8f733e677d6e442c"
+        (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 5000.0, "bar": 0.95},
+                                                         "checkout": "/data/jane-hegemon/wt/elsewhere"}))
+        self.d.tick()
+        self.assertEqual(self.starts(), [])
+        self.assertIn("not the live checkout", self.last_md())
 
     def test_stop_line_before_the_restart_marker_is_stale(self):
         with open(self.r2 / "lineage.log", "a") as f:

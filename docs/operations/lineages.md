@@ -37,7 +37,11 @@ fewer) is resumed, not ended. Nothing is decided in the first 2 min after the lo
 A crash restart is `scripts/lineage.sh start N --generations <rule total − state.gen> --candidates K --max-usd D
 --bar B` with K, D, B from the unit's last `ExecStart`. If the driver never saw it run, D is the latest operator
 change in the change ledger (`change-applied`, subject `max-usd`, "--max-usd A -> B"), else the rule's `--max-usd`.
-The core resumes: `state.json`, the generation record and every cached arm. Backoff after a crash is 0, 1, 2, 4, 8
+The core resumes: `state.json`, the generation record, a drafted generation's candidates (hegemon#12) and every
+cached arm. It resumes only from the checkout the lineage froze in, so before any restart the driver checks that
+the lineage's recorded checkout is `~/src/jane-hegemon` and that `cli.ts domains` there gives the frozen digest
+(`state.json` `examDigest`; lineage 2: `8f733e677d6e442c`). Otherwise it blocks; it never restarts from another
+directory. Backoff after a crash is 0, 1, 2, 4, 8
 min. **Five crashes in 2 h** write `RUN/BLOCKED` (the reason and the log tail), put `BLOCKED: …` on the first line of
 `LAST.md`, and from then on the driver retries **hourly**. `RUN/BLOCKED` is cleared when the lineage gets past the
 generation it was stuck in, or ends. A crashed final is resumed the same way (the core's `finalPass` resumes from its

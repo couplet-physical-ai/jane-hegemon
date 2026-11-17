@@ -665,6 +665,13 @@ class Driver:
                 raise Blocked(f"lineage {n}: no recorded --max-usd to restart with (driver.json args, the rule)")
             args["max_usd"] = usd if usd is not None else float(lit.group(1))
         gens = max(1, target - int(st.get("gen", 0)))
+        # the core resumes only from the checkout the lineage froze in, with its exam digest: else BLOCKED, never a
+        # restart from another directory
+        if d.get("checkout") and Path(d["checkout"]).resolve() != LIVE.resolve():
+            raise Blocked(f"lineage {n} runs from {d['checkout']}, not the live checkout {LIVE}: not restarting")
+        want, live = st.get("examDigest"), self.w.core_digest(n)
+        if want and live != want:
+            raise Blocked(f"lineage {n} froze exam {want} but {LIVE} gives {live}: not restarting")
         argv = ["start", str(n), "--generations", str(gens), "--candidates", str(args["candidates"]),
                 "--max-usd", f"{args['max_usd']:g}", "--bar", f"{args['bar']:g}"]
         self.require_quiet(f"restart lineage {n}")
