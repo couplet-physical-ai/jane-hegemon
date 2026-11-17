@@ -55,8 +55,9 @@ Other folders on the lab file server are not yours. Do not go looking in them.
    hardest situations and run the new library against the current one, both with no help from Jev or
    you (fast layer alone), on the same situations. Start with one situation per failure group, then
    the whole set. Count wins (new done, old not) and losses (old done, new not).
-5. **Ship or keep.** Ship `r{K+1}` to the robot only if wins − losses ≥ 0. Otherwise revise once; if
-   it still does not win, the robot keeps `rK`.
+5. **Ship or keep.** Ship `r{K+1}` to the robot only if wins − losses reaches the ship bar your README
+   states (lab ops does not ship below it). Otherwise revise once; if it still does not reach the bar, the
+   robot keeps `rK`.
 6. **Night report.** Per failure group: the evidence (counts, what the robot saw), the recovery
    routine you wrote, its rehearsal result before and after, and what you left to Jev and to the
    shift. Each checker with its agreement, how often it still asks, and latency. The default. How long

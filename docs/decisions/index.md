@@ -693,3 +693,30 @@ ask Jane even if L1 or Jev is confident, still under `max_calls_per_shift`.
     `~/src/jane-hegemon`).
   - The pack tests (lineage-2 fingerprint) pass, and so do the night goldens.
   - The drafter text `pack/domains/harness/repeat-family.md` reaches only an exam with the key.
+
+## D37: the lineage-3 exam and seed (Nov 17)
+
+**Exam: `pack/exams/lineage-3.json`.** Lineage 2's exam (task, conditions, profiles, reps 4, nights 2, per-cell seeds,
+dev/guard bases) plus every fix built for lineage 3, each keyed in the exam file so it is frozen into the digest:
+
+| Key | What it does |
+|---|---|
+| `"digest_paths": "relative"` | checkout-independent digest (D29) |
+| `"routing": {"stack": "jane", "mujoco": "gate", "scene_sha256": "4ef1f048…"}` | L2-off cells of the 8 conditions that passed the n=20 gate run on MuJoCo: 16 of 42 dev scenarios (D33) |
+| `"blowup": "invalid"` | a physics blow-up is apparatus (D30) |
+| `"veil": {"reflex_key": "plan"}` | the reflex record's key is shown to Jane as `plan` (D31) |
+| `"escalation_triggers": ["repeat_family"]` | Jane is asked when a failure family repeats (D32, D36) |
+| `"night": {"rerun_discordant": 2, "ship_floor": 2}` | the night's ship rule above the noise floor (D34) |
+
+D28 applies as in lineage 2. The Vault draws a fresh held-out set at freeze. The lineage driver (D35) freezes and starts
+lineage 3 when lineage 2 ends, and generates the adoption rule from lineage 2's with this exam diff and the budget.
+
+**Seed (in `jane/`, which the core seeds a new lineage from; lineage 2's candidates come from its own state, never
+from `jane/`).**
+- `settings.json` sets `escalation.repeat_family_after: 2`, which turns the D32/D36 trigger on from attempt 2.
+- The crystallizer SKILL's ship step now points to the bar the night README states, instead of hard-coding
+  "wins − losses ≥ 0". In lineage 3 that bar is max(2, recipe floor), and the old text would contradict it.
+- The library is the r1 base. Lineage 2 adopted nothing so far; if it does, the driver seeds from its champion (D35).
+
+**Comparability.** Lineage-3 numbers are not comparable with lineage 2's: routed cells run on another simulator
+(no RGB, hard = reg), blow-ups drop out, and the night ships less often. Compare only within one exam digest.
