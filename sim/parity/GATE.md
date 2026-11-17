@@ -59,4 +59,8 @@ pass`) never change meaning; anything new goes under `detail`.
 
 ## Amendments
 
-(none)
+- **2026-11-17 00:20Z (scope, not the rule).** (1) Added the ported chaos v2 conditions `v2:pose_far`,
+  `v2:cart_parked_badly`, `v2:stall_short`, `v2:stall_long` to the compared set, seeds 962000-962019, same rule.
+  (2) The first MuJoCo wave (runs `mj-w1`, `mjc-w1`, `mjc-w2`, `mjc-v2probe`, before commit 41630ab) ran with the
+  dish / boat randomization undone by a backend reset bug (Orb's nominal keyframe); it was discarded before any
+  comparison with Isaac (no Isaac row was read for it) and every MuJoCo condition was re-run from 41630ab on.

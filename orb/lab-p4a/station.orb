@@ -16,7 +16,7 @@
 #
 # NO LIMITS (openyam-bench CONTRACT + Felipe): nothing here or in ../anvil-openyam carries a joint range, effort or
 # velocity limit in any seam (no MJCF range/ctrlrange/forcerange, no USD lower/upperLimit/maxForce/maxJointVelocity).
-# sim/tests/test_orb_station.py fails the build if one appears. Vendor ranges stay reference data in anvil-openyam.
+# sim/tests/test_mujoco.py (TestNoLimitsInOrb, CI step sim-tests) fails if one appears. Vendor ranges stay reference data in anvil-openyam.
 
 include "../anvil-openyam"
 
