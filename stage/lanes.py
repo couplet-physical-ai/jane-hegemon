@@ -10,7 +10,7 @@ fleet's status / idle-sweep count it as our live work and measure its throughput
 
 - Dispatch: cells go to ready own boxes (prepared: ~/jh/READY.json at the job's lab commit, EBS hydrated) by free
   lanes = fleet capacity `lanes_fit` (status.json, refreshed when stale) minus every lane our ledger already holds on
-  the box. Per-box accounting and the fleet-wide L2-on cap (12 lanes; robo-novel shares the Jev gateway) are
+  the box. Per-box accounting and the fleet-wide L2-on cap (default 12; operator file fleet/l2on-cap.json, 44 since Nov 17) are
   reservations under flock: /data/jane-hegemon/fleet/stage-lanes.json and /data/jane-hegemon/fleet/l2on.json.
   Several jobs (one per candidate, threads or processes) share boxes safely through them.
 - Starved boxes (status.json `rebalance`) get no new lanes, and the advised number of lanes is stopped there (once per
