@@ -13,12 +13,17 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from stage import testguard  # noqa: E402 - the kill guard (no signal to pid <= 1 or our own group), as in every test package
+testguard.install()
 spec = importlib.util.spec_from_file_location("lineages", REPO / "scripts/lineages.py")
 L = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(L)

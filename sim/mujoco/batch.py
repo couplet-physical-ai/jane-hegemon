@@ -15,6 +15,7 @@ NEVER on devbox-farce beyond a capped probe (AGENTS.md): this is for a dedicated
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import queue
@@ -57,7 +58,11 @@ def run_one(s: dict, out: Path, timeout_s: int, env: dict) -> dict:
         try:
             p.wait(timeout=timeout_s + 90)
         except subprocess.TimeoutExpired:
-            os.killpg(p.pid, signal.SIGKILL)
+            # signal hygiene (stage/safekill.py, inline: this bundle has no stage/): the episode's own new session only,
+            # never a pgid <= 1 or our own process group
+            if p.pid > 1 and p.pid != os.getpgid(0):
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(p.pid, signal.SIGKILL)
             p.wait(timeout=30)
     rp = d / "result.json"
     if rp.exists():

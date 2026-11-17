@@ -37,6 +37,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from stage.safekill import safe_kill
 from veil.code import code_hits, strip_source
 from veil.core import lint
 
@@ -502,17 +503,12 @@ def stop(proc: subprocess.Popen, grace: float = 20) -> None:
     """Stop a sandbox we started (its recorded sudo pid; sudo relays the signal to timeout -> bwrap)."""
     if proc.poll() is not None:
         return
-    try:
-        os.kill(proc.pid, 15)
-    except ProcessLookupError:
+    if not safe_kill(proc.pid, 15):   # gone, or a pid that would signal more than this sandbox (refused, logged)
         return
     try:
         proc.wait(timeout=grace)
     except subprocess.TimeoutExpired:
-        try:
-            os.kill(proc.pid, 9)
-        except ProcessLookupError:
-            pass
+        safe_kill(proc.pid, 9)
         proc.wait(timeout=30)
 
 

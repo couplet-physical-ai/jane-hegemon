@@ -532,7 +532,7 @@ HYDRATE = r'''
 mkdir -p ~/.jane-hegemon/jobs ~/jh
 if [ -f ~/.jh-hydrated ]; then echo HYDRATE=done; exit 0; fi
 P=$(cat ~/.jane-hegemon/jobs/hydrate.pid 2>/dev/null)
-if [ -n "$P" ] && kill -0 "$P" 2>/dev/null; then echo HYDRATE=running; exit 0; fi
+if [[ "$P" =~ ^[0-9]+$ ]] && [ "$P" -gt 1 ] && kill -0 "$P" 2>/dev/null; then echo HYDRATE=running; exit 0; fi
 nohup setsid bash -c 'T0=$(date +%s); timeout 2400 bash -c "find ~/isaaclab3 ~/.cache/ov ~/IsaacSim -xdev -type f -print0 2>/dev/null | xargs -0 -P 16 -n 64 cat > /dev/null"; rc=$?; echo "hydrate rc=$rc s=$(( $(date +%s) - T0 ))" >> ~/jh/hydrate.log; { [ $rc = 0 ] || [ $rc = 123 ]; } && touch ~/.jh-hydrated; rm -f ~/.jane-hegemon/jobs/hydrate.pid' > /dev/null 2>&1 < /dev/null &
 echo $! > ~/.jane-hegemon/jobs/hydrate.pid
 echo HYDRATE=started

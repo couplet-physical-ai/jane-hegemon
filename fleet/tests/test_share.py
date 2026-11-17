@@ -11,6 +11,7 @@ import time
 import unittest
 
 from fleet import aws, cli, config, guard, health, ops, share, state
+from stage.safekill import safe_killpg
 from fleet.tests.fakes import DCV_AGENT, FleetTest, inst, probe_out
 
 PURANJAY_PTY = {"user": "puranjay", "tty": "pts/0", "from": "1.2.3.4"}
@@ -272,7 +273,7 @@ class RemoteScriptsTest(unittest.TestCase):
     def tearDown(self):
         for p in self.procs:
             with contextlib.suppress(Exception):
-                os.killpg(p.pid, signal.SIGKILL)
+                safe_killpg(p.pid, signal.SIGKILL)
             with contextlib.suppress(Exception):
                 p.wait(timeout=5)
 

@@ -50,6 +50,7 @@ from fleet import config as fconfig
 from fleet import state as fstate
 
 from . import box as B
+from . import safekill as SK
 from . import exam
 
 L2ON_CAP = 12
@@ -136,12 +137,8 @@ def runner_alive(r: dict | None) -> bool:
         return False
     if r.get("host") != socket.gethostname():
         return True
-    try:
-        os.kill(int(r["pid"]), 0)
-    except (ProcessLookupError, ValueError, TypeError):
+    if SK.alive(r["pid"]) is False:   # gone, or a pid <= 1 / not an integer (os.kill(-1, 0) would "succeed")
         return False
-    except PermissionError:
-        return True
     return r.get("start") is None or _proc_start(int(r["pid"])) == r.get("start")
 
 
@@ -337,6 +334,8 @@ import json, os
 Q = json.loads(QJSON)
 H = os.path.expanduser("~")
 def alive(pid):
+    if pid <= 1:   # signal hygiene (stage/safekill.py, inline: no repo here): os.kill(-1|0, 0) "succeeds"
+        return False
     try:
         os.kill(pid, 0)
         st = open("/proc/%d/stat" % pid).read()
@@ -378,6 +377,8 @@ import glob, json, os, signal, time
 Q = json.loads(QJSON)
 H = os.path.expanduser("~")
 def alive(pid):
+    if pid <= 1:   # signal hygiene (stage/safekill.py, inline: no repo here): os.kill(-1|0, 0) "succeeds"
+        return False
     try:
         os.kill(pid, 0)
         st = open("/proc/%d/stat" % pid).read()
@@ -392,11 +393,14 @@ def pids(name, run):
         except Exception:
             pass
     return out
+ME, MYPG = os.getpid(), os.getpgid(0)
+def ok(pid):   # signal hygiene: never <= 1, never ourselves, never our own process group (killpg(pid) when pid leads)
+    return pid > 1 and pid != ME and pid != MYPG
 targets, res = [], {}
 for name, run in Q.items():
     run = run.replace("~", H, 1)
     for pid in pids(name, run):
-        if not alive(pid) or os.stat("/proc/%d" % pid).st_uid != os.getuid():
+        if not ok(pid) or not alive(pid) or os.stat("/proc/%d" % pid).st_uid != os.getuid():
             continue
         try:
             os.killpg(pid, signal.SIGTERM) if os.getpgid(pid) == pid else os.kill(pid, signal.SIGTERM)
@@ -411,7 +415,7 @@ end = time.time() + 25
 while time.time() < end and any(alive(p) for p in targets):
     time.sleep(1)
 for pid in targets:
-    if alive(pid):
+    if ok(pid) and alive(pid):
         try:
             os.killpg(pid, signal.SIGKILL) if os.getpgid(pid) == pid else os.kill(pid, signal.SIGKILL)
         except Exception:
@@ -469,7 +473,7 @@ stall() {{ [ -n "$BATCH" ] || return; local f age pyb ep
   local spec="$(dirname "$f")/{spec_file}"
   for pyb in $(kids "$BATCH"); do for ep in $(kids "$pyb"); do
     if tr '\0' '\n' < /proc/$ep/cmdline 2>/dev/null | grep -qxF "$spec"; then
-      echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($spec)" >> "$L/STALLS"; kill -TERM "$ep"; fi; done; done; }}
+      echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($spec)" >> "$L/STALLS"; [[ "$ep" =~ ^[0-9]+$ ]] && [ "$ep" -gt 1 ] && kill -TERM "$ep"; fi; done; done; }}
 prog
 timeout {run_timeout} {batch} &
 BATCH=$!
@@ -479,7 +483,7 @@ wait "$BATCH"
 rc=$?
 prog
 echo "$rc" > "$L/EXIT"
-kill "$LOOP" 2>/dev/null
+[[ "$LOOP" =~ ^[0-9]+$ ]] && [ "$LOOP" -gt 1 ] && kill "$LOOP" 2>/dev/null
 exit 0
 JH_LANE_EOF
 nohup setsid bash "$L/lane.sh" > "$L/lane.log" 2>&1 < /dev/null &
@@ -723,18 +727,13 @@ def _tunnel_alive(t: dict) -> bool:
     pid = t.get("pid")
     if not pid:
         return False
-    try:
-        os.kill(int(pid), 0)
-    except (ProcessLookupError, PermissionError, ValueError):
+    if SK.alive(pid) is not True:   # gone, not ours, or a pid <= 1 / not an integer
         return False
     return t.get("start") is None or _proc_start(int(pid)) == t.get("start")
 
 
 def _kill_tunnel(t: dict) -> None:
-    try:
-        os.killpg(int(t["pid"]), 15)
-    except (ProcessLookupError, PermissionError, ValueError, KeyError):
-        pass
+    SK.safe_killpg(t.get("pid"), 15)   # refuses pgid <= 1 / our own group; gone or not ours: nothing to do
 
 
 def stop_tunnel_if_idle(box_id: str, ledger: Ledger) -> None:

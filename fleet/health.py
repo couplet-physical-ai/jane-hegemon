@@ -31,6 +31,8 @@ def num(x):
 def readpid(path):
     try:
         pid = int(open(path).read().split()[0])
+        if pid <= 1:   # signal hygiene (stage/safekill.py, inline: no repo here): os.kill(-1|0, 0) "succeeds"
+            return None
         os.kill(pid, 0)
         st = open("/proc/%d/stat" % pid).read()
         return None if st[st.rindex(")") + 2] == "Z" else pid
@@ -297,12 +299,17 @@ res = []
 targets = [(os.path.basename(os.path.dirname(p)), p) for p in sorted(glob.glob(os.path.expanduser("LANEDIR") + "/*/pid"))]
 targets += [("job:" + os.path.basename(p)[:-4], p) for p in sorted(glob.glob(os.path.expanduser("JOBDIR") + "/*.pid"))]
 def alive(pid):
+    if pid <= 1:   # signal hygiene (stage/safekill.py, inline: no repo here): os.kill(-1|0, 0) "succeeds"
+        return False
     try:
         os.kill(pid, 0)
         st = open("/proc/%d/stat" % pid).read()
         return st[st.rindex(")") + 2] != "Z"
     except Exception:
         return False
+ME, MYPG = os.getpid(), os.getpgid(0)
+def ok(pid):   # never <= 1, never ourselves, never our own process group (killpg(pid) when pid leads its group)
+    return pid > 1 and pid != ME and pid != MYPG
 pending = []
 for name, pf in targets:
     if want is not None and name not in want:
@@ -311,6 +318,9 @@ for name, pf in targets:
         pid = int(open(pf).read().split()[0])
     except Exception:
         res.append({"lane": name, "result": "no pid"})
+        continue
+    if not ok(pid):
+        res.append({"lane": name, "pid": pid, "result": "refused: pid <= 1, ourselves or our own process group"})
         continue
     if not alive(pid):
         res.append({"lane": name, "pid": pid, "result": "not running"})
@@ -329,7 +339,7 @@ end = time.time() + 30
 while pending and time.time() < end and any(alive(p) for _, p, _ in pending):
     time.sleep(1)
 for name, pid, group in pending:
-    if alive(pid):
+    if ok(pid) and alive(pid):
         try:
             os.killpg(pid, signal.SIGKILL) if group else os.kill(pid, signal.SIGKILL)
         except Exception:
