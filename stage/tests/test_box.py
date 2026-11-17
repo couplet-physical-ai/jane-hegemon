@@ -304,11 +304,14 @@ class EnsureReady(unittest.TestCase):
         sha = "4ef1f048297e1a88fb822ae4eee624bf374ff874404518f6aa472d80989596dc"
         b = {**self.B0, "id": "i-c1", "type": "c7i.8xlarge"}
 
-        def go(jb, **ready):
+        def go(jb, srcs=None, **rec):
             ops = M.MjBoxOps(sha)
             prep = []
-            pr = {"ready": {"kind": "mujoco", "ready": True, "lab_commit": "cb81121", "scene_sha256": sha,
-                            "src": "mabc:1", "imports_src": "mabc:1", "imports": {"floor.escalation": FAIL}, **ready}}
+            r = {"version": "mabc:1:x", "lab_commit": "cb81121", "scene_sha256": sha, "render": "ok", "ready": True,
+                 "imports": {"floor.escalation": FAIL}, **rec}
+            # READY.json is the box's (another runner's last prepare: its bundle, never this runner's concern)
+            pr = {"ready": {"kind": "mujoco", "ready": True, "lab_commit": "cb81121", "scene_sha256": sha, "bundle": "mzzz:2"},
+                  "srcs": {"mabc": r} if srcs is None else srcs}
             with mock.patch.object(M, "want_src", return_value="mabc"), \
                     mock.patch.object(B, "install_harness", return_value="h"), \
                     mock.patch.object(ops, "_prepare_bg", side_effect=lambda box, commit: prep.append(commit)), \
@@ -317,8 +320,11 @@ class EnsureReady(unittest.TestCase):
 
         self.assertEqual(go(L2_JOB), (True, []))
         self.assertEqual(go(L3_JOB), (False, []))
-        self.assertEqual(go(L3_JOB, imports_src=None), (False, ["cb81121"]))
+        self.assertEqual(go(L3_JOB, imports={}), (False, ["cb81121"]))                 # unchecked: prepare again
         self.assertEqual(go(L3_JOB, imports={"floor.escalation": OK}), (True, []))
+        self.assertEqual(go(L2_JOB, srcs={}), (False, ["cb81121"]))                    # its bundle not on the box
+        self.assertEqual(go(L2_JOB, ready=False), (False, ["cb81121"]))                # its bundle failed its check
+        self.assertEqual(go(L2_JOB, scene_sha256="0" * 64), (False, ["cb81121"]))      # another scene
         self.assertIn("floor.escalation", M.CHECK_MODS)
 
     def test_the_lineage3_exam_makes_the_job_need_it(self):

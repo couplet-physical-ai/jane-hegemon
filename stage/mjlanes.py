@@ -9,7 +9,7 @@ watchdogs, ledger, events, rows) is stage.lanes' and backend-agnostic.
   FLEET_DIR/mj-autoscale.json says how much) and come down through the existing idle-sweep (scripts/fleet-tick.sh
   sweeps campaign jh-mj even while a lineage runs: a CPU box is back in ~2 min).
 - **A box** (`prepare_mj`): ~/jh/mjvenv (uv, python 3.12, mujoco 4.0.1 and CPU torch 2.15.0, as the gate ran;
-  libosmesa6), the lab tree ~/jh/lab/<commit> (the same tree the Isaac lanes get), our bundle ~/jh/src = floor/ veil/
+  libosmesa6), the lab tree ~/jh/lab/<commit> (the same tree the Isaac lanes get), our bundle ~/jh/srcs/<content> = floor/ veil/
   jane/ + sim/mujoco + the Orb build of the exam's scene (FLEET-side copy /data/jane-hegemon/mujoco/build/<sha12>,
   git-ignored), the job's library package and harness (the Isaac install functions). ~/jh/READY.json kind "mujoco".
 - **A lane**: one `sim.mujoco.batch --lanes 1` process (a fresh in-process MuJoCo server per episode), detached with
@@ -64,12 +64,14 @@ def log(msg: str) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ box environment
-def env_prelude(commit: str) -> str:
+def env_prelude(commit: str, src: str | None = None) -> str:
     """Shell lines that put a MuJoCo lane (or a check) in its venv with the lab tree + our bundle on PYTHONPATH (our
-    bundle first, as the gate ran), headless osmesa rendering (depth for the routine's own perception only)."""
+    bundle first, as the gate ran), headless osmesa rendering (depth for the routine's own perception only). The bundle
+    is ~/jh/srcs/<src> (content-addressed, stage/box.py SRCS); src None = the legacy single ~/jh/src."""
     lab = f"$HOME/jh/lab/{commit}"
-    pp = ":".join(["$HOME/jh/src", lab, f"{lab}/robots/vendor/openyam-bench", f"{lab}/robots", "$HOME/jh/libs"])
-    return (f"cd $HOME/jh/src || exit 7; export PYTHONPATH={pp}; export MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa "
+    home = B.src_home(src)
+    pp = ":".join([home, lab, f"{lab}/robots/vendor/openyam-bench", f"{lab}/robots", "$HOME/jh/libs"])
+    return (f"cd {home} || exit 7; export PYTHONPATH={pp}; export MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa "
             f"GIT_TERMINAL_PROMPT=0 PYTHONDONTWRITEBYTECODE=1; PY={VENV}/bin/python")
 
 
@@ -82,12 +84,13 @@ def lane_spec(spec: dict, scene_sha256: str) -> dict:
     return derive(spec, scene_sha256)
 
 
-def mj_lane(lane: dict, scene_sha256: str) -> dict:
-    """stage.lanes' lane dict -> the MuJoCo lane (specs, env, batch command, the episode's spec file)."""
+def mj_lane(lane: dict, scene_sha256: str, src: str | None = None) -> dict:
+    """stage.lanes' lane dict -> the MuJoCo lane (specs, env on bundle ~/jh/srcs/<src>, batch command, the episode's
+    spec file)."""
     if lane.get("l2_on"):
         raise ValueError(f"lane {lane.get('name')}: L2-on lanes never run on MuJoCo")
     return {**lane, "backend": "mujoco", "specs": [lane_spec(s, scene_sha256) for s in lane["specs"]],
-            "env": env_prelude(lane["lab_commit"]), "spec_file": "spec.in.json",
+            "env": env_prelude(lane["lab_commit"], src), "spec_file": "spec.in.json",
             "batch": (f'"$PY" -u -m sim.mujoco.batch --plan "$L/plan.json" --out "$L" --lanes 1 '
                       f'--episode-timeout {int(lane["episode_timeout"])}')}
 
@@ -159,7 +162,7 @@ def want_src(scene_sha256: str, ref: str | None = None) -> str:
 # ------------------------------------------------------------------------------------------------ prepare
 SETUP = r'''set -e
 export DEBIAN_FRONTEND=noninteractive PATH=$HOME/.local/bin:$PATH
-mkdir -p ~/jh/lab ~/jh/src ~/jh/libs ~/jh/harness ~/jh/runs ~/jane-lanes ~/.jane-hegemon/jobs
+mkdir -p ~/jh/lab ~/jh/srcs ~/jh/libs ~/jh/harness ~/jh/runs ~/jane-lanes ~/.jane-hegemon/jobs
 if ! dpkg -s APT_PKGS >/dev/null 2>&1; then
   sudo -n env DEBIAN_FRONTEND=noninteractive timeout 600 apt-get -y -q -o DPkg::Lock::Timeout=300 update >/dev/null
   sudo -n env DEBIAN_FRONTEND=noninteractive timeout 900 apt-get -y -q -o DPkg::Lock::Timeout=300 install APT_PKGS >/dev/null
@@ -215,7 +218,11 @@ CHECK_MODS = ["mujoco", "sim.mujoco.episode", "sim.mujoco.batch", "learning.eval
 
 
 def prepare_mj(box: B.Box, commit: str, scene_sha256: str, ref: str | None = None) -> dict:
-    """Make one of OUR CPU boxes ready for MuJoCo lanes (idempotent; every step bounded). Writes ~/jh/READY.json."""
+    """Make one of OUR CPU boxes ready for MuJoCo lanes (idempotent; every step bounded): venv, lab tree, and the
+    runner's bundle as ~/jh/srcs/<content>/ with its check record IMPORTS.json {version, lab_commit, imports,
+    scene_sha256, render, ready, why} (written last). Writes ~/jh/READY.json (the box: kind, lab, setup, last check).
+    A bundle dir is written once per content: two runners with different bundles (a lineage pinned to its checkout and
+    a smoke at main) share a box without re-syncing each other's lanes' code (as on the Isaac boxes, stage/box.py)."""
     t0 = time.time()
     rep = {"box": box.id, "name": box.name, "kind": "mujoco", "lab_commit": commit, "ready": False}
     rc, out, err = B.bash(box, setup_script(), 2400)
@@ -231,19 +238,17 @@ def prepare_mj(box: B.Box, commit: str, scene_sha256: str, ref: str | None = Non
             raise RuntimeError(f"{box.name}: rsync lab rc={rc}")
         B.rsync(box, str(lab / ".jh-snapshot.json"), f"jh/lab/{commit}/.jh-snapshot.json", 60)
     sdir, sver = build_mj_src(scene_sha256, ref)
+    c = content(sver)
     try:
-        rc = B.rsync(box, f"{sdir}/", "jh/src/", 600, extra=["--delete", "-z", "--exclude", "__pycache__"])
+        B._put_bundle(box, sdir, c, 600, extra=["-z"])
     finally:
         shutil.rmtree(sdir, ignore_errors=True)
-    if rc != 0:
-        raise RuntimeError(f"{box.name}: rsync MuJoCo bundle rc={rc}")
-    rep["src"] = sver
+    rep["bundle"] = sver
     B.install_harness(box, None)
     py = CHECK.replace("MODS", repr(CHECK_MODS))
-    rc, out, err = B.bash(box, f"{env_prelude(commit)}\ntimeout 600 \"$PY\" - <<'PYEOF'\n{py}PYEOF\n", 660)
+    rc, out, err = B.bash(box, f"{env_prelude(commit, c)}\ntimeout 600 \"$PY\" - <<'PYEOF'\n{py}PYEOF\n", 660)
     chk = json.loads(B._marked(out, "MJCHECK") or "{}")
     rep.update(imports=chk.get("imports") or {}, scene_sha256=chk.get("scene_sha256"), render=chk.get("render"))
-    rep["imports_src"] = sver if rep["imports"] else None
     bad = [m for m, v in rep["imports"].items() if not str(v).startswith("ok") and m not in B.JOB_MODS]   # per job
     why = []
     if bad or not rep["imports"]:
@@ -256,6 +261,8 @@ def prepare_mj(box: B.Box, commit: str, scene_sha256: str, ref: str | None = Non
     rep["why"] = "; ".join(why) or None
     rep["wall_s"] = round(time.time() - t0, 1)
     rep["ts"] = int(time.time())
+    B._put_imports(box, c, {"version": sver, "lab_commit": commit, "imports": rep["imports"], "ts": rep["ts"],
+                            **{k: rep[k] for k in ("scene_sha256", "render", "ready", "why")}})
     B.ssh(box, "bash -c 'cat > ~/jh/READY.json'", 30, stdin=json.dumps(rep, indent=1) + "\n")
     return rep
 
@@ -373,12 +380,13 @@ class MjBoxOps(L.BoxOps):
             return False
         ready, commit = probe.get("ready") or {}, job["lab_commit"]
         want = job.get("mj_src_content") or want_src(self.scene_sha256)
-        if not (ready.get("kind") == "mujoco" and ready.get("ready") and ready.get("lab_commit") == commit
-                and ready.get("scene_sha256") == self.scene_sha256 and content(ready.get("src")) == want):
+        rec = (probe.get("srcs") or {}).get(want) or {}   # this runner's bundle dir and its check (prepare_mj)
+        if not (ready.get("kind") == "mujoco" and ready.get("lab_commit") == commit and rec.get("lab_commit") == commit
+                and rec.get("ready") and rec.get("scene_sha256") == self.scene_sha256):
             self._prepare_bg(box, commit)
             return False
-        bad = B.job_import_problem(ready, job)   # a bundle hook only this job loads (floor.escalation, D36)
-        if bad == "stale":                       # READY.json from before imports_src: prepare again (it re-imports)
+        bad = B.job_import_problem(B.bundle_ready(rec), job)   # a bundle hook only this job loads (floor.escalation, D36)
+        if bad == "stale":                                     # no import results: prepare again (it re-imports)
             self._prepare_bg(box, commit)
             return False
         if bad:
@@ -431,7 +439,8 @@ class MjBoxOps(L.BoxOps):
 
     def launch(self, b: dict, lane: dict) -> int:
         box = L.FleetView.box_obj(b)
-        rc, out, err = B.bash(box, L.launch_script(mj_lane(lane, self.scene_sha256)), 90)
+        src = lane.get("mj_src_content") or want_src(self.scene_sha256)   # the bundle ensure_ready checked
+        rc, out, err = B.bash(box, L.launch_script(mj_lane(lane, self.scene_sha256, src)), 90)
         pid = B._marked(out, "LAUNCHED")
         if rc != 0 or not pid or not pid.isdigit():
             raise RuntimeError(f"launch {lane['name']} on {b['name']}: rc={rc} {(err or out)[-300:]}")

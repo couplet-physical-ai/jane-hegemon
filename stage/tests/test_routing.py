@@ -357,11 +357,14 @@ class RoutedJobs(unittest.TestCase):
             lane = {"name": "jh-x-001", "run": "~/jh/runs/jh-x/jh-x-001", "port": 8900, "l2_on": False,
                     "specs": [isaac_spec("v2:stall_short", 960800, "hard")], "lab_commit": "cb81121",
                     "expected_per_h": 24.0, "episode_timeout": 3600}
-            self.assertEqual(ops.launch(cpu_box(1), lane), 4242)
+            with mock.patch.object(mjlanes, "want_src", return_value="m0123abcd"):
+                self.assertEqual(ops.launch(cpu_box(1), lane), 4242)
         finally:
             B.set_ssh_runner(None)
         (ip, remote, script), = sent
         self.assertEqual((ip, remote), ("10.0.1.1", "bash -s"))
+        self.assertIn("cd $HOME/jh/srcs/m0123abcd || exit 7; export PYTHONPATH=$HOME/jh/srcs/m0123abcd:", script)
+        self.assertNotIn("$HOME/jh/src:", script)
         self.assertIn("$HOME/jh/mjvenv/bin/python", script)
         self.assertIn('timeout 5100 "$PY" -u -m sim.mujoco.batch --plan "$L/plan.json" --out "$L" --lanes 1 --episode-timeout 3600 &', script)
         self.assertNotIn("isaaclab3", script)
@@ -372,6 +375,53 @@ class RoutedJobs(unittest.TestCase):
         self.assertIsNone(ops.gpu("i-c1"))
         with self.assertRaises(ValueError):
             mjlanes.MjBoxOps("")
+
+    def test_prepare_mj_installs_its_own_bundle_dir(self):
+        """prepare_mj puts the runner's bundle in ~/jh/srcs/<m-content> (never the legacy ~/jh/src), checks it there and
+        writes its record (imports, scene, render, ready) in that dir: another runner's bundle on the box is untouched."""
+        from stage import box as B
+        home = Path(tempfile.mkdtemp(prefix="jh-mjprep-"))
+        (home / "jh").mkdir()
+        sent, rsyncs = [], []
+
+        def ssh(bx, remote, timeout, stdin):
+            s = stdin or ""
+            sent.append(s or remote)
+            if "SETUP=" in s:
+                return 0, "SETUP=4.0.1 2.15.0\n", ""
+            if "MJCHECK=" in s:
+                return 0, "MJCHECK=" + json.dumps({"imports": {m: "ok 0.1s" for m in mjlanes.CHECK_MODS},
+                                                   "scene_sha256": SHA, "render": "ok"}) + "\n", ""
+            if s.startswith("mkdir -p ~/jh/srcs/") or (remote.startswith("bash -c '") and "jh/" in remote):
+                p = subprocess.run(["bash", "-s"] if remote == "bash -s" else ["bash", "-c", remote[9:-1]], input=s,
+                                   capture_output=True, text=True, timeout=30,
+                                   env={"HOME": str(home), "PATH": os.environ.get("PATH", "")})
+                return p.returncode, p.stdout, p.stderr
+            return 0, "", ""
+        lab = home / "lab"
+        lab.mkdir()
+        (lab / ".jh-snapshot.json").write_text(json.dumps({"repo_commit": "abc"}))
+        B.set_ssh_runner(ssh)
+        B.set_rsync_runner(lambda argv, timeout: rsyncs.append(argv) or 0)
+        try:
+            with mock.patch.object(B, "build_lab", return_value=lab), \
+                    mock.patch.object(B, "install_harness", return_value="h"), \
+                    mock.patch.object(mjlanes, "build_mj_src",
+                                      return_value=(Path(tempfile.mkdtemp()), f"m0123abcd:0123456789ab:{SHA[:12]}")):
+                rep = mjlanes.prepare_mj(B.Box(id="i-c1", ip="10.0.1.1", name="jh-jh-mj-1"), "cb81121", SHA)
+        finally:
+            B.set_ssh_runner(None)
+            B.set_rsync_runner(None)
+        self.assertTrue(rep["ready"], rep.get("why"))
+        self.assertNotIn("src", rep)
+        dests = [a[-1] for a in rsyncs]
+        self.assertTrue([d for d in dests if d.endswith(":jh/srcs/m0123abcd/")])
+        self.assertFalse([d for d in dests if d.endswith(":jh/src/")])
+        check = next(s for s in sent if "MJCHECK=" in s)
+        self.assertIn("cd $HOME/jh/srcs/m0123abcd || exit 7", check)
+        rec = json.loads((home / "jh" / "srcs" / "m0123abcd" / "IMPORTS.json").read_text())
+        self.assertEqual((rec["scene_sha256"], rec["render"], rec["ready"], rec["lab_commit"]), (SHA, "ok", True, "cb81121"))
+        self.assertEqual(json.loads((home / "jh" / "READY.json").read_text())["bundle"], rec["version"])
 
     def test_mujoco_lane_script_kills_a_wedged_episode(self):
         """The stall watchdog finds a MuJoCo episode by its spec.in.json argv (sim.mujoco.batch's `timeout ... --spec`)."""

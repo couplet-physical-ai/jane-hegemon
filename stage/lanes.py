@@ -356,7 +356,8 @@ try:
     for c in os.listdir(H + "/jh/srcs"):   # content-addressed bundles: their import records (box.sync_src)
         try:
             r = json.load(open(H + "/jh/srcs/" + c + "/IMPORTS.json"))
-            out["srcs"][c] = {k: r.get(k) for k in ("version", "lab_commit", "imports")}
+            out["srcs"][c] = {k: r.get(k) for k in ("version", "lab_commit", "imports", "scene_sha256", "render", "ready")
+                              if k in r}
         except Exception:
             pass
 except Exception:

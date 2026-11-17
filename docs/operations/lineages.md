@@ -204,7 +204,7 @@ Each bundle content has its own dir on a box, `~/jh/srcs/<content>/` (written on
 `IMPORTS.json` written last), and a lane imports exactly its runner's dir. Before Nov 17 21:30Z there was one
 `~/jh/src` per box, and two runners with different bundles on the same box re-synced it back and forth under each
 other's lanes. Runners from before the change (lineage 2's, from `04966b7`) still use `~/jh/src`, which current code
-never writes, so lineage 2's final can overlap lineage 3's start on the same boxes. Side runs (smokes, dress
+never writes, so lineage 2's final can overlap lineage 3's start on the same boxes. The MuJoCo CPU boxes (`jh-mj`) use the same layout (`stage/mjlanes.py` `prepare_mj`: the bundle with `sim/mujoco` and the Orb build, its check record with the scene digest and render check), so a lineage pinned to its checkout and a smoke at main can share them. Side runs (smokes, dress
 rehearsals) still use their own campaign (`JH_LANE_CAMPAIGNS`), never `jh-l1`: they would compete for lineage lanes.
 
 Lineage 2 started before the pin and follows origin/main at each round start. None of its frozen files (`floor/hook.py`,
