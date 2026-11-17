@@ -63,6 +63,14 @@ LAB_EXCLUDE = ("renders", "orb", "droid", "demo/runs", "demo/videos", "demo/epis
 SRC_PATHS = ("floor", "veil", "jane/AGENT.md", "jane/skills/realtime", "jane/settings.json")
 PYDEPS = ("av", "mcap", "mcap-ros2-support", "pyarrow", "lz4", "zstandard", "pytest")
 HOME = "~/jh"
+# Hook modules from our bundle that only some jobs load (D36): a lineage-3+ exam with "escalation_triggers":
+# ["repeat_family"] swaps floor.hook for floor.escalation in every cell (stage/round.py exam_hooks). Every box imports
+# them in its check (prepare, and again after each bundle sync); the box-wide `ready` ignores them, and a job whose
+# cells load one gets a box only when it imported there at the box's current bundle (job_import_problem). So a broken
+# floor.escalation fails a lineage-3 job's pre-flight, never mid-shift, and never marks a box unready for a job
+# (lineage 2) that does not load it.
+JOB_MODS = ("floor.escalation",)
+BUNDLE_MODS = ("veil.core", "floor.hook", *JOB_MODS)   # what a bundle sync re-imports (the lab tree did not change)
 
 
 def log(msg: str) -> None:
@@ -333,13 +341,40 @@ def sync_src(box: Box, ref: str | None = None) -> str:
         shutil.rmtree(sdir, ignore_errors=True)
     if rc != 0:
         raise RuntimeError(f"{box.name}: rsync src rc={rc}")
+    # the bundle's own modules are imported again at the new bundle, so READY.json's imports always describe the bundle
+    # the box holds (`imports_src`); job_import_problem reads them
+    commit = (ready_info(box) or {}).get("lab_commit") or exam.lab_commit()
+    rc, out, err = bash(box, f"{env_prelude(commit)}\ntimeout 600 python - <<'PYEOF'\n{import_py(BUNDLE_MODS)}PYEOF\n", 660)
+    imports = json.loads(_marked(out, "IMPORTS") or "{}")
     upd = ("import json,os,time; p=os.path.expanduser('~/jh/READY.json'); d=json.load(open(p)); "
-           f"d['src']={sver!r}; d['src_synced_ts']=int(time.time()); open(p+'.tmp','w').write(json.dumps(d, indent=1)); "
-           "os.replace(p+'.tmp', p)")
+           f"d['src']={sver!r}; d['src_synced_ts']=int(time.time()); "
+           f"d['imports']={{**d.get('imports', {{}}), **{imports!r}}}; d['imports_src']={(sver if imports else None)!r}; "
+           "open(p+'.tmp','w').write(json.dumps(d, indent=1)); os.replace(p+'.tmp', p)")
     rc, _, err = ssh(box, "python3 -", 30, stdin=upd)
     if rc != 0:
         raise RuntimeError(f"{box.name}: READY.json update rc={rc} {err[-200:]}")
     return sver
+
+
+def job_mods(job: dict) -> list[str]:
+    """The JOB_MODS a job's cells load as hooks ("floor.escalation:make_hook" -> floor.escalation)."""
+    used = {str(h).split(":", 1)[0] for s in job.get("cells") or [] for h in (s.get("hooks") or [])}
+    return [m for m in JOB_MODS if m in used]
+
+
+def job_import_problem(ready: dict, job: dict) -> str | None:
+    """None when every JOB_MODS module the job's cells load imported on this box at its current bundle. "stale" when
+    the box's import results are not for the bundle it holds (READY.json from before the check, or a sync by an older
+    runner): re-sync, which re-imports. Else what failed: the box sits out for this job (fail closed). A job that loads
+    none of them (lineages 1-2) -> None whatever the box's results say."""
+    need = job_mods(job)
+    if not need:
+        return None
+    if not ready.get("imports_src") or ready.get("imports_src") != ready.get("src"):
+        return "stale"
+    imp = ready.get("imports") or {}
+    bad = [f"{m}: {imp.get(m) or 'not checked'}" for m in need if not str(imp.get(m) or "").startswith("ok")]
+    return "; ".join(bad) or None
 
 
 # ------------------------------------------------------------------------------------------------ install
@@ -514,14 +549,19 @@ def hydrate(box: Box) -> str:
     return f"unknown (rc={rc})"
 
 
+def import_py(mods) -> str:
+    """A python script that imports each module and prints IMPORTS={module: "ok 0.3s" | "FAIL ..."}."""
+    return ("import importlib, json, time\nres = {}\nfor m in %r:\n    t = time.time()\n    try:\n        importlib.import_module(m)\n"
+            "        res[m] = 'ok %%.1fs' %% (time.time() - t)\n    except Exception as e:\n        res[m] = 'FAIL ' + repr(e)[:300]\n"
+            "print('IMPORTS=' + json.dumps(res))\n") % (list(mods),)
+
+
 def check_script(commit: str, lib_prefix: str | None) -> str:
     mods = ["learning.eval.batch", "learning.eval.episode", "learning.novel.crystal", "learning.novel.judges",
-            "learning.vla.jev.client", "veil.core", "floor.hook"]
+            "learning.vla.jev.client", *BUNDLE_MODS]
     if lib_prefix:
         mods.append(f"{lib_prefix}.library.r1")
-    py = ("import importlib, json, time\nres = {}\nfor m in %r:\n    t = time.time()\n    try:\n        importlib.import_module(m)\n"
-          "        res[m] = 'ok %%.1fs' %% (time.time() - t)\n    except Exception as e:\n        res[m] = 'FAIL ' + repr(e)[:300]\n"
-          "print('IMPORTS=' + json.dumps(res))\n") % (mods,)
+    py = import_py(mods)
     return (f"{env_prelude(commit)}\ntimeout 900 python - <<'PYEOF'\n{py}PYEOF\n"
             "nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader | head -1 | sed 's/^/GPU=/'\n"
             f"echo GATEWAY=$(curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 {GATEWAY_URL} || echo none)\n"
@@ -593,12 +633,23 @@ def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", s
                                  "timeout 120 python -m learning.vla.jev.box_check 2>&1 | tail -3", 200)
         bash(box, f"rm -f /dev/shm/jh_env_{name}", 20)
         rep["jev_check"] = out.strip()[-300:]
-    bad = [m for m, v in rep["imports"].items() if not str(v).startswith("ok") and m != "floor.hook"]
-    rep["ready"] = not bad and rep["pydeps"] != "?" and not str(rep["pydeps"]).startswith("FAILED")
+    rep["imports_src"] = sver if rep["imports"] else None
+    rep["ready"] = box_ready(rep["imports"], rep["pydeps"])
     rep["wall_s"] = round(time.time() - t0, 1)
     rep["ts"] = int(time.time())
     ssh(box, f"bash -c 'cat > {HOME}/READY.json'", 30, stdin=json.dumps(rep, indent=1) + "\n")
     return rep
+
+
+def box_ready(imports: dict, pydeps) -> bool:
+    """The box-wide rule: every import ok and the pip deps installed, except
+    - floor.hook, tolerated since the stage's first commit (366cb81, Nov 16): the stage landed while floor/ was still
+      being written (`stage smoke --hook crystal` ran the plain crystal hook "before floor/ lands"), so a box had to be
+      ready without it. Every exam cell has loaded floor.hook since; a broken one fails each lane's episodes (invalid,
+      retried), not the pre-flight. Lineage 2's boxes are prepared under this rule, so it stays as it is;
+    - JOB_MODS (floor.escalation): judged per job, by job_import_problem."""
+    bad = [m for m, v in imports.items() if not str(v).startswith("ok") and m != "floor.hook" and m not in JOB_MODS]
+    return not bad and pydeps != "?" and not str(pydeps).startswith("FAILED")
 
 
 def ready_info(box: Box) -> dict | None:

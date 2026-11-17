@@ -211,7 +211,7 @@ except Exception as e:
 print("MJCHECK=" + json.dumps(out))
 '''
 CHECK_MODS = ["mujoco", "sim.mujoco.episode", "sim.mujoco.batch", "learning.eval.episode", "learning.novel.crystal",
-              "learning.novel.judges", "floor.hook", "veil.core"]
+              "learning.novel.judges", *B.BUNDLE_MODS]
 
 
 def prepare_mj(box: B.Box, commit: str, scene_sha256: str, ref: str | None = None) -> dict:
@@ -243,7 +243,8 @@ def prepare_mj(box: B.Box, commit: str, scene_sha256: str, ref: str | None = Non
     rc, out, err = B.bash(box, f"{env_prelude(commit)}\ntimeout 600 \"$PY\" - <<'PYEOF'\n{py}PYEOF\n", 660)
     chk = json.loads(B._marked(out, "MJCHECK") or "{}")
     rep.update(imports=chk.get("imports") or {}, scene_sha256=chk.get("scene_sha256"), render=chk.get("render"))
-    bad = [m for m, v in rep["imports"].items() if not str(v).startswith("ok")]
+    rep["imports_src"] = sver if rep["imports"] else None
+    bad = [m for m, v in rep["imports"].items() if not str(v).startswith("ok") and m not in B.JOB_MODS]   # per job
     why = []
     if bad or not rep["imports"]:
         why.append(f"imports: {bad or 'none ran'} {(err or '')[-200:]}")
@@ -375,6 +376,13 @@ class MjBoxOps(L.BoxOps):
         if not (ready.get("kind") == "mujoco" and ready.get("ready") and ready.get("lab_commit") == commit
                 and ready.get("scene_sha256") == self.scene_sha256 and content(ready.get("src")) == want):
             self._prepare_bg(box, commit)
+            return False
+        bad = B.job_import_problem(ready, job)   # a bundle hook only this job loads (floor.escalation, D36)
+        if bad == "stale":                       # READY.json from before imports_src: prepare again (it re-imports)
+            self._prepare_bg(box, commit)
+            return False
+        if bad:
+            self._import_bad(box, job, bad)
             return False
         with self._lock:
             for kind, src in (("lib", job.get("library_pkg")), ("harness", job.get("harness_dir") or "")):

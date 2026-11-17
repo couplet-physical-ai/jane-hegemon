@@ -514,6 +514,13 @@ class BoxOps:
         if want and B.src_content(ready.get("src")) != want:   # every box runs the same floor/veil/jane bundle
             self._sync_bg(box, want, B.src_content(ready.get("src")))
             return False
+        bad = B.job_import_problem(ready, job)   # a bundle hook only this job loads (floor.escalation, D36)
+        if bad == "stale":                       # import results older than the bundle: a re-sync re-imports
+            self._sync_bg(box, want, B.src_content(ready.get("src")))
+            return False
+        if bad:
+            self._import_bad(box, job, bad)
+            return False
         if not probe.get("hydrated"):
             B.hydrate(box)
             return False
@@ -531,6 +538,16 @@ class BoxOps:
                     B.install_harness(box, Path(src) if src else None)
                 self._installed.add(key)
         return True
+
+    def _import_bad(self, box: B.Box, job: dict, why: str) -> None:
+        """The box sits out for this job; said once per (box, job, failure)."""
+        key = (box.id, job.get("id"), why)
+        with self._lock:
+            seen = self.__dict__.setdefault("_import_seen", set())
+            if key in seen:
+                return
+            seen.add(key)
+        log(f"{box.name}: not used for job {job.get('id')}: its hooks do not import here ({why[:300]})")
 
     def _prepare_bg(self, box: B.Box, commit: str) -> None:
         with self._lock:
