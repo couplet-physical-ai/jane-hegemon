@@ -585,6 +585,11 @@ def observe(kind: str, key: str, p: dict | None, itype: str = "", max_lanes: int
     return {"activity": act, "capacity": cap, "throughput": thr | {"starved_since": starved_since}}
 
 
+def _night_running() -> bool:
+    """A Jane night (phi as the sandbox user) is running on this controller."""
+    return health.local_user_procs("jane") != 0
+
+
 def cmd_status(with_quota: bool = True) -> dict:
     st, rec = _sync()
     by_id = {i["id"]: i for i in rec["tagged"]}
@@ -601,10 +606,16 @@ def cmd_status(with_quota: bool = True) -> dict:
         price = (quota.box_price(b, spot_cache) or 0.0) if live else 0.0
         sig = observe("own", b["id"], p, b.get("type", ""), cpu_per_lane=b.get("cpu_per_lane")) if b["id"] in probes else \
             {"activity": {"tenants": b.get("tenants") or []}, "capacity": None, "throughput": None}
-        if p is not None and config.AUTOSTART_USER in (sig["activity"].get("tenants") or []) \
-                and not config.is_cpu_type(b.get("type")):
-            # the image's autostart came back (a persistent spot box restarted outside `fleet up`'s gate): the same
-            # cleanup the gate runs, on OUR box only (it passed the ownership gate to be probed at all)
+        image_users = {config.AUTOSTART_USER, *config.SYSTEM_GPU_USERS}
+        if p is not None and not config.is_cpu_type(b.get("type")) \
+                and any(a.get("user") in image_users for a in p.get("apps", [])) \
+                and not any(ln.get("alive") for ln in p.get("lanes", [])) \
+                and not any(a.get("ours") or a.get("user") == config.BOX_USER for a in p.get("apps", [])) \
+                and not _night_running():
+            # the image's autostart / display manager is on the GPU again (a persistent spot box restarted outside
+            # `fleet up`'s gate, or a box cleaned before gdm was in the gate): the same cleanup the gate runs, on OUR
+            # box only (it passed the ownership gate to be probed), only while none of our lanes run there and no
+            # Jane night is in progress (overseer: between arms, never mid-night)
             with contextlib.suppress(Exception):
                 res = health.stop_autostart(b["ip"], b["id"])
                 log(f"status {b.get('name')}: autostart re-cleaned: " + " | ".join(

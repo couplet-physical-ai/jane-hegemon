@@ -268,6 +268,22 @@ if rc == 0 and "no clients connected" in s.lower():
     res.append({"unit": "autologin console session", "kind": "system", "result": ("ended " + ",".join(ended)) if ended else "none"})
 else:
     res.append({"unit": "autologin console session", "kind": "system", "result": "left (a DCV client is connected or dcv unreadable)"})
+# the display manager itself (gdm's greeter Xorg holds a GPU context; lanes are headless): stop it and keep it off
+# for the next boots, unless a DCV client is connected (overseer, Nov 17)
+rc, s = sh("sudo -n timeout 20 dcv list-connections console")
+if rc == 0 and "no clients connected" not in s.lower():
+    res.append({"unit": "gdm", "kind": "system", "result": "left running (a DCV client is connected)"})
+else:
+    rc, s = sh("systemctl list-unit-files --no-legend gdm.service gdm3.service display-manager.service")
+    units = [l.split()[0] for l in s.splitlines() if l.strip()]
+    if not units:
+        res.append({"unit": "gdm", "kind": "system", "result": "not installed"})
+    for u in units[:1]:
+        rc1, _ = sh("sudo -n timeout 90 systemctl disable --now " + u, 100)
+        rc2, act = sh("systemctl is-active " + u, 20)
+        rc3, _ = sh("sudo -n timeout 20 systemctl set-default multi-user.target", 30)
+        res.append({"unit": u, "kind": "system", "result": "stopped+disabled (default multi-user)" if rc1 == 0 and act.strip() != "active"
+                    else "left (disable rc=%d, now %s, set-default rc=%d)" % (rc1, act.strip(), rc3)})
 print("AUTOSTART=" + json.dumps(res))
 '''.replace("SYSUNITS_", json.dumps(config.AUTOSTART_SYSTEM_UNITS)).replace(
     "USERUNITS_", json.dumps(config.AUTOSTART_USER_UNITS)).replace("USER_", json.dumps(config.AUTOSTART_USER))
@@ -486,6 +502,15 @@ def activity(p: dict | None, gpu: bool = True) -> dict:
             "tenants": tenants, "ours_active": ours_active, "ours_lanes": ours_lanes,
             "idle": not (tenant or ours_active or util is None or util >= config.IDLE_GPU_UTIL),
             "gpu_util": util, "why": "; ".join(why) or "idle"}
+
+
+def local_user_procs(user: str) -> int:
+    """How many processes `user` runs on this controller; -1 when unsure (callers treat unsure as busy)."""
+    try:
+        p = subprocess.run(["pgrep", "-u", user, "-c"], capture_output=True, text=True, timeout=10)
+        return int(p.stdout.strip() or 0) if p.returncode in (0, 1) else -1
+    except Exception:  # noqa: BLE001
+        return -1
 
 
 def stop_autostart(ip: str, inst_id: str) -> list[dict]:

@@ -327,6 +327,13 @@ in `/etc/systemd/system` or `~/.config/systemd/user`), disables the GDM autologi
 when no DCV client is connected. A unit with a real (non-loopback) client is left running. Co-tenancy (D18) still applies
 to real people on shared boxes.
 
+Nov 17 additions: the gate also stops and disables the display manager (`gdm`/`gdm3`; its greeter Xorg held a GPU
+context; lanes are headless) and sets the default target to `multi-user`, unless a DCV client is connected. `fleet
+status` (the `*/5` cron) re-runs the same cleanup on one of our GPU boxes when `puranjay` or `gdm` shows up on its GPU
+again (a persistent spot box that AWS restarts skips the gate), but only while none of our lanes or `ubuntu` processes
+run there and no Jane night is running on the controller. In tenant lists, the ssh user `ubuntu` is ours and `gdm` is the
+image (`config.SYSTEM_GPU_USERS`).
+
 ## Smoke test, 2026-11-16
 
 Felipe's go for one box, cap $5. Transcript: `/data/jane-hegemon/fleet/smoke-20261116T2157Z.log` on devbox-farce.
