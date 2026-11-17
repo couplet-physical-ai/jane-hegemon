@@ -152,6 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     i = sub.add_parser("idle-sweep", help="stop own boxes idle ≥ 15 min, no work from anyone (run every few minutes)")
     i.add_argument("--dry-run", action="store_true")
+    i.add_argument("--campaign", help="only this campaign's boxes")
 
     g = sub.add_parser("gate", help="re-run the health gate on one own box")
     g.add_argument("--box", required=True)
@@ -206,7 +207,7 @@ def main(argv=None) -> int:
             if any(str(x["result"]).startswith(("refused", "deferred")) for x in r["results"]):
                 return EXIT_REFUSED
         elif args.cmd == "idle-sweep":
-            print(json.dumps(ops.cmd_idle_sweep(args.dry_run), indent=2))
+            print(json.dumps(ops.cmd_idle_sweep(args.dry_run, args.campaign), indent=2))
         elif args.cmd == "lanes-stop":
             r = ops.cmd_lanes_stop(args.box, args.guest, args.lanes)
             print(json.dumps(r, indent=2))

@@ -846,10 +846,12 @@ def cmd_down(box_id=None, campaign=None, all_=False, terminate=False, unreachabl
                                                        for i in live]}
 
 
-def cmd_idle_sweep(dry_run=False) -> dict:
+def cmd_idle_sweep(dry_run=False, campaign=None) -> dict:
+    """campaign: only that campaign's boxes (scripts/fleet-tick.sh sweeps the MuJoCo CPU campaign even while a
+    lineage runs: a CPU box is back in ~2 min, a GPU box needs its prepare + hydration)."""
     st, rec = _sync()
     by_id = {i["id"]: i for i in rec["tagged"]}
-    boxes = [b for b in state.active_boxes(st) if b.get("state") == "running"]
+    boxes = [b for b in state.active_boxes(st, campaign) if b.get("state") == "running"]
     probes = _probe_owned(boxes, by_id, st)
     now = int(_now())
     out = []

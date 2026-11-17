@@ -175,6 +175,8 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
            "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None,
            "backend": EXAM.get("backend", "isaac"), **ctx()}
+    if EXAM.get("routing"):   # lineage 3+ (D33): L2-off cells of gated conditions run on MuJoCo lanes (stage/routing.py)
+        job["routing"] = EXAM["routing"]
     if phase == "rehearse":   # Jane's night feedback only; scored arms always run every cell (lanes.JobRun.tail_cutoff)
         job["tail_cutoff"] = {"after_s": REHEARSAL_TAIL_S}
     if timeout_s:   # a rehearsal repeat (lineage 3+): bounded by the night's deadline; unfinished cells end invalid

@@ -125,6 +125,23 @@ test("lineage 2 is frozen: its instrument, frozen set, objective and lint are un
   assert.equal(r.lintRepeat, 1, "repeat_family_after must stay 0 in lineage 2");
 });
 
+test("D33: an exam with `routing` freezes the router, the gate verdicts and the MuJoCo world code; without it nothing", async () => {
+  const { frozenFiles, loadExamFile, REPO } = await import("../pack.ts");
+  const { join, dirname, relative } = await import("node:path");
+  const { existsSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const l2 = loadExamFile(join(dirname(fileURLToPath(import.meta.url)), "..", "exams", "lineage-2.json"));
+  const base = frozenFiles(l2, "/lab");
+  assert.ok(!base.some((p) => p.includes("/sim/") || p.endsWith("stage/routing.py")));
+  const routed = frozenFiles({ ...l2, routing: { stack: "jane", mujoco: "gate", scene_sha256: "0".repeat(64) } }, "/lab");
+  const extra = routed.filter((p) => !base.includes(p)).map((p) => relative(REPO, p));
+  for (const f of ["stage/routing.py", "sim/mujoco/routing.py", "sim/parity/jane/results-n20.json", "sim/mujoco/episode.py",
+    "sim/mujoco/model.py", "sim/mujoco/backend.py", "sim/mujoco/serve.py", "sim/parity/results/P4a__v2_stall_short.json",
+    "sim/parity/results/P4a__nominal.json"]) assert.ok(extra.includes(f), f);
+  for (const f of extra) assert.ok(existsSync(join(REPO, f)), f);
+  assert.deepEqual(routed.slice(0, base.length), base);
+});
+
 test("D32: repeat_family_after bounds and objective text only when the exam has the trigger", async () => {
   const { objectiveFor, OBJECTIVE, repeatFamilyOn } = await import("../pack.ts");
   const s = (v: number) => ({ "settings.json": JSON.stringify({ escalation: { escalate_below: 0.55, repeat_family_after: v } }) });

@@ -383,6 +383,17 @@ class CpuLifecycleTest(CpuFleetTest):
         row = [x for x in buf.getvalue().splitlines() if d["InstanceId"] in x][0]
         self.assertRegex(row, r"c7i\.8xlarge .*\s0/16 \(vcpu\)\s+-\s")      # gpu util/mem column: '-'
 
+    def test_idle_sweep_one_campaign(self):
+        """`idle-sweep --campaign jh-mj` (fleet-tick.sh, while a lineage runs) looks at that campaign's boxes only."""
+        d = self.own_cpu_box(sir_type="persistent")
+        self.ssh.probe["*"] = cpu_probe(uptime=7200)
+        self.assertEqual(ops.cmd_idle_sweep(campaign="jh-l1")["results"], [])
+        self.assertIsNone(state.load()["boxes"][d["InstanceId"]].get("idle_since"))
+        r = ops.cmd_idle_sweep(campaign="cpusmoke")["results"]
+        self.assertEqual([x["id"] for x in r], [d["InstanceId"]])
+        self.assertIn("idle 0 min", r[0]["result"])
+        self.assertEqual(cli.build_parser().parse_args(["idle-sweep", "--campaign", "jh-mj"]).campaign, "jh-mj")
+
     def test_idle_sweep_and_down_like_gpu_boxes(self):
         d = self.own_cpu_box(sir_type="persistent")
         t = [1_800_000_000]

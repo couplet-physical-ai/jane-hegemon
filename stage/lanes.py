@@ -242,9 +242,14 @@ class FleetView:
     """Ready boxes and their capacity, from the fleet controller's status.json (refreshed when stale, one refresher at a
     time) + state.json. Own boxes only for lanes (guests get no gateway tunnel and no prepare)."""
 
-    def __init__(self, refresh: bool = True):
+    def __init__(self, refresh: bool = True, campaigns: str | None = None, box_class: str = "gpu"):
         self.refresh = refresh
         self._last_refresh = 0.0
+        # only the campaigns this runner may use (default jh-l1): other campaigns' boxes (e.g. jh-parity, a worker's
+        # dedicated box) are never dispatched to; "*" allows all. Only boxes of this class (gpu: Isaac lanes; cpu:
+        # MuJoCo lanes, stage/mjlanes.py): an Isaac lane never lands on a CPU box, nor a MuJoCo lane on a GPU box.
+        self.campaigns = campaigns
+        self.box_class = box_class
 
     def status(self) -> dict:
         p = fleet_dir() / "status.json"
@@ -277,14 +282,14 @@ class FleetView:
         fs = fstate.load()
         now = time.time()
         out = []
-        camps = {c for c in os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1").split(",") if c}
+        camps = {c for c in (self.campaigns or os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1")).split(",") if c}
         for b in st.get("boxes") or []:
             rec = (fs.get("boxes") or {}).get(b.get("id")) or {}
             if not rec or not rec.get("active", True):
                 continue
-            # only the campaigns this runner may use (default jh-l1): other campaigns' boxes (e.g. jh-parity, a
-            # worker's dedicated box) are never dispatched to; JH_LANE_CAMPAIGNS=* allows all
             if "*" not in camps and (rec.get("campaign") or b.get("campaign")) not in camps:
+                continue
+            if fconfig.box_class(b.get("type") or rec.get("type")) != self.box_class:
                 continue
             if b.get("state") != "running" or not b.get("ready") or rec.get("state") != "running":
                 continue
@@ -423,12 +428,19 @@ def ep_rel(spec: dict) -> str:
 
 
 def launch_script(lane: dict) -> str:
+    """The lane's box-side launcher. Isaac (default): learning.eval.batch in the Isaac venv. A MuJoCo lane
+    (stage/mjlanes.py) passes its own `env` (venv, PYTHONPATH, osmesa), `batch` (sim.mujoco.batch) and `spec_file`
+    (the batch's per-episode spec.in.json, which names the episode in its argv); the rest is the same lane."""
     name, run, port = lane["name"], lane["run"], int(lane["port"])
     plan = json.dumps({"episodes": lane["specs"]}, default=str)
     n = len(lane["specs"])
     run_timeout = n * (lane["episode_timeout"] + 900) + 600
     keys = (f"set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}\n" if lane["l2_on"]
             else f"rm -f /dev/shm/jh_env_{name}\n")
+    env = lane.get("env") or B.env_prelude(lane["lab_commit"])
+    batch = lane.get("batch") or (f'python -u -m learning.eval.batch --plan "$L/plan.json" --out "$L" --lanes 1 --port0 {port} '
+                                   f'--episode-timeout {lane["episode_timeout"]}')
+    spec_file = lane.get("spec_file") or "spec.json"
     return f"""set -u
 L={run}; D=~/jane-lanes/{name}
 mkdir -p "$L" "$D"
@@ -439,7 +451,7 @@ cat > "$L/lane.sh" <<'JH_LANE_EOF'
 #!/bin/bash
 # one jane-hegemon lane (stage/lanes.py): the setsid session leader; batch + progress loop are its children
 L={run}; D=~/jane-lanes/{name}
-{keys}{B.env_prelude(lane["lab_commit"])}
+{keys}{env}
 prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units": %s, "unit": "episode", "expected_per_h": %s, "ts": %s}}\\n' "$n" {lane["expected_per_h"]:.3f} "$(date +%s)" > "$D/progress.tmp" && mv "$D/progress.tmp" "$D/progress"; }}
 # stall watchdog: an episode whose log has not moved for STALL_S is wedged (Nov 17: a sim hung 30 min at t=30 s with a
 # 60 min episode cap). Kill that episode (the batch's own child, by exact pid); the batch re-attempts it, then scores it
@@ -454,12 +466,12 @@ stall() {{ [ -n "$BATCH" ] || return; local f age pyb ep
   age=$(( $(date +%s) - $(stat -c %Y "$f") )); [ "$age" -ge "$STALL_S" ] || return
   # exact PID, never a pattern: walk the batch's own process tree by parent pid and kill only the child whose argv is
   # this episode's spec (`... --spec <episode dir>/spec.json`)
-  local spec="$(dirname "$f")/spec.json"
+  local spec="$(dirname "$f")/{spec_file}"
   for pyb in $(kids "$BATCH"); do for ep in $(kids "$pyb"); do
     if tr '\0' '\n' < /proc/$ep/cmdline 2>/dev/null | grep -qxF "$spec"; then
       echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($spec)" >> "$L/STALLS"; kill -TERM "$ep"; fi; done; done; }}
 prog
-timeout {run_timeout} python -u -m learning.eval.batch --plan "$L/plan.json" --out "$L" --lanes 1 --port0 {port} --episode-timeout {lane["episode_timeout"]} &
+timeout {run_timeout} {batch} &
 BATCH=$!
 ( while sleep 60; do prog; stall; done ) &
 LOOP=$!
@@ -827,7 +839,8 @@ class JobRun:
         self.ledger = ledger or Ledger()
         self.sleep, self.now = sleep, now
         self.out = Path(self.job["out_dir"])
-        self.sdir = self.out / "_lanes"
+        # a routed job's MuJoCo part shares out_dir with its Isaac part (cell dirs are distinct): own state dir
+        self.sdir = self.out / str(self.job.get("lanes_dir") or "_lanes")
         self.specs: dict[str, dict] = {}
         self.order: list[str] = []
         for s in self.job["cells"]:
@@ -1196,6 +1209,10 @@ class JobRun:
                 avail[bid] = free
         total = sum(avail.values())
         if total <= 0:
+            want = getattr(self.fleet, "want", None)   # a fleet view that can bring boxes up (stage/mjlanes.py)
+            if want is not None:
+                with contextlib.suppress(Exception):
+                    want(len(todo))
             return
         per = max(1, min(CELLS_PER_LANE, math.ceil(len(todo) / total)))
         while todo and any(v > 0 for v in avail.values()):
@@ -1243,7 +1260,8 @@ class JobRun:
             return "l2cap" if l2 and self.ledger.l2_count() >= self.ledger.cap else "full"
         lane = {"name": name, "run": f"~/jh/runs/{self.slug}/{name}", "port": port, "l2_on": l2,
                 "specs": [self.specs[k] for k in keys], "lab_commit": self.job["lab_commit"],
-                "expected_per_h": 3600.0 / EXPECTED_EPISODE_S, "episode_timeout": int(self.job["episode_timeout"])}
+                "expected_per_h": 3600.0 / float(self.job.get("expected_episode_s") or EXPECTED_EPISODE_S),
+                "episode_timeout": int(self.job["episode_timeout"])}
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001 - the cells stay queued; the box sits out 5 min
@@ -1284,19 +1302,83 @@ class JobRun:
         append_event(self.job.get("events_path"), ev)
 
 
-BACKENDS = {"isaac"}   # D24: "mujoco" will dispatch to CPU lanes via sim/mujoco/batch.py (a BoxOps/FleetView pair of its own)
+BACKENDS = {"isaac", "mujoco"}   # D24/D33: MuJoCo cells run on CPU lanes (stage/mjlanes.py: MjFleetView + MjBoxOps)
 
 
-def run_job(job: dict, fleet=None, ops=None, ledger: Ledger | None = None, sleep=time.sleep, now=time.time) -> list[dict]:
+def mujoco_part(job: dict, specs: list[dict], scene_sha256: str) -> dict:
+    """A job's MuJoCo part: its own id (lanes, ledger), state dir and backend; same out_dir, events, phase, arm."""
+    sub = {k: v for k, v in job.items() if k != "routing"}
+    sub.update(id=f"{job['id']}-mj", backend="mujoco", cells=specs, scene_sha256=scene_sha256,
+               lanes_dir="_lanes-mujoco", expected_episode_s=job.get("mj_expected_episode_s") or 150)
+    return sub
+
+
+def run_job(job: dict, fleet=None, ops=None, ledger: Ledger | None = None, sleep=time.sleep, now=time.time,
+            mujoco: tuple | None = None) -> list[dict]:
     """Run every cell of the job across the fleet's lanes; one row per cell, in job order (see the module doc).
 
-    job["backend"] (default "isaac") selects the sim backend. Seam for MuJoCo (D24): pass a fleet/ops pair for its CPU
-    lanes (ops.launch runs sim/mujoco/batch.py instead of learning.eval.batch); the queue, retries, ledger, events and
-    rows here are backend-agnostic. Not built yet: an unknown backend without its own ops is refused."""
+    job["routing"] (the lineage exam's `routing` key, stage/routing.py; absent = every cell on Isaac exactly as
+    before) splits the job by each cell's backend, a pure function of (real scenario, L2): the Isaac part keeps the
+    job id and runs on `fleet`/`ops` (default FleetView/BoxOps), the MuJoCo part runs as job id + "-mj" on CPU lanes
+    (`mujoco` = (fleet, ops); default stage.mjlanes MjFleetView/MjBoxOps), both at once; rows come back merged in job
+    order, each with its `backend`. The queue, retries, ledger, events and rows are backend-agnostic.
+    job["backend"] = "mujoco" (no routing) runs the whole job on MuJoCo lanes; it needs job["scene_sha256"]."""
+    from . import routing as R  # noqa: PLC0415
+
+    routing = R.check(job.get("routing"))
     backend = job.get("backend") or "isaac"
-    if backend not in BACKENDS and ops is None:
-        raise NotImplementedError(f"backend {backend!r}: no lane ops yet (only {sorted(BACKENDS)}); pass ops=")
-    return JobRun(job, fleet=fleet, ops=ops, ledger=ledger, sleep=sleep, now=now).run()
+    if routing is None:
+        if backend not in BACKENDS and ops is None:
+            raise NotImplementedError(f"backend {backend!r}: no lane ops (only {sorted(BACKENDS)}); pass ops=")
+        if backend == "mujoco" and ops is None:
+            if not job.get("scene_sha256"):
+                raise ValueError("a MuJoCo job needs scene_sha256 (the exam's routing.scene_sha256)")
+            fleet, ops = _mujoco_pair(job, mujoco)
+        return JobRun(job, fleet=fleet, ops=ops, ledger=ledger, sleep=sleep, now=now).run()
+    if backend != "isaac":
+        raise ValueError(f"a routed job is an Isaac job with MuJoCo-routed cells (backend {backend!r})")
+    parts = R.split(job["cells"], routing)
+    order = [s.get("cell_key") or exam.cell_key((s.get("jh") or {}).get("scenario") or s["floor"]["scenario"], s["seed"])
+             for s in job["cells"]]
+    subs: list[tuple] = []
+    if parts.get("isaac"):
+        subs.append(({k: v for k, v in job.items() if k != "routing"} | {"cells": parts["isaac"]}, fleet, ops))
+    if parts.get("mujoco"):
+        if job.get("l2_on"):
+            raise ValueError(f"job {job['id']}: an L2-on job routed cells to MuJoCo (routing must keep L2 on on Isaac)")
+        mj = mujoco_part(job, parts["mujoco"], routing["scene_sha256"])
+        subs.append((mj, *_mujoco_pair(mj, mujoco)))
+    if len(subs) == 1:
+        rows = JobRun(subs[0][0], fleet=subs[0][1], ops=subs[0][2], ledger=ledger, sleep=sleep, now=now).run()
+    else:
+        log(f"{job['id']}: routed: {len(parts.get('isaac') or [])} cells on Isaac, {len(parts['mujoco'])} on MuJoCo")
+        res: dict = {}
+
+        def go(i: int, sub: dict, fl, op) -> None:
+            try:
+                res[i] = JobRun(sub, fleet=fl, ops=op, ledger=ledger, sleep=sleep, now=now).run()
+            except BaseException as e:  # noqa: BLE001 - re-raised below, after the other part finished
+                res[i] = e
+
+        th = [threading.Thread(target=go, args=(i, *s), name=f"job-{s[0]['id']}", daemon=True) for i, s in enumerate(subs)]
+        for t in th:
+            t.start()
+        for t in th:
+            t.join()
+        bad = [r for r in res.values() if isinstance(r, BaseException)]
+        if bad:
+            raise bad[0]
+        rows = [r for i in sorted(res) for r in res[i]]
+    by = {r["cell_key"]: r for r in rows}
+    return [by[k] for k in order]
+
+
+def _mujoco_pair(job: dict, given: tuple | None) -> tuple:
+    if given is not None:
+        return given
+    from . import mjlanes  # noqa: PLC0415
+
+    return mjlanes.MjFleetView(), mjlanes.MjBoxOps(scene_sha256=job["scene_sha256"])
 
 
 # ------------------------------------------------------------------------------------------------ status / reap

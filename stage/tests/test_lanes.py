@@ -512,6 +512,8 @@ class LanesTest(unittest.TestCase):
 
     def test_backend_seam(self):
         with self.assertRaises(NotImplementedError):
+            lanes.run_job(self.job([spec("nominal", 960000)], backend="bullet"), fleet=FakeFleet([]))
+        with self.assertRaisesRegex(ValueError, "scene_sha256"):   # MuJoCo lanes (stage/tests/test_routing.py)
             lanes.run_job(self.job([spec("nominal", 960000)], backend="mujoco"), fleet=FakeFleet([]))
 
     # ------------------------------------------------------------------ box-side scripts

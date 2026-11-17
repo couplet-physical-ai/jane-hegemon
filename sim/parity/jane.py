@@ -59,16 +59,23 @@ def chaos_name(cond: str) -> str:
     return cond.replace(":", "_")
 
 
-def mujoco_spec(isaac_spec: dict, scene_sha256: str | None = None) -> dict:
-    """The Isaac cell's spec as a MuJoCo episode spec (sim.mujoco.episode): drop the Isaac transport, keep the rest."""
+def lane_spec(isaac_spec: dict, scene_sha256: str | None = None) -> dict:
+    """A compiled cell's spec as a MuJoCo episode spec (sim.mujoco.episode): drop the Isaac transport, keep the rest
+    (params, chaos, hooks, jev, crystal, floor), pin the scene. The lineage's MuJoCo lanes (stage/mjlanes.py) use this
+    as is; their seeds were checked per split by the stage compiler (the train block 940100-940999 included)."""
     s = {k: v for k, v in isaac_spec.items() if k not in ISAAC_ONLY}
-    check_seed(s["seed"])
-    if (s.get("floor") or {}).get("cell_seed") is not None:
-        check_seed(s["floor"]["cell_seed"])
     if scene_sha256:
         s["expect_scene_sha256"] = scene_sha256
     s["jh"] = {**(s.get("jh") or {}), "backend": "mujoco", "isaac_cell": isaac_spec.get("cell_key")}
     return s
+
+
+def mujoco_spec(isaac_spec: dict, scene_sha256: str | None = None) -> dict:
+    """The Isaac cell's spec as a MuJoCo episode spec for a parity run: lane_spec, refusing sealed seeds."""
+    check_seed(isaac_spec["seed"])
+    if (isaac_spec.get("floor") or {}).get("cell_seed") is not None:
+        check_seed(isaac_spec["floor"]["cell_seed"])
+    return lane_spec(isaac_spec, scene_sha256)
 
 
 def parse_seeds(spec: str) -> list[int]:

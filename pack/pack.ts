@@ -53,6 +53,8 @@ interface ExamFile {
   heldout_tokens_file: string;
   /** "relative" (lineage 3+): frozen files digest by repo-/lab-relative path, so the digest is checkout-independent. */
   digest_paths?: "relative";
+  /** lineage 3+ (D33): per-cell sim-backend routing, stage/routing.py; absent = every cell on Isaac. */
+  routing?: { stack: string; mujoco: string; scene_sha256: string };
 }
 
 /** Hegemon core `Pack.frozenRoots` for the exam: only when the exam opts in (absent = legacy absolute-path digest, which
@@ -422,11 +424,11 @@ const INSTRUMENT = (name: string, root: string, artifacts: string[], extra: Part
   ...extra,
 });
 
-export default function janePack(): Pack {
-  const examFile = loadExamFile();
-  const exam = buildExam(examFile);
-  const promotion = JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8"));
-  const labDir = process.env.JH_LAB_DIR ?? `/data/jane-hegemon/lab/${examFile.lab_commit}`;
+/** The files the exam digest hashes besides the instrument domains. With the exam's `routing` key (lineage 3+, D33)
+ * also what decides which simulator measures a cell and how MuJoCo simulates it: the router, the gate verdicts it
+ * reads and the MuJoCo world code (the scene itself is pinned by routing.scene_sha256 in the exam file). Without the
+ * key the list is exactly lineage 1 and 2's. */
+export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
   const frozen = [
     ...["learning/eval/referee.py", "learning/eval/episode.py", "learning/eval/tasks.py", "learning/eval/plan.py", "learning/eval/batch.py",
       "learning/chaos/__init__.py", "learning/novel/crystal.py", "learning/novel/judges.py", "learning/vla/jev/supervisor.py",
@@ -437,6 +439,22 @@ export default function janePack(): Pack {
     // D32: the repeat-family trigger is on Jane's L2 path only in a lineage whose exam turns it on
     ...(repeatFamilyOn(examFile) ? [join(REPO, "floor/escalation.py")] : []),
   ];
+  if (examFile.routing) {
+    const parity = examFile.conditions
+      .map((c) => `sim/parity/results/${examFile.task}__${(c.startsWith("v1:") ? c.slice(3) : c).replace(":", "_")}.json`)
+      .filter((p) => existsSync(join(REPO, p)));
+    frozen.push(...["stage/routing.py", "sim/mujoco/routing.py", "sim/parity/jane/results-n20.json", ...parity,
+      "sim/mujoco/backend.py", "sim/mujoco/model.py", "sim/mujoco/episode.py", "sim/mujoco/serve.py"].map((p) => join(REPO, p)));
+  }
+  return frozen;
+}
+
+export default function janePack(): Pack {
+  const examFile = loadExamFile();
+  const exam = buildExam(examFile);
+  const promotion = JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8"));
+  const labDir = process.env.JH_LAB_DIR ?? `/data/jane-hegemon/lab/${examFile.lab_commit}`;
+  const frozen = frozenFiles(examFile, labDir);
   const fake = process.env.JH_FAKE === "1";
   const started = new Map<string, Promise<string>>();
 
