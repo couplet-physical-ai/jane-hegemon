@@ -349,6 +349,7 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
   - Every rehearsal pairs against one cached baseline run.
   - Proposal: re-run only the discordant cells twice on both arms (majority of 3, about +40 % shifts), then ship at
     W − L ≥ 2. Modelled: false ship 0.22, harmful (−2) 0.04, power at +2 0.60 and at +4 0.90.
+  - Built (D34, flag `night.rerun_discordant` / `night.ship_floor`, dea4d98), enabled in lineage 3.
 - **The reflex record's key** (`variant`, dropped from the night workspace since 12348b6) shown to Jane as `plan`.
   Built (D31, exam key `"veil": {"reflex_key": "plan"}`, 03c9e49).
 - **An escalation trigger Jev's confidence cannot hide** (D25). Built (D32, exam key
@@ -456,3 +457,60 @@ confidently wrong: RETRY_STAGE at p 0.86-0.88 on a geometric failure that retryi
   core digest from the same worktree is the same before and after (`f17dfad04f2d22cd` at
   `/data/jane-hegemon/wt/l3fixes`, which is `8f733e677d6e442c` in `~/src/jane-hegemon`). `pack/test/pack.test.ts` pins a
   path-independent lineage-2 instrument fingerprint (`pack/test/l2-fingerprint.ts`, `79fc89244b8bb94a`).
+
+## D34: the night ships above the noise floor (lineage 3+, Nov 17)
+
+**Finding** (`docs/findings/2026-11-17-rehearsal-noise-floor.md`). r1 against r1 disagrees on 9.5 % of cells, so an
+84-order rehearsal shows about 8 discordant pairs from noise alone. Under `wins - losses >= 0` on one rehearsal,
+P(ship | no effect) = 0.57, and a library that breaks 2 cells ships 30 % of the time. Every rehearsal also pairs against
+one cached baseline run (`run/shared/rehearse-base-<sha>`).
+
+**Decision.** Exam key `"night": {"rerun_discordant": 2, "ship_floor": 2}`. `stage/round.py` `exam_night_rule` passes it
+to `run_night(rule=...)`; `night/run.py` `night_rule` validates it (`rerun_discordant` 0-6, `ship_floor` 0-168, no other
+keys).
+- **Repeats** (`night/spool.py` `RehearsalService._repeat`, `score_repeated`). After a rehearsal's first pass (the new
+  library against the cached baseline, unchanged), every order where the two disagree in the night's `done` sense (a
+  first-pass win or loss) runs `rerun_discordant` more times on BOTH libraries, on the same seed. The baseline repeats
+  are fresh shifts, never from the cache. `rehearse_repeat` names the arms `rehearse-<tag>-{new,old}-r<i>`, so each
+  repeat gets its own out dir and lane-job id. These names stay outside the `rehearse-*-new.json` glob that the
+  `rehearsal-noise` diagnostic reads. Each library's outcome on a repeated order is the strict majority of its 1 + R
+  runs (`majority`). A cut-off or invalid run does not vote, and with no majority the order is "not run" for that
+  library and drops out of the pair. Wins and losses count the majorities; concordant orders keep their single run.
+- **The bar.** The night ships only if the last rehearsal's majority `wins - losses >= max(ship_floor,
+  ship.wins_minus_losses_min)`. The recipe knob, a student setting with floor 0, can raise the bar but never lower it
+  (`ship_bar`, `ship_check(..., rule)`).
+- **What Jane reads.** The table shows the majority per order, and each repeated order shows its counts ("win, repeated:
+  new done 3 of 3, current done 0 of 3"). A note says the orders that came out differently the first time were run
+  twice more on each library and the table shows what most of the 3 runs did. Below the note come the first-time
+  counts, and a line "lab ops ships at wins - losses of 2 or more". The README states the bar ("at least 2") and the
+  repeats. All of it is Veil-clean (`night/tests/test_rule.py` `TableText`, plus a lint of the README and of the table
+  Jane read in a whole fake night).
+- **Records.** The `rehearsal-finished` event keeps `wins`, `losses` (now majorities) and `paired`. It adds
+  `first_pass_wins`, `first_pass_losses`, `reran`, `rerun`, `repeats_run`, `orders` and `ship_floor`. In lineage 3+ it
+  is also emitted to `events.jsonl` (with `round`). `dream-finished` adds `rehearsal_first_pass_wins`,
+  `rehearsal_first_pass_losses`, `rehearsal_reran`, `rerun_discordant` and `ship_floor`. `night.json` adds `rule`; its
+  `rehearsal` and each `rehearsals[]` entry carry the first-pass fields. Each `rehearsals/rehearsal-<n>.json` keeps the
+  repeats' rows (`rows.reruns`).
+- **Cost guard.** Repeats count toward the night's rehearsal time. The service's deadline is Jane's start + `night_max_min` + 90 s
+  + `rehearse_wait_max_min`, shortened to agent end + `rehearse_wait_max_min` once Jane is done.
+  Every repeat job gets the lanes' `timeout_s` up to that deadline (unfinished cells end invalid, which means missing).
+  No repeat starts with under 5 minutes left; those orders then count as not run, and the table says so. A rig
+  exception in a repeat fails the whole rehearsal as a rig error, which does not count against Jane's budget. Expected
+  extra cost: about 8 discordant orders × 2 repeats × 2 libraries ≈ 32 shifts per full rehearsal (+38 %).
+- **Worked example** (`night/tests/test_rule.py`, the recorded lineage-2 rehearsal g1-20ee night 0 #4). First pass:
+  84 orders, 5 W / 2 L, W − L = 3, which ships under the lineage-2 rule even at a recipe floor of 3. The 7 discordant
+  orders run twice more on both libraries; this example's repeat outcomes are made up for the test. Three wins hold, one
+  holds with a cut-off repeat (2 of 3 done), one is the current library's bad luck, and one has no majority on the
+  current library (not run). One loss holds and one is noise. The result is 3 W / 1 L, W − L = 2, 83 orders paired: it
+  ships at floor 2 and not at 3.
+
+**Lineage 2.** No key, so the old service, table, README, events and ship rule are unchanged byte for byte. Test:
+`night/tests/test_rule.py` `Lineage2Unchanged` compares against goldens captured from 04966b7 (b6aceb5): a recorded
+lineage-2 rehearsal (answer text, events, rehearsal file, ship decision) and two whole fake nights (events, README,
+system prompt, `night.json`, rehearsal files). Also `stage/tests/test_rehearsal_rule.py`: the same two arm calls, with
+the old arm from the shared cache, and lane jobs without `timeout_s`. The core digest from the same worktree is the same
+before and after (`65e5beb958e765ed` at `/data/jane-hegemon/wt/night-floor`).
+
+**Not changed.** The `rehearse` client text and the seed's crystallizer `SKILL.md`, which still says "ship if wins −
+losses ≥ 0": both are lineage-2 bytes, and the SKILL is the student's. In lineage 3 the README carries the bar. The
+`rehearsal-noise` diagnostic still reads first passes only.

@@ -1,4 +1,4 @@
-"""stage/round.py's side of the lineage-3 night rule (D33): the exam key reaches the night, the rehearsal repeats run
+"""stage/round.py's side of the lineage-3 night rule (D34): the exam key reaches the night, the rehearsal repeats run
 BOTH libraries fresh (never the shared baseline cache) under their own arm names and job ids, bounded by the night's
 deadline; a lineage-2 exam (no `night` key) rehearses exactly as before. No fleet: arm / lanes are stubbed."""
 from __future__ import annotations

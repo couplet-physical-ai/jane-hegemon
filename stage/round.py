@@ -355,7 +355,7 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
 
 
 def exam_night_rule(exam: dict) -> dict | None:
-    """The exam's `night` key (lineage 3+, D33), e.g. {"rerun_discordant": 2, "ship_floor": 2}: every rehearsal repeats
+    """The exam's `night` key (lineage 3+, D34), e.g. {"rerun_discordant": 2, "ship_floor": 2}: every rehearsal repeats
     its discordant orders on both libraries and the night ships only at majority wins - losses >= the floor. None
     (lineages 1-2, no key): the old rule, byte for byte. night.run.night_rule validates it."""
     return dict(exam["night"]) if exam.get("night") else None

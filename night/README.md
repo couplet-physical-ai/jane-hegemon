@@ -19,12 +19,21 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
   `arm`). `cells` = the day's train cells `[{scenario, seed, rep}]` behind the work orders Jane named; rows per cell
   `{scenario, seed, rep, valid, success, strict, usd?}`. Done = valid and success and strict is not False; a win = new
   done and current not, a loss = the reverse; cells invalid in either arm are not counted.
+- `rule` (lineage 3+, the exam's `night` key, D34): `{"rerun_discordant": R, "ship_floor": F}`. Every rehearsal
+  repeats its discordant orders (first-pass wins and losses) R more times on both libraries via
+  `rehearse_fn(cells, library, baseline, rerun=i, deadline=t)` (fresh shifts, the baseline too), each library's
+  outcome is the strict majority of its 1 + R runs, and the night ships only at majority wins - losses >=
+  max(F, `ship.wins_minus_losses_min`). Jane's table shows the majorities and the repeats; the README states the bar.
+  `None` (lineages 1-2): the old rule, byte for byte (`tests/test_rule.py` goldens).
 - `driver` (operator knobs): `floor_root` (default `/data/floor`), `runtime` (lab_repo, lab_commit, openyam_repo, venv,
   phi_dir, r18_weights), `wo_map` (default `<run>/veil/work-orders.json`), `train_min` (940100), `day`, `network`,
   `keep_night_dir`, `agent_cmd`/`test_cmd` (tests only).
 - Events (`events_path`): `dream-started`, `dream-finished` (`round, library_sha, rehearsal_wins, rehearsal_losses,
   shipped, usd, wall_s`), `veil-violation` (`surface, rule, where, words, action, n`); every event has `ts, event, gen,
-  examDigest, candidate` (`JH_GEN`, `JH_EXAM_DIGEST` from the environment).
+  examDigest, candidate` (`JH_GEN`, `JH_EXAM_DIGEST` from the environment). With a `rule`: `rehearsal-finished`
+  (`round, n, id, wins, losses, paired, first_pass_wins, first_pass_losses, reran, rerun, repeats_run, orders,
+  ship_floor, wall_s`; wins / losses are the majorities), and `dream-finished` adds `rehearsal_first_pass_wins,
+  rehearsal_first_pass_losses, rehearsal_reran, rerun_discordant, ship_floor`.
 - Outputs in `round_dir/night/`: `night.json`, `report.md` (Jane's), `system-prompt.md`, `phi.jsonl` (the JSON event
   stream), `agent.stderr.log`, `sessions/`, `workspace/` (the workspace as Jane left it), `rehearsals/*.json`.
 

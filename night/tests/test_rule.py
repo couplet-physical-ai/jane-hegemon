@@ -1,4 +1,4 @@
-"""The night's ship rule per lineage (D33): lineage 2 (no `night` exam key) byte for byte as before; lineage 3+
+"""The night's ship rule per lineage (D34): lineage 2 (no `night` exam key) byte for byte as before; lineage 3+
 (`night: {rerun_discordant, ship_floor}`) repeats the discordant orders on both libraries, counts majorities and ships
 only above a floor. Fake rigs only: no fleet, no network, no model."""
 import json

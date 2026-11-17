@@ -12,7 +12,7 @@ day's cells, calls the injected rehearse_fn(cells, library_pkg_dir, baseline_pkg
 table: per work order, done / not done / disturbed station for the new and the current library, wins and losses.
 Budgets (recipe): max_rehearsals per night, max_cells per rehearsal.
 
-Lineage 3+ (exam `night.rerun_discordant` = R, D33): after the first pass, every order where the two libraries
+Lineage 3+ (exam `night.rerun_discordant` = R, D34): after the first pass, every order where the two libraries
 disagree in the done sense (a first-pass win or loss) runs R more times on BOTH libraries, fresh (the baseline too,
 never from a cache), via rehearse_fn(cells, library, baseline, rerun=i, deadline=t). Each library's outcome on such an
 order is the strict majority of its 1 + R runs (`majority`; a run that did not finish does not vote; no majority =

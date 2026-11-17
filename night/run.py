@@ -16,7 +16,7 @@
    if that rehearsal had wins - losses >= recipe ship.wins_minus_losses_min (floor 0), covered at least
    ship.full_set_frac of the day's orders (capped by max_cells), has a new rK+1.py, and its test_rK+1.py passes in
    the sandbox. Otherwise library_out = library_in (shipped false).
-   Lineage 3+ (`rule` = the exam's `night` key, D33): every rehearsal repeats its discordant orders
+   Lineage 3+ (`rule` = the exam's `night` key, D34): every rehearsal repeats its discordant orders
    rule.rerun_discordant more times on both libraries and counts majorities (night.spool), and the bar is
    max(rule.ship_floor, the recipe's). rule None (lineages 1-2): the old rule, byte for byte.
 5. Lint Jane's library and night report (hits reported, not fatal), copy everything to round_dir/night/, emit
@@ -327,7 +327,7 @@ def flat(d, prefix="") -> list[tuple[str, object]]:
 
 
 def night_rule(rule: dict | None) -> dict | None:
-    """The exam's `night` key (lineage 3+, D33): {"rerun_discordant": R, "ship_floor": F}. None or {} (lineages 1-2):
+    """The exam's `night` key (lineage 3+, D34): {"rerun_discordant": R, "ship_floor": F}. None or {} (lineages 1-2):
     the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0)."""
     if not rule:
         return None

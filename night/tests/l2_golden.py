@@ -1,4 +1,4 @@
-"""Lineage 2's night, captured byte for byte (D33): the rehearsal answer Jane reads, the driver's events, the rehearsal
+"""Lineage 2's night, captured byte for byte (D34): the rehearsal answer Jane reads, the driver's events, the rehearsal
 files, the ship decision and the README, for a recorded lineage-2 rehearsal and a whole fake night. The goldens in
 data/l2-golden.json were written by the code BEFORE the lineage-3 night rule existed (origin/main 04966b7); the test
 (test_rule.Lineage2Unchanged) re-captures them with today's code on the lineage-2 path (no `night` exam key) and
