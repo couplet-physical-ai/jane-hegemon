@@ -298,11 +298,17 @@ class FleetView:
             out.append({"id": b["id"], "ip": rec.get("ip") or b.get("ip"), "name": b.get("name") or b["id"],
                         "type": b.get("type"), "region": b.get("region"), "usd_h": b.get("usd_h") or rec.get("usd_h") or 0.0,
                         "lanes_fit": int(fit), "lanes_ours": int(cap.get("lanes_ours") or 0) if fresh else 0,
-                        "starved": bool((b.get("throughput") or {}).get("starved")), "role": "own"})
+                        "starved": bool((b.get("throughput") or {}).get("starved")) and bool(b.get("tenants")),
+                        "tenants": list(b.get("tenants") or []), "role": "own"})
         return out
 
     def rebalance(self) -> list[dict]:
-        return list(self.status().get("rebalance") or [])
+        """Starvation advice only for boxes that actually have another tenant. On a box that is ours alone a slow
+        window means long episodes (an obstacle_mid_reach shift runs 15-30 min), not starvation; moving a lane there
+        only restarts its episode elsewhere (Nov 17: 5+ cells restarted from zero this way)."""
+        st = self.status()
+        tenants = {b["id"]: b.get("tenants") for b in st.get("boxes") or []}
+        return [r for r in (st.get("rebalance") or []) if tenants.get(r.get("from"))]
 
     def box_any(self, box_id: str) -> dict | None:
         """A box we may still have lanes on even if it is not dispatchable now (gate re-run, not ready): running in
@@ -443,8 +449,12 @@ stall() {{ [ -n "$BATCH" ] || return; local f age pyb ep
   f=$(ls -t $(find "$L" -name episode.log 2>/dev/null) 2>/dev/null | head -1); [ -n "$f" ] || return
   [ -f "$(dirname "$f")/result.json" ] && return
   age=$(( $(date +%s) - $(stat -c %Y "$f") )); [ "$age" -ge "$STALL_S" ] || return
-  for pyb in $(pgrep -P "$BATCH"); do for ep in $(pgrep -P "$pyb" -f 'learning[.]eval[.]episode'); do
-    echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($f)" >> "$L/STALLS"; kill -TERM "$ep"; done; done; }}
+  # exact PID, never a pattern: walk the batch's own process tree by parent pid and kill only the child whose argv is
+  # this episode's spec (`... --spec <episode dir>/spec.json`)
+  local spec="$(dirname "$f")/spec.json"
+  for pyb in $(pgrep -P "$BATCH"); do for ep in $(pgrep -P "$pyb"); do
+    if tr '\0' '\n' < /proc/$ep/cmdline 2>/dev/null | grep -qxF "$spec"; then
+      echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($spec)" >> "$L/STALLS"; kill -TERM "$ep"; fi; done; done; }}
 prog
 timeout {run_timeout} python -u -m learning.eval.batch --plan "$L/plan.json" --out "$L" --lanes 1 --port0 {port} --episode-timeout {lane["episode_timeout"]} &
 BATCH=$!

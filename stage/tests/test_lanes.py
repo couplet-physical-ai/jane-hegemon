@@ -684,7 +684,8 @@ class StallWatchdog(unittest.TestCase):
             import subprocess, sys
             open("{L}/P4a/c/scripted/s1/episode.log", "w").write("start\\n")
             # like learning.eval.batch: the episode runs under `timeout`, its args name learning.eval.episode
-            rc = subprocess.run(["timeout", "600", sys.executable, "-c", "import time; time.sleep(600)", "learning.eval.episode"]).returncode
+            rc = subprocess.run(["timeout", "600", sys.executable, "-c", "import time; time.sleep(600)", "--spec",
+                                 "{L}/P4a/c/scripted/s1/spec.json"]).returncode
             open("{L}/episode_rc", "w").write(str(rc))
         """)
         (t / "fake_batch.py").write_text(fake)
