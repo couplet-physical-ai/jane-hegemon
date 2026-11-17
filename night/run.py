@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from veil.core import VeilError, allow_rules, lint
-from veil.logs import OUTSIDE, VeilWriter, WorkOrderMap, build_shiftlogs, hits
+from veil.logs import OUTSIDE, VeilWriter, WorkOrderMap, build_shiftlogs, exam_reflex_key, hits
 from veil.reading import copy_library, write_references
 from night import sandbox as SB
 from night.spool import CLIENT, RehearsalService, tree_sha
@@ -539,7 +539,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     day = dt.date.fromisoformat(drv["day"]) if drv.get("day") else dt.datetime.now(dt.timezone.utc).date()
     w = VeilWriter(work, allow={"": ["learning.novel.judges"]})
     shifts = build_shiftlogs(list(shift_dirs), w, wos, day=day,
-                             train_min=int(drv.get("train_min", 940100)))
+                             train_min=int(drv.get("train_min", 940100)),
+                             reflex_key=exam_reflex_key())   # exam `veil.reflex_key` (lineage 3+, D30); None: dropped
     if not shifts["orders"]:
         raise VeilError("night: no valid train shifts to dream on")
     orders = {o["name"]: _cell(o, round_dir) for o in shifts["orders"]}

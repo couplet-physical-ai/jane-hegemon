@@ -2,6 +2,7 @@ import re
 """The shift-log Veil: no forbidden word reaches the workspace, the WO mapping is stable, outcomes map right."""
 import datetime as dt
 import json
+import os
 import tempfile
 import unittest
 from unittest import mock
@@ -214,3 +215,48 @@ class OurBuildersMakeNoVeilHits(unittest.TestCase):
         order = json.loads(next((tmp / "ws" / "shiftlogs").glob("*/order.json")).read_text())
         rec = [a["recovery"] for a in order["attempts"] if "recovery" in a]
         self.assertTrue(rec and all("variant" not in r and r.get("allowed_deg") == [15.0] for r in rec), order["attempts"])
+
+
+class ReflexKey(unittest.TestCase):
+    """D30: exam `veil.reflex_key` renames the reflex record's `variant` key (lineage 3: `plan`, the name Jane's reading
+    copy of r1 uses) instead of dropping it. Absent (lineage 2): dropped, byte-identical workspace. Zero Veil hits both."""
+
+    def _build(self, tmp: Path, ws: str, **kw):
+        from veil.tests import fixtures as F
+        day = tmp / "runs" / "lineage-3" / "rounds" / "c1" / "shifts" / "day"
+        if not day.exists():
+            clean_log = "".join(x + "\n" for x in F.LOG.splitlines() if "sim_t" not in x)
+            with mock.patch.object(F, "LOG", clean_log):
+                F.make_day(day, n=8)
+                F.make_shift(day, "P4a/v1:camera_dropout/hard", 940102, floor_wo="WO-1234")
+        w = VeilWriter(tmp / ws)
+        build_shiftlogs([day], w, WorkOrderMap(tmp / "veil" / "wo.json"), day=dt.date(2026, 11, 17), **kw)
+        self.assertEqual([(v.where, v.words) for v in w.violations], [])
+        return {str(p.relative_to(tmp / ws)): p.read_bytes() for p in sorted((tmp / ws).rglob("*")) if p.is_file()}
+
+    def test_rename_and_drop(self):
+        tmp = Path(tempfile.mkdtemp())
+        default, none, plan = self._build(tmp, "a"), self._build(tmp, "b", reflex_key=None), self._build(tmp, "c", reflex_key="plan")
+        self.assertEqual(default, none)                          # lineage 2: byte-identical
+        orders = [json.loads(v) for k, v in plan.items() if k.endswith("order.json")]
+        rec = [a["recovery"] for o in orders for a in o["attempts"] if "recovery" in a]
+        self.assertTrue(rec)
+        for r in rec:
+            self.assertEqual(list(r), ["plan", "allowed_deg"])     # renamed in place, order kept
+            self.assertEqual(r["plan"], "precheck")
+        self.assertNotEqual(default, plan)
+
+    def test_exam_key(self):
+        from veil.core import VeilError
+        from veil.logs import exam_reflex_key
+        repo = Path(__file__).resolve().parents[2]
+        self.assertIsNone(exam_reflex_key(repo / "pack" / "exams" / "lineage-2.json"))
+        self.assertIsNone(exam_reflex_key(repo / "pack" / "exam.json"))
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "l3.json").write_text(json.dumps({"veil": {"reflex_key": "plan"}}))
+        self.assertEqual(exam_reflex_key(tmp / "l3.json"), "plan")
+        (tmp / "bad.json").write_text(json.dumps({"veil": {"reflex_key": "variant"}}))
+        with self.assertRaises(VeilError):
+            exam_reflex_key(tmp / "bad.json")
+        with mock.patch.dict(os.environ, {"JH_EXAM": str(tmp / "l3.json")}):
+            self.assertEqual(exam_reflex_key(), "plan")

@@ -420,14 +420,16 @@ DEFAULT_ASK = "Pick up the white ball from the dish, then place the ball in the 
 
 def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.date | None = None,
                     subdir: str = "shiftlogs", lab: str = "Miami lab", benches: int = 1, slot_min: int = 0,
-                    first_start: str = "07:00", train_min: int = TRAIN_MIN_DEFAULT, max_frames: int = 400) -> dict:
+                    first_start: str = "07:00", train_min: int = TRAIN_MIN_DEFAULT, max_frames: int = 400,
+                    reflex_key: str | None = None) -> dict:
     """Veil every shift under `roots` into `<workspace>/<subdir>/`. -> {orders: [{wo, name, cell, outcome, ...}], ...}
     Raises SplitError (before writing anything) if any shift is not train material.
 
     Work order ids: the one Jane saw during the shift (hook_results.floor.work_order, set by floor/realtime from the
     shift id) when there is one, else the lineage map. Clock and station follow floor/realtime (07:00 + the robot's
     elapsed time, bench 2) so the night never contradicts what Jane was told during the day; `benches` / `slot_min`
-    stagger shifts when no floor block exists."""
+    stagger shifts when no floor block exists. `reflex_key` (exam `veil.reflex_key`, lineage 3+): the reflex record's
+    `variant` key is renamed to it in order.json instead of dropped."""
     day = day or dt.date.today()
     shifts = [s for s in (load_shift(d) for d in shift_dirs(roots)) if s is not None]
     for s in shifts:
@@ -454,7 +456,7 @@ def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.da
             bench, slot = (2, 0) if benches <= 1 else (1 + i % benches, i // benches)
             start = dt.datetime.combine(day, dt.time(h0, m0)) + dt.timedelta(minutes=slot * slot_min)
         clock = ShiftClock(start)
-        orders.append(_one_shift(s, name, wo, bench, clock, w, f"{subdir}/{name}", lab, max_frames, all_rows))
+        orders.append(_one_shift(s, name, wo, bench, clock, w, f"{subdir}/{name}", lab, max_frames, all_rows, reflex_key))
     w.jsonl(f"{subdir}/calls.jsonl", all_rows, keep=("dir",))
     w.text(f"{subdir}/digest.md", digest(orders, all_rows, day))
     w.text(f"{subdir}/index.md", index(orders, day))
@@ -465,16 +467,42 @@ def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.da
 # `variant` is the reflex record's own key in the r1 library (`{"variant": v, ...}`). The Veil used to drop it as a hit
 # (8 veil-violation events a night). Dropping it here keeps the workspace byte-identical to what the nights saw, so this
 # is not an instrument change. Renaming it to `plan` (the name Jane's reading copy of r1 already uses, veil/reading.py)
-# would show Jane a value earlier nights never had; that is a lineage-boundary change.
+# shows Jane a value earlier nights never had, a lineage-boundary change: the exam's `veil.reflex_key` (lineage 3+, D30).
 RECORD_DROP = frozenset({"variant"})
+RECORD_KEY = "variant"          # the reflex record key the exam's `veil.reflex_key` renames (lineage 3+, D30)
 
 
-def _reflex_record(v):
-    return {k: x for k, x in v.items() if k not in RECORD_DROP} if isinstance(v, dict) else v
+def exam_reflex_key(path: str | os.PathLike | None = None) -> str | None:
+    """The lineage exam's `veil.reflex_key` (JH_EXAM, else pack/exam.json): the name Jane sees for the reflex record's
+    `variant` key in order.json. None (lineages 1-2): the key is dropped. A name on the Veil's list is refused."""
+    p = Path(path or os.environ.get("JH_EXAM") or Path(__file__).resolve().parents[1] / "pack" / "exam.json")
+    try:
+        key = (json.loads(p.read_text()).get("veil") or {}).get("reflex_key")
+    except (OSError, ValueError):
+        return None
+    if key is None:
+        return None
+    if not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z_]{0,30}", key) or lint(key, where="veil.reflex_key"):
+        raise VeilError(f"exam veil.reflex_key {key!r}: not a plain lowercase name, or on the Veil's list")
+    return key
+
+
+def _reflex_record(v, rename: str | None = None):
+    if not isinstance(v, dict):
+        return v
+    if not rename:
+        return {k: x for k, x in v.items() if k not in RECORD_DROP}
+    out = {}
+    for k, x in v.items():   # renamed in place (key order kept), as Jane's reading copy of r1 shows it (veil/reading.py)
+        if k != RECORD_KEY:
+            out[k] = x
+        elif rename not in v:
+            out[rename] = x
+    return out
 
 
 def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: VeilWriter, rel: str, lab: str,
-               max_frames: int, all_rows: list) -> dict:
+               max_frames: int, all_rows: list, reflex_key: str | None = None) -> dict:
     r = s.result
     hr = r.get("hook_results") or {}
     h = hr.get("crystal") or hr.get("jev") or {}
@@ -537,7 +565,7 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
         for k, k2 in (("vary", "parameter_change"), ("reflex_pre", "recovery_before_back_off"),
                       ("reflex_run", "recovery"), ("back_off", "back_off")):
             if a.get(k) is not None:
-                item[k2] = _reflex_record(a[k])
+                item[k2] = _reflex_record(a[k], reflex_key)
         attempts.append(item)
     params = (s.spec.get("params") or {})
     help_ = defaultdict(dict)
