@@ -222,6 +222,56 @@ class Preflight(unittest.TestCase):
         self.assertEqual(fake.bundle("cnew00000")["imports"]["floor.escalation"], FAIL)   # each bundle its own record
 
 
+class InstallRace(unittest.TestCase):
+    """Two jobs readying one box at once (a rehearsal's new and old arms) install a package once, never two rsyncs
+    into the same dir at the same time (Nov 17: rsync rc 23 on the temp-file rename, the box sat out 5 min)."""
+
+    def tearDown(self):
+        B.set_ssh_runner(None)
+        B.set_rsync_runner(None)
+
+    def test_concurrent_installs_run_one_rsync(self):
+        import threading
+        import time
+        tmp = Path(tempfile.mkdtemp())
+        complete, active, peak, n_rsync = set(), [0], [0], [0]
+        lock = threading.Lock()
+
+        def ssh(box, remote, timeout, stdin):
+            s = stdin or remote
+            if remote.startswith("test -f "):
+                return (0, "have\n", "") if remote.split()[2].rsplit("/", 1)[0] in complete else (1, "", "")
+            if ".jh-complete" in s:
+                complete.add(s.split("cd ", 1)[1].split(";", 1)[0].strip() if "cd " in s else
+                             s.split(" > ")[-1].rsplit("/", 1)[0].strip())
+            return 0, "ok\n", ""
+
+        def rsync(argv, timeout):
+            with lock:
+                active[0] += 1
+                n_rsync[0] += 1
+                peak[0] = max(peak[0], active[0])
+            time.sleep(0.2)
+            with lock:
+                active[0] -= 1
+            return 0
+        B.set_ssh_runner(ssh)
+        B.set_rsync_runner(rsync)
+        box = B.Box(id="i-0race", ip="10.9.9.8", name="jh-race-1")
+        lib = tmp / "lib"
+        (lib / "library").mkdir(parents=True)
+        (lib / "library" / "r1.py").write_text("# r1\n")
+        with mock.patch.dict(os.environ, {"JH_STAGE_DIR": str(tmp / "stage")}):
+            for fn, arg in ((B.install_harness, None), (B.install_library, lib)):
+                n_rsync[0], peak[0] = 0, 0
+                ts = [threading.Thread(target=fn, args=(box, arg)) for _ in range(3)]
+                for t in ts:
+                    t.start()
+                for t in ts:
+                    t.join(timeout=30)
+                self.assertEqual((n_rsync[0], peak[0]), (1, 1), fn.__name__)
+
+
 class EnsureReady(unittest.TestCase):
     """stage.lanes BoxOps / stage.mjlanes MjBoxOps: the per-job check sits after the bundle check."""
 

@@ -26,6 +26,7 @@ id, a remote `timeout N` and a local `timeout N+15`); every rsync/git/aws/phi ca
 """
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -36,6 +37,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -420,11 +422,31 @@ def job_import_problem(ready: dict, job: dict) -> str | None:
 
 
 # ------------------------------------------------------------------------------------------------ install
+@contextlib.contextmanager
+def _install_lock(box: Box, what: str):
+    """One installer per (box, package) at a time, across threads and processes (flock). Nov 17 dress rehearsal: the
+    two arms of a rehearsal (new / old library, same harness) readied the same fresh MuJoCo box at once; the two
+    rsyncs into ~/jh/harness/<sha8> collided on rsync's temp-file rename (rc 23) and the box sat out for 5 min."""
+    d = Path(os.environ.get("JH_STAGE_DIR", "/data/jane-hegemon/stage")) / "install-locks"
+    d.mkdir(parents=True, exist_ok=True)
+    with open(d / f"{box.id}-{what}.lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lk, fcntl.LOCK_UN)
+
+
 def install_library(box: Box, lib_dir: Path) -> str:
     """Install a library package {library/rK.py, models/*} as ~/jh/libs/jhlib_<sha8>/ (idempotent). Returns the module
     prefix `jhlib_<sha8>` (so crystal.library = f"{prefix}.library.rK")."""
     lib_dir = Path(lib_dir)
     prefix = f"jhlib_{exam.files_sha(lib_dir)}"
+    with _install_lock(box, prefix):
+        return _install_library(box, lib_dir, prefix)
+
+
+def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
     dest = f"{HOME}/libs/{prefix}"
     rc, out, _ = ssh(box, f"test -f {dest}/.jh-complete && echo have", 30)
     if rc == 0 and "have" in out:
@@ -442,15 +464,20 @@ def install_library(box: Box, lib_dir: Path) -> str:
 def install_harness(box: Box, harness_dir: Path | None) -> str:
     """The candidate harness subset a lane needs (settings.json, skills/realtime/SKILL.md, AGENT.md) as
     ~/jh/harness/<sha8>/ (idempotent). Returns the box path."""
-    d, files = exam.harness_files(harness_dir)
     sha = exam.harness_sha8(harness_dir)
+    with _install_lock(box, f"harness-{sha}"):
+        return _install_harness(box, harness_dir, sha)
+
+
+def _install_harness(box: Box, harness_dir: Path | None, sha: str) -> str:
+    d, files = exam.harness_files(harness_dir)
     dest = f"{HOME}/harness/{sha}"
     rc, out, _ = ssh(box, f"test -f {dest}/.jh-complete && echo have", 30)
     if rc == 0 and "have" in out:
         return dest
     stage_dir = Path("/data/jane-hegemon/stage/harness") / sha
-    if not stage_dir.exists():
-        tmp = stage_dir.with_name(f"{sha}.tmp-{os.getpid()}")
+    if not stage_dir.exists():   # a private tmp per thread: two boxes' installs may stage the same harness at once
+        tmp = stage_dir.with_name(f"{sha}.tmp-{os.getpid()}-{threading.get_ident()}")
         for f in files:
             (tmp / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(d / f, tmp / f)
