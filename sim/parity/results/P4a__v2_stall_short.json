@@ -1,32 +1,32 @@
 {
  "condition": "v2:stall_short",
- "n": 6,
+ "n": 20,
  "isaac": {
-  "success": 1.0,
-  "strict": 0.833
+  "success": 0.9,
+  "strict": 0.85
  },
  "mujoco": {
-  "success": 1.0,
-  "strict": 1.0
+  "success": 0.9,
+  "strict": 0.9
  },
  "agree": 1.0,
  "discordant": 0,
- "traj_mm_p50": 14.5,
- "pass": false,
+ "traj_mm_p50": 22.5,
+ "pass": true,
  "detail": {
-  "status": "pending",
+  "status": "pass",
   "rule": "agree >= 0.85 and |success diff| <= 0.10 over n >= 20",
   "success_diff": 0.0,
-  "both_succeed": 6,
-  "both_fail": 0,
+  "both_succeed": 18,
+  "both_fail": 2,
   "isaac_only": 0,
   "mujoco_only": 0,
-  "strict_agree": 0.833,
-  "ball_final_mm_p50": 10.8,
-  "traj_n": 5,
+  "strict_agree": 0.95,
+  "ball_final_mm_p50": 10.6,
+  "traj_n": 17,
   "wall_s_p50": {
-   "isaac": 367.95,
-   "mujoco": 83.85
+   "isaac": 333.45,
+   "mujoco": 107.69999999999999
   },
   "seeds": [
    962000,
@@ -34,7 +34,21 @@
    962002,
    962003,
    962004,
-   962005
+   962005,
+   962006,
+   962007,
+   962008,
+   962009,
+   962010,
+   962011,
+   962012,
+   962013,
+   962014,
+   962015,
+   962016,
+   962017,
+   962018,
+   962019
   ],
   "isaac_run": "/data/jane-hegemon/mj/runs/isaac",
   "mujoco_run": "/data/jane-hegemon/mj/runs/mujoco",
@@ -153,6 +167,272 @@
     "sim_s": [
      14.07,
      13.8
+    ]
+   },
+   {
+    "seed": 962006,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 62.2,
+    "ball_final_mm": 8.3,
+    "sim_s": [
+     13.5,
+     13.9
+    ]
+   },
+   {
+    "seed": 962007,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 21.6,
+    "ball_final_mm": 11.5,
+    "sim_s": [
+     15.23,
+     12.87
+    ]
+   },
+   {
+    "seed": 962008,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 119.0,
+    "ball_final_mm": 8.1,
+    "sim_s": [
+     12.77,
+     14.87
+    ]
+   },
+   {
+    "seed": 962009,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 25.4,
+    "ball_final_mm": 3.6,
+    "sim_s": [
+     14.3,
+     14.13
+    ]
+   },
+   {
+    "seed": 962010,
+    "isaac": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 2.9,
+    "sim_s": [
+     9.77,
+     7.93
+    ]
+   },
+   {
+    "seed": 962011,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 32.5,
+    "ball_final_mm": 16.1,
+    "sim_s": [
+     14.6,
+     14.63
+    ]
+   },
+   {
+    "seed": 962012,
+    "isaac": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 3.2,
+    "sim_s": [
+     14.37,
+     14.33
+    ]
+   },
+   {
+    "seed": 962013,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 4.7,
+    "ball_final_mm": 12.8,
+    "sim_s": [
+     13.8,
+     13.63
+    ]
+   },
+   {
+    "seed": 962014,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 58.0,
+    "ball_final_mm": 25.2,
+    "sim_s": [
+     15.77,
+     13.73
+    ]
+   },
+   {
+    "seed": 962015,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 40.0,
+    "ball_final_mm": 20.0,
+    "sim_s": [
+     13.5,
+     14.43
+    ]
+   },
+   {
+    "seed": 962016,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 63.2,
+    "ball_final_mm": 10.6,
+    "sim_s": [
+     13.7,
+     12.8
+    ]
+   },
+   {
+    "seed": 962017,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 22.5,
+    "ball_final_mm": 4.3,
+    "sim_s": [
+     21.63,
+     12.23
+    ]
+   },
+   {
+    "seed": 962018,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 6.9,
+    "ball_final_mm": 10.6,
+    "sim_s": [
+     13.43,
+     13.1
+    ]
+   },
+   {
+    "seed": 962019,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 53.3,
+    "ball_final_mm": 14.7,
+    "sim_s": [
+     13.77,
+     12.93
     ]
    }
   ],

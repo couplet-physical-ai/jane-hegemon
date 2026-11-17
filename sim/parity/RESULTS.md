@@ -1,4 +1,4 @@
-# Parity results: P4a, scripted teacher, MuJoCo vs Isaac (2026-11-17 02:46Z)
+# Parity results: P4a, scripted teacher, MuJoCo vs Isaac (2026-11-17 03:48Z)
 
 Rule (sim/parity/GATE.md, pre-registered): PASS when n >= 20 paired valid seeds (962000-962999), paired agreement on `success_referee` >= 0.85 and |success diff| <= 0.10; n < 20 = PENDING. Strict, trajectory (max TCP distance at grasp / lift / place, bench frame) and final ball distance are reported, not gated.
 
@@ -14,11 +14,13 @@ Rule (sim/parity/GATE.md, pre-registered): PASS when n >= 20 paired valid seeds 
 | different_ball | 20 | 0.00 / 0.00 | 0.00 / 0.00 | 1.00 | 0 / 20 / 0 (0, 0) | None | 3.4 | 98.2 / 7.7 | **PASS** |
 | v2:pose_far | 20 | 0.40 / 0.50 | 0.35 / 0.50 | 0.90 | 8 / 10 / 2 (0, 2) | 5.2 | 7.9 | 251.05 / 58.25 | **PASS** |
 | v2:cart_parked_badly | 20 | 0.70 / 0.65 | 0.60 / 0.65 | 0.95 | 13 / 6 / 1 (1, 0) | 6.3 | 7.3 | 282.15 / 115.75 | **PASS** |
-| v2:stall_short | 6 | 1.00 / 1.00 | 0.83 / 1.00 | 1.00 | 6 / 0 / 0 (0, 0) | 14.5 | 10.8 | 367.95 / 83.85 | **PENDING** |
+| v2:stall_short | 20 | 0.90 / 0.90 | 0.85 / 0.90 | 1.00 | 18 / 2 / 0 (0, 0) | 22.5 | 10.6 | 333.45 / 107.69999999999999 | **PASS** |
+| v2:stall_long | 20 | 0.95 / 0.95 | 0.90 / 0.95 | 1.00 | 19 / 1 / 0 (0, 0) | 28.1 | 13.1 | 374.5 / 107.9 | **PASS** |
+| v2:missing_object | 20 | 0.90 / 0.85 | 0.85 / 0.85 | 0.85 | 16 / 1 / 3 (2, 1) | 6.0 | 11.4 | 305.75 / 60.1 | **PASS** |
 
 Isaac: learning.eval.batch on jh-jh-parity-1 (g7.8xlarge, RTX PRO 4500, 7 L2-off lanes). MuJoCo: sim.mujoco.batch on jh-mj CPU boxes (c7i/c7a, 16-32 lanes). Rows per seed: results/P4a__<cond>.json `detail.per_seed`.
 
-Episodes collected: {"isaac_rows": 206, "mujoco_rows": 280}
+Episodes collected: {"isaac_rows": 279, "mujoco_rows": 280}
 
 ## Routing (stage compiler, `require_parity=True`)
 
@@ -38,10 +40,10 @@ Episodes collected: {"isaac_rows": 206, "mujoco_rows": 280}
 | camera_dropout | rgb, depth, proprio, state | isaac-only | - | isaac |
 | v2:pose_far | depth, proprio, state | ported | PASS (n=20, agree 0.9) | mujoco |
 | v2:cart_parked_badly | depth, proprio, state | ported | PASS (n=20, agree 0.95) | mujoco |
-| v2:stall_short | depth, proprio, state | ported | PENDING (n=6, agree 1.0) | isaac |
-| v2:stall_long | depth, proprio, state | ported | - | isaac |
+| v2:stall_short | depth, proprio, state | ported | PASS (n=20, agree 1.0) | mujoco |
+| v2:stall_long | depth, proprio, state | ported | PASS (n=20, agree 1.0) | mujoco |
 | v2:hand_block_path | rgb, depth, proprio, state | isaac-only | - | isaac |
 | v2:hand_steal_relocate | rgb, depth, proprio, state | isaac-only | - | isaac |
-| v2:missing_object | depth, proprio, state | ported | - | isaac |
+| v2:missing_object | depth, proprio, state | ported | PASS (n=20, agree 0.85) | mujoco |
 | v2:camera_dropouts | rgb, depth, proprio, state | isaac-only | - | isaac |
 | v2:light_flicker | rgb, depth, proprio, state | isaac-only | - | isaac |
