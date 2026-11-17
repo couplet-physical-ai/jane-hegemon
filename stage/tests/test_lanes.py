@@ -164,6 +164,44 @@ class LanesTest(unittest.TestCase):
         p = self.tmp / "run" / "events.jsonl"
         return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
 
+    # ------------------------------------------------------------------ rehearsal tail cutoff
+    def test_tail_cutoff_ends_a_straggler_without_retry(self):
+        lanes.CELLS_PER_LANE = 1
+        fleet = FakeFleet([box(1, 10)])
+        ops = FakeOps(self.clock)
+        cells = [spec("nominal", 940100 + i) for i in range(10)]
+        slow = cells[-1]["cell_key"]
+        orig = ops.probe
+
+        def probe(b, q):          # the last cell's lane never finishes (a layout that runs ~35 min)
+            out = orig(b, q)
+            for name, lr in (out or {}).get("lanes", {}).items():
+                if slow in ops.lanes.get(name, {}).get("cells", []):
+                    ops.lanes[name]["done"].pop(slow, None)
+                    ops.lanes[name]["alive"] = True
+                    lr.update(alive=True, exit=None)
+                    (lr.get("cells") or {}).get(slow, {}).pop("result", None)
+            return out
+        ops.probe = probe
+        rows = self.run_job(self.job(cells, jid="run1-c1-rehearse-tc", tail_cutoff={"after_s": 1200}), fleet, ops)
+        by = {r["cell_key"]: r for r in rows}
+        self.assertTrue(all(by[c["cell_key"]]["valid"] for c in cells[:-1]))
+        self.assertFalse(by[slow]["valid"])
+        self.assertTrue(by[slow]["cutoff"])
+        self.assertIn("tail cutoff", by[slow]["invalid_reason"])
+        self.assertEqual(sum(1 for n, _, k, _ in ops.launched if slow in k), 1)    # no retry
+        self.assertTrue(any(slow in ops.lanes[n]["cells"] for n in ops.stopped))    # its lane was stopped
+        closed = [e for e in self.events() if e["event"] == "shift-scored" and (e.get("invalid_reason") or "").startswith("tail")]
+        self.assertEqual(len(closed), 1)
+
+    def test_no_cutoff_without_the_option(self):
+        lanes.CELLS_PER_LANE = 1
+        fleet = FakeFleet([box(1, 10)])
+        ops = FakeOps(self.clock)
+        cells = [spec("nominal", 960000 + i) for i in range(5)]
+        rows = self.run_job(self.job(cells), fleet, ops)
+        self.assertTrue(all(r["valid"] and not r.get("cutoff") for r in rows))
+
     # ------------------------------------------------------------------ splitting
     def test_split_by_free_lanes(self):
         lanes.CELLS_PER_LANE = 2

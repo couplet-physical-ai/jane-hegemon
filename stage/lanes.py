@@ -890,6 +890,8 @@ class JobRun:
                 break
             boxes = {b["id"]: b for b in self.fleet.boxes()}
             self.poll(boxes)
+            if self.tail_cutoff():
+                break
             self.act_rebalance(boxes)
             self.dispatch(boxes)
             self.save()
@@ -898,6 +900,52 @@ class JobRun:
             self.sleep(POLL_S)
         self.finish()
         return [self.rows[k] for k in self.order]
+
+    def tail_cutoff(self) -> bool:
+        """Job option `tail_cutoff: {"after_s": S}` (rehearsals only: Jane's night feedback, never a scored arm). Once
+        all but max(1, 10 %) of the cells are done, the rest get S more seconds; then their lanes are stopped (recorded
+        pids) and they end invalid with no retry, so one slow layout cannot hold a whole rehearsal. Nov 17: a layout
+        whose physics blows up runs each of its two attempts to the policy end in a non-finite state (~15 min each).
+        A sim-time-rate floor cannot catch that: the library's long IK searches advance 0 sim-s in 10 min and end
+        valid, while the blown-up episodes advance 30-64 sim-s per 10 min."""
+        tc = self.job.get("tail_cutoff")
+        if not tc:
+            return False
+        left = [k for k, c in self.cells.items() if c["status"] != "done"]
+        if not left or len(left) > max(1, len(self.order) // 10):
+            return False
+        t = self.job.setdefault("_tail_since", self.now())
+        if self.now() - t < float(tc.get("after_s") or 1200):
+            return False
+        why = f"tail cutoff: unfinished {int(self.now() - t)} s after the rest of the job was done"
+        log(f"{self.id}: {why}: {left}")
+        by_box: dict[str, dict] = {}
+        for name, ln in list(self.lanes.items()):
+            if any(k in left for k in ln["cells"]):
+                by_box.setdefault(ln["box"], {})[name] = ln["run"]
+        for box_id, lanes_ in by_box.items():
+            b = self._box_dict(box_id)
+            if b:
+                with contextlib.suppress(Exception):
+                    self.ops.stop(b, lanes_)
+                    for name in lanes_:
+                        self.ops.cleanup(b, name)
+            for name in lanes_:
+                self.ledger.release(name)
+                self.lanes.pop(name, None)
+        for k in left:
+            c = self.cells[k]
+            if c["started"]:
+                t0 = c.get("started_ts")
+                self._event("shift-scored", k, {"box": c.get("started_box"), "lane": c.get("started_lane"), "valid": False,
+                                                "success": False, "strict": False, "llm_calls": 0, "usd": 0.0,
+                                                "wall_s": round(self.now() - t0, 1) if t0 else 0.0, "invalid_reason": why},
+                            attempt=c["attempts"] + 1)
+                c["started"] = False
+            self._final_invalid(k, why)
+            self.rows[k]["cutoff"] = True
+        self.save()
+        return True
 
     def give_up(self, why: str) -> None:
         by_box: dict[str, dict] = {}

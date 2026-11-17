@@ -174,7 +174,12 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
            "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None,
            "backend": EXAM.get("backend", "isaac"), **ctx()}
+    if phase == "rehearse":   # Jane's night feedback only; scored arms always run every cell (lanes.JobRun.tail_cutoff)
+        job["tail_cutoff"] = {"after_s": REHEARSAL_TAIL_S}
     return lanes.run_job(job)
+
+
+REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))
 
 
 def cell_key(c: dict) -> str:
@@ -202,11 +207,13 @@ def shared_cells(run: Path, key: str, cells: list[dict], runner) -> list[dict]:
         fcntl.flock(lk, fcntl.LOCK_EX)
         have = json.loads(path.read_text()) if path.exists() else {}
         missing = [c for c in cells if cell_key(c) not in have]
+        transient = {}
         if missing:
             for r in runner(missing):
-                have[cell_key(r)] = r
+                # a tail-cutoff row is this call's answer, never the cache's: the next rehearsal tries the cell again
+                (transient if r.get("cutoff") else have)[cell_key(r)] = r
             jdump(path, have)
-    return [have[cell_key(c)] for c in cells if cell_key(c) in have]
+    return [have.get(cell_key(c)) or transient[cell_key(c)] for c in cells if cell_key(c) in have or cell_key(c) in transient]
 
 
 def day_key(cand_dir: Path, lib_pkg: Path) -> str:
