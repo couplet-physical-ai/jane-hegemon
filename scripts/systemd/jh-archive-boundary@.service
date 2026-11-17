@@ -1,0 +1,15 @@
+# Started by jh-archive-boundary@<lineage>.path. A sync already running (timer) makes this one wait on the flock.
+[Unit]
+Description=jane-hegemon: generation-boundary archive sync for %i
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=AWS_PROFILE=exowatt-sso JH_ARCHIVE_SCOPED=1
+# The live checkout's script once it has it; until then the pinned copy installed next to the log.
+ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; [ -x "$$f" ] || f=/data/jane-hegemon/archive/bin/archive.sh; exec "$$f" sync --reason boundary-%i --lineage %i'
+TimeoutStartSec=9h
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=4G

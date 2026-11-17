@@ -1,0 +1,16 @@
+# Permanent archive of all jane-hegemon data to S3 (docs/operations/data-archive.md). Installed as a user unit:
+#   install -m644 scripts/systemd/jh-archive* ~/.config/systemd/user/ && systemctl --user daemon-reload
+[Unit]
+Description=jane-hegemon: sync all data to s3://exowatt-jane-hegemon-archive
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=AWS_PROFILE=exowatt-sso JH_ARCHIVE_SCOPED=1
+# The live checkout's script once it has it; until then the pinned copy installed next to the log.
+ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; [ -x "$$f" ] || f=/data/jane-hegemon/archive/bin/archive.sh; exec "$$f" sync --reason timer'
+TimeoutStartSec=5h
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=4G

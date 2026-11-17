@@ -1,0 +1,11 @@
+# Generation-boundary sync: the core rewrites runs/<lineage>/state.json at every generation end.
+# Enable for a lineage:  systemctl --user enable --now jh-archive-boundary@lineage-3.path
+[Unit]
+Description=jane-hegemon: archive sync when %i finishes a generation (state.json rewritten)
+
+[Path]
+PathChanged=/data/jane-hegemon/runs/%i/state.json
+Unit=jh-archive-boundary@%i.service
+
+[Install]
+WantedBy=default.target

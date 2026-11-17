@@ -32,6 +32,7 @@ nav:
   - Operations:
       - Spend: operations/spend.md
       - Lineage driver: operations/lineages.md
+      - Data archive: operations/data-archive.md
   - Reference:
       - Repo layout: reference/repo-layout.md
       - Source index: reference/sources.md
