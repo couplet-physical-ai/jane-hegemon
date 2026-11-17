@@ -53,6 +53,15 @@
   "secret_id": "jane-hegemon/vault/lineage-2",
   "drawn_at": "2026-11-17T10:38:30.525979Z",
   "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
-  "rule_registrations": [],
+  "rule_registrations": [
+    {
+      "sha256": "b0c5842d3059f4853f040199df6f867696797a968cb9bbcb23b2fbfa1a683c45",
+      "mtime": "2026-11-17T10:38:37.072005Z",
+      "mtime_ns": 1794911917072004490,
+      "ts": "2026-11-17T10:38:37.110055Z",
+      "ts_ns": 1794911917110054912,
+      "run": "/data/jane-hegemon/runs/lineage-2"
+    }
+  ],
   "releases": []
 }

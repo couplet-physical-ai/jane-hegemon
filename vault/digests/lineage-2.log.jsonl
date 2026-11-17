@@ -1,2 +1,3 @@
 {"cmd": "draw", "host": "devbox-farce", "lineage": "2", "ok": true, "result": {"cells": 168, "reps": 4, "tokens": 42}, "scenarios_file": "/tmp/tmp.zrYsYzEihL", "ts": "2026-11-17T10:38:33.469108Z", "user": "farce"}
 {"cmd": "verify", "host": "devbox-farce", "lineage": "2", "ok": true, "result": {"bytes": 4016, "cells": 168, "released": 0, "tokens": 42}, "ts": "2026-11-17T10:38:35.286358Z", "user": "farce"}
+{"cmd": "register-rule", "host": "devbox-farce", "lineage": "2", "ok": true, "result": {"mtime": "2026-11-17T10:38:37.072005Z", "sha256": "b0c5842d3059f4853f040199df6f867696797a968cb9bbcb23b2fbfa1a683c45", "ts": "2026-11-17T10:38:37.110055Z"}, "rule": "/data/jane-hegemon/runs/lineage-2/ADOPTION-RULE.md", "ts": "2026-11-17T10:38:37.114359Z", "user": "farce"}
