@@ -18,3 +18,34 @@ Updated by Hegemon after every generation. Run dir `/data/jane-hegemon/runs/line
 | gen | candidates | champion | dev L2-off | guard | verdict |
 |---|---|---|---|---|---|
 | 0 | seed | seed | running | | |
+
+## Gen 0 (seed) — scored Nov 17, 07:07Z
+
+Seed = Jane r1 library + the lineage-1 harness; one round: day (84 train shifts, L2 on) → night → dev → guard.
+
+| | result |
+|---|---|
+| Night | shipped **r2** (rehearsal 2: 10 wins / 2 losses on 84 paired orders), 69 min, $10.10 (LLM $4.97) |
+| Dev, L2 off (the score) | **107/126 = 0.849** (reg 0.84, hard 0.86), 126/126 valid |
+| Dev, L2 on | 34/42 = 0.81; Jane asked 0 times (D25) |
+| Guard (incumbent) | 38/63 = 0.603 (reg only); rep 0 = seed 961000 passes 5/21 (mostly no_contact), reps 1-2 0.90/0.67 |
+| Weakest | v2:pose_far 0/6 L2 off, v1:obstacle_mid_reach 2/6, v2:cart_parked_badly 3/6 |
+| Spend (core ledger) | $20.61 (dev $17.39, guard $2.72, draft $0.50); fleet campaign cap $1500 |
+
+Diagnostics (gen-0.json): `seed-dominated` warning on guard (rep 0's layout fails across conditions: that guard
+mostly measures one layout; kept, frozen; lineage 2 should draw guard layouts with a feasibility check or more seeds);
+`llm-errors` warning (one real Jev error in an 86-call dev-on shift).
+
+The night was re-run once (void at 03:43Z: two rehearsals shared a lane-job id, cfbeeb2). Instrument fixes during gen
+0 (stage/fleet/night only, digest unchanged): Jane endpoint 589ea64; L2/canary/night preflights 6949281; port cooldown
+880a94a; false starvation 3bd2da4, 5ecc2e2; job-id collision cfbeeb2 + test 5671aaa; duplicate rehearsal orders
+1c13732; lane stall watchdog c6b78a4/5ecc2e2. Finding for physical-ai-lab: obstacle_mid_reach freeze (issue #2).
+
+## Gen 1 — drafted 07:07Z (K=3, all crystallizer-side; none touched realtime, as D25 advised)
+
+- `g1-f91e5e8d5fea9941` never-worked-groups-change-geometry (crystallizer SKILL): groups that only ever RETRY
+  (the 18-decision "no arm reaches both the pick and a free place spot") must change geometry, not retry.
+- `g1-5e75b793f5513691` night-budget-revise-cycle (recipe + SKILL): more rehearsal room so the night can iterate
+  (night cap 240 min).
+- `g1-15f4a18c78dcab6f` mine-first-failure-per-order (crystallizer SKILL): mine the first failure of a cascade, not
+  every downstream text.
