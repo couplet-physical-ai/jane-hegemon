@@ -347,11 +347,20 @@ def mt(p):
         return os.stat(p).st_mtime
     except Exception:
         return None
-out = {"hydrated": os.path.exists(H + "/.jh-hydrated"), "lanes": {}}
+out = {"hydrated": os.path.exists(H + "/.jh-hydrated"), "lanes": {}, "srcs": {}}
 try:
     out["ready"] = json.load(open(H + "/jh/READY.json"))
 except Exception:
     out["ready"] = None
+try:
+    for c in os.listdir(H + "/jh/srcs"):   # content-addressed bundles: their import records (box.sync_src)
+        try:
+            r = json.load(open(H + "/jh/srcs/" + c + "/IMPORTS.json"))
+            out["srcs"][c] = {k: r.get(k) for k in ("version", "lab_commit", "imports")}
+        except Exception:
+            pass
+except Exception:
+    pass
 for name, ln in Q.items():
     run = ln["run"].replace("~", H, 1)
     try:
@@ -514,13 +523,16 @@ class BoxOps:
         if not ready.get("ready") or ready.get("lab_commit") != commit:
             self._prepare_bg(box, commit)
             return False
+        # this runner's bundle, in its own dir ~/jh/srcs/<want> (never another runner's ~/jh/src): installed and
+        # import-checked in this lab, else install it
         want = job.get("src_content") or B.want_src()
-        if want and B.src_content(ready.get("src")) != want:   # every box runs the same floor/veil/jane bundle
-            self._sync_bg(box, want, B.src_content(ready.get("src")))
+        rec = (probe.get("srcs") or {}).get(want)
+        if not rec or rec.get("lab_commit") != commit:
+            self._sync_bg(box, want, None)
             return False
-        bad = B.job_import_problem(ready, job)   # a bundle hook only this job loads (floor.escalation, D36)
-        if bad == "stale":                       # import results older than the bundle: a re-sync re-imports
-            self._sync_bg(box, want, B.src_content(ready.get("src")))
+        bad = B.job_import_problem(B.bundle_ready(rec), job)   # a bundle hook only this job loads (floor.escalation, D36)
+        if bad == "stale":                                     # no import results: a re-sync re-imports
+            self._sync_bg(box, want, None)
             return False
         if bad:
             self._import_bad(box, job, bad)
@@ -592,9 +604,9 @@ class BoxOps:
                 except BlockingIOError:
                     return
                 try:
-                    log(f"{box.name}: bundle {have} != {want}: re-syncing ~/jh/src")
+                    log(f"{box.name}: bundle {want} not installed: syncing ~/jh/srcs/{want}")
                     v = B.sync_src(box)
-                    log(f"{box.name}: bundle now {v}")
+                    log(f"{box.name}: bundle {v} installed")
                 except Exception as e:  # noqa: BLE001 - the box stays unused until a sync succeeds
                     log(f"{box.name}: bundle sync failed: {e!r}")
                 finally:
@@ -613,7 +625,7 @@ class BoxOps:
             ok_ts = self._pre_ok.get(b["id"], 0.0)
         if time.time() - ok_ts < PREFLIGHT_TTL_S:
             return
-        res = B.preflight_l2(box, lane["lab_commit"], lane["name"])
+        res = B.preflight_l2(box, lane["lab_commit"], lane["name"], lane.get("src_content") or B.want_src())
         ok, why = B.preflight_ok(res)
         rec = {"ts": int(time.time()), "box": b["id"], "name": b.get("name"), "ok": ok, "why": why, "res": res}
         with contextlib.suppress(Exception):
@@ -636,6 +648,9 @@ class BoxOps:
     # lanes ----------------------------------------------------------------------------------------------------
     def launch(self, b: dict, lane: dict) -> int:
         box = FleetView.box_obj(b)
+        # the lane imports exactly the bundle ensure_ready installed for this runner: ~/jh/srcs/<content>
+        lane = {**lane, "src_content": lane.get("src_content") or B.want_src()}
+        lane["env"] = lane.get("env") or B.env_prelude(lane["lab_commit"], lane["src_content"])
         if lane["l2_on"]:
             ensure_tunnel(box)
             B.push_secrets(box, lane["name"], gateway_url=f"https://{GATEWAY_HOST}:{TUNNEL_PORT}")
@@ -1276,6 +1291,7 @@ class JobRun:
             return "l2cap" if l2 and self.ledger.l2_count() >= self.ledger.cap else "full"
         lane = {"name": name, "run": f"~/jh/runs/{self.slug}/{name}", "port": port, "l2_on": l2,
                 "specs": [self.specs[k] for k in keys], "lab_commit": self.job["lab_commit"],
+                "src_content": self.job.get("src_content"),
                 "expected_per_h": 3600.0 / float(self.job.get("expected_episode_s") or EXPECTED_EPISODE_S),
                 "episode_timeout": int(self.job["episode_timeout"])}
         try:

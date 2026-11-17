@@ -6,7 +6,9 @@ Box layout (user ubuntu, everything under ~/jh; nothing else on the box is touch
 
     ~/jh/lab/<commit>/      physical-ai-lab at the pinned commit (git archive: LFS assets smudged, the openyam-bench
                             submodule at its gitlink, ResNet-18 weights for learning.novel.judges, REVISION.json)
-    ~/jh/src/               our bundle: floor/ veil/ jane/{AGENT.md, skills/realtime/SKILL.md, settings.json}
+    ~/jh/srcs/<content>/    our bundle: floor/ veil/ jane/{AGENT.md, skills/realtime/SKILL.md, settings.json}, one
+                            dir per content version (IMPORTS.json = its import check, written last = complete). The
+                            old single ~/jh/src belongs to runners from before Nov 17 21:30Z (lineage 2): never touched
     ~/jh/libs/jhlib_<sha8>/ library packages (install_library), ~/jh/harness/<sha8>/ candidate harnesses
     ~/jh/pydeps/            pip deps the Isaac venv lacks (uv pip --target)
     ~/jh/runs/<job>/<lane>/ lane batch run dirs;   ~/jane-lanes/<lane>/{pid,progress}: the fleet's view of our lanes
@@ -61,8 +63,16 @@ def chat_url(base: str) -> str:
 LAB_EXCLUDE = ("renders", "orb", "droid", "demo/runs", "demo/videos", "demo/episodes", "demo/results/loop", "scan/raw",
                "learning/eval/runs", "learning/eval/_gen", "learning/data/_gen")
 SRC_PATHS = ("floor", "veil", "jane/AGENT.md", "jane/skills/realtime", "jane/settings.json")
+# Content-addressed bundles (Nov 17 dress rehearsal of lineage 3): every runner process dispatches the bundle of
+# origin/main at its start (want_src). With one ~/jh/src per box, two runners started at different mains (lineage 2's
+# rounds at c5baecb11, a newer smoke / lineage at another content; lineage 2's final next to lineage 3's start) re-synced
+# it under each other's live lanes in turn (rsync --delete; an episode could import the other runner's floor/veil).
+# Now each content version has its own dir ~/jh/srcs/<content>/, written once and import-checked there; a lane puts
+# exactly its runner's bundle on PYTHONPATH. Runners from before this change keep using ~/jh/src, which this code
+# never writes.
 PYDEPS = ("av", "mcap", "mcap-ros2-support", "pyarrow", "lz4", "zstandard", "pytest")
 HOME = "~/jh"
+SRCS = f"{HOME}/srcs"
 # Hook modules from our bundle that only some jobs load (D36): a lineage-3+ exam with "escalation_triggers":
 # ["repeat_family"] swaps floor.hook for floor.escalation in every cell (stage/round.py exam_hooks). Every box imports
 # them in its check (prepare, and again after each bundle sync); the box-wide `ready` ignores them, and a job whose
@@ -331,28 +341,60 @@ def want_src(ref: str | None = None) -> str:
     return _WANT_SRC[ref]
 
 
+def src_home(content: str | None) -> str:
+    """The bundle dir a lane / check puts on PYTHONPATH: $HOME/jh/srcs/<content>; None = the legacy $HOME/jh/src."""
+    if content is None:
+        return "$HOME/jh/src"
+    if not content.isalnum():
+        raise ValueError(f"bundle content {content!r}")
+    return f"$HOME/jh/srcs/{content}"
+
+
+def bundle_ready(rec: dict | None) -> dict:
+    """A ~/jh/srcs/<c>/IMPORTS.json record as the READY-shaped dict job_import_problem reads (its imports are always
+    for its own bundle: the dir is content-addressed)."""
+    rec = rec or {}
+    return {"src": rec.get("version"), "imports_src": rec.get("version") if rec.get("imports") else None,
+            "imports": rec.get("imports") or {}}
+
+
+def _put_bundle(box: Box, sdir: Path, content: str, timeout: int = 300, extra: list[str] | None = None) -> None:
+    """rsync a built bundle into ~/jh/srcs/<content>/ (same content = same bytes: a concurrent runner of the same
+    bundle changes nothing; IMPORTS.json and __pycache__ are excluded, so --delete keeps them)."""
+    rc, _, err = bash(box, f"mkdir -p {SRCS}/{content}", 30)
+    if rc != 0:
+        raise RuntimeError(f"{box.name}: mkdir {SRCS}/{content} rc={rc} {err[-200:]}")
+    rc = rsync(box, f"{sdir}/", f"jh/srcs/{content}/", timeout,
+               extra=["--delete", "--exclude", "__pycache__", "--exclude", "IMPORTS.json", *(extra or [])])
+    if rc != 0:
+        raise RuntimeError(f"{box.name}: rsync bundle {content} rc={rc}")
+
+
+def _put_imports(box: Box, content: str, rec: dict) -> None:
+    """~/jh/srcs/<content>/IMPORTS.json, atomically (written last: a dir without it is never used)."""
+    p = f"{SRCS}/{content}/IMPORTS.json"
+    rc, _, err = ssh(box, f"bash -c 'cat > {p}.tmp && mv -f {p}.tmp {p}'", 30, stdin=json.dumps(rec, indent=1) + "\n")
+    if rc != 0:
+        raise RuntimeError(f"{box.name}: {p} rc={rc} {err[-200:]}")
+
+
 def sync_src(box: Box, ref: str | None = None) -> str:
-    """Re-sync only our bundle (~/jh/src) to `ref` and record it in READY.json; returns the new version."""
+    """Install our bundle at `ref` as ~/jh/srcs/<content>/ and import-check its own modules there (in the box's lab
+    env); the record IMPORTS.json {version, lab_commit, imports, ts} is what job_import_problem reads for it. Never
+    touches ~/jh/src or READY.json (an older runner's). Returns the version."""
     ref = ref or os.environ.get("JH_SRC_REF", "origin/main")
     sdir, sver = build_src(ref)
+    content = src_content(sver)
     try:
-        rc = rsync(box, f"{sdir}/", "jh/src/", 300, extra=["--delete", "--exclude", "__pycache__"])
+        _put_bundle(box, sdir, content)
     finally:
         shutil.rmtree(sdir, ignore_errors=True)
-    if rc != 0:
-        raise RuntimeError(f"{box.name}: rsync src rc={rc}")
-    # the bundle's own modules are imported again at the new bundle, so READY.json's imports always describe the bundle
-    # the box holds (`imports_src`); job_import_problem reads them
     commit = (ready_info(box) or {}).get("lab_commit") or exam.lab_commit()
-    rc, out, err = bash(box, f"{env_prelude(commit)}\ntimeout 600 python - <<'PYEOF'\n{import_py(BUNDLE_MODS)}PYEOF\n", 660)
+    rc, out, err = bash(box, f"{env_prelude(commit, content)}\ntimeout 600 python - <<'PYEOF'\n{import_py(BUNDLE_MODS)}PYEOF\n", 660)
     imports = json.loads(_marked(out, "IMPORTS") or "{}")
-    upd = ("import json,os,time; p=os.path.expanduser('~/jh/READY.json'); d=json.load(open(p)); "
-           f"d['src']={sver!r}; d['src_synced_ts']=int(time.time()); "
-           f"d['imports']={{**d.get('imports', {{}}), **{imports!r}}}; d['imports_src']={(sver if imports else None)!r}; "
-           "open(p+'.tmp','w').write(json.dumps(d, indent=1)); os.replace(p+'.tmp', p)")
-    rc, _, err = ssh(box, "python3 -", 30, stdin=upd)
-    if rc != 0:
-        raise RuntimeError(f"{box.name}: READY.json update rc={rc} {err[-200:]}")
+    if not imports:
+        raise RuntimeError(f"{box.name}: bundle {content}: the import check did not run (rc={rc} {(err or out)[-200:]})")
+    _put_imports(box, content, {"version": sver, "lab_commit": commit, "imports": imports, "ts": int(time.time())})
     return sver
 
 
@@ -506,10 +548,10 @@ def preflight_ok(res: dict | None) -> tuple[bool, str]:
     return not bad, "; ".join(bad)
 
 
-def preflight_l2(box: Box, commit: str, name: str) -> dict:
-    """Run PREFLIGHT on the box in lane `name`'s env (its /dev/shm secrets file, which the lane itself consumes later).
-    -> {"jane": {...}, "jev": {...}} (None fields when the script did not run)."""
-    script = (f"{env_prelude(commit)}; set -a; . /dev/shm/jh_env_{name}; set +a; timeout 150 python - <<'PYEOF'\n"
+def preflight_l2(box: Box, commit: str, name: str, src: str | None = None) -> dict:
+    """Run PREFLIGHT on the box in lane `name`'s env (its /dev/shm secrets file, which the lane itself consumes later;
+    its bundle ~/jh/srcs/<src>). -> {"jane": {...}, "jev": {...}} (None fields when the script did not run)."""
+    script = (f"{env_prelude(commit, src)}; set -a; . /dev/shm/jh_env_{name}; set +a; timeout 150 python - <<'PYEOF'\n"
               f"{PREFLIGHT}\nPYEOF")
     rc, out, err = bash(box, script, 200)
     res = _marked(out, "PREFLIGHT")
@@ -519,10 +561,11 @@ def preflight_l2(box: Box, commit: str, name: str) -> dict:
         return {"error": f"unreadable: {res[:200]}"}
 
 
-def env_prelude(commit: str) -> str:
-    """Shell lines that put a lane (or a check) in the Isaac venv, in the lab tree, with our PYTHONPATH."""
+def env_prelude(commit: str, src: str | None = None) -> str:
+    """Shell lines that put a lane (or a check) in the Isaac venv, in the lab tree, with our PYTHONPATH (bundle
+    ~/jh/srcs/<src>; src None = the legacy ~/jh/src)."""
     lab = f"$HOME/jh/lab/{commit}"
-    pp = ":".join([lab, f"{lab}/robots/vendor/openyam-bench", f"{lab}/robots", "$HOME/jh/src", "$HOME/jh/libs",
+    pp = ":".join([lab, f"{lab}/robots/vendor/openyam-bench", f"{lab}/robots", src_home(src), "$HOME/jh/libs",
                    "$HOME/jh/pydeps"])
     return (f"source ~/isaaclab3/env.sh >/dev/null 2>&1; cd {lab} || exit 7; export PYTHONPATH={pp}; "
             "export GIT_TERMINAL_PROMPT=0 PYTHONDONTWRITEBYTECODE=1")
@@ -556,13 +599,13 @@ def import_py(mods) -> str:
             "print('IMPORTS=' + json.dumps(res))\n") % (list(mods),)
 
 
-def check_script(commit: str, lib_prefix: str | None) -> str:
+def check_script(commit: str, lib_prefix: str | None, src: str | None = None) -> str:
     mods = ["learning.eval.batch", "learning.eval.episode", "learning.novel.crystal", "learning.novel.judges",
             "learning.vla.jev.client", *BUNDLE_MODS]
     if lib_prefix:
         mods.append(f"{lib_prefix}.library.r1")
     py = import_py(mods)
-    return (f"{env_prelude(commit)}\ntimeout 900 python - <<'PYEOF'\n{py}PYEOF\n"
+    return (f"{env_prelude(commit, src)}\ntimeout 900 python - <<'PYEOF'\n{py}PYEOF\n"
             "nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader | head -1 | sed 's/^/GPU=/'\n"
             f"echo GATEWAY=$(curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 {GATEWAY_URL} || echo none)\n"
             "echo HYDRATED=$([ -f ~/.jh-hydrated ] && echo yes || echo no)\n")
@@ -581,7 +624,7 @@ def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", s
     commit = commit or exam.lab_commit()
     lab = build_lab(commit)
     rep = {"box": box.id, "name": box.name, "lab_commit": commit}
-    rc, out, err = bash(box, f"mkdir -p {HOME}/lab {HOME}/src {HOME}/libs {HOME}/harness {HOME}/runs {HOME}/pydeps "
+    rc, out, err = bash(box, f"mkdir -p {HOME}/lab {SRCS} {HOME}/libs {HOME}/harness {HOME}/runs {HOME}/pydeps "
                              f"~/jane-lanes ~/.jane-hegemon/jobs && echo ok", 30)
     if rc != 0:
         raise RuntimeError(f"{box.name}: ssh failed rc={rc} {err[-200:]}")
@@ -599,13 +642,18 @@ def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", s
         rsync(box, str(lab / ".jh-snapshot.json"), f"jh/lab/{commit}/.jh-snapshot.json", 60)
     log(f"{box.name}: our bundle")
     sdir, sver = build_src(src_ref, src_dir)
+    content = src_content(sver)
     try:
-        rc = rsync(box, f"{sdir}/", "jh/src/", 300, extra=["--delete", "--exclude", "__pycache__"])
+        _put_bundle(box, sdir, content)
     finally:
         shutil.rmtree(sdir, ignore_errors=True)
-    if rc != 0:
-        raise RuntimeError(f"{box.name}: rsync src rc={rc}")
-    rep["src"] = sver
+    # READY.json's src describes the legacy ~/jh/src, which only older runners write: kept as it is (its imports_src is
+    # not: `imports` below are this bundle's, so an older runner that checks imports re-syncs and re-imports its own)
+    old = ready_info(box) or {}
+    for k in ("src", "src_synced_ts"):
+        if old.get(k) is not None:
+            rep[k] = old[k]
+    rep["bundle"] = sver
     log(f"{box.name}: pydeps")
     rc, out, err = bash(box, "source ~/isaaclab3/env.sh >/dev/null 2>&1; [ -d ~/jh/pydeps/mcap ] && echo have || "
                              f"{{ timeout 900 uv pip install -q --python \"$(which python)\" --target ~/jh/pydeps {' '.join(PYDEPS)} "
@@ -621,7 +669,7 @@ def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", s
         while time.time() < end and hydrate(box) != "done":
             time.sleep(60)
     log(f"{box.name}: import check (cold EBS: up to 15 min)")
-    rc, out, err = bash(box, check_script(commit, lib_prefix), 960)
+    rc, out, err = bash(box, check_script(commit, lib_prefix, content), 960)
     rep["imports"] = json.loads(_marked(out, "IMPORTS") or "{}")
     rep["gpu"] = _marked(out, "GPU")
     rep["gateway_http"] = _marked(out, "GATEWAY")
@@ -629,14 +677,15 @@ def prepare(box: Box, commit: str | None = None, src_ref: str = "origin/main", s
     if jev_check:
         name = f"check{os.getpid()}"
         push_secrets(box, name)
-        rc, out, err = bash(box, f"{env_prelude(commit)}; set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}; "
+        rc, out, err = bash(box, f"{env_prelude(commit, content)}; set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}; "
                                  "timeout 120 python -m learning.vla.jev.box_check 2>&1 | tail -3", 200)
         bash(box, f"rm -f /dev/shm/jh_env_{name}", 20)
         rep["jev_check"] = out.strip()[-300:]
-    rep["imports_src"] = sver if rep["imports"] else None
     rep["ready"] = box_ready(rep["imports"], rep["pydeps"])
     rep["wall_s"] = round(time.time() - t0, 1)
     rep["ts"] = int(time.time())
+    if rep["imports"]:   # the bundle's own record (its imports were checked in it), then the box's
+        _put_imports(box, content, {"version": sver, "lab_commit": commit, "imports": rep["imports"], "ts": rep["ts"]})
     ssh(box, f"bash -c 'cat > {HOME}/READY.json'", 30, stdin=json.dumps(rep, indent=1) + "\n")
     return rep
 

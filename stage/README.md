@@ -54,13 +54,17 @@ Own fleet boxes only (in `/data/jane-hegemon/fleet/state.json`, running) or an o
 ```
 ~/jh/lab/<commit>/       physical-ai-lab at exam.json lab_commit: git archive (LFS smudged), openyam-bench at its gitlink,
                          learning/novel/models/resnet18-f37072fd.pth, REVISION.json; 400 MB, rsync ~5 s from the devbox
-~/jh/src/                floor/ veil/ jane/{AGENT.md, skills/realtime/SKILL.md, settings.json} at origin/main
+~/jh/srcs/<content>/     our bundle: floor/ veil/ jane/{AGENT.md, skills/realtime/SKILL.md, settings.json} at JH_SRC_REF
+                         (default origin/main), one dir per content version c<sha8> (box.want_src), written once;
+                         IMPORTS.json = its import check (veil.core, floor.hook, floor.escalation at that bundle), written
+                         last; a lane's PYTHONPATH has exactly its runner's dir. ~/jh/src is the old single dir that
+                         runners from before Nov 17 21:30Z (lineage 2's) sync; this code never writes it
 ~/jh/libs/jhlib_<sha8>/  library packages (sha = stage/round.py files_sha); ~/jh/harness/<sha8>/ candidate harnesses
 ~/jh/pydeps/             av mcap mcap-ros2-support pyarrow lz4 zstandard pytest (uv pip --target; the venv has no pip)
 ~/jh/runs/<job>/<lane>/  lane run dirs;  ~/jane-lanes/<lane>/{pid,progress}: what the fleet counts as our work
-~/jh/READY.json          prepare's report (imports, gpu, hydrated, lab/src versions); a bundle sync re-imports
-                         veil.core/floor.hook/floor.escalation, `imports_src` = the bundle they were checked at
-                         (a job whose cells load floor.escalation needs it ok there: box.job_import_problem, D36)
+~/jh/READY.json          prepare's report (imports, gpu, hydrated, lab commit, `bundle`; `src` is the legacy ~/jh/src's,
+                         kept as an older runner wrote it). A job whose cells load floor.escalation needs it ok in its
+                         bundle's IMPORTS.json (box.job_import_problem, D36)
 ```
 
 EBS hydration = a parallel pre-read of `~/isaaclab3`, `~/.cache/ov`, `~/IsaacSim` (16 readers): **278 s** on a fresh

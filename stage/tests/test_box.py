@@ -46,9 +46,20 @@ class FakeBox:
     def ready(self) -> dict:
         return json.loads((self.home / "jh" / "READY.json").read_text())
 
+    def bundle(self, content: str) -> dict:
+        return json.loads((self.home / "jh" / "srcs" / content / "IMPORTS.json").read_text())
+
+    def _real(self, argv, s):
+        p = subprocess.run(argv, input=s, capture_output=True, text=True, timeout=30,
+                           env={"HOME": str(self.home), "PATH": os.environ.get("PATH", "")})
+        return p.returncode, p.stdout, p.stderr
+
     def ssh(self, box, remote, timeout, stdin):
         s = stdin or ""
         self.sent.append(s or remote)
+        if s.startswith("mkdir -p ~/jh/srcs/") or (remote.startswith("bash -c '") and "IMPORTS.json" in remote):
+            # a bundle dir / its import record: for real in the temp HOME
+            return self._real(["bash", "-s"] if remote == "bash -s" else ["bash", "-c", remote[9:-1]], s)
         if remote.startswith("cat ") and "READY.json" in remote:
             p = self.home / "jh" / "READY.json"
             return (0, p.read_text(), "") if p.exists() else (1, "", "no such file")
@@ -90,9 +101,9 @@ class Preflight(unittest.TestCase):
             return d, version
         return build_src
 
-    def _prepare(self, fake: FakeBox, version="cdeadbee:0123456789ab") -> dict:
+    def _prepare(self, fake: FakeBox, version="cdeadbee:0123456789ab", rsyncs: list | None = None) -> dict:
         B.set_ssh_runner(fake.ssh)
-        B.set_rsync_runner(lambda argv, timeout: 0)
+        B.set_rsync_runner(lambda argv, timeout: (rsyncs.append(argv) if rsyncs is not None else None) or 0)
         with mock.patch.object(B, "build_lab", return_value=self.lab), \
                 mock.patch.object(B, "build_src", side_effect=self._src(version)), \
                 mock.patch.object(B, "install_harness", return_value="h0"):
@@ -117,18 +128,39 @@ class Preflight(unittest.TestCase):
         rep = self._prepare(fake)
         self.assertTrue(rep["ready"])                                   # lineage 2's boxes stay ready
         self.assertEqual(rep["imports"]["floor.escalation"], FAIL)
-        self.assertEqual(rep["imports_src"], rep["src"])
-        self.assertEqual(fake.ready()["imports_src"], "cdeadbee:0123456789ab")
-        self.assertIsNone(B.job_import_problem(rep, L2_JOB))
-        self.assertIsNone(B.job_import_problem(rep, {"id": "smoke", "lab_commit": "cb81121"}))
-        self.assertEqual(B.job_import_problem(rep, L3_JOB), "floor.escalation: " + FAIL)
+        self.assertEqual(rep["bundle"], "cdeadbee:0123456789ab")
+        rec = fake.bundle("cdeadbee")                                   # the bundle's own record
+        self.assertEqual((rec["version"], rec["lab_commit"]), ("cdeadbee:0123456789ab", "cb81121"))
+        br = B.bundle_ready(rec)
+        self.assertIsNone(B.job_import_problem(br, L2_JOB))
+        self.assertIsNone(B.job_import_problem(br, {"id": "smoke", "lab_commit": "cb81121"}))
+        self.assertEqual(B.job_import_problem(br, L3_JOB), "floor.escalation: " + FAIL)
 
     def test_good_import_passes_the_lineage3_job(self):
-        rep = self._prepare(FakeBox({}))
+        fake = FakeBox({})
+        rep = self._prepare(fake)
         self.assertTrue(rep["ready"])
-        self.assertIsNone(B.job_import_problem(rep, L3_JOB))
+        self.assertIsNone(B.job_import_problem(B.bundle_ready(fake.bundle("cdeadbee")), L3_JOB))
+
+    def test_prepare_never_writes_the_legacy_bundle(self):
+        """prepare installs ~/jh/srcs/<content> and keeps READY.json's src (an older runner's ~/jh/src) as it was."""
+        old = {"box": self.box.id, "ready": True, "lab_commit": "cb81121", "src": "c5baecb11:ba9cfaf5f62d",
+               "imports_src": "c5baecb11:ba9cfaf5f62d", "imports": {}}
+        fake, rsyncs = FakeBox({}, ready=old), []
+        self._prepare(fake, rsyncs=rsyncs)
+        r = fake.ready()
+        self.assertEqual(r["src"], "c5baecb11:ba9cfaf5f62d")
+        self.assertNotIn("imports_src", r)          # its imports are this bundle's: an older runner re-checks its own
+        self.assertEqual(r["bundle"], "cdeadbee:0123456789ab")
+        dests = [a[-1] for a in rsyncs]
+        self.assertFalse([d for d in dests if d.endswith(":jh/src/")])
+        self.assertTrue([d for d in dests if d.endswith(":jh/srcs/cdeadbee/")])
+        check = next(s for s in fake.sent if "IMPORTS=" in s and "learning.eval.batch" in s)
+        self.assertIn("$HOME/jh/srcs/cdeadbee:", check)
 
     def test_stale_or_unchecked_results_are_not_trusted(self):
+        self.assertEqual(B.job_import_problem(B.bundle_ready(None), L3_JOB), "stale")
+        self.assertEqual(B.job_import_problem(B.bundle_ready({"version": "c1:x", "imports": {}}), L3_JOB), "stale")
         rep = {"ready": True, "src": "cnew:1", "imports": {"floor.escalation": OK}}
         self.assertEqual(B.job_import_problem(rep, L3_JOB), "stale")              # READY.json from before the check
         self.assertEqual(B.job_import_problem({**rep, "imports_src": "cold:1"}, L3_JOB), "stale")   # an older bundle
@@ -138,29 +170,35 @@ class Preflight(unittest.TestCase):
                          "floor.escalation: not checked")
         self.assertIsNone(B.job_import_problem(rep, L2_JOB))                       # never asked for lineage 2
 
-    def test_sync_reimports_the_bundle(self):
-        """A bundle sync (the common path: boxes prepared earlier, then re-synced to the runner's bundle) re-imports
-        floor/veil at the new bundle and records which bundle the results are for."""
-        old = {"box": self.box.id, "ready": True, "lab_commit": "cb81121", "src": "cold0000:1",
+    def test_sync_installs_its_own_bundle_dir(self):
+        """A bundle sync (the common path: boxes prepared earlier, then given the runner's bundle) installs it as
+        ~/jh/srcs/<content>, imports floor/veil there and records the results in that dir; READY.json and the legacy
+        ~/jh/src (an older runner's, e.g. lineage 2's) are never touched."""
+        old = {"box": self.box.id, "ready": True, "lab_commit": "cb81121", "src": "cold0000:1", "imports_src": "cold0000:1",
                "imports": {**{m: OK for m in LAB_MODS}, "veil.core": OK, "floor.hook": OK}}
-        fake = FakeBox({"floor.escalation": FAIL}, ready=old)
+        fake, rsyncs = FakeBox({"floor.escalation": FAIL}, ready=old), []
+        before = fake.ready()
         B.set_ssh_runner(fake.ssh)
-        B.set_rsync_runner(lambda argv, timeout: 0)
+        B.set_rsync_runner(lambda argv, timeout: rsyncs.append(argv) or 0)
         with mock.patch.object(B, "build_src", side_effect=self._src("cnew00000:fedcba987654")):
             self.assertEqual(B.sync_src(self.box), "cnew00000:fedcba987654")
-        r = fake.ready()
-        self.assertEqual((r["src"], r["imports_src"], r["ready"]), ("cnew00000:fedcba987654",) * 2 + (True,))
-        self.assertEqual(r["imports"]["floor.escalation"], FAIL)
-        self.assertEqual(r["imports"]["learning.eval.batch"], OK)                 # the lab's results are kept
+        self.assertEqual(fake.ready(), before)
+        self.assertTrue(rsyncs[-1][-1].endswith(":jh/srcs/cnew00000/"))
+        self.assertIn("IMPORTS.json", rsyncs[-1])                                  # --delete keeps the record
+        self.assertFalse([a for a in rsyncs if a[-1].endswith(":jh/src/")])
+        rec = fake.bundle("cnew00000")
+        self.assertEqual((rec["version"], rec["lab_commit"]), ("cnew00000:fedcba987654", "cb81121"))
         check = next(s for s in fake.sent if "IMPORTS=" in s)
         self.assertIn("jh/lab/cb81121", check)                                     # in the box's own lab env
+        self.assertIn("$HOME/jh/srcs/cnew00000:", check)                           # at the bundle it installed
         self.assertNotIn("learning.eval.batch", check)                             # only the bundle's modules
-        self.assertEqual(B.job_import_problem(r, L3_JOB), "floor.escalation: " + FAIL)
-        self.assertIsNone(B.job_import_problem(r, L2_JOB))
+        self.assertEqual(B.job_import_problem(B.bundle_ready(rec), L3_JOB), "floor.escalation: " + FAIL)
+        self.assertIsNone(B.job_import_problem(B.bundle_ready(rec), L2_JOB))
         fake.imports = {}
         with mock.patch.object(B, "build_src", side_effect=self._src("cnew00001:fedcba987655")):
             B.sync_src(self.box)
-        self.assertIsNone(B.job_import_problem(fake.ready(), L3_JOB))
+        self.assertIsNone(B.job_import_problem(B.bundle_ready(fake.bundle("cnew00001")), L3_JOB))
+        self.assertEqual(fake.bundle("cnew00000")["imports"]["floor.escalation"], FAIL)   # each bundle its own record
 
 
 class EnsureReady(unittest.TestCase):
@@ -168,10 +206,11 @@ class EnsureReady(unittest.TestCase):
 
     B0 = {"id": "i-1", "ip": "10.0.0.1", "name": "jh-1", "region": "us-east-2", "type": "g7e.4xlarge"}
 
-    def probe(self, **ready):
-        return {"hydrated": True, "ready": {"ready": True, "lab_commit": "cb81121", "src": "cabcdef12:aaaa",
-                                           "gpu": "L40S", "imports_src": "cabcdef12:aaaa",
-                                           "imports": {"floor.escalation": FAIL}, **ready}}
+    def probe(self, imports=None, srcs=None, **ready):
+        rec = {"version": "cabcdef12:aaaa", "lab_commit": "cb81121",
+               "imports": {"floor.escalation": FAIL} if imports is None else imports}
+        return {"hydrated": True, "ready": {"ready": True, "lab_commit": "cb81121", "src": "cother000:bbbb", "gpu": "L40S",
+                                           **ready}, "srcs": {"cabcdef12": rec} if srcs is None else srcs}
 
     def run_ops(self, jb, probe):
         ops = L.BoxOps()
@@ -185,8 +224,9 @@ class EnsureReady(unittest.TestCase):
     def test_isaac(self):
         self.assertEqual(self.run_ops(L2_JOB, self.probe()), (True, []))                 # lineage 2: untouched
         self.assertEqual(self.run_ops(L3_JOB, self.probe()), (False, []))                # sits out, no churn
-        self.assertEqual(self.run_ops(L3_JOB, self.probe(imports_src=None)), (False, ["cabcdef12"]))   # re-sync
+        self.assertEqual(self.run_ops(L3_JOB, self.probe(imports={})), (False, ["cabcdef12"]))   # unchecked: re-sync
         self.assertEqual(self.run_ops(L3_JOB, self.probe(imports={"floor.escalation": OK})), (True, []))
+        self.assertEqual(self.run_ops(L2_JOB, self.probe(srcs={})), (False, ["cabcdef12"]))     # not installed yet
 
     def test_mujoco(self):
         from stage import mjlanes as M

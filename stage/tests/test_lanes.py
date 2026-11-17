@@ -557,11 +557,17 @@ class LanesTest(unittest.TestCase):
         (home / "jane-lanes/jh-x-001").mkdir(parents=True)
         p = subprocess.Popen(["sleep", "30"], start_new_session=True)
         (home / "jane-lanes/jh-x-001/pid").write_text(str(p.pid))
+        (home / "jh/srcs/cabcdef12").mkdir(parents=True)        # an installed, import-checked bundle
+        (home / "jh/srcs/cabcdef12/IMPORTS.json").write_text(json.dumps(
+            {"version": "cabcdef12:aaaa", "lab_commit": "cb81121", "imports": {"floor.hook": "ok 0.1s"}, "ts": 1}))
+        (home / "jh/srcs/c00000000").mkdir(parents=True)        # a half-synced one (no record): not reported
         env = {**os.environ, "HOME": str(home)}
         q = {"jh-x-001": {"run": "~/jh/runs/jh-x/jh-x-001", "cells": {"k": "P4a/nominal/scripted/s960000"}}}
         out = subprocess.run([sys.executable, "-"], input=lanes.PROBE.replace("QJSON", repr(json.dumps(q))),
                              capture_output=True, text=True, env=env, timeout=30).stdout
         res = json.loads(out.split("JHPROBE=", 1)[1])
+        self.assertEqual(res["srcs"], {"cabcdef12": {"version": "cabcdef12:aaaa", "lab_commit": "cb81121",
+                                                    "imports": {"floor.hook": "ok 0.1s"}}})
         ln = res["lanes"]["jh-x-001"]
         self.assertTrue(ln["alive"])
         self.assertIsNotNone(ln["cells"]["k"]["result"])
@@ -577,7 +583,8 @@ if __name__ == "__main__":
 
 
 class BundleVersion(unittest.TestCase):
-    """Every box runs the runner's bundle: a box whose ~/jh/src content differs is re-synced before it gets lanes."""
+    """Every lane runs its runner's bundle, from that bundle's own dir ~/jh/srcs/<content>; another runner's bundle
+    (the legacy ~/jh/src that lineage 2's runners sync, or another content dir) is never re-synced."""
 
     def test_src_content(self):
         from stage import box as B
@@ -585,23 +592,49 @@ class BundleVersion(unittest.TestCase):
         self.assertIsNone(B.src_content("e1ebebf12345"))      # bundles from before content versions
         self.assertIsNone(B.src_content(None))
 
-    def test_mismatched_bundle_is_resynced_not_dispatched(self):
+    def test_missing_bundle_is_installed_not_dispatched(self):
         from unittest import mock
         from stage import box as B
         from stage import lanes as L
         ops = L.BoxOps()
         b = {"id": "i-1", "ip": "10.0.0.1", "name": "jh-1", "region": "us-east-2", "type": "g7e.4xlarge"}
-        probe = {"hydrated": True, "ready": {"ready": True, "lab_commit": "cb81121", "src": "e1ebebf12345", "gpu": "L40S"}}
+        # Nov 17: lineage 2's rounds dispatch c5baecb11 from ~/jh/src; a newer runner on the same box must neither
+        # treat that as its bundle nor re-sync it (the two used to rsync --delete ~/jh/src under each other's lanes)
+        probe = {"hydrated": True, "ready": {"ready": True, "lab_commit": "cb81121", "src": "c5baecb11:ba9cfaf5f62d",
+                                            "gpu": "L40S"}, "srcs": {}}
         calls = []
         with mock.patch.object(B, "want_src", return_value="cabcdef12"), \
                 mock.patch.object(ops, "_sync_bg", side_effect=lambda box, want, have: calls.append((want, have))):
             self.assertFalse(ops.ensure_ready(b, {"lab_commit": "cb81121"}, probe))
-        self.assertEqual(calls, [("cabcdef12", None)])
-        probe["ready"]["src"] = "cabcdef12:aaaa"
+            probe["srcs"]["cabcdef12"] = {"version": "cabcdef12:aaaa", "lab_commit": "other", "imports": {"veil.core": "ok"}}
+            self.assertFalse(ops.ensure_ready(b, {"lab_commit": "cb81121"}, probe))   # checked in another lab tree
+        self.assertEqual(calls, [("cabcdef12", None)] * 2)
+        probe["srcs"]["cabcdef12"]["lab_commit"] = "cb81121"
         with mock.patch.object(B, "want_src", return_value="cabcdef12"), \
                 mock.patch.object(B, "install_harness", return_value="h"), \
-                mock.patch.object(ops, "_sync_bg", side_effect=AssertionError("no sync when the bundle matches")):
+                mock.patch.object(ops, "_sync_bg", side_effect=AssertionError("no sync when the bundle is installed")):
             self.assertTrue(ops.ensure_ready(b, {"lab_commit": "cb81121"}, probe))
+        self.assertEqual(probe["ready"]["src"], "c5baecb11:ba9cfaf5f62d")
+
+    def test_lane_imports_its_runners_bundle_dir(self):
+        from unittest import mock
+        from stage import box as B
+        from stage import lanes as L
+        lane = {"name": "jh-x-001", "run": "~/jh/runs/jh-x/jh-x-001", "port": 8900, "l2_on": False, "specs": [{"seed": 1}],
+                "lab_commit": "cb81121", "src_content": None, "expected_per_h": 12.0, "episode_timeout": 3600}
+        legacy = L.launch_script(lane)   # no env: the legacy layout, exactly as before (lineage 2's own code path)
+        self.assertIn("$HOME/jh/src:", legacy)
+        sent = []
+        b = {"id": "i-1", "ip": "10.0.0.1", "name": "jh-1", "region": "us-east-2", "type": "g7e.4xlarge"}
+        with mock.patch.object(B, "want_src", return_value="cabcdef12"), \
+                mock.patch.object(B, "bash", side_effect=lambda box, s, t: sent.append(s) or (0, "LAUNCHED=4242\n", "")):
+            self.assertEqual(L.BoxOps().launch(b, lane), 4242)
+        self.assertIn("$HOME/jh/srcs/cabcdef12:", sent[0])
+        self.assertNotIn("$HOME/jh/src:", sent[0])
+        self.assertEqual(sent[0], L.launch_script({**lane, "env": B.env_prelude("cb81121", "cabcdef12")}))
+        self.assertEqual(B.env_prelude("cb81121"), B.env_prelude("cb81121", None))
+        with self.assertRaises(ValueError):
+            B.src_home("../x")
 
 
 class JaneEndpoint(unittest.TestCase):

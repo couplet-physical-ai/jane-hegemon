@@ -195,11 +195,17 @@ promotion, adoption, the boundary, a hand-written exam, the budget stop, a dirty
 
 ## The box bundle is pinned to the lineage's commit
 
-The boxes run our bundle (`floor/`, `veil/`, `jane/{AGENT.md, skills/realtime, settings.json}`) from `~/jh/src`.
+The boxes run our bundle (`floor/`, `veil/`, `jane/{AGENT.md, skills/realtime, settings.json}`).
 `stage/box.py` `want_src()` picks the bundle at `JH_SRC_REF`, which defaults to `origin/main`. `scripts/lineage.sh`
 pins it to the HEAD of the checkout the lineage runs from, so other workers' commits on main never reach a running
-lineage's boxes. One bundle per box means two runners with different bundles on the same box would re-sync it back
-and forth, so side runs (smokes, dress rehearsals) use their own campaign (`JH_LANE_CAMPAIGNS`), never `jh-l1`.
+lineage's boxes.
+
+Each bundle content has its own dir on a box, `~/jh/srcs/<content>/` (written once, import-checked there, its
+`IMPORTS.json` written last), and a lane imports exactly its runner's dir. Before Nov 17 21:30Z there was one
+`~/jh/src` per box, and two runners with different bundles on the same box re-synced it back and forth under each
+other's lanes. Runners from before the change (lineage 2's, from `04966b7`) still use `~/jh/src`, which current code
+never writes, so lineage 2's final can overlap lineage 3's start on the same boxes. Side runs (smokes, dress
+rehearsals) still use their own campaign (`JH_LANE_CAMPAIGNS`), never `jh-l1`: they would compete for lineage lanes.
 
 Lineage 2 started before the pin and follows origin/main at each round start. None of its frozen files (`floor/hook.py`,
 `floor/realtime.py`, `floor/faults.py`, `veil/core.py`, `veil/camera.py`, `jane/AGENT.md`) has changed since its
