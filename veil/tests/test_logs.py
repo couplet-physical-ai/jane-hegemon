@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from veil.core import lint
@@ -190,3 +191,26 @@ class FailClosed(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OurBuildersMakeNoVeilHits(unittest.TestCase):
+    """The night workspace our builders generate from realistic shifts has ZERO Veil hits: every hit means our own code
+    copied a forbidden word and the Veil's redaction had to catch it (Nov 17: `reflex_run.variant` in order.json, 8 per
+    night). The fixture's deliberately dirty routine log line (`sim_t ... simulator`, to test redaction) is the only
+    input left out here."""
+
+    def test_zero_hits(self):
+        from veil.tests import fixtures as F
+        tmp = Path(tempfile.mkdtemp())
+        day = tmp / "runs" / "lineage-2" / "rounds" / "c1" / "shifts" / "day"
+        clean_log = "".join(x + "\n" for x in F.LOG.splitlines() if "sim_t" not in x)
+        with mock.patch.object(F, "LOG", clean_log):
+            F.make_day(day, n=8)
+            F.make_shift(day, "P4a/v1:camera_dropout/hard", 940102, floor_wo="WO-1234")  # the L2-on day shape
+        w = VeilWriter(tmp / "ws")
+        res = build_shiftlogs([day], w, WorkOrderMap(tmp / "veil" / "wo.json"), day=dt.date(2026, 11, 17))
+        self.assertGreaterEqual(len(res["orders"]), 9)
+        self.assertEqual([(v.where, v.words) for v in w.violations], [])
+        order = json.loads(next((tmp / "ws" / "shiftlogs").glob("*/order.json")).read_text())
+        rec = [a["recovery"] for a in order["attempts"] if "recovery" in a]
+        self.assertTrue(rec and all("variant" not in r and r.get("allowed_deg") == [15.0] for r in rec), order["attempts"])

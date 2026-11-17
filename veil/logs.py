@@ -461,6 +461,18 @@ def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.da
     return {"orders": orders, "rows": len(all_rows), "day": day.isoformat()}
 
 
+# Keys our own builders never copy into the workspace (fixed at the source, so the Veil's redaction stays a backstop).
+# `variant` is the reflex record's own key in the r1 library (`{"variant": v, ...}`). The Veil used to drop it as a hit
+# (8 veil-violation events a night). Dropping it here keeps the workspace byte-identical to what the nights saw, so this
+# is not an instrument change. Renaming it to `plan` (the name Jane's reading copy of r1 already uses, veil/reading.py)
+# would show Jane a value earlier nights never had; that is a lineage-boundary change.
+RECORD_DROP = frozenset({"variant"})
+
+
+def _reflex_record(v):
+    return {k: x for k, x in v.items() if k not in RECORD_DROP} if isinstance(v, dict) else v
+
+
 def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: VeilWriter, rel: str, lab: str,
                max_frames: int, all_rows: list) -> dict:
     r = s.result
@@ -525,7 +537,7 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
         for k, k2 in (("vary", "parameter_change"), ("reflex_pre", "recovery_before_back_off"),
                       ("reflex_run", "recovery"), ("back_off", "back_off")):
             if a.get(k) is not None:
-                item[k2] = a[k]
+                item[k2] = _reflex_record(a[k])
         attempts.append(item)
     params = (s.spec.get("params") or {})
     help_ = defaultdict(dict)
