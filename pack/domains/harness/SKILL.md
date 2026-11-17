@@ -38,6 +38,21 @@ stations). You improve the learner, never the lesson.
 - Respect the binding candidate memory: never re-propose a falsified mechanism without new evidence.
 - Small, surgical edits. Keep every file's structure; keep the typed action sets and the library API exactly.
 
+## Where Jane is actually reached (lineage 1, gen 0 evidence)
+
+Jane realtime is asked only at two points, and only through Jev: a **decide** that Jev answered with GIVE_UP, with
+p < `escalate_below`, or not at all (error/outage), and an **accept** whose Jev p_go_on lies inside `accept_band`.
+With the seed library the fast layer answers almost everything itself: in the seed's first 40 day shifts it
+handled 13 of 16 failure decisions and all 20 accept checks; the 3 decisions that reached Jev were all
+RETRY_STAGE at p 0.86-0.88 (above 0.55, so Jane was asked 0 times), and all 3 shifts then failed on the same
+"no collision-free grasp" failure that retrying does not fix.
+
+So under the seed's settings **an edit to `skills/realtime/SKILL.md` alone changes nothing that is measured**: its
+text is never read during a shift. A realtime candidate must also move the escalation settings so that Jane is
+actually asked (e.g. `escalate_below` toward 0.9, the bound, catches Jev's confident retries of a failure that
+already repeated; the LLM-calls gate allows +0.5 calls per shift over the seed). Otherwise put the mechanism in the
+crystallizer skill or `recipe.json`, which run every night. Check the dossier's Jane-call counts before choosing.
+
 ## Not levers
 
 The typed action sets; the library API (`crystal.Library`: monitor, hold, accept, decide, default_decide); the

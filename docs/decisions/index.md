@@ -255,3 +255,20 @@ on Isaac; MuJoCo enters through a recorded instrument change at a generation bou
 **In the repo.** [Backends](../concepts/backends.md); `orb/lab-p4a/`, `sim/mujoco/`, `sim/parity/` (in progress).
 (The overseer's message called this D19; D19-D23 were already taken by the lineage-1 entries, so it is D24.)
 
+
+## D25. Lineage 1: Jane realtime is barely reached; realtime candidates must move escalation
+
+**Finding (gen 0, Nov 17, overseer check).** In the seed's first 40 day shifts (L2 on, train pool) Jane realtime
+was asked 0 times. Not a wiring fault: Jane is reached only through Jev (a decide Jev answers with GIVE_UP, with
+p < `escalate_below` 0.55, or not at all; an accept with p_go_on in `accept_band` 0.35-0.65). The seed library r1
+answers 13 of 16 failure decisions and all 20 accept checks in the fast layer; the 3 decisions that reached Jev
+were RETRY_STAGE at p 0.86-0.88, and each of those shifts then failed on the same "no collision-free grasp"
+failure (Jev confidently wrong; retrying a geometric failure does not fix it). The path itself is verified on the
+same cells with `escalate_below` raised (probe `/data/jane-hegemon/smoke/jane-probe`).
+**Decision.** The exam stays (frozen; changing it means a new lineage). The drafter is told (harness SKILL.md,
+"Where Jane is actually reached") that a realtime-SKILL-only edit is inert under the seed's settings: a realtime
+candidate must also move `escalate_below`/`accept_band` (bound 0.9) so Jane is actually asked; otherwise the
+mechanism goes to the crystallizer skill or `recipe.json`. The dossier already shows Jane calls per scenario.
+**For lineage 2.** Add escalation triggers Jev's confidence cannot hide (a repeated failure family, attempt >= 2)
+and exam cells that defeat r1's reflexes, so the realtime skill carries signal; consider deprioritising the
+realtime sub-domain in slot assignment while its signal is near zero.
