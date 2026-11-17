@@ -1,21 +1,77 @@
 # Console
 
-**Not built.** The generations console is tracked as Feads `robot-wlj`; this page becomes its runbook
-when it ships.
+**Ansible** is the realtime console for Hegemon teaching Jane: lineages and generations, Jane's
+day shifts and night dreaming, the paired gate, the sealed exam, the GPU fleet and the spend.
+Jane lives in the ansible; this is where you watch her learn.
 
-What it will show is fixed by the [event schema](../concepts/observability.md): lineages, generations,
-candidates, shifts on lanes, dreams, the fleet, teacher-side changes and Veil violations, all keyed by
-`{ts, lineage, gen, examDigest}`.
+| | |
+|---|---|
+| Web | **<https://ansible.apps.exowatt.com>** (Exowatt SSO) |
+| macOS | `brew tap couplet-physical-ai/tap && brew trust couplet-physical-ai/tap && brew install --cask ansible-console` (updates itself). First release in progress: this line becomes live with v0.1.0. |
+| Source | `Exowatt-Labs/ansible` (private): server, publisher, client, release scripts |
+| Binaries | `couplet-physical-ai/ansible-console` (public, release builds only) |
+| Wire contract | `contract/CONTRACT.md` in the source repo; events: [Observability](../concepts/observability.md) |
+| Feads | `robot-wlj` |
 
-Rules it must keep:
+## What it shows
 
-- **Motion is data.** Only real work animates: a shift running, a box booting, a dream in progress, a
-  change being applied. Idle is still. No ambient motion.
-- **Epochs.** Exam re-freezes (a new `examDigest`) are epoch boundaries; score curves are never drawn
-  across them. Teacher and student events share one timeline, each teacher event linking its evidence.
-- **No coloured borders, rails or tinted callout boxes.** State is a small glyph and the colour of the
-  status word; sections are separated by neutral hairlines or whitespace.
-- Internal hosting only (`*.apps.exowatt.com`).
+- **Board**: the current generation as a berth board. Rows are the champion's arm and each candidate;
+  columns are SCREEN · DAY · NIGHT · DEV L2 ON · DEV L2 OFF · GUARD · GATE. A square in a berth is a
+  shift running now. Press a candidate for **Jane inside it**: L1 handled share, LLM calls per shift,
+  L1 p95 against the 50 ms bar, rehearsal wins and losses, library and sha, the paired matrices
+  against the champion, the gate's CI bar.
+- **Lineage**: score curves per exam epoch (never across a digest change), the teacher and student
+  lanes on one generation axis, the generations table.
+- **Exam**: split sizes, the held-out seal, epochs, diagnostics, proposals → applied changes → reverts,
+  Veil violations.
+- **Fleet**: our boxes with their lanes, GPU utilisation, deadlines and $/h; the rest of the account's
+  GPU boxes; quota headroom; spend.
+- **Feed**: every event, newest first, with links.
 
-The build brief from Switchyard's console patterns is `ingest/switchyard.md` (the lead's ingest; see the
-[source index](../reference/sources.md)).
+**Live** shows only real events (the first real run, `smoke-real-1`, started Nov 16 23:41 UTC). **Replay** plays recorded real runs (Jane E1 r0 → r1, Hegemon dodo
+rounds 1 and 2) through the same reducer, at 1×, 60× or 600×, labelled `REPLAY` on every screen.
+
+Rules it keeps: motion is data (only a running shift, a dream, a booting box or a change moves
+anything; idle is still), state is a glyph and the colour of its word (no coloured borders), dark
+always, links built from server data.
+
+## How data gets there
+
+`ansible-publisher` (systemd user unit on devbox-farce) tails `/data/jane-hegemon/runs/*` and
+`/data/jane-hegemon/fleet/status.json`, runs a read-only AWS inventory, and posts events to
+`/api/v1/ingest` with an ingest token. Details: [Observability](../concepts/observability.md#how-events-reach-the-console).
+
+```bash
+systemctl --user status ansible-publisher      # on devbox-farce
+journalctl --user -u ansible-publisher -n 50
+```
+
+The pack and harness write per-shift and per-dream events to `<run>/events.jsonl`, one JSON object per
+line with `ts` and `event`.
+
+## macOS app
+
+Connect: open <https://ansible.apps.exowatt.com/connect>, press **Open in Ansible** (it hands the app a
+device token through an `ansible://connect` link; the token is kept in
+`~/Library/Application Support/com.exowatt.ansible/token`, mode 0600, never in the Keychain). Revoke
+tokens on the same page.
+
+Updates: the app checks the public binaries repo's `latest.json`, and **Relaunch to update** swaps the
+bundle in place (two renames). `brew upgrade --cask --greedy ansible-console` also works.
+
+## Runbook
+
+| symptom | look at |
+|---|---|
+| web shows `stale` for a source | `journalctl --user -u ansible-publisher` on devbox-farce; AWS SSO expiry shows as a `fleet inventory: AWS session expired` note |
+| app says Unauthorized | mint a new token on `/connect` |
+| deploy | `gh rr status -R Exowatt-Labs/ansible` (Roadrunner) |
+
+## Checks before every web deploy
+
+`scripts/web-build.sh` builds the client and runs the **visual gate** before it writes `web/`: the new
+build served against the LIVE data through a read-only mirror (`scripts/live-proxy.ts`, a read-only
+service token), on Chromium and WebKit at 1280×800, 1440×900 and 1920×1080, on every view. It fails
+on a document that scrolls, a light `html`/`body` background or a light band revealed by
+over-scrolling, text past the window edge or clipped or overlapping, and a scroll container whose
+last row is cut off. Shots land in `/data/ansible/tmp/visual-gate/<time>/` on devbox-farce.
