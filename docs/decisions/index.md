@@ -341,6 +341,8 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
   decision: MuJoCo has no RGB, so the L1 hand checker never runs there (Isaac: 20 false PAUSE votes in 360 cells),
   and hard = reg on MuJoCo (camera faults inert). A routed exam measures Jane without her frame judge.
   `v1:pose_far`, `v2:pose_far`, `v2:cart_parked_badly`, L2-on and the RGB conditions stay on Isaac.
+  Built (D33, exam key `"routing": {"stack": "jane", "mujoco": "gate", "scene_sha256": "4ef1f048…"}`, a460bf8 +
+  0c0e7f3; MuJoCo lanes on CPU boxes of campaign `jh-mj`; smoke matched the gate).
 - **Checkout-independent exam digest**: built (D29, exam key `"digest_paths": "relative"`), enabled in lineage 3.
 - **A night ship rule above the noise floor** (`docs/findings/2026-11-17-rehearsal-noise-floor.md`).
   - Measured: r1 vs r1 disagree on 9.5 % of cells, so a rehearsal of 84 expects 8 discordant pairs from noise. Under
@@ -457,6 +459,65 @@ confidently wrong: RETRY_STAGE at p 0.86-0.88 on a geometric failure that retryi
   core digest from the same worktree is the same before and after (`f17dfad04f2d22cd` at
   `/data/jane-hegemon/wt/l3fixes`, which is `8f733e677d6e442c` in `~/src/jane-hegemon`). `pack/test/pack.test.ts` pins a
   path-independent lineage-2 instrument fingerprint (`pack/test/l2-fingerprint.ts`, `79fc89244b8bb94a`).
+
+## D33: L2-off cells of the gated conditions run on MuJoCo lanes (lineage 3+, Nov 17)
+
+**Finding.** The Jane-stack gate at n = 20 (`sim/parity/jane/GATE-n20.md`) passed 8 of the 21 conditions with L2 off.
+Isaac lanes are the lineage's bottleneck, and most of a round's shifts are L2 off (dev-off, guard, the night's
+rehearsals). Those shifts show no RGB frame to Jane or Jev; the hand checker's frame vote is the one camera reader
+(see the caveats). A MuJoCo shift needs one CPU core for about 2 min (gate p50 117 s).
+
+**Decision.** Exam key `"routing": {"stack": "jane", "mujoco": "gate", "scene_sha256": "<sha>"}`. Absent (lineages
+1-2): every cell runs on Isaac exactly as before.
+- **The route** (`stage/routing.py`). A cell runs on MuJoCo when `sim.mujoco.routing.route(task, cond,
+  require_parity=True, stack="jane", l2_on)` says so: the condition is ported, needs no RGB and passed both the scripted
+  and the Jane-stack gate, and the cell has L2 off. Today that is nominal, v1:different_ball, v1:friction_low,
+  v1:distractors_near, v1:nudge_boat, v2:stall_short, v2:stall_long and v2:missing_object, reg and hard. Everything
+  else stays on Isaac: every L2-on cell (day, dev-on), the RGB conditions, v1:pose_far, v2:pose_far,
+  v2:cart_parked_badly and the conditions without a Jane-stack gate.
+- **Both arms route alike.** The route is a pure function of the cell's real scenario and its L2 setting, never of
+  the library, harness, candidate, phase or seed. So both arms of every paired comparison (dev, guard, champion
+  re-scores, held-out, rehearsal new vs old) run each cell on the same backend. Held-out cells route by the real
+  scenario the compiler already resolved from the Vault's release (`floor.scenario`). Nothing new is written anywhere
+  the drafter or Jane can see; rows and events keep the token.
+- **The runner** (`stage/lanes.py` `run_job`). A routed job splits into its Isaac part (same job id) and its MuJoCo part
+  (job id + `-mj`, own `_lanes-mujoco` state). Both run at once on the same queue, retries, watchdogs, ledger and
+  events. Rows come back merged in cell order; every row and shift event carries `backend`.
+- **MuJoCo lanes** (`stage/mjlanes.py`). `MjFleetView` sees only our CPU boxes of campaign `jh-mj` (`FleetView` now
+  sees only GPU boxes). `MjBoxOps` prepares a box in about 20 s plus the lab rsync: a uv venv with mujoco 4.0.1 and CPU
+  torch 2.15.0 as the gate ran, the lab tree, our bundle with `sim/mujoco` and the Orb build pinned by `scene_sha256`.
+  A lane is one `sim.mujoco.batch --lanes 1`, and its spec is the compiled cell exactly as `sim/parity/jane.py`
+  derived the gate's: no Isaac transport, plus `expect_scene_sha256`. Another scene makes the row invalid. A MuJoCo
+  lane refuses an L2-on cell. Lanes per box = the fleet's `lanes_fit` (vCPU / 2: 16 on a c7i.8xlarge).
+- **Boxes.** They come up through `fleet up --class cpu` when MuJoCo cells wait and no box is ready, only as the
+  operator file `FLEET_DIR/mj-autoscale.json` allows: `{campaign, lanes, hours, max_usd, max_usd_total}`, at most
+  one `up` per 20 min, refused once the campaign's spend plus the call's cap would pass `max_usd_total`. They come
+  down through the idle-sweep: `scripts/fleet-tick.sh` sweeps `jh-mj` even while a lineage runs (a CPU box is back in
+  minutes). CPU boxes now take the controller's ssh key through cloud-init, because us-east-1's key pair isn't ours.
+- **The digest.** With the key, `pack.ts` also freezes `stage/routing.py`, `sim/mujoco/routing.py`, the gate verdicts
+  (`sim/parity/jane/results-n20.json`, `sim/parity/results/P4a__*.json`) and the MuJoCo world code (`backend.py`,
+  `model.py`, `episode.py`, `serve.py`). The scene is pinned by `scene_sha256` in the exam file. Routing can't change
+  mid-lineage, and a lineage-3 score is never compared with an Isaac-only one.
+- **The night.** Day shifts stay on Isaac with L2 on, so the crystallizer's frames are unchanged. The night builds its
+  shift logs and frames from the day's shift dirs only (`night/run.py` `shift_dirs=[day_dir]`). A rehearsal answers
+  Jane with per-order outcomes from rows (`night/spool.py` `score`: valid, success, strict), never with rehearsal
+  frames or logs.
+
+**Costs and caveats.** No RGB on MuJoCo, so the L1 hand checker abstains on routed cells: a routed cell measures
+Jane's library without its frame judge (on Isaac it cast 20 false PAUSE votes in 360 cells). Hard = reg on MuJoCo,
+because the hard profile's camera faults have nothing to act on (180/180 pairs had the same outcome). Strict = success
+on MuJoCo in every gated condition, so the strict secondary gate has little to catch on routed cells. Compare scores
+only within one exam digest.
+
+**Smoke** (`/data/jane-hegemon/runs/smoke-mj-route`, [details](../concepts/backends.md#routing-in-lineage-3)). 16
+lineage-2 dev cells (nominal and v2:stall_short, reg and hard), seed library and harness, L2 off. The runner brought up
+its own CPU box, prepared it in 22 s and ran all 16 cells in one attempt each, 16/16 successful. They agree with the
+same cells' Isaac rows from lineage 2's g0 (both nights) on success in 16/16, as the gate predicts. Strict differed
+on 2 cells, the gate's MuJoCo strict = success pattern. About $0.18; box terminated.
+
+**Lineage 2.** No key, and no MuJoCo job ever (test). Lane scripts are byte-identical. The core digest from the same
+worktree is unchanged (`8bc97018a10eb9f4` at `/data/jane-hegemon/wt/mjroute` before and after), and the
+path-independent lineage-2 fingerprint test stays green.
 
 ## D34: the night ships above the noise floor (lineage 3+, Nov 17)
 
