@@ -85,12 +85,13 @@ def files_sha(d: Path) -> str:
 class Events:
     path: Path | None
     candidate: str | None
+    night: int | None = None   # D27: which of the candidate's independent nights (absent when it has one)
 
     def emit(self, event: str, **fields) -> dict:
         gen = os.environ.get("JH_GEN")
         ev = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": event,
               "gen": int(gen) if gen and gen.isdigit() else gen, "examDigest": os.environ.get("JH_EXAM_DIGEST"),
-              "candidate": self.candidate, **fields}
+              "candidate": self.candidate, **({"night": self.night} if self.night is not None else {}), **fields}
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with open(self.path, "a") as f:
@@ -467,13 +468,15 @@ def lint_tree(d: Path, allow=("learning.novel.judges",)) -> dict:
 
 # ---------------------------------------------------------------------------------------------------- the night
 def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, *, library_out=None,
-              events_path=None, candidate=None, driver: dict | None = None, isolation: Isolation | None = None) -> dict:
+              events_path=None, candidate=None, driver: dict | None = None, isolation: Isolation | None = None,
+              night: int | None = None) -> dict:
     """One candidate's night (see the module doc). On any failure the sandbox's key and relay are removed and the
     night dir is deleted (unless driver keep_night_dir), then the error propagates (fail closed)."""
     state: dict = {}
     try:
         return _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, library_out=library_out,
-                          events_path=events_path, candidate=candidate, driver=driver, isolation=isolation, _state=state)
+                          events_path=events_path, candidate=candidate, driver=driver, isolation=isolation, _state=state,
+                          night=night)
     except BaseException as exc:
         if state.get("ev") is not None:  # the console never keeps a dream open
             state["ev"].emit("dream-finished", round=state.get("k_in"), library_sha=state.get("lib_sha_in"),
@@ -495,7 +498,7 @@ def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse
 
 def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse_fn, *, library_out=None,
                events_path=None, candidate=None, driver: dict | None = None, isolation: Isolation | None = None,
-               _state: dict | None = None) -> dict:
+               _state: dict | None = None, night: int | None = None) -> dict:
     """One candidate's night. `settings` = the candidate's recipe.json (dict). `driver` = operator knobs: floor_root,
     runtime (night.sandbox.RuntimeSources fields), wo_map, train_min, day (YYYY-MM-DD), agent_cmd (tests), network,
     keep_night_dir, lineage."""
@@ -504,7 +507,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     recipe = dict(settings or {})
     drv = dict(driver or {})
     candidate = candidate or round_dir.name
-    ev = Events(Path(events_path) if events_path else None, candidate)
+    ev = Events(Path(events_path) if events_path else None, candidate, night)
     out_dir = round_dir / "night"
     out_dir.mkdir(parents=True, exist_ok=True)
     library_out = Path(library_out) if library_out else out_dir / "library"

@@ -21,6 +21,8 @@ Detectors (Jane versions of the site-EMS exam-integrity set):
                       carries one (the outcome ran without the model it asked), warning when only invalid, retried
                       attempts did (Nov 17: a wrong gateway path made every Jane call fail open for an hour)
   night-no-llm        a dream-finished whose night made no model call (llm_usd 0)                     (critical)
+  night-variance      with >= 2 nights per round (D27): the share of cells whose nights' libraries disagree, per arm
+                      (warning >= 0.10: one night alone would have moved that many cells)
   seed-dominated      in one arm, one rep (= one seed's layout across every condition) passes < 30 % while the
                       other reps pass > 60 %: the split measures that layout more than the conditions   (warning)
 """
@@ -156,6 +158,13 @@ def diagnose(run: Path, gen: int | None = None) -> dict:
             findings.append({"kind": "unreachable-bar", "severity": "critical", "observed": f"champion {cm:.3f} + resolvable gain ~{need:.3f} > ceiling {ceiling:.3f} (cells any arm passed)",
                              "evidence": ["state.json"]})
     findings += llm_findings(run, gen)
+    for tag, rows in arms.items():
+        ns = [r["metrics"]["night_scores"] for r in rows if r.get("valid") and len((r.get("metrics") or {}).get("night_scores") or []) >= 2]
+        if ns:
+            dis = sum(1 for x in ns if len(set(x)) > 1)
+            findings.append({"kind": "night-variance", "severity": "warning" if dis / len(ns) >= 0.10 else "info", "arm": tag,
+                             "observed": f"nights disagree on {dis}/{len(ns)} cells ({dis / len(ns):.2f})",
+                             "evidence": [f"evals/{tag}.json"]})
     for tag, rows in arms.items():
         reps: dict = defaultdict(list)
         for r in rows:

@@ -244,22 +244,40 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     return rows
 
 
-def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, fake: bool) -> dict:
+def night_dir(run: Path, cand_id: str, k: int) -> Path:
+    """Night k's round dir: the candidate's own for k = 0, a sibling rounds/<cand>.n<k> for the extra independent
+    nights (D27). A sibling, not a subdir: run_night finds the lineage's veil map two levels up."""
+    return run / "rounds" / (cand_id if k == 0 else f"{cand_id}.n{k}")
+
+
+def n_nights() -> int:
+    """Independent nights per candidate round (exam `nights`, D27; lineage 1: 1). Each night learns from the same day
+    log; every dev / guard / held-out cell is scored as the mean over the nights' libraries."""
+    return max(1, int(EXAM.get("nights") or 1))
+
+
+def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, fake: bool, k: int = 0) -> dict:
     rd = run / "rounds" / cand_id
-    done = rd / "night" / "night.json"
+    nd = night_dir(run, cand_id, k)
+    done = nd / "night" / "night.json"
     if done.exists():
         return json.loads(done.read_text())
-    out_pkg = LIBS / "rounds" / run.name / cand_id
+    out_pkg = LIBS / "rounds" / run.name / (cand_id if k == 0 else f"{cand_id}.n{k}")
+    if k:
+        (nd / "arms").mkdir(parents=True, exist_ok=True)
+        if (rd / "arms" / "day.json").exists() and not (nd / "arms" / "day.json").exists():
+            shutil.copy2(rd / "arms" / "day.json", nd / "arms" / "day.json")
     if fake:
-        event(run, {"event": "dream-started", "candidate": cand_id, "round": 1, "library_sha": files_sha(lib_in)})
+        nk = {"night": k} if n_nights() > 1 else {}
+        event(run, {"event": "dream-started", "candidate": cand_id, "round": 1, "library_sha": files_sha(lib_in), **nk})
         if out_pkg.exists():
             shutil.rmtree(out_pkg)
         shutil.copytree(lib_in, out_pkg)
         # the fake night "learns" a different amount per harness: a marker file changes the library sha
-        (out_pkg / "models" / "night.txt").write_text(f"{cand_id} {files_sha(cand_dir)}\n")
+        (out_pkg / "models" / "night.txt").write_text(f"{cand_id} {files_sha(cand_dir)} night {k}\n")
         res = {"library_out": str(out_pkg), "shipped": True, "usd": 0.0, "wall_s": 0, "rehearsal": {"wins": 1, "losses": 0}}
         event(run, {"event": "dream-finished", "candidate": cand_id, "round": 1, "library_sha": files_sha(out_pkg),
-                    "rehearsal_wins": 1, "rehearsal_losses": 0, "shipped": True, "usd": 0.0, "wall_s": 0})
+                    "rehearsal_wins": 1, "rehearsal_losses": 0, "shipped": True, "usd": 0.0, "wall_s": 0, **nk})
     else:
         from night.run import run_night  # noqa: PLC0415
 
@@ -279,8 +297,9 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
         night_preflight()
         for attempt in (1, 2):
-            res = run_night(round_dir=rd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
-                            rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl", candidate=cand_id)
+            res = run_night(round_dir=nd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
+                            rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl", candidate=cand_id,
+                            night=k if n_nights() > 1 else None)
             u = res.get("usage") or {}
             if int(u.get("output") or 0) > 0 and int(u.get("messages") or 0) > 0:
                 break
@@ -320,21 +339,29 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake, shared=f"day-{day_key(cand_dir, lib_in)}")
     state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
     jdump(rj, state)
-    log(f"round {cand_id}: night")
-    nres = night(run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake)
-    lib_out = Path(nres["library_out"])
-    state["library_out"] = str(lib_out)
-    state["night"] = {k: nres.get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")}
+    nn = n_nights()
+    log(f"round {cand_id}: night" + (f" x{nn} (independent, same day log)" if nn > 1 else ""))
+    with cf.ThreadPoolExecutor(nn) as ex:
+        futs = [ex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k) for k in range(nn)]
+        nress = [f.result() for f in futs]
+    libs = [Path(n["library_out"]) for n in nress]
+    state["library_out"] = str(libs[0])
+    state["library_outs"] = [str(x) for x in libs]
+    state["night"] = {k: nress[0].get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")}
+    state["nights"] = [{k: n.get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")} for n in nress]
     jdump(rj, state)
-    log(f"round {cand_id}: dev L2 off + L2 on")
+    log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else ""))
     scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
-    with cf.ThreadPoolExecutor(2) as ex:
-        off = ex.submit(arm, run, cand_id, "dev-off", "dev", cells_for("dev", scen, list(range(EXAM["reps"]))), lib_out, False, cand_dir, fake)
-        on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])), lib_out, True, cand_dir, fake)
-        off_rows, on_rows = off.result(), on.result()
+    with cf.ThreadPoolExecutor(2 * nn) as ex:
+        offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", cells_for("dev", scen, list(range(EXAM["reps"]))), lib, False,
+                          cand_dir, fake, None if k == 0 else f"dev-off-n{k}") for k, lib in enumerate(libs)]
+        ons = [ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])), lib, True,
+                         cand_dir, fake, None if k == 0 else f"dev-on-n{k}") for k, lib in enumerate(libs)]
+        off_rows = [r for f in offs for r in f.result()]
+        on_rows = [r for f in ons for r in f.result()]
     state["phases"]["dev-off"] = {"n": len(off_rows), "valid": sum(r["valid"] for r in off_rows)}
     state["phases"]["dev-on"] = {"n": len(on_rows), "valid": sum(r["valid"] for r in on_rows)}
-    state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + float(nres.get("usd") or 0), 4)
+    state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress), 4)
     state["done"] = True
     jdump(rj, state)
     log(f"round {cand_id}: done")
@@ -368,6 +395,43 @@ def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_u
     return out
 
 
+def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str, overhead_usd: float = 0.0) -> list[dict]:
+    """D27: one RunScore per cell over the candidate's independent nights. A cell is valid only when every night's
+    library ran it validly (both arms of a comparison then see the same cells); its score, strict, L2-on success and
+    LLM calls are the means over the nights; `night_scores` keeps each night's outcome for the night-variance check."""
+    if len(offs) == 1:
+        return to_runscores(offs[0], ons[0] if ons else [], tag, overhead_usd)
+    per = [to_runscores(o, ons[i] if i < len(ons) else [], tag) for i, o in enumerate(offs)]
+    idx = [{(r["scenarioId"], r["rep"]): r for r in p} for p in per]
+    n = max(1, len(per[0]))
+    avg = lambda xs: sum(xs) / len(xs)  # noqa: E731
+    out = []
+    for r0 in per[0]:
+        key = (r0["scenarioId"], r0["rep"])
+        rs = [d.get(key) for d in idx]
+        valid = all(r is not None and r["valid"] for r in rs)
+        m: dict = {"usd": round(sum(float(r["metrics"].get("usd") or 0) for r in rs if r) + overhead_usd / n, 4),
+                   "nights": len(rs), "night_scores": [r["score"] if r and r["valid"] else None for r in rs]}
+        if valid:
+            m["strict"] = avg([float(r["metrics"].get("strict") or 0) for r in rs])
+            lat = [r["metrics"].get("l1_ms_p95") for r in rs if r["metrics"].get("l1_ms_p95") is not None]
+            m["l1_ms_p95"] = avg(lat) if lat else None
+            if all("success_on" in r["metrics"] for r in rs):
+                m["success_on"] = avg([float(r["metrics"]["success_on"]) for r in rs])
+                calls = [r["metrics"].get("llm_calls_on") for r in rs if r["metrics"].get("llm_calls_on") is not None]
+                rt = [r["metrics"].get("realtime_calls_on") for r in rs if r["metrics"].get("realtime_calls_on") is not None]
+                m["llm_calls_on"] = avg(calls) if calls else None
+                m["realtime_calls_on"] = avg(rt) if rt else None
+        out.append({"scenarioId": key[0], "rep": int(key[1]), "runId": f"{tag}:{key[0]}#{key[1]}",
+                    "score": avg([r["score"] for r in rs]) if valid else 0.0, "valid": valid, "metrics": m})
+    return out
+
+
+def _arm_rows(rd: Path, name: str, k: int) -> list[dict]:
+    p = rd / "arms" / (f"{name}.json" if k == 0 else f"{name}-n{k}.json")
+    return json.loads(p.read_text()) if p.exists() else []
+
+
 def instrument_void(run: Path, rd: Path, cand_id: str, tag: str, rows: list[dict]) -> list[dict]:
     """rounds/<cand>/instrument-void.json {reason, by, ts} = an operator ruling, recorded in the change ledger, that
     this round did not measure the candidate (an instrument defect decided its outcome). Every run is then invalid
@@ -391,27 +455,28 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
     if round_dev:
         if not state.get("done"):
             state = do_round(run, cand_id, cand_dir, fake)
-        off = json.loads((rd / "arms" / "dev-off.json").read_text())
-        on = json.loads((rd / "arms" / "dev-on.json").read_text())
+        nn = len(state.get("library_outs") or [state.get("library_out")])
         want = set(scenarios)
-        rows = to_runscores([r for r in off if r["scenario"] in want], [r for r in on if r["scenario"] in want], tag,
-                            float(state.get("overhead_usd") or 0))
+        offs = [[r for r in _arm_rows(rd, "dev-off", k) if r["scenario"] in want] for k in range(nn)]
+        ons = [[r for r in _arm_rows(rd, "dev-on", k) if r["scenario"] in want] for k in range(nn)]
+        rows = to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0))
         return instrument_void(run, rd, cand_id, tag, rows)
     if not state.get("library_out"):
         raise SystemExit(f"{cand_id} has no round (library_out) to evaluate {tag} with")
-    lib = Path(state["library_out"])
-    if split == "dev":  # champion re-score / final dev: same cells, the library its own night produced
-        with cf.ThreadPoolExecutor(2) as ex:
-            off = ex.submit(arm, run, cand_id, f"{tag}-off", "dev", cells_for("dev", scenarios, list(range(reps))), lib, False, cand_dir, fake)
-            on = ex.submit(arm, run, cand_id, f"{tag}-on", "dev", cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0])), lib, True, cand_dir, fake)
-            return to_runscores(off.result(), on.result(), tag)
-    if split == "guard":
-        rows = arm(run, cand_id, tag, "guard", cells_for("guard", scenarios, list(range(reps))), lib, False, cand_dir, fake)
-        return to_runscores(rows, [], tag)
-    if split == "heldout":
-        cells = heldout_cells(run, scenarios, fake)
-        rows = arm(run, cand_id, tag, "heldout", cells, lib, False, cand_dir, fake)
-        return to_runscores(rows, [], tag)
+    libs = [Path(x) for x in (state.get("library_outs") or [state["library_out"]])]
+    sfx = lambda name, k: name if k == 0 else f"{name}-n{k}"  # noqa: E731
+    if split == "dev":  # champion re-score / final dev: same cells, the libraries its own nights produced
+        with cf.ThreadPoolExecutor(2 * len(libs)) as ex:
+            offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", cells_for("dev", scenarios, list(range(reps))), lib, False,
+                              cand_dir, fake, sfx(f"{tag}-off", k)) for k, lib in enumerate(libs)]
+            ons = [ex.submit(arm, run, cand_id, f"{tag}-on", "dev", cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0])), lib,
+                             True, cand_dir, fake, sfx(f"{tag}-on", k)) for k, lib in enumerate(libs)]
+            return to_runscores_nights([f.result() for f in offs], [f.result() for f in ons], tag)
+    if split in ("guard", "heldout"):
+        cells = cells_for("guard", scenarios, list(range(reps))) if split == "guard" else heldout_cells(run, scenarios, fake)
+        with cf.ThreadPoolExecutor(len(libs)) as ex:
+            futs = [ex.submit(arm, run, cand_id, tag, split, cells, lib, False, cand_dir, fake, sfx(tag, k)) for k, lib in enumerate(libs)]
+            return to_runscores_nights([f.result() for f in futs], [], tag)
     raise SystemExit(f"unknown split {split}")
 
 

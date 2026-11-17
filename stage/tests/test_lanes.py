@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from stage import lanes
@@ -754,3 +755,37 @@ class PerCellSeeds(unittest.TestCase):
             self.assertFalse(any(900000 <= x <= 959999 and not 940100 <= x <= 940999 for x in seeds), split)
         with self.assertRaises(ValueError):
             R.cell_seed("dev", scen[0], 20, e2)
+
+
+class TwoNights(unittest.TestCase):
+    """D27: with exam `nights: 2` a round runs two independent nights on the same day log and every dev / guard cell is
+    scored as the mean over the two libraries (fake world: no lanes, no LLM)."""
+
+    def test_fake_round_two_nights(self):
+        import tempfile
+        from stage import round as R
+        tmp = Path(tempfile.mkdtemp(prefix="jh-2n-"))
+        run, cand = tmp / "lineage-t", tmp / "cand"
+        (cand / "skills" / "crystallizer").mkdir(parents=True)
+        (cand / "skills" / "crystallizer" / "recipe.json").write_text("{}")
+        exam = {**R.EXAM, "nights": 2, "reps": 2, "conditions": ["nominal", "v1:nudge_ball"], "profiles": ["reg", "hard"],
+                "seeds": {"train_base": 940100, "train_reps": 1, "dev_base": 960000, "guard_base": 961000},
+                "seed_scheme": {"kind": "per-cell", "stride": 20}}
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(R, "LIBS", tmp / "libs"):
+            st = R.do_round(run, "g1-x", cand, True)
+            self.assertEqual(len(st["library_outs"]), 2)
+            self.assertNotEqual(R.files_sha(Path(st["library_outs"][0])), R.files_sha(Path(st["library_outs"][1])))
+            self.assertTrue((run / "rounds" / "g1-x" / "arms" / "dev-off-n1.json").exists())
+            self.assertTrue((run / "rounds" / "g1-x.n1" / "night" / "night.json").exists())
+            scen = [f"P4a/{c}/{p}" for c in exam["conditions"] for p in exam["profiles"]]
+            sf = tmp / "scen.json"
+            sf.write_text(json.dumps({"scenarios": scen, "reps": 2}))
+            rows = R.do_eval(run, "g1-x", cand, "dev", "g1-g1-x-dev", sf, True)
+            self.assertEqual(len(rows), len(scen) * 2)
+            self.assertTrue(all(r["valid"] and r["metrics"]["nights"] == 2 for r in rows))
+            for r in rows:
+                self.assertAlmostEqual(r["score"], sum(r["metrics"]["night_scores"]) / 2)
+            g = R.do_eval(run, "g1-x", cand, "guard", "g1-guard", sf, True)
+            self.assertEqual(len(g), len(scen) * 2)
+            self.assertTrue((run / "rounds" / "g1-x" / "arms" / "g1-guard-n1.json").exists())
+        shutil.rmtree(tmp, ignore_errors=True)

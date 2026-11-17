@@ -307,3 +307,23 @@ rep 0 = 0.24 vs 0.90 / 0.67). The night's day shifts used 2 layouts (940100, 940
   measuring the defect. Gen 2 runs while lineage 2 is prepared, so the fleet isn't idle. If gen 2 promotes, the
   lineage-1 final runs under its own frozen exam. Otherwise lineage 1 is not adopted and lineage 2 starts from the
   same seed (r1 `be72532c` + the seed harness) on the repaired exam.
+
+## D27. Lineage 2: two independent nights per candidate; lineage 1 superseded at the gen-2 draft
+
+**Finding.** A candidate is a harness, but it is measured through one stochastic night. In lineage 1 one night took
+r1 to r2 by 8 wins / 2 losses on the same 126 dev cells, while the two gen-1 candidates' own nights landed 3 and 6 net
+cells below the champion. A single night per arm cannot separate the harness effect from night luck. The champion also
+keeps the night it was lucky with.
+
+**Decision (overseer steer, before the lineage-2 freeze).** The exam field `nights: 2` makes every round, the seed's
+included, run two independent nights in parallel on the same day log (`stage/round.py`: night k lands in
+`rounds/<cand>.n<k>`, library `<cand>.n<k>`; events carry `night`). Every dev, L2-on, guard and held-out cell runs with
+both libraries and is scored as the mean (0, 0.5, 1); a cell counts only if both ran it validly
+(`to_runscores_nights`). The core's paired bootstrap, gates and final run on those means unchanged. The diagnostic
+`night-variance` reports per arm the share of cells where the two nights disagree. Cost: about twice the nights and dev
+cells per generation (about $200 a generation at K = 3). This was preferred to a paired champion night because it cuts
+the variance on both arms, not only the champion's carried luck.
+
+**Lineage 1** was stopped at the gen-2 draft (10:33Z, overseer), recorded as `lineage-not-adopted` and
+`lineage-superseded` (exam defect D26). The three gen-2 rounds were abandoned unscored and marked instrument-void.
+There is no final: the seed was never beaten, and the lineage-1 Vault set stays sealed and unused.

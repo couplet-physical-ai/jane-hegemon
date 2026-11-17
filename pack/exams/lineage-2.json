@@ -1,5 +1,5 @@
 {
- "_doc": "Lineage-2 exam (D26; frozen into the digest when lineage 2 starts, selected with JH_EXAM). Changes from lineage 1, all instrument repairs from the gen-1 diagnostics, none tuned on any arm's score: (1) per-cell seeds: lineage 1 set every cell's layout by seed = base + rep, so dev measured 3 layouts x 21 conditions and guard's 961000 layout failed 16/21; now each (condition, profile, rep) gets its own layout (stage/round.py cell_seed). (2) reps 3 -> 4 for every split (dev 168 L2-off cells and guard 84, each cell its own layout). Scenario = task/cond/profile; held-out ids are the Vault's opaque tokens. Sealed ranges (900000-959999 except our train block 940100-940999) and P1 are refused by stage/exam.py. Backend isaac (Jane-stack MuJoCo parity is not yet measured).",
+ "_doc": "Lineage-2 exam (D26; frozen into the digest when lineage 2 starts, selected with JH_EXAM). Changes from lineage 1, all instrument repairs from the gen-1 diagnostics, none tuned on any arm's score: (1) per-cell seeds: lineage 1 set every cell's layout by seed = base + rep, so dev measured 3 layouts x 21 conditions and guard's 961000 layout failed 16/21; now each (condition, profile, rep) gets its own layout (stage/round.py cell_seed). (2) reps 3 -> 4 for every split (dev 168 L2-off cells and guard 84, each cell its own layout). (3) nights 2 (D27): every candidate round, the seed included, runs two independent nights on the same day log and every dev / guard / held-out cell is scored as the mean over the two libraries, so one lucky or unlucky night no longer decides a comparison. Scenario = task/cond/profile; held-out ids are the Vault's opaque tokens. Sealed ranges (900000-959999 except our train block 940100-940999) and P1 are refused by stage/exam.py. Backend isaac (Jane-stack MuJoCo parity is not yet measured).",
  "task": "P4a",
  "backend": "isaac",
  "conditions": [
@@ -47,5 +47,6 @@
  "seed_scheme": {
   "kind": "per-cell",
   "stride": 20
- }
+ },
+ "nights": 2
 }

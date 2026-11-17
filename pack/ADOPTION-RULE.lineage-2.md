@@ -16,6 +16,13 @@ Lineage 2 repairs lineage 1's exam (D26): every cell now has its own seed, so it
 `cell_seed`: base + 20 × (condition × 2 + profile) + rep). Lineage 1 had seed = base + rep for every condition, so
 its dev measured 3 layouts. Reps are 4 on dev, guard and held-out. Severity, conditions and profiles are unchanged.
 
+**Two nights per arm (D27).** Every round, the seed's included, runs two independent nights on the same day log and
+ships two libraries. Every dev, guard and held-out cell is run with both, and its score (and `strict`, `success_on`,
+`llm_calls_on`, `l1_ms_p95`) is the mean over the two: 0, 0.5 or 1. A cell counts only if both libraries ran it
+validly. This holds for the gate and the final alike, for the champion and the seed. Lineage 1 showed one night can
+move a library's dev score by ~5 points (r1 → r2: 8 wins / 2 losses on the same cells), as much as a harness change
+can, so a single night per arm would let night luck decide.
+
 - **Cell** = scenario (`P4a/<condition>/<reg|hard>`, or a Vault token on held-out) × seed. Both arms of every
   comparison run the same cells; a comparison counts only cells valid in both arms (paired). An inference-provider
   outage, a lost spot box or an apparatus failure is invalid, never a failure.

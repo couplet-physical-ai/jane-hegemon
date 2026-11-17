@@ -42,7 +42,9 @@ interface ExamFile {
   profiles: string[];
   guard_profiles: string[];
   reps: number;
-  seeds: { train: number[]; dev_base: number; guard_base: number };
+  seeds: { train?: number[]; train_base?: number; train_reps?: number; dev_base: number; guard_base: number };
+  seed_scheme?: { kind: string; stride?: number };
+  nights?: number;
   lab_commit: string;
   heldout_tokens_file: string;
 }
@@ -385,13 +387,15 @@ export default function janePack(): Pack {
     await writeFile(marker, new Date().toISOString());
     const reps = examFile.reps;
     const nDev = exam.dev.length * reps, nGuard = exam.guard.length * reps;
-    const nTrain = exam.dev.length * examFile.seeds.train.length, nHeld = exam.heldout.length * reps;
+    const nTrain = exam.dev.length * (examFile.seeds.train_reps ?? examFile.seeds.train?.length ?? 0), nHeld = exam.heldout.length * reps;
     const name = basename(runDir);
     await event(runDir, {
       event: "lineage-started", gen: 0, lineage: name, pack: "jane", backend: (examFile as { backend?: string }).backend ?? "isaac",
       label: `${name.replace("-", " ")} · ${examFile.task}, ${examFile.conditions.length} conditions × ${examFile.profiles.join("/")}, seed ${seed.id}`,
       seed: { id: seed.id, label: "Jane r1 library + current harness" },
       splits: { train: nTrain, dev: nDev, guard: nGuard, heldout: nHeld },
+      nights: examFile.nights ?? 1,
+      seed_scheme: examFile.seed_scheme?.kind ?? "shared",
       max_usd: Number(process.env.JH_MAX_USD ?? 0) || undefined,
     });
     await event(runDir, { event: "generation-started", gen: 0, champion: seed.id, k: 1, candidates: [seed.id] });
