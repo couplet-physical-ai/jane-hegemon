@@ -1,0 +1,169 @@
+# Lineage 3 adoption rule (Hegemon ↔ Jane)
+
+Pre-registered {{REGISTERED_AT}} by Hegemon, before gen 0 and before any number of lineage 3.
+Exam digest `{{EXAM_DIGEST}}` (pack `jane`, domain `harness`; `pack/exams/lineage-3.json`, `pack/promotion.json`,
+`pack/scoring.json`, `stage/variants/*.toml`, `veil/vocabulary.txt` and the frozen paths listed in `pack/pack.ts`
+`frozenFiles`, including the router, the MuJoCo gate verdicts and the MuJoCo world code; digested by repo-relative
+path, so it is the same in any checkout, D29). Held-out sets drawn and sealed by the Vault: digest `{{VAULT_DIGEST}}`
+({{HELDOUT_TOKENS}} opaque scenario tokens × {{HELDOUT_REPS}} reps; ids and seeds are not written here). Repo commit
+`{{REPO_COMMIT}}`, hegemon core `{{CORE_COMMIT}}`.
+
+**Seed:** {{SEED}}. **Budget:** `--max-usd {{MAX_USD}}` (GPU + tokens, all of lineage 3 including final); the
+honest-total budget stop (D38) applies as well.
+
+Applied mechanically to `final.json` (the one held-out touch: the champion on dev, guard and held-out and the gen-0
+seed on held-out, one pass) and the seed's gen-0 dev and guard runs. The rule is the code that produced
+`final.json`: hegemon core `finalPass` (830a363+: `rule.weighting`, `exam.expected`) with the Jane pack's `gate`
+(`pack/pack.ts` `janeGate` with the regression gate).
+
+## What is measured
+
+Lineage 3 runs lineage 2's instrument (D26: every cell its own seed and layout; D27: two independent nights per arm)
+with these changes. Each is a key in `pack/exams/lineage-3.json`, so it is in the exam digest. Each was decided from
+lineage-1/2 evidence before lineage 3, and none was tuned on any arm's score (D37, D40).
+
+1. **`digest_paths: "relative"`** (D29): the exam digest does not depend on the checkout path.
+2. **`routing`** (D33): L2-off cells of the 8 conditions that passed the Jane-stack MuJoCo gate at n = 20 run on
+   MuJoCo CPU lanes in every split and in the night's rehearsals. Those conditions are nominal, v1 different_ball,
+   friction_low, distractors_near and nudge_boat, and v2 stall_short, stall_long and missing_object. L2-on,
+   camera-dependent and pose_far cells stay on Isaac. Routing depends only on (scenario, L2), so both arms of every
+   comparison route the same way. On MuJoCo there is no RGB (the hand checker abstains) and hard = reg.
+3. **`blowup: "invalid"`** (D30): a physics blow-up is apparatus. The cell is invalid, never retried, and dropped from
+   both arms of every paired comparison.
+4. **`veil.reflex_key: "plan"`** (D31): Jane sees the reflex record's key as `plan`.
+5. **`escalation_triggers: ["repeat_family"]`** (D32, D36): Jane is asked when the same failure family repeats at
+   attempt ≥ `escalation.repeat_family_after`, whether Jev or the fast layer settled the decision. It is a harness
+   knob, and the seed sets it to 2.
+6. **`night: {rerun_discordant: 2, ship_floor: 2}`** (D34): a rehearsal re-runs every discordant order twice on both
+   libraries and ships only at majority wins − losses ≥ 2.
+7. **Fresh layouts** (D40). The bases are `dev_base` 960004 and `guard_base` 961004, with the per-cell stride 20
+   unchanged. Lineage 3 owns offsets **+4..+9 (dev)** and **+4..+7 (guard)** of every cell's 20-seed block
+   (`seed_scheme.owned`). A seed outside those offsets is refused at run time. Lineages 1 and 2 used +0..+3, and
+   **lineage 4 takes +10..+15**.
+   - Dev L2-off seeds lie in 960004-960824.
+   - Dev-on uses the layout of dev-off rep 0 (offset +4). This pairing is by design, as in lineage 2.
+   - Guard seeds lie in 961004-961807, the blocks of the reg profile.
+   - The frozen compiler's split ranges (`stage/exam.py`) are unchanged.
+   - Before the Vault draw and before the digest, `scripts/freeze.sh` (exam key `seed_check`, `stage/seedcheck.py`)
+     verified that none of these seeds was ever used:
+     - every earlier exam's dev, dev-on, guard and train seeds;
+     - the train block;
+     - every `seed` / `cell_seed` / `seeds` in the run dirs under `/data/jane-hegemon`, including the lineage-3 dress
+       rehearsal;
+     - the repo's parity results;
+     - the Vault's ledger, counted inside the Vault.
+
+     The union is in `/data/jane-hegemon/seeds/used.json`. The held-out draw avoided every used seed and this
+     lineage's own dev and guard seeds, and the Vault checked the drawn set against them (a count only).
+8. **Dev allocation** (D40, `dev_reps`). Dev L2-off runs the 14 scenarios that every measured lineage-2 arm passed
+   (D39) at **1 rep each** as a regression check, and the other 28 at **6 reps each**. That is 182 dev L2-off cells
+   per library; lineage 2 had 168.
+   - Dev-on is rep 0 of every scenario (42 cells), as in lineage 2.
+   - **Guard and held-out keep 4 uniform reps**: guard is 21 × 4 = 84 cells, and held-out is 42 tokens × 4 reps,
+     which is what the Vault draws.
+
+   The 14 regression scenarios are P4a/nominal/reg, P4a/nominal/hard, P4a/v1:distractors_near/reg,
+   P4a/v1:light_change/hard, P4a/v1:camera_dropout/hard, P4a/v1:different_ball/reg, P4a/v1:friction_low/reg,
+   P4a/v1:friction_low/hard, P4a/v2:camera_dropouts/reg, P4a/v2:camera_dropouts/hard,
+   P4a/v2:cart_parked_badly/hard, P4a/v2:light_flicker/hard, P4a/v2:stall_short/reg and P4a/v2:stall_short/hard.
+
+**Two nights per arm (D27).** Every round, the seed's included, runs two independent nights on the same day log and
+ships two libraries. Every dev, guard and held-out cell is run with both. Its score (and `strict`, `success_on`,
+`llm_calls_on`, `l1_ms_p95`) is the mean over the two, so 0, 0.5 or 1. A cell counts only if both libraries ran it
+validly, for the gate and the final alike and for the champion and the seed. Each night's outcome is kept in
+`night_scores`.
+
+- **Cell** = scenario (`P4a/<condition>/<reg|hard>`, or a Vault token on held-out) × seed. Both arms of every
+  comparison run the same cells, and a comparison counts only cells valid in both arms (paired). An inference-provider
+  outage, a lost spot box, a physics blow-up or another apparatus failure is invalid, never a failure.
+- **Score** = the referee's `success_referee` with the language model switched **off** (L2 off: no Jev, no Jane).
+  This is what the robot does on its own after the night of learning the harness produced.
+- **Objective** = the **scenario mean** (exam `objective: "scenario-mean"`, core `rule.weighting: "scenario"`): the
+  mean over the 42 dev scenarios of each scenario's mean score over its valid cells. Every scenario weighs 1/42 whatever
+  its reps. With uniform reps this equals the cell mean, so the objective and the bar mean what they meant in
+  lineage 2. The guard and held-out scores are the same per-scenario means (core `scoreMean`), as in lineage 2.
+- Secondary metrics per cell: `strict` (= `success_referee_strict`), and on dev only `success_on` (L2 on: Jev +
+  Jane realtime as backup), `llm_calls_on` (questions to Jev + Jane per shift, L2 on), `l1_ms_p95`.
+
+## Statistic (one for gate and final)
+
+Paired, scenario-stratified bootstrap over matched cells (a cell is paired by scenario and rep), 4000 resamples,
+seed 7: **one-sided 90 % lower bound of the scenario-mean difference (champion − seed) > 0**. The settings come from
+`promotion.json` (confidence 0.9, paired true) plus `weighting: "scenario"` from the exam. Each resample redraws every
+scenario's matched cells within that scenario, so a 1-rep regression scenario contributes its one cell. The exact
+two-sided sign test on discordant cells is reported alongside and decides nothing.
+
+**Power, pre-registered** (`docs/findings/data/l3_power.py`, from lineage 2's gen-1 dev pools). The MDE is the
+smallest objective difference the gate resolves: MDE = (z₀.₉ + z_power) · SE. It assumes a paired-difference sd of
+~0.215 per discriminating scenario (centred, near-null) and 0 on the saturated ones. A coarse Monte Carlo of the exact
+gate checked it.
+
+| allocation | dev L2-off cells / library | SE | MDE, 50 % power | MDE, 80 % power |
+|---|---|---|---|---|
+| before (lineage 2): 42 × 4 | 168 | 0.0151 | 0.019 | 0.032 |
+| **after (lineage 3): 28 × 6 + 14 × 1** | **182 (+8 %)** | **0.0123** | **0.016** | **0.026** |
+
+For an effect carried only by the 28 discriminating scenarios, multiply by 1.5: the 80 % MDE goes from 0.048 to 0.039
+in those scenarios' units. Monte Carlo power at the analytic MDEs (100 simulations, 200 resamples) is 0.58 / 0.87
+before and 0.52 / 0.79 after.
+
+## The regression gate (exam `regression_gate: {max_lost_per_28: 1}`)
+
+On the 14 regression scenarios, count the (cell, night) pairs where the incumbent succeeded and the candidate failed,
+minus the pairs where the candidate succeeded and the incumbent failed. Cells pair by (scenario, rep) and must be valid
+in both arms. Nights pair by index (`night_scores`). The candidate **fails** if that net exceeds 1 per 28 planned
+cell-nights:
+
+- **dev**: 14 cells × 1 rep × 2 nights = 28, so the net may be at most **1**;
+- **held-out**: 14 scenarios × 4 reps × 2 nights = 112, so the net may be at most **4**. On held-out, a run is marked
+  as a regression cell (`metrics.regression`) by its real scenario in the Vault release. Its id stays a token.
+
+It is a secondary gate (`janeGate`): in selection on dev (the candidate against the champion) and in the final on dev
+and held-out (the champion against the seed). The guard is not subject to it.
+
+## Selection (every generation)
+
+As in lineage 2, the candidate must pass all of these:
+
+- the statistic above on dev against the champion;
+- the dev secondary gates of criterion 4;
+- the regression gate on dev;
+- the guard: the candidate's guard mean ≥ the gen-0 incumbent's − 0.05.
+
+## Adopt the final champion only if ALL hold (`final.json` `adopt`)
+
+1. **Dev gain** (`dev_gain`): the champion's final dev re-run against the seed's gen-0 dev runs (both 182 cells per
+   library), scenario-mean L2-off success, lower bound > 0 under the statistic above.
+2. **Guard** (`guard`): the champion's guard mean ≥ the seed's guard mean − 0.05.
+3. **Held-out** (`heldout_score`): the champion's held-out L2-off success ≥ the seed's (same pass, same cells,
+   per-scenario mean).
+4. **Dev secondary gates** (`pack_dev`, champion final dev against seed gen-0 dev, paired cells):
+   - L2-on success no more than 0.05 below the seed's;
+   - LLM calls per shift (L2 on) ≤ 1.25 × the seed's + 0.5;
+   - median fast-layer p95 ≤ 50 ms;
+   - strict success no more than 0.05 below the seed's;
+   - the **regression gate on dev**: net lost ≤ 1 of 28 cell-nights.
+5. **Held-out secondary gates** (`pack_heldout`):
+   - held-out strict success no more than 0.05 below the seed's;
+   - the **regression gate on held-out**: net lost ≤ 4 of 112 cell-nights.
+
+`heldout_categories` has no categories in this pack and always passes. There is no re-test clause, and nothing else
+is re-run. If no candidate was ever promoted, the champion is the seed and lineage 3 is not adopted.
+
+## The bar (separate from adoption)
+
+Reported, never used to adopt: the champion's held-out L2-off success on the `reg` profile against the standing E1.4
+rate (93/105 = 88.6 %, robo-novel's validation pool, which this lineage never touches). The loop's `--bar` is 0.95 dev
+L2-off success, the scenario mean (stop early if reached).
+
+Lineage-3 numbers are not comparable with lineage 2's. Routed cells run on another simulator, blow-ups drop out, the
+night ships less often, and the layouts are new. Compare only within one exam digest.
+
+## Stops
+
+`STOP` file, `--max-usd {{MAX_USD}}`, the honest budget stop (D38), plateau 3 generations without a promotion, the bar,
+or 8 generations.
+
+If adopted: the next lineage starts from the champion's harness and its night's library (the first of the champion's
+nights, in night order, that shipped a new library; else the library its round started from). If not adopted: main
+keeps the seed harness; the next lineage changes approach.

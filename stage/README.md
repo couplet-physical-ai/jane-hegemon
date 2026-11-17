@@ -34,10 +34,13 @@ python3 -m unittest discover -s stage/tests -t . # offline tests (CI: stage-test
 | split | seeds | note |
 |---|---|---|
 | train | 940100-940999 | the only block allowed inside robo-novel's 900000-959999 |
-| dev | 960000-960999 | 960000 + rep |
-| guard | 961000-961999 | 961000 + rep |
+| dev | 960000-960999 | lineage 1: 960000 + rep; lineage 2+: per cell (D26), base + 20 × cell index + rep; lineage 3 owns block offsets +4..+9 (base 960004, D40), lineages 1-2 used +0..+3, lineage 4 takes +10..+15 |
+| guard | 961000-961999 | the same scheme (reg blocks); lineage 3 owns +4..+7 (base 961004) |
 | parity | 962000-962999 | scripted-teacher sim-backend parity runs (D24), never held-out |
 | heldout | 970000-979999 | only with `release=RUN/heldout/cells.json` (mode 600, `RUN/vault-release.json`, `finalStarted`), every token + seed in it; rows keep the token |
+
+A lineage whose exam sets `seed_check` (3+) is frozen only if none of its dev / guard seeds was ever used
+(`stage/seedcheck.py`, run by `scripts/freeze.sh`; the union is `/data/jane-hegemon/seeds/used.json`).
 
 Never: 900000-929999, 930000-930999, 940000-940099, 950000-959999; task P1 (any task but P4a); a condition outside the
 21 E1 conditions; v2 families `physics`, `compound`, `restart_*`.

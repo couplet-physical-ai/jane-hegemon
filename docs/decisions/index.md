@@ -754,3 +754,69 @@ not fire at gen 0.
 - **When to revisit.** At lineage 4: if `everyone-passes` still covers a third of dev, replace the saturated
   (condition, profile) pairs with harder variants of the same conditions. The lab's chaos knobs allow that. It is an
   instrument change chosen from saturation only, never from any arm's relative score.
+
+**Amended (Nov 17, D40).** The 14 stay in lineage 3, but as a 1-rep regression gate instead of 4-rep objective cells;
+their freed reps go to the 28 discriminating scenarios. See [D40](#d40-lineage-3s-dev-allocation-saturated-scenarios-become-a-1-rep-regression-gate-fresh-layouts-nov-17).
+
+## D40: lineage 3's dev allocation: saturated scenarios become a 1-rep regression gate; fresh layouts (Nov 17)
+
+**Evidence** (lineage 2, gen-1 diagnostics, D39). All three measured arms score 1.00 on the same 14 of 42 dev
+scenarios. Those cells cannot move the objective; they only cost reps. Power analysis:
+[`docs/findings/data/l3_power.py`](../findings/data/l3_power.py) (copied from `/data/jane-hegemon/analysis/`, run on
+lineage 2's gen-1 dev pools). The gate is the core's paired, scenario-stratified bootstrap at confidence 0.9; the
+paired-difference sd per discriminating scenario is ~0.215 (centred, near-null) and 0 on the saturated ones.
+MDE = (z₀.₉ + z_power) · SE, checked with a coarse Monte Carlo of the exact gate:
+
+| allocation | dev L2-off cells / library | SE | MDE 50 % power | MDE 80 % power | MC power at MDE50 / MDE80 |
+|---|---|---|---|---|---|
+| before: 42 × 4 | 168 | 0.0151 | 0.019 | 0.032 | 0.58 / 0.87 |
+| after: 28 × 5 + 14 × 1 | 154 | 0.0135 | 0.017 | 0.029 | 0.40 / 0.79 |
+| **after: 28 × 6 + 14 × 1 (chosen)** | **182 (+8 %)** | **0.0123** | **0.016** | **0.026** | 0.52 / 0.79 |
+
+For an effect carried by the 28 discriminating scenarios, multiply by 1.5: the 80 % MDE goes from 0.048 to 0.039.
+
+**Decision** (lineage 3 only; every behaviour is keyed on `pack/exams/lineage-3.json`, so lineage 2 is
+byte-identical: digest unchanged, tests pin its cells, rule and gates).
+
+- **Dev allocation** (`dev_reps: {"default": 6, "regression": {"reps": 1, "scenarios": [14]}}`). Dev L2-off runs the
+  14 saturated scenarios once each and the other 28 six times: 182 cells per library. Dev-on keeps `dev_on_reps [0]`.
+  **Guard and held-out keep 4 uniform reps** (the Vault draws with `reps`). The 14 are nominal reg/hard,
+  v1 camera_dropout/hard, different_ball/reg, distractors_near/reg, friction_low reg/hard, light_change/hard,
+  v2 camera_dropouts reg/hard, cart_parked_badly/hard, light_flicker/hard and stall_short reg/hard.
+  `stage/round.py` `dev_off_cells` / `dev_reps_of`; the core's `exam.expected.dev = 182` (hegemon #13) keeps the
+  90 %-valid completeness check exact.
+- **Objective: scenario mean** (`"objective": "scenario-mean"` → core `rule.weighting: "scenario"`, hegemon #13). Every
+  dev scenario weighs 1/42 whatever its reps, in the bootstrap, the reported objective, selection and final. With
+  uniform reps it equals the cell mean, so the objective and the 0.95 bar mean what they meant in lineage 2.
+  `promotion.json` is unchanged; the pack adds the weighting from the exam.
+- **Regression gate** (`"regression_gate": {"max_lost_per_28": 1}`). On the 14, count (cell, night) pairs the
+  incumbent passed and the candidate failed, minus the reverse (paired by scenario and rep, nights by index from
+  `night_scores`). The candidate fails if the net exceeds 1 per 28 planned cell-nights: dev 14 × 1 × 2 = 28 → net ≤ 1;
+  held-out 14 × 4 × 2 = 112 → net ≤ 4 (held-out runs are marked `metrics.regression` from the Vault release, their ids
+  stay tokens). A secondary gate in `janeGate`, so in selection and in the final (`pack_dev`, `pack_heldout`); the
+  dossier shows the champion's regression record and every measured candidate's count.
+- **Fresh layouts.** `dev_base` 960004 and `guard_base` 961004 with the per-cell stride 20. Lineage 3 owns offsets
+  **+4..+9 (dev)** and **+4..+7 (guard)** of every cell's block (`seed_scheme.owned`, enforced in `cell_seed`);
+  lineages 1-2 used +0..+3 and **lineage 4 takes +10..+15**. Dev L2-off seeds 960004-960824, dev-on = dev-off rep 0's
+  layout (paired, as in lineage 2), guard 961004-961807 (the reg blocks). New layouts make choosing the allocation from
+  lineage-2 evidence legitimate. The first proposal (dev 962000 / guard 963000, then 964000 / 965000) was dropped: the
+  frozen compiler (`stage/exam.py`, in every digest) refuses dev seeds outside 960000-960999 and guard seeds outside
+  961000-961999, and 962000-962019 are the parity seeds Jane's r2 library ran in the D24 / Jane-stack gates.
+- **Seed check at freeze** (`"seed_check": true`). `scripts/freeze.sh`, before the Vault draw and the digest, runs
+  `stage/seedcheck.py`: the lineage's dev / dev-on / guard seeds must pass the compiler's ranges and must not appear in
+  any earlier exam (lineage 1's shared scheme, lineage 2's per-cell), the train block, the sealed block, any
+  `seed` / `cell_seed` / `seeds` under the run dirs of `/data/jane-hegemon` (runs/* except the lineage's own, mjprobe,
+  janegate, mj, smoke, …, the dress rehearsal included) or the repo's parity results. It writes the union with its
+  sources to `/data/jane-hegemon/seeds/used.json` at every freeze. Then `vault check-overlap --scope ledger` compares
+  the new seeds with every seed the Vault ever drew, inside the Vault (counts only); the draw avoids every used seed
+  (`vault draw --avoid`); after it, `vault check-overlap` compares the drawn held-out set with the used set and this
+  lineage's dev / guard (counts only). Any overlap exits 3; the driver treats a failed freeze as BLOCKED (tested).
+  On Nov 17 the check passed: 266 dev / guard seeds, 0 overlaps over 29 sources; the lineage-3 dress rehearsal used
+  offsets +0 and +1 only.
+- **Pre-registered** in `pack/ADOPTION-RULE.lineage-3.md` (hand-written; the driver fills digest, Vault, seed and
+  budget at freeze) with the D29-D37 flags, the ranges, the check, the power table and the lineage-2 statistic and stops
+  (confidence 0.9 one-sided paired bootstrap, guardTol 0.05, plateau 3, 8 generations, bar 0.95).
+- **Diagnostics.** `everyone-passes` on a declared regression scenario is `info` (saturated by design) and does not
+  count toward the critical third.
+
+D26 as committed has no "(b)" clause to quote; the per-cell seeds it introduced are what make this allocation possible.

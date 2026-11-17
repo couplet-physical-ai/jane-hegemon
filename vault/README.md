@@ -19,7 +19,14 @@ python -m vault register-rule --lineage 1 --rule RUN/ADOPTION-RULE.md
 python -m vault release --lineage 1 --run RUN        # -> RUN/heldout/cells.json {token: {scenario, seeds}}
 # Any time: the sealed blob exists, is SSE-KMS and matches the digest (no decryption)
 python -m vault verify --lineage 1
+# Seed overlap (D40; scripts/freeze.sh, lineage 3+ with exam seed_check): compared inside the Vault, counts only.
+#   --scope lineage (default): this lineage's drawn held-out seeds vs FILE; --scope ledger: every seed ever drawn vs FILE
+python -m vault check-overlap --lineage 3 --against FILE [--scope ledger]     # exit 0 PASS, 2 overlap (FAIL)
+#   draw --avoid FILE: seeds used outside the Vault (stage/seedcheck.py) are never drawn
+python -m vault draw --lineage 3 --scenarios FILE --reps 4 --avoid FILE
 ```
+
+FILE is a JSON list of seeds or `stage/seedcheck.py`'s `used.json` (its `union`).
 
 `--digests DIR` (before the subcommand) points at another digest dir (smoke tests). Exit codes: 0 ok,
 2 refused, 3 AWS error (3 + "SSO" = the `exowatt-sso` session expired: a human logs in, the Vault never

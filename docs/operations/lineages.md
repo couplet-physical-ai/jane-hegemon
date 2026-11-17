@@ -132,9 +132,13 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
    else blocks.
 7. **Archive** sync of lineage N (above).
 8. **Freeze.** `scripts/freeze.sh N+1` in the live checkout, as the transient unit `jh-freeze-lineage-(N+1)` (log
-   `runs/lineage-(N+1)/freeze.log`). It draws and seals the held-out set, computes the digest, commits it, fills and
-   registers the rule. A race with another pusher is rebased and the digest re-checked; "HEAD is not origin/main"
-   is retried after a fresh pull; anything else blocks for an hour.
+   `runs/lineage-(N+1)/freeze.log`). When the exam sets `seed_check` (lineage 3+, D40) it first refuses (exit 3) a
+   lineage whose dev / guard seeds were ever used: earlier exams, the train block, every run dir under
+   `/data/jane-hegemon`, the repo's parity results (`stage/seedcheck.py`, writes `/data/jane-hegemon/seeds/used.json`)
+   and the Vault's ledger (`vault check-overlap --scope ledger`, counts only). The draw then avoids every used seed and
+   the Vault checks the drawn held-out set against them. It draws and seals the held-out set, computes the digest,
+   commits it, fills and registers the rule. A race with another pusher is rebased and the digest re-checked; "HEAD is not origin/main"
+   is retried after a fresh pull; anything else (a seed overlap included) blocks for an hour.
 9. **Start.** The digest in the run dir's rule, the `lineage N+1 frozen: exam …` line and `cli.ts domains` in the
    live checkout must agree, the checkout must be clean, and the seed library must still have its recorded sha.
    Then `scripts/lineage.sh start N+1 --generations 8 --candidates 3 --max-usd <budget> --bar 0.95`, `systemctl
