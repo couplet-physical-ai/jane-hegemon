@@ -46,6 +46,10 @@ interface ExamFile {
   seed_scheme?: { kind: string; stride?: number };
   nights?: number;
   lab_commit: string;
+  // lineage 3+ (D30-D32); absent in lineages 1-2, which keeps their behaviour, lint, objective and digest unchanged
+  blowup?: "invalid";
+  veil?: { reflex_key?: string };
+  escalation_triggers?: string[];
   heldout_tokens_file: string;
   /** "relative" (lineage 3+): frozen files digest by repo-/lab-relative path, so the digest is checkout-independent. */
   digest_paths?: "relative";
@@ -61,6 +65,16 @@ export const EXAM_PATH = process.env.JH_EXAM ? resolve(process.env.JH_EXAM) : jo
 
 export function loadExamFile(path = EXAM_PATH): ExamFile {
   return JSON.parse(readFileSync(path, "utf8")) as ExamFile;
+}
+
+/** D32: the exam allows the harness setting `escalation.repeat_family_after` (floor/escalation.py). */
+export const repeatFamilyOn = (exam: Pick<ExamFile, "escalation_triggers">): boolean =>
+  (exam.escalation_triggers ?? []).includes("repeat_family");
+
+/** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
+export function objectiveFor(exam: Pick<ExamFile, "escalation_triggers">): string {
+  if (!repeatFamilyOn(exam)) return OBJECTIVE;
+  return `${OBJECTIVE}\n\n${readFileSync(join(PACK_DIR, "domains", "harness", "repeat-family.md"), "utf8").trim()}`;
 }
 
 export const scenarioId = (task: string, cond: string, profile: string) => `${task}/${cond}/${profile}`;
@@ -212,7 +226,9 @@ export function dropNoChange(runDir: string, ids: string[]): string[] {
   return ids.filter((id) => !existsSync(join(runDir, "rounds", id, "no-change.json")));
 }
 
-export function lintCandidate(candidate: Files): string[] {
+/** `opts.repeatFamily` (exam `escalation_triggers: ["repeat_family"]`, D32): `repeat_family_after` may be 0 or 2-5;
+ * otherwise it must be 0 (the lever does not exist in that lineage). */
+export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean } = {}): string[] {
   const problems: string[] = [];
   for (const [path, text] of Object.entries(candidate)) {
     problems.push(...veilHits(`jane/${path}`, text));
@@ -234,6 +250,10 @@ export function lintCandidate(candidate: Files): string[] {
         const leaf = p.split(".").pop() ?? p;
         const b = bounds[leaf];
         if (b && (v < b[0] || v > b[1])) problems.push(`${path}: ${p} = ${v} outside [${b[0]}, ${b[1]}]`);
+        if (path === "settings.json" && leaf === "repeat_family_after") {
+          const ok = opts.repeatFamily ? v === 0 || (Number.isInteger(v) && v >= 2 && v <= 5) : v === 0;
+          if (!ok) problems.push(`${path}: ${p} = ${v} must be ${opts.repeatFamily ? "0 (off) or an integer 2-5" : "0 (this lineage has no repeat-family trigger)"}`);
+        }
       }
     }
   }
@@ -414,6 +434,8 @@ export default function janePack(): Pack {
     // What decides what is measured (the world, its faults, Jane's L2 path, the Veil, the compiler). Orchestration
     // (pack.ts, stage/round.py, stage/lanes.py) is not frozen: fixing a runner bug mid-lineage must not change the exam.
     ...["floor/hook.py", "floor/faults.py", "floor/realtime.py", "veil/core.py", "veil/camera.py", "stage/exam.py", "jane/AGENT.md"].map((p) => join(REPO, p)),
+    // D32: the repeat-family trigger is on Jane's L2 path only in a lineage whose exam turns it on
+    ...(repeatFamilyOn(examFile) ? [join(REPO, "floor/escalation.py")] : []),
   ];
   const fake = process.env.JH_FAKE === "1";
   const started = new Map<string, Promise<string>>();
@@ -473,7 +495,7 @@ export default function janePack(): Pack {
     ],
     exam,
     promotion,
-    objective: OBJECTIVE,
+    objective: objectiveFor(examFile),
     frozen,
     frozenRoots: frozenRootsFor(examFile, labDir),
 
@@ -513,7 +535,7 @@ export default function janePack(): Pack {
     },
 
     dossier,
-    lint: (candidate: Files) => lintCandidate(candidate),
+    lint: (candidate: Files) => lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile) }),
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context),
     scriptedDraft,
   };

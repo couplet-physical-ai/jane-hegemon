@@ -107,3 +107,33 @@ test("frozenRootsFor: only when the exam opts in", async () => {
   assert.equal(frozenRootsFor({}, "/lab"), undefined);
   assert.deepEqual(Object.keys(frozenRootsFor({ digest_paths: "relative" }, "/lab") ?? {}), ["repo", "lab"]);
 });
+
+test("lineage 2 is frozen: its instrument, frozen set, objective and lint are unchanged by the lineage-3 flags", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { join, dirname } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const here = dirname(fileURLToPath(import.meta.url));
+  const out = execFileSync(process.execPath, [join(here, "l2-fingerprint.ts")], {
+    env: { ...process.env, JH_EXAM: join(here, "..", "exams", "lineage-2.json") }, timeout: 60_000, encoding: "utf8",
+  });
+  const r = JSON.parse(out.trim().split("\n").pop()!);
+  // 79fc89244b8bb94a = the lineage-2 instrument at 04966b7 (path-independent; the core digest is 8f733e677d6e442c only in
+  // ~/src/jane-hegemon). A change here means lineage 2's restart would die with "exam drift".
+  assert.equal(r.fingerprint, "79fc89244b8bb94a");
+  assert.ok(!r.frozen.includes("floor/escalation.py"));
+  assert.equal(r.objectiveIsBase, true);
+  assert.equal(r.lintRepeat, 1, "repeat_family_after must stay 0 in lineage 2");
+});
+
+test("D32: repeat_family_after bounds and objective text only when the exam has the trigger", async () => {
+  const { objectiveFor, OBJECTIVE, repeatFamilyOn } = await import("../pack.ts");
+  const s = (v: number) => ({ "settings.json": JSON.stringify({ escalation: { escalate_below: 0.55, repeat_family_after: v } }) });
+  assert.equal(lintCandidate(s(0)).length, 0);
+  assert.ok(lintCandidate(s(2))[0].includes("must be 0"));
+  for (const v of [0, 2, 3, 5]) assert.equal(lintCandidate(s(v), { repeatFamily: true }).length, 0, String(v));
+  for (const v of [1, 6, 2.5, -1]) assert.ok(lintCandidate(s(v), { repeatFamily: true }).length > 0, String(v));
+  assert.equal(objectiveFor({}), OBJECTIVE);
+  assert.equal(repeatFamilyOn({ escalation_triggers: ["repeat_family"] }), true);
+  const l3 = objectiveFor({ escalation_triggers: ["repeat_family"] });
+  assert.ok(l3.startsWith(OBJECTIVE) && l3.includes("repeat_family_after"));
+});

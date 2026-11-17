@@ -386,11 +386,12 @@ def spec(out, *, l2="on", rt_on=True, faults=None, settings=None, seed=SEED, sce
                       "shift_id": shift_id}}
 
 
-def build(out, *, jev=None, gateway=None, caption="carry: ball to the boat", **kw):
-    """-> (hook, ctx, ex, bench). Policy clock started, Jev (fake) wrapped with the cell's faults, gateway faked."""
+def build(out, *, jev=None, gateway=None, caption="carry: ball to the boat", make=None, **kw):
+    """-> (hook, ctx, ex, bench). Policy clock started, Jev (fake) wrapped with the cell's faults, gateway faked.
+    `make`: the hook factory (default floor.hook.make_hook; floor.escalation.make_hook for lineage 3+)."""
     from floor import hook as H
 
-    h = H.make_hook(spec(out, **kw))
+    h = (make or H.make_hook)(spec(out, **kw))
     ctx = types.SimpleNamespace(t0=None, video=None, status="", hooks=[h])
     bench = Bench()
     stask = Routine()

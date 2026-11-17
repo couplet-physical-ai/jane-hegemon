@@ -266,7 +266,7 @@ class LanesTest(unittest.TestCase):
         self.assertFalse(rows[0]["success"])
         self.assertEqual(rows[0]["attempts"], 2)
 
-    # ------------------------------------------------------------------ D29: a physics blow-up is apparatus (exam key)
+    # ------------------------------------------------------------------ D30: a physics blow-up is apparatus (exam key)
     def _blowup_res(self, valid=True):
         r = result(success=False)
         if valid:   # the lab's second blow-up on the episode: scored as a valid failure (BAKEOFF A3)
@@ -696,7 +696,7 @@ class BlowupDiagnostics(unittest.TestCase):
         self.assertEqual(kinds, [("blowup-decides", "critical", "g1-x vs g0-seed"), ("sim-blowups", "warning", "g1-x:dev-off")])
 
     def test_invalid_blowups_still_counted(self):
-        """Exam `blowup: "invalid"` (D29): the cell is invalid in that arm, so no comparison pairs it, but sim-blowups
+        """Exam `blowup: "invalid"` (D30): the cell is invalid in that arm, so no comparison pairs it, but sim-blowups
         still counts it."""
         import importlib.util
         import tempfile
@@ -1021,7 +1021,7 @@ class TwoNights(unittest.TestCase):
 
 
 class Lineage3ExamKeys(unittest.TestCase):
-    """D29: the lineage-3 exam keys reach the job / the specs; the lineage-2 exam leaves both byte-identical."""
+    """D30-D32: the lineage-3 exam keys reach the job / the specs; the lineage-2 exam leaves both byte-identical."""
 
     L2 = json.loads((Path(__file__).resolve().parents[2] / "pack" / "exams" / "lineage-2.json").read_text())
 
@@ -1042,5 +1042,7 @@ class Lineage3ExamKeys(unittest.TestCase):
         self.assertEqual(job["cells"], specs)                     # hooks untouched: floor.hook:make_hook
 
     def test_lineage3_keys(self):
-        job, specs = self._run_cells({**self.L2, "blowup": "invalid"})
+        job, specs = self._run_cells({**self.L2, "blowup": "invalid", "escalation_triggers": ["repeat_family"]})
         self.assertEqual(job["blowup"], "invalid")
+        self.assertEqual([c["hooks"] for c in job["cells"]], [["floor.escalation:make_hook"]] * 2)
+        self.assertEqual([{**c, "hooks": None} for c in job["cells"]], [{**c, "hooks": None} for c in specs])

@@ -166,6 +166,7 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     release = run / "heldout" / "cells.json" if split == "heldout" else None
     specs = stage_exam.compile_cells(cells=cells, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
                                      harness_dir=cand_dir, candidate=cand_id, release=release)
+    specs = exam_hooks(EXAM, specs)
     # the id names THIS measurement: cells + library + where its shifts land. (Nov 17: without the library and out_dir,
     # two concurrent rehearsals of the same night got one id; the second adopted the first's lanes, so both arms read
     # each other's episodes and four cells were left "running" on no lane.)
@@ -182,8 +183,20 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
 
 def exam_job_keys(exam: dict) -> dict:
     """Lineage-3 job keys from the exam file; {} when absent (lineages 1-2: the job is unchanged).
-    `blowup: "invalid"`: a physics blow-up is apparatus (invalid, no retry), never the robot's failure (D29)."""
+    `blowup: "invalid"`: a physics blow-up is apparatus (invalid, no retry), never the robot's failure (D30)."""
     return {"blowup": exam["blowup"]} if exam.get("blowup") else {}
+
+
+REPEAT_HOOK = "floor.escalation:make_hook"
+
+
+def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
+    """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
+    subclass, which honours the harness setting `escalation.repeat_family_after`. Absent: the specs are untouched."""
+    if "repeat_family" not in (exam.get("escalation_triggers") or ()):
+        return specs
+    from stage.exam import HOOK  # noqa: PLC0415
+    return [{**s, "hooks": [REPEAT_HOOK if h == HOOK else h for h in s.get("hooks") or []]} for s in specs]
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))

@@ -218,7 +218,7 @@ class OurBuildersMakeNoVeilHits(unittest.TestCase):
 
 
 class ReflexKey(unittest.TestCase):
-    """D30: exam `veil.reflex_key` renames the reflex record's `variant` key (lineage 3: `plan`, the name Jane's reading
+    """D31: exam `veil.reflex_key` renames the reflex record's `variant` key (lineage 3: `plan`, the name Jane's reading
     copy of r1 uses) instead of dropping it. Absent (lineage 2): dropped, byte-identical workspace. Zero Veil hits both."""
 
     def _build(self, tmp: Path, ws: str, **kw):

@@ -467,9 +467,9 @@ def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.da
 # `variant` is the reflex record's own key in the r1 library (`{"variant": v, ...}`). The Veil used to drop it as a hit
 # (8 veil-violation events a night). Dropping it here keeps the workspace byte-identical to what the nights saw, so this
 # is not an instrument change. Renaming it to `plan` (the name Jane's reading copy of r1 already uses, veil/reading.py)
-# shows Jane a value earlier nights never had, a lineage-boundary change: the exam's `veil.reflex_key` (lineage 3+, D30).
+# shows Jane a value earlier nights never had, a lineage-boundary change: the exam's `veil.reflex_key` (lineage 3+, D31).
 RECORD_DROP = frozenset({"variant"})
-RECORD_KEY = "variant"          # the reflex record key the exam's `veil.reflex_key` renames (lineage 3+, D30)
+RECORD_KEY = "variant"          # the reflex record key the exam's `veil.reflex_key` renames (lineage 3+, D31)
 
 
 def exam_reflex_key(path: str | os.PathLike | None = None) -> str | None:

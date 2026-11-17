@@ -540,7 +540,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     w = VeilWriter(work, allow={"": ["learning.novel.judges"]})
     shifts = build_shiftlogs(list(shift_dirs), w, wos, day=day,
                              train_min=int(drv.get("train_min", 940100)),
-                             reflex_key=exam_reflex_key())   # exam `veil.reflex_key` (lineage 3+, D30); None: dropped
+                             reflex_key=exam_reflex_key())   # exam `veil.reflex_key` (lineage 3+, D31); None: dropped
     if not shifts["orders"]:
         raise VeilError("night: no valid train shifts to dream on")
     orders = {o["name"]: _cell(o, round_dir) for o in shifts["orders"]}
