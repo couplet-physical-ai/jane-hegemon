@@ -7,6 +7,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -612,3 +613,52 @@ class PortCooldown(unittest.TestCase):
         p2 = led.reserve("j", "b", "i-1", False, 8, ["y"])
         self.assertNotEqual(p1, p2)
         self.assertEqual(led.reserve("j", "c", "i-2", False, 8, ["z"]), p1)   # other boxes are unaffected
+
+
+class ConcurrentArms(unittest.TestCase):
+    """Nov 17 regression: two rehearsals of one night ran the same 84 cells with different libraries at the same time;
+    their lane jobs shared an id, the second adopted the first's lanes, and both arms read each other's episodes."""
+    setUp, tearDown, clock, job = LanesTest.setUp, LanesTest.tearDown, LanesTest.clock, LanesTest.job
+
+    def test_same_cells_different_library_never_share_a_lane(self):
+        from stage import round as R
+        run = self.tmp / "lineage-x"
+        libs = []
+        for name, text in (("lib-a", "A"), ("lib-b", "B")):
+            d = self.tmp / name
+            d.mkdir()
+            (d / "r2.py").write_text(text)
+            libs.append(d)
+        cells = [spec("nominal", 940100 + i) for i in range(12)]
+        raw = [{"seed": c["seed"], "scenario": c["jh"]["scenario"]} for c in cells]
+        ida = R.job_id(run, "g0-seed", "rehearse", raw, libs[0], self.tmp / "shifts" / "rehearse-a-new")
+        idb = R.job_id(run, "g0-seed", "rehearse", raw, libs[1], self.tmp / "shifts" / "rehearse-b-new")
+        self.assertNotEqual(ida, idb)
+        # same library, different arm dir: still distinct
+        self.assertNotEqual(ida, R.job_id(run, "g0-seed", "rehearse", raw, libs[0], self.tmp / "shifts" / "rehearse-c-new"))
+        # same measurement (shared cache, flock-guarded): same id, so a restarted runner re-adopts its own lanes
+        self.assertEqual(ida, R.job_id(run, "g0-seed", "rehearse", raw, libs[0], self.tmp / "shifts" / "rehearse-a-new"))
+
+        lanes.CELLS_PER_LANE = 2
+        fleet = FakeFleet([box(1, 4), box(2, 4)])
+        ops = FakeOps(self.clock)
+        ledger = lanes.Ledger()
+        out = {}
+
+        def go(jid):
+            out[jid] = lanes.run_job(self.job(cells, jid=jid), fleet=fleet, ops=ops, ledger=ledger,
+                                     sleep=lambda s: time.sleep(0.01), now=time.time)
+
+        ts = [threading.Thread(target=go, args=(j,)) for j in (ida, idb)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(timeout=120)
+        self.assertEqual(sorted(out), sorted([ida, idb]))
+        names = {j: {n for n, _, _, _ in ops.launched if n.startswith(lanes.lane_prefix(j))} for j in (ida, idb)}
+        self.assertTrue(names[ida] and names[idb])
+        self.assertFalse(names[ida] & names[idb])                     # no lane is shared
+        self.assertEqual(len({n for n, _, _, _ in ops.launched}), len(ops.launched))   # no lane name reused
+        for j in (ida, idb):
+            self.assertEqual(len(out[j]), 12)
+            self.assertTrue(all(r["valid"] for r in out[j]))

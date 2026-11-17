@@ -697,6 +697,11 @@ def stop_tunnel_if_idle(box_id: str, ledger: Ledger) -> None:
         pf.unlink(missing_ok=True)
 
 
+def lane_prefix(job_id: str) -> str:
+    """Lane names of a job: <prefix>-NNN (and its run dir on the box). One per job id."""
+    return "jh-" + hashlib.sha256(str(job_id).encode()).hexdigest()[:8]
+
+
 # ------------------------------------------------------------------------------------------------ rows + events
 def _hook_parts(res: dict) -> tuple[dict, dict]:
     """(crystal accounting, floor accounting) from result.json hook_results, whatever the floor hook calls itself."""
@@ -770,7 +775,7 @@ class JobRun:
         self.job.setdefault("lab_commit", exam.lab_commit())
         self.job.setdefault("episode_timeout", EPISODE_TIMEOUT_S)
         self.id = str(self.job["id"])
-        self.slug = "jh-" + hashlib.sha256(self.id.encode()).hexdigest()[:8]
+        self.slug = lane_prefix(self.id)
         self.fleet = fleet if fleet is not None else FleetView()
         self.ops = ops if ops is not None else BoxOps()
         self.ledger = ledger or Ledger()

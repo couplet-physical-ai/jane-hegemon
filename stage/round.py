@@ -148,7 +148,7 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     # the id names THIS measurement: cells + library + where its shifts land. (Nov 17: without the library and out_dir,
     # two concurrent rehearsals of the same night got one id; the second adopted the first's lanes, so both arms read
     # each other's episodes and four cells were left "running" on no lane.)
-    job = {"id": f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells], files_sha(lib_pkg) if lib_pkg.exists() else str(lib_pkg), str(out_dir))}",
+    job = {"id": job_id(run, cand_id, phase, cells, lib_pkg, out_dir),
            "run_dir": str(run), "phase": phase, "l2_on": l2_on, "cells": specs, "out_dir": str(out_dir),
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
            "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None,
@@ -158,6 +158,13 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
 
 def cell_key(c: dict) -> str:
     return f"{c['scenario']}#{c['rep']}#{c['seed']}"
+
+
+def job_id(run: Path, cand_id: str, phase: str, cells: list[dict], lib_pkg: Path, out_dir: Path) -> str:
+    """The lane-job id names ONE measurement: its cells, the library under test and where its shifts land. Two arms
+    that differ in any of these must never share an id (the lane ledger adopts lanes by id)."""
+    lib = files_sha(lib_pkg) if Path(lib_pkg).exists() else str(lib_pkg)
+    return f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells], lib, str(out_dir))}"
 
 
 def shared_cells(run: Path, key: str, cells: list[dict], runner) -> list[dict]:
