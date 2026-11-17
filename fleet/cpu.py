@@ -117,9 +117,23 @@ def _block(text: str) -> str:
     return textwrap.indent(text, "      ")
 
 
+def ssh_pubkey() -> str | None:
+    """The controller's ssh public key (config.ssh_key() + ".pub"), or None if it is not on this machine."""
+    try:
+        with open(config.ssh_key() + ".pub") as f:
+            k = f.read().strip().splitlines()[0].strip()
+    except (OSError, IndexError):
+        return None
+    return k if re.fullmatch(r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp\d+) [A-Za-z0-9+/=]+( [^\n'\\]*)?", k) else None
+
+
 def user_data() -> str:
-    """cloud-init for a CPU box: the autooff guard first (enabled before anything is installed), then
-    python3-venv + build-essential. Every command is bounded and non-interactive."""
+    """cloud-init for a CPU box: the controller's ssh key (Nov 17: the region key pairs differ, us-east-1's
+    `isaac-sim-farce` is not the key the controller holds, so a stock-Ubuntu CPU box there was unreachable; the GPU AMIs
+    bake our key in), the autooff guard first (enabled before anything is installed), then python3-venv +
+    build-essential. Every command is bounded and non-interactive."""
+    key = ssh_pubkey()
+    keys = (f"ssh_authorized_keys:\n  - '{key}'\n" if key else "")
     apt = ("export DEBIAN_FRONTEND=noninteractive; "
            "timeout 900 apt-get -y -o DPkg::Lock::Timeout=300 update && "
            "timeout 1200 apt-get -y -o DPkg::Lock::Timeout=300 install --no-install-recommends "
@@ -127,6 +141,7 @@ def user_data() -> str:
     return (
         "#cloud-config\n"
         "# jane-hegemon fleet CPU box. The lane bootstrap installs the simulator; nothing here limits anything.\n"
+        + keys +
         "write_files:\n"
         f"  - path: {AUTOOFF_PATH}\n"
         "    permissions: '0755'\n"

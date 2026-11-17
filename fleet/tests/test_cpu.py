@@ -236,6 +236,24 @@ class UserDataTest(unittest.TestCase):
         self.assertNotIn("\t", ud)
         self.assertLess(len(ud.encode()), 16384)                      # EC2 user-data limit
 
+    def test_user_data_carries_the_controller_key(self):
+        """Any region's stock Ubuntu box takes the controller's ssh key (us-east-1's key pair is not ours, Nov 17)."""
+        import tempfile
+        from unittest import mock
+        d = tempfile.mkdtemp(prefix="jh-key-")
+        k = os.path.join(d, "k")
+        with open(k + ".pub", "w") as f:
+            f.write("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMy0Vs farce devbox\n")
+        with mock.patch.dict(os.environ, {"FLEET_SSH_KEY": k}):
+            ud = cpu.user_data()
+            self.assertIn("ssh_authorized_keys:\n  - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMy0Vs farce devbox'\n", ud)
+            self.assertLess(ud.index("ssh_authorized_keys"), ud.index("write_files"))
+            with open(k + ".pub", "w") as f:
+                f.write("ssh-ed25519 AAAA x'; rm -rf /\n")              # never splice a key that could break the YAML
+            self.assertNotIn("ssh_authorized_keys", cpu.user_data())
+        with mock.patch.dict(os.environ, {"FLEET_SSH_KEY": os.path.join(d, "missing")}):
+            self.assertNotIn("ssh_authorized_keys", cpu.user_data())
+
     def test_embedded_script_is_the_autooff_source(self):
         ud = cpu.user_data()
         start = ud.index("    content: |\n") + len("    content: |\n")
