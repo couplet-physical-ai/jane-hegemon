@@ -35,7 +35,7 @@ The crystallizer brief already forbids seeds 900000–929999 and `/data/vla-bake
 
 Every layer is independent:
 
-1. The **Vault** is a separate process with its own S3 prefix (`s3://…/jane/vault/`, SSE-KMS) and its
+1. The **Vault** is a separate process with its own S3 prefix (`s3://exowatt-ml-models-340752802981/jane-hegemon/vault/lineage-<N>/`, secret `jane-hegemon/vault/lineage-<N>`, SSE-KMS) and its
    own key. It draws held-out sets from the generator, writes only a **digest** into the repo, and
    hands seeds to the lane runner only when `final` presents the pre-registered `ADOPTION-RULE.md`
    hash.

@@ -140,6 +140,6 @@ outcomes veiled), lints everything Jane wrote, copies the library out, emits `dr
 
 ## Vault API (`python -m vault`)
 
-`draw --lineage N --scenarios FILE --reps 3` → sealed blob + `vault/digests/<lineage>.json` (digest only, committed);
+`draw --lineage N --scenarios FILE --reps 3` → sealed blob + `vault/digests/lineage-<N>.json` + `lineage-<N>.tokens.json` (digest only, committed);
 `register-rule --lineage N --rule RUN/ADOPTION-RULE.md` (records sha256 + mtime); `release --lineage N --run RUN`
 (only if state.json has `finalStarted` and the rule sha matches) → `RUN/heldout/cells.json` (mode 600).
