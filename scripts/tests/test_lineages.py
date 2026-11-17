@@ -683,5 +683,36 @@ class Helpers(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+class GeneratedExamSeeds(unittest.TestCase):
+    """A generated next-lineage exam takes the next unused seed offsets (D40), so the freeze's seed check passes."""
+
+    def test_lineage3_to_4_moves_offsets_and_cells_are_fresh(self):
+        sys.path.insert(0, str(REPO))
+        from stage.round import cells_for
+        e3 = json.loads((REPO / "pack/exams/lineage-3.json").read_text())
+        e4 = L.generated_exam(3, 4, e3, 0.0)
+        self.assertEqual(e4["seed_scheme"]["owned"], {"dev": [10, 15], "guard": [8, 11]})
+        self.assertEqual((e4["seeds"]["dev_base"], e4["seeds"]["guard_base"]), (960010, 961008))
+        self.assertEqual(e4["heldout_tokens_file"], "")
+        scen = [f"{e3['task']}/{c}/{p}" for c in e3["conditions"] for p in e3["profiles"]]
+        for split, reps in (("dev", range(6)), ("guard", range(4))):
+            s3 = {c["seed"] for c in cells_for(split, scen, list(reps), e3)}
+            s4 = {c["seed"] for c in cells_for(split, scen, list(reps), e4)}
+            self.assertEqual(len(s3), len(s4))
+            self.assertFalse(s3 & s4, split)
+
+    def test_runs_out_of_offsets_blocks(self):
+        e3 = json.loads((REPO / "pack/exams/lineage-3.json").read_text())
+        e4 = L.generated_exam(3, 4, e3, 0.0)
+        with self.assertRaises(L.Blocked):     # dev +16..+21 does not fit a stride of 20
+            L.generated_exam(4, 5, e4, 0.0)
+
+    def test_lineage2_exam_copied_with_the_same_seeds(self):
+        e2 = json.loads((REPO / "pack/exams/lineage-2.json").read_text())
+        e = L.generated_exam(2, 3, e2, 0.0)
+        self.assertEqual(e["seeds"], e2["seeds"])
+        self.assertEqual(e.get("seed_scheme"), e2.get("seed_scheme"))
+
+
 if __name__ == "__main__":
     unittest.main()
