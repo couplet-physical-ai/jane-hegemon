@@ -7,7 +7,7 @@ Jane lives in the ansible; this is where you watch her learn.
 | | |
 |---|---|
 | Web | **<https://ansible.apps.exowatt.com>** (Exowatt SSO) |
-| macOS | `brew tap couplet-physical-ai/tap && brew trust couplet-physical-ai/tap && brew install --cask ansible-console` (updates itself). First release in progress: this line becomes live with v0.1.0. |
+| macOS | `brew tap couplet-physical-ai/tap && brew trust couplet-physical-ai/tap && brew install --cask ansible-console` (Apple silicon, macOS 14+; the app updates itself). Current release 0.1.1. |
 | Source | `Exowatt-Labs/ansible` (private): server, publisher, client, release scripts |
 | Binaries | `couplet-physical-ai/ansible-console` (public, release builds only) |
 | Wire contract | `contract/CONTRACT.md` in the source repo; events: [Observability](../concepts/observability.md) |
@@ -58,6 +58,10 @@ tokens on the same page.
 
 Updates: the app checks the public binaries repo's `latest.json`, and **Relaunch to update** swaps the
 bundle in place (two renames). `brew upgrade --cask --greedy ansible-console` also works.
+
+Release gates (on the Mac mini, before a release becomes Latest): a fresh `brew` install that
+connects with a token file, an in-app update from the previous release (0.1.0 → 0.1.1 proven
+Nov 17), and a live soak that cycles Board, Lineage, Fleet and Feed with flat memory.
 
 ## Runbook
 
