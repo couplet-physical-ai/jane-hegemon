@@ -65,6 +65,13 @@ friction.
   exam digest and of every cell id (`P4a/<cond>/<profile>@<backend>`).
 - The MuJoCo-to-Isaac gap is reported per condition (`sim/parity/results/*.json`), and the exam diagnostics flag
   cells where the backends disagree (`backend-disagreement`).
+- **Jane's stack, L2 off** (Nov 17, `sim/parity/jane/RESULTS.md`): lineage 1's 66 gen-0 dev-off cells, each the
+  routine plus the floor hook plus L1 library r2 plus the profile's faults, re-run on MuJoCo from their own specs.
+  - All 66 valid, with no adapter. Pooled agreement with Isaac is 0.955. The 3 discordant cells are all
+    MuJoCo-only successes in `v2:pose_far` and `v2:cart_parked_badly`, so keep those two on Isaac for now.
+  - Jev is not called with L2 off. Without RGB, the supervisor's frames are empty, so the L1 hand checker abstains
+    and the hard profile's camera faults have nothing to act on. Frame-reading judges and camera faults stay
+    Isaac-only.
 
 ## The Veil
 

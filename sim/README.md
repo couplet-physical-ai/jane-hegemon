@@ -17,6 +17,7 @@ sim/mujoco/episode.py       one episode = learning.eval.episode.run (unchanged) 
 sim/mujoco/batch.py         CPU lanes over a plan (learning.eval.batch's run-dir layout)
 sim/mujoco/routing.py       per-condition needs / port status / parity -> backend
 sim/parity/                 the parity gate: GATE.md (pre-registered), plan.py, compare.py, geometry.py, results/
+sim/parity/jane.py          Jane-stack parity: lineage cells (routine + floor hook + L1 library, L2 off) vs their Isaac rows
 sim/tests/                  unittest (stdlib parts in CI; MuJoCo parts skip without mujoco / the Orb build)
 sim/tools/                  debug: smoke_backend.py, debug_perceive.py, debug_view.py (RGB only with JH_MUJOCO_DEBUG_RGB=1)
 ```
@@ -155,6 +156,10 @@ python3 -m sim.parity collect --box i-0e6e3591d8002c44c        # --no-pull: reco
 ```
 
 Current numbers: `sim/parity/RESULTS.md`.
+
+Jane's stack on top (the floor hook, L1 library r2, L2 off, the profile faults; lineage-1's 66 dev-off cells):
+`sim/parity/jane/RESULTS.md`. Everything runs unchanged and agreement is 0.955 pooled. Without RGB the L1 hand
+checker abstains and the hard profile's camera faults do nothing.
 
 ## Tests
 

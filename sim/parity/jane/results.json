@@ -1,0 +1,6632 @@
+{
+ "rule": "agree >= 0.85 and |success diff| <= 0.10 over n >= 20 (sim/parity/GATE.md); n < 20 = pending",
+ "pooled": {
+  "n": 66,
+  "cells": 66,
+  "isaac": {
+   "success": 0.8333,
+   "strict": 0.7273
+  },
+  "mujoco": {
+   "success": 0.8788,
+   "strict": 0.7879
+  },
+  "agree": 0.9545,
+  "abs_diff": 0.0455,
+  "discordant": 3,
+  "detail": {
+   "both_succeed": 55,
+   "both_fail": 8,
+   "isaac_only": 0,
+   "mujoco_only": 3,
+   "meets_thresholds": true,
+   "status": "aggregate",
+   "invalid": {
+    "isaac": 0,
+    "mujoco": 0
+   }
+  }
+ },
+ "per_condition": {
+  "nominal": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "mujoco": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 6,
+    "both_fail": 0,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v1:different_ball": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 1.0,
+    "strict": 0.8333
+   },
+   "mujoco": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 6,
+    "both_fail": 0,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v1:friction_low": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "mujoco": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 6,
+    "both_fail": 0,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v1:distractors_near": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "mujoco": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 6,
+    "both_fail": 0,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v1:nudge_boat": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 1.0,
+    "strict": 0.0
+   },
+   "mujoco": {
+    "success": 1.0,
+    "strict": 0.0
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 6,
+    "both_fail": 0,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v1:pose_far": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 0.6667,
+    "strict": 0.6667
+   },
+   "mujoco": {
+    "success": 0.6667,
+    "strict": 0.6667
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 4,
+    "both_fail": 2,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v2:stall_short": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "mujoco": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 6,
+    "both_fail": 0,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v2:stall_long": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "mujoco": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 6,
+    "both_fail": 0,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v2:cart_parked_badly": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 0.5,
+    "strict": 0.5
+   },
+   "mujoco": {
+    "success": 0.6667,
+    "strict": 0.6667
+   },
+   "agree": 0.8333,
+   "abs_diff": 0.1667,
+   "discordant": 1,
+   "detail": {
+    "both_succeed": 3,
+    "both_fail": 2,
+    "isaac_only": 0,
+    "mujoco_only": 1,
+    "meets_thresholds": false,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v2:pose_far": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 0.0,
+    "strict": 0.0
+   },
+   "mujoco": {
+    "success": 0.3333,
+    "strict": 0.3333
+   },
+   "agree": 0.6667,
+   "abs_diff": 0.3333,
+   "discordant": 2,
+   "detail": {
+    "both_succeed": 0,
+    "both_fail": 4,
+    "isaac_only": 0,
+    "mujoco_only": 2,
+    "meets_thresholds": false,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "v2:missing_object": {
+   "n": 6,
+   "cells": 6,
+   "isaac": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "mujoco": {
+    "success": 1.0,
+    "strict": 1.0
+   },
+   "agree": 1.0,
+   "abs_diff": 0.0,
+   "discordant": 0,
+   "detail": {
+    "both_succeed": 6,
+    "both_fail": 0,
+    "isaac_only": 0,
+    "mujoco_only": 0,
+    "meets_thresholds": true,
+    "status": "pending",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  }
+ },
+ "per_profile": {
+  "reg": {
+   "n": 33,
+   "cells": 33,
+   "isaac": {
+    "success": 0.8182,
+    "strict": 0.697
+   },
+   "mujoco": {
+    "success": 0.8788,
+    "strict": 0.7879
+   },
+   "agree": 0.9394,
+   "abs_diff": 0.0606,
+   "discordant": 2,
+   "detail": {
+    "both_succeed": 27,
+    "both_fail": 4,
+    "isaac_only": 0,
+    "mujoco_only": 2,
+    "meets_thresholds": true,
+    "status": "aggregate",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  },
+  "hard": {
+   "n": 33,
+   "cells": 33,
+   "isaac": {
+    "success": 0.8485,
+    "strict": 0.7576
+   },
+   "mujoco": {
+    "success": 0.8788,
+    "strict": 0.7879
+   },
+   "agree": 0.9697,
+   "abs_diff": 0.0303,
+   "discordant": 1,
+   "detail": {
+    "both_succeed": 28,
+    "both_fail": 4,
+    "isaac_only": 0,
+    "mujoco_only": 1,
+    "meets_thresholds": true,
+    "status": "aggregate",
+    "invalid": {
+     "isaac": 0,
+     "mujoco": 0
+    }
+   }
+  }
+ },
+ "profile_consistency": {
+  "isaac": {
+   "n": 33,
+   "agree": 0.9697,
+   "differ": [
+    "v2:cart_parked_badly/s960001"
+   ]
+  },
+  "mujoco": {
+   "n": 33,
+   "agree": 1.0,
+   "differ": []
+  }
+ },
+ "discordant": [
+  {
+   "cell": "P4a-v2_cart_parked_badly-reg-s960001",
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "dropped_back_in_dish",
+    "wall_s": 1745.8,
+    "sim_s": 30.7,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 83,
+     "decide:l1": 5,
+     "hold:l1": 21
+    },
+    "events": {
+     "decide:l1": 5
+    },
+    "pauses": 0,
+    "attempts": 6,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: no straight-line path (descend)",
+     "no arm reaches both the pick and a free place spot",
+     "no densetone found at the pick station",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 136.7,
+    "sim_s": 16.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "events": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     ""
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_pose_far-reg-s960002",
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 279.5,
+    "sim_s": 13.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 36,
+     "hold:l1": 6
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 4,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls"
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 104.2,
+    "sim_s": 19.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 2
+    },
+    "events": {
+     "decide:l1": 2
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_pose_far-hard-s960002",
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 248.3,
+    "sim_s": 12.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 33,
+     "hold:l1": 6
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 4,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls"
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 120,
+     "blur": 120,
+     "freeze": 0,
+     "grip": 84,
+     "effort": 84
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 103.8,
+    "sim_s": 19.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 2
+    },
+    "events": {
+     "decide:l1": 2
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 120,
+     "effort": 120
+    },
+    "profile": "hard"
+   }
+  }
+ ],
+ "failure_modes": {
+  "isaac": {
+   "success": 48,
+   "station_disturbed": 6,
+   "robot_verify_miss": 1,
+   "no_contact": 10,
+   "dropped_back_in_dish": 1
+  },
+  "mujoco": {
+   "success": 52,
+   "station_disturbed": 6,
+   "no_contact": 8
+  }
+ },
+ "cells": [
+  {
+   "cell": "P4a-nominal-reg-s960000",
+   "condition": "nominal",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 220.0,
+    "sim_s": 12.47,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 34
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 68.8,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-nominal-reg-s960001",
+   "condition": "nominal",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 287.2,
+    "sim_s": 13.3,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 36,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 138.9,
+    "sim_s": 13.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-nominal-reg-s960002",
+   "condition": "nominal",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 248.5,
+    "sim_s": 11.9,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 124.3,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-nominal-hard-s960000",
+   "condition": "nominal",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 204.9,
+    "sim_s": 12.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 33,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 102,
+     "blur": 102,
+     "freeze": 3,
+     "grip": 68,
+     "effort": 68
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 68.3,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-nominal-hard-s960001",
+   "condition": "nominal",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 318.1,
+    "sim_s": 13.6,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 111,
+     "blur": 111,
+     "freeze": 4,
+     "grip": 74,
+     "effort": 74
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 139.0,
+    "sim_s": 13.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 72,
+     "effort": 72
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-nominal-hard-s960002",
+   "condition": "nominal",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 267.4,
+    "sim_s": 11.73,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 99,
+     "blur": 99,
+     "freeze": 0,
+     "grip": 66,
+     "effort": 66
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 124.8,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_different_ball-reg-s960000",
+   "condition": "v1:different_ball",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 268.1,
+    "sim_s": 13.9,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "monitor:l1": 38,
+     "hold:l1": 6
+    },
+    "events": {
+     "decide:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 83.3,
+    "sim_s": 13.93,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1
+    },
+    "events": {
+     "decide:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_different_ball-reg-s960001",
+   "condition": "v1:different_ball",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 292.8,
+    "sim_s": 15.53,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "monitor:l1": 42,
+     "hold:l1": 6
+    },
+    "events": {
+     "decide:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 281.7,
+    "sim_s": 15.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "events": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_different_ball-reg-s960002",
+   "condition": "v1:different_ball",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 323.4,
+    "sim_s": 13.73,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "monitor:l1": 37,
+     "hold:l1": 6,
+     "accept:l1": 1
+    },
+    "events": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 226.3,
+    "sim_s": 13.5,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "events": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_different_ball-hard-s960000",
+   "condition": "v1:different_ball",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 270.0,
+    "sim_s": 14.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "monitor:l1": 39,
+     "hold:l1": 6
+    },
+    "events": {
+     "decide:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 135,
+     "blur": 135,
+     "freeze": 0,
+     "grip": 92,
+     "effort": 92
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 82.0,
+    "sim_s": 13.93,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1
+    },
+    "events": {
+     "decide:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 90,
+     "effort": 90
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_different_ball-hard-s960001",
+   "condition": "v1:different_ball",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 395.5,
+    "sim_s": 15.57,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "monitor:l1": 42,
+     "hold:l1": 6
+    },
+    "events": {
+     "decide:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 144,
+     "blur": 144,
+     "freeze": 0,
+     "grip": 98,
+     "effort": 98
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 281.8,
+    "sim_s": 15.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "events": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 100,
+     "effort": 100
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_different_ball-hard-s960002",
+   "condition": "v1:different_ball",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 548.1,
+    "sim_s": 27.47,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 2,
+     "monitor:l1": 75,
+     "hold:l1": 6,
+     "accept:l1": 2
+    },
+    "events": {
+     "decide:l1": 2,
+     "accept:l1": 2
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_verify_fail: placement not verified",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:verify:slow_search"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.recentre_iterate",
+     "T1.retry_after_verify_fail",
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 252,
+     "blur": 252,
+     "freeze": 4,
+     "grip": 170,
+     "effort": 170
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 228.5,
+    "sim_s": 13.5,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "events": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "no densetone found at the pick station",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 88,
+     "effort": 88
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_friction_low-reg-s960000",
+   "condition": "v1:friction_low",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 279.7,
+    "sim_s": 12.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 33
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 69.6,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_friction_low-reg-s960001",
+   "condition": "v1:friction_low",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 333.2,
+    "sim_s": 13.73,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 139.8,
+    "sim_s": 13.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_friction_low-reg-s960002",
+   "condition": "v1:friction_low",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 321.8,
+    "sim_s": 11.73,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 124.2,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_friction_low-hard-s960000",
+   "condition": "v1:friction_low",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 211.2,
+    "sim_s": 11.97,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 96,
+     "blur": 96,
+     "freeze": 0,
+     "grip": 64,
+     "effort": 64
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 71.3,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_friction_low-hard-s960001",
+   "condition": "v1:friction_low",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 339.3,
+    "sim_s": 13.53,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 111,
+     "blur": 111,
+     "freeze": 3,
+     "grip": 74,
+     "effort": 74
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 138.9,
+    "sim_s": 13.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 72,
+     "effort": 72
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_friction_low-hard-s960002",
+   "condition": "v1:friction_low",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 306.8,
+    "sim_s": 11.9,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 99,
+     "blur": 99,
+     "freeze": 2,
+     "grip": 66,
+     "effort": 66
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 124.7,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_distractors_near-reg-s960000",
+   "condition": "v1:distractors_near",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 405.4,
+    "sim_s": 12.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 33
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 69.7,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_distractors_near-reg-s960001",
+   "condition": "v1:distractors_near",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 274.8,
+    "sim_s": 13.33,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 36,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 141.0,
+    "sim_s": 13.3,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_distractors_near-reg-s960002",
+   "condition": "v1:distractors_near",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 389.8,
+    "sim_s": 11.9,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 127.5,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_distractors_near-hard-s960000",
+   "condition": "v1:distractors_near",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 307.6,
+    "sim_s": 12.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 33
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 99,
+     "blur": 99,
+     "freeze": 3,
+     "grip": 66,
+     "effort": 66
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 70.1,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_distractors_near-hard-s960001",
+   "condition": "v1:distractors_near",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 294.6,
+    "sim_s": 13.67,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 111,
+     "blur": 111,
+     "freeze": 0,
+     "grip": 74,
+     "effort": 74
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 140.4,
+    "sim_s": 13.3,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 72,
+     "effort": 72
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_distractors_near-hard-s960002",
+   "condition": "v1:distractors_near",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 272.6,
+    "sim_s": 11.9,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 99,
+     "blur": 99,
+     "freeze": 0,
+     "grip": 66,
+     "effort": 66
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 125.8,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_nudge_boat-reg-s960000",
+   "condition": "v1:nudge_boat",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "robot_verify_miss",
+    "wall_s": 295.0,
+    "sim_s": 19.8,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 54,
+     "decide:l1": 4,
+     "hold:l1": 21
+    },
+    "events": {
+     "decide:l1": 4
+    },
+    "pauses": 0,
+    "attempts": 5,
+    "reasons": [
+     "withheld:T1.retry_after_verify_fail: placement not verified",
+     "no densetone found at the pick station",
+     "no densetone found at the pick station",
+     "no densetone found at the pick station",
+     "no densetone found at the pick station"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:verify:slow_search"
+     ],
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_verify_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 68.7,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_nudge_boat-reg-s960001",
+   "condition": "v1:nudge_boat",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 274.5,
+    "sim_s": 13.67,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 139.3,
+    "sim_s": 13.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_nudge_boat-reg-s960002",
+   "condition": "v1:nudge_boat",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 286.5,
+    "sim_s": 11.9,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 126.1,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_nudge_boat-hard-s960000",
+   "condition": "v1:nudge_boat",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 201.8,
+    "sim_s": 11.97,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 96,
+     "blur": 96,
+     "freeze": 2,
+     "grip": 64,
+     "effort": 64
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 70.4,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_nudge_boat-hard-s960001",
+   "condition": "v1:nudge_boat",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 320.8,
+    "sim_s": 13.67,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 114,
+     "blur": 114,
+     "freeze": 12,
+     "grip": 76,
+     "effort": 76
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 140.1,
+    "sim_s": 13.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 72,
+     "effort": 72
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_nudge_boat-hard-s960002",
+   "condition": "v1:nudge_boat",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 287.1,
+    "sim_s": 11.73,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 99,
+     "blur": 99,
+     "freeze": 0,
+     "grip": 66,
+     "effort": 66
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": false,
+    "failure_mode": "station_disturbed",
+    "wall_s": 124.5,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_pose_far-reg-s960000",
+   "condition": "v1:pose_far",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 284.7,
+    "sim_s": 12.8,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 35,
+     "hold:l1": 36
+    },
+    "events": {
+     "decide:l1": 3,
+     "pause:l1": 1
+    },
+    "pauses": 1,
+    "attempts": 4,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls"
+    ],
+    "decisions": [
+     [
+      "WAIT_CLEAR",
+      "r2:hand:walls"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 199.5,
+    "sim_s": 10.07,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 4,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_pose_far-reg-s960001",
+   "condition": "v1:pose_far",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 301.4,
+    "sim_s": 13.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 147.7,
+    "sim_s": 14.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_pose_far-reg-s960002",
+   "condition": "v1:pose_far",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 335.8,
+    "sim_s": 13.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 36
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 130.2,
+    "sim_s": 12.6,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v1_pose_far-hard-s960000",
+   "condition": "v1:pose_far",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 206.5,
+    "sim_s": 4.83,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 13,
+     "hold:l1": 13
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ],
+     [
+      "GIVE_UP",
+      "r1:walls:give_up"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 81,
+     "blur": 81,
+     "freeze": 0,
+     "grip": 58,
+     "effort": 58
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 199.3,
+    "sim_s": 10.07,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 4,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 100,
+     "effort": 100
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_pose_far-hard-s960001",
+   "condition": "v1:pose_far",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 336.1,
+    "sim_s": 13.6,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 111,
+     "blur": 111,
+     "freeze": 0,
+     "grip": 74,
+     "effort": 74
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 148.8,
+    "sim_s": 14.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 80,
+     "effort": 80
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v1_pose_far-hard-s960002",
+   "condition": "v1:pose_far",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 345.0,
+    "sim_s": 13.4,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 36
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 108,
+     "blur": 108,
+     "freeze": 3,
+     "grip": 72,
+     "effort": 72
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 131.3,
+    "sim_s": 12.6,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 68,
+     "effort": 68
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_short-reg-s960000",
+   "condition": "v2:stall_short",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 282.1,
+    "sim_s": 13.77,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 71.1,
+    "sim_s": 13.43,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_short-reg-s960001",
+   "condition": "v2:stall_short",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 239.1,
+    "sim_s": 14.67,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 40,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 138.0,
+    "sim_s": 14.23,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_short-reg-s960002",
+   "condition": "v2:stall_short",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 248.5,
+    "sim_s": 13.9,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 38,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 124.7,
+    "sim_s": 13.53,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_short-hard-s960000",
+   "condition": "v2:stall_short",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 199.2,
+    "sim_s": 14.0,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 38
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 114,
+     "blur": 114,
+     "freeze": 3,
+     "grip": 76,
+     "effort": 76
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 71.0,
+    "sim_s": 13.43,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 74,
+     "effort": 74
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_short-hard-s960001",
+   "condition": "v2:stall_short",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 234.3,
+    "sim_s": 14.7,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 40,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 120,
+     "blur": 120,
+     "freeze": 6,
+     "grip": 82,
+     "effort": 82
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 138.4,
+    "sim_s": 14.23,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 78,
+     "effort": 78
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_short-hard-s960002",
+   "condition": "v2:stall_short",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 227.1,
+    "sim_s": 14.03,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 38
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 114,
+     "blur": 114,
+     "freeze": 4,
+     "grip": 76,
+     "effort": 76
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 125.6,
+    "sim_s": 13.53,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 74,
+     "effort": 74
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_long-reg-s960000",
+   "condition": "v2:stall_long",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 243.7,
+    "sim_s": 17.13,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 46,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 70.7,
+    "sim_s": 16.73,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_long-reg-s960001",
+   "condition": "v2:stall_long",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 274.1,
+    "sim_s": 17.53,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 47
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 135.0,
+    "sim_s": 17.9,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_long-reg-s960002",
+   "condition": "v2:stall_long",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 226.0,
+    "sim_s": 13.87,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 118.9,
+    "sim_s": 13.4,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_long-hard-s960000",
+   "condition": "v2:stall_long",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 182.6,
+    "sim_s": 17.17,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 47,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 144,
+     "blur": 144,
+     "freeze": 9,
+     "grip": 96,
+     "effort": 96
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 71.3,
+    "sim_s": 16.73,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 90,
+     "effort": 90
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_long-hard-s960001",
+   "condition": "v2:stall_long",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 312.4,
+    "sim_s": 17.5,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 47
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 141,
+     "blur": 141,
+     "freeze": 0,
+     "grip": 94,
+     "effort": 94
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 135.1,
+    "sim_s": 17.9,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 100,
+     "effort": 100
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_stall_long-hard-s960002",
+   "condition": "v2:stall_long",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 222.9,
+    "sim_s": 13.87,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 38
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 114,
+     "blur": 114,
+     "freeze": 0,
+     "grip": 76,
+     "effort": 76
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 121.7,
+    "sim_s": 13.4,
+    "hooks": [
+     "crystal",
+     "chaos_v2_temporal_stall",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 72,
+     "effort": 72
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_cart_parked_badly-reg-s960000",
+   "condition": "v2:cart_parked_badly",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 2063.8,
+    "sim_s": 8.57,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 23,
+     "hold:l1": 13
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 2529.7,
+    "sim_s": 8.77,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_cart_parked_badly-reg-s960001",
+   "condition": "v2:cart_parked_badly",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "dropped_back_in_dish",
+    "wall_s": 1745.8,
+    "sim_s": 30.7,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 83,
+     "decide:l1": 5,
+     "hold:l1": 21
+    },
+    "events": {
+     "decide:l1": 5
+    },
+    "pauses": 0,
+    "attempts": 6,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: no straight-line path (descend)",
+     "no arm reaches both the pick and a free place spot",
+     "no densetone found at the pick station",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 136.7,
+    "sim_s": 16.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "events": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     ""
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_cart_parked_badly-reg-s960002",
+   "condition": "v2:cart_parked_badly",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 286.5,
+    "sim_s": 11.53,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 31
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 120.3,
+    "sim_s": 11.87,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_cart_parked_badly-hard-s960000",
+   "condition": "v2:cart_parked_badly",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 1874.5,
+    "sim_s": 8.7,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 23,
+     "hold:l1": 13
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 108,
+     "blur": 108,
+     "freeze": 0,
+     "grip": 78,
+     "effort": 78
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 2546.3,
+    "sim_s": 8.77,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 80,
+     "effort": 80
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_cart_parked_badly-hard-s960001",
+   "condition": "v2:cart_parked_badly",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 1976.5,
+    "sim_s": 38.33,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 106,
+     "decide:l1": 4,
+     "hold:l1": 14
+    },
+    "events": {
+     "decide:l1": 4
+    },
+    "pauses": 0,
+    "attempts": 5,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     "withheld:T1.retry_after_pick_fail: no straight-line path (descend)",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     ""
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 360,
+     "blur": 360,
+     "freeze": 8,
+     "grip": 248,
+     "effort": 248
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 136.0,
+    "sim_s": 16.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "events": {
+     "decide:l1": 1,
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 2,
+    "reasons": [
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     ""
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 92,
+     "effort": 92
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_cart_parked_badly-hard-s960002",
+   "condition": "v2:cart_parked_badly",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 207.4,
+    "sim_s": 11.53,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 31
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 93,
+     "blur": 93,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 119.1,
+    "sim_s": 11.87,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 64,
+     "effort": 64
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_pose_far-reg-s960000",
+   "condition": "v2:pose_far",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 406.6,
+    "sim_s": 5.17,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 14,
+     "hold:l1": 14
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 557.4,
+    "sim_s": 4.83,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_pose_far-reg-s960001",
+   "condition": "v2:pose_far",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 378.9,
+    "sim_s": 4.83,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 13,
+     "hold:l1": 13
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 381.3,
+    "sim_s": 4.83,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_pose_far-reg-s960002",
+   "condition": "v2:pose_far",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 279.5,
+    "sim_s": 13.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 36,
+     "hold:l1": 6
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 4,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls"
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 104.2,
+    "sim_s": 19.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 2
+    },
+    "events": {
+     "decide:l1": 2
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_pose_far-hard-s960000",
+   "condition": "v2:pose_far",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 392.4,
+    "sim_s": 4.83,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 13,
+     "hold:l1": 13
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 81,
+     "blur": 81,
+     "freeze": 0,
+     "grip": 58,
+     "effort": 58
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 555.5,
+    "sim_s": 4.83,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 58,
+     "effort": 58
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_pose_far-hard-s960001",
+   "condition": "v2:pose_far",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 393.9,
+    "sim_s": 4.83,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 13,
+     "hold:l1": 13
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 81,
+     "blur": 81,
+     "freeze": 8,
+     "grip": 58,
+     "effort": 58
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 378.3,
+    "sim_s": 4.83,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot",
+     "no arm reaches both the pick and a free place spot"
+    ],
+    "decisions": [
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:no_arm:spots_relay"
+     ],
+     [
+      "GIVE_UP",
+      "r2:no_arm:give_up"
+     ]
+    ],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 58,
+     "effort": 58
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_pose_far-hard-s960002",
+   "condition": "v2:pose_far",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": false,
+    "strict": false,
+    "failure_mode": "no_contact",
+    "wall_s": 248.3,
+    "sim_s": 12.37,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 3,
+     "monitor:l1": 33,
+     "hold:l1": 6
+    },
+    "events": {
+     "decide:l1": 3
+    },
+    "pauses": 0,
+    "attempts": 4,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls",
+     "withheld:T1.retry_after_pick_fail: no collision-free grasp with both fingers clear of the fixture walls"
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ],
+     [
+      "RETRY_STAGE",
+      "r1:walls:relook"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail",
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 120,
+     "blur": 120,
+     "freeze": 0,
+     "grip": 84,
+     "effort": 84
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 103.8,
+    "sim_s": 19.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "decide:l1": 2
+    },
+    "events": {
+     "decide:l1": 2
+    },
+    "pauses": 0,
+    "attempts": 3,
+    "reasons": [
+     "no densetone found at the pick station",
+     "withheld:T1.retry_after_pick_fail: pre-grasp unreachable",
+     ""
+    ],
+    "decisions": [
+     [
+      "REPLAN_TO_OBSERVED",
+      "r2:no_ball:search"
+     ],
+     [
+      "RETRY_STAGE",
+      "r2:approach:precheck"
+     ]
+    ],
+    "withheld_fired": [
+     "T1.retry_after_pick_fail"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 120,
+     "effort": 120
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_missing_object-reg-s960000",
+   "condition": "v2:missing_object",
+   "profile": "reg",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 214.4,
+    "sim_s": 12.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 33
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 58.2,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_missing_object-reg-s960001",
+   "condition": "v2:missing_object",
+   "profile": "reg",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 262.5,
+    "sim_s": 13.67,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 113.8,
+    "sim_s": 13.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_missing_object-reg-s960002",
+   "condition": "v2:missing_object",
+   "profile": "reg",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 243.4,
+    "sim_s": 11.9,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 98.9,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 0,
+     "effort": 0
+    },
+    "profile": "reg"
+   }
+  },
+  {
+   "cell": "P4a-v2_missing_object-hard-s960000",
+   "condition": "v2:missing_object",
+   "profile": "hard",
+   "seed": 960000,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 208.1,
+    "sim_s": 12.23,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 33
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 99,
+     "blur": 99,
+     "freeze": 0,
+     "grip": 66,
+     "effort": 66
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 57.4,
+    "sim_s": 11.63,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_missing_object-hard-s960001",
+   "condition": "v2:missing_object",
+   "profile": "hard",
+   "seed": 960001,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 334.8,
+    "sim_s": 13.67,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 37
+    },
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 111,
+     "blur": 111,
+     "freeze": 4,
+     "grip": 74,
+     "effort": 74
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 115.9,
+    "sim_s": 13.27,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 72,
+     "effort": 72
+    },
+    "profile": "hard"
+   }
+  },
+  {
+   "cell": "P4a-v2_missing_object-hard-s960002",
+   "condition": "v2:missing_object",
+   "profile": "hard",
+   "seed": 960002,
+   "isaac": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 238.9,
+    "sim_s": 11.9,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {
+     "monitor:l1": 32,
+     "accept:l1": 1
+    },
+    "events": {
+     "accept:l1": 1
+    },
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [
+     "T1.recentre_iterate"
+    ],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 99,
+     "blur": 99,
+     "freeze": 2,
+     "grip": 66,
+     "effort": 66
+    },
+    "profile": "hard"
+   },
+   "mujoco": {
+    "valid": true,
+    "invalid_reason": "",
+    "success": true,
+    "strict": true,
+    "failure_mode": "success",
+    "wall_s": 98.7,
+    "sim_s": 11.43,
+    "hooks": [
+     "crystal",
+     "floor"
+    ],
+    "hook_error": null,
+    "questions": {},
+    "events": {},
+    "pauses": 0,
+    "attempts": 1,
+    "reasons": [
+     ""
+    ],
+    "decisions": [],
+    "withheld_fired": [],
+    "library": "r2",
+    "l2": "off",
+    "llm_calls": 0,
+    "faults_applied": {
+     "jpeg": 0,
+     "blur": 0,
+     "freeze": 0,
+     "grip": 62,
+     "effort": 62
+    },
+    "profile": "hard"
+   }
+  }
+ ],
+ "sources": {
+  "isaac": "/data/jane-hegemon/runs/lineage-1/rounds/g0-jane-harness-seed/shifts/dev-off",
+  "mujoco": {
+   "reg": "/data/jane-hegemon/mjprobe/runs/jane-reg",
+   "hard": "/data/jane-hegemon/mjprobe/runs/jane-hard"
+  }
+ }
+}
