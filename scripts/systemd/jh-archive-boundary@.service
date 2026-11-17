@@ -7,6 +7,7 @@ After=network-online.target
 Type=oneshot
 Environment=AWS_PROFILE=exowatt-sso JH_ARCHIVE_SCOPED=1
 # The live checkout's script once it has it; until then the pinned copy installed next to the log.
+ExecCondition=%h/.local/bin/jh-memok 16
 ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; [ -x "$$f" ] || f=/data/jane-hegemon/archive/bin/archive.sh; exec "$$f" sync --reason boundary-%i --lineage %i'
 TimeoutStartSec=9h
 Nice=19

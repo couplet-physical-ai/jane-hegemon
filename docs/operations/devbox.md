@@ -46,3 +46,10 @@ systemctl --user restart jh-guard   # after an update
   `systemd-run --user --scope -p MemoryMax=4G -p CPUQuota=200% setsid -w python3 -m unittest discover -s stage/tests -t ..`
 - Every signal goes through `stage/safekill.py`. Box-side scripts guard inline. Test packages install a kill guard
   that fails any test signalling pid ≤ 1 or its own process group.
+
+## Heavy jobs wait for memory
+
+`scripts/jh-memok` (installed as `~/.local/bin/jh-memok`) exits 0 only when MemAvailable is at least 16 GB (or the
+number of GB given). The archive units use it as `ExecCondition`: a sync that would start below 16 GB is skipped and
+the next one catches up. Every job on this box runs in a `systemd-run --user` scope with MemoryMax ≤ 8G and
+CPUQuota ≤ 400%. Anything bigger runs on a CPU box (`fleet --class cpu`).
