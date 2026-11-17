@@ -589,7 +589,7 @@ def tunnel_dir() -> Path:
 def ensure_tunnel(box: B.Box) -> None:
     """The Exowatt gateway is on-prem (not reachable from AWS boxes): one reverse tunnel per box while L2-on lanes run
     there (box 127.0.0.1:18443 -> devbox -> llm.dev.exowatt.com:443), and `127.0.0.1 llm.dev.exowatt.com` in the box's
-    /etc/hosts (prepare), so JH_GATEWAY_URL=https://llm.dev.exowatt.com:18443 keeps TLS valid. Bounded (timeout 12 h),
+    /etc/hosts (prepare), so JH_GATEWAY_URL=https://llm.dev.exowatt.com:18443/v1/chat/completions keeps TLS valid. Bounded (timeout 12 h),
     pid-recorded, shared by every job on the box."""
     d = tunnel_dir()
     d.mkdir(parents=True, exist_ok=True)
@@ -675,6 +675,12 @@ def build_row(spec: dict, res: dict | None, meta: dict) -> dict:
     if lane_s is None:
         lane_s = res.get("wall_s")
     usd_box = float(meta.get("usd_h") or 0.0) * float(lane_s or 0.0) / 3600.0 / max(1, int(meta.get("lanes_on_box") or 1))
+    # Jane asked but never answered by the model (transport/HTTP failure: no reply, no cost) is an apparatus failure,
+    # like a lost box: the cell is invalid and retried, never scored as the robot's own outcome (ADOPTION-RULE: an
+    # inference-provider outage is invalid, never a failure)
+    jane_down = rt > 0 and int(floor.get("realtime_ok") or 0) == 0 and rt_usd == 0.0
+    if jane_down and not meta.get("invalid_reason"):
+        meta = {**meta, "invalid_reason": f"jane unreachable: {rt} realtime call(s), none answered"}
     valid = bool(res.get("valid")) and not meta.get("invalid_reason")
     return {
         "scenario": jh.get("scenario") or (spec.get("floor") or {}).get("scenario"), "seed": int(spec["seed"]),

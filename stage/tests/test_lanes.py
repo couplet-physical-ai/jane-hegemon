@@ -520,3 +520,23 @@ class BundleVersion(unittest.TestCase):
                 mock.patch.object(B, "install_harness", return_value="h"), \
                 mock.patch.object(ops, "_sync_bg", side_effect=AssertionError("no sync when the bundle matches")):
             self.assertTrue(ops.ensure_ready(b, {"lab_commit": "cb81121"}, probe))
+
+
+class JaneEndpoint(unittest.TestCase):
+    def test_lanes_get_the_chat_endpoint(self):
+        from stage import box as B
+        self.assertEqual(B.chat_url("https://llm.dev.exowatt.com:18443"), "https://llm.dev.exowatt.com:18443/v1/chat/completions")
+        self.assertEqual(B.chat_url("https://x/v1/chat/completions"), "https://x/v1/chat/completions")
+        env = B._secret_env("https://llm.dev.exowatt.com:18443")
+        self.assertIn("JH_GATEWAY_URL=https://llm.dev.exowatt.com:18443/v1/chat/completions", env)
+
+    def test_jane_never_answered_is_invalid(self):
+        from stage import lanes as L
+        spec = {"seed": 940100, "cell_key": "k", "jh": {"scenario": "P4a/nominal/reg", "rep": 0, "phase": "day"}}
+        res = {"valid": True, "success": False, "hook_results": {"crystal": {"llm_calls": 3, "llm_calls_jev": 2},
+               "floor": {"realtime_calls": 1, "realtime_ok": 0, "realtime_usd": 0.0}}}
+        row = L.build_row(spec, res, {})
+        self.assertFalse(row["valid"])
+        self.assertIn("jane unreachable", row["invalid_reason"])
+        res["hook_results"]["floor"].update(realtime_ok=1, realtime_usd=0.02)
+        self.assertTrue(L.build_row(spec, res, {})["valid"])

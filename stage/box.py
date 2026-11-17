@@ -49,6 +49,15 @@ LAB_SRC = Path(os.environ.get("JH_LAB_SRC", str(Path.home() / "src/physical-ai-l
 OYB_SRC = Path(os.environ.get("JH_OYB_SRC", str(Path.home() / "src/openyam-bench")))
 R18 = Path(os.environ.get("JH_R18", str(Path.home() / ".cache/torch/hub/checkpoints/resnet18-f37072fd.pth")))
 GATEWAY_URL = os.environ.get("JH_GATEWAY_URL", "https://llm.dev.exowatt.com")
+CHAT_PATH = "/v1/chat/completions"
+
+
+def chat_url(base: str) -> str:
+    """floor's Gateway POSTs to JH_GATEWAY_URL verbatim, so lanes get the full chat-completions endpoint. (Nov 17: the
+    bare tunnel base https://llm.dev.exowatt.com:18443 went out instead; every Jane realtime call got 405 and floor
+    failed open to Jev for the first hour of lineage 1.)"""
+    b = str(base).rstrip("/")
+    return b if b.endswith(CHAT_PATH) else b + CHAT_PATH
 LAB_EXCLUDE = ("renders", "orb", "droid", "demo/runs", "demo/videos", "demo/episodes", "demo/results/loop", "scan/raw",
                "learning/eval/runs", "learning/eval/_gen", "learning/data/_gen")
 SRC_PATHS = ("floor", "veil", "jane/AGENT.md", "jane/skills/realtime", "jane/settings.json")
@@ -401,7 +410,7 @@ def _secret_env(gateway_url: str = GATEWAY_URL) -> str:
     if p.returncode != 0 or not gw or " " in gw:
         raise RuntimeError("gateway key: `phi auth token` failed")
     text = (f"export TYPESAFE_API_KEY={shlex.quote(jev)}\nexport JH_GATEWAY_KEY={shlex.quote(gw)}\n"
-            f"export JH_GATEWAY_URL={shlex.quote(gateway_url)}\n")
+            f"export JH_GATEWAY_URL={shlex.quote(chat_url(gateway_url))}\n")
     _secret_cache[gateway_url] = (time.time(), text)
     return text
 
