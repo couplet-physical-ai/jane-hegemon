@@ -1,0 +1,32 @@
+# The continuous lineage driver (D35, docs/operations/lineages.md): watches the active lineage, restarts a crashed one,
+# runs the final when a lineage that promoted something ends, then freezes and starts the next lineage. Forever.
+#
+# It runs from its own scratch checkout (/data/jane-hegemon/driver-checkout, a clone it keeps at origin/main and
+# re-reads every 10 min) but freezes, starts and finals lineages from the live checkout ~/src/jane-hegemon (the exam
+# digest depends on the checkout path). Lineage, final and freeze units are transient units of their own, so stopping
+# or restarting this unit never touches a running lineage.
+#
+# Install:  cp scripts/systemd/jane-lineages.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+#           systemctl --user enable --now jane-lineages
+# Pause:    systemctl --user stop jane-lineages      (resume: start)       Status: /data/jane-hegemon/driver/LAST.md
+[Unit]
+Description=Jane<->Hegemon lineage driver (scripts/lineages.py): never stop
+Documentation=https://jane-hegemon.docs.exowatt.com/operations/lineages/
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/data/jane-hegemon/driver-checkout
+ExecStart=/usr/bin/python3 /data/jane-hegemon/driver-checkout/scripts/lineages.py run
+Environment=PATH=%h/.pi/agent/bin:%h/.bun/bin:%h/.local/bin:%h/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=AWS_PROFILE=exowatt-sso AWS_REGION=us-east-1 AWS_PAGER= GIT_TERMINAL_PROMPT=0 PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=60
+TimeoutStopSec=30
+# devbox no-starve: the driver itself is tiny (one decision a minute); freeze runs in its own capped unit
+Nice=10
+CPUQuota=100%
+MemoryMax=2G
+
+[Install]
+WantedBy=default.target

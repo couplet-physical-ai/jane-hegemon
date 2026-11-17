@@ -81,7 +81,17 @@ def scenario_parts(sid: str) -> tuple[str, str, str]:
 
 # ---------------------------------------------------------------------------------------------------- libraries
 def base_library() -> Path:
-    """The lineage's base library package {library/r1.py, library/test_r1.py, models/*} from the frozen lab tree."""
+    """The lineage's base library package {library/rK.py, library/test_rK.py, models/*}.
+
+    JH_BASE_LIBRARY (D35) names it: scripts/lineage.sh sets it only when RUN/seed-library exists, i.e. a lineage the
+    lineage driver seeded from the previous one (the adopted champion's first shipped night library, else the previous
+    seed library). Unset (lineages 1 and 2): r1 from the frozen lab tree, cached in LIBS/base-r1."""
+    env = os.environ.get("JH_BASE_LIBRARY")
+    if env:
+        d = Path(env)
+        if not [p for p in (d / "library").glob("r*.py") if not p.stem.startswith("test")]:
+            raise SystemExit(f"JH_BASE_LIBRARY={d} has no library/rK.py")
+        return d
     d = LIBS / "base-r1"
     if (d / "library" / "r1.py").exists():
         return d

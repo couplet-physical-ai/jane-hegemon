@@ -1,0 +1,1249 @@
+#!/usr/bin/env python3
+"""The continuous lineage driver ("never stop", D35): when a lineage ends it runs the final (only if something was
+promoted), records the end, freezes the next lineage and starts it; a crashed lineage is restarted. The systemd user
+unit `jane-lineages.service` (scripts/systemd/) runs `lineages.py run` forever. docs/operations/lineages.md.
+
+    scripts/lineages.py run                    the loop (one tick every 60 s)
+    scripts/lineages.py tick [--dry-run] [--assume WHAT]
+                                               one pass. --dry-run prints every decision and acts on nothing;
+                                               --assume (dry-run only) pretends the active lineage's unit exited:
+                                               `crash`, `stop-lifted` or `stopped:<core stop reason>`
+    scripts/lineages.py status                 LAST.md and the active lineage's driver.json
+    scripts/lineages.py end N --reason TEXT    ask the driver to end lineage N once its unit is inactive (final if it
+                                               promoted, ended.json, STATUS, ledger, archive), then start N+1
+
+States of the active lineage (the lowest runs/lineage-N with ADOPTION-RULE.md, no ended.json and no started successor):
+  running      unit jane-lineage-N (or -final, or a helper jane-lineage-N-*) is active: wait
+  STOP         RUN/STOP exists: do nothing (its owner restarts; the driver never deletes a STOP)
+  crashed      exited without a stop line: restart with the same arguments (backoff; 5 in 2 h -> RUN/BLOCKED, hourly)
+  ended        a real stop (plateau / budget / bar / its generations): final if promoted, ended.json, next lineage
+  not started  frozen but never started: verify the digest, start
+Between lineages (the highest lineage has ended.json): exam, rule, seed, budget, live checkout pull, freeze, start.
+
+Files: RUN/driver.json, RUN/ended.json, RUN/BLOCKED, RUN/seed-library{,.json}, RUN/freeze.log; $JH_ROOT/driver/
+{LAST.md, driver.log, BLOCKED}; $JH_ROOT/runs/BLOCKED-budget (the one hard stop: the budget is spent).
+"""
+from __future__ import annotations
+
+import argparse
+import calendar
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+HOME = Path.home()
+ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
+RUNS = Path(os.environ.get("JH_RUNS", str(ROOT / "runs")))
+DRIVER_DIR = Path(os.environ.get("JH_DRIVER_DIR", str(ROOT / "driver")))
+LIVE = Path(os.environ.get("JH_LIVE_CHECKOUT", str(HOME / "src/jane-hegemon")))
+SCRATCH = Path(os.environ.get("JH_DRIVER_CHECKOUT", str(ROOT / "driver-checkout")))
+REMOTE = os.environ.get("JH_REMOTE_URL", "https://github.com/Exowatt-Labs/jane-hegemon.git")
+CORE = Path(os.environ.get("HEGEMON_CORE", str(HOME / "src/hegemon/core/cli.ts")))
+LIBS = Path(os.environ.get("JH_LIBS", str(ROOT / "libs")))
+TOTAL_USD = float(os.environ.get("JH_TOTAL_USD", "5000"))
+FINAL_RESERVE_USD = 150.0
+MIN_START_USD = 300.0
+POLL_S = 60
+CRASH_WINDOW_S, CRASH_LIMIT, BLOCKED_RETRY_S = 7200, 5, 3600
+STOP_LIFTED_GRACE_S = 900       # a STOP's owner (e.g. boundary-restart.sh) removes it, pulls, then restarts
+SETTLE_S = 120                  # never act on a lineage whose log changed in the last 2 min
+SELF_UPDATE_S = 600
+DEFAULTS = {"generations": 8, "candidates": 3, "bar": 0.95}
+LIVE_UNTRACKED_OK = {".pi/", "xclaim.pid"}
+VAULT_RECORD = re.compile(r"^vault/digests/lineage-\d+\.(json|log\.jsonl)$")
+HARNESS_FILES = ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json", "skills/crystallizer/recipe.json"]
+REAL_END = ("budget:", "plateau:", "bar ", "ran ")
+MARKER = re.compile(r"(?m)^(?:\S+ lineages: (?:start|restart|resume)\b.*|\S+ boundary-restart: restarted\b.*"
+                    r"|started jane-lineage-\d+ -> .*)$")
+GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "/bin/true"}
+
+
+def iso(t: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def parse_iso(s: str) -> float:
+    return float(calendar.timegm(time.strptime(s, "%Y-%m-%dT%H:%M:%SZ")))
+
+
+def human(t: float) -> str:
+    return time.strftime("%b %-d, %H:%MZ", time.gmtime(t))
+
+
+def jload(p: Path, default=None):
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def files_sha(d: Path) -> str:
+    """stage/round.py files_sha (the library sha every event and the D28 test use)."""
+    h = hashlib.sha256()
+    for p in sorted(x for x in d.rglob("*") if x.is_file() and "__pycache__" not in x.parts):
+        h.update(str(p.relative_to(d)).encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()[:8]
+
+
+def harness_sha(files: dict) -> str:
+    h = hashlib.sha256()
+    for k in sorted(files):
+        h.update(k.encode() + b"\0" + files[k].encode() + b"\0")
+    return h.hexdigest()[:8]
+
+
+def run_dir(n: int) -> Path:
+    return RUNS / f"lineage-{n}"
+
+
+# ------------------------------------------------------------------------------------------------ the core's records
+def stop_objects(text: str) -> list[tuple[int, dict]]:
+    """The core's `run` exit JSON ({"stopped": ...}, printed with indent 1) with its offset in lineage.log."""
+    dec, out = json.JSONDecoder(), []
+    for m in re.finditer(r"(?m)^\{", text):
+        try:
+            obj, _ = dec.raw_decode(text, m.start())
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and "stopped" in obj:
+            out.append((m.start(), obj))
+    return out
+
+
+def classify_log(text: str, start: int = 0) -> tuple[str, str]:
+    """The latest run's outcome from lineage.log after its start: ('stop', reason) | ('crash', detail)."""
+    marks = [m.end() for m in MARKER.finditer(text)]
+    seg_start = max([start, *marks]) if marks else start
+    seg = text[seg_start:]
+    stops = stop_objects(seg)
+    errs = [(m.start(), m.group(1)) for m in re.finditer(r"(?m)^hegemon: (.*)$", seg)]
+    if stops and (not errs or stops[-1][0] > errs[-1][0]):
+        return "stop", str(stops[-1][1]["stopped"])
+    if errs:
+        return "crash", f"hegemon: {errs[-1][1]}"
+    return "crash", "exited without a stop line (killed, OOM or a start failure)"
+
+
+def is_real_end(reason: str) -> bool:
+    return reason.startswith(REAL_END)
+
+
+def rule_generations(rule_text: str) -> int:
+    m = re.search(r"or (\d+) generations", rule_text)
+    return int(m.group(1)) if m else DEFAULTS["generations"]
+
+
+def rule_digest(rule_text: str) -> str | None:
+    m = re.search(r"Exam digest `([0-9a-f]{16})`", rule_text)
+    return m.group(1) if m else None
+
+
+def parse_execstart(value: str) -> dict:
+    """systemctl show -p ExecStart of a jane-lineage-N unit -> the lineage.sh start arguments."""
+    m = re.search(r"argv\[\]=(.*?) ;", value)
+    argv = (m.group(1) if m else value).split()
+    out = {}
+    for k, cast in (("generations", int), ("candidates", int), ("max-usd", float), ("bar", float)):
+        if f"--{k}" in argv:
+            i = argv.index(f"--{k}")
+            if i + 1 < len(argv):
+                try:
+                    out[k.replace("-", "_")] = cast(argv[i + 1])
+                except ValueError:
+                    pass
+    return out
+
+
+def core_spend(run: Path) -> float:
+    """core spend.ts spendTotal: the sum of usd over RUN/spend.jsonl."""
+    total = 0.0
+    try:
+        for line in (run / "spend.jsonl").read_text().splitlines():
+            if line.strip():
+                try:
+                    total += float(json.loads(line).get("usd") or 0)
+                except ValueError:
+                    pass
+    except OSError:
+        pass
+    return round(total, 2)
+
+
+def lineage_numbers() -> list[int]:
+    out = []
+    for p in RUNS.glob("lineage-*"):
+        m = re.fullmatch(r"lineage-(\d+)", p.name)
+        if m and p.is_dir():
+            out.append(int(m.group(1)))
+    return sorted(out)
+
+
+def started(n: int) -> bool:
+    r = run_dir(n)
+    return (r / "state.json").exists() or (r / "lineage.log").exists()
+
+
+def active_lineage() -> tuple[str, int | None]:
+    """('active', N) for the lineage the driver watches, ('boundary', M) when the highest lineage has ended, or
+    ('none', None). A lineage without ended.json whose successor has started is superseded (lineage 1)."""
+    ns = [n for n in lineage_numbers() if (run_dir(n) / "ADOPTION-RULE.md").exists()]
+    open_ = [n for n in ns if not (run_dir(n) / "ended.json").exists() and not any(started(k) for k in ns if k > n)]
+    if open_:
+        return "active", min(open_)
+    ended = [n for n in ns if (run_dir(n) / "ended.json").exists()]
+    return ("boundary", max(ended)) if ended else ("none", None)
+
+
+# ------------------------------------------------------------------------------------------------ exam + rule texts
+def exam_diff(a: dict, b: dict, prefix: str = "") -> list[str]:
+    """What changed between two exam files (`_doc` and `heldout_tokens_file` excluded: notes and the Vault's draw)."""
+    j = lambda v: json.dumps(v, separators=(", ", ": "))  # noqa: E731
+    out = []
+    for k in sorted(set(a) | set(b)):
+        if not prefix and k in ("_doc", "heldout_tokens_file"):
+            continue
+        key = f"{prefix}{k}"
+        if k not in a:
+            out.append(f"`{key}` added: `{j(b[k])}`")
+        elif k not in b:
+            out.append(f"`{key}` removed (was `{j(a[k])}`)")
+        elif a[k] != b[k]:
+            if isinstance(a[k], dict) and isinstance(b[k], dict):
+                out += exam_diff(a[k], b[k], key + ".")
+            elif isinstance(a[k], list) and isinstance(b[k], list):
+                parts = [f"+`{j(x)}`" for x in b[k] if x not in a[k]] + [f"−`{j(x)}`" for x in a[k] if x not in b[k]]
+                out.append(f"`{key}`: {', '.join(parts) or 'reordered'}")
+            else:
+                out.append(f"`{key}`: `{j(a[k])}` → `{j(b[k])}`")
+    return out
+
+
+def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
+    e = dict(exam_m)
+    e["_doc"] = (f"Lineage-{n} exam: lineage {m}'s exam unchanged (same task, conditions, profiles, reps, seeds and "
+                 f"instrument), generated by scripts/lineages.py at the lineage-{m} boundary ({iso(when)}) because no "
+                 f"hand-written pack/exams/lineage-{n}.json existed. The Vault draws a fresh held-out set "
+                 f"(heldout_tokens_file is filled by scripts/freeze.sh). Lineage {m}'s notes: {exam_m.get('_doc', '')}")
+    e["heldout_tokens_file"] = ""
+    return e
+
+
+INTRO_OPEN, INTRO_CLOSE = "<!-- lineages.py: what changed -->", "<!-- /lineages.py -->"
+
+
+def generated_rule(template: str, m: int, n: int, exam_m: dict, exam_n: dict, max_usd: float, budget_note: str,
+                   seed_desc: str) -> str:
+    """Lineage n's rule template from lineage m's: the number, what changed (the exam diff), the seed, the budget."""
+    t = re.sub(rf"\b([Ll]ineage) {m}\b", rf"\g<1> {n}", template)
+    t = t.replace(f"lineage-{m}.json", f"lineage-{n}.json")
+    t = re.sub(r"--max-usd \d+(?:\.\d+)?", f"--max-usd {max_usd:.0f}", t)
+    t = t.replace("Pre-registered {{REGISTERED_AT}} by Hegemon,",
+                  "Pre-registered {{REGISTERED_AT}} by Hegemon (the lineage driver, `scripts/lineages.py`),")
+    diff = exam_diff(exam_m, exam_n)
+    if diff:
+        intro = (f"Lineage {n} runs lineage {m}'s instrument with these exam changes (`pack/exams/lineage-{m}.json` → "
+                 f"`pack/exams/lineage-{n}.json`):\n\n" + "\n".join(f"- {d}" for d in diff) + "\n\n")
+        if exam_n.get("_doc"):
+            intro += f"The exam's own notes (`_doc`): {exam_n['_doc']}\n\n"
+    else:
+        intro = f"Lineage {n} runs lineage {m}'s instrument unchanged (same task, conditions, profiles, reps and seeds). "
+    intro += (f"The Vault draws a fresh held-out set. **Seed:** {seed_desc}. **Budget:** {budget_note}. (Generated from "
+              f"lineage {m}'s rule by the lineage driver at the lineage-{m} boundary.)")
+    block = f"{INTRO_OPEN}\n{intro}\n{INTRO_CLOSE}"
+    if INTRO_OPEN in t and INTRO_CLOSE in t:
+        t = t[:t.index(INTRO_OPEN)] + block + t[t.index(INTRO_CLOSE) + len(INTRO_CLOSE):]
+    elif (sec := re.search(r"(?m)^## What is measured\n\n", t)):
+        end = t.find("\n\n", sec.end())
+        t = t[:sec.end()] + block + (t[end:] if end >= 0 else "\n")
+    else:
+        first = t.find("\n## ")
+        t = (t[:first] + "\n\n## What changed\n\n" + block + "\n" + t[first:]) if first >= 0 else t + "\n\n" + block + "\n"
+    t = t.replace("the next lineage starts from the champion's harness and its night's library.",
+                  "the next lineage starts from the champion's harness and its night's library (the first of the "
+                  "champion's nights, in night order, that shipped a new library; else the library its round started "
+                  "from).")
+    return t
+
+
+class Blocked(Exception):
+    """A step cannot proceed without a human (or time): LAST.md says BLOCKED; the driver retries hourly."""
+
+
+class Wait(Exception):
+    """A step waits on something that is running."""
+
+
+# ------------------------------------------------------------------------------------------------ the world (effects)
+class World:
+    """Every side effect goes through here. dry=True prints what it would do and does nothing."""
+
+    def __init__(self, dry: bool = False, out=print):
+        self.dry, self.out = dry, out
+
+    # ---- clocks and units
+    def now(self) -> float:
+        return time.time()
+
+    def systemctl(self, *args: str, timeout: int = 30) -> subprocess.CompletedProcess:
+        env = {**os.environ, "XDG_RUNTIME_DIR": os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")}
+        return subprocess.run(["timeout", str(timeout), "systemctl", "--user", "--no-pager", *args],
+                              capture_output=True, text=True, env=env)
+
+    def unit_active(self, unit: str) -> bool:
+        # list-units, not is-active: querying a collected transient unit by name makes systemd log a load failure
+        return bool(self.active_units(unit if unit.endswith(".service") else unit + ".service"))
+
+    def active_units(self, *patterns: str) -> list[str]:
+        r = self.systemctl("list-units", "--state=active,activating,deactivating,reloading", "--no-legend", "--plain",
+                           *patterns)
+        return [ln.split()[0] for ln in r.stdout.splitlines() if ln.strip()]
+
+    def unit_show(self, unit: str) -> dict:
+        r = self.systemctl("show", unit, "-p", "ExecStart", "-p", "WorkingDirectory", "-p", "InvocationID",
+                           "-p", "ActiveState", "-p", "ExecMainStartTimestamp")
+        return dict(ln.split("=", 1) for ln in r.stdout.splitlines() if "=" in ln)
+
+    def unit_exists(self, unit: str) -> bool:
+        r = self.systemctl("cat", unit)
+        return r.returncode == 0
+
+    # ---- commands
+    def sh(self, cmd: list[str], timeout: int, cwd: Path | None = None, env: dict | None = None,
+           mutating: bool = True) -> subprocess.CompletedProcess:
+        if self.dry and mutating:
+            self.out(f"  WOULD run: {' '.join(cmd)}" + (f"   (cwd {cwd})" if cwd else ""))
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return subprocess.run(["timeout", str(timeout), *cmd], cwd=cwd, capture_output=True, text=True,
+                              env={**os.environ, **GIT_ENV, **(env or {})})
+
+    def git(self, repo: Path, *args: str, timeout: int = 60, mutating: bool = True) -> subprocess.CompletedProcess:
+        return self.sh(["git", "-C", str(repo), *args], timeout, mutating=mutating)
+
+    def lineage_sh(self, args: list[str], timeout: int = 60) -> subprocess.CompletedProcess:
+        return self.sh(["bash", str(LIVE / "scripts/lineage.sh"), *args], timeout, cwd=LIVE,
+                       env={"AWS_PROFILE": "exowatt-sso", "AWS_PAGER": ""})
+
+    def freeze(self, n: int, env: dict, log: Path) -> int:
+        """scripts/freeze.sh N from the live checkout, as a transient unit (it survives a driver restart)."""
+        cmd = ["systemd-run", "--user", f"--unit=jh-freeze-lineage-{n}", "--collect", "--wait", "--quiet",
+               f"--working-directory={LIVE}", "-p", "CPUQuota=200%", "-p", "MemoryMax=4G",
+               f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
+               *[f"--setenv={k}={v}" for k, v in {"AWS_PROFILE": "exowatt-sso", "AWS_PAGER": "",
+                                                    "GIT_TERMINAL_PROMPT": "0", "PATH": os.environ.get("PATH", ""),
+                                                    "HOME": str(HOME), **env}.items()],
+               "bash", str(LIVE / "scripts/freeze.sh"), str(n)]
+        return self.sh(cmd, 2400).returncode
+
+    def core_digest(self, n: int) -> str | None:
+        exam = LIVE / f"pack/exams/lineage-{n}.json"
+        r = self.sh(["node", str(CORE), "domains", "--pack", str(LIVE / "pack")], 180, cwd=LIVE,
+                    env={"JH_EXAM": str(exam if exam.exists() else LIVE / "pack/exam.json")}, mutating=False)
+        m = re.search(r"^pack jane: exam ([0-9a-f]{16}) ", r.stdout, re.M)
+        return m.group(1) if m else None
+
+    def spend_remaining(self) -> tuple[float, str]:
+        """`scripts/spend.py remaining` (the honest total: boxes, LLM, drafter); only when it is absent, the total
+        budget minus the core's spend.jsonl of every lineage. A spend.py that fails blocks (never a weaker number)."""
+        for repo in (LIVE, SCRATCH):
+            sp = repo / "scripts/spend.py"
+            if sp.exists():
+                r = self.sh(["python3", str(sp), "remaining"], 900, cwd=repo, env={"AWS_PROFILE": "exowatt-sso"},
+                            mutating=False)
+                nums = re.findall(r"-?\d+(?:\.\d+)?", r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else []
+                if r.returncode == 0 and nums:
+                    return float(nums[-1]), "`scripts/spend.py remaining`"
+                raise Blocked(f"{sp} remaining failed (rc {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
+        spent = sum(core_spend(run_dir(n)) for n in lineage_numbers())
+        return round(TOTAL_USD - spent, 2), f"${TOTAL_USD:.0f} − Σ core spend.jsonl of all lineages (spend.py absent)"
+
+    def archive_sync(self, m: int) -> str:
+        sh_ = LIVE / "scripts/archive.sh"
+        if not sh_.exists():
+            return "scripts/archive.sh absent: skipped"
+        unit = f"jh-archive-lineage-{m}-end"
+        r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", "-p", "CPUQuota=100%",
+                     "-p", "Nice=19", f"--setenv=PATH={os.environ.get('PATH', '')}", "--setenv=AWS_PROFILE=exowatt-sso",
+                     "bash", str(sh_), "sync", "--reason", f"lineage-{m}-end"], 60)
+        return f"archive sync started ({unit})" if r.returncode == 0 else f"archive sync failed to start: {r.stderr[-300:]}"
+
+    def enable_archive_path(self, n: int) -> str:
+        if not self.unit_exists("jh-archive-boundary@.path"):
+            return "jh-archive-boundary@.path absent: skipped"
+        r = self.sh(["systemctl", "--user", "enable", "--now", f"jh-archive-boundary@lineage-{n}.path"], 60)
+        return f"enabled jh-archive-boundary@lineage-{n}.path" if r.returncode == 0 else f"enable failed: {r.stderr[-300:]}"
+
+    # ---- files
+    def write(self, p: Path, text: str) -> None:
+        if self.dry:
+            self.out(f"  WOULD write {p} ({len(text)} bytes): {text.strip().splitlines()[0][:140] if text.strip() else ''}")
+            return
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(text)
+        tmp.replace(p)
+
+    def append(self, p: Path, text: str) -> None:
+        if self.dry:
+            self.out(f"  WOULD append to {p}: {text.strip()[:160]}")
+            return
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as f:
+            f.write(text)
+
+    def remove(self, p: Path) -> None:
+        if self.dry:
+            self.out(f"  WOULD remove {p}")
+            return
+        p.unlink(missing_ok=True)
+
+    def copy_library(self, src: Path, dst: Path) -> None:
+        if self.dry:
+            self.out(f"  WOULD copy {src} -> {dst}")
+            return
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+
+
+# ------------------------------------------------------------------------------------------------ the driver
+class Driver:
+    def __init__(self, world: World, assume: str | None = None):
+        self.w, self.assume = world, assume
+        self.virtual_ended: dict[int, dict] = {}   # dry run: the ended.json it would have written
+        self.log_lines: list[str] = []
+        self.action = ""
+        self.next = ""
+
+    # ---- reporting
+    def say(self, msg: str) -> None:
+        self.log_lines.append(msg)
+        self.w.out(msg)
+
+    def did(self, action: str, nxt: str = "") -> None:
+        self.action, self.next = action, nxt or self.next
+        self.say(f"ACTION: {action}")
+
+    def last_md(self, state: str, blocked: str | None = None) -> None:
+        t = self.w.now()
+        if self.w.dry:
+            self.w.out((f"BLOCKED: {blocked}\n" if blocked else "") + f"STATE: {state}\nNEXT: {self.next or '—'}")
+            return
+        if blocked and not (DRIVER_DIR / "BLOCKED").exists():
+            self.w.write(DRIVER_DIR / "BLOCKED", f"{iso(t)} {blocked}\n")
+        prev = jload(DRIVER_DIR / "last.json", {}) or {}
+        last_action, last_at = (self.action, iso(t)) if self.action else (prev.get("action", "—"), prev.get("at", "—"))
+        lines = []
+        if blocked:
+            lines.append(f"BLOCKED: {blocked}")
+            lines.append("")
+        lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
+                  f"- checked: {iso(t)}", f"- state: {state}", f"- last action: {last_action} ({last_at})",
+                  f"- next: {self.next or '—'}", "",
+                  "Pause the loop: `systemctl --user stop jane-lineages`. Docs: docs/operations/lineages.md."]
+        self.w.write(DRIVER_DIR / "LAST.md", "\n".join(lines) + "\n")
+        if self.action:
+            self.w.write(DRIVER_DIR / "last.json", json.dumps({"action": self.action, "at": iso(t)}) + "\n")
+        prev_state = (DRIVER_DIR / "state.txt").read_text() if (DRIVER_DIR / "state.txt").exists() else ""
+        if self.action or prev_state.strip() != state.strip():
+            self.w.append(DRIVER_DIR / "driver.log", f"{iso(t)} {state}" + (f" | {self.action}" if self.action else "") + "\n")
+            self.w.write(DRIVER_DIR / "state.txt", state + "\n")
+
+    @staticmethod
+    def block(_n: int | None, why: str) -> None:
+        raise Blocked(why)
+
+    def unblock(self, *paths: Path) -> None:
+        for p in paths:
+            if p.exists():
+                self.w.remove(p)
+                self.say(f"cleared {p}")
+
+    # ---- driver.json
+    def dj(self, n: int) -> dict:
+        return jload(run_dir(n) / "driver.json", {}) or {}
+
+    def save_dj(self, n: int, d: dict) -> None:
+        self.w.write(run_dir(n) / "driver.json", json.dumps(d, indent=1) + "\n")
+
+    def event(self, n: int, ev: dict) -> None:
+        st = jload(run_dir(n) / "state.json", {}) or {}
+        rec = {"ts": iso(self.w.now()), "lineage": f"lineage-{n}", "gen": st.get("gen", 0),
+               "examDigest": st.get("examDigest") or rule_digest(self.rule_text(n)), **ev}
+        self.w.append(run_dir(n) / "events.jsonl", json.dumps(rec) + "\n")
+
+    def rule_text(self, n: int) -> str:
+        try:
+            return (run_dir(n) / "ADOPTION-RULE.md").read_text()
+        except OSError:
+            return ""
+
+    # ---- one pass
+    def tick(self) -> int:
+        """One decision. Returns the seconds to sleep."""
+        self.action, self.next = "", ""
+        if (RUNS / "BLOCKED-budget").exists():
+            txt = (RUNS / "BLOCKED-budget").read_text().strip()
+            self.next = "a human raises the budget or removes runs/BLOCKED-budget"
+            self.last_md("stopped: the budget is spent", blocked=f"budget: {txt}")
+            return 600
+        kind, n = active_lineage()
+        try:
+            if kind == "none":
+                self.next = "freeze a lineage by hand (scripts/freeze.sh N)"
+                self.last_md("no lineage with an ADOPTION-RULE.md")
+                return POLL_S
+            if kind == "boundary":
+                state = self.boundary(n)
+            else:
+                state = self.watch(n)
+                if self.w.dry and n in self.virtual_ended:   # a dry run shows the boundary in the same pass
+                    state = self.boundary(n)
+            self.unblock(DRIVER_DIR / "BLOCKED")
+            self.last_md(state)
+            return POLL_S
+        except Wait as e:
+            self.unblock(DRIVER_DIR / "BLOCKED")
+            self.last_md(str(e))
+            return POLL_S
+        except Blocked as e:
+            self.next = self.next or "retry hourly"
+            self.last_md(f"lineage {n}: blocked", blocked=str(e))
+            return POLL_S
+
+    # ---- an open lineage
+    def watch(self, n: int) -> str:
+        run = run_dir(n)
+        d = self.dj(n)
+        unit = f"jane-lineage-{n}"
+        helpers = [u for u in self.w.active_units(f"jane-lineage-{n}-*", f"jh-freeze-lineage-{n}.service")
+                   if u != f"{unit}-final.service"]
+        running = self.w.unit_active(unit)
+        if running:
+            self.capture(n, d, unit)
+        if self.assume is None and running:
+            st = jload(run / "state.json", {}) or {}
+            if (run / "BLOCKED").exists() and st.get("gen", 0) > int(d.get("blocked_gen", -1)):
+                self.unblock(run / "BLOCKED")
+            self.post_start(n, d)
+            stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
+            self.next = f"wait for {unit} to exit"
+            return f"lineage {n}: running, gen {st.get('gen', '-')}{stop}"
+        if self.assume is None and self.w.unit_active(f"{unit}-final"):
+            self.next = "wait for the final (final.json)"
+            return f"lineage {n}: final running"
+        if helpers and self.assume is None:
+            self.next = f"wait for {', '.join(helpers)}"
+            return f"lineage {n}: helper unit active ({', '.join(helpers)}); its owner restarts the lineage"
+        if (run / "END-REQUEST").exists():
+            return self.end(n, "operator: " + (run / "END-REQUEST").read_text().strip())
+        if (run / "STOP").exists() and self.assume not in ("crash", "stop-lifted") and \
+                not (self.assume or "").startswith("stopped:"):
+            txt = (run / "STOP").read_text().strip()
+            changed = d.pop("stop_absent_since", None) is not None
+            if not d.get("stop_seen"):
+                d["stop_seen"] = iso(self.w.now())
+                changed = True
+            if changed:
+                self.save_dj(n, d)
+            self.next = "nothing: the STOP's owner restarts or ends it (the driver never deletes a STOP)"
+            return f"lineage {n}: stopped by STOP ({txt[:160]}); waiting"
+        if not started(n):
+            return self.start(n)
+        if self.assume is None and (run / "lineage.log").exists() and \
+                self.w.now() - (run / "lineage.log").stat().st_mtime < SETTLE_S:
+            raise Wait(f"lineage {n}: unit exited < {SETTLE_S} s ago; settling")
+        data = (run / "lineage.log").read_bytes() if (run / "lineage.log").exists() else b""
+        off = min(int((d.get("invocation") or {}).get("log_offset", 0)), len(data))   # bytes -> characters
+        kind, why = classify_log(data.decode(errors="replace"), len(data[:off].decode(errors="replace")))
+        if self.assume == "crash":
+            kind, why = "crash", "(assumed) exited without a stop line"
+        elif self.assume == "stop-lifted":
+            kind, why = "stop", "STOP file: (assumed) lifted"
+        elif self.assume and self.assume.startswith("stopped:"):
+            kind, why = "stop", self.assume.split(":", 1)[1].strip()
+        st = jload(run / "state.json", {}) or {}
+        target = rule_generations(self.rule_text(n))
+        if kind == "stop" and why.startswith("ran ") and int(st.get("gen", 0)) < target:
+            return self.restart(n, d, "resume", f"{why}, but gen {st.get('gen', 0)} < {target} pre-registered")
+        if kind == "stop" and is_real_end(why):
+            return self.end(n, why)
+        if kind == "stop" and why.startswith("STOP file"):
+            if not d.get("stop_absent_since"):
+                d["stop_absent_since"] = iso(self.w.now())
+                self.save_dj(n, d)
+            since = parse_iso(d["stop_absent_since"])
+            if self.w.now() - since < STOP_LIFTED_GRACE_S and self.assume is None:
+                raise Wait(f"lineage {n}: STOP lifted at {d['stop_absent_since']}; {STOP_LIFTED_GRACE_S // 60} min "
+                           "grace for its owner to restart it")
+            return self.restart(n, d, "resume", "its STOP was lifted and nobody restarted it")
+        if kind == "crash" and int(st.get("gen", 0)) >= target and st:
+            return self.end(n, f"ran {target} generation(s) (crashed after the last one: {why})")
+        return self.restart(n, d, "crash", why)
+
+    def capture(self, n: int, d: dict, unit: str) -> None:
+        """Record the running unit's arguments, checkout and log offset (once per invocation)."""
+        info = self.w.unit_show(unit)
+        inv = info.get("InvocationID", "")
+        if not inv or (d.get("invocation") or {}).get("id") == inv:
+            return
+        log = run_dir(n) / "lineage.log"
+        args = parse_execstart(info.get("ExecStart", ""))
+        d["invocation"] = {"id": inv, "seen": iso(self.w.now()), "started": info.get("ExecMainStartTimestamp", ""),
+                           "log_offset": log.stat().st_size if log.exists() else 0, "args": args}
+        d["args"] = {**DEFAULTS, **(d.get("args") or {}), **{k: v for k, v in args.items() if k != "generations"}}
+        d["checkout"] = info.get("WorkingDirectory") or d.get("checkout") or str(LIVE)
+        d.setdefault("first_seen", iso(self.w.now()))
+        d.pop("stop_seen", None)
+        d.pop("stop_absent_since", None)
+        self.save_dj(n, d)
+        self.say(f"lineage {n}: new invocation {inv[:12]} ({args})")
+
+    # ---- restarts
+    def restart(self, n: int, d: dict, kind: str, why: str) -> str:
+        run = run_dir(n)
+        t = self.w.now()
+        restarts = d.get("restarts") or []
+        recent = [r for r in restarts if r.get("kind") == "crash" and t - r.get("t", 0) < CRASH_WINDOW_S]
+        last_t = max([r.get("t", 0) for r in restarts] or [0])
+        if kind == "crash":
+            if len(recent) >= CRASH_LIMIT:
+                tail = "\n".join(((run / "lineage.log").read_text(errors="replace").splitlines() or [""])[-40:]) \
+                    if (run / "lineage.log").exists() else ""
+                if not (run / "BLOCKED").exists():
+                    st = jload(run / "state.json", {}) or {}
+                    d["blocked_gen"] = st.get("gen", 0)
+                    self.save_dj(n, d)
+                    self.w.write(run / "BLOCKED", f"{iso(t)} lineage {n}: {len(recent)} crashes in 2 h; last: {why}\n"
+                                                  f"retrying hourly. lineage.log tail:\n{tail}\n")
+                if t - last_t < BLOCKED_RETRY_S:
+                    self.next = f"hourly retry at {iso(last_t + BLOCKED_RETRY_S)}"
+                    raise Blocked(f"lineage {n} crashed {len(recent)} times in 2 h (last: {why[:200]}); "
+                                  f"RUN/BLOCKED written; retrying hourly")
+            else:
+                backoff = 0 if not recent else min(1800, 60 * 2 ** (len(recent) - 1))
+                if t - last_t < backoff:
+                    raise Wait(f"lineage {n}: crashed ({why[:160]}); restart backoff until {iso(last_t + backoff)}")
+        st = jload(run / "state.json", {}) or {}
+        target = rule_generations(self.rule_text(n))
+        args = {**DEFAULTS, **(d.get("args") or {})}
+        if "max_usd" not in args:   # never seen running by the driver: the pre-registered budget
+            lit = re.search(r"--max-usd (\d+(?:\.\d+)?)", self.rule_text(n))
+            if not lit:
+                raise Blocked(f"lineage {n}: no recorded --max-usd to restart with (driver.json args, the rule)")
+            args["max_usd"] = float(lit.group(1))
+        gens = max(1, target - int(st.get("gen", 0)))
+        argv = ["start", str(n), "--generations", str(gens), "--candidates", str(args["candidates"]),
+                "--max-usd", f"{args['max_usd']:g}", "--bar", f"{args['bar']:g}"]
+        self.require_quiet(f"restart lineage {n}")
+        self.w.append(run / "lineage.log", f"{iso(t)} lineages: {'restart' if kind == 'crash' else 'resume'} lineage {n} "
+                                           f"({kind}: {why[:300]}) -> lineage.sh {' '.join(argv)}\n")
+        self.w.sh(["systemctl", "--user", "reset-failed", f"jane-lineage-{n}"], 30)
+        r = self.w.lineage_sh(argv)
+        restarts.append({"t": t, "at": iso(t), "kind": kind, "why": why[:500], "argv": argv, "rc": r.returncode})
+        d["restarts"] = restarts[-50:]
+        d["invocation"] = {"id": "", "log_offset": 0}
+        self.save_dj(n, d)
+        self.event(n, {"event": "note", "side": "system", "actor": "lineages",
+                       "summary": f"lineage {n} {'restarted after a crash' if kind == 'crash' else 'resumed'} "
+                                  f"({why[:200]}): lineage.sh {' '.join(argv)}"})
+        self.did(f"lineage {n}: {'restarted' if kind == 'crash' else 'resumed'} ({why[:120]}) with "
+                 f"lineage.sh {' '.join(argv)} (rc {r.returncode})", f"watch jane-lineage-{n}")
+        return f"lineage {n}: {kind} restart issued"
+
+    def require_quiet(self, what: str) -> None:
+        busy = [u for u in self.w.active_units("jane-lineage-*", "jh-freeze-lineage-*")]
+        if busy and self.assume is None:
+            raise Wait(f"{what}: waiting for {', '.join(busy)}")
+
+    # ---- the end of a lineage
+    def end(self, n: int, reason: str) -> str:
+        run = run_dir(n)
+        st = jload(run / "state.json", {}) or {}
+        promos = st.get("promotions") or []
+        d = self.dj(n)
+        final = jload(run / "final.json")
+        if promos and final is None:
+            t = self.w.now()
+            fs = d.get("final_starts") or []
+            if fs:   # started before and the unit is gone without final.json: resume it (the core resumes from cache)
+                recent = [x for x in fs if t - x < CRASH_WINDOW_S]
+                if len(recent) >= CRASH_LIMIT:
+                    if not (run / "BLOCKED").exists():
+                        self.w.write(run / "BLOCKED", f"{iso(t)} lineage {n}: the final failed {len(recent)} times in 2 h; "
+                                                      f"retrying hourly. final.log tail:\n{self.tail(run / 'final.log')}\n")
+                    if t - fs[-1] < BLOCKED_RETRY_S:
+                        raise Blocked(f"lineage {n}: final failed {len(recent)} times in 2 h; retrying hourly")
+                elif t - fs[-1] < (60 * 2 ** (len(recent) - 1) if recent else 0):
+                    raise Wait(f"lineage {n}: final exited without final.json; backoff")
+            self.require_quiet(f"final of lineage {n}")
+            self.w.append(run / "final.log", f"{iso(t)} lineages: start final of lineage {n} ({reason})\n")
+            r = self.w.lineage_sh(["final", str(n)])
+            fs.append(t)
+            d["final_starts"] = fs[-20:]
+            d["end_reason"] = reason
+            self.save_dj(n, d)
+            self.event(n, {"event": "stop", "reason": reason})
+            self.did(f"lineage {n} ended ({reason}); {len(promos)} promotion(s): final started (rc {r.returncode})",
+                     "wait for final.json")
+            return f"lineage {n}: final started"
+        reason = d.get("end_reason") or reason
+        adopted = bool(final and final.get("adopt"))
+        spend = core_spend(run)
+        summary = (final_summary(final) if final else
+                   "not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed")
+        ended = {"lineage": n, "ended_at": iso(self.w.now()), "reason": reason, "gen": st.get("gen"),
+                 "champion": (st.get("champion") or {}).get("id"), "promotions": promos, "adopted": adopted,
+                 "final": summary, "spend_usd": spend, "examDigest": st.get("examDigest"),
+                 "checkout": d.get("checkout", str(LIVE))}
+        if not final:
+            led = run / "change-ledger.jsonl"
+            have = led.exists() and any('"lineage-not-adopted"' in ln or '"lineage-adopted"' in ln
+                                        for ln in led.read_text().splitlines())
+            if not have:
+                row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "student", "actor": "hegemon",
+                       "kind": "lineage-not-adopted", "subject": ended["champion"] or "seed",
+                       "summary": f"lineage {n} ended ({reason}) with no promotion: the champion is the seed, no "
+                                  "final, the held-out stays sealed", "generation": st.get("gen", 0)}
+                self.w.append(led, json.dumps(row) + "\n")
+                self.w.append(run / "NOTES.md", f"- {row['ts']} — [student/hegemon] lineage-not-adopted: {row['summary']}\n")
+                self.event(n, {"event": "lineage-not-adopted", "champion": ended["champion"], "reason": reason})
+        if not d.get("final_starts"):
+            self.event(n, {"event": "stop", "reason": reason})
+        self.event(n, {"event": "note", "side": "system", "actor": "lineages",
+                       "summary": f"lineage {n} ended: {reason}; {'ADOPTED' if adopted else 'not adopted'}; ${spend:.2f}"})
+        self.w.write(run / "ended.json", json.dumps(ended, indent=1) + "\n")
+        if self.w.dry:
+            self.virtual_ended[n] = ended
+        if (run / "END-REQUEST").exists():
+            self.w.remove(run / "END-REQUEST")
+        self.unblock(run / "BLOCKED")
+        self.did(f"lineage {n} ended ({reason}): {'ADOPTED' if adopted else 'not adopted'}, ${spend:.2f}",
+                 f"freeze and start lineage {n + 1}")
+        return f"lineage {n}: ended"
+
+    @staticmethod
+    def tail(p: Path, k: int = 40) -> str:
+        try:
+            return "\n".join(p.read_text(errors="replace").splitlines()[-k:])
+        except OSError:
+            return ""
+
+    # ---- git in the scratch checkout (generated commits) and the live checkout (pulls, freeze, start)
+    def scratch_sync(self) -> None:
+        if not (SCRATCH / ".git").exists():
+            r = self.w.sh(["git", "clone", "-q", REMOTE, str(SCRATCH)], 300)
+            if r.returncode:
+                raise Blocked(f"cannot clone the scratch checkout {SCRATCH}: {r.stderr[-300:]}")
+        if self.w.dry and not (SCRATCH / ".git").exists():
+            return
+        r = self.w.git(SCRATCH, "fetch", "-q", "origin", mutating=False)
+        if r.returncode:
+            raise Blocked(f"git fetch in {SCRATCH} failed: {r.stderr[-300:]}")
+        self.w.git(SCRATCH, "checkout", "-q", "-f", "--detach", "origin/main")
+        self.w.git(SCRATCH, "clean", "-fdq")
+
+    def scratch_repo(self) -> Path:
+        return SCRATCH if (SCRATCH / ".git").exists() else LIVE
+
+    def show_main(self, path: str) -> str | None:
+        """A file's content on origin/main (read-only; the live checkout's objects in a dry run)."""
+        r = self.w.git(self.scratch_repo(), "show", f"origin/main:{path}", mutating=False)
+        return r.stdout if r.returncode == 0 else None
+
+    def commit_push(self, message: str, mutate) -> str | None:
+        """Apply mutate(repo) on a fresh origin/main in the scratch checkout, commit, push; retried on a race."""
+        if self.w.dry:
+            self.say(f"  WOULD commit + push from {SCRATCH}: {message}")
+            mutate(None)
+            return None
+        for attempt in range(3):
+            self.scratch_sync()
+            paths = mutate(SCRATCH)
+            if not paths or not self.w.git(SCRATCH, "status", "--porcelain", "--", *paths, mutating=False).stdout.strip():
+                return None
+            self.w.git(SCRATCH, "add", "--", *paths)
+            r = self.w.git(SCRATCH, "commit", "-q", "-m", message)
+            if r.returncode:
+                raise Blocked(f"commit failed in {SCRATCH}: {r.stderr[-300:]}")
+            r = self.w.git(SCRATCH, "push", "-q", "origin", "HEAD:main", timeout=90)
+            if r.returncode == 0:
+                return self.w.git(SCRATCH, "rev-parse", "--short", "HEAD", mutating=False).stdout.strip()
+            self.say(f"push raced (attempt {attempt + 1}): {r.stderr.strip()[-200:]}")
+        raise Blocked(f"push of '{message}' failed 3 times")
+
+    def live_dirt(self) -> tuple[list[str], list[str]]:
+        r = self.w.git(LIVE, "status", "--porcelain=v1", "--untracked-files=normal", mutating=False)
+        if r.returncode:
+            raise Blocked(f"git status in {LIVE} failed: {r.stderr[-300:]}")
+        vault, other = [], []
+        for ln in r.stdout.splitlines():
+            code, path = ln[:2], ln[3:]
+            if code == "??" and path in LIVE_UNTRACKED_OK:
+                continue
+            (vault if code.strip() == "M" and VAULT_RECORD.match(path) else other).append(ln)
+        return vault, other
+
+    def live_sync(self) -> str:
+        """At a boundary only (no jane-lineage-* unit active): commit the final's Vault release records, then
+        `git pull --ff-only` (or --rebase over that commit). Any other dirt: BLOCKED."""
+        self.require_quiet("pull the live checkout")
+        vault, other = self.live_dirt()
+        if other:
+            self.block(None, f"live checkout {LIVE} is dirty beyond .pi/ and xclaim.pid: {other[:8]}; refusing to pull")
+        br = self.w.git(LIVE, "rev-parse", "--abbrev-ref", "HEAD", mutating=False).stdout.strip()
+        if br != "main" and not self.w.dry:
+            self.block(None, f"live checkout {LIVE} is on '{br}', not main")
+        if vault:
+            paths = [ln[3:] for ln in vault]
+            self.w.git(LIVE, "add", "--", *paths)
+            self.w.git(LIVE, "commit", "-q", "-m", f"Vault records from the final ({', '.join(paths)})")
+            for _ in range(3):
+                if self.w.git(LIVE, "pull", "-q", "--rebase", "origin", "main", timeout=120).returncode:
+                    self.w.git(LIVE, "rebase", "--abort")
+                    self.block(None, f"rebase of the Vault record commit in {LIVE} failed")
+                if self.w.git(LIVE, "push", "-q", "origin", "HEAD:main", timeout=90).returncode == 0:
+                    break
+            else:
+                self.block(None, f"push of the Vault record commit from {LIVE} failed 3 times")
+        else:
+            r = self.w.git(LIVE, "pull", "-q", "--ff-only", "origin", "main", timeout=120)
+            if r.returncode:
+                self.block(None, f"git pull --ff-only in {LIVE} failed: {r.stderr[-300:]}")
+        return self.w.git(LIVE, "rev-parse", "--short", "HEAD", mutating=False).stdout.strip()
+
+    # ---- between lineages
+    def gated(self, n: int, key: str, fn):
+        """Run fn(); a Blocked is remembered in RUN/driver.json[key] and re-raised without retrying for an hour."""
+        g = self.dj(n).get(key)
+        if g and not self.w.dry and self.w.now() - g.get("t", 0) < BLOCKED_RETRY_S:
+            self.next = f"retry at {iso(g['t'] + BLOCKED_RETRY_S)}"
+            raise Blocked(g.get("why", "?"))
+        try:
+            out = fn()
+        except Blocked as e:
+            if not self.w.dry:
+                d = self.dj(n)
+                d[key] = {"t": self.w.now(), "at": iso(self.w.now()), "why": str(e)}
+                self.save_dj(n, d)
+            self.next = f"retry at {iso(self.w.now() + BLOCKED_RETRY_S)}"
+            raise
+        if g and not self.w.dry:
+            d = self.dj(n)
+            d.pop(key, None)
+            self.save_dj(n, d)
+        return out
+
+    def boundary(self, m: int) -> str:
+        return self.gated(m, "boundary_blocked", lambda: self.boundary_steps(m))
+
+    def boundary_steps(self, m: int) -> str:
+        n = m + 1
+        rm, rn = run_dir(m), run_dir(n)
+        dm = self.dj(m)
+        dm.pop("boundary_blocked", None)
+        b = dm.setdefault("boundary", {})
+        ended = jload(rm / "ended.json", {}) or self.virtual_ended.get(m) or {}
+        save = lambda: self.save_dj(m, dm)  # noqa: E731
+        self.require_quiet(f"boundary {m} -> {n}")
+        self.scratch_sync()
+        # 1. lineage m's STATUS: the outcome
+        if not b.get("status_ended"):
+            self.commit_push(f"lineage {m} STATUS: ended ({ended.get('reason', '?')[:60]}; "
+                             f"{'adopted' if ended.get('adopted') else 'not adopted'})",
+                             lambda repo: self.status_ended(repo, m, ended))
+            b["status_ended"] = iso(self.w.now())
+            save()
+        # 2. adopted: the champion's harness becomes jane/ on main (after the final, before the freeze)
+        st = jload(rm / "state.json", {}) or {}
+        champ = st.get("champion") or {}
+        if ended.get("adopted") and not b.get("harness_commit"):
+            files = champ.get("files") or {}
+            if set(files) != set(HARNESS_FILES):
+                self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
+            sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
+                                   f"harness into jane/ (the seed of lineage {n})",
+                                   lambda repo: self.write_harness(repo, files))
+            b["harness_commit"] = sha or "unchanged"
+            save()
+        # 3. the seed library and the budget (both go into the rule)
+        seed = self.seed(m, n, ended, st, b)
+        save()
+        remaining, source = self.w.spend_remaining()
+        max_usd = float(int(remaining - FINAL_RESERVE_USD))
+        b["budget"] = {"remaining": remaining, "source": source, "max_usd": max_usd, "at": iso(self.w.now())}
+        save()
+        if max_usd <= MIN_START_USD:
+            self.w.write(RUNS / "BLOCKED-budget",
+                         f"{iso(self.w.now())} lineage {n} not started: remaining ${remaining:.2f} ({source}) − "
+                         f"${FINAL_RESERVE_USD:.0f} final reserve = ${max_usd:.0f} <= ${MIN_START_USD:.0f}\n")
+            self.did(f"budget spent: lineage {n} not started (remaining ${remaining:.2f})", "nothing (hard stop)")
+            raise Blocked(f"budget: remaining ${remaining:.2f} − ${FINAL_RESERVE_USD:.0f} reserve <= ${MIN_START_USD:.0f}; "
+                          "the loop stops (runs/BLOCKED-budget)")
+        budget_note = (f"`--max-usd {max_usd:.0f}` = ${remaining:,.2f} remaining of the ${TOTAL_USD:,.0f} programme "
+                       f"budget ({source}) − a ${FINAL_RESERVE_USD:.0f} reserve for the final")
+        # 4. the exam: a hand-written pack/exams/lineage-n.json wins; else lineage m's, copied
+        exam_m_txt = self.show_main(f"pack/exams/lineage-{m}.json") or self.show_main("pack/exam.json")
+        if exam_m_txt is None:
+            self.block(m, f"no exam for lineage {m} on origin/main")
+        exam_m = json.loads(exam_m_txt)
+        exam_n_txt = self.show_main(f"pack/exams/lineage-{n}.json")
+        if exam_n_txt is None:
+            exam_n = generated_exam(m, n, exam_m, self.w.now())
+            self.commit_push(f"lineage {n} exam: lineage {m}'s exam unchanged (generated by scripts/lineages.py; "
+                             "fresh Vault draw at the freeze)",
+                             lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", exam_n))
+            b["exam"] = "generated"
+        else:
+            exam_n = json.loads(exam_n_txt)
+            b.setdefault("exam", "hand-written")
+        save()
+        # 5. the rule template: a hand-written pack/ADOPTION-RULE.lineage-n.md wins; else generated from lineage m's
+        if self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") is None:
+            tpl = None
+            for k in range(m, 0, -1):
+                tpl = self.show_main(f"pack/ADOPTION-RULE.lineage-{k}.md")
+                if tpl is not None:
+                    break
+            if tpl is None:
+                self.block(m, "no ADOPTION-RULE template on origin/main")
+            text = generated_rule(tpl, k, n, exam_m, exam_n, max_usd, budget_note, seed["desc"])
+            self.commit_push(f"lineage {n} ADOPTION-RULE template (generated from lineage {k}'s: exam diff, seed, budget)",
+                             lambda repo: self.write_text_file(repo, f"pack/ADOPTION-RULE.lineage-{n}.md", text))
+            b["rule"] = "generated"
+        else:
+            b.setdefault("rule", "hand-written")
+            tpl_n = self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") or ""
+            lit = re.search(r"--max-usd (\d+(?:\.\d+)?)", tpl_n)
+            if lit and "{{MAX_USD}}" not in tpl_n and float(lit.group(1)) < max_usd:
+                max_usd = float(lit.group(1))
+                b["budget"]["max_usd"] = max_usd
+                b["budget"]["capped_by_rule"] = True
+        save()
+        # 6. the live checkout: pull at the boundary (nothing runs), then the archive's end-of-lineage sync
+        commit = self.live_sync()
+        b["live_commit"] = commit
+        save()
+        if not b.get("archive"):
+            b["archive"] = self.w.archive_sync(m)
+            save()
+        # 7. freeze lineage n in the live checkout (the digest depends on the checkout path)
+        dn = self.dj(n)
+        dn.update({"planned": {"generations": rule_generations(self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") or ""),
+                               "candidates": DEFAULTS["candidates"], "max_usd": max_usd, "bar": DEFAULTS["bar"]},
+                   "checkout": str(LIVE), "seed": seed, "budget": b["budget"], "previous": m})
+        if not self.w.dry:
+            rn.mkdir(parents=True, exist_ok=True)
+        self.save_dj(n, dn)
+        attempts = b.setdefault("freeze_attempts", 0)
+        for attempt in range(3):
+            self.w.append(rn / "freeze.log", f"{iso(self.w.now())} lineages: freeze lineage {n} (attempt {attempts + attempt + 1})\n")
+            rc = self.w.freeze(n, {"JH_SEED_DESC": seed["desc"], "JH_FREEZE_MAX_USD": f"{max_usd:.0f}"}, rn / "freeze.log")
+            tail = self.tail(rn / "freeze.log", 15)
+            if rc == 0:
+                break
+            if "HEAD is not origin/main" in tail and attempt < 2:
+                self.live_sync()
+                continue
+            b.update({"freeze_rc": rc, "freeze_at": iso(self.w.now()), "freeze_tail": tail,
+                      "freeze_attempts": attempts + attempt + 1})
+            save()
+            raise Blocked(f"scripts/freeze.sh {n} failed (rc {rc}); freeze.log: {tail[-400:]}")
+        b.update({"freeze_rc": 0, "frozen": iso(self.w.now()), "freeze_attempts": attempts + attempt + 1})
+        save()
+        self.did(f"lineage {n} frozen from {LIVE} (seed: {seed['desc'][:120]}; --max-usd {max_usd:.0f})",
+                 f"verify the digest and start lineage {n}")
+        if self.w.dry:
+            self.say(f"  (dry run: lineage {n} would now be frozen; then: verify the exam digest (rule == freeze.log == "
+                     f"`cli.ts domains` in {LIVE}), lineage.sh start {n} --generations "
+                     f"{dn['planned']['generations']} --candidates {dn['planned']['candidates']} --max-usd "
+                     f"{max_usd:.0f} --bar {dn['planned']['bar']:g}, enable jh-archive-boundary@lineage-{n}.path, "
+                     f"push lineages/lineage-{n}/STATUS.md)")
+            return f"boundary {m} -> {n}: (dry run) would freeze and start lineage {n}"
+        return self.start(n)
+
+    def seed(self, m: int, n: int, ended: dict, st: dict, b: dict) -> dict:
+        """runs/lineage-n/seed-library{,.json}: the adopted champion's first shipped night library, else lineage m's
+        seed library. Fixed before any number of lineage n."""
+        if b.get("seed") and (run_dir(n) / "seed-library").exists():
+            return b["seed"]
+        rm = run_dir(m)
+        champ, seedc = st.get("champion") or {}, st.get("seed") or {}
+        if ended.get("adopted"):
+            rnd = jload(rm / "rounds" / champ.get("id", "?") / "round.json", {}) or {}
+            lib_in = Path(rnd.get("library_in") or "")
+            if not lib_in.is_dir():
+                self.block(m, f"champion {champ.get('id')} has no round.json library_in")
+            in_sha, pick, k = files_sha(lib_in), lib_in, None
+            for i, p in enumerate(rnd.get("library_outs") or [rnd.get("library_out")]):
+                if p and Path(p).is_dir() and files_sha(Path(p)) != in_sha:
+                    pick, k = Path(p), i
+                    break
+            why = (f"night {k} is the first of its nights that shipped a new library" if k is not None else
+                   "none of its nights shipped, so the library its round started from")
+            harness = f"harness `{champ.get('id')}` \"{champ.get('label', '')}\" (lineage {m}'s adopted champion)"
+            label = f"lineage {m} champion {champ.get('id')} + its night-{k if k is not None else 'in'} library"
+        else:
+            rnd = jload(rm / "rounds" / seedc.get("id", "?") / "round.json", {}) or {}
+            prev = rm / "seed-library"
+            pick = prev if prev.is_dir() else Path(rnd.get("library_in") or LIBS / "base-r1")
+            k = None
+            why = f"lineage {m} was not adopted, so its seed library"
+            harness = f"lineage {m}'s seed harness (jane/ on main)"
+            label = (jload(run_dir(m) / "seed-library.json", {}) or {}).get("label") or "Jane r1 library + current harness"
+        if not pick.is_dir():
+            self.block(m, f"seed library {pick} is missing")
+        sha = files_sha(pick)
+        desc = f"{harness}, library `{sha}` ({why}; from `{pick}`)"
+        main_h = {f: self.show_main(f"jane/{f}") or "" for f in HARNESS_FILES}
+        want = champ.get("files") if ended.get("adopted") else seedc.get("files")
+        if want and not self.w.dry and harness_sha(want) != harness_sha(main_h) and \
+                not (ended.get("adopted") and b.get("harness_commit")):
+            diff = [f for f in HARNESS_FILES if (want or {}).get(f) != main_h.get(f)]
+            desc += f"; note: jane/ on main differs from it in {', '.join(diff)} (changed on main since; the core seeds from jane/)"
+        seed = {"harness": champ.get("id") if ended.get("adopted") else seedc.get("id"), "library": str(pick),
+                "library_sha": sha, "night": k, "why": why, "desc": desc, "label": label, "from_lineage": m,
+                "adopted": bool(ended.get("adopted"))}
+        dst = run_dir(n) / "seed-library"
+        self.w.copy_library(pick, dst)
+        if not self.w.dry and files_sha(dst) != sha:
+            self.block(m, f"copied seed library sha {files_sha(dst)} != {sha}")
+        self.w.write(run_dir(n) / "seed-library.json", json.dumps(seed, indent=1) + "\n")
+        b["seed"] = seed
+        self.say(f"seed for lineage {n}: {desc}")
+        return seed
+
+    # ---- start a frozen lineage
+    def start(self, n: int) -> str:
+        return self.gated(n, "start_blocked", lambda: self.start_steps(n))
+
+    def start_steps(self, n: int) -> str:
+        run = run_dir(n)
+        d = self.dj(n)
+        self.require_quiet(f"start lineage {n}")
+        prev = run_dir(n - 1)
+        if prev.exists() and (prev / "ADOPTION-RULE.md").exists() and not (prev / "ended.json").exists() and \
+                not started(n):
+            raise Wait(f"lineage {n} is frozen but lineage {n - 1} has not ended")
+        rule = self.rule_text(n)
+        want = rule_digest(rule)
+        flog = self.tail(run / "freeze.log", 400)
+        fz = re.findall(rf"lineage {n} frozen: exam ([0-9a-f]{{16}})", flog)
+        live = self.w.core_digest(n)
+        if not want or not live or want != live or (fz and fz[-1] != want):
+            self.block(n, f"lineage {n} exam digest mismatch: rule {want}, freeze {fz[-1] if fz else '-'}, "
+                          f"live checkout {LIVE} {live}; not starting")
+        vault, other = self.live_dirt()
+        if other or vault:
+            self.block(n, f"live checkout {LIVE} is dirty before the start: {(other + vault)[:8]}")
+        lib = run / "seed-library"
+        seed = d.get("seed") or jload(run / "seed-library.json", {}) or {}
+        if lib.exists() and seed.get("library_sha") and files_sha(lib) != seed["library_sha"]:
+            self.block(n, f"lineage {n} seed-library sha {files_sha(lib)} != recorded {seed['library_sha']}")
+        plan = d.get("planned") or {}
+        if not plan.get("max_usd"):
+            remaining, source = self.w.spend_remaining()
+            plan = {**DEFAULTS, "generations": rule_generations(rule), "max_usd": float(int(remaining - FINAL_RESERVE_USD))}
+            d["budget"] = {"remaining": remaining, "source": source, "max_usd": plan["max_usd"]}
+        if plan["max_usd"] <= MIN_START_USD:
+            self.w.write(RUNS / "BLOCKED-budget", f"{iso(self.w.now())} lineage {n} not started: --max-usd {plan['max_usd']}\n")
+            raise Blocked(f"budget: --max-usd {plan['max_usd']:.0f} <= {MIN_START_USD:.0f}")
+        argv = ["start", str(n), "--generations", str(plan.get("generations", 8)), "--candidates",
+                str(plan.get("candidates", 3)), "--max-usd", f"{plan['max_usd']:.0f}", "--bar", f"{plan.get('bar', 0.95):g}"]
+        t = self.w.now()
+        commit = self.w.git(LIVE, "rev-parse", "--short", "HEAD", mutating=False).stdout.strip()
+        d.update({"args": {"generations": plan.get("generations", 8), "candidates": plan.get("candidates", 3),
+                           "max_usd": plan["max_usd"], "bar": plan.get("bar", 0.95)},
+                  "start_argv": argv, "checkout": str(LIVE), "commit": commit, "examDigest": want,
+                  "invocation": {"id": "", "log_offset": 0}})
+        self.save_dj(n, d)
+        r = self.w.lineage_sh(argv)   # the unit's first output comes long after systemd-run returns
+        if r.returncode:
+            self.block(n, f"lineage.sh {' '.join(argv)} failed: {(r.stderr or r.stdout)[-400:]}")
+        self.w.append(run / "lineage.log", f"{iso(t)} lineages: start lineage {n} from {LIVE} @ {commit}: "
+                                           f"lineage.sh {' '.join(argv)}\n")
+        d["started_at"] = iso(t)
+        self.save_dj(n, d)
+        self.event(n, {"event": "note", "side": "system", "actor": "lineages", "examDigest": want,
+                       "summary": f"lineage {n} started by the lineage driver from {LIVE} @ {commit}: "
+                                  f"lineage.sh {' '.join(argv)}; seed: {seed.get('desc', 'jane/ + base library')}"})
+        self.did(f"lineage {n} started (exam {want}, lineage.sh {' '.join(argv)})", f"watch jane-lineage-{n}")
+        self.post_start(n, d)
+        return f"lineage {n}: started"
+
+    def post_start(self, n: int, d: dict) -> None:
+        """After a driver start: the archive boundary path unit and lineages/lineage-n/STATUS.md (retried until done)."""
+        if not d.get("started_at") or self.w.dry:
+            return
+        changed = False
+        if not d.get("archive_path"):
+            d["archive_path"] = self.w.enable_archive_path(n)
+            changed = True
+        if not d.get("status_created"):
+            try:
+                self.commit_push(f"lineage {n} STATUS: started by the lineage driver (exam {d.get('examDigest')})",
+                                 lambda repo: self.status_started(repo, n, d))
+                d["status_created"] = iso(self.w.now())
+                changed = True
+            except Blocked as e:
+                self.say(f"STATUS for lineage {n} not pushed yet: {e}")
+        if changed:
+            self.save_dj(n, d)
+
+    # ---- file writers for commit_push (repo None = dry run: print only)
+    def write_harness(self, repo: Path | None, files: dict) -> list[str]:
+        paths = [f"jane/{f}" for f in HARNESS_FILES]
+        if repo is None:
+            self.say(f"  WOULD write the champion's harness into {', '.join(paths)}")
+            return paths
+        for f in HARNESS_FILES:
+            (repo / "jane" / f).parent.mkdir(parents=True, exist_ok=True)
+            (repo / "jane" / f).write_text(files[f])
+        return paths
+
+    def write_json_file(self, repo: Path | None, rel: str, obj: dict) -> list[str]:
+        return self.write_text_file(repo, rel, json.dumps(obj, indent=1) + "\n")
+
+    def write_text_file(self, repo: Path | None, rel: str, text: str) -> list[str]:
+        if repo is None:
+            self.say(f"  WOULD write {rel}:\n" + "\n".join("    | " + ln for ln in text.splitlines()[:90]))
+            return [rel]
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text)
+        return [rel]
+
+    def status_ended(self, repo: Path | None, m: int, ended: dict) -> list[str]:
+        rel = f"lineages/lineage-{m}/STATUS.md"
+        mark = f"<!-- lineages.py: lineage-{m} ended -->"
+        promos = ended.get("promotions") or []
+        pr = ", ".join(f"gen {p.get('gen')} `{p.get('id')}` \"{p.get('label', '')}\"" for p in promos) or "none"
+        text = (f"\n## Ended — {human(self.w.now())}: {'ADOPTED' if ended.get('adopted') else 'not adopted'}\n\n{mark}\n"
+                f"Recorded by the lineage driver (`scripts/lineages.py`, checkout `{ended.get('checkout')}`).\n\n"
+                f"- **Stop**: `{ended.get('reason')}` after gen {ended.get('gen')}.\n"
+                f"- **Promotions**: {pr}.\n- **Final**: {ended.get('final')}.\n"
+                f"- **Spend** (core ledger): ${ended.get('spend_usd', 0):,.2f}.\n"
+                f"- **Next**: lineage {m + 1}, frozen and started by the driver.\n")
+        if repo is None:
+            self.say(f"  WOULD append to {rel}:" + "".join("\n    | " + ln for ln in text.splitlines()))
+            return [rel]
+        p = repo / rel
+        cur = p.read_text() if p.exists() else f"# Lineage {m} — status\n"
+        if mark not in cur:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(cur.rstrip("\n") + "\n" + text)
+        return [rel]
+
+    def status_started(self, repo: Path | None, n: int, d: dict) -> list[str]:
+        rel = f"lineages/lineage-{n}/STATUS.md"
+        if repo is None:
+            return [rel]
+        p = repo / rel
+        if p.exists() and "lineages.py" in p.read_text():
+            return [rel]
+        dg = d.get("examDigest", "?")
+        vd = jload(repo / f"vault/digests/lineage-{n}.json", {}) or {}
+        tk = jload(repo / f"vault/digests/lineage-{n}.tokens.json", {}) or {}
+        rule = run_dir(n) / "ADOPTION-RULE.md"
+        rsha = hashlib.sha256(rule.read_bytes()).hexdigest()[:16] if rule.exists() else "?"
+        rat = iso(rule.stat().st_mtime) if rule.exists() else "?"
+        seed = d.get("seed") or {}
+        prev = d.get("previous", n - 1)
+        em = jload(repo / f"pack/exams/lineage-{prev}.json") or {}
+        en = jload(repo / f"pack/exams/lineage-{n}.json") or {}
+        diff = "; ".join(exam_diff(em, en)) or "none (same instrument and seeds; fresh Vault draw)"
+        b = d.get("budget") or {}
+        text = (f"# Lineage {n} — status\n\n"
+                f"Started {human(parse_iso(d['started_at']))} "
+                f"by the lineage driver (`scripts/lineages.py`) from checkout `{d.get('checkout')}` @ `{d.get('commit')}` "
+                f"(unit `jane-lineage-{n}`, run dir `{run_dir(n)}`).\n"
+                f"`scripts/lineage.sh {' '.join(d.get('start_argv', []))}`.\n\n| | |\n|---|---|\n"
+                f"| Exam | `{dg}` (`pack/exams/lineage-{n}.json`) |\n"
+                f"| Vault | {len(tk.get('tokens', []))} held-out tokens × {tk.get('reps', '?')} reps, sealed "
+                f"(`{str(vd.get('plaintext_sha256', ''))[:16]}/{str(vd.get('ciphertext_sha256', ''))[:16]}`) |\n"
+                f"| Rule | `ADOPTION-RULE.md` sha256 `{rsha}…`, registered {rat} |\n"
+                f"| Seed | {seed.get('desc', 'jane/ + the base library')} |\n"
+                f"| Changes from lineage {prev} | {diff} |\n"
+                f"| Budget | `--max-usd {d.get('args', {}).get('max_usd', 0):.0f}`: ${b.get('remaining', 0):,.2f} remaining "
+                f"({b.get('source', '?')}) − ${FINAL_RESERVE_USD:.0f} final reserve |\n")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text if not p.exists() else p.read_text().rstrip("\n") + "\n\n" + text)
+        return [rel]
+
+
+def final_summary(final: dict) -> str:
+    crit = final.get("criteria") or {}
+    parts = [f"{k} {'ok' if v.get('pass') else 'FAIL'} ({v.get('detail', '')})" for k, v in crit.items()]
+    return f"{'ADOPTED' if final.get('adopt') else 'not adopted'} by the final: " + "; ".join(parts)
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+def self_sha() -> str:
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["run", "tick", "status", "end"])
+    ap.add_argument("n", nargs="?", type=int)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--assume")
+    ap.add_argument("--reason")
+    a = ap.parse_args(argv)
+    if a.assume and not a.dry_run:
+        ap.error("--assume needs --dry-run")
+    if a.cmd == "status":
+        print((DRIVER_DIR / "LAST.md").read_text() if (DRIVER_DIR / "LAST.md").exists() else "(no LAST.md yet)")
+        kind, n = active_lineage()
+        print(f"{kind} lineage {n}")
+        if n is not None and (run_dir(n) / "driver.json").exists():
+            print((run_dir(n) / "driver.json").read_text())
+        return 0
+    if a.cmd == "end":
+        if a.n is None or not a.reason:
+            ap.error("end N --reason TEXT")
+        (run_dir(a.n) / "END-REQUEST").write_text(a.reason + "\n")
+        print(f"wrote {run_dir(a.n) / 'END-REQUEST'}; the driver ends lineage {a.n} once its unit is inactive")
+        return 0
+    if a.cmd == "tick":
+        if not a.dry_run:
+            DRIVER_DIR.mkdir(parents=True, exist_ok=True)
+        w = World(dry=a.dry_run)
+        drv = Driver(w, assume=a.assume)
+        if a.dry_run:
+            print(f"dry run {iso(time.time())}: runs {RUNS}, live {LIVE}, scratch {SCRATCH}"
+                  + (f", assuming '{a.assume}'" if a.assume else ""))
+        drv.tick()
+        return 0
+    DRIVER_DIR.mkdir(parents=True, exist_ok=True)
+    w = World()
+    drv = Driver(w)
+    me, last_update = self_sha(), time.time()
+    while True:
+        try:
+            sleep = drv.tick()
+        except Exception as e:  # noqa: BLE001 - the loop never dies on one bad tick; systemd restarts it if it does
+            sleep = POLL_S
+            w.append(DRIVER_DIR / "driver.log", f"{iso(time.time())} tick error: {type(e).__name__}: {e}\n")
+            try:
+                drv.last_md("driver error (see driver.log)", blocked=f"driver error: {type(e).__name__}: {e}")
+            except Exception:  # noqa: BLE001
+                pass
+        if time.time() - last_update > SELF_UPDATE_S:   # a newer driver on main: exit, systemd restarts it
+            last_update = time.time()
+            if Path(__file__).resolve().is_relative_to(SCRATCH.resolve()):
+                try:
+                    drv.scratch_sync()
+                except Blocked:
+                    pass
+            if self_sha() != me:
+                w.append(DRIVER_DIR / "driver.log", f"{iso(time.time())} lineages.py changed on main: restarting\n")
+                return 0
+        time.sleep(sleep)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

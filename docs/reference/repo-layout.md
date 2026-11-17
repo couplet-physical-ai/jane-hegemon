@@ -14,6 +14,7 @@ jane-hegemon/
   stage/                scenario + variant compiler → arch-bench / learning.eval specs
   fleet/                GPU fleet controller (quota-aware, tag-owned)
   scripts/veil-lint.sh  CI: nothing under jane/ may use veil/vocabulary.txt
+  scripts/lineages.py   the lineage driver (unit jane-lineages): end, final, freeze, start, forever (D35)
   ADOPTION-RULE.md      template; pre-registered copy goes in each run dir
 ```
 

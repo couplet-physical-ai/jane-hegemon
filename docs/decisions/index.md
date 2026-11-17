@@ -514,3 +514,36 @@ before and after (`65e5beb958e765ed` at `/data/jane-hegemon/wt/night-floor`).
 **Not changed.** The `rehearse` client text and the seed's crystallizer `SKILL.md`, which still says "ship if wins −
 losses ≥ 0": both are lineage-2 bytes, and the SKILL is the student's. In lineage 3 the README carries the bar. The
 `rehearsal-noise` diagnostic still reads first passes only.
+
+## D35: the lineage driver: the loop never stops (Nov 17)
+
+**Trigger.** Felipe's standing order: when a lineage ends, its final runs if it promoted anything, the next lineage
+is frozen and started right away, and so on through crashes; the only stops are a real hard blocker and the $5,000
+total budget. Until now every boundary was a hand-run sequence (STATUS, exam, rule, freeze, start).
+
+**Decision.** `scripts/lineages.py` as the systemd user unit `jane-lineages.service` ([The lineage driver](../operations/lineages.md)).
+- **A STOP is never the driver's.** With `RUN/STOP` present it does nothing; an active helper unit
+  (`jane-lineage-N-*`, e.g. a boundary restart) owns the restart. It never deletes a STOP.
+- **Crashes** (exit without a stop line) restart the same lineage with its recorded arguments and the remaining
+  generations; backoff; 5 in 2 h write `RUN/BLOCKED` and the retries go hourly.
+- **A real end** (plateau, budget, bar, its pre-registered generations): final only if something was promoted,
+  then `ended.json`, a `lineage-not-adopted` ledger row when there was no final, `stop` / `lineage-not-adopted` /
+  `note` events, the STATUS outcome, an archive sync.
+- **The next exam** is the hand-written `pack/exams/lineage-(N+1).json` if it exists; otherwise lineage N's,
+  unchanged, with a fresh Vault draw. The rule template is the hand-written one, or lineage N's regenerated with the
+  number, the exam diff, the seed and the budget.
+- **The seed.** Adopted: the champion's harness is committed into `jane/` after the final and before the freeze, and
+  the base library is the champion's first night (in night order) that shipped a new library, else its round's input
+  library: fixed before any number of the next lineage, named in its rule. Not adopted: the previous seed library.
+  The library reaches the rounds as `JH_BASE_LIBRARY` (`stage/round.py` `base_library()`), set by `lineage.sh` only
+  when `RUN/seed-library` exists: lineages 1–2 are unchanged (test).
+- **Budget handoff.** `--max-usd` = `scripts/spend.py remaining` − $150 for the final; at ≤ $300 the next lineage is
+  not started (`runs/BLOCKED-budget`): the hard stop.
+- **One checkout per lineage.** Freeze, start, resume and final all run from `~/src/jane-hegemon` (D29: lineages 1–2
+  digest absolute paths), which is pulled only at a boundary with nothing running; the driver's own commits come from
+  its scratch clone. The start refuses unless the rule's digest, the freeze's and the live checkout's agree.
+- **`freeze.sh`** now survives a push race (rebase, then re-check the digest), registers a written-but-unregistered
+  rule on a re-run, and fills optional `{{SEED}}` / `{{MAX_USD}}`. **`lineage.sh final`** gets the same 4-core / 8 GB
+  cap as the lineage.
+- **Reporting.** `/data/jane-hegemon/driver/LAST.md` (state, last action, next; `BLOCKED: …` on line 1), which
+  Hegemon reads on its heartbeats. The driver messages nobody.

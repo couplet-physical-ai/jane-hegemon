@@ -1,0 +1,489 @@
+"""scripts/lineages.py in a fake world: fake systemd units, fake lineage.sh / freeze.sh, real git (a local bare origin,
+a live clone and the driver's scratch clone), temp run dirs. Covers STOP, crash (backoff, BLOCKED, hourly), a real
+end without and with promotions (final, adoption: harness into jane/, the first shipped night library), the boundary
+(exam + rule generation, a hand-written exam, budget stop), supersession and the log/rule helpers.
+
+    timeout 300 python3 -m unittest discover -s scripts/tests
+"""
+from __future__ import annotations
+
+import fnmatch
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("lineages", REPO / "scripts/lineages.py")
+L = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(L)
+
+TEMPLATE = (REPO / "pack/ADOPTION-RULE.lineage-2.md").read_text()
+EXAM2 = json.loads((REPO / "pack/exams/lineage-2.json").read_text())
+HARNESS = {"skills/realtime/SKILL.md": "realtime v1\n", "skills/crystallizer/SKILL.md": "crystallizer v1\n",
+           "settings.json": "{\"escalation\": {}}\n", "skills/crystallizer/recipe.json": "{}\n"}
+DIGEST3 = "abcdef0123456789"
+GIT = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x",
+       "GIT_TERMINAL_PROMPT": "0"}
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
+                          env={**os.environ, **GIT}).stdout
+
+
+def stop_json(reason: str, gen: int) -> str:
+    return json.dumps({"stopped": reason, "gen": gen, "champion": "x", "promotions": [], "spend": {"usd": 1}},
+                      indent=1) + "\n"
+
+
+def lib(d: Path, rs: list[str]) -> Path:
+    (d / "library").mkdir(parents=True, exist_ok=True)
+    (d / "library/__init__.py").write_text("")
+    for r in rs:
+        (d / "library" / f"{r}.py").write_text(f"# {r}\n")
+    return d
+
+
+class FakeWorld(L.World):
+    def __init__(self):
+        super().__init__(dry=False, out=lambda m: None)
+        self.t = 2_000_000_000.0          # far after any real mtime: logs are "settled"
+        self.active: set[str] = set()
+        self.show: dict[str, dict] = {}
+        self.calls: list[tuple] = []
+        self.remaining = 4000.0
+        self.digest = DIGEST3
+        self.templates = {"jh-archive-boundary@.path"}
+
+    def now(self):
+        return self.t
+
+    def unit_active(self, unit):
+        return (unit if unit.endswith(".service") else unit + ".service") in self.active
+
+    def active_units(self, *patterns):
+        return sorted(u for u in self.active if any(fnmatch.fnmatch(u, p) for p in patterns))
+
+    def unit_show(self, unit):
+        return self.show.get(unit, {})
+
+    def unit_exists(self, unit):
+        return unit in self.templates
+
+    def sh(self, cmd, timeout, cwd=None, env=None, mutating=True):
+        if cmd[:3] == ["systemctl", "--user", "reset-failed"] or cmd[:3] == ["systemctl", "--user", "enable"]:
+            self.calls.append(("systemctl", *cmd[2:]))
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return super().sh(cmd, timeout, cwd, {**(env or {}), **GIT}, mutating)
+
+    def lineage_sh(self, args, timeout=60):
+        self.calls.append(("lineage.sh", *args))
+        n = args[1]
+        if args[0] == "start":
+            self.active.add(f"jane-lineage-{n}.service")
+            log = L.run_dir(int(n)) / "lineage.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with open(log, "a") as f:
+                f.write(f"started jane-lineage-{n} -> {L.run_dir(int(n))}\n")
+        elif args[0] == "final":
+            self.active.add(f"jane-lineage-{n}-final.service")
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    def freeze(self, n, env, log):
+        self.calls.append(("freeze", n, env.get("JH_FREEZE_MAX_USD")))
+        rn = L.run_dir(n)
+        rn.mkdir(parents=True, exist_ok=True)
+        (rn / "ADOPTION-RULE.md").write_text(f"# Lineage {n}\nExam digest `{DIGEST3}` ... or 8 generations.\n")
+        with open(log, "a") as f:
+            f.write(f"lineage {n} frozen: exam {DIGEST3}, vault x/y (42 tokens x 4), rule 0123\n")
+        return 0
+
+    def core_digest(self, n):
+        return self.digest
+
+    def spend_remaining(self):
+        return self.remaining, "fake"
+
+    def archive_sync(self, m):
+        self.calls.append(("archive", m))
+        return "archive sync started (fake)"
+
+
+class World_(unittest.TestCase):
+    """A run root with lineage 2 frozen and started, an origin with its exam and rule template."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-lineages-"))
+        t = self.tmp
+        self.origin = t / "origin.git"
+        git(t, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        seedrepo = t / "seedrepo"
+        git(t, "clone", "-q", str(self.origin), str(seedrepo))
+        (seedrepo / "pack/exams").mkdir(parents=True)
+        (seedrepo / "pack/exams/lineage-2.json").write_text(json.dumps(EXAM2, indent=1) + "\n")
+        (seedrepo / "pack/ADOPTION-RULE.lineage-2.md").write_text(TEMPLATE)
+        for f, c in HARNESS.items():
+            (seedrepo / "jane" / f).parent.mkdir(parents=True, exist_ok=True)
+            (seedrepo / "jane" / f).write_text(c)
+        (seedrepo / "lineages/lineage-2").mkdir(parents=True)
+        (seedrepo / "lineages/lineage-2/STATUS.md").write_text("# Lineage 2 — status\n\nstarted.\n")
+        git(seedrepo, "checkout", "-q", "-b", "main")
+        git(seedrepo, "add", "-A")
+        git(seedrepo, "commit", "-q", "-m", "init")
+        git(seedrepo, "push", "-q", "origin", "main")
+        self.live = t / "live"
+        git(t, "clone", "-q", str(self.origin), str(self.live))
+        self.runs, self.libs = t / "runs", t / "libs"
+        self.base = lib(self.libs / "base-r1", ["r1"])
+        self.patch = mock.patch.multiple(L, RUNS=self.runs, DRIVER_DIR=t / "driver", LIVE=self.live,
+                                         SCRATCH=t / "scratch", REMOTE=str(self.origin), LIBS=self.libs)
+        self.patch.start()
+        self.env = mock.patch.dict(os.environ, GIT)
+        self.env.start()
+        self.w = FakeWorld()
+        self.d = L.Driver(self.w)
+        self.r2 = self.make_lineage(2, gen=2)
+
+    def tearDown(self):
+        self.patch.stop()
+        self.env.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def make_lineage(self, n: int, gen: int, promotions=None, log: str = "") -> Path:
+        r = self.runs / f"lineage-{n}"
+        r.mkdir(parents=True, exist_ok=True)
+        (r / "ADOPTION-RULE.md").write_text(TEMPLATE.replace("{{EXAM_DIGEST}}", "8f733e677d6e442c"))
+        seed_dir = r / "seed"
+        champ = {"id": "g0-jane-harness-seed", "label": "seed", "dir": str(seed_dir), "files": HARNESS, "sinceGen": 0}
+        st = {"gen": gen, "examDigest": "8f733e677d6e442c", "promotions": promotions or [], "streak": 0,
+              "seed": {**champ, "devRuns": [], "guardRuns": []}, "champion": champ}
+        (r / "state.json").write_text(json.dumps(st))
+        rd = r / "rounds/g0-jane-harness-seed"
+        rd.mkdir(parents=True, exist_ok=True)
+        (rd / "round.json").write_text(json.dumps({"library_in": str(self.base), "library_outs": [str(self.base)]}))
+        (r / "lineage.log").write_text(log or "2026-11-17T15:52:50Z gen 0 seed: dev objective 0.857\n")
+        (r / "spend.jsonl").write_text(json.dumps({"usd": 100.0, "phase": "evaluate"}) + "\n")
+        return r
+
+    def driver_json(self, n: int) -> dict:
+        return json.loads((self.runs / f"lineage-{n}/driver.json").read_text())
+
+    def last_md(self) -> str:
+        return (self.tmp / "driver/LAST.md").read_text()
+
+    def origin_file(self, path: str) -> str | None:
+        r = subprocess.run(["git", "--git-dir", str(self.origin), "show", f"main:{path}"], capture_output=True, text=True)
+        return r.stdout if r.returncode == 0 else None
+
+    def starts(self) -> list[tuple]:
+        return [c for c in self.w.calls if c[:2] == ("lineage.sh", "start")]
+
+
+class StopAndRunning(World_):
+    def test_running_unit_is_waited_on_and_its_args_recorded(self):
+        self.w.active.add("jane-lineage-2.service")
+        self.w.show["jane-lineage-2"] = {
+            "InvocationID": "abc", "WorkingDirectory": str(self.live),
+            "ExecStart": "{ path=/usr/local/bin/node ; argv[]=/usr/local/bin/node cli.ts run --pack p --generations 7 "
+                         "--candidates 3 --drafter bedrock --max-usd 5000 --bar 0.95 ; ignore_errors=no }"}
+        self.d.tick()
+        self.assertIn("lineage 2: running", self.last_md())
+        dj = self.driver_json(2)
+        self.assertEqual(dj["args"]["max_usd"], 5000.0)
+        self.assertEqual(dj["checkout"], str(self.live))
+        self.assertEqual(self.w.calls, [])
+
+    def test_stop_file_means_do_nothing(self):
+        (self.r2 / "STOP").write_text("boundary restart\n")
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write(stop_json("STOP file: boundary restart", 1))
+        for _ in range(3):
+            self.d.tick()
+            self.w.t += 3600
+        self.assertTrue((self.r2 / "STOP").exists())
+        self.assertEqual(self.w.calls, [])
+        self.assertIn("stopped by STOP", self.last_md())
+        self.assertFalse((self.r2 / "ended.json").exists())
+
+    def test_helper_unit_owns_the_restart(self):
+        self.w.active.add("jane-lineage-2-boundary.service")
+        self.d.tick()
+        self.assertIn("helper unit active", self.last_md())
+        self.assertEqual(self.w.calls, [])
+
+    def test_stop_lifted_waits_for_its_owner_then_resumes(self):
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write(stop_json("STOP file: boundary restart", 2))
+        self.d.tick()
+        self.assertEqual(self.starts(), [])
+        self.assertIn("grace", self.last_md())
+        self.w.t += L.STOP_LIFTED_GRACE_S + 1
+        self.d.tick()
+        self.assertEqual(len(self.starts()), 1)
+        self.assertIn("--generations", self.starts()[0])
+        self.assertEqual(self.starts()[0][self.starts()[0].index("--generations") + 1], "6")
+
+    def test_superseded_lineage_is_ignored(self):
+        r1 = self.make_lineage(1, gen=2)
+        (r1 / "STOP").write_text("STOPPED for good: superseded\n")
+        self.assertEqual(L.active_lineage(), ("active", 2))
+
+
+class Crashes(World_):
+    def crash(self, msg="hegemon: stage.round round exited null"):
+        self.w.active.discard("jane-lineage-2.service")
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write(msg + "\n")
+
+    def test_crash_restarts_with_the_remaining_generations_and_backs_off(self):
+        (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 5000.0, "bar": 0.95}}))
+        self.crash()
+        self.d.tick()
+        s = self.starts()
+        self.assertEqual(len(s), 1)
+        self.assertEqual(list(s[0][2:]), ["2", "--generations", "6", "--candidates", "3", "--max-usd", "5000",
+                                          "--bar", "0.95"])
+        self.assertIn(("systemctl", "reset-failed", "jane-lineage-2"), self.w.calls)
+        # the second crash backs off 60 s
+        self.crash()
+        self.w.t += 30
+        self.d.tick()
+        self.assertEqual(len(self.starts()), 1)
+        self.assertIn("backoff", self.last_md())
+        self.w.t += 31
+        self.d.tick()
+        self.assertEqual(len(self.starts()), 2)
+        ev = [json.loads(x) for x in (self.r2 / "events.jsonl").read_text().splitlines()]
+        self.assertTrue(all(e["event"] == "note" and e["lineage"] == "lineage-2" for e in ev))
+
+    def test_five_crashes_in_two_hours_block_then_retry_hourly(self):
+        (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 5000.0, "bar": 0.95}}))
+        for _ in range(5):
+            self.crash()
+            self.d.tick()
+            self.w.t += 600
+        self.assertEqual(len(self.starts()), 5)
+        self.crash()
+        self.d.tick()
+        self.assertTrue((self.r2 / "BLOCKED").exists())
+        self.assertIn("hegemon: stage.round", (self.r2 / "BLOCKED").read_text())
+        self.assertTrue(self.last_md().startswith("BLOCKED: "))
+        self.assertEqual(len(self.starts()), 5)
+        self.w.t += 1200
+        self.d.tick()
+        self.assertEqual(len(self.starts()), 5)
+        self.w.t += 3600
+        self.d.tick()
+        self.assertEqual(len(self.starts()), 6)
+
+    def test_stop_line_before_the_restart_marker_is_stale(self):
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write(stop_json("plateau: 3 generations without a promotion", 2))
+            f.write("2026-11-17T20:00:00Z boundary-restart: restarted at the boundary\n")
+        (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 5000.0, "bar": 0.95}}))
+        self.d.tick()
+        self.assertFalse((self.r2 / "ended.json").exists())
+        self.assertEqual(len(self.starts()), 1)
+
+
+class RealEnd(World_):
+    def end_with(self, reason: str):
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write(stop_json(reason, 4))
+
+    def test_plateau_without_promotion_ends_and_starts_the_next_lineage(self):
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        ended = json.loads((self.r2 / "ended.json").read_text())
+        self.assertFalse(ended["adopted"])
+        self.assertEqual(ended["reason"], "plateau: 3 generations without a promotion")
+        self.assertEqual(ended["spend_usd"], 100.0)
+        led = (self.r2 / "change-ledger.jsonl").read_text()
+        self.assertIn('"lineage-not-adopted"', led)
+        evs = [json.loads(x)["event"] for x in (self.r2 / "events.jsonl").read_text().splitlines()]
+        self.assertEqual(evs, ["lineage-not-adopted", "stop", "note"])
+        self.assertEqual([c for c in self.w.calls if c[0] == "lineage.sh"], [])   # no final without a promotion
+        # the boundary
+        self.d.tick()
+        self.assertIn("## Ended", self.origin_file("lineages/lineage-2/STATUS.md"))
+        exam3 = json.loads(self.origin_file("pack/exams/lineage-3.json"))
+        self.assertEqual(exam3["heldout_tokens_file"], "")
+        self.assertEqual({k: v for k, v in exam3.items() if k not in ("_doc", "heldout_tokens_file")},
+                         {k: v for k, v in EXAM2.items() if k not in ("_doc", "heldout_tokens_file")})
+        rule3 = self.origin_file("pack/ADOPTION-RULE.lineage-3.md")
+        self.assertIn("# Lineage 3 adoption rule", rule3)
+        self.assertIn("instrument unchanged", rule3)
+        self.assertIn("--max-usd 3850", rule3)
+        self.assertIn("{{EXAM_DIGEST}}", rule3)
+        r3 = self.runs / "lineage-3"
+        self.assertEqual(L.files_sha(r3 / "seed-library"), L.files_sha(self.base))
+        self.assertEqual(self.w.calls[[c[0] for c in self.w.calls].index("freeze")], ("freeze", 3, "3850"))
+        s = self.starts()
+        self.assertEqual(list(s[-1][1:]), ["start", "3", "--generations", "8", "--candidates", "3", "--max-usd", "3850",
+                                           "--bar", "0.95"])
+        self.assertIn(("archive", 2), self.w.calls)
+        self.assertIn(("systemctl", "enable", "--now", "jh-archive-boundary@lineage-3.path"), self.w.calls)
+        dj3 = self.driver_json(3)
+        self.assertEqual(dj3["checkout"], str(self.live))
+        self.assertEqual(dj3["examDigest"], DIGEST3)
+        st3 = self.origin_file("lineages/lineage-3/STATUS.md")
+        self.assertIn(str(self.live), st3)
+        self.assertIn(DIGEST3, st3)
+        self.assertEqual(L.active_lineage(), ("active", 3))
+        # lineage 3 is running now: the next tick waits
+        self.d.tick()
+        self.assertEqual(len(self.starts()), 1)
+
+    def test_promotion_runs_the_final_then_adopts_the_champion_and_its_first_shipped_night(self):
+        champ_files = {**HARNESS, "settings.json": "{\"escalation\": {\"escalate_below\": 0.4}}\n"}
+        st = json.loads((self.r2 / "state.json").read_text())
+        st["promotions"] = [{"gen": 3, "id": "g3-aaa", "label": "better"}]
+        st["champion"] = {"id": "g3-aaa", "label": "better", "dir": "x", "files": champ_files, "sinceGen": 3}
+        (self.r2 / "state.json").write_text(json.dumps(st))
+        n0 = lib(self.libs / "rounds/lineage-2/g3-aaa", ["r1"])          # night 0 kept r1
+        n1 = lib(self.libs / "rounds/lineage-2/g3-aaa.n1", ["r1", "r2"])  # night 1 shipped r2
+        rd = self.r2 / "rounds/g3-aaa"
+        rd.mkdir(parents=True)
+        (rd / "round.json").write_text(json.dumps({"library_in": str(self.base), "library_outs": [str(n0), str(n1)]}))
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.assertEqual([c for c in self.w.calls if c[0] == "lineage.sh"], [("lineage.sh", "final", "2")])
+        self.assertFalse((self.r2 / "ended.json").exists())
+        self.d.tick()                                   # final running: wait
+        self.assertIn("final running", self.last_md())
+        self.w.active.discard("jane-lineage-2-final.service")
+        (self.r2 / "final.json").write_text(json.dumps({"adopt": True, "criteria": {"dev_gain": {"pass": True, "detail": "+"}}}))
+        self.d.tick()
+        ended = json.loads((self.r2 / "ended.json").read_text())
+        self.assertTrue(ended["adopted"])
+        self.assertNotIn('"lineage-not-adopted"', (self.r2 / "change-ledger.jsonl").read_text()
+                         if (self.r2 / "change-ledger.jsonl").exists() else "")
+        self.d.tick()                                   # boundary
+        self.assertEqual(self.origin_file("jane/settings.json"), champ_files["settings.json"])
+        seed = json.loads((self.runs / "lineage-3/seed-library.json").read_text())
+        self.assertEqual(seed["night"], 1)
+        self.assertEqual(seed["library_sha"], L.files_sha(n1))
+        self.assertEqual(L.files_sha(self.runs / "lineage-3/seed-library"), L.files_sha(n1))
+        self.assertIn("g3-aaa", self.origin_file("pack/ADOPTION-RULE.lineage-3.md"))
+        self.assertIn("night 1", self.origin_file("pack/ADOPTION-RULE.lineage-3.md"))
+        self.assertEqual(len(self.starts()), 1)
+
+    def test_final_crash_is_resumed(self):
+        st = json.loads((self.r2 / "state.json").read_text())
+        st["promotions"] = [{"gen": 3, "id": "g3-aaa", "label": "better"}]
+        (self.r2 / "state.json").write_text(json.dumps(st))
+        self.end_with("bar 0.95 met on dev")
+        self.d.tick()
+        self.w.active.discard("jane-lineage-2-final.service")   # exited without final.json
+        self.w.t += 5
+        self.d.tick()                                            # backoff (60 s after the first failure)
+        self.assertEqual(len([c for c in self.w.calls if c[:2] == ("lineage.sh", "final")]), 1)
+        self.w.t += 60
+        self.d.tick()
+        finals = [c for c in self.w.calls if c[:2] == ("lineage.sh", "final")]
+        self.assertEqual(len(finals), 2)
+
+    def test_hand_written_exam_wins_and_the_rule_lists_the_diff(self):
+        repo = self.tmp / "hegemon-wt"
+        git(self.tmp, "clone", "-q", str(self.origin), str(repo))
+        exam3 = {**EXAM2, "_doc": "lineage 3: blow-ups are apparatus", "blowup": "invalid", "reps": 5,
+                 "heldout_tokens_file": ""}
+        (repo / "pack/exams/lineage-3.json").write_text(json.dumps(exam3, indent=1) + "\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "hand-written lineage-3 exam")
+        git(repo, "push", "-q", "origin", "HEAD:main")
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.d.tick()
+        self.assertEqual(json.loads(self.origin_file("pack/exams/lineage-3.json")), exam3)
+        rule3 = self.origin_file("pack/ADOPTION-RULE.lineage-3.md")
+        self.assertIn("`blowup` added: `\"invalid\"`", rule3)
+        self.assertIn("`reps`: `4` → `5`", rule3)
+        self.assertIn("blow-ups are apparatus", rule3)
+
+    def test_spent_budget_is_the_hard_stop(self):
+        self.w.remaining = 420.0
+        self.end_with("budget: $4600 >= $4600")
+        self.d.tick()
+        self.d.tick()
+        self.assertTrue((self.runs / "BLOCKED-budget").exists())
+        self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
+        self.assertEqual(self.starts(), [])
+        self.d.tick()
+        self.assertTrue(self.last_md().startswith("BLOCKED: budget"))
+
+    def test_dirty_live_checkout_blocks_the_boundary(self):
+        (self.live / "jane/settings.json").write_text("local edit\n")
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.d.tick()
+        self.assertTrue(self.last_md().startswith("BLOCKED: "))
+        self.assertIn("dirty", self.last_md())
+        self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
+
+    def test_digest_mismatch_does_not_start(self):
+        self.w.digest = "0000000000000000"
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.d.tick()
+        self.assertEqual(self.starts(), [])
+        self.assertIn("digest mismatch", self.last_md())
+
+
+class Helpers(unittest.TestCase):
+    def test_classify_log(self):
+        base = "2026 gen 0\n"
+        self.assertEqual(L.classify_log(base + stop_json("plateau: 3 x", 4)), ("stop", "plateau: 3 x"))
+        self.assertEqual(L.classify_log(base + stop_json("plateau: 3 x", 4) + "hegemon: boom\n")[0], "crash")
+        self.assertEqual(L.classify_log(base + "hegemon: boom\n" + stop_json("ran 7 generation(s)", 8)),
+                         ("stop", "ran 7 generation(s)"))
+        self.assertEqual(L.classify_log(base + stop_json("bar 0.95 met on dev", 4)
+                                        + "2026-11-17T20:00:00Z lineages: restart lineage 2 (crash)\n"),
+                         ("crash", "exited without a stop line (killed, OOM or a start failure)"))
+        text = stop_json("plateau: 3 x", 4)
+        self.assertEqual(L.classify_log(text, len(text))[0], "crash")
+        self.assertTrue(L.is_real_end("budget: $1 >= $1") and not L.is_real_end("STOP file: x"))
+
+    def test_rule_helpers(self):
+        self.assertEqual(L.rule_generations(TEMPLATE), 8)
+        self.assertEqual(L.rule_digest("Exam digest `8f733e677d6e442c` (pack"), "8f733e677d6e442c")
+        self.assertEqual(L.parse_execstart("{ argv[]=node cli.ts run --generations 7 --candidates 3 --max-usd 5000 "
+                                           "--bar 0.95 ; x }"),
+                         {"generations": 7, "candidates": 3, "max_usd": 5000.0, "bar": 0.95})
+
+    def test_generated_rule_renumbers_and_regenerates_its_intro(self):
+        r3 = L.generated_rule(TEMPLATE, 2, 3, EXAM2, EXAM2, 4000, "B3", "S3")
+        self.assertNotIn("Lineage 2 repairs", r3)
+        self.assertIn("all of lineage 3 including final", r3)
+        self.assertIn("Lineage 1 showed one night", r3)            # history is not renumbered
+        self.assertIn("pack/exams/lineage-3.json", r3)
+        for k in ("REGISTERED_AT", "EXAM_DIGEST", "VAULT_DIGEST", "HELDOUT_TOKENS", "HELDOUT_REPS", "REPO_COMMIT",
+                  "CORE_COMMIT"):
+            self.assertIn("{{%s}}" % k, r3)
+        r4 = L.generated_rule(r3, 3, 4, EXAM2, {**EXAM2, "nights": 3}, 3000, "B4", "S4")
+        self.assertEqual(r4.count(L.INTRO_OPEN), 1)
+        self.assertNotIn("S3", r4)
+        self.assertIn("`nights`: `2` → `3`", r4)
+        self.assertIn("--max-usd 3000", r4)
+        self.assertIn("# Lineage 4 adoption rule", r4)
+
+    def test_files_sha_matches_stage_round(self):
+        import sys
+        sys.path.insert(0, str(REPO))
+        from stage import round as rnd
+        d = Path(tempfile.mkdtemp(prefix="jh-sha-"))
+        try:
+            lib(d, ["r1", "r2"])
+            self.assertEqual(L.files_sha(d), rnd.files_sha(d))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

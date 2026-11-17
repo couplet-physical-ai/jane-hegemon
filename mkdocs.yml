@@ -31,6 +31,7 @@ nav:
       - Console: infra/console.md
   - Operations:
       - Spend: operations/spend.md
+      - Lineage driver: operations/lineages.md
   - Reference:
       - Repo layout: reference/repo-layout.md
       - Source index: reference/sources.md

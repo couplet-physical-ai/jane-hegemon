@@ -1,0 +1,157 @@
+# The lineage driver
+
+Felipe's standing order: **the loop never stops.** When a lineage ends (plateau, budget, its generations or the bar),
+its final runs if it promoted anything, and the next lineage is frozen and started right away, then the next, through
+crashes. The only stops are a real hard blocker and the $5,000 total budget (D35).
+
+`scripts/lineages.py` does this as the systemd user unit `jane-lineages.service` (`scripts/systemd/`). It makes one
+decision a minute and is cheap: every long thing it starts (a lineage, a final, a freeze, an archive sync) is a
+transient unit of its own, so stopping or restarting the driver never touches a running lineage.
+
+## The loop
+
+The **active lineage** is the lowest `runs/lineage-N` that has an `ADOPTION-RULE.md`, has no `ended.json` and has no
+started successor (a lineage whose successor has a `state.json` is superseded: lineage 1). When there is none and
+the highest lineage has `ended.json`, the driver is **between lineages** and prepares lineage N+1.
+
+| state | how the driver sees it | what it does |
+|---|---|---|
+| running | `jane-lineage-N` is active | waits; records the unit's arguments and checkout in `driver.json` (once per invocation) |
+| final running | `jane-lineage-N-final` is active | waits for `final.json` |
+| helper active | another `jane-lineage-N-*` unit (e.g. `jane-lineage-2-boundary`) or `jh-freeze-lineage-N` | waits: that tool owns the restart |
+| STOP | `RUN/STOP` exists and the unit is not running | **nothing.** The STOP's owner restarts or ends the lineage. The driver never deletes a STOP |
+| STOP lifted | the last stop line is `STOP file: …` but `STOP` is gone | waits 15 min for its owner, then resumes with the same arguments |
+| crashed | the unit exited without a stop line (a `hegemon: …` error, a kill, an OOM, a failed start) | restarts the same lineage (see Crashes) |
+| real end | the last stop line is `plateau: …`, `budget: …`, `bar … met` or `ran N generation(s)` with `state.gen` at the pre-registered total | final if promoted, then `ended.json` (see Ending a lineage) |
+| not started | frozen (rule in the run dir) but no `state.json` and no `lineage.log` | verifies the digest, starts it |
+| between lineages | the highest lineage has `ended.json` | exam, rule, seed, budget, pull, freeze, start (see The next lineage) |
+
+The outcome of a run is read from `lineage.log`, after the last start marker (the driver's `lineages: start|restart|
+resume` lines, `boundary-restart: restarted`, `started jane-lineage-N ->`, and the log size when the driver first saw
+the current invocation): the core's last `{"stopped": …}` JSON (its `run` exit line), or its last `hegemon: <error>`
+line, whichever is later. A `ran N generation(s)` stop below the rule's `or 8 generations` (a lineage started with
+fewer) is resumed, not ended. Nothing is decided in the first 2 min after the log last changed.
+
+### Crashes
+
+A crash restart is `scripts/lineage.sh start N --generations <rule total − state.gen> --candidates K --max-usd D
+--bar B` with K, D, B from the unit's last `ExecStart` (or the rule's `--max-usd` if the driver never saw it run).
+The core resumes: `state.json`, the generation record and every cached arm. Backoff after a crash is 0, 1, 2, 4, 8
+min. **Five crashes in 2 h** write `RUN/BLOCKED` (the reason and the log tail), put `BLOCKED: …` on the first line of
+`LAST.md`, and from then on the driver retries **hourly**. `RUN/BLOCKED` is cleared when the lineage gets past the
+generation it was stuck in, or ends. A crashed final is resumed the same way (the core's `finalPass` resumes from its
+`finalStarted` state and cached arms; the Vault's released cells stay in `RUN/heldout/`).
+
+## Ending a lineage
+
+1. **Final.** If `state.promotions` is non-empty and there is no `final.json`: `scripts/lineage.sh final N` (unit
+   `jane-lineage-N-final`, log `RUN/final.log`), then wait for `final.json`. No promotion: no final; the champion is
+   the seed and the lineage's Vault set stays sealed.
+2. **`RUN/ended.json`**: `{lineage, ended_at, reason, gen, champion, promotions, adopted, final, spend_usd,
+   examDigest, checkout}`. `final` is the criteria summary, or "not adopted: no promotion…".
+3. **Ledger.** Without a final, a `lineage-not-adopted` change-ledger row (and its `NOTES.md` line), as the core
+   writes one after a final.
+4. **Events** in `RUN/events.jsonl` (the console's schema, [Observability](../concepts/observability.md)): `stop`
+   `{reason}`; without a final `lineage-not-adopted` `{reason, champion}`; a `note` `{side: system, actor:
+   lineages, summary}`. The final itself reaches the console as the core's `final.json`.
+5. **STATUS.** An `## Ended` section appended to `lineages/lineage-N/STATUS.md`, pushed to main.
+6. **Archive.** `scripts/archive.sh sync --reason lineage-N-end` as the transient unit `jh-archive-lineage-N-end`,
+   when the script exists (the permanent S3 archive; its absence is tolerated).
+
+To end a lineage that is stopped for good (a STOP that nobody will lift): `scripts/lineages.py end N --reason TEXT`.
+It writes `RUN/END-REQUEST`; the driver then ends the lineage as above (final if promoted) and moves on.
+
+## The next lineage
+
+Lineage N has ended; the driver prepares N+1. Every step is idempotent and recorded in `runs/lineage-N/driver.json`
+`boundary`, so a restart of the driver resumes where it was.
+
+1. **Adopted harness.** If lineage N was adopted, the champion's four harness files (`state.champion.files`) are
+   committed into `jane/` on main, after its final and before the freeze. The core seeds every lineage from `jane/`.
+2. **Seed library** → `runs/lineage-(N+1)/seed-library/` (a copy) and `seed-library.json` (which, its sha, why).
+   - Adopted: the champion's nights in night order (`rounds/<champion>/round.json` `library_outs`); the first whose
+     `files_sha` differs from its round's `library_in` (it shipped a new rN). If none shipped, `library_in`.
+   - Not adopted: lineage N's own seed library (its `seed-library/`, else its seed round's `library_in`, i.e.
+     `libs/base-r1`), and `jane/` as it is on main. A difference between `jane/` and lineage N's seed is noted in the
+     seed line, never reverted.
+   - `scripts/lineage.sh` sets `JH_BASE_LIBRARY=RUN/seed-library` (and `JH_SEED_LABEL`) **only** when that directory
+     exists; `stage/round.py` `base_library()` uses it as every round's starting library. Lineages 1 and 2 have none,
+     so they keep r1 from the frozen lab tree (`stage/tests/test_base_library.py`).
+   - Fixed before any number of lineage N+1 exists, and written into its rule.
+3. **Budget.** `--max-usd` = `scripts/spend.py remaining` ([Spend](spend.md): boxes, LLM, drafter) − **$150** final
+   reserve. Only when `spend.py` is absent: $5,000 − Σ the core's `spend.jsonl` over every lineage. A `spend.py`
+   that fails blocks the boundary (never a weaker number). **≤ $300: lineage N+1 is not started**; the driver writes
+   `runs/BLOCKED-budget` and stops looping. That is the hard stop; remove the file (after raising the budget) to resume.
+4. **Exam.** A hand-written `pack/exams/lineage-(N+1).json` on origin/main wins (Hegemon writes lineage 3's, with
+   the D30–D34 keys). Only if it is missing: a copy of `lineage-N.json` (same instrument and seeds) with
+   `heldout_tokens_file` cleared, so the Vault draws a fresh held-out set at the freeze. Committed and pushed.
+5. **Rule template.** A hand-written `pack/ADOPTION-RULE.lineage-(N+1).md` wins (it may use `{{SEED}}` and
+   `{{MAX_USD}}`, which `freeze.sh` fills from the driver). Otherwise it is generated from lineage N's: the lineage
+   number, a "what changed" block (the exam diff, the exam's `_doc` when it changed, the seed and the budget), and
+   the `--max-usd` line. History ("Lineage 1 showed…") is not renumbered. Committed and pushed.
+6. **Live checkout.** `~/src/jane-hegemon` gets `git pull --ff-only` here and **only** here, when no `jane-lineage-*`
+   or `jh-freeze-*` unit is active. Allowed dirt: untracked `.pi/` and `xclaim.pid`, and the Vault records a final
+   leaves (`vault/digests/lineage-N.{json,log.jsonl}`), which are committed first (then `pull --rebase`). Anything
+   else blocks.
+7. **Archive** sync of lineage N (above).
+8. **Freeze.** `scripts/freeze.sh N+1` in the live checkout, as the transient unit `jh-freeze-lineage-(N+1)` (log
+   `runs/lineage-(N+1)/freeze.log`). It draws and seals the held-out set, computes the digest, commits it, fills and
+   registers the rule. A race with another pusher is rebased and the digest re-checked; "HEAD is not origin/main"
+   is retried after a fresh pull; anything else blocks for an hour.
+9. **Start.** The digest in the run dir's rule, the `lineage N+1 frozen: exam …` line and `cli.ts domains` in the
+   live checkout must agree, the checkout must be clean, and the seed library must still have its recorded sha.
+   Then `scripts/lineage.sh start N+1 --generations 8 --candidates 3 --max-usd <budget> --bar 0.95`, `systemctl
+   --user enable --now jh-archive-boundary@lineage-(N+1).path` (if the template is installed), a `note` event, and
+   `lineages/lineage-(N+1)/STATUS.md` (checkout, commit, exam, Vault, rule, seed, changes, budget), pushed.
+
+### Two checkouts
+
+The exam digest of lineages 1–2 hashes frozen files by absolute path (D29), so a lineage is frozen, started,
+resumed and finalled from **one** path: the live checkout `~/src/jane-hegemon` (recorded as `checkout` in
+`driver.json` and the STATUS). The driver's own commits (STATUS, the exam copy, the rule template, the adopted
+harness) are made in its scratch clone `/data/jane-hegemon/driver-checkout`, reset to origin/main before each, and
+pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main every 10 min and restarts itself (exit,
+`Restart=always`) when the driver changed.
+
+## Files
+
+| file | written by | what |
+|---|---|---|
+| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step; `BLOCKED: …` on line 1 when blocked. Hegemon reads it on its heartbeats |
+| `/data/jane-hegemon/driver/driver.log` | on change | one line per state change or action |
+| `/data/jane-hegemon/driver/BLOCKED` | a blocked tick | the first blocking reason (cleared on progress) |
+| `runs/lineage-N/driver.json` | the driver | invocation (id, arguments, log offset), `args`, `checkout`, `restarts[]`, `final_starts[]`, `boundary{…}` (lineage N → N+1 steps), `planned`/`start_argv`/`commit`/`examDigest`/`seed`/`budget` for lineages it started |
+| `runs/lineage-N/ended.json` | a real end | the outcome (above) |
+| `runs/lineage-N/BLOCKED` | 5 crashes in 2 h, or 5 failed finals | reason + log tail |
+| `runs/lineage-N/END-REQUEST` | `lineages.py end` | an operator's end, consumed by the driver |
+| `runs/lineage-N/seed-library/`, `seed-library.json` | the boundary | the lineage's base library and why |
+| `runs/lineage-N/freeze.log` | the freeze unit | `freeze.sh` output and the driver's attempt markers |
+| `runs/BLOCKED-budget` | the boundary | the hard stop: the budget is spent |
+
+## Operating it
+
+```bash
+cat /data/jane-hegemon/driver/LAST.md                 # what it is doing
+python3 /data/jane-hegemon/driver-checkout/scripts/lineages.py status
+python3 scripts/lineages.py tick --dry-run            # every decision it would make now, acting on nothing
+python3 scripts/lineages.py tick --dry-run --assume 'stopped:plateau: 3 generations without a promotion'
+python3 scripts/lineages.py tick --dry-run --assume crash      # (or stop-lifted)
+systemctl --user stop jane-lineages                   # pause the loop (lineages keep running); start to resume
+python3 scripts/lineages.py end N --reason "superseded by …"   # end a stopped lineage and move on
+```
+
+To stop a **lineage**, write its STOP (`scripts/lineage.sh stop N REASON`): the core stops at the next generation
+boundary and the driver leaves it alone. Stopping the unit with `systemctl` instead looks like a crash and is
+restarted.
+
+Install (once; the unit file is the repo's):
+
+```bash
+git clone -q https://github.com/Exowatt-Labs/jane-hegemon.git /data/jane-hegemon/driver-checkout
+cp /data/jane-hegemon/driver-checkout/scripts/systemd/jane-lineages.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now jane-lineages
+```
+
+Tests: `timeout 300 python3 -m unittest discover -s scripts/tests` (a fake world: fake units, `lineage.sh` and
+`freeze.sh`, real git against a local bare origin: STOP, crash backoff and BLOCKED, real end with and without a
+promotion, adoption, the boundary, a hand-written exam, the budget stop, a dirty checkout, a digest mismatch).

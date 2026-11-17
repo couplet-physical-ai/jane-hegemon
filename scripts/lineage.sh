@@ -28,6 +28,13 @@ done
 EXAM=$REPO/pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=$REPO/pack/exam.json
 ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
       --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}" --setenv=JH_MAX_USD="$USD")
+# a lineage the lineage driver seeded from the previous one (D35: scripts/lineages.py writes RUN/seed-library): every
+# round's base library. Absent (lineages 1 and 2): stage/round.py's default, r1 from the frozen lab tree.
+if [ -d "$RUN/seed-library" ]; then
+  ENVS+=(--setenv=JH_BASE_LIBRARY="$RUN/seed-library")
+  SEED_LABEL=$(timeout 10 python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("label",""))' "$RUN/seed-library.json" 2>/dev/null || true)
+  [ -n "$SEED_LABEL" ] && ENVS+=(--setenv=JH_SEED_LABEL="$SEED_LABEL")
+fi
 case $cmd in
   start)
     mkdir -p "$RUN"
@@ -48,6 +55,7 @@ case $cmd in
     echo "${1:-stopped by Hegemon}" > "$RUN/STOP"; echo "wrote $RUN/STOP" ;;
   final)
     timeout 30 systemd-run --user --unit="$UNIT-final" --collect --working-directory="$REPO" "${ENVS[@]}" \
+      -p CPUQuota=400% -p MemoryMax=8G \
       --property=StandardOutput=append:"$RUN/final.log" --property=StandardError=append:"$RUN/final.log" \
       node "$CORE" final --pack "$REPO/pack" --domain harness --out "$RUN"
     echo "final started ($RUN/final.log)" ;;

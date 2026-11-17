@@ -475,7 +475,8 @@ export default function janePack(): Pack {
     await event(runDir, {
       event: "lineage-started", gen: 0, lineage: name, pack: "jane", backend: (examFile as { backend?: string }).backend ?? "isaac",
       label: `${name.replace("-", " ")} · ${examFile.task}, ${examFile.conditions.length} conditions × ${examFile.profiles.join("/")}, seed ${seed.id}`,
-      seed: { id: seed.id, label: "Jane r1 library + current harness" },
+      // JH_SEED_LABEL: set by scripts/lineage.sh for a lineage the driver seeded from the previous one (D35)
+      seed: { id: seed.id, label: process.env.JH_SEED_LABEL || "Jane r1 library + current harness" },
       splits: { train: nTrain, dev: nDev, guard: nGuard, heldout: nHeld },
       nights: examFile.nights ?? 1,
       seed_scheme: examFile.seed_scheme?.kind ?? "shared",
