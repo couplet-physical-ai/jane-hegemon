@@ -108,7 +108,11 @@ def run_episode(spec: dict) -> dict:
     ov = chaos.server_overrides(params) if chaos is not None else None
     stage = episode_stage(params, ov, chaos, out)
     port = free_port()
-    srv, th = start_in_thread(port, params=params, overrides=ov, scene_xml=spec.get("scene_xml"))
+    mov = ov
+    removed = ((getattr(chaos, "plan", None) or {}).get("removed") or []) if chaos is not None else []
+    if removed:  # chaos v2 missing_object: prims deactivated by the stage layer -> bodies removed from the MuJoCo model
+        mov = {**(ov or {}), "remove": [str(r).rsplit("/", 1)[-1] for r in removed]}
+    srv, th = start_in_thread(port, params=params, overrides=mov, scene_xml=spec.get("scene_xml"))
     be = srv.backend
     info0 = be.info()
     run_spec = {**{k: v for k, v in spec.items() if k not in ("scene_xml", "force")},

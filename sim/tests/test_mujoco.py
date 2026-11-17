@@ -109,6 +109,17 @@ class TestModel(unittest.TestCase):
         for body in (M.BALL, M.DISH, M.BOAT, "bench_mobile_3"):
             self.assertIn(body, [b.model.body(i).name for i in range(b.model.nbody)])
 
+    def test_missing_object_removes_bodies_and_their_meshes(self):
+        from sim.mujoco import model as M
+
+        names = ["paper_bag_on_bench_mobile_3", "power_unit_black_case"]
+        b = M.build(overrides={"remove": names})
+        bodies = [b.model.body(i).name for i in range(b.model.nbody)]
+        for n in names:
+            self.assertNotIn(n, bodies)
+        self.assertEqual(b.meta["applied"]["removed"], names)
+        self.assertIn(M.BOAT, bodies)
+
     def test_dr_moves_cart_dish_boat_and_ball(self):
         import numpy as np
 

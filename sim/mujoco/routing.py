@@ -37,7 +37,7 @@ P4A: dict[str, tuple[list, str, str]] = {
     "v2:stall_long": (BASE, "ported", "control stall"),
     "v2:hand_block_path": (["rgb", *BASE], "isaac-only", "a human hand prop the hand checker / Jev see through cameras"),
     "v2:hand_steal_relocate": (["rgb", *BASE], "isaac-only", "a human hand prop the hand checker / Jev see through cameras"),
-    "v2:missing_object": (BASE, "planned", "scene: 1-2 bench neighbours removed (needs a stage_extra -> MuJoCo body removal mapping)"),
+    "v2:missing_object": (BASE, "ported", "1-2 bench neighbours removed: the plan's prims deleted from the model at build (overrides.remove)"),
     "v2:camera_dropouts": (["rgb", *BASE], "isaac-only", "RGB"),
     "v2:light_flicker": (["rgb", *BASE], "isaac-only", "rendering only"),
 }

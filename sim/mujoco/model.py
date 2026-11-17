@@ -193,6 +193,21 @@ def build(scene_xml: str | Path | None = None, params: dict | None = None, overr
                 b.pos = Tn[:3, 3]
                 b.quat = _quat_of(Tn[:3, :3])
         meta["applied"]["cart"] = cart
+    # chaos v2 missing_object: the stage layer deactivates 1-2 bench neighbours; here they leave the model
+    removed, meshes = [], set()
+    for name in p.get("remove") or []:
+        b = spec.body(name)
+        if b is None:
+            raise KeyError(f"remove: no body {name!r} in {scene_xml.name}")
+        meshes |= {g.meshname for g in b.find_all(mujoco.mjtObj.mjOBJ_GEOM) if g.meshname}
+        spec.delete(b)
+        removed.append(name)
+    if meshes:  # their meshes too (an unreferenced mesh is still compiled, and a thin label has no volume)
+        used = {g.meshname for g in spec.geoms if g.meshname}
+        for mn in sorted(meshes - used):
+            spec.delete(spec.mesh(mn))
+    if removed:
+        meta["applied"]["removed"] = removed
     for key, body, nominal in (("dish", DISH, NOMINAL_DISH), ("boat", BOAT, NOMINAL_BOAT)):
         d = p.get(key)
         if d:
