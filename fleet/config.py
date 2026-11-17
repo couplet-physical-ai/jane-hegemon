@@ -187,6 +187,7 @@ SETTLE_UPTIME_S = 180     # the gate waits for boot to settle (desktop autologin
 AUTOSTART_USER = "puranjay"
 AUTOSTART_USER_UNITS = ["isaac-lab-stream.service", "isaac-sim-live.service", "isaac-sim-page.service"]
 BOX_USER = "ubuntu"
+SYSTEM_GPU_USERS = ("gdm",)   # the image's display-manager greeter: never a tenant
 BOX_JOB_DIR = "~/.jane-hegemon/jobs"   # the lane runner writes <job>.pid here; idle-sweep reads it
 
 

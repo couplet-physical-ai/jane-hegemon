@@ -5,6 +5,7 @@ State-file writes are short locked sections; nothing is held locked across waits
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -600,6 +601,14 @@ def cmd_status(with_quota: bool = True) -> dict:
         price = (quota.box_price(b, spot_cache) or 0.0) if live else 0.0
         sig = observe("own", b["id"], p, b.get("type", ""), cpu_per_lane=b.get("cpu_per_lane")) if b["id"] in probes else \
             {"activity": {"tenants": b.get("tenants") or []}, "capacity": None, "throughput": None}
+        if p is not None and config.AUTOSTART_USER in (sig["activity"].get("tenants") or []) \
+                and not config.is_cpu_type(b.get("type")):
+            # the image's autostart came back (a persistent spot box restarted outside `fleet up`'s gate): the same
+            # cleanup the gate runs, on OUR box only (it passed the ownership gate to be probed at all)
+            with contextlib.suppress(Exception):
+                res = health.stop_autostart(b["ip"], b["id"])
+                log(f"status {b.get('name')}: autostart re-cleaned: " + " | ".join(
+                    f"{r.get('kind', '')} {r['unit']}: {r['result']}".strip() for r in res))
         rows.append({
             "id": b["id"], "name": b.get("name"), "region": b.get("region"), "type": b.get("type"),
             "lifecycle": b.get("lifecycle"), "state": b.get("state"), "ip": b.get("ip"),

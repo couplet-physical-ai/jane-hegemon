@@ -339,3 +339,14 @@ class WarmUp(unittest.TestCase):
         self.assertNotEqual(share.throughput(s)["starved"], True)   # one-cell lane mid-episode: warming up
         s = [{"ts": t0 + k * 300, "lanes": {"one-cell": [0, 12.0], "busy": [k * 0.1, 12.0]}} for k in range(5)]
         self.assertTrue(share.throughput(s)["starved"])             # a lane that does progress, too slowly: judged
+
+
+class OwnUsers(unittest.TestCase):
+    def test_box_user_and_gdm_are_not_tenants(self):
+        from fleet import health
+        p = {"apps": [{"pid": 1, "user": "ubuntu", "ours": False, "sm": 5}, {"pid": 2, "user": "gdm", "ours": False, "sm": 0},
+                      {"pid": 3, "user": "puranjay", "ours": False, "sm": 40}],
+             "ptys": [{"user": "ubuntu"}], "gpus": [{"util": 45}], "lanes": [], "pmon_rc": 0, "cpu": {}}
+        a = health.activity(p)
+        self.assertEqual(a["tenants"], ["puranjay"])
+        self.assertTrue(a["ours_active"])        # the ssh user's own processes are ours: never idle-swept

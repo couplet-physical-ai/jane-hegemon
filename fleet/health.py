@@ -445,12 +445,16 @@ def activity(p: dict | None, gpu: bool = True) -> dict:
         return {"reachable": False, "idle": False, "tenant_active": None, "tenants": [], "ours_active": None,
                 "why": "probe failed (unreachable)"}
     apps = p.get("apps", [])
-    others = [a for a in apps if not a.get("ours")]
-    ptys = p.get("ptys", [])
+    # On our boxes the ssh user's processes (parity runs, smokes, our own ssh sessions) are ours, and the display
+    # manager's greeter (gdm's Xorg, 0 % util) is part of the image, not a tenant (ansible-console, Nov 17).
+    mine = [a for a in apps if not a.get("ours") and a.get("user") == config.BOX_USER]
+    others = [a for a in apps if not a.get("ours") and a.get("user") not in (config.BOX_USER, *config.SYSTEM_GPU_USERS)]
+    ptys = [x for x in p.get("ptys", []) if x.get("user") != config.BOX_USER]
+    own_ptys = [x for x in p.get("ptys", []) if x.get("user") == config.BOX_USER]
     utils = [g["util"] for g in p.get("gpus", []) if g.get("util") is not None]
     util = max(utils) if utils else (None if gpu else 0)
     ours_lanes = sum(1 for ln in p.get("lanes", []) if ln.get("alive"))
-    ours_active = bool(ours_lanes or p.get("jobs") or p.get("ours_pids"))
+    ours_active = bool(ours_lanes or p.get("jobs") or p.get("ours_pids") or mine or own_ptys)
     if p.get("pmon_rc") == 0:
         other_sm = sum(a.get("sm") or 0 for a in others)
     else:   # no per-process GPU util: unattributable util belongs to the tenant unless we run something
