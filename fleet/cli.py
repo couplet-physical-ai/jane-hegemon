@@ -138,6 +138,11 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--box")
     e.add_argument("--all", action="store_true")
 
+    bu = sub.add_parser("budget", help="record a campaign's spend cap (starts/stops nothing)")
+    bu.add_argument("--campaign", required=True)
+    bu.add_argument("--max-usd", type=float, required=True)
+    bu.add_argument("--why", default="")
+
     d = sub.add_parser("down", help="stop (persistent/on-demand) or terminate (one-time spot) own boxes")
     d.add_argument("--box")
     d.add_argument("--campaign")
@@ -190,6 +195,8 @@ def main(argv=None) -> int:
             print(json.dumps(d, indent=2)) if args.json else show_status(d)
         elif args.cmd == "extend":
             print(json.dumps(ops.cmd_extend(args.hours, args.campaign, args.box, args.all), indent=2))
+        elif args.cmd == "budget":
+            print(json.dumps(ops.cmd_budget(args.campaign, args.max_usd, args.why), indent=2))
         elif args.cmd == "down":
             r = ops.cmd_down(args.box, args.campaign, args.all, args.terminate, args.unreachable_ok)
             for x in r["results"]:

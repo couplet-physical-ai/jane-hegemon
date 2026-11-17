@@ -692,6 +692,24 @@ def cmd_lanes_stop(box_id=None, guest=None, lanes=None) -> dict:
 
 # ---------------------------------------------------------------- extend
 
+def cmd_budget(campaign: str, max_usd: float, why: str = "") -> dict:
+    """Record a campaign's spend cap (the figure `up` plans against and the console's Fleet view shows as the cap).
+    It never starts or stops anything; `up` for this campaign still refuses a plan whose cost exceeds the cap."""
+    if not campaign:
+        raise Refused("refused: budget needs --campaign")
+    if max_usd is None or max_usd <= 0:
+        raise Refused("refused: --max-usd must be > 0")
+    with state.locked() as s:
+        c = s["campaigns"].get(campaign)
+        if c is None:
+            raise Refused(f"refused: no campaign {campaign!r} in the fleet state")
+        old = c.get("max_usd")
+        c["max_usd"] = float(max_usd)
+        c.setdefault("budget_log", []).append({"ts": int(_now()), "from": old, "to": float(max_usd), "why": why[:200]})
+    log(f"budget {campaign}: max_usd {old} -> {max_usd}" + (f" ({why})" if why else ""))
+    return {"campaign": campaign, "max_usd": float(max_usd), "was": old}
+
+
 def cmd_extend(hours: float, campaign=None, box_id=None, all_=False) -> dict:
     if not (campaign or box_id or all_):
         raise Refused("refused: extend needs --campaign, --box or --all")

@@ -418,3 +418,17 @@ GPU instance in the account with owner and "controller may touch: yes/no").
 | 21 | SageMaker is a separate quota pool | not used here |
 | 22 | GPU acquisition is the long pole | provision in the first wave; assign a teardown owner |
 | 23 | ~2 min after boot the lab AMI autologins `puranjay` into GDM and DCV's `dcvagent` takes ~570 MiB of GPU | co-tenancy, not an error ([Shared GPUs](#shared-gpus)): the gate leaves DCV alone, capacity reserves ~0.7 GB for it, and it blocks a stop only while someone is viewing the desktop |
+
+## Campaign budget (Nov 17)
+
+`python3 -m fleet budget --campaign C --max-usd N --why "..."` records a campaign's spend cap in the fleet state (with a
+`budget_log` row). The cap is what `up` plans against and what the console's Fleet view shows; it never starts or stops a
+box by itself. jh-l1 went from $250 to $1500 at 03:29Z on Nov 17 (lineage 1's budget is $3000; GPU boxes are about
+$13.9/h for 8 boxes). Note that the lineage's own `--max-usd` counts each shift's share of its box, not idle box hours
+(during Jane's nights between rehearsals): compare it with the Fleet view's campaign spend, not instead of it.
+
+Nights: the rehearsals run 2 × 84 shifts on the same boxes, so the fleet stays up during a night; between rehearsals it
+idles (~$14/h). Stopping and restarting boxes costs ~10 min of 44 lanes, so a mid-night downsize only pays when a
+night's idle stretch is long; measure it per night before changing this. us-east-1 on-demand G is free to use again
+since robo-novel's proof finished (32/128 vCPU used account-wide at 03:25Z).
+
