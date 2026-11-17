@@ -122,6 +122,17 @@ class TestCompare(unittest.TestCase):
             self.assertEqual(dg["mujoco|reg"]["faults_applied"], {"grip": 20})
             self.assertEqual(dg["decision_sequence_same"], {"n": 40, "same": 40})
 
+    def test_batch_row_prefers_valid(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            for run, row in (("a", _row(False, valid=False)), ("b", _row(True))):
+                d = t / run / "P4a" / "nominal" / "scripted" / "s962000"
+                d.mkdir(parents=True)
+                (d / "result.json").write_text(json.dumps(row))
+            self.assertTrue(J._batch_row([t / "a", t / "b"], "nominal", 962000)["valid"])
+            self.assertFalse(J._batch_row([t / "a"], "nominal", 962000)["valid"])
+            self.assertIsNone(J._batch_row([t / "c"], "nominal", 962000))
+
     def test_plan_specs_by_profile(self):
         specs = [ISAAC_SPEC, {**ISAAC_SPEC, "floor": {**ISAAC_SPEC["floor"], "profile": "reg"}}]
         out = J.plan_specs(specs, "sha")

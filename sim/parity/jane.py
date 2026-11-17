@@ -160,12 +160,17 @@ def _dirs(x) -> list[Path]:
 
 
 def _batch_row(runs, cond: str, seed: int) -> dict | None:
-    """The result.json of (cond, seed) in batch-layout run dirs (<run>/P4a/<chaos>/scripted/s<seed>); the first hit."""
+    """The result.json of (cond, seed) in batch-layout run dirs (<run>/P4a/<chaos>/scripted/s<seed>): the first VALID
+    row in run order (an invalid row is re-run, never scored: GATE.md), else the first invalid one, else None."""
+    first = None
     for r in _dirs(runs):
         f = r / "P4a" / chaos_name(cond) / "scripted" / f"s{seed}" / "result.json"
         if f.exists():
-            return json.loads(f.read_text())
-    return None
+            row = json.loads(f.read_text())
+            if row.get("valid"):
+                return row
+            first = first or row
+    return first
 
 
 def compare(isaac, mujoco: dict, conditions: list[str], seeds: list[int]) -> dict:
