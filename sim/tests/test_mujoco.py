@@ -169,5 +169,68 @@ class TestBackend(unittest.TestCase):
             be.close()
 
 
+@unittest.skipUnless(HAVE_NP, "numpy missing")
+class TestParityCompare(unittest.TestCase):
+    """The gate arithmetic of sim/parity/compare.py on synthetic run dirs (no traces: trajectory distance None)."""
+
+    def _run(self, root: Path, outcomes: dict[int, bool | None]):
+        for seed, ok in outcomes.items():
+            d = root / "P4a" / "nominal" / "scripted" / f"s{seed}"
+            d.mkdir(parents=True)
+            row = {"seed": seed, "valid": ok is not None, "success_referee": bool(ok), "success_referee_strict": bool(ok),
+                   "gt": {"gt_final": [0.0, 0.0, 0.0]}, "wall_s": 10}
+            (d / "result.json").write_text(json.dumps(row))
+
+    def test_gate(self):
+        import tempfile
+
+        from sim.parity import compare as C
+
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            seeds = range(962000, 962022)
+            iso = {s: s % 10 != 0 for s in seeds}  # 962000, 962010, 962020 fail
+            muj = dict(iso)
+            muj[962001] = False  # one discordant
+            muj[962021] = None  # invalid on MuJoCo: not scored
+            self._run(t / "i", iso)
+            self._run(t / "m", muj)
+            (r,) = C.compare(t / "i", t / "m")
+            self.assertEqual(r["n"], 21)
+            self.assertEqual(r["discordant"], 1)
+            self.assertAlmostEqual(r["agree"], round(20 / 21, 3))
+            self.assertTrue(r["pass"])
+            self.assertEqual(r["detail"]["invalid"]["mujoco"], [962021])
+            for k in ("condition", "n", "isaac", "mujoco", "agree", "discordant", "traj_mm_p50", "pass"):
+                self.assertIn(k, r)
+            # 4 more discordant seeds: agreement 16/21 < 0.85 -> fail
+            for s in (962002, 962003, 962004, 962005):
+                (t / "m" / "P4a" / "nominal" / "scripted" / f"s{s}" / "result.json").write_text(
+                    json.dumps({"seed": s, "valid": True, "success_referee": False, "success_referee_strict": False}))
+            (r,) = C.compare(t / "i", t / "m")
+            self.assertFalse(r["pass"])
+            self.assertEqual(r["detail"]["status"], "fail")
+
+    def test_pending_below_20(self):
+        import tempfile
+
+        from sim.parity import compare as C
+
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            self._run(t / "i", {s: True for s in range(962000, 962010)})
+            self._run(t / "m", {s: True for s in range(962000, 962010)})
+            (r,) = C.compare(t / "i", t / "m")
+            self.assertFalse(r["pass"])
+            self.assertEqual(r["detail"]["status"], "pending")
+
+    def test_plan_refuses_other_seeds(self):
+        from sim.parity import plan as P
+
+        with self.assertRaises(SystemExit):
+            P.episodes(["nominal"], [940100])
+        self.assertEqual(len(P.episodes(["nominal", "nudge_ball"], [962000, 962999])), 4)
+
+
 if __name__ == "__main__":
     unittest.main()
