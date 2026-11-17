@@ -17,7 +17,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
@@ -362,6 +362,25 @@ export default function janePack(): Pack {
     if (!eventEnv.examDigest) eventEnv.examDigest = await examDigest(pack);
     return eventEnv.examDigest;
   };
+  // The console's Exam/Lineage pages: one `lineage-started` and gen 0's `generation-started` per run dir (gen >= 1
+  // emits generation-started from screen()). A marker file keeps them once across resumes.
+  const lineageStarted = async (runDir: string, seed: CandidateRef): Promise<void> => {
+    const marker = join(runDir, ".lineage-started");
+    if (existsSync(marker)) return;
+    await writeFile(marker, new Date().toISOString());
+    const reps = examFile.reps;
+    const nDev = exam.dev.length * reps, nGuard = exam.guard.length * reps;
+    const nTrain = exam.dev.length * examFile.seeds.train.length, nHeld = exam.heldout.length * reps;
+    const name = basename(runDir);
+    await event(runDir, {
+      event: "lineage-started", gen: 0, lineage: name, pack: "jane", backend: (examFile as { backend?: string }).backend ?? "isaac",
+      label: `${name.replace("-", " ")} · ${examFile.task}, ${examFile.conditions.length} conditions × ${examFile.profiles.join("/")}, seed ${seed.id}`,
+      seed: { id: seed.id, label: "Jane r1 library + current harness" },
+      splits: { train: nTrain, dev: nDev, guard: nGuard, heldout: nHeld },
+      max_usd: Number(process.env.JH_MAX_USD ?? 0) || undefined,
+    });
+    await event(runDir, { event: "generation-started", gen: 0, champion: seed.id, k: 1, candidates: [seed.id] });
+  };
   const ensureRound = (c: CandidateRef, runDir: string, gen?: number): Promise<string> => {
     const existing = started.get(c.id);
     if (existing) return existing;
@@ -401,6 +420,7 @@ export default function janePack(): Pack {
       const isRoundDev = split === "dev" && (tag === "g0-dev" || tag === `${tag.split("-")[0]}-${candidate.id}-dev`);
       await digest();
       const gen = genOfTag(tag) ?? (existsSync(join(runDir, "state.json")) ? (JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { gen: number }).gen : 0);
+      if (gen === 0) await lineageStarted(runDir, candidate);
       if (isRoundDev) await ensureRound(candidate, runDir, gen);
       const scenFile = join(runDir, "rounds", candidate.id, `${tag}.scenarios.json`);
       await writeFile(scenFile, JSON.stringify({ scenarios: req.scenarios, reps: req.reps }));

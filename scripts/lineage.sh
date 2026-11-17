@@ -25,7 +25,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 ENVS=(--setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
-      --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}")
+      --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}" --setenv=JH_MAX_USD="$USD")
 case $cmd in
   start)
     mkdir -p "$RUN"
