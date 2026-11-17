@@ -64,9 +64,14 @@ the generation-boundary syncs per lineage.
   the script re-execs itself under `systemd-run --user --scope -p CPUQuota=100%`). Every aws call is under `timeout`.
 - The units run the live checkout's `~/src/jane-hegemon/scripts/archive.sh` once it has it, otherwise the pinned copy
   `/data/jane-hegemon/archive/bin/archive.sh`.
-- **Credentials**: the units use `AWS_PROFILE=exowatt-sso`. When the SSO session expires the sync stops at its first
-  check and logs `AWS credentials unavailable`; a human runs `aws sso login --profile exowatt-sso` and the next tick
-  catches up. The script never starts a login.
+- **Credentials**: the units use `AWS_PROFILE=exowatt-sso` (Felipe's SSO session; deliberately no long-lived IAM
+  keys). The script never starts a login. A lapsed session is made loud, never silent:
+  - The first sync that cannot authenticate writes `archive/STALLED` (the time) and an `archive-stalled` row in the
+    active lineage's `change-ledger.jsonl`. The Ansible console shows it as a journal note.
+  - After 1 h it writes `archive/STALLED-1H` and a second row. Hegemon checks for that file on every heartbeat and asks
+    the overseer to get Felipe to run `aws sso login --profile exowatt-sso`.
+  - The first sync that authenticates again writes `archive-resumed` and clears both files. Nothing is lost: data
+    waits on `/data` and the next sync catches up.
 
 Install or reinstall the units:
 

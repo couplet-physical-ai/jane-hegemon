@@ -58,7 +58,56 @@ if [ -z "${JH_ARCHIVE_SCOPED:-}" ] && [ "${1:-}" != sources ] && command -v syst
 fi
 renice -n 19 $$ >/dev/null 2>&1; ionice -c3 -p $$ >/dev/null 2>&1
 
-aws_() { timeout "${T:-300}" aws "$@" --no-cli-pager; }
+aws_() { timeout "${T:-300}" "${JH_AWS_BIN:-aws}" "$@" --no-cli-pager; }
+
+# --- a sync that cannot authenticate is loud, never silent (overseer, Nov 17) --------------------------------------
+# The archive runs on Felipe's SSO session (no long-lived IAM keys, by design). When the session lapses:
+#   ADIR/STALLED      first failure time; a change-ledger row `archive-stalled` in the active lineage (the Ansible
+#                     console shows any ledger kind as a journal note)
+#   ADIR/STALLED-1H   written once the stall passes 1 h (+ a second ledger row): Hegemon reports it to the overseer
+# The first sync that authenticates again writes `archive-resumed` and clears both. Data waits on /data meanwhile.
+active_lineage_dir() {
+  local d best="" n bn=-1
+  for d in "$ROOT"/runs/lineage-*; do
+    [ -f "$d/ADOPTION-RULE.md" ] && [ ! -f "$d/ended.json" ] || continue
+    n=${d##*lineage-}; [[ $n =~ ^[0-9]+$ ]] || continue
+    [ "$n" -gt "$bn" ] && { bn=$n; best=$d; }
+  done
+  echo "$best"
+}
+ledger_row() {  # kind summary
+  local run; run=$(active_lineage_dir); [ -n "$run" ] || return 0
+  python3 - "$run/change-ledger.jsonl" "$1" "$2" <<'PYEOF'
+import json, sys, time
+path, kind, summary = sys.argv[1:4]
+row = {"schemaVersion": 1, "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "side": "teacher",
+       "actor": "archive", "kind": kind, "subject": "archive", "summary": summary}
+with open(path, "a") as f:
+    f.write(json.dumps(row) + "\n")
+PYEOF
+}
+stalled() {
+  local now first age
+  now=$(date -u +%s)
+  if [ ! -f "$ADIR/STALLED" ]; then
+    date -u +%FT%TZ > "$ADIR/STALLED"
+    ledger_row archive-stalled "archive sync cannot authenticate to AWS (SSO session lapsed?); uploads paused, data waits on /data. Fix: aws sso login --profile exowatt-sso"
+    log "STALLED: AWS auth failed; wrote $ADIR/STALLED and a change-ledger row"
+  fi
+  first=$(date -u -d "$(cat "$ADIR/STALLED")" +%s 2>/dev/null || echo "$now"); age=$(( (now - first) / 60 ))
+  if [ "$age" -ge 60 ] && [ ! -f "$ADIR/STALLED-1H" ]; then
+    echo "stalled since $(cat "$ADIR/STALLED") (${age} min)" > "$ADIR/STALLED-1H"
+    ledger_row archive-stalled "archive sync still cannot authenticate after ${age} min (since $(cat "$ADIR/STALLED")); a human runs: aws sso login --profile exowatt-sso"
+    log "STALLED over 1 h: wrote $ADIR/STALLED-1H"
+  fi
+}
+resumed() {
+  [ -f "$ADIR/STALLED" ] || return 0
+  local since; since=$(cat "$ADIR/STALLED")
+  ledger_row archive-resumed "archive sync authenticates again (stalled since $since); catching up"
+  rm -f "$ADIR/STALLED" "$ADIR/STALLED-1H"
+  log "RESUMED after a stall since $since"
+}
 
 # prefix|source|extra aws excludes (space separated globs, relative to source)|extra find prunes
 sources() {
@@ -222,8 +271,11 @@ cmd_sync() {
     flock -w 14400 9 || die "sync ($REASON): lock wait timed out after 4 h"
   fi
   log "sync start reason=$REASON"
-  T=60 aws_ sts get-caller-identity --output text >/dev/null 2>>"$LOG" \
-    || die "AWS credentials unavailable (SSO expired? a human runs: aws sso login --profile exowatt-sso)"
+  if ! T=60 aws_ sts get-caller-identity --output text >/dev/null 2>>"$LOG"; then
+    stalled
+    die "AWS credentials unavailable (SSO expired? a human runs: aws sso login --profile exowatt-sso)"
+  fi
+  resumed
   local fail=0 prefix src globs prunes
   while IFS='|' read -r -u 3 prefix src globs prunes; do
     # shellcheck disable=SC2053
