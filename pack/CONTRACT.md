@@ -27,6 +27,7 @@ robo-novel (owns `physical-ai-lab/learning/novel`, E1/E2/proof verdicts) and the
 | dev | 960000 + rep (reps 0-2) | Hegemon selects; never reaches Jane |
 | guard | 961000 + rep | pass/fail only |
 | held-out | sealed by `vault/` (drawn inside 970000-979999, never written in clear on disk before `final`) | nobody until `final` |
+| parity | 962000-962999 (D24: scripted teacher on both sim backends, `sim/parity/`) | the parity gate only; never held-out, never Jane |
 
 Task P4a, the 21 E1 conditions: `nominal`; chaos v1 `nudge_ball nudge_boat pose_far distractors_near light_change
 camera_noise camera_dropout different_ball friction_low cart_offset obstacle_mid_reach`; chaos v2 `camera_dropouts
@@ -109,6 +110,25 @@ L2-on lanes at 12 fleet-wide (a file lock under `/data/jane-hegemon/fleet/`), wr
 `progress` (`expected_per_h`), pulls each finished episode dir into `out_dir/<cell_key>/`, retries invalid cells
 once on another lane, appends `shift-started` / `shift-scored` events, and returns one row per cell (invalid rows
 stay `valid: false`). A spot interruption is invalid, never a failure.
+
+## MuJoCo backend (`sim/`, D24)
+
+- **Source:** `orb/lab-p4a/` (OrbLang; the arms from the vendored `orb/anvil-openyam`, Orb Cloud r7; the station
+  generated from the Isaac lab tree by `orb/lab-p4a/tools/lab2orb.py`). Build: `sim/mujoco/build.sh` (`orb apply
+  --seam mujoco --seam usd` + `orb ir`). The scene sha256 is in every MuJoCo row (`mujoco.scene_sha256`) and belongs
+  in the exam digest of any exam that routes cells to MuJoCo.
+- **Backend:** `sim.mujoco.backend.MuJoCoBackend` = openyam_bench's server `Backend` (same joint names, Anvil gains,
+  position + velocity targets, gravity feed-forward, gripper law; no limits). Depth only: `read_camera(depth=False)`
+  raises `Unsupported`; nothing RGB is ever produced for Jane, Jev or judges (a hook's `_frames()` gets nothing).
+- **Episode:** `python -m sim.mujoco.episode --spec spec.json` = `learning.eval.episode.run` (unchanged) against an
+  in-process MuJoCo server; `result.json` has every learning.eval field plus `backend: "mujoco"`, `mujoco{version,
+  scene_sha256, contact_model, applied, stats}`, `needs`, `route`, `t_end` (= `policy_end_s`). Hooks (`spec.hooks`)
+  run with the same interface. **Batch:** `python -m sim.mujoco.batch --plan plan.json --out RUN --lanes N` (CPU
+  lanes, learning.eval.batch's run-dir layout). Never on devbox-farce beyond capped probes.
+- **Routing:** `sim.mujoco.routing.route(task, cond, require_parity=True)` -> `{backend, needs, why}`: `rgb` -> Isaac;
+  MuJoCo only for ported conditions that passed the parity gate (`sim/parity/GATE.md`, results in
+  `sim/parity/results/P4a__<cond>.json`, stable schema). Cell ids carry `@mujoco` / `@isaac`; gates and scores compare
+  only within one backend.
 
 ## Night API (`night/run.py`)
 

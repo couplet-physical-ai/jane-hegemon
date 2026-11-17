@@ -8,6 +8,8 @@
 #   fake gateway, no key; numpy-only cases skip when the image has no numpy).
 # - night-tests: the Veil's shift-log / code scrubs and the crystallizer night driver (sandbox command, rehearse
 #   spool, ship rule, whole fake nights with a fake agent); stdlib only, no sudo, no network.
+# - sim-tests: sim/ (MuJoCo backend, D24): routing + the no-limits guard on the .orb robot sources, stdlib only
+#   (the MuJoCo model / backend cases skip without mujoco and the Orb build; they run on the parity boxes).
 # - docs-build: the mkdocs site builds strictly (no key, nothing published) on pull requests.
 # Every PR step is a ci-dagger call (PR host guard). `$$` escapes `$` for Woodpecker.
 # Docs: https://cicd.docs.exowatt.com/roadrunner/
@@ -72,6 +74,17 @@ steps:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
         --run='python -m unittest discover -s veil/tests -t . -v && python -m unittest discover -s night/tests -t . -v'
+  - name: sim-tests
+    image: bash
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      # stdlib only: routing + the no-limits guard on every .orb robot source; the MuJoCo model / backend tests
+      # skip here (no mujoco wheel, no Orb build) and run on the parity boxes (sim/README.md "Tests")
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python -m unittest discover -s sim/tests -t . -v'
   - name: docs-build
     image: bash
     when:

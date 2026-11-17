@@ -82,7 +82,7 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     eps = json.loads(Path(a.plan).read_text())["episodes"]
     env = dict(os.environ)
-    env.update({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "NUMEXPR_NUM_THREADS": "1",
+    env.update({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "NUMEXPR_NUM_THREADS": "1", "LP_NUM_THREADS": "1",
                 "PYTHONDONTWRITEBYTECODE": "1", "GIT_TERMINAL_PROMPT": "0"})
     env.setdefault("MUJOCO_GL", "egl")
     q: queue.Queue = queue.Queue()
