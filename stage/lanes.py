@@ -1058,8 +1058,18 @@ class JobRun:
                         self.ops.cleanup(b, n)
             self.lose(pick, f"rebalanced off starved box {r.get('name') or box_id}", release=True)
 
+    def requeue_orphans(self) -> None:
+        """A cell marked running whose lane this runner no longer tracks (neither live nor a zombie) can never finish:
+        put it back in the queue (defence in depth; the job-id collision that caused it is fixed in stage.round)."""
+        held = {k for ln in list(self.lanes.values()) + list(self.zombies.values()) for k in ln["cells"]}
+        for k, c in self.cells.items():
+            if c["status"] == "running" and k not in held:
+                log(f"{self.id}: {k} was running on no lane: requeued")
+                c.update(status="todo", lane=None, started=False)
+
     # dispatch --------------------------------------------------------------------------------------------------
     def dispatch(self, boxes: dict) -> None:
+        self.requeue_orphans()
         todo = [k for k in self.order if self.cells[k]["status"] == "todo"]
         if not todo:
             return

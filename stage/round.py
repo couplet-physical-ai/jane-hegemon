@@ -145,7 +145,10 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     release = run / "heldout" / "cells.json" if split == "heldout" else None
     specs = stage_exam.compile_cells(cells=cells, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
                                      harness_dir=cand_dir, candidate=cand_id, release=release)
-    job = {"id": f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells])}",
+    # the id names THIS measurement: cells + library + where its shifts land. (Nov 17: without the library and out_dir,
+    # two concurrent rehearsals of the same night got one id; the second adopted the first's lanes, so both arms read
+    # each other's episodes and four cells were left "running" on no lane.)
+    job = {"id": f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells], files_sha(lib_pkg) if lib_pkg.exists() else str(lib_pkg), str(out_dir))}",
            "run_dir": str(run), "phase": phase, "l2_on": l2_on, "cells": specs, "out_dir": str(out_dir),
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
            "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None,
