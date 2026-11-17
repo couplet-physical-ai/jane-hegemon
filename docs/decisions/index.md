@@ -330,11 +330,10 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
 
 ## Open for lineage 3 (decided at the lineage boundary, never mid-lineage)
 
-- **A physics blow-up: invalid (apparatus) or the robot's failure?** The lab scores a second blow-up on an episode as a
-  valid failure (BAKEOFF A3, frozen in `learning/eval/batch.py`), and lineage 2 keeps that. The `sim-blowups` and
-  `blowup-decides` diagnostics show whether the physics, not Jane, decides a comparison. Pending physical-ai-lab#3
-  (end the episode at the detected divergence). Today every blow-up is P4a `v2:hand_block_path`. In lineage 1 one
-  blow-up cell was discordant in one comparison (g1-15f4, net −1; it did not change the sign).
+- **A physics blow-up: invalid (apparatus) or the robot's failure?** Built (D30, exam key `"blowup": "invalid"`,
+  6f0a56d): a blow-up row is invalid ("apparatus: physics blow-up"), never retried, dropped from both arms of every
+  paired comparison, still counted by `sim-blowups`. Lineage 2 keeps the lab's BAKEOFF A3 scoring (a second blow-up is a
+  valid failure). physical-ai-lab#3 (end the episode at the detected divergence) is still open upstream.
 - **MuJoCo routing** for L2-off lineage cells. The Jane-stack n = 20 gate (`sim/parity/jane/GATE-n20.md`, 5b7b8f8)
   passed 8 conditions on reg, hard and pooled: nominal, v1:different_ball, v1:friction_low, v1:distractors_near,
   v1:nudge_boat, v2:stall_short, v2:stall_long, v2:missing_object. v1:pose_far FAILS (Isaac's fixture-wall grasp
@@ -351,6 +350,9 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
   - Proposal: re-run only the discordant cells twice on both arms (majority of 3, about +40 % shifts), then ship at
     W − L ≥ 2. Modelled: false ship 0.22, harmful (−2) 0.04, power at +2 0.60 and at +4 0.90.
 - **The reflex record's key** (`variant`, dropped from the night workspace since 12348b6) shown to Jane as `plan`.
+  Built (D31, exam key `"veil": {"reflex_key": "plan"}`, 03c9e49).
+- **An escalation trigger Jev's confidence cannot hide** (D25). Built (D32, exam key
+  `"escalation_triggers": ["repeat_family"]` plus the harness setting `escalation.repeat_family_after`, 28594d2).
 
 ## D28: a candidate whose nights changed nothing is not measured (Nov 17, lineage 2 gen 1)
 
@@ -399,3 +401,58 @@ and the same commit gives `5095234215021ed5` from a worktree. Freezing in one ch
   and `8f733e677d6e442c`. Lineage 2's restart still guards on its digest and must run from `~/src/jane-hegemon`.
 - **Test.** `pack/test/pack.test.ts` makes two git worktrees of HEAD in different directories. With
   `digest_paths: relative` they give the same digest; with the lineage-2 exam they do not.
+
+
+## D30: a physics blow-up is apparatus, not the robot's failure (lineage 3+, Nov 17)
+
+**Finding.** The lab re-runs a first blow-up and scores the second as a valid failure, `failure_mode` "sim_blowup
+(second time on this episode)" (BAKEOFF A3, `learning/eval/batch.py` + `episode.py`, frozen; physical-ai-lab#3). The
+blow-up is deterministic per layout: the same seed blew up under different libraries. So it measures the layout's
+physics, not Jane, and a retry elsewhere doesn't help. In lineage 1 one blow-up cell was discordant in one comparison
+(g1-15f4, net −1, sign unchanged); every blow-up so far is P4a `v2:hand_block_path`.
+
+**Decision.** Exam key `"blowup": "invalid"`. `stage/round.py` passes it to the lane job. `stage/lanes.py` `build_row`
+marks any row whose `sim_blowup`, `failure_mode` or `invalid_reason` says the physics diverged `valid: false`,
+`invalid_reason: "apparatus: physics blow-up"`, with no further retry (`_scored`, `resume`). Paired comparisons need both
+arms valid, so the cell drops out of both. `pack/diagnostics.py` `sim-blowups` counts invalid blow-up rows next to the
+scored ones. Rehearsals at night follow the same rule.
+
+**Lineage 2.** No key, so rows and retries are unchanged (test: `stage/tests/test_lanes.py`
+`test_blowup_without_the_key_is_todays_behaviour`, `Lineage3ExamKeys.test_lineage2_exam_unchanged`).
+
+## D31: Jane sees the reflex record's key as `plan` (lineage 3+, Nov 17)
+
+The r1 reflex record is `{"variant": v, ...}`. Since 12348b6 our builder drops the key from `order.json`, because the word
+is on the Veil's list. Jane's reading copy of r1 (`veil/reading.py`) already calls it `plan`. Exam key
+`"veil": {"reflex_key": "plan"}`: the night (`night/run.py` → `veil.logs.exam_reflex_key`) renames `variant` to `plan`
+in place in the recovery records (`parameter_change`, `recovery_before_back_off`, `recovery`, `back_off`). A name on the
+Veil's list is refused. Without the key (lineage 2) the key is dropped and the workspace is byte-identical (test:
+`veil/tests/test_logs.py` `ReflexKey`; the night goldens from b6aceb5 still pass). Zero Veil hits either way.
+
+## D32: a repeated failure reaches Jane even when Jev is confident (lineage 3+, Nov 17)
+
+**Finding (D25).** Jane realtime is reached only through Jev's own answer (GIVE_UP, p < `escalate_below`, Jev out; an
+accept inside `accept_band`). In lineages 1-2 she was asked about 5 times in 84 day shifts, because Jev answers
+confidently wrong: RETRY_STAGE at p 0.86-0.88 on a geometric failure that retrying does not fix.
+
+**Decision.**
+- **The trigger.** `floor/escalation.py` (`RepeatFloorSupervisor`, a subclass of `floor.hook.FloorSupervisor`). At a
+  decide that Jev answered and that no Jev trigger already sent to Jane: when the attempt that just failed is attempt
+  ≥ `escalation.repeat_family_after` and its failure family equals the previous attempt's, Jane is asked
+  (trigger `repeat`). The lead line says "the same failure came back on attempt N, though Jev still suggests a step".
+  Family = `veil.logs.failure_kind`: the routine's own failure text, scrubbed, numbers stripped, the key Jane clusters
+  on at night. `max_calls_per_shift` still caps every call. With the setting 0 or absent, it behaves exactly like
+  `floor.hook` (test).
+- **Why a subclass.** `floor/hook.py` and `floor/realtime.py` are frozen into the lineage-2 digest. Editing them would
+  kill lineage 2's restart with "exam drift".
+- **The gate.** Exam key `"escalation_triggers": ["repeat_family"]`. With it:
+  - `stage/round.py` `exam_hooks` swaps `floor.hook:make_hook` for `floor.escalation:make_hook`;
+  - `pack.ts` adds `floor/escalation.py` to the frozen files;
+  - the lint allows `repeat_family_after` 0 or an integer 2-5 (otherwise it must be 0);
+  - the drafter's objective gets `pack/domains/harness/repeat-family.md`, the second "where Jane is reached" paragraph.
+- **The knob.** `repeat_family_after` is a harness setting (`settings.json`, student-tunable), so the drafter can move
+  it. The lineage-3 seed value is Hegemon's call at the boundary.
+- **Lineage 2.** No key: same hook, same frozen set, same objective, and the lint keeps the setting at 0. Verified: the
+  core digest from the same worktree is the same before and after (`f17dfad04f2d22cd` at
+  `/data/jane-hegemon/wt/l3fixes`, which is `8f733e677d6e442c` in `~/src/jane-hegemon`). `pack/test/pack.test.ts` pins a
+  path-independent lineage-2 instrument fingerprint (`pack/test/l2-fingerprint.ts`, `79fc89244b8bb94a`).
