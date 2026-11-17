@@ -30,7 +30,9 @@ case $cmd in
   start)
     mkdir -p "$RUN"
     [ -f "$RUN/ADOPTION-RULE.md" ] || { echo "refusing: $RUN/ADOPTION-RULE.md must be pre-registered before gen 0" >&2; exit 2; }
+    # devbox no-starve rule: the orchestrator, round drivers and Jane's sandboxed nights share 4 cores / 8 GB
     timeout 30 systemd-run --user --unit="$UNIT" --collect --working-directory="$REPO" "${ENVS[@]}" \
+      -p CPUQuota=400% -p MemoryMax=8G \
       --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
       node "$CORE" run --pack "$REPO/pack" --domain harness --out "$RUN" --generations "$GENS" --candidates "$K" \
         --drafter bedrock --effort xhigh --max-usd "$USD" --bar "$BAR"
