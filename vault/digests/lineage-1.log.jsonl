@@ -1,0 +1,2 @@
+{"cmd": "draw", "host": "devbox-farce", "lineage": "1", "ok": true, "result": {"cells": 126, "reps": 3, "tokens": 42}, "scenarios_file": "/tmp/tmp.Mp2aOiFUSg", "ts": "2026-11-17T00:34:32.748798Z", "user": "farce"}
+{"cmd": "verify", "host": "devbox-farce", "lineage": "1", "ok": true, "result": {"bytes": 3712, "cells": 126, "released": 0, "tokens": 42}, "ts": "2026-11-17T00:34:34.587490Z", "user": "farce"}
