@@ -49,3 +49,19 @@ The night was re-run once (void at 03:43Z: two rehearsals shared a lane-job id, 
   (night cap 240 min).
 - `g1-15f4a18c78dcab6f` mine-first-failure-per-order (crystallizer SKILL): mine the first failure of a cascade, not
   every downstream text.
+
+## Gen 1 — verdict Nov 17, 10:19Z: champion retained (streak 1)
+
+| candidate | dev L2-off | paired vs champion | verdict |
+|---|---|---|---|
+| g1-f91e never-worked-groups-change-geometry | 104/126 = 0.825 | 5 W / 8 L, lower −0.048 | fail |
+| g1-15f4 mine-first-failure-per-order | 101/126 = 0.802 | 3 W / 9 L, lower −0.071 | fail (+ strict, L2-on gates) |
+| g1-5e75 night-budget-revise-cycle | void (0/126 valid) | — | instrument void: ship gate unreachable (fix 48db2ef); resubmittable |
+
+Diagnostics (gen-1): **critical** everyone-passes (24/42 dev scenarios pass every cell in every arm: 72 of 126 cells
+carry no information); **critical** unreachable-bar (0.849 + ~0.057 resolvable gain > 0.897 ceiling of cells any arm
+passed); warning everyone-fails (v2:pose_far 0/24 in all arms). Free measurement: r1 vs r2 (the seed night's library)
+on the same dev cells = 2 W / 8 L, so the night carries the gain and each candidate is measured through one stochastic
+night. Repair goes to lineage 2 (the core refuses instrument changes mid-lineage); lineage 1 runs on to its plateau.
+
+Lineage restarted 10:20Z at the gen-2 draft (lane-free) to load the voided-round dossier section (43810a9).
