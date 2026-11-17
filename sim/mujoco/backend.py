@@ -148,7 +148,9 @@ class MuJoCoBackend(Backend):
             self.data.time = d0.time
             self.stats["recompiles"] += 1
         else:
-            mj.mj_resetDataKeyframe(self.m, self.data, 0) if self.m.nkey else mj.mj_resetData(self.m, self.data)
+            # qpos0 = the compiled body poses (the episode's DR placements). NOT Orb's "initial" keyframe: it holds the
+            # NOMINAL free-body poses and would undo the dish / boat / ball DR (the arms are set to home in start())
+            mj.mj_resetData(self.m, self.data)
             self._qpos0 = self.data.qpos.copy()
         mj.mj_forward(self.m, self.data)
         if self._renderer is not None:

@@ -8,6 +8,7 @@ episode, its referee and the physics chaos classes call on the Isaac servers' pl
     praxrec.camera_fx       Unsupported (RGB effects -> Isaac)
     eval.read_cams          Unsupported (RGB views -> Isaac)
     mujoco.info             the backend's identity (scene sha256, contact model, step / render counters)
+    chaos.stall_hold/release  learning.chaos.v2.ops_temporal.StallOps (the arm controllers' trajectory clock; unchanged)
 
     python -m sim.mujoco.serve --port 8790 [--params params.json] [--overrides ov.json]   (debugging; episode.py runs
                                                                                            it in-process per episode)
@@ -73,7 +74,15 @@ def make_server(port: int, params: dict | None = None, overrides: dict | None = 
 
     desc = default_description("mujoco")
     be = MuJoCoBackend(desc, scene_xml=scene_xml, params=params, overrides=overrides, contact=contact)
-    srv = BenchServer(be, host=host, port=port, mode="paused")
+    plugins = []
+    try:  # chaos v2 control stalls (chaos.stall_hold / stall_release): backend-agnostic, they act on the BenchServer's
+        # arm controllers (the trajectory clock), not on the sim; passive unless a temporal scenario calls them
+        from learning.chaos.v2.ops_temporal import StallOps
+
+        plugins.append(StallOps())
+    except Exception as e:  # noqa: BLE001 - no lab tree on PYTHONPATH (unit tests): no stall ops
+        log.info("no chaos v2 stall ops: %r", e)
+    srv = BenchServer(be, host=host, port=port, mode="paused", plugins=plugins)
     install_ops(srv)
     return srv
 

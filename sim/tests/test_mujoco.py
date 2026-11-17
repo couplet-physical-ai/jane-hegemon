@@ -156,6 +156,14 @@ class TestBackend(unittest.TestCase):
             self.assertEqual(f.depth.shape, (480, 640))
             self.assertFalse(f.rgb.any())
             ms = {m["id"]: m for m in be.machines()}
+            # the DR placements survive the backend's reset (regression: Orb's keyframe held the nominal poses)
+            be2 = MuJoCoBackend(default_description("mujoco"), params={"dish": {"xy": [-2.43, 0.12], "yaw_deg": 30.0, "z": 0.865},
+                                                                      "boat": {"xy": [-2.235, 0.37], "yaw_deg": 2.0, "z": 0.865}})
+            be2.start()
+            be2.reset(1)
+            self.assertTrue(np.allclose(be2._body_pose_lab("sample_dish/body")[:2, 3], [-2.43, 0.12], atol=1e-6))
+            self.assertTrue(np.allclose(be2._body_pose_lab("alumina_boat_crucible/body")[:2, 3], [-2.235, 0.37], atol=1e-6))
+            be2.close()
             self.assertEqual(len([k for k in ms["alumina_boat_crucible"]["affordances"] if "aff_ball_" in k]), 6)
         finally:
             be.close()

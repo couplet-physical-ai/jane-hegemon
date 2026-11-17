@@ -31,13 +31,13 @@ P4A: dict[str, tuple[list, str, str]] = {
     "camera_noise": (["rgb", *BASE], "isaac-only", "RGB pixel noise (the routine's depth is untouched, but the condition exists for RGB)"),
     "camera_dropout": (["rgb", *BASE], "isaac-only", "RGB frame dropout"),
     # chaos v2 (learning.chaos.v2; families physics / compound / restart_* are never used here: AGENTS.md)
-    "v2:pose_far": (BASE, "planned", "scene overrides (dish / ball) like v1 pose_far"),
-    "v2:cart_parked_badly": (BASE, "planned", "cart override (scene family)"),
-    "v2:stall_short": (BASE, "planned", "control stall (chaos.stall_hold/release: executor clock; world-side, no camera)"),
-    "v2:stall_long": (BASE, "planned", "control stall"),
+    "v2:pose_far": (BASE, "ported", "scene overrides (dish / ball) like v1 pose_far"),
+    "v2:cart_parked_badly": (BASE, "ported", "cart override (scene family)"),
+    "v2:stall_short": (BASE, "ported", "control stall: learning.chaos.v2.ops_temporal.StallOps on the MuJoCo server (trajectory clock; no camera)"),
+    "v2:stall_long": (BASE, "ported", "control stall"),
     "v2:hand_block_path": (["rgb", *BASE], "isaac-only", "a human hand prop the hand checker / Jev see through cameras"),
     "v2:hand_steal_relocate": (["rgb", *BASE], "isaac-only", "a human hand prop the hand checker / Jev see through cameras"),
-    "v2:missing_object": (BASE, "planned", "scene: the ball absent"),
+    "v2:missing_object": (BASE, "planned", "scene: 1-2 bench neighbours removed (needs a stage_extra -> MuJoCo body removal mapping)"),
     "v2:camera_dropouts": (["rgb", *BASE], "isaac-only", "RGB"),
     "v2:light_flicker": (["rgb", *BASE], "isaac-only", "rendering only"),
 }
