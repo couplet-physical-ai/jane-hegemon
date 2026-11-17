@@ -199,6 +199,11 @@ function walkNumbers(obj: unknown, path: string, out: [string, number][]): void 
 }
 
 /** Content checks on a candidate: Veil vocabulary on every Jane-facing file, JSON shape and bounds, no sealed seeds. */
+/** D28: candidate ids minus those whose round wrote rounds/<id>/no-change.json (the screen's only filter). */
+export function dropNoChange(runDir: string, ids: string[]): string[] {
+  return ids.filter((id) => !existsSync(join(runDir, "rounds", id, "no-change.json")));
+}
+
 export function lintCandidate(candidate: Files): string[] {
   const problems: string[] = [];
   for (const [path, text] of Object.entries(candidate)) {
@@ -301,6 +306,36 @@ async function dossier(context: DossierContext): Promise<string> {
     }
   }
   if (voided.length) lines.push("", "## Candidates whose round was voided (instrument defect; the mechanism was never measured and may be resubmitted)", "", ...voided);
+  // D28: candidates whose nights all kept the champion's library (identical to the champion in every scored domain)
+  const unchanged: string[] = [];
+  if (existsSync(roundsDir)) {
+    for (const id of readdirSync(roundsDir).sort()) {
+      const v = join(roundsDir, id, "no-change.json");
+      if (!existsSync(v)) continue;
+      const cj = join(context.runDir, "gens", `gen-${id.split("-")[0].slice(1)}`, "cands", id, "candidate.json");
+      const label = existsSync(cj) ? String((JSON.parse(readFileSync(cj, "utf8")) as { label?: string }).label ?? id) : id;
+      const nights = join(roundsDir, id, "round.json");
+      const shipped = existsSync(nights)
+        ? ((JSON.parse(readFileSync(nights, "utf8")) as { nights?: { shipped?: boolean; rehearsal?: unknown }[] }).nights ?? [])
+            .map((n, k) => `night ${k}: ${n.shipped ? "shipped" : "kept the champion's library"}`)
+            .join(", ")
+        : "";
+      unchanged.push(`- ${label} (${id}): not measured, not falsified. ${shipped}. Its change never reached a scored domain.`);
+    }
+  }
+  if (unchanged.length) {
+    lines.push(
+      "",
+      "## Candidates whose nights changed nothing (D28: identical to the champion in every scored domain, so not measured)",
+      "",
+      "A night-side change (crystallizer skill or recipe) shows its effect only through the library its nights ship. When",
+      "every night kept the champion's library, dev could only measure noise, so the candidate was screened out. The",
+      "mechanism is not falsified. Resubmitting it only helps with a reason to expect the night to ship something: one",
+      "rehearsal of ~84 paired orders has ~8 discordant pairs from noise alone (docs/findings/2026-11-17-rehearsal-noise-floor.md).",
+      "",
+      ...unchanged,
+    );
+  }
   const roundPath = join(context.runDir, "rounds", context.champion.id, "round.json");
   if (existsSync(roundPath)) {
     const round = JSON.parse(await readFile(roundPath, "utf8")) as Record<string, unknown>;
@@ -463,7 +498,9 @@ export default function janePack(): Pack {
       results.forEach((r, i) => {
         if (r.status === "rejected") void event(runDir, { event: "candidate-rejected", gen: generation, candidate: candidates[i].id, reason: String(r.reason).slice(0, 300) });
       });
-      return candidates.map((c) => c.id);
+      // D28: a round whose nights all kept the champion's library, with every scored file equal to the champion's,
+      // wrote rounds/<id>/no-change.json and ran no dev: screen it out (the core records it, never as a score)
+      return dropNoChange(runDir, candidates.map((c) => c.id));
     },
 
     dossier,

@@ -350,3 +350,33 @@ There is no final: the seed was never beaten, and the lineage-1 Vault set stays 
   - Proposal: re-run only the discordant cells twice on both arms (majority of 3, about +40 % shifts), then ship at
     W − L ≥ 2. Modelled: false ship 0.22, harmful (−2) 0.04, power at +2 0.60 and at +4 0.90.
 - **The reflex record's key** (`variant`, dropped from the night workspace since 12348b6) shown to Jane as `plan`.
+
+## D28: a candidate whose nights changed nothing is not measured (Nov 17, lineage 2 gen 1)
+
+**Trigger.** The overseer raised it at gen 1. `mine-from-lost-orders` changed only the crystallizer, which acts only
+at night, and both its nights kept r1, the champion's library. In every scored domain it was then byte-identical to
+the champion (`settings.json`, `skills/realtime/**`, the library). Its ~600 dev / guard shifts could only measure
+Isaac noise. A noise pass (about 10 % under a one-sided 90 % bound) would have adopted a night-side change that had
+produced nothing.
+
+**Rule.** Implemented in `stage/round.py` as `no_change` and `no_change_marker`.
+- **The test.** After the nights, a round is "no change" when the candidate's every night library has the same
+  file sha as the champion's (compared as multisets), and every harness file outside `skills/crystallizer/` (and the
+  core's `candidate.json`) equals the champion's.
+- **The round.** It writes `rounds/<id>/no-change.json`, an event and a change-ledger row (`candidate-screened-out`),
+  and runs no dev.
+- **The screen.** The pack's screen drops the candidate (`dropNoChange`), so the core records it as screened out:
+  never a score, never "falsified".
+- **The dossier.** It lists the candidate as not measured, with a pointer to the noise-floor finding.
+- **The eval fallback.** `eval` answers every dev run invalid with the D28 reason, for a core that still asks for it.
+
+**Why the frozen rule allows it.** Nothing here touches the exam (digest `8f733e677d6e442c` unchanged); `pack.ts` and
+`stage/round.py` are runner code, not frozen. The adoption rule fixes the statistic, the gates and the final. It does
+not require measuring a candidate that is the champion in everything scored. Skipping one can only remove promotions
+of an artifact identical to the champion in what is measured.
+
+**Gen 1.** `g1-03c3776a5b80167e` had already started its dev under the old runner. Stopping a running round would have
+crashed the core, because the round promise is memoized and evaluating its dev then throws. So its dev ran out on the
+fleet, but its runs are answered invalid (not measured). The core's generic gate text for it is "fewer than 90% valid
+dev runs"; the real reason is in the change ledger and events. The screen and dossier part needs the new `pack.ts`, so
+the lineage restarts at the gen-1/gen-2 boundary (STOP, then `start` with `--generations 7`, keeping 8 in total).

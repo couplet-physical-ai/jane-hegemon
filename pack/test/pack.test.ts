@@ -41,3 +41,26 @@ test("the secondary gates", () => {
   const sloppy = inc.map((r, i) => ({ ...r, metrics: { ...r.metrics, strict: i < 1 ? 0 : 1 } }));
   assert.ok(janeGate(sloppy, inc, { split: "heldout", phase: "final" })[0].includes("strict"));
 });
+
+test("D28: the screen drops a no-change round and the dossier lists it as not measured", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const janePack = (await import("../pack.ts")).default;
+  const run = mkdtempSync(join(tmpdir(), "jh-d28-"));
+  for (const id of ["g1-a", "g1-b"]) {
+    mkdirSync(join(run, "gens", "gen-1", "cands", id), { recursive: true });
+    writeFileSync(join(run, "gens", "gen-1", "cands", id, "candidate.json"), JSON.stringify({ label: `label-${id}` }));
+    mkdirSync(join(run, "rounds", id), { recursive: true });
+    writeFileSync(join(run, "rounds", id, "round.json"), JSON.stringify({ done: true, nights: [{ shipped: false }, { shipped: false }] }));
+  }
+  writeFileSync(join(run, "rounds", "g1-b", "no-change.json"), JSON.stringify({ reason: "no change: test" }));
+  // never call pack.screen here: it starts real rounds (fleet lanes) for its candidates
+  const { dropNoChange } = await import("../pack.ts");
+  assert.deepEqual(dropNoChange(run, ["g1-a", "g1-b"]), ["g1-a"]);
+  const pack = janePack();
+  const text = await pack.dossier!({ runDir: run, championRuns: [], champion: { id: "seed", label: "seed", dir: join(run, "seed"), files: {} } } as never);
+  assert.match(text, /nights changed nothing \(D28/);
+  assert.match(text, /label-g1-b \(g1-b\): not measured, not falsified\. night 0: kept the champion's library, night 1: kept/);
+  assert.doesNotMatch(text, /label-g1-a/);
+});

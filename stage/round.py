@@ -334,6 +334,80 @@ def night_preflight() -> None:
     log(f"night preflight ok (${C.usd(r.get('usage') or {})})")
 
 
+# ---------------------------------------------------------------------------------------------------- no change (D28)
+NIGHT_ONLY = ("skills/crystallizer/",)   # the crystallizer skill + recipe act only in Jane's night
+CAND_META = ("candidate.json",)          # the core's own record of the candidate (id, label, rationale)
+
+
+def scored_files(d: Path) -> dict[str, str]:
+    """Every harness file a dev / guard / held-out shift can read (all but the night-only domains), path -> sha256."""
+    out = {}
+    for p in sorted(x for x in Path(d).rglob("*") if x.is_file() and "__pycache__" not in x.parts):
+        rel = str(p.relative_to(d))
+        if rel in CAND_META or rel.startswith(NIGHT_ONLY):
+            continue
+        out[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return out
+
+
+def no_change(run: Path, cand_id: str, cand_dir: Path, libs: list[Path]) -> dict | None:
+    """A candidate whose nights all kept the champion's library and whose every scored file equals the champion's is the
+    champion in every scored domain: its dev / guard can only measure noise, and a noise pass would adopt a night-side
+    change that produced nothing. -> the D28 ruling, or None (measure it)."""
+    sp = run / "state.json"
+    if not sp.exists():
+        return None
+    ch = json.loads(sp.read_text()).get("champion") or {}
+    if not ch.get("id") or ch["id"] == cand_id or not ch.get("dir"):
+        return None
+    crj = run / "rounds" / ch["id"] / "round.json"
+    if not crj.exists():
+        return None
+    cr = json.loads(crj.read_text())
+    ch_libs = sorted(files_sha(Path(x)) for x in (cr.get("library_outs") or [cr.get("library_out")]) if x and Path(x).exists())
+    my_libs = sorted(files_sha(Path(x)) for x in libs if Path(x).exists())
+    if not ch_libs or len(my_libs) != len(libs) or my_libs != ch_libs:
+        return None
+    if scored_files(cand_dir) != scored_files(Path(ch["dir"])):
+        return None
+    return {"reason": "no change: every night kept the champion's library and every scored file equals the champion's; "
+                      "dev / guard would measure only noise (not measured, not falsified)",
+            "champion": ch["id"], "libraries": my_libs, "rule": "D28"}
+
+
+def no_change_marker(run: Path, rd: Path, cand_id: str, cand_dir: Path, libs: list[Path]) -> dict | None:
+    """rounds/<cand>/no-change.json: written once, with an event and a change-ledger row; the pack's screen drops the
+    candidate (the core records it as screened out) and the dossier lists it as not measured."""
+    p = rd / "no-change.json"
+    if p.exists():
+        return json.loads(p.read_text())
+    nc = no_change(run, cand_id, cand_dir, libs)
+    if nc is None:
+        return None
+    nc["ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    jdump(p, nc)
+    event(run, {"event": "candidate-no-change", "candidate": cand_id, "champion": nc["champion"], "reason": nc["reason"],
+                "libraries": nc["libraries"]})
+    row = {"schemaVersion": 1, "ts": nc["ts"], "side": "student", "actor": "hegemon", "kind": "candidate-screened-out",
+           "subject": cand_id, "summary": f"{cand_id} not measured: {nc['reason']} (D28)"}
+    if ctx().get("gen") is not None:
+        row["generation"] = ctx()["gen"]
+    with open(run / "change-ledger.jsonl", "a") as f:
+        f.write(json.dumps(row) + "\n")
+    log(f"round {cand_id}: {nc['reason']}")
+    return nc
+
+
+def no_change_rows(rows: list[dict], scenarios: list[str], reps: int, tag: str, nc: dict, overhead_usd: float) -> list[dict]:
+    """Every dev run invalid with the D28 reason (spend kept), one per cell, so the core can never score it."""
+    if not rows:
+        n = max(1, len(scenarios) * reps)
+        rows = [{"scenarioId": s, "rep": r, "runId": f"{tag}:{s}#{r}", "score": 0.0, "valid": False,
+                 "metrics": {"usd": round(overhead_usd / n, 4)}} for s in scenarios for r in range(reps)]
+    return [{**r, "valid": False, "score": 0.0, "metrics": {**(r.get("metrics") or {}), "invalid_reason": nc["reason"]}}
+            for r in rows]
+
+
 def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     rd = run / "rounds" / cand_id
     rd.mkdir(parents=True, exist_ok=True)
@@ -357,6 +431,14 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     state["night"] = {k: nress[0].get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")}
     state["nights"] = [{k: n.get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")} for n in nress]
     jdump(rj, state)
+    nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
+    if nc:   # D28: the champion in every scored domain; no dev
+        state["no_change"] = nc
+        state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress), 4)
+        state["done"] = True
+        jdump(rj, state)
+        log(f"round {cand_id}: done (no change: dev not run)")
+        return state
     log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else ""))
     scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
     with cf.ThreadPoolExecutor(2 * nn) as ex:
@@ -463,10 +545,15 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
         if not state.get("done"):
             state = do_round(run, cand_id, cand_dir, fake)
         nn = len(state.get("library_outs") or [state.get("library_out")])
+        libs = [Path(x) for x in (state.get("library_outs") or [state.get("library_out")]) if x]
+        nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
         want = set(scenarios)
         offs = [[r for r in _arm_rows(rd, "dev-off", k) if r["scenario"] in want] for k in range(nn)]
         ons = [[r for r in _arm_rows(rd, "dev-on", k) if r["scenario"] in want] for k in range(nn)]
-        rows = to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0))
+        rows = to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0)) if all(offs) else []
+        if nc:
+            event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": nc["reason"]})
+            return no_change_rows(rows, scenarios, reps, tag, nc, float(state.get("overhead_usd") or 0))
         return instrument_void(run, rd, cand_id, tag, rows)
     if not state.get("library_out"):
         raise SystemExit(f"{cand_id} has no round (library_out) to evaluate {tag} with")

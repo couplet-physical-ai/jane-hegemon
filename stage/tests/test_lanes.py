@@ -819,6 +819,82 @@ class InstrumentVoid(unittest.TestCase):
         shutil.rmtree(run, ignore_errors=True)
 
 
+class NoChange(unittest.TestCase):
+    """D28: a candidate whose nights all kept the champion's library and whose every scored file equals the champion's
+    is not measured (its dev could only measure noise); any scored difference, or a shipped library, is measured."""
+
+    def _world(self):
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="jh-nc-"))
+        run = tmp / "lineage-t"
+        champ, cand = tmp / "champ", tmp / "cand"
+        for d in (champ, cand):
+            (d / "skills" / "crystallizer").mkdir(parents=True)
+            (d / "skills" / "realtime").mkdir(parents=True)
+            (d / "settings.json").write_text('{"escalate_below": 0.9}')
+            (d / "skills" / "realtime" / "SKILL.md").write_text("realtime")
+        (champ / "skills" / "crystallizer" / "recipe.json").write_text('{"max_rehearsals": 3}')
+        (cand / "skills" / "crystallizer" / "recipe.json").write_text('{"max_rehearsals": 4}')   # night-only change
+        (champ / "candidate.json").write_text('{"id": "seed"}')
+        (cand / "candidate.json").write_text('{"id": "g1-x"}')
+        libs = {}
+        for name, body in (("r1a", "r1"), ("r1b", "r1"), ("r1c", "r1"), ("r1d", "r1"), ("r2", "r2")):
+            (tmp / name / "library").mkdir(parents=True)
+            (tmp / name / "library" / "r.py").write_text(body)
+            libs[name] = tmp / name
+        (run / "rounds" / "seed").mkdir(parents=True)
+        (run / "rounds" / "seed" / "round.json").write_text(json.dumps({"library_outs": [str(libs["r1a"]), str(libs["r1b"])]}))
+        (run / "state.json").write_text(json.dumps({"champion": {"id": "seed", "dir": str(champ)}}))
+        return tmp, run, cand, libs
+
+    def test_marker_rows_and_ledger(self):
+        from stage import round as R
+        tmp, run, cand, libs = self._world()
+        rd = run / "rounds" / "g1-x"
+        self.assertIsNone(R.no_change(run, "seed", cand, [libs["r1c"], libs["r1d"]]))       # the champion itself
+        self.assertIsNone(R.no_change(run, "g1-x", cand, [libs["r2"], libs["r1c"]]))        # a night shipped
+        nc = R.no_change_marker(run, rd, "g1-x", cand, [libs["r1c"], libs["r1d"]])
+        self.assertIsNotNone(nc)
+        self.assertTrue((rd / "no-change.json").exists())
+        self.assertIn('"candidate-screened-out"', (run / "change-ledger.jsonl").read_text())
+        rows = R.no_change_rows([], ["P4a/nominal/reg", "P4a/nominal/hard"], 2, "g1-g1-x-dev", nc, 4.0)
+        self.assertEqual(len(rows), 4)
+        self.assertTrue(all(not r["valid"] and "no change" in r["metrics"]["invalid_reason"] for r in rows))
+        self.assertAlmostEqual(sum(r["metrics"]["usd"] for r in rows), 4.0)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_scored_difference_is_measured(self):
+        from stage import round as R
+        tmp, run, cand, libs = self._world()
+        (cand / "settings.json").write_text('{"escalate_below": 0.8}')
+        self.assertIsNone(R.no_change(run, "g1-x", cand, [libs["r1c"], libs["r1d"]]))
+        (cand / "settings.json").write_text('{"escalate_below": 0.9}')
+        (cand / "skills" / "realtime" / "SKILL.md").write_text("realtime v2")
+        self.assertIsNone(R.no_change(run, "g1-x", cand, [libs["r1c"], libs["r1d"]]))
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_fake_round_skips_dev(self):
+        import tempfile
+        from stage import round as R
+        tmp = Path(tempfile.mkdtemp(prefix="jh-nc2-"))
+        run, cand = tmp / "lineage-t", tmp / "cand"
+        (cand / "skills" / "crystallizer").mkdir(parents=True)
+        (cand / "skills" / "crystallizer" / "recipe.json").write_text("{}")
+        exam = {**R.EXAM, "nights": 2, "reps": 1, "conditions": ["nominal"], "profiles": ["reg"],
+                "seeds": {"train_base": 940100, "train_reps": 1, "dev_base": 960000, "guard_base": 961000},
+                "seed_scheme": {"kind": "per-cell", "stride": 20}}
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(R, "LIBS", tmp / "libs"), \
+                mock.patch.object(R, "no_change", lambda *a: {"reason": "no change: test", "champion": "seed", "libraries": []}):
+            st = R.do_round(run, "g1-x", cand, True)
+            self.assertTrue(st["done"] and st.get("no_change"))
+            self.assertFalse((run / "rounds" / "g1-x" / "arms" / "dev-off.json").exists())
+            sf = tmp / "scen.json"
+            sf.write_text(json.dumps({"scenarios": ["P4a/nominal/reg"], "reps": 1}))
+            rows = R.do_eval(run, "g1-x", cand, "dev", "g1-g1-x-dev", sf, True)
+            self.assertEqual([(r["valid"], r["scenarioId"]) for r in rows], [(False, "P4a/nominal/reg")])
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 class PerCellSeeds(unittest.TestCase):
     """D26: lineage 1's seed = base + rep gave every condition the same 3 layouts; the per-cell scheme must give every
     (condition, profile, rep) its own seed, inside its split's block, and leave lineage 1's cells unchanged."""
