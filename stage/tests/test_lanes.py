@@ -194,6 +194,30 @@ class LanesTest(unittest.TestCase):
         closed = [e for e in self.events() if e["event"] == "shift-scored" and (e.get("invalid_reason") or "").startswith("tail")]
         self.assertEqual(len(closed), 1)
 
+    def test_lane_still_finishing_at_job_end_is_released(self):
+        """The final probe pulls a lane's last result while its script is still finishing (alive): the job's end stops
+        that lane and releases its reservation; nothing of the job stays in the ledger (dress-l3, Nov 17)."""
+        lanes.CELLS_PER_LANE = 2
+        fleet = FakeFleet([box(1, 4)])
+        ops = FakeOps(self.clock)
+        orig = ops.probe
+
+        def probe(b, q):          # every lane looks alive on the probe that returns its last result
+            out = orig(b, q)
+            for name, lr in (out or {}).get("lanes", {}).items():
+                ln = ops.lanes.get(name) or {}
+                if ln and len(ln["done"]) == len(ln["cells"]) and name not in ops.stopped:
+                    lr.update(alive=True, exit=None)
+            return out
+        ops.probe = probe
+        ledger = lanes.Ledger()
+        cells = [spec("nominal", 960000 + i) for i in range(4)]
+        rows = self.run_job(self.job(cells, jid="run1-c1-rehearse-r2"), fleet, ops, ledger)
+        self.assertTrue(all(r["valid"] for r in rows))
+        led, l2 = ledger.snapshot()
+        self.assertEqual([n for n, e in led["lanes"].items() if e.get("job") == "run1-c1-rehearse-r2"], [])
+        self.assertEqual(sorted(ops.stopped), sorted(n for n, *_ in ops.launched))
+
     def test_no_cutoff_without_the_option(self):
         lanes.CELLS_PER_LANE = 1
         fleet = FakeFleet([box(1, 10)])

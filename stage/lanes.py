@@ -1031,10 +1031,32 @@ class JobRun:
     def finish(self) -> None:
         self.save()
         boxes = {ln["box"] for ln in self.lanes.values()} | {z["box"] for z in self.zombies.values()}
+        self.close_lanes()
         if self.job.get("l2_on"):
             for b in {r.get("box_id") for r in self.rows.values() if r.get("box_id")} | boxes:
                 with contextlib.suppress(Exception):
                     stop_tunnel_if_idle(b, self.ledger)
+
+    def close_lanes(self) -> None:
+        """The job is over: lanes still open are stopped (recorded pids; a no-op once their script exited) and their
+        reservations released. A lane whose last result the final probe pulled while its script was still finishing
+        (it writes EXIT a few seconds after the batch ends) used to stay in the ledger with no runner, holding a slot on
+        its box (and an L2-on slot) until someone ran `stage status --reap` (dress-l3, Nov 17: a rehearsal repeat)."""
+        by_box: dict[str, dict] = {}
+        for name, ln in self.lanes.items():
+            by_box.setdefault(ln["box"], {})[name] = ln["run"]
+        for box_id, lanes_ in by_box.items():
+            b = self._box_dict(box_id) or self._box_any(box_id)
+            if b:
+                with contextlib.suppress(Exception):
+                    self.ops.stop(b, lanes_)
+                    for name in lanes_:
+                        self.ops.cleanup(b, name)
+            for name in lanes_:
+                self.ledger.release(name)
+                self.lanes.pop(name, None)
+        if by_box:
+            self.save()
 
     def _box_any(self, box_id: str) -> dict | None:
         fn = getattr(self.fleet, "box_any", None)

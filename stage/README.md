@@ -120,6 +120,8 @@ the batch retries it (infra), it is never an invalid row.
   candidate, split, phase, cell ("<scenario>#<rep>"), box (instance id), lane`; scored adds `success, strict, valid,
   llm_calls, l1_ms_p95 (when measured), usd, wall_s`. A lost shift is closed with `valid: false`.
 - Resume: the same job id reuses pulled results, re-adopts its lanes in flight, runs only what is missing.
+- Job end: lanes still open (the last result was pulled while the lane script was finishing) are stopped by recorded
+  pid and their reservations released, so nothing of a finished job stays in the ledger.
 - Rows: `{scenario, seed, rep, cell_key, phase, valid, success, strict, llm_calls, jev_calls, realtime_calls,
   l1_ms_p95, wall_s, lane_s, box, box_id, gpu, usd, usd_box, usd_realtime, attempts, invalid_reason, failure_mode,
   backend}`; `usd` = box $/h × lane_s / the box's lane slots (`lanes_fit`, or our lanes there if more) + `hook_results.floor.realtime_usd`.
