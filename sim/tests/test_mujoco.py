@@ -43,6 +43,20 @@ class TestRouting(unittest.TestCase):
                 p = R.parity(c)
                 self.assertTrue(p and p.get("pass"), c)
 
+    def test_jane_stack_needs_both_gates(self):
+        from sim.mujoco import routing as R
+
+        for c in R.P4A:
+            j = R.route("P4a", c, require_parity=True, stack="jane")
+            if j["backend"] == "mujoco":
+                self.assertEqual(R.route("P4a", c, require_parity=True)["backend"], "mujoco", c)
+                self.assertTrue((R.jane_parity(c) or {}).get("route_mujoco"), c)
+            self.assertEqual(R.route("P4a", c, require_parity=True, stack="jane", l2_on=True)["backend"], "isaac", c)
+        # the scripted default is unchanged by the Jane-stack gate
+        self.assertEqual(R.route("P4a", "pose_far", require_parity=True)["backend"], "mujoco")
+        self.assertEqual(R.route("P4a", "pose_far", require_parity=True, stack="jane")["backend"], "isaac")
+        self.assertEqual(R.jane_parity("nudge_boat")["route_mujoco"], True)
+
     def test_other_tasks_stay_on_isaac(self):
         from sim.mujoco import routing as R
 
