@@ -244,8 +244,25 @@ class Ledger:
 
 # ---------------------------------------------------------------- commands
 
+def read_seed_list(path: str | Path) -> set[int]:
+    """A seed-list file: a JSON list of ints, or an object with `union` / `seeds` (stage/seedcheck.py's files)."""
+    p = Path(path)
+    try:
+        obj = json.loads(p.read_text())
+    except (OSError, ValueError) as e:
+        raise Refused(f"{p}: not a readable JSON seed list ({e})") from e
+    if isinstance(obj, dict):
+        obj = obj.get("union", obj.get("seeds"))
+    if not isinstance(obj, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in obj):
+        raise Refused(f"{p}: want a JSON list of integer seeds (or an object with `union` / `seeds`)")
+    return set(obj)
+
+
 def draw(lineage: str, scenarios: list[str], reps: int, *, store: Store, digests: Digests,
-         rand: Rand = os.urandom) -> dict:
+         rand: Rand = os.urandom, avoid: set[int] | None = None) -> dict:
+    """`avoid` (D40, lineage 3+ via scripts/freeze.sh): seeds used anywhere outside the Vault (stage/seedcheck.py's
+    union + the lineage's own dev/guard); the draw treats those inside the held-out block as taken, so the held-out set
+    can never collide with a seed a run dir already used. Only the count is logged."""
     check_lineage(lineage)
     if not 1 <= reps <= 20:
         raise Refused("reps must be 1..20")
@@ -266,7 +283,8 @@ def draw(lineage: str, scenarios: list[str], reps: int, *, store: Store, digests
         raise Refused(f"lineage {lineage} already drew seeds (seed ledger)")
 
     drawn_at = iso(now())
-    mapping = plan(lineage, scenarios, reps, ledger.all_seeds(), rand, drawn_at)
+    taken = ledger.all_seeds() | {s for s in (avoid or ()) if SEED_LO <= s <= SEED_HI}
+    mapping = plan(lineage, scenarios, reps, taken, rand, drawn_at)
     seeds = [s for c in mapping["cells"].values() for s in c["seeds"]]
     check_seeds(seeds)
     plaintext = canonical(mapping)
@@ -301,7 +319,30 @@ def draw(lineage: str, scenarios: list[str], reps: int, *, store: Store, digests
     digests.save(lineage, digest)
     _atomic_write(digests.tokens_path(lineage),
                   (json.dumps({"lineage": lineage, "reps": reps, "tokens": tokens}, indent=2) + "\n").encode())
-    return {"tokens": len(tokens), "reps": reps, "cells": digest["n_cells"]}
+    return {"tokens": len(tokens), "reps": reps, "cells": digest["n_cells"],
+            "avoided": len({s for s in (avoid or ()) if SEED_LO <= s <= SEED_HI})}
+
+
+def check_overlap(lineage: str, against: set[int], *, store: Store, scope: str = "lineage") -> dict:
+    """Compare sealed seeds with `against` inside the Vault; return counts only, never a seed (D40, scripts/freeze.sh).
+    scope "lineage": this lineage's drawn held-out seeds (its draw must exist). scope "ledger": every seed any lineage
+    ever drew (e.g. against a new lineage's dev/guard seeds before its draw). Raises Refused on an overlap."""
+    check_lineage(lineage)
+    if scope not in ("lineage", "ledger"):
+        raise Refused(f"scope {scope!r}: want lineage | ledger")
+    ledger = Ledger(store, os.urandom).load()
+    if scope == "lineage":
+        if lineage not in ledger.used:
+            raise Refused(f"lineage {lineage} has not drawn (no seeds in the ledger); draw first")
+        sealed = set(ledger.used[lineage])
+    else:
+        sealed = ledger.all_seeds()
+    hit = len(sealed & set(against))
+    res = {"scope": scope, "sealed": len(sealed), "against": len(set(against)), "overlap": hit}
+    if hit:
+        raise Refused(f"overlap: {hit} of {len(sealed)} sealed seeds ({scope}) are in the against set "
+                      f"({len(set(against))} seeds): FAIL")
+    return res
 
 
 def _state(run: Path) -> dict:
@@ -448,5 +489,5 @@ def verify(lineage: str, *, store: Store, digests: Digests) -> dict:
             "released": len(digest.get("releases") or [])}
 
 
-__all__ = ["draw", "register_rule", "release", "verify", "Digests", "Store", "VaultError", "plan", "make_token",
-           "read_scenarios"]
+__all__ = ["draw", "register_rule", "release", "verify", "check_overlap", "Digests", "Store", "VaultError", "plan",
+           "make_token", "read_scenarios", "read_seed_list"]

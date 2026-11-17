@@ -471,6 +471,32 @@ class RealEnd(World_):
         self.assertIn("dirty", self.last_md())
         self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
 
+    def test_seed_overlap_refused_freeze_blocks_and_does_not_start(self):
+        """D40: freeze.sh exits 3 when stage/seedcheck.py (or the Vault's overlap check) finds a used seed: the driver
+        writes BLOCKED with the freeze log's tail, starts nothing and retries only after the hourly gate."""
+        def refused(n, env, log):
+            self.w.calls.append(("freeze", n, env.get("JH_FREEZE_MAX_USD")))
+            with open(log, "a") as f:
+                f.write("  runs/dress-l3  used 27  overlap 1  <-- OVERLAP\nseed check: FAIL (1 source(s) overlap lineage 3's "
+                        "dev/guard seeds)\nrefusing: seed overlap or seed-check failure (stage/seedcheck.py); lineage 3 "
+                        "is not frozen\n")
+            return 3
+        self.w.freeze = refused
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.d.tick()
+        self.assertEqual(self.starts(), [])
+        md = self.last_md()
+        self.assertTrue(md.startswith("BLOCKED: "), md)
+        self.assertIn("scripts/freeze.sh 3 failed (rc 3)", md)
+        self.assertIn("seed overlap", md)
+        b = self.driver_json(2)["boundary"]
+        self.assertEqual(b["freeze_rc"], 3)
+        self.assertNotIn("frozen", b)
+        n_freeze = len([c for c in self.w.calls if c[0] == "freeze"])
+        self.d.tick()                                   # within the hour: no new freeze attempt
+        self.assertEqual(len([c for c in self.w.calls if c[0] == "freeze"]), n_freeze)
+
     def test_digest_mismatch_does_not_start(self):
         self.w.digest = "0000000000000000"
         self.end_with("plateau: 3 generations without a promotion")

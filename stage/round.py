@@ -121,7 +121,10 @@ def cell_seed(split: str, scenario: str, rep: int, exam: dict | None = None) -> 
     """The seed of one cell. The seed alone sets the episode's layout (ball, dish, densetone start), so the legacy
     scheme (lineage 1: seed = base + rep for every scenario) measured only `reps` layouts per split, each under all 21
     conditions (D26). `seed_scheme: {"kind": "per-cell", "stride": S}` gives every (condition, profile, rep) its own
-    layout: seed = base + S * (condition index * n_profiles + profile index) + rep, rep < S."""
+    layout: seed = base + S * (condition index * n_profiles + profile index) + rep, and the seed stays inside its cell's
+    block: (base mod S) + rep < S. A base off the block start (lineage 3, D40: dev_base 960004) takes fresh offsets
+    inside every cell's block; `seed_scheme.owned: {split: [lo, hi]}` names the offsets the lineage owns and any seed
+    outside them is refused (lineage 3: dev +4..+9, guard +4..+7; lineage 4 takes +10..+15)."""
     e = exam or EXAM
     seeds = e["seeds"]
     sch = e.get("seed_scheme") or {}
@@ -130,16 +133,61 @@ def cell_seed(split: str, scenario: str, rep: int, exam: dict | None = None) -> 
             return int(seeds["train"][rep])
         return int({"dev": seeds["dev_base"], "guard": seeds["guard_base"]}[split]) + int(rep)
     stride = int(sch.get("stride", 20))
-    if not 0 <= int(rep) < stride:
-        raise ValueError(f"rep {rep} outside the per-cell stride {stride}")
     base = int({"train": seeds["train_base"], "dev": seeds["dev_base"], "guard": seeds["guard_base"]}[split])
+    off = base % stride + int(rep)          # the seed's offset inside its cell's block (lineages 1-2: base % S = 0)
+    if not (0 <= int(rep) and off < stride):
+        raise ValueError(f"rep {rep} outside the per-cell stride {stride} (base offset {base % stride})")
+    owned = (sch.get("owned") or {}).get(split)
+    if owned is not None and not int(owned[0]) <= off <= int(owned[1]):
+        raise ValueError(f"{split} rep {rep}: block offset +{off} is outside the offsets this lineage owns "
+                         f"(+{owned[0]}..+{owned[1]}, exam seed_scheme.owned)")
     _task, cond, prof = scenario.split("@")[0].split("/", 2)
     idx = e["conditions"].index(cond) * len(e["profiles"]) + e["profiles"].index(prof)
     return base + stride * idx + int(rep)
 
 
-def cells_for(split: str, scenarios: list[str], reps: list[int]) -> list[dict]:
-    return [{"scenario": s, "rep": r, "seed": cell_seed(split, s, r)} for s in scenarios for r in reps]
+def cells_for(split: str, scenarios: list[str], reps: list[int], exam: dict | None = None) -> list[dict]:
+    return [{"scenario": s, "rep": r, "seed": cell_seed(split, s, r, exam)} for s in scenarios for r in reps]
+
+
+def dev_reps_of(scenario: str, exam: dict | None = None) -> int:
+    """Dev L2-off reps of one scenario. Exam `dev_reps` (lineage 3+, D40): `{"default": R, "regression": {"reps": r,
+    "scenarios": [...]}}` (the saturated scenarios run r reps as a regression gate, the rest R). Absent (lineages 1-2):
+    the exam's uniform `reps`. dev-on (dev_on_reps), guard and held-out never use it."""
+    e = exam or EXAM
+    dr = e.get("dev_reps")
+    if not dr:
+        return int(e["reps"])
+    reg = dr.get("regression") or {}
+    return int(reg["reps"]) if scenario in (reg.get("scenarios") or ()) else int(dr["default"])
+
+
+def regression_scenarios(exam: dict | None = None) -> set[str]:
+    """The exam's regression (saturated) dev scenarios, D40; empty without `dev_reps`."""
+    return set((((exam or EXAM).get("dev_reps") or {}).get("regression") or {}).get("scenarios") or ())
+
+
+def dev_off_cells(scenarios: list[str], reps: int, exam: dict | None = None) -> list[dict]:
+    """The dev L2-off cells of an arm. Without the exam's `dev_reps` (lineages 1-2): every scenario x range(reps), exactly
+    `cells_for` as before. With it (lineage 3+): every scenario x range(dev_reps_of(scenario)), scenario-major."""
+    e = exam or EXAM
+    if not e.get("dev_reps"):
+        return cells_for("dev", scenarios, list(range(reps)), exam)
+    return [{"scenario": s, "rep": r, "seed": cell_seed("dev", s, r, e)} for s in scenarios for r in range(dev_reps_of(s, e))]
+
+
+def mark_regression(runs: list[dict], real: dict | None = None, exam: dict | None = None) -> list[dict]:
+    """Lineage 3+ (exam `dev_reps`): metrics.regression = 1 on a RunScore whose real scenario is a regression scenario,
+    so the pack's regression gate finds them on held-out too, where scenarioId is a Vault token (`real`: (token, rep) ->
+    real scenario). Without `dev_reps` the runs are returned untouched (lineages 1-2)."""
+    reg = regression_scenarios(exam)
+    if not reg:
+        return runs
+    out = []
+    for r in runs:
+        sid = (real or {}).get((r["scenarioId"], r["rep"]), r["scenarioId"])
+        out.append({**r, "metrics": {**(r.get("metrics") or {}), "regression": 1}} if sid in reg else r)
+    return out
 
 
 def train_cells() -> list[dict]:
@@ -497,11 +545,13 @@ def no_change_marker(run: Path, rd: Path, cand_id: str, cand_dir: Path, libs: li
 
 
 def no_change_rows(rows: list[dict], scenarios: list[str], reps: int, tag: str, nc: dict, overhead_usd: float) -> list[dict]:
-    """Every dev run invalid with the D28 reason (spend kept), one per cell, so the core can never score it."""
+    """Every dev run invalid with the D28 reason (spend kept), one per cell (the dev L2-off cells: per-scenario reps
+    with the exam's `dev_reps`), so the core can never score it."""
     if not rows:
-        n = max(1, len(scenarios) * reps)
+        pairs = [(s, r) for s in scenarios for r in range(dev_reps_of(s) if EXAM.get("dev_reps") else reps)]
+        n = max(1, len(pairs))
         rows = [{"scenarioId": s, "rep": r, "runId": f"{tag}:{s}#{r}", "score": 0.0, "valid": False,
-                 "metrics": {"usd": round(overhead_usd / n, 4)}} for s in scenarios for r in range(reps)]
+                 "metrics": {"usd": round(overhead_usd / n, 4)}} for s, r in pairs]
     return [{**r, "valid": False, "score": 0.0, "metrics": {**(r.get("metrics") or {}), "invalid_reason": nc["reason"]}}
             for r in rows]
 
@@ -540,7 +590,7 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else ""))
     scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
     with cf.ThreadPoolExecutor(2 * nn) as ex:
-        offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", cells_for("dev", scen, list(range(EXAM["reps"]))), lib, False,
+        offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]), lib, False,
                           cand_dir, fake, None if k == 0 else f"dev-off-n{k}") for k, lib in enumerate(libs)]
         ons = [ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])), lib, True,
                          cand_dir, fake, None if k == 0 else f"dev-on-n{k}") for k, lib in enumerate(libs)]
@@ -648,7 +698,7 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
         want = set(scenarios)
         offs = [[r for r in _arm_rows(rd, "dev-off", k) if r["scenario"] in want] for k in range(nn)]
         ons = [[r for r in _arm_rows(rd, "dev-on", k) if r["scenario"] in want] for k in range(nn)]
-        rows = to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0)) if all(offs) else []
+        rows = mark_regression(to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0))) if all(offs) else []
         if nc:
             event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": nc["reason"]})
             return no_change_rows(rows, scenarios, reps, tag, nc, float(state.get("overhead_usd") or 0))
@@ -659,16 +709,18 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
     sfx = lambda name, k: name if k == 0 else f"{name}-n{k}"  # noqa: E731
     if split == "dev":  # champion re-score / final dev: same cells, the libraries its own nights produced
         with cf.ThreadPoolExecutor(2 * len(libs)) as ex:
-            offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", cells_for("dev", scenarios, list(range(reps))), lib, False,
+            offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", dev_off_cells(scenarios, reps), lib, False,
                               cand_dir, fake, sfx(f"{tag}-off", k)) for k, lib in enumerate(libs)]
             ons = [ex.submit(arm, run, cand_id, f"{tag}-on", "dev", cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0])), lib,
                              True, cand_dir, fake, sfx(f"{tag}-on", k)) for k, lib in enumerate(libs)]
-            return to_runscores_nights([f.result() for f in offs], [f.result() for f in ons], tag)
+            return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() for f in ons], tag))
     if split in ("guard", "heldout"):
         cells = cells_for("guard", scenarios, list(range(reps))) if split == "guard" else heldout_cells(run, scenarios, fake)
+        real = {(c["scenario"], c["rep"]): c.get("real_scenario") or c["scenario"] for c in cells}
         with cf.ThreadPoolExecutor(len(libs)) as ex:
             futs = [ex.submit(arm, run, cand_id, tag, split, cells, lib, False, cand_dir, fake, sfx(tag, k)) for k, lib in enumerate(libs)]
-            return to_runscores_nights([f.result() for f in futs], [], tag)
+            rows = to_runscores_nights([f.result() for f in futs], [], tag)
+            return mark_regression(rows, real) if split == "heldout" else rows
     raise SystemExit(f"unknown split {split}")
 
 

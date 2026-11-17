@@ -15,7 +15,7 @@
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,6 +55,15 @@ interface ExamFile {
   digest_paths?: "relative";
   /** lineage 3+ (D33): per-cell sim-backend routing, stage/routing.py; absent = every cell on Isaac. */
   routing?: { stack: string; mujoco: string; scene_sha256: string };
+  /** lineage 3+ (D40): dev L2-off reps per scenario (stage/round.py dev_reps_of); absent = `reps` for every scenario. */
+  dev_reps?: { default: number; regression?: { reps: number; scenarios: string[] } };
+  /** lineage 3+ (D40): "scenario-mean" = every dev scenario weighs the same whatever its reps (core rule.weighting). */
+  objective?: "scenario-mean";
+  /** lineage 3+ (D40): the regression gate on dev_reps.regression.scenarios (a secondary gate, `regressionGateFor`). */
+  regression_gate?: { max_lost_per_28: number };
+  /** lineage 3+ (D40): scripts/freeze.sh runs stage/seedcheck.py and the Vault's overlap check. */
+  seed_check?: boolean;
+  dev_on_reps?: number[];
 }
 
 /** Hegemon core `Pack.frozenRoots` for the exam: only when the exam opts in (absent = legacy absolute-path digest, which
@@ -81,13 +90,32 @@ export function objectiveFor(exam: Pick<ExamFile, "escalation_triggers">): strin
 
 export const scenarioId = (task: string, cond: string, profile: string) => `${task}/${cond}/${profile}`;
 
+/** Dev L2-off reps of one scenario: the exam's `dev_reps` (lineage 3+, D40), else the uniform `reps` (stage/round.py
+ * dev_reps_of is the same rule on the python side). */
+export function devRepsOf(exam: Pick<ExamFile, "reps" | "dev_reps">, scenario: string): number {
+  const dr = exam.dev_reps;
+  if (!dr) return exam.reps;
+  return dr.regression?.scenarios.includes(scenario) ? dr.regression.reps : dr.default;
+}
+
 export function buildExam(exam: ExamFile) {
   const dev = exam.conditions.flatMap((c) => exam.profiles.map((p) => scenarioId(exam.task, c, p)));
   const guard = exam.conditions.flatMap((c) => exam.guard_profiles.map((p) => scenarioId(exam.task, c, p)));
-  const tokensPath = resolve(REPO, process.env.JH_HELDOUT_TOKENS ?? exam.heldout_tokens_file);
+  const tokens = process.env.JH_HELDOUT_TOKENS ?? exam.heldout_tokens_file;
+  const tokensPath = tokens ? resolve(REPO, tokens) : "";
   // Held-out ids are the Vault's opaque tokens (they name nothing); without a drawn Vault the lineage cannot start.
-  const heldout = existsSync(tokensPath) ? (JSON.parse(readFileSync(tokensPath, "utf8")) as { tokens: string[] }).tokens : [];
+  // An exam not frozen yet (heldout_tokens_file "") has none.
+  const heldout = tokensPath && existsSync(tokensPath) && statSync(tokensPath).isFile()
+    ? (JSON.parse(readFileSync(tokensPath, "utf8")) as { tokens: string[] }).tokens : [];
+  // Lineage 3+ (D40): uneven dev reps -> the core's exact expected dev count (absent in lineages 1-2: no key at all)
+  if (exam.dev_reps) return { dev, guard, heldout, reps: exam.reps, expected: { dev: dev.reduce((n, s) => n + devRepsOf(exam, s), 0) } };
   return { dev, guard, heldout, reps: exam.reps };
+}
+
+/** The promotion rule: pack/promotion.json, plus (lineage 3+, exam `objective: "scenario-mean"`, D40) the core's
+ * scenario-equal weighting. Without the exam key the rule is promotion.json exactly. */
+export function promotionFor(exam: Pick<ExamFile, "objective">, promotion: Record<string, unknown>): Record<string, unknown> {
+  return exam.objective === "scenario-mean" ? { ...promotion, weighting: "scenario" } : promotion;
 }
 
 // ---------------------------------------------------------------- objective, gates
@@ -115,6 +143,60 @@ export const GATES = {
   l1MsP95Max: SCORING.gates.l1_ms_p95_max, // median over cells of the fast layer's p95 latency
 };
 
+/** The regression gate (lineage 3+, exam `regression_gate` + `dev_reps.regression`, D40): on the regression scenarios,
+ * (cell, night) pairs the incumbent passed and the candidate failed, minus the reverse, may not exceed
+ * max_lost_per_28 per 28 PLANNED cell-nights of the split (dev: 14 x 1 rep x 2 nights = 28 -> 1; held-out:
+ * 14 x 4 x 2 = 112 -> 4). Cells pair by (scenario, rep), valid in both arms; nights pair by index
+ * (RunScore.metrics.night_scores). A held-out run is a regression cell by metrics.regression (its id is a Vault token). */
+export interface RegressionGate {
+  scenarios: string[];
+  maxLostPer28: number;
+  /** planned regression cell-nights per split (the gate applies only to these splits) */
+  planned: Partial<Record<"dev" | "heldout", number>>;
+}
+
+export function regressionGateFor(exam: ExamFile): RegressionGate | undefined {
+  const reg = exam.dev_reps?.regression;
+  if (!exam.regression_gate || !reg?.scenarios.length) return undefined;
+  const nights = exam.nights ?? 1;
+  return {
+    scenarios: reg.scenarios,
+    maxLostPer28: exam.regression_gate.max_lost_per_28,
+    planned: { dev: reg.scenarios.length * reg.reps * nights, heldout: reg.scenarios.length * exam.reps * nights },
+  };
+}
+
+const nightScores = (r: RunScore): number[] => {
+  const ns = r.metrics?.night_scores as unknown;
+  return Array.isArray(ns) ? (ns as number[]) : [r.score];
+};
+
+export function regressionNet(cand: RunScore[], inc: RunScore[], g: Pick<RegressionGate, "scenarios">) {
+  const isReg = (r: RunScore) => g.scenarios.includes(r.scenarioId) || r.metrics?.regression === 1;
+  const other = new Map(inc.filter((r) => r.valid && isReg(r)).map((r) => [key(r), r] as const));
+  let lost = 0, won = 0, cellNights = 0;
+  const lostIn = new Set<string>();
+  for (const r of cand.filter((x) => x.valid && isReg(x))) {
+    const o = other.get(key(r));
+    if (!o) continue;
+    const a = nightScores(r), b = nightScores(o);
+    for (let k = 0; k < Math.min(a.length, b.length); k += 1) {
+      if (a[k] === null || b[k] === null || a[k] === undefined || b[k] === undefined) continue;
+      cellNights += 1;
+      if (b[k] >= 1 && a[k] <= 0) {
+        lost += 1;
+        lostIn.add(r.scenarioId);
+      } else if (a[k] >= 1 && b[k] <= 0) won += 1;
+    }
+  }
+  return { lost, won, net: lost - won, cellNights, lostIn: [...lostIn].sort() };
+}
+
+export function regressionAllowed(g: RegressionGate, split: string): number | undefined {
+  const planned = g.planned[split as "dev" | "heldout"];
+  return planned === undefined ? undefined : (g.maxLostPer28 * planned) / 28;
+}
+
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const key = (r: RunScore) => `${r.scenarioId}#${r.rep}`;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : Number.NaN);
@@ -141,9 +223,18 @@ export function pairedMetric(cand: RunScore[], inc: RunScore[], metric: string):
   return [a, b];
 }
 
-/** The pre-registered secondary gates (ADOPTION-RULE.md criteria 2 and 5; the same code in selection and final). */
-export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">): string[] {
+/** The pre-registered secondary gates (ADOPTION-RULE.md criteria 2 and 5; the same code in selection and final).
+ * `opts.regression` (lineage 3+, D40): the regression gate, on dev and held-out. */
+export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">,
+  opts: { regression?: RegressionGate } = {}): string[] {
   const reasons: string[] = [];
+  const allowed = opts.regression ? regressionAllowed(opts.regression, context.split) : undefined;
+  if (opts.regression && allowed !== undefined) {
+    const n = regressionNet(cand, inc, opts.regression);
+    if (n.net > allowed) {
+      reasons.push(`regression: net ${n.net} lost (${n.lost} lost, ${n.won} won) of ${n.cellNights} paired cell-nights on the ${opts.regression.scenarios.length} regression scenarios > ${allowed} allowed (${opts.regression.maxLostPer28} per 28)`);
+    }
+  }
   const [sa, sb] = pairedMetric(cand, inc, "strict");
   if (sa.length && mean(sa) < mean(sb) - GATES.strictDropTol) {
     reasons.push(`strict success ${mean(sa).toFixed(3)} < ${mean(sb).toFixed(3)} - ${GATES.strictDropTol} (${sa.length} paired cells)`);
@@ -310,7 +401,60 @@ function candArgs(c: CandidateRef, runDir: string): string[] {
 
 // ---------------------------------------------------------------- dossier
 
-async function dossier(context: DossierContext): Promise<string> {
+/** The dev runs the champion `champId` was compared on in generation `gen` (the core's state.championRuns then): the
+ * seed's gen-0 dev, else its re-evaluation g<K>-champ (K <= gen, the latest: a promotion is re-evaluated at the next
+ * generation's start). */
+function championEvalsAt(runDir: string, gen: number, champId: string): RunScore[] | undefined {
+  const read = (f: string) => (existsSync(join(runDir, "evals", f)) ? (JSON.parse(readFileSync(join(runDir, "evals", f), "utf8")) as RunScore[]) : undefined);
+  if (champId.startsWith("g0-")) return read("g0-dev.json");
+  for (let k = gen; k >= 1; k -= 1) {
+    const r = read(`g${k}-champ.json`);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+/** The dossier's regression-gate section (lineage 3+, D40): the champion's record on the regression scenarios and, for
+ * every measured candidate so far, the gate's count against the champion it faced (gens/gen-N/record.json + evals). */
+export function regressionDossier(runDir: string, championRuns: RunScore[], g: RegressionGate): string[] {
+  const allowed = regressionAllowed(g, "dev") ?? 0;
+  const lines = [
+    `## Regression gate (${g.scenarios.length} dev scenarios every measured arm passed in the previous lineage, run as a regression check)`,
+    "",
+    `A candidate fails selection when, on these scenarios, the cell-nights it loses against the champion minus those it`,
+    `wins exceed ${allowed} (${g.maxLostPer28} per 28 planned cell-nights; the final applies the same rule to the champion against the seed).`,
+  ];
+  let ok = 0, n = 0;
+  const failing = new Set<string>();
+  for (const r of championRuns.filter((x) => x.valid && g.scenarios.includes(x.scenarioId))) {
+    for (const s of nightScores(r)) {
+      if (s === null || s === undefined) continue;
+      n += 1;
+      if (s >= 1) ok += 1;
+      else failing.add(r.scenarioId);
+    }
+  }
+  lines.push("", `Champion: ${ok} of ${n} regression cell-nights succeeded${failing.size ? `; failures in ${[...failing].sort().join(", ")}` : ""}.`);
+  const rows: string[] = [];
+  const gens = join(runDir, "gens");
+  const genDirs = existsSync(gens) ? readdirSync(gens).filter((d) => /^gen-\d+$/.test(d)).sort((a, b) => Number(a.slice(4)) - Number(b.slice(4))) : [];
+  for (const d of genDirs) {
+    const rp = join(gens, d, "record.json");
+    if (!existsSync(rp)) continue;
+    const rec = JSON.parse(readFileSync(rp, "utf8")) as { gen: number; championBefore: string; candidates: { id: string; label: string; compare?: unknown }[] };
+    const champ = championEvalsAt(runDir, rec.gen, rec.championBefore);
+    for (const c of rec.candidates.filter((x) => x.compare)) {
+      const cf = join(runDir, "evals", `g${rec.gen}-${c.id}-dev.json`);
+      if (!champ || !existsSync(cf)) continue;
+      const net = regressionNet(JSON.parse(readFileSync(cf, "utf8")) as RunScore[], champ, g);
+      rows.push(`| ${rec.gen} | ${c.label} (${c.id}) | ${net.lost} | ${net.won} | ${net.net} | ${net.net > allowed ? "FAIL" : "pass"}${net.lostIn.length ? ` (lost in ${net.lostIn.join(", ")})` : ""} |`);
+    }
+  }
+  if (rows.length) lines.push("", "| gen | candidate | cell-nights lost | won | net | regression gate |", "|---|---|---|---|---|---|", ...rows);
+  return lines;
+}
+
+async function dossier(context: DossierContext, regression?: RegressionGate): Promise<string> {
   const lines: string[] = ["## Jane-specific evidence (dev aggregates; cells are referenced by scenario only)", ""];
   const runs = context.championRuns;
   const byScen = new Map<string, RunScore[]>();
@@ -366,6 +510,7 @@ async function dossier(context: DossierContext): Promise<string> {
       ...unchanged,
     );
   }
+  if (regression) lines.push("", ...regressionDossier(context.runDir, runs, regression));
   const roundPath = join(context.runDir, "rounds", context.champion.id, "round.json");
   if (existsSync(roundPath)) {
     const round = JSON.parse(await readFile(roundPath, "utf8")) as Record<string, unknown>;
@@ -452,7 +597,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
 export default function janePack(): Pack {
   const examFile = loadExamFile();
   const exam = buildExam(examFile);
-  const promotion = JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8"));
+  const promotion = promotionFor(examFile, JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8")));
+  const regression = regressionGateFor(examFile);
   const labDir = process.env.JH_LAB_DIR ?? `/data/jane-hegemon/lab/${examFile.lab_commit}`;
   const frozen = frozenFiles(examFile, labDir);
   const fake = process.env.JH_FAKE === "1";
@@ -469,7 +615,8 @@ export default function janePack(): Pack {
     if (existsSync(marker)) return;
     await writeFile(marker, new Date().toISOString());
     const reps = examFile.reps;
-    const nDev = exam.dev.length * reps, nGuard = exam.guard.length * reps;
+    // the real cell counts: dev L2-off per scenario (exam dev_reps, lineage 3+), else length x reps
+    const nDev = exam.expected?.dev ?? exam.dev.length * reps, nGuard = exam.guard.length * reps;
     const nTrain = exam.dev.length * (examFile.seeds.train_reps ?? examFile.seeds.train?.length ?? 0), nHeld = exam.heldout.length * reps;
     const name = basename(runDir);
     await event(runDir, {
@@ -553,9 +700,9 @@ export default function janePack(): Pack {
       return dropNoChange(runDir, candidates.map((c) => c.id));
     },
 
-    dossier,
+    dossier: (context: DossierContext) => dossier(context, regression),
     lint: (candidate: Files) => lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile) }),
-    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context),
+    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
     scriptedDraft,
   };
   return pack;

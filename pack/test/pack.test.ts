@@ -154,3 +154,94 @@ test("D32: repeat_family_after bounds and objective text only when the exam has 
   const l3 = objectiveFor({ escalation_triggers: ["repeat_family"] });
   assert.ok(l3.startsWith(OBJECTIVE) && l3.includes("repeat_family_after"));
 });
+
+test("D40: the lineage-2 exam gives exactly the old promotion rule, gates and counts (no dev_reps / objective / regression keys)", async () => {
+  const { buildExam, devRepsOf, loadExamFile, promotionFor, regressionGateFor } = await import("../pack.ts");
+  const { join, dirname } = await import("node:path");
+  const { readFileSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const here = dirname(fileURLToPath(import.meta.url));
+  const l2 = loadExamFile(join(here, "..", "exams", "lineage-2.json"));
+  const promo = JSON.parse(readFileSync(join(here, "..", "promotion.json"), "utf8"));
+  assert.equal(promotionFor(l2, promo), promo, "the very object: promotion.json unchanged");
+  assert.ok(!("weighting" in promotionFor(l2, promo)));
+  assert.equal(regressionGateFor(l2), undefined);
+  const ex = buildExam({ ...l2, heldout_tokens_file: "" });
+  assert.deepEqual(Object.keys(ex), ["dev", "guard", "heldout", "reps"], "no `expected` key");
+  assert.equal(ex.dev.length * ex.reps, 168);
+  assert.ok(ex.dev.every((s) => devRepsOf(l2, s) === 4));
+  // janeGate without the regression option: exactly the old reasons
+  const inc = [0, 1].map((r) => run("P4a/nominal/reg", r, 1, { success_on: 1, llm_calls_on: 10, strict: 1, l1_ms_p95: 5 }));
+  const lost = inc.map((r) => ({ ...r, score: 0, metrics: { ...r.metrics, night_scores: [0, 0] as unknown as number } }));
+  assert.deepEqual(janeGate(lost, inc, { split: "dev", phase: "selection" }), []);
+});
+
+test("D40: the lineage-3 exam: 182 dev L2-off cells, scenario-equal objective, regression gate 1/28 (dev 1, held-out 4)", async () => {
+  const { buildExam, devRepsOf, loadExamFile, promotionFor, regressionAllowed, regressionGateFor } = await import("../pack.ts");
+  const { join, dirname } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const l3 = loadExamFile(join(dirname(fileURLToPath(import.meta.url)), "..", "exams", "lineage-3.json"));
+  const ex = buildExam(l3);
+  assert.deepEqual(ex.expected, { dev: 182 });
+  assert.equal(ex.dev.filter((s) => devRepsOf(l3, s) === 1).length, 14);
+  assert.equal(ex.dev.filter((s) => devRepsOf(l3, s) === 6).length, 28);
+  assert.equal(ex.reps, 4, "guard and held-out keep 4 uniform reps");
+  assert.equal(promotionFor(l3, { confidence: 0.9 }).weighting, "scenario");
+  const g = regressionGateFor(l3)!;
+  assert.deepEqual(g.planned, { dev: 28, heldout: 112 });
+  assert.equal(regressionAllowed(g, "dev"), 1);
+  assert.equal(regressionAllowed(g, "heldout"), 4);
+  assert.equal(regressionAllowed(g, "guard"), undefined);
+});
+
+test("D40: the regression gate counts (cell, night) losses minus wins on the regression scenarios, dev and held-out", async () => {
+  const { regressionNet } = await import("../pack.ts");
+  const g = { scenarios: ["P4a/nominal/reg", "P4a/nominal/hard"], maxLostPer28: 1, planned: { dev: 28, heldout: 112 } };
+  const cell = (s: string, rep: number, ns: (number | null)[], extra: Record<string, number> = {}) =>
+    ({ ...run(s, rep, ns.every((x) => x !== null) ? ns.reduce((a: number, b) => a + (b ?? 0), 0) / ns.length : 0, { ...extra }),
+      valid: ns.every((x) => x !== null), metrics: { ...extra, night_scores: ns as unknown as number } });
+  const inc = [cell("P4a/nominal/reg", 0, [1, 1]), cell("P4a/nominal/hard", 0, [1, 1]), cell("P4a/v1:pose_far/reg", 0, [1, 1])];
+  // one night lost on a regression cell: net 1 = allowed -> pass
+  const one = [cell("P4a/nominal/reg", 0, [1, 0]), cell("P4a/nominal/hard", 0, [1, 1]), cell("P4a/v1:pose_far/reg", 0, [0, 0])];
+  assert.deepEqual(regressionNet(one, inc, g), { lost: 1, won: 0, net: 1, cellNights: 4, lostIn: ["P4a/nominal/reg"] });
+  assert.ok(!janeGate(one, inc, { split: "dev", phase: "selection" }, { regression: g }).some((r) => r.startsWith("regression")));
+  // two lost: net 2 > 1 -> fail (the non-regression scenario never counts)
+  const two = [cell("P4a/nominal/reg", 0, [0, 1]), cell("P4a/nominal/hard", 0, [1, 0])];
+  const reasons = janeGate(two, inc, { split: "dev", phase: "selection" }, { regression: g });
+  assert.ok(reasons[0].startsWith("regression: net 2 lost"), reasons.join());
+  // a won night offsets a lost one
+  const incMixed = [cell("P4a/nominal/reg", 0, [0, 1]), cell("P4a/nominal/hard", 0, [1, 1])];
+  const mixed = [cell("P4a/nominal/reg", 0, [1, 0]), cell("P4a/nominal/hard", 0, [1, 0])];
+  assert.equal(regressionNet(mixed, incMixed, g).net, 1);
+  // invalid cells never pair; guard is never gated
+  const inv = [cell("P4a/nominal/reg", 0, [0, null]), cell("P4a/nominal/hard", 0, [0, 0])];
+  assert.equal(regressionNet(inv, inc, g).cellNights, 2);
+  assert.deepEqual(janeGate(two, inc, { split: "guard", phase: "selection" }, { regression: g }), []);
+  // held-out: tokens, marked by metrics.regression; allowed 4 of 112
+  const tok = (i: number, ns: number[], reg: boolean) => cell(`H3-${i}`, 0, ns, reg ? { regression: 1 } : {});
+  const hInc = [1, 2, 3, 4, 5].map((i) => tok(i, [1, 1], i <= 4));
+  const hFour = [1, 2, 3, 4, 5].map((i) => tok(i, i <= 2 ? [0, 0] : [1, 1], i <= 4));
+  assert.ok(!janeGate(hFour, hInc, { split: "heldout", phase: "final" }, { regression: g }).some((r) => r.startsWith("regression")));
+  const hFive = [1, 2, 3, 4, 5].map((i) => tok(i, i <= 3 ? [0, 0] : [1, 1], i <= 4));
+  assert.ok(janeGate(hFive, hInc, { split: "heldout", phase: "final" }, { regression: g })[0].startsWith("regression: net 6 lost"));
+});
+
+test("D40: the dossier shows the regression gate (champion record + each measured candidate's count)", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { regressionDossier } = await import("../pack.ts");
+  const dir = mkdtempSync(join(tmpdir(), "jh-d40-"));
+  const g = { scenarios: ["P4a/nominal/reg"], maxLostPer28: 1, planned: { dev: 28, heldout: 112 } };
+  const r = (score: number, ns: number[]) => ({ ...run("P4a/nominal/reg", 0, score), metrics: { night_scores: ns as unknown as number } });
+  mkdirSync(join(dir, "evals"), { recursive: true });
+  mkdirSync(join(dir, "gens", "gen-1"), { recursive: true });
+  writeFileSync(join(dir, "evals", "g0-dev.json"), JSON.stringify([r(1, [1, 1])]));
+  writeFileSync(join(dir, "evals", "g1-g1-a-dev.json"), JSON.stringify([r(0, [0, 0])]));
+  writeFileSync(join(dir, "gens", "gen-1", "record.json"), JSON.stringify({ gen: 1, championBefore: "g0-jane-harness-seed",
+    candidates: [{ id: "g1-a", label: "ask earlier", compare: {} }, { id: "g1-b", label: "screened", screenedOut: true }] }));
+  const text = regressionDossier(dir, [r(1, [1, 0])], g).join("\n");
+  assert.match(text, /Champion: 1 of 2 regression cell-nights succeeded; failures in P4a\/nominal\/reg/);
+  assert.match(text, /\| 1 \| ask earlier \(g1-a\) \| 2 \| 0 \| 2 \| FAIL \(lost in P4a\/nominal\/reg\) \|/);
+  assert.doesNotMatch(text, /screened/);
+});

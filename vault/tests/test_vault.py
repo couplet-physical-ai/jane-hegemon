@@ -385,3 +385,68 @@ class TestVerify(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestOverlap(Base):
+    """D40: freeze compares sealed seeds with the used set inside the Vault (counts only), and the draw avoids them."""
+
+    def write(self, name, seeds):
+        p = self.tmp / name
+        p.write_text(json.dumps(sorted(seeds)))
+        return p
+
+    def test_check_overlap_counts_only(self):
+        self.draw("t3")
+        sealed = self.seeds("t3")
+        clean = self.write("clean.json", [960004, 961004, 940100])
+        rc, out, err = self.cli("check-overlap", "--lineage", "t3", "--against", str(clean))
+        self.assertEqual(rc, 0, err)
+        self.assertIn(f"0 of {len(sealed)} sealed seeds", out)
+        self.assertIn("PASS", out)
+        bad = self.write("bad.json", [960004, sealed[0], sealed[1]])
+        rc, out, err = self.cli("check-overlap", "--lineage", "t3", "--against", str(bad))
+        self.assertEqual(rc, 2)
+        self.assertIn(f"overlap: 2 of {len(sealed)} sealed seeds", err)
+        self.assertIn("FAIL", err)
+        self.assert_no_seeds(out + err + (self.dig / "lineage-t3.log.jsonl").read_text(), sealed)
+        # used.json format (an object with `union`) is accepted
+        used = self.tmp / "used.json"
+        used.write_text(json.dumps({"union": [960004], "sources": {}}))
+        self.assertEqual(self.cli("check-overlap", "--lineage", "t3", "--against", str(used))[0], 0)
+
+    def test_check_overlap_ledger_scope_and_undrawn(self):
+        self.draw("a")
+        a = self.seeds("a")
+        f = self.write("new.json", [960004, 961004])
+        rc, _, err = self.cli("check-overlap", "--lineage", "b", "--against", str(f))
+        self.assertEqual(rc, 2)
+        self.assertIn("has not drawn", err)
+        rc, out, err = self.cli("check-overlap", "--lineage", "b", "--scope", "ledger", "--against", str(f))
+        self.assertEqual(rc, 0, err)
+        self.assertIn(f"0 of {len(a)} sealed seeds", out)
+        g = self.write("hit.json", [a[2]])
+        rc, _, err = self.cli("check-overlap", "--lineage", "b", "--scope", "ledger", "--against", str(g))
+        self.assertEqual(rc, 2)
+        self.assertNotIn(str(a[2]), err)
+
+    def test_draw_avoids_used_seeds(self):
+        # a source that would draw 970000 + i for i = 0.. avoids the used ones
+        cyc = itertools.cycle([bytes(16), *(i.to_bytes(4, "big") for i in range(60))])
+        rand = lambda n: (next(cyc) * 8)[:n]  # noqa: E731
+        avoid = self.write("avoid.json", [970000 + i for i in range(0, 60, 2)] + [960004])
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = cli.main(["--digests", str(self.dig), "draw", "--lineage", "t9", "--scenarios", str(self.scen_file),
+                           "--reps", "2", "--avoid", str(avoid)], store=self.store, rand=rand)
+        self.assertEqual(rc, 0, err.getvalue())
+        self.assertIn("30 used held-out-block seeds avoided", out.getvalue())
+        self.assertFalse(set(self.seeds("t9")) & set(json.loads(avoid.read_text())))
+        log = (self.dig / "lineage-t9.log.jsonl").read_text()
+        self.assertIn('"avoided": 30', log)
+        self.assert_no_seeds(log, self.seeds("t9"))
+
+    def test_bad_seed_list_refused(self):
+        self.draw("t3")
+        p = self.tmp / "bad.json"
+        p.write_text('{"x": 1}')
+        self.assertEqual(self.cli("check-overlap", "--lineage", "t3", "--against", str(p))[0], 2)

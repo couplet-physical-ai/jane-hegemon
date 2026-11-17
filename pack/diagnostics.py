@@ -8,7 +8,8 @@ RUN_DIR/events.jsonl and writes RUN_DIR/diagnostics/gen-N.json. Findings never c
 makes the next stack cycle an exam fix (between lineages, with a revert bundle and a ledger row).
 
 Detectors (Jane versions of the site-EMS exam-integrity set):
-  everyone-passes     a scenario with mean L2-off success >= 0.97 over >= 3 arms        (warning; critical if >= 1/3 of dev)
+  everyone-passes     a scenario with mean L2-off success >= 0.97 over >= 3 arms        (warning; critical if >= 1/3 of dev;
+                      info on the exam's declared regression scenarios, dev_reps, D40: saturated by design)
   everyone-fails      a scenario with mean <= 0.03 over >= 3 arms                         (warning; critical if >= 1/3 of dev)
   no-discrimination   a scenario whose cells read identically in every arm               (warning when >= 50 % of dev)
   racy-cells          the champion's re-score disagrees with its promotion run on > 25 % of cells (critical > 35 %)
@@ -258,6 +259,18 @@ def mean(xs):
     return sum(xs) / len(xs) if xs else float("nan")
 
 
+def regression_scenarios(run: Path) -> set[str]:
+    """The exam's declared regression (saturated) dev scenarios, D40: JH_EXAM, else pack/exams/<run dir name>.json.
+    Empty for an exam without `dev_reps` (lineages 1-2): the detectors are unchanged there."""
+    import os  # noqa: PLC0415
+    p = Path(os.environ["JH_EXAM"]) if os.environ.get("JH_EXAM") else Path(__file__).resolve().parent / "exams" / f"{run.name}.json"
+    try:
+        e = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return set()
+    return set((((e.get("dev_reps") or {}).get("regression")) or {}).get("scenarios") or ())
+
+
 def diagnose(run: Path, gen: int | None = None) -> dict:
     state = json.loads((run / "state.json").read_text())
     arms = load_arms(run)
@@ -277,11 +290,16 @@ def diagnose(run: Path, gen: int | None = None) -> dict:
         for s, xs in per.items():
             by_scen[s].append(mean(xs))
     n_scen = max(1, len(by_scen))
+    reg = regression_scenarios(run)     # D40: saturated by design (a regression gate): passing is expected there
     for kind, test, word in (("everyone-passes", lambda m: m >= 0.97, "passes"), ("everyone-fails", lambda m: m <= 0.03, "fails")):
         hit = sorted(s for s, ms in by_scen.items() if len(ms) >= 3 and test(mean(ms)))
+        expected = {s for s in hit if kind == "everyone-passes" and s in reg}
+        counted = len(hit) - len(expected)
         for s in hit:
-            findings.append({"kind": kind, "severity": "critical" if len(hit) >= n_scen / 3 else "warning", "scenario": s,
-                             "observed": f"mean {mean(by_scen[s]):.2f} over {len(by_scen[s])} arms: every arm {word}",
+            findings.append({"kind": kind, "severity": "info" if s in expected else "critical" if counted >= n_scen / 3 else "warning",
+                             "scenario": s,
+                             "observed": f"mean {mean(by_scen[s]):.2f} over {len(by_scen[s])} arms: every arm {word}"
+                                         + ("; a declared regression scenario (exam dev_reps, D40): expected" if s in expected else ""),
                              "evidence": [f"evals/{t}.json" for t in dev]})
     if len(dev) >= 3:
         flat = defaultdict(lambda: [0, 0])

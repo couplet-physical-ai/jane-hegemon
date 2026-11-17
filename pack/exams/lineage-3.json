@@ -1,5 +1,5 @@
 {
- "_doc": "Lineage-3 exam (frozen into the digest when lineage 3 is frozen, selected with JH_EXAM). Same task, conditions, profiles, reps 4, nights 2, per-cell seeds and dev/guard seed bases as lineage 2 (D26/D27); the Vault draws a fresh held-out set. Changes from lineage 2, all instrument/apparatus decisions made from lineage-1/2 evidence, none tuned on any arm's score: (1) digest_paths relative (D29): the exam digest is checkout-independent. (2) routing (D33): L2-off cells of the 8 conditions that passed the Jane-stack MuJoCo gate at n=20 (nominal, v1 different_ball/friction_low/distractors_near/nudge_boat, v2 stall_short/stall_long/missing_object) run on MuJoCo CPU lanes, in every split and in the night's rehearsals; L2-on, camera-dependent and pose_far cells stay on Isaac; routing is a pure function of (scenario, l2) so both arms of every comparison route identically. On MuJoCo there is no RGB (the hand checker abstains) and hard = reg. (3) blowup invalid (D30): a physics blow-up is apparatus (invalid, no retry). (4) veil reflex_key plan (D31): the reflex record's key reaches Jane as `plan`. (5) escalation_triggers repeat_family (D32/D36): Jane is asked when the same failure family repeats at attempt >= escalation.repeat_family_after, whether Jev or the fast layer settled the decision (harness knob, seed 2). (6) night rerun_discordant 2 / ship_floor 2 (D34): a rehearsal re-runs every discordant order twice on both libraries and ships only at majority wins - losses >= 2. D28 (a candidate whose nights changed nothing is not measured) applies as in lineage 2.",
+ "_doc": "Lineage-3 exam (frozen into the digest when lineage 3 is frozen, selected with JH_EXAM). Same task, conditions, profiles, nights 2 and per-cell seed scheme as lineage 2 (D26/D27); reps 4 on guard and held-out (dev L2-off: dev_reps, (7)); fresh dev/guard seed offsets (7); the Vault draws a fresh held-out set. Changes from lineage 2, all instrument/apparatus decisions made from lineage-1/2 evidence, none tuned on any arm's score: (1) digest_paths relative (D29): the exam digest is checkout-independent. (2) routing (D33): L2-off cells of the 8 conditions that passed the Jane-stack MuJoCo gate at n=20 (nominal, v1 different_ball/friction_low/distractors_near/nudge_boat, v2 stall_short/stall_long/missing_object) run on MuJoCo CPU lanes, in every split and in the night's rehearsals; L2-on, camera-dependent and pose_far cells stay on Isaac; routing is a pure function of (scenario, l2) so both arms of every comparison route identically. On MuJoCo there is no RGB (the hand checker abstains) and hard = reg. (3) blowup invalid (D30): a physics blow-up is apparatus (invalid, no retry). (4) veil reflex_key plan (D31): the reflex record's key reaches Jane as `plan`. (5) escalation_triggers repeat_family (D32/D36): Jane is asked when the same failure family repeats at attempt >= escalation.repeat_family_after, whether Jev or the fast layer settled the decision (harness knob, seed 2). (6) night rerun_discordant 2 / ship_floor 2 (D34): a rehearsal re-runs every discordant order twice on both libraries and ships only at majority wins - losses >= 2. (7) fresh dev/guard layouts and the dev allocation (D40), decided from lineage-2 gen-1 evidence (D39: every measured arm passed 14 of 42 dev scenarios), never from a lineage-3 score: dev_base 960004 / guard_base 961004 with the per-cell stride 20, so lineage 3 owns block offsets +4..+9 (dev) and +4..+7 (guard) of every cell (seed_scheme.owned; lineages 1-2 used +0..+3, lineage 4 takes +10..+15); stage/exam.py's split ranges are unchanged. dev_reps: dev L2-off runs the 14 saturated scenarios 1 rep each (a regression gate) and the 28 others 6 reps: 182 cells per library (was 168); dev-on keeps dev_on_reps [0] (offset +4, the layout of dev-off rep 0, paired as in lineage 2); guard and held-out keep reps 4 uniform. objective scenario-mean: every dev scenario weighs 1/42 whatever its reps (= the cell mean when reps are uniform; the objective's meaning and the 0.95 bar's are lineage 2's). regression_gate: on the regression scenarios, (cell, night) pairs the champion passed and the candidate failed minus the reverse may not exceed max_lost_per_28 per 28 planned cell-nights (dev: 14 x 1 x 2 = 28 -> net <= 1; held-out 14 x 4 x 2 = 112 -> net <= 4); a secondary gate in selection and final. seed_check: scripts/freeze.sh refuses the freeze when a dev/guard seed of this exam was ever used (stage/seedcheck.py, /data/jane-hegemon/seeds/used.json) or the Vault's held-out draw touches a used seed. Power (docs/findings/data/l3_power.py): MDE at 80 % power 0.032 -> 0.026 (objective units). D28 (a candidate whose nights changed nothing is not measured) applies as in lineage 2.",
  "task": "P4a",
  "backend": "isaac",
  "conditions": [
@@ -36,8 +36,8 @@
  "seeds": {
   "train_base": 940100,
   "train_reps": 2,
-  "dev_base": 960000,
-  "guard_base": 961000
+  "dev_base": 960004,
+  "guard_base": 961004
  },
  "dev_on_reps": [
   0
@@ -46,7 +46,17 @@
  "heldout_tokens_file": "",
  "seed_scheme": {
   "kind": "per-cell",
-  "stride": 20
+  "stride": 20,
+  "owned": {
+   "dev": [
+    4,
+    9
+   ],
+   "guard": [
+    4,
+    7
+   ]
+  }
  },
  "nights": 2,
  "digest_paths": "relative",
@@ -65,5 +75,32 @@
  "night": {
   "rerun_discordant": 2,
   "ship_floor": 2
- }
+ },
+ "dev_reps": {
+  "default": 6,
+  "regression": {
+   "reps": 1,
+   "scenarios": [
+    "P4a/nominal/reg",
+    "P4a/nominal/hard",
+    "P4a/v1:distractors_near/reg",
+    "P4a/v1:light_change/hard",
+    "P4a/v1:camera_dropout/hard",
+    "P4a/v1:different_ball/reg",
+    "P4a/v1:friction_low/reg",
+    "P4a/v1:friction_low/hard",
+    "P4a/v2:camera_dropouts/reg",
+    "P4a/v2:camera_dropouts/hard",
+    "P4a/v2:cart_parked_badly/hard",
+    "P4a/v2:light_flicker/hard",
+    "P4a/v2:stall_short/reg",
+    "P4a/v2:stall_short/hard"
+   ]
+  }
+ },
+ "objective": "scenario-mean",
+ "regression_gate": {
+  "max_lost_per_28": 1
+ },
+ "seed_check": true
 }

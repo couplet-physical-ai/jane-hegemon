@@ -8,7 +8,8 @@ set -euo pipefail
 N=${1:?lineage number}
 REPO=$(cd "$(dirname "$0")/.." && pwd); cd "$REPO"
 CORE_DIR=${HEGEMON_CORE_DIR:-$HOME/src/hegemon}
-RUN=/data/jane-hegemon/runs/lineage-$N
+JH_ROOT=${JH_ROOT:-/data/jane-hegemon}
+RUN=$JH_ROOT/runs/lineage-$N
 export AWS_PROFILE=exowatt-sso AWS_PAGER="" GIT_TERMINAL_PROMPT=0
 [ -z "$(git status --porcelain -- pack stage floor veil vault jane)" ] || { echo "refusing: uncommitted changes" >&2; exit 2; }
 timeout 60 git fetch -q origin
@@ -19,16 +20,37 @@ mkdir -p "$RUN"
 EXAM=pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=pack/exam.json
 export JH_EXAM="$REPO/$EXAM"
 
-# 1. held-out: the dev scenario list, drawn fresh by the Vault (opaque tokens)
+# 0. seed overlap (D40; only when the exam opts in with "seed_check": true, lineage 3+): this lineage's dev and guard
+#    seeds were never used (earlier exams, train block, every run dir under $JH_ROOT, the repo's parity results;
+#    stage/seedcheck.py writes $JH_ROOT/seeds/used.json) and never drawn by the Vault (ledger, counts only). Before the
+#    draw and before the digest: an overlap fails the freeze (the driver: BLOCKED).
+SEEDCHECK=$(timeout 30 python3 -c "import json, os; print(1 if json.load(open(os.environ['JH_EXAM'])).get('seed_check') else 0)")
+SEEDS=$JH_ROOT/seeds
+if [ "$SEEDCHECK" = 1 ]; then
+  mkdir -p "$SEEDS"
+  timeout 1800 python3 -m stage.seedcheck --exam "$JH_EXAM" --lineage "$N" --root "$JH_ROOT" --used-out "$SEEDS/used.json" \
+      --against-out "$SEEDS/against-lineage-$N.json" --new-out "$SEEDS/new-lineage-$N.json" \
+    || { echo "refusing: seed overlap or seed-check failure (stage/seedcheck.py); lineage $N is not frozen" >&2; exit 3; }
+  timeout 300 python3 -m vault check-overlap --lineage "$N" --scope ledger --against "$SEEDS/new-lineage-$N.json" \
+    || { echo "refusing: the Vault's seed ledger overlaps lineage $N's dev/guard seeds (or could not be read)" >&2; exit 3; }
+fi
+
+# 1. held-out: the dev scenario list, drawn fresh by the Vault (opaque tokens); with the seed check the draw also avoids
+#    every seed used outside the Vault and this lineage's own dev/guard seeds
 if [ ! -f "vault/digests/lineage-$N.json" ]; then
   scen=$(mktemp)
   timeout 30 python3 -c "
 import json, os; e=json.load(open(os.environ['JH_EXAM']))
 print('\n'.join(f\"{e['task']}/{c}/{p}\" for c in e['conditions'] for p in e['profiles']))" > "$scen"
-  timeout 900 python3 -m vault draw --lineage "$N" --scenarios "$scen" --reps "$(python3 -c "import json, os;print(json.load(open(os.environ['JH_EXAM']))['reps'])")"
+  AVOID=(); [ "$SEEDCHECK" = 1 ] && AVOID=(--avoid "$SEEDS/against-lineage-$N.json")
+  timeout 900 python3 -m vault draw --lineage "$N" --scenarios "$scen" --reps "$(python3 -c "import json, os;print(json.load(open(os.environ['JH_EXAM']))['reps'])")" "${AVOID[@]}"
   rm -f "$scen"
 fi
 timeout 300 python3 -m vault verify --lineage "$N"
+if [ "$SEEDCHECK" = 1 ]; then
+  timeout 300 python3 -m vault check-overlap --lineage "$N" --against "$SEEDS/against-lineage-$N.json" \
+    || { echo "refusing: lineage $N's held-out seeds overlap a used seed (Vault check-overlap)" >&2; exit 3; }
+fi
 TOK=vault/digests/lineage-$N.tokens.json
 python3 - "$N" <<'EOF'
 import json, sys
