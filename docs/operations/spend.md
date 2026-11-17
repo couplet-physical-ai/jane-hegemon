@@ -1,7 +1,36 @@
 # Spend
 
 Felipe set one budget for the whole Jane-Hegemon effort: **$5,000**, across every lineage, campaign and model
-call. `scripts/spend.py` keeps the running total and raises a flag when it passes **$4,000**.
+call. `scripts/spend.py` keeps the running total, raises a flag when it passes **$4,000**, and **stops the running
+lineage when it reaches $4,600** (the budget stop, below).
+
+## The budget stop
+
+There are two budget levels, and only the second one binds:
+
+1. **The core's `--max-usd`.** The lineage driver starts each lineage with `--max-usd = spend.py remaining − 150`.
+   The core compares it with its own `spend.jsonl`, which undercounts the real cost 2–3.5× (no box time between
+   cells, no EBS, no Jev), so it practically never trips. It is a backstop, not the budget.
+2. **The honest stop, `STOP_AT` = budget − reserve = $5,000 − $400 = $4,600.** Every run of `spend.py` (the timer,
+   or `spend.py remaining`) that finds the honest total at or over `STOP_AT`:
+   - writes `RUN/STOP` for the **active lineage** (the driver's own rule, `scripts/lineages.py` `active_lineage`: an
+     open lineage with `ADOPTION-RULE.md`, no `ended.json` and no started successor) with the text `budget: honest
+     total $X of $5000 crossed $4600 (scripts/spend.py <as_of>); the generation in flight finishes, then the
+     lineage ends`. Only if there is no STOP: another owner's STOP is **never overwritten** (the budget STOP is
+     written on a later run, once that STOP is lifted, while the total is still over the line);
+   - the first time only: `BUDGET-STOP` in the spend dir and a change-ledger row (`side: teacher`, `actor:
+     spend-tracker`, `kind: note`, `subject: budget`) in the active lineage.
+
+   It is idempotent: later runs change nothing. The core finishes the generation in flight and exits with
+   `STOP file: budget: …`; the lineage driver treats a `budget:` STOP as a real end: the final if it promoted
+   anything, `ended.json`, STATUS, the archive sync, then `runs/BLOCKED-budget` and no next lineage
+   ([Lineage driver](lineages.md#two-budgets)).
+
+**The reserve** (`JH_BUDGET_STOP_RESERVE_USD`, default $400) is what is still spent after the stop: the generation
+in flight (~$150–250) and a final (~$50–100), with ~$50–150 headroom for the 15-min timer cadence and box
+shutdown. After the stop the remaining money (about $400) is not used by anything automatic; raising the budget
+(`JH_BUDGET_USD` in `jh-spend.service` and `JH_TOTAL_USD` for the driver) and removing `runs/BLOCKED-budget` and the
+lineage's STOP is a human decision.
 
 ## Spend
 
@@ -60,9 +89,10 @@ All under `/data/jane-hegemon/spend/`:
 
 | file | what |
 |---|---|
-| `total.json` | `total`, `budget` (5000), `remaining`, `alert_4000`, `as_of`; `by_category`, `by_lineage`, `by_campaign` (each with every category and `total`); `burn_usd_per_h` (boxes running and stopped right now); `core` and `core_vs_tracker` (the core's own per-lineage figure next to ours); `boxes[]` (per instance: intervals, run hours, compute/EBS/IPv4 USD, price and end sources); `llm` detail (nights, Jev tokens, assumed rate); `cost_explorer`; `warnings`; `gaps`. |
+| `total.json` | `total`, `budget` (5000), `remaining`, `alert_4000`, `budget_stop`, `stop_at` (4600), `stop_reserve`, `as_of`; `by_category`, `by_lineage`, `by_campaign` (each with every category and `total`); `burn_usd_per_h` (boxes running and stopped right now); `core` and `core_vs_tracker` (the core's own per-lineage figure next to ours); `boxes[]` (per instance: intervals, run hours, compute/EBS/IPv4 USD, price and end sources); `llm` detail (nights, Jev tokens, assumed rate); `cost_explorer`; `warnings`; `gaps`. |
 | `history.jsonl` | One line per run: `as_of`, `total`, `remaining`, `by_category`, `by_lineage`, `burn_usd_per_h`. |
 | `SUMMARY.md` | The same as tables, for people. |
+| `BUDGET-STOP` | Written once, the first time the total reaches the budget stop ($4,600): timestamp, total and what happened to the active lineage's STOP. |
 | `ALERT-4000` | Written once, the first time the total reaches $4,000 (timestamp and total). The same run appends a change-ledger row (`side: teacher`, `actor: spend-tracker`, `kind: note`, `subject: budget`) to the active lineage's `change-ledger.jsonl`. |
 | `cache/` | CloudTrail per instance (frozen an hour after termination), spot price history per AZ and type, describe state, per-file scan results keyed by size and mtime. Deleting it forces a full rebuild (about 30 s). |
 
@@ -77,7 +107,8 @@ python3 scripts/spend.py --no-aws     # cache and fleet state only
 ```
 
 The lineage driver sets the next lineage's `--max-usd` from `spend.py remaining` (leave headroom: the number is
-the whole effort's remaining budget, not the lineage's).
+the whole effort's remaining budget, not the lineage's), and shows the honest total and remaining from `total.json`
+on every tick in `/data/jane-hegemon/driver/LAST.md`.
 
 ### Schedule
 

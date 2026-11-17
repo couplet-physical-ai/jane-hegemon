@@ -19,7 +19,8 @@ the highest lineage has `ended.json`, the driver is **between lineages** and pre
 | running | `jane-lineage-N` is active | waits; records the unit's arguments and checkout in `driver.json` (once per invocation) |
 | final running | `jane-lineage-N-final` is active | waits for `final.json` |
 | helper active | another `jane-lineage-N-*` unit (e.g. `jane-lineage-2-boundary`) or `jh-freeze-lineage-N` | waits: that tool owns the restart |
-| STOP | `RUN/STOP` exists and the unit is not running | **nothing.** The STOP's owner restarts or ends the lineage. The driver never deletes a STOP |
+| budget STOP | `RUN/STOP` starts with `budget:` (written by `scripts/spend.py` at the honest budget stop) and the unit is not running | **a real end with no next lineage**: final if promoted, `ended.json` (`budget_stop: true`), STATUS, archive, then `runs/BLOCKED-budget` (see Two budgets) |
+| STOP | any other `RUN/STOP` exists and the unit is not running | **nothing.** The STOP's owner restarts or ends the lineage. The driver never deletes a STOP |
 | STOP lifted | a STOP the driver saw is gone, or the last stop line is `STOP file: …` and `STOP` is gone | waits 15 min for its owner (who usually restarts by hand), then resumes or restarts with the same arguments |
 | crashed | the unit exited without a stop line (a `hegemon: …` error, a kill, an OOM, a failed start) | restarts the same lineage (see Crashes) |
 | real end | the last stop line is `plateau: …`, `budget: …`, `bar … met` or `ran N generation(s)` with `state.gen` at the pre-registered total | final if promoted, then `ended.json` (see Ending a lineage) |
@@ -62,6 +63,27 @@ generation it was stuck in, or ends. A crashed final is resumed the same way (th
 5. **STATUS.** An `## Ended` section appended to `lineages/lineage-N/STATUS.md`, pushed to main.
 6. **Archive.** `scripts/archive.sh sync --reason lineage-N-end` as the transient unit `jh-archive-lineage-N-end`,
    when the script exists (the permanent S3 archive; its absence is tolerated).
+
+### Two budgets
+
+Felipe's $5,000 is for the whole effort, and it is enforced at two levels:
+
+- **The core's `--max-usd`** (`remaining − $150`, set at each start) counts only the lineage's own `spend.jsonl`,
+  which prices cells, not boxes, and undercounts the real cost 2–3.5× ([Spend](spend.md)). It is effectively
+  **non-binding**. When it does trip (`budget: $X >= $Y` with no `RUN/STOP`), the lineage ends as a normal real end
+  and the boundary decides from `spend.py remaining` whether a next lineage starts.
+- **The honest stop** is `scripts/spend.py` (every 15 min): when the honest total reaches **$4,600** (budget −
+  `JH_BUDGET_STOP_RESERVE_USD`, default $400: the generation in flight, ~$150–250, plus a final, ~$50–100) it writes
+  `RUN/STOP` for the active lineage: `budget: honest total $X of $5000 crossed $4600 (scripts/spend.py <as_of>); the
+  generation in flight finishes, then the lineage ends`. The core stops at the next generation boundary. Once the unit
+  is inactive the driver ends the lineage (final if it promoted anything, `ended.json` with `budget_stop: true`,
+  STATUS with "Next: none", the adopted harness if the final adopted, the archive sync), writes `runs/BLOCKED-budget`
+  and starts nothing. `LAST.md` line 1 is then `BLOCKED: budget: …` on every tick until a human raises the budget
+  and removes `runs/BLOCKED-budget`.
+
+`LAST.md` shows the honest total on every tick (`- spend (honest, scripts/spend.py as of …): $T of $5,000; remaining
+$R; budget stop at $4,600 [ALERT-4000, BUDGET-STOP]`, read from `/data/jane-hegemon/spend/total.json`; `STALE` when it
+is over 30 min old), so Hegemon sees the money on its heartbeats.
 
 To end a lineage that is stopped for good (a STOP that nobody will lift): `scripts/lineages.py end N --reason TEXT`.
 It writes `RUN/END-REQUEST`; the driver then ends the lineage as above (final if promoted) and moves on.
@@ -122,7 +144,7 @@ pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main eve
 
 | file | written by | what |
 |---|---|---|
-| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step; `BLOCKED: …` on line 1 when blocked. Hegemon reads it on its heartbeats |
+| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the honest spend total and remaining; `BLOCKED: …` on line 1 when blocked. Hegemon reads it on its heartbeats |
 | `/data/jane-hegemon/driver/driver.log` | on change | one line per state change or action |
 | `/data/jane-hegemon/driver/BLOCKED` | a blocked tick | the first blocking reason (cleared on progress) |
 | `runs/lineage-N/driver.json` | the driver | invocation (id, arguments, log offset), `args`, `checkout`, `restarts[]`, `final_starts[]`, `boundary{…}` (lineage N → N+1 steps), `planned`/`start_argv`/`commit`/`examDigest`/`seed`/`budget` for lineages it started |
@@ -131,7 +153,7 @@ pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main eve
 | `runs/lineage-N/END-REQUEST` | `lineages.py end` | an operator's end, consumed by the driver |
 | `runs/lineage-N/seed-library/`, `seed-library.json` | the boundary | the lineage's base library and why |
 | `runs/lineage-N/freeze.log` | the freeze unit | `freeze.sh` output and the driver's attempt markers |
-| `runs/BLOCKED-budget` | the boundary | the hard stop: the budget is spent |
+| `runs/BLOCKED-budget` | the boundary, or a budget-STOP end | the hard stop: the budget is spent |
 
 ## Operating it
 

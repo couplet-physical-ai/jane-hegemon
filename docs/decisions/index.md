@@ -720,3 +720,19 @@ from `jane/`).**
 
 **Comparability.** Lineage-3 numbers are not comparable with lineage 2's: routed cells run on another simulator
 (no RGB, hard = reg), blow-ups drop out, and the night ships less often. Compare only within one exam digest.
+
+## D38: the $5,000 budget is a hard stop on the honest total (Nov 17)
+
+**Problem.** The core's `--max-usd` counts only the lineage's `spend.jsonl`, which undercounts the real cost 2–3.5×
+(no box time between cells, no EBS, no Jev). The driver sets it to `spend.py remaining − 150`, so it practically never
+trips: nothing stopped a running lineage when the honest total (`scripts/spend.py`) reached $5,000.
+
+**Decision.** Two levels. The core cap stays as a non-binding backstop. The binding stop is `scripts/spend.py`: at
+**budget − reserve = $4,600** (`JH_BUDGET_STOP_RESERVE_USD`, default $400 = the generation in flight ~$150–250 + a
+final ~$50–100) it writes `RUN/STOP` `budget: honest total $X of $5000 crossed $4600 (…)` for the driver's active
+lineage, only if no STOP exists (never over another owner's), plus `spend/BUDGET-STOP` and one change-ledger note
+(teacher, spend-tracker, note, budget). The lineage driver treats a `budget:` STOP on an inactive unit as a real end:
+final if promoted, `ended.json` (`budget_stop: true`), STATUS, archive, then `runs/BLOCKED-budget` and no next lineage.
+Every other STOP keeps its meaning (its owner acts; the driver waits). `LAST.md` shows the honest total and remaining
+on every tick. Docs: [Spend](../operations/spend.md#the-budget-stop), [Lineage driver](../operations/lineages.md#two-budgets).
+Tests: `scripts/tests/test_spend.py`, `scripts/tests/test_lineages.py` `BudgetStop`.

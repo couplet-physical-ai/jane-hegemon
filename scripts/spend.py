@@ -15,7 +15,10 @@ EBS, public IPv4 and Jev are missing from it. This script builds the honest tota
         not publish one) and the drafter (the core's spend.jsonl drafter rows, Bedrock tokens at list).
 
 Writes $JH_ROOT/spend/{total.json, history.jsonl, SUMMARY.md}; ALERT-4000 + a change-ledger note the first time the
-total crosses $4,000. `spend.py remaining` prints budget - total (a number) for the lineage driver's --max-usd.
+total crosses $4,000. The budget stop: when the total reaches budget - JH_BUDGET_STOP_RESERVE_USD ($400: the generation
+in flight plus a final), RUN/STOP `budget: ...` for the active lineage (never over another STOP), BUDGET-STOP + a
+change-ledger note once; the lineage driver ends the lineage on it and starts no next one (docs/operations/spend.md).
+`spend.py remaining` prints budget - total (a number) for the lineage driver's --max-usd.
 
 Everything is cached under $JH_ROOT/spend/cache (CloudTrail per instance, spot price history per AZ/type, file
 scans by size+mtime) so a run is a handful of AWS calls. Read-only on AWS and on run dirs.
@@ -51,6 +54,9 @@ PROFILE = os.environ.get("AWS_PROFILE", "exowatt-sso")
 
 BUDGET = float(os.environ.get("JH_BUDGET_USD", "5000"))
 ALERT_AT = 4000.0
+# The honest stop: the generation in flight (~$150-250) and a final (~$50-100) still have to be paid after it.
+STOP_RESERVE = float(os.environ.get("JH_BUDGET_STOP_RESERVE_USD", "400"))
+STOP_AT = BUDGET - STOP_RESERVE
 SINCE = datetime(2026, 11, 16, tzinfo=timezone.utc)      # the effort's first box (smoke) launched 2026-11-16 21:57Z
 DEADLINE_S = 100                                          # AWS refresh stops here; cached data covers the rest
 CT_REFRESH_S = 600                                        # re-read CloudTrail for a live instance every 10 min
@@ -729,6 +735,7 @@ def compute(use_aws: bool = True) -> dict:
     return {
         "as_of": iso(now()), "budget": BUDGET, "total": total, "remaining": round(BUDGET - total, 2),
         "alert_4000": total >= ALERT_AT, "alert_threshold": ALERT_AT,
+        "budget_stop": total >= STOP_AT, "stop_at": STOP_AT, "stop_reserve": STOP_RESERVE,
         "by_category": {k: round(by_cat.get(k, 0.0), 2) for k in CATS},
         "by_lineage": {k: fmt(v) for k, v in sorted(by_lineage.items())},
         "by_campaign": {k: fmt(v) for k, v in sorted(by_campaign.items())},
@@ -770,7 +777,9 @@ GAPS = [
 def summary_md(t: dict) -> str:
     L = [f"# Jane-Hegemon spend, as of {t['as_of']}", "",
          f"**Total ${t['total']:,.2f}** of ${t['budget']:,.0f}; remaining **${t['remaining']:,.2f}**"
-         f"{'; over the $4,000 alert line' if t['alert_4000'] else ''}. Burn now ~${t['burn_usd_per_h']:.2f}/h "
+         f"{'; over the $4,000 alert line' if t['alert_4000'] else ''}"
+         f"{'; **over the budget stop** (lineage STOP written)' if t.get('budget_stop') else ''}"
+         f" (budget stop at ${t.get('stop_at', STOP_AT):,.0f}). Burn now ~${t['burn_usd_per_h']:.2f}/h "
          f"({len(t['live']['running'])} boxes running, {len(t['live']['stopped'])} stopped).", "",
          "## By category", "", "| category | USD |", "|---|---:|"]
     L += [f"| {k} | {v:,.2f} |" for k, v in t["by_category"].items()]
@@ -798,6 +807,75 @@ def active_lineage() -> Path | None:
     return max(ls, key=lambda p: int(p.name.split("-")[1])) if ls else None
 
 
+def _lineages_module():
+    """scripts/lineages.py (the driver), loaded by path: its active-lineage rule is the one the stop must hit."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("jh_lineages_driver", Path(__file__).resolve().with_name("lineages.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def driver_lineage() -> Path | None:
+    """The lineage the driver watches (lineages.py active_lineage: an open lineage with ADOPTION-RULE.md, no
+    ended.json and no started successor), else None. The budget STOP goes there and nowhere else."""
+    lin = _lineages_module()
+    lin.RUNS = RUNS
+    kind, n = lin.active_lineage()
+    return RUNS / f"lineage-{n}" if kind == "active" else None
+
+
+def ledger_note(lin: Path, summary: str) -> None:
+    row = {"schemaVersion": 1, "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+           "side": "teacher", "actor": "spend-tracker", "kind": "note", "subject": "budget", "summary": summary}
+    with open(lin / "change-ledger.jsonl", "a") as f:
+        f.write(json.dumps(row) + "\n")
+
+
+def stop_text(t: dict) -> str:
+    return (f"budget: honest total ${t['total']:.2f} of ${t['budget']:.0f} crossed ${STOP_AT:.0f} (scripts/spend.py "
+            f"{t['as_of']}); the generation in flight finishes, then the lineage ends")
+
+
+def budget_stop(t: dict) -> str | None:
+    """At or over STOP_AT: RUN/STOP `budget: ...` for the driver's active lineage, only if it has no STOP (another
+    owner's STOP is never overwritten: retried on the next run once it is lifted). BUDGET-STOP and one change-ledger
+    note the first time. Idempotent. Returns what it did (or None below the threshold)."""
+    if t["total"] < STOP_AT:
+        return None
+    lin = driver_lineage()
+    OUT.mkdir(parents=True, exist_ok=True)
+    marker = OUT / "BUDGET-STOP"
+    first = not marker.exists()
+    if lin is None:
+        did = "no active lineage: nothing to stop"
+    else:
+        stop = lin / "STOP"
+        cur = stop.read_text().strip() if stop.exists() else None
+        if cur is None:
+            tmp = lin / "STOP.budget.tmp"
+            tmp.write_text(stop_text(t) + "\n")
+            try:
+                os.link(tmp, stop)        # atomic create-if-absent: never replaces a STOP written meanwhile
+                did = f"wrote {stop}"
+            except FileExistsError:
+                did = f"{stop} appeared meanwhile: left alone"
+            finally:
+                tmp.unlink(missing_ok=True)
+        elif cur.startswith("budget:"):
+            did = f"{stop} already says budget"
+        else:
+            did = f"{stop} held by another owner ({cur[:80]}): not overwritten; retried while over the line"
+    if first:
+        marker.write_text(f"{t['as_of']} total ${t['total']:.2f} of ${t['budget']:.0f} crossed the budget stop "
+                          f"${STOP_AT:.0f} (reserve ${STOP_RESERVE:.0f}): {did}\n")
+        if lin is not None:
+            ledger_note(lin, f"budget stop: honest total ${t['total']:.2f} crossed ${STOP_AT:,.0f} of the "
+                             f"${t['budget']:,.0f} budget (reserve ${STOP_RESERVE:.0f}); {did}; the generation in "
+                             f"flight finishes, then the lineage ends; see {OUT}/SUMMARY.md")
+    return did
+
+
 def write(t: dict) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     save_json(OUT / "total.json", t)
@@ -814,12 +892,15 @@ def write(t: dict) -> None:
         alert.write_text(f"{t['as_of']} total ${t['total']:.2f} of ${t['budget']:.0f} (crossed ${ALERT_AT:.0f})\n")
         lin = active_lineage()
         if lin is not None:
-            row = {"schemaVersion": 1, "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-                   .replace("+00:00", "Z"), "side": "teacher", "actor": "spend-tracker", "kind": "note",
-                   "subject": "budget", "summary": f"total spend ${t['total']:.2f} crossed ${ALERT_AT:,.0f} of the "
-                   f"${t['budget']:,.0f} budget (remaining ${t['remaining']:.2f}); see {OUT}/SUMMARY.md"}
-            with open(lin / "change-ledger.jsonl", "a") as f:
-                f.write(json.dumps(row) + "\n")
+            ledger_note(lin, f"total spend ${t['total']:.2f} crossed ${ALERT_AT:,.0f} of the ${t['budget']:,.0f} "
+                             f"budget (remaining ${t['remaining']:.2f}); see {OUT}/SUMMARY.md")
+    try:
+        did = budget_stop(t)
+    except Exception as e:  # noqa: BLE001 - the total is written either way; the stop retries on the next run
+        did = f"budget stop failed: {type(e).__name__}: {e}"
+        print("warning:", did, file=sys.stderr)
+    if did:
+        print(f"budget stop: {did}", file=sys.stderr)
 
 
 def locked(fn, wait_s: float):

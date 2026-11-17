@@ -15,6 +15,8 @@ unit `jane-lineages.service` (scripts/systemd/) runs `lineages.py run` forever. 
 States of the active lineage (the lowest runs/lineage-N with ADOPTION-RULE.md, no ended.json and no started successor):
   running      unit jane-lineage-N (or -final, or a helper jane-lineage-N-*) is active: wait
   STOP         RUN/STOP exists: do nothing (its owner restarts; the driver never deletes a STOP)
+  budget STOP  RUN/STOP says `budget: ...` (scripts/spend.py: the honest total reached budget - reserve) and the unit
+               is inactive: ended (final if promoted, ended.json, STATUS, archive), then runs/BLOCKED-budget, no next
   crashed      exited without a stop line: restart with the same arguments (backoff; 5 in 2 h -> RUN/BLOCKED, hourly)
   ended        a real stop (plateau / budget / bar / its generations): final if promoted, ended.json, next lineage
   not started  frozen but never started: verify the digest, start
@@ -46,6 +48,9 @@ REMOTE = os.environ.get("JH_REMOTE_URL", "https://github.com/Exowatt-Labs/jane-h
 CORE = Path(os.environ.get("HEGEMON_CORE", str(HOME / "src/hegemon/core/cli.ts")))
 LIBS = Path(os.environ.get("JH_LIBS", str(ROOT / "libs")))
 TOTAL_USD = float(os.environ.get("JH_TOTAL_USD", "5000"))
+SPEND_DIR = Path(os.environ.get("JH_SPEND_DIR", str(ROOT / "spend")))   # scripts/spend.py outputs (total.json)
+SPEND_STALE_S = 1800
+BUDGET_STOP = "budget:"          # RUN/STOP text written by scripts/spend.py at the honest budget stop
 FINAL_RESERVE_USD = 150.0
 MIN_START_USD = 300.0
 POLL_S = 60
@@ -73,6 +78,25 @@ def parse_iso(s: str) -> float:
 
 def human(t: float) -> str:
     return time.strftime("%b %-d, %H:%MZ", time.gmtime(t))
+
+
+def spend_line(now: float) -> str:
+    """The honest total for LAST.md (scripts/spend.py total.json, refreshed every 15 min by jh-spend.timer)."""
+    t = jload(SPEND_DIR / "total.json")
+    if not isinstance(t, dict) or "total" not in t:
+        return f"- spend (honest, scripts/spend.py): no {SPEND_DIR / 'total.json'} yet"
+    at = t.get("as_of") or "?"
+    try:
+        age = now - parse_iso(at)
+    except (TypeError, ValueError):
+        age = None
+    flags = [f for f, name in (("ALERT-4000", "ALERT-4000"), ("BUDGET-STOP", "BUDGET-STOP"))
+             if (SPEND_DIR / name).exists()]
+    return (f"- spend (honest, scripts/spend.py as of {at}"
+            + (f", STALE {age / 60:.0f} min" if age is not None and age > SPEND_STALE_S else "")
+            + f"): ${float(t['total']):,.2f} of ${float(t.get('budget', TOTAL_USD)):,.0f}; remaining "
+            f"${float(t.get('remaining', TOTAL_USD - float(t['total']))):,.2f}; budget stop at "
+            f"${float(t.get('stop_at', TOTAL_USD - 400)):,.0f}" + (f" [{', '.join(flags)}]" if flags else ""))
 
 
 def jload(p: Path, default=None):
@@ -451,7 +475,8 @@ class Driver:
     def last_md(self, state: str, blocked: str | None = None) -> None:
         t = self.w.now()
         if self.w.dry:
-            self.w.out((f"BLOCKED: {blocked}\n" if blocked else "") + f"STATE: {state}\nNEXT: {self.next or '—'}")
+            self.w.out((f"BLOCKED: {blocked}\n" if blocked else "") + f"STATE: {state}\nNEXT: {self.next or '—'}\n"
+                       + spend_line(t))
             return
         if blocked and not (DRIVER_DIR / "BLOCKED").exists():
             self.w.write(DRIVER_DIR / "BLOCKED", f"{iso(t)} {blocked}\n")
@@ -463,7 +488,7 @@ class Driver:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
                   f"- checked: {iso(t)}", f"- state: {state}", f"- last action: {last_action} ({last_at})",
-                  f"- next: {self.next or '—'}", "",
+                  f"- next: {self.next or '—'}", spend_line(t), "",
                   "Pause the loop: `systemctl --user stop jane-lineages`. Docs: docs/operations/lineages.md."]
         self.w.write(DRIVER_DIR / "LAST.md", "\n".join(lines) + "\n")
         if self.action:
@@ -564,6 +589,8 @@ class Driver:
         if (run / "STOP").exists() and self.assume not in ("crash", "stop-lifted") and \
                 not (self.assume or "").startswith("stopped:"):
             txt = (run / "STOP").read_text().strip()
+            if txt.startswith(BUDGET_STOP):   # the honest budget stop (scripts/spend.py): a real end, no next lineage
+                return self.end(n, txt, budget_stop=True)
             changed = d.pop("stop_absent_since", None) is not None
             if not d.get("stop_seen"):
                 d["stop_seen"] = iso(self.w.now())
@@ -698,11 +725,12 @@ class Driver:
             raise Wait(f"{what}: waiting for {', '.join(busy)}")
 
     # ---- the end of a lineage
-    def end(self, n: int, reason: str) -> str:
+    def end(self, n: int, reason: str, budget_stop: bool = False) -> str:
         run = run_dir(n)
         st = jload(run / "state.json", {}) or {}
         promos = st.get("promotions") or []
         d = self.dj(n)
+        budget_stop = budget_stop or bool(d.get("budget_stop"))
         final = jload(run / "final.json")
         if promos and final is None:
             t = self.w.now()
@@ -723,6 +751,8 @@ class Driver:
             fs.append(t)
             d["final_starts"] = fs[-20:]
             d["end_reason"] = reason
+            if budget_stop:
+                d["budget_stop"] = True
             self.save_dj(n, d)
             self.event(n, {"event": "stop", "reason": reason})
             self.did(f"lineage {n} ended ({reason}); {len(promos)} promotion(s): final started (rc {r.returncode})",
@@ -737,6 +767,8 @@ class Driver:
                  "champion": (st.get("champion") or {}).get("id"), "promotions": promos, "adopted": adopted,
                  "final": summary, "spend_usd": spend, "examDigest": st.get("examDigest"),
                  "checkout": d.get("checkout", str(LIVE))}
+        if budget_stop:
+            ended["budget_stop"] = True
         if not final:
             led = run / "change-ledger.jsonl"
             have = led.exists() and any('"lineage-not-adopted"' in ln or '"lineage-adopted"' in ln
@@ -760,7 +792,8 @@ class Driver:
             self.w.remove(run / "END-REQUEST")
         self.unblock(run / "BLOCKED")
         self.did(f"lineage {n} ended ({reason}): {'ADOPTED' if adopted else 'not adopted'}, ${spend:.2f}",
-                 f"freeze and start lineage {n + 1}")
+                 "STATUS, archive sync, then runs/BLOCKED-budget (no next lineage)" if budget_stop
+                 else f"freeze and start lineage {n + 1}")
         return f"lineage {n}: ended"
 
     @staticmethod
@@ -876,7 +909,45 @@ class Driver:
         return out
 
     def boundary(self, m: int) -> str:
+        ended = jload(run_dir(m) / "ended.json", {}) or self.virtual_ended.get(m) or {}
+        if ended.get("budget_stop"):
+            return self.gated(m, "boundary_blocked", lambda: self.budget_end(m, ended))
         return self.gated(m, "boundary_blocked", lambda: self.boundary_steps(m))
+
+    def budget_end(self, m: int, ended: dict) -> str:
+        """Lineage m ended on the honest budget STOP: its STATUS, the adopted harness (if the final adopted), the
+        archive's end-of-lineage sync, then runs/BLOCKED-budget. No exam, rule, seed, freeze or start."""
+        dm = self.dj(m)
+        dm.pop("boundary_blocked", None)
+        b = dm.setdefault("boundary", {})
+        save = lambda: self.save_dj(m, dm)  # noqa: E731
+        self.require_quiet(f"budget end of lineage {m}")
+        if not b.get("status_ended"):
+            self.commit_push(f"lineage {m} STATUS: ended ({ended.get('reason', '?')[:60]}; "
+                             f"{'adopted' if ended.get('adopted') else 'not adopted'}); budget spent, no next lineage",
+                             lambda repo: self.status_ended(repo, m, ended))
+            b["status_ended"] = iso(self.w.now())
+            save()
+        champ = (jload(run_dir(m) / "state.json", {}) or {}).get("champion") or {}
+        if ended.get("adopted") and not b.get("harness_commit"):
+            files = champ.get("files") or {}
+            if set(files) != set(HARNESS_FILES):
+                self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
+            sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
+                                   "harness into jane/ (budget spent: no next lineage)",
+                                   lambda repo: self.write_harness(repo, files))
+            b["harness_commit"] = sha or "unchanged"
+            save()
+        if not b.get("archive"):
+            b["archive"] = self.w.archive_sync(m)
+            save()
+        why = (f"{iso(self.w.now())} lineage {m} ended on the honest budget stop ({ended.get('reason', '?')}); "
+               f"lineage {m + 1} not started\n")
+        self.w.write(RUNS / "BLOCKED-budget", why)
+        self.did(f"budget spent: lineage {m} ended on the budget STOP; lineage {m + 1} not started (runs/BLOCKED-budget)",
+                 "nothing (hard stop): a human raises the budget or removes runs/BLOCKED-budget")
+        raise Blocked(f"budget: lineage {m} ended on the honest budget stop ({ended.get('reason', '?')[:200]}); "
+                      "the loop stops (runs/BLOCKED-budget)")
 
     def boundary_steps(self, m: int) -> str:
         n = m + 1
@@ -1163,7 +1234,9 @@ class Driver:
                 f"- **Stop**: `{ended.get('reason')}` after gen {ended.get('gen')}.\n"
                 f"- **Promotions**: {pr}.\n- **Final**: {ended.get('final')}.\n"
                 f"- **Spend** (core ledger): ${ended.get('spend_usd', 0):,.2f}.\n"
-                f"- **Next**: lineage {m + 1}, frozen and started by the driver.\n")
+                + ("- **Next**: none: the honest budget stop (`scripts/spend.py`); `runs/BLOCKED-budget` holds the "
+                   "loop until a human raises the budget.\n" if ended.get("budget_stop") else
+                   f"- **Next**: lineage {m + 1}, frozen and started by the driver.\n"))
         if repo is None:
             self.say(f"  WOULD append to {rel}:" + "".join("\n    | " + ln for ln in text.splitlines()))
             return [rel]
