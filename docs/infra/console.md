@@ -20,8 +20,12 @@ Jane lives in the ansible; this is where you watch her learn.
   shift running now. Press a candidate for **Jane inside it**: L1 handled share, LLM calls per shift,
   L1 p95 against the 50 ms bar, rehearsal wins and losses, library and sha, the paired matrices
   against the champion, the gate's CI bar.
-- **Lineage**: score curves per exam epoch (never across a digest change), the teacher and student
-  lanes on one generation axis, the generations table.
+- **Lineage** (pick any lineage; the running one first): score curves per exam epoch (never across a
+  digest change) that start at g0 with the seed's own score as soon as the core has it, every
+  gated candidate a dot; the teacher and student lanes on one generation axis (candidates by the
+  drafter's label); the generations table with each generation's objective and guard; and how a
+  lineage ended (its final, or not adopted without one, the held-out sealed). Every score is the
+  core's per-cell score (a cell = the mean over its nights, D27).
 - **Exam**: split sizes, the held-out seal, epochs, diagnostics, proposals → applied changes → reverts,
   Veil violations.
 - **Fleet**: our boxes with their lanes, GPU utilisation, deadlines and $/h; the rest of the account's
