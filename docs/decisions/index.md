@@ -327,3 +327,14 @@ the variance on both arms, not only the champion's carried luck.
 **Lineage 1** was stopped at the gen-2 draft (10:33Z, overseer), recorded as `lineage-not-adopted` and
 `lineage-superseded` (exam defect D26). The three gen-2 rounds were abandoned unscored and marked instrument-void.
 There is no final: the seed was never beaten, and the lineage-1 Vault set stays sealed and unused.
+
+## Open for lineage 3 (decided at the lineage boundary, never mid-lineage)
+
+- **A physics blow-up: invalid (apparatus) or the robot's failure?** The lab scores a second blow-up on an episode as a
+  valid failure (BAKEOFF A3, frozen in `learning/eval/batch.py`), and lineage 2 keeps that. The `sim-blowups` and
+  `blowup-decides` diagnostics show whether the physics, not Jane, decides a comparison. Pending physical-ai-lab#3
+  (end the episode at the detected divergence). Today every blow-up is P4a `v2:hand_block_path`. In lineage 1 one
+  blow-up cell was discordant in one comparison (g1-15f4, net −1; it did not change the sign).
+- **MuJoCo routing** for L2-off cells of the 9 conditions the Jane-stack probe agreed on (`sim/parity/jane/`),
+  pending the n = 20 gate. `v2:pose_far`, `v2:cart_parked_badly`, L2-on and camera-fault cells stay on Isaac.
+- **The reflex record's key** (`variant`, dropped from the night workspace since 12348b6) shown to Jane as `plan`.

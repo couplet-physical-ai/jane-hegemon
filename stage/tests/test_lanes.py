@@ -634,6 +634,29 @@ class LlmDiagnostics(unittest.TestCase):
                                  ("night-no-llm", "critical", "g0:s:night")])
 
 
+class BlowupDiagnostics(unittest.TestCase):
+    def test_blowup_counts_and_decides(self):
+        import importlib.util
+        import tempfile
+        spec = importlib.util.spec_from_file_location("diag2", Path(__file__).resolve().parents[2] / "pack" / "diagnostics.py")
+        D = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(D)
+        run = Path(tempfile.mkdtemp(prefix="jh-blow-"))
+        row = lambda sc, rep, ok, fm="": {"scenario": sc, "rep": rep, "seed": 960000 + rep, "valid": True,  # noqa: E731
+                                           "success": ok, "failure_mode": fm}
+        champ = [row("P4a/a/reg", 0, True), row("P4a/b/hard", 0, True), row("P4a/c/reg", 0, False)]
+        cand = [row("P4a/a/reg", 0, True), row("P4a/b/hard", 0, False, "sim_blowup (second time on this episode)"),
+                row("P4a/c/reg", 0, False)]
+        for cid, rows in (("g0-seed", champ), ("g1-x", cand)):
+            (run / "rounds" / cid / "arms").mkdir(parents=True)
+            (run / "rounds" / cid / "arms" / "dev-off.json").write_text(json.dumps(rows))
+        (run / "gens" / "gen-1").mkdir(parents=True)
+        (run / "gens" / "gen-1" / "record.json").write_text(json.dumps({"championBefore": "g0-seed", "candidates": [{"id": "g1-x"}]}))
+        f = D.blowup_findings(run, 1)
+        kinds = sorted((x["kind"], x["severity"], x["arm"]) for x in f)
+        self.assertEqual(kinds, [("blowup-decides", "critical", "g1-x vs g0-seed"), ("sim-blowups", "warning", "g1-x:dev-off")])
+
+
 class CapFile(unittest.TestCase):
     def test_operator_cap_file_moves_the_cap(self):
         import json as _j

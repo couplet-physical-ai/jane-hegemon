@@ -23,6 +23,10 @@ Detectors (Jane versions of the site-EMS exam-integrity set):
   night-no-llm        a dream-finished whose night made no model call (llm_usd 0)                     (critical)
   night-variance      with >= 2 nights per round (D27): the share of cells whose nights' libraries disagree, per arm
                       (warning >= 0.10: one night alone would have moved that many cells)
+  sim-blowups         per round arm, valid cells whose failure is a physics blow-up (the lab scores a second blow-up
+                      as the robot's failure, BAKEOFF A3): info, warning when an arm has any
+  blowup-decides      a candidate-vs-champion dev comparison (L2 off, paired per night) whose discordant cells include
+                      blow-ups: warning; critical when dropping those cells flips the sign of the paired delta
   seed-dominated      in one arm, one rep (= one seed's layout across every condition) passes < 30 % while the
                       other reps pass > 60 %: the split measures that layout more than the conditions   (warning)
 """
@@ -84,6 +88,76 @@ def llm_findings(run: Path, gen: int | None = None) -> list[dict]:
     for e in nights:
         out.append({"kind": "night-no-llm", "severity": "critical", "arm": f"g{e.get('gen')}:{e.get('candidate')}:night",
                     "observed": "the night made no model call (llm_usd 0)", "evidence": ["events.jsonl dream-finished"]})
+    return out
+
+
+def _blow(r: dict) -> bool:
+    return bool(r.get("valid")) and "blowup" in str(r.get("failure_mode") or "")
+
+
+def blowup_findings(run: Path, gen: int | None = None) -> list[dict]:
+    """Does the physics, rather than Jane, decide anything? From the round arms' raw rows (rounds/<cand>/arms/*.json,
+    each night's library separately), so it works for every phase incl. day and rehearsals."""
+    out: list[dict] = []
+    rounds = run / "rounds"
+    if not rounds.exists():
+        return out
+    cands = None
+    champ = None
+    if gen is not None:
+        rec = run / "gens" / f"gen-{gen}" / "record.json"
+        if rec.exists():
+            r = json.loads(rec.read_text())
+            champ = r.get("championBefore")
+            cands = [c["id"] for c in r.get("candidates") or [] if not c.get("screenedOut")]
+        elif gen == 0:
+            st = run / "state.json"
+            champ = json.loads(st.read_text())["champion"]["id"] if st.exists() else None
+            cands = [champ] if champ else None
+    ids = cands + ([champ] if champ and champ not in cands else []) if cands else [p.name for p in rounds.iterdir() if p.is_dir()]
+    for cid in sorted({i.split(".n")[0] for i in ids}):
+        for f in sorted((rounds / cid / "arms").glob("*.json")) if (rounds / cid / "arms").exists() else []:
+            try:
+                rows = json.loads(f.read_text())
+            except ValueError:
+                continue
+            nb = sum(1 for r in rows if _blow(r))
+            if nb:
+                out.append({"kind": "sim-blowups", "severity": "warning", "arm": f"{cid}:{f.stem}",
+                            "observed": f"{nb} of {sum(1 for r in rows if r.get('valid'))} valid cells failed by a physics blow-up "
+                                        f"({sorted({r['scenario'] + '#' + str(r.get('seed')) for r in rows if _blow(r)})[:6]})",
+                            "evidence": [str(f.relative_to(run))]})
+    if champ and cands:
+        def arm(cid: str, k: int) -> dict:
+            p = rounds / cid / "arms" / ("dev-off.json" if k == 0 else f"dev-off-n{k}.json")
+            return {(r["scenario"], r["rep"]): r for r in json.loads(p.read_text())} if p.exists() else {}
+        for cid in cands:
+            if cid == champ:
+                continue
+            tot = {"all": [], "excl": []}
+            involved, net = 0, 0
+            for k in range(8):
+                a, b = arm(cid, k), arm(champ, k)
+                if not a or not b:
+                    break
+                for key in a.keys() & b.keys():
+                    x, y = a[key], b[key]
+                    if not (x.get("valid") and y.get("valid")):
+                        continue
+                    d = float(bool(x.get("success"))) - float(bool(y.get("success")))
+                    tot["all"].append(d)
+                    if d and (_blow(x) or _blow(y)):
+                        involved += 1
+                        net += int(d)
+                    elif not (_blow(x) or _blow(y)):
+                        tot["excl"].append(d)
+            if involved:
+                da, de = mean(tot["all"]), mean(tot["excl"]) if tot["excl"] else 0.0
+                flip = (da > 0) != (de > 0) or (da < 0) != (de < 0)
+                out.append({"kind": "blowup-decides", "severity": "critical" if flip else "warning", "arm": f"{cid} vs {champ}",
+                            "observed": f"{involved} discordant dev L2-off cells involve a blow-up (net {net:+d} for the candidate); "
+                                        f"paired delta {da:+.3f} with them, {de:+.3f} without",
+                            "evidence": [f"rounds/{cid}/arms/dev-off*.json", f"rounds/{champ}/arms/dev-off*.json"]})
     return out
 
 
@@ -158,6 +232,7 @@ def diagnose(run: Path, gen: int | None = None) -> dict:
             findings.append({"kind": "unreachable-bar", "severity": "critical", "observed": f"champion {cm:.3f} + resolvable gain ~{need:.3f} > ceiling {ceiling:.3f} (cells any arm passed)",
                              "evidence": ["state.json"]})
     findings += llm_findings(run, gen)
+    findings += blowup_findings(run, gen)
     for tag, rows in arms.items():
         ns = [r["metrics"]["night_scores"] for r in rows if r.get("valid") and len((r.get("metrics") or {}).get("night_scores") or []) >= 2]
         if ns:
