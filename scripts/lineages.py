@@ -174,6 +174,26 @@ def core_spend(run: Path) -> float:
     return round(total, 2)
 
 
+def ledger_max_usd(run: Path) -> float | None:
+    """The latest operator budget change in RUN/change-ledger.jsonl (`change-applied`, subject `max-usd`,
+    summary "... --max-usd 3000 -> 5000 ...")."""
+    out = None
+    try:
+        lines = (run / "change-ledger.jsonl").read_text().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("kind") == "change-applied" and row.get("subject") == "max-usd":
+            m = re.search(r"--max-usd \d+(?:\.\d+)? -> (\d+(?:\.\d+)?)", row.get("summary", ""))
+            if m:
+                out = float(m.group(1))
+    return out
+
+
 def lineage_numbers() -> list[int]:
     out = []
     for p in RUNS.glob("lineage-*"):
@@ -554,6 +574,13 @@ class Driver:
             return f"lineage {n}: stopped by STOP ({txt[:160]}); waiting"
         if not started(n):
             return self.start(n)
+        if d.get("stop_seen") and self.assume is None:   # a STOP we saw was lifted: its owner restarts first
+            if not d.get("stop_absent_since"):
+                d["stop_absent_since"] = iso(self.w.now())
+                self.save_dj(n, d)
+            if self.w.now() - parse_iso(d["stop_absent_since"]) < STOP_LIFTED_GRACE_S:
+                raise Wait(f"lineage {n}: STOP lifted at {d['stop_absent_since']}; {STOP_LIFTED_GRACE_S // 60} min "
+                           "grace for its owner to restart it")
         if self.assume is None and (run / "lineage.log").exists() and \
                 self.w.now() - (run / "lineage.log").stat().st_mtime < SETTLE_S:
             raise Wait(f"lineage {n}: unit exited < {SETTLE_S} s ago; settling")
@@ -631,11 +658,12 @@ class Driver:
         st = jload(run / "state.json", {}) or {}
         target = rule_generations(self.rule_text(n))
         args = {**DEFAULTS, **(d.get("args") or {})}
-        if "max_usd" not in args:   # never seen running by the driver: the pre-registered budget
+        if "max_usd" not in args:   # never seen running by the driver: an operator's recorded change, else the rule
+            usd = ledger_max_usd(run)
             lit = re.search(r"--max-usd (\d+(?:\.\d+)?)", self.rule_text(n))
-            if not lit:
+            if usd is None and not lit:
                 raise Blocked(f"lineage {n}: no recorded --max-usd to restart with (driver.json args, the rule)")
-            args["max_usd"] = float(lit.group(1))
+            args["max_usd"] = usd if usd is not None else float(lit.group(1))
         gens = max(1, target - int(st.get("gen", 0)))
         argv = ["start", str(n), "--generations", str(gens), "--candidates", str(args["candidates"]),
                 "--max-usd", f"{args['max_usd']:g}", "--bar", f"{args['bar']:g}"]
@@ -647,6 +675,8 @@ class Driver:
         restarts.append({"t": t, "at": iso(t), "kind": kind, "why": why[:500], "argv": argv, "rc": r.returncode})
         d["restarts"] = restarts[-50:]
         d["invocation"] = {"id": "", "log_offset": 0}
+        d.pop("stop_seen", None)
+        d.pop("stop_absent_since", None)
         self.save_dj(n, d)
         self.event(n, {"event": "note", "side": "system", "actor": "lineages",
                        "summary": f"lineage {n} {'restarted after a crash' if kind == 'crash' else 'resumed'} "

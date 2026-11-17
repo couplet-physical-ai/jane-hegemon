@@ -20,7 +20,7 @@ the highest lineage has `ended.json`, the driver is **between lineages** and pre
 | final running | `jane-lineage-N-final` is active | waits for `final.json` |
 | helper active | another `jane-lineage-N-*` unit (e.g. `jane-lineage-2-boundary`) or `jh-freeze-lineage-N` | waits: that tool owns the restart |
 | STOP | `RUN/STOP` exists and the unit is not running | **nothing.** The STOP's owner restarts or ends the lineage. The driver never deletes a STOP |
-| STOP lifted | the last stop line is `STOP file: …` but `STOP` is gone | waits 15 min for its owner, then resumes with the same arguments |
+| STOP lifted | a STOP the driver saw is gone, or the last stop line is `STOP file: …` and `STOP` is gone | waits 15 min for its owner (who usually restarts by hand), then resumes or restarts with the same arguments |
 | crashed | the unit exited without a stop line (a `hegemon: …` error, a kill, an OOM, a failed start) | restarts the same lineage (see Crashes) |
 | real end | the last stop line is `plateau: …`, `budget: …`, `bar … met` or `ran N generation(s)` with `state.gen` at the pre-registered total | final if promoted, then `ended.json` (see Ending a lineage) |
 | not started | frozen (rule in the run dir) but no `state.json` and no `lineage.log` | verifies the digest, starts it |
@@ -35,7 +35,8 @@ fewer) is resumed, not ended. Nothing is decided in the first 2 min after the lo
 ### Crashes
 
 A crash restart is `scripts/lineage.sh start N --generations <rule total − state.gen> --candidates K --max-usd D
---bar B` with K, D, B from the unit's last `ExecStart` (or the rule's `--max-usd` if the driver never saw it run).
+--bar B` with K, D, B from the unit's last `ExecStart`. If the driver never saw it run, D is the latest operator
+change in the change ledger (`change-applied`, subject `max-usd`, "--max-usd A -> B"), else the rule's `--max-usd`.
 The core resumes: `state.json`, the generation record and every cached arm. Backoff after a crash is 0, 1, 2, 4, 8
 min. **Five crashes in 2 h** write `RUN/BLOCKED` (the reason and the log tail), put `BLOCKED: …` on the first line of
 `LAST.md`, and from then on the driver retries **hourly**. `RUN/BLOCKED` is cleared when the lineage gets past the

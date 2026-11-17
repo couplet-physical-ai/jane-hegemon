@@ -229,6 +229,28 @@ class StopAndRunning(World_):
         self.assertIn("--generations", self.starts()[0])
         self.assertEqual(self.starts()[0][self.starts()[0].index("--generations") + 1], "6")
 
+    def test_lifted_stop_after_a_crash_waits_for_its_owner_then_uses_the_recorded_budget(self):
+        (self.r2 / "STOP").write_text("D28 rollout\n")
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write("hegemon: stage.round round exited null\n")
+        with open(self.r2 / "change-ledger.jsonl", "a") as f:
+            f.write(json.dumps({"kind": "change-applied", "subject": "max-usd", "side": "teacher",
+                                "summary": "Felipe raised budget: lineage-2 spend cap --max-usd 3000 -> 5000"}) + "\n")
+        self.d.tick()
+        self.assertIn("stopped by STOP", self.last_md())
+        (self.r2 / "STOP").unlink()                      # its owner lifts it to restart by hand
+        self.d.tick()
+        self.w.t += 600
+        self.d.tick()
+        self.assertEqual(self.starts(), [])
+        self.assertIn("grace", self.last_md())
+        self.w.t += 301
+        self.d.tick()
+        s = self.starts()
+        self.assertEqual(len(s), 1)
+        self.assertEqual(s[0][s[0].index("--max-usd") + 1], "5000")
+        self.assertNotIn("stop_seen", self.driver_json(2))
+
     def test_superseded_lineage_is_ignored(self):
         r1 = self.make_lineage(1, gen=2)
         (r1 / "STOP").write_text("STOPPED for good: superseded\n")
