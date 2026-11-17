@@ -33,7 +33,7 @@ lineage-1/2 evidence before lineage 3, and none was tuned on any arm's score (D3
 4. **`veil.reflex_key: "plan"`** (D31): Jane sees the reflex record's key as `plan`.
 5. **`escalation_triggers: ["repeat_family"]`** (D32, D36): Jane is asked when the same failure family repeats at
    attempt ≥ `escalation.repeat_family_after`, whether Jev or the fast layer settled the decision. It is a harness
-   knob, and the seed sets it to 2.
+   knob (0 = off, 2-5); D37's `jane/` seed sets it to 2, and the seed this lineage starts from is named above.
 6. **`night: {rerun_discordant: 2, ship_floor: 2}`** (D34): a rehearsal re-runs every discordant order twice on both
    libraries and ships only at majority wins − losses ≥ 2.
 7. **Fresh layouts** (D40). The bases are `dev_base` 960004 and `guard_base` 961004, with the per-cell stride 20
