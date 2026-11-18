@@ -51,9 +51,14 @@ def make_hook(spec: dict):
 
 
 def load_look(base: str, adapter: str, adapter_sha256: str, device: str = "cuda"):
-    """floor.vlmnet.load (worker `model`), cached per process; tests replace this function."""
+    """floor.vlmnet.load (worker `model`), cached per process; tests replace this function. The base and the adapter
+    are the dirs the box install unpacked from their sha256-checked tarballs (stage/box.py install_skill): the
+    adapter's files sit under adapter/ there, the base snapshot in one subdir (vlmnet.snapshot_dir finds it)."""
+    import os  # noqa: PLC0415
     from . import vlmnet  # noqa: PLC0415 - torch only on the box
-    return vlmnet.load(base, adapter, device=device, adapter_sha256=adapter_sha256)
+    if os.path.isdir(os.path.join(adapter, "adapter")):
+        adapter = os.path.join(adapter, "adapter")
+    return vlmnet.load(base, adapter, device=device)
 
 
 def _lint_ok(text: str) -> bool:
