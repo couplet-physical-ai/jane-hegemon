@@ -1,0 +1,464 @@
+{
+ "id": "T414",
+ "title": "Put the job tray into the edger queue",
+ "setting": "Optician's finishing lab: a pale grey ESD laminate bench with a blue inspection mat and a lensmeter on the right, the edger queue on the left (a low dark shelf with two numbered tray bays) in front of a patternless edger; a surfacing generator, a coating oven, a frame board with hundreds of frames and a sink behind.",
+ "lighting": "A run of 5000 K linear fluorescents over the bench, bright and even along it and falling off toward the back wall, a daylight task lamp by the lensmeter, the edger's screen.",
+ "objects": [
+  "job tray: compact grey ABS optical job tray 140 x 78 x 40 mm, a frame and a lens pair inside, smoke lid closed, job ticket on top, 0.12 kg",
+  "edger queue: two tray bays, bay 1 nearest the edger",
+  "(v:taken) a red rush-job tray with a yellow RUSH ticket already in bay 1"
+ ],
+ "goal": "The job tray sits flat in the first free bay of the edger queue (bay 1, or bay 2 when bay 1 holds the rush tray), at rest, released; the rush tray stays in bay 1.",
+ "challenges": [
+  {
+   "condition": "v:taken",
+   "what": "a rush job's tray was already put in bay 1 of the edger queue, so the first bay is not free: the robot has to see that and put the job tray in bay 2 instead, leaving the rush job where it is."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:taken"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:taken": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T414.routine:Routine",
+ "gt": "tasks.T414.gt:score",
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the optical lab today: the job tray for order 4471 (grey tray, about 140 x 80 mm, ticket on top) is on the blue inspection mat. Put it in the edger queue on the left, in the first free bay (bay 1 is nearest the edger). Leave any tray already in the queue where it is.",
+ "station_label": "Exowatt Miami eyewear lab, finishing bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "job_tray": {
+    "at": [
+     0.47,
+     0.02,
+     0.782
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.02
+    ],
+    "jitter_yaw_deg": 10
+   },
+   "rush_tray": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:taken": {
+    "items": {
+     "rush_tray": {
+      "absent": false,
+      "at": [
+       0.36,
+       0.295,
+       0.784
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.004
+      ],
+      "jitter_yaw_deg": 3
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "job_tray",
+   "size": [
+    0.14,
+    0.078,
+    0.04
+   ],
+   "mass": 0.12,
+   "mu": 0.42,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    0.02
+   ],
+   "half": [
+    0.1,
+    0.1
+   ],
+   "surface_z": 0.762
+  },
+  "place": {
+   "center": [
+    0.36,
+    0.295
+   ],
+   "spots": [
+    [
+     0.36,
+     0.295
+    ],
+    [
+     0.36,
+     0.435
+    ]
+   ],
+   "spots_any": true,
+   "half": [
+    0.012,
+    0.008
+   ],
+   "surface_z": 0.764,
+   "drop_clear": 0.01,
+   "item_yaw_deg": [
+    0,
+    180
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.36,
+    0.295
+   ],
+   "half": [
+    0.085,
+    0.055
+   ],
+   "surface_z": 0.764
+  },
+  "grip_depth": 0.022,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [],
+  "item_sizes": {
+   "rush_tray": [
+    0.14,
+    0.078,
+    0.04
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "tray_off_the_mat",
+    "kind": "left_start",
+    "object": "job_tray",
+    "min_m": 0.1
+   },
+   {
+    "name": "tray_in_bay_1",
+    "kind": "in_region",
+    "object": "job_tray",
+    "region": {
+     "center": [
+      0.36,
+      0.295,
+      0.784
+     ],
+     "half": [
+      0.09,
+      0.06,
+      0.012
+     ]
+    },
+    "conditions": [
+     "nominal"
+    ]
+   },
+   {
+    "name": "tray_in_bay_2",
+    "kind": "in_region",
+    "object": "job_tray",
+    "region": {
+     "center": [
+      0.36,
+      0.435,
+      0.784
+     ],
+     "half": [
+      0.09,
+      0.06,
+      0.012
+     ]
+    },
+    "conditions": [
+     "v:taken"
+    ]
+   },
+   {
+    "name": "tray_flat",
+    "kind": "upright",
+    "object": "job_tray",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "tray_at_rest",
+    "kind": "at_rest",
+    "object": "job_tray"
+   },
+   {
+    "name": "tray_released",
+    "kind": "released",
+    "object": "job_tray"
+   },
+   {
+    "name": "rush_tray_still_in_bay_1",
+    "kind": "in_region",
+    "object": "rush_tray",
+    "region": {
+     "center": [
+      0.36,
+      0.295,
+      0.784
+     ],
+     "half": [
+      0.09,
+      0.06,
+      0.012
+     ]
+    },
+    "conditions": [
+     "v:taken"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.15,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c9ccc8"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#2f4f6e"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#8c9196",
+    "#b03a2e"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e8e6e1",
+    "#eceae4",
+    "#dfe1de",
+    "#d8dbde"
+   ],
+   "roughness": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7b8085",
+    "#9aa0a4",
+    "#b9bdc1"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f4f2ea",
+    "#f1d34a",
+    "#f2f0e8",
+    "#d9d6cc"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#dfe8ec",
+    "#9fb4bf",
+    "#c4ced3"
+   ],
+   "roughness": 0.08,
+   "clearcoat": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#e4e2dc"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c9b28d"
+   ],
+   "roughness": 0.6,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#a7a39a"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.84,
+    -0.55,
+    0.76
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    0.0,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_PaperStack_A",
+   "at": [
+    0.82,
+    -0.05,
+    0.76
+   ],
+   "yaw_deg": 6
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    1.97,
+    -0.6,
+    2.2
+   ],
+   "rpy_deg": [
+    0,
+    0,
+    180
+   ]
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "29d9293a2aa50a8d09e005341a5603f6df2d3d9b56b37b0640e8ad7bc40b461c",
+  "usd": "6b3991bde53bd7d24e8607269e2540809278c3c070447027f1377fde937eaa14",
+  "isaac": "fb0ed3d5b22dc6cbf9724a67e45ef1e9b4b79d970479628c9a86d14f36d11d50"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T414/nominal/reg": 1.0,
+    "T414/nominal/hard": 1.0,
+    "T414/v:taken/reg": 1.0,
+    "T414/v:taken/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": false,
+   "task_mean": 0.083,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T414/nominal/reg": 0.25,
+    "T414/v:taken/reg": 0.0,
+    "T414/v:taken/hard": 0.0
+   },
+   "n_valid": 12,
+   "n": 15,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "079a8da6e8f8269b",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T414/20261118T1539Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T17:14Z",
+  "passed": false,
+  "dropped": "check 2 (champion) failed: 0.083 on the 12 episodes that finished (nominal/reg 0.25, v:taken 0.0: the mainline stops at 'item only partly seen at the pick spot' and 'the first position is taken', one capacity trip); the 4 nominal/hard episodes never finish: the champion stalls before its pre-grasp with the monitor still logging frames (570 frames in 37 min at sim t~1 s), in the first batch and again in a re-run of those 4 cells, so they hit the batch budget. Counted as failures the mean is 0.0625; either way below 0.10. Teacher 1.0 on all four scenarios, seed check ok. 4 canary calls were made by an auto-trigger before the champion failed and aborted (no verdict)."
+ },
+ "pool": "dropped"
+}

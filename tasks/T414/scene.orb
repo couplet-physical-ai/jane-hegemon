@@ -1,0 +1,215 @@
+# T414 optician's lab: a finishing-lab bench in front of the bimanual OpenYAM bench (../../orb/anvil-openyam, never
+# re-authored) with the job tray on a blue inspection mat on the right and the edger queue (two tray bays) on the left;
+# in v:taken a rush job's tray already sits in bay 1.
+#
+#   python3 -m tasks.kit.build T414        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "lab" {
+  floor = [8, 6] m
+  color = "#a7a39a"
+}
+
+# Optician's surfacing/finishing lab bench (top 0.76, pale grey ESD laminate): an inspection mat with a lensmeter
+# on the right, the edger queue on the left (a low shelf of two tray bays with numbered dividers), a patternless edger
+# beyond it.
+part "lab_bench" {
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.6, 1.4, 0.03] m at = [0.62, 0.05, 0.745] m color = "#c9ccc8" }   # ESD laminate top
+  collision "box" { size = [0.6, 1.4, 0.03] m at = [0.62, 0.05, 0.745] m }
+  visual "box" { size = [0.26, 0.3, 0.002] m at = [0.5, 0, 0.761] m color = "#2f4f6e" }   # inspection mat (blue)
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.34, -0.62, 0.365] m color = "#7b8085" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.34, -0.62, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.34, 0.72, 0.365] m color = "#7b8085" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.34, 0.72, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.9, -0.62, 0.365] m color = "#7b8085" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.9, -0.62, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.9, 0.72, 0.365] m color = "#7b8085" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.9, 0.72, 0.365] m }
+  visual "box" { size = [0.56, 1.3, 0.6] m at = [0.63, 0.05, 0.32] m color = "#dfe1de" }   # drawer cabinet
+  visual "box" { size = [0.003, 0.3, 0.004] m at = [0.348, -0.45, 0.48] m color = "#9aa0a4" }   # drawer pulls
+  visual "box" { size = [0.003, 0.3, 0.004] m at = [0.348, -0.2, 0.48] m color = "#9aa0a4" }   # drawer pulls
+  visual "box" { size = [0.003, 0.3, 0.004] m at = [0.348, 0.05, 0.48] m color = "#9aa0a4" }   # drawer pulls
+  visual "box" { size = [0.003, 0.3, 0.004] m at = [0.348, 0.3, 0.48] m color = "#9aa0a4" }   # drawer pulls
+  visual "box" { size = [0.003, 0.3, 0.004] m at = [0.348, 0.55, 0.48] m color = "#9aa0a4" }   # drawer pulls
+  visual "box" { size = [0.2, 0.29, 0.004] m at = [0.36, 0.365, 0.762] m color = "#4a4f55" }   # queue deck
+  collision "box" { size = [0.2, 0.29, 0.004] m at = [0.36, 0.365, 0.762] m }
+  visual "box" { size = [0.2, 0.006, 0.025] m at = [0.36, 0.225, 0.7765] m color = "#4a4f55" }   # bay divider
+  collision "box" { size = [0.2, 0.006, 0.025] m at = [0.36, 0.225, 0.7765] m }
+  visual "box" { size = [0.2, 0.006, 0.025] m at = [0.36, 0.365, 0.7765] m color = "#4a4f55" }   # bay divider
+  collision "box" { size = [0.2, 0.006, 0.025] m at = [0.36, 0.365, 0.7765] m }
+  visual "box" { size = [0.2, 0.006, 0.025] m at = [0.36, 0.505, 0.7765] m color = "#4a4f55" }   # bay divider
+  collision "box" { size = [0.2, 0.006, 0.025] m at = [0.36, 0.505, 0.7765] m }
+  visual "box" { size = [0.006, 0.29, 0.025] m at = [0.467, 0.365, 0.7765] m color = "#4a4f55" }   # back lip
+  collision "box" { size = [0.006, 0.29, 0.025] m at = [0.467, 0.365, 0.7765] m }
+  visual "box" { size = [0.0006, 0.04, 0.018] m at = [0.2597, 0.3, 0.774] m color = "#f2f0e8" }   # bay 1 label
+  visual "box" { size = [0.0004, 0.012, 0.012] m at = [0.2593, 0.3, 0.774] m color = "#1d1d1d" }
+  visual "box" { size = [0.0006, 0.04, 0.018] m at = [0.2597, 0.43, 0.774] m color = "#f2f0e8" }   # bay 2 label
+  visual "box" { size = [0.0004, 0.012, 0.012] m at = [0.2593, 0.43, 0.774] m color = "#1d1d1d" }
+  visual "box" { size = [0.16, 0.14, 0.12] m at = [0.62, -0.3, 0.82] m color = "#e8e6e1" }   # lensmeter body
+  visual "box" { size = [0.1, 0.12, 0.1] m at = [0.66, -0.3, 0.93] m color = "#e8e6e1" }   # lensmeter head
+  visual "box" { size = [0.004, 0.08, 0.06] m at = [0.58, -0.3, 0.94] m color = "#1b2a33" }   # lensmeter screen
+  visual "cylinder" { radius = 0.012 m length = 0.05 m at = [0.6, -0.3, 0.895] m rpy = [0, 90, 0] deg color = "#2b2b2b" }   # lens stop
+  visual "box" { size = [0.4, 0.36, 0.32] m at = [0.7, 0.62, 0.92] m color = "#eceae4" }   # edger cabinet
+  visual "box" { size = [0.004, 0.2, 0.12] m at = [0.498, 0.62, 1] m color = "#26323a" }   # edger screen
+  visual "box" { size = [0.12, 0.1, 0.004] m at = [0.56, 0.62, 1.082] m color = "#9fb4bf" }   # edger lid window
+  visual "box" { size = [0.08, 0.05, 0.002] m at = [0.62, 0, 0.763] m rpy = [0, 0, 20] deg color = "#d9d6cc" }   # lens cleaning cloth
+  visual "box" { size = [0.03, 0.03, 0.002] m at = [0.66, 0.08, 0.763] m color = "#b03a2e" }   # marker cap
+}
+
+# The job tray for the order: a compact grey ABS optical job tray 140 x 78 x 40 mm with a frame and a lens pair in it, its
+# smoke lid closed and the job ticket across the top, 0.12 kg.
+part "job_tray" {
+  mass = 0.12 kg  com = [0, 0, 0] m  inertia = [0.000077, 0.000212, 0.000257, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.14, 0.078, 0.004] m at = [0, 0, -0.018] m color = "#8c9196" }
+  visual "box" { size = [0.14, 0.004, 0.04] m at = [0, -0.037, 0] m color = "#8c9196" }
+  visual "box" { size = [0.004, 0.078, 0.04] m at = [-0.068, 0, 0] m color = "#8c9196" }
+  visual "box" { size = [0.14, 0.004, 0.04] m at = [0, 0.037, 0] m color = "#8c9196" }
+  visual "box" { size = [0.004, 0.078, 0.04] m at = [0.068, 0, 0] m color = "#8c9196" }
+  visual "box" { size = [0.004, 0.07, 0.03] m at = [0, 0, -0.001] m color = "#8c9196" }   # lens divider
+  visual "box" { size = [0.05, 0.075, 0.012] m at = [-0.035, 0, -0.01] m color = "#dfe8ec" }   # lens pair (blanks in bags)
+  visual "box" { size = [0.05, 0.07, 0.016] m at = [0.035, 0, -0.008] m color = "#2b2b2b" }   # frame (folded)
+  visual "box" { size = [0.14, 0.078, 0.002] m at = [0, 0, 0.019] m color = "#c4ced3" }   # hinged clear-smoke lid, closed
+  visual "box" { size = [0.06, 0.07, 0.0006] m at = [0, 0, 0.0203] m color = "#f4f2ea" }   # job ticket clipped across the top
+  visual "box" { size = [0.04, 0.003, 0.0004] m at = [0, 0.02, 0.0208] m color = "#202020" }
+  visual "box" { size = [0.03, 0.003, 0.0004] m at = [0, 0, 0.0208] m color = "#202020" }
+  collision "box" { size = [0.14, 0.078, 0.04] m at = [0, 0, 0] m }
+}
+
+# A rush job's tray (red, with a yellow RUSH ticket) already in bay 1 (only in v:taken).
+part "rush_tray" {
+  mass = 0.12 kg  com = [0, 0, 0] m  inertia = [0.000077, 0.000212, 0.000257, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.14, 0.078, 0.004] m at = [0, 0, -0.018] m color = "#b03a2e" }
+  visual "box" { size = [0.14, 0.004, 0.04] m at = [0, -0.037, 0] m color = "#b03a2e" }
+  visual "box" { size = [0.004, 0.078, 0.04] m at = [-0.068, 0, 0] m color = "#b03a2e" }
+  visual "box" { size = [0.14, 0.004, 0.04] m at = [0, 0.037, 0] m color = "#b03a2e" }
+  visual "box" { size = [0.004, 0.078, 0.04] m at = [0.068, 0, 0] m color = "#b03a2e" }
+  visual "box" { size = [0.004, 0.07, 0.03] m at = [0, 0, -0.001] m color = "#b03a2e" }   # lens divider
+  visual "box" { size = [0.05, 0.075, 0.012] m at = [-0.035, 0, -0.01] m color = "#dfe8ec" }   # lens pair (blanks in bags)
+  visual "box" { size = [0.05, 0.07, 0.016] m at = [0.035, 0, -0.008] m color = "#2b2b2b" }   # frame (folded)
+  visual "box" { size = [0.14, 0.078, 0.002] m at = [0, 0, 0.019] m color = "#c4ced3" }   # hinged clear-smoke lid, closed
+  visual "box" { size = [0.06, 0.07, 0.0006] m at = [0, 0, 0.0203] m color = "#f1d34a" }   # job ticket clipped across the top
+  visual "box" { size = [0.04, 0.003, 0.0004] m at = [0, 0.02, 0.0208] m color = "#202020" }
+  visual "box" { size = [0.03, 0.003, 0.0004] m at = [0, 0, 0.0208] m color = "#202020" }
+  collision "box" { size = [0.14, 0.078, 0.04] m at = [0, 0, 0] m }
+}
+
+# Optical lab around the bench: a surfacing generator and a coating oven along the back wall, a frame board with
+# hundreds of frames, a sink, a window to the dispensing floor.
+part "lab" {
+  visual "box" { size = [0.03, 6, 3] m at = [2, 0, 1.5] m color = "#e4e2dc" }   # wall
+  visual "box" { size = [0.7, 0.8, 1.4] m at = [1.6, -1.2, 0.7] m color = "#d8dbde" }   # surfacing generator
+  visual "box" { size = [0.005, 0.3, 0.2] m at = [1.248, -1.2, 1.15] m color = "#26323a" }   # generator screen
+  visual "box" { size = [0.6, 0.7, 1.8] m at = [1.6, -0.2, 0.9] m color = "#b9bdc1" }   # coating oven
+  visual "box" { size = [0.02, 1.6, 1] m at = [1.97, 1, 1.5] m color = "#c9b28d" }   # frame board
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.3, 1.15] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.3, 1.28] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.3, 1.41] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.3, 1.54] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.3, 1.67] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.3, 1.8] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.42, 1.15] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.42, 1.28] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.42, 1.41] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.42, 1.54] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.42, 1.67] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.42, 1.8] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.54, 1.15] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.54, 1.28] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.54, 1.41] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.54, 1.54] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.54, 1.67] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.54, 1.8] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.66, 1.15] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.66, 1.28] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.66, 1.41] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.66, 1.54] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.66, 1.67] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.66, 1.8] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.78, 1.15] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.78, 1.28] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.78, 1.41] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.78, 1.54] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.78, 1.67] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.78, 1.8] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.9, 1.15] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.9, 1.28] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.9, 1.41] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.9, 1.54] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.9, 1.67] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 0.9, 1.8] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.02, 1.15] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.02, 1.28] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.02, 1.41] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.02, 1.54] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.02, 1.67] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.02, 1.8] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.14, 1.15] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.14, 1.28] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.14, 1.41] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.14, 1.54] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.14, 1.67] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.14, 1.8] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.26, 1.15] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.26, 1.28] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.26, 1.41] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.26, 1.54] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.26, 1.67] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.26, 1.8] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.38, 1.15] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.38, 1.28] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.38, 1.41] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.38, 1.54] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.38, 1.67] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.38, 1.8] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.5, 1.15] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.5, 1.28] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.5, 1.41] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.5, 1.54] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.5, 1.67] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.5, 1.8] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.62, 1.15] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.62, 1.28] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.62, 1.41] m color = "#7a4b2a" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.62, 1.54] m color = "#9aa0a4" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.62, 1.67] m color = "#1f4e8c" }   # frames
+  visual "box" { size = [0.01, 0.1, 0.03] m at = [1.955, 1.62, 1.8] m color = "#2b2b2b" }   # frames
+  visual "box" { size = [0.5, 0.6, 0.9] m at = [1.6, 2.2, 0.45] m color = "#eceae4" }   # sink unit
+  visual "box" { size = [4, 4, 0.002] m at = [0.5, 0, 0.001] m color = "#a7a39a" }   # ESD vinyl floor
+}
+
+fn t414_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.lab_bench, id = "lab_bench", at = [0, 0, 0] m, body = "static"),
+    instance(part.lab, id = "lab", at = [0, 0, 0] m, body = "static"),
+    instance(part.job_tray, id = "job_tray", at = [0.47, 0.02, 0.782] m, body = "dynamic"),
+    instance(part.rush_tray, id = "rush_tray", at = [0.36, 0.295, 0.784] m, body = "dynamic"),
+    label = "optician's lab: edger queue",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T414 optician's lab"
+  value  = t414_scene()
+}
+
+# Optical lab: a run of 5000 K linear fluorescents over the bench (bright, even along the bench, falling off toward the
+# back wall), a daylight-balanced task lamp clamped by the lensmeter, the edger's screen.
+light "linear_a" { kind = "rect"  at = [0.6, -0.5, 2.6] m  size = [1.2, 0.08] m  lumens = 3600  cct = 5000 }
+light "linear_b" { kind = "rect"  at = [0.6, 0.9, 2.6] m  size = [1.2, 0.08] m  lumens = 3600  cct = 5000 }
+light "task_lamp" { kind = "disk"  at = [0.72, -0.18, 1.25] m  radius = 0.05 m  lumens = 700  cct = 6000  cone_deg = 55  cone_softness = 0.25  aim_rpy_deg = [0, 35, 160] }
+light "window" { kind = "rect"  at = [1, 2.6, 1.4] m  size = [1.4, 1] m  lumens = 1400  cct = 6000  aim_rpy_deg = [90, 0, 0] }
+light "ambient" { kind = "dome"  intensity = 0.1  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
