@@ -27,20 +27,25 @@ Jane sees it as **"the look skill"** (`skill: look`). Nothing she reads names a 
 
 ## The exam key
 
-Pre-registered in `pack/exams/lineage-4.json` before the lineage starts. Schema and bounds: `vlm/key.py check_key`.
+Pre-registered in `pack/exams/lineage-4.json` before the lineage starts (d907b91, Nov 18). Schema and bounds:
+`vlm/key.py check_key`.
 
 ```json
 "vlm": {
-  "train": {"backend": "sagemaker-job", "instance": "ml.g6.xlarge", "spot": false,
-            "max_usd_per_candidate": 6, "max_minutes": 60, "region": "us-east-1"},
+  "train": {"backend": "sagemaker-job", "instance": "ml.g5.xlarge", "spot": false,
+            "max_usd_per_candidate": 6, "max_minutes": 90, "region": "us-east-1"},
   "per_gen": 1,
   "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "inline": ["monitor", "hand", "next", "go_on"],
             "background": ["where", "placed"], "background_every": 3},
-  "base": {"name": "qwen3.5-2b", "hf": "Qwen/Qwen3.5-2B", "revision": "<40 hex>",
-           "sha256": "<sha256 of the pinned weights tarball>"},
-  "data": {"holdback_mod": 7, "min_examples": 200}
+  "base": {"name": "qwen3.5-2b", "hf": "Qwen/Qwen3.5-2B", "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+           "sha256": "bff7c59a847820d3c47315836107c11251eb6a328d6935258a9c0ad0e4694183"},
+  "data": {"holdback_mod": 7, "min_examples": 200, "holdback_per_question": 600}
 }
 ```
+
+`ml.g5.xlarge` (A10G 24 GB, $1.408/h on demand), not the cheaper `ml.g6.xlarge`: on Nov 18 g6.xlarge had no
+capacity in us-east-1, spot or on demand (two probes waited 13+ min and never started); g5.xlarge started in about
+2 minutes every time.
 
 | field | meaning |
 |---|---|
@@ -225,7 +230,8 @@ The model is not Jane, but its outputs reach Jane's logs, so:
 |---|---|---|
 | `jev` | Jev's typed answers with the frames they were asked on (`jev_calls.jsonl` rows src `l2` with `log` -> `crystal_frames/`) | train cells of every lineage: `runs/lineage-*/shared/day-*`, `runs/lineage-*/rounds/*/shifts/day*`, night rehearsals of train orders |
 | `jane` | Jane's realtime decide answers (src `l2j`), with the frames of that decision point | same |
-| `gt` | the lab's ground truth on train cells at each logged frame's time (`trace.json`: the item's region and speed; `result.json` `gt` at the end), also on frames of L1 answers (logged every 6th) | same |
+| `gt` | the lab's ground truth on train cells at each logged frame's time (`trace.json`: the item's region and speed -> `where`, `placed`; the hand events `chaos_tick` hand .. hand_done -> `hand`: yes 0.5 s inside a window, no 1 s away from every window, the edges unlabelled, only in cells with hand events), also on frames of L1 answers (logged every 6th) | same |
+| `teacher` | an offline Opus relabel of train frame-sets, kept only where it agrees with the ground truth (below) | frames already in a built set |
 
 **Never**: dev, guard, held-out or first-time cells (their seeds, tokens and task ids, `night/trainset.py
 cell_problem`), anything under `/data/jane-hegemon/sealed`, the Vault, the night's own workspace. L1 answers are
@@ -292,8 +298,8 @@ not (research brief, Nov 18).
 ## The honest prior
 
 Jev itself agrees with ground truth well but not perfectly (its `hand` on train cells is noisy around the
-hand-block windows), and a 0.5B model distilled from ~3,000 Jev answers on one bench will copy Jev's mistakes and
-learn the room. The bet is narrow: settle the easy unsure questions (most of them are nominal monitor ticks the library
+hand-block windows), and a 2B model distilled from a few thousand teacher and Jev answers on one bench will copy their
+mistakes and learn the room. The bet is narrow: settle the easy unsure questions (most of them are nominal monitor ticks the library
 was not sure of) faster and cheaper than Jev, and give first-time tasks a judge that has seen more than one routine's
 frames. The offline eval on held-back train frames is reported before any day runs, and the selection gates (LLM
 calls, the 50 ms gate, dev) decide.
