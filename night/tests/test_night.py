@@ -33,6 +33,27 @@ class SandboxCommand(unittest.TestCase):
                 out.append((a, argv[i + 1], argv[i + 2]))
         return out
 
+    def test_memory_scope_only_when_the_lineage_sets_it(self):
+        """Each night's own memory slice (Nov 18): unset, the argv starts with sudo as before; set, the sandbox runs in
+        its own transient scope with that MemoryMax inside the lineage's slice, and the README says the limit."""
+        from unittest import mock
+        from night import run as NR
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("JH_NIGHT_MEMORY_MAX", None)
+            os.environ.pop("JH_NIGHT_SLICE", None)
+            self.assertEqual(self.sb().argv(["true"])[:3], ["sudo", "-n", "--"])
+            self.assertNotIn("Memory:", NR.readme(1, 84, {}, "03:00", 120, {"rerun_discordant": 2, "ship_floor": 2}))
+            os.environ.update({"JH_NIGHT_MEMORY_MAX": "1792M", "JH_NIGHT_SLICE": "jh-lineage-3.slice"})
+            a = self.sb().argv(["true"], timeout_s=60)
+            self.assertEqual(a[:9], ["systemd-run", "--user", "--scope", "--quiet", "--collect",
+                                     "--slice=jh-lineage-3.slice", "-p", "MemoryMax=1792M", "--"])
+            self.assertEqual(a[9:12], ["sudo", "-n", "--"])
+            t = NR.readme(1, 84, {}, "03:00", 120, {"rerun_discordant": 2, "ship_floor": 2})
+            self.assertIn("shares 1.75 GB", t)
+            self.assertIn("1.5 GB at most", t)
+            para = t[t.index("Memory:"):t.index("is stopped.") + len("is stopped.")]
+            self.assertEqual(lint(para), [])
+
     def test_only_clean_paths_and_no_forbidden_dirs(self):
         argv = self.sb().argv(["/opt/phi/phi", "-p", "hi"], network=True, timeout_s=600)
         self.assertEqual(argv[:3], ["sudo", "-n", "--"])

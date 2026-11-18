@@ -380,6 +380,28 @@ exec /usr/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --inh-caps=-a
 
 
 # ---------------------------------------------------------------------------------------------------- the command
+def memory_scope() -> list[str]:
+    """Each night's own memory slice (Nov 18, overseer, from lineage 3 gen 2): with JH_NIGHT_MEMORY_MAX and
+    JH_NIGHT_SLICE set (scripts/lineage.sh), every sandbox launch runs in its own transient scope with that MemoryMax,
+    inside the lineage's slice (whose MemoryMax / CPUQuota are the old unit caps). A night that outgrows its share is
+    killed inside its own scope, never another candidate's night, and the lineage unit lives on. Unset (tests, smokes,
+    lineages started before it): the argv is exactly as before."""
+    mm, sl = os.environ.get("JH_NIGHT_MEMORY_MAX"), os.environ.get("JH_NIGHT_SLICE")
+    if not mm or not sl:
+        return []
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--slice={sl}", "-p", f"MemoryMax={mm}", "--"]
+
+
+def memory_gb(spec: str) -> float | None:
+    """'1792M' / '2G' / bytes -> GB (the README's figure); None when unparsable."""
+    m = __import__("re").fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([KMGT]?)\s*", spec or "")
+    if not m:
+        return None
+    mult = {"": 1 / 2**30, "K": 1 / 2**20, "M": 1 / 2**10, "G": 1.0, "T": 1024.0}[m.group(2)]
+    return float(m.group(1)) * mult
+
+
+
 @dataclass
 class Sandbox:
     rt: Path                      # staged runtime (stage_runtime)
@@ -448,7 +470,7 @@ class Sandbox:
     def argv(self, cmd: list[str], *, network: bool = False, timeout_s: float | None = None, env: dict | None = None,
              cwd: str = S_WORK) -> list[str]:
         self.check(network)
-        a = ["sudo", "-n", "--"]
+        a = [*memory_scope(), "sudo", "-n", "--"]
         if timeout_s:
             a += ["timeout", "--kill-after=30", f"{int(timeout_s)}"]
         a += ["bwrap", "--die-with-parent", "--new-session", "--unshare-net", "--unshare-pid", "--unshare-ipc",

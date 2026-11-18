@@ -1496,6 +1496,23 @@ This is pre-registered under Felipe's standing instruction. The plumbing is test
 the key, and a GPU smoke at about $3. Open: no real Jane night has used it yet, and there is no per-job GPU-memory cap.
 The first lineage-4 nights are the first real use, and their reports say how it went.
 
+**Night memory slices (Nov 18, overseer; lineage 3 from the clean restart after gen 1).** At 18:59Z one night's CPU
+training reached the lineage unit's shared 8 GB cap. The kernel killed the biggest process in the cgroup, which can be
+any candidate's night, and systemd's default OOMPolicy then stopped the whole unit.
+
+The fix has three parts:
+1. **fa740ff:** OOMPolicy=continue, and the unit's PATH always includes `phi`.
+2. **A slice per lineage.** The lineage now runs in `jh-lineage-N.slice`, which carries the devbox caps (4 cores /
+   8 GB) for the unit and every night together.
+3. **A scope per night.** Every night sandbox launch (`night/sandbox.py` `memory_scope`, env `JH_NIGHT_SLICE` /
+   `JH_NIGHT_MEMORY_MAX` set by `scripts/lineage.sh`, default 1792M) is its own transient scope with MemoryMax 1.75 GB
+   inside the slice. Four nights take 7 GB; the orchestrator and round drivers take about 0.3 GB.
+
+A night can therefore only kill itself. Jane's README states the limit: 1.75 GB, /tmp counts, keep training within
+1.5 GB. The drafter's skill says the same. Without the env (tests, smokes), the sandbox argv and the README are
+unchanged, so the goldens hold. The exam and digest are unchanged too: this is apparatus, recorded in lineage 3's
+change-ledger and NOTES.md.
+
 ## D55: first-time task kit, dressing level 2 (opt-in): built, ready pool 1 of 6 (Nov 18)
 
 **Context.** ft-tasks-l4 found at 17:06Z that every lineage-4 first-time scene drew more reality doubt (4-6/6) than the

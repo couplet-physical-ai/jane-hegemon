@@ -74,6 +74,15 @@ Their effect could not be told from noise. From now on:
   fast layer, still under the 50 ms p95 gate. Recipe knobs: `gpu_train.max_jobs` (0-8) and `gpu_train.job_max_min`
   (5-120); the exam's caps always win. In a lineage without the key, the recipe must not carry `gpu_train`.
 
+## Night memory: keep CPU training small (overseer, Nov 18)
+
+From gen 2, each night runs in its own memory scope of about 1.75 GB, which includes Jane's own session and the files
+she writes under /tmp. A night that goes over its scope is stopped inside it and never touches another candidate's
+night. Her workspace README tells her the limit.
+- A candidate whose night trains a model on the CPU keeps it small: about 1.5 GB at most. Its crystallizer skill should
+  say so ("keep CPU training small, 1.5 GB at most").
+- Big training belongs on the GPU boxes, which is lineage 4's `night.gpu_train` (D53), not this lineage.
+
 ## General fixes over task-gated ones (overseer code review, Nov 18)
 
 The champion library answers only for the task it was written on: `decide()` opens with a task gate, and `accept()`

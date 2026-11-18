@@ -468,6 +468,12 @@ def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: d
                     f"only if, over the runs\nboth libraries finished in that last rehearsal (repeats included), your library "
                     f"was not sure at most\n{fmt(dg['ratio'])} times as often as r{k} plus {fmt(dg['slack'])} per order. "
                     f"A library that leans on Jev for questions r{k} settled\nitself costs every shift a wait for him.")
+    mem = ""
+    gb = SB.memory_gb(os.environ.get("JH_NIGHT_MEMORY_MAX", "")) if SB.memory_scope() else None
+    if gb:   # the night's own memory slice (lineage 3 gen 2 on): Jane is told the limit she works in
+        mem = (f"\nMemory: everything you run tonight shares {round(gb, 2):g} GB, this session included, and files under /tmp count "
+               f"too (they\nlive in memory). Keep any training small, {round(max(0.5, gb - 0.25), 2):g} GB at most: a process that goes "
+               f"over the limit is stopped.")
     return f"""# Tonight
 
 Your crystallizer pass over today's shifts. Everything you need is in this folder.
@@ -493,7 +499,7 @@ Your crystallizer pass over today's shifts. Everything you need is in this folde
 Python: `python3` has numpy, torch, torchvision, PIL, scikit-learn and pytest, and imports the robot's modules
 (`learning.novel.crystal`, `learning.novel.judges`, `lab_autonomy.*`) as the robot does. There is no GPU here:
 checkers run on the CPU (slower than on the robot). Run your checks with
-`timeout 900 python3 -m pytest -q lib/library/test_r{k1}.py`. No network.
+`timeout 900 python3 -m pytest -q lib/library/test_r{k1}.py`. No network.{mem}
 
 What ships: in the morning lab ops ships the `lib/` your LAST rehearsal ran, only if that rehearsal covered at least
 {need} orders, its wins minus losses is at least {bar}, it contains `library/r{k1}.py`, and `test_r{k1}.py` passes.
