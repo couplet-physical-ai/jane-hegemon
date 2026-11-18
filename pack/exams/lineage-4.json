@@ -149,5 +149,43 @@
   "archive": {
    "manifest_sha256": "dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a"
   }
+ },
+ "vlm": {
+  "_doc": "D61 (vlm-l4, pre-registered before lineage 4's freeze): the look skill, a small vision-language model (Qwen3.5-2B, LoRA) a candidate may fine-tune instead of changing code: a typed judge in front of Jev (monitor, hand, next, go_on inline: one question per ask, p95 37 ms on the lane GPU with 3 cameras at 256 px, timed into l1_ms) and a background perception cache (where, placed) libraries read (docs/concepts/vlm-skill.md). train: one SageMaker training job per VLM candidate before its day (ml.g5.xlarge on-demand: ml.g6.xlarge had no capacity on Nov 18, spot or on-demand), capped per candidate; a failed or overrun job = the candidate is invalid, never scored; per_gen: at most one candidate a generation may change vlm/config.json (D51 layer vlm, combinations counted, D62); base: the pinned Hugging Face snapshot (deterministic tarball by sha256 in the models store and the archive); data: whole scenes (scenario#seed) held back for the job's offline eval against the untuned base, 600 rows per question.",
+  "train": {
+   "backend": "sagemaker-job",
+   "instance": "ml.g5.xlarge",
+   "spot": false,
+   "max_usd_per_candidate": 6,
+   "max_minutes": 90,
+   "region": "us-east-1"
+  },
+  "per_gen": 1,
+  "serve": {
+   "where": "lane-gpu",
+   "decision_p95_ms": 50,
+   "inline": [
+    "monitor",
+    "hand",
+    "next",
+    "go_on"
+   ],
+   "background": [
+    "where",
+    "placed"
+   ],
+   "background_every": 3
+  },
+  "base": {
+   "name": "qwen3.5-2b",
+   "hf": "Qwen/Qwen3.5-2B",
+   "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+   "sha256": "bff7c59a847820d3c47315836107c11251eb6a328d6935258a9c0ad0e4694183"
+  },
+  "data": {
+   "holdback_mod": 7,
+   "min_examples": 200,
+   "holdback_per_question": 600
+  }
  }
 }

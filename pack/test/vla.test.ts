@@ -15,8 +15,9 @@ import {
 
 const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
 const KEY = { encoder: { name: "siglip-b16-distill-v1", sha256: "a".repeat(64) } };
-const withKey = (n: number) => ({ ...exam(n), vla: KEY });
-const noKey = (n: number) => { const { vla: _v, ...e } = exam(n); return e; };
+const withKey = (n: number) => ({ ...noKey(n), vla: KEY });
+// without a learned-skill key at all (D61's `vlm` is also pre-registered in lineage 4 and adds its own config)
+const noKey = (n: number) => { const { vla: _v, vlm: _m, ...e } = exam(n); return e; };
 const CHAMP = Object.fromEntries(HARNESS_FILES.map((f) => [f, `${f} line one\n${f} line two\n`]));
 
 test("D59: lineage 4 pre-registers the key (the frozen encoder and the audited archive by sha256)", () => {

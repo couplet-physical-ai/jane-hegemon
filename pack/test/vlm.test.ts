@@ -30,6 +30,19 @@ test("D61: no key, no change: lineages 2-4 freeze, list and lint exactly what th
   for (const n of [2, 3]) assert.equal(vlmOn(exam(n)), false);
 });
 
+test("D61: lineage 4 pre-registers the key (Qwen3.5-2B pinned; g5 on-demand; one question inline per ask)", () => {
+  const k = exam(4).vlm;
+  assert.ok(k && vlmOn(exam(4)));
+  assert.equal(k.base.hf, "Qwen/Qwen3.5-2B");
+  assert.match(k.base.sha256, /^[0-9a-f]{64}$/);
+  assert.match(k.base.revision, /^[0-9a-f]{40}$/);
+  assert.deepEqual(k.train, { backend: "sagemaker-job", instance: "ml.g5.xlarge", spot: false, max_usd_per_candidate: 6,
+    max_minutes: 90, region: "us-east-1" });
+  assert.equal(k.serve.decision_p95_ms, 50);
+  assert.deepEqual(vlmFiles(exam(4)), VLM_FILES);
+  assert.deepEqual(lintCandidate({ [VLM_CONFIG]: "{}" }, { vlm: k }), []);
+});
+
 test("D61: the key adds the config to the harness artifacts and freezes the skill's files", () => {
   const e = withKey(4);
   assert.deepEqual(harnessFiles(e), [...harnessFiles(noKey(4)), VLM_CONFIG]);
