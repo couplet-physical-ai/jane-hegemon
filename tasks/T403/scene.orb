@@ -1,0 +1,245 @@
+# T403 greenhouse potting bench: a galvanised potting bench in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored), a rubber potting mat with the freshly potted pot on the bench's right, a six-cell carry tray with five
+# pots already in it on its left.
+#
+#   python3 -m tasks.kit.build T403        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "greenhouse" {
+  floor = [8, 6] m
+  color = "#77736a"
+}
+
+# Potting bench: galvanised steel top (z 0.76) on timber legs, a splash board at the back, a lower slatted shelf.
+part "potting_bench" {
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
+  visual "box" { size = [0.64, 1.16, 0.03] m at = [0.62, 0.08, 0.745] m color = "#a9adb0" }   # galvanised top
+  collision "box" { size = [0.64, 1.16, 0.03] m at = [0.62, 0.08, 0.745] m }
+  visual "box" { size = [0.645, 0.012, 0.04] m at = [0.62, -0.5, 0.74] m color = "#9a9fa3" }   # folded edge, right
+  visual "box" { size = [0.645, 0.012, 0.04] m at = [0.62, 0.66, 0.74] m color = "#9a9fa3" }   # folded edge, left
+  visual "box" { size = [0.02, 1.16, 0.32] m at = [0.95, 0.08, 0.92] m color = "#8a6a4a" }   # splash board
+  collision "box" { size = [0.02, 1.16, 0.32] m at = [0.95, 0.08, 0.92] m }
+  visual "box" { size = [0.06, 0.06, 0.73] m at = [0.33, -0.47, 0.365] m color = "#7a5a3c" }
+  collision "box" { size = [0.06, 0.06, 0.73] m at = [0.33, -0.47, 0.365] m }
+  visual "box" { size = [0.06, 0.06, 0.73] m at = [0.33, 0.63, 0.365] m color = "#7a5a3c" }
+  collision "box" { size = [0.06, 0.06, 0.73] m at = [0.33, 0.63, 0.365] m }
+  visual "box" { size = [0.06, 0.06, 0.73] m at = [0.91, -0.47, 0.365] m color = "#7a5a3c" }
+  collision "box" { size = [0.06, 0.06, 0.73] m at = [0.91, -0.47, 0.365] m }
+  visual "box" { size = [0.06, 0.06, 0.73] m at = [0.91, 0.63, 0.365] m color = "#7a5a3c" }
+  collision "box" { size = [0.06, 0.06, 0.73] m at = [0.91, 0.63, 0.365] m }
+  visual "box" { size = [0.58, 0.14, 0.02] m at = [0.62, -0.4, 0.26] m color = "#8f6e4c" }   # lower shelf slat
+  visual "box" { size = [0.58, 0.14, 0.02] m at = [0.62, -0.22, 0.26] m color = "#8f6e4c" }   # lower shelf slat
+  visual "box" { size = [0.58, 0.14, 0.02] m at = [0.62, -0.04, 0.26] m color = "#8f6e4c" }   # lower shelf slat
+  visual "box" { size = [0.58, 0.14, 0.02] m at = [0.62, 0.14, 0.26] m color = "#8f6e4c" }   # lower shelf slat
+  visual "box" { size = [0.58, 0.14, 0.02] m at = [0.62, 0.32, 0.26] m color = "#8f6e4c" }   # lower shelf slat
+  visual "box" { size = [0.58, 0.14, 0.02] m at = [0.62, 0.5, 0.26] m color = "#8f6e4c" }   # lower shelf slat
+  visual "box" { size = [0.12, 0.08, 0.0005] m at = [0.8, 0.2, 0.7603] m color = "#8c7a62" }   # rust bloom
+  visual "box" { size = [0.13, 0.06, 0.0006] m at = [0.62, -0.05, 0.7603] m rpy = [0, 0, 18] deg color = "#3a2b1e" }   # soil spill
+  visual "box" { size = [0.07, 0.05, 0.0007] m at = [0.66, -0.02, 0.7604] m rpy = [0, 0, 51] deg color = "#3a2b1e" }
+  visual "box" { size = [0.04, 0.03, 0.0008] m at = [0.58, -0.08, 0.7605] m rpy = [0, 0, 77] deg color = "#2f241a" }
+  visual "box" { size = [0.06, 0.05, 0.0007] m at = [0.52, 0.05, 0.7604] m rpy = [0, 0, -30] deg color = "#2f241a" }
+  visual "box" { size = [0.18, 0.1, 0.0005] m at = [0.82, -0.32, 0.7603] m rpy = [0, 0, 40] deg color = "#9ea2a4" }   # water mark
+}
+
+# Black rubber potting mat (4 mm) with loose potting mix on it.
+part "potting_mat" {
+  mu_static = 0.9  mu_dynamic = 0.8  restitution = 0.05
+  visual "box" { size = [0.3, 0.34, 0.004] m at = [0.49, 0.04, 0.762] m color = "#1c1c1c" }
+  collision "box" { size = [0.3, 0.34, 0.004] m at = [0.49, 0.04, 0.762] m }
+  visual "box" { size = [0.05, 0.035, 0.002] m at = [0.59, -0.08, 0.765] m rpy = [0, 0, 10] deg color = "#33261b" }   # loose mix
+  visual "box" { size = [0.04, 0.028, 0.002] m at = [0.4, -0.09, 0.765] m rpy = [0, 0, 40] deg color = "#33261b" }   # loose mix
+  visual "box" { size = [0.03, 0.021, 0.002] m at = [0.62, 0.19, 0.765] m rpy = [0, 0, 70] deg color = "#33261b" }   # loose mix
+  visual "box" { size = [0.035, 0.0245, 0.002] m at = [0.38, 0.16, 0.765] m rpy = [0, 0, 15] deg color = "#33261b" }   # loose mix
+}
+
+# Black moulded carry tray for six 6.5 cm pots: 2 x 3 cells 90 x 90 mm, 10 mm ribs 22 mm high.
+part "carry_tray" {
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
+  visual "box" { size = [0.21, 0.31, 0.004] m at = [0.42, 0.4, 0.762] m color = "#202224" }
+  collision "box" { size = [0.21, 0.31, 0.004] m at = [0.42, 0.4, 0.762] m }
+  visual "box" { size = [0.01, 0.31, 0.022] m at = [0.32, 0.4, 0.775] m color = "#26282a" }
+  collision "box" { size = [0.01, 0.31, 0.022] m at = [0.32, 0.4, 0.775] m }
+  visual "box" { size = [0.01, 0.31, 0.022] m at = [0.42, 0.4, 0.775] m color = "#26282a" }
+  collision "box" { size = [0.01, 0.31, 0.022] m at = [0.42, 0.4, 0.775] m }
+  visual "box" { size = [0.01, 0.31, 0.022] m at = [0.52, 0.4, 0.775] m color = "#26282a" }
+  collision "box" { size = [0.01, 0.31, 0.022] m at = [0.52, 0.4, 0.775] m }
+  visual "box" { size = [0.21, 0.01, 0.022] m at = [0.42, 0.25, 0.775] m color = "#26282a" }
+  collision "box" { size = [0.21, 0.01, 0.022] m at = [0.42, 0.25, 0.775] m }
+  visual "box" { size = [0.21, 0.01, 0.022] m at = [0.42, 0.35, 0.775] m color = "#26282a" }
+  collision "box" { size = [0.21, 0.01, 0.022] m at = [0.42, 0.35, 0.775] m }
+  visual "box" { size = [0.21, 0.01, 0.022] m at = [0.42, 0.45, 0.775] m color = "#26282a" }
+  collision "box" { size = [0.21, 0.01, 0.022] m at = [0.42, 0.45, 0.775] m }
+  visual "box" { size = [0.21, 0.01, 0.022] m at = [0.42, 0.55, 0.775] m color = "#26282a" }
+  collision "box" { size = [0.21, 0.01, 0.022] m at = [0.42, 0.55, 0.775] m }
+  visual "box" { size = [0.05, 0.0006, 0.012] m at = [0.36, 0.2447, 0.776] m color = "#e8e4d8" }   # grower's tag
+}
+
+# The freshly potted pot: square black 6.5 cm nursery pot (65 x 65 x 75 mm), filled with potting mix, 0.38 kg; yellow label.
+part "pot" {
+  mass = 0.38 kg  com = [0, 0, 0] m  inertia = [0.000312, 0.000312, 0.000268, 0, 0, 0] kg*m2
+  mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.05
+  visual "box" { size = [0.065, 0.065, 0.003] m at = [0, 0, -0.036] m color = "#141516" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [-0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, -0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, 0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.059, 0.059, 0.066] m at = [0, 0, -0.0045] m color = "#2a1e15" }   # potting mix, 6 mm below the rim
+  visual "box" { size = [0.012, 0.009, 0.004] m at = [0.012, -0.01, 0.033] m color = "#6e5a3f" }   # perlite / bark
+  visual "box" { size = [0.008, 0.012, 0.004] m at = [-0.016, 0.014, 0.033] m color = "#d8d4c8" }
+  visual "box" { size = [0.006, 0.006, 0.004] m at = [0.02, 0.018, 0.033] m color = "#d6d2c6" }
+  visual "box" { size = [0.022, 0.0006, 0.016] m at = [0.012, -0.0328, 0.012] m color = "#f0d54a" }   # pot label
+  visual "box" { size = [0.016, 0.0004, 0.002] m at = [0.012, -0.0332, 0.014] m color = "#2a2a2a" }
+  collision "box" { size = [0.065, 0.065, 0.075] m at = [0, 0, 0] m }
+}
+
+# Pot already in the carry tray (1 of 5).
+part "tray_pot_1" {
+  mass = 0.38 kg  com = [0, 0, 0] m  inertia = [0.000312, 0.000312, 0.000268, 0, 0, 0] kg*m2
+  mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.05
+  visual "box" { size = [0.065, 0.065, 0.003] m at = [0, 0, -0.036] m color = "#141516" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [-0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, -0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, 0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.059, 0.059, 0.066] m at = [0, 0, -0.0045] m color = "#2a1e15" }   # potting mix, 6 mm below the rim
+  visual "box" { size = [0.012, 0.009, 0.004] m at = [0.012, -0.01, 0.033] m color = "#6e5a3f" }   # perlite / bark
+  visual "box" { size = [0.008, 0.012, 0.004] m at = [-0.016, 0.014, 0.033] m color = "#d8d4c8" }
+  visual "box" { size = [0.006, 0.006, 0.004] m at = [0.02, 0.018, 0.033] m color = "#d6d2c6" }
+  visual "box" { size = [0.022, 0.0006, 0.016] m at = [0.012, -0.0328, 0.012] m color = "#e6e6e0" }   # pot label
+  visual "box" { size = [0.016, 0.0004, 0.002] m at = [0.012, -0.0332, 0.014] m color = "#2a2a2a" }
+  collision "box" { size = [0.065, 0.065, 0.075] m at = [0, 0, 0] m }
+}
+
+part "tray_pot_2" {
+  mass = 0.38 kg  com = [0, 0, 0] m  inertia = [0.000312, 0.000312, 0.000268, 0, 0, 0] kg*m2
+  mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.05
+  visual "box" { size = [0.065, 0.065, 0.003] m at = [0, 0, -0.036] m color = "#141516" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [-0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, -0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, 0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.059, 0.059, 0.066] m at = [0, 0, -0.0045] m color = "#2a1e15" }   # potting mix, 6 mm below the rim
+  visual "box" { size = [0.012, 0.009, 0.004] m at = [0.012, -0.01, 0.033] m color = "#6e5a3f" }   # perlite / bark
+  visual "box" { size = [0.008, 0.012, 0.004] m at = [-0.016, 0.014, 0.033] m color = "#d8d4c8" }
+  visual "box" { size = [0.006, 0.006, 0.004] m at = [0.02, 0.018, 0.033] m color = "#d6d2c6" }
+  visual "box" { size = [0.022, 0.0006, 0.016] m at = [0.012, -0.0328, 0.012] m color = "#e6e6e0" }   # pot label
+  visual "box" { size = [0.016, 0.0004, 0.002] m at = [0.012, -0.0332, 0.014] m color = "#2a2a2a" }
+  collision "box" { size = [0.065, 0.065, 0.075] m at = [0, 0, 0] m }
+}
+
+part "tray_pot_3" {
+  mass = 0.38 kg  com = [0, 0, 0] m  inertia = [0.000312, 0.000312, 0.000268, 0, 0, 0] kg*m2
+  mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.05
+  visual "box" { size = [0.065, 0.065, 0.003] m at = [0, 0, -0.036] m color = "#141516" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [-0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, -0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, 0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.059, 0.059, 0.066] m at = [0, 0, -0.0045] m color = "#2a1e15" }   # potting mix, 6 mm below the rim
+  visual "box" { size = [0.012, 0.009, 0.004] m at = [0.012, -0.01, 0.033] m color = "#6e5a3f" }   # perlite / bark
+  visual "box" { size = [0.008, 0.012, 0.004] m at = [-0.016, 0.014, 0.033] m color = "#d8d4c8" }
+  visual "box" { size = [0.006, 0.006, 0.004] m at = [0.02, 0.018, 0.033] m color = "#d6d2c6" }
+  visual "box" { size = [0.022, 0.0006, 0.016] m at = [0.012, -0.0328, 0.012] m color = "#e6e6e0" }   # pot label
+  visual "box" { size = [0.016, 0.0004, 0.002] m at = [0.012, -0.0332, 0.014] m color = "#2a2a2a" }
+  collision "box" { size = [0.065, 0.065, 0.075] m at = [0, 0, 0] m }
+}
+
+part "tray_pot_4" {
+  mass = 0.38 kg  com = [0, 0, 0] m  inertia = [0.000312, 0.000312, 0.000268, 0, 0, 0] kg*m2
+  mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.05
+  visual "box" { size = [0.065, 0.065, 0.003] m at = [0, 0, -0.036] m color = "#141516" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [-0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, -0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, 0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.059, 0.059, 0.066] m at = [0, 0, -0.0045] m color = "#2a1e15" }   # potting mix, 6 mm below the rim
+  visual "box" { size = [0.012, 0.009, 0.004] m at = [0.012, -0.01, 0.033] m color = "#6e5a3f" }   # perlite / bark
+  visual "box" { size = [0.008, 0.012, 0.004] m at = [-0.016, 0.014, 0.033] m color = "#d8d4c8" }
+  visual "box" { size = [0.006, 0.006, 0.004] m at = [0.02, 0.018, 0.033] m color = "#d6d2c6" }
+  visual "box" { size = [0.022, 0.0006, 0.016] m at = [0.012, -0.0328, 0.012] m color = "#e6e6e0" }   # pot label
+  visual "box" { size = [0.016, 0.0004, 0.002] m at = [0.012, -0.0332, 0.014] m color = "#2a2a2a" }
+  collision "box" { size = [0.065, 0.065, 0.075] m at = [0, 0, 0] m }
+}
+
+part "tray_pot_5" {
+  mass = 0.38 kg  com = [0, 0, 0] m  inertia = [0.000312, 0.000312, 0.000268, 0, 0, 0] kg*m2
+  mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.05
+  visual "box" { size = [0.065, 0.065, 0.003] m at = [0, 0, -0.036] m color = "#141516" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [-0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, -0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.003, 0.065, 0.075] m at = [0.031, 0, 0] m color = "#18191a" }
+  visual "box" { size = [0.065, 0.003, 0.075] m at = [0, 0.031, 0] m color = "#18191a" }
+  visual "box" { size = [0.059, 0.059, 0.066] m at = [0, 0, -0.0045] m color = "#2a1e15" }   # potting mix, 6 mm below the rim
+  visual "box" { size = [0.012, 0.009, 0.004] m at = [0.012, -0.01, 0.033] m color = "#6e5a3f" }   # perlite / bark
+  visual "box" { size = [0.008, 0.012, 0.004] m at = [-0.016, 0.014, 0.033] m color = "#d8d4c8" }
+  visual "box" { size = [0.006, 0.006, 0.004] m at = [0.02, 0.018, 0.033] m color = "#d6d2c6" }
+  visual "box" { size = [0.022, 0.0006, 0.016] m at = [0.012, -0.0328, 0.012] m color = "#e6e6e0" }   # pot label
+  visual "box" { size = [0.016, 0.0004, 0.002] m at = [0.012, -0.0332, 0.014] m color = "#2a2a2a" }
+  collision "box" { size = [0.065, 0.065, 0.075] m at = [0, 0, 0] m }
+}
+
+# Greenhouse: polycarbonate glazing on aluminium frames, gravel floor strip, a hose reel, benches of plants beyond.
+part "greenhouse_backdrop" {
+  visual "box" { size = [0.03, 6, 3] m at = [2.4, 0, 1.5] m color = "#cfd6d4" }   # twin-wall polycarbonate
+  visual "box" { size = [0.05, 0.05, 3] m at = [2.37, -2.4, 1.5] m color = "#b9bdbf" }   # glazing bar
+  visual "box" { size = [0.05, 0.05, 3] m at = [2.37, -1.2, 1.5] m color = "#b9bdbf" }   # glazing bar
+  visual "box" { size = [0.05, 0.05, 3] m at = [2.37, 0, 1.5] m color = "#b9bdbf" }   # glazing bar
+  visual "box" { size = [0.05, 0.05, 3] m at = [2.37, 1.2, 1.5] m color = "#b9bdbf" }   # glazing bar
+  visual "box" { size = [0.05, 0.05, 3] m at = [2.37, 2.4, 1.5] m color = "#b9bdbf" }   # glazing bar
+  visual "box" { size = [0.05, 6, 0.05] m at = [2.37, 0, 0.9] m color = "#b9bdbf" }
+  visual "box" { size = [0.05, 6, 0.05] m at = [2.37, 0, 2.1] m color = "#b9bdbf" }
+  visual "box" { size = [4, 0.03, 3] m at = [0.4, -2.6, 1.5] m color = "#cfd6d4" }   # side glazing
+  visual "box" { size = [3.2, 0.9, 0.002] m at = [0.8, 1.45, 0.001] m color = "#8c8678" }   # gravel strip
+  visual "cylinder" { radius = 0.18 m length = 0.12 m at = [1.6, -1.6, 0.6] m rpy = [90, 0, 0] deg color = "#2e6b3a" }   # hose reel
+  visual "cylinder" { radius = 0.06 m length = 0.13 m at = [1.6, -1.6, 0.6] m rpy = [90, 0, 0] deg color = "#3a3a3a" }
+  visual "box" { size = [0.04, 0.04, 0.6] m at = [1.6, -1.53, 0.3] m color = "#4a4a4a" }
+  visual "box" { size = [1.6, 0.8, 0.04] m at = [1.5, -1.2, 0.78] m color = "#7d8285" }   # bench beyond
+  visual "box" { size = [0.04, 0.04, 0.76] m at = [0.75, -0.85, 0.38] m color = "#6d7275" }
+  visual "box" { size = [0.04, 0.04, 0.76] m at = [2.25, -0.85, 0.38] m color = "#6d7275" }
+  visual "box" { size = [0.9, 0.012, 0.02] m at = [0.2, 0.62, 1.2] m color = "#b0b4b6" }   # shade cloth rail
+  visual "box" { size = [0.012, 2.4, 0.006] m at = [0.8, 0, 2.6] m color = "#2f3330" }   # shade cloth (rolled)
+  visual "box" { size = [0.15, 0.1, 0.2] m at = [0.62, 0.62, 0.86] m color = "#2f6fb0" }   # watering can body
+  visual "cylinder" { radius = 0.008 m length = 0.18 m at = [0.55, 0.62, 0.93] m rpy = [0, 60, 0] deg color = "#2f6fb0" }   # spout
+  visual "box" { size = [0.1, 0.14, 0.13] m at = [0.88, -0.38, 0.825] m color = "#e9e3d2" }   # bag of potting mix (open)
+  visual "box" { size = [0.101, 0.08, 0.05] m at = [0.88, -0.38, 0.85] m color = "#3a7d3a" }   # bag print
+  visual "box" { size = [0.16, 0.025, 0.012] m at = [0.7, -0.42, 0.766] m rpy = [0, 0, 15] deg color = "#b84a1e" }   # trowel handle
+  visual "box" { size = [0.09, 0.05, 0.002] m at = [0.79, -0.4, 0.764] m rpy = [0, 0, 15] deg color = "#9da3a6" }   # trowel blade
+}
+
+fn t403_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.potting_bench, id = "potting_bench", at = [0, 0, 0] m, body = "static"),
+    instance(part.potting_mat, id = "potting_mat", at = [0, 0, 0] m, body = "static"),
+    instance(part.carry_tray, id = "carry_tray", at = [0, 0, 0] m, body = "static"),
+    instance(part.greenhouse_backdrop, id = "greenhouse_backdrop", at = [0, 0, 0] m, body = "static"),
+    instance(part.pot, id = "pot", at = [0.46, 0.04, 0.8015] m, body = "dynamic"),
+    instance(part.tray_pot_1, id = "tray_pot_1", at = [0.37, 0.3, 0.8015] m, body = "dynamic"),
+    instance(part.tray_pot_2, id = "tray_pot_2", at = [0.37, 0.5, 0.8015] m, body = "dynamic"),
+    instance(part.tray_pot_3, id = "tray_pot_3", at = [0.47, 0.3, 0.8015] m, body = "dynamic"),
+    instance(part.tray_pot_4, id = "tray_pot_4", at = [0.47, 0.4, 0.8015] m, body = "dynamic"),
+    instance(part.tray_pot_5, id = "tray_pot_5", at = [0.47, 0.5, 0.8015] m, body = "dynamic"),
+    label = "greenhouse potting bench: carry tray, potting mat",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T403 greenhouse potting bench"
+  value  = t403_scene()
+}
+
+# Daylight through the twin-wall glazing and a half-drawn shade cloth: a soft, bright sky, a warm low sun from the
+# glazing behind the bench (hard edge on the pots), one 4000 K grow/work batten over the bench.
+light "sky" { kind = "dome"  intensity = 0.45  cct = 6800 }
+light "sun" { kind = "distant"  aim_rpy_deg = [12, -38, 20]  intensity = 22  cct = 5200 }
+light "batten" { kind = "rect"  at = [0.65, 0.05, 2.3] m  size = [1.2, 0.08] m  lumens = 900  cct = 4000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

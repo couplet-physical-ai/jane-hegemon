@@ -596,14 +596,15 @@ class PickPlace(Transfer):
         finally:
             self.obstacles = saved
 
-    def move_aside(self, b: Cuboid) -> StepResult:
-        """Pick a blocking item and set it down in the task's `aside` region (same shelf, out of the way)."""
-        if "aside" not in self.rc and "aside" not in self.cur:
+    def move_aside(self, b: Cuboid, key: str = "aside") -> StepResult:
+        """Pick a blocking item and set it down in the task's `aside` region (same shelf, out of the way), or in the
+        region `key` names."""
+        if key not in self.rc and key not in self.cur:
             return StepResult(False, "nowhere to set the front item down")
         saved = self.obstacles
         self.obstacles = [o for o in saved if np.linalg.norm(o.center[:2] - b.center[:2]) > 0.06]
         try:
-            side, gp = self.choose_arm(b, key="aside")
+            side, gp = self.choose_arm(b, key=key)
             if side is None:
                 return StepResult(False, "the front item cannot be moved aside (no grasp and release)")
             self.note("move_aside", side=side, item=b.as_dict())
@@ -611,7 +612,7 @@ class PickPlace(Transfer):
             if not r.ok:
                 self.park()
                 return r
-            r = self.place_item_step(side, b, "aside")
+            r = self.place_item_step(side, b, key)
             if not r.ok:
                 self.ex.gripper(side, self.open_q(b), max_time=0.8)
                 self.held = None
@@ -619,6 +620,20 @@ class PickPlace(Transfer):
             return r
         finally:
             self.obstacles = saved
+
+    def place_leftover(self) -> Cuboid | None:
+        """Anything left in the current step's place before the item goes in (the last unit still in a test nest,
+        offcuts in an order tray): the largest item-like blob in `place_check`. Only for a place with `clear` (the
+        region to set it in); None otherwise or when the place is empty."""
+        if not (self.cur.get("place") or {}).get("clear") or "place_check" not in self.cur:
+            return None
+        saved, self._no_colour = getattr(self, "_no_colour", False), True
+        try:
+            cs, _ = self.look("place_check")
+        finally:
+            self._no_colour = saved
+        left = [c for c in self.items_only(cs or []) if c.height > 0.008]
+        return max(left, key=lambda c: c.cells) if left else None
 
     # ------------------------------------------------------------------ the steps
     def pick_item_step(self, side: str, it: Cuboid, gp) -> StepResult:
@@ -813,6 +828,19 @@ class PickPlace(Transfer):
                 verdict["reason"] = "no free position"
                 return verdict
             self.spot = chosen
+        left = self.place_leftover()
+        if left is not None:   # something is still in the place: set it in the `clear` region first (withheld in the
+            # mainline: the robot does not notice and stops)
+            why = "the place is not empty"
+            if not self._allowed("look_again", why):
+                verdict["reason"] = why
+                return verdict
+            self.note("place_leftover", item=left.as_dict())
+            self.caption("clear the place first")
+            r = self.move_aside(left, key=self.cur["place"]["clear"])
+            if not r.ok:
+                verdict["reason"] = r.reason
+                return verdict
         occ, j = self.place_occupant()
         if occ is not None:   # the place is taken by another part: move that one to its own place first
             why = "the place for this part is taken by another part"

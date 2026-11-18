@@ -235,8 +235,10 @@ def check_veil(td: Path, t: dict, run: Path, canary: dict | None, probes: dict |
     return out
 
 
-def check_seeds(t: dict, n_lineage: int = 3) -> dict:
+def check_seeds(t: dict, n_lineage: int | None = None) -> dict:
+    """n_lineage: the lineage the task is authored for (T3xx -> 3, T4xx -> 4, ...): its own runs are not scanned."""
     from stage import seedcheck as SC
+    n_lineage = int(n_lineage or int(t["id"][1]))
     e = {"first_time": {"tasks": {t["id"]: {"conditions": t["conditions"], "profiles": t["profiles"]}},
                         "dev": [t["id"]], "reps": 10, "dev_on_reps": [0]}}
     r = SC.ft_check(e, n_lineage, ROOT, REPO)

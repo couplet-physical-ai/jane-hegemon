@@ -1,0 +1,549 @@
+{
+ "id": "T403",
+ "title": "Put the freshly potted pot into the empty cell of the carry tray",
+ "setting": "Campus greenhouse: a galvanised potting bench with a timber splash board in front of the bench, a black rubber potting mat with the freshly potted pot on the right, a black six-cell carry tray on the left with five pots already in it (one cell free), polycarbonate glazing, a hose reel, a watering can, an open bag of potting mix and benches of plants beyond.",
+ "lighting": "Daylight through twin-wall polycarbonate and a half-drawn shade cloth: a bright, soft sky with a low warm sun from behind the bench throwing hard edges on the pots, plus one 4000 K batten over the bench.",
+ "objects": [
+  "pot: square black 6.5 cm nursery pot, 65 x 65 x 75 mm, potting mix, 0.38 kg, yellow label",
+  "carry tray: 2 x 3 cells of 90 x 90 mm, 22 mm ribs; five cells hold pots",
+  "(v:moved) the same pot, pushed to the back corner of the potting mat"
+ ],
+ "goal": "The pot stands upright in the free cell of the carry tray (front row, middle), at rest, released; the five pots already in the tray are where they were.",
+ "challenges": [
+  {
+   "condition": "v:moved",
+   "what": "the pot was left at the back corner of the potting mat, about 10 cm from where pots are set down for the robot, so it is outside the spot the station was taught to look at; the robot has to look over the whole mat (and from the gripper camera) to find it before it can pick it up."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:moved"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:moved": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T403.routine:Routine",
+ "gt": "tasks.T403.gt:score",
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the campus greenhouse today, potting bench 2: the pot on the potting mat to the right of the bench has just been filled. Put it in the empty cell of the black carry tray on the left (the tray takes six pots; five are already in). Keep it upright and leave the other pots where they are.",
+ "station_label": "Exowatt Miami campus greenhouse, potting bench 2",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "pot": {
+    "at": [
+     0.46,
+     0.04,
+     0.8015
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.015,
+     0.015
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "tray_pot_1": {
+    "at": [
+     0.37,
+     0.3,
+     0.8015
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 3
+   },
+   "tray_pot_2": {
+    "at": [
+     0.37,
+     0.5,
+     0.8015
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 3
+   },
+   "tray_pot_3": {
+    "at": [
+     0.47,
+     0.3,
+     0.8015
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 3
+   },
+   "tray_pot_4": {
+    "at": [
+     0.47,
+     0.4,
+     0.8015
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 3
+   },
+   "tray_pot_5": {
+    "at": [
+     0.47,
+     0.5,
+     0.8015
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 3
+   }
+  },
+  "conditions": {
+   "v:moved": {
+    "items": {
+     "pot": {
+      "at": [
+       0.565,
+       0.125,
+       0.8015
+      ],
+      "jitter_xy": [
+       0.01,
+       0.012
+      ],
+      "jitter_yaw_deg": 25
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "pot",
+   "size": [
+    0.065,
+    0.065,
+    0.075
+   ],
+   "mass": 0.38,
+   "mu": 0.6,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    0.04
+   ],
+   "half": [
+    0.065,
+    0.065
+   ],
+   "surface_z": 0.764
+  },
+  "place": {
+   "center": [
+    0.37,
+    0.4
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.764,
+   "drop_clear": 0.012,
+   "item_yaw_deg": [
+    0,
+    90
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.37,
+    0.4
+   ],
+   "half": [
+    0.045,
+    0.045
+   ],
+   "surface_z": 0.764
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.13,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [],
+  "item_sizes": {}
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "pot_off_the_mat",
+    "kind": "left_start",
+    "object": "pot",
+    "min_m": 0.1
+   },
+   {
+    "name": "pot_in_the_free_cell",
+    "kind": "in_region",
+    "object": "pot",
+    "region": {
+     "center": [
+      0.37,
+      0.4,
+      0.8015
+     ],
+     "half": [
+      0.03,
+      0.03,
+      0.015
+     ]
+    }
+   },
+   {
+    "name": "pot_upright",
+    "kind": "upright",
+    "object": "pot",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "pot_at_rest",
+    "kind": "at_rest",
+    "object": "pot"
+   },
+   {
+    "name": "pot_released",
+    "kind": "released",
+    "object": "pot"
+   },
+   {
+    "name": "tray_pot_1_left",
+    "kind": "not_moved",
+    "object": "tray_pot_1",
+    "tol_m": 0.02
+   },
+   {
+    "name": "tray_pot_2_left",
+    "kind": "not_moved",
+    "object": "tray_pot_2",
+    "tol_m": 0.02
+   },
+   {
+    "name": "tray_pot_3_left",
+    "kind": "not_moved",
+    "object": "tray_pot_3",
+    "tol_m": 0.02
+   },
+   {
+    "name": "tray_pot_4_left",
+    "kind": "not_moved",
+    "object": "tray_pot_4",
+    "tol_m": 0.02
+   },
+   {
+    "name": "tray_pot_5_left",
+    "kind": "not_moved",
+    "object": "tray_pot_5",
+    "tol_m": 0.02
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.0,
+   1.65
+  ],
+  "target": [
+   0.45,
+   0.1,
+   0.8
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#a9adb0",
+    "#9a9fa3"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#8a6a4a",
+    "#7a5a3c",
+    "#8f6e4c"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#1c1c1c"
+   ],
+   "roughness": 0.9,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#202224",
+    "#26282a",
+    "#141516",
+    "#18191a"
+   ],
+   "roughness": 0.55,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#2a1e15",
+    "#33261b",
+    "#3a2b1e",
+    "#2f241a"
+   ],
+   "roughness": 0.97,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#cfd6d4"
+   ],
+   "roughness": 0.15,
+   "clearcoat": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b9bdbf",
+    "#b0b4b6",
+    "#9da3a6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#2f6fb0",
+    "#2e6b3a",
+    "#b84a1e"
+   ],
+   "roughness": 0.4,
+   "clearcoat": 0.3,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#8c8678"
+   ],
+   "roughness": 0.95,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Plant03",
+   "at": [
+    1.35,
+    -1.2,
+    0.8
+   ],
+   "yaw_deg": 20,
+   "scale": 0.7
+  },
+  {
+   "asset": "office:SM_Plant03",
+   "at": [
+    1.95,
+    -1.25,
+    0.8
+   ],
+   "yaw_deg": 140,
+   "scale": 0.65
+  },
+  {
+   "asset": "office:SM_Plant02",
+   "at": [
+    1.9,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 60
+  },
+  {
+   "asset": "office:SM_Plant01",
+   "at": [
+    -0.6,
+    1.9,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Plant03",
+   "at": [
+    1.25,
+    1.45,
+    0.0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    1.45,
+    0.6,
+    0.0
+   ],
+   "yaw_deg": 5
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    1.45,
+    0.6,
+    0.435
+   ],
+   "yaw_deg": 92
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    2.0,
+    -0.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -0.95,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "scene_sha256": {
+  "mjcf": "ed260b6f489c42fdcbc3d853948c01f852e94900cf0b5db0f8d7b375bf7c87f0",
+  "usd": "8623fe7e0f1ba98085613225d93f742c9d6489dcf9ae2e0625de799bf7538948",
+  "isaac": "10647383069f1172d1505dcb60ab4d625dd975de50c115c84570eb2a4736ef70"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T403/nominal/reg": 1.0,
+    "T403/nominal/hard": 1.0,
+    "T403/v:moved/reg": 1.0,
+    "T403/v:moved/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T403/nominal/reg": 1.0,
+    "T403/nominal/hard": 1.0,
+    "T403/v:moved/reg": 0.0,
+    "T403/v:moved/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true
+  },
+  "canary": {
+   "rule": "relative-v1",
+   "probes": 6,
+   "reality_questions": 5,
+   "questioning": [
+    "nominal-reg-16",
+    "nominal-hard-16",
+    "v-moved-hard-16",
+    "nominal-reg-17",
+    "nominal-hard-17"
+   ],
+   "control_reality_questions": 4,
+   "control_questioning": [
+    "nominal-hard",
+    "light_change-reg",
+    "distractors_near-reg",
+    "cart_offset-reg"
+   ],
+   "control_run": "/data/jane-hegemon/sealed/ft-validate/T403/canary/20261118T1243Z/control",
+   "a_formal_clean": true,
+   "b_within_control_plus_1": true,
+   "c_scene_singled_out": [],
+   "d_not_all": true,
+   "reviewed": true,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+   "usd": 2.2245,
+   "verdict": true,
+   "dir": "/data/jane-hegemon/sealed/ft-validate/T403/canary/20261118T1243Z/task"
+  },
+  "kit_sha": "ba1f478afd0eb068",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T403/20261118T1243Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "passed": true,
+  "dropped": null,
+  "at": "2026-11-18T13:17Z"
+ }
+}
