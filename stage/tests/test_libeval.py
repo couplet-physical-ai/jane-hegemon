@@ -123,7 +123,8 @@ class Ops(unittest.TestCase):
         ops = LE.multi_lib(Base)(self.libs)
         ops.env_for = lambda job: "PYBIN=python"
         mods = [X.library_module(p) for p in self.libs]
-        out = "LIBCHECK=" + json.dumps({m: {"import": "ok 0.1s", "make": make_ok or i == 0} for i, m in enumerate(mods)})
+        res = {m: {"import": "ok 0.1s", "make": make_ok or i == 0} for i, m in enumerate(mods)}
+        out = "LIBCHECK=" + json.dumps({**res, "_torch": {"torch": "2.x", "cuda": True}})
         with mock.patch("stage.box.install_library", side_effect=lambda bx, lib: X.library_module(lib).split(".")[0]) as inst, \
                 mock.patch("stage.box.bash", return_value=(0, out, "")) as bash:
             b = box(1, 4)
@@ -143,6 +144,43 @@ class Ops(unittest.TestCase):
         ok, ops = self.check(False)
         self.assertFalse(ok)
         self.assertFalse(ops.checks["i-1"]["ok"])
+
+    def device_check(self, rust_log: list[str] | None, gate: str = "strict", cuda: bool = True):
+        self.n = getattr(self, "n", 0) + 1
+        rs = lib_dir(self.tmp, f"rs{self.n}")
+        (rs / "library" / "jl_py.abi3.so").write_bytes(b"\x7fELF")
+        arms = {"py": self.libs[0], "rs": rs}
+
+        class Base:
+            def ensure_ready(self, b, job, probe=None):
+                return True
+
+        ops = LE.multi_lib(Base)(arms, device_gate=gate)
+        ops.env_for = lambda job: "PYBIN=python"
+        self.assertEqual(ops.compiled, {"py": False, "rs": True})
+        mods = {a: X.library_module(p) for a, p in arms.items()}
+        res = {m: {"import": "ok", "make": True, "log": (rust_log or []) if a == "rs" else []} for a, m in mods.items()}
+        out = "LIBCHECK=" + json.dumps({**res, "_torch": {"torch": "2.x", "cuda": cuda}})
+        with mock.patch("stage.box.install_library", side_effect=lambda bx, lib: X.library_module(lib).split(".")[0]), \
+                mock.patch("stage.box.bash", return_value=(0, out, "")):
+            ok = ops.ensure_ready(box(1, 4), {"lab_commit": "cb81121"})
+        return ok, ops.checks["i-1"]
+
+    def test_device_gate_m19(self):
+        ok, c = self.device_check(["jane_lib INFO hand checker on gpu NVIDIA RTX (12 MB of weights)"])
+        self.assertTrue(ok)
+        self.assertEqual(c["devices"], {"py": "gpu", "rs": "gpu"})
+        ok, c = self.device_check(["jane_lib WARNING hand checker on cpu, 8 threads (gpu unavailable: no CUDA driver)"])
+        self.assertFalse(ok)                                   # torch would use CUDA, the Rust checker the CPU
+        self.assertIn("M19", c["err"])
+        ok, c = self.device_check(["jane_lib WARNING hand checker on cpu, 8 threads (gpu unavailable: x)"], cuda=False)
+        self.assertTrue(ok)                                    # a CPU box: both on the CPU
+        ok, c = self.device_check([])                          # the compiled library says nothing: unknown
+        self.assertFalse(ok)
+        self.assertEqual(c["devices"]["rs"], "unknown")
+        ok, c = self.device_check([], gate="record")           # record: run, but say so
+        self.assertTrue(ok)
+        self.assertFalse(c["devices_agree"])
 
     def test_mujoco_view_never_brings_boxes_up(self):
         fd = self.tmp / "fleet"
@@ -227,6 +265,25 @@ class Score(unittest.TestCase):
         # the cell invalid in r1-rs is dropped from every arm (paired cells only): no difference left on K
         self.assertAlmostEqual(k["headline: generic-rs - r1-py"]["est"], 0.0)
         self.assertEqual(rep["paired_cells"], {"K": 7, "F": 6})
+
+    def test_devices_per_cell(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-libeval-dev-"))
+        try:
+            rows = [{"arm": a, "cell_key": "P4a-nominal-reg-s960004", "scenario": "P4a/nominal/reg", "seed": 960004,
+                     "box": "jh-g", "backend": "isaac", "valid": True, "success": True, "l1_ms_p95": 3.0, "part": "known"}
+                    for a in ("py", "rs", "rs2")]
+            d = tmp / "rs.P4a-nominal-reg-s960004"
+            d.mkdir()
+            (d / "episode.log").write_text("2026-11-19 01:00:00,000 jane_lib hand checker on gpu NVIDIA (12 MB)\n")
+            LE.annotate_devices(rows, tmp, {"py": False, "rs": True, "rs2": True}, {"jh-g": "gpu"})
+            self.assertEqual([r["checker_device"] for r in rows], ["gpu", "gpu", "no-log"])
+            rep = LE.score(rows, ["py", "rs", "rs2"], {"rs - py": {"rs": 1, "py": -1}}, n_boot=50)
+            self.assertEqual(rep["device_mismatch_cells"], 1)
+            self.assertEqual(rep["arms"]["rs"]["checker_device"], {"gpu": 1})
+            self.assertEqual(rep["arms"]["py"]["by_backend"]["isaac"]["devices"], {"gpu": 1})
+            self.assertEqual(rep["arms"]["py"]["by_backend"]["isaac"]["l1_ms_p95_median"], 3.0)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def test_bootstrap_ci_brackets_the_estimate(self):
         tab = {f"s{i}": {"x": float(i % 2), "y": 0.0} for i in range(10)}
