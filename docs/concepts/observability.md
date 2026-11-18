@@ -37,6 +37,7 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `candidate-rejected` | `candidate, reason` | core ledger (declared; the Jane pack emits it) |
 | `fleet-status` **new** | `source: controller\|inventory, boxes[], quotas[]` | `fleet/status.json` (controller) and a read-only AWS inventory, via the publisher |
 | `note` | `side, actor, summary` | core ledger `note` |
+| `task-diversity` **new** (D60) | `ledgerSha, sets {all, in_exam, ready}, batches, weakest, target, sealedMerged, summary` ([below](#task-diversity-d60)) | `scripts/lineages.py` `task_diversity`, once per change of the task ledger's aggregates (`events.jsonl` of the running lineage) |
 
 Every event also carries a stable `id` (dedupe key: the same id twice is one event). `phase` is one
 of `screen | day | dev-on | dev-off | guard | heldout` (the night is `dream-*`): **day** shifts are
@@ -175,4 +176,43 @@ known held-out's). The console builds the F curve from them.
 
 The lineage driver turns the same numbers into the trend table `lineages/FIRST-TIME.md` (F dev of the gen-0 seed and
 of the current champion every generation, F held-out at the final) and the STATUS block "First-time score F".
+
+## Task diversity (D60)
+
+The lineage driver emits a `task-diversity` event into the running lineage's `events.jsonl`. It does so once per
+change of the [task diversity ledger](diversity.md)'s aggregates (`ledgerSha` changes), including the held-out
+supplement merged in. **Numbers only**: no task id, title or label ever appears.
+
+```json
+{"event": "task-diversity", "side": "system", "actor": "lineages", "ledgerSha": "16 hex",
+ "sets": {
+   "all":     {"n": 25, "axes": {"task": 25.0, "verb": 3.19, "object": 14.32, "scene": 7.85, "lighting": 3.96, "recovery": 1.18},
+               "distinct": {"task": 25, "verb": 7, "object": 20, "scene": 9, "lighting": 4, "recovery": 2}},
+   "in_exam": {"n": 5,  "axes": {...}, "distinct": {...}},
+   "ready":   {"n": 1,  "axes": {...}, "distinct": {...}}},
+ "batches": {"known": {...}, "L3 batch": {...}, "L4 batch 1": {...}, "L4 batch 2": {"n": 0, ...}},
+ "weakest": {"in_exam": "recovery", "all": "recovery", "ready": "verb"},
+ "target": {"verb": 1.0, "object": 2.0, "scene": 1.0, "lighting": 0.5, "recovery": 0.5},
+ "sealedMerged": true,
+ "summary": "task diversity (effective number) over tasks in exams: verb 2.38, object 5.74, ...; weakest recovery"}
+```
+
+| field | meaning |
+|---|---|
+| `sets.<set>.axes.<axis>` | the effective number (Hill q=1 = exp of the Shannon entropy of the shares; k equally common values give k) |
+| `sets.<set>.distinct.<axis>` | distinct values on the axis |
+| `sets` | `all` = every task ever authored; `in_exam` = in-exam or graduated (held-out included); `ready` = the ready pool |
+| `batches` | the same per authoring batch, in `batch_order` |
+| `axes` | `task` (= n), `verb`, `object` (classes acted on), `scene`, `lighting`, `recovery` (kit recovery) |
+| `weakest` | the steering axis with the lowest effective number, per set; the next batch authors toward `weakest.in_exam` |
+| `target` | the per-lineage growth target over `in_exam` (a target, not a gate) |
+
+Suggested console view: one small-multiples row per axis with the `in_exam` effective number per lineage (from the
+latest event of each lineage) against the target line, the weakest axis marked by its text colour. The view stays
+still between events: a change of the ledger is the only thing that moves it.
+
+A GPU training job's training-data diversity (lineage 4) rides on the existing `gpu-train-finished` event (and the
+night's `gpu_train.jobs[]`) as `diversity: {by, n, effective {task, condition, profile, scene, lighting, verb, clip},
+distinct {...}, vendi {vendi_frames, vendi_frames_raw, vendi_clips, frames, clips, encoder, encoder_sha256,
+measured}}`.
 

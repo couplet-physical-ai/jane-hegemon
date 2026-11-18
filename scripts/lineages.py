@@ -889,6 +889,7 @@ class Driver:
                 self.unblock(run / "BLOCKED")
             self.post_start(n, d)
             self.ft_progress(n, d, st)
+            self.task_diversity(n, d)
             stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
             self.next = f"wait for {unit} to exit"
             return f"lineage {n}: running, gen {st.get('gen', '-')}{stop}"
@@ -1712,6 +1713,51 @@ class Driver:
             return
         d["ft_gen"] = gen
         self.save_dj(n, d)
+
+    def task_diversity(self, n: int, d: dict) -> None:
+        """D60: when the task ledger's aggregates change (tasks/diversity-ledger.json on origin/main, merged with the
+        sealed held-out supplement), one `task-diversity` event (aggregate effective numbers per axis, no task id or
+        label) into the running lineage's events.jsonl, and the "Task diversity" section of lineages/FIRST-TIME.md.
+        Measurement only; never fatal; a failed push is retried at the next tick."""
+        if self.w.dry:
+            return
+        try:
+            import sys
+            root = str(Path(__file__).resolve().parents[1])
+            if root not in sys.path:
+                sys.path.insert(0, root)
+            from tasks import diversity as TD
+            txt = self.show_main("tasks/diversity-ledger.json")
+            if not txt:
+                return
+            led = json.loads(txt)
+            rep = TD.report(led, TD.load_sealed())
+        except Exception as e:  # noqa: BLE001 - observability only
+            self.say(f"task diversity for lineage {n}: {type(e).__name__}: {e}")
+            return
+        if d.get("task_diversity_event") != rep["sha"]:
+            self.event(n, TD.event(rep))
+            d["task_diversity_event"] = rep["sha"]
+            self.save_dj(n, d)
+        if d.get("task_diversity_md") != rep["sha"]:
+            try:
+                self.commit_push(f"lineages/FIRST-TIME.md: task diversity (effective number per axis; ledger aggregates "
+                                 f"{rep['sha']}; D60)", lambda repo: self.write_task_diversity(repo, rep, led))
+            except Blocked as e:
+                self.say(f"task diversity section not pushed yet: {e}")
+                return
+            d["task_diversity_md"] = rep["sha"]
+            self.save_dj(n, d)
+
+    @staticmethod
+    def write_task_diversity(repo: Path | None, rep: dict, led: dict) -> list[str]:
+        rel = "lineages/FIRST-TIME.md"
+        if repo is None or not (repo / rel).exists():
+            return [rel] if repo is None else []
+        from tasks import diversity as TD
+        p = repo / rel
+        p.write_text(TD.write_section(p.read_text(), TD.section(rep, led)))
+        return [rel]
 
     def write_ft_status(self, repo: Path | None, n: int, s: dict) -> list[str]:
         rel, ftrel = f"lineages/lineage-{n}/STATUS.md", "lineages/FIRST-TIME.md"

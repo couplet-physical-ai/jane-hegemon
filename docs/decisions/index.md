@@ -1925,3 +1925,73 @@ routine gave up, one whole attempt; never end-to-end control. Full design: [the 
 - **Diversity.** Effective number (Hill q=1) per axis (task, verb, object, scene/lighting, condition) and a Vendi
   score over clip embeddings before every job (the shared math of D60), logged with the checkpoint; the dominant
   scene is subsampled; κ-style nearest-neighbour checks by scene and by verb on held-back train clips.
+
+## D60: data diversity measured as effective numbers: the task ledger and every GPU training job (Nov 18)
+
+**Context.** Felipe (via the overseer, Nov 18): apply Scale AI Labs' "Measuring Robot Data Diversity" (Nov 17, 20,000
+hours of teleoperation). It has three points:
+
+- Measure each axis (task, verb, object, environment: scene type and lighting) by its **effective number** (Hill
+  q=1 = exp of the Shannon entropy of the shares), not by raw counts.
+- Measure how different a set of clips looks by a **Vendi score** over embeddings (exp of the entropy of the
+  eigenvalues of K/n under a cosine kernel).
+- Vision-only encoders mostly encode the scene, not the action. Their nearest neighbours match the room type
+  (κ 0.51-0.64) far more than the verb (≤ 0.14). The VLA that also gets the verb in its language keeps actions apart.
+
+Two places in this repo need this. Hegemon authors first-time tasks every lineage, and batch 1 tested one skill (every
+challenge was `kit:look_again`). Jane now trains models at night (D53) on frames from one P4a bench.
+
+**Decision.** Both measured with one piece of math, [`night/diversity.py`](../concepts/diversity.md):
+`effective_number`, `vendi`, `rebalance` and `measure`. It is plain Python (numpy optional), Veil-clean, and shared
+by the task ledger, the night jobs and the VLA job (D59).
+
+1. **The task diversity ledger** (`tasks/diversity-ledger.json`, `python3 -m tasks.diversity`). It holds one entry per
+   task ever authored (P4a included), written from authoring metadata only:
+   - verbs from a controlled vocabulary;
+   - the objects acted on (class, colour, material, state);
+   - scene type and lighting label (normal / dim / bright / variable);
+   - the kit recovery its challenge calls for;
+   - status, lineage and batch.
+
+   Held-out tasks are entered only in a sealed supplement (`/data/jane-hegemon/sealed/diversity/heldout.json`,
+   0700). The computation merges both and publishes numbers only: the effective number per axis over (a) every
+   task, (b) the tasks that entered an exam, (c) the ready pool, and per batch. These numbers go into
+   `lineages/FIRST-TIME.md` (written by `report --write` and by the lineage driver when the aggregates change) and
+   into the `task-diversity` console event. A package without its ledger entry fails CI, and the contract makes the
+   entry part of the package's commit.
+
+   **The target** (a target, not a gate): over the tasks in exams, the effective number grows every lineage, by
+   verb +1, object +2, scene +1, lighting +0.5 and recovery +0.5, until an axis nears its vocabulary's size.
+   **The steering rule**: every batch names the weakest axis and authors toward it.
+
+   First numbers (Nov 18): over the 5 tasks in exams, verb 2.38, object 5.74, scene 3.79, lighting 1.96, recovery
+   1.65. The weakest axis is recovery: all 24 authored first-time tasks use look_again. The next batch therefore
+   targets recovery (kit:reorient and kit:unstack, D58).
+2. **Training-data diversity before every GPU training job** (lineage 4, exam `night.gpu_train`; `night/divjob.py`,
+   `night/embed.py`). It is measurement only and never a gate. Two numbers are taken:
+   - On the devbox, the effective number per axis of the job manifest's frames: task, condition and profile, plus
+     scene, lighting and verb from the ledger, and clips.
+   - On the GPU box, a Vendi score over embeddings by a pinned frozen encoder, run in the job's own sandbox before
+     the job. The encoder is DINOv2-small in plain torch. Its weights (`/data/jane-hegemon/models/encoders/dinov2-small/weights.npz`,
+     sha256 `355206ce…`, from `facebook/dinov2-small@ed25f3a3`) are an instrument asset: never retrained, and refused
+     on a sha mismatch. It matches the HF model to 3e-5.
+
+   Both numbers are logged in four places: the first line of the job's printout (plain words), `night.json` (the job
+   record and `gpu-train-finished`), `RUN/night/train/<id>/diversity.json`, and as `data_diversity` next to each
+   checkpoint in `models/checkpoints.json`. The lineage-4 night README tells Jane three things, all facts about her
+   own stack:
+   - that the variety is measured;
+   - that a model fit on one room learns the room, not the action (the r1 hand checker: frozen ImageNet features fit
+     on 80 positives from one lab, confidently wrong elsewhere);
+   - that `bin/diversity.py` has `rebalance`.
+
+   The VLA job calls `divjob.measure_cells` / `measure_manifest` and `night/embed.py` (D59).
+
+**Leak rule.** The numbers come from task specs (authoring metadata) and from the job's own train-only manifest and
+frames, never from a scored result. The ledger outputs aggregates only. No task id, title or label of a set that holds
+a sealed entry appears anywhere, and Jane's line and files carry numbers and fixed words only.
+
+**What does not change.** Lineages 2 and 3 are unchanged: their exam digests (`5e48e7ee850291a8` and
+`e25720155a3f6551`, same directory before and after), their night READMEs (the l3 golden) and their nights. Lineage
+4's digest is unchanged too (`58ee8e2fe08925a5`): `night/gpu.py` is not frozen into it, only `night/trainset.py` is.
+The encoder pre-step adds about 15-30 s of metered box time per job, and `RESERVE_S` grows from 900 to 1000 s.
