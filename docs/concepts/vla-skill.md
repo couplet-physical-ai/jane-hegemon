@@ -24,19 +24,24 @@ for a bounded time; then control returns to the routine, which looks again and g
 ## The exam key
 
 Pre-registered in `pack/exams/lineage-4.json` before the lineage starts (lineage 3's exam, domains and night are
-frozen; it cannot host this). Schema and bounds: `vla/key.py check_key`.
+frozen; it cannot host this). Schema and bounds: `vla/key.py check_key`. As registered (Nov 18):
 
 ```json
 "vla": {
-  "train": {"max_usd_per_candidate": 15, "max_gpu_min": 90, "box_class": "gpu", "min_gpu_gb": 16},
+  "train": {"max_usd_per_candidate": 15, "max_gpu_min": 120, "box_class": "gpu", "min_gpu_gb": 16},
   "per_gen": 1,
   "chunk": {"horizon": 16, "execute": 5, "action_hz": 15},
   "decision_p95_ms": 50,
-  "encoder": {"name": "siglip-b16-distill-v1", "sha256": "<frozen asset sha256>"},
+  "encoder": {"name": "siglip-b16-distill-v1",
+              "sha256": "a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6"},
   "record": {"train_cells": true, "hz": 15, "px": 96},
-  "archive": {"manifest_sha256": "<audited archive manifest sha256>"}
+  "archive": {"manifest_sha256": "dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a"}
 }
 ```
+
+`max_gpu_min` 120 (not 90): the job's box-side steps (upload of a ~4 GB bundle, checksum, pull) are metered inside the
+cap and reserved from it, leaving ~91 min for training; the default config trains in ~10 min on an unshared RTX PRO
+4500.
 
 | field | meaning |
 |---|---|

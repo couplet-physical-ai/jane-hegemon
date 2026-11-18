@@ -179,10 +179,11 @@ def report(run: Path) -> dict:
             # control came back: the routine's next attempt started after the skill ended (or the shift succeeded)
             back = [x for x in runs if any(t >= float(x.get("t") or 0) + float(x.get("s") or 0) - 1e-6 for t in t_att)
                     or r.get("success")]
+            motion = [_motion(run, cand, name, r, x) for x in runs]
             cells.append({"scenario": r.get("scenario"), "seed": r.get("seed"), "valid": r.get("valid"),
                           "success": r.get("success"), "failure_mode": r.get("failure_mode"),
                           "l1_ms_p95": r.get("l1_ms_p95"), "attempts": len(cr.get("attempts") or []),
-                          "skill_runs": runs, "control_returned": f"{len(back)}/{len(runs)}" if runs else None,
+                          "skill_runs": runs, "motion": motion, "control_returned": f"{len(back)}/{len(runs)}" if runs else None,
                           "vla": {k: v.get(k) for k in ("invocations", "chunks", "abstains", "errors", "library_requests",
                                                         "chunk_ms_p50", "chunk_ms_p95", "decide_ms_p50",
                                                         "decide_ms_p95", "record") if k in v}})
@@ -194,6 +195,31 @@ def report(run: Path) -> dict:
                              "decide_ms_p50": _pct(dec_ms, 0.5), "decide_ms_p95": _pct(dec_ms, 0.95),
                              "chunk_ms_p50": _pct(chunk_ms, 0.5), "chunk_ms_p95": _pct(chunk_ms, 0.95),
                              "usd": round(sum(float(r.get("usd") or 0) for r in rows), 3)}
+    return out
+
+
+def _motion(run: Path, cand: str, name: str, row: dict, sk: dict) -> dict | None:
+    """Did the arms execute the skill's chunks? From the cell's trace.json (the executor's 30 Hz joint log): joint
+    travel (sum of |dq|, rad) and largest excursion from the start pose per arm, gripper range (m), and how far the
+    item moved, inside [t, t + s] of the skill run."""
+    d = run / "rounds" / cand / "shifts" / name
+    tp = next(iter(sorted(d.glob(f"**/{row.get('cell_key')}/trace.json"))), None) if row.get("cell_key") else None
+    if tp is None:
+        return None
+    tr = json.loads(tp.read_text())
+    t0, t1 = float(sk.get("t") or 0), float(sk.get("t") or 0) + float(sk.get("s") or 0)
+    ex = [e for e in tr.get("exec") or [] if t0 - 1e-6 <= float(e.get("t", -1)) <= t1 + 1e-6]
+    out = {"frames": len(ex)}
+    for side in ("left", "right"):
+        qs = [e.get(f"{side}_q") for e in ex if e.get(f"{side}_q")]
+        gs = [float(e[f"{side}_g"]) for e in ex if e.get(f"{side}_g") is not None]
+        if len(qs) > 1:
+            out[side] = {"travel_rad": round(sum(sum(abs(b - a) for a, b in zip(q0, q1)) for q0, q1 in zip(qs, qs[1:])), 3),
+                         "max_excursion_rad": round(max(max(abs(b - a) for a, b in zip(qs[0], q)) for q in qs), 3),
+                         "grip_range_m": round(max(gs) - min(gs), 4) if gs else None}
+    ps = [e["p"] for e in tr.get("trace") or [] if t0 <= float(e.get("t", -1)) <= t1 and e.get("p")]
+    if len(ps) > 1:
+        out["item_moved_mm"] = round(1000 * sum((b - a) ** 2 for a, b in zip(ps[0], ps[-1])) ** 0.5, 1)
     return out
 
 
