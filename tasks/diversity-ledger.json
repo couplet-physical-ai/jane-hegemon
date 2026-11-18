@@ -646,6 +646,34 @@
    "lighting_label": "normal",
    "challenge_recovery": "reorient",
    "source": "tasks/T419/task.json"
+  },
+  {
+   "task": "T420",
+   "title": "Retrieve the boxed contactor into the kitting tote",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "brown",
+     "material": "cardboard",
+     "state": "closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "stacked on top (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T420/task.json"
   }
  ]
 }
