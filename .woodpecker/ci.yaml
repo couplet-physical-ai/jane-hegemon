@@ -9,7 +9,8 @@
 # - floor-tests: the box-side hook's unit tests (seeded faults, Jane realtime, Veil fail-closed; fakes, a local
 #   fake gateway, no key; numpy-only cases skip when the image has no numpy).
 # - night-tests: the Veil's shift-log / code scrubs and the crystallizer night driver (sandbox command, rehearse
-#   spool, ship rule, whole fake nights with a fake agent); stdlib only, no sudo, no network.
+#   spool, ship rule, whole fake nights with a fake agent), and the night-library git history (scripts/libhistory.py;
+#   skips without git); stdlib only, no sudo, no network.
 # - sim-tests: sim/ (MuJoCo backend, D24): routing + the no-limits guard on the .orb robot sources, stdlib only
 #   (the MuJoCo model / backend cases skip without mujoco and the Orb build; they run on the parity boxes).
 # - docs-build: the mkdocs site builds strictly (no key, nothing published) on pull requests.
@@ -84,7 +85,7 @@ steps:
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s veil/tests -t . -v && python -m unittest discover -s night/tests -t . -v'
+        --run='python -m unittest discover -s veil/tests -t . -v && python -m unittest discover -s night/tests -t . -v && python -m unittest discover -s scripts/tests -p test_libhistory.py -v'
   - name: sim-tests
     image: bash
     environment:

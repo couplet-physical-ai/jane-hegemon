@@ -35,6 +35,7 @@ and the lifecycle only changes storage class.
 | `notes/briefs/` | `/data/jane-hegemon/briefs/` | worker briefs |
 | `notes/hegemon/` | `~/src/jane-hegemon/.pi/notes/` | Hegemon's agent notes |
 | `context/ingest/`, `context/deck/`, `context/deck-shots/` | the same dirs under `/data/jane-hegemon/` | ingested context, the deck and its screenshots |
+| `library-history/library.git/`, `library-history/library-index.json` | `/data/jane-hegemon/library.git`, `/data/jane-hegemon/library-index.json` | the git history of Jane's night libraries and its console index ([Library history](library-history.md)) |
 | `vault/digests/` | `~/src/jane-hegemon/vault/digests/` | Vault manifests: per-lineage digest, token list, Vault command log |
 | `vault-sealed/` | `s3://exowatt-ml-models-340752802981/jane-hegemon/vault/` (server-side copy) | sealed held-out ciphertext + the used-seeds ledger, SSE-KMS |
 | `vault-sealed/ft-validate/` | `/data/jane-hegemon/sealed/ft-validate/` (D44: first-time validation runs, sealed exposure data, dir 0700) | every validation run of a first-time task (scripted teacher, champion, canary, parity), SSE-KMS under the Vault's key, deny-read like the rest of `vault-sealed/`; never under a normal prefix |
@@ -42,7 +43,7 @@ and the lifecycle only changes storage class.
 | `meta/symlinks/`, `meta/excluded/`, `meta/archive.log` | the archive's own records | symlink manifests per prefix, exclusion lists, the log |
 
 Not archived, because they are code checkouts or caches (code lives in git): `lab/` (physical-ai-lab at a commit),
-`src/`, `repo/`, `tmp-snap/`, `orbsrc/` (Orb source + venv), `wt/` and `wt-*` (worker worktrees), `tmp/`, any dir
+`src/`, `repo/`, `libhistory/` (the library history's code clone and scratch), `tmp-snap/`, `orbsrc/` (Orb source + venv), `wt/` and `wt-*` (worker worktrees), `tmp/`, any dir
 with a `.git`, `mj/uv-cache/`, `mj/venv/`, the `src/` code copies inside `mjprobe/`, `janegate/` and `stage/`.
 
 Symlinks are not followed (the round `shifts/day` and `rehearse-*-old` links point into the run's `shared/`, which is

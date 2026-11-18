@@ -1,0 +1,11 @@
+# Every 10 min; Persistent=true catches up a run missed while the devbox was down.
+[Unit]
+Description=jane-hegemon library history every 10 min
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=true
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target

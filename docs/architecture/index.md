@@ -83,6 +83,8 @@ look for, and fix, an unfair exam.
   (only the train pool, through the Veil), mines its L2 calls into clusters, writes the next
   library `rK+1.py` + tests + judge models, rehearses them on the **digital twin** (a real lab
   would have one too), and ships the library to L1 if rehearsal wins (wins − losses ≥ 0).
+  Every night library, shipped or kept, is recorded as one git commit (parent = the night's input
+  library) in [the library history](../operations/library-history.md).
 
 Today L3 is run by hand from `learning/novel/agents/L3_BRIEF.md` and `loop.py` does not
 exist; the Jane harness replaces both.

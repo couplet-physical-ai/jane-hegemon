@@ -34,7 +34,7 @@ SYNC_TIMEOUT=${JH_ARCHIVE_SYNC_TIMEOUT:-10800}
 # Code checkouts and scratch: code lives in git, never archived (also skipped: wt-*, tmp-*, *.tmp and any dir with a
 # .git). Anything else that appears under $ROOT is archived under other/<name> automatically, so new data dirs are
 # never silently left out.
-CODE_DIRS=" lab src wt orbsrc repo tmp-snap tmp archive restore-test "
+CODE_DIRS=" lab src wt orbsrc repo tmp-snap tmp archive restore-test libhistory "   # libhistory: a code clone + scratch
 # Sealed exposure data (D44 addendum, Nov 18): first-time validation runs live in $ROOT/sealed/ft-validate/<TID>/ and go
 # ONLY to the deny-read prefix vault-sealed/ft-validate/ (SSE-KMS, like the Vault's objects); never to a normal prefix.
 SEALED_DIRS=" sealed "
@@ -135,10 +135,11 @@ context/ingest|$ROOT/ingest||
 context/deck|$ROOT/deck||
 context/deck-shots|$ROOT/deck-shots||
 vault/digests|$REPO/vault/digests||
+library-history/library.git|$ROOT/library.git||
 EOF
   for d in "$ROOT"/*/; do
     n=$(basename "$d")
-    case " runs libs models smoke mj mjprobe janegate findings analysis fleet stage stage-logs briefs ingest deck deck-shots $CODE_DIRS $SEALED_DIRS" in
+    case " runs libs models smoke mj mjprobe janegate findings analysis fleet stage stage-logs briefs ingest deck deck-shots library.git $CODE_DIRS $SEALED_DIRS" in
       *" $n "*) continue ;;
     esac
     case $n in wt-*|*.tmp|tmp-*) continue ;; esac            # worker worktrees / scratch
@@ -148,6 +149,21 @@ EOF
 }
 
 safe() { echo "$1" | tr '/' '+'; }
+
+# Single files under $ROOT archived as they are: "<file>|<prefix>" (the library history's console index).
+ROOT_FILES="library-index.json|library-history"
+sync_root_files() {
+  local f prefix rc fail=0
+  for e in $ROOT_FILES; do
+    f=${e%%|*}; prefix=${e#*|}
+    [ -n "$ONLY" ] && [[ $prefix != $ONLY ]] && continue
+    [ -f "$ROOT/$f" ] || { log "skip $prefix/$f: $ROOT/$f missing"; continue; }
+    T=120 aws_ s3 cp "$ROOT/$f" "s3://$BUCKET/$prefix/$f" --only-show-errors >> "$LOG" 2>&1; rc=$?
+    log "sync $prefix/$f <- $ROOT/$f rc=$rc"
+    [ $rc -eq 0 ] || fail=$((fail + 1))
+  done
+  return $fail
+}
 
 # Files (relative paths) under $1, minus prunes $2, NUL-separated. Optional $3: only files newer than this stamp.
 list_files() {
@@ -303,6 +319,7 @@ cmd_sync() {
     [ -n "$ONLY" ] && [[ $prefix != $ONLY ]] && continue
     sync_one "$prefix" "$src" "$globs" "$prunes" </dev/null || fail=$((fail + 1))
   done 3< <(sources)
+  sync_root_files || fail=$((fail + 1))
   if [ -n "$ONLY" ] && [[ vault-sealed != $ONLY ]]; then write_index; log "sync done reason=$REASON only=$ONLY failures=$fail"; [ $fail -eq 0 ]; return; fi
   # Vault: sealed ciphertext copied server-side only, re-encrypted under the Vault's own KMS key.
   T=1800 aws_ s3 sync "$VAULT_SRC" "s3://$BUCKET/vault-sealed/" --sse aws:kms --sse-kms-key-id "$VAULT_KMS" \
