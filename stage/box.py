@@ -320,7 +320,8 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
         for rel in paths:
             s = src_dir / rel
             if s.is_dir():
-                shutil.copytree(s, out / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests"))
+                shutil.copytree(s, out / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests", "build",
+                                                                           ".orb", "orb.state.json"))
             elif s.is_file():
                 (out / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(s, out / rel)

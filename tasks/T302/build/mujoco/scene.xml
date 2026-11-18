@@ -1,0 +1,483 @@
+<mujoco model="orb">
+  <compiler angle="radian" meshdir="assets" autolimits="true" />
+  <option timestep="0.00208333" cone="elliptic" impratio="100" />
+  <visual>
+    <headlight diffuse="0.32 0.32 0.32" ambient="0.26 0.26 0.26" specular="0 0 0" />
+    <global azimuth="140" elevation="-25" offwidth="1920" offheight="1080" />
+    <map znear="0.00780845" zfar="50" />
+    <quality shadowsize="4096" />
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.2 0.4 0.72" rgb2="0.78 0.84 0.92" width="512" height="3072" />
+    <texture type="2d" name="grid" builtin="checker" mark="edge" rgb1="0.6048 0.594 0.5616" rgb2="0.56 0.55 0.52" markrgb="0.476 0.4675 0.442" width="300" height="300" />
+    <material name="floor" texture="grid" texuniform="true" texrepeat="2 2" reflectance="0.03" specular="0.05" />
+    <texture type="2d" name="grid_floor_95_93_88" builtin="checker" rgb1="0.372549 0.364706 0.345098" rgb2="0.363235 0.355588 0.336471" width="64" height="64" />
+    <material name="floor_95_93_88" texture="grid_floor_95_93_88" texuniform="true" texrepeat="0.25 0.25" reflectance="0" specular="0.05" />
+    <material name="c_5_5_5_255" rgba="0.02 0.02 0.02 1" specular="0.2" shininess="0.3" />
+    <material name="c_184_188_194_255" rgba="0.721569 0.737255 0.760784 1" specular="0.2" shininess="0.3" />
+    <material name="c_201_204_209_255" rgba="0.788235 0.8 0.819608 1" specular="0.2" shininess="0.3" />
+    <material name="c_230_230_230_255" rgba="0.901961 0.901961 0.901961 1" specular="0.2" shininess="0.3" />
+    <mesh name="bracket" file="bracket.obj" scale="1 1 1" />
+    <material name="c_9_9_10_255" rgba="0.0352941 0.0352941 0.0392157 1" specular="0.2" shininess="0.3" />
+    <mesh name="bracket_metal" file="bracket_metal.obj" scale="1 1 1" />
+    <material name="c_189_190_194_255" rgba="0.741176 0.745098 0.760784 1" specular="0.2" shininess="0.3" />
+    <mesh name="bracket_c0" file="bracket_c0.obj" scale="1 1 1" />
+    <mesh name="bracket_c1" file="bracket_c1.obj" scale="1 1 1" />
+    <mesh name="bracket_c2" file="bracket_c2.obj" scale="1 1 1" />
+    <mesh name="bracket_c3" file="bracket_c3.obj" scale="1 1 1" />
+    <material name="c_199_199_204_255" rgba="0.780392 0.780392 0.8 1" specular="0.2" shininess="0.3" />
+    <material name="c_242_242_242_255" rgba="0.95 0.95 0.95 1" specular="0.2" shininess="0.3" />
+    <mesh name="link0" file="link0.obj" scale="1 1 1" />
+    <mesh name="link0_c0" file="link0_c0.obj" scale="1 1 1" />
+    <mesh name="link0_c1" file="link0_c1.obj" scale="1 1 1" />
+    <mesh name="link0_c2" file="link0_c2.obj" scale="1 1 1" />
+    <mesh name="link0_c3" file="link0_c3.obj" scale="1 1 1" />
+    <mesh name="link1" file="link1.obj" scale="1 1 1" />
+    <mesh name="link1_c0" file="link1_c0.obj" scale="1 1 1" />
+    <mesh name="link1_c1" file="link1_c1.obj" scale="1 1 1" />
+    <mesh name="link1_c2" file="link1_c2.obj" scale="1 1 1" />
+    <mesh name="link2" file="link2.obj" scale="1 1 1" />
+    <mesh name="link2_c0" file="link2_c0.obj" scale="1 1 1" />
+    <mesh name="link2_c1" file="link2_c1.obj" scale="1 1 1" />
+    <mesh name="link2_c2" file="link2_c2.obj" scale="1 1 1" />
+    <mesh name="link2_c3" file="link2_c3.obj" scale="1 1 1" />
+    <mesh name="link2_c4" file="link2_c4.obj" scale="1 1 1" />
+    <mesh name="link2_c5" file="link2_c5.obj" scale="1 1 1" />
+    <mesh name="link3" file="link3.obj" scale="1 1 1" />
+    <mesh name="link3_c0" file="link3_c0.obj" scale="1 1 1" />
+    <mesh name="link3_c1" file="link3_c1.obj" scale="1 1 1" />
+    <mesh name="link3_c2" file="link3_c2.obj" scale="1 1 1" />
+    <mesh name="link3_c3" file="link3_c3.obj" scale="1 1 1" />
+    <mesh name="link3_c4" file="link3_c4.obj" scale="1 1 1" />
+    <mesh name="link3_c5" file="link3_c5.obj" scale="1 1 1" />
+    <mesh name="link4" file="link4.obj" scale="1 1 1" />
+    <mesh name="link4_c0" file="link4_c0.obj" scale="1 1 1" />
+    <mesh name="link4_c1" file="link4_c1.obj" scale="1 1 1" />
+    <mesh name="link4_c2" file="link4_c2.obj" scale="1 1 1" />
+    <mesh name="link4_c3" file="link4_c3.obj" scale="1 1 1" />
+    <mesh name="link5" file="link5.obj" scale="1 1 1" />
+    <mesh name="link5_c0" file="link5_c0.obj" scale="1 1 1" />
+    <mesh name="link5_c1" file="link5_c1.obj" scale="1 1 1" />
+    <mesh name="link5_c2" file="link5_c2.obj" scale="1 1 1" />
+    <mesh name="link6_flange" file="link6_flange.obj" scale="1 1 1" />
+    <mesh name="hand_gripper_base" file="hand_gripper_base.obj" scale="1 1 1" />
+    <material name="c_8_8_8_255" rgba="0.0313725 0.0313725 0.0313725 1" specular="0.2" shininess="0.3" />
+    <mesh name="hand_camera_mount" file="hand_camera_mount.obj" scale="1 1 1" />
+    <mesh name="hand_camera_lens" file="hand_camera_lens.obj" scale="1 1 1" />
+    <material name="c_3_3_3_255" rgba="0.0117647 0.0117647 0.0117647 1" specular="0.2" shininess="0.3" />
+    <mesh name="hand_c0" file="hand_c0.obj" scale="1 1 1" />
+    <mesh name="hand_c1" file="hand_c1.obj" scale="1 1 1" />
+    <mesh name="hand_c2" file="hand_c2.obj" scale="1 1 1" />
+    <mesh name="hand_c3" file="hand_c3.obj" scale="1 1 1" />
+    <mesh name="hand_cam_c0" file="hand_cam_c0.obj" scale="1 1 1" />
+    <mesh name="hand_cam_c1" file="hand_cam_c1.obj" scale="1 1 1" />
+    <mesh name="hand_cam_c2" file="hand_cam_c2.obj" scale="1 1 1" />
+    <mesh name="hand_cam_c3" file="hand_cam_c3.obj" scale="1 1 1" />
+    <mesh name="right_finger_mount" file="right_finger_mount.obj" scale="1 1 1" />
+    <mesh name="right_finger_flange" file="right_finger_flange.obj" scale="1 1 1" />
+    <material name="c_11_11_11_255" rgba="0.0431373 0.0431373 0.0431373 1" specular="0.2" shininess="0.3" />
+    <mesh name="right_finger_mount_c0" file="right_finger_mount_c0.obj" scale="1 1 1" />
+    <mesh name="right_finger_c0" file="right_finger_c0.obj" scale="1 1 1" />
+    <mesh name="right_finger_c1" file="right_finger_c1.obj" scale="1 1 1" />
+    <mesh name="right_finger_c2" file="right_finger_c2.obj" scale="1 1 1" />
+    <mesh name="right_finger_c3" file="right_finger_c3.obj" scale="1 1 1" />
+    <mesh name="right_finger_c4" file="right_finger_c4.obj" scale="1 1 1" />
+    <mesh name="right_finger_c5" file="right_finger_c5.obj" scale="1 1 1" />
+    <mesh name="left_finger_mount" file="left_finger_mount.obj" scale="1 1 1" />
+    <mesh name="left_finger_flange" file="left_finger_flange.obj" scale="1 1 1" />
+    <mesh name="left_finger_mount_c0" file="left_finger_mount_c0.obj" scale="1 1 1" />
+    <mesh name="left_finger_c0" file="left_finger_c0.obj" scale="1 1 1" />
+    <mesh name="left_finger_c1" file="left_finger_c1.obj" scale="1 1 1" />
+    <mesh name="left_finger_c2" file="left_finger_c2.obj" scale="1 1 1" />
+    <mesh name="left_finger_c3" file="left_finger_c3.obj" scale="1 1 1" />
+    <mesh name="left_finger_c4" file="left_finger_c4.obj" scale="1 1 1" />
+    <mesh name="left_finger_c5" file="left_finger_c5.obj" scale="1 1 1" />
+    <material name="c_60_110_158_255" rgba="0.235294 0.431373 0.619608 1" specular="0.2" shininess="0.3" />
+    <material name="c_201_203_205_255" rgba="0.788235 0.796078 0.803922 1" specular="0.2" shininess="0.3" />
+    <material name="c_216_179_31_255" rgba="0.847059 0.701961 0.121569 1" specular="0.2" shininess="0.3" />
+    <material name="c_183_186_189_255" rgba="0.717647 0.729412 0.741176 1" specular="0.2" shininess="0.3" />
+    <material name="c_74_79_85_255" rgba="0.290196 0.309804 0.333333 1" specular="0.2" shininess="0.3" />
+    <material name="c_43_47_51_255" rgba="0.168627 0.184314 0.2 1" specular="0.2" shininess="0.3" />
+    <material name="c_123_128_133_255" rgba="0.482353 0.501961 0.521569 1" specular="0.2" shininess="0.3" />
+    <material name="c_167_164_155_255" rgba="0.654902 0.643137 0.607843 1" specular="0.2" shininess="0.3" />
+    <material name="c_109_118_128_255" rgba="0.427451 0.462745 0.501961 1" specular="0.2" shininess="0.3" />
+    <material name="c_63_111_159_255" rgba="0.247059 0.435294 0.623529 1" specular="0.2" shininess="0.3" />
+    <material name="c_226_180_23_255" rgba="0.886275 0.705882 0.0901961 1" specular="0.2" shininess="0.3" />
+    <material name="c_42_95_158_255" rgba="0.164706 0.372549 0.619608 1" specular="0.2" shininess="0.3" />
+    <material name="c_185_141_90_255" rgba="0.72549 0.552941 0.352941 1" specular="0.2" shininess="0.3" />
+    <material name="c_242_242_238_255" rgba="0.94902 0.94902 0.933333 1" specular="0.2" shininess="0.3" />
+  </asset>
+  <worldbody>
+    <light pos="5.26364 -6.76754 12.773" dir="-0.35 0.45 -0.82" directional="true" castshadow="true" diffuse="0.86 0.83 0.77" />
+    <geom name="hub/floor" type="plane" pos="0 0 0" size="4 3 0.05" material="floor_95_93_88" />
+    <body name="bench/lift_base" pos="0 0 0" quat="1 0 0 0">
+      <geom pos="-0.1075 0 0.1" quat="1 0 0 0" mass="0" type="box" size="0.2575 0.19 0.004" material="c_5_5_5_255" />
+      <geom pos="0 0 0.274" quat="1 0 0 0" mass="0" type="box" size="0.1 0.1 0.17" material="c_184_188_194_255" />
+      <geom pos="0.115 0.155 0.0375" quat="1 0 0 0" mass="0" type="sphere" size="0.0375" material="c_5_5_5_255" />
+      <geom pos="0.115 -0.155 0.0375" quat="1 0 0 0" mass="0" type="sphere" size="0.0375" material="c_5_5_5_255" />
+      <geom pos="-0.33 0.155 0.0375" quat="1 0 0 0" mass="0" type="sphere" size="0.0375" material="c_5_5_5_255" />
+      <geom pos="-0.33 -0.155 0.0375" quat="1 0 0 0" mass="0" type="sphere" size="0.0375" material="c_5_5_5_255" />
+    </body>
+    <body name="bench/lift_top" pos="0 0 0.842" quat="1 0 0 0">
+      <geom pos="-0.04 0 -0.004" quat="1 0 0 0" mass="0" type="box" size="0.19 0.14 0.004" material="c_201_204_209_255" />
+      <geom pos="0 0 -0.208" quat="1 0 0 0" mass="0" type="box" size="0.057 0.057 0.2" material="c_230_230_230_255" />
+    </body>
+    <body name="bench/bracket/bracket" pos="0 0 0.842" quat="1 0 0 0">
+      <inertial pos="0 0 0.12" mass="2.5" fullinertia="0.125 0.05 0.15 0 0 0" />
+      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="bracket" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="bracket_metal" material="c_189_190_194_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="bracket_c0" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="bracket_c1" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="bracket_c2" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="bracket_c3" group="3" />
+      <body name="bench/bracket/cam_top" pos="0.1441 0 0.7248" quat="0.866026 9.18298e-07 0.499998 -1.59055e-06">
+        <inertial pos="0 0 0" mass="0.15" fullinertia="2.62125e-05 3.52125e-05 2.34e-05 0 0 0" />
+        <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="box" size="0.018 0.012 0.0195" material="c_199_199_204_255" contype="0" conaffinity="0" group="2" />
+        <site name="bench/bracket/cam_top" pos="0 0 0" quat="1 0 0 0" size="0.01" />
+        <camera name="bench/bracket/cam_top" pos="0 0 0" xyaxes="0 -1 0 0 0 1" fovy="70" />
+      </body>
+    </body>
+    <body name="bench/devbox" pos="-0.195 0 0.104" quat="0.707107 0 0 0.707107">
+      <geom pos="0 0 0.163" quat="1 0 0 0" mass="0" type="box" size="0.1775 0.09 0.163" material="c_5_5_5_255" />
+    </body>
+    <body name="bench/quest_3s" pos="-0.195 0 0.43" quat="0.707107 0 0 0.707107">
+      <geom pos="0 0 0.07125" quat="1 0 0 0" mass="0" type="box" size="0.09575 0.051 0.07125" material="c_242_242_242_255" />
+    </body>
+    <body name="bench/left_arm/follower_l_link0" pos="0.07974 0.3055 0.88201" quat="1 0 0 0">
+      <inertial pos="-7.22812e-05 2.52572e-05 0.0159932" mass="0.822546" fullinertia="0.00169415 0.00066093 0.00155626 2.43507e-07 -1.31515e-07 -9.11171e-07" />
+      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link0" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link0_c0" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link0_c1" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link0_c2" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link0_c3" group="3" />
+      <body name="bench/left_arm/follower_l_link1" pos="0 0 0.0664" quat="0.707105 0 0 0.707108">
+        <inertial pos="-0.00192861 -0.00795735 0.0208176" mass="0.12415" fullinertia="5.98038e-05 0.000169215 0.000156182 -4.5902e-06 7.411e-06 1.68342e-05" />
+        <joint name="bench/left_arm/follower_l_joint1" type="hinge" axis="0 0 1" damping="0.3" armature="0.032" frictionloss="0.3" />
+        <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link1" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link1_c0" group="3" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link1_c1" group="3" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link1_c2" group="3" />
+        <body name="bench/left_arm/follower_l_link2" pos="2.5e-05 -0.02 0.0409" quat="0.499998 0.5 0.500002 0.5">
+          <inertial pos="0.156501 0.0169758 0.000293073" mass="1.24434" fullinertia="0.000683304 0.0121902 0.0121318 1.99503e-09 3.68337e-09 3.20067e-09" />
+          <joint name="bench/left_arm/follower_l_joint2" type="hinge" axis="0 0 1" damping="0.3" armature="0.032" frictionloss="0.3" />
+          <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link2" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c0" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c1" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c2" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c3" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c4" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c5" group="3" />
+          <body name="bench/left_arm/follower_l_link3" pos="0.264 0 0" quat="1.32679e-06 -1 0 0">
+            <inertial pos="-0.0963508 -0.0355265 -7.71271e-05" mass="1.22947" fullinertia="0.00120255 0.0100088 0.0100264 -0.000772865 -1.48502e-05 -9.19678e-06" />
+            <joint name="bench/left_arm/follower_l_joint3" type="hinge" axis="0 0 1" damping="0.3" armature="0.032" frictionloss="0.3" />
+            <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link3" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c0" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c1" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c2" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c3" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c4" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c5" group="3" />
+            <body name="bench/left_arm/follower_l_link4" pos="-0.245 -0.0600003 0" quat="1 0 0 0">
+              <inertial pos="-0.0172347 -0.0265532 0.000106646" mass="0.673214" fullinertia="0.000845853 0.000713327 0.00108188 -0.000363695 -1.03957e-05 -4.68386e-06" />
+              <joint name="bench/left_arm/follower_l_joint4" type="hinge" axis="0 0 1" damping="0.03" armature="0.0018" frictionloss="0.06" />
+              <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link4" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link4_c0" group="3" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link4_c1" group="3" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link4_c2" group="3" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link4_c3" group="3" />
+              <body name="bench/left_arm/follower_l_link5" pos="-0.0739968 -0.0395003 2.44738e-05" quat="0.499998 -0.5 0.5 0.500002">
+                <inertial pos="0.000872158 -0.00755611 0.0408137" mass="0.394919" fullinertia="0.000222572 0.000194234 0.000171365 -3.60083e-07 -2.27026e-07 -1.249e-05" />
+                <joint name="bench/left_arm/follower_l_joint5" type="hinge" axis="0 0 1" damping="0.03" armature="0.0018" frictionloss="0.06" />
+                <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link5" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link5_c0" group="3" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link5_c1" group="3" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link5_c2" group="3" />
+                <body name="bench/left_arm/follower_l_link6" pos="0 0.0353 0.0395" quat="0.707105 -0.707108 0 0">
+                  <inertial pos="0.0012529 0.0111037 -0.0659626" mass="0.57323" fullinertia="0.000649266 0.000517148 0.00034546 1.00035e-05 -3.69568e-06 7.22837e-05" />
+                  <joint name="bench/left_arm/follower_l_joint6" type="hinge" axis="0 0 1" damping="0.03" armature="0.0018" frictionloss="0.06" />
+                  <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link6_flange" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+                  <body name="bench/left_arm/follower_l_hand" pos="0 0 0.05" quat="0.707105 0 0 0.707108">
+                    <inertial pos="0.0149499 0.00164767 0.024835" mass="0.85" fullinertia="0.000381232 0.00103792 0.00117425 2.18953e-05 0.000310544 -6.22021e-06" />
+                    <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="hand_gripper_base" material="c_8_8_8_255" contype="0" conaffinity="0" group="2" />
+                    <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="hand_camera_mount" material="c_199_199_204_255" contype="0" conaffinity="0" group="2" />
+                    <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="hand_camera_lens" material="c_3_3_3_255" contype="0" conaffinity="0" group="2" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_c0" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_c1" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_c2" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_c3" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_cam_c0" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_cam_c1" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_cam_c2" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_cam_c3" group="3" />
+                    <site name="bench/left_arm/follower_l_hand_tcp" pos="0 0 0.08" quat="1 0 0 0" size="0.01" />
+                    <site name="bench/left_arm/follower_l_wrist_camera" pos="0.074 0.001 0.009" quat="1.71055e-06 -0.364083 -6.68676e-07 -0.931366" size="0.01" />
+                    <camera name="bench/left_arm/follower_l_wrist_camera" pos="0.074 0.001 0.009" xyaxes="-3.673e-06 1 0 0.67819 2.491e-06 0.734887" fovy="70" />
+                    <body name="bench/left_arm/follower_l_right_finger" pos="0 -0.006 0.015" quat="1 0 0 0">
+                      <inertial pos="0.0064528 -0.01702 0.0219685" mass="0.0360255" fullinertia="2.375e-06 2.375e-06 7.5e-07 0 0 0" />
+                      <joint name="bench/left_arm/follower_l_finger_joint1" type="slide" axis="0 -1 0" damping="5" armature="2.94" frictionloss="1" />
+                      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="right_finger_mount" material="c_189_190_194_255" contype="0" conaffinity="0" group="2" />
+                      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="right_finger_flange" material="c_11_11_11_255" contype="0" conaffinity="0" group="2" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_mount_c0" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c0" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c1" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c2" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c3" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c4" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c5" group="3" />
+                    </body>
+                    <body name="bench/left_arm/follower_l_left_finger" pos="0 0.006 0.015" quat="1 0 0 0">
+                      <inertial pos="0.0064528 0.01702 0.0219685" mass="0.0360255" fullinertia="2.375e-06 2.375e-06 7.5e-07 0 0 0" />
+                      <joint name="bench/left_arm/follower_l_finger_joint2" type="slide" axis="0 1 0" damping="5" armature="0" frictionloss="1" />
+                      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="left_finger_mount" material="c_189_190_194_255" contype="0" conaffinity="0" group="2" />
+                      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="left_finger_flange" material="c_11_11_11_255" contype="0" conaffinity="0" group="2" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_mount_c0" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c0" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c1" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c2" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c3" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c4" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c5" group="3" />
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="bench/right_arm/follower_r_link0" pos="0.07974 -0.3045 0.88201" quat="1 0 0 0">
+      <inertial pos="-7.22812e-05 2.52572e-05 0.0159932" mass="0.822546" fullinertia="0.00169415 0.00066093 0.00155626 2.43507e-07 -1.31515e-07 -9.11171e-07" />
+      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link0" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link0_c0" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link0_c1" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link0_c2" group="3" />
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link0_c3" group="3" />
+      <body name="bench/right_arm/follower_r_link1" pos="0 0 0.0664" quat="0.707105 0 0 0.707108">
+        <inertial pos="-0.00192861 -0.00795735 0.0208176" mass="0.12415" fullinertia="5.98038e-05 0.000169215 0.000156182 -4.5902e-06 7.411e-06 1.68342e-05" />
+        <joint name="bench/right_arm/follower_r_joint1" type="hinge" axis="0 0 1" damping="0.3" armature="0.032" frictionloss="0.3" />
+        <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link1" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link1_c0" group="3" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link1_c1" group="3" />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link1_c2" group="3" />
+        <body name="bench/right_arm/follower_r_link2" pos="2.5e-05 -0.02 0.0409" quat="0.499998 0.5 0.500002 0.5">
+          <inertial pos="0.156501 0.0169758 0.000293073" mass="1.24434" fullinertia="0.000683304 0.0121902 0.0121318 1.99503e-09 3.68337e-09 3.20067e-09" />
+          <joint name="bench/right_arm/follower_r_joint2" type="hinge" axis="0 0 1" damping="0.3" armature="0.032" frictionloss="0.3" />
+          <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link2" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c0" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c1" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c2" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c3" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c4" group="3" />
+          <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link2_c5" group="3" />
+          <body name="bench/right_arm/follower_r_link3" pos="0.264 0 0" quat="1.32679e-06 -1 0 0">
+            <inertial pos="-0.0963508 -0.0355265 -7.71271e-05" mass="1.22947" fullinertia="0.00120255 0.0100088 0.0100264 -0.000772865 -1.48502e-05 -9.19678e-06" />
+            <joint name="bench/right_arm/follower_r_joint3" type="hinge" axis="0 0 1" damping="0.3" armature="0.032" frictionloss="0.3" />
+            <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link3" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c0" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c1" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c2" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c3" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c4" group="3" />
+            <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link3_c5" group="3" />
+            <body name="bench/right_arm/follower_r_link4" pos="-0.245 -0.0600003 0" quat="1 0 0 0">
+              <inertial pos="-0.0172347 -0.0265532 0.000106646" mass="0.673214" fullinertia="0.000845853 0.000713327 0.00108188 -0.000363695 -1.03957e-05 -4.68386e-06" />
+              <joint name="bench/right_arm/follower_r_joint4" type="hinge" axis="0 0 1" damping="0.03" armature="0.0018" frictionloss="0.06" />
+              <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link4" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link4_c0" group="3" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link4_c1" group="3" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link4_c2" group="3" />
+              <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link4_c3" group="3" />
+              <body name="bench/right_arm/follower_r_link5" pos="-0.0739968 -0.0395003 2.44738e-05" quat="0.499998 -0.5 0.5 0.500002">
+                <inertial pos="0.000872158 -0.00755611 0.0408137" mass="0.394919" fullinertia="0.000222572 0.000194234 0.000171365 -3.60083e-07 -2.27026e-07 -1.249e-05" />
+                <joint name="bench/right_arm/follower_r_joint5" type="hinge" axis="0 0 1" damping="0.03" armature="0.0018" frictionloss="0.06" />
+                <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link5" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link5_c0" group="3" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link5_c1" group="3" />
+                <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="link5_c2" group="3" />
+                <body name="bench/right_arm/follower_r_link6" pos="0 0.0353 0.0395" quat="0.707105 -0.707108 0 0">
+                  <inertial pos="0.0012529 0.0111037 -0.0659626" mass="0.57323" fullinertia="0.000649266 0.000517148 0.00034546 1.00035e-05 -3.69568e-06 7.22837e-05" />
+                  <joint name="bench/right_arm/follower_r_joint6" type="hinge" axis="0 0 1" damping="0.03" armature="0.0018" frictionloss="0.06" />
+                  <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="link6_flange" material="c_9_9_10_255" contype="0" conaffinity="0" group="2" />
+                  <body name="bench/right_arm/follower_r_hand" pos="0 0 0.05" quat="0.707105 0 0 0.707108">
+                    <inertial pos="0.0149499 0.00164767 0.024835" mass="0.85" fullinertia="0.000381232 0.00103792 0.00117425 2.18953e-05 0.000310544 -6.22021e-06" />
+                    <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="hand_gripper_base" material="c_8_8_8_255" contype="0" conaffinity="0" group="2" />
+                    <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="hand_camera_mount" material="c_199_199_204_255" contype="0" conaffinity="0" group="2" />
+                    <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="hand_camera_lens" material="c_3_3_3_255" contype="0" conaffinity="0" group="2" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_c0" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_c1" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_c2" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_c3" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_cam_c0" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_cam_c1" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_cam_c2" group="3" />
+                    <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="hand_cam_c3" group="3" />
+                    <site name="bench/right_arm/follower_r_hand_tcp" pos="0 0 0.08" quat="1 0 0 0" size="0.01" />
+                    <site name="bench/right_arm/follower_r_wrist_camera" pos="0.074 0.001 0.009" quat="1.71055e-06 -0.364083 -6.68676e-07 -0.931366" size="0.01" />
+                    <camera name="bench/right_arm/follower_r_wrist_camera" pos="0.074 0.001 0.009" xyaxes="-3.673e-06 1 0 0.67819 2.491e-06 0.734887" fovy="70" />
+                    <body name="bench/right_arm/follower_r_right_finger" pos="0 -0.006 0.015" quat="1 0 0 0">
+                      <inertial pos="0.0064528 -0.01702 0.0219685" mass="0.0360255" fullinertia="2.375e-06 2.375e-06 7.5e-07 0 0 0" />
+                      <joint name="bench/right_arm/follower_r_finger_joint1" type="slide" axis="0 -1 0" damping="5" armature="2.94" frictionloss="1" />
+                      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="right_finger_mount" material="c_189_190_194_255" contype="0" conaffinity="0" group="2" />
+                      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="right_finger_flange" material="c_11_11_11_255" contype="0" conaffinity="0" group="2" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_mount_c0" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c0" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c1" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c2" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c3" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c4" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="right_finger_c5" group="3" />
+                    </body>
+                    <body name="bench/right_arm/follower_r_left_finger" pos="0 0.006 0.015" quat="1 0 0 0">
+                      <inertial pos="0.0064528 0.01702 0.0219685" mass="0.0360255" fullinertia="2.375e-06 2.375e-06 7.5e-07 0 0 0" />
+                      <joint name="bench/right_arm/follower_r_finger_joint2" type="slide" axis="0 1 0" damping="5" armature="0" frictionloss="1" />
+                      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="left_finger_mount" material="c_189_190_194_255" contype="0" conaffinity="0" group="2" />
+                      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="left_finger_flange" material="c_11_11_11_255" contype="0" conaffinity="0" group="2" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_mount_c0" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c0" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c1" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c2" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c3" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c4" group="3" />
+                      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="left_finger_c5" group="3" />
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="roller_conveyor" pos="0 0 0" quat="1 0 0 0">
+      <geom pos="0.93 -0.126 0.745" quat="1 0 0 0" mass="0" type="box" size="0.6 0.006 0.045" material="c_60_110_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.93 0.286 0.745" quat="1 0 0 0" mass="0" type="box" size="0.6 0.006 0.045" material="c_60_110_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.93 -0.117 0.8" quat="1 0 0 0" mass="0" type="box" size="0.6 0.003 0.02" material="c_201_203_205_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.93 0.277 0.8" quat="1 0 0 0" mass="0" type="box" size="0.6 0.003 0.02" material="c_201_203_205_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.32 0.08 0.81" quat="1 0 0 0" mass="0" type="box" size="0.01 0.2 0.03" material="c_216_179_31_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.37 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.445 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.52 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.595 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.67 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.745 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.82 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.895 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.97 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.045 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.12 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.195 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.27 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.345 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.42 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.495 0.08 0.756" quat="0.707107 0.707107 0 0" mass="0" type="cylinder" size="0.024 0.2" material="c_183_186_189_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.36 -0.126 0.35" quat="1 0 0 0" mass="0" type="box" size="0.02 0.02 0.35" material="c_60_110_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.36 0.286 0.35" quat="1 0 0 0" mass="0" type="box" size="0.02 0.02 0.35" material="c_60_110_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.5 -0.126 0.35" quat="1 0 0 0" mass="0" type="box" size="0.02 0.02 0.35" material="c_60_110_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.5 0.286 0.35" quat="1 0 0 0" mass="0" type="box" size="0.02 0.02 0.35" material="c_60_110_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.93 0.08 0.76" quat="1 0 0 0" mass="0" type="box" size="0.6 0.2 0.02" group="3" />
+      <geom pos="0.93 -0.126 0.745" quat="1 0 0 0" mass="0" type="box" size="0.6 0.006 0.045" group="3" />
+      <geom pos="0.93 0.286 0.745" quat="1 0 0 0" mass="0" type="box" size="0.6 0.006 0.045" group="3" />
+      <geom pos="0.93 -0.117 0.8" quat="1 0 0 0" mass="0" type="box" size="0.6 0.003 0.02" group="3" />
+      <geom pos="0.93 0.277 0.8" quat="1 0 0 0" mass="0" type="box" size="0.6 0.003 0.02" group="3" />
+      <geom pos="0.32 0.08 0.81" quat="1 0 0 0" mass="0" type="box" size="0.01 0.2 0.03" group="3" />
+      <geom pos="0.36 -0.126 0.35" quat="1 0 0 0" mass="0" type="box" size="0.02 0.02 0.35" group="3" />
+      <geom pos="0.36 0.286 0.35" quat="1 0 0 0" mass="0" type="box" size="0.02 0.02 0.35" group="3" />
+    </body>
+    <body name="tote_rack" pos="0.28 0.5 0" quat="1 0 0 0">
+      <geom pos="0 0 0.73" quat="1 0 0 0" mass="0" type="box" size="0.18 0.13 0.01" material="c_74_79_85_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="-0.16 -0.11 0.36" quat="1 0 0 0" mass="0" type="box" size="0.015 0.015 0.36" material="c_43_47_51_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="-0.16 0.11 0.36" quat="1 0 0 0" mass="0" type="box" size="0.015 0.015 0.36" material="c_43_47_51_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.16 -0.11 0.36" quat="1 0 0 0" mass="0" type="box" size="0.015 0.015 0.36" material="c_43_47_51_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.16 0.11 0.36" quat="1 0 0 0" mass="0" type="box" size="0.015 0.015 0.36" material="c_43_47_51_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0.73" quat="1 0 0 0" mass="0" type="box" size="0.18 0.13 0.01" group="3" />
+      <geom pos="-0.16 -0.11 0.36" quat="1 0 0 0" mass="0" type="box" size="0.015 0.015 0.36" group="3" />
+      <geom pos="-0.16 0.11 0.36" quat="1 0 0 0" mass="0" type="box" size="0.015 0.015 0.36" group="3" />
+      <geom pos="0.16 -0.11 0.36" quat="1 0 0 0" mass="0" type="box" size="0.015 0.015 0.36" group="3" />
+      <geom pos="0.16 0.11 0.36" quat="1 0 0 0" mass="0" type="box" size="0.015 0.015 0.36" group="3" />
+    </body>
+    <body name="tote_out" pos="0.28 0.5 0.74" quat="1 0 0 0">
+      <geom pos="0 0 0.003" quat="1 0 0 0" mass="0" type="box" size="0.156 0.106 0.003" material="c_123_128_133_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="-0.153 0 0.05" quat="1 0 0 0" mass="0" type="box" size="0.003 0.106 0.05" material="c_123_128_133_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.153 0 0.05" quat="1 0 0 0" mass="0" type="box" size="0.003 0.106 0.05" material="c_123_128_133_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 -0.103 0.05" quat="1 0 0 0" mass="0" type="box" size="0.156 0.003 0.05" material="c_123_128_133_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0.103 0.05" quat="1 0 0 0" mass="0" type="box" size="0.156 0.003 0.05" material="c_123_128_133_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0.003" quat="1 0 0 0" mass="0" type="box" size="0.156 0.106 0.003" group="3" />
+      <geom pos="-0.153 0 0.05" quat="1 0 0 0" mass="0" type="box" size="0.003 0.106 0.05" group="3" />
+      <geom pos="0.153 0 0.05" quat="1 0 0 0" mass="0" type="box" size="0.003 0.106 0.05" group="3" />
+      <geom pos="0 -0.103 0.05" quat="1 0 0 0" mass="0" type="box" size="0.156 0.003 0.05" group="3" />
+      <geom pos="0 0.103 0.05" quat="1 0 0 0" mass="0" type="box" size="0.156 0.003 0.05" group="3" />
+    </body>
+    <body name="hub_backdrop" pos="0 0 0" quat="1 0 0 0">
+      <geom pos="2.2 0 2" quat="1 0 0 0" mass="0" type="box" size="0.025 2.5 2" material="c_167_164_155_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="2.16 0.9 1.3" quat="1 0 0 0" mass="0" type="box" size="0.03 1.2 1.3" material="c_109_118_128_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="1.8 -1.2 0.45" quat="1 0 0 0" mass="0" type="box" size="0.2 0.3 0.45" material="c_63_111_159_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 -0.95 0.5" quat="1 0 0 0" mass="0" type="cylinder" size="0.06 0.5" material="c_226_180_23_255" contype="0" conaffinity="0" group="2" />
+    </body>
+    <body name="tote_in" pos="0.489 0.08 0.78" quat="1 0 0 0">
+      <freejoint name="tote_in/free" />
+      <inertial pos="0 0 0.04" mass="1.2" fullinertia="0.0072 0.0118 0.0151 0 0 0" />
+      <geom pos="0 0 0.003" quat="1 0 0 0" mass="0" type="box" size="0.156 0.106 0.003" material="c_42_95_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="-0.153 0 0.063" quat="1 0 0 0" mass="0" type="box" size="0.003 0.106 0.063" material="c_42_95_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.153 0 0.063" quat="1 0 0 0" mass="0" type="box" size="0.003 0.106 0.063" material="c_42_95_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 -0.103 0.063" quat="1 0 0 0" mass="0" type="box" size="0.156 0.003 0.063" material="c_42_95_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0.103 0.063" quat="1 0 0 0" mass="0" type="box" size="0.156 0.003 0.063" material="c_42_95_158_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0.003" quat="1 0 0 0" mass="0" type="box" size="0.156 0.106 0.003" group="3" />
+      <geom pos="-0.153 0 0.063" quat="1 0 0 0" mass="0" type="box" size="0.003 0.106 0.063" group="3" />
+      <geom pos="0.153 0 0.063" quat="1 0 0 0" mass="0" type="box" size="0.003 0.106 0.063" group="3" />
+      <geom pos="0 -0.103 0.063" quat="1 0 0 0" mass="0" type="box" size="0.156 0.003 0.063" group="3" />
+      <geom pos="0 0.103 0.063" quat="1 0 0 0" mass="0" type="box" size="0.156 0.003 0.063" group="3" />
+    </body>
+    <body name="parcel" pos="0.489 0.08 0.8085" quat="1 0 0 0">
+      <freejoint name="parcel/free" />
+      <inertial pos="0 0 0" mass="0.22" fullinertia="0.00014 0.000259 0.000325 0 0 0" />
+      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="box" size="0.055 0.0375 0.0225" material="c_185_141_90_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.01 0 0.0228" quat="1 0 0 0" mass="0" type="box" size="0.03 0.02 0.0003" material="c_242_242_238_255" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="box" size="0.055 0.0375 0.0225" group="3" />
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="bench/left_arm/follower_l_joint1" joint="bench/left_arm/follower_l_joint1" kp="40" kv="3" />
+    <position name="bench/left_arm/follower_l_joint2" joint="bench/left_arm/follower_l_joint2" kp="65" kv="4.5" />
+    <position name="bench/left_arm/follower_l_joint3" joint="bench/left_arm/follower_l_joint3" kp="65" kv="4.5" />
+    <position name="bench/left_arm/follower_l_joint4" joint="bench/left_arm/follower_l_joint4" kp="25" kv="0.7" />
+    <position name="bench/left_arm/follower_l_joint5" joint="bench/left_arm/follower_l_joint5" kp="12" kv="0.2" />
+    <position name="bench/left_arm/follower_l_joint6" joint="bench/left_arm/follower_l_joint6" kp="12" kv="0.2" />
+    <position name="bench/left_arm/follower_l_finger_joint1" joint="bench/left_arm/follower_l_finger_joint1" kp="326.7" kv="130.7" />
+    <position name="bench/right_arm/follower_r_joint1" joint="bench/right_arm/follower_r_joint1" kp="40" kv="3" />
+    <position name="bench/right_arm/follower_r_joint2" joint="bench/right_arm/follower_r_joint2" kp="65" kv="4.5" />
+    <position name="bench/right_arm/follower_r_joint3" joint="bench/right_arm/follower_r_joint3" kp="65" kv="4.5" />
+    <position name="bench/right_arm/follower_r_joint4" joint="bench/right_arm/follower_r_joint4" kp="25" kv="0.7" />
+    <position name="bench/right_arm/follower_r_joint5" joint="bench/right_arm/follower_r_joint5" kp="12" kv="0.2" />
+    <position name="bench/right_arm/follower_r_joint6" joint="bench/right_arm/follower_r_joint6" kp="12" kv="0.2" />
+    <position name="bench/right_arm/follower_r_finger_joint1" joint="bench/right_arm/follower_r_finger_joint1" kp="326.7" kv="130.7" />
+  </actuator>
+  <contact>
+    <exclude body1="bench/bracket/bracket" body2="bench/bracket/cam_top" />
+    <exclude body1="bench/left_arm/follower_l_link0" body2="bench/left_arm/follower_l_link1" />
+    <exclude body1="bench/left_arm/follower_l_link1" body2="bench/left_arm/follower_l_link2" />
+    <exclude body1="bench/left_arm/follower_l_link2" body2="bench/left_arm/follower_l_link3" />
+    <exclude body1="bench/left_arm/follower_l_link3" body2="bench/left_arm/follower_l_link4" />
+    <exclude body1="bench/left_arm/follower_l_link4" body2="bench/left_arm/follower_l_link5" />
+    <exclude body1="bench/left_arm/follower_l_link5" body2="bench/left_arm/follower_l_link6" />
+    <exclude body1="bench/left_arm/follower_l_link6" body2="bench/left_arm/follower_l_hand" />
+    <exclude body1="bench/left_arm/follower_l_hand" body2="bench/left_arm/follower_l_right_finger" />
+    <exclude body1="bench/left_arm/follower_l_hand" body2="bench/left_arm/follower_l_left_finger" />
+    <exclude body1="bench/right_arm/follower_r_link0" body2="bench/right_arm/follower_r_link1" />
+    <exclude body1="bench/right_arm/follower_r_link1" body2="bench/right_arm/follower_r_link2" />
+    <exclude body1="bench/right_arm/follower_r_link2" body2="bench/right_arm/follower_r_link3" />
+    <exclude body1="bench/right_arm/follower_r_link3" body2="bench/right_arm/follower_r_link4" />
+    <exclude body1="bench/right_arm/follower_r_link4" body2="bench/right_arm/follower_r_link5" />
+    <exclude body1="bench/right_arm/follower_r_link5" body2="bench/right_arm/follower_r_link6" />
+    <exclude body1="bench/right_arm/follower_r_link6" body2="bench/right_arm/follower_r_hand" />
+    <exclude body1="bench/right_arm/follower_r_hand" body2="bench/right_arm/follower_r_right_finger" />
+    <exclude body1="bench/right_arm/follower_r_hand" body2="bench/right_arm/follower_r_left_finger" />
+  </contact>
+  <equality>
+    <joint name="orb:mimic:bench/left_arm/follower_l_finger_joint2" joint1="bench/left_arm/follower_l_finger_joint2" joint2="bench/left_arm/follower_l_finger_joint1" polycoef="0 1 0 0 0" />
+    <joint name="orb:mimic:bench/right_arm/follower_r_finger_joint2" joint1="bench/right_arm/follower_r_finger_joint2" joint2="bench/right_arm/follower_r_finger_joint1" polycoef="0 1 0 0 0" />
+  </equality>
+  <keyframe>
+    <key name="initial" qpos="0 0.55 0.573 0.2 0 0 0.044 0.044 0 0.55 0.573 0.2 0 0 0.044 0.044 0.489 0.08 0.78 1 0 0 0 0.489 0.08 0.8085 1 0 0 0" ctrl="0 0.55 0.573 0.2 0 0 0.044 0 0.55 0.573 0.2 0 0 0.044" />
+  </keyframe>
+</mujoco>

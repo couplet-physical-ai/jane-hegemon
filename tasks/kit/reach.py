@@ -38,6 +38,8 @@ def main(argv=None) -> int:
     ap.add_argument("--condition", default="nominal")
     ap.add_argument("--seed", type=int, default=960016)
     ap.add_argument("--out", default="/tmp/ftreach")
+    ap.add_argument("--step", type=int, default=0, help="routine_cfg steps[N] (multi-step tasks)")
+    ap.add_argument("--center-origin", action="store_true", help="the items' layout z is their centre (else bottom)")
     a = ap.parse_args(argv)
     from learning.eval import tasks as T
 
@@ -60,17 +62,21 @@ def main(argv=None) -> int:
         tcp = R.models[side].tcp_pose(q)
         rep[f"home_tcp_{side}"] = np.round(tcp.position, 3).tolist()
     lay = spec["params"]["kit"]["layout"]["items"]
-    tg = meta["routine_cfg"]["target"]
+    if hasattr(R, "use_step"):
+        R.use_step(a.step)
+    tg = R.cur["target"] if hasattr(R, "cur") else meta["routine_cfg"]["target"]
     it = lay[tg["name"]]
     sz = tg["size"]
-    w = R.to_world([it["at"][0], it["at"][1], it["at"][2] + sz[2]])
+    w = R.to_world([it["at"][0], it["at"][1], it["at"][2] + (sz[2] / 2 if a.center_origin else sz[2])])
     yaw = np.radians(it["yaw_deg"])
     cub = Cuboid(w, max(sz[0], sz[1]), min(sz[0], sz[1]), sz[2], float(yaw if sz[0] >= sz[1] else yaw + np.pi / 2), 100)
     for name, sz2 in (meta["routine_cfg"].get("item_sizes") or {}).items():
         o = lay.get(name)
         if not o or o.get("absent"):
             continue
-        ow = R.to_world([o["at"][0], o["at"][1], o["at"][2] + sz2[2]])
+        if name == tg["name"]:
+            continue
+        ow = R.to_world([o["at"][0], o["at"][1], o["at"][2] + (sz2[2] / 2 if a.center_origin else sz2[2])])
         oy = np.radians(o["yaw_deg"])
         if ow[2] > -0.3:   # on the working level only
             R.obstacles.append(Cuboid(ow, max(sz2[0], sz2[1]), min(sz2[0], sz2[1]), sz2[2], float(oy if sz2[0] >= sz2[1] else oy + np.pi / 2), 100))

@@ -17,6 +17,7 @@ Kinds (all in the task's stage frame: Z up, metres):
   wider than the item would leave them;
 - left_start: the object is more than min_m (5 cm) from where the layout put it;
 - not_moved: within tol_m (3 cm) of it;
+- (any kind) conditions: [..] limits a check to those conditions (an object absent in the others);
 - joint: a named joint of an articulated prop within [min, max] (doors), read from the server's machine list.
 success = every check True. score() returns {"success", "checks": [[name, bool], ...] (judge's order = the task's
 subtask order), "objects": {name: [x, y, z, qw, qx, qy, qz]}}; never read by any policy.
@@ -88,6 +89,8 @@ def score(bench, meta: dict, kit: dict | None = None) -> dict:
 
     for c in (meta.get("gt_cfg") or {}).get("checks") or []:
         name, kind, obj = c["name"], c["kind"], c.get("object")
+        if c.get("conditions") and (kit or {}).get("condition") not in c["conditions"]:
+            continue   # a check of one condition's objects only (a prop absent in the others)
         try:
             T, ps = pose(obj) if obj else (None, None)
             if T is not None:

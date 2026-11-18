@@ -59,6 +59,11 @@ class Cuboid:
                 "h": round(self.height, 4), "yaw_deg": round(math.degrees(self.yaw), 1), "cells": self.cells}
 
 
+def _chroma(rgb) -> np.ndarray:
+    v = np.asarray(rgb, float)
+    return v / max(1e-6, float(v.sum()))
+
+
 def _import(ref: str):
     mod, _, attr = ref.partition(":")
     return getattr(importlib.import_module(mod), attr)
@@ -69,13 +74,20 @@ class PickPlace(Transfer):
 
     def __init__(self, bench, meta: dict, *, stage_path, seed: int = 0, task_dir: Path | None = None):
         rc = meta["routine_cfg"]
-        tg = rc["target"]
+        # one step (target / pick / place) or several in order (routine_cfg "steps": [{target, pick, place, ...}])
+        self.steps = list(rc.get("steps") or [{k: rc[k] for k in ("target", "pick", "place", "place_check", "aside", "say")
+                                                if k in rc}])
+        self.cur = self.steps[0]
+        tg = self.cur["target"]
         size = [float(v) for v in tg["size"]]
         cfg = {"densetone": {"prop": tg["name"], "diameter": min(size[:2]), "mass": float(tg["mass"]), "mu": float(tg.get("mu", 0.5))},
                "stage": str(stage_path), "retries": int(rc.get("retries", 2)), "routine_cfg": rc}
         self.meta, self.rc, self.seed, self.task_dir = meta, rc, int(seed), task_dir
+        self.HM_RES = float(rc.get("hm_res", self.HM_RES))   # finer for small items (a tube's cap)
+        self.spot = None
         self.size = np.asarray(size, float)
         self.obstacles: list[Cuboid] = []
+        self.placed: dict = {}
         self.held = None
         self.mainline = False
         self.report_fn = None
@@ -85,7 +97,7 @@ class PickPlace(Transfer):
         # the collision map: the static setting AND the props this routine never moves (an arriving tote, stock on a
         # lower shelf) at this shift's poses (the episode stage carries the layout); the item and anything the routine
         # may move (routine_cfg "movable") are perceived instead
-        movable = [tg["name"], *rc.get("movable", [])]
+        movable = [*dict.fromkeys(st["target"]["name"] for st in self.steps), *rc.get("movable", [])]
         super().__init__(bench, cfg, stage_path=stage_path, env_exclude=tuple(f"/World/Props/{m}" for m in movable),
                          env_region=rc.get("env_region"))
         self.gt_fn = _import(meta["gt"])
@@ -123,23 +135,45 @@ class PickPlace(Transfer):
     def to_world(self, xyz) -> np.ndarray:
         return (self.world_T_stage @ np.array([float(xyz[0]), float(xyz[1]), float(xyz[2]), 1.0]))[:3]
 
+    def use_step(self, i: int) -> None:
+        """Make step i current: its item (size, mass, friction) and its pick / place / aside regions."""
+        self.cur = self.steps[i]
+        tg = self.cur["target"]
+        self.size = np.asarray([float(v) for v in tg["size"]], float)
+        self.mass, self.mu = float(tg["mass"]), float(tg.get("mu", 0.5))
+        self.cfg["densetone"] = {**self.cfg["densetone"], "prop": tg["name"], "mass": self.mass, "mu": self.mu,
+                                 "diameter": float(min(self.size[:2]))}
+
     def region(self, key: str, widen: float = 0.0) -> dict:
-        r = self.rc[key]
+        r = self.cur.get(key) or self.rc[key]
+        if key in ("place", "place_check") and getattr(self, "spot", None) is not None:   # the chosen position
+            r = {**r, "center": list(self.spot)}
+        if r.get("on_item"):   # on top of an item an earlier step set down: centred where it was seen
+            base = self.placed.get(r["on_item"])
+            z = float(self.to_world([0.0, 0.0, r["surface_z"]])[2])
+            if base is not None:
+                return {"c": np.asarray(base.center[:2], float), "half": np.asarray(r["half"], float) + widen, "z": z,
+                        "key": key}
+            c = self.to_world([r["center"][0], r["center"][1], r["surface_z"]])
+            return {"c": c[:2], "half": np.asarray(r["half"], float) + widen, "z": z, "key": key}
         c = self.to_world([r["center"][0], r["center"][1], r["surface_z"]])
         return {"c": c[:2], "half": np.asarray(r["half"], float) + widen, "z": float(c[2]), "key": key}
 
     # ------------------------------------------------------------------ perception
     def cuboids(self, fr, reg: dict, cam: str) -> list[Cuboid]:
-        pts, _ = P.deproject(fr)
+        pts, rgb = P.deproject(fr)
         c, h, z0 = reg["c"], reg["half"], reg["z"]
         m = (np.abs(pts[:, 0] - c[0]) < h[0]) & (np.abs(pts[:, 1] - c[1]) < h[1]) & (pts[:, 2] > z0 - 0.03) & (pts[:, 2] < z0 + 0.45)
         sp = pts[m]
+        srgb = np.asarray(rgb, float)[m] if rgb is not None and len(rgb) == len(pts) else None
         if len(sp) < 50:
             return []
         sup = sp[np.abs(sp[:, 2] - z0) < 0.012]
         pl = P.fit_plane(sup, rng=np.random.default_rng(int(self.ex.t * 1000) % 2**31 if self.ex else 0)) if len(sup) >= 80 else None
         zs = float(pl.z_at) if pl is not None and abs(pl.z_at - z0) < 0.012 else z0
-        above = sp[sp[:, 2] > zs + 0.008]
+        am = sp[:, 2] > zs + 0.008
+        above = sp[am]
+        argb = srgb[am] if srgb is not None else None
         if len(above) < 20:
             return []
         lo = c - h
@@ -147,6 +181,8 @@ class PickPlace(Transfer):
         k = np.floor((above[:, :2] - lo) / self.HM_RES).astype(int)
         ok = (k[:, 0] >= 0) & (k[:, 1] >= 0) & (k[:, 0] < n[0]) & (k[:, 1] < n[1])
         k, zz = k[ok], above[ok, 2]
+        krgb = argb[ok] if argb is not None else None
+        kid = k[:, 0] * n[1] + k[:, 1]
         hm = np.full(n, -np.inf)
         np.maximum.at(hm, (k[:, 0], k[:, 1]), zz)
         occ = np.isfinite(hm)
@@ -155,7 +191,7 @@ class PickPlace(Transfer):
         hz = np.where(occ, hm, np.nan)
         big = ndimage.maximum_filter(np.where(occ, hm, -np.inf), size=3, mode="constant", cval=-np.inf)
         small = -ndimage.maximum_filter(np.where(occ, -hm, -np.inf), size=3, mode="constant", cval=-np.inf)
-        edge = occ & ((big - small) > 0.02)
+        edge = occ & ((big - small) > float(self.rc.get("edge_m", 0.02)))
         del hz
         lab, nl = ndimage.label(occ & ~edge, structure=np.ones((3, 3)))
         out = []
@@ -170,18 +206,31 @@ class PickPlace(Transfer):
                 continue
             xy = lo + (tf + 0.5) * self.HM_RES
             mu = xy.mean(axis=0)
-            cov = np.cov((xy - mu).T) if len(xy) > 2 else np.eye(2)
-            w, v = np.linalg.eigh(cov)
-            ax = v[:, 1]
-            yaw = math.atan2(ax[1], ax[0])
+            # the yaw of the smallest box around the top face (2 degree steps): a box's edges, robust to the few extra
+            # cells an oblique view adds on one side (a principal axis is pulled toward them)
+            d = xy - mu
+            best = None
+            for k in range(45):
+                th = math.radians(2 * k)
+                ct, st = math.cos(th), math.sin(th)
+                u, w2 = d[:, 0] * ct + d[:, 1] * st, -d[:, 0] * st + d[:, 1] * ct
+                area = (u.max() - u.min()) * (w2.max() - w2.min())
+                if best is None or area < best[0]:
+                    best = (area, th, u.max() - u.min(), w2.max() - w2.min())
+            yaw = best[1] if best[2] >= best[3] else best[1] + math.pi / 2
             R = np.array([[math.cos(yaw), -math.sin(yaw)], [math.sin(yaw), math.cos(yaw)]])
             loc = (xy - mu) @ R
             mn, mx = loc.min(axis=0) - self.HM_RES / 2, loc.max(axis=0) + self.HM_RES / 2
             mid = (mn + mx) / 2
             cen = mu + R @ mid
             ext = mx - mn
+            extra = {"camera": cam, "support_z": zs}
+            if krgb is not None:   # the colour of its top face (points on its top cells, within 12 mm of the top)
+                sel = np.isin(kid, tf[:, 0] * n[1] + tf[:, 1]) & (zz > top - 0.012)
+                if sel.any():
+                    extra["rgb"] = [round(float(v), 1) for v in krgb[sel].mean(axis=0)]
             out.append(Cuboid(np.array([cen[0], cen[1], top]), float(ext[0]), float(ext[1]), float(top - zs), yaw, int(len(cells)),
-                              region=reg["key"], extra={"camera": cam, "support_z": zs}))
+                              region=reg["key"], extra=extra))
         self.note("perceive_cuboids", camera=cam, region=reg["key"], support_z=round(zs, 4), cuboids=[o.as_dict() for o in out])
         return out
 
@@ -189,10 +238,11 @@ class PickPlace(Transfer):
         """How far a perceived cuboid is from the item master (m; inf = not the item). The item may stand on any face."""
         best = math.inf
         s = self.size
-        for hk in range(3):
+        faces = self.cur["target"].get("faces", (0, 1, 2))   # which dimension may stand up (a vial: only its height)
+        for hk in faces:
             hgt = s[hk]
             rest = sorted([s[j] for j in range(3) if j != hk], reverse=True)
-            if abs(c.height - hgt) > 0.018:
+            if abs(c.height - hgt) > max(0.006, min(0.018, 0.2 * hgt)):
                 continue
             # extents no larger than the item's (+ 2 cm: an oblique view adds a face edge), and the top face seen well
             # enough to grasp on: at least 70 % of each extent (a sliver behind another item is only "partly seen")
@@ -215,8 +265,56 @@ class PickPlace(Transfer):
         sc = [x for x in sc if math.isfinite(x[0])]
         if not sc:
             return None
+        want = self.cur["target"].get("colour")
+        if want:   # items alike but for their colour (caps): each classified by the nearest reference colour, the
+            # ones of the order's class kept ("not:<c>" = any other class), the most typical first
+            refs = {k: _chroma(v) for k, v in self.rc["colours"].items()}
+            gains = self.colour_gains()
+            neg = want.startswith("not:")
+            cls_want = want[4:] if neg else want
+            rows = []
+            for _, c in sc:
+                v = c.extra.get("rgb")
+                if v is None:
+                    continue
+                ch = _chroma(np.asarray(v, float) * gains)
+                d = {k: float(np.linalg.norm(ch - r)) for k, r in refs.items()}
+                cls = min(d, key=d.get)
+                rows.append((cls, d, c))
+            self.note("colour_pick", want=want, gains=[round(float(g), 3) for g in gains],
+                      cands=[{"rgb": c.extra.get("rgb"), "class": k, "d": {a: round(b, 4) for a, b in d.items()}}
+                             for k, d, c in rows])
+            keep = [(d[cls_want] if not neg else -d[cls_want], c) for k, d, c in rows if (k != cls_want if neg else k == cls_want)]
+            if not keep:
+                return None
+            keep.sort(key=lambda x: x[0])
+            return keep[0][1]
         sc.sort(key=lambda x: x[0])
         return sc[0][1]
+
+    def colour_gains(self) -> np.ndarray:
+        """Per-channel gains that make the station's grey card neutral (the teacher's colour check, routine_cfg
+        grey_card); [1, 1, 1] without a card or in the mainline (withheld: the robot trusts the raw colours)."""
+        card = self.rc.get("grey_card")
+        if not card:
+            return np.ones(3)
+        if getattr(self, "_gains", None) is not None:
+            return self._gains
+        if not self._allowed("look_again", "colours read under the room's light without the grey card check"):
+            self._gains = np.ones(3)
+            return self._gains
+        fr = self.read_fresh("top")
+        pts, rgb = P.deproject(fr)
+        reg = self.region("grey_card")
+        m = (np.abs(pts[:, 0] - reg["c"][0]) < reg["half"][0]) & (np.abs(pts[:, 1] - reg["c"][1]) < reg["half"][1]) & \
+            (np.abs(pts[:, 2] - reg["z"]) < 0.01)
+        if m.sum() < 20:
+            self._gains = np.ones(3)
+            return self._gains
+        g = np.asarray(rgb, float)[m].mean(axis=0)
+        self._gains = g.mean() / np.maximum(g, 1.0)
+        self.note("grey_card", rgb=[round(float(v), 1) for v in g], gains=[round(float(v), 3) for v in self._gains])
+        return self._gains
 
     def partial(self, cs: list[Cuboid]) -> Cuboid | None:
         """A blob at the item's height whose top face is only partly seen (behind another item, at a region edge)."""
@@ -307,8 +405,27 @@ class PickPlace(Transfer):
         self.r = r
 
     # ------------------------------------------------------------------ grasp / release geometry
+    GRIP_PRELOAD = 0.006
+
+    def true_width(self, it: Cuboid) -> float:
+        """The item's real width across the fingers. The fingers close across the perceived minor axis, which is the
+        smaller of the two dimensions lying flat; which face it stands on is read from the perceived height. Sizes:
+        the current item's (its allowed faces), else routine_cfg item_sizes (a front item moved aside). The pole
+        camera sees a box obliquely, so the perceived extents are 5-15 mm wide: never used when a size is known."""
+        cands = [(np.asarray(self.size, float), tuple(self.cur["target"].get("faces", (0, 1, 2))), 0.0)]
+        cands += [(np.asarray(sz, float), (0, 1, 2), 0.004) for sz in (self.rc.get("item_sizes") or {}).values()]
+        best = None
+        for sz, faces, bias in cands:
+            for hk in faces:
+                err = abs(it.height - sz[hk]) + bias
+                if best is None or err < best[0]:
+                    best = (err, min(sz[j] for j in range(3) if j != hk))
+        if best is None or best[0] > 0.02:
+            return min(it.minor, it.major)
+        return float(best[1])
+
     def grip_depth(self, it: Cuboid) -> float:
-        return float(min(self.rc.get("grip_depth", 0.03), 0.6 * it.height))
+        return float(min(self.cur.get("grip_depth", self.rc.get("grip_depth", 0.03)), 0.6 * it.height))
 
     def grasp_poses(self, it: Cuboid, flip: bool = False) -> list[tuple[Pose, float]]:
         """Top-down grasps: fingers closing across the minor top extent, the item PAD_X ahead of the TCP."""
@@ -328,14 +445,21 @@ class PickPlace(Transfer):
 
     def release_poses(self, it: Cuboid, key: str = "place") -> list[tuple[Pose, float]]:
         reg = self.region(key)
-        clear = float(self.rc[key].get("drop_clear", 0.015))
+        clear = float((self.cur.get(key) or self.rc[key]).get("drop_clear", 0.015))
         g = self.grip_depth(it)
         z_tips = reg["z"] + clear + it.height - g
-        spots = [reg["c"]] + [reg["c"] + np.array(d) for d in ((0.03, 0.0), (-0.03, 0.0))]
+        dx = min(0.03, float(reg["half"][0]))
+        spots = [reg["c"]] + [reg["c"] + np.array(d) for d in ((dx, 0.0), (-dx, 0.0))]
+        pc = self.cur.get(key) or self.rc[key]
+        if pc.get("item_yaw_deg") is not None:   # the item must go down at this yaw (a cutout): the gripper turned by
+            # the yaw the item sat at in the fingers (the grasp's twist), both ways round
+            off = float(getattr(self, "held_yaw_off", 0.0))
+            yaws = [math.radians(float(a)) + off + k * math.pi for a in pc["item_yaw_deg"] for k in (0, 1)]
+        else:
+            yaws = [math.radians(yd) for yd in range(0, 360, 45)]
         out = []
         for s in spots:
-            for yd in range(0, 360, 45):
-                y = math.radians(yd)
+            for y in yaws:
                 R = _rot_down(y)
                 p = np.array([s[0], s[1], z_tips + TIP_BELOW_TCP]) - R[:, 0] * PAD_X
                 out.append((_pose(R, p), y))
@@ -396,7 +520,8 @@ class PickPlace(Transfer):
 
     def items_only(self, cs: list[Cuboid]) -> list[Cuboid]:
         """Perceived blobs that can be items (the shelf posts, uprights and walls are in the collision map already)."""
-        return [c for c in cs if c.height <= self.MAX_ITEM_H and c.major <= 0.40]
+        return [c for c in cs if c.height <= self.MAX_ITEM_H and c.major <= 0.40 and c.minor >= 0.02
+                and c.cells * self.HM_RES ** 2 >= 0.3 * c.major * c.minor]   # not a sparse ring (a bin's rim)
 
     # ------------------------------------------------------------------ clearing the way
     def blockers(self, xy, cs: list[Cuboid], min_h: float) -> list[Cuboid]:
@@ -471,7 +596,7 @@ class PickPlace(Transfer):
 
     def move_aside(self, b: Cuboid) -> StepResult:
         """Pick a blocking item and set it down in the task's `aside` region (same shelf, out of the way)."""
-        if "aside" not in self.rc:
+        if "aside" not in self.rc and "aside" not in self.cur:
             return StepResult(False, "nowhere to set the front item down")
         saved = self.obstacles
         self.obstacles = [o for o in saved if np.linalg.norm(o.center[:2] - b.center[:2]) > 0.06]
@@ -496,6 +621,7 @@ class PickPlace(Transfer):
     # ------------------------------------------------------------------ the steps
     def pick_item_step(self, side: str, it: Cuboid, gp) -> StepResult:
         pose, q, pre, qp, yaw = gp
+        self.held_yaw_off = yaw - (it.yaw if it.major >= it.minor else it.yaw + math.pi / 2)
         oq = self.open_q(it)
         self.caption("grasp: approach", cam=f"wrist_{side[0]}")
         self.ex.gripper(side, oq, max_time=0.8)
@@ -508,14 +634,17 @@ class PickPlace(Transfer):
         if not r.ok:
             return r
         self.ex.settle(0.1)
-        half = min(it.minor, it.major) / 2
+        half = self.true_width(it) / 2
         self.caption("grasp: close")
-        gr = self.ex.gripper(side, max(0.0, half - 0.004), torque=GRIPPER.feedforward_torque, max_time=2.5, speed=0.02)
+        # the target sits GRIP_PRELOAD inside the item's known width: the gripper law ramps its feed-forward down
+        # within 3 mm of the target, so a target at the perceived (oblique, wider) width would barely squeeze
+        gr = self.ex.gripper(side, max(0.0, half - self.GRIP_PRELOAD), torque=GRIPPER.feedforward_torque, max_time=2.5,
+                             speed=0.02)
         pos = float(gr.info.get("position", 0.0))
         gc = grip_check(self.mass, self.mu, torque=abs(float(gr.info.get("effort", GRIPPER.feedforward_torque))))
         self.note("close", side=side, finger=round(pos, 4), expect=round(half, 4), squeeze_N=round(gc["squeeze_N"], 2),
                   required_N=round(gc["required_N"], 2))
-        if pos < half - 0.007:
+        if pos < half - self.GRIP_PRELOAD - 0.002:
             self.ex.gripper(side, oq, max_time=0.6)
             self.linear(side, pre, label="retreat (missed)", ck=ck_d)
             return StepResult(False, f"grasp missed: fingers closed to {2e3 * pos:.0f} mm (item {2e3 * half:.0f} mm)")
@@ -523,12 +652,15 @@ class PickPlace(Transfer):
         ck_l = {**self._ck(side, holding=True), "ignore_env": "fingers"}
         ck_l.pop("dynamic", None)
         self.caption("lift")
-        r = self.linear(side, pose.translated(dz=0.10), holding=True, label="lift", ck=ck_l, stroke=True)
-        if not r.ok:   # a straight 10 cm can leave the arm's dexterous range: 4 cm straight, then a planned move up
+        lift = float(self.cur.get("lift_m", self.rc.get("lift_m", 0.10)))
+        r = self.linear(side, pose.translated(dz=lift), holding=True, label="lift", ck=ck_l, stroke=True)
+        if not r.ok:   # straight up can leave the arm's dexterous range: up and back toward the bench
+            r = self.linear(side, pose.translated(dx=-0.04, dz=lift), holding=True, label="lift (back)", ck=ck_l, stroke=True)
+        if not r.ok:   # 4 cm straight, then a planned move up
             r = self.linear(side, pose.translated(dz=0.04), holding=True, label="lift (short)", ck=ck_l, stroke=True)
             if r.ok:
                 ck_u = self._ck(side, holding=True)
-                for dz in (0.10, 0.07):
+                for dz in (lift, 0.07):
                     qu = self.planners[side].ik(pose.translated(dz=dz), np.asarray(getattr(self.bench.refresh(), side).q, float),
                                                 collision_kwargs=ck_u, restarts=4)
                     if qu is not None:
@@ -570,20 +702,120 @@ class PickPlace(Transfer):
         return StepResult(True, "")
 
     def verify_place(self) -> tuple[bool, Cuboid | None]:
-        cs, it = self.look("place")
+        """Is the item in its place? The pole camera over the place region (or over `place_check`: the same spot seen
+        from a lower support, e.g. the floor of a cutout the item sits down in)."""
+        cs, it = self.look("place_check" if "place_check" in self.cur else "place")
         return it is not None, it
+
+    def place_occupant(self) -> tuple[Cuboid | None, int | None]:
+        """Something else in the current step's place (another step's item left there): (blob, its step) or (None,
+        None). Only for steps with a `place_check` region (a cutout, a slot: one item per place)."""
+        if "place_check" not in self.cur:
+            return None, None
+        i0 = self.steps.index(self.cur)
+        cs, it = self.look("place_check")
+        if it is not None:
+            return None, None
+        for c in self.items_only(cs) if cs else []:
+            for j in range(len(self.steps)):
+                if j == i0:
+                    continue
+                self.use_step(j)
+                m = self.match(c)
+                self.use_step(i0)
+                if math.isfinite(m):
+                    return c, j
+        return None, None
+
+    def relocate(self, occ: Cuboid, j: int) -> StepResult:
+        """Move another step's item out of the current place into its own (step j's place)."""
+        i0 = self.steps.index(self.cur)
+        self.use_step(j)
+        try:
+            self.obstacles = []
+            side, gp = self.choose_arm(occ)
+            if side is None:
+                return StepResult(False, "the part in the way cannot be moved to its own place (no grasp and release)")
+            self.note("relocate", side=side, item=occ.as_dict(), to_step=j)
+            self.caption(f"clear the place: {self.cur.get('say') or 'move the other part to its own place'}")
+            r = self.pick_item_step(side, occ, gp)
+            if not r.ok:
+                self.park()
+                return r
+            r = self.place_item_step(side, occ)
+            if not r.ok:
+                self.ex.gripper(side, self.open_q(occ), max_time=0.8)
+                self.held = None
+            self.park()
+            ok, got = self.verify_place()
+            if ok:
+                self.placed[self.cur["target"]["name"]] = got
+            return r
+        finally:
+            self.use_step(i0)
 
     def run(self, ex) -> dict:
         self.ex = ex
         self.events = []
         self.scene = Scene()
         self.obstacles, self.held = [], None
+        self.placed = {}
+        self._gains = None
+        action, self.next_action = self.next_action, None
+        self.park()
+        verdict = {"success": False, "reason": "", "attempts": 0}
+        for i in range(len(self.steps)):
+            self.use_step(i)
+            if len(self.steps) > 1:
+                done, got = self.verify_place()   # a step an earlier run already finished is not done twice
+                if done:
+                    self.placed[self.cur["target"]["name"]] = got
+                    self.note("step_done_before", step=i, item=self.cur["target"]["name"])
+                    continue
+                self.caption(f"next: {self.cur.get('say') or 'the next item'}")
+            verdict = self.run_step(action)
+            verdict["step"] = i
+            action = None
+            if not verdict.get("success"):
+                break
+        verdict["withheld_fired"] = list(self.withheld_fired)
+        return verdict
+
+    def run_step(self, action) -> dict:
+        """One item: find it, grasp it, carry it, set it down in its place, check (the current step's regions)."""
         retries = 1 if self.mainline else int(self.cfg.get("retries", 2))
         wide = float(self.rc.get("wide_m", 0.06))
-        action, self.next_action = self.next_action, None
         verdict = {"success": False, "reason": "", "attempts": 0}
-        self.park()
         flip = action in ("REGRASP",)
+        self.spot = None
+        spots = (self.cur.get("place") or {}).get("spots")
+        if spots:   # several positions (a rack's row): the first free one; an unexpected occupant of the first is
+            # the challenge (withheld in the mainline: the robot does not notice and stops)
+            chosen = None
+            for k, sp in enumerate(spots):
+                self.spot = sp
+                _, mine = self.look("place_check")
+                if mine is None:
+                    chosen = sp
+                    break
+                self.note("position_taken", position=k)
+                if k == 0 and not self._allowed("look_again", "the first position is taken"):
+                    verdict["reason"] = "the first position is taken"
+                    return verdict
+            if chosen is None:
+                verdict["reason"] = "no free position"
+                return verdict
+            self.spot = chosen
+        occ, j = self.place_occupant()
+        if occ is not None:   # the place is taken by another part: move that one to its own place first
+            why = "the place for this part is taken by another part"
+            if not self._allowed("look_again", why):
+                verdict["reason"] = why
+                return verdict
+            r = self.relocate(occ, j)
+            if not r.ok:
+                verdict["reason"] = r.reason
+                return verdict
         for attempt in range(1, retries + 1):
             verdict["attempts"] = attempt
             cs, it = self.look("pick")
@@ -594,17 +826,6 @@ class PickPlace(Transfer):
                 if not self._allowed("look_again", why):
                     verdict["reason"] = why
                     break
-                bl = self.blockers(pt.center, cs, pt.height + 0.02) if pt is not None else []
-                if bl:   # the item is behind something taller: slide that aside, then look again
-                    self.obstacles = self.items_only([c for c in cs if c is not pt])
-                    for b in bl[:2]:
-                        r = self.push_aside(b, pt.center[1])
-                        if not r.ok:
-                            verdict["reason"] = r.reason
-                            break
-                    if verdict["reason"]:
-                        break
-                    cs, it = self.look("pick")
                 if it is None:
                     csw, it = self.look("pick", widen=wide)   # the pole camera over a wider region first
                     if it is not None:
@@ -662,12 +883,12 @@ class PickPlace(Transfer):
             self.note("verify", ok=ok, item=None if got is None else got.as_dict())
             if ok:
                 verdict = {"success": True, "reason": "", "arm": side, "attempts": attempt}
+                self.placed[self.cur["target"]["name"]] = got
                 break
             verdict["reason"] = "placement not verified (pole camera)"
             if attempt < retries and self._allowed("regrasp", verdict["reason"]):
                 continue
             break
-        verdict["withheld_fired"] = list(self.withheld_fired)
         return verdict
 
     # ------------------------------------------------------------------ ground truth (scoring only)
