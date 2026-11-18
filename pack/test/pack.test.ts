@@ -157,6 +157,29 @@ test("D45: an exam with veil.camera_model usb-v2 freezes veil/camera2.py and flo
   assert.equal(cameraV2On({ veil: { camera_model: "usb-v1" } }), false);
 });
 
+test("D48: an exam with veil.lab_dressing freezes the layer's files and the code that applies it; lineages 2-3 freeze neither", async () => {
+  const { frozenFiles, loadExamFile, REPO, labDressingFiles } = await import("../pack.ts");
+  const { join, dirname, relative } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const { readdirSync } = await import("node:fs");
+  const ex = (n: number) => loadExamFile(join(dirname(fileURLToPath(import.meta.url)), "..", "exams", `lineage-${n}.json`));
+  for (const n of [2, 3]) {
+    const e = ex(n);
+    assert.deepEqual(labDressingFiles(e), []);
+    assert.ok(!frozenFiles(e, "/lab").some((p) => relative(REPO, p).startsWith("veil/dressing")));
+  }
+  const l3 = ex(3);
+  const base = frozenFiles(l3, "/lab").map((p) => relative(REPO, p));
+  const dressed = frozenFiles({ ...l3, veil: { ...(l3.veil ?? {}), lab_dressing: "p4a-00000000" } }, "/lab").map((p) => relative(REPO, p));
+  assert.deepEqual(dressed.filter((p) => !p.startsWith("veil/dressing/")), base);
+  const extra = dressed.filter((p) => p.startsWith("veil/dressing/"));
+  const tex = readdirSync(join(REPO, "veil/dressing/layers/p4a/textures")).map((f) => `veil/dressing/layers/p4a/textures/${f}`);
+  assert.deepEqual(extra.slice(0, 2), ["veil/dressing/__init__.py", "veil/dressing/batch.py"]);
+  assert.deepEqual(extra.slice(2).sort(), ["veil/dressing/layers/p4a/dressing.usda", ...tex].sort());
+  assert.throws(() => labDressingFiles({ veil: { lab_dressing: "nope-00000000" } }));
+  assert.throws(() => labDressingFiles({ veil: { lab_dressing: "p4a" } }));
+});
+
 test("D32: repeat_family_after bounds and objective text only when the exam has the trigger", async () => {
   const { objectiveFor, OBJECTIVE, repeatFamilyOn } = await import("../pack.ts");
   const s = (v: number) => ({ "settings.json": JSON.stringify({ escalation: { escalate_below: 0.55, repeat_family_after: v } }) });
