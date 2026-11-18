@@ -116,6 +116,11 @@ class Dressed(unittest.TestCase):
         self.assertNotIn("pool", V.set_pool({"pool": "pending", "validation": {"passed": False}}))
         self.assertEqual(V.set_pool({"validation": {"passed": False, "dropped": "x", "pending": "y"}})["pool"], "dropped")
 
+    def test_restore_branch_by_lineage(self):
+        """D58: lineage-4+ tasks are validated under tasks_kit.restore_branch, lineage 3's never."""
+        for tid, on in (("T302", False), ("T399", False), ("T401", True), ("T419", True), ("T501", True)):
+            self.assertIs(V.restore_branch({"id": tid}), on, tid)
+
 
 if __name__ == "__main__":
     unittest.main()

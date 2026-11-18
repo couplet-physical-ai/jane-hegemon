@@ -528,8 +528,8 @@ def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
     if rc != 0:
         raise RuntimeError(f"install_library {prefix} on {box.name}: rsync rc={rc}")
     if rust:   # D56: the module against its sha256 there too, then an import in the box's python
-        rc, out, err = ssh(box, f"cd {dest} && sha256sum -c --quiet --strict - && echo SO_OK", 120,
-                           stdin=f"{rust['sha256']}  {rust['artifact']}\n")
+        rc, out, err = ssh(box, "sh -c " + shlex.quote(f"cd {dest} && sha256sum -c --quiet --strict - && echo SO_OK"),
+                           120, stdin=f"{rust['sha256']}  {rust['artifact']}\n")
         if rc != 0 or "SO_OK" not in out:
             raise RuntimeError(f"install_library {prefix} on {box.name}: {rust['artifact']} does not match its sha256 "
                                f"({(out + err)[-200:]})")
@@ -539,7 +539,9 @@ def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
                                f"{(out + err)[-400:]}")
     if refs:
         sums = "".join(f"{r['sha256']}  {rel}\n" for rel, r in sorted(refs.items()))
-        rc, out, err = ssh(box, f"cd {dest} && sha256sum -c --quiet --strict - && echo CKPT_OK", 120, stdin=sums)
+        # `sh -c`: the remote command runs under `timeout` (fleet.health.ssh_argv), where a bare `cd` is no command
+        rc, out, err = ssh(box, "sh -c " + shlex.quote(f"cd {dest} && sha256sum -c --quiet --strict - && echo CKPT_OK"),
+                           120, stdin=sums)
         if rc != 0 or "CKPT_OK" not in out:
             raise RuntimeError(f"install_library {prefix} on {box.name}: checkpoints do not match their sha256 "
                                f"({(out + err)[-200:]})")

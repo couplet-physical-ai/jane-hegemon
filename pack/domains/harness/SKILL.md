@@ -91,6 +91,13 @@ plainly. That is the clearest lever for the first-time score. The dossier's "cha
 lists the gates, the stacked versions and the swallowed errors, computed from the sources.
 - Jane's crystallizer skill should tell her to prefer a general fix over a task-gated one. Key failure kinds and fixes
   to the routine's generic stages and structured reasons, not to one task's strings.
+- **A decision's label alone does little on P4a; recovery code does.** The P4a routine re-runs one pass after every
+  decision, and only "look wider" (no target found at the pick station, REPLAN or REGRASP) reads the label. What changes
+  the next attempt is the library's recovery code (stored with the decision, run after the back-off) and the routine's
+  own variation. A step chosen by Jev or Jane has no code behind it: it is a plain retry. When Jane's step differs from
+  the library's (the repeat trigger, D36), the library's recovery is dropped. So a candidate that wants a different
+  outcome must give the step something to do. On the first-time kit routine the label matters more: from lineage 4
+  (D58) REPLAN / REGRASP restore the withheld branch on the next attempt.
 - **Unsure holds cost time.** With L2 off, the supervisor applies the library's monitor and hold answer even when the
   library marks it unsure, because nobody else is asked. An unsure "hand in the work area" pauses the arm like a sure
   one: up to 8 s, re-armed every cycle. Where the library cannot tell, no answer (None) or no hand is often better than

@@ -492,6 +492,21 @@ def ft_f(runs: list[dict]) -> float | None:
     return sum(sum(v) / len(v) for v in by.values()) / len(by) if by else None
 
 
+# A known defect of a lineage's first-time instrument, shown wherever its F appears (FIRST-TIME.md, STATUS, the ended
+# summary, the `first-time-caveat` event the Ansible console reads), so the next lineage's F is never read as a trend
+# jump against it (overseer, Nov 18).
+FT_CAVEATS = {
+    3: "kit bug: challenge recovery impossible, nominal-only F (tasks/kit routine.run() cleared the decision before "
+       "_allowed() read it; fixed from lineage 4 behind an exam key)",
+}
+FT_CAVEAT_SHORT = {3: "nominal-only F: kit bug"}
+
+
+def ft_caveat(run: Path) -> str | None:
+    m = re.search(r"lineage-(\d+)$", str(run))
+    return FT_CAVEATS.get(int(m.group(1))) if m else None
+
+
 def ft_summary(run: Path, exam: dict) -> dict | None:
     """The lineage's first-time headline from the core's records: F dev of the seed at gen 0, of the current champion,
     and F held-out at the final (champion and seed). None without a drawn first_time block."""
@@ -507,7 +522,8 @@ def ft_summary(run: Path, exam: dict) -> dict | None:
     return {"dev_tasks": len(ft.get("dev") or []), "heldout_tasks": int(d.get("heldout") or 0), "R": ft.get("reps"),
             "f_gen0": ft_f(g0), "f_champion": ft_f(st.get("championRuns") or []), "gen": st.get("gen"),
             "champion": (st.get("champion") or {}).get("id"),
-            "f_heldout": part("champ-heldout"), "f_heldout_seed": part("seed-heldout")}
+            "f_heldout": part("champ-heldout"), "f_heldout_seed": part("seed-heldout"),
+            **({"caveat": ft_caveat(run)} if ft_caveat(run) else {})}
 
 
 def _f(x) -> str:
@@ -517,9 +533,11 @@ def _f(x) -> str:
 def first_time_row(text: str, n: int, s: dict) -> str:
     """lineages/FIRST-TIME.md with lineage n's row filled (tasks, F dev gen 0, F dev champion, F held-out; the target
     column is kept). A missing row is added before the table ends."""
-    cells = [str(n), f"{s['dev_tasks']} / {s['heldout_tasks']} (R {s['R']})", _f(s.get("f_gen0")),
-             (f"{_f(s['f_champion'])} (gen {s.get('gen')}, `{s.get('champion')}`)" if s.get("f_champion") is not None else ""),
-             (f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))})" if s.get("f_heldout") is not None else "")]
+    tag = f" ({FT_CAVEAT_SHORT.get(n, 'caveat')})" if s.get("caveat") else ""
+    cells = [str(n), f"{s['dev_tasks']} / {s['heldout_tasks']} (R {s['R']})",
+             (_f(s.get("f_gen0")) + tag if s.get("f_gen0") is not None else ""),
+             (f"{_f(s['f_champion'])} (gen {s.get('gen')}, `{s.get('champion')}`){tag}" if s.get("f_champion") is not None else ""),
+             (f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))}){tag}" if s.get("f_heldout") is not None else "")]
     lines = text.splitlines()
     for i, ln in enumerate(lines):
         if re.match(rf"^\|\s*{n}\s*\|", ln):
@@ -527,6 +545,8 @@ def first_time_row(text: str, n: int, s: dict) -> str:
             while len(old) < 7:
                 old.append("")
             note = old[6] if old[6] and not old[6].startswith("pending") else "driver-written (scripts/lineages.py)"
+            if s.get("caveat") and "kit bug" not in note.lower():
+                note = f"**{s['caveat']}**. {note}"
             lines[i] = "| " + " | ".join(cells + [old[5], note]) + " |"
             return "\n".join(lines) + "\n"
     # the end of the lineage table (the first table, headed "| lineage |"), never a later table in the file
@@ -547,7 +567,8 @@ def trend_line(text: str) -> str:
     for ln in text.splitlines():
         c = [x.strip() for x in ln.strip().strip("|").split("|")]
         if len(c) >= 5 and c[0].isdigit() and c[4]:
-            pts.append(f"{c[0]} {c[4].split(' ')[0]}")
+            n = int(c[0])
+            pts.append(f"{c[0]} {c[4].split(' ')[0]}" + (f" ({FT_CAVEAT_SHORT[n]})" if n in FT_CAVEAT_SHORT else ""))
     return ("F held-out by lineage: " + (", ".join(pts) if pts else "none yet")
             + "; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)")
 
@@ -1668,6 +1689,12 @@ class Driver:
         """D44: F is a headline every generation. Once per finished generation (state.json gen), the lineage's row in
         lineages/FIRST-TIME.md (F dev of the gen-0 seed and of the current champion) and a `First-time score` block in
         its STATUS.md. Only with a drawn first_time block; a failed push is retried at the next tick, never fatal."""
+        cav = FT_CAVEATS.get(n)
+        if cav and not d.get("ft_caveat_event") and not self.w.dry:   # the console's chart note (Ansible)
+            self.event(n, {"event": "first-time-caveat", "side": "system", "actor": "lineages", "note": cav,
+                           "short": FT_CAVEAT_SHORT.get(n, cav)})
+            d["ft_caveat_event"] = iso(self.w.now())
+            self.save_dj(n, d)
         gen = st.get("gen")
         if gen is None or d.get("ft_gen") == gen or self.w.dry:
             return
@@ -1694,7 +1721,9 @@ class Driver:
         block = (f"{o}\n## First-time score F (D44; updated every generation by the driver)\n\n"
                  f"- After gen {s.get('gen')}: champion `{s.get('champion')}` F dev **{_f(s.get('f_champion')) or '-'}**; "
                  f"the seed's gen-0 F dev {_f(s.get('f_gen0')) or '-'} ({s.get('dev_tasks')} first-time-dev task(s) x R "
-                 f"{s.get('R')}, {s.get('heldout_tasks')} sealed for the final). Aggregate only: no task or scenario.\n{c}\n")
+                 f"{s.get('R')}, {s.get('heldout_tasks')} sealed for the final). Aggregate only: no task or scenario.\n"
+                 + (f"- **Caveat: {s['caveat']}.** Read this lineage's F as nominal-only; never as a trend point against "
+                    f"the next lineage's F.\n" if s.get("caveat") else "") + f"{c}\n")
         p = repo / rel
         cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
         cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \
@@ -1765,7 +1794,8 @@ class Driver:
             ftline = (f"- **First-time score F** (tasks Jane never saw before; L2 off): held-out {ho}; dev: seed gen 0 "
                       f"{_f(fts.get('f_gen0')) or '-'}, final champion {_f(fts.get('f_champion')) or '-'} "
                       f"({fts.get('dev_tasks')} dev / {fts.get('heldout_tasks')} held-out task(s), R {fts.get('R')}). "
-                      f"{trend_line(table) if table else ''}\n")
+                      + (f"**Caveat: {fts['caveat']}.** " if fts.get("caveat") else "")
+                      + f"{trend_line(table) if table else ''}\n")
         text = (f"\n## Ended — {human(self.w.now())}: {'ADOPTED' if ended.get('adopted') else 'not adopted'}\n\n{mark}\n"
                 f"Recorded by the lineage driver (`scripts/lineages.py`, checkout `{ended.get('checkout')}`).\n\n"
                 + ftline +

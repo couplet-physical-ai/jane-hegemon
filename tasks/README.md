@@ -88,6 +88,25 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
     and finds another step's item left there, which is then moved to its own place.
   - `colours` and `grey_card`: items told apart by their top colour, classified by the nearest reference after the
     teacher's grey-card check.
+  - `reorient` (opt-in, D58; the challenge `kit:reorient`): the item may lie on its side. The routine's detector, run
+    after the pole camera's look over `pick`, takes a blob as high as one of the item's two other dimensions (within
+    `tol_m`, default 8 mm) whose top face is the remaining dimension x the standing height as "lying on its side". The
+    standing height must exceed that width by >= 2 cm, so the length's direction is clear. Keys, all optional:
+    - `axis`: `"x"` or `"y"`, the item axis it was tipped about (`"x"` = it lies on its y dimension); default either.
+    - `top_rgb`: the colour of the item's top end (a cap, a lid). The end band nearer it in chromaticity is the top;
+      without it the routine cannot tell up from down.
+    - `stage`: `[[x, y], ...]` standing spots inside the pick region (default: where it lies). Also `clear`,
+      `grip_below_mid`, `lift_extra`, `approach_deg`.
+
+    The teacher grasps it from above across its width, at the middle of its length, lifts it by half its length plus
+    4 cm, and turns the hand 90 degrees about the closing axis. It sets the item down standing, with the hand level and
+    approaching sideways (the arms reach that pose only with the TCP about 9-12 cm above the support, so items need a
+    standing height of about 14 cm or more). Then it opens, backs out sideways, parks, and the normal pick follows. In
+    the mainline the detector stops the attempt with "the item is lying on its side", withheld as `kit:reorient`
+    (listed only when `reorient` is configured). REGRASP or REPLAN_TO_OBSERVED restores it under the exam key
+    `tasks_kit.restore_branch`.
+  - The challenge condition is plain layout: `layout.conditions["v:tipped"].items.<item>` with `rpy_deg` [90, 0, 0]
+    (about x) or [0, 90, 0] (about y), and `at` z = the support + half the lying height.
 - `gt_cfg.checks`: the ground-truth checks. Kinds: `in_region`, `upright`, `at_rest`, `released`, `left_start`,
   `not_moved`, `joint`.
 - `hero`: the camera for review renders.
@@ -118,8 +137,13 @@ Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (
 
    There are no limits or clamps anywhere.
 5. **Routine and referee.** The routine runs on lab_autonomy's Transfer and perception. Its challenge branches
-   (look again, slide or move a front item aside, regrasp) are withheld in the mainline unless the supervisor's
-   decision restores them. The referee scores from simulator state only.
+   (look again, slide or move a front item aside, regrasp, reorient) are withheld in the mainline unless the
+   supervisor's decision restores them. The referee scores from simulator state only.
+
+   The restore works only when the spec carries `params.kit.restore_branch`. `stage/round.py` `exam_hooks` sets it
+   from the exam key `tasks_kit.restore_branch` (lineage 4+, D58), and `tasks.validate` sets it for T4xx and later
+   tasks. Without it, `run()` consumes the decision before the attempt and the branch stays withheld. Lineage 3 runs
+   that way, byte for byte.
 
 ## Tools
 

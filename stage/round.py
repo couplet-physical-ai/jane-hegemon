@@ -363,6 +363,22 @@ def exam_lab_lighting(exam: dict) -> str | None:
     return lid
 
 
+def exam_kit_restore(exam: dict) -> bool:
+    """The exam's `tasks_kit.restore_branch` (lineage 4+, D58): a supervisor decision restores the first-time kit
+    routine's withheld branch on the next attempt (tasks/kit/routine.py `_allowed`). Absent: lineages 1-3's behaviour,
+    where the decision is consumed before the attempt and the branch stays withheld."""
+    return bool((exam.get("tasks_kit") or {}).get("restore_branch"))
+
+
+def kit_restore(specs: list[dict]) -> list[dict]:
+    """Every first-time kit spec (params.kit) carries `params.kit.restore_branch: true`; other specs untouched."""
+    out = []
+    for s in specs:
+        kit = (s.get("params") or {}).get("kit")
+        out.append({**s, "params": {**s["params"], "kit": {**kit, "restore_branch": True}}} if isinstance(kit, dict) else s)
+    return out
+
+
 def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
     subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
@@ -370,7 +386,11 @@ def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
     runs veil/camera2.py). Exam `veil.lab_dressing` (lineage 4+, D48): every P4a cell carries `lab_dressing` (its
     lane runs veil.dressing.batch, which starts the server on the dressed stage); hooks and floor are untouched. Exam
     `veil.lab_lighting` (lineage 5+, D54, needs the dressing): every P4a cell also carries `lab_lighting` (its lane runs
-    veil.lighting.batch). All absent: the specs are untouched (lineages 1-3)."""
+    veil.lighting.batch). Exam `tasks_kit.restore_branch` (lineage 4+, D58): every first-time kit cell carries
+    `params.kit.restore_branch` (a decision restores the withheld branch). All absent: the specs are untouched
+    (lineages 1-3)."""
+    if exam_kit_restore(exam):
+        specs = kit_restore(specs)
     dress = exam_lab_dressing(exam)
     if dress:
         specs = [{**s, "lab_dressing": dress} if s.get("task") in DRESSED_TASKS else s for s in specs]

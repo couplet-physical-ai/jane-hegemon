@@ -1768,7 +1768,38 @@ Memory decided the job count and the scope:
 The x86 CPU box is not needed for building. The import check runs on a box at install time, before any rehearsal
 cell.
 
-**Smoke.** To follow (runs/smoke-jl-night).
+**Smoke (Nov 18, 20:08Z, `night/smoke_jl.py`, `runs/smoke-jl-night/smoke-report.json`).** Setup:
+- one real night: the real driver, BwrapIsolation, a night memory slice, the real code gate;
+- 4 train shifts at the D41 offsets +16..+19 (940116-940119), copied from `runs/smoke-models-l4`;
+- a stand-in library (`jl-py` / module `jl_py`, pyo3 abi3-py310, candle checker) as r1, built by the gate;
+- a scripted agent in place of the model;
+- a stand-in rehearsal rig that installs both libraries on a real x86_64 box (c7i.8xlarge spot, campaign
+  `jh-jnight`) and scores the new one ahead.
+
+Results:
+- **Staging.** It took 286 s once: the toolchain and zig copy 17 s, vendoring 171 crates, a cold warm-cache build
+  267 s at 2 jobs; the warm cache is 1.3 GB. Building r1 through the gate took 9.7 s.
+- **Jane's sandbox.** `cargo 1.99.0`, `clippy 0.1.99` and `cargo-zigbuild` are on PATH. `lab-check` on r1 took
+  7.1 s, and 3.8 s after her edit.
+- **Every gate fired, in order:**
+  1. a `needless_return` (plus nursery `missing_const_for_fn`) was refused at clippy: "the code does not pass the
+     lab's code checks (clippy at the lab's settings): 2 finding(s); first: crates/jl-skills/src/recovery.rs:38:1:
+     …", after the build had passed (4.6 s);
+  2. a monitor whose probabilities no longer sum to 1 was refused at the replay: "21 of 135 logged questions failed;
+     first: monitor (WO-5532 15:20:02, 'grasp: approach'): probs … not in [0, 1] summing to 1";
+  3. a one-line general edit ("straight-line" is a reach failure) passed in 4.2 s (build 1.6, clippy 0.5,
+     build-here 1.7, replay 0.2; p95 2.1 ms), was rehearsed (4 W / 0 L) and **shipped as r2**.
+
+  The two refusals did not count against the rehearsals.
+- **Install and import on the box.** `install_library` installed both r2 (`jhlib_a342c13d`, 1.9 s) and r1 (1.6 s):
+  sha256 here and there, then `IMPORT_OK x86_64 3.12.3 jl_py.abi3.so ['r1', 'r2']`.
+- **library.git** (a scratch repo). The shipped r2's tree has the 13 workspace files under `rust/`, `library/`
+  with `build.json`, and models, while `jl_py.abi3.so` appears only in `models.json` by sha256 (`"built": true`).
+- **Cost.** About $0.20 of box time (963 s). The box was terminated.
+
+The smoke found and fixed a real bug on the D53 path: `install_library`'s on-box `sha256sum` ran as
+`timeout N cd …`, which fails on every real box, so a lineage-4 library with checkpoints could never install. It
+now runs under `sh -c`.
 
 ## D57: the budget is $10,000 (Felipe, Nov 18)
 
@@ -1799,3 +1830,49 @@ $5k)".
   dev cells, and lineage 4's `night.gpu_train` caps a single night, not the programme. Lineage 3's ADOPTION-RULE text
   `--max-usd 4086` is frozen and is not edited; the ledger row is the operator's recorded change, which the driver
   already reads (`ledger_max_usd`).
+
+## D58: the kit's withheld branches can be restored, and a re-orient challenge (lineage 4+, Nov 18)
+
+**Context.** ft-tasks-4b (Feads robot-rkw) found that a supervisor decision never restored a withheld branch of the
+first-time kit routine. `run()` consumed the decision (`next_action`) before the attempt, but `_allowed` read
+`next_action`, which by then was always None. So every challenge scenario fired the same withheld id on every attempt,
+whatever Jane or the L1 library decided. F's challenge half was structurally 0 for lineage 3's first-time tasks and for
+every T4xx validated so far: for example, T418's champion attempts were 4 x `kit:look_again`. Batch 1 also tested one
+skill five times: every challenge went through `kit:look_again`.
+
+**Decision.**
+- **The restore key.** The exam key `tasks_kit.restore_branch: true` (lineage 4+, written by Hegemon) makes
+  `stage/round.py` `exam_hooks` set `params.kit.restore_branch` on every first-time kit cell. The routine then also
+  accepts the decision that started the attempt (`cur_action`):
+  - REPLAN_TO_OBSERVED restores look_again, regrasp and reorient;
+  - REGRASP restores regrasp and reorient.
+  Without the key nothing changes. The routine never reads `cur_action`, `base_episode` specs and stage text are
+  byte-identical (`test_l3_frozen`), and lineage 3 runs its pinned bundle anyway. `tasks.validate` runs lineage-4+
+  tasks (T4xx, T5xx, ...) with the flag on, since that is how they are scored, and records `kit_restore_branch` in
+  `validation`. T418's ready verdict was measured without it, so its champion check is re-run with the flag on.
+- **`kit:reorient`, opt-in** (`routine_cfg.reorient`; tasks/README.md):
+  - The challenge is a tipped item, condition `v:tipped`, with layout `rpy_deg` on the item.
+  - The detector runs after the pole camera's look: a blob as high as one of the item's other two dimensions, whose
+    top face is the remaining width x the standing height.
+  - A coloured top end (cap, lid) tells which way is up.
+  - The teacher grasps across the width, lifts, turns the hand 90 degrees about the closing axis, sets the item down
+    standing and backs out sideways. Then the normal pick and place.
+  - The mainline stops with "the item is lying on its side", withheld as `kit:reorient`. That id is listed only when
+    the task configures `reorient`. It maps to REGRASP / REPLAN_TO_OBSERVED.
+  - The referee is unchanged: the existing `upright` check scores the result.
+
+**Proofs.** `tasks/kit/tests/test_reorient.py` covers the detector on synthetic cuboids (lying vs standing vs a wrong
+height, the top-end cue), the withheld list, and the restore truth table with the flag off, on, and on with no
+decision. It needs numpy and runs in the Orb venv; CI's plain image skips it. `stage/tests/test_kit_restore.py`
+shows that without the key, exam_hooks output is unchanged for the lineage 2, 3 and 4 exams, and that with the key
+only `params.kit.restore_branch` is added. `test_l3_frozen`, `test_dressing` and the kit suite are green. The lineage
+2, 3 and 4 exam digests are unchanged, compared before and after in the same directory.
+
+**Reach (offline IK, lab models).** A level hand reaches a collision-free pose only with the TCP about 9-12 cm above
+the support. The forward approach (+x) works for both arms at x 0.45-0.55 m; for the left arm -y, for the right +y.
+Re-orient items therefore stand about 14 cm or taller.
+
+**Pre-registered for lineage 4 (Hegemon, Nov 18).** `pack/exams/lineage-4.json` carries `tasks_kit.restore_branch: true`
+(lineage-4 digest 15183537bea64c9f → 58ee8e2fe08925a5, unfrozen; lineages 2 and 3 unchanged). Lineage 3 keeps the old
+behaviour, so its first-time F is labelled "kit bug: challenge recovery impossible, nominal-only F" wherever it appears
+(scripts/lineages.py `FT_CAVEATS`), and lineage 4's F is not a trend point against it.

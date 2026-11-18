@@ -70,6 +70,13 @@ def teacher_specs(td: Path, t: dict) -> list[dict]:
     return out
 
 
+def restore_branch(t: dict) -> bool:
+    """D58: a lineage-4+ task (T4xx, T5xx, ...) is validated as it is scored, under the exam key
+    tasks_kit.restore_branch (a supervisor decision restores the kit routine's withheld branch on the next attempt).
+    Lineage 3's tasks keep the behaviour they were validated and are scored with."""
+    return int(t["id"][1]) >= 4
+
+
 def champion_specs(td: Path, t: dict) -> list[dict]:
     from stage import ftexam
     from stage.exam import HOOK
@@ -78,6 +85,9 @@ def champion_specs(td: Path, t: dict) -> list[dict]:
     exam = json.loads(L3_EXAM.read_text())
     if "repeat_family" in (exam.get("escalation_triggers") or ()):   # stage.round.exam_hooks, the lineage-3 key
         specs = [{**s, "hooks": ["floor.escalation:make_hook" if h == HOOK else h for h in s["hooks"]]} for s in specs]
+    if restore_branch(t):
+        from stage.round import kit_restore
+        specs = kit_restore(specs)
     return specs
 
 
@@ -594,6 +604,8 @@ def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None
         v["canary"] = v["veil_canary"].pop("canary")
     if kit is not None:   # the routine + referee code the episodes ran (tasks/kit and the task's own .py files)
         v["kit_sha"] = kit
+    if "champion" in verdicts:   # D58: the champion ran with (true) or without the restore key
+        v["kit_restore_branch"] = bool(verdicts["champion"].get("kit_restore_branch"))
     v["sealed_run"] = str(run)
     v["seeds"] = "validation offsets +16..+19 of each scenario block (D41)"
     names = ("learnability", "champion", "veil_canary", "seed_check", "parity")
@@ -716,7 +728,8 @@ def main(argv: list[str] | None = None) -> int:
         bx.champion_assets()
         d = bx.batch("champion", champion_specs(td, t), a.lanes, a.port0)
         rows = results(d)
-        verdicts["champion"] = {**check_champion(t, rows), "harness": str(CHAMP_HARNESS)}
+        verdicts["champion"] = {**check_champion(t, rows), "harness": str(CHAMP_HARNESS),
+                                "kit_restore_branch": restore_branch(t)}
         log(f"champion: {verdicts['champion']}")
     if 3 in checks:
         cbase = Path(a.canary_dir) if a.canary_dir else SEALED / t["id"] / "canary" / run.name
