@@ -36,12 +36,12 @@ class KeyTest(unittest.TestCase):
     def test_config(self):
         k = K.check_key(KEY)
         c = K.check_config({}, k)
-        self.assertEqual(c["judge"]["min_p"], 0.85)
+        self.assertEqual(c["settle"]["min_p"], 0.85)
         self.assertEqual(K.questions_of(c), list(K.TRAINED))
         self.assertNotIn("label", K.TRAINED)
-        c2 = K.check_config({"judge": {"kinds": []}, "data": {"questions": ["where", "placed"]}}, k)
+        c2 = K.check_config({"settle": {"kinds": []}, "data": {"questions": ["where", "placed"]}}, k)
         self.assertEqual(K.questions_of(c2), ["where", "placed"])
-        for bad in ({"judge": {"kinds": ["think"]}}, {"judge": {"min_p": 1.5}}, {"data": {"sources": {"l1": 1}}},
+        for bad in ({"settle": {"kinds": ["think"]}}, {"settle": {"min_p": 1.5}}, {"data": {"sources": {"l1": 1}}},
                     {"data": {"sources": {"jev": 0}}}, {"data": {"questions": ["label"]}}, {"model": {"cams": ["wrist_l"]}},
                     {"model": {"lora_r": 1024}}, {"model": {"base": "other"}}, {"extra": 1}, []):
             with self.assertRaises(ValueError, msg=bad):
@@ -50,9 +50,9 @@ class KeyTest(unittest.TestCase):
             K.check_config({}, None)
 
     def test_config_sha(self):
-        a = K.config_sha('{"judge": {"min_p": 0.9}, "data": {}}', "x")
-        self.assertEqual(a, K.config_sha('{"data":{},"judge":{"min_p":0.9}}', "x"))
-        self.assertNotEqual(a, K.config_sha('{"data":{},"judge":{"min_p":0.9}}', "y"))
+        a = K.config_sha('{"settle": {"min_p": 0.9}, "data": {}}', "x")
+        self.assertEqual(a, K.config_sha('{"data":{},"settle":{"min_p":0.9}}', "x"))
+        self.assertNotEqual(a, K.config_sha('{"data":{},"settle":{"min_p":0.9}}', "y"))
 
     def test_prompt(self):
         p = K.prompt("next", {"task": "carry the ball", "stage": "grasp", "failure": "slipped", "check": "ignored"})

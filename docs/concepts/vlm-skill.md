@@ -98,7 +98,7 @@ Veil lint applies). The student domain `vlm-skill` (`pack/domains/vlm-skill/SKIL
 
 ```json
 {
-  "judge": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
+  "settle": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
   "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5}, "questions": "all", "rebalance": "condition",
            "max_share": 0.4},
   "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn", "epochs": 2, "lr": 0.0002,
@@ -166,9 +166,9 @@ a broken box can only hurt the candidate, never help it.
 
 **In front of Jev (the judge).** `floor/vlm.py` `LookSupervisor` (the shared hook chain: `floor.escalation` ->
 `floor.vla` -> `floor.vlm`, each exactly its parent without its spec key) wraps crystal's L1 calls (`_timed`). When
-the library's answer to a question of a `judge.kinds` kind is unsure (crystal's own test: what L2 on would hand to
+the library's answer to a question of a `settle.kinds` kind is unsure (crystal's own test: what L2 on would hand to
 Jev, the D43 tally), the hook asks the look skill the same question on the same frames. An answer at
-`p >= judge.min_p` replaces the library's answer, marked confident (src stays L1; the call record carries
+`p >= settle.min_p` replaces the library's answer, marked confident (src stays L1; the call record carries
 `look: {q, choice, p, ms}`), so Jev is not asked. Below `min_p` the library's answer stands and Jev is asked as
 before (L2 on), or the library's unsure answer applies (L2 off). With `l2_off: replace_unsure` this also works with
 L2 off, where it changes what the robot does; with `off` only Jev calls are saved.

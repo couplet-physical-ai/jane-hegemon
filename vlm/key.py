@@ -52,7 +52,7 @@ QUESTIONS: dict[str, dict] = {
                  "text": "Is something other than the item and the robot blocking the robot's path?"},
     "label": {"choices": [], "ctx": ("task",), "text": "What does the label on the item say?"},
 }
-JUDGE_KINDS = ("monitor", "hand", "decide", "accept")   # crystal's question kinds the hook may put the skill in front of
+SETTLE_KINDS = ("monitor", "hand", "decide", "accept")   # crystal's question kinds the hook may put the skill in front of
 KIND_QUESTION = {"monitor": "monitor", "hand": "hand", "decide": "next", "accept": "go_on"}
 SOURCES = ("jev", "jane", "gt")
 BACKENDS = ("sagemaker-job", "sagemaker-serverless")
@@ -151,20 +151,20 @@ def exam_key(exam: dict) -> dict | None:
 
 # ------------------------------------------------------------------------------------------------ the candidate config
 CONFIG_DEFAULTS = {
-    "judge": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
+    "settle": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
     "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5}, "questions": "all", "rebalance": "condition",
              "max_share": 0.4, "max_per_cell": 40},
     "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn", "epochs": 2, "lr": 0.0002,
               "batch": 16, "image_px": 512, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": False},
 }
 CONFIG_BOUNDS = {
-    "judge.min_p": (0.5, 0.999, False), "data.max_share": (0.05, 1.0, False), "data.max_per_cell": (1, 1000, True),
+    "settle.min_p": (0.5, 0.999, False), "data.max_share": (0.05, 1.0, False), "data.max_per_cell": (1, 1000, True),
     "model.lora_r": (2, 128, True), "model.lora_alpha": (1, 256, True), "model.lora_dropout": (0.0, 0.5, False),
     "model.epochs": (1, 10, True), "model.lr": (1e-6, 1e-3, False), "model.batch": (1, 128, True),
     "model.image_px": (128, 1024, True),
 }
 SOURCE_WEIGHT = (0.0, 10.0)
-CONFIG_FIELDS = ("judge", "data", "model")
+CONFIG_FIELDS = ("settle", "data", "model")
 TRAINED = tuple(q for q in QUESTIONS if q not in ("obstacle", "label"))   # questions with labels in v1
 
 
@@ -182,11 +182,11 @@ def check_config(obj, key: dict | None) -> dict:
     for path, (lo, hi, integer) in CONFIG_BOUNDS.items():
         a, _, b = path.partition(".")
         out[a][b] = _num(out[a][b], lo, hi, f"{CONFIG_FILE}: {path}", integer)
-    j = out["judge"]
-    if not isinstance(j["kinds"], list) or len(set(j["kinds"])) != len(j["kinds"]) or any(k not in JUDGE_KINDS for k in j["kinds"]):
-        raise ValueError(f"{CONFIG_FILE}: judge.kinds: want distinct names from {list(JUDGE_KINDS)} (may be empty)")
+    j = out["settle"]
+    if not isinstance(j["kinds"], list) or len(set(j["kinds"])) != len(j["kinds"]) or any(k not in SETTLE_KINDS for k in j["kinds"]):
+        raise ValueError(f"{CONFIG_FILE}: settle.kinds: want distinct names from {list(SETTLE_KINDS)} (may be empty)")
     if j["l2_off"] not in ("replace_unsure", "off"):
-        raise ValueError(f'{CONFIG_FILE}: judge.l2_off: want "replace_unsure" or "off"')
+        raise ValueError(f'{CONFIG_FILE}: settle.l2_off: want "replace_unsure" or "off"')
     d = out["data"]
     src = d["sources"]
     if not isinstance(src, dict) or not src or set(src) - set(SOURCES):

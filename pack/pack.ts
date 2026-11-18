@@ -73,6 +73,19 @@ interface ExamFile {
   night?: { gpu_train?: GpuTrainKey; [k: string]: unknown };
   /** lineage 4+ (D59): the hand skill (a small VLA trained per candidate); vla/key.py check_key has the schema. */
   vla?: VlaKey;
+  /** lineage 4+ (D61): the look skill (a small VLM fine-tuned per candidate); vlm/key.py check_key has the schema. */
+  vlm?: VlmKey;
+}
+
+/** D61: exam `vlm` (vlm/key.py check_key has the schema, defaults and bounds). */
+export interface VlmKey {
+  train?: { backend?: "sagemaker-job" | "sagemaker-serverless"; instance?: string; spot?: boolean;
+    max_usd_per_candidate?: number; max_minutes?: number; region?: string };
+  per_gen?: number;
+  serve?: { where?: "lane-gpu"; decision_p95_ms?: number; inline?: string[]; background?: string[]; background_every?: number };
+  base: { name: string; hf: string; revision: string; sha256: string };
+  data?: { holdback_mod?: number; min_examples?: number };
+  [k: string]: unknown;
 }
 
 /** D59: exam `vla` (vla/key.py check_key has the schema, defaults and bounds). */
@@ -205,7 +218,11 @@ export const VLA_CONFIG = "vla/config.json";
 /** Learned skills a candidate may train before its day (D59 hand skill / VLA; D61 judge / VLM; D62 combinations carry
  * several): skill name = the exam key that turns it on -> the candidate's config file (a harness file). Each has its
  * own round marker rounds/<id>/<name>-invalid.json, novelty layer <name> and spend category <name>_train. */
-export const SKILL_CONFIGS: Record<string, string> = { vla: VLA_CONFIG };
+export const SKILL_CONFIGS: Record<string, string> = { vla: VLA_CONFIG, vlm: "vlm/config.json" };
+
+/** D61: the look skill (a small VLM a candidate may fine-tune, vlm/key.py) exists in a lineage whose exam has `vlm`. */
+export const vlmOn = (exam: Pick<ExamFile, "vlm">): boolean => Boolean(exam.vlm);
+export const VLM_CONFIG = "vlm/config.json";
 
 /** The learned skills this exam turns on (their keys present). */
 export function skillsOn(exam: object): string[] {
@@ -224,6 +241,22 @@ export function vlaFiles(exam: Pick<ExamFile, "vla">): string[] {
   return vlaOn(exam)
     ? ["floor/vla.py", "floor/vlanet.py", "floor/vlaio.py", "vla/key.py", "vla/manifest.py"].map((p) => join(REPO, p))
     : [];
+}
+
+/** D61: what decides how the look skill is asked and what it answers (the hook, the network, the key schema with the
+ * question enum and the prompt, the train-only manifest check) joins the exam digest when the exam has `vlm`. */
+export function vlmFiles(exam: Pick<ExamFile, "vlm">): string[] {
+  return vlmOn(exam) ? ["floor/vlm.py", "floor/vlmnet.py", "vlm/key.py", "vlm/manifest.py"].map((p) => join(REPO, p)) : [];
+}
+
+/** D61: a candidate's vlm/config.json against the exam key (vlm/key.py check_config, the one schema): [] or the problem. */
+export function vlmConfigProblems(text: string, key: VlmKey | undefined): string[] {
+  const r = spawnSync(PY, ["-m", "vlm.key", "check-config"], {
+    cwd: REPO, input: JSON.stringify({ config: text, key: key ?? null }), encoding: "utf8", timeout: 60_000,
+  });
+  if (r.status === 0) return [];
+  const msg = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.trim().split("\n").filter((l) => l.trim()).pop();
+  return [msg ? (msg.startsWith(VLM_CONFIG) ? msg : `${VLM_CONFIG}: ${msg}`) : `${VLM_CONFIG}: the check did not run`];
 }
 
 /** D59: a candidate's vla/config.json against the exam key (vla/key.py check_config, the one schema): [] or the problem. */
@@ -1016,7 +1049,7 @@ export function componentsSection(runDir: string, champion: Files, allowed: stri
 }
 
 /** The dossier section: the MDE, the rules, and every earlier candidate (lineages 1 on: one seed harness line). */
-export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night" | "vla">, prior: PriorCandidate[], champion: Files): string[] {
+export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night" | "vla" | "vlm">, prior: PriorCandidate[], champion: Files): string[] {
   const plan = (examFile.first_time as { plan?: { se_k?: number; se_f?: number } } | undefined)?.plan;
   const mdeK = plan?.se_k ? 2.8 * plan.se_k : 0.03;
   const mdeF = plan?.se_f ? 2.8 * plan.se_f : 0.06;
@@ -1039,6 +1072,7 @@ export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night" |
     ...(gpuTrainOn(examFile) ? [gpuTrainDossierLine(examFile.night?.gpu_train as GpuTrainKey)] : []),
     ...(examFile.night?.library ? [rustLibraryDossierLine(examFile.night.library as Record<string, unknown>)] : []),
     ...(vlaOn(examFile) ? vlaDossierLines(examFile.vla as VlaKey) : []),
+    ...(vlmOn(examFile) ? vlmDossierLines(examFile.vlm as VlmKey) : []),
     "", "| earlier candidate | lineage, gen | layer | changed lines | verdict |", "|---|---|---|---|---|",
   ];
   for (const p of [...prior].sort((a, b) => a.lineage.localeCompare(b.lineage) || a.gen - b.gen)) {
@@ -1081,6 +1115,41 @@ export function vlaDossierLines(k: VlaKey): string[] {
   ];
 }
 
+/** D61: the dossier's lines on the look skill (only in a lineage whose exam has `vlm`): what it answers, how it is
+ * used, its budget, the config, and the honest prior. */
+export function vlmDossierLines(k: VlmKey): string[] {
+  const usd = k.train?.max_usd_per_candidate ?? 6, min = k.train?.max_minutes ?? 60, per = k.per_gen ?? 1;
+  const inline = (k.serve?.inline ?? ["monitor", "hand", "next", "go_on"]).join(", ");
+  const bg = (k.serve?.background ?? ["where", "placed"]).join(", ");
+  return [
+    `- **A look skill (a small vision-language model) may be fine-tuned in this lineage** (exam vlm, D61; at most ${per} ` +
+      "such candidate a generation, its own layer `vlm` when it changes only `vlm/config.json`; with other changes it is a " +
+      `combination, layer \`combo\`). Before its day shifts the round fine-tunes ${k.base?.hf ?? "the exam's base"} (LoRA) ` +
+      `on train-split data only, on demand on a managed GPU job, capped at $${usd} and ${min} min; if that job fails or ` +
+      "overruns, the candidate is invalid (never scored). A promoted config's adapter is reused by later candidates that keep it.",
+    "  - What it answers: typed questions about the robot's camera frames, one forward pass each, with a probability: " +
+      "`monitor` (CONTINUE / PAUSE / ABORT_STAGE), `hand` (a person's hand in the work area), `next` (the decision point's " +
+      "step), `go_on` (an inline check), `where` (the item: gripper / source / target / bench / unseen), `placed`, `upright`; " +
+      "`label` (reads text, untrained). Only the questions on which the tuned model beats the untuned base on held-back " +
+      "train shifts are switched on; the base answers the rest.",
+    `  - How it is used: in front of Jev, on the questions of \`settle.kinds\` where the library was unsure: at p >= ` +
+      `\`settle.min_p\` its answer settles the question (no Jev call); with L2 off (\`l2_off: replace_unsure\`) it replaces ` +
+      `the library's unsure answer. Inline questions (${inline}) are timed into the fast layer's latency (the 50 ms p95 ` +
+      `gate); background questions (${bg}) are cached every few monitor ticks, and a library reads them with ` +
+      "`self.sup.look(question)` (Python) or the routine bridge's Look request (Rust) in microseconds. It abstains on " +
+      "cells without camera images.",
+    "  - Data (`data.sources` weights): `jev` (Jev's typed answers with the frames they were asked on, train shifts of " +
+      "every lineage), `jane` (Jane's realtime decide answers), `gt` (the lab's ground truth of where the item is at " +
+      "each logged frame); `questions`, `max_per_cell`, `rebalance` (condition | task) with `max_share` (diversity is " +
+      "logged before every job). Model knobs: `lora_r`, `lora_alpha`, `lora_dropout`, `targets`, `epochs`, `lr`, " +
+      "`batch`, `image_px`, `cams`, `tune_connector`.",
+    "  - The honest prior: a small model distilled from a few thousand Jev answers on one bench copies Jev's mistakes " +
+      "and learns the room; fine-tuned failure detectors are known to drift toward 'success'. Its lever is fewer Jev " +
+      "calls (cost, latency) and steadier answers where the library is unsure, not a new capability; the rationale must " +
+      "name the unsure questions in the dev evidence it would settle and why that can reach the MDE.",
+  ];
+}
+
 /** D53: the dossier's line on the GPU machine (only in a lineage whose exam has `night.gpu_train`). */
 export function gpuTrainDossierLine(k: GpuTrainKey): string {
   const jobMin = Math.min(k.max_job_min ?? 30, k.max_min);
@@ -1094,8 +1163,13 @@ export function gpuTrainDossierLine(k: GpuTrainKey): string {
 /** `opts.repeatFamily` (exam `escalation_triggers: ["repeat_family"]`, D32): `repeat_family_after` may be 0 or 2-5;
  * otherwise it must be 0 (the lever does not exist in that lineage). `opts.gpuTrain` (exam `night.gpu_train`, D53):
  * recipe.json may carry `gpu_train: {max_jobs, job_max_min}`; otherwise it must not (no GPU jobs in that lineage). */
-export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; champion?: Files } = {}): string[] {
+export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; vlm?: VlmKey; champion?: Files } = {}): string[] {
   const problems: string[] = [];
+  // D61: the look skill's config exists only with the exam key and is checked by vlm/key.py
+  if (VLM_CONFIG in candidate) {
+    if (!opts.vlm) problems.push(`${VLM_CONFIG}: this lineage has no look skill (exam vlm)`);
+    else problems.push(...vlmConfigProblems(candidate[VLM_CONFIG] ?? "", opts.vlm));
+  }
   // D59: the hand skill's config exists only with the exam key and is checked by vla/key.py
   // (a candidate may change it together with other files: a combination candidate, D62; its layer is then "combo")
   if (VLA_CONFIG in candidate) {
@@ -1409,6 +1483,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...gpuTrainFiles(examFile),
     // D59: the hand skill's hook, network, episode format, key schema and train-only manifest check, with the key
     ...vlaFiles(examFile),
+    // D61: the look skill's hook, network, key schema (question enum + prompt) and train-only manifest check, with the key
+    ...vlmFiles(examFile),
     // D56: the day hook that puts the compiled library's error counter on every shift's record, with night.library
     ...libraryErrorFiles(examFile),
   ];
@@ -1482,6 +1558,8 @@ export default function janePack(): Pack {
       STUDENT("crystallizer-recipe", ["skills/crystallizer/recipe.json"], "crystallizer-recipe"),
       // D59: the hand skill's config, as its own student domain, only in a lineage whose exam has `vla`
       ...(vlaOn(examFile) ? [STUDENT("vla-skill", [VLA_CONFIG], "vla-skill")] : []),
+      // D61: the look skill's config, as its own student domain, only in a lineage whose exam has `vlm`
+      ...(vlmOn(examFile) ? [STUDENT("vlm-skill", [VLM_CONFIG], "vlm-skill")] : []),
       INSTRUMENT("scenarios", join(REPO, "stage"), ["scenarios/prop-*.toml"], { additiveOnly: true }),
       INSTRUMENT("variants", join(REPO, "stage"), ["variants/reg.toml", "variants/hard.toml", "variants/prop-*.toml"]),
       INSTRUMENT("veil", join(REPO, "veil"), ["vocabulary.txt"]),
@@ -1546,7 +1624,7 @@ export default function janePack(): Pack {
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain) => [
-      ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, champion }),
+      ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, champion }),
       ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake
         ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
           [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])),

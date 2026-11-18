@@ -80,7 +80,7 @@ VAULT_RECORD = re.compile(r"^vault/digests/lineage-\d+\.(json|log\.jsonl|ft\.jso
 HARNESS_FILES = ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json", "skills/crystallizer/recipe.json"]
 # D59: a lineage-4+ champion may also carry the hand skill's config (exam `vla`). It is not written into jane/ at
 # adoption: the skill's model was trained under that lineage's exam, and the next exam decides on its own key.
-OPTIONAL_HARNESS_FILES = {"vla/config.json"}
+OPTIONAL_HARNESS_FILES = {"vla/config.json", "vlm/config.json"}   # + D61: the look skill's config, the same rule
 REAL_END = ("budget:", "plateau:", "bar ", "ran ")
 MARKER = re.compile(r"(?m)^(?:\S+ lineages: (?:start|restart|resume)\b.*|\S+ boundary-restart: restarted\b.*"
                     r"|started jane-lineage-\d+ -> .*)$")
