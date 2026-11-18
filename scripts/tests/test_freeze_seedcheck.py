@@ -47,6 +47,12 @@ class FreezeSeedCheck(unittest.TestCase):
             s, d = REPO / rel, src / rel
             d.parent.mkdir(parents=True, exist_ok=True)
             (shutil.copytree(s, d, ignore=ign) if s.is_dir() else shutil.copy2(s, d))
+        # this test is the P4a seed check: the lineage-3 exam without its first-time block (D47; the first-time path
+        # needs the core's rule.parts and the Vault, covered by scripts/tests/test_ft_e2e.py)
+        ex = src / "pack/exams/lineage-3.json"
+        e = json.loads(ex.read_text())
+        e.pop("first_time", None)
+        ex.write_text(json.dumps(e, indent=1) + "\n")
         git(src, "checkout", "-q", "-b", "main")
         git(src, "add", "-A")
         git(src, "commit", "-q", "-m", "freeze inputs")

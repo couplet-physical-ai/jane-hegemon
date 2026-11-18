@@ -33,6 +33,7 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D24](#d24-two-sim-backends-mujoco-for-bulk-isaac-for-cameras-orb-as-the-single-source) | Two sim backends: MuJoCo for bulk, Isaac for cameras, Orb as the single source (Felipe) | accepted |
 | [D44](#d44-first-time-tasks-a-sealed-first-time-split-cold-scoring-and-a-two-part-objective-lineage-3-nov-18) | First-time tasks: a sealed first-time split, cold scoring, O = ½ K + ½ F (lineage 3+) | accepted |
 | [D46](#d46-the-nights-clock-reads-the-labs-local-time-lineage-3-nov-18) | The night's clock reads the lab's local time (exam `night.tz`, lineage 3+) | accepted |
+| [D47](#d47-lineage-3s-first-first-time-batch-and-janes-wider-framing-nov-18) | Lineage 3's first first-time batch (4 tasks) and Jane's wider framing | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -1169,4 +1170,27 @@ UTC, byte-identical. Validated against /usr/share/zoneinfo (bound read-only in t
 ("the rig's simulated time … more buffer than I thought, but I shouldn't rely on it") was a misjudged elapsed time on a
 real clock; D42's hard cap enforces the real deadline in lineage 3. The scan is re-run at every lineage boundary and
 any count above zero is reported.
+
+## D47: lineage 3's first first-time batch and Jane's wider framing (Nov 18)
+
+**Context.** D44 built the first-time split; Felipe's standing duty asks for 6-10 new tasks per lineage with at least 4
+validated before they enter an exam. Worker ft-tasks (Feads robot-hi6) built the task kit (`tasks/kit/`) and authored
+six tasks in new Exowatt settings (warehouse, parcel hub, kitting table, loading dock, sorting line, clinic). The P4a
+control canary found the old framing ("the floor of Exowatt's materials lab") made every non-lab scene contradict
+Jane's notes.
+
+**Decision.**
+- `pack/exams/lineage-3.json` gets `first_time.tasks` with the four tasks that passed all five checks (learnability,
+  champion window [0.10, 0.90], Veil lint and canary under the relative rule, seed check, parity n/a: all Isaac).
+  Validation evidence stays sealed (`/data/jane-hegemon/sealed/ft-validate/<TID>/`); `task.json` keeps the verdicts.
+  The Vault draws max(2, round(0.4 × 4)) = 2 held-out at freeze; the other 2 are first-time-dev.
+- Two tasks were dropped with their reasons kept in their `task.json`: the shelf pick (the bench cannot reach past an
+  occluding front item without knocking it off the shelf: not learnable) and the colour sort (the champion passed
+  everything under every physically plausible light: no signal). Two planned settings were not authored in time.
+- `jane/AGENT.md` takes the widened text the canary checks ran under (rule item 12).
+
+**Costs and limits.** Four tasks is the minimum, under the 6-10 target; lineage 4 authors a fresh batch and these four
+graduate (D44). With 2 dev tasks F's planned SE is wide (fixed at freeze in `first_time.plan`). The plaintext packages
+of the two held-out tasks stay in git history before the freeze commit; no model reads git, and the box bundle and
+every Jane-/drafter-facing path carry only first-time-dev tasks until the Vault's release at the final.
 

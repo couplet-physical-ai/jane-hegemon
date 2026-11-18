@@ -78,5 +78,7 @@ test("the dossier shows first-time as one aggregate F, never a task or scenario"
   assert.match(text, /First-time score F \(the champion, L2 off, tasks it never saw before; aggregate only\): 0\.500/);
   assert.ok(!/T90\d/.test(text), text);
   assert.ok(text.includes("P4a/nominal/reg"));
-  assert.equal("first_time" in JSON.parse(readFileSync(L3, "utf8")), false, "lineage-3 exam on main has no block (Hegemon adds it)");
+  const l3ft = JSON.parse(readFileSync(L3, "utf8")).first_time;   // D47: Hegemon's block, not frozen until scripts/freeze.sh
+  assert.deepEqual(Object.keys(l3ft.tasks).sort(), ["T302", "T303", "T306", "T308"]);
+  assert.equal("plan" in l3ft || "dev" in l3ft, false, "the lineage-3 block on main is unfrozen (the freeze draws dev / held-out)");
 });

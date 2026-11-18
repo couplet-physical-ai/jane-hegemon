@@ -44,7 +44,10 @@ class Base(unittest.TestCase):
 class NoBlockUnchanged(unittest.TestCase):
     def test_without_the_block_nothing_is_first_time(self):
         for e in (L2, L3):
-            self.assertIsNone(FT.block(e))
+            if e is L3:   # D47: lineage 3 has Hegemon's block, unfrozen until the freeze: still nothing first-time
+                self.assertEqual(sorted(FT.block(e)["tasks"]), ["T302", "T303", "T306", "T308"])
+            else:
+                self.assertIsNone(FT.block(e))
             self.assertFalse(FT.frozen(e))
             self.assertEqual(FT.dev_scenarios(e), [])
             self.assertEqual(FT.tag_parts(e, [{"scenarioId": "P4a/nominal/reg"}]), [{"scenarioId": "P4a/nominal/reg"}])

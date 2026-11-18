@@ -118,8 +118,10 @@ test("lineage 2 is frozen: its instrument, frozen set, objective and lint are un
   });
   const r = JSON.parse(out.trim().split("\n").pop()!);
   // 79fc89244b8bb94a = the lineage-2 instrument at 04966b7 (path-independent; the core digest is 8f733e677d6e442c only in
-  // ~/src/jane-hegemon). A change here means lineage 2's restart would die with "exam drift".
-  assert.equal(r.fingerprint, "79fc89244b8bb94a");
+  // ~/src/jane-hegemon), held for as long as lineage 2 ran. Lineage 2 ended at 07:22:46Z Nov 18 (plateau; ended.json
+  // keeps 8f733e677d6e442c) and can no longer restart; D47 then widened jane/AGENT.md, one of its frozen files, for
+  // lineage 3: d2e8d794acc6ba20. Any other change here is a lineage-2 drift.
+  assert.equal(r.fingerprint, "d2e8d794acc6ba20");
   assert.ok(!r.frozen.includes("floor/escalation.py"));
   assert.equal(r.objectiveIsBase, true);
   assert.equal(r.lintRepeat, 1, "repeat_family_after must stay 0 in lineage 2");

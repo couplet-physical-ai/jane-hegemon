@@ -60,6 +60,8 @@ class FirstTimeEndToEnd(unittest.TestCase):
             if s.is_file() and "__pycache__" not in f:
                 (self.src / f).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(s, self.src / f)
+        for d in (self.src / "tasks").glob("T[0-9][0-9][0-9]"):   # the real packages (D47) give way to the fakes
+            shutil.rmtree(d)
         self.tasks = ftfakes.make_tasks(self.src / "tasks", 6, first=301)
         e = json.loads(json.dumps(EXAM3))
         e["first_time"] = ftfakes.ft_block(self.tasks)
@@ -113,7 +115,9 @@ class FirstTimeEndToEnd(unittest.TestCase):
         for t in held:
             self.assertNotIn(t, rule)
         tracked = sh(["git", "ls-files", "tasks"], self.src, self.env)
-        self.assertEqual(sorted({p.split("/")[1] for p in tracked.split()}), sorted(b["dev"]))
+        self.assertEqual(sorted({p.split("/")[1] for p in tracked.split() if re.fullmatch(r"T\d{3}", p.split("/")[1])}),
+                         sorted(b["dev"]))
+        self.assertTrue((self.src / "tasks/kit").is_dir())                       # the kit stays
         digest = re.search(r"exam ([0-9a-f]{16})", out).group(1)
         # the digest is the same from a second checkout (relative paths, D29)
         other = self.tmp / "other"
