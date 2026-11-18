@@ -20,6 +20,7 @@ from . import (BAKED, CLASSES, DECAL_T, ITEM_MARGIN, KEEP_R, KEEP_Z, KIND_CLASS,
 from .sites import profile
 
 DRESS = "/World/Dressing"
+BASE_R = 0.6           # m: iteration 2's low items keep this clear of the bench origin (the robot's lift base and cell)
 LOOKS = f"{DRESS}/Looks"
 FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -53,6 +54,7 @@ class Geo:
         self.made: list[str] = []
         self.refused: list[str] = []
         self.boxes: list = []      # (lo, hi) of everything placed under the rules, so later items never overlap them
+        self.floor_z = None        # iteration 2: the top below which an item counts as low (see ok)
 
     def ok(self, lo, hi) -> bool:
         """Placement rule: below KEEP_Z nothing within KEEP_R of the bench (horizontal distance of the box's nearest
@@ -61,7 +63,10 @@ class Geo:
         if lo[2] < KEEP_Z:
             nx = 0.0 if lo[0] <= 0 <= hi[0] else min(abs(lo[0]), abs(hi[0]))
             ny = 0.0 if lo[1] <= 0 <= hi[1] else min(abs(lo[1]), abs(hi[1]))
-            if math.hypot(nx, ny) < KEEP_R:
+            # iteration 2: a low item (top under the work surfaces - 0.25 m) is below the arms' workspace; it only
+            # keeps clear of the robot's own base (BASE_R)
+            low = self.floor_z is not None and hi[2] <= self.floor_z
+            if math.hypot(nx, ny) < (BASE_R if low else KEEP_R):
                 return False
         for path, (a, b) in self.keep.items():
             if path in self.ignore:
@@ -212,8 +217,8 @@ class Geo:
 class Looks:
     """OmniPBR render materials under /World/Dressing/Looks (D48's form: world-projected maps on visual prims)."""
 
-    def __init__(self, stage, tdir: Path):
-        self.st, self.tdir = stage, tdir
+    def __init__(self, stage, tdir: Path, iteration: int = 1):
+        self.st, self.tdir, self.iteration = stage, tdir, int(iteration or 1)
         self.cache: dict = {}
         self.baked: list[Path] = []
         (tdir / BAKED).mkdir(parents=True, exist_ok=True)
@@ -280,7 +285,7 @@ class Looks:
             return self.cache[f"{LOOKS}/{name}"]
         infl = 0.6
         const = min(1.0, max(0.0, (r0 - infl * 0.5) / (1 - infl)))
-        T = "../../kit/realism/textures"
+        T = "../../kit/realism/textures" + ("" if self.iteration < 2 else f"/v{self.iteration}")
         return self.omnipbr(name, albedo=f"{T}/{cls}_detail.jpg", rough=f"{T}/{cls}_rough.jpg", normal=f"{T}/{cls}_normal.jpg",
                             scale=1.0 / tile, color=tuple(float(v) for v in color_lin), tint=tint, roughness=const,
                             rough_influence=infl, metallic=metallic, bump=1.0)
@@ -627,7 +632,7 @@ def book_spines(n: int, seed: int):
 # ------------------------------------------------------------------------------------------------ the task's layer
 FIXED_TEXT = ["EXIT", "FIRE", "EXTINGUISHER", "STAFF ONLY", "SKU", "ITEM", "PART", "LOT", "QTY", "RCVD", "PICK", "STOCK",
               "ABC  DRY CHEMICAL", "5 LB  UL RATED", "INSPECT MONTHLY", "8-CH CELL CYCLER   5 V / 6 A", "CH 01  3.500 V",
-              "1.20 A  CC"]
+              "1.20 A  CC", "SHIFT LOG", "Date   Time   Initials   Note", "FIRST AID", "RCVD 11/16", "QTY 12"]
 
 
 def _lint_text(site: dict) -> list[str]:
@@ -710,8 +715,9 @@ def build_task(tdir: Path) -> dict:
     st.SetEditTarget(Usd.EditTarget(lay))
     an = analyse(st, task)
     rng = np.random.default_rng(5501)
+    it = int(rz.get("iteration") or 1)
     G = Geo(st, an["keep"], rng, sun=an["sun"])
-    L = Looks(st, tdir)
+    L = Looks(st, tdir, it)
     rep = {"tid": task["id"], "site": rz["site"], "daylight": daylight(an), "sun": an["sun"]}
     if an["floor"]:
         rel = st.GetPrimAtPath(an["floor"]["prim"]).GetRelationship("material:binding")
@@ -725,6 +731,13 @@ def build_task(tdir: Path) -> dict:
     walls = merge_walls([w for w in an["walls"]] + list(wc["walls"].values()), an["keep"])
     rep["setting_walls"] = [f"{w['side']}@{w['face']:.2f}" for w in an["walls"]]
     rep["wall_services"] = wall_services(G, L, walls, site, wc["ceiling"], site.get("notices") or [])
+    if it >= 2:   # iteration 2 (D55): the station around the robot cell
+        from .station import floor_items, floor_tape, wall_extras
+
+        rep["iteration"] = it
+        rep["floor_tape"] = floor_tape(G, L, an)
+        rep["floor_items"] = floor_items(G, L, an, site)
+        rep["wall_extras"] = wall_extras(G, L, walls, site)
     rep["shelving"] = shelving(G, L, walls + (merge_walls(open_sides(an)) if daylight(an) else []), site, an)
     rep["added_prims"] = len(G.made)
     rep["refused"] = len(G.refused)
@@ -737,10 +750,12 @@ def build_task(tdir: Path) -> dict:
     return rep
 
 
-def maps_sha() -> str:
-    """sha256 over the shared class maps (tasks/kit/realism/textures) every level-2 layer references."""
+def maps_sha(iteration: int = 1) -> str:
+    """sha256 over the shared class maps (tasks/kit/realism/textures[/v<i>]) a level-2 layer references."""
+    from . import tex_dir
+
     h = hashlib.sha256()
-    for p in sorted(TEX.glob("*.jpg")):
+    for p in sorted(tex_dir(iteration).glob("*.jpg")):
         h.update(p.name.encode())
         h.update(hashlib.sha256(p.read_bytes()).digest())
     return h.hexdigest()
@@ -755,7 +770,7 @@ def pin(tdir: Path, rep: dict) -> None:
     tj = tdir / "task.json"
     task = json.loads(tj.read_text())
     task.setdefault("scene_sha256", {})["realism"] = realism_sha(tdir)
-    task["scene_sha256"]["realism_maps"] = maps_sha()
+    task["scene_sha256"]["realism_maps"] = maps_sha(int((task.get("realism") or {}).get("iteration") or 1))
     tj.write_text(json.dumps(task, indent=1, ensure_ascii=False) + "\n")
 
 

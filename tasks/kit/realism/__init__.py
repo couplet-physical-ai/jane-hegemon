@@ -165,7 +165,17 @@ def _panel(n: int, tile_m: float):
     return (seam + rib).astype(np.float32)
 
 
-def prep(out: Path = TEX) -> dict:
+WEAR = {1: {"smear": 0.16, "grime": 0.14, "mottle": 0.06, "streak": 0.12},
+        # iteration 2 (D55): the wear a working room shows at the scale the bench cameras resolve (blotches, dirt,
+        # streaks of 0.1-0.3 m): about twice iteration 1's, the class detail unchanged
+        2: {"smear": 0.24, "grime": 0.26, "mottle": 0.13, "streak": 0.20}}
+
+
+def tex_dir(iteration: int = 1) -> Path:
+    return TEX if int(iteration or 1) < 2 else TEX / f"v{int(iteration)}"
+
+
+def prep(out: Path = TEX, iteration: int = 1) -> dict:
     """The shared class maps from the CC0 sources (run once on the devbox; the outputs are committed):
     <class>_detail.jpg (RGB, linear detail x 0.5, sRGB-encoded: decode, x 2 = the multiplier, mean 1 per channel),
     <class>_rough.jpg (grey, 0.5 = the class's mean), <class>_normal.jpg (OpenGL tangent normals)."""
@@ -200,11 +210,12 @@ def prep(out: Path = TEX) -> dict:
         lum = d.mean(-1, keepdims=True)
         d = lum + chroma * (d - lum)                                    # keep some of the source's hue variation
         d = 1.0 + contrast * (d - 1.0)
-        wmask = wear * (0.16 * smear + 0.14 * (grime - 0.5) + 0.06 * mottle)
+        W = WEAR[iteration]
+        wmask = wear * (W["smear"] * smear + W["grime"] * (grime - 0.5) + W["mottle"] * mottle)
         if cls in ("brushed", "stainless", "coated", "plastic"):
             wmask = wmask + wear * 0.06 * fp
         if cls in WALLS:
-            wmask = wmask + wear * 0.12 * (streak - 0.4)
+            wmask = wmask + wear * W["streak"] * (streak - 0.4)
         d = d * (1.0 - wmask[..., None])
         if cls in HARD:
             d = d * (1.0 + wear * 0.35 * scratch)[..., None]
@@ -246,11 +257,11 @@ def prep(out: Path = TEX) -> dict:
     return info
 
 
-def _detail(cls: str):
+def _detail(cls: str, iteration: int = 1):
     np = _np()
     from PIL import Image
 
-    a = np.asarray(Image.open(TEX / f"{cls}_detail.jpg").convert("RGB"), np.float32) / 255
+    a = np.asarray(Image.open(tex_dir(iteration) / f"{cls}_detail.jpg").convert("RGB"), np.float32) / 255
     return _srgb_to_lin(a) * 2.0
 
 

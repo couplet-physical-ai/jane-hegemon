@@ -23,6 +23,7 @@ import tempfile
 from pathlib import Path
 
 from . import KEEP_R, KEEP_Z, ORB_PYTHON, ROOT
+from .build import BASE_R
 
 
 def keepout(stage_path: str, task: dict) -> dict:
@@ -37,6 +38,9 @@ def keepout(stage_path: str, task: dict) -> dict:
         if not r.IsEmpty():
             props.append((str(p.GetPath()), list(r.GetMin()), list(r.GetMax())))
     bad, n = [], 0
+    # low items (iteration 2): tops under the work surfaces - 0.25 m are below the arms' workspace (the work surfaces'
+    # height = the lowest prop's bottom, as tasks.kit.realism.station.work_z); they only keep clear of the robot's base
+    floor_z = (min(a[2] for _, a, _ in props) if props else 0.75) - 0.25
     dr = st.GetPrimAtPath("/World/Dressing")
     for q in (Usd.PrimRange(dr) if dr else []):
         if not q.IsA(UsdGeom.Gprim):
@@ -49,7 +53,8 @@ def keepout(stage_path: str, task: dict) -> dict:
         if lo[2] < KEEP_Z:
             nx = 0.0 if lo[0] <= 0 <= hi[0] else min(abs(lo[0]), abs(hi[0]))
             ny = 0.0 if lo[1] <= 0 <= hi[1] else min(abs(lo[1]), abs(hi[1]))
-            if (nx * nx + ny * ny) ** 0.5 < KEEP_R - 1e-6 and hi[2] > 0.01:     # the floor sheet lies under everything
+            r = BASE_R if hi[2] <= floor_z + 1e-6 else KEEP_R
+            if (nx * nx + ny * ny) ** 0.5 < r - 1e-6 and hi[2] > 0.01:     # floor sheet and tape lie under everything
                 bad.append({"prim": str(q.GetPath()), "why": "reach", "lo": [round(v, 3) for v in lo], "hi": [round(v, 3) for v in hi]})
                 continue
         for path, a, b in props:

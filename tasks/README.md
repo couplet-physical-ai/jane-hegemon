@@ -63,6 +63,18 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
   only, never an obstacle; the model's .usd is fetched once to find them) and they never enter the MJCF. The box
   fetches them (and their textures) when the stage opens. Use them for the site's background instead of box
   primitives: a scene built only from boxes reads as a mock-up.
+- `dressing_level` (D55): absent or 1 = the kit's own dressing above (byte-identical episodes and stages). 2 = the
+  kit realism layer on top: `realism: {"site": <profile>}` names the kind of room (tasks/kit/realism/sites.py:
+  greenhouse, cold_room, library_back, pottery, pharmacy, bike_shop, optician_lab, bakery, battery_lab, rental_house,
+  workshop) and `python3 -m tasks.kit.realism.build <TID>` writes `isaac/realism.usda` + `isaac/realism/*.jpg`
+  (committed) and pins `scene_sha256.realism` (base_episode refuses a changed layer). The layer is visual only: worn
+  CC0 photo materials (tasks/kit/realism/textures) on every large visual surface, a visual floor sheet over the
+  collider floor, wall services on the setting's own opaque walls, fixture housings with emissive diffusers on the
+  rig's own lights (the rig is never changed), shelving with the site's products, all render-only under
+  /World/Dressing and kept out of the robot's reach (1.3 m below 2.2 m), 0.1 m off every setting prim, out of the
+  hero view and of sun shadows on the bench. `python3 -m tasks.kit.realism.check <TID>` proves it on the composed
+  episode stages (the D48 compare; tasks/kit/tests/test_realism.py). A task re-validated at level 2 keeps its
+  level-1 record in `validation_level1`.
 - Place `spots` + `spots_any: true`: a position counts as taken when anything stands in it (another order's parcel),
   not only the target item.
 - `routine_cfg`: the target item (its size, mass and friction; `faces` = which dimension may stand up; `colour` =
