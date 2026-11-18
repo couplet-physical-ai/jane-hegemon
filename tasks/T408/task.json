@@ -496,6 +496,8 @@
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T408/20261118T1438Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
   "at": "2026-11-18T16:07Z",
-  "dropped": "check 2 (champion) failed: task mean 0.062 < 0.10 (nominal reg 0.25, hard 0.0, v:taken 0.0). The champion stops at the second towel in most episodes ('the first position is taken': after its first towel is down, the mainline reads position 1 as taken instead of stacking on it), and several attempts trip the capacity check (joint 2 thermal) pre-grasp. Teacher 1.0 on all four scenarios, seed check ok, canary not run."
- }
+  "dropped": "check 2 (champion) failed: task mean 0.062 < 0.10 (nominal reg 0.25, hard 0.0, v:taken 0.0). The champion stops at the second towel in most episodes ('the first position is taken': after its first towel is down, the mainline reads position 1 as taken instead of stacking on it), and several attempts trip the capacity check (joint 2 thermal) pre-grasp. Teacher 1.0 on all four scenarios, seed check ok, canary not run.",
+  "passed": false
+ },
+ "pool": "dropped"
 }

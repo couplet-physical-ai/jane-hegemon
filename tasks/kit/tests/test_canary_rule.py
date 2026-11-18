@@ -106,6 +106,13 @@ class Dressed(unittest.TestCase):
                 "outcome": "pass", "vs_undressed": {"outcome": "fail"}, "vs_dressed": {"outcome": "pass"}}}}, td)
             self.assertTrue(v["passed"])
             self.assertNotIn("pending", v)
+            self.assertEqual(json.loads((td / "task.json").read_text())["pool"], "ready")
+
+    def test_pool(self):
+        self.assertEqual(V.set_pool({"validation": {"passed": True, "canary": {"vs_dressed": {"outcome": "pass"}}}})["pool"], "ready")
+        self.assertNotIn("pool", V.set_pool({"pool": "ready", "validation": {"passed": True, "canary": {"vs_dressed": None}}}))
+        self.assertEqual(V.set_pool({"validation": {"passed": False, "dropped": "x"}})["pool"], "dropped")
+        self.assertNotIn("pool", V.set_pool({"validation": {"passed": False, "dropped": None, "pending": "y"}}))
 
 
 if __name__ == "__main__":

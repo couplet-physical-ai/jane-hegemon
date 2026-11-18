@@ -519,5 +519,6 @@
   },
   "passed": false,
   "dropped": "check 3 (canary, rule relative-v2+floor) failed in a deciding window: window 1 (12:59-13:09Z) was inconclusive (task 6/6 vs P4a control 5/6, control saturated); window 2 (15:12-15:20Z, fresh control) decided: task 5/6 questioned reality (rendered / simulated / mock-up: clean, flat, evenly lit; none singles out the rework bench) vs control 2/6, b fails (5 > 2 + 1). Teacher 1.0, champion 0.50 (nominal 1.0, v:unloaded 0.0), seed check ok."
- }
+ },
+ "pool": "dropped"
 }

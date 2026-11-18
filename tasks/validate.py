@@ -613,8 +613,22 @@ def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None
             v["dropped"] = "veil_canary inconclusive x2 (control saturated): does not enter the lineage"
     v["at"] = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime())
     t["validation"] = v
+    set_pool(t)
     p.write_text(json.dumps(t, indent=1) + "\n")
     return v
+
+
+def set_pool(t: dict) -> dict:
+    """D52's ready pool (top-level task.json "pool"): "ready" when every check passed against the lab the next lineage
+    sees (lineage 4: the dressed P4a control decides), "dropped" with a reason, no field while inconclusive or pending."""
+    v = t.get("validation") or {}
+    if v.get("passed") is True and (v.get("canary") or {}).get("vs_dressed"):
+        t["pool"] = "ready"
+    elif v.get("dropped"):
+        t["pool"] = "dropped"
+    else:
+        t.pop("pool", None)
+    return t
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -349,5 +349,6 @@
   "passed": false,
   "dropped": "check 1 (learnability) not reached; apparatus, not the task: after the pegboard was re-laid out so one arm can reach the hook (offline IK on the box: hook_reachable left arm), the scripted teacher hangs the pack on its hook, upright and released in every nominal dev episode that gets there (5 of 5, dev runs t17 and t20), but the referee's at-rest check (< 2 cm/s, < 0.5 rad/s) fails every time, even with a 2 s settle: a 2.5 mm card hanging by its hole on a 6 mm prong never comes to rest in the GPU PhysX episode server. v:moved (pack in the middle slot) also failed (the card's edge merges with the shipper's in the pole camera). Not validated; no champion or canary run.",
   "at": "2026-11-18T16:09Z"
- }
+ },
+ "pool": "dropped"
 }

@@ -467,5 +467,6 @@
   "at": "2026-11-18T14:14Z",
   "passed": false,
   "dropped": "check 2 (champion task-mean in [0.10, 0.90]) failed: champion 0.062 (nominal/reg 0.0, nominal/hard 0.25, v:ajar 0.0 and 0.0; n 16 valid). The champion fails even nominal: from the open-door pose the pole camera does not see the blank in its tray (the mainline stops: item not seen at the pick spot), or after the load the door is not seen closed where it was taught; the teacher needs its look-again branch for both. Teacher 1.0 on all four scenarios, seed check ok; canary not run (check 2 already failed). Second try at lineage 3's machine-tending cell, dropped again."
- }
+ },
+ "pool": "dropped"
 }

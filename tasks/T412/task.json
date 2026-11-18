@@ -389,5 +389,6 @@
   "passed": false,
   "dropped": "check 1 (learnability) not reached: the scripted teacher could not be made to pass v:behind in dev (two layouts, dev runs t12 and t19 at the D41 validation offsets): nominal 2/2, v:behind 0/4 ('item not found at the pick spot (pole and wrist camera)': the wrist look from above over the carton does not find the bulbs box; 'no arm reaches both a grasp and a release' past the carton). Not validated; no champion or canary run.",
   "at": "2026-11-18T16:03Z"
- }
+ },
+ "pool": "dropped"
 }
