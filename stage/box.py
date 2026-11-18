@@ -84,7 +84,8 @@ SRCS = f"{HOME}/srcs"
 # cells load one gets a box only when it imported there at the box's current bundle (job_import_problem). So a broken
 # floor.escalation fails a lineage-3 job's pre-flight, never mid-shift, and never marks a box unready for a job
 # (lineage 2) that does not load it.
-JOB_MODS = ("floor.escalation", "floor.liberrors")
+# floor.vla (D59): the hand skill hook, only under the exam key `vla` (stage/vlaspec.py).
+JOB_MODS = ("floor.escalation", "floor.liberrors", "floor.vla")
 BUNDLE_MODS = ("veil.core", "floor.hook", *JOB_MODS)   # what a bundle sync re-imports (the lab tree did not change)
 
 
@@ -549,6 +550,37 @@ def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
     if rc != 0 or "ok" not in out:
         raise RuntimeError(f"install_library {prefix} on {box.name}: {err[-200:]}")
     return prefix
+
+
+def install_skill(box: Box, skill: dict) -> list[str]:
+    """D59: a VLA candidate's hand skill (stage/vlaspec.py job_skill: the checkpoint and the frozen encoder) as
+    ~/jh/vla/<sha8>/<file>, each checked against its sha256 on the box (idempotent: a dir with .jh-complete is kept).
+    Returns the box paths."""
+    out = []
+    for f in (skill or {}).get("files") or []:
+        sha, local, dest = f["sha256"], Path(f["local"]), f["box"]
+        rel = dest.split("/jh/", 1)[1] if "/jh/" in dest else None
+        if rel is None or len(sha) != 64 or Path(rel).name != local.name or Path(rel).parent.name != sha[:8]:
+            raise RuntimeError(f"install_skill: bad entry {f}")
+        d = f"{HOME}/{Path(rel).parent.as_posix()}"
+        with _install_lock(box, f"vla-{sha[:8]}"):
+            rc, o, _ = ssh(box, f"test -f {d}/.jh-complete && echo have", 30)
+            if not (rc == 0 and "have" in o):
+                bash(box, f"mkdir -p {d}", 30)
+                rc = rsync(box, str(local), f"{d.replace('~/', '')}/{local.name}", 900)
+                if rc != 0:
+                    raise RuntimeError(f"install_skill {local.name} on {box.name}: rsync rc={rc}")
+                # `sh -c`: the remote command runs under `timeout` (fleet.health.ssh_argv), where a bare `cd` is no command
+                rc, o, err = ssh(box, "sh -c " + shlex.quote(f"cd {d} && sha256sum -c --quiet --strict - && echo SKILL_OK"),
+                                 120, stdin=f"{sha}  {local.name}\n")
+                if rc != 0 or "SKILL_OK" not in o:
+                    raise RuntimeError(f"install_skill {local.name} on {box.name}: does not match its sha256 "
+                                       f"({(o + err)[-200:]})")
+                rc, o, err = bash(box, f"echo {sha} > {d}/.jh-complete && echo ok", 30)
+                if rc != 0 or "ok" not in o:
+                    raise RuntimeError(f"install_skill {local.name} on {box.name}: {err[-200:]}")
+        out.append(dest)
+    return out
 
 
 def install_harness(box: Box, harness_dir: Path | None) -> str:

@@ -576,6 +576,11 @@ class BoxOps:
                 else:
                     B.install_harness(box, Path(src) if src else None)
                 self._installed.add(key)
+            if job.get("vla_skill"):   # D59: a VLA candidate's hand skill (checkpoint + encoder, sha256-checked)
+                key = (b["id"], "vla", json.dumps(job["vla_skill"], sort_keys=True))
+                if key not in self._installed:
+                    B.install_skill(box, job["vla_skill"])
+                    self._installed.add(key)
         return True
 
     def _import_bad(self, box: B.Box, job: dict, why: str) -> None:

@@ -573,6 +573,10 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
         if jn:
             item["next_step"] = {"action": jn.get("action"), "by": WHO.get(str(jn.get("src", "l2")), "Jev"),
                                  "reflex": jn.get("reflex")}
+            if isinstance(jn.get("skill"), dict):   # D59 (floor.vla): the step carried the hand skill
+                item["next_step"]["skill"] = {"name": "hand", "goal": jn["skill"].get("goal")}
+        if isinstance(a.get("skill"), dict):   # D59: what the hand skill did (moves, times, how it ended)
+            item["hand_skill"] = {k: a["skill"].get(k) for k in ("goal", "chunks", "s", "ms_p50", "ms_p95", "end")}
         for k, k2 in (("vary", "parameter_change"), ("reflex_pre", "recovery_before_back_off"),
                       ("reflex_run", "recovery"), ("back_off", "back_off")):
             if a.get(k) is not None:

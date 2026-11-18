@@ -258,7 +258,7 @@ def _fake_rows(cells: list[dict], cand_sha: str, lib_sha: str, l2_on: bool, phas
 # ---------------------------------------------------------------------------------------------------- real world
 def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
               cand_dir: Path | None, fake: bool, out_dir: Path, timeout_s: float | None = None,
-              tags: dict | None = None) -> list[dict]:
+              tags: dict | None = None, skill: dict | None = None) -> list[dict]:
     cold_exposure_guard(split, cells)
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
@@ -275,7 +275,7 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
         specs += ftexam.compile_ft_cells(cells=ft, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
                                          harness_dir=cand_dir, candidate=cand_id,
                                          release=run / "heldout" / ftexam.FT_RELEASE if split == "heldout" else None)
-    specs = exam_hooks(EXAM, specs)
+    specs = exam_hooks(EXAM, specs, skill=skill)
     # the id names THIS measurement: cells + library + where its shifts land. (Nov 17: without the library and out_dir,
     # two concurrent rehearsals of the same night got one id; the second adopted the first's lanes, so both arms read
     # each other's episodes and four cells were left "running" on no lane.)
@@ -293,6 +293,9 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if tags:   # the arm's name (+ night): lanes copy them onto every shift-started / shift-scored (arm_tags)
         job.update(tags)
     job.update(exam_job_keys(EXAM))
+    if skill:   # D59: a VLA candidate's hand skill, installed on every box of the job (stage/box.py install_skill)
+        from stage import vlaspec  # noqa: PLC0415
+        job["vla_skill"] = vlaspec.job_skill(skill)
     return lanes.run_job(job)
 
 
@@ -385,7 +388,7 @@ def kit_restore(specs: list[dict]) -> list[dict]:
     return out
 
 
-def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
+def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
     subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
     (lineage 3+, D45): every cell's floor.camera.model says so, and the hook is floor.escalation (the subclass that
@@ -394,8 +397,10 @@ def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
     `veil.lab_lighting` (lineage 5+, D54, needs the dressing): every P4a cell also carries `lab_lighting` (its lane runs
     veil.lighting.batch). Exam `tasks_kit.restore_branch` (lineage 4+, D58): every first-time kit cell carries
     `params.kit.restore_branch` (a decision restores the withheld branch). Exam `night.library` (lineage 4+, D56): the
-    hook is floor.liberrors (floor.escalation + the library's error counter on the record). All absent: the specs are
-    untouched (lineages 1-3)."""
+    hook is floor.liberrors (floor.escalation + the library's error counter on the record). Exam `vla` (lineage 4+,
+    D59): last, stage/vlaspec.py (train cells record, a VLA candidate's `skill` on every cell, hook floor.vla). All
+    absent: the specs are untouched (lineages 1-3)."""
+    from stage import vlaspec  # noqa: PLC0415
     if exam_kit_restore(exam):
         specs = kit_restore(specs)
     dress = exam_lab_dressing(exam)
@@ -408,13 +413,13 @@ def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
     repeat = "repeat_family" in (exam.get("escalation_triggers") or ())
     liberr = exam_library_rust(exam)
     if not repeat and cam in (None, "usb-v1") and not liberr:
-        return specs
+        return vlaspec.apply(exam, specs, skill)
     from stage.exam import HOOK  # noqa: PLC0415
     hook = LIBERR_HOOK if liberr else REPEAT_HOOK
     out = [{**s, "hooks": [hook if h in (HOOK, REPEAT_HOOK) else h for h in s.get("hooks") or []]} for s in specs]
     if cam == "usb-v2":
         out = [{**s, "floor": {**(s.get("floor") or {}), "camera": {"model": cam}}} if "floor" in s else s for s in out]
-    return out
+    return vlaspec.apply(exam, out, skill)
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))
