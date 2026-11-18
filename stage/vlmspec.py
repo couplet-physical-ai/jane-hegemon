@@ -9,7 +9,9 @@ spec (the day runs with the skill installed, and so do rehearsals, dev, guard, r
 `floor.vlm` {base (the extracted base dir on the box), base_sha256, adapter, adapter_sha256, config (normalised),
 serve (the exam's), enabled (the questions the tuned model won on held-back train shifts)} and the hook
 floor.vlm:make_hook (in place of stage.exam.HOOK, floor.escalation's, floor.liberrors' or floor.vla's: floor.vlm is
-their subclass). Box paths: ~/jh/vlm/<sha8>/<file> (a tarball is extracted next to itself, into <sha8>/x/). Stdlib only.
+their subclass). Box paths: ~/jh/vlm/<sha8>/<file>; both files are tarballs (the base snapshot; the stored adapter, a deterministic tar
+of adapter/, named by its sha256 without a suffix: vlm/sm/finalize.py) and are unpacked next to themselves, into
+<sha8>/x/. Stdlib only.
 """
 from __future__ import annotations
 
@@ -38,16 +40,14 @@ def box_extracted(sha256: str) -> str:
     return f"{_box_home()}/jh/vlm/{sha256[:8]}/x"
 
 
-def _loc(sha: str, local: str) -> str:
-    return box_extracted(sha) if str(local).endswith(".tar") else box_path(sha, local)
 
 
 def apply(exam: dict, specs: list[dict], look: dict | None = None) -> list[dict]:
     key = K.exam_key(exam)
     if key is None or look is None:
         return specs
-    block = {"base": _loc(look["base_sha256"], look["base_local"]), "base_sha256": look["base_sha256"],
-             "adapter": _loc(look["adapter_sha256"], look["adapter_local"]), "adapter_sha256": look["adapter_sha256"],
+    block = {"base": box_extracted(look["base_sha256"]), "base_sha256": look["base_sha256"],
+             "adapter": box_extracted(look["adapter_sha256"]), "adapter_sha256": look["adapter_sha256"],
              "config": look["config"], "serve": dict(key["serve"]), "enabled": list(look.get("enabled") or [])}
     out = []
     for s in specs:
@@ -100,9 +100,8 @@ def skill_spec(run: Path, cand_id: str, cand_dir: Path | None, exam: dict) -> di
 
 
 def job_look(look: dict) -> dict:
-    """The job's `vlm_skill`: the files the lane runner installs on every box (local path, sha256, box path; tarballs
-    extracted on the box)."""
+    """The job's `vlm_skill`: the files the lane runner installs on every box (local path, sha256, box path; both are
+    tarballs, unpacked on the box)."""
     return {"files": [{"local": look[f"{k}_local"], "sha256": look[f"{k}_sha256"],
-                       "box": box_path(look[f"{k}_sha256"], look[f"{k}_local"]),
-                       **({"extract": True} if str(look[f"{k}_local"]).endswith(".tar") else {})}
+                       "box": box_path(look[f"{k}_sha256"], look[f"{k}_local"]), "extract": True}
                       for k in ("base", "adapter")]}
