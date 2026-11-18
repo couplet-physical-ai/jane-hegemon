@@ -1361,6 +1361,17 @@ mechanism). A small text change with a large effect is still allowed, as long as
 round is bounded (2 rounds). A drafter that cannot satisfy the rules fails the draft closed, and the driver restarts
 the lineage.
 
+**Drafter effort (Nov 18, 18:20Z).** Lineage 3's first D51 drafts at effort xhigh never came back:
+- five requests in a row died at exactly 15:00 with "http2 request did not get a response", and one was
+  content-filtered;
+- Bedrock's `global` profile delivers even a ConverseStream only when the whole output is ready, so a long xhigh draft
+  outlives the transport. The core drafter now streams anyway (hegemon #15, 06b3332).
+- A probe with the same prompt: xhigh was content-filtered after 42 s; high answered `end_turn` in 206 s with 22.8k
+  output tokens.
+
+`scripts/lineage.sh` therefore drafts at **high** (`JH_DRAFT_EFFORT`, the core's own default, whose note already says
+xhigh drafts get content-filtered). The drafter proposes; it never measures, so the exam and the rule are unchanged.
+
 ## D52: no holds, ever: the ready pool and a continuous task pipeline (Nov 18)
 
 **Context.** Felipe's standing instruction, which overrides D50 and every hold design: lineages never wait for

@@ -7,7 +7,8 @@
 #                                      finishes its current arm); `systemctl --user stop` only if you must
 #   scripts/lineage.sh final N         the one held-out touch (needs RUN/ADOPTION-RULE.md, registered with the Vault)
 #
-# Run dir: /data/jane-hegemon/runs/lineage-N. Drafter: Opus 5.5 xhigh on Bedrock (profile exowatt-sso).
+# Run dir: /data/jane-hegemon/runs/lineage-N. Drafter: Opus 5.5 on Bedrock (profile exowatt-sso), effort JH_DRAFT_EFFORT
+# (default high: D51-size drafts at xhigh are content-filtered or run past Bedrock's ~15 min response window, Nov 18).
 set -euo pipefail
 cmd=${1:?start|status|stop|final}; N=${2:?lineage number}; shift 2 || true
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -47,7 +48,7 @@ case $cmd in
       -p CPUQuota=400% -p MemoryMax=8G \
       --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
       node "$CORE" run --pack "$REPO/pack" --domain harness --out "$RUN" --generations "$GENS" --candidates "$K" \
-        --drafter bedrock --effort xhigh --max-usd "$USD" --bar "$BAR"
+        --drafter bedrock --effort "${JH_DRAFT_EFFORT:-high}" --max-usd "$USD" --bar "$BAR"
     echo "started $UNIT -> $RUN (log $RUN/lineage.log)" ;;
   status)
     timeout 10 systemctl --user --no-pager status "$UNIT" 2>/dev/null | head -5 || true
