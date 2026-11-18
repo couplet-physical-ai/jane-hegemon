@@ -11,6 +11,10 @@
    dev shifts L2-on and L2-off → guard shifts.
 5. Gate vs the champion's unbiased dev runs; guard vs the gen-0 incumbent; promote and re-score the new
    champion once before it becomes the bar.
+   With first-time tasks (lineage 3+, D44) the gate is on O = ½ K + ½ F (known and first-time parts, one
+   bootstrap) with non-inferiority on each part; the guard stays on known tasks and the bar on K. F (cold: the tasks
+   never enter a day, a night or a rehearsal) is reported every generation (log line, dossier aggregate, `first-time`
+   events, STATUS, `lineages/FIRST-TIME.md`). See [Splits & the Vault](splits-vault.md#first-time-split-lineage-3-d44).
 6. Exam diagnostics (pinned ceiling, saturation, unreachable bar, bimodal/racy scenario, variant
    everyone fails, variant everyone passes, low discrimination). A critical finding makes the next stack
    cycle an exam fix: the duty to look, act and track.

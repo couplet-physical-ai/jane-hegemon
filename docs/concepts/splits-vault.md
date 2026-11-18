@@ -96,3 +96,47 @@ arm, and the E1.4 bar is stated on that pool (≥ 93/105 with no LLM at run time
 - Exam changes are proposed and applied between lineages only.
 - The guard returns pass/fail to memory, never a trace.
 - Dev logs never reach the crystallizer; held-out runs land where the crystallizer cannot read.
+
+## First-time split (lineage 3+, D44)
+
+From lineage 3 on, every lineage adds brand-new tasks, and Jane is also scored on how she does a task **the first
+time she ever sees it**. The exam key `first_time` turns it on; without it nothing on this page changes.
+
+| split | what | who sees what |
+|---|---|---|
+| **first-time-dev** | the drawn dev tasks' scenarios `<TID>/<cond>/<profile>`, R L2-off cells each (offsets +0..+R-1 of the task's own 20-seed blocks in the dev range) and rep 0 L2 on | Jane, cold: scored dev shifts only. Never a day shift, a night, a rehearsal, the library or the guard. The drafter sees **F only** (one aggregate number). |
+| **first-time-held-out** | max(2, round(0.4 n)) of the n ≥ 4 validated tasks, drawn by the Vault at the freeze; R Vault seeds (970000-979999) per scenario behind `F<lineage>-…` tokens | **nobody** until `final`: the packages are sealed in the Vault and removed from the repo and every box bundle. |
+| validation | each task's validation runs (offsets +16..+19, D41), `/data/jane-hegemon/sealed/ft-validate/<TID>/` (0700) | nobody but ft-tasks' checks: exposure data, archived only to the deny-read `vault-sealed/ft-validate/`; never scored. |
+
+The exam key (Hegemon writes `tasks`; the freeze fills the rest before the digest):
+
+```json
+"first_time": {
+  "tasks":  {"T301": {"conditions": ["nominal", "v:<challenge>"], "profiles": ["reg", "hard"],
+                      "backend": {"nominal": "isaac", "v:<challenge>": "isaac"}}},
+  "dev_on_reps": [0],
+  "draw":   {"heldout_frac": 0.4, "min_heldout": 2, "min_tasks": 4},
+  "power":  {"sd": 0.215, "se_k": 0.0123, "budget_frac": 0.4, "max_reps": 10, "min_reps": 2, "z_ni": 2.56},
+  "dev": ["T301", "..."], "reps": 4, "heldout_reps": 4,
+  "heldout_tokens_file": "vault/digests/lineage-3.ft-tokens.json",
+  "split_draw": {"n": 6, "heldout": 2, "dev": 4, "seed_sha256": "…", "vault": "…/…", "method": "…"},
+  "plan": {"R": 4, "se_k": 0.0123, "se_f": 0.0269, "tol_k": 0.0315, "tol_f": 0.0688,
+           "se_k_heldout": 0.0135, "se_f_heldout": 0.038, "tol_k_heldout": 0.0347, "tol_f_heldout": 0.0973, "…": "…"}
+}
+```
+
+- **Seeds are per (task, seed)**: a seed sets a layout only within one task. Cell index inside a task = condition
+  index × 2 + profile index (reg 0, hard 1); seed = 960000 + 20 × index + offset. `stage/seedcheck.py` checks
+  first-time and graduated cells by (task, seed) (P4a stays raw-seed).
+- **The Vault** (`python -m vault ft-draw | ft-release | ft-verify | ft-carry`, `vault/firsttime.py`): the split seed is
+  secret until the final's release (its sha256 is in the digest and the exam), so the draw is checkable afterwards and
+  unknowable before. The repo keeps `vault/digests/lineage-N.ft.json` (counts, sha256s, the blob's location) and
+  `lineage-N.ft-tokens.json`.
+- **K, F, O.** K = the known dev objective (D40), F = the first-time-dev scenario mean of L2-off success,
+  O = ½ K + ½ F. Selection and the final use the paired bootstrap on ΔO plus non-inferiority on ΔK and ΔF with
+  tol = 2.56 × the planned SE (hegemon core `rule.parts`, one code path). The final scores the known held-out and the
+  first-time-held-out together (held-out O, and non-inferiority on both held-out parts).
+- **Graduation**: at the end of lineage m, its first-time-dev tasks and its held-out tasks scored at its final become
+  known tasks of lineage m+1 (`graduated`: train, dev, guard, fresh (task, seed) offsets); held-out tasks never
+  scored stay first-time and are carried into m+1's draw. Lineage m+1 needs a fresh batch: fewer than 4 first-time
+  tasks blocks the boundary.

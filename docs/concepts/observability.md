@@ -20,12 +20,13 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `rehearsal-finished` **new** (lineage 3+, D34) | `candidate, round, n, wins, losses, paired, first_pass_wins, first_pass_losses, reran, rerun, repeats_run, orders, ship_floor` (D43 defer gate: also `defer: {pairs, new, old, bound, ok}`, the two libraries' would-defer per shift on the shifts both ran) | `night/run.py` (the rehearsal service) |
 | `rehearsal-cutoff` **new** (lineage 3+, D42) | `candidate, round, n, orders, cells_done, cells_cut, wins, losses, paired, wall_s`: a rehearsal the night's deadline stopped. It does not count toward shipping, and its wins/losses cover only what finished | `night/run.py` (the rehearsal service) |
 | `arm-complete` | `candidate, split, phase, backend, n, valid, success, wall_s, arm?, night?` | none: must come from the evaluator |
-| `selection` | `candidate, compare, gate reasons, passed` | core `record.json` |
+| `selection` | `candidate, compare, gate reasons, passed`; with first-time tasks (D44) `compare.parts {known, first_time}` ([below](#first-time-fields-d44)) | core `record.json` |
 | `guard` | `candidate, guard, incumbent, passed` | core `record.json` |
 | `promoted` \| `retained` | `streak` | core ledger |
 | `spend` | `phase, usd, total` | core `spend.jsonl` |
 | `stop` | `reason` | core loop |
-| `final` | `criteria, adopt` | core `final.json` |
+| `final` | `criteria, adopt`; with first-time tasks (D44) `criteria.dev_parts`, `criteria.heldout_parts`, `arms.*.parts`, `comparisons {dev, heldout}` | core `final.json` |
+| `first-time` **new** (D44) | `candidate, split, arm, F, K, O, ft_scenarios, ft_cells, ft_valid` (+ `gen`) | `stage/round.py` `ft_event`, one per scored arm (`events.jsonl`) |
 | `exam-diagnostic` | `findings[{kind, severity, cell?, observed, evidence[]}]` | none in the core: pack detectors |
 | `proposal-drafted` | `domain, proposal id, evidence` | core ledger (teacher side) |
 | `change-applied` / `change-reverted` | `change id, examDigestBefore/After` | core ledger (teacher side) |
@@ -153,4 +154,25 @@ additive fields (no other field changes; `stage/round.py` `arm_tags`, copied ont
 
 Events without `arm` (lineage 2's run, which uses an older checkout, and every earlier run) mean what they always
 meant: the console keys arms by `(phase, arm or phase, backend)`, so they fall back to the old `(phase, backend)` key.
+
+## First-time fields (D44)
+
+With an exam `first_time` block (lineage 3+; [Splits & the Vault](splits-vault.md#first-time-split-lineage-3-d44)) the
+objective has two parts, `known` (K) and `first_time` (F), O = ½ K + ½ F. The fields below are additive: a run
+without first-time tasks has none of them, and every other field means what it meant. **No first-time field ever
+carries a task id, a scenario id or a per-scenario number** (the Vault tokens of held-out cells are as opaque as the
+known held-out's). The console builds the F curve from them.
+
+| record / event | field | type | value |
+|---|---|---|---|
+| core `gens/gen-N/record.json` → `selection` | `candidates[].compare.parts.known`, `candidates[].compare.parts.first_time` | `{cand, champ, delta, ci90: [lo, hi], lower, n: [a, b]}` | Each part's objective for the candidate and the champion, its delta, the bootstrap CI90 and the one-sided lower bound at the rule's confidence, from the same resamples as `compare.objective` (which is O). `n`: paired runs per arm in the part. |
+| core `final.json` → `final` | `criteria.dev_parts`, `criteria.heldout_parts` | `{pass, detail}` | Non-inferiority of both parts (dev: `tol`; held-out: `heldoutTol`). `criteria.heldout_score` is then on held-out O. |
+| core `final.json` → `final` | `arms["champ-dev" \| "champ-guard" \| "champ-heldout" \| "seed-heldout"].parts` | `{known: number, first_time: number}` | Each arm's part objectives; `seed-heldout.parts.first_time` vs `champ-heldout.parts.first_time` is the lineage's F held-out. |
+| core `final.json` → `final` | `comparisons.dev`, `comparisons.heldout` | the `compare` shape above | The comparisons behind the criteria (champion vs the seed). |
+| `events.jsonl` | `first-time` | `{candidate, split, arm, F, K, O, ft_scenarios, ft_cells, ft_valid, gen?, examDigest?}` | One per scored arm (dev rounds, champion re-scores, final arms): F (first-time scenario mean of valid L2-off cells), K (known scenario mean), O; `arm` is the core's eval tag (`g0-dev`, `g2-<id>-dev`, `g3-champ`, `final-champ-heldout`, …). The per-generation F of the champion is the `first-time` event of its latest dev arm. |
+| `events.jsonl` | `lineage-started.splits.first_time` | `{dev_scenarios, dev_cells, heldout_tokens, reps}` | The first-time cell plan (counts only). |
+| core `lineage.log` | `gen N <id>: objective … ; known a vs b (delta, lower); first_time c vs d (delta, lower); PASS \| fail (…)` | text | The headline log line; `gen 0 seed: dev objective O (known K, first_time F)`. |
+
+The lineage driver turns the same numbers into the trend table `lineages/FIRST-TIME.md` (F dev of the gen-0 seed and
+of the current champion every generation, F held-out at the final) and the STATUS block "First-time score F".
 

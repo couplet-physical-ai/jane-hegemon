@@ -31,6 +31,7 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D22](#d22-jane-floor-one-item-per-day-not-per-shift) | `jane-floor`: one item per candidate day, not per shift | accepted |
 | [D23](#d23-share-the-jev-gateway-politely-12-l2-on-lanes-seeded-faults) | Share the Jev gateway politely: ≤ 12 L2-on lanes, seeded faults | accepted |
 | [D24](#d24-two-sim-backends-mujoco-for-bulk-isaac-for-cameras-orb-as-the-single-source) | Two sim backends: MuJoCo for bulk, Isaac for cameras, Orb as the single source (Felipe) | accepted |
+| [D44](#d44-first-time-tasks-a-sealed-first-time-split-cold-scoring-and-a-two-part-objective-lineage-3-nov-18) | First-time tasks: a sealed first-time split, cold scoring, O = ½ K + ½ F (lineage 3+) | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -1021,3 +1022,76 @@ count is taken and the night rule is the old one. The lineage-2 exam digest from
 (`360503cddbcd43fc` at `/data/jane-hegemon/wt/jh-defer`, origin/main 97d1d49 before and this change after). **Lineage-3 exam
 digest**: `d43a31018331fcf0` → `dddd56a984f6514a` (relative paths, D29: the same from `/data/jane-hegemon/wt/jh-defer`
 and `/data/jane-hegemon/wt/jh-defer-base`). Lineage 3 is not frozen yet.
+
+## D44: first-time tasks: a sealed first-time split, cold scoring and a two-part objective (lineage 3+, Nov 18)
+
+**Why.** Felipe's standing instruction (Nov 18): from lineage 3 on, every lineage adds brand-new tasks, and Jane is
+also scored on how she does a task **the first time she ever sees it** (docs/concepts/hegemon.md, "Standing duty:
+first-time tasks"; the shared contract `/data/jane-hegemon/briefs/first-time-contract.md`). Two workers built it:
+`ft-tasks` (the task kit, authoring, the five validation checks) and `ft-plumbing` (this entry).
+
+**Decision.** Everything is keyed on the exam key `first_time` (`stage/firsttime.py` has the schema). Without it
+nothing changes: the lineage-2 digest `d1c4d3ffff664af7` and the lineage-3 digest `dddd56a984f6514a` were unchanged
+by the code (same dir, before/after), and a lineage-3 rule without the block reads byte for byte as before.
+
+1. **The split, drawn at the freeze** (`scripts/freeze.sh` step 0a, `python -m vault ft-draw`). Of the n ≥ 4 validated
+   tasks in `first_time.tasks`, a secret Vault seed draws max(2, round(0.4 n)) first-time-held-out tasks
+   (`random.Random(seed).sample(sorted(TIDs), h)`; the seed's sha256 is published, the seed is revealed at the final's
+   release, so the draw can be checked); the rest are first-time-dev. The held-out tasks' packages (a deterministic
+   tar) and their cells (R seeds per scenario from 970000-979999, burnt into the seed ledger, behind `F<lineage>-…`
+   tokens) are sealed like the held-out set (SSE-KMS blob + a per-lineage secret); the freeze `git rm`s their
+   `tasks/<TID>/`, so neither the repo nor a box bundle carries them (`stage.firsttime.bundle_tids` allows only
+   first-time-dev and graduated tasks, and a held-out one only after the release). The final releases them once
+   (`vault ft-release`: `RUN/heldout/ft-cells.json` + `RUN/heldout/tasks/<TID>/`, the release record first).
+2. **R and the tolerances from power, fixed at the freeze** (`plan_power`; written into the exam before the digest,
+   into the rule's First-time section and the freeze log). F's SE = sd / √(R k_F), sd = 0.215 (lineage 2's per-scenario
+   paired sd, `docs/findings/data/l3_power.py`); SE_K = 0.0123 (lineage 3's rule, pinned in `first_time.power.se_k`;
+   else the analytic one). R = the largest in [2, 10] with first-time dev cells per library ≤ 40 % of the known dev
+   cells per library (224: 182 L2-off + 42 L2-on). Example, 6 tasks × 4 scenarios: 4 dev tasks, k_F = 16, R = 4 (80 of
+   224 cells, 36 %), SE_F 0.0269, tol_F = 2.56 × SE_F = 0.0688, tol_K = 2.56 × 0.0123 = 0.0315; held-out (2 tasks,
+   R 4) SE_F,ho 0.038, tol 0.097, SE_K,ho 0.0135, tol 0.0347.
+3. **Cells and seeds, per (task, seed).** First-time cells `<TID>/<cond>/<profile>`, seed = 960000 + 20 × (condition
+   index × 2 + profile index) + offset in the frozen compiler's dev range; first-time-dev owns offsets +0..+R-1, the
+   validation runs +16..+19 only (D41), which never score. `stage/ftexam.py` compiles them (new code next to the
+   frozen P4a compiler, which is not edited): ft-tasks' `tasks.kit.base_episode` + exactly stage/exam.py's floor /
+   jev / crystal / faults / realtime fields, the task's Veil-linted work order, and the same refusals. First-time
+   cells run on Isaac (an unported task routes to Isaac; per-task MuJoCo scenes are not plumbed). `stage/seedcheck.py`
+   keys first-time and graduated cells by (task, seed) against the task's sealed validation runs (seeds only),
+   earlier exams and every run-dir row naming the task; P4a stays raw-seed.
+4. **Cold exposure.** First-time cells run only as scored dev cells (L2 off R reps, L2 on rep 0, both nights'
+   libraries) and, at the final, as released held-out cells. They never enter a day shift, a night, a rehearsal or
+   the guard (`stage/round.py cold_exposure_guard` refuses them; the night takes train shifts only), the library,
+   Jane's night workspace (the bwrap sandbox refuses any /data/jane-hegemon bind, so also `sealed/`), the drafter's
+   dossier (aggregate F only; the core refuses a dossier naming an opaque part's scenario) or an exam diagnostic
+   (`pack/diagnostics.py` drops first-time rows). Jane's realtime L2 path is stateless across shifts (one call per
+   moment, notes read from the harness, no files), so first-time shifts need no extra isolation. Validation runs are
+   exposure data: `/data/jane-hegemon/sealed/ft-validate/<TID>/` (0700), archived only to the deny-read
+   `vault-sealed/ft-validate/`. Leak tests: `stage/tests/test_ft_leaks.py`.
+5. **Two-part objective and gates** (hegemon core `rule.parts`, hegemon#14, opt-in; absent = byte-identical). K = the
+   known dev objective as pre-registered (D40), F = the scenario mean of L2-off success over the first-time-dev
+   scenarios, **O = ½ K + ½ F**. Selection: the paired, scenario-stratified bootstrap (4000, seed 7, one-sided 90 %)
+   lower bound of ΔO > 0, and non-inferiority on both parts (lower bound of ΔK > −tol_K, of ΔF > −tol_F, from the same
+   resamples; `partsGate`, the same code in selection and final). Every existing secondary gate and the regression
+   gate on the known part; the L2-on drop and the LLM-calls gate on the first-time part too. The guard stays on known
+   tasks. The final: `dev_gain` (ΔO), `dev_parts`, `heldout_score` (held-out O, ½ known + ½ first-time-held-out, champion
+   ≥ seed) and `heldout_parts` (non-inferiority with the held-out tolerances). The 0.95 bar stays on K (`bar: true`).
+6. **Reporting.** F is a headline every generation: the core's log lines (`known …, first_time …`), the dossier's
+   aggregate line, a `first-time` event per arm (F, K, O, counts), the selection record's `compare.parts`, the final's
+   `criteria.dev_parts / heldout_parts`, `arms.*.parts`, `comparisons`; the driver updates `lineages/FIRST-TIME.md`
+   (F dev of the gen-0 seed and the current champion every generation, F held-out at the final) and a STATUS block, and
+   the lineage summary leads with F and the trend line (target ≥ 0.90 by lineage 7, +0.10 per lineage; not a gate).
+7. **Graduation** (`scripts/lineages.py`, at the m → m+1 boundary, keyed on m's exam having a drawn block). m's
+   first-time-dev tasks and its held-out ones scored at m's final join m+1's known set (exam `graduated`: train, dev,
+   guard, per-task fresh offsets via `next_window`); released packages are committed to `tasks/`. Held-out tasks never
+   scored (no final) stay first-time: `vault ft-carry` hands their packages to m+1's draw, once. Fewer than 4
+   first-time tasks in m+1 (fresh + carried) BLOCKs the boundary with a LAST.md message: authoring is Hegemon's duty.
+8. **Pre-registration.** `pack/ADOPTION-RULE.lineage-3.md` has a "First-time tasks" section between
+   `<!-- first-time -->` markers, filled from the frozen exam by `stage/ftrule.py` at the freeze (the split, cold
+   exposure, K / F / O, the gates with the tol formula and its numbers, the final, the bar on K, the headline,
+   graduation) and dropped without the block. The freeze refuses a first_time exam when the core lacks `rule.parts`.
+
+**Costs and limits.** First-time dev adds up to 40 % of the known dev cells per candidate. With R small, the
+within-scenario bootstrap understates F's variance (factor (R − 1)/R); the tolerance formula uses the planned SE, not
+the bootstrap's. Graduated tasks join train/dev/guard, not the known held-out (the Vault's known draw is P4a-only).
+The raw P4a seed scan can see first-time rows' raw seeds in later run dirs; their offsets keep them apart through
+lineage 4 (P4a +10..+15 vs first-time +0..+R-1).
