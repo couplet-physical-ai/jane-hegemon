@@ -513,7 +513,7 @@
    "title": "Put the job tray into the edger queue",
    "batch": "L4 batch 1",
    "lineage": 4,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "place"
    ],
