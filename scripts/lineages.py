@@ -1566,7 +1566,9 @@ class Driver:
             return
         exam_txt = self.show_main(f"pack/exams/lineage-{n}.json")
         s = ft_summary(run_dir(n), json.loads(exam_txt)) if exam_txt else None
-        if not s:
+        if not s:   # no first-time block (lineages 1-2): remember the generation, look again at the next one
+            d["ft_gen"] = gen
+            self.save_dj(n, d)
             return
         try:
             self.commit_push(f"lineage {n} gen {gen}: first-time score F (champion {_f(s.get('f_champion')) or '-'}, "
