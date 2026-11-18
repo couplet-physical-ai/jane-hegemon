@@ -93,3 +93,50 @@ The seed r1 harness stays champion (streak 2 of 3 to plateau). No candidate reac
 - **Gen 3**, drafted 02:51Z: `room-to-revise`, `leave-finished-orders-alone`, `unsure-still-answers`. If the champion
   is retained again, lineage 2 plateaus (3 generations) and the driver freezes and starts lineage 3 (no promotion, so
   no final).
+
+## Gen 3: champion retained; lineage 2 ends on plateau (Nov 18, 07:20Z)
+
+The seed r1 harness stays champion (streak 3 of 3): **lineage 2 ended at 07:22:46Z on plateau, with no promotion. It
+is not adopted, there is no final, and the held-out stays sealed.** No candidate reached the guard.
+
+| Candidate | Nights | Dev L2-off | L2-on | LLM calls/shift (L2 on) | Gate |
+|---|---|---|---|---|---|
+| champion (seed) | r1 ×2 | 0.857 | 0.857 | 0.27 | — |
+| `room-to-revise` | n0 shipped (5W/5L), n1 kept r1 (5W/8L) | 0.848 (Δ −0.009, 90% CI [−0.033, 0.015]) | 0.881 | 0.43 | fails: objective lower bound ≤ 0 |
+| `leave-finished-orders-alone` | n0 kept r1 (4W/7L), n1 shipped (4W/4L) | 0.833 (Δ −0.024, CI [−0.048, 0.000]) | 0.881 | 0.29 | fails: objective lower bound ≤ 0 |
+| `unsure-still-answers` | r1 ×2 (4W/6L, 4W/12L) | not measured (D28: nothing changed) | | | screened out |
+
+- **The drafter learned the LLM-calls gate.** Gen-3 libraries stay near the champion's deferral (0.43 and 0.29 calls per
+  shift against 0.27, inside the gate's 0.84), where gens 1-2 shipped 2.30-5.94. L2-on rose to 0.881 for both, but
+  L2-off, the objective, did not move (−0.009, −0.024).
+- **Both shipped libraries won their last rehearsal by zero orders** (W−L 0, the lineage-2 floor). That is the
+  r1-vs-r1 noise D34 removes in lineage 3 (majority re-runs, W−L ≥ 2).
+- **Diagnostics** (gen 3): `everyone-passes` critical on 16 scenarios. Warnings: `sim-blowups` 23, `blowup-decides` 2,
+  `llm-errors` 2, `rehearsal-noise` 1. Night-variance 0.09 and 0.12 (`leave-finished-orders-alone`, warning).
+  `stagnation-plateau`.
+
+## Lineage 2 summary
+
+| | |
+|---|---|
+| Exam | `8f733e677d6e442c` (from `~/src/jane-hegemon`), rule b0c5842d, D26 per-cell seeds, D27 two nights, D28 from gen 1 |
+| Generations | gen 0 (seed scored) + 3 drafted generations, 9 candidates: 6 measured, 3 screened out by D28 |
+| Result | champion = seed r1 harness + library `ca293f89`, dev L2-off 0.857, guard 0.804; no promotion |
+| Ended | 07:22:46Z Nov 18, plateau (3 generations without a promotion); not adopted, no final, held-out sealed |
+| Spend | $363.31 by the core's ledger; honest total for the whole effort $708.11 of $5,000 at 07:15Z (scripts/spend.py) |
+| First-time score F | none (first-time tasks start in lineage 3; `lineages/FIRST-TIME.md`) |
+
+**What lineage 2 taught (each item is now a lineage-3 instrument change, none tuned on a lineage-3 score):**
+- **The night ship rule was noise.** Shipped libraries won by W−L 0 or +1, inside r1-vs-r1 disagreement (~0.10 of
+  cells). Fixed by D34 (re-run discordant orders twice, majority W−L ≥ 2).
+- **Shipped nights made the fast layer defer to Jev** (gens 1-2: 2.30-5.94 calls/shift against 0.27). Fixed by D43
+  (the night's defer gate).
+- **Nights overran their cap** while waiting on late rehearsals (6 of 14 nights, 3-40 min). Fixed by D42 (hard cap).
+- **14-18 of 42 dev scenarios were saturated.** Fixed by D39/D40 (a 1-rep regression gate plus 6 reps on the 28
+  discriminating scenarios; MDE 0.032 → 0.026).
+- **Physics blow-ups decided 1-2 cells** in each generation. Fixed by D30 (scored invalid).
+- **The night's clock read UTC** against Miami-time shift logs. Fixed by D46 (`night.tz`).
+- **Coming into lineage 3:** first-time tasks (D44: a sealed first-time split, O = ½K + ½F). The boundary is held for
+  their authoring and validation until 17:22:46Z at the latest (`driver/HOLD-boundary`, max_h 10). The Veil's
+  frame-realism fix (R3, camera model v2) goes in if it is ready before the freeze.
+
