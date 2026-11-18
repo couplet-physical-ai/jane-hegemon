@@ -1840,3 +1840,8 @@ only `params.kit.restore_branch` is added. `test_l3_frozen`, `test_dressing` and
 **Reach (offline IK, lab models).** A level hand reaches a collision-free pose only with the TCP about 9-12 cm above
 the support. The forward approach (+x) works for both arms at x 0.45-0.55 m; for the left arm -y, for the right +y.
 Re-orient items therefore stand about 14 cm or taller.
+
+**Pre-registered for lineage 4 (Hegemon, Nov 18).** `pack/exams/lineage-4.json` carries `tasks_kit.restore_branch: true`
+(lineage-4 digest 15183537bea64c9f → 58ee8e2fe08925a5, unfrozen; lineages 2 and 3 unchanged). Lineage 3 keeps the old
+behaviour, so its first-time F is labelled "kit bug: challenge recovery impossible, nominal-only F" wherever it appears
+(scripts/lineages.py `FT_CAVEATS`), and lineage 4's F is not a trend point against it.

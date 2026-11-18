@@ -117,5 +117,9 @@
  "regression_gate": {
   "max_lost_per_28": 1
  },
- "seed_check": true
+ "seed_check": true,
+ "tasks_kit": {
+  "restore_branch": true,
+  "_doc": "D58: a supervisor decision restores the first-time kit routine's withheld branch on the next attempt (stage/round.py exam_kit_restore -> params.kit.restore_branch). Lineages 1-3 lack it, so their first-time F is nominal-only."
+ }
 }

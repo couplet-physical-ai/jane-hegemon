@@ -46,6 +46,8 @@ class KitRestoreKey(unittest.TestCase):
         # lineages 2 and 3 never carry the key
         for n in (2, 3):
             self.assertNotIn("tasks_kit", EXAMS[n])
+        # lineage 4 carries it, pre-registered before its freeze (Hegemon, Nov 18)
+        self.assertTrue(R.exam_kit_restore(EXAMS[4]))
 
     def test_key_reaches_every_kit_cell_and_nothing_else(self):
         for n in (3, 4):
