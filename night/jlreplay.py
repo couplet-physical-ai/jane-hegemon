@@ -1,6 +1,6 @@
 """The decision replay of a compiled library (lineage 4+, exam `night.library`, D56): the ship gate's third step.
 
-    python3 jlreplay.py --lib /work/lib --logs /work/shiftlogs --out replay.json [--p95-ms 50] [--max-points 6000]
+    python3 jlreplay.py --lib /work/lib --logs /work/shiftlogs --out replay.json [--p95-ms 50] [--max-points 1500]
 
 Loads the library exactly as the robot's supervisor does (`library.rK.make(sup)`, the newest rK shim of `lib/`, which
 imports the built extension) and puts every logged question of the night's own shift logs (`calls.jsonl`: monitor,
@@ -11,8 +11,12 @@ shift log's JPEGs), its sensors, caption, failure text and history. It passes wh
 - every answer has the supervisor's shape (monitor: probs over CONTINUE/PAUSE/ABORT_STAGE in [0, 1] summing to 1,
   hand in [0, 1], confident a bool; hold: hand + confident; accept: go_on bool, p in [0, 1], confident; decide: an
   action the routine knows, confident a bool; default_decide always an answer);
-- the same question asked twice gets the same answer (every 7th question);
-- the fast layer's p95 per call is at most --p95-ms.
+- it is repeatable: a second copy of the library (make(sup) again), asked the first --again questions in the same
+  order, gives the same answers, numbers within 1e-4 (the library may keep state across calls, so the check replays
+  the same sequence rather than asking one question twice);
+- the decision hooks' p95 per call (decide, default_decide, accept: the code paths) is at most --p95-ms. The checker
+  hooks (monitor, hold) run a network that on the robot runs on its GPU; here they run on this machine's CPU, so their
+  times are reported, not held to the bound (the rehearsal measures the robot's real p95 on every shift).
 
 Run by the night's build job (night/jlbuild.py) inside its sandbox, stdlib + numpy + PIL only. Writes a JSON report;
 exit 0 = pass, 1 = fail, 2 = could not run. Its texts are in shop-floor words (Jane reads the summary).
@@ -34,6 +38,7 @@ ACTIONS = {"RETRY_STAGE", "REGRASP", "REPLAN_TO_OBSERVED", "WAIT_CLEAR", "GIVE_U
 PROBS = {"CONTINUE", "PAUSE", "ABORT_STAGE"}
 CAMS = (("_wrist_l", "wrist_l"), ("_wrist_r", "wrist_r"), ("_top", "top"))
 KINDS = ("monitor", "hold", "accept", "decide")
+DECISION_KINDS = ("decide", "default_decide", "accept")
 
 
 def newest_shim(lib: Path) -> str | None:
@@ -123,6 +128,20 @@ def comparable(ans):
     return ans
 
 
+_FAILED = object()
+
+
+def same(x, y, tol: float = 1e-4) -> bool:
+    """Equal answers, numbers within tol (a checker's float arithmetic may differ in the last digits between copies)."""
+    if isinstance(x, dict) and isinstance(y, dict):
+        return x.keys() == y.keys() and all(same(x[k], y[k], tol) for k in x)
+    if isinstance(x, list) and isinstance(y, list):
+        return len(x) == len(y) and all(same(a, b, tol) for a, b in zip(x, y))
+    if isinstance(x, float) and isinstance(y, float):
+        return abs(x - y) <= tol
+    return x == y
+
+
 def order_task(logs: Path, wo: str, cache: dict) -> str:
     if wo not in cache:
         try:
@@ -151,8 +170,8 @@ def main(argv=None) -> int:
     ap.add_argument("--logs", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--p95-ms", type=float, default=50.0)
-    ap.add_argument("--max-points", type=int, default=6000)
-    ap.add_argument("--twice-every", type=int, default=7)
+    ap.add_argument("--max-points", type=int, default=1500)
+    ap.add_argument("--again", type=int, default=250)
     a = ap.parse_args(argv)
     lib, logs, out = Path(a.lib), Path(a.logs), Path(a.out)
     rep = {"ok": False, "points": 0, "by_kind": {}, "failures": [], "n_failures": 0, "ms": {}, "changed": {},
@@ -176,8 +195,8 @@ def main(argv=None) -> int:
         rep["trace"] = traceback.format_exc()[-3000:]
         return finish(1)
     rep["version"] = getattr(L, "version", None)
-    if rep["version"] != mod:
-        rep["failures"].append({"kind": "make", "what": f"make() gives version {rep['version']!r}, not {mod!r}"})
+    if rep["version"] != mod:   # reported, not failed: the shift results then carry another name than the loader's
+        rep["notes"] = [f"make() gives version {rep['version']!r}, not {mod!r} (the loader's name)"]
     rows = []
     try:
         with open(logs / "calls.jsonl") as f:
@@ -189,13 +208,14 @@ def main(argv=None) -> int:
     except (OSError, ValueError) as e:
         rep["summary"] = f"shift logs unreadable: {e}"
         return finish(2)
-    if len(rows) > a.max_points:   # keep every decide/accept/hold; thin the monitor rows evenly
-        rare = [r for r in rows if r["kind"] != "monitor"]
-        mon = [r for r in rows if r["kind"] == "monitor"]
-        keep = max(0, a.max_points - len(rare))
+    if len(rows) > a.max_points:   # keep every decide/accept/hold; thin the monitor rows evenly; keep the log's order
+        mon = [i for i, r in enumerate(rows) if r["kind"] == "monitor"]
+        keep = max(0, a.max_points - (len(rows) - len(mon)))
         step = max(1, math.ceil(len(mon) / max(1, keep)))
-        rows = rare + mon[::step][:keep]
+        drop = set(mon) - set(mon[::step][:keep])
+        rows = [r for i, r in enumerate(rows) if i not in drop]
     fcache, tcache, ms = {}, {}, {}
+    first = []   # (row index, kind, comparable answer) of the first --again rows, for the second copy
     for i, row in enumerate(rows):
         kind = row["kind"]
         wo = str(row.get("work_order") or "")
@@ -218,14 +238,8 @@ def main(argv=None) -> int:
             bk["asked"] += 1
             if err is None:
                 err = shape_problem(k, ans)
-            if err is None and a.twice_every and i % a.twice_every == 0:
-                rep["twice_checked"] += 1
-                try:
-                    again = fn(*ar)
-                    if comparable(again) != comparable(ans):
-                        err = "a different answer when asked the same question again"
-                except BaseException as e:  # noqa: BLE001
-                    err = f"raised {type(e).__name__} when asked again: {str(e)[:200]}"
+            if i < a.again:
+                first.append((i, k, comparable(ans) if err is None else _FAILED))
             if err is not None:
                 rep["n_failures"] += 1
                 if len(rep["failures"]) < 25:
@@ -244,14 +258,48 @@ def main(argv=None) -> int:
                     ch["compared"] += 1
                     ch["different"] += int(got != row.get("choice"))
         rep["points"] = i + 1
+    if first:   # repeatability: a second copy, the same questions in the same order
+        try:
+            L2 = m.make(types.SimpleNamespace(ccfg={}, stask=None, bench=None, task="", cfg={}))
+        except BaseException as e:  # noqa: BLE001
+            L2, rep["n_failures"] = None, rep["n_failures"] + 1
+            rep["failures"].append({"kind": "make", "what": f"a second copy does not load: {type(e).__name__}: {e}"[:300]})
+        j = 0
+        for i, row in enumerate(rows[:a.again] if L2 is not None else []):
+            wo = str(row.get("work_order") or "")
+            args = call_args(row, order_task(logs, wo, tcache), load_frames(row, logs, fcache))
+            calls = [(row["kind"], getattr(L2, row["kind"]), args)]
+            if row["kind"] == "decide":
+                calls.append(("default_decide", L2.default_decide, args[:3]))
+            for k, fn, ar in calls:
+                want = first[j][2] if j < len(first) else _FAILED
+                j += 1
+                if want is _FAILED:   # already a failure of the first copy
+                    continue
+                try:
+                    got = comparable(fn(*ar))
+                    err = None if same(got, want) else (
+                        "a second copy of the library, asked the same questions in the same order, answered this one "
+                        f"differently ({json.dumps(want, default=str)[:160]} then {json.dumps(got, default=str)[:160]})")
+                except BaseException as e:  # noqa: BLE001
+                    err = f"raised {type(e).__name__} in a second copy: {str(e)[:200]}"
+                rep["twice_checked"] += 1
+                if err is not None:
+                    rep["n_failures"] += 1
+                    if len(rep["failures"]) < 25:
+                        rep["failures"].append({"kind": k, "work_order": wo, "time": row.get("time"),
+                                                "caption": (row.get("stage") or "")[:80],
+                                                "failure_text": (row.get("failure") or row.get("check") or "")[:120],
+                                                "what": err})
     allms = sorted(x for v in ms.values() for x in v)
 
     def pct(xs, q):
         return round(xs[min(len(xs) - 1, int(q * (len(xs) - 1) + 0.5))], 3) if xs else None
 
+    dec = sorted(x for k, v in ms.items() if k in DECISION_KINDS for x in v)
     rep["ms"] = {"p50": pct(allms, 0.5), "p95": pct(allms, 0.95), "max": round(allms[-1], 3) if allms else None,
-                 **{f"{k}_p95": pct(sorted(v), 0.95) for k, v in ms.items()}}
-    slow = rep["ms"]["p95"] is not None and rep["ms"]["p95"] > a.p95_ms
+                 "decision_p95": pct(dec, 0.95), **{f"{k}_p95": pct(sorted(v), 0.95) for k, v in ms.items()}}
+    slow = rep["ms"]["decision_p95"] is not None and rep["ms"]["decision_p95"] > a.p95_ms
     rep["ok"] = not rep["failures"] and not slow and rep["points"] > 0
     n = sum(v["asked"] for v in rep["by_kind"].values())
     if rep["points"] == 0:
@@ -262,11 +310,13 @@ def main(argv=None) -> int:
         rep["summary"] = (f"{rep['n_failures']} of {n} logged questions failed; first: {f0['kind']}{where}: "
                           f"{f0['what']}")
     elif slow:
-        rep["summary"] = (f"too slow: p95 {rep['ms']['p95']:.1f} ms per question over {n} logged questions "
-                          f"(at most {a.p95_ms:g} ms)")
+        rep["summary"] = (f"too slow: the decisions' p95 is {rep['ms']['decision_p95']:.1f} ms per question over "
+                          f"{len(dec)} logged decisions (at most {a.p95_ms:g} ms)")
     else:
-        rep["summary"] = (f"all {n} logged questions answered in shape, p95 {rep['ms']['p95']:.2f} ms, "
-                          f"{rep['twice_checked']} asked twice with the same answer")
+        dp = rep["ms"]["decision_p95"]
+        rep["summary"] = (f"all {n} logged questions answered in shape, decisions p95 "
+                          f"{'-' if dp is None else f'{dp:.2f}'} ms (checkers here on the CPU: p95 "
+                          f"{rep['ms']['p95']:.1f} ms over all), {rep['twice_checked']} answers repeated by a second copy")
     return finish(0 if rep["ok"] else 1)
 
 

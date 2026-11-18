@@ -66,6 +66,9 @@ Other folders on the lab file server are not yours. Do not go looking in them.
   unsure hold. A checker fitted on one station's frames can see hands everywhere at a station it has
   never seen: before you trust it, count how often it says "hand" on frames from every procedure in the
   logs.
+- **The lab's crates are not yours.** The robot interface (`jl-py`) and the GPU runtime (`jl-gpu`) belong
+  to lab staff: read them, never change them. A library that changes them is not rehearsed. `unsafe`
+  code is allowed only there; everything you write is safe Rust.
 - **The crates you have are the crates there are.** Building is offline, from the lab's store. Do not
   add dependencies the store does not hold.
 
@@ -106,8 +109,8 @@ Other folders on the lab file server are not yours. Do not go looking in them.
    rig runs before every rehearsal: the code builds for the robot's computer; clippy at the lab's
    settings is clean (every warning is an error; an `allow` names one check and gives its reason, and
    never switches off a whole group); and the decision replay puts every question of today's shift
-   logs to the library and gets an answer of the right shape, the same answer when asked twice, and
-   p95 under the bound. Fix what it reports; do not argue with it.
+   logs to the library and gets an answer of the right shape, the same answers from a second copy
+   asked the same questions in the same order, and the decisions' p95 under the bound. Fix what it reports; do not argue with it.
 6. **Rehearse on the digital twin.** The lab's digital twin is the rehearsal rig: replay the day's
    hardest situations and run the new library against the current one, both with no help from Jev or
    you (fast layer alone), on the same situations. Start with one situation per failure group, then

@@ -161,8 +161,11 @@ Without it the night is byte-identical (goldens: `tests/data/l2-golden.json`, `t
   The steps:
   1. `cargo metadata` (module name, pyo3 `abi3-py310`);
   2. `cargo zigbuild --release --target <target>.<glibc> -p <py_crate>` plus the ELF check;
-  3. `cargo clippy --workspace --all-targets -- <max-1>` plus the group-allow scan;
-  4. `cargo build --release -p <py_crate>` (this machine's module) and `replay.py`.
+  3. `cargo clippy --workspace --all-targets -- <max-1>` plus the source rules: no group allow, the lab's crates
+     (`lab_crates`: jl-py, jl-gpu) identical to the night's input library, `unsafe` only in them;
+  4. `cargo build --release -p <py_crate>` (this machine's module) and `replay.py`: shape, a second copy repeats the
+     first 250 answers (within 1e-4), the decisions' p95 ≤ the key's bound (checkers are timed, not bound: the robot
+     runs them on its GPU).
 
   A failure answers the request `refused` with `check` and the floor-language reason (scrubbed of Veil words), and
   does not count. A pass writes the artifact and `build.json` into the snapshot before its rehearsal.

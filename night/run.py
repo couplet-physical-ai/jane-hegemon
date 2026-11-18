@@ -858,7 +858,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                 log(f"code gate: {json.dumps(e, default=str)[:300]}")
                 ev.emit("code-gate", round=k_in, **{k: v for k, v in e.items() if k not in ("what", "text")})
 
-            cgate = JL.CodeGate(key=lib_key, box_for=box_for, on_event=on_gate, log=log)
+            cgate = JL.CodeGate(key=lib_key, box_for=box_for, base=library_in, on_event=on_gate, log=log)
         svc.code_gate = cgate
     tsvc = None
     gpu_events: list = []

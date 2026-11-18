@@ -89,9 +89,11 @@ class Key(unittest.TestCase):
         self.assertEqual(k["target"], "x86_64-unknown-linux-gnu")
         self.assertEqual(k["clippy"], "max-1")
         self.assertEqual(k["replay_p95_ms"], 50.0)
+        self.assertEqual(k["lab_crates"], ["jl-gpu", "jl-py"])
         for bad in ({"lang": "python"}, {"toolchain": "stable"}, {"target": "aarch64-unknown-linux-gnu"},
                     {"glibc": "2"}, {"abi3": "py2"}, {"clippy": "lenient"}, {"replay_p95_ms": 51},
-                    {"build_max_min": 0}, {"bogus": 1}, {"replay_p95_ms": True}, []):
+                    {"build_max_min": 0}, {"bogus": 1}, {"replay_p95_ms": True}, {"lab_crates": "jl-py"},
+                    {"lab_crates": ["Bad Name"]}, []):
             with self.assertRaises(ValueError, msg=bad):
                 JL.check_key(bad)
 
@@ -190,6 +192,40 @@ class GatePieces(unittest.TestCase):
             self.assertEqual(len(got), 2)
             self.assertIn("a/src/lib.rs:1: switches off clippy::pedantic", got)
             self.assertIn("a/src/lib.rs:4: switches off warnings", got)
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_stage_refuses_a_seed_jane_would_see_redacted(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-jlseed-"))
+        try:
+            write(tmp / "rust" / "Cargo.lock", "")
+            write(tmp / "rust" / "t" / "tests" / "g.rs", 'let p = "tests/data/cases.json";\n')
+            with self.assertRaisesRegex(RuntimeError, "would be redacted"):
+                JL.stage_runtime(JL.check_key({"lang": "rust"}), tmp, tmp / "rt")
+            self.assertFalse((tmp / "rt").exists())
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_lab_crates_read_only_and_unsafe_only_there(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-jllab-"))
+        try:
+            for root in (tmp / "base", tmp / "now"):
+                write(root / "Cargo.toml", "[workspace]\n")
+                write(root / "jl-gpu" / "Cargo.toml", '[package]\nname = "jl-gpu"\nversion = "0.1.0"\n')
+                write(root / "jl-gpu" / "src" / "lib.rs", "// SAFETY: documented\nunsafe fn k() {}\n")
+                write(root / "jl-skills" / "Cargo.toml", '[package]\nname = "jl-skills"\n')
+                write(root / "jl-skills" / "src" / "lib.rs", '#![forbid(unsafe_code)]\n// unsafe in a comment\n'
+                                                           'const S: &str = "unsafe";\n')
+            lab = ["jl-gpu", "jl-py"]
+            self.assertEqual(JL.lab_crate_changes(tmp / "now", tmp / "base", lab), [])
+            self.assertEqual(JL.unsafe_outside(tmp / "now", lab), [])
+            write(tmp / "now" / "jl-skills" / "src" / "lib.rs", "fn f() { unsafe { g() } }\n")
+            self.assertEqual(JL.unsafe_outside(tmp / "now", lab), ["jl-skills/src/lib.rs:1"])
+            write(tmp / "now" / "jl-gpu" / "src" / "lib.rs", "unsafe fn k() { faster() }\n")
+            self.assertIn("jl-gpu (jl-gpu/) was changed", JL.lab_crate_changes(tmp / "now", tmp / "base", lab)[0])
+            shutil.copytree(tmp / "base" / "jl-gpu", tmp / "now" / "jl-gpu", dirs_exist_ok=True)
+            write(tmp / "now" / "my-gpu" / "Cargo.toml", '[package]\nname = "jl-gpu"\n')
+            self.assertIn("moved or was duplicated", JL.lab_crate_changes(tmp / "now", tmp / "base", lab)[0])
         finally:
             shutil.rmtree(tmp)
 

@@ -73,7 +73,8 @@ JLIB_CACHE = Path(os.environ.get("JL_NIGHT_CACHE") or "/data/jane-hegemon/jlib-c
 
 # ------------------------------------------------------------------------------------------------ the exam key
 KEY_DEFAULTS = {"lang": "rust", "toolchain": "1.99.0", "target": "x86_64-unknown-linux-gnu", "glibc": "2.28",
-                "abi3": "py310", "py_crate": "jl-py", "clippy": "max-1", "replay_p95_ms": 50, "build_max_min": 10}
+                "abi3": "py310", "py_crate": "jl-py", "clippy": "max-1", "replay_p95_ms": 50, "build_max_min": 10,
+                "lab_crates": ["jl-py", "jl-gpu"]}
 
 
 def check_key(k) -> dict:
@@ -98,6 +99,10 @@ def check_key(k) -> dict:
         bad.append("py_crate")
     if out["clippy"] not in CLIPPY_PROFILES:
         bad.append("clippy")
+    lc = out["lab_crates"]
+    if not (isinstance(lc, list) and len(lc) <= 8 and all(isinstance(x, str) and re.fullmatch(r"[a-z][a-z0-9_-]{0,40}", x)
+                                                          for x in lc)):
+        bad.append("lab_crates")
     for name, lo, hi in (("replay_p95_ms", 1, 50), ("build_max_min", 2, 30)):
         v = out[name]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
@@ -105,7 +110,9 @@ def check_key(k) -> dict:
     if bad:
         raise ValueError(f"night.library: bad or unknown field(s) {', '.join(sorted(set(bad)))} in {k!r} (want lang "
                          f"rust, toolchain 1.N.M, target x86_64-unknown-linux-gnu, glibc 2.NN, abi3 py3N, py_crate, "
-                         f"clippy one of {sorted(CLIPPY_PROFILES)}, replay_p95_ms 1-50, build_max_min 2-30)")
+                         f"clippy one of {sorted(CLIPPY_PROFILES)}, replay_p95_ms 1-50, build_max_min 2-30, lab_crates a "
+                         f"list of crate names)")
+    out["lab_crates"] = sorted(set(out["lab_crates"]))
     out["replay_p95_ms"] = float(out["replay_p95_ms"])
     out["build_max_min"] = float(out["build_max_min"])
     return out
@@ -135,7 +142,9 @@ CLIPPY_PROFILES = {
     "max-1": {
         "deny": _MAX1_LINTS,
         # a property of the dependency graph (candle / pyo3 pull two majors of a few crates), not of the code
-        "allow": ["clippy::multiple_crate_versions"],
+        "allow": ["clippy::multiple_crate_versions",
+                  # contradicts rustc's unreachable_pub (denied): items of private modules are pub(crate) (jl-scaffold)
+                  "clippy::redundant_pub_crate"],
         "clippy_toml": ("# The lab's clippy settings (the code checks use this file, not the workspace's own).\n"
                         "too-many-arguments-threshold = 8\ncognitive-complexity-threshold = 30\n"
                         "allow-unwrap-in-tests = false\nallow-expect-in-tests = false\n"
@@ -166,6 +175,58 @@ def group_allows(rust_dir: Path) -> list[str]:
             if hit:
                 line = text.count("\n", 0, m.start()) + 1
                 out.append(f"{p.relative_to(rust_dir).as_posix()}:{line}: switches off {', '.join(hit)}")
+    return out
+
+
+def crate_dirs(rust_dir: Path) -> dict[str, list[str]]:
+    """package name -> the workspace dirs (relative) whose Cargo.toml declares it (target/ skipped)."""
+    out: dict[str, list[str]] = {}
+    for p in sorted(Path(rust_dir).rglob("Cargo.toml")):
+        rel = p.parent.relative_to(rust_dir)
+        if "target" in rel.parts:
+            continue
+        m = re.search(r'(?ms)^\[package\][^\[]*?^name\s*=\s*"([^"]+)"', p.read_text(errors="replace"))
+        if m:
+            out.setdefault(m.group(1), []).append(rel.as_posix())
+    return out
+
+
+def _tree(d: Path) -> str:
+    h = hashlib.sha256()
+    for p in sorted(x for x in Path(d).rglob("*") if x.is_file() and "target" not in x.relative_to(d).parts):
+        h.update(p.relative_to(d).as_posix().encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def lab_crate_changes(rust_dir: Path, base_rust: Path, lab: list[str]) -> list[str]:
+    """The lab's crates (key lab_crates: the robot interface, the GPU runtime) are read-only at night: each one the
+    input library has must be at the same place with the same files, and no second crate may take its name."""
+    now, then = crate_dirs(rust_dir), crate_dirs(base_rust)
+    out = []
+    for name in lab:
+        if name not in then:
+            continue
+        if now.get(name) != then[name]:
+            out.append(f"{name} moved or was duplicated ({', '.join(now.get(name) or ['removed'])})")
+        elif any(_tree(Path(rust_dir) / d) != _tree(Path(base_rust) / d) for d in then[name]):
+            out.append(f"{name} ({then[name][0]}/) was changed")
+    return out
+
+
+_COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
+
+
+def unsafe_outside(rust_dir: Path, lab: list[str]) -> list[str]:
+    """`unsafe` code (blocks, fns, impls, traits) anywhere but in the lab's crates."""
+    lab_dirs = [d for name in lab for d in crate_dirs(rust_dir).get(name, [])]
+    out = []
+    for p in sorted(Path(rust_dir).rglob("*.rs")):
+        rel = p.relative_to(rust_dir).as_posix()
+        if rel.startswith("target/") or any(rel.startswith(d + "/") for d in lab_dirs):
+            continue
+        text = _COMMENT.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), p.read_text(errors="replace"))
+        for m in re.finditer(r"\bunsafe\b", text):
+            out.append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1}")
     return out
 
 
@@ -347,6 +408,10 @@ def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=
     <root>/rust-<key12>/ {toolchain/, zig/, bin/cargo-zigbuild, vendor/, clippy/clippy.toml, replay.py, warm/, KEY.json}.
     `warm_runner(rt_dir, lib) -> Path` builds the warm cache (a gate run on the seed); None = no warm cache."""
     seed_lib = Path(seed_lib)
+    bad = lint_rust(seed_lib)
+    if bad:   # Jane's copy would have these lines redacted, and a redacted workspace does not build
+        raise RuntimeError("the seed's Rust sources carry words the night's workspace may not show (each such line "
+                           f"would be redacted in Jane's copy and the code would not build): {json.dumps(bad)[:600]}")
     lock = (seed_lib / LIB_RUST / "Cargo.lock").read_bytes()
     k = runtime_key(key, lock)
     out = Path(root) / f"rust-{k}"
@@ -367,18 +432,35 @@ def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=
             raise RuntimeError(f"toolchain {key['toolchain']} has no {key['target']} std; "
                                f"rustup target add --toolchain {key['toolchain']} {key['target']}")
         t0 = time.time()
-        # the toolchain without sources and docs
-        ign = shutil.ignore_patterns("rustc-src", "src", "doc", "rust-docs", "*.md")
-        shutil.copytree(tc / "bin", tmp / "toolchain" / "bin")
-        shutil.copytree(tc / "lib", tmp / "toolchain" / "lib", ignore=ign, symlinks=True)
-        shutil.copytree(zig_dir(), tmp / "zig", symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
-        (tmp / "bin").mkdir()
-        shutil.copy2(zigbuild_bin(), tmp / "bin" / "cargo-zigbuild")
+        lock_sha = hashlib.sha256(lock).hexdigest()
+        donor = _same_build(Path(root), key, lock_sha)
+        if donor is not None:   # same toolchain, crates and key; only the replay tool differs: hard links, no rebuild
+            for sub in ("toolchain", "zig", "bin", "vendor", "warm"):
+                _run(["cp", "-al", str(donor / sub), str(tmp / sub)], timeout=900, check=True)
+            log(f"jl runtime {k}: toolchain, crates and warm cache linked from {donor.name}")
+        else:
+            # the toolchain without sources and docs
+            ign = shutil.ignore_patterns("rustc-src", "src", "doc", "rust-docs", "*.md")
+            shutil.copytree(tc / "bin", tmp / "toolchain" / "bin")
+            shutil.copytree(tc / "lib", tmp / "toolchain" / "lib", ignore=ign, symlinks=True)
+            shutil.copytree(zig_dir(), tmp / "zig", symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+            (tmp / "bin").mkdir()
+            shutil.copy2(zigbuild_bin(), tmp / "bin" / "cargo-zigbuild")
         shutil.copy2(REPO / "night" / "jlreplay.py", tmp / "replay.py")
         (tmp / "cargo-config.toml").write_text(cargo_config())
         (tmp / "clippy").mkdir()
         (tmp / "clippy" / "clippy.toml").write_text(CLIPPY_PROFILES[key["clippy"]]["clippy_toml"])
-        log(f"jl runtime {k}: toolchain + zig copied in {time.time() - t0:.0f} s")
+        log(f"jl runtime {k}: toolchain + zig in place in {time.time() - t0:.0f} s")
+        if donor is not None:
+            (tmp / "KEY.json").write_text(json.dumps({"key": key, "runtime": k, "rt_version": RT_VERSION,
+                                                      "lock_sha256": lock_sha, "toolchain_dir": str(tc),
+                                                      "zig": str(zig_dir()), "linked_from": donor.name}, indent=1))
+            _run(["chmod", "-R", "a+rX,go-w", str(tmp / "replay.py"), str(tmp / "KEY.json"), str(tmp / "cargo-config.toml"),
+                  str(tmp / "clippy")],
+                 timeout=60, check=True)
+            tmp.rename(out)
+            (out / "READY").write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
+            return out
         # the vendored registry for the seed's lock (network here, at staging time, never in a night)
         work = tmp / ".vendor-src"
         shutil.copytree(seed_lib / LIB_RUST, work, ignore=shutil.ignore_patterns("target"))
@@ -567,7 +649,7 @@ GATE_WORDS = {
 }
 
 
-def run_gate(lib: Path, box: GateBox, key: dict, log=print) -> dict:
+def run_gate(lib: Path, box: GateBox, key: dict, log=print, base: Path | None = None) -> dict:
     """The code gate on a library dir (see the module doc). -> {ok, failed: None|build|clippy|replay, text (floor
     language, for Jane and the report), steps: [{step, ok, wall_s, ...}], module, artifact: host path, sources_sha256,
     glibc_max, replay: {...}}. Never raises for the library's own faults; raises only when the rig itself breaks."""
@@ -639,10 +721,17 @@ def run_gate(lib: Path, box: GateBox, key: dict, log=print) -> dict:
         return fail("build", "; ".join(probs))
     res["artifact"], res["glibc_max"] = str(so), glibc_max(so)
 
-    # 2. clippy at maximum
+    # 2. clippy at maximum, and the lab's code rules: no group allow, the lab's crates untouched, unsafe only there
     ga = group_allows(work_lib / LIB_RUST)
     if ga:
         return fail("clippy", f"{len(ga)} place(s) switch off a whole group of checks; first: {ga[0]}")
+    if base is not None and (Path(base) / LIB_RUST).is_dir():
+        ch = lab_crate_changes(work_lib / LIB_RUST, Path(base) / LIB_RUST, key.get("lab_crates") or [])
+        if ch:
+            return fail("clippy", "the lab's crates are not the library's to change: " + "; ".join(ch))
+    us = unsafe_outside(work_lib / LIB_RUST, key.get("lab_crates") or [])
+    if us:
+        return fail("clippy", f"`unsafe` code outside the lab's crates ({len(us)} place(s); first: {us[0]})")
     rc, out, err = step("clippy", ["cargo", "clippy", "--workspace", "--all-targets", "--offline", "--message-format",
                                    "short", "--", *clippy_args(key["clippy"])])
     if rc:
@@ -679,7 +768,7 @@ def run_gate(lib: Path, box: GateBox, key: dict, log=print) -> dict:
         except ValueError:
             rep = None
     res["replay"] = {k: (rep or {}).get(k) for k in ("ok", "summary", "points", "by_kind", "ms", "changed",
-                                                     "twice_checked", "n_failures", "failures", "version")}
+                                                     "twice_checked", "n_failures", "failures", "version", "notes")}
     if rc == 124:
         return fail("replay", "the replay ran over its time")
     if rep is None:
@@ -733,6 +822,7 @@ class CodeGate:
 
     key: dict
     box_for: object
+    base: Path | None = None     # the night's input library (the lab's crates must stay as they are there)
     on_event: object = None
     log: object = print
     runs: list = field(default_factory=list)
@@ -742,7 +832,7 @@ class CodeGate:
         with self.lock:
             t0 = time.time()
             try:
-                g = run_gate(Path(snap), self.box_for(n), self.key, log=self.log)
+                g = run_gate(Path(snap), self.box_for(n), self.key, log=self.log, base=self.base)
             except Exception as e:  # noqa: BLE001 - the rig broke, not the library: an error, not a refusal
                 g = {"ok": False, "failed": None, "error": f"{type(e).__name__}: {e}"[:300], "steps": [],
                      "text": "the code checks could not run (the rig failed); this does not count against you"}
@@ -899,8 +989,8 @@ def readme(text: str, k: int, key: dict) -> str:
           f"stocked cannot be added.\n`timeout 900 lab-check` runs the lab's three code checks on lib/ exactly as the "
           f"rehearsal rig does before every\nrehearsal: it builds for the robot's computer ({key['target']}), runs "
           f"clippy at the lab's settings (every warning is\nan error) and replays every question of today's shift logs "
-          f"through the library built for this machine (each\nanswer in shape, the same answer to the same question, "
-          f"p95 at most {key['replay_p95_ms']:g} ms). `python3` has numpy, torch,\ntorchvision, PIL and scikit-learn "
+          f"through the library built for this machine (each\nanswer in shape, a second copy given the same questions gives the same answers, "
+          f"the decisions' p95 at most {key['replay_p95_ms']:g} ms). `python3` has numpy, torch,\ntorchvision, PIL and scikit-learn "
           f"for training checkers on today's frames; the robot runs them in the compiled\nlibrary from safetensors "
           f"weights. Builds share the night's memory with everything else you run: a rebuild after an edit takes a few\n"
           f"hundred MB, a rebuild of every crate about 1.3 GB. There is no GPU here. No network.\n")
@@ -930,6 +1020,11 @@ The library is the cargo workspace in `lib/rust/`; the loader `library/rK.py` im
 `make(sup)` returns the object the robot holds. That object has the five methods above with the same arguments and
 the same answers: `monitor`, `hold`, `accept`, `decide` (a recovery may come back as a `run(sup, ex)` callable) and
 `default_decide`. Nothing else of the Python base class exists on it.
+
+**On the robot the checkers may run on its GPU**, with the CPU as the fallback, and a checker answers a frame it has
+already seen from an exact cache of its inputs, so repeated frames cost almost nothing. The robot interface and the
+GPU runtime are the lab's crates (`jl-py`, `jl-gpu`): read them, never change them; a library that changes them is
+not rehearsed. `unsafe` code is allowed only there.
 
 **An unsure monitor or hold answer is still applied when nobody else is asked.** With Jev not on the line (the
 rehearsal rig, and shifts that run the fast layer alone), the robot uses the library's `monitor` / `hold` answer
@@ -1001,6 +1096,20 @@ def lock_packages(lock: Path) -> set[str]:
             if m:
                 cur[m.group(1)] = m.group(2)
     return out
+
+
+def _same_build(root: Path, key: dict, lock_sha: str) -> Path | None:
+    """A READY runtime with a warm cache for the same key, Cargo.lock and runtime version (only its replay tool may
+    differ): staging a new replay tool links its toolchain, crates and warm cache instead of building them again."""
+    for d in sorted(Path(root).glob("rust-*"), key=lambda x: x.stat().st_mtime, reverse=True):
+        try:
+            k = json.loads((d / "KEY.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if ((d / "READY").exists() and (d / "warm").is_dir() and k.get("key") == key
+                and k.get("rt_version") == RT_VERSION and k.get("lock_sha256") == lock_sha):
+            return d
+    return None
 
 
 def find_runtime(key: dict, lib: Path, root: Path) -> Path | None:
@@ -1082,6 +1191,7 @@ def main(argv=None) -> int:
     g.add_argument("--exam")
     g.add_argument("--floor", default=os.environ.get("JH_FLOOR_ROOT", "/data/floor"))
     g.add_argument("--install", action="store_true", help="on a pass, install the artifact + build.json into --lib")
+    g.add_argument("--base", help="the input library: the lab's crates (key lab_crates) must be unchanged from it")
     a = ap.parse_args(argv)
     from night import sandbox as SB
     key = _exam_key(a.exam)
@@ -1101,7 +1211,7 @@ def main(argv=None) -> int:
         prepare_cache(out / "cache", rust_rt / "warm" if (rust_rt / "warm").is_dir() else None)
     box = bwrap_box(rt, rust_rt, out, logs)
     box.hand_over(out / "cache")
-    res = run_gate(Path(a.lib), box, key)
+    res = run_gate(Path(a.lib), box, key, base=Path(a.base) if a.base else None)
     if res["ok"] and a.install:
         res["manifest"] = install_artifact(Path(a.lib), res, key)
     (out / "gate.json").write_text(json.dumps(res, indent=1, default=str))

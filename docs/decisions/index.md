@@ -1674,7 +1674,8 @@ Tasks already judged at a level keep their verdict. Do not re-run them at anothe
 
 - **The key.** `night.library = {"lang": "rust", "toolchain": "1.99.0", "target": "x86_64-unknown-linux-gnu",
   "glibc": "2.28", "abi3": "py310", "py_crate": "jl-py", "clippy": "max-1", "replay_p95_ms": 50,
-  "build_max_min": 10}`. Every field except `lang` has that default, so `{"lang": "rust"}` is the same key.
+  "build_max_min": 10, "lab_crates": ["jl-gpu", "jl-py"]}`. Every field except `lang` has that default, so
+  `{"lang": "rust"}` is the same key.
   `night/jlbuild.py check_key` validates it, and `night/run.py night_rule` carries it.
 - **Toolchain** (`night/jlbuild.py stage_runtime`, CLI `python3 -m night.jlbuild stage --seed LIB`). The exam's
   toolchain (rustc, cargo, clippy, the x86_64 std), zig + cargo-zigbuild as the cross linker, and the seed's
@@ -1696,12 +1697,23 @@ Tasks already judged at a level keep their verdict. Do not re-run them at anothe
      newer than 2.28.
   2. **clippy at maximum**: the `max-1` profile on the command line (`-D warnings`, all/pedantic/nursery/cargo, the
      jl brief's restriction lints, `allow_attributes_without_reason`), so the workspace's own `[lints]` cannot
-     weaken it, plus the lab's `clippy.toml` (`CLIPPY_CONF_DIR`). A source scan refuses any `allow` of a whole
-     group.
+     weaken it, plus the lab's `clippy.toml` (`CLIPPY_CONF_DIR`). Only `multiple_crate_versions` and
+     `redundant_pub_crate` are allowed; the second contradicts rustc's `unreachable_pub`, which jane-lib denies.
+     Three source rules are enforced here too:
+     - a source scan refuses any `allow` of a whole group;
+     - **the lab's crates** (`lab_crates`: `jl-py`, the robot interface, and `jl-gpu`, the GPU runtime) must be
+       byte-identical to the night's input library, at the same place and with no second crate taking the name;
+     - `unsafe` is refused anywhere outside the lab's crates.
   3. **the decision replay** (`night/jlreplay.py`): the library built for the devbox, loaded through its `rK.py`
      exactly as the supervisor does, answers every logged question of the night's own train shift logs. The logs
-     come from a copy taken before Jane starts, which she cannot edit. Every answer must be in the supervisor's
-     shape, the same question asked twice must get the same answer, nothing may raise, and p95 ≤ 50 ms.
+     come from a copy taken before Jane starts, which she cannot edit; monitor rows are thinned evenly to 1,500
+     questions, in log order. The rules:
+     - every answer must be in the supervisor's shape;
+     - a second copy of the library, asked the first 250 questions in the same order, must give the same answers,
+       numbers within 1e-4 (a library may keep state, so asking one question twice is not a fair test);
+     - nothing may raise;
+     - the decision hooks' p95 must be ≤ 50 ms. The checkers run on the robot's GPU, so here on the devbox's CPU
+       they are only timed and reported.
   4. then the existing rehearsal rules (D34 repeats and floor, D42 hard cap, D43 defer gate).
 
   A night whose offered code fails a check ships nothing. Its `ship_reason` says, for example, "no completed
@@ -1767,6 +1779,26 @@ Memory decided the job count and the scope:
 
 The x86 CPU box is not needed for building. The import check runs on a box at install time, before any rehearsal
 cell.
+
+**On jane-lib itself.** jl-scaffold's workspace (jane-lib 1ec55d4: jl-core, jl-skills, jl-r1, jl-tasks/p4a, jl-py;
+the generic library, module `jane_lib`, version `generic-rs-1`) goes through the same machinery:
+- Staging took 376 s (170 vendored crates, warm cache 359 s at 2 jobs).
+- The gate after an edit to jl-skills passed in 34 s in a 1792 MB scope, peak 690 MB: build 8.4 s, clippy 1.9 s,
+  build here 8.9 s, replay 13.6 s. The replay covered 1,478 questions; the decisions' p95 was 0.10 ms, the CPU
+  checker's p95 54 ms, and 260 answers were repeated by a second copy.
+- The first gate in a fresh gate dir peaked at the scope's 1792 MB with no OOM: the copy of the warm cache is
+  reclaimable page cache.
+- An edit to `jl-py` was refused at clippy: "the lab's crates are not the library's to change: jl-py (jl-py/) was
+  changed".
+
+For **jl-gpu** (cudarc 0.19 with dynamic loading, cuBLAS and NVRTC, no nvcc at build time), a cold build of cudarc
+alone at 2 jobs in the 1792 MB scope took 7.9 s and 490 MB natively, 8.5 s and 474 MB cross-compiled for x86, and
+1.5 s of clippy. It changes neither the incremental gate nor the memory decision.
+
+Staging now refuses a seed whose Rust sources carry Veil words, because Jane's copy would have those lines redacted
+and would not build. jane-lib's `jl-skills/tests/geometry.rs` names `tests/data/…`, so the fixture dir must be
+renamed (sent to jl-scaffold through Hegemon). When only the replay tool changes, a new runtime hard-links the
+previous runtime's toolchain, crates and warm cache instead of rebuilding them (0.4 s).
 
 **Smoke (Nov 18, 20:08Z, `night/smoke_jl.py`, `runs/smoke-jl-night/smoke-report.json`).** Setup:
 - one real night: the real driver, BwrapIsolation, a night memory slice, the real code gate;
