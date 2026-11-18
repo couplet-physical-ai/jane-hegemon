@@ -67,3 +67,29 @@ The seed r1 harness stays champion (streak 1 of 3 to plateau). No candidate reac
   at 20:42Z with the same candidates and no rework (hegemon#12; ops page "Devbox guard"). D28 is live from that restart.
 - **Spend.** Honest total for the whole effort: $446.58 of $5,000 at 22:15Z (scripts/spend.py).
 - **Gen 2**, drafted 22:18Z: `rehearse-twice-the-orders`, `open-groups-tried-on-twin`, `log-every-third-frame`.
+
+## Gen 2: champion retained (Nov 18, 02:46Z)
+
+The seed r1 harness stays champion (streak 2 of 3 to plateau). No candidate reached the guard.
+
+| Candidate | Nights | Dev L2-off | L2-on | LLM calls/shift (L2 on) | Gate |
+|---|---|---|---|---|---|
+| champion (seed) | r1 ×2 | 0.857 | 0.857 | 0.27 | — |
+| `rehearse-twice-the-orders` (recipe: night cap 240 min, 168 cells, wait 180 min) | n0 shipped (6W/5L), n1 kept r1 (4W/8L) | 0.857 (Δ 0.000, 90% CI [−0.024, 0.024]) | 0.881 | **3.38** | fails: objective lower bound ≤ 0; LLM-calls gate |
+| `open-groups-tried-on-twin` (recipe: first pass 3 per group) | n0 shipped (5W/4L), n1 shipped (6W/5L) | 0.860 (Δ +0.003, CI [−0.021, 0.027]) | 0.869 | **2.30** | fails: objective lower bound ≤ 0; LLM-calls gate |
+| `log-every-third-frame` | r1 ×2 | not measured (D28: nothing changed) | | | screened out |
+
+- **A pattern across gens 1-2.** Every arm scored on a newly shipped night library makes the L2-on fast layer defer to
+  Jev far more: 5.94, 3.38 and 2.30 LLM calls per shift against the champion's 0.27 (gate ceiling 0.84), for at most
+  +0.036 L2-on success and no L2-off gain. All three shipped libraries won their last rehearsal by a single order
+  (W−L +1), inside the r1-vs-r1 noise (~0.10 of cells disagree; D34 is lineage 3's fix).
+- **Night cap.** `rehearse-twice-the-orders` raised its own night cap to 240 min (a student knob, clamped at 240),
+  so its 173-min night was within cap. The night cap's real hole was the post-agent rehearsal wait (6 of 14 lineage-2
+  nights ran 3-40 min past their cap); lineage 3 makes the cap hard (D42).
+- **Diagnostics** (gen 2): `everyone-passes` critical on 18 scenarios (more arms, so more cells at 1.00 everywhere);
+  `blowup-decides` critical twice: 1-2 discordant dev cells per candidate involve a physics blow-up, enough to flip
+  a ±0.003 delta (lineage 3 scores blow-ups invalid, D30). Night-variance 0.08-0.12; 2 Jev errors in dev-on.
+- **Spend.** Honest total $571.62 of $5,000 at 02:45Z.
+- **Gen 3**, drafted 02:51Z: `room-to-revise`, `leave-finished-orders-alone`, `unsure-still-answers`. If the champion
+  is retained again, lineage 2 plateaus (3 generations) and the driver freezes and starts lineage 3 (no promotion, so
+  no final).
