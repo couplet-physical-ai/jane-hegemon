@@ -1,0 +1,628 @@
+{
+ "schema": "jane-hegemon.task-diversity/v1",
+ "_doc": "Task diversity ledger (D60): authoring metadata only, one entry per task ever authored; held-out tasks only in the sealed supplement. python3 -m tasks.diversity check|sync|report. Every new task adds its entry in the same commit as its package (briefs/first-time-contract.md).",
+ "batch_order": [
+  "known",
+  "L3 batch",
+  "L4 batch 1",
+  "L4 batch 2"
+ ],
+ "vocabulary": {
+  "verbs": {
+   "place": "pick an item up and set it down in a target spot or container",
+   "stack": "set an item on top of another item",
+   "insert": "fit an item into a close-fitting nest, cutout, slot or vise (clearance about 1 cm or less)",
+   "hang": "hang an item by a hole or loop on a hook or peg",
+   "push/slide": "move an item or part along a surface or rail without lifting it (a door on rails, a box aside)",
+   "open/close": "open or close a door, lid, drawer or guard",
+   "hand-off": "pass an item from one arm to the other",
+   "reorient/stand-up": "turn an item to a new pose (stand up a tipped item, turn it over)",
+   "pour": "pour a liquid or granular material from one container into another",
+   "wipe": "wipe or brush a surface",
+   "sort": "put items into different places according to a property (colour, label, kind)",
+   "fold": "fold a deformable item (cloth, bag, paper)",
+   "press/turn": "press a button or switch, turn a knob or valve"
+  },
+  "scene_type": {
+   "lab bench": "a laboratory or test lab bench (materials, R&D, cell or module test)",
+   "warehouse": "a warehouse, parcel hub or loading dock",
+   "factory floor": "an assembly or production line, kitting or sorting station",
+   "workshop": "a workshop or trade bench (machine shop, rework bench, bike shop, garage, studio, finishing lab)",
+   "retail backroom": "the work side of a shop, pharmacy, counter or rental desk",
+   "kitchen": "a kitchen, canteen pass or bakery",
+   "office/clinic": "an office, library, print room, clinic or sample room",
+   "greenhouse": "a greenhouse, nursery or other planted space",
+   "utility room": "a laundry, cleaning or locker room",
+   "home": "a room in a home (living room, bedroom, home kitchen)",
+   "outdoor": "outdoors (yard, site, dock apron)"
+  },
+  "lighting_label": {
+   "normal": "even, ordinary working light",
+   "dim": "low overall level, or the work area largely in shadow or in pools with dark gaps",
+   "bright": "high overall level, or a strong lamp or daylight on the work (hot spots, glare)",
+   "variable": "mixed sources or light that changes across the work area or over time (flicker, low sun streaks, back-light, colour shifts)"
+  },
+  "challenge_recovery": {
+   "look_again": "kit:look_again: look again, find the item or the free place where it really is, clear or use the next place",
+   "regrasp": "kit:regrasp: retry the grasp after a failed or slipped pick",
+   "reorient": "kit:reorient: stand a tipped item up before the normal pick (D58)",
+   "unstack": "take an item off another before the task can go on",
+   "none": "no challenge recovery (nominal only)"
+  },
+  "batch": {
+   "known": "the known task (P4a), in every exam since lineage 1",
+   "L3 batch": "first-time batch for lineage 3 (ft-tasks, Nov 18)",
+   "L4 batch 1": "first-time batch 1 for lineage 4 (ft-tasks-l4, Nov 18)",
+   "L4 batch 2": "first-time batch 2 for lineage 4 (ft-tasks-4b, from Nov 18 20:00Z)"
+  },
+  "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
+ },
+ "tasks": [
+  {
+   "task": "P4a",
+   "title": "Ball from the glass dish into the alumina boat (densetone transfer)",
+   "batch": "known",
+   "lineage": 1,
+   "status": "in-exam",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "ball",
+     "colour": "white",
+     "material": "ceramic",
+     "state": "loose"
+    }
+   ],
+   "scene_type": "lab bench",
+   "lighting_label": "normal",
+   "challenge_recovery": "regrasp",
+   "source": "lab tree learning/eval/tasks.py P4a; docs/concepts/scenarios.md"
+  },
+  {
+   "task": "T301",
+   "title": "Pick an order line from aisle shelving into the outbound tote",
+   "batch": "L3 batch",
+   "lineage": 3,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "printed",
+     "material": "cardboard",
+     "state": "upright"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T301/task.json"
+  },
+  {
+   "task": "T302",
+   "title": "Transfer a parcel from the arriving tote to the outbound tote",
+   "batch": "L3 batch",
+   "lineage": 3,
+   "status": "in-exam",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "brown",
+     "material": "cardboard",
+     "state": "flat"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T302/task.json"
+  },
+  {
+   "task": "T305",
+   "title": "Sort two capped fittings from the incoming tray into bins by cap colour",
+   "batch": "L3 batch",
+   "lineage": 3,
+   "status": "dropped",
+   "verbs": [
+    "sort"
+   ],
+   "objects": [
+    {
+     "class": "fitting",
+     "colour": "red",
+     "material": "metal",
+     "state": "capped"
+    },
+    {
+     "class": "fitting",
+     "colour": "blue",
+     "material": "metal",
+     "state": "capped"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "variable",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T305/task.json"
+  },
+  {
+   "task": "T306",
+   "title": "Stack two small cartons on the corner of the outbound pallet, inside the tape marks",
+   "batch": "L3 batch",
+   "lineage": 3,
+   "status": "in-exam",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "brown",
+     "material": "cardboard",
+     "state": "upright"
+    },
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "bright",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T306/task.json"
+  },
+  {
+   "task": "T401",
+   "title": "Load a blank into the mill's vise",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "insert",
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "blank",
+     "colour": "silver",
+     "material": "metal",
+     "state": "raw"
+    },
+    {
+     "class": "door",
+     "colour": "grey",
+     "material": "plastic",
+     "state": "sliding"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T401/task.json"
+  },
+  {
+   "task": "T402",
+   "title": "Hang the blister pack on its pegboard hook",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "hang"
+   ],
+   "objects": [
+    {
+     "class": "blister pack",
+     "colour": "clear",
+     "material": "plastic",
+     "state": "packaged"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "variable",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T402/task.json"
+  },
+  {
+   "task": "T403",
+   "title": "Put the freshly potted pot into the empty cell of the carry tray",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "pot",
+     "colour": "black",
+     "material": "plastic",
+     "state": "filled"
+    }
+   ],
+   "scene_type": "greenhouse",
+   "lighting_label": "bright",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T403/task.json"
+  },
+  {
+   "task": "T404",
+   "title": "Load the module into the test fixture",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "insert",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "module",
+     "colour": "black",
+     "material": "epoxy",
+     "state": "rigid"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "bright",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T404/task.json"
+  },
+  {
+   "task": "T405",
+   "title": "Put the soup order on the delivery tray",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "cup",
+     "colour": "white",
+     "material": "paper",
+     "state": "lidded, full"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T405/task.json"
+  },
+  {
+   "task": "T406",
+   "title": "Put the two sample boxes into their slots on the cart",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "blue",
+     "material": "plastic",
+     "state": "lidded"
+    },
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "flat"
+    }
+   ],
+   "scene_type": "lab bench",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T406/task.json"
+  },
+  {
+   "task": "T407",
+   "title": "Pack the two boxes of business cards into the order tray",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "flat"
+    },
+    {
+     "class": "paper bundle",
+     "colour": "white",
+     "material": "paper",
+     "state": "banded"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "bright",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T407/task.json"
+  },
+  {
+   "task": "T408",
+   "title": "Stack the two folded hand towels on the linen shelf",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "towel",
+     "colour": "white",
+     "material": "cotton",
+     "state": "folded"
+    }
+   ],
+   "scene_type": "utility room",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T408/task.json"
+  },
+  {
+   "task": "T409",
+   "title": "Put the filled prescription into the patient's will-call bin",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "flat"
+    },
+    {
+     "class": "bag",
+     "colour": "white",
+     "material": "paper",
+     "state": "folded"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "variable",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T409/task.json"
+  },
+  {
+   "task": "T410",
+   "title": "Put the boxed chain into the job's parts tray",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "pending",
+   "verbs": [
+    "place",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "blue-black",
+     "material": "cardboard",
+     "state": "flat"
+    },
+    {
+     "class": "carton",
+     "colour": "printed",
+     "material": "cardboard",
+     "state": "upright"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T410/task.json"
+  },
+  {
+   "task": "T411",
+   "title": "Move the returned lending kit into the holds tray",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "case",
+     "colour": "black",
+     "material": "plastic",
+     "state": "hard"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "variable",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T411/task.json"
+  },
+  {
+   "task": "T412",
+   "title": "Put the boxed headlight bulbs into the order's pick bin",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "printed",
+     "material": "cardboard",
+     "state": "flat"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T412/task.json"
+  },
+  {
+   "task": "T413",
+   "title": "Put the customer's parcel on the postage scale",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "brown",
+     "material": "cardboard",
+     "state": "taped"
+    },
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "flat"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T413/task.json"
+  },
+  {
+   "task": "T414",
+   "title": "Put the job tray into the edger queue",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "pending",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "tray",
+     "colour": "grey",
+     "material": "plastic",
+     "state": "lidded, filled"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "bright",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T414/task.json"
+  },
+  {
+   "task": "T415",
+   "title": "Move the leather-hard dish onto its ware board",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "dish",
+     "colour": "buff",
+     "material": "clay",
+     "state": "leather-hard (fragile)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T415/task.json"
+  },
+  {
+   "task": "T416",
+   "title": "Put the pastry box in the first free pickup spot",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "pending",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "tied"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T416/task.json"
+  },
+  {
+   "task": "T417",
+   "title": "Load the next cell carrier into the cycler bay",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carrier",
+     "colour": "grey",
+     "material": "plastic",
+     "state": "rigid"
+    }
+   ],
+   "scene_type": "lab bench",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T417/task.json"
+  },
+  {
+   "task": "T418",
+   "title": "Put the two returned cases into their cradles",
+   "batch": "L4 batch 1",
+   "lineage": 4,
+   "status": "ready",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "case",
+     "colour": "black",
+     "material": "fabric",
+     "state": "padded"
+    },
+    {
+     "class": "case",
+     "colour": "grey",
+     "material": "plastic",
+     "state": "hard"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "variable",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T418/task.json"
+  }
+ ]
+}

@@ -145,6 +145,17 @@ Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (
    tasks. Without it, `run()` consumes the decision before the attempt and the branch stays withheld. Lineage 3 runs
    that way, byte for byte.
 
+## The diversity ledger (D60)
+
+`diversity-ledger.json` holds one entry per task ever authored (P4a included): its verbs, the objects acted on, the
+scene type, the lighting label, the kit recovery its challenge calls for, its status, lineage and batch. It is authoring
+metadata only, from the controlled `vocabulary` in the same file. A new package adds its entry **in the same commit**
+(CI: `tasks/tests/test_diversity_ledger.py`). Held-out tasks live only in the sealed supplement
+(`/data/jane-hegemon/sealed/diversity/heldout.json`). `python3 -m tasks.diversity report` prints the effective number
+per axis (Hill q=1, `night.diversity`) over every task, the tasks in exams, the ready pool and each batch, plus the
+weakest axis the next batch should target. `--write` updates lineages/FIRST-TIME.md; `sync` and `check` keep the
+ledger honest. See docs/concepts/diversity.md.
+
 ## Tools
 
     python3 -m tasks.kit.build <TID>          # Orb validate/apply -> MJCF + Orb USD + isaac/setting.usda; scene_sha256 (orb venv)

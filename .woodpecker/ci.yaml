@@ -78,7 +78,7 @@ steps:
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s tasks/kit/tests -t . -v'
+        --run='python -m unittest discover -s tasks/kit/tests -t . -v && python -m unittest discover -s tasks/tests -t . -v'
   - name: night-tests
     image: bash
     environment:
