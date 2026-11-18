@@ -1,0 +1,402 @@
+{
+ "id": "T305",
+ "title": "Sort two capped fittings from the incoming tray into bins by cap colour",
+ "setting": "End of a sorting line: a steel work table across the bench's front with the end of a flat rubber belt behind it, a grey incoming tray front centre-right, a red bin and a grey bin to the bench's right, a matte grey card taped to the table beside the tray, under the work light.",
+ "lighting": "Mixed sources: a warm 2700 K gooseneck work light low over the tray's far edge and a cool 6500 K LED shop panel overhead, so the light's colour changes across the table. (The challenge: the work light off, only the cool panel.)",
+ "objects": [
+  "capped brass fittings 32 mm across, 40 mm tall, 0.08 kg, with push-on protective caps: red, blue, or (challenge) dark orange"
+ ],
+ "goal": "The red-capped fitting is in the red bin and the other one in the grey bin, both at rest and released.",
+ "challenges": [
+  {
+   "condition": "v:cool",
+   "what": "the gooseneck work light over the tray is off, so the table is lit only by the cool overhead panel, and the second fitting has a dark orange cap that sits close to red: the robot has to tell red from dark orange under that light (the teacher checks its colours against the grey card first) and must not put the orange-capped fitting in the red bin."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:cool"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:cool": "isaac"
+ },
+ "orb": "scene.orb",
+ "scene_sha256": {
+  "mjcf": "b776e44b550e753dbbf8ef72b66bdbdd5556e5f291e0cb85402d07497fb84ba7",
+  "usd": "f9fbab1197cffe9c5b59de7c217e7d255ce044548b8720a404ff5d88f3c944d0",
+  "isaac": "41fa8d7839a34035d26351da278ca9aca3bddd653249887bf4159112c724be63"
+ },
+ "routine": "tasks.T305.routine:Routine",
+ "gt": "tasks.T305.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami warehouse today, returns sorting at the end of line 2: sort the two capped fittings in the grey incoming tray by cap colour. Red caps go in the red bin; any other colour goes in the grey bin. The grey card taped to the table is there for checking colours.",
+ "station_label": "Exowatt Miami warehouse, returns sorting line 2",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "fitting_red": {
+    "at": [
+     0.4,
+     -0.05,
+     0.795
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 180
+   },
+   "fitting_blue": {
+    "at": [
+     0.49,
+     -0.09,
+     0.795
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 180
+   },
+   "fitting_orange": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:cool": {
+    "items": {
+     "fitting_blue": {
+      "absent": true
+     },
+     "fitting_orange": {
+      "absent": false,
+      "at": [
+       0.49,
+       -0.09,
+       0.795
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.012,
+       0.012
+      ],
+      "jitter_yaw_deg": 180
+     }
+    },
+    "lights": {
+     "work_light": {
+      "off": true
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "fitting_red",
+     "size": [
+      0.032,
+      0.032,
+      0.04
+     ],
+     "mass": 0.08,
+     "mu": 0.45,
+     "faces": [
+      2
+     ],
+     "colour": "red"
+    },
+    "say": "the red-capped fitting into the red bin",
+    "pick": {
+     "center": [
+      0.44,
+      -0.07
+     ],
+     "half": [
+      0.1,
+      0.07
+     ],
+     "surface_z": 0.775
+    },
+    "place": {
+     "center": [
+      0.28,
+      -0.32
+     ],
+     "half": [
+      0.012,
+      0.012
+     ],
+     "surface_z": 0.775,
+     "drop_clear": 0.01
+    },
+    "place_check": {
+     "center": [
+      0.28,
+      -0.32
+     ],
+     "half": [
+      0.05,
+      0.05
+     ],
+     "surface_z": 0.775
+    }
+   },
+   {
+    "target": {
+     "name": "fitting_other",
+     "size": [
+      0.032,
+      0.032,
+      0.04
+     ],
+     "mass": 0.08,
+     "mu": 0.45,
+     "faces": [
+      2
+     ],
+     "colour": "not:red"
+    },
+    "say": "the other fitting into the grey bin",
+    "pick": {
+     "center": [
+      0.44,
+      -0.07
+     ],
+     "half": [
+      0.1,
+      0.07
+     ],
+     "surface_z": 0.775
+    },
+    "place": {
+     "center": [
+      0.43,
+      -0.33
+     ],
+     "half": [
+      0.012,
+      0.012
+     ],
+     "surface_z": 0.775,
+     "drop_clear": 0.01
+    },
+    "place_check": {
+     "center": [
+      0.43,
+      -0.33
+     ],
+     "half": [
+      0.05,
+      0.05
+     ],
+     "surface_z": 0.775
+    }
+   }
+  ],
+  "colours": {
+   "red": [
+    442,
+    268,
+    290
+   ],
+   "blue": [
+    283,
+    327,
+    391
+   ],
+   "orange": [
+    426,
+    347,
+    229
+   ]
+  },
+  "grey_card": {
+   "center": [
+    0.6,
+    -0.19
+   ],
+   "half": [
+    0.022,
+    0.022
+   ],
+   "surface_z": 0.7608
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.003,
+  "movable": [
+   "fitting_blue",
+   "fitting_orange"
+  ],
+  "colours_note": "reference chromas as the pole camera renders the caps under the station's own light, corrected by the grey card (the teacher's nominal episodes, Nov 18 07:33Z)"
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "red_in_red_bin",
+    "kind": "in_region",
+    "object": "fitting_red",
+    "region": {
+     "center": [
+      0.28,
+      -0.32,
+      0.795
+     ],
+     "half": [
+      0.055,
+      0.055,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "blue_in_grey_bin",
+    "kind": "in_region",
+    "object": "fitting_blue",
+    "region": {
+     "center": [
+      0.43,
+      -0.33,
+      0.795
+     ],
+     "half": [
+      0.055,
+      0.055,
+      0.02
+     ]
+    },
+    "conditions": [
+     "nominal"
+    ]
+   },
+   {
+    "name": "orange_in_grey_bin",
+    "kind": "in_region",
+    "object": "fitting_orange",
+    "region": {
+     "center": [
+      0.43,
+      -0.33,
+      0.795
+     ],
+     "half": [
+      0.055,
+      0.055,
+      0.02
+     ]
+    },
+    "conditions": [
+     "v:cool"
+    ]
+   },
+   {
+    "name": "red_at_rest",
+    "kind": "at_rest",
+    "object": "fitting_red"
+   },
+   {
+    "name": "red_released",
+    "kind": "released",
+    "object": "fitting_red"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.4,
+   -1.2,
+   1.6
+  ],
+  "target": [
+   0.38,
+   -0.2,
+   0.8
+  ],
+  "hfov_deg": 55
+ },
+ "validation": {
+  "passed": false,
+  "dropped": "champion check failed: task mean 1.0 (outside the [0.10, 0.90] window; the lineage-2 champion sorted every episode). The cap colours stay separable for the plain routine under every blackbody light this render produces (the warm and cool station lights, the work light off); a 2000 K sodium light made the caps unreadable for the teacher too (grey-card gains amplify the near-empty blue channel). No physically grounded colour challenge bites here.",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T305/20261118T0748Z",
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0
+  },
+  "champion": {
+   "pass": false,
+   "task_mean": 1.0,
+   "window": [
+    0.1,
+    0.9
+   ]
+  },
+  "seed_check": {
+   "pass": true
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false
+  },
+  "at": "2026-11-18T08:35Z"
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b08d3c",
+    "#b8963f",
+    "#8e7230"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.9
+  },
+  {
+   "colors": [
+    "#9da3a8"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6
+  },
+  {
+   "colors": [
+    "#777777"
+   ],
+   "roughness": 1.0
+  },
+  {
+   "colors": [
+    "#2a2b2d",
+    "#1c1c1d"
+   ],
+   "roughness": 0.85
+  },
+  {
+   "colors": [
+    "#8a8f94",
+    "#b8312f",
+    "#6b7075"
+   ],
+   "roughness": 0.5
+  }
+ ]
+}

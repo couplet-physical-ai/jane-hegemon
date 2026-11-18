@@ -1,0 +1,288 @@
+{
+ "id": "T301",
+ "title": "Pick an order line from aisle shelving into the outbound tote",
+ "setting": "Warehouse aisle: a three-tier chrome wire shelving unit (1.22 m wide, decks at 0.40 / 0.84 / 1.78 m) facing the bench, a flat picking cart with a blue outbound tote on the bench's right, rack uprights and a wall behind.",
+ "lighting": "Cool 5600 K LED strip fixtures hung at 2.7 m over the aisle, weak cool ambient; the upper deck shades the working tier and the lower tier sits in shadow.",
+ "objects": [
+  "ordered item: printed carton 55 x 45 x 75 mm, 0.18 kg",
+  "bulk carton of another item 70 x 80 x 200 mm, 0.40 kg (on the working deck)",
+  "stock case 240 x 200 x 180 mm on the lower deck"
+ ],
+ "goal": "The ordered carton is in the outbound tote, at rest, released; the other carton is still on the shelf.",
+ "challenges": [
+  {
+   "condition": "v:occluded",
+   "what": "the ordered carton sits right behind a taller bulk carton of another item: from the pole camera only part of its top shows, so the robot has to look again from above (the gripper camera) before it can find it and grasp it past the front carton."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:occluded"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:occluded": "isaac"
+ },
+ "orb": "scene.orb",
+ "scene_sha256": {
+  "mjcf": "c275b399c5c1baa829eca15979e4bb305fcab125b2cffb761e20c77eb85201d9",
+  "usd": "2f3283f75ebed362356c08616a00dbd87df6b3e3f5ca421d7d432297ab99ea6a",
+  "isaac": "9df93c3092787311f7cd9403fb730f3f1ffa43ab9f7aa962c437593d44cfefc1"
+ },
+ "routine": "tasks.T301.routine:Routine",
+ "gt": "tasks.T301.gt:score",
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami warehouse today, order pick at the aisle shelving next to the bench: take one carton of the ordered item (printed carton, about 55 x 45 x 75 mm, red band) from the middle shelf and put it in the blue outbound tote on the cart. Leave the other stock on the shelf.",
+ "station_label": "Exowatt Miami warehouse, aisle 14, pick face B",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "sku_carton": {
+    "at": [
+     0.46,
+     -0.12,
+     0.84
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.02,
+     0.03
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "bulk_carton": {
+    "at": [
+     0.46,
+     0.3,
+     0.84
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.015,
+     0.02
+    ],
+    "jitter_yaw_deg": 10
+   },
+   "stock_case": {
+    "at": [
+     0.5,
+     -0.2,
+     0.4
+    ],
+    "yaw_deg": 0
+   }
+  },
+  "conditions": {
+   "v:occluded": {
+    "items": {
+     "sku_carton": {
+      "at": [
+       0.53,
+       -0.12,
+       0.84
+      ],
+      "jitter_xy": [
+       0.005,
+       0.02
+      ]
+     },
+     "bulk_carton": {
+      "at": [
+       0.4125,
+       -0.11,
+       0.84
+      ],
+      "jitter_xy": [
+       0.004,
+       0.012
+      ],
+      "jitter_yaw_deg": 5
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "sku_carton",
+   "size": [
+    0.055,
+    0.045,
+    0.075
+   ],
+   "mass": 0.18,
+   "mu": 0.55
+  },
+  "pick": {
+   "center": [
+    0.5,
+    0.12
+   ],
+   "half": [
+    0.17,
+    0.43
+   ],
+   "surface_z": 0.84
+  },
+  "place": {
+   "center": [
+    0.25,
+    -0.42
+   ],
+   "half": [
+    0.12,
+    0.075
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.015
+  },
+  "grip_depth": 0.045,
+  "retries": 2,
+  "wide_m": 0.05,
+  "look_height": 0.36,
+  "item_sizes": {
+   "bulk_carton": [
+    0.07,
+    0.08,
+    0.2
+   ],
+   "stock_case": [
+    0.24,
+    0.2,
+    0.18
+   ]
+  },
+  "movable": [
+   "bulk_carton"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "item_left_shelf",
+    "kind": "left_start",
+    "object": "sku_carton",
+    "min_m": 0.1
+   },
+   {
+    "name": "item_in_tote",
+    "kind": "in_region",
+    "object": "sku_carton",
+    "region": {
+     "center": [
+      0.25,
+      -0.42,
+      0.79
+     ],
+     "half": [
+      0.15,
+      0.1,
+      0.04
+     ]
+    }
+   },
+   {
+    "name": "item_at_rest",
+    "kind": "at_rest",
+    "object": "sku_carton"
+   },
+   {
+    "name": "item_released",
+    "kind": "released",
+    "object": "sku_carton"
+   },
+   {
+    "name": "other_stock_on_shelf",
+    "kind": "in_region",
+    "object": "bulk_carton",
+    "region": {
+     "center": [
+      0.5,
+      0.0,
+      0.84
+     ],
+     "half": [
+      0.19,
+      0.62,
+      0.03
+     ]
+    }
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.75,
+   -1.25,
+   1.75
+  ],
+  "target": [
+   0.4,
+   -0.05,
+   0.85
+  ],
+  "hfov_deg": 55
+ },
+ "validation": {
+  "passed": false,
+  "dropped": "teacher check (v:occluded) not met in development, so formal validation was not run. The bench's top-down grasp cannot reach the ordered carton past a front carton on a shelf deck at 0.84 m. With a front carton short enough to grasp past (140 mm), the pole camera sees the target over it, so there is no challenge. With a taller one (200-240 mm), the target is hidden, but grasping past it fails: lift IK, or 'no reachable push'. Sliding the front carton aside knocks it off the deck (other_stock_on_shelf fails), and moving the target deeper (x 0.53) puts it out of lift reach. Nominal picks pass (teacher 4/4 on s960016-19).",
+  "sealed_run": null,
+  "at": "2026-11-18T08:45Z"
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#9a9ea3",
+    "#a9adb1",
+    "#8e9296",
+    "#6f7377"
+   ],
+   "roughness": 0.18,
+   "metallic": 0.95
+  },
+  {
+   "colors": [
+    "#d9c7a4",
+    "#b89a6a",
+    "#a88b5c",
+    "#bfa47a",
+    "#b39467",
+    "#a9824f"
+   ],
+   "roughness": 0.88
+  },
+  {
+   "colors": [
+    "#2f6db5"
+   ],
+   "roughness": 0.45,
+   "clearcoat": 0.1
+  },
+  {
+   "colors": [
+    "#d0721f"
+   ],
+   "roughness": 0.4
+  },
+  {
+   "colors": [
+    "#9b7b4c",
+    "#93744a"
+   ],
+   "roughness": 0.3,
+   "clearcoat": 0.5
+  }
+ ]
+}
