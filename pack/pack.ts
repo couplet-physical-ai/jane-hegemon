@@ -645,9 +645,62 @@ export interface LibraryStructure {
   classes: string[];        // "R2(R1)"
   broadExcepts: number;
   swallowing: number;
+  /** D56: a Rust library (rust/Cargo.toml): the fields below; `files` = its crates, `classes` = versioned code units. */
+  lang?: "rust";
+  rsFiles?: number;
+  wildcardArms?: string[];   // "jl-skills/src/recovery.rs:31: _ =>"
+  allows?: number;           // #[allow(..)] / #[expect(..)] attributes
+}
+
+/** D56: a Rust library's structure from its sources (rust/): task-name and check-id string literals outside the
+ * per-task crates (jl-tasks/), catch-all `_` match arms, discarded errors (`let _ =`, `.ok();`, `Err(_) =>`),
+ * versioned code units (modules or crates named rN), allow/expect attributes. Facts from the sources only. */
+export function rustLibraryStructure(libDir: string): LibraryStructure | null {
+  const root = join(libDir, "rust");
+  if (!existsSync(join(root, "Cargo.toml"))) return null;
+  const rs: string[] = [];
+  const crates: string[] = [];
+  const walk = (d: string): void => {
+    for (const e of readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (e.name === "target" || e.name.startsWith(".")) continue;
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith(".rs")) rs.push(p);
+      else if (e.name === "Cargo.toml" && d !== root) crates.push(d.slice(root.length + 1));
+    }
+  };
+  walk(root);
+  const out: LibraryStructure = { files: crates, taskGates: [], workIdGates: [], classes: [], broadExcepts: 0, swallowing: 0,
+    lang: "rust", rsFiles: rs.length, wildcardArms: [], allows: 0 };
+  for (const p of rs) {
+    const rel = p.slice(root.length + 1);
+    const taskCrate = /(^|\/)jl-tasks\//.test(rel);
+    if (/(^|\/)r\d+(\.rs|\/)/.test(rel) || /(^|\/)jl-r\d+\//.test(rel)) {
+      const unit = rel.split("/").find((x) => /^(jl-)?r\d+(\.rs)?$/.test(x));
+      if (unit && !out.classes.includes(unit)) out.classes.push(unit);
+    }
+    let fn = "";
+    readFileSync(p, "utf8").split("\n").forEach((line, i) => {
+      const code = line.replace(/\/\/.*$/, "");
+      const def = /\bfn (\w+)/.exec(code);
+      if (def) fn = def[1];
+      const where = `${rel}:${i + 1}${fn ? ` ${fn}` : ""}`;
+      if (!taskCrate) {
+        const tg = /"(P\d+[a-z]?|T\d{3})"/.exec(code);
+        if (tg) out.taskGates.push(`${where}: ${code.trim().slice(0, 80)}`);
+        const wg = /"([A-Z]\d*\.[a-z_]+\w*)"/.exec(code);
+        if (wg) out.workIdGates.push(`${where}: answers check id "${wg[1]}" by name`);
+      }
+      if (/^\s*_\s*=>/.test(code) || /\|\s*_\s*=>/.test(code)) out.wildcardArms!.push(`${where}: _ =>`);
+      if (/\blet\s+_\s*=|\.ok\(\)\s*;|Err\(_\)\s*=>/.test(code)) out.swallowing += 1;
+      if (/#!?\[\s*(allow|expect)\s*\(/.test(code)) out.allows! += 1;
+    });
+  }
+  return out;
 }
 
 export function libraryStructure(libDir: string): LibraryStructure | null {
+  if (existsSync(join(libDir, "rust", "Cargo.toml"))) return rustLibraryStructure(libDir);   // D56
   const dir = join(libDir, "library");
   if (!existsSync(dir)) return null;
   const files = readdirSync(dir).filter((f) => f.endsWith(".py") && !f.startsWith("test_") && f !== "__init__.py").sort();
@@ -679,6 +732,7 @@ export function libraryStructure(libDir: string): LibraryStructure | null {
 
 /** The dossier section on the champion library's structure, with the lever it implies for the first-time score. */
 export function libraryDossier(st: LibraryStructure | null): string[] {
+  if (st?.lang === "rust") return rustLibraryDossier(st);
   if (!st || st.files.length === 0) return [];
   const lines = ["", "## The champion library's structure (from its sources; overseer code review, Nov 18)", ""];
   lines.push(`- Files: ${st.files.join(", ")}. Classes: ${st.classes.join(", ") || "none"}.` +
@@ -700,6 +754,42 @@ export function libraryDossier(st: LibraryStructure | null): string[] {
       "generic library (no task gates, no stacked subclasses, errors surfaced not swallowed) is welcome under D51; " +
       "its rationale should say how the night verifies the general fix on the train pool.");
   return lines;
+}
+
+/** D56: the dossier section for a Rust champion library. */
+export function rustLibraryDossier(st: LibraryStructure): string[] {
+  const cap = (xs: string[], n = 8) => xs.slice(0, n).join("; ") + (xs.length > n ? `; and ${xs.length - n} more` : "");
+  const lines = ["", "## The champion library's structure (Rust, from its sources; D56)", ""];
+  lines.push(`- Crates: ${st.files.join(", ") || "none"} (${st.rsFiles ?? 0} .rs files). ` +
+    (st.classes.length ? `Versioned code units: ${st.classes.join(", ")}: if a night's version wraps or calls the one ` +
+      "before, old behaviour stays live under new code; one flat codebase refactored in place is the rule." : "No versioned code units."));
+  if (st.taskGates.length)
+    lines.push(`- Task names outside the per-task crates (jl-tasks/): ${cap(st.taskGates)}. Code keyed to one task's name ` +
+      "gives a never-seen task nothing there.");
+  if (st.workIdGates.length) lines.push(`- Check ids answered by name outside jl-tasks/: ${cap(st.workIdGates)}.`);
+  if (st.wildcardArms?.length)
+    lines.push(`- Catch-all \`_ =>\` match arms: ${cap(st.wildcardArms)}. On the failure taxonomy every case must be ` +
+      "spelled out (clippy's wildcard_enum_match_arm denies it on enums; other matches still hide unhandled cases).");
+  if (st.swallowing)
+    lines.push(`- ${st.swallowing} place(s) that discard an error (\`let _ =\`, \`.ok();\`, \`Err(_) =>\`): a bug there looks ` +
+      "like \"no answer\" and never reaches the night report.");
+  lines.push(`- ${st.allows ?? 0} allow/expect attribute(s) (each must name one check and give its reason; the code gate ` +
+    "refuses an allow of a whole group).");
+  if (st.taskGates.length || st.workIdGates.length)
+    lines.push("", "**The clearest lever for the first-time score is the generic skill set.** Failure kinds and fixes " +
+      "keyed to the routine's generic stages and structured reasons, so a never-seen task gets every skill; task names " +
+      "belong only in that task's own crate.");
+  return lines;
+}
+
+/** D56: the dossier's line on the Rust library (only in a lineage whose exam has `night.library`). */
+export function rustLibraryDossierLine(k: Record<string, unknown>): string {
+  return `- **Jane's library is Rust in this lineage** (exam night.library, D56: toolchain ${k.toolchain ?? "1.99.0"}, ` +
+    `clippy profile ${k.clippy ?? "max-1"}): the night evolves a cargo workspace; before every rehearsal a code gate ` +
+    "builds the x86_64 abi3 module, runs clippy at maximum (-D warnings) and replays the day's train shift logs through " +
+    "the library (answers in shape, deterministic, p95 bound); a library that fails a check is not rehearsed and ships " +
+    "nothing. The night's crystallizer SKILL.md must keep front matter `library: rust` (seed: " +
+    "jane/skills/crystallizer/rust/). Recipe knobs are the same as for the Python library.";
 }
 
 export function _resetNoveltyDraft(): void {
@@ -728,6 +818,7 @@ export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night">,
       "sandbox) and the library uses, a restructured night procedure, a different division of work between the fast " +
       "layer, Jev and Jane.",
     ...(gpuTrainOn(examFile) ? [gpuTrainDossierLine(examFile.night?.gpu_train as GpuTrainKey)] : []),
+    ...(examFile.night?.library ? [rustLibraryDossierLine(examFile.night.library as Record<string, unknown>)] : []),
     "", "| earlier candidate | lineage, gen | layer | changed lines | verdict |", "|---|---|---|---|---|",
   ];
   for (const p of [...prior].sort((a, b) => a.lineage.localeCompare(b.lineage) || a.gen - b.gen)) {

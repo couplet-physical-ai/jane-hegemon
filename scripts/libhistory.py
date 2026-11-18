@@ -19,6 +19,8 @@ Refs (all ours; Jane never sees this repo):
 Trees: library/ + models/ (and anything else Jane left in lib/, minus caches) as Jane wrote it, `models.json` (path,
 sha256, bytes, where on /data) for every model file, files over 1 MB by manifest only; NIGHT-REPORT.md unless it
 fails the sealed check; lib-candidates/ when Jane kept one beside lib/. Never shift logs, frames or rehearsal cells.
+A Rust library (D56: rust/Cargo.toml or library/build.json): rust/ (the sources) is the tree; the built module
+(*.so) goes by sha256 in models.json only ("built": true), never as a blob; rust/target/ is skipped.
 
 Environment: JH_ROOT (default /data/jane-hegemon); JH_LIBHISTORY_REPO, JH_LIBHISTORY_INDEX override the outputs.
 """
@@ -149,11 +151,20 @@ def sha256_file(p: Path) -> str:
     return h.hexdigest()
 
 
+def is_rust(src: Path) -> bool:
+    """D56 (lineage 4+): a Rust library dir (rust/ = the cargo workspace, library/build.json = the built module's
+    manifest). Its tree holds the sources; the built module goes by sha256 in models.json, never as a blob."""
+    return (Path(src) / "rust" / "Cargo.toml").is_file() or (Path(src) / "library" / "build.json").is_file()
+
+
 def lib_files(src: Path) -> list[tuple[str, Path]]:
-    """(tree path, file) for a library dir as Jane wrote it, minus caches and anything log-like."""
+    """(tree path, file) for a library dir as Jane wrote it, minus caches and anything log-like (and, for a Rust
+    library, minus rust/target/: build output)."""
     out = []
+    rust_dir = Path(src) / "rust" if is_rust(src) else None
     for dp, dn, fn in os.walk(src):
-        dn[:] = sorted(d for d in dn if d not in SKIP_DIRS)
+        dn[:] = sorted(d for d in dn if d not in SKIP_DIRS and not (rust_dir is not None and Path(dp) == rust_dir
+                                                                     and d == "target"))
         for n in sorted(fn):
             p = Path(dp) / n
             if n.endswith(SKIP_SUFFIXES) or not p.is_file():
@@ -167,12 +178,19 @@ class TreeBuild:
     entries: dict[str, tuple[str, str]] = field(default_factory=dict)   # path -> (mode, blob sha)
     manifest: list[dict] = field(default_factory=list)
     large: int = 0
+    built: int = 0
 
     def add_lib(self, src: Path, prefix: str = "") -> None:
         files = lib_files(src)
+        rust = is_rust(src)
         for rel, p in files:
             st = p.stat()
             path = prefix + rel
+            if rust and p.name.endswith(".so"):   # D56: the built module, by sha256 only (library/build.json has it too)
+                self.manifest.append({"path": path, "sha256": sha256_file(p), "bytes": st.st_size,
+                                      "where": str(p.resolve()), "committed": False, "built": True})
+                self.built += 1
+                continue
             if rel.startswith("models/") or st.st_size > MAX_BLOB:
                 self.manifest.append({"path": path, "sha256": sha256_file(p), "bytes": st.st_size,
                                       "where": str(p.resolve()), "committed": st.st_size <= MAX_BLOB})
@@ -413,6 +431,9 @@ def night_message(n: Night, source: str, kind: str, report_note: str, tb: TreeBu
               f"Night report: {report_note}"]
     if tb.large:
         lines.append(f"Large files (models.json only, not committed): {tb.large}")
+    if tb.built:
+        lines.append(f"Built module(s) (models.json by sha256 only, never committed; the Rust sources are in rust/): "
+                     f"{tb.built}")
     if n.voided:
         lines.append(f"Voided round: {n.voided}")
     lines += ["", f"Lineage: {n.lineage}", f"Gen: {n.gen if n.gen is not None else '?'}", f"Candidate: {n.candidate}",

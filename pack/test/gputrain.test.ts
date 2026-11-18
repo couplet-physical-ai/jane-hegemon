@@ -19,7 +19,7 @@ test("D53: no key, no change: lineages 2-4 freeze exactly what they did; lineage
     const e = noKey(n);
     assert.equal(gpuTrainOn(e), false);
     assert.deepEqual(gpuTrainFiles(e), []);
-    assert.ok(!frozenFiles(e, "/lab").some((f) => f.includes("night/")), `lineage ${n}`);
+    assert.ok(!frozenFiles(e, "/lab").some((f) => f.startsWith(join(REPO, "night/"))), `lineage ${n}`);
   }
 });
 

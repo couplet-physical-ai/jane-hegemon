@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import pwd
+import re
 import shutil
 import socket
 import subprocess
@@ -380,7 +381,7 @@ exec /usr/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --inh-caps=-a
 
 
 # ---------------------------------------------------------------------------------------------------- the command
-def memory_scope() -> list[str]:
+def memory_scope(slice_: str | None = None) -> list[str]:
     """Each night's own memory slice (Nov 18, overseer, from lineage 3 gen 2): with JH_NIGHT_MEMORY_MAX and
     JH_NIGHT_SLICE set (scripts/lineage.sh), every sandbox launch runs in its own transient scope with that MemoryMax,
     inside the lineage's slice (whose MemoryMax / CPUQuota are the old unit caps). A night that outgrows its share is
@@ -389,7 +390,26 @@ def memory_scope() -> list[str]:
     mm, sl = os.environ.get("JH_NIGHT_MEMORY_MAX"), os.environ.get("JH_NIGHT_SLICE")
     if not mm or not sl:
         return []
-    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--slice={sl}", "-p", f"MemoryMax={mm}", "--"]
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--slice={slice_ or sl}", "-p", f"MemoryMax={mm}",
+            "--"]
+
+
+def night_slice(nid: str) -> str | None:
+    """D56 (a Rust night): one memory slice for the whole night, a child of the lineage's slice with the night's
+    MemoryMax, so Jane's sandbox and the code gate's sandboxes share ONE night's memory (4 nights x the cap + the
+    orchestrator stays within the lineage slice). None when the memory env is unset (tests, smokes): nothing changes."""
+    mm, sl = os.environ.get("JH_NIGHT_MEMORY_MAX"), os.environ.get("JH_NIGHT_SLICE")
+    if not mm or not sl or not sl.endswith(".slice") or not re.fullmatch(r"[0-9a-f]{4,16}", nid):
+        return None
+    name = f"{sl[:-len('.slice')]}-n{nid}.slice"
+    _run(["systemctl", "--user", "start", name], timeout=30)
+    _run(["systemctl", "--user", "set-property", "--runtime", name, f"MemoryMax={mm}"], timeout=30)
+    return name
+
+
+def stop_slice(name: str | None) -> None:
+    if name:
+        _run(["systemctl", "--user", "stop", name], timeout=60, check=False)
 
 
 def memory_gb(spec: str) -> float | None:
@@ -414,6 +434,7 @@ class Sandbox:
     rw: list[tuple[Path, str]] = field(default_factory=list)   # extra read-write binds (host, sandbox)
     hostname: str = "bench-ws2"
     env: dict = field(default_factory=dict)
+    slice: str | None = None      # D56: the night's own memory slice (night_slice); None = the lineage slice, as before
 
     def base_env(self) -> dict:
         pyver = next((self.rt / "py" / "lib").glob("python3*")).name if (self.rt / "py" / "lib").exists() else "python3"
@@ -470,7 +491,7 @@ class Sandbox:
     def argv(self, cmd: list[str], *, network: bool = False, timeout_s: float | None = None, env: dict | None = None,
              cwd: str = S_WORK) -> list[str]:
         self.check(network)
-        a = [*memory_scope(), "sudo", "-n", "--"]
+        a = [*memory_scope(self.slice), "sudo", "-n", "--"]
         if timeout_s:
             a += ["timeout", "--kill-after=30", f"{int(timeout_s)}"]
         a += ["bwrap", "--die-with-parent", "--new-session", "--unshare-net", "--unshare-pid", "--unshare-ipc",

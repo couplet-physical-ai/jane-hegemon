@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { _resetNoveltyDraft, changeSet, libraryDossier, libraryStructure, examLineage, layerOf, noveltyDossier, noveltyLint, noveltyOn, noveltyProblems, priorCandidates } from "../pack.ts";
 
@@ -99,4 +99,32 @@ test("library structure: task gates, work-id gates, stacked classes and swallowe
   assert.match(text, /stacked by inheritance/);
   assert.deepEqual(libraryDossier(null), []);
   assert.deepEqual(libraryDossier(libraryStructure(join(d, "nope"))), []);
+});
+
+test("D56: a Rust library's structure: task names outside jl-tasks, check ids, _ arms, discarded errors, versioned units", () => {
+  const d = mkdtempSync(join(tmpdir(), "jh-rustlib-"));
+  const w = (rel: string, text: string) => { mkdirSync(dirname(join(d, rel)), { recursive: true }); writeFileSync(join(d, rel), text); };
+  w("rust/Cargo.toml", "[workspace]\n");
+  w("rust/jl-skills/Cargo.toml", "[package]\n");
+  w("rust/jl-skills/src/lib.rs", 'fn decide(task: &str) {\n    if task == "P4a" { return; }\n    match s {\n        _ => {}\n    }\n    let _ = f();\n}\nfn accept(id: &str) -> bool { id == "T1.recentre_iterate" }\n');
+  w("rust/jl-tasks/p4a/Cargo.toml", "[package]\n");
+  w("rust/jl-tasks/p4a/src/lib.rs", 'pub const NAME: &str = "P4a";\n');
+  w("rust/jl-r1/Cargo.toml", "[package]\n");
+  w("rust/jl-r1/src/lib.rs", "#[expect(clippy::too_many_lines, reason = \"one table\")]\nfn x() {}\n");
+  w("rust/target/release/x.rs", 'fn y() { "P4a"; }\n');
+  const st = libraryStructure(d);
+  assert.ok(st);
+  assert.equal(st.lang, "rust");
+  assert.deepEqual(st.files, ["jl-r1", "jl-skills", "jl-tasks/p4a"]);
+  assert.equal(st.taskGates.length, 1);
+  assert.match(st.taskGates[0], /jl-skills\/src\/lib\.rs:2 decide: if task == "P4a"/);
+  assert.equal(st.workIdGates.length, 1);
+  assert.deepEqual(st.wildcardArms, ["jl-skills/src/lib.rs:4 decide: _ =>"]);
+  assert.equal(st.swallowing, 1);
+  assert.equal(st.allows, 1);
+  assert.deepEqual(st.classes, ["jl-r1"]);
+  const text = libraryDossier(st).join("\n");
+  assert.match(text, /Rust, from its sources/);
+  assert.match(text, /generic skill set/);
+  assert.match(text, /Catch-all/);
 });

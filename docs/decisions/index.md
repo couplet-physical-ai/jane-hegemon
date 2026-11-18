@@ -40,6 +40,7 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D51](#d51-generations-worth-running-materially-different-candidates-big-enough-to-detect-nov-18) | Generations worth running: materially different candidates, big enough to detect (drafter rules, lint, dossier; lineage 3 gen 1 on) | accepted |
 | [D52](#d52-no-holds-ever-the-ready-pool-and-a-continuous-task-pipeline-nov-18) | No holds, ever: the ready pool and a continuous task pipeline | accepted |
 | [D53](#d53-candidates-may-train-small-models-nov-18) | Candidates may train small models (lineage 3: the night's CPU, within the harness domain; lineage 4: GPU night training, pre-registered) | accepted |
+| [D56](#d56-janes-library-in-rust-nights-evolve-rust-code-lineage-4-nov-18) | Jane's library in Rust: nights evolve Rust code (lineage 4; exam `night.library`, code gate build → clippy max → replay → rehearsal) | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -1589,6 +1590,113 @@ canary calls. Both boxes are terminated.
 profile in `tasks/kit/realism/sites.py`; add one for a new kind of site, from what that site looks like), then
 `python -m tasks.kit.realism.build <TID>` and `python -m tasks.kit.realism.check <TID>`, and run the normal contract.
 Tasks already judged at a level keep their verdict. Do not re-run them at another iteration.
+
+## D56: Jane's library in Rust: nights evolve Rust code (lineage 4, Nov 18)
+
+*Overview (jl programme, Hegemon): to follow. The sections below are the workers' parts.*
+
+### The night (W4, jl-night)
+
+**What was built.** Everything is gated on one lineage-4 exam key; without it a night is byte-identical to before
+(the lineage-2 and lineage-3 night goldens pass unchanged, and the lineage 2/3/4 digests are unchanged).
+
+- **The key.** `night.library = {"lang": "rust", "toolchain": "1.99.0", "target": "x86_64-unknown-linux-gnu",
+  "glibc": "2.28", "abi3": "py310", "py_crate": "jl-py", "clippy": "max-1", "replay_p95_ms": 50,
+  "build_max_min": 10}`. Every field except `lang` has that default, so `{"lang": "rust"}` is the same key.
+  `night/jlbuild.py check_key` validates it, and `night/run.py night_rule` carries it.
+- **Toolchain** (`night/jlbuild.py stage_runtime`, CLI `python3 -m night.jlbuild stage --seed LIB`). The exam's
+  toolchain (rustc, cargo, clippy, the x86_64 std), zig + cargo-zigbuild as the cross linker, and the seed's
+  dependencies as an **offline vendored registry** (`cargo vendor`, 171 crates, 127 MB). It also holds a **warm
+  build cache**, built in the gate's own sandbox at the gate's paths so later builds reuse every vendored crate.
+  All of it is staged once under `/data/floor/rt/rust-<key>/` and bound read-only at `/opt/rust`, both in Jane's
+  sandbox and in the gate's. Cargo is offline: the crate set is what the store holds. A later night reuses a
+  runtime whose store covers its Cargo.lock (`find_runtime`).
+- **Jane's sandbox.** The pinned toolchain is on PATH; her cargo home, target dir and zig caches live in a per-night
+  build cache bound at `/cache`, outside `/work`, so they are never copied into the run dir. `bin/lab-check` runs
+  the gate's three checks on her own copy of the shift logs. The night README's `lib/` bullet, building
+  paragraph and ship paragraph are rewritten for a Rust library (`jlbuild.readme`). No `test_rK.py` exists: the
+  gate stands in for it.
+- **The code gate** (`run_gate`, `CodeGate`) runs before every rehearsal (`night/spool.py` `code_gate`), in this
+  order. The first failure stops it; the rehearsal does not run and does not use up a rehearsal, and the answer
+  says which check failed, in floor language:
+  1. **build**: the x86_64 abi3 module (`cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.28`). pyo3 must
+     resolve `abi3-py310`. An ELF check follows: x86-64, `PyInit_<module>` exported, no libpython, no glibc symbol
+     newer than 2.28.
+  2. **clippy at maximum**: the `max-1` profile on the command line (`-D warnings`, all/pedantic/nursery/cargo, the
+     jl brief's restriction lints, `allow_attributes_without_reason`), so the workspace's own `[lints]` cannot
+     weaken it, plus the lab's `clippy.toml` (`CLIPPY_CONF_DIR`). A source scan refuses any `allow` of a whole
+     group.
+  3. **the decision replay** (`night/jlreplay.py`): the library built for the devbox, loaded through its `rK.py`
+     exactly as the supervisor does, answers every logged question of the night's own train shift logs. The logs
+     come from a copy taken before Jane starts, which she cannot edit. Every answer must be in the supervisor's
+     shape, the same question asked twice must get the same answer, nothing may raise, and p95 ≤ 50 ms.
+  4. then the existing rehearsal rules (D34 repeats and floor, D42 hard cap, D43 defer gate).
+
+  A night whose offered code fails a check ships nothing. Its `ship_reason` says, for example, "no completed
+  rehearsal: the last library offered failed the code checks at clippy: the code does not pass the lab's code
+  checks (clippy at the lab's settings): …". `night.json` `code` lists every gate run with step times.
+- **The library dir** (one package per night, installed as `jhlib_<sha8>`):
+  - `library/__init__.py`;
+  - `library/rK.py`, the loader;
+  - `library/<module>.abi3.so`, written only by the gate;
+  - `library/build.json`, the manifest: artifact, sha256, bytes, target, glibc, abi3, toolchain, clippy profile,
+    the sources' sha256, the Cargo.lock sha256 and the gates' results;
+  - `rust/`, the workspace only (never `target/`);
+  - `models/`.
+
+  The ship rule checks the manifest against the shipped files (`ship_verify`). `stage/box.py install_library`
+  checks it before the rsync (which leaves `rust/` on the devbox), then again with `sha256sum` on the box, then
+  imports the module and every loader in the box's lane python (MuJoCo venv, else the Isaac venv, else python3).
+  The library is complete only after the import passes.
+- **library.git** (`scripts/libhistory.py`). A Rust library's tree holds `rust/` (the sources), `library/` and
+  `build.json`. The built module goes by sha256 into `models.json` (`"built": true`, never committed) and
+  `rust/target/` is skipped. Python libraries record exactly as before.
+- **The crystallizer skill** for lineage 4: `jane/skills/crystallizer/rust/{SKILL.md,recipe.json}`. W6 copies it
+  into lineage 4's seed harness. With the key on, the night refuses a SKILL.md without front matter
+  `library: rust` (front matter never reaches Jane). The night's job becomes evolving the workspace:
+  - add, refactor and generalize skills; general fixes are keyed to generic stages and structured reasons, task
+    names appear only in the task's own crate;
+  - add decision points as typed questions;
+  - train in PyTorch, swap checkers (safetensors and Rust inference, after a parity check to 1e-4) and delete dead
+    code;
+  - keep one flat codebase (never wrap or subclass a previous version) and surface errors (Result, no
+    unwrap/panic, no try/except in the loader);
+  - keep the mining and rehearsal procedure.
+
+  The recipe knobs are unchanged and bounded as before (`lintCandidate`).
+- **The dossier** (`pack/pack.ts`) gains a line saying the library is Rust when the key is on
+  (`rustLibraryDossierLine`). It also gets a Rust version of the champion library's structure
+  (`rustLibraryStructure`, overseer review), which lists:
+  - task names and check ids outside `jl-tasks/`;
+  - `_ =>` arms;
+  - discarded errors;
+  - versioned code units;
+  - allow attributes.
+
+**Build time and memory: night builds stay on the devbox.** Measured on a stand-in workspace (pyo3 0.30 abi3,
+numpy, candle 0.11, 171 locked crates), toolchain 1.99, in a systemd scope with the night limits:
+
+| step (after a typical edit, warm cache) | wall | memory.peak |
+|---|---|---|
+| clippy max | 0.5-2.4 s | 117-220 MB |
+| x86_64 build (zigbuild, glibc 2.28) | 0.7-3.0 s | ≤ 120 MB once warm |
+| build for the devbox (replay) | 0.6-4.9 s | 213-357 MB |
+| replay, 3,761 logged calls (3,824 questions) | 2.4-2.6 s | ~370 MB RSS |
+| **whole gate** | **4.4-10.8 s** | |
+
+A cold rebuild of every crate (only when the warm cache does not apply) takes 59-66 s and peaks at 1.37-1.65 GB
+with 4 jobs, or 107-123 s and 1.13-1.30 GB with 2 jobs. The ~3 min threshold is never close.
+
+Memory decided the job count and the scope:
+- Every night sandbox runs in a 1792 MB scope inside the lineage slice (8ae6981).
+- A Rust night creates one night slice of that size (`night/sandbox.py night_slice`) and runs both Jane's sandbox
+  and the gate's sandboxes in it, so 4 nights x the cap + the orchestrator still fits the 8 GB lineage slice.
+- Builds use 2 jobs, so a full rebuild fits next to Jane's session.
+
+The x86 CPU box is not needed for building. The import check runs on a box at install time, before any rehearsal
+cell.
+
+**Smoke.** To follow (runs/smoke-jl-night).
 
 ## D57: the budget is $10,000 (Felipe, Nov 18)
 

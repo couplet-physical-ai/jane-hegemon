@@ -130,6 +130,10 @@ class Isolation:
 
     work_inside = SB.S_WORK
     spool_inside = SB.S_WORK + "/.rehearse"
+    extra_ro: tuple = ()          # lineage 4+ (night.library, D56): (host, sandbox) read-only binds for Jane's sandbox
+    extra_rw: tuple = ()          # ... read-write binds (the build cache)
+    extra_env: tuple = ()         # ... (name, value) pairs (the build environment)
+    extra_slice: str | None = None  # ... the night's own memory slice (shared with the code gate's sandboxes)
 
     def prepare(self, night_dir: Path) -> None: ...
     def handover(self) -> None: ...
@@ -168,7 +172,8 @@ class BwrapIsolation(Isolation):
         SB.chown_tree(self.spool / "req")
         subprocess.run(["sudo", "-n", "chmod", "700", str(self.home)], check=True, timeout=30)
         self.sandbox = SB.Sandbox(rt=self.rt, work=self.work, home=self.home, uid=self.uid, gid=self.gid,
-                                  gw_dir=self.dir / "gw", rw=[(self.spool, self.spool_inside)])
+                                  gw_dir=self.dir / "gw", rw=[(self.spool, self.spool_inside), *self.extra_rw],
+                                  ro=list(self.extra_ro), env=dict(self.extra_env), slice=self.extra_slice)
 
     def install_key(self, key: str, model_cost: dict) -> None:
         cfg = self.home / ".phi" / "agent"
@@ -270,8 +275,8 @@ class LocalIsolation(Isolation):
         pass
 
     def agent(self, cmd, *, timeout_s, stdout, stderr, env):
-        e = {**os.environ, **env, "REHEARSE_SPOOL": str(self.spool), "REHEARSE_WORK": str(self.work),
-             "NIGHT_WORK": str(self.work), "NIGHT_HOME": str(self.home)}
+        e = {**os.environ, **dict(self.extra_env), **env, "REHEARSE_SPOOL": str(self.spool),
+             "REHEARSE_WORK": str(self.work), "NIGHT_WORK": str(self.work), "NIGHT_HOME": str(self.home)}
         return subprocess.Popen(["timeout", "--kill-after=10", str(int(timeout_s)), *cmd], cwd=self.work, env=e,
                                 stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr, start_new_session=True)
 
@@ -377,8 +382,14 @@ def night_rule(rule: dict | None) -> dict | None:
     (lineages 1-2): the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap)."""
     if not rule:
         return None
-    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train"})
-    gpu = None
+    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library"})
+    gpu = lib = None
+    if "library" in rule:   # lineage 4+ (D56): Jane's library is Rust (night.jlbuild: toolchain, code gate, layout)
+        from night import jlbuild as JL
+        try:
+            lib = JL.check_key(rule["library"])
+        except ValueError as e:
+            raise ValueError(f"exam night: {e}") from e
     if "gpu_train" in rule:   # lineage 4+ (D53): GPU training jobs from the night (night.gpu, night.trainset)
         from night import trainset as TS
         try:
@@ -405,7 +416,8 @@ def night_rule(rule: dict | None) -> dict | None:
                          f"defer_gate {{ratio 1-10, slack 0-50}}, tz an IANA zone such as America/New_York)")
     return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {}),
             **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {}),
-            **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {})}
+            **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {}),
+            **({"library": lib} if lib is not None else {})}
 
 
 def night_tz(rule: dict | None) -> dict:
@@ -580,9 +592,11 @@ def gateway_cost() -> dict:
 
 
 # ---------------------------------------------------------------------------------------------------- ship rule
-def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None = None) -> tuple[bool, str, int | None]:
+def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None = None,
+               need_test: bool = True) -> tuple[bool, str, int | None]:
     """The mechanical part of the ship rule (before the unit checks). -> (ok, reason, new version). `rule` (lineage
-    3+): the bar is never below its ship_floor; the last rehearsal's wins / losses are then its majorities."""
+    3+): the bar is never below its ship_floor; the last rehearsal's wins / losses are then its majorities.
+    `need_test` False (a Rust library, D56): no test_rK.py; the code gate's checks stand in for it."""
     if last is None:
         return False, "no completed rehearsal", None
     sc = last.score or {}
@@ -604,7 +618,7 @@ def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None =
     vs = lib_versions(last.snapshot)
     if not vs or vs[-1] <= k_in:
         return False, f"no new library version above r{k_in} in the rehearsed library", None
-    if not (Path(last.snapshot) / "library" / f"test_r{vs[-1]}.py").exists():
+    if need_test and not (Path(last.snapshot) / "library" / f"test_r{vs[-1]}.py").exists():
         return False, f"no library/test_r{vs[-1]}.py", vs[-1]
     return True, "ok", vs[-1]
 
@@ -646,6 +660,11 @@ def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse
                 iso.cleanup()
             except Exception as e:  # noqa: BLE001
                 log(f"cleanup after a failed night: {e!r}")
+        if state.get("night_slice"):   # D56: a Rust night's own memory slice
+            try:
+                SB.stop_slice(state["night_slice"])
+            except Exception as e:  # noqa: BLE001
+                log(f"night slice cleanup after a failure: {e!r}")
         if nd is not None and not (driver or {}).get("keep_night_dir"):
             try:
                 SB.sudo_rm(nd) if isinstance(iso, BwrapIsolation) else shutil.rmtree(nd, ignore_errors=True)
@@ -663,6 +682,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     t_start = time.time()
     rule = night_rule(rule)
     hard = hard_cap(rule)
+    lib_key = (rule or {}).get("library")   # D56 (lineage 4+): a Rust library; None = the Python library, as before
+    if lib_key:
+        from night import jlbuild as JL
     round_dir, library_in = Path(round_dir), Path(library_in)
     recipe = dict(settings or {})
     drv = dict(driver or {})
@@ -706,7 +728,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if not shifts["orders"]:
         raise VeilError("night: no valid train shifts to dream on")
     orders = {o["name"]: _cell(o, round_dir) for o in shifts["orders"]}
-    lib_copy = copy_library(library_in, w, "lib")
+    lib_copy = JL.copy_library(library_in, w, "lib") if lib_key else copy_library(library_in, w, "lib")
     refs = write_references(raw_root, w, "reference") if raw_root and raw_root.exists() else {}
     if night_end is not None:   # the README's promise is the deadline itself
         ends_dt = dt.datetime.fromtimestamp(night_end, dt.timezone.utc)
@@ -714,6 +736,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
     ends = ends_dt.strftime("%H:%M")
     brief = readme(k_in, len(orders), recipe, ends, cap_min, rule)
+    if lib_key:   # D56: the lib/ bullet, the building paragraph and the ship paragraph for a Rust library
+        brief = JL.readme(brief, k_in, lib_key)
     gpu = gpu_train(rule)
     snap = exam_d = None
     if gpu:   # D53 (lineage 4+): the GPU machine's paragraph, the `train` client, the morning's train-only snapshot
@@ -722,6 +746,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         brief += GT.readme(gpu, recipe, k_in)
     w.text("README.md", brief)
     w.text("bin/rehearse", CLIENT, mode=0o755)
+    if lib_key:
+        w.text("bin/lab-check", JL.lab_check_script(lib_key), mode=0o755)
     if gpu:
         w.text("bin/train", GT.CLIENT, mode=0o755)
         exam_d = exam_file()
@@ -729,6 +755,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         (out_dir / "train").mkdir(parents=True, exist_ok=True)
         (out_dir / "train" / "trainset.json").write_text(json.dumps(snap, indent=1))
     h = harness_texts(Path(harness_dir) if harness_dir else None)
+    if lib_key and not JL.is_rust_skill(h["skills/crystallizer/SKILL.md"]):
+        raise ValueError("night: the exam's night.library is Rust but the candidate's crystallizer SKILL.md is not the Rust "
+                         "one (front matter `library: rust`; lineage 4's seed is jane/skills/crystallizer/rust/)")
     hw = VeilWriter(isolation.home, allow={p.replace("jane/", "", 1): [ph] for p, ph in allow_rules()})
     for rel, text in h.items():
         hw.text(rel, text)
@@ -747,7 +776,30 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     ev.violations("night-workspace", wsum)
     log(f"workspace: {len(orders)} orders, {shifts['rows']} rows, {wsum['files']} files, "
         f"{wsum['n_violations']} redactions")
+    rust_rt = None
+    if lib_key:   # D56: the staged toolchain (ro at /opt/rust), Jane's build cache (rw at /cache), the gate's log copy
+        t_rt = time.time()
+        rt_root = floor / "rt"
+        rust_rt = Path(drv["rust_rt"]) if drv.get("rust_rt") else JL.find_runtime(lib_key, library_in, rt_root)
+        if rust_rt is None:
+            rust_rt = JL.stage_runtime(lib_key, library_in, rt_root, log=log,
+                                       warm_runner=JL.warm_with(Path(isolation.rt), rt_root / f".jl-warm-{nid}", log=log)
+                                       if isinstance(isolation, BwrapIsolation) else None)
+        JL.pristine_logs(work / "shiftlogs", night_dir / "replay-logs")
+        if isinstance(isolation, BwrapIsolation):   # one memory slice for Jane's sandbox and the code gate's
+            isolation.extra_slice = SB.night_slice(nid)
+            if _state is not None:
+                _state["night_slice"] = isolation.extra_slice
+        warm = rust_rt / "warm" if (rust_rt / "warm").is_dir() else None
+        JL.prepare_cache(night_dir / "cache", warm)
+        isolation.extra_ro = ((rust_rt, JL.S_RUST),)
+        isolation.extra_rw = ((night_dir / "cache", JL.S_CACHE),)
+        isolation.extra_env = tuple(JL.sandbox_env(lib_key).items()) if isinstance(isolation, BwrapIsolation) else \
+            tuple(JL.sandbox_env(lib_key, str(rust_rt), str(night_dir / "cache"), extra_path=str(Path(sys.executable).parent)).items())
+        log(f"rust runtime {rust_rt.name}: ready in {time.time() - t_rt:.0f} s (warm cache: {warm is not None})")
     isolation.handover()
+    if lib_key:
+        isolation.own(night_dir / "cache")
     key_ok = True
     if isinstance(isolation, BwrapIsolation) and not drv.get("agent_cmd"):
         try:
@@ -780,6 +832,30 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         else:
             # repeats count toward the night's rehearsal time: none runs past the night's cap plus the rehearsal wait
             svc.deadline = time.time() + 60 * cap_min + 90 + 60 * float(recipe_value(recipe, "rehearse_wait_max_min"))
+    cgate = None
+    if lib_key:   # D56: the code gate before every rehearsal (build for the robot, clippy at maximum, the replay)
+        cgate = drv.get("code_gate")
+        if cgate is None:
+            gate_root = night_dir / "gate"
+
+            def box_for(n: int):
+                if not (gate_root / "cache").exists():
+                    gate_root.mkdir(parents=True, exist_ok=True)
+                    JL.prepare_cache(gate_root / "cache", rust_rt / "warm" if (rust_rt / "warm").is_dir() else None)
+                    if isinstance(isolation, BwrapIsolation):
+                        SB.chown_tree(gate_root / "cache", timeout=900)
+                if isinstance(isolation, BwrapIsolation):
+                    return JL.BwrapGate(isolation.rt, rust_rt, gate_root / "cache", gate_root / "work",
+                                        night_dir / "replay-logs", gate_root / "home", slice=isolation.extra_slice)
+                return JL.LocalGate(rust_rt, gate_root / "cache", gate_root / "work", night_dir / "replay-logs")
+
+            def on_gate(e):
+                events_log.append({"t": round(time.time() - t_start, 1), **e})
+                log(f"code gate: {json.dumps(e, default=str)[:300]}")
+                ev.emit("code-gate", round=k_in, **{k: v for k, v in e.items() if k not in ("what", "text")})
+
+            cgate = JL.CodeGate(key=lib_key, box_for=box_for, on_event=on_gate, log=log)
+        svc.code_gate = cgate
     tsvc = None
     gpu_events: list = []
     if gpu:   # D53: the `train` spool; jobs end (box time included) before the night does
@@ -864,6 +940,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     else:
         gw_stats = {}
     isolation.cleanup()
+    if lib_key:
+        SB.stop_slice(isolation.extra_slice)
 
     # ---- what Jane left
     ws_copy = out_dir / "workspace"
@@ -876,13 +954,23 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     last = svc.last_ok()
     # the full set is the day's distinct jobs (a repeated day shift is one job; the rehearsal rig runs each job once)
     n_jobs = len({(str(c.get("scenario")), int(c.get("seed", -1))) for c in orders.values()})
-    ok, why, k_new = ship_check(last, n_jobs, recipe, k_in, rule)
+    ok, why, k_new = ship_check(last, n_jobs, recipe, k_in, rule, need_test=not lib_key)
+    if lib_key:   # D56: the shipped module must be the gate's build of exactly the rehearsed sources
+        if ok:
+            vok, vwhy = JL.ship_verify(last.snapshot, lib_key)
+            if not vok:
+                ok, why = False, vwhy
+        runs = getattr(cgate, "runs", None) or []
+        if not ok and last is None and runs and not runs[-1].get("ok"):
+            r_ = runs[-1]
+            why = (f"{why}: the last library offered failed the code checks"
+                   f"{' at ' + str(r_.get('failed')) if r_.get('failed') else ''}: {r_.get('text') or r_.get('error')}")[:900]
     if ok and gpu:   # D53: the library ships to every lane box; its size is capped by the exam
         mb = GT.tree_bytes(last.snapshot) / 1e6
         if mb > float(gpu["max_library_mb"]):
             ok, why = False, f"library {mb:.0f} MB over the {float(gpu['max_library_mb']):g} MB cap"
     tests = None
-    if ok:
+    if ok and not lib_key:
         tests = isolation.run_tests(last.snapshot, f"test_r{k_new}.py", f"r{k_new}",
                                     timeout_s=60 * float(recipe_value(recipe, "unit_check_max_min")))
         if not tests["ok"]:
@@ -900,6 +988,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         shipped_ckpts = GT.ref_checkpoints(library_out, tsvc.store if tsvc is not None else None)
     lib_sha_out = files_sha(library_out)
     lint_lib = lint_tree(last.snapshot) if last is not None and last.snapshot else {}
+    if lib_key and last is not None and last.snapshot:
+        lint_lib.update(JL.lint_rust(last.snapshot))
     lint_report = sorted({x.lower() for x in hits(report)}) if report else []
     if lint_lib or lint_report:
         ev.emit("veil-violation", surface="night-output", rule="vocabulary", where="jane-library+report",
@@ -957,6 +1047,15 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         res["usd"] = round(res["usd"] + gs["usd"], 4)
         extra.update(gpu_usd=gs["usd"], gpu_min=gs["min"], gpu_jobs=gs["jobs_run"],
                      gpu_checkpoints=len(shipped_ckpts or {}))
+    if lib_key:   # D56: every code gate run (which check failed, in the floor's words; step times), the shipped module
+        cs = cgate.summary() if hasattr(cgate, "summary") else {"runs": list(getattr(cgate, "runs", []))}
+        man = JL.read_manifest(library_out) if ok else None
+        res["code"] = {**cs, "runtime": str(rust_rt), "shipped_module": man}
+        last_run = (cs.get("runs") or [None])[-1]
+        extra.update(code_checks=len(cs.get("runs") or []),
+                     code_checks_passed=sum(1 for r_ in cs.get("runs") or [] if r_.get("ok")),
+                     code_check_last=(None if not last_run else ("passed" if last_run.get("ok") else
+                                                                 last_run.get("failed") or "error")))
     if night_end is not None:   # D42: the deadline, what it cut, and proof that nothing of the night outlived it
         n_cut = sum(1 for r in svc.done if r.status == "cutoff")
         res["hard_cap"] = {"cap_min": cap_min, "deadline": dt.datetime.fromtimestamp(night_end, dt.timezone.utc).isoformat(),

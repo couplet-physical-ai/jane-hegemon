@@ -361,6 +361,7 @@ class Rehearsal:
     t1: float | None = None
     rows: object = None
     cut: dict | None = None      # hard cap (D42): {cells_done, cells_cut} of a rehearsal the night's end stopped
+    gate: dict | None = None     # D56 (exam night.library): the code gate's answer for this library, when there is one
 
 
 @dataclass
@@ -385,6 +386,8 @@ class RehearsalService:
     hard_cap: bool = False       # D42: `deadline` is the night's end for every rehearsal job; later answers do not count
     defer_gate: dict | None = None  # D43 (exam night.defer_gate): {"ratio", "slack"}; the score carries `defer`
     max_mb: float | None = None  # D53 (exam night.gpu_train): the library size cap (total and per file); None = 400 / 200
+    code_gate: object = None     # D56 (exam night.library): fn(snapshot, n) -> {"ok", "gate", "text", "error"}, run on
+                                 # the snapshot before its rehearsal; a failed check refuses it (it does not count)
     done: list = field(default_factory=list)
     seen: set = field(default_factory=set)
     threads: list = field(default_factory=list)
@@ -517,6 +520,19 @@ class RehearsalService:
             self._respond(rid, {"id": rid, "status": "refused", "text": f"not run: {msg}\n"})
             self._status()
             return
+        if self.code_gate is not None:   # D56: build, clippy, replay; the gate installs the built module into snap
+            g = self.code_gate(snap, n)
+            reh.gate = g
+            if not g.get("ok"):
+                st = "error" if g.get("error") else "refused"
+                reh.status, reh.error, reh.t1 = st, str(g.get("text") or "")[:300], time.time()
+                self._respond(rid, {"id": rid, "status": st, "check": g.get("gate"),
+                                    "text": f"not run: {g.get('text')}\n"})
+                self._status()
+                if self.on_event:
+                    self.on_event({"what": "rehearsal-code-check-failed", "n": n, "id": rid, "check": g.get("gate"),
+                                   "error": g.get("error"), "text": str(g.get("text") or "")[:300]})
+                return
         reh.snapshot, reh.sha = snap, tree_sha(snap)
         if self.on_event:
             self.on_event({"what": "rehearsal-started", "n": n, "id": rid, "orders": len(orders), "sha": reh.sha})
