@@ -230,6 +230,7 @@ That edit is allowed only at a boundary where no lineage that freezes `stage/exa
 from lineage m to m+1: no STATUS, exam, freeze or start, and `LAST.md` says "held by HOLD-boundary: <reason>". The
 running lineage is still watched (crash restarts work). Remove the file to proceed. Use it when lineage m+1's exam is
 still being finished on main and must not be frozen half-done. **A hold never stops the loop:** it lapses 2 h
-(`JH_HOLD_MAX_H`) after lineage m ended; the driver renames it `HOLD-boundary.expired-<time>` and runs the boundary
+(`JH_HOLD_MAX_H`) after lineage m ended, or `max_h` hours when the file has a `max_h: H` line (never more than 12 h);
+the driver notes the hold's reason and expiry once in lineage m's change ledger when it first meets it; the driver renames it `HOLD-boundary.expired-<time>` and runs the boundary
 without it, so the fleet never idles on a hold. It writes a `note` row to lineage m's change ledger
 ("hold expired, starting lineage m+1 without …", with the hold's reason), its NOTES.md and its events. Whatever missed the boundary goes into lineage m+2's exam.

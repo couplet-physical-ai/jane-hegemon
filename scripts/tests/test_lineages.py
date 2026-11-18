@@ -498,11 +498,43 @@ class RealEnd(World_):
         self.assertTrue(list((self.tmp / "driver").glob("HOLD-boundary.expired-*")))
         led = [json.loads(x) for x in (self.r2 / "change-ledger.jsonl").read_text().splitlines()]
         rows = [r for r in led if r.get("subject") == "boundary-hold"]
-        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(rows), 2)
+        self.assertIn("held: lineage 3 exam: night defer gate landing", rows[0]["summary"])
         self.assertIn("hold expired, starting lineage 3 without what it waited for (lineage 3 exam: night defer gate "
-                      "landing)", rows[0]["summary"])
+                      "landing)", rows[1]["summary"])
         self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
         self.assertTrue(self.starts())
+
+    def test_hold_with_max_h_lasts_that_long_and_is_noted_once(self):
+        hold = self.tmp / "driver" / "HOLD-boundary"
+        hold.parent.mkdir(parents=True, exist_ok=True)
+        hold.write_text("lineage 3 first-time tasks: authoring and validation\nmax_h: 10\n")
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.d.tick()
+        self.w.t += 9.5 * 3600
+        self.d.tick()
+        self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
+        self.assertIn("(expires in 30 min): lineage 3 first-time tasks: authoring and validation", self.last_md())
+        led = [json.loads(x) for x in (self.r2 / "change-ledger.jsonl").read_text().splitlines()]
+        held = [r for r in led if r.get("subject") == "boundary-hold"]
+        self.assertEqual(len(held), 1)
+        self.assertIn("boundary 2 -> 3 held: lineage 3 first-time tasks: authoring and validation; the hold expires",
+                      held[0]["summary"])
+        self.assertIn("(10 h after lineage 2 ended)", held[0]["summary"])
+        self.w.t += 3600
+        for _ in range(4):
+            self.d.tick()
+        self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
+        led = [json.loads(x) for x in (self.r2 / "change-ledger.jsonl").read_text().splitlines()]
+        self.assertEqual(len([r for r in led if r.get("subject") == "boundary-hold"]), 2)
+
+    def test_hold_lifetime_is_capped(self):
+        p = self.tmp / "h"
+        p.write_text("x\nmax_h: 99\n")
+        self.assertEqual(L.read_hold(p), ("x", L.HOLD_CEIL_S))
+        p.write_text("why\n")
+        self.assertEqual(L.read_hold(p), ("why", L.HOLD_MAX_S))
 
     def test_dirty_live_checkout_blocks_the_boundary(self):
         (self.live / "jane/settings.json").write_text("local edit\n")

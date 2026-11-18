@@ -41,7 +41,21 @@ from pathlib import Path
 HOME = Path.home()
 ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
 RUNS = Path(os.environ.get("JH_RUNS", str(ROOT / "runs")))
-HOLD_MAX_S = int(float(os.environ.get("JH_HOLD_MAX_H", "2")) * 3600)   # a boundary hold never outlives this
+HOLD_MAX_S = int(float(os.environ.get("JH_HOLD_MAX_H", "2")) * 3600)   # a boundary hold's default lifetime
+HOLD_CEIL_S = 12 * 3600   # never stop: no hold, whatever its file says, outlives 12 h after the lineage ended
+
+
+def read_hold(path: Path) -> tuple[str, int]:
+    """(reason, lifetime s) of driver/HOLD-boundary: the reason is every line that is not `max_h: H`; `max_h` sets the
+    lifetime after the lineage ended (default JH_HOLD_MAX_H = 2 h, never above 12 h)."""
+    reason, max_s = [], HOLD_MAX_S
+    for line in path.read_text().splitlines():
+        m_ = re.match(r"\s*max_h\s*[:=]\s*([0-9.]+)\s*$", line)
+        if m_:
+            max_s = int(float(m_.group(1)) * 3600)
+        elif line.strip():
+            reason.append(line.strip())
+    return (" ".join(reason)[:300] or "no reason given"), max(0, min(max_s, HOLD_CEIL_S))
 DRIVER_DIR = Path(os.environ.get("JH_DRIVER_DIR", str(ROOT / "driver")))
 LIVE = Path(os.environ.get("JH_LIVE_CHECKOUT", str(HOME / "src/jane-hegemon")))
 SCRATCH = Path(os.environ.get("JH_DRIVER_CHECKOUT", str(ROOT / "driver-checkout")))
@@ -1047,13 +1061,21 @@ class Driver:
         dm = self.dj(m)
         hold = DRIVER_DIR / "HOLD-boundary"
         if hold.exists():   # an operator hold: lineage n's exam is still being finished; m's crash restarts are unaffected
-            why = hold.read_text().strip()[:200] or "no reason given"
+            why, max_s = read_hold(hold)
             ended_at = (jload(rm / "ended.json", {}) or self.virtual_ended.get(m) or {}).get("ended_at")
             t_end = parse_iso(ended_at) if ended_at else None
             t_end = t_end if t_end is not None else float(dm.setdefault("hold_seen", self.w.now()))
-            if self.w.now() - t_end < HOLD_MAX_S:   # never stop: a hold expires HOLD_MAX_S after lineage m ended
+            if not dm.get("hold_noted"):   # the hold's reason and expiry go to lineage m's ledger once
+                row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages",
+                       "kind": "note", "subject": "boundary-hold",
+                       "summary": f"boundary {m} -> {n} held: {why}; the hold expires at {iso(t_end + max_s)} "
+                                  f"({max_s / 3600:g} h after lineage {m} ended), then lineage {n} starts without it"}
+                self.w.append(rm / "change-ledger.jsonl", json.dumps(row) + "\n")
+                self.w.append(rm / "NOTES.md", f"- {row['ts']} — [teacher/lineages] note: {row['summary']}\n")
+                dm["hold_noted"] = iso(self.w.now())
+            if self.w.now() - t_end < max_s:   # never stop: a hold expires max_s after lineage m ended
                 self.save_dj(m, dm)
-                left = int((HOLD_MAX_S - (self.w.now() - t_end)) / 60)
+                left = int((max_s - (self.w.now() - t_end)) / 60)
                 self.next = f"remove {hold} to run the boundary {m} -> {n} (the hold expires in {left} min)"
                 raise Wait(f"boundary {m} -> {n} held by {hold.name} (expires in {left} min): {why}")
             gone = DRIVER_DIR / f"HOLD-boundary.expired-{iso(self.w.now()).replace(':', '')}"
@@ -1061,12 +1083,12 @@ class Driver:
             row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages",
                    "kind": "note", "subject": "boundary-hold",
                    "summary": f"hold expired, starting lineage {n} without what it waited for ({why}); the hold lapsed "
-                              f"{HOLD_MAX_S // 3600} h after lineage {m} ended (never stop); the missing piece goes "
+                              f"{max_s / 3600:g} h after lineage {m} ended (never stop); the missing piece goes "
                               f"into lineage {n + 1}'s exam"}
             self.w.append(rm / "change-ledger.jsonl", json.dumps(row) + "\n")
             self.w.append(rm / "NOTES.md", f"- {row['ts']} — [teacher/lineages] note: {row['summary']}\n")
             self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": row["summary"]})
-            self.did(f"boundary {m} -> {n}: hold expired {HOLD_MAX_S // 3600} h after lineage {m} ended ({why}); "
+            self.did(f"boundary {m} -> {n}: hold expired {max_s / 3600:g} h after lineage {m} ended ({why}); "
                      f"proceeding without it", f"the boundary {m} -> {n}")
         dm.pop("boundary_blocked", None)
         b = dm.setdefault("boundary", {})
