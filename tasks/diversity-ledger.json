@@ -674,6 +674,29 @@
    "lighting_label": "dim",
    "challenge_recovery": "unstack",
    "source": "tasks/T420/task.json"
+  },
+  {
+   "task": "T424",
+   "title": "Stand the vial box upright in the in-test tray",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "variable",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T424/task.json"
   }
  ]
 }
