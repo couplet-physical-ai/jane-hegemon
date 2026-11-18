@@ -19,17 +19,26 @@ def rule(lineage: int = 3) -> dict:
     return dict(json.loads((REPO / "pack" / "exams" / f"lineage-{lineage}.json").read_text())["night"])
 
 
+def _norm(x):
+    """Also drop `left_s` (seconds left before the deadline when repeats were skipped: wall-clock, never code)."""
+    if isinstance(x, dict):
+        return {k: _norm(v) for k, v in x.items() if k != "left_s"}
+    if isinstance(x, list):
+        return [_norm(v) for v in x]
+    return x
+
+
 def capture(lineage: int = 3) -> dict:
     out = {}
     for mode in ("ship", "lose"):
         got = G.fake_night(mode, rule=rule(lineage))
         got.pop("res")
-        out[f"fake_night_{mode}"] = json.loads(json.dumps(got))
+        out[f"fake_night_{mode}"] = _norm(json.loads(json.dumps(got)))
     # the ship path under a lineage-3-shaped rule (no repeats, floor 0, no defer gate): a night that ships
     r0 = {k: v for k, v in rule(lineage).items() if k != "defer_gate"} | {"rerun_discordant": 0, "ship_floor": 0}
     got = G.fake_night("ship", rule=r0)
     got.pop("res")
-    out["fake_night_ship_floor0"] = json.loads(json.dumps(got))
+    out["fake_night_ship_floor0"] = _norm(json.loads(json.dumps(got)))
     return out
 
 
