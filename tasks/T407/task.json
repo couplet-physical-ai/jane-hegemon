@@ -1,0 +1,507 @@
+{
+ "id": "T407",
+ "title": "Pack the two boxes of business cards into the order tray",
+ "setting": "Print room: a white finishing table with a green cutting mat in front of the bench, the two finished boxes of business cards on the mat, a grey order tray with a clipped job ticket on the left, a blue paper-recycling tub at the left front, a guillotine with a paper stack at the back right; a production printer and stacker, shelves of paper reams and a pin board of proofs behind.",
+ "lighting": "5000 K LED panels for colour-matching proofs: bright, even light from above with a falloff toward the walls, a 4000 K task lamp over the guillotine and the printer screen's cool glow.",
+ "objects": [
+  "two boxes of business cards: white two-piece boxes with a navy band and a sample card on the lid; 500 cards 100 x 65 x 45 mm 0.62 kg, 250 cards 100 x 65 x 28 mm 0.34 kg",
+  "order tray: grey, 260 x 200 x 40 mm, job ticket clipped to its front",
+  "(v:offcuts) a rubber-banded bundle of offcut strips, 120 x 50 x 20 mm, lying in the order tray"
+ ],
+ "goal": "The 500-card box lies flat in the order tray and the 250-card box lies flat on top of it, both at rest and released (and in v:offcuts the offcut bundle is in the recycling tub, not in the tray).",
+ "challenges": [
+  {
+   "condition": "v:offcuts",
+   "what": "a rubber-banded bundle of offcut strips from the last job was left lying in the order tray: the robot has to see the tray is not empty and drop the offcuts in the recycling tub first, instead of stacking the job on top of them."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:offcuts"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:offcuts": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T407.routine:Routine",
+ "gt": "tasks.T407.gt:score",
+ "horizon_s": 220.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the print room today, finishing table: the business-card job is cut and boxed. Put the two boxes from the cutting mat into the grey order tray on the left: the deeper box (500 cards, about 100 x 65 x 45 mm) flat in the tray, the shallow one (250 cards, about 28 mm deep) flat on top of it, labels up. Scrap goes in the blue recycling tub at the front left.",
+ "station_label": "Exowatt Miami office, print room finishing table",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "cards_1": {
+    "at": [
+     0.44,
+     -0.06,
+     0.7845
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "cards_2": {
+    "at": [
+     0.53,
+     0.06,
+     0.776
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "offcuts": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:offcuts": {
+    "items": {
+     "offcuts": {
+      "absent": false,
+      "at": [
+       0.4,
+       0.3,
+       0.774
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.03,
+       0.025
+      ],
+      "jitter_yaw_deg": 30
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "cards_1",
+     "size": [
+      0.1,
+      0.065,
+      0.045
+     ],
+     "mass": 0.62,
+     "mu": 0.38,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the deeper box flat into the tray",
+    "pick": {
+     "center": [
+      0.48,
+      0.0
+     ],
+     "half": [
+      0.12,
+      0.12
+     ],
+     "surface_z": 0.762
+    },
+    "place": {
+     "center": [
+      0.4,
+      0.3
+     ],
+     "half": [
+      0.02,
+      0.015
+     ],
+     "surface_z": 0.764,
+     "drop_clear": 0.01,
+     "clear": "recycle"
+    },
+    "place_check": {
+     "center": [
+      0.4,
+      0.3
+     ],
+     "half": [
+      0.12,
+      0.09
+     ],
+     "surface_z": 0.764
+    }
+   },
+   {
+    "target": {
+     "name": "cards_2",
+     "size": [
+      0.1,
+      0.065,
+      0.028
+     ],
+     "mass": 0.34,
+     "mu": 0.38,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the shallow box on top",
+    "pick": {
+     "center": [
+      0.48,
+      0.0
+     ],
+     "half": [
+      0.12,
+      0.12
+     ],
+     "surface_z": 0.762
+    },
+    "place": {
+     "on_item": "cards_1",
+     "center": [
+      0.4,
+      0.3
+     ],
+     "half": [
+      0.055,
+      0.04
+     ],
+     "surface_z": 0.809,
+     "drop_clear": 0.008
+    }
+   }
+  ],
+  "recycle": {
+   "center": [
+    0.3,
+    0.58
+   ],
+   "half": [
+    0.03,
+    0.03
+   ],
+   "surface_z": 0.768,
+   "drop_clear": 0.03
+  },
+  "item_sizes": {
+   "cards_1": [
+    0.1,
+    0.065,
+    0.045
+   ],
+   "cards_2": [
+    0.1,
+    0.065,
+    0.028
+   ],
+   "offcuts": [
+    0.12,
+    0.05,
+    0.02
+   ]
+  },
+  "grip_depth": 0.025,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [
+   "offcuts"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "box_1_in_tray",
+    "kind": "in_region",
+    "object": "cards_1",
+    "region": {
+     "center": [
+      0.4,
+      0.3,
+      0.7865
+     ],
+     "half": [
+      0.08,
+      0.065,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "box_2_on_box_1",
+    "kind": "in_region",
+    "object": "cards_2",
+    "region": {
+     "frame": "cards_1",
+     "center": [
+      0,
+      0,
+      0.045
+     ],
+     "half": [
+      0.04,
+      0.03,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "box_1_flat",
+    "kind": "upright",
+    "object": "cards_1",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "box_2_flat",
+    "kind": "upright",
+    "object": "cards_2",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "stack_at_rest",
+    "kind": "at_rest",
+    "object": "cards_2"
+   },
+   {
+    "name": "box_2_released",
+    "kind": "released",
+    "object": "cards_2"
+   },
+   {
+    "name": "offcuts_in_recycling",
+    "kind": "in_region",
+    "object": "offcuts",
+    "region": {
+     "center": [
+      0.3,
+      0.58,
+      0.8140000000000001
+     ],
+     "half": [
+      0.145,
+      0.105,
+      0.06
+     ]
+    },
+    "conditions": [
+     "v:offcuts"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#e6e4dd"
+   ],
+   "roughness": 0.45,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#2f5d4a"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#8a8f94",
+    "#2c64a8"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#f3f1ea",
+    "#f6f4ee"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4d5c",
+    "#c0392b"
+   ],
+   "roughness": 0.4,
+   "clearcoat": 0.3,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c9cbcd",
+    "#b7babd",
+    "#a8acaf"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#e8e8e6",
+    "#dcdcd9"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b48a5a"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Printer",
+   "at": [
+    1.25,
+    -0.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_PaperStack_A",
+   "at": [
+    0.7,
+    0.55,
+    0.76
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_PaperStack_A",
+   "at": [
+    0.7,
+    0.55,
+    0.791
+   ],
+   "yaw_deg": 4
+  },
+  {
+   "asset": "office:SM_Pack_Paper_Big",
+   "at": [
+    1.55,
+    1.75,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Box",
+   "at": [
+    -0.35,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Folder",
+   "at": [
+    0.8,
+    0.35,
+    0.76
+   ],
+   "yaw_deg": -20
+  }
+ ],
+ "scene_sha256": {
+  "mjcf": "632e7ef54a6cf481a61b0cc63b4b6bdf508eb6dbc9771be2bfe6c6fe5df0c0e5",
+  "usd": "10d6cf3d3dfc323f6a29221a3912d32a70bcabe4c23cc965af62945227c37e31",
+  "isaac": "06fd05958ce64402d84ef833fda3cea31f3b74d9c31e6a3cc61b22bedf89bdb1"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T407/nominal/reg": 1.0,
+    "T407/nominal/hard": 1.0,
+    "T407/v:offcuts/reg": 1.0,
+    "T407/v:offcuts/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": false,
+   "task_mean": 0.0,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T407/nominal/reg": 0.0
+   },
+   "n_valid": 2,
+   "n": 2,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "7f3ff68a9957a4fa",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T407/20261118T1328Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T14:38Z",
+  "passed": false,
+  "dropped": "check 2 (champion) failed / not completed: the champion run was stopped after 63 min with 2 of 16 episodes finished, both failed (nominal: thermal trip on joint 2 while the champion's floor hook held the loaded arm, then capacity / reach failures; 22 and 27 min wall each); the other 6 running nominal episodes were 20-38 min in. A champion task-mean of 0 on the finished cells, and episodes this slow would cost the exam far more than any other task. Teacher 1.0 on all four scenarios, seed check ok; canary not run."
+ }
+}
