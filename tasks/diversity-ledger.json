@@ -412,7 +412,7 @@
    "title": "Put the boxed chain into the job's parts tray",
    "batch": "L4 batch 1",
    "lineage": 4,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "place",
     "push/slide"
