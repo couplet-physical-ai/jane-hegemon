@@ -382,14 +382,32 @@ def cell_examples(cell: dict, skipped: Counter | None = None) -> list[dict]:
 
 
 # ------------------------------------------------------------------------------------------------ teacher labels
-def read_teacher(path) -> list[dict]:
-    """vlm/label.py's labels.jsonl -> the KEPT rows (the latest row per (frame-set key, cell) with status ok and agree
-    true)."""
+TEACHER_AGREE = ("strict", "occluded")
+
+
+def teacher_agrees(r: dict, rule: str = "strict") -> bool:
+    """strict: vlm/label.py's `agree` (where and placed match the ground truth). occluded: also a frame-set where the
+    teacher sees a person's hand (p >= 0.5) and says the item is not visible while the ground truth has it on the
+    bench (a hand over or holding the item hides it; the strict rule drops exactly the hand frames)."""
+    if r.get("status") != "ok" or not isinstance(r.get("teacher"), dict):
+        return False
+    if r.get("agree") is True:
+        return True
+    t, g = r["teacher"], r.get("gt") or {}
+    return (rule == "occluded" and t.get("where") == "unseen" and float(t.get("hand") or 0.0) >= 0.5
+            and g.get("where") not in (None, "unseen"))
+
+
+def read_teacher(path, rule: str = "strict") -> list[dict]:
+    """vlm/label.py's labels.jsonl -> the KEPT rows (the latest row per (frame-set key, cell) that agrees with the
+    ground truth under `rule`, teacher_agrees)."""
     from vlm import label as LB
+    if rule not in TEACHER_AGREE:
+        raise ValueError(f"teacher agreement rule {rule!r}: want one of {list(TEACHER_AGREE)}")
     last = {}
     for r in LB.read_labels(path):
         last[(r["key"], str(r.get("cell")))] = r
-    return [r for _, r in sorted(last.items()) if r.get("status") == "ok" and r.get("agree") is True]
+    return [r for _, r in sorted(last.items()) if teacher_agrees(r, rule)]
 
 
 def teacher_examples(exs: list[dict], labels: list[dict], skipped: Counter | None = None) -> list[dict]:
@@ -589,7 +607,8 @@ def _write_atomic(p: Path, data: bytes) -> None:
 
 def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | None = None,
           lineages=DEFAULT_LINEAGES, exams_dir: Path = EXAMS_DIR, sealed_roots=SEALED_ROOTS, seed: int = 0,
-          embed: bool = True, embed_python: str | None = None, ledger: dict | None = None, labels=None) -> dict:
+          embed: bool = True, embed_python: str | None = None, ledger: dict | None = None, labels=None,
+          teacher_agree: str = "strict") -> dict:
     """Build the dataset dir at `dest` (must not exist or be empty): images content-addressed (the logged bytes,
     deduplicated), train.jsonl / holdback.jsonl sorted by id, manifest.json (vlm/manifest.py, every cell re-checked).
     `labels`: vlm/label.py's labels.jsonl; its kept rows become `teacher` examples (teacher_examples) and the file is
@@ -609,11 +628,11 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
         exs += cell_examples(c, skipped)
     lab = None
     if labels:
-        kept = read_teacher(labels)
+        kept = read_teacher(labels, teacher_agree)
         tex = teacher_examples(exs, kept, skipped)
         exs += tex
         lab = {"file": Path(labels).name, "sha256": TS.sha256_file(Path(labels)), "kept_rows": len(kept),
-               "examples": len(tex), "framesets_used": len({e["_frames"]["top"] for e in tex})}
+               "agree_rule": teacher_agree, "examples": len(tex), "framesets_used": len({e["_frames"]["top"] for e in tex})}
     sel = select(cfg, key, exam, exs, seed)
     (dest / "images").mkdir(parents=True, exist_ok=True)
     by_path: dict = {}
@@ -693,6 +712,7 @@ def main(argv=None) -> int:
     b.add_argument("--lineages", default=",".join(DEFAULT_LINEAGES))
     b.add_argument("--no-embed", action="store_true")
     b.add_argument("--labels", help="vlm/label.py labels.jsonl: its kept rows become `teacher` examples")
+    b.add_argument("--teacher-agree", choices=TEACHER_AGREE, default="strict")
     b.add_argument("--problems", help="write every refused cell (cell, reason) here as JSONL")
     s = sub.add_parser("stats")
     s.add_argument("--dest", required=True)
@@ -707,7 +727,8 @@ def main(argv=None) -> int:
         dest = Path(tempfile.mkdtemp(prefix=".build-", dir=a.into))
     else:
         dest = Path(a.dest)
-    res = build(dest, a.runs, cfg, exam, [x for x in a.lineages.split(",") if x], embed=not a.no_embed, labels=a.labels)
+    res = build(dest, a.runs, cfg, exam, [x for x in a.lineages.split(",") if x], embed=not a.no_embed, labels=a.labels,
+                teacher_agree=a.teacher_agree)
     if a.into:
         final = Path(a.into) / res["manifest_sha256"][:16]
         if final.exists():

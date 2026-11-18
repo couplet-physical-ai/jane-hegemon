@@ -291,6 +291,18 @@ class TeacherTest(unittest.TestCase):
         p.write_text("".join(json.dumps(r) + "\n" for r in rows))
         return p, key(dec), key(mon)
 
+    def test_agreement_rules(self):
+        t = {"monitor": {}, "hand": 0.9, "where": "unseen", "placed": "no"}
+        occl = {"status": "ok", "agree": False, "teacher": t, "gt": {"where": "source", "placed": "no"}}
+        self.assertFalse(D.teacher_agrees(occl))
+        self.assertTrue(D.teacher_agrees(occl, "occluded"))
+        self.assertFalse(D.teacher_agrees(dict(occl, teacher=dict(t, hand=0.2)), "occluded"))
+        self.assertFalse(D.teacher_agrees(dict(occl, teacher=dict(t, where="bench")), "occluded"))
+        self.assertFalse(D.teacher_agrees(dict(occl, status="malformed"), "occluded"))
+        self.assertTrue(D.teacher_agrees(dict(occl, agree=True)))
+        with self.assertRaises(ValueError):
+            D.read_teacher(Path(self.tmp.name) / "none.jsonl", "loose")
+
     def test_teacher_examples_in_the_frames_split(self):
         p, kdec, kmon = self._labels()
         kept = D.read_teacher(p)
