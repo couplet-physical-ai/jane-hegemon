@@ -65,6 +65,9 @@ def chat_url(base: str) -> str:
 LAB_EXCLUDE = ("renders", "orb", "droid", "demo/runs", "demo/videos", "demo/episodes", "demo/results/loop", "scan/raw",
                "learning/eval/runs", "learning/eval/_gen", "learning/data/_gen")
 SRC_PATHS = ("floor", "veil", "jane/AGENT.md", "jane/skills/realtime", "jane/settings.json")
+# The first-time task kit's code (tasks/kit: registration, stage writer, routine, referee) is in every bundle; a task's
+# package (tasks/<TID>) only when the runner's exam allows it (bundle_task_dirs: stage.firsttime.bundle_tids).
+KIT_PATHS = ("tasks/__init__.py", "tasks/kit")
 # Content-addressed bundles (Nov 17 dress rehearsal of lineage 3): every runner process dispatches the bundle of
 # origin/main at its start (want_src). With one ~/jh/src per box, two runners started at different mains (lineage 2's
 # rounds at c5baecb11, a newer smoke / lineage at another content; lineage 2's final next to lineage 3's start) re-synced
@@ -280,9 +283,25 @@ def _build_lab(commit: str, out: Path) -> Path:
     return out
 
 
+def bundle_task_dirs() -> dict:
+    """{TID: package dir} the runner's bundle may carry: stage.firsttime.bundle_tids of the runner's exam (JH_EXAM; a
+    Vault-released held-out package from JH_RUN_DIR/heldout/tasks). Never the whole tasks/ dir. {} without a first_time
+    block (lineages 1-2, lineage 3 before Hegemon adds the block) or without stage.firsttime."""
+    p = os.environ.get("JH_EXAM")
+    if not p or not Path(p).exists():
+        return {}
+    try:
+        from . import firsttime as FT
+    except ImportError:
+        return {}
+    run_dir = os.environ.get("JH_RUN_DIR")
+    return dict(FT.bundle_tids(json.loads(Path(p).read_text()), Path(run_dir) if run_dir else None))
+
+
 def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path | None = None) -> tuple[Path, str]:
-    """Our bundle (floor/ veil/ jane/{AGENT.md, skills/realtime, settings.json}) from this repo at REF (git archive,
-    read-only), or from SRC_DIR as is (a worktree under test). Returns (dir, version)."""
+    """Our bundle (floor/ veil/ jane/{AGENT.md, skills/realtime, settings.json}, the task kit tasks/kit and the task
+    packages the exam allows, bundle_task_dirs) from this repo at REF (git archive, read-only), or from SRC_DIR as is (a
+    worktree under test). Returns (dir, version)."""
     if out is None:   # a private dir per invocation (concurrent prepares never share it); the caller removes it
         base = Path(os.environ.get("JH_STAGE_DIR", "/data/jane-hegemon/stage")) / "src"
         base.mkdir(parents=True, exist_ok=True)
@@ -292,9 +311,13 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
         if out.exists():
             shutil.rmtree(out)
         out.mkdir(parents=True)
+    tdirs = bundle_task_dirs()
+    in_repo = {t: f"tasks/{t}" for t, d in tdirs.items() if Path(d).resolve() == (REPO / "tasks" / t).resolve()}
+    outside = {t: Path(d) for t, d in tdirs.items() if t not in in_repo}
+    paths = (*SRC_PATHS, *KIT_PATHS, *sorted(in_repo.values()))
     if src_dir:
         src_dir = Path(src_dir)
-        for rel in SRC_PATHS:
+        for rel in paths:
             s = src_dir / rel
             if s.is_dir():
                 shutil.copytree(s, out / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests"))
@@ -304,7 +327,7 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
         version = "dir:" + exam.files_sha(out)
     else:
         full = run(["git", "-C", str(REPO), "rev-parse", "--verify", f"{ref}^{{commit}}"], 30).stdout.strip()
-        have = run(["git", "-C", str(REPO), "ls-tree", "--name-only", full, "--", *SRC_PATHS], 30).stdout.split()
+        have = run(["git", "-C", str(REPO), "ls-tree", "--name-only", full, "--", *paths], 30).stdout.split()
         if have:
             tar = out.parent / f"{out.name}.tar"
             with open(tar, "wb") as f:
@@ -316,6 +339,8 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
                 t.extractall(out, filter="data")
             tar.unlink()
         version = full[:12]
+    for t, d in sorted(outside.items()):   # a Vault-released held-out package (outside the repo), as is
+        shutil.copytree(d, out / "tasks" / t, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "build", ".orb", "orb.state.json"))
     # the bundle's identity is its content (what the lanes actually import), not the commit it came from: a box whose
     # ~/jh/src differs from the runner's bundle is re-synced before it gets lanes (stage.lanes.ensure_ready)
     version = "c" + exam.files_sha(out) + ":" + version

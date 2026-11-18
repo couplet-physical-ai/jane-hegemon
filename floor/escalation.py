@@ -41,6 +41,16 @@ decide questions, the unsure ones, and the unanswered ones among those (D43 coun
 not library answers, so they are never counted. stage.lanes.build_row carries l1_answers / l1_unsure onto the row;
 the lineage-3 night's defer gate (exam night.defer_gate) compares them between the two libraries of a rehearsal.
 
+First-time tasks (D44, lineage 3+). A first-time episode (spec floor.ft_task, a T<nnn> task) has no entry in the
+supervisor's TASK_TEXT and its id must never reach Jane. Jane's messages are built by floor/realtime.py (frozen) from
+`S.TASK_TEXT.get(task, task)` (the `procedure`) and `station_name(task, bench)` (the `station`), called from hook.py
+(frozen) and from this module. So, for that task only, the hook installs (process-local, keyed by the task id) the
+compiler's Veil-checked work order (spec floor.work_order) as its TASK_TEXT (Jev's prompt reads it too) and the
+task's own station label (spec ft_station, from task.json station_label via tasks.kit.base_episode; Veil-linted, else
+"the work cell") as its station: "<label>, bench N". P4a messages are byte-identical. Fail closed: a first-time
+message that still carries the task id, or an episode whose work order is missing or fails the Veil lint, is never
+sent to Jane (skipped "filtered", like the Veil filter in Realtime.ask).
+
 It is a separate module, not an edit of floor/hook.py, because hook.py / realtime.py are frozen into the lineage-2
 exam digest.
 """
@@ -48,6 +58,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 
 from veil.core import lint, scrub_obj, scrub_text
 from veil.logs import failure_kind
@@ -76,6 +87,50 @@ def l1_unsure(kind: str, r) -> bool:
 
 def make_hook(spec: dict):
     return RepeatFloorSupervisor(spec)
+
+
+# ---------------------------------------------------------------------------------------------- first-time tasks (D44)
+FT_TID_RE = re.compile(r"^T\d{3}$")
+FT_STATION_FALLBACK = "the work cell"
+
+
+def ft_task(spec: dict) -> str | None:
+    """The first-time task id of an episode (floor.ft_task, else a T<nnn> `task`), or None (P4a and its family)."""
+    t = str((spec.get("floor") or {}).get("ft_task") or spec.get("task") or "")
+    return t if FT_TID_RE.match(t) else None
+
+
+def ft_mentions(text: str, tid: str) -> bool:
+    """Does `text` name the task id (any case, not inside a longer token)?"""
+    return bool(re.search(rf"(?<![A-Za-z0-9]){re.escape(tid)}(?![0-9])", str(text), re.IGNORECASE))
+
+
+def ft_clean(text, tid: str) -> str | None:
+    """`text` stripped, or None when it is empty, fails the Veil lint or names the task id."""
+    t = str(text or "").strip()
+    if not t or lint(t, where="first-time text") or ft_mentions(t, tid):
+        return None
+    return t
+
+
+def install_ft_text(tid: str, procedure: str | None, station: str | None) -> None:
+    """What floor/realtime's messages say for first-time task `tid`: `procedure` as its S.TASK_TEXT and `station` as
+    its station (realtime.station_name, wrapped once; every other task goes to the original, unchanged)."""
+    if procedure:
+        H.S.TASK_TEXT[tid] = procedure
+    st = station or FT_STATION_FALLBACK
+    cur = R.station_name
+    if getattr(cur, "_ft", None) is not None:
+        cur._ft[tid] = st
+        return
+    orig = cur
+
+    def station_name(task: str, bench: int = 2) -> str:
+        label = station_name._ft.get(task)
+        return orig(task, bench) if label is None else f"{label}, bench {bench}"
+
+    station_name._ft = {tid: st}
+    R.station_name = station_name
 
 
 def repeat_after(s: dict) -> int:
@@ -119,6 +174,25 @@ def l1_message(text: str, n, l1: dict) -> str:
 
 
 class RepeatFloorSupervisor(H.FloorSupervisor):
+    def __init__(self, spec: dict):
+        super().__init__(spec)
+        self.ft_tid = ft_task(spec)
+        self.ft_block = False
+        if self.ft_tid is not None:
+            procedure = ft_clean((spec.get("floor") or {}).get("work_order"), self.ft_tid)
+            station = ft_clean(spec.get("ft_station"), self.ft_tid)
+            self.ft_block = procedure is None   # no clean work order: Jane is never asked in this episode
+            if self.ft_block:
+                log.warning("first-time episode without a clean work order: Jane will not be asked")
+            install_ft_text(self.ft_tid, procedure, station)
+
+    def _ask_jane(self, ex, text: str, images: list, allowed, moment: str) -> dict:
+        if self.ft_tid is not None and self.rt is not None and (self.ft_block or ft_mentions(text, self.ft_tid)):
+            self.rt.skips["filtered"] = self.rt.skips.get("filtered", 0) + 1
+            self.rt.violations.append({"moment": moment, "words": ["(task id)" if not self.ft_block else "(work order)"]})
+            return {"sent": False, "ok": False, "skipped": "filtered", "latency_ms": 0.0, "usd": 0.0, "_text": None}
+        return super()._ask_jane(ex, text, images, allowed, moment)
+
     # ------------------------------------------------------------------ would-defer accounting (D43)
     def _timed(self, fn, *a, **k):
         r = super()._timed(fn, *a, **k)

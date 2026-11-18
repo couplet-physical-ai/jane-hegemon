@@ -441,6 +441,20 @@ def ep_rel(spec: dict) -> str:
     return f"{spec['task']}/{cond}/{who}/s{spec['seed']}"
 
 
+BATCH_MODULES = ("learning.eval.batch", "tasks.kit.batch")
+
+
+def batch_module(specs: list[dict]) -> str:
+    """The Isaac lane's batch module: learning.eval.batch, or the first-time task kit's (tasks/kit/batch.py: the same
+    batch with the bundle's tasks registered with learning.eval) when any spec asks for it (`batch_module`, set by
+    tasks.kit.base_episode). Only these two; anything else is refused."""
+    mods = {str(s.get("batch_module") or BATCH_MODULES[0]) for s in specs or []}
+    bad = mods - set(BATCH_MODULES)
+    if bad:
+        raise ValueError(f"unknown batch_module {sorted(bad)}")
+    return BATCH_MODULES[1] if BATCH_MODULES[1] in mods else BATCH_MODULES[0]
+
+
 def launch_script(lane: dict) -> str:
     """The lane's box-side launcher. Isaac (default): learning.eval.batch in the Isaac venv. A MuJoCo lane
     (stage/mjlanes.py) passes its own `env` (venv, PYTHONPATH, osmesa), `batch` (sim.mujoco.batch) and `spec_file`
@@ -452,8 +466,8 @@ def launch_script(lane: dict) -> str:
     keys = (f"set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}\n" if lane["l2_on"]
             else f"rm -f /dev/shm/jh_env_{name}\n")
     env = lane.get("env") or B.env_prelude(lane["lab_commit"])
-    batch = lane.get("batch") or (f'python -u -m learning.eval.batch --plan "$L/plan.json" --out "$L" --lanes 1 --port0 {port} '
-                                   f'--episode-timeout {lane["episode_timeout"]}')
+    batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
+                                   f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
     spec_file = lane.get("spec_file") or "spec.json"
     return f"""set -u
 L={run}; D=~/jane-lanes/{name}

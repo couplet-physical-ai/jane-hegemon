@@ -3,6 +3,8 @@
 #   veil/vocabulary.txt (scripts/veil-lint.sh; its --self-test proves the lint still catches a leak).
 # - fleet-tests: the GPU fleet controller's unit tests (mocked AWS + ssh, stdlib only, no network).
 # - stage-tests: the exam compiler + lane runner unit tests (fake plan builder, fleet and box ops; no network).
+# - tasks-tests: the first-time task kit (tasks/kit: base_episode's contract with stage/ftexam.py, layouts, seeds, the
+#   episode stage text, the work orders' Veil lint); stdlib only, no lab tree, no Isaac.
 # - vault-tests: the held-out Vault's unit tests (mocked AWS + openssl, stdlib only, no network).
 # - floor-tests: the box-side hook's unit tests (seeded faults, Jane realtime, Veil fail-closed; fakes, a local
 #   fake gateway, no key; numpy-only cases skip when the image has no numpy).
@@ -65,6 +67,15 @@ steps:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
         --run='python -m unittest discover -s stage/tests -t . -v'
+  - name: tasks-tests
+    image: bash
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python -m unittest discover -s tasks/kit/tests -t . -v'
   - name: night-tests
     image: bash
     environment:

@@ -1,0 +1,92 @@
+# First-time tasks (`tasks/`)
+
+Brand-new tasks for the first-time split (D44, lineage 3+). Each task is a package `tasks/<TID>/` (TID = `T` + 3
+digits). The kit in `tasks/kit/` runs a package end to end on an Isaac box without editing physical-ai-lab's task
+registry. The interface with the compiler is in `/data/jane-hegemon/briefs/first-time-contract.md`, under "Interface:
+kit ↔ compile":
+
+    from tasks.kit import base_episode
+    spec = base_episode(Path("tasks/T302"), "v:offset", "hard", 960056)   # one learning.eval.batch episode spec
+
+`stage/ftexam.py` (ft-plumbing) adds the floor, jev, crystal, cell_key and jh fields and the work order. Only the
+exam's allowlist decides which packages ship to a box (`stage.firsttime.bundle_tids`, read by `stage/box.py`
+`bundle_task_dirs`). The kit code (`tasks/__init__.py`, `tasks/kit/`) is in every bundle.
+
+Jane never sees a task id, seed, condition or profile name. She sees the task's **work order** (floor language, like
+the P4a ones) and its **station label**. `floor/escalation.py` shows both and refuses to send any message that names
+the id.
+
+## A package
+
+| file | what |
+| --- | --- |
+| `task.json` | everything the kit and the compiler read (below) |
+| `scene.orb` | the OrbLang scene: the OpenYAM bench (`include "../../orb/anvil-openyam"`, never re-authored), the new fixtures, props and lighting |
+| `isaac/setting.usda` | the Isaac setting layer, built from `scene.orb` by `python3 -m tasks.kit.build <TID>` (committed; `scene_sha256.isaac` pins it) |
+| `routine.py` | `Routine`: the scripted station routine, usually just `tasks.kit.routine.PickPlace` |
+| `gt.py` | `score`: the referee, usually `tasks.kit.gt.score` over `gt_cfg` |
+| `__init__.py` | makes the package importable as `tasks.<TID>` on the box |
+
+Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
+
+`task.json` keys:
+
+- Identity: `id`, `title`, `setting`, `lighting`, `objects`, `goal`.
+- `challenges`: `[{condition, what}]`.
+- `conditions`: `nominal` first, then `v:<challenge>`.
+- `profiles`: `reg`, `hard`.
+- `backend`: per condition. Isaac only for now; the kit refuses anything else.
+- `scene_sha256`: `{mjcf, usd, isaac}`, written by the build.
+- `routine`, `gt`: `module:attr`.
+- `horizon_s`, `episode_timeout_s`.
+- `work_order`, `station_label`: Veil-clean and naming no id. The compiler lints the work order, and
+  `floor.escalation` lints both.
+- `layout`: per item `at` (x, y and z of the support, in metres, with the bench at the origin), `yaw_deg`, `rpy_deg`,
+  `jitter_xy`, `jitter_yaw_deg`, `rel` (placed in another item's frame), `absent`. Plus `conditions.<cond>` overrides
+  for items and lights.
+- `routine_cfg`: the target item, its size and mass, the `pick` / `place` / `aside` regions, `movable`, `grip_depth`,
+  `retries`, `wide_m`.
+- `gt_cfg.checks`: the ground-truth checks. Kinds: `in_region`, `upright`, `at_rest`, `released`, `left_start`,
+  `not_moved`, `joint`.
+- `hero`: the camera for review renders.
+- `validation`: the five verdicts, the deciding numbers and the sealed run path. Nothing else goes here.
+
+The seed for an offset is `960000 + 20 × (condition index × 2 + profile index) + offset`, in `tasks.kit.seed_for`.
+Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (D41).
+
+## How an episode runs
+
+1. **Compile (devbox).** `stage/ftexam.py` calls `base_episode`, which returns the task, the seed, `params.kit` (the
+   seed's layout, condition and scene hashes), `batch_module: "tasks.kit.batch"` and `ft_station`.
+2. **Lane.** `stage/lanes.py` launches `python -m tasks.kit.batch` for a lane whose specs ask for it. P4a lanes are
+   unchanged and still run `learning.eval.batch`.
+3. **Box.** `tasks.kit.batch` is learning.eval.batch with each episode subprocess run as `tasks.kit.episode`. That
+   registers every bundled package with learning.eval (`tasks.kit.register`), then runs `learning.eval.episode`.
+   Registration covers:
+   - a TaskSpec per task;
+   - the GT checks;
+   - the station cameras;
+   - the Jev supervisor's retry/withhold hooks;
+   - TASK_TEXT, set to the work order.
+4. **Stage.** `tasks.kit.stage` writes the episode's USD stage from these parts:
+   - the setting layer;
+   - the lab's robot cell (`robots/openyam_cell.usda` at `/World/Bench`);
+   - the lab's GPU PhysicsScene and camera exposure;
+   - the seed's prop poses and light overrides.
+
+   There are no limits or clamps anywhere.
+5. **Routine and referee.** The routine runs on lab_autonomy's Transfer and perception. Its challenge branches
+   (look again, slide or move a front item aside, regrasp) are withheld in the mainline unless the supervisor's
+   decision restores them. The referee scores from simulator state only.
+
+## Tools
+
+    python3 -m tasks.kit.build <TID>          # Orb validate/apply -> MJCF + Orb USD + isaac/setting.usda; scene_sha256 (orb venv)
+    python -m tasks.kit.probe ...              # box: boots the episode server on a task stage, checks props and cameras
+    python -m tasks.kit.reach --task-dir ...   # box: offline grasp/release/push reachability for a seed's layout
+    python3 -m tasks.validate <TID>            # the contract's checks 1-5 -> task.json validation (sealed runs)
+    python -m unittest discover -s tasks/kit/tests -t .
+
+Validation runs (the scripted teacher, the champion, the canary, parity) write only under
+`/data/jane-hegemon/sealed/ft-validate/<TID>/` (mode 0700), never `runs/`. Their events go to that directory's own
+events file.

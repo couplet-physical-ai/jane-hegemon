@@ -1,0 +1,127 @@
+"""The kit's generic referee: success from simulator ground truth only (prop poses and velocities from the server).
+
+    task.json "gt": "tasks.kit.gt:score", "gt_cfg": {"checks": [
+        {"name": "item_in_tote", "kind": "in_region", "object": "sku_carton",
+         "region": {"center": [x, y, z], "half": [hx, hy, hz], "yaw_deg": 0, "frame": null | "<prop>"}},
+        {"name": "item_upright", "kind": "upright", "object": "sku_carton", "max_tilt_deg": 20},
+        {"name": "item_at_rest", "kind": "at_rest", "object": "sku_carton"},
+        {"name": "item_released", "kind": "released", "object": "sku_carton"},
+        {"name": "front_item_on_shelf", "kind": "in_region", "object": "bulk_carton", "region": {...}}]}
+
+Kinds (all in the task's stage frame: Z up, metres):
+- in_region: the object's origin inside an oriented box (centre, half sizes, yaw; `frame` = another prop whose current
+  pose carries the region, e.g. a tote that arrived at an offset);
+- upright: the object's +Z within max_tilt_deg of the world's;
+- at_rest: linear speed < 2 cm/s and angular < 0.5 rad/s (GPU contact jitter on a resting carton is ~0.3 cm/s);
+- released: the object is not held: its origin is more than 4 cm from both fingertip centres, or both grippers open
+  wider than the item would leave them;
+- left_start: the object is more than min_m (5 cm) from where the layout put it;
+- not_moved: within tol_m (3 cm) of it;
+- joint: a named joint of an articulated prop within [min, max] (doors), read from the server's machine list.
+success = every check True. score() returns {"success", "checks": [[name, bool], ...] (judge's order = the task's
+subtask order), "objects": {name: [x, y, z, qw, qx, qy, qz]}}; never read by any policy.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+
+def _stage_pose(bench, S_W, name: str):
+    ps = bench.world[name]
+    T = ps.pose.matrix if hasattr(ps.pose, "matrix") else None
+    if T is None:
+        from openyam_bench.geometry import Pose
+
+        T = Pose.from_list(ps.pose.to_list()).matrix
+    return S_W @ np.asarray(T, float), ps
+
+
+def _yaw(T) -> float:
+    return math.atan2(T[1, 0], T[0, 0])
+
+
+def _in_region(p, reg: dict, frame_T=None) -> bool:
+    c = np.asarray(reg["center"], float)
+    half = np.asarray(reg["half"], float)
+    yaw = math.radians(float(reg.get("yaw_deg") or 0.0))
+    Rz = np.array([[math.cos(yaw), -math.sin(yaw), 0], [math.sin(yaw), math.cos(yaw), 0], [0, 0, 1.0]])
+    if frame_T is not None:   # region given in the frame of a prop (its current pose)
+        R = frame_T[:3, :3] @ Rz
+        o = frame_T[:3, :3] @ c + frame_T[:3, 3]
+    else:
+        R, o = Rz, c
+    loc = R.T @ (np.asarray(p, float) - o)
+    return bool(np.all(np.abs(loc) <= half))
+
+
+def _released(bench, p_world, opening_min: float) -> bool:
+    st = bench.refresh() if hasattr(bench, "refresh") else bench.state
+    far, opened = True, True
+    try:
+        from lab_autonomy.robot_model import ArmModel  # noqa: F401 - TCP from the server state below
+    except Exception:  # noqa: BLE001
+        pass
+    for side in ("left", "right"):
+        a = getattr(st, side)
+        opened &= float(a.gripper.position) >= opening_min
+        tcp = getattr(a, "tcp", None) or getattr(a, "ee_pose", None)
+        if tcp is not None:
+            tp = np.asarray(tcp.position, float)
+            far &= float(np.linalg.norm(tp - p_world)) > 0.04 + 0.03
+    return bool(far or opened)
+
+
+def score(bench, meta: dict, kit: dict | None = None) -> dict:
+    from openyam_bench.geometry import Pose
+
+    S_W = Pose.from_list(bench.description.stage_from_world).matrix
+    checks = []
+    objs = {}
+    cache = {}
+
+    def pose(name):
+        if name not in cache:
+            cache[name] = _stage_pose(bench, S_W, name)
+        return cache[name]
+
+    for c in (meta.get("gt_cfg") or {}).get("checks") or []:
+        name, kind, obj = c["name"], c["kind"], c.get("object")
+        try:
+            T, ps = pose(obj) if obj else (None, None)
+            if T is not None:
+                q = Pose.from_matrix(T).to_list()
+                objs[obj] = [round(float(v), 5) for v in q]
+            if kind == "in_region":
+                fT = pose(c["region"]["frame"])[0] if c["region"].get("frame") else None
+                ok = _in_region(T[:3, 3], c["region"], fT)
+            elif kind == "upright":
+                ok = float(T[2, 2]) >= math.cos(math.radians(float(c.get("max_tilt_deg", 20))))
+            elif kind == "at_rest":
+                ok = float(np.linalg.norm(ps.linear_velocity)) < float(c.get("max_v", 0.02)) and \
+                    float(np.linalg.norm(ps.angular_velocity)) < float(c.get("max_w", 0.5))
+            elif kind == "released":
+                ok = _released(bench, np.asarray(ps.pose.position, float), float(c.get("opening_min", 0.03)))
+            elif kind == "left_start":
+                ref = np.asarray(((kit or {}).get("layout", {}).get("items", {}).get(obj) or {}).get("at") or c["at"], float)
+                ok = float(np.linalg.norm(T[:3, 3] - ref)) > float(c.get("min_m", 0.05))
+            elif kind == "not_moved":
+                ref = np.asarray(((kit or {}).get("layout", {}).get("items", {}).get(obj) or {}).get("at") or c["at"], float)
+                ok = float(np.linalg.norm(T[:3, 3] - ref)) <= float(c.get("tol_m", 0.03))
+            elif kind == "joint":
+                ok = _joint_ok(bench, c)
+            else:
+                raise ValueError(f"unknown check kind {kind!r}")
+        except Exception as e:  # noqa: BLE001 - an unreadable check fails (recorded)
+            ok = False
+            objs.setdefault("_errors", {})[name] = repr(e)
+        checks.append([name, bool(ok)])
+    return {"success": bool(checks) and all(v for _, v in checks), "checks": checks, "objects": objs}
+
+
+def _joint_ok(bench, c: dict) -> bool:
+    ms = bench._l.run(bench.aio._t.request("machine.list"))
+    m = next(x for x in ms if x["id"] == c["machine"])
+    v = float((m.get("joints") or {})[c["joint"]])
+    return (c.get("min") is None or v >= float(c["min"])) and (c.get("max") is None or v <= float(c["max"]))
