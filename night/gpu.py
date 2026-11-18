@@ -692,7 +692,9 @@ class TrainService:
               "running": [j.id for j in self.jobs if j.status == "running"],
               "queued": [j.id for j in self.jobs if j.status == "queued"]}
         p = self.spool / "resp" / "status.json"
-        tmp = p.with_suffix(".tmp")
+        # the main loop and the gpu-train worker both write it: a per-writer temp name, so one writer's replace never
+        # takes the other's file away (Roadrunner #226: FileNotFoundError on a shared status.tmp)
+        tmp = p.with_name(f".status.{os.getpid()}.{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(st))
         os.chmod(tmp, 0o644)
         tmp.replace(p)
