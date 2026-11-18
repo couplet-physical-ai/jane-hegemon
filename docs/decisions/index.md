@@ -1416,6 +1416,62 @@ decision heads, and Jane's night (L3) may train them. The rules:
     eval is untouched.
   - The plumbing is built in parallel with lineage 3. The key enters `pack/exams/lineage-4.json` only with its tests
     green and a smoke run done.
+- **Lineage 4: built (Nov 18, worker models-l4, Feads robot-md3; commits fa83599, 45f6c2a, 1b2fb57).** Off until
+  Hegemon adds the key to `pack/exams/lineage-4.json`, inside its `night` block:
+  `"gpu_train": {"max_usd_per_night": 2.5, "max_min": 60, "max_job_min": 30, "box_class": "gpu", "min_gpu_gb": 8,
+  "max_library_mb": 200}` (schema and bounds: `night/trainset.py` `check_key`; details: `night/README.md`).
+  - *Jobs.* With the key the night's README gets a "GPU machine" paragraph and `bin/train`; `train --dir jobs/NAME`
+    runs the night's own `jobs/NAME/train.py` on one of our own running GPU lane boxes (`night/gpu.py` BoxRunner: the
+    lane campaigns, most free GPU memory >= `min_gpu_gb`, never a guest, never a launch). The job runs in bubblewrap
+    as user `jtrain`: no network, own pids, `/work/shiftlogs` and `/work/lib` read-only, `/work/jobs/NAME` writable,
+    `/usr`, `/sys/{devices,bus,module}` (CUDA), a hardlinked torch runtime, the night's stripped robot modules and the
+    GPU device nodes; nothing else of the box, where lane results of every split live (`check_sandbox_argv` fails
+    closed). `out/` and the printout come back through the Veil.
+  - *Train only.* Inputs are COPIES of the night's workspace (never a run dir). `night/trainset.py` (frozen into the
+    digest with the key, `pack.ts` `gpuTrainFiles`) snapshots the morning's shift logs (every work order a train cell
+    of this exam: `stage/exam.py` SPLITS train, every FORBIDDEN range, the Vault's held-out block, first-time tasks and
+    tokens; source dirs without split words) and checks every job bundle file by file against it (sha256; calls.jsonl
+    work orders; pictures outside `shiftlogs/` must be morning frames; no raw lane files, links or extra dirs). The
+    manifest (every input: sha256, kind, work order, cell, split) is kept in `night/train/<job>/manifest.json` and
+    re-checked with `sha256sum -c` on the box.
+  - *Checkpoints.* `.pt .pth .npz .npy .onnx .bin` files a job writes and every one a shipped library carries go to
+    `/data/jane-hegemon/models/<run>/<candidate>/n<k>/<sha256>` (read-only, `index.jsonl`); the S3 archive has a
+    `models` prefix (the pinned `archive.sh` already syncs it). The shipped library carries `models/checkpoints.json`
+    (`{rel: {sha256, bytes}}`); with the key `install_library` checks the size cap and every sha256 before the rsync
+    and with `sha256sum -c` on the box before the package counts as installed. Every rehearsal snapshot and the ship
+    are capped at `max_library_mb`.
+  - *Inference.* Library code loads its checkpoints like the hand checker (`cuda` when available) in the lane's
+    python on the robot box's GPU; `l1_ms_p95` is measured on every cell and the 50 ms gate is unchanged.
+  - *Cost, fail closed.* A job's run time is granted so that run + 900 s (every box-side step's own timeout) fits in
+    what is left of the night's dollars and minutes and ends a minute before the night does; no price, no free box or
+    nothing left = refused, and the night goes on on the CPU. Metered: box time from acquisition to clean-up x the
+    box's $/h (the whole box: conservative), failed jobs included; `night.json` `gpu_train`/`gpu_usd` (added to the
+    night's `usd`), events `gpu-train-started/-finished/-refused`, `scripts/spend.py` itemises it per lineage (inside
+    `gpu_boxes`, never added twice).
+  - *Drafter.* `pack/domains/harness/SKILL.md` describes the lever for lineages whose exam has the key; recipe knobs
+    `gpu_train.max_jobs` (0-8) and `gpu_train.job_max_min` (5-120), linted only with the key (refused without it); one
+    dossier line when it is on.
+  - *Byte-identity.* Without the key: digests unchanged in the same dir before/after (lineage 2 `bd57f0f3f2e79c73`,
+    3 `e25720155a3f6551`, 4 `0a4cb8de43e6eb54`); lineage-2 goldens and a new lineage-3 golden (captured at 08d4639:
+    README, system prompt, events, night.json, rehearsal files, ship decision; also under lineage 4's rule); specs
+    (`exam_hooks`) unchanged with the key; `install_library` makes the same box calls without it.
+  - *Smoke* (`night/smoke_gpu.py`, `runs/smoke-models-l4`, campaign jh-models, one g7.8xlarge spot, D41 offsets):
+    day: 4 train L2-off cells (P4a/nominal/reg, 940116-940119, r1), 4/4 valid. Night: the real driver (user jane,
+    bubblewrap, the `train` client, TrainService, BoxRunner) with a scripted agent. A probe job saw nothing of the box
+    (`/home/ubuntu`, `~/jh/runs`, `~/jane-lanes`, `/data`: absent), no network or DNS, read-only inputs, 2 pids, CUDA
+    on the RTX PRO 4500. A head job (512-64-3 over the frozen ResNet-18 features of the day's 21 top frames) trained on
+    the GPU in 6.7 s. Both manifests: 83 files (66 frames, 11 logs, 5 lib, 1 code), 4 cells, all train. r2 (r1 + that
+    head, averaged in `monitor`) shipped with `models/checkpoints.json` (`head_r2.pt` sha256 `d07e6de2...`), stored
+    at `models/smoke-models-l4/smoke/n0/<sha256>` and in S3 `models/` (verify: no differences); installed on the box with
+    the sha256 checked there. Dev: 4 L2-off cells at 960016-960019 with r2 and with r1, 4/4 valid each; fast-layer p95
+    per cell r2 15.3 / 22.3 / 14.5 / 10.3 ms (median 15.3; two backbone passes per question) vs r1 9.8 / 6.5 / 6.3 /
+    6.1 ms, all under the 50 ms gate. GPU jobs: 2, 0.45 min, $0.015 metered (cap $2.50). Box: one g7.8xlarge spot,
+    88 min, ~$3.0, terminated. Two first attempts failed in the sandbox and are kept (`_failed-night-1`, `-2`): fixed
+    in 1b2fb57 (`/work` permissions; CUDA needs `/sys/{devices,bus,module}`).
+  - *Not covered yet.* GPU memory is not capped per job (only the free-memory check when the box is picked); a real
+    model night has not used the tool (the smoke's agent was scripted, through the real sandbox, client, service and
+    box); several nights' jobs on one box at once are checked only at pick time; a night driver that dies mid-job leaves
+    the job to its box timeout, metered by the spend tracker's EC2 but not in that night.json.
 
 **Costs and limits.** GPU night training costs box time on the shared fleet. Each night's training job is capped (wall
 time and dollars), and that cost counts in the honest spend tracker and the $5,000 programme budget.

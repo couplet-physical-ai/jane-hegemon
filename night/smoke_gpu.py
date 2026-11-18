@@ -267,9 +267,12 @@ def report(run: Path, rd: Path, lib2: Path) -> dict:
                           "l1_ms_p95": [r.get("l1_ms_p95") for r in rows],
                           "l1_ms_p95_median": lat[len(lat) // 2] if lat else None, "usd": round(sum(float(r.get("usd") or 0) for r in rows), 3)}
     mans = {p.parent.name: json.loads(p.read_text()) for p in (rd / "night" / "train").glob("*/manifest.json")}
-    probe = None
-    for p in (rd / "night" / "workspace" / "jobs" / "probe" / "out").glob("probe.json"):
-        probe = json.loads(p.read_text())
+    probe = None   # the driver's own copy of the printout (Jane's copy went through the Veil: box paths redacted)
+    for j in g.get("jobs") or []:
+        lp = rd / "night" / "train" / j["id"] / "train.log"
+        if j.get("job") == "probe" and lp.exists():
+            lines = [x for x in lp.read_text().splitlines() if x.startswith("{")]
+            probe = json.loads(lines[-1]) if lines else None
     return {"night": {k: nj.get(k) for k in ("shipped", "ship_reason", "usd", "llm_usd", "gpu_usd", "version_out",
                                             "library_sha_out")},
             "gpu_train": {k: g.get(k) for k in ("usd", "min", "jobs_run", "left", "refused", "over_cap", "checkpoints",
