@@ -413,6 +413,7 @@ class VlaSupervisor(LE.LibErrorsFloorSupervisor):
         ch = v.get("chunk") or {}
         rec = {"skill": JANE_NAME, "goal": goal, "chunks": 0, "ms_p50": None, "ms_p95": None, "s": 0.0, "end": None}
         t0 = float(ex.t)
+        rec["t"] = round(t0, 2)
         ms: list[float] = []
         self.vstats["invocations"] += 1
         self._skill_on = True
@@ -483,6 +484,8 @@ class VlaSupervisor(LE.LibErrorsFloorSupervisor):
             return out
         block = {**self.vstats, "chunk_ms_p50": H.pct(self.chunk_ms, 50), "chunk_ms_p95": H.pct(self.chunk_ms, 95),
                  "decide_ms_p50": H.pct(self.decide_ms, 50), "decide_ms_p95": H.pct(self.decide_ms, 95),
+                 "chunk_ms": [round(x, 2) for x in self.chunk_ms[:400]],
+                 "decide_ms": [round(x, 3) for x in self.decide_ms[:400]],
                  "skill_on": self.vspec is not None, "runs": self.vrecords}
         if self.rcfg is not None:
             try:
