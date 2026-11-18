@@ -1876,3 +1876,42 @@ Re-orient items therefore stand about 14 cm or taller.
 (lineage-4 digest 15183537bea64c9f → 58ee8e2fe08925a5, unfrozen; lineages 2 and 3 unchanged). Lineage 3 keeps the old
 behaviour, so its first-time F is labelled "kit bug: challenge recovery impossible, nominal-only F" wherever it appears
 (scripts/lineages.py `FT_CAVEATS`), and lineage 4's F is not a trend point against it.
+
+## D59: a small VLA as a learned Jane skill, one candidate per generation (lineage 4+, Nov 18)
+
+**Context.** Felipe (via the overseer, Nov 18): one candidate per generation may train a small vision-language-action
+model instead of changing code, after microVLA (a ~10M-parameter pi0.5-style model: 90 % on LIBERO-Spatial from ~430
+demos, ~25 min of laptop GPU, 79 ms a chunk). The lab's own prior is against end-to-end VLAs: in the Nov 14-16
+bake-off only Flex-π learned anything (best checkpoint s22000, 19/90), and scripted + Jev beat every VLA
+(physical-ai-lab `learning/vla/BAKEOFF.md`, `LESSONS.md`). Addition (Felipe via the overseer): apply Scale AI Labs'
+"Measuring Robot Data Diversity" (verb-in-language conditioning; effective numbers and Vendi before training).
+
+**Decision.** A VLA is a **learned skill of the scripted stack**, invoked by `decide()` for one recovery or, after the
+routine gave up, one whole attempt; never end-to-end control. Full design: [the hand skill](../concepts/vla-skill.md).
+
+- **Gate.** The lineage-4 exam key `vla` (`train` cap per candidate, default $15; `per_gen` 1; `chunk` 16/5 at
+  15 Hz; `decision_p95_ms` 50; the frozen `encoder` sha256; `record` on train cells; the audited `archive`
+  manifest sha256). Pre-registered before lineage 4 starts; lineage 3's exam, domains and night are frozen and cannot
+  host it. Without the key, or with the key and no VLA candidate, specs and behaviour are those of today (tests);
+  with the key, the hook, the network, the leak check and the key schema join the exam digest.
+- **Candidate.** A harness candidate with `vla/config.json` (scope, invoke rule, data sources and weights, model
+  knobs within fixed bounds). D51: its own layer `vla`, at most one per generation, exempt from the JSON-knob rule.
+- **Training.** A gen-level job before the candidate's day shifts, on our GPU boxes through the D53 runner (sandbox,
+  no network, sha256-verified bundle), with its own cap and metering (`vla_train`). Checkpoints by sha256 in the
+  models store; a promoted config's checkpoint is reused (keyed by the config's sha256). **A failed or overrun job
+  makes the candidate invalid** (screened out like a D28 no-change round, never scored): measuring it without its
+  model would re-measure the champion at full price and could promote a VLA that never ran.
+- **Data: train split only.** Recorded train shifts and rehearsals, scripted-teacher demos on train cells, the
+  Jev-recovered train shifts, and the archive (`bakeoff_p2a`, `dagger_r1_all`) under its builder's seed guards
+  (all seeds < 900000) plus ours (task P1 and the forbidden chaos classes dropped). Never dev, guard, held-out or
+  first-time cells or packages, nor anything sealed. Every file in a job's bundle is checked (`vla/manifest.py`).
+- **Invocation.** jl-core `Step::RunSkill{skill: Vla, goal, then}` rendered as a retry with a `skill` field (a
+  plain retry where the skill hook is absent); a new hook subclass `floor/vla.py` (selected by `exam_hooks`, like
+  `floor.escalation`) runs the skill in the recovery slot after the back-off, streams 5 of every 16 rows through
+  `bench.act` + `ex.frame()` (no limits added; the controls layer's capacity monitor stays), then returns control to
+  the routine's next attempt. The decision gate applies to `decide()`; chunk latency is measured and reported.
+- **Veil.** The model is conditioned on the shift's work order as Jane gets it, verb included; Jane sees "the hand
+  skill" and nothing about models, data or training; the recordings never enter her night workspace.
+- **Diversity.** Effective number (Hill q=1) per axis (task, verb, object, scene/lighting, condition) and a Vendi
+  score over clip embeddings before every job (the shared math of D60), logged with the checkpoint; the dominant
+  scene is subsampled; κ-style nearest-neighbour checks by scene and by verb on held-back train clips.
