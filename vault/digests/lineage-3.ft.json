@@ -1,0 +1,29 @@
+{
+  "lineage": "3",
+  "kind": "first-time",
+  "tasks": 4,
+  "heldout_tasks": 2,
+  "dev_tasks": 2,
+  "tokens": [
+    "F3-81ce5e19",
+    "F3-8f3d6759",
+    "F3-9a3cbf7b",
+    "F3-9c9d25f5",
+    "F3-b3e8f2be",
+    "F3-d2f85c65",
+    "F3-d761fa76",
+    "F3-f47cfcad"
+  ],
+  "reps": 6,
+  "n_cells": 48,
+  "scenario_count": 8,
+  "split_seed_sha256": "0d42ca7ed207ec068f8c072efbd8ae88a0153c4f073d0ce57117485cd7fc7f7c",
+  "split_method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout_tasks)",
+  "plaintext_sha256": "a22172e6736929eb87a4b8fb9f7acfd3eaee5e4fc7e91fbf453f17ea38b1541a",
+  "ciphertext_sha256": "7e81dce6d4e7b84de7a843766d2d49c0e9202990a31eaa6be694f8009f773f61",
+  "s3_uri": "s3://exowatt-ml-models-340752802981/jane-hegemon/vault/lineage-3/first-time.enc",
+  "secret_id": "jane-hegemon/vault/lineage-3-ft",
+  "drawn_at": "2026-11-18T11:46:06.243258Z",
+  "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
+  "releases": []
+}
