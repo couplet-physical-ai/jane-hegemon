@@ -26,7 +26,10 @@ import math
 import os
 import subprocess
 import sys
+import zlib
 from pathlib import Path
+
+from . import textures as TX
 
 ROOT = Path(__file__).resolve().parents[1]
 ORB = os.environ.get("ORB", "/data/jane-hegemon/orbsrc/orb-venv/bin/orb")
@@ -160,7 +163,8 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
         for q in Usd.PrimRange(prim):
             if q.HasAPI(UsdPhysics.CollisionAPI):
                 UsdShade.MaterialBindingAPI.Apply(q).Bind(mat, UsdShade.Tokens.weakerThanDescendants, "physics")
-    finishes(stage, dst, json.loads((tdir / "task.json").read_text()).get("finishes") or [])
+    tex = finishes(stage, dst, json.loads((tdir / "task.json").read_text()).get("finishes") or [])
+    texture_looks(stage, tdir, tex)
     smooth_visuals(stage)
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
@@ -196,12 +200,22 @@ def finishes(stage, dst, rules: list[dict]) -> None:
         h = hexc.lstrip("#")
         return "c_{}_{}_{}_255".format(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
+    tex: dict[str, tuple] = {}
+
+    def settex(mpath: str, rule):
+        if "texture" in rule:
+            kind = rule["texture"]
+            if kind != "none" and kind not in TX.KINDS:
+                raise SystemExit(f"finishes: unknown texture {kind} (one of {sorted(TX.KINDS)} or none)")
+            tex[mpath] = (kind, float(rule.get("texture_m") or TX.KINDS.get(kind, 1.0)))
+
     for k, rule in enumerate(rules):
         for hexc in rule.get("colors") or []:
             sh = shader(f"/World/SettingLooks/{cname(hexc)}")
             if not sh or not sh.IsValid():
                 raise SystemExit(f"finishes[{k}]: no visual has colour {hexc}")
             setf(sh, rule)
+            settex(f"/World/SettingLooks/{cname(hexc)}", rule)
         only = {cname(c) for c in rule.get("of_color") or []}
         for name in rule.get("items") or []:
             roots = [p for p in (f"/World/Setting/{name}", f"/World/Props/{name}") if stage.GetPrimAtPath(p).IsValid()]
@@ -221,7 +235,57 @@ def finishes(stage, dst, rules: list[dict]) -> None:
                     m = stage.GetPrimAtPath(mpath)
                     m.GetAttribute("outputs:surface").SetConnections([Sdf.Path(f"{mpath}/Shader.outputs:surface")])
                     setf(shader(mpath), rule)
+                    settex(mpath, rule)
                 rel.SetTargets([Sdf.Path(mpath)])
+    return tex
+
+
+def texture_looks(stage, tdir: Path, tex: dict) -> None:
+    """Every setting material gets a texture kind (task.json finishes `texture`, default grime; `none` = flat): its
+    diffuse colour becomes colour x the kind's albedo map, its roughness the configured one +- 0.1 from the map's alpha.
+    The maps are written to isaac/textures/ (committed with setting.usda). The tile size (metres) is recorded on the
+    material for the UVs smooth_visuals writes."""
+    from pxr import Gf, Sdf, UsdShade
+
+    used = set()
+    for prim in stage.GetPrimAtPath("/World/SettingLooks").GetChildren():
+        mpath = str(prim.GetPath())
+        if prim.GetTypeName() != "Material" or prim.GetName().startswith("phys_"):
+            continue
+        kind, tile = tex.get(mpath, ("grime", TX.KINDS["grime"]))
+        if kind == "none":
+            continue
+        sh = UsdShade.Shader(stage.GetPrimAtPath(f"{mpath}/Shader"))
+        if not sh:
+            continue
+        dc = sh.GetInput("diffuseColor")
+        c = dc.Get() if dc else None
+        c = Gf.Vec3f(c) if c is not None else Gf.Vec3f(0.5, 0.5, 0.5)
+        ri = sh.GetInput("roughness")
+        r = float(ri.Get()) if ri and ri.Get() is not None else 0.55
+        met = sh.GetInput("metallic")
+        amp = 0.25 if (met and (met.Get() or 0) > 0.3) else 0.2
+        rd = UsdShade.Shader.Define(stage, f"{mpath}/st")
+        rd.CreateIdAttr("UsdPrimvarReader_float2")
+        rd.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
+        rd.CreateOutput("result", Sdf.ValueTypeNames.Float2)
+        tx = UsdShade.Shader.Define(stage, f"{mpath}/tex")
+        tx.CreateIdAttr("UsdUVTexture")
+        tx.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath(f"./textures/{kind}.png"))
+        tx.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(rd.ConnectableAPI(), "result")
+        tx.CreateInput("wrapS", Sdf.ValueTypeNames.Token).Set("repeat")
+        tx.CreateInput("wrapT", Sdf.ValueTypeNames.Token).Set("repeat")
+        tx.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("raw")
+        tx.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(c[0], c[1], c[2], amp))
+        tx.CreateInput("bias", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(0, 0, 0, max(r - amp / 2, 0.0)))
+        tx.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
+        tx.CreateOutput("a", Sdf.ValueTypeNames.Float)
+        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tx.ConnectableAPI(), "rgb")
+        sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).ConnectToSource(tx.ConnectableAPI(), "a")
+        prim.SetCustomDataByKey("exowatt:tile_m", float(tile))
+        used.add(kind)
+    for kind in sorted(used):
+        TX.write(kind, tdir / "isaac" / "textures")
 
 
 def _cyl_mesh(radius: float, height: float, axis: str, n: int = 96):
@@ -235,22 +299,27 @@ def _cyl_mesh(radius: float, height: float, axis: str, n: int = 96):
         pts.append((radius * c, radius * sn, h))
     pts += [(0.0, 0.0, -h), (0.0, 0.0, h)]
     bc, tc = 2 * n, 2 * n + 1
+    st = []
+    arc = 2 * math.pi * radius / n
     for i in range(n):
         j = (i + 1) % n
         idx += [i, j, n + j, n + i]
         cnt.append(4)
         nrm += [(ring[i][0], ring[i][1], 0.0), (ring[j][0], ring[j][1], 0.0), (ring[j][0], ring[j][1], 0.0),
                 (ring[i][0], ring[i][1], 0.0)]
+        st += [(i * arc, -h), ((i + 1) * arc, -h), ((i + 1) * arc, h), (i * arc, h)]
     for i in range(n):
         j = (i + 1) % n
         idx += [bc, j, i]
         cnt.append(3)
         nrm += [(0.0, 0.0, -1.0)] * 3
+        st += [(0.0, 0.0), (pts[j][0], pts[j][1]), (pts[i][0], pts[i][1])]
         idx += [tc, n + i, n + j]
         cnt.append(3)
         nrm += [(0.0, 0.0, 1.0)] * 3
+        st += [(0.0, 0.0), (pts[i][0], pts[i][1]), (pts[j][0], pts[j][1])]
     perm = {"Z": lambda v: v, "X": lambda v: (v[2], v[0], v[1]), "Y": lambda v: (v[1], v[2], v[0])}[axis]
-    return [perm(v) for v in pts], idx, cnt, [perm(v) for v in nrm]
+    return [perm(v) for v in pts], idx, cnt, [perm(v) for v in nrm], st
 
 
 def _rbox_mesh(size, r: float):
@@ -261,18 +330,23 @@ def _rbox_mesh(size, r: float):
     inner = [max(h - r, 0.0) for h in H]
 
     def coords(h):
-        c = {-h, -h + 0.3 * r, -h + r, h - r, h - 0.3 * r, h, 0.0}
-        if h - r > 0.5 * h:
-            c |= {-0.5 * h, 0.5 * h}
+        if r <= 0:
+            return [-h, h]
+        c = {-h, -h + 0.3 * r, -h + r, h - r, h - 0.3 * r, h}
         return sorted(x for x in c if -h <= x <= h)
 
-    pts, nrm, idx, cnt = [], [], [], []
+    pts, nrm, idx, cnt, st = [], [], [], [], []
+    face = [0, 1, 2, 1.0]
 
     def put(c):
+        st.append((c[face[0]], c[face[1]]))
         q = [min(max(c[i], -inner[i]), inner[i]) for i in range(3)]
         d = [c[i] - q[i] for i in range(3)]
-        L = math.sqrt(sum(x * x for x in d)) or 1.0
-        nv = tuple(x / L for x in d)
+        L = math.sqrt(sum(x * x for x in d))
+        if L < 1e-12:   # a flat face (r = 0): the face's own normal
+            nv = tuple(float(i == face[2]) * face[3] for i in range(3))
+        else:
+            nv = tuple(x / L for x in d)
         pts.append(tuple(q[i] + r * nv[i] for i in range(3)))
         nrm.append(nv)
         return len(pts) - 1
@@ -280,6 +354,7 @@ def _rbox_mesh(size, r: float):
     for ax in range(3):
         for sgn in (-1.0, 1.0):
             u, v = [a for a in range(3) if a != ax]
+            face[0], face[1], face[2], face[3] = u, v, ax, sgn
             cu, cv = coords(H[u]), coords(H[v])
             grid = []
             for a in cu:
@@ -296,14 +371,15 @@ def _rbox_mesh(size, r: float):
                         q = q[::-1]
                     idx += q
                     cnt.append(4)
-    return pts, idx, cnt, nrm
+    return pts, idx, cnt, nrm, st
 
 
 def smooth_visuals(stage) -> None:
     """Visual cylinders become 96-sided meshes (the renderer's implicit cylinders are visibly faceted close up);
-    visual boxes thicker than 4 mm get rounded edges (r = min(3 mm, a fifth of their thinnest side)). Collision
-    shapes are not touched: nothing physical changes."""
-    from pxr import Gf, Usd, UsdGeom, UsdPhysics, Vt
+    visual boxes become meshes with rounded edges (r = min(3 mm, a fifth of their thinnest side)). Both carry UVs
+    (primvars:st in tiles of their material's texture, offset per prim so equal parts do not repeat the pattern).
+    Collision shapes are not touched: nothing physical changes."""
+    from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, Vt
 
     for prim in list(stage.Traverse()):
         tn = prim.GetTypeName()
@@ -315,7 +391,7 @@ def smooth_visuals(stage) -> None:
             g = UsdGeom.Cylinder(prim)
             rad, hgt = float(g.GetRadiusAttr().Get() or 1.0), float(g.GetHeightAttr().Get() or 2.0)
             axis = str(g.GetAxisAttr().Get() or "Z")
-            pts, idx, cnt, nrm = _cyl_mesh(rad, hgt, axis)
+            pts, idx, cnt, nrm, st = _cyl_mesh(rad, hgt, axis, n=max(16, min(96, int(2 * math.pi * rad / 0.003))))
             props = ("radius", "height", "axis", "extent")
         else:
             g = UsdGeom.Cube(prim)
@@ -326,11 +402,9 @@ def smooth_visuals(stage) -> None:
                 if op.GetOpType() == UsdGeom.XformOp.TypeScale:
                     sc = Gf.Vec3d(op.Get())
             dims = [size * abs(sc[i]) for i in range(3)]
-            r = min(0.003, min(dims) / 5)
-            if min(dims) < 0.004 or r <= 0:
-                continue
+            r = min(0.003, min(dims) / 5) if min(dims) >= 0.004 else 0.0   # labels, tape, print: flat
             # author the rounded box in the cube's unit frame: divide by the scale so the scale op still applies
-            pts, idx, cnt, nrm = _rbox_mesh(dims, r)
+            pts, idx, cnt, nrm, st = _rbox_mesh(dims, r)
             pts = [(p[0] / max(abs(sc[0]), 1e-9), p[1] / max(abs(sc[1]), 1e-9), p[2] / max(abs(sc[2]), 1e-9)) for p in pts]
             nrm = [(n[0] * sc[0], n[1] * sc[1], n[2] * sc[2]) for n in nrm]
             nrm = [tuple(c / (math.sqrt(sum(x * x for x in n)) or 1.0) for c in n) for n in nrm]
@@ -350,6 +424,16 @@ def smooth_visuals(stage) -> None:
         else:
             mesh.CreateNormalsAttr(Vt.Vec3fArray([Gf.Vec3f(*n) for n in nrm]))
             mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+        tile, off = 1.0, (zlib.crc32(str(prim.GetPath()).encode()) % 997) / 997.0
+        rel = prim.GetRelationship("material:binding")
+        if rel and rel.GetTargets():
+            m = stage.GetPrimAtPath(rel.GetTargets()[0])
+            if m and m.IsValid():
+                tile = float(m.GetCustomDataByKey("exowatt:tile_m") or 1.0)
+        pv = UsdGeom.PrimvarsAPI(prim).CreatePrimvar(
+            "st", Sdf.ValueTypeNames.TexCoord2fArray,
+            UsdGeom.Tokens.faceVarying if tn == "Cylinder" else UsdGeom.Tokens.vertex)
+        pv.Set(Vt.Vec2fArray([Gf.Vec2f(a / tile + off, b / tile + 0.37 * off) for a, b in st]))
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]; zs = [p[2] for p in pts]
         mesh.CreateExtentAttr(Vt.Vec3fArray([Gf.Vec3f(min(xs), min(ys), min(zs)), Gf.Vec3f(max(xs), max(ys), max(zs))]))
 

@@ -48,7 +48,16 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
   rules with `colors` and/or `items` (+ `of_color`) setting `roughness`, `metallic`, `clearcoat`,
   `clearcoat_roughness` (tasks.kit.build, looks only). Scenes are dressed for realism from the site itself: labels,
   tape, print, wear, site clutter outside the work regions, lights at the site's own levels (the camera keeps the lab's
-  fixed exposure, so a white surface under a 30 klm high-bay simply clips).
+  fixed exposure, so a white surface under a 30 klm high-bay simply clips). The build also smooths every visual (never a
+  collision shape): cylinders become 96-sided meshes with smooth normals and boxes thicker than 4 mm get rounded edges
+  (r <= 3 mm; labels, tape and print stay flat), because the renderer's implicit shapes read as faceted, knife-edged
+  primitives close up. A finishes rule may also set `texture` (grime, fibre, wood, brushed, speckle, plastic, rubber or
+  none; default grime) and `texture_m` (metres per tile): tasks.kit.textures writes tileable maps to isaac/textures/
+  (committed) that multiply the material's colour (albedo variation, specks, grain, streaks, scratches) and vary its
+  roughness by +-0.1, so surfaces are never one flat colour; the meshes carry UVs in tiles of their material's
+  texture, offset per part.
+- Place `spots` + `spots_any: true`: a position counts as taken when anything stands in it (another order's parcel),
+  not only the target item.
 - `routine_cfg`: the target item (its size, mass and friction; `faces` = which dimension may stand up; `colour` =
   a class in `colours`, or `not:<class>`), the `pick` / `place` / `place_check` / `aside` regions, `movable`,
   `grip_depth`, `lift_m`, `retries`, `wide_m`, `edge_m` (the height step that splits blobs), `hm_res`, `top_band` (how deep below an item's top the top face reaches; an oblique view adds side), `support_tol`
