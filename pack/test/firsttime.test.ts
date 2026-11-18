@@ -78,5 +78,5 @@ test("the dossier shows first-time as one aggregate F, never a task or scenario"
   assert.match(text, /First-time score F \(the champion, L2 off, tasks it never saw before; aggregate only\): 0\.500/);
   assert.ok(!/T90\d/.test(text), text);
   assert.ok(text.includes("P4a/nominal/reg"));
-  assert.ok(!readFileSync(L3, "utf8").includes("first_time"), "lineage-3 exam on main has no block (Hegemon adds it)");
+  assert.equal("first_time" in JSON.parse(readFileSync(L3, "utf8")), false, "lineage-3 exam on main has no block (Hegemon adds it)");
 });

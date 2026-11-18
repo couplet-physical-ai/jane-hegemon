@@ -1031,8 +1031,12 @@ first-time tasks"; the shared contract `/data/jane-hegemon/briefs/first-time-con
 `ft-tasks` (the task kit, authoring, the five validation checks) and `ft-plumbing` (this entry).
 
 **Decision.** Everything is keyed on the exam key `first_time` (`stage/firsttime.py` has the schema). Without it
-nothing changes: the lineage-2 digest `d1c4d3ffff664af7` and the lineage-3 digest `dddd56a984f6514a` were unchanged
-by the code (same dir, before/after), and a lineage-3 rule without the block reads byte for byte as before.
+nothing changes: the lineage-2 digest `d1c4d3ffff664af7` (from `/data/jane-hegemon/wt/…`; `8f733e677d6e442c` from the
+live checkout, legacy absolute paths) and the lineage-3 digest `dddd56a984f6514a` were unchanged by the code (same dir,
+before/after, with the core before and after hegemon#14), and a lineage-3 rule without the block reads byte for byte
+as before. The exam `_doc` paragraph (10) documenting the key moves the lineage-3 digest (documentation only, lineage 3
+is not frozen) to `eb2fb9ab3da23fd9`; Hegemon's block will move it again. With a fake drawn block the lineage-3 digest
+is the same from two checkouts (`2a1203fd429abea1` from `/data/jane-hegemon/wt/ft-digest` and `/tmp/ft-digest-2`).
 
 1. **The split, drawn at the freeze** (`scripts/freeze.sh` step 0a, `python -m vault ft-draw`). Of the n ≥ 4 validated
    tasks in `first_time.tasks`, a secret Vault seed draws max(2, round(0.4 n)) first-time-held-out tasks
