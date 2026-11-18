@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""A fake `aws` for offline end-to-end tests (scripts/tests/test_ft_e2e.py): the Vault's subset of Secrets Manager and
+S3 (describe/create/get secret, head/get/put object), persisted under $FAKE_AWS_DIR. No network. Never on a real PATH."""
+import json
+import os
+import sys
+from pathlib import Path
+
+D = Path(os.environ["FAKE_AWS_DIR"])
+D.mkdir(parents=True, exist_ok=True)
+S = D / "state.json"
+st = json.loads(S.read_text()) if S.exists() else {"secrets": {}, "objects": {}, "n": 0}
+a = sys.argv[1:]
+opt = lambda f: a[a.index(f) + 1] if f in a else None  # noqa: E731
+with open(D / "calls.log", "a") as f:
+    f.write(" ".join(a[:2]) + " " + str(opt("--key") or opt("--secret-id") or opt("--name")) + "\n")
+svc, op = a[0], a[1]
+
+
+def save():
+    S.write_text(json.dumps(st))
+
+
+def die(msg, rc=254):
+    sys.stderr.write(msg + "\n")
+    sys.exit(rc)
+
+
+if svc == "secretsmanager":
+    if op == "describe-secret":
+        sid = opt("--secret-id")
+        if sid not in st["secrets"]:
+            die(f"An error occurred (ResourceNotFoundException) when calling the DescribeSecret operation: {sid}")
+        print(json.dumps({"Name": sid}))
+    elif op == "create-secret":
+        name = opt("--name")
+        if name in st["secrets"]:
+            die("An error occurred (ResourceExistsException)")
+        src = opt("--secret-string")
+        st["secrets"][name] = Path(src[len("file://"):]).read_text() if src.startswith("file://") else src
+        save()
+        print(json.dumps(name))
+    elif op == "get-secret-value":
+        sid = opt("--secret-id")
+        if sid not in st["secrets"]:
+            die(f"An error occurred (ResourceNotFoundException): {sid}")
+        print(st["secrets"][sid])
+    else:
+        die(f"fake aws: unsupported {svc} {op}", 2)
+elif svc == "s3api":
+    key = opt("--key")
+    obj = st["objects"].get(key)
+    if op == "head-object":
+        if obj is None:
+            die("An error occurred (404) when calling the HeadObject operation: Not Found")
+        print(json.dumps({"ETag": obj["etag"], "ContentLength": obj["len"], "ServerSideEncryption": obj["sse"]}))
+    elif op == "get-object":
+        if obj is None:
+            die("An error occurred (NoSuchKey) when calling the GetObject operation")
+        Path(a[a.index(key) + 1]).write_bytes((D / obj["file"]).read_bytes())
+        print(json.dumps({"ETag": obj["etag"]}))
+    elif op == "put-object":
+        if "--if-none-match" in a and obj is not None:
+            die("An error occurred (PreconditionFailed) when calling the PutObject operation")
+        if "--if-match" in a and (obj is None or obj["etag"] != opt("--if-match")):
+            die("An error occurred (PreconditionFailed) when calling the PutObject operation")
+        st["n"] += 1
+        body = Path(opt("--body")).read_bytes()
+        f = f"obj-{st['n']}"
+        (D / f).write_bytes(body)
+        st["objects"][key] = {"file": f, "etag": f'"e{st["n"]}"', "len": len(body), "sse": opt("--server-side-encryption") or "AES256"}
+        save()
+        print(json.dumps({"ETag": st["objects"][key]["etag"]}))
+    else:
+        die(f"fake aws: unsupported {svc} {op}", 2)
+else:
+    die(f"fake aws: unsupported {svc} {op}", 2)

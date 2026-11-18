@@ -170,7 +170,7 @@ known held-out's). The console builds the F curve from them.
 | core `final.json` → `final` | `arms["champ-dev" \| "champ-guard" \| "champ-heldout" \| "seed-heldout"].parts` | `{known: number, first_time: number}` | Each arm's part objectives; `seed-heldout.parts.first_time` vs `champ-heldout.parts.first_time` is the lineage's F held-out. |
 | core `final.json` → `final` | `comparisons.dev`, `comparisons.heldout` | the `compare` shape above | The comparisons behind the criteria (champion vs the seed). |
 | `events.jsonl` | `first-time` | `{candidate, split, arm, F, K, O, ft_scenarios, ft_cells, ft_valid, gen?, examDigest?}` | One per scored arm (dev rounds, champion re-scores, final arms): F (first-time scenario mean of valid L2-off cells), K (known scenario mean), O; `arm` is the core's eval tag (`g0-dev`, `g2-<id>-dev`, `g3-champ`, `final-champ-heldout`, …). The per-generation F of the champion is the `first-time` event of its latest dev arm. |
-| `events.jsonl` | `lineage-started.splits.first_time` | `{dev_scenarios, dev_cells, heldout_tokens, reps}` | The first-time cell plan (counts only). |
+| `events.jsonl` | `lineage-started.first_time` | `{dev_scenarios, dev_cells, heldout_tokens, reps}` | The first-time cell plan (counts only; `splits.dev` / `splits.heldout` include the first-time cells). |
 | core `lineage.log` | `gen N <id>: objective … ; known a vs b (delta, lower); first_time c vs d (delta, lower); PASS \| fail (…)` | text | The headline log line; `gen 0 seed: dev objective O (known K, first_time F)`. |
 
 The lineage driver turns the same numbers into the trend table `lineages/FIRST-TIME.md` (F dev of the gen-0 seed and

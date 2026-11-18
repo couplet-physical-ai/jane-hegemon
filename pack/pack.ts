@@ -722,7 +722,8 @@ export default function janePack(): Pack {
     const reps = examFile.reps;
     // the real cell counts: dev L2-off per scenario (exam dev_reps, lineage 3+), else length x reps
     const nDev = exam.expected?.dev ?? exam.dev.length * reps, nGuard = exam.guard.length * reps;
-    const nTrain = exam.dev.filter((s) => !isFtScenario(s)).length * (examFile.seeds.train_reps ?? examFile.seeds.train?.length ?? 0), nHeld = exam.heldout.length * reps;
+    const nTrain = exam.dev.filter((s) => !isFtScenario(s)).length * (examFile.seeds.train_reps ?? examFile.seeds.train?.length ?? 0), nHeld = exam.heldout.filter((s) => !isFtScenario(s)).length * reps
+      + exam.heldout.filter((s) => isFtScenario(s)).length * Number(examFile.first_time?.heldout_reps ?? examFile.first_time?.reps ?? 0);
     const name = basename(runDir);
     await event(runDir, {
       event: "lineage-started", gen: 0, lineage: name, pack: "jane", backend: (examFile as { backend?: string }).backend ?? "isaac",

@@ -799,7 +799,8 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
     rows = _do_eval(run, cand_id, cand_dir, split, tag, scen_file, fake)
     if FT.frozen(EXAM):
         rows = FT.tag_parts(EXAM, rows)
-        ft_event(run, cand_id, split, tag, rows)
+        if any(r.get("part") == "first_time" for r in rows):   # dev and held-out arms (the guard is known-only)
+            ft_event(run, cand_id, split, tag, rows)
     return rows
 
 
@@ -876,7 +877,7 @@ def heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
         known = [t for t in tokens if not FT.is_ft_token(t)]
         return (heldout_cells(run, known, fake) if known else []) + ft_heldout_cells(run, ft, fake)
     path = run / "heldout" / "cells.json"
-    if fake and not path.exists():
+    if fake and not path.exists() and not fake_vault():
         return [{"scenario": t, "rep": r, "seed": 970000 + i * 10 + r, "real_scenario": f"{EXAM['task']}/nominal/reg"}
                 for i, t in enumerate(tokens) for r in range(EXAM["reps"])]
     if not path.exists():
@@ -888,10 +889,16 @@ def heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
             for t in tokens for r, s in enumerate(m[t]["seeds"])]
 
 
+def fake_vault() -> bool:
+    """JH_FAKE_VAULT=1 (offline end-to-end tests only): with --fake lanes, the final still releases held-out through the
+    Vault CLI (whatever `aws` is on PATH; the Vault's own rules apply: registered rule of this run, final started)."""
+    return os.environ.get("JH_FAKE_VAULT") == "1"
+
+
 def ft_heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
     """First-time held-out cells from RUN/heldout/ft-cells.json (`vault ft-release`, inside the final only)."""
     path = run / "heldout" / "ft-cells.json"
-    if fake and not path.exists():
+    if fake and not path.exists() and not fake_vault():
         tids = sorted((FT.block(EXAM) or {}).get("tasks") or {}) or ["T399"]
         return [{"scenario": t, "rep": r, "seed": 975000 + i * 10 + r, "real_scenario": f"{tids[i % len(tids)]}/nominal/reg"}
                 for i, t in enumerate(tokens) for r in range(FT.reps(EXAM) or 2)]
