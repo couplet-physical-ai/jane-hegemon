@@ -1,0 +1,353 @@
+{
+ "id": "T402",
+ "title": "Hang the blister pack on its pegboard hook",
+ "setting": "Back of a store, the stockroom side of a gondola endcap: the endcap's lower pegboard section with hooks in two rows (0.76 and 0.86 m), other products hanging on most of them, scan tags on the prong ends, the upper section stripped to bare uprights for a planogram reset, a blue header sign high behind; a grey two-shelf stock cart on the right with an open corrugated shipper (three divider slots) holding the pack to hang; block wall, a fire door, cartons on blue racking, a pallet jack.",
+ "lighting": "One old twin-tube fluorescent over the endcap with its second tube failing and flickering (caught dim, warmer), a cooler fluorescent row over the racking behind and bright spill from the sales floor on the left.",
+ "objects": [
+  "pack: a padlock in a blister pack, card 100 x 150 mm (2.5 mm board) with a 14 x 12 mm hang hole near its top edge, clear blister 60 x 85 x 22 mm on the front, 0.075 kg",
+  "the item's hook: a 150 mm prong at 0.76 m, second from the right in the bottom row, empty",
+  "shipper: open corrugated case on the stock cart, three divider slots"
+ ],
+ "goal": "The pack hangs on its hook by its hang hole (on the prong, blister toward the aisle), released and still; it is not on the cart or the floor.",
+ "challenges": [
+  {
+   "condition": "v:moved",
+   "what": "the only pack left in the shipper is standing in its middle slot, not in the front slot where the station was taught to take packs from, so it is not where the robot looks first: the robot has to look over the whole shipper to find it before it can take it."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:moved"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:moved": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T402.routine:Routine",
+ "gt": "tasks.T402.gt:score",
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami store today, back of store at the hardware endcap: one padlock blister pack (red band, about 100 x 150 mm, hang hole at the top) is in the open shipper on the grey stock cart on the right. Hang it on its hook: bottom row of the pegboard, second hook from the right, the empty one. Blister facing out, slid onto the prong by the hang hole.",
+ "station_label": "Exowatt Miami store, back of store, hardware endcap pegboard",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "pack": {
+    "at": [
+     0.3305,
+     0.0,
+     0.698
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.002,
+     0.012
+    ],
+    "jitter_yaw_deg": 2
+   }
+  },
+  "conditions": {
+   "v:moved": {
+    "items": {
+     "pack": {
+      "at": [
+       0.3655,
+       0.0,
+       0.698
+      ],
+      "jitter_xy": [
+       0.002,
+       0.012
+      ],
+      "jitter_yaw_deg": 2
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "pack",
+   "size": [
+    0.0245,
+    0.1,
+    0.15
+   ],
+   "mass": 0.075,
+   "mu": 0.38,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.3415,
+    0.0
+   ],
+   "half": [
+    0.016,
+    0.075
+   ],
+   "surface_z": 0.623
+  },
+  "place": {
+   "center": [
+    0.465,
+    0.22
+   ],
+   "half": [
+    0.04,
+    0.02
+   ],
+   "surface_z": 0.76
+  },
+  "pack": {
+   "width": 0.1,
+   "card": 0.0025,
+   "height": 0.15,
+   "edge_above": 0.12,
+   "hole_below_top": 0.012,
+   "grip_off_y": 0.035,
+   "blister_x": 0.012,
+   "blister_from": 0.35,
+   "open_q": 0.014
+  },
+  "hook": {
+   "tip_x": 0.4,
+   "board_x": 0.55,
+   "y": 0.22,
+   "z": 0.76,
+   "approach_m": 0.025,
+   "insert_m": 0.045,
+   "drop_m": 0.007,
+   "seen_min": 60
+  },
+  "grip_depth": 0.012,
+  "retries": 2,
+  "wide_m": 0.08,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [],
+  "item_sizes": {}
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "pack_out_of_the_shipper",
+    "kind": "left_start",
+    "object": "pack",
+    "min_m": 0.1
+   },
+   {
+    "name": "pack_on_its_hook",
+    "kind": "in_region",
+    "object": "pack",
+    "region": {
+     "center": [
+      0.48000000000000004,
+      0.22,
+      0.6940000000000001
+     ],
+     "half": [
+      0.055,
+      0.015,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "pack_hanging_upright",
+    "kind": "upright",
+    "object": "pack",
+    "max_tilt_deg": 20
+   },
+   {
+    "name": "pack_still",
+    "kind": "at_rest",
+    "object": "pack"
+   },
+   {
+    "name": "pack_released",
+    "kind": "released",
+    "object": "pack"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.4,
+   -1.1,
+   1.6
+  ],
+  "target": [
+   0.45,
+   0.15,
+   0.85
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#d8cfb8",
+    "#4d4536"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#c8ccd0",
+    "#b9bdc1",
+    "#c9cdd1",
+    "#b4b8bc"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#7d8389",
+    "#6e747a",
+    "#5f656b"
+   ],
+   "roughness": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b98d5a",
+    "#b4875a",
+    "#c39a68"
+   ],
+   "roughness": 0.92,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d7d2c6",
+    "#c0392b",
+    "#2e7d32",
+    "#e0a21f",
+    "#1f4e8c"
+   ],
+   "roughness": 0.6,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e2e8ea",
+    "#d9e2e6",
+    "#dde6df",
+    "#e8e4d6",
+    "#dfe5ec"
+   ],
+   "roughness": 0.08,
+   "clearcoat": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#9d9a92"
+   ],
+   "roughness": 0.85,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#7b776f"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#2d5f9a",
+    "#2b5c9a"
+   ],
+   "roughness": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    -0.9,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    0.85,
+    -0.6,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    0.85,
+    -0.6,
+    0.3
+   ],
+   "yaw_deg": 3
+  },
+  {
+   "asset": "wh:S_TrafficCone",
+   "at": [
+    1.1,
+    -1.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "1d78cdd9aec623fa2e93c1471e2e4026e13589e2adfd86bac925d0b164d05807",
+  "usd": "9b87e956b943af32c0a1319848e6795969c337055db74ce66e2728f1b2988ced",
+  "isaac": "fd4a7589f456ca181f01b85ed4ed3c07f0f4839048841e78c50cfc819750d723"
+ },
+ "validation": {
+  "passed": false,
+  "dropped": "check 1 (learnability) not reached; apparatus, not the task: after the pegboard was re-laid out so one arm can reach the hook (offline IK on the box: hook_reachable left arm), the scripted teacher hangs the pack on its hook, upright and released in every nominal dev episode that gets there (5 of 5, dev runs t17 and t20), but the referee's at-rest check (< 2 cm/s, < 0.5 rad/s) fails every time, even with a 2 s settle: a 2.5 mm card hanging by its hole on a 6 mm prong never comes to rest in the GPU PhysX episode server. v:moved (pack in the middle slot) also failed (the card's edge merges with the shipper's in the pole camera). Not validated; no champion or canary run.",
+  "at": "2026-11-18T16:09Z"
+ }
+}
