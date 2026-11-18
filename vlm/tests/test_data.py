@@ -168,6 +168,22 @@ class DataTest(unittest.TestCase):
         self.assertLessEqual(share, 0.5 + 1e-9)
         self.assertGreater(sel["dropped"]["rebalance by condition"], 0)
 
+    def test_hand_ground_truth_from_the_hand_events(self):
+        import json as _j
+        import tempfile as _t
+        with _t.TemporaryDirectory() as td:
+            ev = [{"t": 2.0, "event": "chaos_tick", "info": {"hand": "hand_block_path", "t_rel": 1.0, "plan": {"t_end": 4.0}}},
+                  {"t": 5.0, "event": "chaos_tick", "info": {"hand_done": "hand_block_path"}},
+                  {"t": 9.0, "event": "chaos_tick", "info": {"hand": "hand_block_path", "skip": "no clear pose"}},
+                  {"t": 12.0, "event": "chaos_tick", "info": {"hand": "hand_steal_relocate", "t_rel": 0.0, "plan": {"t_end": 2.0}}}]
+            Path(td, "trace.json").write_text(_j.dumps({"trace": [], "events": ev}))
+            w = D.hand_windows(Path(td))
+            self.assertEqual(w, [(2.0, 5.0), (12.0, 14.0)])                 # skipped start: no window; no end: plan
+            self.assertEqual([D.hand_at(w, t) for t in (0.5, 1.5, 2.6, 4.4, 4.8, 6.5, 9.0, 12.6)],
+                             ["no", None, "yes", "yes", None, "no", "no", "yes"])
+            Path(td, "trace.json").write_text(_j.dumps({"trace": [], "events": [{"t": 1.0, "event": "perceive"}]}))
+            self.assertIsNone(D.hand_windows(Path(td)))                      # no hand event: no ground truth
+
     def test_per_question_caps_keep_answers_first(self):
         base = {"choices": [], "target": {}, "ctx": {}, "_frames": {}, "meta": {"task": "P4a", "condition": "nominal",
                                                                              "profile": "reg"}}

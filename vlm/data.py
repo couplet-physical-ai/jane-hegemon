@@ -263,6 +263,47 @@ def _trace(cdir: Path) -> list:
     return [e for e in tr or [] if isinstance(e, dict) and isinstance(e.get("t"), (int, float))]
 
 
+HAND_IN_S = 0.5     # a frame counts as "hand in view" this long after the hand's start and before its end
+HAND_OUT_S = 1.0    # and as "no hand" only this far from every hand window (the edges get no label)
+
+
+def hand_windows(cdir: Path) -> list[tuple[float, float]] | None:
+    """The person's-hand windows of a cell from its trace.json events (the lab's own record): a chaos_tick `hand`
+    (start, sim time) to its `hand_done` (end); a start that was skipped (no pose found) has no window; a start without
+    an end ends at its plan's t_end. None: the cell has no hand event at all (no ground truth for `hand` here)."""
+    t = _read_json(Path(cdir) / "trace.json")
+    evs = t.get("events") if isinstance(t, dict) else None
+    out, start, seen = [], None, False
+    for e in sorted((e for e in evs or [] if isinstance(e, dict) and e.get("event") == "chaos_tick"
+                     and isinstance(e.get("t"), (int, float))), key=lambda e: e["t"]):
+        info = e.get("info") or {}
+        if "hand" in info:
+            seen = True
+            if info.get("skip"):
+                continue
+            plan = info.get("plan") or {}
+            t_end = plan.get("t_end")
+            start = (float(e["t"]), float(e["t"]) + float(t_end) - float(info.get("t_rel") or 0.0)
+                     if isinstance(t_end, (int, float)) else None)
+        elif "hand_done" in info and start is not None:
+            out.append((start[0], float(e["t"])))
+            start = None
+    if start is not None and start[1] is not None:
+        out.append(start)
+    return out if seen else None
+
+
+def hand_at(windows: list[tuple[float, float]], t: float) -> str | None:
+    """"yes" inside a window (HAND_IN_S from its edges), "no" HAND_OUT_S away from every window, else None."""
+    if t is None:
+        return None
+    if any(a + HAND_IN_S <= t <= b - HAND_IN_S for a, b in windows):
+        return "yes"
+    if all(t < a - HAND_OUT_S or t > b + HAND_OUT_S for a, b in windows):
+        return "no"
+    return None
+
+
 def _speed_mm_s(tr: list, i: int) -> float | None:
     """|dp|/dt from the neighbouring entries (central difference; one side at the ends), mm/s."""
     def pos(j):
@@ -312,6 +353,7 @@ def cell_examples(cell: dict, skipped: Counter | None = None) -> list[dict]:
     cdir = Path(cell["dir"])
     rows = _rows(cdir / "jev_calls.jsonl")
     tr = None
+    hw = hand_windows(cdir)   # ground truth for `hand` only in cells with hand events (both answers, balanced-ish)
     task_text = TASK_TEXT.get(cell["task"], cell["spec_task"])
     out = []
 
@@ -370,6 +412,10 @@ def cell_examples(cell: dict, skipped: Counter | None = None) -> list[dict]:
             else:
                 add(i, "next", "jane", _onehot(row.get("choice"), K.QUESTIONS["next"]["choices"]), frames, row, t)
         # ground truth on the frames of every row (L1 included)
+        if hw is not None:
+            h = hand_at(hw, t)
+            if h is not None:
+                add(i, "hand", "gt", _onehot(h, ["yes", "no"]), frames, row, t)
         if tr is None:
             tr = _trace(cdir)
         g = gt_at(tr, t, skipped)
