@@ -53,12 +53,18 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
         k = (region, config.instance_class(itype), market)
         return head.get(k, 0) >= config.type_info(itype)[0], k
 
-    # 1. restart our own stopped boxes first (they keep their disks; start costs quota like a launch)
-    for b in own:
+    def start_price(b):
+        return ((spot_by_region.get(b["region"], {}).get((b.get("az"), b["type"])) if b["lifecycle"] == "spot" else None)
+                or config.od_price(b["region"], b["type"]))
+
+    # 1. restart our own stopped boxes first (they keep their disks; start costs quota like a launch), cheapest $/lane
+    #    first; --region restricts restarts too (a stopped box in a region left out is not started)
+    stopped = [b for b in own if b["state"] == "stopped" and (not regions or b["region"] in regions)]
+    stopped.sort(key=lambda b: (start_price(b) / max(1, config.lanes_for(b["type"], b.get("vcpu"), cpu_per_lane)),
+                                b["region"], b["id"]))
+    for b in stopped:
         if need <= 0:
             break
-        if b["state"] != "stopped":
-            continue
         ok, k = fits(b["region"], b["type"], b["lifecycle"])
         if not ok:
             items.append({"action": "skip-start", "id": b["id"], "region": b["region"], "type": b["type"],
@@ -66,8 +72,7 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
             continue
         head[k] -= config.type_info(b["type"])[0]
         n = config.lanes_for(b["type"], b.get("vcpu"), cpu_per_lane)
-        price = (spot_by_region.get(b["region"], {}).get((b.get("az"), b["type"]))
-                 if b["lifecycle"] == "spot" else None) or config.od_price(b["region"], b["type"])
+        price = start_price(b)
         items.append({"action": "start", "id": b["id"], "name": b.get("name"), "region": b["region"],
                       "type": b["type"], "market": b["lifecycle"], "azs": [b.get("az")],
                       "vcpu": config.type_info(b["type"])[0], "lanes": n, "usd_h": price})

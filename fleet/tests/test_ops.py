@@ -53,6 +53,17 @@ class QuotaPlanTest(FleetTest):
         p = plan.make_plan(40, 2, own, head, {}, ["us-east-2", "us-west-2"], ["g7.8xlarge"])
         self.assertEqual(p["shortfall"], 40 - 18)          # refuses to plan beyond headroom
 
+    def test_plan_restarts_cheapest_per_lane_first_and_honours_region(self):
+        own = [{"id": f"i-{r}", "state": "stopped", "region": r, "type": "g7.8xlarge", "lifecycle": "spot",
+                "az": f"{r}c", "vcpu": 32, "name": f"jh-{r}"} for r in ("us-east-1", "us-east-2", "us-west-2")]
+        head = {(r, "G", "spot"): 64 for r in ("us-east-1", "us-east-2", "us-west-2")}
+        spot = {"us-east-2": {("us-east-2c", "g7.8xlarge"): 1.84}, "us-west-2": {("us-west-2c", "g7.8xlarge"): 0.69},
+                "us-east-1": {("us-east-1c", "g7.8xlarge"): 0.72}}
+        p = plan.make_plan(12, 2, own, head, spot, ["us-east-1", "us-east-2", "us-west-2"], ["g7.8xlarge"])
+        self.assertEqual([i["id"] for i in p["items"] if i["action"] == "start"], ["i-us-west-2", "i-us-east-1"])
+        p = plan.make_plan(18, 2, own, head, spot, ["us-west-2", "us-east-1"], ["g7.8xlarge"])
+        self.assertNotIn("i-us-east-2", [i.get("id") for i in p["items"]])   # --region leaves the us-east-2 box stopped
+
     def test_plan_counts_existing_running_lanes(self):
         own = [{"id": "i-own", "state": "running", "region": "us-east-2", "type": "g7e.4xlarge",
                 "lifecycle": "spot", "lanes": 4, "vcpu": 16}]
