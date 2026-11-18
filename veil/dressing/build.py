@@ -303,8 +303,124 @@ def furnace(out: Path, cache: Path) -> dict:
     note = _text_patch(["SP 1100", "ramp 5/min"], (230, 70), (214, 200, 160, 240), (25, 25, 60, 255), 20, rot=1.5, seed=11)
     r, c = T.px(2.62, 1.32)
     _paste(alb, rough, ImageOps.mirror(note), r, c, rough_val=0.75)
+    _side_panel(alb, rough, T, rng)
     _save_rgb(alb, out / "furnace_side_albedo.jpg")
     _save_grey(np.clip(rough, 0.05, 1), out / "furnace_side_rough.jpg")
+    return {"tile_m": T.m}
+
+
+def _side_panel(alb, rough, T, rng) -> None:
+    """Iteration 2: what a tube furnace's side panel has (the -y face: a = -x, b = z): the seam between the control
+    bezel and the side panel, ventilation louvres low on the panel with heat tint above them, four panel screws, and a
+    rating plate near the back. Drawn into the side map only (no geometry)."""
+    np = _np()
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+    n = T.n
+    mpp = T.mpp()
+    # the seam: a 2 mm dark gap at x = -2.30 from the bench top to the case top
+    r_top, c = T.px(2.30, 1.745)
+    r_bot, _ = T.px(2.30, 0.866)
+    c0 = int(c)
+    rr = np.arange(int(r_top), int(r_bot))
+    for dc, k in ((0, 0.45), (1, 0.55), (2, 0.85)):
+        alb[rr % n, (c0 + dc) % n] *= k
+    rough[rr % n, c0 % n] = 0.8
+    # louvres: 3 rows x 9 slots, 45 x 7 mm, 25 mm pitch, low on the panel towards the back (x -2.95..-2.45)
+    for row in range(3):
+        for col in range(9):
+            a0 = 2.47 + col * 0.055
+            z0 = 0.93 + row * 0.025
+            r0, c1 = T.px(a0, z0 + 0.007)
+            r1, c2 = T.px(a0 + 0.045, z0)
+            r0, r1, c1, c2 = int(r0), int(r1), int(c1), int(c2)
+            alb[r0:r1, c1:c2] *= 0.10                       # the dark slot
+            alb[r1:r1 + 2, c1:c2] *= 1.08                   # the lit lower lip
+            alb[r0 - 2:r0, c1:c2] *= 0.75                   # the shadowed upper lip
+            rough[r0:r1, c1:c2] = 0.9
+    # heat tint and dust above the louvres
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    rc, cc = T.px(2.70, 1.05)
+    tint = np.exp(-(((yy - rc) * mpp) ** 2) / (2 * 0.07 ** 2) - (((xx - cc) * mpp) ** 2) / (2 * 0.20 ** 2))
+    alb *= (1 - 0.10 * tint[..., None] * np.array([0.2, 0.6, 1.4], np.float32))
+    # four panel screws (6 mm pan heads)
+    for a0, z0 in ((2.33, 0.89), (2.33, 1.72), (2.985, 0.89), (2.985, 1.72)):
+        r, c = T.px(a0, z0)
+        d = np.sqrt((yy - r) ** 2 + (xx - c) ** 2) * mpp * 1000
+        m = (d < 3.0).astype(np.float32)
+        alb *= (1 - 0.55 * m)[..., None]
+        alb += (0.15 * ((d > 0.8) & (d < 1.6) & (yy < r)).astype(np.float32))[..., None]
+        rough[d < 3.0] = 0.3
+    # the rating plate: brushed aluminium 90 x 55 mm, black print (read from outside: mirrored on this face)
+    S = 4
+    W, H = 90 * S, 55 * S
+    im = Image.new("RGBA", (W, H), (178, 180, 182, 255))
+    d = ImageDraw.Draw(im)
+    fb = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 6 * S)
+    fs = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 4 * S)
+    d.text((5 * S, 4 * S), "TUBE FURNACE", font=fb, fill=(20, 20, 22, 255))
+    for i, ln in enumerate(["Model  TF 12/65/550", "Max temp  1200 C", "230 V~  50/60 Hz  3.1 kW", "S/N  21-0473-07   2021"]):
+        d.text((5 * S, (15 + i * 9) * S), ln, font=fs, fill=(25, 25, 28, 255))
+    plate = im.resize((int(90 / (mpp * 1000)), int(55 / (mpp * 1000))), Image.LANCZOS)
+    r, c = T.px(2.90, 1.02)
+    _paste(alb, rough, ImageOps.mirror(plate), r, c, rough_val=0.35)
+
+
+def wall(out: Path, cache: Path) -> dict:
+    """Iteration 2: the west wall as the scan of the real lab shows it - painted gypsum board, eggshell latex over a
+    roller stipple; a taped joint every 1.22 m (4 ft boards), screw pops on the 16 in studs, a grey contact band and
+    scuffs where carts and cords rub at bench height, a few patches of old tape residue. The mean albedo stays the lab's
+    wall_west constant, so the room's brightness does not change. 4 m tile (2 mm / px): (a, b) = (y, z) on this +x face."""
+    np = _np()
+    rng = np.random.default_rng(4406)
+    T = Tile(4.0)
+    n = T.n
+    mpp = T.mpp()
+    base = np.array([0.43415365, 0.43965718, 0.4072402], np.float32)
+    stip = _field(rng, n, 0.7)
+    broad = _field(rng, n, 120.0)
+    grime = _norm(_load("SurfaceImperfections014", "Color", cache))
+    smear = _norm(_load("SurfaceImperfections016", "Opacity", cache)) ** 2
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    z = (1.0 - yy / n) * T.m                  # rows: b = z (0 at the bottom row of the tile)
+    y = (xx / n) * T.m                        # columns: a = y (mod 4 m)
+    shade = 1.0 + 0.012 * stip + 0.025 * broad - 0.05 * (grime - 0.5)
+    rough = 0.86 + 0.03 * stip
+    # taped joints: vertical every 1.22 m, horizontal at 1.22 m; a 15 cm feathered band, a touch smoother and lighter
+    dj = np.abs(((y + 0.31) % 1.2192) - 0.6096) - 0.6096
+    jv = np.exp(-(dj ** 2) / (2 * 0.05 ** 2))
+    jh = np.exp(-((z - 1.2192) ** 2) / (2 * 0.05 ** 2))
+    shade += 0.012 * np.maximum(jv, jh)
+    rough -= 0.06 * np.maximum(jv, jh)
+    # screw pops: every 0.406 m along the studs, every 0.30 m up; most invisible, some show
+    for ys in np.arange(0.10, 4.0, 0.4064):
+        for zs in np.arange(0.25, 3.5, 0.30):
+            if rng.uniform() < 0.35:
+                r, c = T.px(ys + rng.uniform(-0.004, 0.004), zs + rng.uniform(-0.01, 0.01))
+                d = np.sqrt((yy - r) ** 2 + (xx - c) ** 2) * mpp * 1000
+                shade -= 0.05 * rng.uniform(0.4, 1.0) * np.exp(-(d ** 2) / (2 * 3.0 ** 2))
+    # the contact band behind the bench (z 0.87-1.02): grey grime and horizontal scuffs; dust collects at the bench line
+    band = np.clip((1.02 - z) / 0.10, 0, 1) * np.clip((z - 0.80) / 0.03, 0, 1)
+    shade -= 0.10 * band * (0.4 + 0.6 * smear) + 0.05 * band * grime
+    sc = _scratches(rng, n, 260, (15, 90), bias_deg=0, spread_deg=20)
+    scuff = sc * np.clip((1.10 - z) / 0.15, 0, 1) * np.clip((z - 0.82) / 0.03, 0, 1)
+    shade -= 0.20 * scuff
+    rough -= 0.10 * scuff
+    alb = base[None, None, :] * shade[..., None]
+    # old tape residue: yellowed rectangles where notes were taped up and pulled off
+    for (ys, zs, w, h) in ((0.42, 1.48, 0.06, 0.018), (-0.30, 1.30, 0.05, 0.016), (0.95, 1.40, 0.07, 0.02),
+                           (-0.62, 1.55, 0.05, 0.018), (0.20, 1.62, 0.045, 0.016)):
+        r, c = T.px(ys % T.m, zs)
+        hh, ww = int(h / mpp), int(w / mpp)
+        m = np.zeros((n, n), np.float32)
+        rr = (np.arange(hh) + int(r - hh / 2)) % n
+        cc = (np.arange(ww) + int(c - ww / 2)) % n
+        m[np.ix_(rr, cc)] = 1.0
+        m = np.clip(_blur(m, 1.5) * (0.6 + 0.4 * _norm(_field(rng, n, 2.0))), 0, 1)
+        alb *= (1 - 0.10 * m[..., None] * np.array([0.6, 0.8, 1.6], np.float32))
+        rough -= 0.25 * m
+    _save_rgb(alb, out / "wall_albedo.jpg")
+    _save_grey(np.clip(rough, 0.05, 1), out / "wall_rough.jpg")
     return {"tile_m": T.m}
 
 
@@ -447,6 +563,28 @@ def glove_box_face(out: Path) -> None:
     im.resize((W // 2, H // 2), Image.LANCZOS).save(out / "glove_box_face.jpg", quality=92)
 
 
+def first_aid_face(out: Path) -> None:
+    """The door of a wall-mounted plastic first-aid cabinet (280 x 220 mm), as on the real lab's west wall (scan)."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    S = 4
+    W, H = 280 * S, 220 * S
+    im = Image.new("RGB", (W, H), (232, 230, 226))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([6 * S, 6 * S, 274 * S, 214 * S], radius=10 * S, outline=(205, 203, 199), width=2 * S)
+    d.rectangle([20 * S, 70 * S, 260 * S, 132 * S], fill=(196, 28, 32))
+    f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 30 * S)
+    d.text((38 * S, 80 * S), "FIRST AID", font=f, fill=(250, 250, 250))
+    for cx in (60, 220):
+        d.rectangle([(cx - 6) * S, 22 * S, (cx + 6) * S, 58 * S], fill=(196, 28, 32))
+        d.rectangle([(cx - 18) * S, 34 * S, (cx + 18) * S, 46 * S], fill=(196, 28, 32))
+    d.text((24 * S, 150 * S), "Restock monthly - see log inside", font=ImageFont.truetype(
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 9 * S), fill=(90, 90, 92))
+    d.rounded_rectangle([118 * S, 176 * S, 162 * S, 200 * S], radius=4 * S, fill=(214, 212, 208), outline=(170, 168, 164),
+                        width=S)
+    im.resize((W // 2, H // 2), Image.LANCZOS).save(out / "first_aid_face.jpg", quality=92)
+
+
 def log_sheet(out: Path) -> None:
     """A furnace log sheet in a sheet protector (A4 portrait), filled in by hand over a few weeks."""
     from PIL import Image, ImageDraw, ImageFont
@@ -560,6 +698,7 @@ def targets(lab: Path) -> dict:
         "braid": [f"{E}/braided_cable_bundle_on_bench_mobile_3/Looks/c_cfd0d0_fabric_0_55_0_00",
                   f"{E}/braided_cable_bundle_on_bench_mobile_3/Looks/c_a9abac_fabric_0_55_0_00"],
         "ceramic_disc": [f"{E}/gray_disc_with_rod/Looks/c_a09d99_ceramic_0_75_0_00"],
+        "wall": ["/World/Lab/Looks/wall_west"],   # iteration 2: the west wall's visual mesh (its collider is separate)
     }
     inv = {m: k for k, ms in want.items() for m in ms}
     out: dict = {k: [] for k in want}
@@ -720,6 +859,27 @@ def fixtures(st, looks: dict) -> list[str]:
         cy, cz = ls[1] + dy * 0.100, ls[2] + dz * 0.143
         q = _quad_x(W + 0.0022, cy - 0.022, cy + 0.022, cz - 0.009, cz + 0.009)
         made.append(_mesh(st, f"{root}/tape{k}", *q[:4], st_uv=q[4], material=looks["tape"]).GetPath())
+    # iteration 2: a wall-mounted first-aid cabinet above the power strip, as on the real lab's west wall (scan)
+    fa_c = (W + 0.0375, -0.12, BENCH_Z + 0.445)
+    p, c, i, n = _box_at((0.075, 0.280, 0.220), 0.010, fa_c)
+    made.append(_mesh(st, f"{root}/first_aid", p, c, i, n, material=looks["first_aid_body"]).GetPath())
+    q = _quad_x(W + 0.0753, fa_c[1] - 0.137, fa_c[1] + 0.137, fa_c[2] - 0.107, fa_c[2] + 0.107)
+    made.append(_mesh(st, f"{root}/first_aid_face", *q[:4], st_uv=q[4], material=looks["first_aid_face"]).GetPath())
+    # and a coiled patch cable hung on a screw hook between the log sheet and the conduit (as the scan's cable loops)
+    hk = (W + 0.012, 0.37, BENCH_Z + 0.560)
+    p, c, i, n = _box_at((0.024, 0.008, 0.008), 0.002, hk)
+    made.append(_mesh(st, f"{root}/hook", p, c, i, n, material=looks["galv"]).GetPath())
+    for k in range(4):
+        ry, rz = 0.050 + 0.004 * k, 0.115 + 0.006 * k
+        th = np.linspace(0, 2 * np.pi, 49)
+        loop = [(W + 0.016 + 0.005 * k + 0.003 * math.sin(2 * a), hk[1] + 0.006 * k - 0.004 + ry * math.sin(a),
+                 hk[2] - rz + rz * math.cos(a)) for a in th]
+        tp, tc, ti, tn = _tube(loop, 0.0028, 8)
+        made.append(_mesh(st, f"{root}/coil{k}", tp, tc, ti, tn, material=looks["cord_blue"]).GetPath())
+    tail = _catmull([(W + 0.02, hk[1] + 0.04, hk[2] - 0.22), (W + 0.025, hk[1] + 0.06, hk[2] - 0.30),
+                     (W + 0.03, hk[1] + 0.05, hk[2] - 0.38)], 8)
+    tp, tc, ti, tn = _tube(tail, 0.0028, 8)
+    made.append(_mesh(st, f"{root}/coil_tail", tp, tc, ti, tn, material=looks["cord_blue"]).GetPath())
     return [str(p) for p in made]
 
 
@@ -734,7 +894,9 @@ def build(lab: Path, name: str = "p4a", cache: Path = SRC_CACHE, out_base: Path 
     info = {"bench_top": bench_top(tex, cache), "furnace": furnace(tex, cache), "black_case": black_case(tex, cache),
             "braid": grime_tex(tex, cache, "braid", (0.60, 0.61, 0.61), 0.60, 0.30, 4404, 0.5),
             "ceramic_disc": grime_tex(tex, cache, "ceramic_disc", (0.35, 0.34, 0.32), 0.75, 0.20, 4405, 0.5)}
+    info["wall"] = wall(tex, cache)
     power_strip_face(tex)
+    first_aid_face(tex)
     receptacle_plate(tex)
     glove_box_face(tex)
     log_sheet(tex)
@@ -762,6 +924,8 @@ def build(lab: Path, name: str = "p4a", cache: Path = SRC_CACHE, out_base: Path 
                           color=(0.6, 0.61, 0.61)),
         "ceramic_disc": _omnipbr(st, "ceramic_disc", "ceramic_disc_albedo.jpg", "ceramic_disc_rough.jpg",
                                  1 / info["ceramic_disc"]["tile_m"], roughness=0.75, color=(0.35, 0.34, 0.32)),
+        "wall": _omnipbr(st, "wall_west", "wall_albedo.jpg", "wall_rough.jpg", 1 / info["wall"]["tile_m"], roughness=0.88,
+                         color=(0.43415365, 0.43965718, 0.4072402)),
         # fixtures (UV'd decals and plain materials, no projection)
         "strip_body": _omnipbr(st, "strip_body", None, None, 1, color=(0.66, 0.655, 0.62), roughness=0.42, project=False),
         "strip_face": _omnipbr(st, "strip_face", "power_strip_face.jpg", None, 1, roughness=0.42, project=False),
@@ -775,6 +939,9 @@ def build(lab: Path, name: str = "p4a", cache: Path = SRC_CACHE, out_base: Path 
         "chrome": _omnipbr(st, "chrome", None, None, 1, color=(0.6, 0.6, 0.6), roughness=0.2, metallic=1.0, project=False),
         "sheet": _omnipbr(st, "log_sheet", "log_sheet.jpg", None, 1, roughness=0.18, project=False),
         "tape": _omnipbr(st, "masking_tape", None, None, 1, color=(0.62, 0.55, 0.38), roughness=0.75, project=False),
+        "first_aid_body": _omnipbr(st, "first_aid_body", None, None, 1, color=(0.78, 0.77, 0.75), roughness=0.45, project=False),
+        "first_aid_face": _omnipbr(st, "first_aid_face", "first_aid_face.jpg", None, 1, roughness=0.45, project=False),
+        "cord_blue": _omnipbr(st, "cord_blue", None, None, 1, color=(0.03, 0.10, 0.30), roughness=0.5, project=False),
     }
     bound = {}
     for key, paths in tg.items():

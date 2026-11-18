@@ -141,7 +141,7 @@ class VisualOnlyText(unittest.TestCase):
                 self.assertRegex(ln, r"^rel material:binding = </World/Dressing/Looks/\w+>$", f"{path}: {ln}")
         # never a task object, a robot, a light or a camera
         for path, *_ in rebound:
-            self.assertTrue(path.startswith("/World/Lab/Equipment/"), path)
+            self.assertTrue(path.startswith("/World/Lab/Equipment/") or path == "/World/Lab/Architecture/Walls/west/seg00", path)
             self.assertNotRegex(path, r"sample_dish|densetone|alumina_boat|/Bench/|Lights|Cameras")
 
     def test_added_prims_are_render_only(self):

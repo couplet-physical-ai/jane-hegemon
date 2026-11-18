@@ -3,10 +3,11 @@
 Visual-only (D48). Sources: ambientCG CC0 maps (SurfaceImperfections013-016, Fingerprints002/009, Plastic006),
 procedural scratches / rings / orange peel, decal art drawn with Pillow (DejaVu fonts). Not tuned on any canary.
 
-## Rebound visual prims (16)
+## Rebound visual prims (17)
 
 | prim | dressing material |
 |---|---|
+| `/World/Lab/Architecture/Walls/west/seg00` | wall |
 | `/World/Lab/Equipment/bench_mobile_3/body/visual/top` | bench_top |
 | `/World/Lab/Equipment/braided_cable_bundle_on_bench_mobile_3/visual/braid_a` | braid |
 | `/World/Lab/Equipment/braided_cable_bundle_on_bench_mobile_3/visual/braid_b` | braid |
@@ -24,7 +25,7 @@ procedural scratches / rings / orange peel, decal art drawn with Pillow (DejaVu 
 | `/World/Lab/Equipment/gray_disc_with_rod/visual/disc` | ceramic_disc |
 | `/World/Lab/Equipment/power_unit_black_case/visual/case` | black_case |
 
-## Render-only fixtures (24)
+## Render-only fixtures (32)
 
 - `/World/Dressing/Fixtures/power_strip`
 - `/World/Dressing/Fixtures/power_strip_face`
@@ -50,3 +51,11 @@ procedural scratches / rings / orange peel, decal art drawn with Pillow (DejaVu 
 - `/World/Dressing/Fixtures/tape1`
 - `/World/Dressing/Fixtures/tape2`
 - `/World/Dressing/Fixtures/tape3`
+- `/World/Dressing/Fixtures/first_aid`
+- `/World/Dressing/Fixtures/first_aid_face`
+- `/World/Dressing/Fixtures/hook`
+- `/World/Dressing/Fixtures/coil0`
+- `/World/Dressing/Fixtures/coil1`
+- `/World/Dressing/Fixtures/coil2`
+- `/World/Dressing/Fixtures/coil3`
+- `/World/Dressing/Fixtures/coil_tail`
