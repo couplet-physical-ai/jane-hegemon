@@ -365,6 +365,7 @@ def _train(run, rd, cand_id, cfg, cfg_sha, key, exam, base, runner: Runner, ev) 
     if not sel.get("train"):
         return invalid(rd, "no training data selected", **base)
     labels = VD.diversity(sel)   # D60 axes on this host (labels only; the pictures' Vendi runs in the job)
+    ev({"event": "vla-train-diversity", "candidate": cand_id, "diversity": data_diversity(labels, None)})
     slot = runner.acquire(float(key["train"]["min_gpu_gb"]))
     if slot is None:
         return invalid(rd, "no GPU box with room for the job", **base, diversity={"labels": labels})
@@ -395,8 +396,11 @@ def _train(run, rd, cand_id, cfg, cfg_sha, key, exam, base, runner: Runner, ev) 
     rd_back = lambda n: json.loads((stage / "back" / n).read_text()) if (stage / "back" / n).is_file() else None  # noqa: E731
     metrics, visual = rd_back("metrics.json"), rd_back("diversity_visual.json")
     div = {"labels": labels, "visual": visual}
+    pub = data_diversity(labels, visual)
+    _jdump(rd / "vla-diversity.json", {"data_diversity": pub, "labels": labels, "visual": visual})
     stored = put_checkpoint(run, cfg_sha, ck, {"candidate": cand_id, "config_sha256": cfg_sha, "metrics": metrics,
-                                               "diversity": div, "manifest": {"episodes": len(sel["train"]),
+                                               "data_diversity": pub, "diversity": div,
+                                               "manifest": {"episodes": len(sel["train"]),
                                                                               "sha256": manifest_sha(man),
                                                                               "counts": man.get("counts")}, **meter})
     shutil.rmtree(stage, ignore_errors=True)
@@ -404,9 +408,18 @@ def _train(run, rd, cand_id, cfg, cfg_sha, key, exam, base, runner: Runner, ev) 
            "encoder_local": str(encoder_path(key)), **meter, "metrics": metrics, "diversity": div,
            "selection": {"counts": sel.get("counts"), "rules": sel.get("rules"), "scan_problems": sel.get("scan_problems")},
            "manifest": {"sha256": manifest_sha(man), "counts": man.get("counts"), "bytes": man.get("bytes")}}
+    rec["data_diversity"] = pub
     _jdump(rd / "vla.json", rec)
-    ev({"event": "vla-train", "candidate": cand_id, "ok": True, "ckpt": stored["sha256"][:12], **meter})
+    ev({"event": "vla-train", "candidate": cand_id, "ok": True, "ckpt": stored["sha256"][:12], **meter, "diversity": pub})
     return rec
+
+
+def data_diversity(labels: dict | None, visual: dict | None) -> dict | None:
+    """D60's public form (night.divjob.public: {by, n, effective, distinct, vendi}) of the job's numbers: the effective
+    number per axis over the training episodes (vla.data.diversity) and the pinned encoder's Vendi from the job."""
+    from night import divjob
+    ep = (labels or {}).get("episodes") or {}
+    return divjob.public({"by": "episodes", "n": ep.get("n"), "axes": ep.get("axes") or {}, "visual": visual or {}})
 
 
 def main(argv=None) -> int:
