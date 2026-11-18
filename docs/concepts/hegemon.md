@@ -32,6 +32,38 @@ node ~/src/hegemon/core/cli.ts run --pack ./pack … --max-usd <cap>
 Two more limits follow from the ownership table: Hegemon never writes reflexes or judge models (it
 changes how Jane learns, not what Jane learned), and it never touches a GPU box it did not launch.
 
+## Standing duty: first-time tasks (Felipe, Nov 18 2026; permanent, from lineage 3 on)
+
+Jane is scored on how well she does a task **the first time she ever sees it**, and that first-time score
+should climb, lineage after lineage, until it is very high on its own. Hegemon owns this every lineage:
+
+1. **New tasks every lineage.** At every lineage boundary Hegemon authors a fresh batch of brand-new tasks
+   (lineage 3: 6-10; never fewer than 4 enter an exam), genuinely unrelated to anything so far: a different
+   setting (not the P4a bench: shelf picking, tote station, kitting table, machine-tending cell, sorting line,
+   loading dock, ...), different lighting, objects, goals and challenges. Authored in OrbLang, compiled to
+   MJCF + USD. Camera-dependent tasks run on Isaac; physics-only ones may run on MuJoCo after a parity check.
+   The Veil applies: everything reads as real work in the real world, and the canary passes.
+2. **The first-time split never leaks.** First-time tasks never appear in Jane's day or night logs, her
+   library, the drafter's dossier or any rehearsal before they are scored. Two pools: **first-time-dev**
+   (scored in every generation's gate; the drafter sees only the aggregate first-time score, never a task's
+   name or details) and **first-time-held-out** (sealed in the Vault, scored only at the final). Every scoring
+   is a cold first exposure: no rehearsal and no earlier shift on that task.
+3. **The task list grows.** At each boundary the ending lineage's first-time tasks graduate into the known
+   set (train / dev / guard, fresh seeds) and a fresh first-time batch is authored, so the known set grows and
+   the first-time set is always new.
+4. **Scoring has two parts**, known-task score and first-time score, combined as pre-registered in each
+   lineage's adoption rule; promotion needs no regression on either part (paired gates). The first-time score
+   is a headline number every generation, in the lineage summary and as its own curve on the Ansible console.
+5. **Every new task is validated before it enters an exam:** a scripted-teacher learnability check (not
+   impossible); neither everyone-passes nor everyone-fails on the current champion; Veil / canary clean; the
+   seed check (fresh seeds, its own reserved offsets); a MuJoCo parity check when routed there. Tasks that fail
+   are dropped with the reason recorded.
+6. **Never stop.** The boundary waits for authoring at most a bounded, auto-expiring hold
+   (`driver/HOLD-boundary` with `max_h`), during which the fleet validates the new tasks. A lineage starts with
+   the tasks that passed (at least 4) or without them; the missing ones go into the next lineage.
+7. **Budget.** Inside the $5,000 total; authoring and validation boxes run on their own campaign (`jh-ft`) and
+   are in the spend tracker.
+
 ## Models and the known risk
 
 | role | model | effort |

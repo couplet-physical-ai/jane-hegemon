@@ -125,3 +125,10 @@ This repo builds and publishes its docs (https://jane-hegemon.docs.exowatt.com) 
 
 CI (`.woodpecker/ci.yaml`) runs the Veil lint on every pull request and push, and a strict docs build
 on pull requests that touch the docs.
+
+## Standing duty: first-time tasks
+
+Every lineage from lineage 3 on authors brand-new tasks that Jane is scored on cold (first-time-dev in every gate,
+first-time-held-out sealed for the final); they graduate into the known set at the next boundary. Full duty:
+[docs/concepts/hegemon.md, "Standing duty: first-time tasks"](docs/concepts/hegemon.md). Never leak a first-time task
+into Jane's logs, library, rehearsals or the drafter's dossier.
