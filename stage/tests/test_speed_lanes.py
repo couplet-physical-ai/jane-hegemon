@@ -215,6 +215,22 @@ class SpeedLanes(unittest.TestCase):
         self.assertEqual(ev[2][2], dup)
         self.assertEqual(lanes.Ledger().snapshot()[0]["lanes"], {})
 
+    def test_finished_duplicate_frees_its_slot_and_is_still_adoptable(self):
+        jr, fleet, ops, k = self._one_cell_on_two_boxes()
+        dup = next(iter(jr.dups))
+        boxes = {x["id"]: x for x in fleet.boxes()}
+        jr.tail_dups(boxes)                                     # the duplicate starts ...
+        jr.tail_dups(boxes)                                     # ... and finishes: its slot is freed, its dir kept
+        self.assertTrue(jr.dups[dup].get("exited"))
+        self.assertNotIn(dup, lanes.Ledger().snapshot()[0]["lanes"])
+        self.assertEqual(ops.attempt.get(k), None)              # nothing pulled
+        fleet.drop("i-1")
+        rows = jr.run()
+        self.assertTrue(rows[0]["valid"])
+        self.assertEqual(rows[0]["box_id"], "i-2")
+        self.assertEqual(ops.attempt[k], 1)
+        self.assertEqual(lanes.Ledger().snapshot()[0]["lanes"], {})
+
     def test_duplicate_not_used_for_an_invalid_original(self):
         """The original ends invalid (not lost): today's retry rule runs; the duplicate is dropped, never read."""
         os.environ["JH_TAIL_DUP"] = "1"

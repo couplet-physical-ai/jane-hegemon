@@ -1546,27 +1546,32 @@ class JobRun:
     def _poll_dups(self, boxes: dict) -> None:
         """Drop the duplicates whose cell no longer runs on another lane (scored, final or adopted elsewhere), and free
         the ledger slot of one whose script exited (its run dir stays on the box until it is dropped or adopted)."""
+        live: dict[str, list[str]] = {}
         for name, d in list(self.dups.items()):
             k = d["cells"][0] if d["cells"] else None
             c = self.cells.get(k) if k else None
             if c is None or c["status"] != "running" or c["lane"] == name:
                 self._drop_dup(name, "original scored" if c is not None and c["status"] == "done" else "not needed")
                 continue
-            b = boxes.get(d["box"]) or self._box_any(d["box"])
-            if b is None:
+            if (boxes.get(d["box"]) or self._box_any(d["box"])) is None:
                 self.ledger.release(name)
                 self.dups.pop(name, None)
                 self._dup_event("dropped", k, d, "its box left the fleet")
                 continue
-            if d.get("exited"):
-                continue
+            if not d.get("exited"):
+                live.setdefault(d["box"], []).append(name)
+        for box_id, names in live.items():   # one probe per box
+            b = boxes.get(box_id) or self._box_any(box_id)
             res = None
             with contextlib.suppress(Exception):
-                res = self.ops.probe(b, {name: {"run": d["run"], "cells": {k: ep_rel(self.specs[k])}}})
-            lr = ((res or {}).get("lanes") or {}).get(name)
-            if lr is not None and not lr.get("alive"):
-                d["exited"] = True
-                self.ledger.release(name)
+                res = self.ops.probe(b, {n: {"run": self.dups[n]["run"],
+                                            "cells": {k: ep_rel(self.specs[k]) for k in self.dups[n]["cells"]}}
+                                        for n in names})
+            for n in names:
+                lr = ((res or {}).get("lanes") or {}).get(n)
+                if lr is not None and not lr.get("alive"):
+                    self.dups[n]["exited"] = True
+                    self.ledger.release(n)
 
     def _drop_dup(self, name: str, why: str) -> None:
         d = self.dups.pop(name, None)
