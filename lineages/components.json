@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-18T21:26:37Z",
+ "built_at": "2026-11-18T21:43:16Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,7 +11,8 @@
  "totals": {
   "candidates": 18,
   "components": 27,
-  "promising": 3
+  "promising": 3,
+  "untested": 2
  },
  "candidates": [
   {
@@ -696,6 +697,10 @@
    ],
    "effect": {
     "status": "pending",
+    "nights": [
+     false,
+     false
+    ],
     "note": "no verdict yet"
    },
    "kind": "new"
@@ -710,12 +715,13 @@
     "l3/g1/hand-checker-from-own-audit/recipe"
    ],
    "effect": {
-    "status": "screened",
+    "status": "not-measured",
     "nights": [
      false,
      false
     ],
-    "note": "every night kept the champion's library (D28): never measured"
+    "cause": "night cutoff",
+    "note": "night cutoff: all 2 nights hit the 120-min cap before any rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak: a later candidate or a combination may carry it with a night plan that fits the cap (a smaller rehearsal, a lighter fine-tune)"
    },
    "kind": "new"
   }

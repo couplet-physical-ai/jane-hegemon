@@ -149,9 +149,12 @@ function entriesOf(files: Files): Map<string, Set<string>> {
 // ---------------------------------------------------------------- effects
 
 export interface Effect {
-  /** measured | pending (no verdict yet) | screened (D28: its nights changed nothing) | voided (instrument defect)
-   * | invalid (D59: the hand skill's training job failed) */
-  status: "measured" | "pending" | "screened" | "voided" | "invalid";
+  /** measured | pending (no verdict yet) | screened (D28: its nights changed nothing) | not-measured (night cutoff:
+   * every night hit its wall cap before any rehearsal finished, so nothing could ship and dev never ran: untested, not
+   * weak) | voided (instrument defect) | invalid (D59/D61: a learned skill's training job failed) */
+  status: "measured" | "pending" | "screened" | "not-measured" | "voided" | "invalid";
+  /** not-measured: why ("night cutoff") */
+  cause?: string;
   note?: string;
   verdict?: string;
   promoted?: boolean;
@@ -183,6 +186,28 @@ const readJson = <T>(p: string): T | undefined => {
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : Number.NaN);
 
+/** Hegemon (Nov 18, L3 gen 1 "hand-checker-from-own-audit"): a D28 no-change round whose every night hit its wall
+ * cap before a rehearsal finished (round.json: no night has a completed rehearsal; a night's night.json hard_cap shows
+ * rehearsals cut, or the night ran to its cap) was never measured: the mechanism is untested, not weak. The note, or
+ * null when the nights did finish a rehearsal (a real D28 no-change). */
+export function nightCutoff(runDir: string, id: string, nights: { wall_s?: number; rehearsal?: { sha?: string | null; orders?: number | null } }[]): string | null {
+  if (!nights.length || nights.some((n) => n.rehearsal?.sha || (n.rehearsal?.orders ?? 0) > 0)) return null;
+  const caps: number[] = [];
+  let cutAny = false;
+  nights.forEach((n, k) => {
+    const nj = readJson<{ hard_cap?: { cap_min?: number; rehearsals_cut?: number } }>(
+      join(runDir, "rounds", k === 0 ? id : `${id}.n${k}`, "night", "night.json"));
+    if (nj?.hard_cap?.cap_min) caps.push(nj.hard_cap.cap_min);
+    if ((nj?.hard_cap?.rehearsals_cut ?? 0) > 0) cutAny = true;
+    else if (nj?.hard_cap?.cap_min && (n.wall_s ?? 0) >= nj.hard_cap.cap_min * 60 * 0.98) cutAny = true;
+  });
+  if (!cutAny) return null;
+  const cap = caps.length ? `the ${Math.max(...caps)}-min cap` : "the wall cap";
+  return `night cutoff: ${nights.length === 1 ? "its night" : `all ${nights.length} nights`} hit ${cap} before any ` +
+    "rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak: a later candidate or a " +
+    "combination may carry it with a night plan that fits the cap (a smaller rehearsal, a lighter fine-tune)";
+}
+
 /** A core gate reason as its kind (never the raw text: it may name regression scenarios and counts). */
 export function gateKind(reason: string): string | null {
   const ft = reason.startsWith("first-time: ") ? "first-time " : "";
@@ -212,7 +237,7 @@ interface GenRecord {
  * champion), its dev runs against the champion's (categories, LLM calls), and its round (nights shipped). */
 export function candidateEffect(runDir: string, gen: number, id: string, verdict?: string): Effect {
   const rounds = join(runDir, "rounds", id);
-  const round = readJson<{ nights?: { shipped?: boolean }[] }>(join(rounds, "round.json"));
+  const round = readJson<{ nights?: { shipped?: boolean; wall_s?: number; rehearsal?: { sha?: string | null; orders?: number | null } }[] }>(join(rounds, "round.json"));
   const e: Effect = { status: "pending", ...(verdict ? { verdict } : {}) };
   if (round?.nights?.length) e.nights = round.nights.map((n) => Boolean(n.shipped));
   if (existsSync(join(rounds, "instrument-void.json")))
@@ -220,8 +245,11 @@ export function candidateEffect(runDir: string, gen: number, id: string, verdict
   const invalid = existsSync(rounds) ? readdirSync(rounds).find((f) => /^[a-z0-9_]+-invalid\.json$/.test(f)) : undefined;
   if (invalid)   // D59/D61: a learned skill's training job failed or overran (rounds/<id>/<skill>-invalid.json)
     return { ...e, status: "invalid", note: `the ${invalid.replace("-invalid.json", "")} training job failed or overran: never scored` };
-  if (existsSync(join(rounds, "no-change.json")))
+  if (existsSync(join(rounds, "no-change.json"))) {
+    const cut = nightCutoff(runDir, id, round?.nights ?? []);
+    if (cut) return { ...e, status: "not-measured", cause: "night cutoff", note: cut };
     return { ...e, status: "screened", note: "every night kept the champion's library (D28): never measured" };
+  }
   const rec = readJson<GenRecord>(join(runDir, "gens", `gen-${gen}`, "record.json"));
   const rc = rec?.candidates.find((c) => c.id === id);
   if (rc?.screenedOut) return { ...e, status: "screened", note: "screened out before evaluation" };
@@ -502,6 +530,8 @@ const ci = (c?: [number, number]) => (c ? ` [${c[0].toFixed(3)}, ${c[1].toFixed(
 
 export function effectCells(e: Effect): { k: string; f: string; cats: string; calls: string; nights: string; verdict: string } {
   const nights = e.nights?.length ? `${e.nights.filter(Boolean).length}/${e.nights.length}` : "-";
+  if (e.status === "not-measured")
+    return { k: "untested", f: "untested", cats: "-", calls: "-", nights, verdict: `not-measured (${e.cause ?? "?"}): untested, not weak` };
   if (e.status !== "measured") return { k: "-", f: "-", cats: "-", calls: "-", nights, verdict: `${e.status}${e.note ? `: ${e.note}` : ""}` };
   const cats = Object.entries(e.categories ?? {})
     .filter(([, v]) => Math.abs(v.d) >= 0.05)
@@ -568,7 +598,8 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
     `**Promising** (the rule): measured, no regression- or guard-gate failure, and a one-sided 90 % CI above 0 on ΔK, ΔF ` +
       `or the objective, or a point-positive ΔK or ΔF, or a condition category up by at least ${CATEGORY_MIN.toFixed(2)} ` +
       `on at least ${CATEGORY_CELLS} paired cells. ${comps.length} components from ${led.candidates.length} candidates; ` +
-      `${promising.length} promising.`,
+      `${promising.length} promising; ${comps.filter((c) => c.effect.status === "not-measured").length} untested ` +
+      "(night cutoff: never measured, which is not a zero effect).",
     "",
     "- **A combination** stacks two or more earlier components from different candidates (copy their changed lines " +
       "below; glue lines may be added, at least half of its added lines come from the components). It is novel under " +
@@ -597,11 +628,10 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
       `${c.promising ? `yes: ${c.promising}` : "no"} |`);
   }
   const shown = (need?.components ?? stackable(led, champion, allowed));
-  if (shown.length) {
-    lines.push("", "### Promising components: their changed lines (`+` added, `-` removed, against that lineage's seed harness)", "");
-    let total = 0;
+  let total = 0;
+  const render = (cs: Component[], measured: boolean) => {
     // newest lineage first: it was measured against the champion closest to this one
-    const order = [...shown].sort((a, b) => b.lineage - a.lineage || b.gen - a.gen || a.id.localeCompare(b.id));
+    const order = [...cs].sort((a, b) => b.lineage - a.lineage || b.gen - a.gen || a.id.localeCompare(b.id));
     for (const c of order) {
       const left = EXCERPT_TOTAL - total;
       if (left < 400) {
@@ -613,13 +643,38 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
       const e = effectCells(c.effect);
       const sections = c.sections.filter((h) => safeLine(c.file, h)).slice(0, 4);
       lines.push(`#### ${c.id}`, "", `File \`${c.file}\`${sections.length ? `, sections: ${sections.join("; ")}` : ""}. ` +
-        `ΔK ${e.k}, ΔF ${e.f}, Δ LLM calls/shift ${e.calls}, nights shipped ${e.nights}` +
-        `${c.bundle.length ? `; measured as one bundle with ${c.bundle.join(", ")}` : ""}.` +
+        (measured ? `ΔK ${e.k}, ΔF ${e.f}, Δ LLM calls/shift ${e.calls}, nights shipped ${e.nights}` : `${e.verdict}, nights shipped ${e.nights}`) +
+        `${c.bundle.length ? `; ${measured ? "measured" : "drafted"} as one bundle with ${c.bundle.join(", ")}` : ""}.` +
         `${ex.withheld ? ` (${ex.withheld} line(s) withheld: words or numbers that never reach Jane's files.)` : ""}`,
         "", "```diff", ex.text.trimEnd(), "```", "");
     }
+  };
+  if (shown.length) {
+    lines.push("", "### Promising components: their changed lines (`+` added, `-` removed, against that lineage's seed harness)", "");
+    render(shown, true);
+  }
+  const unt = untested(led, champion, allowed);
+  if (unt.length) {
+    lines.push("", "### Untested components (night cutoff): untested, not weak", "",
+      "These candidates' nights all hit the wall cap before any rehearsal finished, so nothing could ship and dev never " +
+        "ran (D28). Their effect is unknown, not zero. A later candidate or a combination may carry one (a re-run of it " +
+        "is not a near-duplicate) with a night plan that fits the cap: a smaller first rehearsal, a lighter fine-tune, " +
+        "training before the first rehearsal is started. Its rationale says what changed in the plan and why it now fits.", "");
+    render(unt, false);
   }
   return lines;
+}
+
+/** Components never measured because their nights were cut off (Effect status not-measured), not already in the
+ * champion, in files this lineage's candidates may change. */
+export function untested(led: Ledger, champion: Files, allowed?: string[]): Component[] {
+  const champ = entriesOf(champion);
+  const inChamp = (sig: string) => {
+    const i = sig.indexOf(":+");
+    return champ.get(sig.slice(0, i))?.has(sig.slice(i + 2)) ?? false;
+  };
+  return led.components.filter((c) => c.effect.status === "not-measured" && c.adds.length &&
+    (!allowed || allowed.includes(c.file)) && c.adds.some((x) => !inChamp(x)));
 }
 
 /** The ledger as JSON (lineages/components.json, <runDir>/components.json): no signatures, no raw lines. */
@@ -632,7 +687,8 @@ export function ledgerJson(led: Ledger, at = new Date().toISOString()): string {
   const promising = led.components.filter((c) => c.promising).length;
   return `${JSON.stringify({
     version: led.version, decision: "D62", built_at: at, rule: led.rule,
-    totals: { candidates: led.candidates.length, components: led.components.length, promising },
+    totals: { candidates: led.candidates.length, components: led.components.length, promising,
+      untested: led.components.filter((c) => c.effect.status === "not-measured").length },
     candidates: led.candidates, components: led.components.map(strip),
   }, null, 1)}\n`;
 }
@@ -649,7 +705,10 @@ export function ledgerMarkdown(led: Ledger, at = new Date().toISOString()): stri
       "held-out detail.", "",
     `Rule: promising = measured, no regression- or guard-gate failure, and a CI-positive or point-positive ΔK or ΔF ` +
       `(or a CI-positive objective), or a condition category up by >= ${CATEGORY_MIN} on >= ${CATEGORY_CELLS} paired cells.`, "",
-    `**${led.components.length} components from ${led.candidates.length} candidates; ${promising.length} promising.**`, "",
+    `**${led.components.length} components from ${led.candidates.length} candidates; ${promising.length} promising; ` +
+      `${led.components.filter((c) => c.effect.status === "not-measured").length} untested (night cutoff).**`, "",
+    "Status `not-measured (night cutoff)`: every night hit its wall cap before any rehearsal finished, so nothing could " +
+      "ship and dev never ran (D28). Untested, not weak: never read it as a zero effect.", "",
     "| component | lineage, gen | layer | verdict | ΔK (CI90) | ΔF (CI90) | categories Δ (cells) | Δ LLM calls/shift | nights shipped | promising |",
     "|---|---|---|---|---|---|---|---|---|---|",
   ];

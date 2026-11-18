@@ -210,6 +210,50 @@ test("D51 + D62 lint: a combination and an ablation are novel; one combination a
   assert.equal(draftCount(["node"], {}), 3);
 });
 
+test("a night cutoff is not-measured (untested, not weak): its own status, its lines in the dossier, no near-duplicate", () => {
+  const root = fixture();
+  const run = join(root, "lineage-3");
+  const id = "g1-dddddddd";
+  const D_NIGHT = "## Rehearse the checker first\nRun the checker's own rehearsal before the routines.\nFit the head on every pole frame of the day.\nShip the checker alone when it wins.\n";
+  const d = join(run, "gens", "gen-1", "cands", id);
+  put(d, { ...champ, ...night(D_NIGHT) });
+  writeFileSync(join(d, "candidate.json"), JSON.stringify({ id, label: "checker-first", rationale: "x" }));
+  const cutNight = { shipped: false, wall_s: 7222, rehearsal: { wins: 0, losses: 0, n: 2, orders: 0, sha: null } };
+  put(join(run, "rounds", id), {
+    "round.json": JSON.stringify({ nights: [cutNight, { ...cutNight, wall_s: 7221 }] }),
+    "no-change.json": JSON.stringify({ rule: "D28" }),
+    "night/night.json": JSON.stringify({ hard_cap: { cap_min: 120, rehearsals_cut: 2 } }),
+  });
+  put(join(run, "rounds", `${id}.n1`), { "night/night.json": JSON.stringify({ hard_cap: { cap_min: 120, rehearsals_cut: 1 } }) });
+  // a real D28 no-change (the nights finished a rehearsal and kept the library) stays "screened"
+  const e = join(run, "gens", "gen-1", "cands", "g1-eeeeeeee");
+  put(e, { ...champ, ...night("## Other\nSomething else entirely for the night.\nAnd a second line of it.\n") });
+  writeFileSync(join(e, "candidate.json"), JSON.stringify({ id: "g1-eeeeeeee", label: "kept", rationale: "x" }));
+  put(join(run, "rounds", "g1-eeeeeeee"), {
+    "round.json": JSON.stringify({ nights: [{ shipped: false, wall_s: 6000, rehearsal: { orders: 84, sha: "abc" } }] }),
+    "no-change.json": "{}",
+  });
+  const led = buildLedger(priorCandidates(root), root);
+  const cd = led.components.find((c) => c.candidate === id);
+  assert.equal(cd?.effect.status, "not-measured");
+  assert.equal(cd?.effect.cause, "night cutoff");
+  assert.match(cd?.effect.note ?? "", /all 2 nights hit the 120-min cap before any rehearsal finished/);
+  assert.equal(cd?.promising, null);
+  assert.equal(led.components.find((c) => c.candidate === "g1-eeeeeeee")?.effect.status, "screened");
+  const text = componentsDossier(led, champ).join("\n");
+  assert.match(text, /\| l3\/g1\/checker-first\/crystallizer-skill \| 3, 1 \| night \| not-measured \(night cutoff\): untested, not weak/);
+  assert.match(text, /### Untested components \(night cutoff\): untested, not weak/);
+  assert.match(text, /\+ Run the checker's own rehearsal before the routines\./);
+  assert.match(ledgerMarkdown(led, "T"), /1 untested \(night cutoff\)/);
+  assert.equal(JSON.parse(ledgerJson(led, "T")).totals.untested, 1);
+  // carrying it again (with a lighter plan) is not a near-duplicate of the cut-off candidate
+  const prior = () => priorCandidates(root);
+  const carry = night(`${D_NIGHT}Keep the first rehearsal to one order per group.\n`);
+  assert.match(noveltyProblems(carry, champ, prior()).join(), /near-duplicate of an earlier candidate "checker-first"/);
+  _resetNoveltyDraft();
+  assert.deepEqual(noveltyLint(carry, champ, prior, 9_000_000, { ledger: () => led, count: 3 }), []);
+});
+
 test("the dossier section: aggregates, the requirement and the promising components' lines; no first-time, guard or held-out detail", () => {
   const root = fixture();
   // a Veil word and a first-time id inside a promising component's text are withheld, never shown

@@ -2150,7 +2150,15 @@ rules. The code is `pack/components.ts`; `pack/pack.ts` wires it into the dossie
   - which nights shipped, the kinds of secondary gates it failed (never their text), and the verdict.
 
   A round that was voided, screened (D28: its nights changed nothing) or invalid (a failed skill job) is listed as
-  not measured. A night-side component whose nights never shipped is flagged: its library effect is unmeasured. Each
+  not measured. A night-side component whose nights never shipped is flagged: its library effect is unmeasured.
+- **Not measured because of a night cutoff** (Hegemon, Nov 18). A D28 no-change round whose every night hit its wall
+  cap before any rehearsal finished never tested its mechanism: nothing could ship, so dev never ran. Its status is
+  `not-measured (night cutoff)`, never a zero effect. The evidence is round.json (no night with a completed
+  rehearsal) plus the night's `hard_cap` (rehearsals cut, or the night ran to its cap). The dossier lists these
+  components as **untested, not weak**, with their changed lines, so that a later candidate or a combination can carry
+  one with a night plan that fits the cap: a smaller rehearsal, or a lighter fine-tune. Carrying it again is not a
+  D51 near-duplicate. First case: lineage 3 gen 1 `hand-checker-from-own-audit` (`g1-fce9b31bf7a7df7c`). Both of its
+  nights were cut off at the 120-minute cap with no completed rehearsal. Each
   delta lives inside its own lineage's exam; the ledger shows the lineage and the dossier tells the drafter never to
   compare numbers across lineages.
 - **Promising** (the threshold): the candidate was measured and failed neither the regression gate nor the guard
@@ -2200,7 +2208,9 @@ rules. The code is `pack/components.ts`; `pack/pack.ts` wires it into the dossie
 
 **Backfill (lineages 1-3, Nov 18 21:26Z).** 27 components from 18 candidates (22 night-side, 5 day-side; 9 candidates
 changed two files). 8 candidates were measured, 4 voided (lineage 1), 4 screened (D28), and 2 pending (lineage 3 gen
-1, verdict ~02:30Z). 3 components are promising, from 2 candidates, so lineage 3 gen 2 needs a combination:
+1, verdict ~02:30Z); of the 4 screened, lineage 3's `hand-checker-from-own-audit` (2 components) is
+`not-measured (night cutoff)`. 3 components are promising, from 2 candidates, so lineage 3 gen 2 needs a
+combination:
 - `l1/g1/never-worked-groups-change-geometry/crystallizer-skill`: moved/reach +0.13 (30 cells). ΔK −0.024
   [−0.056, 0.008].
 - `l2/g2/open-groups-tried-on-twin`: a bundle of its crystallizer skill and recipe. ΔK +0.003 [−0.021, 0.027]; it

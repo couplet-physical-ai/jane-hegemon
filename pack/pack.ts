@@ -679,7 +679,7 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
 /** The drafting rules a harness candidate must meet (D51); [] when it does. `sameDraft`: the changes of this
  * generation's candidates already accepted. */
 export function noveltyProblems(files: Files, champion: Files, prior: PriorCandidate[], sameDraft: Set<string>[] = [],
-  opts: { vlaPerGen?: number; perGen?: Record<string, number>; novel?: NovelExemption } = {}): string[] {
+  opts: { vlaPerGen?: number; perGen?: Record<string, number>; novel?: NovelExemption; untested?: Set<string> } = {}): string[] {
   const change = changeSet(files, champion);
   if (change.size === 0) return ["D51: the candidate changes nothing against the champion"];
   const problems: string[] = [];
@@ -702,7 +702,7 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
   }
   // D62: a combination of earlier components, or an ablation of a combination, shares lines with earlier candidates
   // by design: it is novel (the component ledger says what it stacks)
-  for (const p of opts.novel?.exemptPrior ? [] : prior) {
+  for (const p of opts.novel?.exemptPrior ? [] : prior.filter((x) => !opts.untested?.has(x.id))) {
     const j = jaccard(change, changeSet(p.files, p.base ?? champion));
     if (j >= NEAR_DUPLICATE_JACCARD) {
       problems.push(`D51: near-duplicate of an earlier candidate "${p.label}" (${p.lineage} gen ${p.gen}, ${p.id}): ` +
@@ -772,7 +772,10 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
     cls = undefined;
   }
   const problems = noveltyProblems(files, champion, prior(), draftSeen.changes,
-    { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds) });
+    { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds),
+      // a candidate whose nights were cut off before any rehearsal finished was never measured: carrying it again is no
+      // near-duplicate (Hegemon, Nov 18)
+      untested: new Set((led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id)) });
   if (problems.length === 0 && led && cls?.kind !== "combination" && !draftSeen.kinds.some((k) => k?.kind === "combination") &&
     draftSeen.changes.length >= (opts.count ?? 3) - 1) {
     const need = combinationNeed(led, champion, opts.allowed);

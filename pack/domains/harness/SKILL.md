@@ -107,6 +107,10 @@ point-positive ΔK or ΔF, or a category up by 0.10 or more on 6 or more paired 
   each was measured inside its own lineage's exam.
 - A candidate that changed several files has one measured effect for all its components (its bundle); only an
   ablation separates them. A night-side component whose nights never shipped has an unmeasured library effect.
+- **Untested is not weak.** A component marked `not-measured (night cutoff)` was never measured: every night hit its
+  wall cap before a rehearsal finished, so nothing could ship and dev never ran. You may carry it again, alone or in a
+  combination; that is not a near-duplicate. Give it a night plan that fits the cap (a smaller first rehearsal, a
+  lighter fine-tune, training finished before the first rehearsal starts), and say in the rationale why it now fits.
 
 ## Night memory: keep CPU training small (overseer, Nov 18)
 
