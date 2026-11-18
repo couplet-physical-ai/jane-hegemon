@@ -31,7 +31,7 @@ Pre-registered in `pack/exams/lineage-4.json` before the lineage starts. Schema 
 
 ```json
 "vlm": {
-  "train": {"backend": "sagemaker-job", "instance": "ml.g6.xlarge", "spot": true,
+  "train": {"backend": "sagemaker-job", "instance": "ml.g6.xlarge", "spot": false,
             "max_usd_per_candidate": 6, "max_minutes": 60, "region": "us-east-1"},
   "per_gen": 1,
   "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "inline": ["monitor", "hand", "next", "go_on"],
@@ -45,6 +45,7 @@ Pre-registered in `pack/exams/lineage-4.json` before the lineage starts. Schema 
 | field | meaning |
 |---|---|
 | `train.backend` | `sagemaker-job`: a SageMaker managed training job on demand (our script in the pinned Hugging Face PyTorch image, `instance`, managed spot when `spot`; billed per second, nothing left running). `sagemaker-serverless`: SageMaker serverless model customization (`ServerlessJobConfig`, a SageMaker Hub VLM, SFT + LoRA, token-metered, as agent-core's `ml/serverless`). Both are on-demand; the first is the default (below). |
+| `train.spot` | managed spot (cheaper, but a job may wait for capacity: on Nov 18 ml.g6.xlarge spot sat 13 min in "insufficient capacity" and never started). Default false: a lineage cannot afford a candidate made invalid by a capacity wait, and an on-demand 30 min job costs about $0.56 |
 | `train.max_usd_per_candidate`, `max_minutes` | the job's own cap: `MaxRuntimeInSeconds` (and `MaxWaitTimeInSeconds` for spot) are set from it, so AWS stops the job; the job script also budgets its steps to finish inside it |
 | `per_gen` | new VLM candidates per generation (a candidate whose `vlm/config.json` differs from the champion's) |
 | `serve` | where it runs (`lane-gpu`: in the episode process on the lane box's GPU), the latency gate, which questions run **inline** (in the decision path, timed into `l1_ms`: the existing 50 ms p95 gate covers them) and which run in the **background** (every `background_every`-th monitor tick, cached; read by libraries in microseconds). Set from the smoke's latency measurement before the freeze (below) |

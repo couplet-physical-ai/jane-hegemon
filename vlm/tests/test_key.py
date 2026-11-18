@@ -16,7 +16,7 @@ class KeyTest(unittest.TestCase):
         k = K.check_key(KEY)
         self.assertEqual(k["train"]["backend"], "sagemaker-job")
         self.assertEqual(k["train"]["instance"], "ml.g6.xlarge")
-        self.assertTrue(k["train"]["spot"])
+        self.assertFalse(k["train"]["spot"])   # on-demand: spot capacity was not there on Nov 18
         self.assertEqual(k["serve"]["inline"], ["monitor", "hand", "next", "go_on"])
         self.assertEqual(k["serve"]["background"], ["where", "placed"])
         self.assertEqual(k["base"], BASE)

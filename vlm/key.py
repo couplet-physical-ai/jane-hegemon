@@ -59,7 +59,7 @@ BACKENDS = ("sagemaker-job", "sagemaker-serverless")
 
 # ------------------------------------------------------------------------------------------------ the exam key
 KEY_DEFAULTS = {
-    "train": {"backend": "sagemaker-job", "instance": "ml.g6.xlarge", "spot": True, "max_usd_per_candidate": 6.0,
+    "train": {"backend": "sagemaker-job", "instance": "ml.g6.xlarge", "spot": False, "max_usd_per_candidate": 6.0,
               "max_minutes": 60, "region": "us-east-1"},
     "per_gen": 1,
     "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "inline": ["monitor", "hand", "next", "go_on"],
