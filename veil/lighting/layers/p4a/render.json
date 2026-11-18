@@ -1,0 +1,12 @@
+{
+  "_doc": "Light transport and image reconstruction for the lane servers (veil.lighting, D54): the physical-ai-lab's own real-time still settings (robots/vendor/openyam-bench/scenes/tools/render_still.py RT, also tools/isaac/render_still.py) without its render-mode switch: indirect diffuse light (the white walls, deck and floor bounce the high-bay's light), ambient occlusion, sampled area-light shadows (the high-bay's 0.33 m disk), reflections and translucency, 6 diffuse and 8 specular/transmission bounces (the server default is 3 and 3), and DLAA (aa op 4: every pixel rendered at the camera's own resolution and anti-aliased over time) instead of the server default DLSS in performance mode (aa op 3, execMode 0: a quarter of the pixels rendered and upscaled by the network, which smooths texture and shading). No exposure, tone mapping, auto exposure or post effect: the cameras' exposure stays the episode's.",
+  "rtx:ambientOcclusion:enabled": true,
+  "rtx:directLighting:sampledLighting:enabled": true,
+  "rtx:indirectDiffuse:enabled": true,
+  "rtx:post:aa:op": 4,
+  "rtx:post:dlss:execMode": 2,
+  "rtx:reflections:enabled": true,
+  "rtx:rtpt:maxBounces": 6,
+  "rtx:rtpt:maxSpecularAndTransmissionBounces": 8,
+  "rtx:translucency:enabled": true
+}

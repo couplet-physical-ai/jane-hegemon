@@ -443,17 +443,21 @@ def ep_rel(spec: dict) -> str:
 
 BATCH_MODULES = ("learning.eval.batch", "tasks.kit.batch")
 DRESSING_BATCH = "veil.dressing.batch"
+LIGHTING_BATCH = "veil.lighting.batch"   # D54: lit (and dressed) P4a cells, lineage 5+
 
 
 def batch_module(specs: list[dict]) -> str:
     """The Isaac lane's batch module: learning.eval.batch, or the first-time task kit's (tasks/kit/batch.py: the same
     batch with the bundle's tasks registered with learning.eval) when any spec asks for it (`batch_module`, set by
     tasks.kit.base_episode). Only these two; anything else is refused. A lane with any `lab_dressing` spec (exam key
-    veil.lab_dressing, lineage 4+, D48) runs veil.dressing.batch, which wraps whichever of the two the plan needs."""
+    veil.lab_dressing, lineage 4+, D48) runs veil.dressing.batch, which wraps whichever of the two the plan needs; a lane
+    with any `lab_lighting` spec (veil.lab_lighting, lineage 5+, D54) runs veil.lighting.batch, which wraps that."""
     mods = {str(s.get("batch_module") or BATCH_MODULES[0]) for s in specs or []}
     bad = mods - set(BATCH_MODULES)
     if bad:
         raise ValueError(f"unknown batch_module {sorted(bad)}")
+    if any(s.get("lab_lighting") for s in specs or []):
+        return LIGHTING_BATCH
     if any(s.get("lab_dressing") for s in specs or []):
         return DRESSING_BATCH
     return BATCH_MODULES[1] if BATCH_MODULES[1] in mods else BATCH_MODULES[0]

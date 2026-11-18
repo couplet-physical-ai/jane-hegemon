@@ -180,6 +180,27 @@ test("D48: an exam with veil.lab_dressing freezes the layer's files and the code
   assert.throws(() => labDressingFiles({ veil: { lab_dressing: "p4a" } }));
 });
 
+test("D54: an exam with veil.lab_lighting freezes the lighting layer's files and the code that applies it; lineages 2-4 freeze none", async () => {
+  const { frozenFiles, loadExamFile, REPO, labLightingFiles } = await import("../pack.ts");
+  const { join, dirname, relative } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const ex = (n: number) => loadExamFile(join(dirname(fileURLToPath(import.meta.url)), "..", "exams", `lineage-${n}.json`));
+  for (const n of [2, 3, 4]) {
+    const e = ex(n);
+    assert.deepEqual(labLightingFiles(e), []);
+    assert.ok(!frozenFiles(e, "/lab").some((p) => relative(REPO, p).startsWith("veil/lighting")));
+  }
+  const l4 = ex(4);
+  const base = frozenFiles(l4, "/lab").map((p) => relative(REPO, p));
+  const lit = frozenFiles({ ...l4, veil: { ...(l4.veil ?? {}), lab_lighting: "p4a-00000000" } }, "/lab").map((p) => relative(REPO, p));
+  assert.deepEqual(lit.filter((p) => !p.startsWith("veil/lighting/")), base);
+  const extra = lit.filter((p) => p.startsWith("veil/lighting/"));
+  assert.deepEqual(extra, ["veil/lighting/__init__.py", "veil/lighting/batch.py", "veil/lighting/layers/p4a/lighting.usda",
+    "veil/lighting/layers/p4a/render.json"]);
+  assert.throws(() => labLightingFiles({ veil: { lab_lighting: "nope-00000000" } }));
+  assert.throws(() => labLightingFiles({ veil: { lab_lighting: "p4a" } }));
+});
+
 test("D32: repeat_family_after bounds and objective text only when the exam has the trigger", async () => {
   const { objectiveFor, OBJECTIVE, repeatFamilyOn } = await import("../pack.ts");
   const s = (v: number) => ({ "settings.json": JSON.stringify({ escalation: { escalate_below: 0.55, repeat_family_after: v } }) });

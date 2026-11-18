@@ -48,7 +48,7 @@ interface ExamFile {
   lab_commit: string;
   // lineage 3+ (D30-D32); absent in lineages 1-2, which keeps their behaviour, lint, objective and digest unchanged
   blowup?: "invalid";
-  veil?: { reflex_key?: string; camera_model?: string; lab_dressing?: string };
+  veil?: { reflex_key?: string; camera_model?: string; lab_dressing?: string; lab_lighting?: string };
   escalation_triggers?: string[];
   heldout_tokens_file: string;
   /** "relative" (lineage 3+): frozen files digest by repo-/lab-relative path, so the digest is checkout-independent. */
@@ -153,6 +153,22 @@ export function labDressingFiles(exam: Pick<ExamFile, "veil">): string[] {
     readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
   const layer = walk(dir).filter((f) => !f.endsWith("/README.md") && !f.includes("__pycache__")).sort();
   return [join(REPO, "veil/dressing/__init__.py"), join(REPO, "veil/dressing/batch.py"), ...layer];
+}
+
+/** D54: the lab lighting layer (veil/lighting/layers/<name>, id "<name>-<sha8>": light overs + renderer settings) over
+ * the dressed P4a stage; its files plus the code that applies it (veil/lighting/__init__.py, veil/lighting/batch.py).
+ * [] when the exam has no veil.lab_lighting (lineages 1-4). */
+export function labLightingFiles(exam: Pick<ExamFile, "veil">): string[] {
+  const id = exam.veil?.lab_lighting;
+  if (!id) return [];
+  const m = /^([a-z0-9][a-z0-9_]*)-([0-9a-f]{8})$/.exec(id);
+  if (!m) throw new Error(`exam veil.lab_lighting ${JSON.stringify(id)}: want <name>-<sha8>`);
+  const dir = join(REPO, "veil", "lighting", "layers", m[1]);
+  if (!existsSync(join(dir, "lighting.usda"))) throw new Error(`exam veil.lab_lighting ${id}: no layer ${m[1]}`);
+  const walk = (d: string): string[] =>
+    readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+  const layer = walk(dir).filter((f) => !f.endsWith("/README.md") && !f.includes("__pycache__")).sort();
+  return [join(REPO, "veil/lighting/__init__.py"), join(REPO, "veil/lighting/batch.py"), ...layer];
 }
 
 /** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
@@ -893,6 +909,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...(cameraV2On(examFile) ? [join(REPO, "veil/camera2.py")] : []),
     // D48: the lab dressing every P4a frame is rendered with, in a lineage whose exam turns it on
     ...labDressingFiles(examFile),
+    // D54: the lab lighting (light overs + renderer settings) every P4a frame is rendered with, when the exam turns it on
+    ...labLightingFiles(examFile),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions

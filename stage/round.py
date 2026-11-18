@@ -347,16 +347,36 @@ def exam_lab_dressing(exam: dict) -> str | None:
     return lid
 
 
+def exam_lab_lighting(exam: dict) -> str | None:
+    """The exam's `veil.lab_lighting` (lineage 5+, D54): a lighting layer id `<name>-<sha8>` (veil/lighting), applied over
+    the lab dressing, or None when absent (lineages 1-4: the stage's own lights and the server's default renderer). It
+    needs `veil.lab_dressing` (the layer was built and checked over the dressed lab). An unknown layer, one whose files
+    do not hash to the id, or a lighting key without a dressing fails closed."""
+    lid = (exam.get("veil") or {}).get("lab_lighting")
+    if lid is None:
+        return None
+    if not exam_lab_dressing(exam):
+        raise ValueError(f"exam veil.lab_lighting {lid!r} needs veil.lab_dressing (the lighting goes over the dressed lab)")
+    from veil import lighting as VL  # noqa: PLC0415
+
+    VL.layer_dir(lid)
+    return lid
+
+
 def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
     subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
     (lineage 3+, D45): every cell's floor.camera.model says so, and the hook is floor.escalation (the subclass that
     runs veil/camera2.py). Exam `veil.lab_dressing` (lineage 4+, D48): every P4a cell carries `lab_dressing` (its
-    lane runs veil.dressing.batch, which starts the server on the dressed stage); hooks and floor are untouched. All
-    absent: the specs are untouched (lineages 1-3)."""
+    lane runs veil.dressing.batch, which starts the server on the dressed stage); hooks and floor are untouched. Exam
+    `veil.lab_lighting` (lineage 5+, D54, needs the dressing): every P4a cell also carries `lab_lighting` (its lane runs
+    veil.lighting.batch). All absent: the specs are untouched (lineages 1-3)."""
     dress = exam_lab_dressing(exam)
     if dress:
         specs = [{**s, "lab_dressing": dress} if s.get("task") in DRESSED_TASKS else s for s in specs]
+    light = exam_lab_lighting(exam)
+    if light:   # D54: every dressed (P4a) cell is lit too; its lane runs veil.lighting.batch
+        specs = [{**s, "lab_lighting": light} if s.get("task") in DRESSED_TASKS else s for s in specs]
     cam = exam_camera_model(exam)
     repeat = "repeat_family" in (exam.get("escalation_triggers") or ())
     if not repeat and cam in (None, "usb-v1"):
