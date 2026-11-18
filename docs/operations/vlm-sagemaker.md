@@ -68,4 +68,14 @@ and tested, never run live; with no pinned per-token price, preflight refuses it
 
 ## Smoke (Nov 18)
 
-See the status of the smoke below; the record is also in `/data/jane-hegemon/vlm/jobs.jsonl`.
+`python -m vlm.sm.smoke --go --on-demand --attempt 1`: job `jh-vlm-smoke-vlm-sm-probe-t-b28240ac2d`, ml.g6.xlarge
+on demand, 10-minute cap (worst case $0.19). Completed: 179 billable seconds = **$0.056**. Inside the job: both
+channels' bytes matched their sha256, DNS and outbound TCP were blocked (network isolation holds), the shim ran the
+entry with no argv, every hyperparameter arrived as a string, torch 2.11.0+cu130 saw an NVIDIA L4. Finalize verified
+`adapter.sha256` and stored the (fake) adapter at
+`/data/jane-hegemon/models/smoke-vlm-sm/vlm/5cebc06f059f9a9e/c495e76e…` and its archive copy under `models/`.
+
+Capacity is the practical risk: two managed-spot attempts (ml.g6.xlarge, then ml.g5.xlarge) sat in "Insufficient
+capacity error from EC2" for 13 and 6 minutes and were stopped before they ran (unbilled); the on-demand job waited
+about 10 minutes for capacity before it started. Waiting is not billed, but a lineage's skill phase should budget
+for it (`evaluate.wait_budget`: runtime + spot wait + 10 min).
