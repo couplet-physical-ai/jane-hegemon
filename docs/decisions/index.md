@@ -1534,8 +1534,9 @@ dressing (`tasks/kit/dressing.py`, library props) is below the dressed lab's lev
   added prim under `/World/Dressing` and outside the keep-outs. OK for T403, T406, T411, T415, T417, T418.
 - *Byte-identical where not opted in:* `tasks/kit/tests/test_l3_frozen.py` (T302/T306 stages and episodes golden) and
   `test_realism.py` (level-1 sublayers and stage text unchanged, layer pin refused on mismatch) green. Exam digests
-  compared before and after each push in the same directory: lineage 2, 3 and 4 unchanged (for example e25720155a3f6551
-  and 0a4cb8de43e6eb54 for lineages 3 and 4).
+  compared before and after each push in the same directory: lineage 2, 3 and 4 unchanged by every commit of this work
+  (lineage 3 e25720155a3f6551; lineage 4 0a4cb8de43e6eb54 until Hegemon's own exam change 7ad95cd, 15183537bea64c9f
+  after it).
 - *Teacher within run-to-run variation:* five tasks match their level-1 record within one episode in four per
   scenario (T411's one new miss is the same lift IK failure as at level 1). T415's scripted teacher was already noisy at
   level 1 (0.5-1.0 per scenario) and scored 0.75-1.0 at level 2.

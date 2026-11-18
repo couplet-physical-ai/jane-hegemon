@@ -75,7 +75,7 @@ def floor_items(G: Geo, L: Looks, an: dict, site: dict) -> dict:
     for t in (0.2, 0.5, 0.8):
         cands += [(x0 + t * (x1 - x0), y0 - 0.32), (x0 + t * (x1 - x0), y1 + 0.32), (x0 - 0.32, y0 + t * (y1 - y0)),
                   (x1 + 0.32, y0 + t * (y1 - y0))]
-    hb = min(0.5, G.floor_z - 0.02)
+    hb = min(0.5, G.floor_z - 0.03)    # the liner's rim (+0.025) stays under floor_z too
     for (cx, cy) in cands:
         if G.cyl("waste_bin", 0.17, hb, (cx, cy, hb / 2 + 0.002), binm, group="Station") is not None:
             G.cyl("bin_liner", 0.165, 0.03, (cx, cy, hb + 0.01), liner, group="Station", check=False)
