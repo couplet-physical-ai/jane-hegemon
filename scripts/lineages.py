@@ -78,6 +78,9 @@ DEFAULTS = {"generations": 8, "candidates": 3, "bar": 0.95}
 LIVE_UNTRACKED_OK = {".pi/", "xclaim.pid"}
 VAULT_RECORD = re.compile(r"^vault/digests/lineage-\d+\.(json|log\.jsonl|ft\.json)$")   # .ft.json: the first-time release
 HARNESS_FILES = ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json", "skills/crystallizer/recipe.json"]
+# D59: a lineage-4+ champion may also carry the hand skill's config (exam `vla`). It is not written into jane/ at
+# adoption: the skill's model was trained under that lineage's exam, and the next exam decides on its own key.
+OPTIONAL_HARNESS_FILES = {"vla/config.json"}
 REAL_END = ("budget:", "plateau:", "bar ", "ran ")
 MARKER = re.compile(r"(?m)^(?:\S+ lineages: (?:start|restart|resume)\b.*|\S+ boundary-restart: restarted\b.*"
                     r"|started jane-lineage-\d+ -> .*)$")
@@ -1252,7 +1255,7 @@ class Driver:
         champ = (jload(run_dir(m) / "state.json", {}) or {}).get("champion") or {}
         if ended.get("adopted") and not b.get("harness_commit"):
             files = champ.get("files") or {}
-            if set(files) != set(HARNESS_FILES):
+            if not set(HARNESS_FILES) <= set(files) <= set(HARNESS_FILES) | OPTIONAL_HARNESS_FILES:
                 self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
             sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
                                    "harness into jane/ (budget spent: no next lineage)",
@@ -1323,7 +1326,7 @@ class Driver:
         champ = st.get("champion") or {}
         if ended.get("adopted") and not b.get("harness_commit"):
             files = champ.get("files") or {}
-            if set(files) != set(HARNESS_FILES):
+            if not set(HARNESS_FILES) <= set(files) <= set(HARNESS_FILES) | OPTIONAL_HARNESS_FILES:
                 self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
             sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
                                    f"harness into jane/ (the seed of lineage {n})",
