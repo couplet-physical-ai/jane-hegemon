@@ -244,6 +244,8 @@ test("a night cutoff is not-measured (untested, not weak): its own status, its l
   assert.match(text, /\| l3\/g1\/checker-first\/crystallizer-skill \| 3, 1 \| night \| not-measured \(night cutoff\): untested, not weak/);
   assert.match(text, /### Untested components \(night cutoff\): untested, not weak/);
   assert.match(text, /\+ Run the checker's own rehearsal before the routines\./);
+  assert.match(text, /"Night time budget": any training done by about 20 min \(a head-only fine-tune/);
+  assert.match(text, /ship\.full_set_frac/);
   assert.match(ledgerMarkdown(led, "T"), /1 untested \(night cutoff\)/);
   assert.equal(JSON.parse(ledgerJson(led, "T")).totals.untested, 1);
   // carrying it again (with a lighter plan) is not a near-duplicate of the cut-off candidate

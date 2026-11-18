@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-18T21:43:16Z",
+ "built_at": "2026-11-18T21:52:20Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -721,7 +721,7 @@
      false
     ],
     "cause": "night cutoff",
-    "note": "night cutoff: all 2 nights hit the 120-min cap before any rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak: a later candidate or a combination may carry it with a night plan that fits the cap (a smaller rehearsal, a lighter fine-tune)"
+    "note": "night cutoff: all 2 nights hit the 120-min cap before any rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak: a later candidate or a combination may carry it with a night plan that fits the cap (the dossier's Night time budget: head-only training in about 10 min, a rehearsal sized to the cap with the recipe's ship.full_set_frac)"
    },
    "kind": "new"
   }

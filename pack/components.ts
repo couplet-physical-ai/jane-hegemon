@@ -205,7 +205,8 @@ export function nightCutoff(runDir: string, id: string, nights: { wall_s?: numbe
   const cap = caps.length ? `the ${Math.max(...caps)}-min cap` : "the wall cap";
   return `night cutoff: ${nights.length === 1 ? "its night" : `all ${nights.length} nights`} hit ${cap} before any ` +
     "rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak: a later candidate or a " +
-    "combination may carry it with a night plan that fits the cap (a smaller rehearsal, a lighter fine-tune)";
+    "combination may carry it with a night plan that fits the cap (the dossier's Night time budget: head-only training " +
+    "in about 10 min, a rehearsal sized to the cap with the recipe's ship.full_set_frac)";
 }
 
 /** A core gate reason as its kind (never the raw text: it may name regression scenarios and counts). */
@@ -658,8 +659,11 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
     lines.push("", "### Untested components (night cutoff): untested, not weak", "",
       "These candidates' nights all hit the wall cap before any rehearsal finished, so nothing could ship and dev never " +
         "ran (D28). Their effect is unknown, not zero. A later candidate or a combination may carry one (a re-run of it " +
-        "is not a near-duplicate) with a night plan that fits the cap: a smaller first rehearsal, a lighter fine-tune, " +
-        "training before the first rehearsal is started. Its rationale says what changed in the plan and why it now fits.", "");
+        "is not a near-duplicate) with a night plan that fits the cap, per the dossier's \"Night time budget\": any " +
+        "training done by about 20 min (a head-only fine-tune of the small checker in about 10 min, not the backbone), " +
+        "one full-set rehearsal started by about 30 min and sized to the cap with the recipe's `ship.full_set_frac`, and " +
+        "a `## Night time plan` in the crystallizer skill. Its rationale says what changed in the plan, cites the measured " +
+        "night times, and says why it now fits.", "");
     render(unt, false);
   }
   return lines;

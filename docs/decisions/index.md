@@ -2156,8 +2156,9 @@ rules. The code is `pack/components.ts`; `pack/pack.ts` wires it into the dossie
   `not-measured (night cutoff)`, never a zero effect. The evidence is round.json (no night with a completed
   rehearsal) plus the night's `hard_cap` (rehearsals cut, or the night ran to its cap). The dossier lists these
   components as **untested, not weak**, with their changed lines, so that a later candidate or a combination can carry
-  one with a night plan that fits the cap: a smaller rehearsal, or a lighter fine-tune. Carrying it again is not a
-  D51 near-duplicate. First case: lineage 3 gen 1 `hand-checker-from-own-audit` (`g1-fce9b31bf7a7df7c`). Both of its
+  one with a night plan that fits the cap. The dossier's "Night time budget" (pack/timebudget.ts) gives the plan:
+  head-only training in about 10 min, and a rehearsal sized to the cap with the recipe's `ship.full_set_frac`.
+  Carrying it again is not a D51 near-duplicate. First case: lineage 3 gen 1 `hand-checker-from-own-audit` (`g1-fce9b31bf7a7df7c`). Both of its
   nights were cut off at the 120-minute cap with no completed rehearsal. Each
   delta lives inside its own lineage's exam; the ledger shows the lineage and the dossier tells the drafter never to
   compare numbers across lineages.
