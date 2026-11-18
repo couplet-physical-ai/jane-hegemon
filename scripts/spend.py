@@ -82,7 +82,8 @@ LANE_CAMPAIGN = (os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1").split(",") or ["jh
 OUTSIDE = "outside-lineages"
 CATS = ["gpu_boxes", "cpu_boxes", "ebs", "ipv4", "jane_nights", "jane_realtime", "jev", "drafter"]
 # Other places Jane/Jev LLM calls are logged (jev_calls.jsonl), attributed to a campaign by directory.
-LLM_DIRS = {"janegate": "janegate", "smoke": "smoke", "mjprobe": "jh-mjprobe", "findings": OUTSIDE}
+LLM_DIRS = {"janegate": "janegate", "smoke": "smoke", "mjprobe": "jh-mjprobe", "findings": OUTSIDE,
+            "sealed/ft-validate": "jh-ft"}   # first-time task validation (champion Jev calls); canaries below
 
 T0 = time.time()
 WARN: list[str] = []
@@ -603,6 +604,14 @@ def llm(acc, wins) -> dict:
     for sub, campaign in LLM_DIRS.items():
         if (ROOT / sub).is_dir():
             jev_dir(ROOT / sub, OUTSIDE, campaign)
+    # first-time task canaries (tasks/validate.py: Jane's model answering probes about frames): veil.canary's own usd,
+    # booked as Jane realtime in campaign jh-ft
+    ftv = ROOT / "sealed" / "ft-validate"
+    if ftv.is_dir():
+        for cj in ftv.rglob("canary*.json"):
+            c = load_json(cj, {})
+            if isinstance(c, dict) and c.get("usd") is not None and "answers" in c:
+                acc(OUTSIDE, "jh-ft", "jane_realtime", float(c["usd"]))
     for fc in (jev_fc, arms_fc, night_fc, phi_fc):
         fc.save()
     det["jev_tokens"] = {k: {"input": v[0], "output": v[1], "calls": v[2]} for k, v in det["jev_tokens"].items()}

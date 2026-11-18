@@ -528,6 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port0", type=int, default=8810)
     ap.add_argument("--frames", help="a dir of JPEG frames of this task (top / wrist_l / wrist_r) for the canary")
     ap.add_argument("--run", help="reuse a sealed run dir (resume)")
+    ap.add_argument("--force", action="store_true", help="run every asked check even after the teacher check failed")
     ap.add_argument("--harness", help=f"the champion / canary harness (default {CHAMP_HARNESS})")
     ap.add_argument("--canary-dir", help="the probes' dir (default sealed/ft-validate/<TID>/canary/<run>); reruns reuse "
                                          "finished probes and a recorded review")
@@ -585,6 +586,9 @@ def main(argv: list[str] | None = None) -> int:
         rows = results(d)
         verdicts["learnability"] = check_learnability(t, rows)
         log(f"learnability: {verdicts['learnability']}")
+        if not verdicts["learnability"]["pass"] and not a.force:   # the champion's numbers would mean nothing
+            checks = checks - {2, 3}
+            log("teacher check failed: champion and canary skipped (--force runs them anyway)")
     if 2 in checks:
         bx.champion_assets()
         d = bx.batch("champion", champion_specs(td, t), a.lanes, a.port0)

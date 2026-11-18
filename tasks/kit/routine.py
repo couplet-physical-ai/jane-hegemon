@@ -170,7 +170,7 @@ class PickPlace(Transfer):
             return []
         sup = sp[np.abs(sp[:, 2] - z0) < 0.012]
         pl = P.fit_plane(sup, rng=np.random.default_rng(int(self.ex.t * 1000) % 2**31 if self.ex else 0)) if len(sup) >= 80 else None
-        zs = float(pl.z_at) if pl is not None and abs(pl.z_at - z0) < 0.012 else z0
+        zs = float(pl.z_at) if pl is not None and abs(pl.z_at - z0) < float(self.rc.get("support_tol", 0.012)) else z0
         am = sp[:, 2] > zs + 0.008
         above = sp[am]
         argb = srgb[am] if srgb is not None else None
@@ -201,7 +201,7 @@ class PickPlace(Transfer):
                 continue
             hz = hm[cells[:, 0], cells[:, 1]]
             top = float(np.percentile(hz, 95))
-            tf = cells[hz > top - 0.012]
+            tf = cells[hz > top - float(self.rc.get("top_band", 0.012))]   # the top face (an oblique view adds side)
             if len(tf) < 12:
                 continue
             xy = lo + (tf + 0.5) * self.HM_RES
@@ -226,7 +226,7 @@ class PickPlace(Transfer):
             ext = mx - mn
             extra = {"camera": cam, "support_z": zs}
             if krgb is not None:   # the colour of its top face (points on its top cells, within 12 mm of the top)
-                sel = np.isin(kid, tf[:, 0] * n[1] + tf[:, 1]) & (zz > top - 0.012)
+                sel = np.isin(kid, tf[:, 0] * n[1] + tf[:, 1]) & (zz > top - float(self.rc.get("top_band", 0.012)))
                 if sel.any():
                     extra["rgb"] = [round(float(v), 1) for v in krgb[sel].mean(axis=0)]
             out.append(Cuboid(np.array([cen[0], cen[1], top]), float(ext[0]), float(ext[1]), float(top - zs), yaw, int(len(cells)),
@@ -248,7 +248,8 @@ class PickPlace(Transfer):
             # enough to grasp on: at least 70 % of each extent (a sliver behind another item is only "partly seen")
             if c.major > rest[0] + 0.02 or c.minor > rest[1] + 0.02:
                 continue
-            if c.major * c.minor < 0.75 * rest[0] * rest[1] or c.minor < 0.6 * rest[1]:
+            q = self.HM_RES   # the heightmap's cell: a small top face loses up to a cell on each extent
+            if (c.major + q) * (c.minor + q) < 0.75 * rest[0] * rest[1] or c.minor + q < 0.6 * rest[1]:
                 c.extra["partial"] = True
                 continue
             d = abs(c.height - hgt) + 0.5 * (abs(c.major - rest[0]) + abs(c.minor - rest[1]))
@@ -265,7 +266,7 @@ class PickPlace(Transfer):
         sc = [x for x in sc if math.isfinite(x[0])]
         if not sc:
             return None
-        want = self.cur["target"].get("colour")
+        want = None if getattr(self, "_no_colour", False) else self.cur["target"].get("colour")
         if want:   # items alike but for their colour (caps): each classified by the nearest reference colour, the
             # ones of the order's class kept ("not:<c>" = any other class), the most typical first
             refs = {k: _chroma(v) for k, v in self.rc["colours"].items()}
@@ -282,8 +283,9 @@ class PickPlace(Transfer):
                 cls = min(d, key=d.get)
                 rows.append((cls, d, c))
             self.note("colour_pick", want=want, gains=[round(float(g), 3) for g in gains],
-                      cands=[{"rgb": c.extra.get("rgb"), "class": k, "d": {a: round(b, 4) for a, b in d.items()}}
-                             for k, d, c in rows])
+                      cands=[{"rgb": c.extra.get("rgb"), "c": [round(float(x), 3) for x in c.center[:2]], "class": k,
+                              "chroma": [round(float(x), 3) for x in _chroma(np.asarray(c.extra["rgb"], float) * gains)],
+                              "d": {a: round(b, 4) for a, b in d.items()}} for k, d, c in rows])
             keep = [(d[cls_want] if not neg else -d[cls_want], c) for k, d, c in rows if (k != cls_want if neg else k == cls_want)]
             if not keep:
                 return None
@@ -704,7 +706,11 @@ class PickPlace(Transfer):
     def verify_place(self) -> tuple[bool, Cuboid | None]:
         """Is the item in its place? The pole camera over the place region (or over `place_check`: the same spot seen
         from a lower support, e.g. the floor of a cutout the item sits down in)."""
-        cs, it = self.look("place_check" if "place_check" in self.cur else "place")
+        self._no_colour = True   # the placed item is known: its shape, not its colour under the place's light
+        try:
+            cs, it = self.look("place_check" if "place_check" in self.cur else "place")
+        finally:
+            self._no_colour = False
         return it is not None, it
 
     def place_occupant(self) -> tuple[Cuboid | None, int | None]:

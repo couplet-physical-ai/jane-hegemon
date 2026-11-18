@@ -160,12 +160,67 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
         for q in Usd.PrimRange(prim):
             if q.HasAPI(UsdPhysics.CollisionAPI):
                 UsdShade.MaterialBindingAPI.Apply(q).Bind(mat, UsdShade.Tokens.weakerThanDescendants, "physics")
+    finishes(stage, dst, json.loads((tdir / "task.json").read_text()).get("finishes") or [])
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
     dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit"}
     out.parent.mkdir(parents=True, exist_ok=True)
     txt = dst.ExportToString()
     out.write_text(txt)
+
+
+FINISH_KEYS = {"roughness": "roughness", "metallic": "metallic", "clearcoat": "clearcoat",
+               "clearcoat_roughness": "clearcoatRoughness", "specular": "specularColor"}
+
+
+def finishes(stage, dst, rules: list[dict]) -> None:
+    """Surface finishes (Orb gives every visual one plain colour at roughness 0.55): task.json `finishes`, in order,
+    later rules win. A rule names `colors` ("#rrggbb": every visual of that colour, the shared material changes) and/or
+    `items` (scene items: their visuals get their own copy of their material, `of_color` limits it to some colours),
+    and sets `roughness`, `metallic`, `clearcoat`, `clearcoat_roughness`. Looks only: nothing physical changes."""
+    from pxr import Sdf, Usd, UsdShade
+
+    def shader(mpath: str):
+        return stage.GetPrimAtPath(f"{mpath}/Shader")
+
+    def setf(sh, rule):
+        for k, a in FINISH_KEYS.items():
+            if k in rule and k != "specular":
+                attr = sh.GetAttribute(f"inputs:{a}")
+                if not attr or not attr.IsValid():
+                    attr = sh.CreateAttribute(f"inputs:{a}", Sdf.ValueTypeNames.Float)
+                attr.Set(float(rule[k]))
+
+    def cname(hexc: str) -> str:
+        h = hexc.lstrip("#")
+        return "c_{}_{}_{}_255".format(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+    for k, rule in enumerate(rules):
+        for hexc in rule.get("colors") or []:
+            sh = shader(f"/World/SettingLooks/{cname(hexc)}")
+            if not sh or not sh.IsValid():
+                raise SystemExit(f"finishes[{k}]: no visual has colour {hexc}")
+            setf(sh, rule)
+        only = {cname(c) for c in rule.get("of_color") or []}
+        for name in rule.get("items") or []:
+            roots = [p for p in (f"/World/Setting/{name}", f"/World/Props/{name}") if stage.GetPrimAtPath(p).IsValid()]
+            if not roots:
+                raise SystemExit(f"finishes[{k}]: no item {name}")
+            for q in Usd.PrimRange(stage.GetPrimAtPath(roots[0])):
+                rel = q.GetRelationship("material:binding")
+                if not rel or not rel.GetTargets():
+                    continue
+                src = str(rel.GetTargets()[0])
+                base = src.rsplit("/", 1)[1]
+                if only and base not in only:
+                    continue
+                mpath = f"/World/SettingLooks/{name}_{base}_f{k}"
+                if not stage.GetPrimAtPath(mpath).IsValid():
+                    Sdf.CopySpec(dst, src, dst, mpath)
+                    m = stage.GetPrimAtPath(mpath)
+                    m.GetAttribute("outputs:surface").SetConnections([Sdf.Path(f"{mpath}/Shader.outputs:surface")])
+                    setf(shader(mpath), rule)
+                rel.SetTargets([Sdf.Path(mpath)])
 
 
 def _num(v):

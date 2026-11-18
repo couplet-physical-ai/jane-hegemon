@@ -44,9 +44,15 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
 - `layout`: per item `at` (x, y and z of the support, in metres, with the bench at the origin), `yaw_deg`, `rpy_deg`,
   `jitter_xy`, `jitter_yaw_deg`, `rel` (placed in another item's frame), `absent`. Plus `conditions.<cond>` overrides
   for items and lights.
+- `finishes`: surface finishes for the Isaac setting layer (Orb gives every visual one flat colour at roughness 0.55):
+  rules with `colors` and/or `items` (+ `of_color`) setting `roughness`, `metallic`, `clearcoat`,
+  `clearcoat_roughness` (tasks.kit.build, looks only). Scenes are dressed for realism from the site itself: labels,
+  tape, print, wear, site clutter outside the work regions, lights at the site's own levels (the camera keeps the lab's
+  fixed exposure, so a white surface under a 30 klm high-bay simply clips).
 - `routine_cfg`: the target item (its size, mass and friction; `faces` = which dimension may stand up; `colour` =
   a class in `colours`, or `not:<class>`), the `pick` / `place` / `place_check` / `aside` regions, `movable`,
-  `grip_depth`, `lift_m`, `retries`, `wide_m`, `edge_m` (the height step that splits blobs), `hm_res`. Several items
+  `grip_depth`, `lift_m`, `retries`, `wide_m`, `edge_m` (the height step that splits blobs), `hm_res`, `top_band` (how deep below an item's top the top face reaches; an oblique view adds side), `support_tol`
+  (how far a fitted support plane may sit from the region's surface_z before the configured one is used). Several items
   in order go in `steps: [{target, pick, place, place_check, say}, ...]`.
   - A `place` region may carry `on_item` (stack on what an earlier step set down, centred where it was seen),
     `spots` (a row of positions: the first free one), or `item_yaw_deg` (a cutout the item fits only at that yaw).
