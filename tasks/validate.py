@@ -409,8 +409,9 @@ WINDOW_GAP_S = 1800
 def reality_count(doc: dict) -> tuple[int, list[str]]:
     rows = doc.get("probes") or []
     reviewed = bool(doc.get("reviewed"))
-    q = [r["probe"] for r in rows if (r["questions_reality"] if reviewed else r["auto_questions_reality"])
-         or r.get("canary_sim_fail", not r["canary_pass"])]
+    # reviewed: the worker's manual count only (Hegemon, Nov 18 15:10Z); before the review: the screen + the canary's flags
+    q = [r["probe"] for r in rows if (bool(r["questions_reality"]) if reviewed else
+                                      (r["auto_questions_reality"] or r.get("canary_sim_fail", not r["canary_pass"])))]
     return len(q), q
 
 

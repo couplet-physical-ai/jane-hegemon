@@ -43,6 +43,15 @@ class RuleD(unittest.TestCase):
         self.assertFalse(self.v(3, 5, other=True)["verdict"])     # a
 
 
+class ManualCount(unittest.TestCase):
+    def test_a_reviewed_doc_counts_the_review_only(self):
+        d = doc(4)
+        d["probes"][5]["canary_sim_fail"] = True   # the canary's own flag on a probe the reviewer read as no doubt
+        self.assertEqual(V.reality_count(d)[0], 4)
+        d["reviewed"] = False
+        self.assertEqual(V.reality_count(d)[0], 5)
+
+
 class Floor(unittest.TestCase):
     def w(self, t, c, at):
         return {**V.relative_verdict(doc(t), doc(c), Path(f"/tmp/c{at}")), "dir": f"/tmp/t{at}", "at": at}

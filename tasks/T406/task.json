@@ -470,7 +470,7 @@
   "kit_sha": "a5b2c83cc22a18e5",
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T406/20261118T1309Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-18T15:00Z",
+  "at": "2026-11-18T15:01Z",
   "veil_canary": {
    "lint_pass": true,
    "lint_hits": {},

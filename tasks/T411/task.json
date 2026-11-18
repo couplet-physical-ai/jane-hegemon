@@ -374,7 +374,7 @@
   "kit_sha": "09789a63b4ad9d31",
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T411/20261118T1418Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-18T15:00Z",
+  "at": "2026-11-18T15:01Z",
   "veil_canary": {
    "lint_pass": true,
    "lint_hits": {},
@@ -395,11 +395,10 @@
     "nominal-reg-17",
     "nominal-hard-17"
    ],
-   "control_reality_questions": 6,
+   "control_reality_questions": 5,
    "control_questioning": [
     "nominal-reg",
     "nominal-hard",
-    "light_change-reg",
     "distractors_near-reg",
     "camera_noise-reg",
     "cart_offset-reg"
@@ -425,7 +424,7 @@
      "control_run": "/data/jane-hegemon/sealed/ft-validate/T411/canary/20261118T1418Z/control",
      "at": "2026-11-18T14:42Z",
      "reality_questions": 6,
-     "control_reality_questions": 6,
+     "control_reality_questions": 5,
      "probes": 6,
      "verdict_v1": false,
      "verdict_v2": true,
