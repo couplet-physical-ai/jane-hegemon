@@ -6,8 +6,8 @@ lineage-3-free fixture): never dev, guard, held-out or first-time material.
 1. action error: the policy's chunk (Policy.chunk: the runtime path, preprocessing included) vs the recorded targets,
    per bench14 column; joints as mean |error| in rad, fingers in mm, over the executed rows (chunk.execute, 5) and
    all `horizon` (16) rows; only rows the episode marks as targets.
-2. chunk latency at batch 1 (Policy.last_ms: preprocessing + flow steps, synchronised), with and without the prefix
-   cache: p50 / p95 ms.
+2. chunk latency at batch 1 (Policy.last_ms: preprocessing + flow steps, synchronised): the runtime path (prefix
+   cache, one CUDA graph on a GPU), the cached path in eager mode, and without the prefix cache: p50 / p95 ms.
 3. the kappa-style nearest-neighbour check (Scale AI Labs, "Measuring Robot Data Diversity"): clips (windows of
    `clip_obs` observations) of the held-back episodes embedded (a) vision-only (the frozen encoder ViT, pooled over
    tokens, cameras and frames) and (b) by the model's prefix (vision + language + state, pooled); each clip's nearest
@@ -62,7 +62,7 @@ def _images(ep: dict, cams, i: int) -> dict:
 def action_error(pol, eps: list[dict], per_ep: int = 8) -> dict:
     import numpy as np  # noqa: PLC0415
     H, E = pol.horizon, pol.execute
-    err_all, err_exe = [], []
+    err_all, err_exe, hold_all, hold_exe = [], [], [], []
     n = 0
     for ep in eps:
         nobs = len(ep["obs_idx"])
@@ -75,6 +75,9 @@ def action_error(pol, eps: list[dict], per_ep: int = 8) -> dict:
             e = np.abs(pred - tgt)
             err_all.append(np.where(mask[:, None], e, np.nan))
             err_exe.append(np.where(mask[:E, None], e[:E], np.nan))
+            h = np.abs(ep["state"][r][None, :] - tgt)          # baseline: hold the current pose
+            hold_all.append(np.where(mask[:, None], h, np.nan))
+            hold_exe.append(np.where(mask[:E, None], h[:E], np.nan))
             n += 1
     if not n:
         return {"chunks": 0}
@@ -86,7 +89,10 @@ def action_error(pol, eps: list[dict], per_ep: int = 8) -> dict:
                 "fingers_mm": round(float(np.nanmean(e[:, list(FINGERS)]) * 1000), 3),
                 "per_col": {c: round(float(v * (1000 if k in FINGERS else 1)), 5) for k, (c, v) in
                             enumerate(zip(COLS, col))}}
+    hx, ha = summ(np.concatenate(hold_exe)), summ(np.concatenate(hold_all))
     return {"chunks": n, "episodes": len(eps), "executed": {"rows": E, **summ(x)}, "all": {"rows": H, **summ(a)},
+            "hold_baseline": {"executed": {k: hx[k] for k in ("joints_rad", "fingers_mm")},
+                              "all": {k: ha[k] for k in ("joints_rad", "fingers_mm")}},
             "units": "joints rad, fingers mm"}
 
 
@@ -95,7 +101,11 @@ def latency(pol, ep: dict, n: int = 50, warm: int = 5) -> dict:
     ims = _images(ep, pol.cams, 0)
     st, text = ep["state"][int(ep["obs_idx"][0])], ep["meta"].get("instruction", "")
     out = {}
-    for name, cached in (("cached", True), ("uncached", False)):
+    graph = pol.use_graph
+    for name, cached, g in (("cached", True, graph), ("cached_eager", True, False), ("uncached", False, False)):
+        if name == "cached_eager" and not graph:
+            continue
+        pol.use_graph = g
         ms = []
         for k in range(warm + n):
             pol.chunk(ims, st, text, cached=cached)
@@ -103,6 +113,9 @@ def latency(pol, ep: dict, n: int = 50, warm: int = 5) -> dict:
                 ms.append(pol.last_ms())
         out[name] = {"p50_ms": round(float(np.percentile(ms, 50)), 2), "p95_ms": round(float(np.percentile(ms, 95)), 2),
                      "n": n}
+    pol.use_graph = graph
+    out["cuda_graph"] = bool(graph and pol.graph_error is None)
+    out["graph_error"] = pol.graph_error
     out["device"] = str(pol.device)
     out["flow_steps"] = pol.flow_steps
     return out
@@ -198,10 +211,19 @@ def kappa_report(pol, eps: list[dict], clip_obs: int = 8, per_ep: int = 4) -> di
     for name, emb in (("vision", vis), ("prefix", pre)):
         out[name] = {lab: nn_kappa(emb, [eps[k]["meta"].get(lab) for k, _ in cl], groups) for lab in LABELS}
     for name in ("vision", "prefix"):
-        s, v = out[name]["scene"]["kappa"], out[name]["verb"]["kappa"]
-        out[name]["clusters_by"] = ("verb" if (v or 0) > (s or 0) else "scene") if (s is not None or v is not None) \
-            else "n/a (one scene and one verb)"
+        out[name]["clusters_by"] = clusters_by(out[name]["scene"]["kappa"], out[name]["verb"]["kappa"])
     return out
+
+
+def clusters_by(scene, verb) -> str:
+    """Which label the embedding's nearest neighbours agree on more (kappa); says so when a label has one value."""
+    if scene is None and verb is None:
+        return "n/a (one scene and one verb)"
+    if scene is None:
+        return "verb (scene not testable: one scene value)"
+    if verb is None:
+        return "scene (verb not testable: one verb value)"
+    return "verb" if verb > scene else "scene"
 
 
 def evaluate(ckpt: str, encoder: str, episodes: str, device: str = "cuda", per_ep: int = 8,

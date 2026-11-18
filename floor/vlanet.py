@@ -12,9 +12,11 @@ targets with flow matching (Euler steps at inference, the prefix keys/values cac
 - language: not a fixed word vocabulary (it could not read a new work order) but the asset's word table (SigLIP
   text-tower embeddings, 768-d, of a large generic vocabulary): lowercase, split on non-alphanumerics, look up, an
   unknown word -> a learned `<unk>` (counted); <= `instr_max` words; one linear projection to the width;
-- state / action: 14 bench14 values normalised with the training set's q01/q99 stats; the output is unnormalised and
-  returned as is. **No clamp of any kind on what the model returns** (Felipe's rule: limits live only in the controls
-  layer, the executor's capacity monitor).
+- state / action: 14 bench14 values normalised with the training set's q01/q99 stats. The network predicts the chunk
+  relative to the current state (`action_mode` "delta": target row - state, normalised with the deltas' stats; a
+  checkpoint without the field is "absolute"); Policy.chunk returns absolute joint targets (state + delta), as is.
+  **No clamp of any kind on what the model returns** (Felipe's rule: limits live only in the controls layer, the
+  executor's capacity monitor).
 
 Import is cheap (torch is imported on first use), so the box hook can import this module on any lane:
 
@@ -60,7 +62,7 @@ def default_cfg(**over) -> dict:
     c = {"cams": ["top", "wrist_l", "wrist_r"], "px": 96, "patch": 8, "vit_width": 192, "vit_depth": 4, "vit_heads": 3,
          "width": 256, "layers": 6, "heads": 4, "head_dim": 64, "expert_width": 128, "horizon": 16,
          "state_dim": STATE_DIM, "action_dim": ACTION_DIM, "text_dim": TEXT_DIM, "instr_max": INSTR_MAX,
-         "flow_steps": 10, "vision": "tune"}
+         "flow_steps": 10, "vision": "tune", "action_mode": "delta"}
     for k, v in over.items():
         if k in c:
             c[k] = list(v) if isinstance(v, (list, tuple)) else v
@@ -429,6 +431,11 @@ def unnormalize(x, stats):
     return x * x.new_tensor(stats["scale"]) + x.new_tensor(stats["center"])
 
 
+def to_target(act, state, mode: str):
+    """Training targets from absolute action rows [B, H, 14] and the state [B, 14]: delta (rows - state) or as is."""
+    return act - state[:, None, :] if mode == "delta" else act
+
+
 def fit_norm(x) -> dict:
     """q01/q99 centre and half-range per column (microVLA's fit_norm); a constant column gets scale 1e-3 floor."""
     np = _np()
@@ -488,11 +495,17 @@ class Policy:
         self.flow_steps = int(ck["model"].get("flow_steps", 10))
         self.params = sum(p.numel() for p in net.parameters())
         self.norm = ck["norm"]
+        self.action_mode = ck["model"].get("action_mode", "absolute")
         self.unknown_words = 0
         self._ms = float("nan")
         self._text: dict = {}
         self._gen = torch.Generator(device="cpu").manual_seed(0)
         self._lock = threading.Lock()
+        # CUDA: the whole sampler (prefix + flow steps) replayed as one CUDA graph per instruction length (the
+        # network is launch-bound at batch 1); any capture failure falls back to eager for good (graph_error).
+        self.use_graph = str(device).startswith("cuda")
+        self.graph_error = None
+        self._graphs: dict = {}
 
     def _words(self, instruction: str):
         hit = self._text.get(instruction)
@@ -528,13 +541,50 @@ class Policy:
             t0 = time.perf_counter()
             im, st, w, m = self.inputs(images, state14, instruction)
             noise = torch.randn(1, self.horizon, ACTION_DIM, generator=self._gen).to(self.device)
-            with torch.no_grad(), _autocast(self.device):
-                x = self.net.sample(im, st, w, m, num_steps=self.flow_steps, noise=noise, cached=cached)
+            x = None
+            if cached and self.use_graph and self.graph_error is None:
+                x = self._graph_sample(im, st, w, m, noise)
+            if x is None:
+                with torch.no_grad(), _autocast(self.device):
+                    x = self.net.sample(im, st, w, m, num_steps=self.flow_steps, noise=noise, cached=cached)
             out = unnormalize(x.float(), self.norm["action"])[0].to("cpu").numpy().astype("float32")
+            if self.action_mode == "delta":
+                out = out + _np().asarray(state14, dtype="float32").reshape(1, -1)
             if str(self.device).startswith("cuda"):
                 torch.cuda.synchronize()
             self._ms = (time.perf_counter() - t0) * 1000.0
             return out
+
+    def _graph_sample(self, im, st, w, m, noise):
+        torch, _, _ = _torch()
+        key = int(w.shape[1])
+        try:
+            g = self._graphs.get(key)
+            if g is None:
+                static = [t.clone() for t in (im, st, w, m, noise)]
+
+                def run():
+                    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, cache_enabled=False):
+                        return self.net.sample(*static[:4], num_steps=self.flow_steps, noise=static[4], cached=True)
+                s = torch.cuda.Stream()
+                s.wait_stream(torch.cuda.current_stream())
+                with torch.cuda.stream(s):
+                    for _ in range(2):
+                        run()
+                torch.cuda.current_stream().wait_stream(s)
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph):
+                    out = run()
+                g = self._graphs[key] = (graph, static, out)
+            graph, static, out = g
+            for dst, src in zip(static, (im, st, w, m, noise)):
+                dst.copy_(src)
+            graph.replay()
+            return out.clone()
+        except Exception as e:  # noqa: BLE001  (eager is always correct; the graph is only a speed-up)
+            self.graph_error = f"{type(e).__name__}: {e}"[:300]
+            self._graphs.clear()
+            return None
 
     def last_ms(self) -> float:
         return self._ms

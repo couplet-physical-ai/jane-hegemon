@@ -147,6 +147,29 @@ class NetTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             pol.chunk({"top": imgs["top"]}, np.zeros(14), "x")
 
+    @unittest.skipIf(torch is None or not torch.cuda.is_available(), "no CUDA")
+    def test_cuda_graph_matches_eager(self):
+        net = self.net()
+        p = os.path.join(self.tmp.name, "graph.pt")
+        self.ckpt(net, p)
+        pol = N.load_policy(p, self.enc_path, "cuda")
+        imgs = {c: np.random.randint(0, 256, (96, 96, 3), dtype=np.uint8) for c in pol.cams}
+        st = np.random.default_rng(0).normal(size=14).astype(np.float32)
+        outs = []
+        for graph in (True, True, False):
+            pol.use_graph = graph
+            pol._gen.manual_seed(7)
+            outs.append(pol.chunk(imgs, st, "pick up the white ball"))
+        self.assertIsNone(pol.graph_error)
+        self.assertEqual(len(pol._graphs), 1)
+        self.assertTrue(np.array_equal(outs[0], outs[1]))
+        self.assertLess(float(np.abs(outs[0] - outs[2]).max()), 1e-2 * max(1.0, float(np.abs(outs[2]).max())))
+        pol._gen.manual_seed(7)
+        pol.use_graph = True
+        other = pol.chunk(imgs, st, "push the white ball then place it in the boat")   # another length: a new graph
+        self.assertEqual(len(pol._graphs), 2)
+        self.assertEqual(other.shape, (16, 14))
+
     def test_encoder_sha_mismatch_refused(self):
         from vla import encoder as E
         net = self.net()
@@ -172,8 +195,16 @@ class NetTest(unittest.TestCase):
         imgs = {c: np.zeros((96, 96, 3), dtype=np.uint8) for c in pol.cams}
         out = pol.chunk(imgs, np.full(14, 50.0, dtype=np.float32), "pick up the ball")
         self.assertTrue(np.isfinite(out).all())
-        self.assertGreater(float(out.min()), 1.0)      # ~ 100 * 0.02 + 0.01 = 2.01, far beyond the 0.03 max seen
-        self.assertAlmostEqual(float(out.mean()), 2.01, delta=0.2)
+        self.assertGreater(float(out.min()), 50.0)     # state 50 + ~ 100 * 0.02 + 0.01, far beyond anything seen
+        self.assertAlmostEqual(float(out.mean()), 52.01, delta=0.2)
+        # an absolute-mode checkpoint (no action_mode field): the rows as is, no state added, still unclipped
+        net.cfg.pop("action_mode")
+        p2 = os.path.join(self.tmp.name, "far-abs.pt")
+        self.ckpt(net, p2, norm=norm)
+        pol2 = N.load_policy(p2, self.enc_path, "cpu")
+        self.assertEqual(pol2.action_mode, "absolute")
+        out2 = pol2.chunk(imgs, np.full(14, 50.0, dtype=np.float32), "pick up the ball")
+        self.assertAlmostEqual(float(out2.mean()), 2.01, delta=0.2)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,8 @@ outputs in ./out/, no network, torch/numpy/PIL only), or directly on a box for a
   never trained on (they give the val loss); anything else is skipped and counted.
 - the config: the candidate's normalised vla/config.json (vla/key.py check_config), optionally with a "chunk"
   block {horizon, execute, action_hz} from the exam key (default 16 / 5 / 15).
-- samples: an observation row -> the next `horizon` action rows (target_mask weights each row; past the episode's end
+- samples: an observation row -> the next `horizon` action rows, learned relative to the row's state (`--action-mode
+  delta`, the default; the checkpoint returns absolute targets) (target_mask weights each row; past the episode's end
   the last row repeats), images of the config's cameras, the 14 state values, the episode's instruction. Per-source
   sampling weights from data.sources (a source's weight spread evenly over its samples). Random shift (4 px) +
   brightness/contrast jitter, AdamW + warm-up + cosine, EMA, bf16 autocast on CUDA.
@@ -84,7 +85,8 @@ def color_jitter(images, strength: float = 0.1):
 class Episodes:
     """Every usable episode in memory (JPEG bytes stay compressed) and the sample index."""
 
-    def __init__(self, paths: list, cams: list, horizon: int, sources: dict, log=print):
+    def __init__(self, paths: list, cams: list, horizon: int, sources: dict, log=print, task_weights=None,
+                 action_mode: str = "delta"):
         import numpy as np  # noqa: PLC0415
         self.cams, self.horizon = list(cams), int(horizon)
         self.eps, self.val_eps, self.skipped = [], [], {}
@@ -137,12 +139,26 @@ class Episodes:
             by_src[ep["src"]][1] += len(ok)
         self.sample_ep, self.sample_obs = np.asarray(ei, dtype=np.int64), np.asarray(oi, dtype=np.int64)
         tot_w = sum(float(sources.get(s, 0)) for s in by_src)
-        p = np.asarray([float(sources[self.eps[k]["src"]]) / tot_w / by_src[self.eps[k]["src"]][1] for k in ei])
+        tw = dict(task_weights or {})
+        p = np.asarray([float(sources[self.eps[k]["src"]]) / tot_w / by_src[self.eps[k]["src"]][1]
+                        * float(tw.get(self.eps[k]["meta"].get("task"), 1.0)) for k in ei])
         self.p = p / p.sum()
         self.by_source = {s: {"episodes": v[0], "samples": v[1], "weight": float(sources.get(s, 0))}
                           for s, v in sorted(by_src.items())}
         rows_s = np.concatenate([ep["state"] for ep in self.eps])
-        rows_a = np.concatenate([ep["action"][ep["target_mask"].astype(bool)] for ep in self.eps])
+        if action_mode == "delta":   # every target row of (up to 50k) samples minus the sample's state
+            rng = np.random.default_rng(0)
+            pick = rng.choice(len(ei), size=min(len(ei), 50000), replace=False)
+            rows_a = []
+            for k in pick:
+                ep = self.eps[ei[k]]
+                r = int(ep["obs_idx"][oi[k]])
+                rows = np.minimum(np.arange(r, r + self.horizon), ep["action"].shape[0] - 1)
+                m = ep["target_mask"][rows].astype(bool)
+                rows_a.append(ep["action"][rows][m] - ep["state"][r][None, :])
+            rows_a = np.concatenate(rows_a)
+        else:
+            rows_a = np.concatenate([ep["action"][ep["target_mask"].astype(bool)] for ep in self.eps])
         self.norm = {"state": vlanet.fit_norm(rows_s), "action": vlanet.fit_norm(rows_a)}
         log(json.dumps({"data": {"episodes": len(self.eps), "holdback": len(self.val_eps), "samples": len(ei),
                                  "by_source": self.by_source, "skipped": self.skipped, "instructions": len(self.texts)}}))
@@ -213,12 +229,14 @@ def run(args) -> dict:
     log = (lambda s: print(s, flush=True))
     enc = vlanet.load_encoder(args.encoder)
     paths = sorted(str(p) for p in Path(args.episodes).rglob("*.npz"))
-    data = Episodes(paths, mc["cams"], chunk["horizon"], cfg["data"]["sources"], log)
+    tw = {k: float(v) for k, v in (x.split("=", 1) for x in (getattr(args, "task_weight", None) or []))}
+    mode = getattr(args, "action_mode", None) or "delta"
+    data = Episodes(paths, mc["cams"], chunk["horizon"], cfg["data"]["sources"], log, tw, mode)
     ncfg = vlanet.default_cfg(**{k: mc[k] for k in ("cams", "width", "layers", "expert_width", "flow_steps", "vision")},
                               px=int(enc["vit"]["px"]), patch=int(enc["vit"]["patch"]),
                               vit_width=int(enc["vit"]["width"]), vit_depth=int(enc["vit"]["depth"]),
                               vit_heads=int(enc["vit"]["heads"]), horizon=int(chunk["horizon"]),
-                              text_dim=int(enc["word_vecs"].shape[1]))
+                              text_dim=int(enc["word_vecs"].shape[1]), action_mode=mode)
     net = vlanet.build(ncfg, enc).to(dev)
     counts = vlanet.parameter_counts(net)
     log(json.dumps({"params": counts, "device": str(dev)}))
@@ -252,8 +270,8 @@ def run(args) -> dict:
         ts = time.time()
         ims, st, ti, act, rm = (x.to(dev, non_blocking=True) for x in next(it))
         ims = color_jitter(augment(ims))
+        act = vlanet.normalize(vlanet.to_target(act.float(), st.float(), mode), anorm)
         st = vlanet.normalize(st.float(), snorm)
-        act = vlanet.normalize(act.float(), anorm)
         net.train()
         with ac():
             loss = net.loss(ims, st, words[ti], wmask[ti], act, rm)
@@ -298,7 +316,7 @@ def run(args) -> dict:
             for _ in range(2 if smoke else 8):
                 ims, st, ti, act, rm = (torch.from_numpy(np.ascontiguousarray(a)).to(dev)
                                         for a in data.batch(vr, batch, val=True))
-                a = vlanet.normalize(act.float(), anorm)
+                a = vlanet.normalize(vlanet.to_target(act.float(), st.float(), mode), anorm)
                 noise = torch.randn(a.shape, generator=g).to(dev)
                 t = (torch.rand(a.shape[0], generator=g).pow(2 / 3) * 0.999 + 0.001).to(dev)
                 with ac():
@@ -336,6 +354,10 @@ def main(argv=None) -> int:
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--action-mode", choices=("delta", "absolute"), default="delta",
+                    help="what the network predicts: target rows minus the state (default) or the rows as is")
+    ap.add_argument("--task-weight", action="append", metavar="TASK=W",
+                    help="multiply a task's sampling weight (direct runs; the job uses the config's sources only)")
     args = ap.parse_args(argv)
     run(args)
     return 0

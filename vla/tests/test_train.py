@@ -44,6 +44,8 @@ class KappaTest(unittest.TestCase):
         k = V.nn_kappa(emb, ["a", "b", "a", "b"], [0, 1, 2, 3])
         self.assertLess(k["kappa"], 0)
         self.assertIsNone(V.nn_kappa(emb, ["a"] * 4, [0, 1, 2, 3])["kappa"])
+        self.assertEqual(V.clusters_by(None, 0.5), "verb (scene not testable: one scene value)")
+        self.assertEqual(V.clusters_by(0.6, 0.5), "scene")
         # neighbours from the same group never count
         k = V.nn_kappa(emb, ["a", "a", "b", "b"], [0, 0, 1, 1])
         self.assertLess(k["kappa"], 0)
@@ -103,7 +105,8 @@ class TrainTest(unittest.TestCase):
         with open(cfg, "w") as f:
             json.dump({**SMALL, "model": {**SMALL["model"], "steps": 1000}}, f)
         m = TR.run(TR.argparse.Namespace(episodes=self.eps, config=cfg, encoder=self.enc, out=out, deadline_s=1e-3,
-                                         reserve_s=0.0, workers=0, seed=0, smoke=False))
+                                         reserve_s=0.0, workers=0, seed=0, smoke=False,
+                                         task_weight=None, action_mode="delta"))
         self.assertEqual((m["steps"], m["stopped"]), (0, "deadline"))
         self.assertTrue(os.path.exists(os.path.join(out, "ckpt.pt")))
 
@@ -114,8 +117,10 @@ class TrainTest(unittest.TestCase):
         ae = rep["action_error"]
         self.assertEqual((ae["executed"]["rows"], ae["all"]["rows"]), (5, 16))
         self.assertGreater(ae["all"]["joints_rad"], 0)
+        self.assertIn("joints_rad", ae["hold_baseline"]["executed"])
         self.assertIn("p95_ms", rep["latency"]["cached"])
         self.assertIn("p95_ms", rep["latency"]["uncached"])
+        self.assertFalse(rep["latency"]["cuda_graph"])
         self.assertEqual(rep["kappa"]["clips"], 8)
         self.assertIn("kappa", rep["kappa"]["vision"]["scene"])
         fn = V.make_embed_fn(self.enc, "cpu")
