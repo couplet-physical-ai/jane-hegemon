@@ -128,3 +128,19 @@ test("D56: a Rust library's structure: task names outside jl-tasks, check ids, _
   assert.match(text, /generic skill set/);
   assert.match(text, /Catch-all/);
 });
+
+test("library structure: the L2-off semantics of an unsure hold are stated when the library answers monitor / hold", () => {
+  const d = mkdtempSync(join(tmpdir(), "jh-libhold-"));
+  mkdirSync(join(d, "library"));
+  writeFileSync(join(d, "library", "r1.py"), "class R1(Library):\n    def monitor(self, frames):\n        pass\n    def hold(self, frames):\n        pass\n");
+  const st = libraryStructure(d);
+  assert.ok(st);
+  assert.deepEqual(st.holdHooks, ["r1.py:2 monitor", "r1.py:4 hold"]);
+  const text = libraryDossier(st).join("\n");
+  assert.match(text, /even when the library marks it unsure/);
+  assert.match(text, /unsure votes cost time/);
+  const plain = mkdtempSync(join(tmpdir(), "jh-libhold0-"));
+  mkdirSync(join(plain, "library"));
+  writeFileSync(join(plain, "library", "r1.py"), "class R1(Library):\n    def decide(self, task):\n        pass\n");
+  assert.doesNotMatch(libraryDossier(libraryStructure(plain)).join("\n"), /marks it unsure/);
+});

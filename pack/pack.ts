@@ -650,7 +650,18 @@ export interface LibraryStructure {
   rsFiles?: number;
   wildcardArms?: string[];   // "jl-skills/src/recovery.rs:31: _ =>"
   allows?: number;           // #[allow(..)] / #[expect(..)] attributes
+  /** where the library answers the hand-watching questions (monitor / hold): "r1.py:228 hold" */
+  holdHooks?: string[];
 }
+
+/** The stack's L2-off semantics for hand watching (overseer, Nov 18): a fact about the frozen supervisor, not a task. */
+export const UNSURE_HOLD_LINE = (hooks: string[]): string =>
+  `- Hand watching (${hooks.slice(0, 4).join(", ")}): with L2 off, the supervisor applies the library's monitor and ` +
+  "hold answer even when the library marks it unsure (`confident: false`), because nobody else is asked. An unsure " +
+  "\"hand in the work area\" therefore pauses the arm (up to 8 s, re-armed every cycle) exactly like a sure one: unsure " +
+  "votes cost time on every shift. Where the library cannot tell, no answer (the routine's own behaviour) or no hand is " +
+  "often better than an unsure hold. A candidate can design for this (a calibrated gate, evidence from more than one " +
+  "frame or camera, hand evidence relative to the empty bench), and Jane's crystallizer skill can tell her the same.";
 
 /** D56: a Rust library's structure from its sources (rust/): task-name and check-id string literals outside the
  * per-task crates (jl-tasks/), catch-all `_` match arms, discarded errors (`let _ =`, `.ok();`, `Err(_) =>`),
@@ -671,7 +682,7 @@ export function rustLibraryStructure(libDir: string): LibraryStructure | null {
   };
   walk(root);
   const out: LibraryStructure = { files: crates, taskGates: [], workIdGates: [], classes: [], broadExcepts: 0, swallowing: 0,
-    lang: "rust", rsFiles: rs.length, wildcardArms: [], allows: 0 };
+    lang: "rust", rsFiles: rs.length, wildcardArms: [], allows: 0, holdHooks: [] };
   for (const p of rs) {
     const rel = p.slice(root.length + 1);
     const taskCrate = /(^|\/)jl-tasks\//.test(rel);
@@ -684,6 +695,7 @@ export function rustLibraryStructure(libDir: string): LibraryStructure | null {
       const code = line.replace(/\/\/.*$/, "");
       const def = /\bfn (\w+)/.exec(code);
       if (def) fn = def[1];
+      if (def && (def[1] === "monitor" || def[1] === "hold")) out.holdHooks!.push(`${rel}:${i + 1} ${def[1]}`);
       const where = `${rel}:${i + 1}${fn ? ` ${fn}` : ""}`;
       if (!taskCrate) {
         const tg = /"(P\d+[a-z]?|T\d{3})"/.exec(code);
@@ -704,13 +716,14 @@ export function libraryStructure(libDir: string): LibraryStructure | null {
   const dir = join(libDir, "library");
   if (!existsSync(dir)) return null;
   const files = readdirSync(dir).filter((f) => f.endsWith(".py") && !f.startsWith("test_") && f !== "__init__.py").sort();
-  const out: LibraryStructure = { files, taskGates: [], workIdGates: [], classes: [], broadExcepts: 0, swallowing: 0 };
+  const out: LibraryStructure = { files, taskGates: [], workIdGates: [], classes: [], broadExcepts: 0, swallowing: 0, holdHooks: [] };
   for (const f of files) {
     const lines = readFileSync(join(dir, f), "utf8").split("\n");
     let fn = "";
     lines.forEach((line, i) => {
       const def = /^\s*def (\w+)\(/.exec(line);
       if (def) fn = def[1];
+      if (def && (def[1] === "monitor" || def[1] === "hold")) out.holdHooks!.push(`${f}:${i + 1} ${def[1]}`);
       const cls = /^class (\w+)\(([\w.]+)\)/.exec(line);
       if (cls) out.classes.push(`${cls[1]}(${cls[2]})`);
       const tg = /\btask\s*(!=|==)\s*["']([^"']+)["']|\btask\s+(not\s+in|in)\s*[([{]/.exec(line);
@@ -743,6 +756,7 @@ export function libraryDossier(st: LibraryStructure | null): string[] {
       "nothing: decide() returns None and the routine falls to default_decide (a plain retry of the stage).");
   if (st.workIdGates.length)
     lines.push(`- Work-id gates: ${st.workIdGates.join("; ")}. Any other place the routine asks to go on gets no answer.`);
+  if (st.holdHooks?.length) lines.push(UNSURE_HOLD_LINE(st.holdHooks));
   if (st.broadExcepts)
     lines.push(`- ${st.broadExcepts} broad \`except Exception\` blocks (${st.swallowing} discard the error outright): ` +
       "a bug inside a reflex looks like \"no answer\" and is never seen in the night report.");
@@ -773,6 +787,7 @@ export function rustLibraryDossier(st: LibraryStructure): string[] {
   if (st.swallowing)
     lines.push(`- ${st.swallowing} place(s) that discard an error (\`let _ =\`, \`.ok();\`, \`Err(_) =>\`): a bug there looks ` +
       "like \"no answer\" and never reaches the night report.");
+  if (st.holdHooks?.length) lines.push(UNSURE_HOLD_LINE(st.holdHooks));
   lines.push(`- ${st.allows ?? 0} allow/expect attribute(s) (each must name one check and give its reason; the code gate ` +
     "refuses an allow of a whole group).");
   if (st.taskGates.length || st.workIdGates.length)

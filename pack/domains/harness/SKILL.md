@@ -91,6 +91,11 @@ plainly. That is the clearest lever for the first-time score. The dossier's "cha
 lists the gates, the stacked versions and the swallowed errors, computed from the sources.
 - Jane's crystallizer skill should tell her to prefer a general fix over a task-gated one. Key failure kinds and fixes
   to the routine's generic stages and structured reasons, not to one task's strings.
+- **Unsure holds cost time.** With L2 off, the supervisor applies the library's monitor and hold answer even when the
+  library marks it unsure, because nobody else is asked. An unsure "hand in the work area" pauses the arm like a sure
+  one: up to 8 s, re-armed every cycle. Where the library cannot tell, no answer (None) or no hand is often better than
+  an unsure hold. Candidates may design for this (a calibrated gate, more than one frame or camera, hand evidence
+  relative to the empty bench) and tell Jane in her crystallizer skill.
 - A candidate whose night refactors toward one flat, generic library is welcome under D51: no task gates, no stacked
   subclasses, errors surfaced rather than swallowed. Its rationale says how the night checks the general fix on the
   train pool.
