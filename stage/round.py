@@ -65,6 +65,16 @@ def event(run: Path, ev: dict) -> None:
         f.write(json.dumps(ev, default=str) + "\n")
 
 
+def timing_event(run: Path, kind: str, stage: str, cand_id: str, **fields) -> None:
+    """stage-started / stage-finished (JH_TIMING_EVENTS=1, set by scripts/lineage.sh for lineage 4+;
+    docs/concepts/observability.md "Generation timing"): the round's own phase boundaries, so the console's Timing view
+    needs no log parsing. Unset (lineages 1-3): nothing is written."""
+    if os.environ.get("JH_TIMING_EVENTS") != "1":
+        return
+    event(run, {"event": kind, "stage": stage, "candidate": cand_id, "pid": os.getpid(),
+                **{k: v for k, v in fields.items() if v is not None}})
+
+
 def sha8(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:8]
 
@@ -818,16 +828,24 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
             jdump(rj, state)
             log(f"round {cand_id}: invalid (learned skill not trained: {why})")
             return state
+    t_round = time.time()
+    timing_event(run, "stage-started", "round", cand_id)
     log(f"round {cand_id}: day")
+    t0 = time.time()
+    timing_event(run, "stage-started", "day", cand_id)
     day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake,
               shared=f"day-{day_key(cand_dir, lib_in, {n: r['ckpt_sha256'] for n, r in skills.items() if r.get('ckpt_sha256')})}")
+    timing_event(run, "stage-finished", "day", cand_id, wall_s=round(time.time() - t0, 1))
     state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
     jdump(rj, state)
     nn = n_nights()
     log(f"round {cand_id}: night" + (f" x{nn} (independent, same day log)" if nn > 1 else ""))
+    t0 = time.time()
+    timing_event(run, "stage-started", "nights", cand_id, nights=nn)
     with cf.ThreadPoolExecutor(nn) as ex:
         futs = [ex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k) for k in range(nn)]
         nress = [f.result() for f in futs]
+    timing_event(run, "stage-finished", "nights", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
     libs = [Path(n["library_out"]) for n in nress]
     state["library_out"] = str(libs[0])
     state["library_outs"] = [str(x) for x in libs]
@@ -841,11 +859,14 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
         state["done"] = True
         jdump(rj, state)
         log(f"round {cand_id}: done (no change: dev not run)")
+        timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1), outcome="no-change")
         return state
     log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else ""))
     scen = known_scenarios("dev")
     # lineage 3+ (D44): the first-time-dev cells (cold: never in a day shift, a night or a rehearsal) join the dev arms
     ft_off, ft_on = (FT.dev_off_cells(EXAM), FT.dev_on_cells(EXAM)) if FT.frozen(EXAM) else ([], [])
+    t0 = time.time()
+    timing_event(run, "stage-started", "dev", cand_id, nights=nn)
     with cf.ThreadPoolExecutor(2 * nn) as ex:
         offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]) + ft_off, lib, False,
                           cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
@@ -853,12 +874,14 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
                          True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
         off_rows = [r for f in offs for r in f.result()]
         on_rows = [r for f in ons for r in f.result()]
+    timing_event(run, "stage-finished", "dev", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
     state["phases"]["dev-off"] = {"n": len(off_rows), "valid": sum(r["valid"] for r in off_rows)}
     state["phases"]["dev-on"] = {"n": len(on_rows), "valid": sum(r["valid"] for r in on_rows)}
     state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + skill_usd, 4)
     state["done"] = True
     jdump(rj, state)
     log(f"round {cand_id}: done")
+    timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1), outcome="ok")
     return state
 
 
@@ -941,7 +964,10 @@ def instrument_void(run: Path, rd: Path, cand_id: str, tag: str, rows: list[dict
 
 def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
     """RunScores of one arm; with a frozen first-time block (D44) every run carries `part` (known | first_time)."""
+    t0 = time.time()
+    timing_event(run, "stage-started", "eval", cand_id, split=split, tag=tag)
     rows = _do_eval(run, cand_id, cand_dir, split, tag, scen_file, fake)
+    timing_event(run, "stage-finished", "eval", cand_id, split=split, tag=tag, wall_s=round(time.time() - t0, 1))
     if FT.frozen(EXAM):
         rows = FT.tag_parts(EXAM, rows)
         if any(r.get("part") == "first_time" for r in rows):   # dev and held-out arms (the guard is known-only)

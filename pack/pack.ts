@@ -1108,6 +1108,26 @@ async function event(runDir: string, ev: Record<string, unknown>): Promise<void>
   await appendFile(join(runDir, "events.jsonl"), `${JSON.stringify(line)}\n`);
 }
 
+/** JH_TIMING_EVENTS=1 (scripts/lineage.sh sets it for lineage 4+): the additive generation-timing events
+ * (docs/concepts/observability.md "Generation timing"): `process-started` once per core process (a restart is a new
+ * pid), `draft-started` when the core asks for the dossier (right before it calls the drafter) and `draft-finished`
+ * when the drafted set reaches the screen. Unset (lineages 1-3): nothing. Never throws: timing is never the reason a
+ * lineage stops. */
+const timingOn = (): boolean => process.env.JH_TIMING_EVENTS === "1";
+let processAnnounced = false;
+async function timingEvent(runDir: string, ev: Record<string, unknown> | null): Promise<void> {
+  if (!timingOn()) return;
+  try {
+    if (!processAnnounced) {
+      processAnnounced = true;
+      await event(runDir, { event: "process-started", pid: process.pid, ...(ev?.gen !== undefined ? { gen: ev.gen } : {}) });
+    }
+    if (ev) await event(runDir, ev);
+  } catch {
+    // fail open
+  }
+}
+
 function candArgs(c: CandidateRef, runDir: string): string[] {
   return ["--run", runDir, "--cand-id", c.id, "--cand-dir", c.dir];
 }
@@ -1412,6 +1432,7 @@ export default function janePack(): Pack {
       const isRoundDev = split === "dev" && (tag === "g0-dev" || tag === `${tag.split("-")[0]}-${candidate.id}-dev`);
       await digest();
       const gen = genOfTag(tag) ?? (existsSync(join(runDir, "state.json")) ? (JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { gen: number }).gen : 0);
+      await timingEvent(runDir, null);   // process-started (JH_TIMING_EVENTS=1 only), once per core process
       if (gen === 0) await lineageStarted(runDir, candidate);
       if (isRoundDev) await ensureRound(candidate, runDir, gen);
       const scenFile = join(runDir, "rounds", candidate.id, `${tag}.scenarios.json`);
@@ -1430,6 +1451,7 @@ export default function janePack(): Pack {
       // the fleet at once. Advisory by contract; on failure the core evaluates every candidate anyway.
       const runDir = dirname(dirname(dirname(dirname(candidates[0]?.dir ?? champion.dir))));
       await digest();
+      await timingEvent(runDir, { event: "draft-finished", gen: generation, k: candidates.length });
       await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
       const results = await Promise.allSettled(candidates.map((c) => ensureRound(c, runDir, generation)));
       results.forEach((r, i) => {
@@ -1441,6 +1463,10 @@ export default function janePack(): Pack {
     },
 
     dossier: async (context: DossierContext) => {
+      if (context.runDir && timingOn()) {
+        await digest();
+        await timingEvent(context.runDir, { event: "draft-started", gen: context.generation });
+      }
       const text = await dossier(context, regression);
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +

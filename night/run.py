@@ -824,6 +824,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         # lineage 3+: also on the console's feed (rehearsal-cutoff only arises under the hard cap, D42)
         if rule is not None and e.get("what") in ("rehearsal-finished", "rehearsal-cutoff"):
             ev.emit(e["what"], round=k_in, **{k: v for k, v in e.items() if k != "what"})
+        # JH_TIMING_EVENTS=1 (lineage 4+, docs/concepts/observability.md "Generation timing"): the starts too
+        elif os.environ.get("JH_TIMING_EVENTS") == "1" and e.get("what") in ("rehearsal-started", "rehearsal-repeats-started"):
+            ev.emit(e["what"], round=k_in, **{k: v for k, v in e.items() if k != "what"})
 
     svc = RehearsalService(spool=isolation.spool, orders=orders, rehearse_fn=rehearse_fn, baseline_pkg=library_in,
                            snap_root=snaps, copy_in=isolation.copy_in, max_rehearsals=max_reh, max_cells=max_cells,

@@ -40,6 +40,10 @@ ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REG
       # each night's own memory slice (Nov 18, overseer; night/sandbox.py memory_scope): every sandbox launch is a
       # transient scope with this MemoryMax inside the lineage's slice, so a night can only ever kill itself
       --setenv=JH_NIGHT_SLICE="$SLICE" --setenv=JH_NIGHT_MEMORY_MAX="${JH_NIGHT_MEMORY_MAX:-1792M}")
+# generation timing (Felipe, Nov 18; docs/concepts/observability.md "Generation timing"): lineage 4+ write the additive
+# timing events (stage-started/-finished, lane-launched, lanes-waiting, rehearsal-started, draft-started/-finished,
+# process-started). An env flag, never an exam key: lineages 1-3 keep their exam digests and their events byte for byte.
+if [ "$N" -ge 4 ]; then ENVS+=(--setenv=JH_TIMING_EVENTS="${JH_TIMING_EVENTS:-1}"); fi
 # a lineage the lineage driver seeded from the previous one (D35: scripts/lineages.py writes RUN/seed-library): every
 # round's base library. Absent (lineages 1 and 2): stage/round.py's default, r1 from the frozen lab tree.
 if [ -d "$RUN/seed-library" ]; then

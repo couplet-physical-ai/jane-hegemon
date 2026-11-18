@@ -895,6 +895,12 @@ def append_event(path: str | os.PathLike | None, ev: dict) -> None:
         fcntl.flock(f, fcntl.LOCK_UN)
 
 
+def timing_on() -> bool:
+    """JH_TIMING_EVENTS=1 (scripts/lineage.sh sets it for lineage 4+): the additive generation-timing events
+    (docs/concepts/observability.md "Generation timing"). Unset (lineages 1-3): not one byte more in events.jsonl."""
+    return os.environ.get("JH_TIMING_EVENTS") == "1"
+
+
 # ------------------------------------------------------------------------------------------------ the job
 class JobRun:
     def __init__(self, job: dict, fleet=None, ops=None, ledger: Ledger | None = None, sleep=time.sleep, now=time.time):
@@ -930,6 +936,7 @@ class JobRun:
         self.bad_box: dict[str, float] = {}
         self.seq = 0
         self.l2_full_logged = False
+        self.waiting_since: float | None = None   # timing: cells queued with no free lane (one lanes-waiting per wait)
 
     # persistence -----------------------------------------------------------------------------------------------
     def save(self) -> None:
@@ -1307,6 +1314,7 @@ class JobRun:
                 avail[bid] = free
         total = sum(avail.values())
         if total <= 0:
+            self._timing_wait(len(todo), "no free lane")
             want = getattr(self.fleet, "want", None)   # a fleet view that can bring boxes up (stage/mjlanes.py)
             if want is not None:
                 with contextlib.suppress(Exception):
@@ -1334,6 +1342,7 @@ class JobRun:
                     continue
                 r = self._launch(boxes[bid], pick, int(boxes[bid].get("lanes_fit") or 0))
                 if r == "l2cap":
+                    self._timing_wait(len(todo), "L2-on cap")
                     if not self.l2_full_logged:
                         log(f"{self.id}: fleet-wide L2-on cap ({self.ledger.cap_now()}) reached; waiting")
                         self.l2_full_logged = True
@@ -1373,7 +1382,36 @@ class JobRun:
         for k in keys:
             self.cells[k].update(status="running", lane=name)
         log(f"{self.id}: lane {name} on {b.get('name')} :{port} {'L2-on' if l2 else 'L2-off'}: {', '.join(keys)}")
+        self._timing("lane-launched", {"lane": name, "box": b["id"], "box_name": b.get("name"), "cells": len(keys),
+                                       "l2_on": l2, **({"waited_s": round(self.now() - self.waiting_since, 1)}
+                                                       if self.waiting_since is not None else {})})
+        self.waiting_since = None
         return "ok"
+
+    # timing (JH_TIMING_EVENTS=1, lineage 4+) -------------------------------------------------------------------
+    def _timing(self, kind: str, extra: dict) -> None:
+        """lane-launched / lanes-waiting: the job's identity (gen, examDigest, candidate, split, phase, arm, night,
+        backend, job) plus `extra`. The lane launch is what turns cells-waiting into server-start time: the lane's
+        first shift-started follows once its simulator is up."""
+        if not timing_on():
+            return
+        ev = {"ts": iso(), "event": kind, "job": self.id}
+        for f, env in (("gen", "JH_GEN"), ("examDigest", "JH_EXAM_DIGEST"), ("lineage", None)):
+            v = self.job.get(f)
+            if v is None and env and os.environ.get(env):
+                v = int(os.environ[env]) if f == "gen" and os.environ[env].isdigit() else os.environ[env]
+            if v is not None:
+                ev[f] = v
+        ev.update({f: self.job[f] for f in ("candidate", "split", "phase", "arm", "night") if self.job.get(f) is not None})
+        ev["backend"] = self.job.get("backend") or "isaac"
+        ev.update(extra)
+        append_event(self.job.get("events_path"), ev)
+
+    def _timing_wait(self, n: int, why: str) -> None:
+        """One lanes-waiting per wait (cells queued, no lane to put them on); the next lane-launched ends it."""
+        if self.waiting_since is None:
+            self.waiting_since = self.now()
+            self._timing("lanes-waiting", {"cells": n, "reason": why})
 
     # events ----------------------------------------------------------------------------------------------------
     def _event(self, kind: str, k: str, extra: dict, attempt: int, ts: float | None = None) -> None:

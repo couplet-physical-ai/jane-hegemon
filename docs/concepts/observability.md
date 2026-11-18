@@ -216,3 +216,68 @@ night's `gpu_train.jobs[]`) as `diversity: {by, n, effective {task, condition, p
 distinct {...}, vendi {vendi_frames, vendi_frames_raw, vendi_clips, frames, clips, encoder, encoder_sha256,
 measured}}`.
 
+
+## Generation timing (Nov 18)
+
+Felipe: where does a generation's wall time go? Two sources feed the console's **Timing** page, one file per lineage
+each.
+
+### `<run>/timing.jsonl`: derived intervals (every lineage)
+
+`scripts/timing.py` derives stage intervals from what a run already records and appends them to `<run>/timing.jsonl`,
+the **only** file under `runs/` it writes (append-only; `events.jsonl` is never touched). The `jh-timing` user timer
+runs it every 5 min from its own detached checkout of origin/main (`/data/jane-hegemon/timing/repo`), so lineages 1-3
+are backfilled and the running lineage stays current. Re-running it with nothing new appends nothing. The Ansible
+publisher tails the file like `events.jsonl`.
+
+Each line is one record; `id` is stable across runs, `rev` grows when an interval changes (an open interval closing, a
+generation finishing). **The newest `rev` of an id wins**; `void: true` retires an id that is no longer derived.
+
+| `event` | fields |
+|---|---|
+| `stage-timing` | `id, rev, ts` (when derived), `schema: 1`, `lineage, gen, stage, start, end` (ISO; `end: null` = still open), `wall_s`, `provenance` (`event` \| `log` \| `inferred`), `source` (what it was read from), `outcome`; optional `candidate, arm, backend, night, repeat, attempt, n, usd, reason, kind` and `parts` (below) |
+| `generation-timing` | `id` (`timing:<lineage>:gen-<n>`), `rev, ts, schema, lineage, gen, start, end, as_of, wall_s, outcome` (`ok` \| `open` \| `stopped`), `critical_candidate`, `segments[] {stage, start, end, wall_s}`, `by_stage {stage: s}`, `where {category: s}`, `provenance: derived` |
+
+`stage` of a `stage-timing` record:
+
+| stage | interval | provenance |
+|---|---|---|
+| `draft` | one drafter attempt: dossier written / process start → the core's `draft gen` spend row. `outcome` `ok` \| `failed` (a crash, a filtered or dropped response), `usd` | log |
+| `rescore` | the champion's re-score arm `g<N>-champ-*` | event |
+| `day`, `dev`, `guard`, `final` | one arm (`arm-started` → `arm-complete`), per backend; `outcome` `ok` \| `interrupted` (open at a restart; the new process resumes its lane job, keeping the cells it pulled) \| `open` | event |
+| `night` | one night attempt (`dream-started` → `dream-finished` \| `night-failed`); `outcome` `void` when a restart killed it (re-run whole) | event |
+| `rehearsal` | one rehearsal pass: its `rehearse-<tag>-new/old` arm pair (`repeat` i for `-r<i>`); `outcome` `cutoff` when the night's deadline stopped it | event |
+| `round` | a candidate's round: its first arm → `round <cand>: done` (round.log) or its last dev arm | event / log |
+| `restart` | the lineage process was down: the last thing the run wrote → the restart line (`lineages: restart`, `boundary-restart: restarted`, a second `gen N resumed`) | inferred |
+
+`parts` (seconds inside the interval): arms `{compute, server_start, box_wait, tail}`: compute = a shift of the arm
+running; server_start = a lane launched (round.log) whose first episode has not started; box_wait = cells with neither
+(no free lane: boxes, queue, L2-on cap); tail = after 90 % of the arm's cells were scored (overlaps the others). Nights
+(from Jane's own session file) `{wall_s, llm, llm_calls, tools, rehearsal_wait, overhead, agent_wall_s, cap_min,
+rehearsals}`: llm = model latency (request → reply); rehearsal_wait = tool calls that wait on the rig (`rehearse
+--wait`, `sleep N` / poll loops); overhead = wall − llm − tools.
+
+A generation's window: gen 0 = `lineage-started` → the core's `gen 0 seed:` line; gen N = gen N−1's end → its
+`record.json` `at`. `segments` is the **critical path**: at each moment the stage the generation waited on, by priority
+`restart`, `draft`, `lost` (a voided night), `rescore`, `guard`, then the critical candidate's (its round ends last)
+`dev`, `night`, `day`, then any candidate's; nothing running = `verdict` after the last arm, else `idle` (≥ 60 s; a
+shorter sliver is `other`). `where` splits the critical path by cause: `llm` (drafter + Jane's night model time),
+`draft_failed`, `compute`, `server_start`, `box_wait`, `rehearsal_wait`, `night_tools`, `night_overhead`,
+`night_unsplit` (no session on disk yet), `arm_unsplit`, `restart`, `lost`, `idle`, `verdict`, `other`.
+
+Nothing is invented: a stage with no record has no interval, and every interval says where it came from.
+
+### Timing events in `events.jsonl` (lineage 4+, `JH_TIMING_EVENTS=1`)
+
+`scripts/lineage.sh` sets `JH_TIMING_EVENTS=1` for lineage ≥ 4. It is an environment flag, never an exam key, so
+lineages 2 and 3 keep their exam digests (`f1ab97fb75aa681f` from a worktree / `e25720155a3f6551`) and their event
+streams byte for byte. All additive; `timing.py` reads them when present.
+
+| event | fields | source |
+|---|---|---|
+| `process-started` | `pid` (+ `gen` when known) | `pack/pack.ts`, once per core process: a restart is a new pid |
+| `draft-started` / `draft-finished` | `gen` (+ `k`) | `pack/pack.ts`: the dossier hook (right before the drafter call) / the screen (the drafted set) |
+| `stage-started` / `stage-finished` | `stage` (`round` \| `day` \| `nights` \| `dev` \| `eval`), `candidate, pid`, finished: `wall_s` (+ `nights, split, tag, outcome`) | `stage/round.py` `timing_event` |
+| `lane-launched` | `job, lane, box, box_name, cells, l2_on, waited_s?` + the job's `candidate, split, phase, arm, night, backend` | `stage/lanes.py`: launch → the lane's first `shift-started` = simulator start |
+| `lanes-waiting` | `job, cells, reason` (`no free lane` \| `L2-on cap`) + the job's identity | `stage/lanes.py`: once per wait; the next `lane-launched` carries `waited_s` |
+| `rehearsal-started` / `rehearsal-repeats-started` | `candidate, night?, round, n, id, orders, sha` | `night/run.py` (the rehearsal service; `-finished` / `-cutoff` exist since lineage 3) |

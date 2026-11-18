@@ -89,7 +89,7 @@ steps:
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s veil/tests -t . -v && python -m unittest discover -s night/tests -t . -v && python -m unittest discover -s scripts/tests -p test_libhistory.py -v'
+        --run='python -m unittest discover -s veil/tests -t . -v && python -m unittest discover -s night/tests -t . -v && python -m unittest discover -s scripts/tests -p test_libhistory.py -v && python -m unittest discover -s scripts/tests -p test_timing.py -v'
   - name: vla-tests
     image: bash
     environment:
