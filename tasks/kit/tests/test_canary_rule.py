@@ -83,5 +83,30 @@ class Floor(unittest.TestCase):
         self.assertEqual(c["outcome"], "pass")
 
 
+class Dressed(unittest.TestCase):
+    def test_last_window_at_reads_every_record_shape(self):
+        self.assertEqual(V.last_window_at(None), "")
+        self.assertEqual(V.last_window_at({"at": "2026-11-18T13:00Z", "windows": [{"at": "2026-11-18T14:00Z"}]}), "2026-11-18T14:00Z")
+        c = {"vs_undressed": {"windows": [{"at": "2026-11-18T14:00Z"}]}, "vs_dressed": {"windows": [{"at": "2026-11-18T16:30Z"}]}}
+        self.assertEqual(V.last_window_at(c), "2026-11-18T16:30Z")
+
+    def test_no_dressed_verdict_is_pending_not_dropped(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            td = Path(d)
+            ok = {"pass": True}
+            (td / "task.json").write_text(json.dumps({"id": "T499", "validation": {
+                "learnability": ok, "champion": ok, "seed_check": ok, "parity": ok}}))
+            v = V.write_validation(td, {"veil_canary": {"pass": False, "lint_pass": True, "canary": {
+                "outcome": "no dressed-control verdict", "vs_undressed": {"outcome": "pass"}, "vs_dressed": None}}}, td)
+            self.assertFalse(v["passed"])
+            self.assertIsNone(v["dropped"])
+            self.assertIn("dressed", v["pending"])
+            v = V.write_validation(td, {"veil_canary": {"pass": True, "lint_pass": True, "canary": {
+                "outcome": "pass", "vs_undressed": {"outcome": "fail"}, "vs_dressed": {"outcome": "pass"}}}}, td)
+            self.assertTrue(v["passed"])
+            self.assertNotIn("pending", v)
+
+
 if __name__ == "__main__":
     unittest.main()

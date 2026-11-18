@@ -472,6 +472,13 @@ def combine_windows(prev: dict | None, rel: dict) -> dict:
     return {"windows": wins, "outcome": outcome}
 
 
+def last_window_at(canary: dict | None) -> str:
+    """The latest canary window's time (\"%Y-%m-%dT%H:%MZ\") in a task.json validation.canary, any record shape."""
+    c = canary or {}
+    recs = [c, c.get("vs_undressed") or {}, c.get("vs_dressed") or {}]
+    return max([w.get("at") or "" for r in recs for w in (r.get("windows") or [])] + [r.get("at") or "" for r in recs])
+
+
 def control_probes(n: int = N_PROBES) -> list[tuple[str, Path]]:
     """The P4a control's frame sets, copied once out of runs/lineage-2 (read only) into sealed/ft-validate/P4a-control/
     frames/ and reused by every task's control run."""
@@ -484,6 +491,22 @@ def control_probes(n: int = N_PROBES) -> list[tuple[str, Path]]:
             probe_frames(src, d)
             (base / f"{name}.source.txt").write_text(str(src) + "\n")
         out.append((name, d))
+    return out
+
+
+# the dressed P4a control (Hegemon, Nov 18 15:55Z: lineage 4 runs with the lab dressing veil.lab_dressing p4a-6bdcf7b1,
+# D48): the fixed set's six scenarios rendered once, dressed, on a jh-ft4 box (sealed P4a-control-dressed/<stamp>/,
+# MANIFEST.json); JH_FT_DRESSED_CONTROL names the frames dir (frames-dressed-<stamp>). From then on every canary window
+# asks both controls; the dressed verdict decides entry into lineage 4, the undressed one is recorded beside it.
+DRESSED_CONTROL = os.environ.get("JH_FT_DRESSED_CONTROL", "")
+
+
+def dressed_control_probes(n: int = N_PROBES) -> list[tuple[str, Path]]:
+    base = Path(DRESSED_CONTROL)
+    out = [(name, base / name) for name, _ in P4A_CONTROL[:n]]
+    missing = [str(d) for _, d in out if not d.is_dir() or not any(d.glob("*.jpg"))]
+    if missing:
+        raise SystemExit(f"dressed control frames missing: {missing}")
     return out
 
 
@@ -579,11 +602,13 @@ def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None
         v["dropped"] = None if v["passed"] else "; ".join(f"{n} failed" for n in names if not v[n].get("pass"))
         v.pop("pending", None)
         outcome = (v.get("canary") or {}).get("outcome")
-        if not v["passed"] and outcome in ("inconclusive", "unreviewed") and \
+        if not v["passed"] and outcome in ("inconclusive", "unreviewed", "no dressed-control verdict") and \
                 all(bool(v[n].get("pass")) for n in names if n != "veil_canary"):
             v["dropped"] = None   # not a fail: the floor's re-run (or the review) is still to come
-            v["pending"] = ("canary window inconclusive (control saturated, >= 5/6): re-run once in a later window"
-                            if outcome == "inconclusive" else "canary window not reviewed yet")
+            v["pending"] = {"inconclusive": "canary window inconclusive (dressed control saturated, >= 5/6): re-run once "
+                                            "in a later window",
+                            "unreviewed": "canary window not reviewed yet",
+                            "no dressed-control verdict": "canary vs the dressed P4a control not run yet (lineage 4)"}[outcome]
         elif outcome == "inconclusive x2 (control saturated)":
             v["dropped"] = "veil_canary inconclusive x2 (control saturated): does not enter the lineage"
     v["at"] = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime())
@@ -678,8 +703,7 @@ def main(argv: list[str] | None = None) -> int:
     if 3 in checks:
         cbase = Path(a.canary_dir) if a.canary_dir else SEALED / t["id"] / "canary" / run.name
         if a.new_window and not a.canary_dir:   # the floor's re-run: a later window, a fresh control
-            prev = (json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary") or {}
-            last = max([w.get("at") or "" for w in prev.get("windows") or []] + [prev.get("at") or ""])
+            last = last_window_at((json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary"))
             if last and time.time() - calendar.timegm(time.strptime(last, "%Y-%m-%dT%H:%MZ")) < WINDOW_GAP_S:
                 raise SystemExit(f"the last canary window was at {last}: wait {WINDOW_GAP_S // 60} min between windows")
             k = 2
@@ -689,21 +713,32 @@ def main(argv: list[str] | None = None) -> int:
         probes = task_probes(t, run)
         if len(probes) < PROBES_MIN:
             raise SystemExit(f"{len(probes)} probe frame sets in {run}/champion (need {PROBES_MIN}: run check 2 first)")
+        # a window asked before the dressed control existed keeps its one control (never a late call into an old window)
+        old_window = any((cbase / "task").glob("*/canary.json")) and not (cbase / "control-dressed").is_dir()
+        dressed = bool(DRESSED_CONTROL) and not old_window
         doc = canary_probes(probes, cbase / "task")
         cdoc = canary_probes(control_probes(len(probes)), cbase / "control")
-        rel = relative_verdict(doc, cdoc, cbase / "control")
+        ddoc = canary_probes(dressed_control_probes(len(probes)), cbase / "control-dressed") if dressed else None
         stamp = cbase / "window.txt"   # when this window's calls were made (kept across re-reviews)
         if not stamp.exists():   # a window recorded before the floor: its first answer's time
             ts = [f.stat().st_mtime for f in (cbase / "task").glob("*/canary*.json")]
             stamp.write_text(time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(min(ts) if ts else time.time())) + "\n")
-        rel = {**rel, "dir": str(cbase / "task"), "at": stamp.read_text().strip()}
-        prev = (json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary")
-        comb = combine_windows(prev, rel)
+        at = stamp.read_text().strip()
+        prev = (json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary") or {}
+        rel = {**relative_verdict(doc, cdoc, cbase / "control"), "dir": str(cbase / "task"), "at": at}
+        vs_u = {**rel, **combine_windows(prev.get("vs_undressed") or prev, rel)}
+        vs_d = prev.get("vs_dressed")
+        if ddoc is not None:
+            rel_d = {**relative_verdict(doc, ddoc, cbase / "control-dressed"), "dir": str(cbase / "task"), "at": at,
+                     "control_frames": DRESSED_CONTROL}
+            vs_d = {**rel_d, **combine_windows(vs_d, rel_d)}
+        outcome = (vs_d or {}).get("outcome") or "no dressed-control verdict"
         v3 = check_veil(td, t, run, None, None)
         v3.pop("pass", None)
-        v3["canary"] = {**rel, **comb}
-        v3["pass"] = bool(v3["lint_pass"] and comb["outcome"] == "pass")
-        v3["outcome"] = comb["outcome"]
+        v3["canary"] = {"rule": RULE, "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)", "outcome": outcome,
+                        "vs_undressed": vs_u, "vs_dressed": vs_d}
+        v3["pass"] = bool(v3["lint_pass"] and outcome == "pass")
+        v3["outcome"] = outcome
         verdicts["veil_canary"] = v3
         log(f"veil/canary: {json.dumps(v3)[:1500]}")
     v = write_validation(td, verdicts, run, kit0 if (2 in checks or 4 in checks) else None)
