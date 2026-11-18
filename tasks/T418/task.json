@@ -508,12 +508,13 @@
    },
    "n_valid": 16,
    "n": 16,
-   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
   },
-  "kit_sha": "3c1cd5827c94b6f7",
-  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T418/20261118T1838Z",
+  "kit_sha": "6b6dfc02ba6f1721",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T418/20261118T2111Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-18T19:19Z",
+  "at": "2026-11-18T21:20Z",
   "veil_canary": {
    "lint_pass": true,
    "lint_hits": {},
@@ -627,7 +628,8 @@
   "dropped": null,
   "dressing_level": 2,
   "realism_iteration": 2,
-  "note": "dressing level 2 (D55, iteration 2): every check passed. Canary in a deciding window (2026-11-18T18:53Z): vs the dressed P4a control 4 vs 4/6 (pass), vs the undressed 4 vs 3/6 (pass); one more task doubt (nominal-reg-16 Q2) is a cut-off answer, not counted (D48); counted, 5 vs 4 still passes against the dressed control (it would fail against the undressed one). Teacher 1.0 on every scenario (level 1: 1.0), champion 0.5 (nominal 1.0/1.0, v:swapped 0/0), seed check ok."
+  "note": "dressing level 2 (D55, iteration 2): every check passed. Canary in a deciding window (2026-11-18T18:53Z): vs the dressed P4a control 4 vs 4/6 (pass), vs the undressed 4 vs 3/6 (pass); one more task doubt (nominal-reg-16 Q2) is a cut-off answer, not counted (D48); counted, 5 vs 4 still passes against the dressed control (it would fail against the undressed one). Teacher 1.0 on every scenario (level 1: 1.0), champion 0.5 (nominal 1.0/1.0, v:swapped 0/0), seed check ok. Champion re-run with the D58 restore key (kit_restore_branch true, run 20261118T2111Z, Hegemon 20:25Z): 0.50 again (nominal 1.0/1.0, v:swapped 0/0), still in the window; the canary stands (the key does not change the frames; no re-run).",
+  "kit_restore_branch": true
  },
  "pool": "ready"
 }
