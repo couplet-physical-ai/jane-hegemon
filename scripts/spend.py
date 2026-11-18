@@ -83,7 +83,7 @@ JEV_RATE = tuple(float(x) for x in os.environ.get("JH_JEV_USD_PER_MTOK", "4,20")
 LINEAGE_CAMPAIGN = re.compile(r"^jh-l\d+$")   # lineage lane campaigns (JH_LANE_CAMPAIGNS default jh-l1)
 LANE_CAMPAIGN = (os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1").split(",") or ["jh-l1"])[0]
 OUTSIDE = "outside-lineages"
-CATS = ["gpu_boxes", "cpu_boxes", "ebs", "ipv4", "jane_nights", "jane_realtime", "jev", "drafter"]
+CATS = ["gpu_boxes", "cpu_boxes", "ebs", "ipv4", "jane_nights", "jane_realtime", "jev", "drafter", "vlm_train", "vlm_infer"]
 # Other places Jane/Jev LLM calls are logged (jev_calls.jsonl), attributed to a campaign by directory.
 LLM_DIRS = {"janegate": "janegate", "smoke": "smoke", "mjprobe": "jh-mjprobe", "findings": OUTSIDE,
             "sealed/ft-validate": "jh-ft"}   # first-time task validation (champion Jev calls); canaries below
@@ -625,6 +625,9 @@ def llm(acc, wins) -> dict:
             c = load_json(cj, {})
             if isinstance(c, dict) and c.get("usd") is not None and "answers" in c:
                 acc(OUTSIDE, "jh-ft", "jane_realtime", float(c["usd"]))
+    # D61: the look skill's managed jobs (SageMaker training / eval, billed seconds x the instance price at job end) and
+    # its LLM labelling, from its own ledger: billed outside our boxes, so added to the total (vlm_train / vlm_infer)
+    det["vlm_jobs"] = vlm_ledger(acc)
     for fc in (jev_fc, arms_fc, night_fc, phi_fc):
         fc.save()
     det["jev_tokens"] = {k: {"input": v[0], "output": v[1], "calls": v[2]} for k, v in det["jev_tokens"].items()}
@@ -773,6 +776,7 @@ def compute(use_aws: bool = True) -> dict:
                 "jane_realtime_call_log_usd": round(det["jane_calls_log_usd"], 4)},
         "gpu_train": gpu_train_summary(det["gpu_train"]),
         **{f"{sk}_train": skill_train_summary(det.get(f"{sk}_train") or []) for sk in SKILLS},
+        "vlm_jobs": det.get("vlm_jobs") or {},
         "cost_explorer": {k: v for k, v in ce.items() if k != "fetched_at"},
         "boxes": boxes,
         "aws": {"ok": aws.ok, "error": aws.err},
@@ -838,6 +842,38 @@ def skill_train_summary(rows: list[dict]) -> dict:
             "by_lineage": {k: {kk: round(vv, 4) if isinstance(vv, float) else vv for kk, vv in v.items()}
                            for k, v in sorted(by.items())},
             "jobs": rows[-200:]}
+
+
+VLM_LEDGER = ROOT / "vlm" / "jobs.jsonl"
+VLM_INFER_KINDS = ("infer", "endpoint", "async")
+
+
+def vlm_ledger(acc, path: Path | None = None) -> dict:
+    """D61: every managed job of the look skill, one row per job in /data/jane-hegemon/vlm/jobs.jsonl (written by
+    vlm/sm at job end: `job` (or `job_name`), `kind` train | eval | label | infer, `campaign`, `run`, `usd` = billed
+    seconds x the instance's on-demand price, or the labelling calls' own usd). A job may be recorded more than once
+    (submitted, then finished): the last row of a job counts, once. Lineage = the job's run when it is a lineage run.
+    SageMaker is not EC2: none of this is in gpu_boxes, so it is added (vlm_train; vlm_infer for inference)."""
+    rows = {}
+    for r in jsonl(path or VLM_LEDGER):
+        name = r.get("job") or r.get("job_name") or r.get("name")
+        if name and r.get("usd") is not None:
+            rows[name] = r
+    by = defaultdict(lambda: {"usd": 0.0, "jobs": 0})
+    for name, r in rows.items():
+        run = str(r.get("run") or "")
+        lineage = run if re.fullmatch(r"lineage-\d+", run) else OUTSIDE
+        kind = str(r.get("kind") or "train")
+        cat = "vlm_infer" if kind in VLM_INFER_KINDS else "vlm_train"
+        usd = float(r["usd"])
+        acc(lineage, r.get("campaign") or "jh-vlm", cat, usd)
+        b = by[f"{lineage}/{kind}"]
+        b["usd"] += usd
+        b["jobs"] += 1
+    return {"note": "SageMaker jobs and labelling calls (not EC2): added to the total; rounds/*/vlm.json itemise the "
+                    "per-candidate ones in vlm_train above", "jobs": len(rows),
+            "usd": round(sum(float(r["usd"]) for r in rows.values()), 4),
+            "by": {k: {"usd": round(v["usd"], 4), "jobs": v["jobs"]} for k, v in sorted(by.items())}}
 
 
 GAPS = [
@@ -1067,6 +1103,20 @@ def selftest() -> int:
                 (rd / cid / "vla.json").write_text(json.dumps(d))
         v = skill_train_summary(scan_skill(Path(td) / "lineage-4", "lineage-4", "vla"))
         assert v["by_lineage"]["lineage-4"] == {"usd": 1.75, "min": 46.0, "jobs": 2, "invalid": 1, "cached": 1}, v
+        # D61: the look skill's ledger: last row per job counts once, kind -> category, lineage from the run
+        led = Path(td) / "jobs.jsonl"
+        led.write_text("\n".join(json.dumps(r) for r in (
+            {"job": "a", "kind": "train", "run": "lineage-4", "campaign": "jh-l4", "usd": None},
+            {"job": "a", "kind": "train", "run": "lineage-4", "campaign": "jh-l4", "usd": 0.5},
+            {"job_name": "b", "kind": "eval", "run": "smoke-vlm", "usd": 0.25},
+            {"job": "c", "kind": "label", "campaign": "jh-vlm", "usd": 2.0},
+            {"job": "d", "kind": "infer", "usd": 0.125}, {"note": "no job name", "usd": 9})) + "\n")
+        got = []
+        out = vlm_ledger(lambda *a: got.append(a), led)
+        assert sorted(got) == sorted([("lineage-4", "jh-l4", "vlm_train", 0.5), (OUTSIDE, "jh-vlm", "vlm_train", 0.25),
+                                      (OUTSIDE, "jh-vlm", "vlm_train", 2.0), (OUTSIDE, "jh-vlm", "vlm_infer", 0.125)]), got
+        assert out["jobs"] == 4 and out["usd"] == 2.875, out
+        assert vlm_ledger(lambda *a: None, Path(td) / "missing.jsonl")["jobs"] == 0
     print("selftest ok")
     return 0
 
