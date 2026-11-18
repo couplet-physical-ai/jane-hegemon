@@ -119,6 +119,7 @@ sources() {
   for d in "$ROOT"/runs/*/; do [ -d "$d" ] && n=$(basename "$d") && echo "runs/$n|${d%/}||"; done
   cat <<EOF
 libs|$ROOT/libs||
+models|$ROOT/models||
 smoke|$ROOT/smoke||
 parity/mj|$ROOT/mj|uv-cache/* venv/*|uv-cache venv
 parity/mjprobe|$ROOT/mjprobe|src/*|src
@@ -137,7 +138,7 @@ vault/digests|$REPO/vault/digests||
 EOF
   for d in "$ROOT"/*/; do
     n=$(basename "$d")
-    case " runs libs smoke mj mjprobe janegate findings analysis fleet stage stage-logs briefs ingest deck deck-shots $CODE_DIRS $SEALED_DIRS" in
+    case " runs libs models smoke mj mjprobe janegate findings analysis fleet stage stage-logs briefs ingest deck deck-shots $CODE_DIRS $SEALED_DIRS" in
       *" $n "*) continue ;;
     esac
     case $n in wt-*|*.tmp|tmp-*) continue ;; esac            # worker worktrees / scratch

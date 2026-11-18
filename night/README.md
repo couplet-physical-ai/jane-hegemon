@@ -87,6 +87,49 @@ inside, which relays over a unix socket to the driver's `GatewayRelay`, which co
 end to end). Jane's model: provider `lab`, `anthropic-messages` API, `claude-opus-5-5`, thinking `high` (adaptive +
 effort high on Bedrock).
 
+## GPU training jobs (lineage 4+, exam `night.gpu_train`, D53)
+
+Only with the exam key (`night.run.night_rule` validates it through `night.trainset.check_key`):
+
+```json
+"night": {..., "gpu_train": {"max_usd_per_night": 2.5, "max_min": 60, "max_job_min": 30, "box_class": "gpu",
+                             "min_gpu_gb": 8, "max_library_mb": 200}}
+```
+
+Without it the night is byte-identical (goldens: `tests/data/l2-golden.json`, `tests/data/l3-golden.json`). With it:
+
+- **The tool.** The README gets a "GPU machine" paragraph and `bin/train` (`night.gpu.CLIENT`, a spool client like
+  `rehearse`, spool `/work/.rehearse/train`). `train --dir jobs/NAME` runs `jobs/NAME/train.py`; `train --status`.
+- **Train only.** At workspace build time `night.trainset.snapshot` hashes every shift-log file and maps each work
+  order to its cell, refusing (the night does not run) any cell outside this exam's train blocks: `stage.exam.SPLITS`
+  train, every `FORBIDDEN` range, the Vault's held-out block, first-time tasks and tokens (graduated tasks are known),
+  and any source shift dir with a split word. Per job, the driver COPIES `shiftlogs/`, `lib/` and `jobs/NAME/` out of
+  the workspace (never a run dir) and `build_manifest` checks every file: shift-log files must equal the morning's
+  (sha256), every work order must be a train order, pictures outside `shiftlogs/` must be morning frames, no raw lane
+  files, links or extra dirs. A refusal (`LeakError`) sends nothing; Jane sees a reason only when it names a file of
+  hers. The manifest (`round/night/train/<job>/manifest.json`) lists every input with sha256, kind, work order, cell and
+  split; `sha256sum -c` re-checks it on the box after the upload.
+- **The box.** `night.gpu.BoxRunner`: one of our own running, ready GPU lane boxes (`JH_TRAIN_CAMPAIGNS`, else
+  `JH_LANE_CAMPAIGNS`, else jh-l1), the most free GPU memory >= `min_gpu_gb`. A runtime under `~/jh/train/rt/<key>`
+  (hardlinks of the box venv's torch, torchvision, numpy, PIL, scikit-learn closure; the night's stripped robot modules
+  and backbone weights) and the job under `~/jh/train/jobs/<id>`. The job runs in bubblewrap as user `jtrain` (no
+  capabilities, no network, own pid namespace): `/work/shiftlogs` and `/work/lib` read-only, `/work/jobs/NAME`
+  read-write, `/usr`, the runtime and the GPU device nodes, nothing else of the box (`check_sandbox_argv` fails closed).
+  Its pid is recorded in `~/.jane-hegemon/jobs/` (the fleet counts it as ours); the box's own `timeout` ends it.
+- **Cost, fail closed.** `Budget.grant` gives a job a run time such that run + `RESERVE_S` (every box-side step's
+  own timeout) fits in what is left of the night's dollars and minutes and ends before the night does; no price, no
+  box or nothing left = refused, and the night goes on on the CPU. Metered = wall time from the box's acquisition to
+  clean-up x the box's $/h (the whole box: conservative). `night.json` `gpu_train` (jobs, manifests, minutes, dollars),
+  `gpu_usd` (added to the night's `usd`); events `gpu-train-started/-finished/-refused`; `scripts/spend.py` itemises
+  it per lineage (inside `gpu_boxes`, never added twice).
+- **Checkpoints.** `.pt .pth .npz .npy .onnx .bin` files a job wrote and every one a shipped library carries go to
+  `/data/jane-hegemon/models/<run>/<candidate>/n<k>/<sha256>` (+ `index.jsonl`; S3 prefix `models`). The shipped
+  library gets `models/checkpoints.json` (`{rel: {sha256, bytes}}`); with the key `stage.box.install_library` checks
+  the size cap and every sha256 here and, after the rsync, on the box before the package counts as installed. The
+  library's size cap applies to every rehearsal snapshot and to the ship.
+- **Inference.** Library code loads its checkpoints like the hand checker (`cuda` when available) in the lane's
+  python on the robot box's GPU; the fast layer's p95 (`l1_ms_p95`, gate 50 ms) is measured on every cell as before.
+
 ## Tests
 
 `python -m unittest discover -s night/tests -t .` (and `veil/tests`): sandbox command construction, the spool

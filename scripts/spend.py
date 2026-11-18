@@ -544,7 +544,10 @@ def phi_usage(path: Path) -> dict:
 
 def scan_night(path: Path) -> dict:
     d = load_json(path, {}) or {}
-    return {"llm_usd": d.get("llm_usd"), "rehearsal_usd": d.get("rehearsal_usd")}
+    g = d.get("gpu_train") or {}   # lineage 4+ (D53): the night's GPU training jobs, metered at the box's $/h
+    return {"llm_usd": d.get("llm_usd"), "rehearsal_usd": d.get("rehearsal_usd"),
+            **({"gpu_usd": g.get("usd"), "gpu_min": g.get("min"), "gpu_jobs": g.get("jobs_run"),
+                "gpu_checkpoints": len(g.get("checkpoints") or [])} if g else {})}
 
 
 def llm(acc, wins) -> dict:
@@ -553,7 +556,7 @@ def llm(acc, wins) -> dict:
         FileCache("files-phi")
     seen_sha: set[str] = set()
     det = {"nights": [], "jev_tokens": defaultdict(lambda: [0, 0, 0]), "jane_calls_log_usd": 0.0,
-           "realtime_rows": 0, "drafter": {}, "core": {}}
+           "realtime_rows": 0, "drafter": {}, "core": {}, "gpu_train": []}
 
     def jev_dir(root: Path, lineage: str, campaign: str):
         for dp, _dn, fn in os.walk(root):
@@ -585,6 +588,10 @@ def llm(acc, wins) -> dict:
                 continue
             acc(lineage, campaign, "jane_nights", usd)
             det["nights"].append({"night": str(nd.relative_to(RUNS)), "usd": round(usd, 4), "source": src})
+            if nj and nj.get("gpu_usd") is not None:   # D53: itemised only; the box time is in gpu_boxes already
+                det["gpu_train"].append({"night": str(nd.relative_to(RUNS)), "lineage": lineage,
+                                         "usd": round(float(nj["gpu_usd"]), 4), "min": nj.get("gpu_min"),
+                                         "jobs": nj.get("gpu_jobs"), "checkpoints": nj.get("gpu_checkpoints")})
         # realtime: the cells' rows (every arm, rehearsals included)
         for af in run.glob("rounds/*/arms/*.json"):
             r = arms_fc.get(af, scan_arms)
@@ -758,6 +765,7 @@ def compute(use_aws: bool = True) -> dict:
                                      "assumed: Exowatt gateway Opus 5.5 list (TypeSafe publishes no rate)"},
                 "jane_realtime_rows": det["realtime_rows"],
                 "jane_realtime_call_log_usd": round(det["jane_calls_log_usd"], 4)},
+        "gpu_train": gpu_train_summary(det["gpu_train"]),
         "cost_explorer": {k: v for k, v in ce.items() if k != "fetched_at"},
         "boxes": boxes,
         "aws": {"ok": aws.ok, "error": aws.err},
@@ -765,6 +773,24 @@ def compute(use_aws: bool = True) -> dict:
         "gaps": GAPS,
         "runtime_s": round(now() - T0, 1),
     }
+
+
+def gpu_train_summary(rows: list[dict]) -> dict:
+    """D53 (lineage 4+): the nights' GPU training jobs, metered by the night driver (job wall time from box acquisition
+    to clean-up x the box's $/h, the whole box's price). The jobs run on our own lane boxes, whose every running second
+    is already in gpu_boxes: this is an itemisation of that, never added to the total a second time."""
+    by = defaultdict(lambda: {"usd": 0.0, "min": 0.0, "jobs": 0, "nights": 0})
+    for r in rows:
+        b = by[r["lineage"]]
+        b["usd"] += r["usd"]
+        b["min"] += float(r.get("min") or 0)
+        b["jobs"] += int(r.get("jobs") or 0)
+        b["nights"] += 1
+    return {"note": "inside gpu_boxes (box time already counted); itemised, not added again",
+            "usd": round(sum(r["usd"] for r in rows), 4),
+            "by_lineage": {k: {kk: round(vv, 4) if isinstance(vv, float) else vv for kk, vv in v.items()}
+                           for k, v in sorted(by.items())},
+            "nights": rows[-200:]}
 
 
 GAPS = [
@@ -804,6 +830,11 @@ def summary_md(t: dict) -> str:
           "|---|---|---|---|---:|---:|---:|---:|"]
     L += [f"| {b['name']} | {b['campaign']} | {b['type']} {b['lifecycle']} | {b['state']} | {b['run_h']:.2f} | "
           f"{b['compute_usd']:,.2f} | {b['ebs_usd']:,.2f} | {b['usd']:,.2f} |" for b in t["boxes"]]
+    g = t.get("gpu_train") or {}
+    if g.get("by_lineage"):
+        L += ["", "## GPU training (night jobs, D53): inside gpu_boxes, not added again", "",
+              "| lineage | nights | jobs | min | USD |", "|---|---:|---:|---:|---:|"]
+        L += [f"| {k} | {v['nights']} | {v['jobs']} | {v['min']:,.1f} | {v['usd']:,.2f} |" for k, v in g["by_lineage"].items()]
     if t["warnings"]:
         L += ["", "## Warnings", ""] + [f"- {w}" for w in t["warnings"]]
     L += ["", "## Known gaps", ""] + [f"- {g}" for g in t["gaps"]]
@@ -957,6 +988,19 @@ def selftest() -> int:
     rate, _ = ebs_rate_h("us-east-2", [{"volumeSize": 1000, "volumeType": "gp3", "iops": 8000, "throughput": 700}],
                          "g7.8xlarge", 1794866269)
     assert abs(rate - (80 + 25 + 23) / 720) < 1e-9, rate
+    # D53: a night's GPU training is read from night.json and itemised per lineage (never added to the total)
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        nj = Path(td) / "night.json"
+        nj.write_text(json.dumps({"llm_usd": 1.0, "rehearsal_usd": 0.5, "gpu_train": {"usd": 0.25, "min": 8.0,
+                                                                                    "jobs_run": 2, "checkpoints": [{}]}}))
+        r = scan_night(nj)
+        assert (r["gpu_usd"], r["gpu_min"], r["gpu_jobs"], r["gpu_checkpoints"]) == (0.25, 8.0, 2, 1), r
+        nj.write_text(json.dumps({"llm_usd": 1.0, "rehearsal_usd": 0.5}))
+        assert "gpu_usd" not in scan_night(nj)
+    g = gpu_train_summary([{"lineage": "lineage-4", "usd": 0.25, "min": 8.0, "jobs": 2},
+                           {"lineage": "lineage-4", "usd": 0.5, "min": 2.0, "jobs": 1}])
+    assert g["by_lineage"]["lineage-4"] == {"usd": 0.75, "min": 10.0, "jobs": 3, "nights": 2}, g
     print("selftest ok")
     return 0
 

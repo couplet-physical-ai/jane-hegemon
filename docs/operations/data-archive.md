@@ -22,6 +22,7 @@ and the lifecycle only changes storage class.
 |---|---|---|
 | `runs/<lineage>/` | `/data/jane-hegemon/runs/<lineage>/` (every dir there, so `lineage-1`, `lineage-2`, `smoke-real-1` and each new lineage automatically) | `events.jsonl`, `state.json`, `lineage.log`, `NOTES.md`, `ADOPTION-RULE.md`, `change-ledger.jsonl`, `spend.jsonl`, `diagnostics/`, `evals/`, `gens/` (drafts, candidates, records, dossiers), `seed/`, `shared/` (rehearsal bases, day pools) and `rounds/` (shift logs, episode specs and results, `crystal_frames/`, `jev_frames/`, `jev_calls.jsonl`, Jane realtime calls, night workspaces, rehearsals, arms, phi session logs) |
 | `libs/` | `/data/jane-hegemon/libs/` | every Jane library version (`rN.py`), the crystallizer and realtime skills per round |
+| `models/` | `/data/jane-hegemon/models/` | lineage 4+ (D53): every checkpoint a night's GPU training job wrote or a shipped library carries, `<run>/<candidate>/<night>/<sha256>` plus `index.jsonl` |
 | `smoke/` | `/data/jane-hegemon/smoke/` | smoke runs, canaries, Jane probes, the smoke libraries |
 | `parity/mj/` | `/data/jane-hegemon/mj/` minus `uv-cache/`, `venv/` | MuJoCo/Isaac parity runs, Orb builds, scratch renders, launch scripts |
 | `parity/mjprobe/` | `/data/jane-hegemon/mjprobe/` minus its code copy `src/` (only `src/SRC_COMMIT` kept) | MuJoCo probe runs, plans, `prelim.json` |

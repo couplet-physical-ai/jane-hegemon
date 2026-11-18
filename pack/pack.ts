@@ -68,6 +68,18 @@ interface ExamFile {
   first_time?: FirstTimeBlock;
   /** lineage 4+ (D44): the previous lineage's first-time tasks, now known (train / dev / guard, their own offsets). */
   graduated?: { tasks: Record<string, FirstTimeTask>; offsets?: Record<string, [number, number]> };
+  /** lineage 3+ (D34, D42, D43, D46): the night rule; `gpu_train` (lineage 4+, D53): GPU training jobs from the night. */
+  night?: { gpu_train?: GpuTrainKey; [k: string]: unknown };
+}
+
+/** D53: exam `night.gpu_train` (night/trainset.py check_key has the schema and bounds). */
+export interface GpuTrainKey {
+  max_usd_per_night: number;
+  max_min: number;
+  max_job_min?: number;
+  box_class?: "gpu";
+  min_gpu_gb?: number;
+  max_library_mb?: number;
 }
 
 export interface FirstTimeTask {
@@ -169,6 +181,15 @@ export function labLightingFiles(exam: Pick<ExamFile, "veil">): string[] {
     readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
   const layer = walk(dir).filter((f) => !f.endsWith("/README.md") && !f.includes("__pycache__")).sort();
   return [join(REPO, "veil/lighting/__init__.py"), join(REPO, "veil/lighting/batch.py"), ...layer];
+}
+
+/** D53: the night may send training jobs to a GPU box (night/gpu.py) in a lineage whose exam has `night.gpu_train`. */
+export const gpuTrainOn = (exam: Pick<ExamFile, "night">): boolean => Boolean(exam.night?.gpu_train);
+
+/** D53: what decides which files a night's GPU training job may read (the train-only manifest and its leak checks)
+ * joins the exam digest in a lineage whose exam turns GPU training on; [] otherwise (lineages 1-3). */
+export function gpuTrainFiles(exam: Pick<ExamFile, "night">): string[] {
+  return gpuTrainOn(exam) ? [join(REPO, "night/trainset.py")] : [];
 }
 
 /** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
@@ -435,6 +456,10 @@ const BOUNDS: Record<string, Record<string, [number, number]>> = {
     night_max_min: [30, 240],
     max_rehearsals: [1, 5],
     max_cells: [21, 168],
+    // D53 (lineage 4+, exam night.gpu_train): recipe `gpu_train.max_jobs` / `gpu_train.job_max_min` (night/gpu.py
+    // RECIPE_KNOBS); the exam's per-job and per-night caps always win
+    max_jobs: [0, 8],
+    job_max_min: [5, 120],
   },
 };
 
@@ -602,7 +627,7 @@ export function _resetNoveltyDraft(): void {
 }
 
 /** The dossier section: the MDE, the rules, and every earlier candidate (lineages 1 on: one seed harness line). */
-export function noveltyDossier(examFile: Pick<ExamFile, "first_time">, prior: PriorCandidate[], champion: Files): string[] {
+export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night">, prior: PriorCandidate[], champion: Files): string[] {
   const plan = (examFile.first_time as { plan?: { se_k?: number; se_f?: number } } | undefined)?.plan;
   const mdeK = plan?.se_k ? 2.8 * plan.se_k : 0.03;
   const mdeF = plan?.se_f ? 2.8 * plan.se_f : 0.06;
@@ -622,6 +647,7 @@ export function noveltyDossier(examFile: Pick<ExamFile, "first_time">, prior: Pr
     "- Bigger levers are welcome: a learned model the night trains on the day's train-split frames (CPU in the night " +
       "sandbox) and the library uses, a restructured night procedure, a different division of work between the fast " +
       "layer, Jev and Jane.",
+    ...(gpuTrainOn(examFile) ? [gpuTrainDossierLine(examFile.night?.gpu_train as GpuTrainKey)] : []),
     "", "| earlier candidate | lineage, gen | layer | changed lines | verdict |", "|---|---|---|---|---|",
   ];
   for (const p of [...prior].sort((a, b) => a.lineage.localeCompare(b.lineage) || a.gen - b.gen)) {
@@ -632,9 +658,20 @@ export function noveltyDossier(examFile: Pick<ExamFile, "first_time">, prior: Pr
   return lines;
 }
 
+/** D53: the dossier's line on the GPU machine (only in a lineage whose exam has `night.gpu_train`). */
+export function gpuTrainDossierLine(k: GpuTrainKey): string {
+  const jobMin = Math.min(k.max_job_min ?? 30, k.max_min);
+  return `- **GPU training is on in this lineage** (exam night.gpu_train, D53): the night can send training jobs to a ` +
+    `GPU box (\`train --dir jobs/NAME\`; train-split shift logs and frames only, checked file by file) for up to ` +
+    `${k.max_min} min and $${k.max_usd_per_night} per night, ${jobMin} min per job; checkpoints ship in the library ` +
+    `(<= ${k.max_library_mb ?? 200} MB) and run on the robot's GPU under the 50 ms p95 gate. Recipe knobs: ` +
+    "`gpu_train.max_jobs` (0-8), `gpu_train.job_max_min` (5-120).";
+}
+
 /** `opts.repeatFamily` (exam `escalation_triggers: ["repeat_family"]`, D32): `repeat_family_after` may be 0 or 2-5;
- * otherwise it must be 0 (the lever does not exist in that lineage). */
-export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean } = {}): string[] {
+ * otherwise it must be 0 (the lever does not exist in that lineage). `opts.gpuTrain` (exam `night.gpu_train`, D53):
+ * recipe.json may carry `gpu_train: {max_jobs, job_max_min}`; otherwise it must not (no GPU jobs in that lineage). */
+export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean } = {}): string[] {
   const problems: string[] = [];
   for (const [path, text] of Object.entries(candidate)) {
     problems.push(...veilHits(`jane/${path}`, text));
@@ -650,6 +687,12 @@ export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean }
         continue;
       }
       const bounds = BOUNDS[path] ?? {};
+      if (path === "skills/crystallizer/recipe.json" && value && typeof value === "object" && "gpu_train" in value) {
+        const g = (value as Record<string, unknown>).gpu_train;
+        if (!opts.gpuTrain) problems.push(`${path}: gpu_train: this lineage's night has no GPU machine (exam night.gpu_train)`);
+        else if (!g || typeof g !== "object" || Array.isArray(g) || Object.keys(g).some((k) => k !== "max_jobs" && k !== "job_max_min"))
+          problems.push(`${path}: gpu_train: want {"max_jobs": 0-8, "job_max_min": 5-120}`);
+      }
       const nums: [string, number][] = [];
       walkNumbers(value, "", nums);
       for (const [p, v] of nums) {
@@ -911,6 +954,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...labDressingFiles(examFile),
     // D54: the lab lighting (light overs + renderer settings) every P4a frame is rendered with, when the exam turns it on
     ...labLightingFiles(examFile),
+    // D53: the train-only checks of the night's GPU training jobs, in a lineage whose exam turns them on
+    ...gpuTrainFiles(examFile),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions
@@ -1036,7 +1081,7 @@ export default function janePack(): Pack {
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain) => [
-      ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile) }),
+      ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile) }),
       ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake ? noveltyLint(candidate, champion) : []),
     ],
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),

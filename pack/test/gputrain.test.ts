@@ -1,0 +1,49 @@
+// D53: exam night.gpu_train (lineage 4+) freezes night/trainset.py into the digest, allows the recipe's gpu_train knobs
+// (bounded) and adds one dossier line; without the key (lineages 1-3, and lineage 4 until Hegemon adds it) nothing changes.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { frozenFiles, gpuTrainDossierLine, gpuTrainFiles, gpuTrainOn, lintCandidate, noveltyDossier, REPO } from "../pack.ts";
+
+const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
+const KEY = { max_usd_per_night: 2.5, max_min: 60, max_job_min: 30, box_class: "gpu", min_gpu_gb: 8, max_library_mb: 200 };
+const withKey = (n: number) => { const e = exam(n); return { ...e, night: { ...(e.night ?? {}), gpu_train: KEY } }; };
+
+test("D53: no key, no change: lineages 2-4 freeze exactly what they did", () => {
+  for (const n of [2, 3, 4]) {
+    const e = exam(n);
+    assert.equal(gpuTrainOn(e), false);
+    assert.deepEqual(gpuTrainFiles(e), []);
+    assert.ok(!frozenFiles(e, "/lab").some((f) => f.includes("night/")), `lineage ${n}`);
+  }
+});
+
+test("D53: the key freezes the train-only checks", () => {
+  for (const n of [3, 4]) {
+    const before = frozenFiles(exam(n), "/lab");
+    const after = frozenFiles(withKey(n), "/lab");
+    assert.deepEqual([...after].sort(), [...before, join(REPO, "night/trainset.py")].sort());
+  }
+});
+
+test("D53: recipe gpu_train knobs are bounded and exist only with the key", () => {
+  const recipe = (g: unknown) => ({ "skills/crystallizer/recipe.json": JSON.stringify({ night_max_min: 120, gpu_train: g }) });
+  assert.deepEqual(lintCandidate(recipe({ max_jobs: 3, job_max_min: 20 }), { gpuTrain: true }), []);
+  assert.ok(lintCandidate(recipe({ max_jobs: 3, job_max_min: 20 }))[0].includes("no GPU machine"));
+  assert.ok(lintCandidate(recipe({ max_jobs: 9 }), { gpuTrain: true })[0].includes("outside"));
+  assert.ok(lintCandidate(recipe({ job_max_min: 2 }), { gpuTrain: true })[0].includes("outside"));
+  assert.ok(lintCandidate(recipe({ max_usd: 99 }), { gpuTrain: true })[0].includes("want"));
+  // a recipe without gpu_train lints as before, key or not
+  const plain = { "skills/crystallizer/recipe.json": JSON.stringify({ night_max_min: 120, max_rehearsals: 3 }) };
+  assert.deepEqual(lintCandidate(plain), []);
+  assert.deepEqual(lintCandidate(plain, { gpuTrain: true }), []);
+});
+
+test("D53: the dossier says it only when the key is on", () => {
+  const without = noveltyDossier(exam(4), [], {});
+  const withK = noveltyDossier(withKey(4), [], {});
+  assert.ok(!without.join("\n").includes("GPU training is on"));
+  assert.deepEqual(withK.filter((l) => !l.includes("GPU training is on")), without);
+  assert.ok(gpuTrainDossierLine(KEY as never).includes("60 min and $2.5 per night"));
+});

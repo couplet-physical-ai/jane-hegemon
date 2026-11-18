@@ -138,6 +138,8 @@ class Isolation:
     def copy_in(self, inside: str, dst: Path) -> None: ...
     def copy_out(self, dst: Path) -> None: ...
     def cleanup(self) -> None: ...
+    def own(self, path: Path) -> None: ...                    # lineage 4+ (gpu_train): a spool dir Jane writes to
+    def put_back(self, src: Path, rel: str) -> None: ...      # lineage 4+ (gpu_train): driver output -> workspace
     def stop(self, proc) -> None:
         SB.stop(proc)
 
@@ -215,6 +217,23 @@ class BwrapIsolation(Isolation):
     def copy_out(self, dst: Path) -> None:
         SB.sudo_copy_out(self.work, dst)
 
+    def own(self, path: Path) -> None:
+        SB.chown_tree(path)
+
+    def put_back(self, src: Path, rel: str) -> None:
+        """Copy a driver-staged file or dir (world-readable) to <workspace>/<rel>, replacing it, AS JANE: whatever links
+        she left in the way can only lead where her own uid may write."""
+        if rel.startswith("/") or ".." in Path(rel).parts:
+            raise OSError(f"put_back: {rel} is outside the workspace")
+        dst = self.work / rel
+        u = ["sudo", "-n", "-u", SB.JANE, "--"]
+        subprocess.run([*u, "rm", "-rf", "--", str(dst)], check=True, timeout=120, stdin=subprocess.DEVNULL,
+                       capture_output=True)
+        subprocess.run([*u, "mkdir", "-p", "--", str(dst.parent)], check=True, timeout=60, stdin=subprocess.DEVNULL,
+                       capture_output=True)
+        subprocess.run([*u, "cp", "-r", "--no-preserve=mode,ownership", "--", str(src), str(dst)], check=True,
+                       timeout=600, stdin=subprocess.DEVNULL, capture_output=True)
+
     def session_files(self, dst: Path) -> None:
         src = self.home / ".phi" / "sessions"
         try:
@@ -284,6 +303,20 @@ class LocalIsolation(Isolation):
             shutil.rmtree(dst)
         shutil.copytree(self.work, dst, symlinks=True)
 
+    def own(self, path: Path) -> None:
+        pass
+
+    def put_back(self, src: Path, rel: str) -> None:
+        if rel.startswith("/") or ".." in Path(rel).parts:
+            raise OSError(f"put_back: {rel} is outside the workspace")
+        dst = self.work / rel
+        if dst.is_symlink() or dst.is_file():
+            dst.unlink()
+        elif dst.is_dir():
+            shutil.rmtree(dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        (shutil.copytree if Path(src).is_dir() else shutil.copyfile)(src, dst)
+
     def session_files(self, dst: Path) -> None:
         pass
 
@@ -344,7 +377,14 @@ def night_rule(rule: dict | None) -> dict | None:
     (lineages 1-2): the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap)."""
     if not rule:
         return None
-    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz"})
+    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train"})
+    gpu = None
+    if "gpu_train" in rule:   # lineage 4+ (D53): GPU training jobs from the night (night.gpu, night.trainset)
+        from night import trainset as TS
+        try:
+            gpu = TS.check_key(rule["gpu_train"])
+        except ValueError as e:
+            raise ValueError(f"exam night: {e}") from e
     r, f = int(rule.get("rerun_discordant", 0)), int(rule.get("ship_floor", 0))
     hc = rule.get("hard_cap", False)
     dg = rule.get("defer_gate")
@@ -365,7 +405,7 @@ def night_rule(rule: dict | None) -> dict | None:
                          f"defer_gate {{ratio 1-10, slack 0-50}}, tz an IANA zone such as America/New_York)")
     return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {}),
             **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {}),
-            **({"tz": tz} if tz is not None else {})}
+            **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {})}
 
 
 def night_tz(rule: dict | None) -> dict:
@@ -378,6 +418,18 @@ def night_tz(rule: dict | None) -> dict:
 def defer_gate(rule: dict | None) -> dict | None:
     """D43: the exam's `night.defer_gate` ({"ratio", "slack"}), or None (lineages 1-2, and lineage 3 without it)."""
     return (rule or {}).get("defer_gate")
+
+
+def gpu_train(rule: dict | None) -> dict | None:
+    """D53 (lineage 4+): the exam's `night.gpu_train` (normalised by night.trainset.check_key), or None: no `train` tool,
+    no GPU jobs, the night exactly as before."""
+    return (rule or {}).get("gpu_train")
+
+
+def exam_file() -> dict:
+    """The lineage's exam (JH_EXAM, else pack/exam.json), for the train-only checks of the GPU jobs."""
+    p = Path(os.environ.get("JH_EXAM") or REPO / "pack" / "exam.json")
+    return json.loads(p.read_text())
 
 
 def hard_cap(rule: dict | None) -> bool:
@@ -656,8 +708,20 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
     ends = ends_dt.strftime("%H:%M")
     brief = readme(k_in, len(orders), recipe, ends, cap_min, rule)
+    gpu = gpu_train(rule)
+    snap = exam_d = None
+    if gpu:   # D53 (lineage 4+): the GPU machine's paragraph, the `train` client, the morning's train-only snapshot
+        from night import gpu as GT
+        from night import trainset as TS
+        brief += GT.readme(gpu, recipe, k_in)
     w.text("README.md", brief)
     w.text("bin/rehearse", CLIENT, mode=0o755)
+    if gpu:
+        w.text("bin/train", GT.CLIENT, mode=0o755)
+        exam_d = exam_file()
+        snap = TS.snapshot(work / "shiftlogs", shifts["orders"], exam_d)   # LeakError: the night does not run
+        (out_dir / "train").mkdir(parents=True, exist_ok=True)
+        (out_dir / "train" / "trainset.json").write_text(json.dumps(snap, indent=1))
     h = harness_texts(Path(harness_dir) if harness_dir else None)
     hw = VeilWriter(isolation.home, allow={p.replace("jane/", "", 1): [ph] for p, ph in allow_rules()})
     for rel, text in h.items():
@@ -710,6 +774,31 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         else:
             # repeats count toward the night's rehearsal time: none runs past the night's cap plus the rehearsal wait
             svc.deadline = time.time() + 60 * cap_min + 90 + 60 * float(recipe_value(recipe, "rehearse_wait_max_min"))
+    tsvc = None
+    gpu_events: list = []
+    if gpu:   # D53: the `train` spool; jobs end (box time included) before the night does
+        svc.max_mb = float(gpu["max_library_mb"])
+        tspool = isolation.spool / "train"
+        (tspool / "req").mkdir(parents=True, exist_ok=True)
+        isolation.own(tspool / "req")
+        runner = drv.get("gpu_runner")
+        if runner is None:
+            rt_dir = Path(isolation.rt)
+            runner = GT.BoxRunner(rt_lab=rt_dir / "lab", rt_key=rt_dir.name, tz=(rule or {}).get("tz"))
+        run_name = str(drv.get("lineage") or round_dir.parents[1].name)
+
+        def on_gpu(e):
+            gpu_events.append({"t": round(time.time() - t_start, 1), **e})
+            log(f"train: {json.dumps(e, default=str)[:300]}")
+            if e.get("what") in ("gpu-train-started", "gpu-train-finished", "gpu-train-refused"):
+                ev.emit(e["what"], round=k_in, **{k: v for k, v in e.items() if k not in ("what", "trace")})
+
+        tsvc = GT.TrainService(spool=tspool, key=gpu, recipe=recipe, snap=snap, exam=exam_d, isolation=isolation,
+                               stage_root=night_dir / "train", out_dir=out_dir / "train", runner=runner,
+                               store=GT.CheckpointStore(run_name, candidate, f"n{night or 0}",
+                                                        root=Path(drv.get("models_root") or GT.MODELS_ROOT)),
+                               deadline=night_end if night_end is not None else t_start + 60 * cap_min,
+                               on_event=on_gpu, work_inside=isolation.work_inside)
 
     # ---- Jane
     stream = out_dir / "phi.jsonl"
@@ -731,14 +820,21 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                 deadline = min(deadline, night_end)
             while proc.poll() is None:
                 svc.poll()
+                if tsvc is not None:
+                    tsvc.poll()
                 if time.time() > deadline:
                     killed = True
                     isolation.stop(proc)
                     break
                 time.sleep(1.0)
             svc.poll()
+            if tsvc is not None:
+                tsvc.poll()
             agent_rc = proc.returncode if proc.returncode is not None else proc.wait(timeout=60)
     agent_wall = time.time() - t_agent
+    if tsvc is not None:   # D53: no new job after Jane stops; a running one ends (box time included) by the deadline
+        tsvc.close()
+        tsvc.wait_until(tsvc.deadline + 120)
     threads_alive = None
     if night_end is not None:
         # D42: a rehearsal still running ends at the night's deadline (its lane jobs stop there, cut cells end invalid,
@@ -775,6 +871,10 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     # the full set is the day's distinct jobs (a repeated day shift is one job; the rehearsal rig runs each job once)
     n_jobs = len({(str(c.get("scenario")), int(c.get("seed", -1))) for c in orders.values()})
     ok, why, k_new = ship_check(last, n_jobs, recipe, k_in, rule)
+    if ok and gpu:   # D53: the library ships to every lane box; its size is capped by the exam
+        mb = GT.tree_bytes(last.snapshot) / 1e6
+        if mb > float(gpu["max_library_mb"]):
+            ok, why = False, f"library {mb:.0f} MB over the {float(gpu['max_library_mb']):g} MB cap"
     tests = None
     if ok:
         tests = isolation.run_tests(last.snapshot, f"test_r{k_new}.py", f"r{k_new}",
@@ -789,6 +889,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         shutil.copytree(last.snapshot, library_out, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
     else:
         shutil.copytree(library_in, library_out, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    shipped_ckpts = None
+    if gpu and ok:   # D53: every checkpoint the shipped library carries -> the model store, by sha256
+        shipped_ckpts = GT.ref_checkpoints(library_out, tsvc.store if tsvc is not None else None)
     lib_sha_out = files_sha(library_out)
     lint_lib = lint_tree(last.snapshot) if last is not None and last.snapshot else {}
     lint_report = sorted({x.lower() for x in hits(report)}) if report else []
@@ -841,6 +944,13 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             res["rehearsal"]["defer"] = d or None
             extra.update(rehearsal_defer_new=d.get("new"), rehearsal_defer_old=d.get("old"),
                          rehearsal_defer_bound=d.get("bound"), rehearsal_defer_pairs=d.get("pairs"))
+    if tsvc is not None:   # D53: every job, its manifest summary, box time and dollars; the GPU dollars join the night's
+        gs = tsvc.summary()
+        res["gpu_train"] = {**gs, "events": gpu_events[-200:], "shipped_checkpoints": shipped_ckpts}
+        res["gpu_usd"] = gs["usd"]
+        res["usd"] = round(res["usd"] + gs["usd"], 4)
+        extra.update(gpu_usd=gs["usd"], gpu_min=gs["min"], gpu_jobs=gs["jobs_run"],
+                     gpu_checkpoints=len(shipped_ckpts or {}))
     if night_end is not None:   # D42: the deadline, what it cut, and proof that nothing of the night outlived it
         n_cut = sum(1 for r in svc.done if r.status == "cutoff")
         res["hard_cap"] = {"cap_min": cap_min, "deadline": dt.datetime.fromtimestamp(night_end, dt.timezone.utc).isoformat(),

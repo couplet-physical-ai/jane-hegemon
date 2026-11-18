@@ -384,6 +384,7 @@ class RehearsalService:
     rerun_min_s: float = 300.0   # no repeats start with less than this left before the deadline
     hard_cap: bool = False       # D42: `deadline` is the night's end for every rehearsal job; later answers do not count
     defer_gate: dict | None = None  # D43 (exam night.defer_gate): {"ratio", "slack"}; the score carries `defer`
+    max_mb: float | None = None  # D53 (exam night.gpu_train): the library size cap (total and per file); None = 400 / 200
     done: list = field(default_factory=list)
     seen: set = field(default_factory=set)
     threads: list = field(default_factory=list)
@@ -509,7 +510,7 @@ class RehearsalService:
             shutil.rmtree(snap, ignore_errors=True)
         try:
             self.copy_in(lib, snap)
-            check_snapshot(snap)
+            check_snapshot(snap) if self.max_mb is None else check_snapshot(snap, self.max_mb, self.max_mb)
         except (SnapshotError, OSError, subprocess.SubprocessError) as e:
             reh.status, reh.error, reh.t1 = "refused", str(e)[:200], time.time()
             msg = str(e) if isinstance(e, SnapshotError) else "the library folder could not be read"

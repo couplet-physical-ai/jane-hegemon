@@ -472,15 +472,33 @@ def install_library(box: Box, lib_dir: Path) -> str:
         return _install_library(box, lib_dir, prefix)
 
 
+def gpu_train_key() -> dict | None:
+    """D53 (lineage 4+): the exam's `night.gpu_train`, or None (lineages 1-3: libraries install exactly as before)."""
+    return (exam.exam_json().get("night") or {}).get("gpu_train") or None
+
+
 def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
     dest = f"{HOME}/libs/{prefix}"
     rc, out, _ = ssh(box, f"test -f {dest}/.jh-complete && echo have", 30)
     if rc == 0 and "have" in out:
         return prefix
+    key, refs = gpu_train_key(), {}
+    if key:   # D53: the size cap and every checkpoint against its sha256 in models/checkpoints.json, here and there
+        from night import gpu as GT
+        try:
+            refs = GT.check_checkpoints(Path(lib_dir), float(key.get("max_library_mb", 200)))
+        except ValueError as e:
+            raise RuntimeError(f"install_library {prefix}: {e}") from e
     bash(box, f"mkdir -p {dest}", 30)
     rc = rsync(box, f"{lib_dir}/", f"{dest.replace('~/', '')}/", 600, extra=["--delete", "--exclude", "__pycache__"])
     if rc != 0:
         raise RuntimeError(f"install_library {prefix} on {box.name}: rsync rc={rc}")
+    if refs:
+        sums = "".join(f"{r['sha256']}  {rel}\n" for rel, r in sorted(refs.items()))
+        rc, out, err = ssh(box, f"cd {dest} && sha256sum -c --quiet --strict - && echo CKPT_OK", 120, stdin=sums)
+        if rc != 0 or "CKPT_OK" not in out:
+            raise RuntimeError(f"install_library {prefix} on {box.name}: checkpoints do not match their sha256 "
+                               f"({(out + err)[-200:]})")
     rc, out, err = bash(box, f"set -e; cd {dest}; touch __init__.py; echo {prefix} > .jh-complete; echo ok", 30)
     if rc != 0 or "ok" not in out:
         raise RuntimeError(f"install_library {prefix} on {box.name}: {err[-200:]}")

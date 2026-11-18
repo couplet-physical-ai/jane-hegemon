@@ -64,6 +64,15 @@ Their effect could not be told from noise. From now on:
   Training code, data and checkpoints stay in the night's workspace and library. Never train on anything but the
   train shifts the night is given. Other big levers: restructure the night procedure, or change the division of work
   between the fast layer, Jev and Jane, with the settings that make it real.
+- **GPU training (only in a lineage whose exam has `night.gpu_train`; the dossier says when it is on, D53).** There
+  the night can also send training jobs to a shared GPU box: `train --dir jobs/NAME` runs the night's own
+  `jobs/NAME/train.py` on a copy of the day's train shift logs, frames and library, checked file by file against the
+  morning's train-only set, within the exam's dollars and minutes per night. When the budget is used, the night goes on
+  on the CPU. That makes bigger models practical: fine-tune the ResNet-18 checker backbone end to end, a small CNN per
+  typed question Jev keeps being asked, a decision head over the typed answers. Checkpoints (`.pt`, `.pth`, `.npz`,
+  `.npy`, `.onnx`, `.bin`) ship in the library, under the exam's size cap (200 MB), and run on the robot's GPU in the
+  fast layer, still under the 50 ms p95 gate. Recipe knobs: `gpu_train.max_jobs` (0-8) and `gpu_train.job_max_min`
+  (5-120); the exam's caps always win. In a lineage without the key, the recipe must not carry `gpu_train`.
 
 ## Where Jane is actually reached (lineage 1, gen 0 evidence)
 
@@ -99,4 +108,4 @@ Jane may read (its own train shift logs, the robot code, its library); the arms 
   library code; writing reflexes, checkers or library code yourself (that is Jane's output, not yours).
 - JSON values outside the declared bounds (`settings.json`: escalate_below 0.2-0.9, max_calls_per_shift 0-20,
   timeout_s 5-120, max_images 1-3, image_side 256-1024; `recipe.json`: night_max_min 30-240, max_rehearsals 1-5,
-  max_cells 21-168).
+  max_cells 21-168, and with `night.gpu_train` only: gpu_train.max_jobs 0-8, gpu_train.job_max_min 5-120).
