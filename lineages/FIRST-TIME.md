@@ -16,3 +16,14 @@ Jane meets the unknown, not one task set.
 | 5 | | | | | | |
 | 6 | | | | | | |
 | 7 | | | | | **≥ 0.90** | |
+
+## Task pipeline yield (Hegemon; one row per authoring batch, updated as each batch reports)
+
+A batch's yield = tasks that reach the ready pool (`pool: "ready"`: every check passed, dressed-control canary
+included) / tasks authored. Low yield is a pipeline problem worth fixing on its own (overseer, Nov 18).
+
+| batch | worker | authored | ready | yield | main losses | lesson carried into the next batch |
+|---|---|---|---|---|---|---|
+| L3 batch | ft-tasks (Nov 18) | 6 (T301-T306, T308; T304/T307 never authored) | 4 | 67 % | T301 unlearnable, T305 saturated | canary rule relative (P4a control itself draws doubt) |
+| L4 batch 1 | ft-tasks-l4 (Nov 18) | 18 (T401-T418) | 1 (T418, at dressing level 2 by kit-realism); T410/T414/T416 pending at level 2 | 6 % | 7 failed the dressed control (scenes read as rendered / office); 5 champion < 0.10 (all high library phantom-hand scenes); 2 not simulable/learnable | author at dressing level 2 against the realism gap; vary the recovery (not only look-again); screen phantom hands before the contract; ≤ 6 servers per box |
+| L4 batch 2 | ft-tasks-4b (from Nov 18 20:00Z) | | | | | |
