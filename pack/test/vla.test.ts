@@ -3,6 +3,7 @@
 // lines, the invalid-round screen and the frozen files; without the key (lineages 2-3, lineage 4 until it is
 // registered) nothing changes.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +18,15 @@ const KEY = { encoder: { name: "siglip-b16-distill-v1", sha256: "a".repeat(64) }
 const withKey = (n: number) => ({ ...exam(n), vla: KEY });
 const noKey = (n: number) => { const { vla: _v, ...e } = exam(n); return e; };
 const CHAMP = Object.fromEntries(HARNESS_FILES.map((f) => [f, `${f} line one\n${f} line two\n`]));
+
+test("D59: lineage 4 pre-registers the key (the frozen encoder and the audited archive by sha256)", () => {
+  const k = exam(4).vla;
+  assert.equal(k.encoder.sha256, "a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6");
+  assert.equal(k.archive.manifest_sha256, createHash("sha256").update(readFileSync(join(REPO, "vla", "archive.json"))).digest("hex"));
+  assert.deepEqual([k.per_gen, k.chunk, k.decision_p95_ms, k.train.max_usd_per_candidate], [1, { horizon: 16, execute: 5, action_hz: 15 }, 50, 15]);
+  assert.equal(vlaOn(exam(4)), true);
+  for (const n of [2, 3]) assert.equal(vlaOn(exam(n)), false);
+});
 
 test("D59: no key, no change: lineages 2-4 freeze, list and lint exactly what they did", () => {
   for (const n of [2, 3, 4]) {

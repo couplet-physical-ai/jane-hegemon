@@ -1983,6 +1983,17 @@ routine gave up, one whole attempt; never end-to-end control. Full design: [the 
   score over clip embeddings before every job (the shared math of D60), logged with the checkpoint; the dominant
   scene is subsampled; κ-style nearest-neighbour checks by scene and by verb on held-back train clips.
 
+**Pre-registered for lineage 4 (vla-l4, Nov 18).** `pack/exams/lineage-4.json` carries the key `vla`: train
+`{max_usd_per_candidate: 15, max_gpu_min: 120, box_class: gpu, min_gpu_gb: 16}`, `per_gen: 1`, chunk
+`{horizon: 16, execute: 5, action_hz: 15}`, `decision_p95_ms: 50`, encoder `siglip-b16-distill-v1`
+`a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6` (vla/encoder.py: SigLIP-B/16 rev 7fd15f06 distilled
+3000 steps into a 4 x 192 ViT at 96 px on 77,634 train frames, + a 17,778-word SigLIP text table; 35 MB), record
+`{train_cells: true, hz: 15, px: 96}`, archive `dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a`
+(vla/archive.json: 1,058 kept, 63 of them held back for evaluation; 273 excluded: task P1 177, chaos v2 physics 92,
+restart_* 4). Lineage-4 digest 58ee8e2fe08925a5 → 794bac2c8dafe462 (unfrozen; the key adds floor/vla.py,
+floor/vlanet.py, floor/vlaio.py, vla/key.py and vla/manifest.py to the digest); lineages 2 and 3 unchanged
+(06318b6dad2a3c89 / e25720155a3f6551), compared in the same directory.
+
 ## D60: data diversity measured as effective numbers: the task ledger and every GPU training job (Nov 18)
 
 **Context.** Felipe (via the overseer, Nov 18): apply Scale AI Labs' "Measuring Robot Data Diversity" (Nov 17, 20,000

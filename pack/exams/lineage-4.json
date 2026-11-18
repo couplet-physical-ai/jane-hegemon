@@ -121,5 +121,33 @@
  "tasks_kit": {
   "restore_branch": true,
   "_doc": "D58: a supervisor decision restores the first-time kit routine's withheld branch on the next attempt (stage/round.py exam_kit_restore -> params.kit.restore_branch). Lineages 1-3 lack it, so their first-time F is nominal-only."
+ },
+ "vla": {
+  "_doc": "D59 (vla-l4, pre-registered before lineage 4's freeze): the hand skill, a small VLA (microVLA-style, ~10M trainable parameters) a candidate may train instead of changing code, invoked by decide() for a recovery or a last attempt (docs/concepts/vla-skill.md). train: the gen-level training job of one VLA candidate, before its day, on our GPU boxes in the D53 sandbox, capped per candidate (a failed or overrun job = the candidate is invalid, never scored); per_gen: at most one candidate a generation may change vla/config.json (D51 layer vla, combinations counted, D62); chunk: 16 joint-target rows at 15 Hz, 5 executed, then replan; decision_p95_ms: the 50 ms gate applies to decide(), chunk latency is reported; encoder: the frozen distilled SigLIP-B/16 ViT (4x192, 96 px) + SigLIP per-word text table, built once (vla/encoder.py), /data/jane-hegemon/models/vla-encoder/<sha256>; record: train cells (day shifts, rehearsals) record cameras + state at 15 Hz, 96 px (floor/vla.py, never in Jane's workspace); archive: vla/archive.json (bakeoff_p2a + dagger_r1_all, train only: seeds < 900000, P1 and the chaos v2 physics/compound/restart_* classes dropped; 1058 kept, 63 of them held back for evaluation). The hook, network, episode format, key schema and leak check join the digest with this key.",
+  "train": {
+   "max_usd_per_candidate": 15,
+   "max_gpu_min": 120,
+   "box_class": "gpu",
+   "min_gpu_gb": 16
+  },
+  "per_gen": 1,
+  "chunk": {
+   "horizon": 16,
+   "execute": 5,
+   "action_hz": 15
+  },
+  "decision_p95_ms": 50,
+  "encoder": {
+   "name": "siglip-b16-distill-v1",
+   "sha256": "a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6"
+  },
+  "record": {
+   "train_cells": true,
+   "hz": 15,
+   "px": 96
+  },
+  "archive": {
+   "manifest_sha256": "dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a"
+  }
  }
 }

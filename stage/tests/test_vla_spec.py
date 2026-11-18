@@ -23,7 +23,10 @@ from stage.tests.test_exam import FAM, fake_plan
 from vla import key as VK
 
 REPO = Path(__file__).resolve().parents[2]
-EXAMS = {n: json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text()) for n in (2, 3, 4)}
+# lineage 4 pre-registers the key (D59): "without" = its exam minus `vla`; the file's key is pinned in pack/test/vla.test.ts
+EXAMS = {n: {k: v for k, v in json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text()).items() if k != "vla"}
+         for n in (2, 3, 4)}
+L4_FILE = json.loads((REPO / "pack" / "exams" / "lineage-4.json").read_text())
 ENC = hashlib.sha256(b"encoder").hexdigest()
 CKPT = hashlib.sha256(b"weights").hexdigest()
 VLA_KEY = {"encoder": {"name": "siglip-b16-distill-v1", "sha256": ENC}, "record": {"train_cells": True}}
@@ -77,7 +80,7 @@ class VlaSpec(unittest.TestCase):
     # -------------------------------------------------------------------------------- no key: as before
     def test_no_key_exam_hooks_as_before(self):
         for n, e in EXAMS.items():
-            self.assertNotIn("vla", e, n)          # lineages 2-4 as frozen today carry no key
+            self.assertNotIn("vla", e, n)          # lineages 2-3 carry no key; lineage 4 without its key
             before = json.dumps(old_exam_hooks(e, copy.deepcopy(self.all)), sort_keys=True)
             after = R.exam_hooks(e, copy.deepcopy(self.all))
             self.assertEqual(json.dumps(after, sort_keys=True), before, n)
