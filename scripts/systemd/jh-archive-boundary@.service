@@ -6,9 +6,10 @@ After=network-online.target
 [Service]
 Type=oneshot
 Environment=AWS_PROFILE=exowatt-sso JH_ARCHIVE_SCOPED=1
-# The live checkout's script once it has it; until then the pinned copy installed next to the log.
+# The newer (mtime) of the live checkout's script and the pinned copy next to the log: a fix is pinned at once
+# (install -m755 scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh) and the live checkout takes over when it pulls.
 ExecCondition=%h/.local/bin/jh-memok 16
-ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; [ -x "$$f" ] || f=/data/jane-hegemon/archive/bin/archive.sh; exec "$$f" sync --reason boundary-%i --lineage %i'
+ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; p=/data/jane-hegemon/archive/bin/archive.sh; { [ -x "$$f" ] && ! [ "$$p" -nt "$$f" ]; } || f=$$p; exec "$$f" sync --reason boundary-%i --lineage %i'
 TimeoutStartSec=9h
 Nice=19
 IOSchedulingClass=idle

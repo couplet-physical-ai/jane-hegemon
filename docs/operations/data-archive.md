@@ -36,6 +36,7 @@ and the lifecycle only changes storage class.
 | `context/ingest/`, `context/deck/`, `context/deck-shots/` | the same dirs under `/data/jane-hegemon/` | ingested context, the deck and its screenshots |
 | `vault/digests/` | `~/src/jane-hegemon/vault/digests/` | Vault manifests: per-lineage digest, token list, Vault command log |
 | `vault-sealed/` | `s3://exowatt-ml-models-340752802981/jane-hegemon/vault/` (server-side copy) | sealed held-out ciphertext + the used-seeds ledger, SSE-KMS |
+| `vault-sealed/ft-validate/` | `/data/jane-hegemon/sealed/ft-validate/` (D44: first-time validation runs, sealed exposure data, dir 0700) | every validation run of a first-time task (scripted teacher, champion, canary, parity), SSE-KMS under the Vault's key, deny-read like the rest of `vault-sealed/`; never under a normal prefix |
 | `other/<name>/` | any new dir under `/data/jane-hegemon/` that is not listed here and not code | so a new data dir is never silently left out |
 | `meta/symlinks/`, `meta/excluded/`, `meta/archive.log` | the archive's own records | symlink manifests per prefix, exclusion lists, the log |
 
@@ -62,8 +63,10 @@ the generation-boundary syncs per lineage.
   rather than running in parallel. A path trigger that fires while its service is already running is folded into it.
 - **Low priority**: nice 19, idle I/O class, `CPUQuota=100%`, `MemoryMax=4G` (in the unit's cgroup; run by hand
   the script re-execs itself under `systemd-run --user --scope -p CPUQuota=100%`). Every aws call is under `timeout`.
-- The units run the live checkout's `~/src/jane-hegemon/scripts/archive.sh` once it has it, otherwise the pinned copy
-  `/data/jane-hegemon/archive/bin/archive.sh`.
+- The units run the **newer (mtime)** of the live checkout's `~/src/jane-hegemon/scripts/archive.sh` and the pinned
+  copy `/data/jane-hegemon/archive/bin/archive.sh`. **Re-pin** a fix at once, without touching the live checkout:
+  `install -m755 scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh` (from a worktree at the fixed commit);
+  the live checkout takes over again when it pulls a newer copy at a boundary.
 - **Credentials**: the units use `AWS_PROFILE=exowatt-sso` (Felipe's SSO session; deliberately no long-lived IAM
   keys). The script never starts a login. A lapsed session is made loud, never silent:
   - The first sync that cannot authenticate writes `archive/STALLED` (the time) and an `archive-stalled` row in the
@@ -107,7 +110,7 @@ earlier upload as a noncurrent version; `aws s3api list-object-versions` shows t
 
 - Block Public Access: all four settings on. Object ownership: bucket owner enforced (no ACLs).
 - Default encryption SSE-S3 (AES256, bucket key); SSE-C is blocked.
-- Bucket policy: deny every request not over TLS; deny reads of `vault-sealed/*` to everyone but the account's
+- Bucket policy: deny every request not over TLS; deny reads of `vault-sealed/*` and `other/sealed/*` to everyone but the account's
   `AWSReservedSSO_AdministratorAccess_*` role.
 - Tags: `project=jane-hegemon`, `owner=farce`, `purpose=permanent-archive`.
 - `archive.sh ensure-bucket` re-applies all of it (idempotent).
@@ -125,6 +128,13 @@ earlier upload as a noncurrent version; `aws s3api list-object-versions` shows t
   the AWS-managed `alias/aws/s3`) and remain openssl ciphertext whose key lives only in Secrets Manager.
 - `archive.sh restore` refuses `vault-sealed/`; a held-out set comes back only through the Vault CLI, under the
   Teacher Covenant (touched once, by `final`).
+- **First-time validation runs** (D44, `/data/jane-hegemon/sealed/ft-validate/<TID>/`) are exposure data: `sources`
+  never lists `sealed/` (no `other/sealed/`), and `sync_sealed` uploads it only to `vault-sealed/ft-validate/`
+  (SSE-KMS, the Vault's key, after the usual secret scan). `restore` refuses it like every `vault-sealed*` prefix.
+- **Incident, Nov 18 05:33Z**: before that fix the 15-minute sync put the first two validation files (1977 bytes) under
+  `other/sealed/`. Nothing is deleted from the archive, so they stay, but the bucket policy now denies reads of
+  `other/sealed/*` exactly as of `vault-sealed/*` (`archive.sh ensure-bucket`, applied 05:43Z); the next syncs go to
+  `vault-sealed/ft-validate/` only.
 
 ## Exclusions (nothing secret goes to S3)
 

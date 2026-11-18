@@ -35,6 +35,10 @@ SYNC_TIMEOUT=${JH_ARCHIVE_SYNC_TIMEOUT:-10800}
 # .git). Anything else that appears under $ROOT is archived under other/<name> automatically, so new data dirs are
 # never silently left out.
 CODE_DIRS=" lab src wt orbsrc repo tmp-snap tmp archive restore-test "
+# Sealed exposure data (D44 addendum, Nov 18): first-time validation runs live in $ROOT/sealed/ft-validate/<TID>/ and go
+# ONLY to the deny-read prefix vault-sealed/ft-validate/ (SSE-KMS, like the Vault's objects); never to a normal prefix.
+SEALED_DIRS=" sealed "
+SEALED_SRC=$ROOT/sealed/ft-validate
 
 # Name patterns that are never uploaded (matched on the file name, case-insensitive).
 SECRET_NAMES=(.env '.env.*' '*.env' '*key*' '*secret*' '*credential*' '*password*' '*passwd*' '*.pem' '*.p12' '*.pfx'
@@ -133,7 +137,7 @@ vault/digests|$REPO/vault/digests||
 EOF
   for d in "$ROOT"/*/; do
     n=$(basename "$d")
-    case " runs libs smoke mj mjprobe janegate findings analysis fleet stage stage-logs briefs ingest deck deck-shots $CODE_DIRS" in
+    case " runs libs smoke mj mjprobe janegate findings analysis fleet stage stage-logs briefs ingest deck deck-shots $CODE_DIRS $SEALED_DIRS" in
       *" $n "*) continue ;;
     esac
     case $n in wt-*|*.tmp|tmp-*) continue ;; esac            # worker worktrees / scratch
@@ -206,6 +210,22 @@ for p in sys.stdin.buffer.read().split(b"\0"):
 print(n, b)' "$src" "$ex")
   record "$prefix" "$src" "$rc" $stats "$(wc -l < "$ex")"
   log "sync $prefix <- $src rc=$rc files=${stats% *} bytes=${stats#* }"
+  return $rc
+}
+
+# First-time validation runs (sealed exposure data): uploaded only under the deny-read vault-sealed/ft-validate/, SSE-KMS
+# with the Vault's key, after the same secret scan as every source. `restore` refuses vault-sealed*.
+sync_sealed() {
+  local prefix=vault-sealed/ft-validate s ex args=() g rc
+  [ -d "$SEALED_SRC" ] || { log "skip $prefix: $SEALED_SRC missing"; return 0; }
+  scan "$prefix" "$SEALED_SRC" "" || return 1
+  s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt
+  while IFS= read -r g; do [ -n "$g" ] && args+=(--exclude "$(printf '%s' "$g" | glob_escape)"); done < "$ex"
+  T=$SYNC_TIMEOUT aws_ s3 sync "$SEALED_SRC/" "s3://$BUCKET/$prefix/" --no-follow-symlinks --only-show-errors \
+    --sse aws:kms --sse-kms-key-id "$VAULT_KMS" "${args[@]}" >> "$LOG" 2>&1; rc=$?
+  local stats; stats=$(list_files "$SEALED_SRC" "" | tr -cd '\0' | wc -c)
+  record "$prefix" "$SEALED_SRC" "$rc" "$stats" 0 "$(wc -l < "$ex")"
+  log "sync $prefix <- $SEALED_SRC rc=$rc files=$stats (deny-read, SSE-KMS)"
   return $rc
 }
 
@@ -290,6 +310,7 @@ cmd_sync() {
   local vn; vn=$(T=120 aws_ s3 ls --recursive "s3://$BUCKET/vault-sealed/" 2>/dev/null | awk '{n++; b+=$3} END{print n+0, b+0}')
   record vault-sealed "$VAULT_SRC" "$rc" $vn 0
   log "sync vault-sealed <- $VAULT_SRC rc=$rc (server-side, SSE-KMS)"
+  sync_sealed || fail=$((fail + 1))
   T=120 aws_ s3 cp "$LOG" "s3://$BUCKET/meta/archive.log" --only-show-errors 2>/dev/null
   if [ -n "$LINEAGE" ]; then
     local gen; gen=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("gen",""))' \
@@ -408,7 +429,7 @@ EOF
   "Resource":["arn:aws:s3:::$BUCKET","arn:aws:s3:::$BUCKET/*"],"Condition":{"Bool":{"aws:SecureTransport":"false"}}},
  {"Sid":"VaultSealedReadAdminOnly","Effect":"Deny","Principal":"*",
   "Action":["s3:GetObject","s3:GetObjectVersion","s3:GetObjectAttributes","s3:GetObjectVersionAttributes","s3:RestoreObject"],
-  "Resource":"arn:aws:s3:::$BUCKET/vault-sealed/*",
+  "Resource":["arn:aws:s3:::$BUCKET/vault-sealed/*","arn:aws:s3:::$BUCKET/other/sealed/*"],
   "Condition":{"ArnNotLike":{"aws:PrincipalArn":"$ADMIN_ROLE"}}}]}
 EOF
   T=60 aws_ s3api put-bucket-policy --bucket "$BUCKET" --policy "file://$tmp/policy.json" || die policy

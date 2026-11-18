@@ -23,6 +23,12 @@ The "ever used" set, by source:
     The Vault's own ledger is compared inside the Vault (`python -m vault check-overlap --scope ledger`, counts only).
 Episode seeds are 6-digit; smaller numbers in those files are tool RNG seeds and are not collected.
 
+First-time and graduated tasks (D44) are keyed by (task, seed): a seed sets a layout only within one task, so their
+raw seeds are never compared with P4a's. Their new cells (first-time-dev off/on, graduated dev/guard/train) must be in
+the frozen compiler's split ranges, off the validation offsets +16..+19, and fresh against: the task's validation runs
+(ROOT/sealed/ft-validate/<TID>/, seeds only: nothing else is read there), every earlier exam's first-time / graduated
+cells of the same task, and every run-dir row that names the task (scenario T<nnn>/... with a seed).
+
 Writes ROOT/seeds/used.json (the non-Vault union with its sources, refreshed at every freeze), and optionally the
 against-file (union + this lineage's new seeds: what its held-out draw must avoid and is checked against) and the
 new-file (this lineage's dev/guard seeds: checked against the Vault ledger). Exit 0 = clean; 1 = an overlap (counts per
@@ -174,6 +180,115 @@ def repo_parity_seeds(repo: Path) -> set[int]:
 
 
 # ------------------------------------------------------------------------------------------------ the check
+# ------------------------------------------------------------------------------------------------ first-time: (task, seed)
+FT_SCEN = re.compile(r'"T[0-9]{3}/')
+
+
+def ft_new(e: dict) -> dict[str, set[tuple[str, int]]]:
+    """This exam's first-time / graduated cells as (task, seed), by kind; {} without either key."""
+    from stage import firsttime as FT  # noqa: PLC0415
+    out: dict[str, set[tuple[str, int]]] = {}
+    if FT.frozen(e):
+        out["first-time dev-off"] = FT.keyed_seeds(FT.dev_off_cells(e))
+        out["first-time dev-on"] = FT.keyed_seeds(FT.dev_on_cells(e))
+    if FT.graduated_tids(e):
+        dr = e.get("dev_reps") or {}
+        reps = int(dr.get("default") or e["reps"])
+        out["graduated dev"] = FT.keyed_seeds(FT.graduated_cells(e, "dev", FT.graduated_scenarios(e), lambda _s: reps))
+        out["graduated guard"] = FT.keyed_seeds(FT.graduated_cells(e, "guard", FT.graduated_scenarios(e, "guard"),
+                                                                   lambda _s: int(e["reps"])))
+        tr = int((e.get("seeds") or {}).get("train_reps") or 0)
+        if tr:
+            out["graduated train"] = FT.keyed_seeds(FT.graduated_cells(e, "train", FT.graduated_scenarios(e), lambda _s: tr))
+    return out
+
+
+def _walk_task_seeds(obj, out: set[tuple[str, int]], tids: set[str]) -> None:
+    if isinstance(obj, dict):
+        scen = next((obj[k] for k in ("scenario", "scenarioId", "real_scenario") if isinstance(obj.get(k), str)), None)
+        tid = scen.split("/", 1)[0] if scen and "/" in scen else None
+        if tid in tids:
+            for k in ("seed", "cell_seed"):
+                v = obj.get(k)
+                if isinstance(v, int) and not isinstance(v, bool) and v >= MIN_SEED:
+                    out.add((tid, v))
+        for v in obj.values():
+            _walk_task_seeds(v, out, tids)
+    elif isinstance(obj, list):
+        for v in obj:
+            _walk_task_seeds(v, out, tids)
+
+
+def task_seeds_in(d: Path, tids: set[str]) -> set[tuple[str, int]]:
+    """(task, seed) of every row under d that names one of `tids` (files grep-selected, then parsed)."""
+    out: set[tuple[str, int]] = set()
+    if not d.exists() or not tids:
+        return out
+    for f in _grep(["-lE", FT_SCEN.pattern], d).splitlines():
+        text = Path(f).read_text(errors="replace")
+        try:
+            _walk_task_seeds(json.loads(text), out, tids)
+        except ValueError:
+            for line in text.splitlines():
+                try:
+                    _walk_task_seeds(json.loads(line), out, tids)
+                except ValueError:
+                    continue
+    return out
+
+
+def validation_seeds(root: Path, tids: set[str]) -> dict[str, set[tuple[str, int]]]:
+    """Seeds only, from the sealed validation runs (ROOT/sealed/ft-validate/<TID>/; Addendum, Nov 18): keyed by the
+    task dir. Nothing else under sealed/ is read or copied."""
+    base = root / "sealed" / "ft-validate"
+    out: dict[str, set[tuple[str, int]]] = {}
+    for t in sorted(tids):
+        if (base / t).is_dir():
+            out[f"sealed/ft-validate/{t}"] = {(t, s) for s in scan_dir(base / t)}
+    return out
+
+
+def ft_check(e: dict, n: int, root: Path, repo: Path) -> dict:
+    """The (task, seed) freshness of this exam's first-time / graduated cells. {} when it has none."""
+    from stage import exam as X  # noqa: PLC0415
+    from stage import firsttime as FT  # noqa: PLC0415
+    new = ft_new(e)
+    if not new:
+        return {}
+    allnew = set().union(*new.values())
+    tids = {t for t, _ in allnew}
+    problems = []
+    split_of = {"first-time dev-off": "dev", "first-time dev-on": "dev", "graduated dev": "dev",
+                "graduated guard": "guard", "graduated train": "train"}
+    for kind, keys in new.items():
+        bad = []
+        for _t, s in sorted(keys):
+            try:
+                X.check_seed(s, split_of[kind])
+            except X.Refused as err:
+                bad.append(str(err))
+        if bad:
+            problems.append(f"{len(bad)} {kind} seed(s) refused by the frozen compiler's ranges, e.g. {bad[0]}")
+        val = sorted(k for k in keys if FT.is_validation_offset(k[1]))
+        if val:
+            problems.append(f"{len(val)} {kind} cell(s) at the validation offsets +16..+19 (D41)")
+    sources: dict[str, set[tuple[str, int]]] = dict(validation_seeds(root, tids))
+    for label, p in earlier_exams(repo, n):
+        for k, v in ft_new(json.loads(p.read_text())).items():
+            sources[f"{label} {k}"] = {x for x in v if x[0] in tids}
+    for name in SCAN_ROOTS:
+        d = root / name
+        if not d.is_dir():
+            continue
+        if name == "runs":
+            for r in sorted(x for x in d.iterdir() if x.is_dir() and x.name != f"lineage-{n}"):
+                sources[f"runs/{r.name}"] = task_seeds_in(r, tids)
+        else:
+            sources[name] = task_seeds_in(d, tids)
+    overlaps = {k: len(allnew & v) for k, v in sources.items()}
+    return {"new": new, "sources": sources, "overlaps": overlaps, "problems": problems, "n": len(allnew)}
+
+
 def fresh_all(new: dict[str, set[int]]) -> set[int]:
     return new["dev-off"] | new["dev-on"] | new["guard"]
 
@@ -219,8 +334,11 @@ def check(exam_path: Path, n: int, root: Path, repo: Path = REPO) -> dict:
     for label, lo, hi in RANGES:
         overlaps[f"range {lo}-{hi}: {label}"] = sum(1 for s in fresh if lo <= s <= hi)
     union = set().union(*sources.values()) if sources else set()
+    ft = ft_check(e, n, root, repo)
+    if ft:
+        problems += [f"first-time: {p}" for p in ft["problems"]]
     return {"exam": str(exam_path), "lineage": n, "new": new, "new_all": fresh, "sources": sources,
-            "overlaps": overlaps, "problems": problems, "union": union}
+            "overlaps": overlaps, "problems": problems, "union": union, "ft": ft}
 
 
 def write_json(p: Path, obj) -> None:
@@ -272,6 +390,18 @@ def main(argv: list[str] | None = None) -> int:
     if a.new_out:
         write_json(Path(a.new_out), sorted(r["new_all"]))
     bad = sum(1 for k in r["overlaps"].values() if k)
+    ft = r.get("ft") or {}
+    if ft:
+        print(f"  first-time / graduated cells keyed by (task, seed): {ft['n']} new "
+              f"({', '.join(f'{k} {len(v)}' for k, v in ft['new'].items())})")
+        for name, k in ft["overlaps"].items():
+            print(f"  (task, seed) {name}: used {len(ft['sources'][name])}  overlap {k}{'  <-- OVERLAP' if k else ''}")
+        bad += sum(1 for k in ft["overlaps"].values() if k)
+        # sealed validation runs: counts only (their seeds stay under sealed/)
+        used["first_time"] = {"by": "(task, seed)", "sources": {
+            name: ({"count": len(s)} if name.startswith("sealed/") else {"count": len(s), "keys": sorted(f"{t}:{x}" for t, x in s)})
+            for name, s in ft["sources"].items()}}
+        write_json(Path(a.used_out) if a.used_out else root / "seeds" / "used.json", used)
     for p in r["problems"]:
         print(f"  problem: {p}", file=sys.stderr)
     if bad or r["problems"]:
