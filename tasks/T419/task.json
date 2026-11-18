@@ -1,0 +1,542 @@
+{
+ "id": "T419",
+ "title": "Stand the sealant carton upright in its bin",
+ "setting": "Fabrication shop, parts cart at the robot: a two-tier black utility cart (ribbed HDPE top tray with a lip, an amber meter case and wire on the lower shelf, a push handle at the back) with a tall white sealant carton on its top tray; on a worn black steel stand to its left two blue shelf bins with printed labels (the near one for the sealant, the far one holding red and yellow tubes of thread sealant), a small bench supply and a power strip with plugged leads; yellow floor tape marks the cart's spot; a red tool chest, a drill press, a steel rack of bins and bar stock, a welding screen, a parts washer, conduit and a breaker panel around it.",
+ "lighting": "5000 K LED high-bays over the cart, the rack and the aisle with darker gaps between, a cool LED task light on an arm.",
+ "objects": [
+  "sealant carton: tubes of high-temperature RTV in a white printed carton, 75 x 70 x 150 mm, 0.32 kg, red end flap at the top",
+  "sealant bin: blue shelf bin, 190 x 180 mm inside, 70 mm sides, 35 mm front lip"
+ ],
+ "goal": "The sealant carton stands upright, red flap on top, in the near blue sealant bin, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the carton fell over on the cart tray and lies on its side, red end flap away from the robot: the robot has to notice it is lying down, stand it up (grasp it across near its top end and tip it up on its bottom edge) and then put it in the bin standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T419.routine:Routine",
+ "gt": "tasks.T419.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the fabrication shop today, parts cart: a new carton of high-temperature sealant (white carton with a red end flap, about 75 x 70 x 150 mm) is on the cart's top tray. Stand it upright, red flap on top, in the near blue sealant bin on the stand to the left.",
+ "station_label": "Exowatt Miami fabrication shop, parts cart",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "carton": {
+    "at": [
+     0.44,
+     0.05,
+     0.855
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "carton": {
+      "at": [
+       0.53,
+       0.14,
+       0.8150000000000001
+      ],
+      "yaw_deg": 105,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "carton",
+   "size": [
+    0.075,
+    0.07,
+    0.15
+   ],
+   "mass": 0.32,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.48,
+    0.08
+   ],
+   "half": [
+    0.14,
+    0.105
+   ],
+   "surface_z": 0.78
+  },
+  "place": {
+   "center": [
+    0.42,
+    0.33
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    0.33
+   ],
+   "half": [
+    0.085,
+    0.08
+   ],
+   "surface_z": 0.784
+  },
+  "reorient": {
+   "axis": "x",
+   "top_rgb": [
+    184,
+    50,
+    42
+   ]
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "carton_in_the_sealant_bin",
+    "kind": "in_region",
+    "object": "carton",
+    "region": {
+     "center": [
+      0.42,
+      0.33,
+      0.859
+     ],
+     "half": [
+      0.095,
+      0.09,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "carton_upright",
+    "kind": "upright",
+    "object": "carton",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "carton_at_rest",
+    "kind": "at_rest",
+    "object": "carton"
+   },
+   {
+    "name": "carton_released",
+    "kind": "released",
+    "object": "carton"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#2f3236"
+   ],
+   "roughness": 0.55,
+   "metallic": 0.35,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#111213",
+    "#202124",
+    "#2a2b2e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4",
+    "#c9cdd0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#c8a640",
+    "#b5651d"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#4a4f55",
+    "#5a5d61",
+    "#7a7d82"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#24508a",
+    "#2c5d8f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e8e8e2",
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e0a21f",
+    "#a52a22",
+    "#c0392b",
+    "#e3c31f",
+    "#3e5f4f",
+    "#2e6b3a"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#2b2f33",
+    "#0f1113",
+    "#12261a",
+    "#3a3d40",
+    "#8a8f94"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c9c8c1",
+    "#7a2c1e"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7b7872"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    0.35,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_FuseBox_01",
+   "at": [
+    1.97,
+    -0.9,
+    1.2
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    -0.6,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "a475e7ae1ae910f01cf18fbd323b2e192c02a9a600b2091c02e0a3f971374984",
+  "usd": "49ae6c9cc303ac46c92f033dc56da0292e9e7055d76611a9443de69d09b5507e",
+  "isaac": "298524cb335c2b1dccb9d82b516bf0d109e452476b68d84760e2a7d1ea267ddc",
+  "realism": "fbc1e68e27af3fd5ceeb082b581ee554e1da484b69ee24aaef3c8ea19e6b2a61",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T419/nominal/reg": 1.0,
+    "T419/nominal/hard": 1.0,
+    "T419/v:tipped/reg": 0.5,
+    "T419/v:tipped/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T419/nominal/reg": 1.0,
+    "T419/nominal/hard": 1.0,
+    "T419/v:tipped/reg": 0.0,
+    "T419/v:tipped/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "088e5f033a899478",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T419/20261118T2207Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T22:49Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pass",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T419/canary/20261118T2207Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.1609,
+    "verdict": true,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T419/canary/20261118T2207Z/task",
+    "at": "2026-11-18T22:18Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T419/canary/20261118T2207Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T419/canary/20261118T2207Z/control",
+      "at": "2026-11-18T22:18Z",
+      "reality_questions": 4,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.1609
+     }
+    ],
+    "outcome": "pass"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T419/canary/20261118T2207Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 1.9865,
+    "verdict": true,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T419/canary/20261118T2207Z/task",
+    "at": "2026-11-18T22:18Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T419/canary/20261118T2207Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T419/canary/20261118T2207Z/control-dressed",
+      "at": "2026-11-18T22:18Z",
+      "reality_questions": 4,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 1.9865
+     }
+    ],
+    "outcome": "pass"
+   }
+  },
+  "passed": true,
+  "dropped": null
+ },
+ "pool": "ready"
+}

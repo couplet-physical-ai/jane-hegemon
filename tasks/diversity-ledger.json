@@ -623,6 +623,29 @@
    "lighting_label": "variable",
    "challenge_recovery": "look_again",
    "source": "tasks/T418/task.json"
+  },
+  {
+   "task": "T419",
+   "title": "Stand the sealant carton upright in its bin",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T419/task.json"
   }
  ]
 }
