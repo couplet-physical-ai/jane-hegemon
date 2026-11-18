@@ -76,6 +76,18 @@ decided, R = rehearsals that night (refused and cut-off ones included). Voided r
 | branch `champion/lineage-N` | the champion's first shipped night library, else the lineage's seed library; moves on promotion (reflog kept) |
 | branch `main` | the newest lineage's champion |
 
+### A Rust library (lineage 4+, D56)
+
+A Rust library dir (`rust/Cargo.toml` or `library/build.json`) is recorded the same way, with two differences:
+
+- **The sources are the tree.** `rust/` (the cargo workspace Jane evolves: crates, Cargo.toml, Cargo.lock),
+  `library/` (the loaders and `build.json`, the manifest) and `models/`. `git diff` between two nights is a diff
+  of Rust sources.
+- **The built module is never a blob.** `library/<module>.abi3.so` goes into `models.json` by sha256, bytes and
+  where it is on /data, marked `"built": true, "committed": false`, at any size. `build.json` records the same
+  sha256 together with the sources' sha256 it was built from. `rust/target/` (build output) is skipped. The
+  commit message counts the built modules.
+
 ## Reading it
 
 ```bash

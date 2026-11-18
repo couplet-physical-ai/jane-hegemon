@@ -30,11 +30,16 @@ EXAM=$REPO/pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=$REPO/pack/exam.js
 # the unit's PATH always carries the tools the round needs (phi for Jane's night, uv/cargo, node), whatever started it
 # (a restart from a bare systemd unit once ran nights without phi on PATH, Nov 18)
 PATH="$HOME/.pi/agent/bin:$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH"
+# the lineage's slice: the devbox no-starve caps (4 cores / 8 GB) hold for the unit AND every night scope together
+SLICE="jh-lineage-$N.slice"
 ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
       --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}" --setenv=JH_MAX_USD="$USD"
       # the box bundle (floor/ veil/ jane/) is the commit this lineage runs from, never a moving origin/main: other
       # workers' commits must not reach a running lineage's boxes (stage/box.py want_src / sync_src, mjlanes)
-      --setenv=JH_SRC_REF="${JH_SRC_REF:-$(git -C "$REPO" rev-parse HEAD)}")
+      --setenv=JH_SRC_REF="${JH_SRC_REF:-$(git -C "$REPO" rev-parse HEAD)}"
+      # each night's own memory slice (Nov 18, overseer; night/sandbox.py memory_scope): every sandbox launch is a
+      # transient scope with this MemoryMax inside the lineage's slice, so a night can only ever kill itself
+      --setenv=JH_NIGHT_SLICE="$SLICE" --setenv=JH_NIGHT_MEMORY_MAX="${JH_NIGHT_MEMORY_MAX:-1792M}")
 # a lineage the lineage driver seeded from the previous one (D35: scripts/lineages.py writes RUN/seed-library): every
 # round's base library. Absent (lineages 1 and 2): stage/round.py's default, r1 from the frozen lab tree.
 if [ -d "$RUN/seed-library" ]; then
@@ -46,10 +51,12 @@ case $cmd in
   start)
     mkdir -p "$RUN"
     [ -f "$RUN/ADOPTION-RULE.md" ] || { echo "refusing: $RUN/ADOPTION-RULE.md must be pre-registered before gen 0" >&2; exit 2; }
-    # devbox no-starve rule: the orchestrator, round drivers and Jane's sandboxed nights share 4 cores / 8 GB.
-    # OOMPolicy=continue: a night process the kernel kills for memory (Jane's own training, D53) fails that process
-    # only; systemd's default (stop) ended the whole lineage on it (Nov 18 18:59Z)
-    timeout 30 systemd-run --user --unit="$UNIT" --collect --working-directory="$REPO" "${ENVS[@]}" \
+    # devbox no-starve rule: the orchestrator, round drivers and Jane's sandboxed nights share 4 cores / 8 GB: the
+    # slice carries the caps; each night runs in its own scope (1.75 GB) inside it, so 4 nights + the orchestrator fit.
+    # OOMPolicy=continue: a process the kernel kills for memory fails that process only; systemd's default (stop)
+    # ended the whole lineage on it (Nov 18 18:59Z)
+    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=8G
+    timeout 30 systemd-run --user --unit="$UNIT" --collect --slice="$SLICE" --working-directory="$REPO" "${ENVS[@]}" \
       -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
       node "$CORE" run --pack "$REPO/pack" --domain harness --out "$RUN" --generations "$GENS" --candidates "$K" \
@@ -63,7 +70,8 @@ case $cmd in
   stop)
     echo "${1:-stopped by Hegemon}" > "$RUN/STOP"; echo "wrote $RUN/STOP" ;;
   final)
-    timeout 30 systemd-run --user --unit="$UNIT-final" --collect --working-directory="$REPO" "${ENVS[@]}" \
+    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=8G
+    timeout 30 systemd-run --user --unit="$UNIT-final" --collect --slice="$SLICE" --working-directory="$REPO" "${ENVS[@]}" \
       -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/final.log" --property=StandardError=append:"$RUN/final.log" \
       node "$CORE" final --pack "$REPO/pack" --domain harness --out "$RUN"

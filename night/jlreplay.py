@@ -1,0 +1,274 @@
+"""The decision replay of a compiled library (lineage 4+, exam `night.library`, D56): the ship gate's third step.
+
+    python3 jlreplay.py --lib /work/lib --logs /work/shiftlogs --out replay.json [--p95-ms 50] [--max-points 6000]
+
+Loads the library exactly as the robot's supervisor does (`library.rK.make(sup)`, the newest rK shim of `lib/`, which
+imports the built extension) and puts every logged question of the night's own shift logs (`calls.jsonl`: monitor,
+hold, accept, decide; plus default_decide on every decide row) to it, with the frames logged for that question (the
+shift log's JPEGs), its sensors, caption, failure text and history. It passes when:
+
+- every call returns (an exception, a crash of the extension or a hang is a failure);
+- every answer has the supervisor's shape (monitor: probs over CONTINUE/PAUSE/ABORT_STAGE in [0, 1] summing to 1,
+  hand in [0, 1], confident a bool; hold: hand + confident; accept: go_on bool, p in [0, 1], confident; decide: an
+  action the routine knows, confident a bool; default_decide always an answer);
+- the same question asked twice gets the same answer (every 7th question);
+- the fast layer's p95 per call is at most --p95-ms.
+
+Run by the night's build job (night/jlbuild.py) inside its sandbox, stdlib + numpy + PIL only. Writes a JSON report;
+exit 0 = pass, 1 = fail, 2 = could not run. Its texts are in shop-floor words (Jane reads the summary).
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import math
+import re
+import sys
+import time
+import traceback
+import types
+from pathlib import Path
+
+ACTIONS = {"RETRY_STAGE", "REGRASP", "REPLAN_TO_OBSERVED", "WAIT_CLEAR", "GIVE_UP"}
+PROBS = {"CONTINUE", "PAUSE", "ABORT_STAGE"}
+CAMS = (("_wrist_l", "wrist_l"), ("_wrist_r", "wrist_r"), ("_top", "top"))
+KINDS = ("monitor", "hold", "accept", "decide")
+
+
+def newest_shim(lib: Path) -> str | None:
+    vs = sorted(int(m.group(1)) for p in (lib / "library").glob("r*.py") if (m := re.fullmatch(r"r(\d+)\.py", p.name)))
+    return f"r{vs[-1]}" if vs else None
+
+
+def load_frames(row: dict, logs: Path, cache: dict) -> dict:
+    import numpy as np
+    from PIL import Image
+
+    out = {}
+    d = Path(str(row.get("dir") or ""))
+    base = logs / d.name if d.name else logs
+    for rel in row.get("log") or []:
+        stem = Path(rel).stem
+        cam = next((c for suf, c in CAMS if stem.endswith(suf)), None)
+        if cam is None:
+            continue
+        p = base / rel
+        key = str(p)
+        if key not in cache:
+            try:
+                with Image.open(p) as im:
+                    cache[key] = np.asarray(im.convert("RGB"), dtype=np.uint8)
+            except OSError:
+                cache[key] = None
+        if cache[key] is not None:
+            out[cam] = cache[key]
+    return out
+
+
+def _prob(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and 0.0 <= x <= 1.0
+
+
+def shape_problem(kind: str, ans) -> str | None:
+    """None if the answer has the supervisor's shape, else what is wrong (shop-floor words)."""
+    if kind == "default_decide":
+        if not isinstance(ans, dict):
+            return "no fallback answer"
+    elif ans is None:
+        return None
+    if not isinstance(ans, dict):
+        return f"answer is a {type(ans).__name__}, not a dict"
+    if kind == "monitor":
+        pr = ans.get("probs")
+        if not isinstance(pr, dict) or set(pr) - PROBS or not pr:
+            return f"probs {pr!r} not over CONTINUE / PAUSE / ABORT_STAGE"
+        if not all(_prob(v) for v in pr.values()) or abs(sum(pr.values()) - 1.0) > 1e-3:
+            return f"probs {pr!r} not in [0, 1] summing to 1"
+        if ans.get("hand") is not None and not _prob(ans.get("hand")):
+            return f"hand {ans.get('hand')!r} not in [0, 1]"
+        if not isinstance(ans.get("confident"), bool):
+            return "confident is not true/false"
+    elif kind == "hold":
+        if ans.get("hand") is not None and not _prob(ans.get("hand")):
+            return f"hand {ans.get('hand')!r} not in [0, 1]"
+        if not isinstance(ans.get("confident"), bool):
+            return "confident is not true/false"
+    elif kind == "accept":
+        if not isinstance(ans.get("go_on"), bool):
+            return "go_on is not true/false"
+        if ans.get("p") is not None and not _prob(ans.get("p")):
+            return f"p {ans.get('p')!r} not in [0, 1]"
+        if "confident" in ans and not isinstance(ans.get("confident"), bool):
+            return "confident is not true/false"
+    elif kind in ("decide", "default_decide"):
+        if ans.get("action") not in ACTIONS:
+            return f"action {ans.get('action')!r} is not one the routine knows"
+        if "confident" in ans and not isinstance(ans.get("confident"), bool):
+            return "confident is not true/false"
+        for k in ("run", "pre"):
+            if ans.get(k) is not None and not callable(ans.get(k)):
+                return f"{k} is not callable"
+    return None
+
+
+def comparable(ans):
+    """An answer without its callables (for the asked-twice check)."""
+    if isinstance(ans, dict):
+        return {k: (comparable(v) if not callable(v) else "<callable>") for k, v in sorted(ans.items())}
+    if isinstance(ans, float):
+        return round(ans, 9)
+    if isinstance(ans, (list, tuple)):
+        return [comparable(v) for v in ans]
+    return ans
+
+
+def order_task(logs: Path, wo: str, cache: dict) -> str:
+    if wo not in cache:
+        try:
+            cache[wo] = str(json.loads((logs / wo / "order.json").read_text()).get("procedure") or "")
+        except (OSError, ValueError):
+            cache[wo] = ""
+    return cache[wo]
+
+
+def call_args(row: dict, task: str, frames: dict):
+    sensors = row.get("all_sensors") or row.get("sensors") or {}
+    stage = row.get("stage") or ""
+    kind = row["kind"]
+    if kind in ("monitor", "hold"):
+        return (frames, sensors, stage)
+    if kind == "accept":
+        return (str(row.get("id") or ""), str(row.get("check") or ""), sensors, frames, stage)
+    hist = row.get("history") if isinstance(row.get("history"), list) else []
+    att = {"n": len(hist) + 1, "reason": str(row.get("failure") or ""), "success": False}
+    return (task, {"ok": False, "reason": att["reason"]}, att, hist, sensors, frames, stage)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lib", required=True)
+    ap.add_argument("--logs", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--p95-ms", type=float, default=50.0)
+    ap.add_argument("--max-points", type=int, default=6000)
+    ap.add_argument("--twice-every", type=int, default=7)
+    a = ap.parse_args(argv)
+    lib, logs, out = Path(a.lib), Path(a.logs), Path(a.out)
+    rep = {"ok": False, "points": 0, "by_kind": {}, "failures": [], "n_failures": 0, "ms": {}, "changed": {},
+           "twice_checked": 0, "p95_ms_max": a.p95_ms}
+
+    def finish(code: int) -> int:
+        out.write_text(json.dumps(rep, indent=1, default=str))
+        return code
+
+    mod = newest_shim(lib)
+    if mod is None:
+        rep["summary"] = "no library/rK.py in the library"
+        return finish(1)
+    sys.path.insert(0, str(lib))
+    try:
+        m = importlib.import_module(f"library.{mod}")
+        sup = types.SimpleNamespace(ccfg={}, stask=None, bench=None, task="", cfg={})
+        L = m.make(sup)
+    except BaseException as e:  # noqa: BLE001 - the library would not load on the robot either
+        rep["summary"] = f"library.{mod} does not load: {type(e).__name__}: {e}"[:600]
+        rep["trace"] = traceback.format_exc()[-3000:]
+        return finish(1)
+    rep["version"] = getattr(L, "version", None)
+    if rep["version"] != mod:
+        rep["failures"].append({"kind": "make", "what": f"make() gives version {rep['version']!r}, not {mod!r}"})
+    rows = []
+    try:
+        with open(logs / "calls.jsonl") as f:
+            for line in f:
+                if line.strip():
+                    r = json.loads(line)
+                    if r.get("kind") in KINDS:
+                        rows.append(r)
+    except (OSError, ValueError) as e:
+        rep["summary"] = f"shift logs unreadable: {e}"
+        return finish(2)
+    if len(rows) > a.max_points:   # keep every decide/accept/hold; thin the monitor rows evenly
+        rare = [r for r in rows if r["kind"] != "monitor"]
+        mon = [r for r in rows if r["kind"] == "monitor"]
+        keep = max(0, a.max_points - len(rare))
+        step = max(1, math.ceil(len(mon) / max(1, keep)))
+        rows = rare + mon[::step][:keep]
+    fcache, tcache, ms = {}, {}, {}
+    for i, row in enumerate(rows):
+        kind = row["kind"]
+        wo = str(row.get("work_order") or "")
+        task = order_task(logs, wo, tcache)
+        frames = load_frames(row, logs, fcache)
+        args = call_args(row, task, frames)
+        calls = [(kind, getattr(L, kind), args)]
+        if kind == "decide":
+            calls.append(("default_decide", L.default_decide, args[:3]))
+        for k, fn, ar in calls:
+            t0 = time.perf_counter()
+            try:
+                ans = fn(*ar)
+                err = None
+            except BaseException as e:  # noqa: BLE001 - a raise (or a crash surfacing as one) fails the gate
+                ans, err = None, f"raised {type(e).__name__}: {str(e)[:200]}"
+            dt = 1e3 * (time.perf_counter() - t0)
+            ms.setdefault(k, []).append(dt)
+            bk = rep["by_kind"].setdefault(k, {"asked": 0, "answered": 0, "none": 0})
+            bk["asked"] += 1
+            if err is None:
+                err = shape_problem(k, ans)
+            if err is None and a.twice_every and i % a.twice_every == 0:
+                rep["twice_checked"] += 1
+                try:
+                    again = fn(*ar)
+                    if comparable(again) != comparable(ans):
+                        err = "a different answer when asked the same question again"
+                except BaseException as e:  # noqa: BLE001
+                    err = f"raised {type(e).__name__} when asked again: {str(e)[:200]}"
+            if err is not None:
+                rep["n_failures"] += 1
+                if len(rep["failures"]) < 25:
+                    rep["failures"].append({"kind": k, "work_order": wo, "time": row.get("time"),
+                                            "caption": (row.get("stage") or "")[:80],
+                                            "failure_text": (row.get("failure") or row.get("check") or "")[:120],
+                                            "what": err})
+                continue
+            if ans is None:
+                bk["none"] += 1
+            else:
+                bk["answered"] += 1
+                if k in ("decide", "monitor") and row.get("choice"):
+                    got = ans.get("action") if k == "decide" else max(ans["probs"], key=ans["probs"].get)
+                    ch = rep["changed"].setdefault(k, {"compared": 0, "different": 0})
+                    ch["compared"] += 1
+                    ch["different"] += int(got != row.get("choice"))
+        rep["points"] = i + 1
+    allms = sorted(x for v in ms.values() for x in v)
+
+    def pct(xs, q):
+        return round(xs[min(len(xs) - 1, int(q * (len(xs) - 1) + 0.5))], 3) if xs else None
+
+    rep["ms"] = {"p50": pct(allms, 0.5), "p95": pct(allms, 0.95), "max": round(allms[-1], 3) if allms else None,
+                 **{f"{k}_p95": pct(sorted(v), 0.95) for k, v in ms.items()}}
+    slow = rep["ms"]["p95"] is not None and rep["ms"]["p95"] > a.p95_ms
+    rep["ok"] = not rep["failures"] and not slow and rep["points"] > 0
+    n = sum(v["asked"] for v in rep["by_kind"].values())
+    if rep["points"] == 0:
+        rep["summary"] = "no logged questions to put to the library"
+    elif rep["failures"]:
+        f0 = rep["failures"][0]
+        where = f" ({f0.get('work_order')} {f0.get('time')}, {f0.get('caption')!r})" if f0.get("work_order") else ""
+        rep["summary"] = (f"{rep['n_failures']} of {n} logged questions failed; first: {f0['kind']}{where}: "
+                          f"{f0['what']}")
+    elif slow:
+        rep["summary"] = (f"too slow: p95 {rep['ms']['p95']:.1f} ms per question over {n} logged questions "
+                          f"(at most {a.p95_ms:g} ms)")
+    else:
+        rep["summary"] = (f"all {n} logged questions answered in shape, p95 {rep['ms']['p95']:.2f} ms, "
+                          f"{rep['twice_checked']} asked twice with the same answer")
+    return finish(0 if rep["ok"] else 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

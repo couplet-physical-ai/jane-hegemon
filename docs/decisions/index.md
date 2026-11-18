@@ -40,6 +40,7 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D51](#d51-generations-worth-running-materially-different-candidates-big-enough-to-detect-nov-18) | Generations worth running: materially different candidates, big enough to detect (drafter rules, lint, dossier; lineage 3 gen 1 on) | accepted |
 | [D52](#d52-no-holds-ever-the-ready-pool-and-a-continuous-task-pipeline-nov-18) | No holds, ever: the ready pool and a continuous task pipeline | accepted |
 | [D53](#d53-candidates-may-train-small-models-nov-18) | Candidates may train small models (lineage 3: the night's CPU, within the harness domain; lineage 4: GPU night training, pre-registered) | accepted |
+| [D56](#d56-janes-library-in-rust-nights-evolve-rust-code-lineage-4-nov-18) | Jane's library in Rust: nights evolve Rust code (lineage 4; exam `night.library`, code gate build → clippy max → replay → rehearsal) | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -1496,6 +1497,95 @@ This is pre-registered under Felipe's standing instruction. The plumbing is test
 the key, and a GPU smoke at about $3. Open: no real Jane night has used it yet, and there is no per-job GPU-memory cap.
 The first lineage-4 nights are the first real use, and their reports say how it went.
 
+**Night memory slices (Nov 18, overseer; lineage 3 from the clean restart after gen 1).** At 18:59Z one night's CPU
+training reached the lineage unit's shared 8 GB cap. The kernel killed the biggest process in the cgroup, which can be
+any candidate's night, and systemd's default OOMPolicy then stopped the whole unit.
+
+The fix has three parts:
+1. **fa740ff:** OOMPolicy=continue, and the unit's PATH always includes `phi`.
+2. **A slice per lineage.** The lineage now runs in `jh-lineage-N.slice`, which carries the devbox caps (4 cores /
+   8 GB) for the unit and every night together.
+3. **A scope per night.** Every night sandbox launch (`night/sandbox.py` `memory_scope`, env `JH_NIGHT_SLICE` /
+   `JH_NIGHT_MEMORY_MAX` set by `scripts/lineage.sh`, default 1792M) is its own transient scope with MemoryMax 1.75 GB
+   inside the slice. Four nights take 7 GB; the orchestrator and round drivers take about 0.3 GB.
+
+A night can therefore only kill itself. Jane's README states the limit: 1.75 GB, /tmp counts, keep training within
+1.5 GB. The drafter's skill says the same. Without the env (tests, smokes), the sandbox argv and the README are
+unchanged, so the goldens hold. The exam and digest are unchanged too: this is apparatus, recorded in lineage 3's
+change-ledger and NOTES.md.
+
+## D54: P4a lab lighting for Veil R3: built, measured, target not met (lineage 5+, Nov 18)
+
+**Context.** D48's lab dressing (lineage 4, `veil.lab_dressing` `p4a-6bdcf7b1`) halved the reality-questions on the
+P4a canary, from 10/12 to 5/12. What Jane still named was light and shading: "crisp and evenly shaded, closer to a
+rendered scene than to compressed webcam video". The target for lineage 5 was at most 1 reality-questioning probe in 6
+on the dressed and lit P4a control. It was paired against dressed-only in the same gateway window and the same Isaac
+session, with every light condition keeping its meaning and severity, and no change to physics, robots or limits.
+
+**Decision.**
+- **Built: `veil/lighting`.** It is a jane-hegemon-owned layer, `layers/p4a/` (id `p4a-<sha8>`, the hash of its files,
+  fail-closed). At server start, `veil.lighting.batch` applies it over the dressed P4a stage. Nothing in
+  physical-ai-lab is edited. It was chosen from the real lab and its cameras, never from a canary:
+  - **Lights.** An LED tint (`inputs:color`, Duv about +0.003) on the lab's three lights, and nothing else on them.
+    Intensity, colour temperature, exposure and size are never authored, because the episode DR, light_change and
+    light_flicker set or read them.
+  - **No new light.** The scan shows one UFO high-bay plus the vestibule and corridor lights through the door. Its
+    floor falloff fits the bare-LED disk the twin already has. A new light would keep shining under light_change.
+  - **Renderer.** The lab's own still-render light transport, merged into the root layer's `renderSettings`, which
+    the server applies like the cameras' exposure: 6/8 bounces (the server default is 3/3), and DLAA instead of DLSS
+    performance (which renders a quarter of the pixels). An allowlist refuses any exposure, tone-mapping,
+    auto-exposure, render-mode or physics key.
+- **Measured, two iterations, NOT MET.** Both arms of each iteration ran side by side on one box (lanes 3 + 3). The
+  canary used the lane-logged frames at the same instants, main's `AGENT.md`, 6 probes per arm, two windows on the
+  same frames, and I read every answer.
+  - Iteration 1 (lighting + camera `usb-v2`): dressed 5/6 and 4/6, lit 1/6 and 2/6. Pooled 9/12 against 3/12
+    (Fisher p = 0.04). The target held in one window of two.
+  - Iteration 2 (the same lighting, camera v1): dressed 2/6 and 2/6, lit 2/6 and 5/6. Pooled 4/12 against 7/12.
+  - The lighting alone does not lower the count. The one arm below its control is v2 over the lit scene. The dressed
+    control alone spans 4/12 to 9/12 between sessions.
+  - What Jane names now: "very clean", "evenly lit", "flat colours and simple geometry", the smooth chaos hand.
+- **The key, for Hegemon: `"veil": {"lab_lighting": "p4a-593eff62"}`**, which needs `lab_dressing`. Iteration 1's
+  measured arm is that plus `"camera_model": "usb-v2"`. Neither is written into an exam here:
+  - lineage 5's exam is Hegemon's to write;
+  - the measurement does not support the lighting key on its own;
+  - v2 carries the checker cost below.
+  With the key, `exam_hooks` tags every P4a cell (`lab_lighting`), `stage/lanes.py` runs `veil.lighting.batch`, and
+  `pack.ts` freezes the layer and its two modules. Without it nothing changes: lineage 2, 3 and 4 specs and batch
+  modules are identical (tests). Their digests, compared before and after the code commit (ebe0cf0) in the same
+  directory, stay `4b36afcc24f45b27`, `e25720155a3f6551` and `0a4cb8de43e6eb54`.
+- **Visual only.**
+  - `veil/lighting/check.py` on the composed stage: all 1515 colliders and 2470 physics prims are identical, as are
+    their transforms and physics materials. No prim or light is added. Only `inputs:color` changes on the three lights,
+    and nine allowed renderer keys are added. The tests show it catches an intensity, a radius, an added light, an
+    added prim and a physics opinion.
+- **Severity kept.**
+  - *Image level*, one box and one session (D, L, D, L): the high-bay set as light_change (×0.3, 3000 K) and as
+    light_flicker's lows (×0.05, ×0.25) dims each camera by the same ratio dressed and lit. The largest difference
+    is 0.017, against dressed-to-dressed spreads of up to 0.020. Undimmed lit frames are 4-7 % brighter in linear
+    light (more bounces), inside the episode light DR.
+  - *Scripted teacher*, 24 cells, dressed, lit and dressed again side by side: outcome identical 21/24 (dressed vs
+    lit) against 21/24 (dressed vs dressed).
+  - Light cells with two more runs per arm: lit 11/12 successes, 36/36 over the nine dressed and undressed runs
+    (Fisher p = 0.25). One lit drop in light_flicker 960677, and disturbed stations in 960676 that unlit runs show too.
+  - The per-condition table is in the [finding](../findings/2026-11-18-veil-r3-lab-lighting.md).
+
+**Costs and limits.**
+- **L2 off, champion r1, 24 cells.**
+  - Iteration 1: success 19/22 against 19/22 paired, with no discordant cell. Would-defer went from 0.23 to 1.41,
+    the D45 v2 effect.
+  - Iteration 2: 19/23 against 21/23 (p = 0.5); would-defer 0.48 and 0.26. The median cell wall time was unchanged.
+- **Camera v2 trips r1's hand checker.** On nominal-hard 960036, lit with v2, "hand in the robot's path" held the
+  robot in a pause/resume loop until the wall cap, twice. Dressed with v2 it paused three times and finished. With v1
+  there was no false pause. A lineage that takes v2 needs its nights to retrain the camera checkers first, or it
+  should expect invalid cells.
+- **Render cost.** A camera read is about 50-80 % slower (0.18 s to 0.27-0.33 s for four reads); lane cell wall time
+  is unchanged.
+- **Scope.** The layer covers P4a only.
+- **What is left is content, not light.** The CAD-smooth robot (human-owned), the chaos hand (the lab's) and plain
+  props. The six-probe instrument needs more probes per arm before a ≤ 1/6 call.
+- **Spend.** Campaign `jh-light5`, two g7.8xlarge spot boxes: about $9.7 for boxes and $8.5 for four canary windows,
+  about $18 in all. Both boxes are terminated.
+
 ## D55: first-time task kit, dressing level 2 (opt-in): built, ready pool 1 of 6 (Nov 18)
 
 **Context.** ft-tasks-l4 found at 17:06Z that every lineage-4 first-time scene drew more reality doubt (4-6/6) than the
@@ -1573,6 +1663,113 @@ profile in `tasks/kit/realism/sites.py`; add one for a new kind of site, from wh
 `python -m tasks.kit.realism.build <TID>` and `python -m tasks.kit.realism.check <TID>`, and run the normal contract.
 Tasks already judged at a level keep their verdict. Do not re-run them at another iteration.
 
+## D56: Jane's library in Rust: nights evolve Rust code (lineage 4, Nov 18)
+
+*Overview (jl programme, Hegemon): to follow. The sections below are the workers' parts.*
+
+### The night (W4, jl-night)
+
+**What was built.** Everything is gated on one lineage-4 exam key; without it a night is byte-identical to before
+(the lineage-2 and lineage-3 night goldens pass unchanged, and the lineage 2/3/4 digests are unchanged).
+
+- **The key.** `night.library = {"lang": "rust", "toolchain": "1.99.0", "target": "x86_64-unknown-linux-gnu",
+  "glibc": "2.28", "abi3": "py310", "py_crate": "jl-py", "clippy": "max-1", "replay_p95_ms": 50,
+  "build_max_min": 10}`. Every field except `lang` has that default, so `{"lang": "rust"}` is the same key.
+  `night/jlbuild.py check_key` validates it, and `night/run.py night_rule` carries it.
+- **Toolchain** (`night/jlbuild.py stage_runtime`, CLI `python3 -m night.jlbuild stage --seed LIB`). The exam's
+  toolchain (rustc, cargo, clippy, the x86_64 std), zig + cargo-zigbuild as the cross linker, and the seed's
+  dependencies as an **offline vendored registry** (`cargo vendor`, 171 crates, 127 MB). It also holds a **warm
+  build cache**, built in the gate's own sandbox at the gate's paths so later builds reuse every vendored crate.
+  All of it is staged once under `/data/floor/rt/rust-<key>/` and bound read-only at `/opt/rust`, both in Jane's
+  sandbox and in the gate's. Cargo is offline: the crate set is what the store holds. A later night reuses a
+  runtime whose store covers its Cargo.lock (`find_runtime`).
+- **Jane's sandbox.** The pinned toolchain is on PATH; her cargo home, target dir and zig caches live in a per-night
+  build cache bound at `/cache`, outside `/work`, so they are never copied into the run dir. `bin/lab-check` runs
+  the gate's three checks on her own copy of the shift logs. The night README's `lib/` bullet, building
+  paragraph and ship paragraph are rewritten for a Rust library (`jlbuild.readme`). No `test_rK.py` exists: the
+  gate stands in for it.
+- **The code gate** (`run_gate`, `CodeGate`) runs before every rehearsal (`night/spool.py` `code_gate`), in this
+  order. The first failure stops it; the rehearsal does not run and does not use up a rehearsal, and the answer
+  says which check failed, in floor language:
+  1. **build**: the x86_64 abi3 module (`cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.28`). pyo3 must
+     resolve `abi3-py310`. An ELF check follows: x86-64, `PyInit_<module>` exported, no libpython, no glibc symbol
+     newer than 2.28.
+  2. **clippy at maximum**: the `max-1` profile on the command line (`-D warnings`, all/pedantic/nursery/cargo, the
+     jl brief's restriction lints, `allow_attributes_without_reason`), so the workspace's own `[lints]` cannot
+     weaken it, plus the lab's `clippy.toml` (`CLIPPY_CONF_DIR`). A source scan refuses any `allow` of a whole
+     group.
+  3. **the decision replay** (`night/jlreplay.py`): the library built for the devbox, loaded through its `rK.py`
+     exactly as the supervisor does, answers every logged question of the night's own train shift logs. The logs
+     come from a copy taken before Jane starts, which she cannot edit. Every answer must be in the supervisor's
+     shape, the same question asked twice must get the same answer, nothing may raise, and p95 ≤ 50 ms.
+  4. then the existing rehearsal rules (D34 repeats and floor, D42 hard cap, D43 defer gate).
+
+  A night whose offered code fails a check ships nothing. Its `ship_reason` says, for example, "no completed
+  rehearsal: the last library offered failed the code checks at clippy: the code does not pass the lab's code
+  checks (clippy at the lab's settings): …". `night.json` `code` lists every gate run with step times.
+- **The library dir** (one package per night, installed as `jhlib_<sha8>`):
+  - `library/__init__.py`;
+  - `library/rK.py`, the loader;
+  - `library/<module>.abi3.so`, written only by the gate;
+  - `library/build.json`, the manifest: artifact, sha256, bytes, target, glibc, abi3, toolchain, clippy profile,
+    the sources' sha256, the Cargo.lock sha256 and the gates' results;
+  - `rust/`, the workspace only (never `target/`);
+  - `models/`.
+
+  The ship rule checks the manifest against the shipped files (`ship_verify`). `stage/box.py install_library`
+  checks it before the rsync (which leaves `rust/` on the devbox), then again with `sha256sum` on the box, then
+  imports the module and every loader in the box's lane python (MuJoCo venv, else the Isaac venv, else python3).
+  The library is complete only after the import passes.
+- **library.git** (`scripts/libhistory.py`). A Rust library's tree holds `rust/` (the sources), `library/` and
+  `build.json`. The built module goes by sha256 into `models.json` (`"built": true`, never committed) and
+  `rust/target/` is skipped. Python libraries record exactly as before.
+- **The crystallizer skill** for lineage 4: `jane/skills/crystallizer/rust/{SKILL.md,recipe.json}`. W6 copies it
+  into lineage 4's seed harness. With the key on, the night refuses a SKILL.md without front matter
+  `library: rust` (front matter never reaches Jane). The night's job becomes evolving the workspace:
+  - add, refactor and generalize skills; general fixes are keyed to generic stages and structured reasons, task
+    names appear only in the task's own crate;
+  - add decision points as typed questions;
+  - train in PyTorch, swap checkers (safetensors and Rust inference, after a parity check to 1e-4) and delete dead
+    code;
+  - keep one flat codebase (never wrap or subclass a previous version) and surface errors (Result, no
+    unwrap/panic, no try/except in the loader);
+  - keep the mining and rehearsal procedure.
+
+  The recipe knobs are unchanged and bounded as before (`lintCandidate`).
+- **The dossier** (`pack/pack.ts`) gains a line saying the library is Rust when the key is on
+  (`rustLibraryDossierLine`). It also gets a Rust version of the champion library's structure
+  (`rustLibraryStructure`, overseer review), which lists:
+  - task names and check ids outside `jl-tasks/`;
+  - `_ =>` arms;
+  - discarded errors;
+  - versioned code units;
+  - allow attributes.
+
+**Build time and memory: night builds stay on the devbox.** Measured on a stand-in workspace (pyo3 0.30 abi3,
+numpy, candle 0.11, 171 locked crates), toolchain 1.99, in a systemd scope with the night limits:
+
+| step (after a typical edit, warm cache) | wall | memory.peak |
+|---|---|---|
+| clippy max | 0.5-2.4 s | 117-220 MB |
+| x86_64 build (zigbuild, glibc 2.28) | 0.7-3.0 s | ≤ 120 MB once warm |
+| build for the devbox (replay) | 0.6-4.9 s | 213-357 MB |
+| replay, 3,761 logged calls (3,824 questions) | 2.4-2.6 s | ~370 MB RSS |
+| **whole gate** | **4.4-10.8 s** | |
+
+A cold rebuild of every crate (only when the warm cache does not apply) takes 59-66 s and peaks at 1.37-1.65 GB
+with 4 jobs, or 107-123 s and 1.13-1.30 GB with 2 jobs. The ~3 min threshold is never close.
+
+Memory decided the job count and the scope:
+- Every night sandbox runs in a 1792 MB scope inside the lineage slice (8ae6981).
+- A Rust night creates one night slice of that size (`night/sandbox.py night_slice`) and runs both Jane's sandbox
+  and the gate's sandboxes in it, so 4 nights x the cap + the orchestrator still fits the 8 GB lineage slice.
+- Builds use 2 jobs, so a full rebuild fits next to Jane's session.
+
+The x86 CPU box is not needed for building. The import check runs on a box at install time, before any rehearsal
+cell.
+
+**Smoke.** To follow (runs/smoke-jl-night).
+
 ## D57: the budget is $10,000 (Felipe, Nov 18)
 
 **Source.** Felipe, through the overseer (Nov 18, ~19:15Z): "$10,000 TOTAL for the whole Hegemon<->Jane effort (was
@@ -1602,4 +1799,3 @@ $5k)".
   dev cells, and lineage 4's `night.gpu_train` caps a single night, not the programme. Lineage 3's ADOPTION-RULE text
   `--max-usd 4086` is frozen and is not edited; the ledger row is the operator's recorded change, which the driver
   already reads (`ledger_max_usd`).
-

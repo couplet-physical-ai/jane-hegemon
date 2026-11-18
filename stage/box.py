@@ -472,6 +472,31 @@ def install_library(box: Box, lib_dir: Path) -> str:
         return _install_library(box, lib_dir, prefix)
 
 
+def library_key() -> dict | None:
+    """D56 (lineage 4+): the exam's `night.library` (normalised), or None (no key: the manifest is checked alone)."""
+    k = (exam.exam_json().get("night") or {}).get("library")
+    if not k:
+        return None
+    from night import jlbuild as JL
+    return JL.check_key(k)
+
+
+def import_check_script(prefix: str, module: str) -> str:
+    """D56: import a Rust library's built module and every loader on the box, in the python the lanes use (the MuJoCo
+    venv, else the Isaac venv, else the system python3). Prints IMPORT_OK and the python's version."""
+    return (f"cd {HOME}/libs || exit 3\n"
+            "if [ -x ~/jh/mjvenv/bin/python ]; then PY=~/jh/mjvenv/bin/python\n"
+            "elif [ -f ~/isaaclab3/env.sh ]; then source ~/isaaclab3/env.sh >/dev/null 2>&1; PY=python\n"
+            "else PY=python3; fi\n"
+            f"timeout 120 $PY - <<'PYEOF'\n"
+            "import importlib, pathlib, platform, sys\n"
+            f"m = importlib.import_module('{prefix}.library.{module}')\n"
+            f"shims = sorted(p.stem for p in pathlib.Path('{prefix}/library').glob('r*.py') if p.stem[1:].isdigit())\n"
+            f"for s in shims:\n    importlib.import_module('{prefix}.library.' + s)\n"
+            "print('IMPORT_OK', platform.machine(), sys.version.split()[0], m.__file__.rsplit('/', 1)[-1], shims)\n"
+            "PYEOF\n")
+
+
 def gpu_train_key() -> dict | None:
     """D53 (lineage 4+): the exam's `night.gpu_train`, or None (lineages 1-3: libraries install exactly as before)."""
     return (exam.exam_json().get("night") or {}).get("gpu_train") or None
@@ -483,6 +508,13 @@ def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
     if rc == 0 and "have" in out:
         return prefix
     key, refs = gpu_train_key(), {}
+    rust = None
+    if (Path(lib_dir) / "library" / "build.json").is_file():   # D56: a Rust library (lineage 4+); Python: as before
+        from night import jlbuild as JL
+        try:
+            rust = JL.check_manifest(Path(lib_dir), library_key())
+        except ValueError as e:
+            raise RuntimeError(f"install_library {prefix}: {e}") from e
     if key:   # D53: the size cap and every checkpoint against its sha256 in models/checkpoints.json, here and there
         from night import gpu as GT
         try:
@@ -490,9 +522,21 @@ def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
         except ValueError as e:
             raise RuntimeError(f"install_library {prefix}: {e}") from e
     bash(box, f"mkdir -p {dest}", 30)
-    rc = rsync(box, f"{lib_dir}/", f"{dest.replace('~/', '')}/", 600, extra=["--delete", "--exclude", "__pycache__"])
+    # D56: a Rust library's sources stay here (the box runs the built module only)
+    rc = rsync(box, f"{lib_dir}/", f"{dest.replace('~/', '')}/", 600,
+               extra=["--delete", "--exclude", "__pycache__", *(["--exclude", "/rust/"] if rust else [])])
     if rc != 0:
         raise RuntimeError(f"install_library {prefix} on {box.name}: rsync rc={rc}")
+    if rust:   # D56: the module against its sha256 there too, then an import in the box's python
+        rc, out, err = ssh(box, f"cd {dest} && sha256sum -c --quiet --strict - && echo SO_OK", 120,
+                           stdin=f"{rust['sha256']}  {rust['artifact']}\n")
+        if rc != 0 or "SO_OK" not in out:
+            raise RuntimeError(f"install_library {prefix} on {box.name}: {rust['artifact']} does not match its sha256 "
+                               f"({(out + err)[-200:]})")
+        rc, out, err = bash(box, import_check_script(prefix, rust["module"]), 200)
+        if rc != 0 or "IMPORT_OK" not in out:
+            raise RuntimeError(f"install_library {prefix} on {box.name}: the built library does not import: "
+                               f"{(out + err)[-400:]}")
     if refs:
         sums = "".join(f"{r['sha256']}  {rel}\n" for rel, r in sorted(refs.items()))
         rc, out, err = ssh(box, f"cd {dest} && sha256sum -c --quiet --strict - && echo CKPT_OK", 120, stdin=sums)

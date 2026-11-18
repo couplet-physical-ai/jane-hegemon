@@ -130,6 +130,55 @@ Without it the night is byte-identical (goldens: `tests/data/l2-golden.json`, `t
 - **Inference.** Library code loads its checkpoints like the hand checker (`cuda` when available) in the lane's
   python on the robot box's GPU; the fast layer's p95 (`l1_ms_p95`, gate 50 ms) is measured on every cell as before.
 
+## A Rust library (lineage 4+, exam `night.library`, D56)
+
+`night/jlbuild.py` + `night/jlreplay.py`; nothing here runs without the key.
+
+- **Key.** `night.library: {"lang": "rust", ...}` (defaults: toolchain 1.99.0, target x86_64-unknown-linux-gnu,
+  glibc 2.28, abi3 py310, py_crate jl-py, clippy max-1, replay_p95_ms 50, build_max_min 10).
+- **Library dir.** It contains:
+  - `library/{__init__,rK}.py`: rK.py is the loader, `make(sup)` -> the Rust object, version "rK";
+  - `library/<module>.abi3.so`: the gate's build only;
+  - `library/build.json`: the manifest (sha256, sources sha256, target, glibc, toolchain, gates);
+  - `rust/`: the cargo workspace, never `target/`;
+  - `models/`.
+- **Runtime.** `python3 -m night.jlbuild stage --seed LIB [--exam EXAM]` stages `/data/floor/rt/rust-<key>/`. It
+  holds the toolchain without sources/docs, zig + cargo-zigbuild, the vendored crates of the seed's Cargo.lock,
+  the lab clippy.toml, `replay.py` and a warm target dir (built in the gate's sandbox, at the gate's paths). The
+  first night stages it if absent; later nights reuse it while their Cargo.lock stays inside the vendored store.
+- **Jane's sandbox.** It gets three binds and a tool:
+  - `/opt/rust` (ro);
+  - `/cache` (rw), a copy of the warm target plus cargo home and zig caches, outside `/work`;
+  - `PATH` / `CARGO_*` / `CLIPPY_CONF_DIR` / 2 build jobs;
+  - `bin/lab-check`, which runs the gate's three checks on her own logs.
+
+  The README's `lib/` bullet, building paragraph and ship paragraph are the Rust ones (`jlbuild.readme`). A
+  candidate's crystallizer SKILL.md must carry front matter `library: rust` (seed:
+  `jane/skills/crystallizer/rust/`), or the night refuses to start.
+- **Code gate** (`CodeGate`, called by `RehearsalService.code_gate` on every rehearsal snapshot, one at a time). It
+  runs in a sandbox of its own (user jane, no network): `/opt/rust`, its own `/cache`, `/work` = a fresh copy of
+  the snapshot (fresh mtimes, no target/ or `.so`), and `/logs` = the shift logs as they were before Jane started.
+  The steps:
+  1. `cargo metadata` (module name, pyo3 `abi3-py310`);
+  2. `cargo zigbuild --release --target <target>.<glibc> -p <py_crate>` plus the ELF check;
+  3. `cargo clippy --workspace --all-targets -- <max-1>` plus the group-allow scan;
+  4. `cargo build --release -p <py_crate>` (this machine's module) and `replay.py`.
+
+  A failure answers the request `refused` with `check` and the floor-language reason (scrubbed of Veil words), and
+  does not count. A pass writes the artifact and `build.json` into the snapshot before its rehearsal.
+- **Ship.** `ship_check(need_test=False)` (no test_rK.py), then `ship_verify` (the manifest against the shipped
+  files), then the D34/D42/D43 rules as before. When nothing was rehearsed, `ship_reason` names the check that
+  failed. `night.json` `code` holds every gate run (steps, wall times, artifact sha256), the runtime and the
+  shipped module's manifest.
+- **Memory.** Under the lineage's memory slices (`JH_NIGHT_SLICE` / `JH_NIGHT_MEMORY_MAX`), a Rust night creates
+  its own child slice with the night's MemoryMax (`sandbox.night_slice`). Jane's sandbox and every gate step run in
+  it, so a night never holds more than one night's memory. It is stopped at the night's end.
+- **Install.** `stage/box.py install_library` handles a library with `library/build.json` in four steps:
+  1. it checks the manifest on the devbox;
+  2. it rsyncs everything but `rust/`;
+  3. it runs `sha256sum -c` of the module on the box;
+  4. it imports the module and every loader in the lane python. `.jh-complete` is written only after the import.
+
 ## Tests
 
 `python -m unittest discover -s night/tests -t .` (and `veil/tests`): sandbox command construction, the spool

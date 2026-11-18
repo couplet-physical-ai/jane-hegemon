@@ -1,0 +1,475 @@
+{
+ "id": "T416",
+ "title": "Put the pastry box in the first free pickup spot",
+ "setting": "Bakery back room, packing counter: a flour-dusted maple butcher block on a stainless base, the tied pastry box for a pickup order on the right, a low oak pickup rack of two kraft-lined spots with chalk numbers on the left, a roll of kraft paper, a twine cone, a sheet pan of cooling croissants; a deck oven, a rolling rack of loaves, a proofing cabinet and a doorway to the shop behind.",
+ "lighting": "Warm 2700 K enamel pendants over the counter in pools with darker gaps between them, cool daylight spilling through the doorway from the shop front on the left, the deck oven's orange window glow behind.",
+ "objects": [
+  "pastry box: small white pastry box with a window lid, two eclairs, tied with baker's twine, 140 x 78 x 55 mm, 0.18 kg",
+  "pickup rack: two kraft-lined spots, 1 nearest the shop front",
+  "(v:taken) a flattened kraft paper bag lying in spot 1, 140 x 100 x 20 mm"
+ ],
+ "goal": "The pastry box sits flat in the first free pickup spot (spot 1, or spot 2 when spot 1 holds the paper bag), at rest, released; the paper bag stays where it was.",
+ "challenges": [
+  {
+   "condition": "v:taken",
+   "what": "someone left a flattened paper bag lying in pickup spot 1, only about two centimetres tall: the robot has to see that spot 1 is not free and put the box in spot 2, without moving the bag."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:taken"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:taken": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T416.routine:Routine",
+ "gt": "tasks.T416.gt:score",
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the bakery's packing counter today: the pastry box for the 11:30 pickup (white box tied with twine, about 140 x 80 mm) is on the counter on the right. Put it in the first free spot of the pickup rack on the left (spot 1 is nearest the shop front, then 2). Leave anything already in the rack where it is.",
+ "station_label": "Exowatt Miami campus cafe, bakery packing counter",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "pastry_box": {
+    "at": [
+     0.47,
+     0.02,
+     0.7875
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.02
+    ],
+    "jitter_yaw_deg": 10
+   },
+   "paper_bag": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:taken": {
+    "items": {
+     "paper_bag": {
+      "absent": false,
+      "at": [
+       0.36,
+       0.295,
+       0.7745
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.006
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "pastry_box",
+   "size": [
+    0.14,
+    0.078,
+    0.055
+   ],
+   "mass": 0.18,
+   "mu": 0.42,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    0.02
+   ],
+   "half": [
+    0.1,
+    0.1
+   ],
+   "surface_z": 0.76
+  },
+  "place": {
+   "center": [
+    0.36,
+    0.295
+   ],
+   "spots": [
+    [
+     0.36,
+     0.295
+    ],
+    [
+     0.36,
+     0.435
+    ]
+   ],
+   "spots_any": true,
+   "half": [
+    0.012,
+    0.008
+   ],
+   "surface_z": 0.764,
+   "drop_clear": 0.01,
+   "item_yaw_deg": [
+    0,
+    180
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.36,
+    0.295
+   ],
+   "half": [
+    0.085,
+    0.055
+   ],
+   "surface_z": 0.764
+  },
+  "grip_depth": 0.022,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [],
+  "item_sizes": {
+   "paper_bag": [
+    0.14,
+    0.1,
+    0.02
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "box_off_the_counter",
+    "kind": "left_start",
+    "object": "pastry_box",
+    "min_m": 0.1
+   },
+   {
+    "name": "box_in_spot_1",
+    "kind": "in_region",
+    "object": "pastry_box",
+    "region": {
+     "center": [
+      0.36,
+      0.295,
+      0.7915
+     ],
+     "half": [
+      0.09,
+      0.06,
+      0.012
+     ]
+    },
+    "conditions": [
+     "nominal"
+    ]
+   },
+   {
+    "name": "box_in_spot_2",
+    "kind": "in_region",
+    "object": "pastry_box",
+    "region": {
+     "center": [
+      0.36,
+      0.435,
+      0.7915
+     ],
+     "half": [
+      0.09,
+      0.06,
+      0.012
+     ]
+    },
+    "conditions": [
+     "v:taken"
+    ]
+   },
+   {
+    "name": "box_flat",
+    "kind": "upright",
+    "object": "pastry_box",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "box_at_rest",
+    "kind": "at_rest",
+    "object": "pastry_box"
+   },
+   {
+    "name": "box_released",
+    "kind": "released",
+    "object": "pastry_box"
+   },
+   {
+    "name": "bag_still_in_spot_1",
+    "kind": "in_region",
+    "object": "paper_bag",
+    "region": {
+     "center": [
+      0.36,
+      0.295,
+      0.7745
+     ],
+     "half": [
+      0.09,
+      0.07,
+      0.012
+     ]
+    },
+    "conditions": [
+     "v:taken"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.15,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c8a274",
+    "#b88f60",
+    "#a07848",
+    "#8a6b45"
+   ],
+   "roughness": 0.6,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#ece6da",
+    "#e8e2d4",
+    "#e9e6dd",
+    "#d9d2c3"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a9adb0",
+    "#9aa0a4",
+    "#b9bdc1",
+    "#5f656b",
+    "#d8dbde"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#3a3d40",
+    "#2b2b2b"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c49a6c",
+    "#b98d5a",
+    "#a27646",
+    "#7a4b2a",
+    "#d9c8a8",
+    "#e9dcc6"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#f6f4ef",
+    "#fbf3d9",
+    "#f4f2ea",
+    "#e9e6dd"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e7eef0",
+    "#c9d6dc"
+   ],
+   "roughness": 0.1,
+   "clearcoat": 0.8,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b8742f",
+    "#c08a4a",
+    "#a8642a",
+    "#c08040",
+    "#8f5422"
+   ],
+   "roughness": 0.7,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#e6dccb",
+    "#cfc3ae",
+    "#f4efe4"
+   ],
+   "roughness": 0.9,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b8f7e",
+    "#7f7465"
+   ],
+   "roughness": 0.7,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#e08a3a",
+    "#d27a30"
+   ],
+   "roughness": 0.3,
+   "texture": "none"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.84,
+    -0.58,
+    0.76
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    0.1,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    1.97,
+    -0.4,
+    2.2
+   ],
+   "rpy_deg": [
+    0,
+    0,
+    180
+   ]
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "34a37a96f9456945bfc1ec338b8627d8eb1f53384a8e52a9e096ffa0403af3c4",
+  "usd": "8bd04dccc1c06be45225a78da2bc94af52961bb8baa09b1fd4d13f077b3c3719",
+  "isaac": "c95a894cc95649dd3d229710b9cf50733d5871dbae8967ed96d0d03eafe34a7a"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T416/nominal/reg": 1.0,
+    "T416/nominal/hard": 1.0,
+    "T416/v:taken/reg": 1.0,
+    "T416/v:taken/hard": 1.0
+   },
+   "n_valid": 15,
+   "n": 16
+  },
+  "champion": {
+   "pass": false,
+   "task_mean": null,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {},
+   "n_valid": 0,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "measured": false,
+   "note": "no valid champion episode yet: batch 1 ran on a box I had overloaded (>6 Isaac servers; 11 of 16 'server did not start', the rest stalled); in a clean re-run (18:48-19:35Z) all 6 nominal episodes of the clean re-run held at the pre-grasp for 40+ min (py-spy: supervisor _hold_in_motion; ~300 sim-s, past the horizon). The harness's Jev hand monitor votes 'hand in the robot's path' on these level-1 scenes (no hand in view) and re-arms its 8 s hold; stopped at the handover to kit-realism (Hegemon 19:35Z)."
+  },
+  "kit_sha": "6a08a75e248feb7f",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T416/20261118T1714Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T18:44Z",
+  "passed": false,
+  "pending": "champion + canary: handed to kit-realism, which re-runs the full contract at dressing level 2 (D55; Hegemon 19:35Z). Teacher 1.0 on all four scenarios and seed check passed here; no level-1 canary (every level-1 scene failed the dressed P4a control)."
+ },
+ "pool": "pending"
+}
