@@ -13,6 +13,8 @@
 #   skips without git); stdlib only, no sudo, no network.
 # - vla-tests: the hand skill (D59): the exam key / candidate config schema, the train-only data checks, the
 #   network and the job plumbing (stdlib cases always; numpy / torch cases skip when the image lacks them).
+# - vlm-tests: the look skill (D61): the exam key / candidate config / question enum, the train-only data checks, the
+#   SageMaker pipeline against fakes (no AWS), the job plumbing (stdlib cases always; torch cases skip without it).
 # - sim-tests: sim/ (MuJoCo backend, D24): routing + the no-limits guard on the .orb robot sources, stdlib only
 #   (the MuJoCo model / backend cases skip without mujoco and the Orb build; they run on the parity boxes).
 # - docs-build: the mkdocs site builds strictly (no key, nothing published) on pull requests.
@@ -97,6 +99,15 @@ steps:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
         --run='python -m unittest discover -s vla/tests -t . -v'
+  - name: vlm-tests
+    image: bash
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python -m unittest discover -s vlm/tests -t . -v'
   - name: sim-tests
     image: bash
     environment:
