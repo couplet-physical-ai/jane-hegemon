@@ -29,6 +29,10 @@ BASE_LIB = Path("/data/jane-hegemon/libs/base-r1")
 # train cells where the scripted routine fails an attempt (lineage 3's day shifts: decide() is asked) + two nominal
 SCENARIOS = ("P4a/v2:cart_parked_badly/reg", "P4a/v2:pose_far/hard", "P4a/v1:pose_far/reg", "P4a/nominal/hard",
              "P4a/v1:obstacle_mid_reach/reg", "P4a/v2:stall_long/reg", "P4a/nominal/reg", "P4a/v1:nudge_ball/reg")
+# batch 2: the (scenario, rep) cells whose lineage-3 day shift failed (the scripted routine needs several attempts)
+BATCH2 = (("P4a/v1:pose_far/reg", 1), ("P4a/v2:pose_far/hard", 1), ("P4a/nominal/hard", 1),
+          ("P4a/v1:obstacle_mid_reach/reg", 1), ("P4a/v1:light_change/hard", 1), ("P4a/v1:different_ball/hard", 0),
+          ("P4a/v2:hand_steal_relocate/hard", 1), ("P4a/v2:cart_parked_badly/hard", 0))
 
 CONFIG = {"scope": "recovery",
           "invoke": {"on": ["give_up"], "after_attempt": 2, "max_per_shift": 2, "goal": "regrasp"},
@@ -90,11 +94,11 @@ def toy_library(run: Path) -> Path:
     return d
 
 
-def cells(R) -> list[dict]:
+def cells(R, batch: int = 1) -> list[dict]:
     pool = R.train_cells()
     out = []
-    for s in SCENARIOS:
-        c = next((c for c in pool if c["scenario"] == s), None)
+    for s, rep in ([(s, 0) for s in SCENARIOS] if batch == 1 else BATCH2):
+        c = next((c for c in pool if c["scenario"] == s and c["rep"] == rep), None)
         if c is None:
             raise SystemExit(f"{s}: not a train cell of this exam")
         out.append(c)
@@ -107,6 +111,7 @@ def main(argv=None) -> int:
     ap.add_argument("--step", required=True, choices=["train", "day", "report"])
     ap.add_argument("--campaigns", default="jh-vla")
     ap.add_argument("--l2", action="store_true", help="L2 (Jev) on in the day cells (default off: no LLM spend)")
+    ap.add_argument("--batch", type=int, default=1, choices=[1, 2])
     a = ap.parse_args(argv)
     run = Path(a.run)
     if "/runs/lineage-" in str(run):
@@ -129,13 +134,14 @@ def main(argv=None) -> int:
         print(json.dumps({k: v for k, v in (rec or {}).items() if k not in ("config",)}, indent=1, default=str)[:6000])
         return 0 if rec and rec.get("ok") else 1
     if a.step == "day":
-        cs = cells(R)
+        cs = cells(R, a.batch)
+        sfx = "" if a.batch == 1 else f"-b{a.batch}"
         lib = toy_library(run)
         log(f"day: {len(cs)} train cells, toy library + hand skill, and the plain library without it (L2 {'on' if a.l2 else 'off'})")
         with cf.ThreadPoolExecutor(2) as ex:
-            f1 = ex.submit(R.arm, run, CAND, "day", "train", cs, lib, a.l2, cd, False, "day-hand")
+            f1 = ex.submit(R.arm, run, CAND, "day", "train", cs, lib, a.l2, cd, False, "day-hand" + sfx)
             time.sleep(5)
-            f2 = ex.submit(R.arm, run, BASE, "day", "train", cs, BASE_LIB, a.l2, REPO / "jane", False, "day-plain")
+            f2 = ex.submit(R.arm, run, BASE, "day", "train", cs, BASE_LIB, a.l2, REPO / "jane", False, "day-plain" + sfx)
             rows1, rows2 = f1.result(), f2.result()
         log(f"hand: {sum(1 for r in rows1 if r.get('success'))}/{len(rows1)}; plain: {sum(1 for r in rows2 if r.get('success'))}/{len(rows2)}")
     rep = report(run)
@@ -158,7 +164,7 @@ def report(run: Path) -> dict:
         v = json.loads(vj.read_text())
         out["train"] = {k: v.get(k) for k in ("ok", "cached", "ckpt_sha256", "usd", "gpu_min", "box", "run_s", "metrics",
                                              "data_diversity", "selection", "manifest")}
-    for cand, name in ((CAND, "day-hand"), (BASE, "day-plain")):
+    for cand, name in ((CAND, "day-hand"), (BASE, "day-plain"), (CAND, "day-hand-b2"), (BASE, "day-plain-b2")):
         p = run / "rounds" / cand / "arms" / f"{name}.json"
         if not p.exists():
             continue
