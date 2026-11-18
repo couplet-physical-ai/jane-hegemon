@@ -114,3 +114,62 @@ night under ~45 min would cut rehearsals, not waiting. A generation of draft 4 +
 - "Waiting on rehearsals" counts Jane's tool calls that wait (`rehearse --wait`, `sleep`, poll loops); she sometimes
   does useful work in a background shell meanwhile, which this counts as waiting.
 - 7 finished generations is a small sample; the medians move as lineage 3 runs.
+
+## Why a training night misses the 2 h cap (lineage 3 gen 1, Hegemon's case)
+
+`g1-fce9b31bf7a7df7c` ("hand-checker-from-own-audit") hit the 120-min cap on both nights with no
+completed rehearsal: its 84-order passes were cut at 43 and 45 of 84 pairs. Night time from Jane's
+own session (unions of wall time; Jane runs tool calls in parallel, so nothing is counted twice;
+`scripts/timing.py` `night_parts`):
+
+| night | wall | Jane thinking (model) | in-night training (+ its evals) | waiting on rehearsals | other tools + overhead |
+|---|---|---|---|---|---|
+| fce9b31 n0 | 120 m | 23 m | 18 m | 77 m | 2 m |
+| fce9b31 n1 | 120 m | 20 m | 38 m | 59 m | 3 m |
+| 2a68389 n0 / n1 (no training) | 120 / 119 m | 9 / 16 m | 0 | 110 / 102 m | 2 m |
+| 76f1183 n0 / n1 | 120 / 120 m | 11 / 18 m | 8 / 9 m | 85 / 89 m | 17 / 4 m |
+| all lineage-2 nights (20) | median 128 m | 12 % | 5 % | 62 % | 21 % |
+| all finished lineage-3 nights (8) | median 120 m | 13 % | 8 % | 75 % | 4 % |
+
+Rehearsal wall time vs order count (night.json `rehearsals[]`, first passes and repeats):
+
+| lineage | orders | passes | wall median | max | outcome |
+|---|---|---|---|---|---|
+| 2 | ≤ 20 | 27 | 24 m | 128 m | 25 ok, 2 refused |
+| 2 | 51–84 | 31 | 68 m | 103 m | all ok |
+| 3 | ≤ 20 | 5 | 85 m | 102 m | 3 ok, 2 cut |
+| 3 | 51–84 | 10 | 70 m | 110 m | 3 ok, **7 cut** (33–46 of 84 pairs) |
+
+**The cause is rig throughput, not the night's length.** An 84-order pass is 168 cells (new and old
+library). During gen 1's nights (19:20–21:20Z) six nights (3 candidates × 2) shared **5 boxes**:
+a median of **13 rehearsal shifts running at once fleet-wide**, about 2 lanes per night, 3.7 cells a
+minute for everyone. Lineage 2's comparable window had 9 boxes and a median of **43.5** at once, and
+lineage 3's gen 0 night (one candidate) 23. At 2 lanes a 168-cell pass needs ~5.6 h. Small passes
+show the same contention: ≤ 20 orders took a median of 85 min in lineage 3 vs 24 min in lineage 2.
+Training is not what broke it: fce9b31 trained for 18–38 min, and the candidate that trained 0 min
+(2a68389) waited 102–110 min and was cut too.
+
+What would let a training night finish within the cap (largest first; the first two are
+fleet/orchestration changes, the rest change the night's rules and land between lineages):
+
+1. **Size the fleet to the nights**: lanes ≥ (nights in flight) × (cells per pass) × (episode
+   minutes) / (minutes the night leaves for rehearsing). 6 nights × 168 cells × ~4 min / 60 min ≈
+   **67 lanes** (≈ 12 g7e boxes at 6 lanes, or MuJoCo CPU lanes for the routed conditions). With
+   5 boxes, gen 1 had about a fifth of that. The fleet controller should scale on queued rehearsal
+   cells, not only on arms, and `cell(s) waiting: fleet up --class cpu` (MuJoCo, 5–38 cells
+   queued in gen 1) should launch before the night starts.
+2. **Rehearsal lane packing and fair share**: give each night's pass a guaranteed lane share
+   (1/N of the fleet) and one cell per lane for its last 20 %, so six nights do not each get a
+   dribble and none completes. A pass that cannot finish before the night's deadline at the
+   current rate should be told so at submit time (Jane can then send a subset).
+3. **Subset rehearsal by default**: a stratified 24-order subset (2 per condition × 12) is
+   48 cells, about 1/3.5 of a full pass; Jane already does this on her own (14–17-order passes).
+   The ship rule's paired wins − losses then needs its floor rescaled (an exam key, next
+   lineage).
+4. **Move training out of the night**: a gen-level training phase (as the VLA hand skill's
+   `vla_phase` already does before the day) trains the candidate's model once on the day's
+   logs, so the night spends its 2 h on library work and rehearsals; fce9b31 would get 18–38 min
+   back. Useful, but on its own it would not have saved gen 1 (the no-training candidate was cut
+   as well).
+5. **More of the rehearsal on MuJoCo** where parity holds (2.6–4.2× faster per cell, CPU lanes
+   that do not compete with Isaac's GPUs).

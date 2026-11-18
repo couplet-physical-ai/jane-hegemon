@@ -386,9 +386,12 @@ def night_runs(run: Run) -> list[dict]:
     return sorted(out, key=lambda n: n["start"])
 
 
-# a night tool call that waits: a rehearsal (`rehearse ... --wait`) or a sleep / poll loop on one running in the
-# background (`sleep 900; cat reh2.txt`, `for i in ...; grep -q wins ...; sleep 15; done`): Jane waiting on the rig
-WAIT_CMD = re.compile(r"rehears|\bsleep\s+\d|--wait")
+# a night tool call on a rehearsal: `rehearse ...`, or a sleep / poll on one running in the background
+# (`sleep 900; cat reh2.txt`, `.rehearse/resp`): Jane waiting on the rig
+REH_CMD = re.compile(r"rehears|\breh|\.rehearse")
+# a night tool call on in-night training: a training run or its evaluation, or a sleep / poll on one
+# (`nohup python3 tools/train_hand2.py`, `grep epoch trainA.log`, `hand_eval.py`, a torch / sklearn fit)
+TRAIN_CMD = re.compile(r"train|epoch|eval_hand|hand_eval|\.pt\b|torch|sklearn|Logistic|\bfeat\w*\.py")
 
 
 def night_dir_for(run: Run, cand: str, k: int) -> Path:
@@ -396,18 +399,21 @@ def night_dir_for(run: Run, cand: str, k: int) -> Path:
 
 
 def night_parts(run: Run, n: dict) -> dict:
-    """A finished night's breakdown from Jane's own session file: llm (model latency, request -> reply), tools (tool
-    calls), of which rehearsal_wait (tool calls that wait on a rehearsal), and overhead (the rest: workspace, preflight,
-    post-processing, the deadline). Seconds. {} when the session is not on disk."""
+    """A finished night's breakdown from Jane's own session file, in seconds of wall time (unions: Jane runs tool
+    calls in parallel, so nothing is counted twice): llm (model latency, request -> reply: Jane thinking),
+    rehearsal_wait (tool calls on a rehearsal: REH_CMD), training (tool calls on in-night training or its
+    evaluation: TRAIN_CMD), other_tools (every other tool call), overhead (none of these: workspace, preflight,
+    post-processing, the deadline), and tools = rehearsal_wait + training + other_tools. {} without a session."""
     if n["outcome"] != "ok":
         return {}
     nd = night_dir_for(run, n["candidate"], n["night"])
     nj = read_json(nd / "night.json") or {}
     sess = sorted(glob.glob(str(nd / "sessions" / "*.jsonl")))
-    llm = tools = reh = 0.0
+    llm_s: list[tuple[float, float]] = []
+    spans: dict[str, list[tuple[float, float]]] = {"rehearsal": [], "training": [], "other": []}
     calls = 0
     if sess:
-        prev_end, pending = None, {}
+        pending = {}
         for row in read_jsonl(Path(sess[-1])):
             if row.get("type") != "message":
                 continue
@@ -418,25 +424,29 @@ def night_parts(run: Run, n: dict) -> dict:
             if m.get("role") == "assistant":
                 t_req = parse_ts(m.get("timestamp"))
                 if t_req is not None and t_end >= t_req:
-                    llm += t_end - t_req
+                    llm_s.append((t_req, t_end))
                     calls += 1
                 for c in m.get("content") or []:
                     if isinstance(c, dict) and c.get("type") == "toolCall":
                         cmd = json.dumps(c.get("arguments") or c.get("args") or {})
-                        pending[c.get("id")] = (t_end, bool(WAIT_CMD.search(cmd)))
+                        kind = "rehearsal" if REH_CMD.search(cmd) else "training" if TRAIN_CMD.search(cmd) else "other"
+                        pending[c.get("id")] = (t_end, kind)
             elif m.get("role") == "toolResult":
                 st = pending.pop(m.get("toolCallId"), None)
-                if st:
-                    d = max(0.0, t_end - st[0])
-                    tools += d
-                    if st[1]:
-                        reh += d
-            prev_end = t_end
-    wall = (n["end"] or run.now) - n["start"]
+                if st and t_end > st[0]:
+                    spans[st[1]].append((st[0], t_end))
+    lo, hi = n["start"], (n["end"] or run.now)
+    wall = hi - lo
     out = {"wall_s": round(wall, 1)}
     if sess:
-        out.update(llm=round(llm, 1), llm_calls=calls, tools=round(tools, 1), rehearsal_wait=round(reh, 1),
-                   overhead=round(max(0.0, wall - llm - tools), 1))
+        reh = union_len(spans["rehearsal"], lo, hi)
+        train = max(0.0, union_len(spans["rehearsal"] + spans["training"], lo, hi) - reh)
+        tools_all = union_len(spans["rehearsal"] + spans["training"] + spans["other"], lo, hi)
+        llm = union_len(llm_s, lo, hi)
+        busy = union_len(llm_s + spans["rehearsal"] + spans["training"] + spans["other"], lo, hi)
+        out.update(llm=round(llm, 1), llm_calls=calls, tools=round(tools_all, 1), rehearsal_wait=round(reh, 1),
+                   training=round(train, 1), other_tools=round(max(0.0, tools_all - reh - train), 1),
+                   overhead=round(max(0.0, wall - busy), 1))
     if nj:
         out.update(agent_wall_s=nj.get("agent_wall_s"), cap_min=(nj.get("hard_cap") or {}).get("cap_min"))
         rh = nj.get("rehearsal")
@@ -682,10 +692,12 @@ def generation_summary(run: Run, g: int, w: dict, ivs: list[dict]) -> dict:
         elif st == "night" and parts and parts.get("wall_s"):
             f = d / float(parts["wall_s"])
             llm, reh = float(parts.get("llm") or 0), float(parts.get("rehearsal_wait") or 0)
+            train = float(parts.get("training") or 0)
             tools = float(parts.get("tools") or 0)
             where["llm"] = where.get("llm", 0.0) + f * llm
             where["rehearsal_wait"] = where.get("rehearsal_wait", 0.0) + f * reh
-            where["night_tools"] = where.get("night_tools", 0.0) + f * (tools - reh)
+            where["night_training"] = where.get("night_training", 0.0) + f * train
+            where["night_tools"] = where.get("night_tools", 0.0) + f * max(0.0, tools - reh - train)
             where["night_overhead"] = where.get("night_overhead", 0.0) + f * float(parts.get("overhead") or 0)
         elif st == "night":
             where["night_unsplit"] = where.get("night_unsplit", 0.0) + d
