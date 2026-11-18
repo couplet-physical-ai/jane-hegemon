@@ -9,6 +9,7 @@ by vlm/manifest.py), and its labels are kept only where it agrees with the sim's
     res = run(plan, dataset_dir, out="labels.jsonl", max_usd=30)   # one call per frame-set, append-only, resumable
 
     python3 -m vlm.label run --dataset DIR --out LABELS.jsonl [--n 3000] [--max-usd 30] [--effort low] [--workers 4]
+                             [--focus all|decision|failure] [--seed 0]   # a top-up appends to the same file
     python3 -m vlm.label probe --dataset DIR [--n 5] [--effort low]   # a few calls, printed (no file), to pick effort
     python3 -m vlm.label stats --labels LABELS.jsonl
 
@@ -152,6 +153,18 @@ def framesets(dataset) -> list[dict]:
             if e["source"] == "gt" and e["q"] in ("where", "placed"):
                 f["gt"][e["q"]] = max(e["target"], key=e["target"].get)
     return sorted((f for f in by.values() if "where" in f["gt"]), key=lambda f: f["key"])
+
+
+FOCUS = ("all", "decision", "failure")
+
+
+def focus(fs: list[dict], which: str = "all") -> list[dict]:
+    """all; decision (ctx failure or check); failure (ctx failure: a decide row's frames, the ones `next` is about)."""
+    if which == "decision":
+        return [f for f in fs if f["decision"]]
+    if which == "failure":
+        return [f for f in fs if f["ctx"].get("failure")]
+    return list(fs)
 
 
 def _spread(items: list[dict], n: int, seed: int) -> list[dict]:
@@ -451,6 +464,8 @@ def main(argv=None) -> int:
             p.add_argument("--skip", type=int, default=0)
         p.add_argument("--seed", type=int, default=0)
         p.add_argument("--effort", default="low")
+        p.add_argument("--focus", choices=FOCUS, default="all",
+                       help="select from these frame-sets only (failure: frames of a decide row, for `next`)")
         p.add_argument("--model", default=None)
         if name == "run":
             p.add_argument("--out", required=True)
@@ -464,7 +479,7 @@ def main(argv=None) -> int:
     if a.cmd == "stats":
         print(json.dumps(summary(read_labels(a.labels)), indent=1, sort_keys=True))
         return 0
-    plan = select(framesets(a.dataset), a.n, a.seed)
+    plan = select(focus(framesets(a.dataset), a.focus), a.n, a.seed)
     if a.cmd == "plan":
         print(json.dumps({"n": len(plan), "by_condition": dict(sorted(Counter(f["condition"] for f in plan).items())),
                           "decision": sum(f["decision"] for f in plan), "cells": len({f["cell"] for f in plan}),

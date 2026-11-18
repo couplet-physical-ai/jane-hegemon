@@ -85,6 +85,13 @@ class LabelTest(unittest.TestCase):
         self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
         self.assertNotEqual([f["key"] for f in a], [f["key"] for f in L.select(fs, 300, seed=1)])
 
+    def test_focus(self):
+        fs = [_fs(i, decision=(i % 3 == 0)) for i in range(30)]
+        fs[3]["ctx"] = {"check": "c"}
+        self.assertEqual(len(L.focus(fs, "decision")), 10)
+        self.assertEqual(len(L.focus(fs, "failure")), 9)
+        self.assertEqual(L.focus(fs), fs)
+
     def test_parse(self):
         self.assertEqual(L.parse(json.dumps(GOOD), False)["where"], "source")
         t = L.parse("```json\n" + json.dumps(dict(GOOD, next=NEXT)) + "\n```", True)
