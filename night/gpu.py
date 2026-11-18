@@ -308,29 +308,31 @@ try:
     from packaging.requirements import Requirement
 except ImportError:
     Requirement = None
-seen, stack = {}, list(want)
-while stack:
-    n = norm(stack.pop())
-    if n in seen:
+seen, stack, done = {}, [(n, frozenset()) for n in want], set()
+while stack:   # the dependency closure, extras included (torch asks for cuda-toolkit[cudart,cublas,...])
+    n, extras = stack.pop()
+    n = norm(n)
+    if (n, extras) in done:
         continue
+    done.add((n, extras))
     try:
-        d = md.distribution(n)
+        d = seen.get(n) or md.distribution(n)
     except md.PackageNotFoundError:
-        seen[n] = None
+        seen.setdefault(n, None)
         continue
     seen[n] = d
     for r in d.requires or []:
-        if Requirement is not None:
-            try:
-                q = Requirement(r)
-                if q.marker and not q.marker.evaluate({"extra": ""}):
-                    continue
-                stack.append(q.name)
-                continue
-            except Exception:
-                pass
-        if "extra ==" not in r:
-            stack.append(re.match(r"[A-Za-z0-9_.-]+", r).group(0))
+        if Requirement is None:
+            if "extra ==" not in r:
+                stack.append((re.match(r"[A-Za-z0-9_.-]+", r).group(0), frozenset()))
+            continue
+        try:
+            q = Requirement(r)
+        except Exception:
+            continue
+        if q.marker and not any(q.marker.evaluate({"extra": e}) for e in (set(extras) | {""})):
+            continue
+        stack.append((q.name, frozenset(q.extras)))
 site = next(p for p in sys.path if p.endswith("site-packages"))
 pyver = os.path.basename(os.path.dirname(site))
 out = os.path.join(dst, "py", "lib", pyver, "site-packages")
@@ -412,11 +414,13 @@ def sandbox_argv(rt: str, job_dir: str, name: str, run_s: int, devices: list[str
          "--perms", "0755", "--tmpfs", "/opt", "--perms", "0755", "--tmpfs", "/mnt", "--perms", "0755", "--tmpfs", "/srv",
          "--perms", "0755", "--tmpfs", "/root", "--perms", "0755", "--dir", "/etc", "--perms", "0755", "--dir", "/sys",
          "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/sbin", "/sbin",
-         "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
-         "--ro-bind", "/sys/devices/system/cpu", "/sys/devices/system/cpu"]
+         "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64"]
+    for d in SYS_RO:   # CUDA reads the device tree, the PCI bus and the driver module's parameters (Error 304 without)
+        a += ["--ro-bind", d, d]
     for f in ("ld.so.cache", "nsswitch.conf", "localtime", "ssl", "alternatives", "ca-certificates"):
         a += ["--ro-bind-try", f"/etc/{f}", f"/etc/{f}"]
-    a += ["--ro-bind", f"{rt}/passwd", "/etc/passwd", "--ro-bind", f"{rt}/group", "/etc/group",
+    a += ["--perms", "0755", "--dir", "/work", "--perms", "0755", "--dir", "/work/jobs",
+          "--ro-bind", f"{rt}/passwd", "/etc/passwd", "--ro-bind", f"{rt}/group", "/etc/group",
           "--ro-bind", f"{rt}/py", "/opt/py", "--ro-bind", f"{rt}/cpython", "/opt/cpython",
           "--ro-bind", f"{rt}/lab", "/opt/lab",
           "--ro-bind", f"{w}/shiftlogs", "/work/shiftlogs", "--ro-bind", f"{w}/lib", "/work/lib",
@@ -430,6 +434,9 @@ def sandbox_argv(rt: str, job_dir: str, name: str, run_s: int, devices: list[str
           "--clear-groups", "--inh-caps=-all", "--bounding-set=-all", "--no-new-privs", "--",
           "/opt/py/bin/python3", "train.py"]
     return a
+
+
+SYS_RO = ("/sys/devices", "/sys/bus", "/sys/module")   # read-only kernel device info; never /sys/fs (cgroups name units)
 
 
 def job_env(tz: str | None = None) -> dict:
@@ -454,7 +461,7 @@ def check_sandbox_argv(argv: list[str], job_dir: str, rt: str) -> None:
         op = argv[k]
         if op in ("--ro-bind", "--bind", "--ro-bind-try", "--dev-bind", "--bind-try", "--dev-bind-try"):
             src = os.path.normpath(argv[k + 1])
-            ok = (src == "/usr" or re.fullmatch(r"/etc/[\w.-]+", src) or src == "/sys/devices/system/cpu"
+            ok = (src == "/usr" or re.fullmatch(r"/etc/[\w.-]+", src) or src in SYS_RO
                   or (op == "--dev-bind" and re.fullmatch(r"/dev/nvidia[\w-]*", src))
                   or src.startswith(rt + "/") or src.startswith(job_dir + "/work/"))
             if not ok or ".." in argv[k + 1]:
@@ -547,8 +554,10 @@ class BoxRunner:
                 raise RuntimeError("job dir")
             if B.rsync(box, f"{bundle}/work/", f"{jd}/work/".replace(BOX_HOME + "/", ""), STEP_S["upload"]) != 0:
                 raise RuntimeError("upload failed")
-            rc, out, err = B.ssh(box, f"cd {jd}/work && cat > ../sums && sha256sum -c --quiet --strict ../sums && "
-                                      f"echo SUMS_OK", STEP_S["verify"], stdin=sums)
+            if "\nSUMS_EOF" in "\n" + sums:
+                raise RuntimeError("manifest sums")
+            rc, out, err = B.bash(box, f"set -e; cd {jd}/work; cat > ../sums <<'SUMS_EOF'\n{sums}SUMS_EOF\n"
+                                       f"sha256sum -c --quiet --strict ../sums; echo SUMS_OK", STEP_S["verify"])
             if rc != 0 or "SUMS_OK" not in out:
                 raise RuntimeError(f"the bundle on the box does not match its manifest: {(out + err)[-300:]}")
             argv = sandbox_argv(rt, jd, job, run_s, slot.devices, job_env(self.tz))
@@ -574,8 +583,8 @@ class BoxRunner:
                 res["timed_out"] = True
             if res["rc"] == 124:
                 res["timed_out"] = True
-            rc, out, _ = B.ssh(box, f"du -sb {jd}/work/jobs/{job}/out 2>/dev/null | cut -f1 || true; echo ---; "
-                                    f"tail -c {LOG_MAX} {jd}/log.txt 2>/dev/null", STEP_S["inspect"])
+            rc, out, _ = B.bash(box, f"du -sb {jd}/work/jobs/{job}/out 2>/dev/null | cut -f1 || true; echo ---; "
+                                     f"tail -c {LOG_MAX} {jd}/log.txt 2>/dev/null || true", STEP_S["inspect"])
             head, _, tail = out.partition("---\n")
             nb = int(head.strip()) if head.strip().isdigit() else 0
             res["out_bytes"], res["log"] = nb, tail
@@ -606,7 +615,7 @@ STEP_S = {"ensure": 120, "lab": 60, "prep": 15, "upload": 90, "verify": 30, "lau
           "inspect": 30, "pull": 90, "cleanup": 45}
 assert sum(STEP_S.values()) + 15 * (len(STEP_S) + 1) <= RESERVE_S
 BOX_HOME = "/home/ubuntu"
-RUNTIME_VERSION = "jrt-1"   # bump when the box runtime layout (ensure_script / STAGE_PY) changes
+RUNTIME_VERSION = "jrt-2"   # bump when the box runtime layout (ensure_script / STAGE_PY) changes
 
 
 # ------------------------------------------------------------------------------------------------ the service

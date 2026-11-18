@@ -322,7 +322,7 @@ class Budget(unittest.TestCase):
 
 # ------------------------------------------------------------------------------------------------ the box sandbox
 class BoxSandbox(unittest.TestCase):
-    RT = f"{GT.BOX_ROOT}/rt/abc-jrt-1"
+    RT = f"{GT.BOX_ROOT}/rt/abc-jrt-2"
     JD = f"{GT.BOX_ROOT}/jobs/n-1-164500-abcdef"
 
     def argv(self):
@@ -352,7 +352,8 @@ class BoxSandbox(unittest.TestCase):
         i = a.index("--clearenv")
         for extra in (["--ro-bind", "/home/ubuntu/jh/runs", "/runs"], ["--ro-bind", "/home/ubuntu", "/h"],
                       ["--ro-bind", "/data", "/d"], ["--bind", f"{self.JD}/work/shiftlogs", "/x"],
-                      ["--ro-bind", f"{self.RT}/../../../runs", "/r"], ["--share-net"],
+                      ["--ro-bind", f"{self.RT}/../../../runs", "/r"], ["--share-net"], ["--ro-bind", "/sys", "/sys"],
+                      ["--ro-bind", "/sys/fs/cgroup", "/c"], ["--ro-bind", "/proc", "/hp"],
                       ["--dev-bind", "/dev/sda", "/dev/sda"]):
             with self.assertRaises(ValueError, msg=extra):
                 GT.check_sandbox_argv(a[:i] + extra + a[i:], self.JD, self.RT)
