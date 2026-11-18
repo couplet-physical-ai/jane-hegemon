@@ -168,6 +168,20 @@ class DataTest(unittest.TestCase):
         self.assertLessEqual(share, 0.5 + 1e-9)
         self.assertGreater(sel["dropped"]["rebalance by condition"], 0)
 
+    def test_per_question_caps_keep_answers_first(self):
+        base = {"choices": [], "target": {}, "ctx": {}, "_frames": {}, "meta": {"task": "P4a", "condition": "nominal",
+                                                                             "profile": "reg"}}
+        exs = []
+        for i in range(40):
+            src = "jev" if i % 10 == 0 else "gt"
+            exs.append({**base, "q": "hand", "source": src, "id": f"{i:016x}", "cell": f"lineage-3/shared/day-a/c{i}"})
+        cfg = D._check_config_nokey({"data": {"max_per_question": 12, "rebalance": "none"}})
+        sel = D.select(cfg, {"data": {"holdback_mod": 50, "holdback_per_question": 20}}, None, exs)
+        self.assertEqual(len(sel["train"]), 12)
+        self.assertEqual(sum(1 for e in sel["train"] if e["source"] == "jev"),
+                         sum(1 for e in exs if e["source"] == "jev" and not D.holdback_of(e["cell"], 50)))
+        self.assertGreater(sel["dropped"]["max per question (train)"], 0)
+
     def test_build_dedupe_and_deterministic(self):
         out = Path(self.tmp.name)
         a = D.build(out / "a", self.fx["runs"], {}, self.fx["exam"], [F.LIN], embed=False, ledger={}, **self.kw)

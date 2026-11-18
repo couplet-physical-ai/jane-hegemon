@@ -64,11 +64,12 @@ KEY_DEFAULTS = {
     "per_gen": 1,
     "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "inline": ["monitor", "hand", "next", "go_on"],
               "background": ["where", "placed"], "background_every": 3},
-    "data": {"holdback_mod": 7, "min_examples": 200},
+    "data": {"holdback_mod": 7, "min_examples": 200, "holdback_per_question": 600},
 }
 KEY_BOUNDS = {
     "train.max_usd_per_candidate": (0.5, 60.0, False), "train.max_minutes": (10, 240, True), "per_gen": (0, 1, True),
     "serve.decision_p95_ms": (1, 1000, True), "serve.background_every": (1, 100, True), "data.holdback_mod": (3, 50, True), "data.min_examples": (10, 100000, True),
+    "data.holdback_per_question": (20, 100000, True),
 }
 KEY_FIELDS = ("train", "per_gen", "serve", "base", "data", "_doc")
 _INSTANCE = re.compile(r"^ml\.[a-z0-9]+\.[0-9]*x?large$")
@@ -153,12 +154,13 @@ def exam_key(exam: dict) -> dict | None:
 CONFIG_DEFAULTS = {
     "settle": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
     "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0}, "questions": "all", "rebalance": "condition",
-             "max_share": 0.4, "max_per_cell": 40},
+             "max_share": 0.4, "max_per_cell": 40, "max_per_question": 3000},
     "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn", "epochs": 2, "lr": 0.0002,
               "batch": 16, "image_px": 512, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": False},
 }
 CONFIG_BOUNDS = {
     "settle.min_p": (0.5, 0.999, False), "data.max_share": (0.05, 1.0, False), "data.max_per_cell": (1, 1000, True),
+    "data.max_per_question": (10, 100000, True),
     "model.lora_r": (2, 128, True), "model.lora_alpha": (1, 256, True), "model.lora_dropout": (0.0, 0.5, False),
     "model.epochs": (1, 10, True), "model.lr": (1e-6, 1e-3, False), "model.batch": (1, 128, True),
     "model.image_px": (128, 1024, True),

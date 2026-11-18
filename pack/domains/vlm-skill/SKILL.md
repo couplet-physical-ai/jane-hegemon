@@ -18,7 +18,7 @@ layer `vlm`; one that also changes other harness files or another learned skill'
 {
   "settle": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
   "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0}, "questions": "all", "rebalance": "condition",
-           "max_share": 0.4, "max_per_cell": 40},
+           "max_share": 0.4, "max_per_cell": 40, "max_per_question": 3000},
   "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn", "epochs": 2, "lr": 0.0002,
             "batch": 16, "image_px": 512, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": false}
 }
@@ -33,7 +33,7 @@ layer `vlm`; one that also changes other harness files or another learned skill'
 - **What it learns from** (train split only, checked file by file): `jev` (Jev's answers with the frames they were
   asked on), `jane` (Jane's realtime decide answers), `gt` (the lab's ground truth of where the item is), `teacher`
   (an offline relabel of train frames for monitor / hand / next, kept only where it agrees with the ground truth) weights;
-  `questions`; `max_per_cell`; `rebalance` (`condition` / `task`) + `max_share` (most frames are the nominal room).
+  `questions`; `max_per_cell`; `max_per_question` (ground truth is plentiful: answers are kept first); `rebalance` (`condition` / `task`) + `max_share` (most frames are the nominal room).
 - **How it is tuned**: `lora_r`, `lora_alpha`, `lora_dropout`, `targets` (`attn` / `attn_mlp`), `epochs`, `lr`,
   `batch`, `image_px`, `cams`, `tune_connector`.
 

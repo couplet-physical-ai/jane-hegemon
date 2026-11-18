@@ -510,8 +510,24 @@ def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict],
             dropped[f"rebalance by {axis}"] += len(part) - len(keep)
             out += keep
         train = out
+    # per-question caps (D61): the candidate's `max_per_question` on train, the exam's `holdback_per_question` on the
+    # eval (an instrument: the same eval size for every candidate); answers first (Jev, Jane, teacher), then ground truth
+    train = _cap_per_question(train, int(d["max_per_question"]), seed, "train", dropped)
+    hcap = int(((key or {}).get("data") or K.KEY_DEFAULTS["data"]).get("holdback_per_question")
+               or K.KEY_DEFAULTS["data"]["holdback_per_question"])
+    hold = _cap_per_question(hold, hcap, seed, "holdback", dropped)
     return {"train": sorted(train, key=lambda e: e["id"]), "holdback": sorted(hold, key=lambda e: e["id"]),
             "dropped": dict(sorted(dropped.items())), "holdback_mod": mod, "holdback_fallback_cells": fallback}
+
+
+def _cap_per_question(rows: list[dict], cap: int, seed: int, split: str, dropped: Counter) -> list[dict]:
+    out = []
+    for q in sorted({e["q"] for e in rows}):
+        part = sorted((e for e in rows if e["q"] == q),
+                      key=lambda e: (SOURCE_ORDER[e["source"]], _sha(f"{seed}\0cap\0{e['id']}")))
+        dropped[f"max per question ({split})"] += max(0, len(part) - cap)
+        out += part[:cap]
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ diversity
