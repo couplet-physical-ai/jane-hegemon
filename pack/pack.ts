@@ -622,6 +622,86 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   return problems;
 }
 
+/** The champion round's library (round.json library_out, else library_in); null when there is none. */
+export function championLibrary(runDir: string, championId: string): LibraryStructure | null {
+  const p = join(runDir, "rounds", championId, "round.json");
+  if (!existsSync(p)) return null;
+  try {
+    const r = JSON.parse(readFileSync(p, "utf8")) as { library_out?: string; library_in?: string };
+    const dir = r.library_out ?? r.library_in;
+    return dir ? libraryStructure(dir) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The champion library's structure (overseer review, Nov 18): facts computed from its sources, never from any task's
+ * results, so they leak nothing. A library that answers only for named tasks or work ids gives a never-seen task
+ * nothing from its fast layer (decide() returns None, default_decide retries plainly). */
+export interface LibraryStructure {
+  files: string[];
+  taskGates: string[];      // "r1.py:248 decide: task != \"P4a\""
+  workIdGates: string[];    // "r1.py:234 accept: wid in (2 work ids)"
+  classes: string[];        // "R2(R1)"
+  broadExcepts: number;
+  swallowing: number;
+}
+
+export function libraryStructure(libDir: string): LibraryStructure | null {
+  const dir = join(libDir, "library");
+  if (!existsSync(dir)) return null;
+  const files = readdirSync(dir).filter((f) => f.endsWith(".py") && !f.startsWith("test_") && f !== "__init__.py").sort();
+  const out: LibraryStructure = { files, taskGates: [], workIdGates: [], classes: [], broadExcepts: 0, swallowing: 0 };
+  for (const f of files) {
+    const lines = readFileSync(join(dir, f), "utf8").split("\n");
+    let fn = "";
+    lines.forEach((line, i) => {
+      const def = /^\s*def (\w+)\(/.exec(line);
+      if (def) fn = def[1];
+      const cls = /^class (\w+)\(([\w.]+)\)/.exec(line);
+      if (cls) out.classes.push(`${cls[1]}(${cls[2]})`);
+      const tg = /\btask\s*(!=|==)\s*["']([^"']+)["']|\btask\s+(not\s+in|in)\s*[([{]/.exec(line);
+      if (tg) out.taskGates.push(`${f}:${i + 1} ${fn}: ${line.trim().replace(/^if\s+/, "").replace(/:$/, "").slice(0, 80)}`);
+      const wg = /\bwid\s+(not\s+in|in)\s*\(([^)]*)\)|\bwid\s*(==|!=)\s*["']/.exec(line);
+      if (wg) {
+        const n = wg[2] ? wg[2].split(",").filter((x) => x.trim()).length : 1;
+        out.workIdGates.push(`${f}:${i + 1} ${fn}: answers ${n} named work id${n === 1 ? "" : "s"} only`);
+      }
+      if (/^\s*except\s*(:|\(?\s*(Exception|BaseException)\b)/.test(line)) {
+        out.broadExcepts += 1;
+        const next = lines.slice(i + 1).find((x) => x.trim()) ?? "";
+        if (/^\s*(pass|continue|break|return( None| False| \[\]| \{\}| ""| 0)?)\s*$/.test(next)) out.swallowing += 1;
+      }
+    });
+  }
+  return out;
+}
+
+/** The dossier section on the champion library's structure, with the lever it implies for the first-time score. */
+export function libraryDossier(st: LibraryStructure | null): string[] {
+  if (!st || st.files.length === 0) return [];
+  const lines = ["", "## The champion library's structure (from its sources; overseer code review, Nov 18)", ""];
+  lines.push(`- Files: ${st.files.join(", ")}. Classes: ${st.classes.join(", ") || "none"}.` +
+    (st.classes.length > 1 ? " Each night's version subclasses the one before (stacked by inheritance), so old " +
+      "reflexes stay live under new ones and a fix lands only where its subclass overrides." : ""));
+  if (st.taskGates.length)
+    lines.push(`- Task gates: ${st.taskGates.join("; ")}. On any task not named there the fast layer contributes ` +
+      "nothing: decide() returns None and the routine falls to default_decide (a plain retry of the stage).");
+  if (st.workIdGates.length)
+    lines.push(`- Work-id gates: ${st.workIdGates.join("; ")}. Any other place the routine asks to go on gets no answer.`);
+  if (st.broadExcepts)
+    lines.push(`- ${st.broadExcepts} broad \`except Exception\` blocks (${st.swallowing} discard the error outright): ` +
+      "a bug inside a reflex looks like \"no answer\" and is never seen in the night report.");
+  if (st.taskGates.length || st.workIdGates.length)
+    lines.push("", "**The clearest lever for the first-time score is a task-agnostic library.** Failure kinds and fixes " +
+      "keyed to the routine's generic stages (approach, grasp, lift, transport, place, verify) and its structured " +
+      "reasons, not to one task's strings, so a never-seen task gets every reflex. Jane's crystallizer skill should tell " +
+      "her to prefer a general fix over a task-gated one. A candidate that has the night refactor toward one flat, " +
+      "generic library (no task gates, no stacked subclasses, errors surfaced not swallowed) is welcome under D51; " +
+      "its rationale should say how the night verifies the general fix on the train pool.");
+  return lines;
+}
+
 export function _resetNoveltyDraft(): void {
   draftSeen = { at: 0, champion: "", changes: [] };
 }
@@ -1078,7 +1158,8 @@ export default function janePack(): Pack {
     dossier: async (context: DossierContext) => {
       const text = await dossier(context, regression);
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
-      return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}`;
+      return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
+        `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain) => [
       ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile) }),

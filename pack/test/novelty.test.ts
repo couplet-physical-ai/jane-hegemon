@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { _resetNoveltyDraft, changeSet, examLineage, layerOf, noveltyDossier, noveltyLint, noveltyOn, noveltyProblems, priorCandidates } from "../pack.ts";
+import { _resetNoveltyDraft, changeSet, libraryDossier, libraryStructure, examLineage, layerOf, noveltyDossier, noveltyLint, noveltyOn, noveltyProblems, priorCandidates } from "../pack.ts";
 
 const champ = {
   "skills/realtime/SKILL.md": "# realtime\nRead the frames.\nDecide.\n",
@@ -73,4 +73,30 @@ test("prior candidates come from lineage run dirs (seed as base, verdicts from s
   assert.match(text, /ΔF ≈ 0\.071/);
   assert.match(text, /\| learned-checker \| 2, 1 \| night \| 3 \| kept champion \(Δ -0\.010\) \|/);
   assert.ok(!/T\d{3}/.test(text));
+});
+
+test("library structure: task gates, work-id gates, stacked classes and swallowed errors, from the sources", () => {
+  const d = mkdtempSync(join(tmpdir(), "jh-libst-"));
+  mkdirSync(join(d, "library"));
+  writeFileSync(join(d, "library", "r1.py"), [
+    "class R1(Library):", "    def accept(self, wid, reason):", '        if wid not in ("A.x", "B.x"):', "            return None",
+    "    def decide(self, task, verdict):", '        if task != "P4a":', "            return None", "        try:", "            pass",
+    "        except Exception:", "            return None", "        try:", "            x = 1", "        except Exception as e:", "            log(e)",
+  ].join("\n"));
+  writeFileSync(join(d, "library", "r2.py"), "class R2(R1):\n    pass\n");
+  writeFileSync(join(d, "library", "test_r1.py"), 'if task != "Q":\n    pass\n');
+  const st = libraryStructure(d);
+  assert.ok(st);
+  assert.deepEqual(st.files, ["r1.py", "r2.py"]);
+  assert.deepEqual(st.classes, ["R1(Library)", "R2(R1)"]);
+  assert.equal(st.taskGates.length, 1);
+  assert.match(st.taskGates[0], /r1\.py:6 decide: task != "P4a"/);
+  assert.match(st.workIdGates[0], /accept: answers 2 named work ids only/);
+  assert.equal(st.broadExcepts, 2);
+  assert.equal(st.swallowing, 1);
+  const text = libraryDossier(st).join("\n");
+  assert.match(text, /task-agnostic library/);
+  assert.match(text, /stacked by inheritance/);
+  assert.deepEqual(libraryDossier(null), []);
+  assert.deepEqual(libraryDossier(libraryStructure(join(d, "nope"))), []);
 });

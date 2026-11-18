@@ -74,6 +74,18 @@ Their effect could not be told from noise. From now on:
   fast layer, still under the 50 ms p95 gate. Recipe knobs: `gpu_train.max_jobs` (0-8) and `gpu_train.job_max_min`
   (5-120); the exam's caps always win. In a lineage without the key, the recipe must not carry `gpu_train`.
 
+## General fixes over task-gated ones (overseer code review, Nov 18)
+
+The champion library answers only for the task it was written on: `decide()` opens with a task gate, and `accept()`
+answers two named work ids. On every other task the fast layer gives nothing, and the routine retries the stage
+plainly. That is the clearest lever for the first-time score. The dossier's "champion library's structure" section
+lists the gates, the stacked versions and the swallowed errors, computed from the sources.
+- Jane's crystallizer skill should tell her to prefer a general fix over a task-gated one. Key failure kinds and fixes
+  to the routine's generic stages and structured reasons, not to one task's strings.
+- A candidate whose night refactors toward one flat, generic library is welcome under D51: no task gates, no stacked
+  subclasses, errors surfaced rather than swallowed. Its rationale says how the night checks the general fix on the
+  train pool.
+
 ## Where Jane is actually reached (lineage 1, gen 0 evidence)
 
 Jane realtime is asked only at two points, and only through Jev: a **decide** that Jev answered with GIVE_UP, with
