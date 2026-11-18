@@ -19,6 +19,8 @@ from stage.tests import ftfakes
 REPO = Path(__file__).resolve().parents[2]
 L2 = json.loads((REPO / "pack" / "exams" / "lineage-2.json").read_text())
 L3 = json.loads((REPO / "pack" / "exams" / "lineage-3.json").read_text())
+# lineage 3 is frozen with a first_time block (D44/D47); the "no block" cases use it without one
+L3_NO_BLOCK = {k: v for k, v in L3.items() if k != "first_time"}
 
 
 def frozen_exam(tasks: dict, dev: list[str], R_: int = 4) -> dict:
@@ -43,11 +45,8 @@ class Base(unittest.TestCase):
 
 class NoBlockUnchanged(unittest.TestCase):
     def test_without_the_block_nothing_is_first_time(self):
-        for e in (L2, L3):
-            if e is L3:   # D47: lineage 3 has Hegemon's block, unfrozen until the freeze: still nothing first-time
-                self.assertEqual(sorted(FT.block(e)["tasks"]), ["T302", "T303", "T306", "T308"])
-            else:
-                self.assertIsNone(FT.block(e))
+        for e in (L2, L3_NO_BLOCK):
+            self.assertIsNone(FT.block(e))
             self.assertFalse(FT.frozen(e))
             self.assertEqual(FT.dev_scenarios(e), [])
             self.assertEqual(FT.tag_parts(e, [{"scenarioId": "P4a/nominal/reg"}]), [{"scenarioId": "P4a/nominal/reg"}])
@@ -55,6 +54,22 @@ class NoBlockUnchanged(unittest.TestCase):
         s = [f"P4a/{c}/{p}" for c in L3["conditions"] for p in L3["profiles"]]
         self.assertEqual(R.known_scenarios("dev", L3), s)
         self.assertEqual(len(R.dev_off_cells(s, 4, L3)), 182)
+
+
+class Lineage3Frozen(unittest.TestCase):
+    def test_the_frozen_block_is_the_drawn_split(self):
+        # D47 + the lineage-3 freeze: the Vault drew T302/T306 as first-time-dev; T303/T308 are sealed (out of the repo)
+        self.assertEqual(sorted(FT.block(L3)["tasks"]), ["T302", "T306"])
+        self.assertTrue(FT.frozen(L3))
+        self.assertEqual(FT.dev_tids(L3), ["T302", "T306"])
+        self.assertEqual(FT.reps(L3), 6)
+        self.assertEqual(len(FT.dev_scenarios(L3)), 12)                  # ADOPTION-RULE: 12 scenarios
+        off, on = FT.dev_off_cells(L3), FT.dev_on_cells(L3)
+        self.assertEqual(len(off), 72)                                   # x R = 6 L2-off cells per library
+        self.assertEqual(len(on), 12)                                    # + 12 L2-on cells (rep 0)
+        self.assertEqual({c["seed"] % 20 for c in off}, {0, 1, 2, 3, 4, 5})
+        self.assertFalse(any(FT.is_validation_offset(c["seed"]) for c in off))
+        self.assertEqual(len(FT.keyed_seeds(off)), 72)
 
 
 class Seeds(Base):
@@ -178,7 +193,7 @@ class Rule(Base):
         from stage import ftrule  # noqa: PLC0415
         tpl = (REPO / "pack" / "ADOPTION-RULE.lineage-3.md").read_text()
         self.assertIn(ftrule.OPEN, tpl)
-        plain = ftrule.fill(tpl, L3)
+        plain = ftrule.fill(tpl, L3_NO_BLOCK)
         self.assertNotIn("First-time tasks", plain)
         self.assertNotIn("FT_", plain)
         e = dict(self.e)

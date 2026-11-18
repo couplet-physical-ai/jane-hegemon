@@ -124,7 +124,9 @@ class Lineage3Allocation(unittest.TestCase):
         (cand / "skills" / "crystallizer").mkdir(parents=True)
         (cand / "skills" / "crystallizer" / "recipe.json").write_text("{}")
         try:
-            with mock.patch.object(R, "EXAM", L3), mock.patch.object(R, "LIBS", tmp / "libs"):
+            # D40 is the known part's allocation; the frozen first-time block (D44) adds its own cells (test_firsttime)
+            known = {k: v for k, v in L3.items() if k != "first_time"}
+            with mock.patch.object(R, "EXAM", known), mock.patch.object(R, "LIBS", tmp / "libs"):
                 st = R.do_round(run, "g1-x", cand, True)
                 rd = run / "rounds" / "g1-x" / "arms"
                 for name in ("dev-off.json", "dev-off-n1.json"):

@@ -64,7 +64,9 @@ class FirstTimeSeedCheck(unittest.TestCase):
         self.assertEqual(used["first_time"]["sources"][f"sealed/ft-validate/{self.dev[0]}"], {"count": 1})
 
     def test_no_block_no_first_time_check(self):
-        self.assertEqual(SC.ft_check(json.loads((REPO / "pack" / "exams" / "lineage-3.json").read_text()), 3, self.root, REPO), {})
+        e = json.loads((REPO / "pack" / "exams" / "lineage-3.json").read_text())
+        e.pop("first_time", None)                                      # lineage 3 is frozen with a block (D44/D47)
+        self.assertEqual(SC.ft_check(e, 3, self.root, REPO), {})
 
 
 if __name__ == "__main__":
