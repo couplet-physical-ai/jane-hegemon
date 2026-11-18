@@ -533,6 +533,15 @@ class LanesTest(unittest.TestCase):
         self.assertNotEqual(st["id"], sc["id"])
         for f in ("success", "strict", "valid", "llm_calls", "l1_ms_p95", "usd", "wall_s"):
             self.assertIn(f, sc)
+        self.assertFalse({"arm", "night"} & (set(st) | set(sc)))   # optional: absent when the job has none
+
+    def test_events_carry_arm_and_night(self):
+        fleet = FakeFleet([box(1, 1)])
+        ops = FakeOps(self.clock)
+        self.run_job(self.job([spec("nominal", 960002)], backend="isaac", arm="dev-off-n1", night=1), fleet, ops)
+        ev = self.events()
+        self.assertEqual([(e["event"], e["phase"], e["arm"], e["night"]) for e in ev],
+                         [("shift-started", "dev-off", "dev-off-n1", 1), ("shift-scored", "dev-off", "dev-off-n1", 1)])
 
     def test_backend_seam(self):
         with self.assertRaises(NotImplementedError):
@@ -1076,6 +1085,44 @@ class TwoNights(unittest.TestCase):
             g = R.do_eval(run, "g1-x", cand, "guard", "g1-guard", sf, True)
             self.assertEqual(len(g), len(scen) * 2)
             self.assertTrue((run / "rounds" / "g1-x" / "arms" / "g1-guard-n1.json").exists())
+            # the arm events tell the two nights apart (additive `arm` + `night`; Ansible keys arms by them)
+            evs = [json.loads(x) for x in (run / "events.jsonl").read_text().splitlines()]
+            arms = {(e["event"], e["phase"], e["arm"], e.get("night")) for e in evs if e["event"].startswith("arm-")}
+            for ph in ("dev-off", "dev-on", "g1-guard"):
+                for kind in ("arm-started", "arm-complete"):
+                    self.assertIn((kind, ph, ph, 0), arms)
+                    self.assertIn((kind, ph, f"{ph}-n1", 1), arms)
+            self.assertIn(("arm-started", "day", "day", None), arms)   # the day is no night's arm
+            self.assertTrue(all("arm" in e for e in evs if e["event"].startswith("arm-")))
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_arm_tags(self):
+        from stage import round as R
+        self.assertEqual(R.arm_tags("dev-off", None, None), {"arm": "dev-off"})
+        self.assertEqual(R.arm_tags("dev-off", "dev-off-n1", 1), {"arm": "dev-off-n1", "night": 1})
+        self.assertEqual(R.arm_tags("rehearse", "rehearse-ab12cd34-old", 0), {"arm": "rehearse-ab12cd34-old", "night": 0})
+        self.assertEqual((R.nightk(1, 2), R.nightk(0, 1)), (1, None))
+
+    def test_rehearsal_arms_and_jobs_carry_arm_and_night(self):
+        """A rehearsal repeat's new/old arms: distinct `arm`, the night's `night`, on the arm events and in the lane job
+        (lanes copy them onto every shift event)."""
+        import tempfile
+        from stage import round as R
+        from stage import exam as E
+        tmp = Path(tempfile.mkdtemp(prefix="jh-arm-"))
+        run = tmp / "lineage-t"
+        run.mkdir()
+        jobs = []
+        cells = [{"scenario": "P4a/nominal/reg", "rep": 0, "seed": 940100}]
+        with mock.patch.object(R, "EXAM", {**R.EXAM, "nights": 2}), \
+                mock.patch.object(E, "compile_cells", return_value=[spec("nominal", 940100)]), \
+                mock.patch.object(lanes, "run_job", side_effect=lambda job: jobs.append(job) or []):
+            R.rehearse_repeat(run, "g1-x", tmp, cells, tmp / "lib", tmp / "base", "ab12cd34", 1, None, 1)
+        evs = [json.loads(x) for x in (run / "events.jsonl").read_text().splitlines()]
+        self.assertEqual(sorted((e["event"], e["arm"], e["night"]) for e in evs),
+                         sorted((k, f"rehearse-ab12cd34-{w}-r1", 1) for k in ("arm-started", "arm-complete") for w in ("new", "old")))
+        self.assertEqual(sorted((j["arm"], j["night"]) for j in jobs),
+                         [("rehearse-ab12cd34-new-r1", 1), ("rehearse-ab12cd34-old-r1", 1)])
         shutil.rmtree(tmp, ignore_errors=True)
 
 

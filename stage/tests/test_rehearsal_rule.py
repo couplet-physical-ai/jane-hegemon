@@ -72,9 +72,11 @@ class RehearsalRule(unittest.TestCase):
         tag = na[9].split("-")[1]
         # exactly the old calls: new arm by name, old arm from the shared baseline cache, no deadline
         self.assertEqual(na[2:9], ("rehearse", "train", self.cells, self.snap, False, self.cand, False))
-        self.assertEqual((na[9], len(na), nkw), (f"rehearse-{tag}-new", 10, {}))
+        # (+ only the additive `night` event tag: lineage 2 has two nights; it changes no cell, cache or job id)
+        nk = {"night": 0} if int(L2.get("nights") or 1) > 1 else {}
+        self.assertEqual((na[9], len(na), nkw), (f"rehearse-{tag}-new", 10, nk))
         self.assertEqual((oa[9], oa[10], len(oa), okw),
-                         (f"rehearse-{tag}-old", f"rehearse-base-{R.files_sha(self.lib_in)}", 11, {}))
+                         (f"rehearse-{tag}-old", f"rehearse-base-{R.files_sha(self.lib_in)}", 11, nk))
 
     def test_lineage3_repeats_run_both_libraries_fresh(self):
         d = time.time() + 1800

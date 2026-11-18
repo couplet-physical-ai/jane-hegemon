@@ -1336,7 +1336,8 @@ class JobRun:
         """shift-started / shift-scored (Ansible contract/CONTRACT.md section 1): ts, event, gen, examDigest, a `shift` id
         shared by the started/scored pair of one attempt, candidate, split, phase, cell = "<scenario>#<rep>" (the
         string round.py's arm-started lists), box = instance id, lane; scored adds success, strict, valid, llm_calls,
-        l1_ms_p95 (only when measured), usd, wall_s."""
+        l1_ms_p95 (only when measured), usd, wall_s. Optional (additive): arm and night, copied from the job when
+        round.py set them (round.arm_tags: the arm's unique name, and the night whose library it scores)."""
         s = self.specs[k]
         jh = s.get("jh") or {}
         shift = hashlib.sha256(f"{self.id}|{k}|a{attempt}|l{self.cells[k]['lost']}".encode()).hexdigest()[:16]
@@ -1352,6 +1353,7 @@ class JobRun:
                    "split": self.job.get("split") or jh.get("split"), "phase": self.job.get("phase") or jh.get("phase"),
                    "cell": f"{jh.get('scenario')}#{int(jh.get('rep', 0))}", "cell_key": k, "seed": s["seed"],
                    "attempt": attempt})
+        ev.update({f: self.job[f] for f in ("arm", "night") if self.job.get(f) is not None})   # round.arm_tags (additive)
         ev.update({x: v for x, v in extra.items() if not (x == "l1_ms_p95" and v is None)})
         ev["id"] = f"{shift}:{kind}"
         append_event(self.job.get("events_path"), ev)

@@ -47,6 +47,9 @@ The two dev-off arms of one candidate emit identical `arm-started` and `arm-comp
 backend cannot tell them apart. This predates D40, and changing it touches the console contract, so it is only
 recorded here.
 
+**Fixed later on Nov 18.** The arm events and their shifts now carry the optional fields `arm` (for example `dev-off-n1`)
+and `night`, and the console keys arms by them. See [observability](../concepts/observability.md#the-arm-and-night-fields-nov-18).
+
 ## Cost and boxes
 
 | item | $ |

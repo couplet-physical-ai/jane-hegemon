@@ -14,11 +14,11 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `draft-attempt` | `round, slots, errors` | core `draft-attempts.jsonl` |
 | `candidate-drafted` | `id, label, rationale, changed[]` | core ledger |
 | `screen-verdict` | `keep[], deltas` | core `screen.ts` (`verdict.json`) |
-| `shift-started` **new** | `shift, candidate, split, phase, cell, lane, box, backend` (`mujoco` \| `isaac`) | none: must come from the lane runner |
-| `shift-scored` **new** | `shift, candidate, split, phase, cell, box, backend, success, strict, valid, llm_calls, l1_ms_p95, usd, wall_s` | none: from `learning/novel/score.py` rows via the pack |
+| `shift-started` **new** | `shift, candidate, split, phase, cell, lane, box, backend` (`mujoco` \| `isaac`), `arm?, night?` | none: must come from the lane runner |
+| `shift-scored` **new** | `shift, candidate, split, phase, cell, box, backend, success, strict, valid, llm_calls, l1_ms_p95, usd, wall_s, arm?, night?` | none: from `learning/novel/score.py` rows via the pack |
 | `dream-started` / `dream-finished` **new** | `candidate, round, library sha, rehearsal wins/losses` (lineage 3+, D34: also `rehearsal_first_pass_wins/losses, rehearsal_reran, rerun_discordant, ship_floor`; wins/losses are majorities) | none: from the Jane harness |
 | `rehearsal-finished` **new** (lineage 3+, D34) | `candidate, round, n, wins, losses, paired, first_pass_wins, first_pass_losses, reran, rerun, repeats_run, orders, ship_floor` | `night/run.py` (the rehearsal service) |
-| `arm-complete` | `candidate, split, phase, backend, n, valid, success, wall_s` | none: must come from the evaluator |
+| `arm-complete` | `candidate, split, phase, backend, n, valid, success, wall_s, arm?, night?` | none: must come from the evaluator |
 | `selection` | `candidate, compare, gate reasons, passed` | core `record.json` |
 | `guard` | `candidate, guard, incumbent, passed` | core `record.json` |
 | `promoted` \| `retained` | `streak` | core ledger |
@@ -31,7 +31,7 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `fleet` **new** | `box, state, gpu util` | none: the fleet controller |
 | `veil-violation` **new** | `surface, rule, where` | none: the Veil proxy and lint |
 | `generation-started` **new** | `champion, k` | the Jane pack (`events.jsonl`) |
-| `arm-started` **new** | `candidate, split, phase, backend, n, cells[]` (cell ids in order) | the Jane pack: lets the console draw the paired matrix before a shift lands. A routed arm (lineage 3+, D33) sends one `arm-started` and one `arm-complete` per backend, each with that backend's cells (the console keys arms by phase and backend) |
+| `arm-started` **new** | `candidate, split, phase, backend, n, cells[]` (cell ids in order), `arm?, night?` ([below](#the-arm-and-night-fields-nov-18)) | the Jane pack: lets the console draw the paired matrix before a shift lands. A routed arm (lineage 3+, D33) sends one `arm-started` and one `arm-complete` per backend, each with that backend's cells (the console keys arms by phase, arm and backend) |
 | `candidate-rejected` | `candidate, reason` | core ledger (declared; the Jane pack emits it) |
 | `fleet-status` **new** | `source: controller\|inventory, boxes[], quotas[]` | `fleet/status.json` (controller) and a read-only AWS inventory, via the publisher |
 | `note` | `side, actor, summary` | core ledger `note` |
@@ -137,4 +137,19 @@ Every shift and arm event carries `backend`: `mujoco` or `isaac`. Cell ids that 
 (`sim/parity/results/*.json`: `{condition, n, isaac{success,strict}, mujoco{success,strict}, agree, discordant,
 traj_mm_p50, pass}`) are published as `parity` events so the console can show the gap per condition. CPU boxes
 appear in `fleet` events like GPU boxes, with `gpu: null`.
+
+## The `arm` and `night` fields (Nov 18)
+
+Every round runs two independent nights (D27), and each night's library is scored in its own dev-off, dev-on and
+guard arm. A night's rehearsals also run in new/old pairs. Phase, backend and cells alone cannot tell those arms
+apart, so `arm-started`, `arm-complete` and every `shift-started` / `shift-scored` an arm runs carry two optional,
+additive fields (no other field changes; `stage/round.py` `arm_tags`, copied onto shift events by `stage/lanes.py`):
+
+| field | type | when | value |
+|---|---|---|---|
+| `arm` | string | every arm event and every shift of an arm (from Nov 18) | The arm's unique name within the candidate: its cache name under `rounds/<cand>/arms/`. It equals `phase` for a single arm (`dev-off`, `day`, `g3-guard`). The second night's arms are `dev-off-n1`, `dev-on-n1` and `<tag>-n1`. Rehearsal arms are `rehearse-<tag>-new` / `-old`, and their repeats are `rehearse-<tag>-{new,old}-r<i>` (lineage 3+). |
+| `night` | int | only when the round has more than one night (exam `nights` > 1, like `dream-*`'s `night`) | The night k (0-based) whose library the arm scores. On rehearsal arms, it is the night that runs the rehearsal. The day arm has none. |
+
+Events without `arm` (lineage 2's run, which uses an older checkout, and every earlier run) mean what they always
+meant: the console keys arms by `(phase, arm or phase, backend)`, so they fall back to the old `(phase, backend)` key.
 

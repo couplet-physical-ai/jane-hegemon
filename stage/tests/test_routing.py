@@ -328,7 +328,9 @@ class RoutedJobs(unittest.TestCase):
                 self.assertEqual(started[1]["cells"], ["P4a/v1:camera_noise/reg#0"])
             else:   # the lineage-2 event, field for field
                 self.assertEqual(list(started[0]), [*(["ts"]), *[k for k in ("gen", "examDigest") if k in started[0]],
-                                                    "event", "candidate", "split", "phase", "backend", "n", "cells"])
+                                                    "event", "candidate", "split", "phase", "backend", "n", "cells",
+                                                    "arm"])   # + the additive arm name, appended (= phase here)
+                self.assertEqual(started[0]["arm"], "dev-off")
                 self.assertEqual(started[0]["cells"], [f"{c['scenario']}#{c['rep']}" for c in cells])
         held = [{"scenario": "tok1", "rep": 0, "seed": 970000, "real_scenario": "P4a/nominal/reg"}]
         with mock.patch.object(R, "EXAM", lineage3()):
