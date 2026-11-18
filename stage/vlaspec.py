@@ -87,6 +87,10 @@ def skill_spec(run: Path, cand_id: str, cand_dir: Path | None, exam: dict) -> di
     if key is None:
         raise ValueError(f"{cand_id}: {SKILL_FILE} but this exam has no vla key")
     rec = json.loads(p.read_text())
+    if rec.get("ok") is False:
+        raise ValueError(f"{p}: the hand skill's training did not finish ok")
+    if rec.get("fake"):   # a JH_FAKE round: no model, the skill never runs in fake rows
+        return None
     for k in ("ckpt_sha256", "ckpt_local", "encoder_sha256", "encoder_local", "config"):
         if not rec.get(k):
             raise ValueError(f"{p}: missing {k}")

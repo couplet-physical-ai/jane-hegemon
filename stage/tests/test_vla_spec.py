@@ -191,6 +191,11 @@ class VlaSpec(unittest.TestCase):
         (rd / "vla.json").write_text(json.dumps({**rec, "ckpt_local": str(self.tmp / "gone.pt")}))
         with self.assertRaises(ValueError):
             VS.skill_spec(run, "g1-c2", None, e)
+        (rd / "vla.json").write_text(json.dumps({"ok": True, "fake": True, "config": rec["config"]}))
+        self.assertIsNone(VS.skill_spec(run, "g1-c2", None, e))          # a fake round: no model
+        (rd / "vla.json").write_text(json.dumps({**rec, "ok": False}))
+        with self.assertRaises(ValueError):
+            VS.skill_spec(run, "g1-c2", None, e)
         (rd / "vla.json").write_text(json.dumps(rec))
         (rd / "vla-invalid.json").write_text("{}")
         with self.assertRaises(ValueError):
