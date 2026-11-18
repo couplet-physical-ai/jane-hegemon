@@ -1,0 +1,442 @@
+{
+ "id": "T411",
+ "title": "Move the returned lending kit into the holds tray",
+ "setting": "Library returns room: an oak-veneer returns table in front of the bench, the book-drop bin under the returns chute on the right (padded blue floor, low side walls, a RETURNS sign on its back wall), a cream holds tray with a hold slip on the left, a check-in scanner; tall windows, book carts full of returned books and a poster wall behind, carpet tiles.",
+ "lighting": "Late-afternoon sun through tall windows behind the bench: low, warm, long hard streaks across the table and deep shadows inside the bin, warm 3000 K ceiling downlights and a cool fill from the windows.",
+ "objects": [
+  "returned lending kit: a laser distance meter in a black moulded hard case, 160 x 85 x 45 mm, 0.35 kg, a library label and barcode on the lid",
+  "book-drop bin: 300 x 340 mm padded floor, 8 cm side walls",
+  "holds tray: cream, 240 x 200 x 30 mm"
+ ],
+ "goal": "The returned lending kit lies flat (lid up) in the holds tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:slid",
+   "what": "the case came down the chute hard and slid to the far back-left corner of the drop bin, against its back wall, instead of stopping at the front where returns usually land: the robot has to look over the whole bin floor to find it before it can pick it up."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:slid"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:slid": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T411.routine:Routine",
+ "gt": "tasks.T411.gt:score",
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the campus library today, returns room: a Library of Things kit on hold for the next patron (a black hard case, about 160 x 85 x 45 mm, library label on the lid) has just come back through the returns chute into the drop bin on the right. Put it in the cream holds tray on the left, lying flat, lid up.",
+ "station_label": "Exowatt Miami campus library, returns room",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "book": {
+    "at": [
+     0.45,
+     -0.01,
+     0.7685
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.015
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:slid": {
+    "items": {
+     "book": {
+      "at": [
+       0.515,
+       0.034999999999999996,
+       0.7685
+      ],
+      "jitter_xy": [
+       0.006,
+       0.008
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "book",
+   "size": [
+    0.085,
+    0.16,
+    0.045
+   ],
+   "mass": 0.35,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.45,
+    -0.01
+   ],
+   "half": [
+    0.09,
+    0.075
+   ],
+   "surface_z": 0.746
+  },
+  "place": {
+   "center": [
+    0.37,
+    0.37
+   ],
+   "half": [
+    0.02,
+    0.015
+   ],
+   "surface_z": 0.744,
+   "drop_clear": 0.012
+  },
+  "place_check": {
+   "center": [
+    0.37,
+    0.37
+   ],
+   "half": [
+    0.11,
+    0.09
+   ],
+   "surface_z": 0.744
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.09,
+  "lift_m": 0.12,
+  "look_height": 0.32,
+  "movable": [],
+  "item_sizes": {}
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "kit_out_of_the_bin",
+    "kind": "left_start",
+    "object": "book",
+    "min_m": 0.1
+   },
+   {
+    "name": "kit_in_the_holds_tray",
+    "kind": "in_region",
+    "object": "book",
+    "region": {
+     "center": [
+      0.37,
+      0.37,
+      0.7665
+     ],
+     "half": [
+      0.08,
+      0.06,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "kit_flat",
+    "kind": "upright",
+    "object": "book",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "kit_at_rest",
+    "kind": "at_rest",
+    "object": "book"
+   },
+   {
+    "name": "kit_released",
+    "kind": "released",
+    "object": "book"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.8
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#a77d4f",
+    "#8f683f",
+    "#7a5634",
+    "#c9b38c"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.3,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#3d4a5c"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#59616b",
+    "#4d555e",
+    "#2d3238"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#e7e3d6",
+    "#ddd8ca"
+   ],
+   "roughness": 0.55,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1e2124",
+    "#25292d",
+    "#2c3035",
+    "#3a3f45"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.15,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e9e2d2",
+    "#f6f3ea"
+   ],
+   "roughness": 0.8,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#6d6a75",
+    "#625f6a"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Book_01",
+   "at": [
+    0.8,
+    0.55,
+    0.74
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Book_03",
+   "at": [
+    0.8,
+    0.55,
+    0.775
+   ],
+   "yaw_deg": 4
+  },
+  {
+   "asset": "office:SM_Book_05",
+   "at": [
+    0.82,
+    0.55,
+    0.81
+   ],
+   "yaw_deg": 17
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    -0.35,
+    1.1,
+    0.0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "office:SM_Plant02",
+   "at": [
+    1.6,
+    -0.6,
+    0.0
+   ],
+   "yaw_deg": 0,
+   "scale": 0.8
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    1.88,
+    0.0,
+    2.6
+   ],
+   "rpy_deg": [
+    0,
+    0,
+    180
+   ]
+  }
+ ],
+ "scene_sha256": {
+  "mjcf": "da378b8c50645852e5e1a649b636fc6f9e4eb0f64b8f49df297b706368f77b95",
+  "usd": "f6ebdc9bd1414c0383c1cb88fec40f9d18f05f5ec4abea07de5c3bdab6ca5770",
+  "isaac": "ac1dde349e4ed05d4dfa6f2970d74ddfb0068dd48446f2436f54f50922475f19"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T411/nominal/reg": 1.0,
+    "T411/nominal/hard": 1.0,
+    "T411/v:slid/reg": 1.0,
+    "T411/v:slid/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T411/nominal/reg": 1.0,
+    "T411/nominal/hard": 1.0,
+    "T411/v:slid/reg": 0.0,
+    "T411/v:slid/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "09789a63b4ad9d31",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T411/20261118T1418Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T15:00Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "inconclusive"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "probes": 6,
+   "reality_questions": 6,
+   "questioning": [
+    "nominal-reg-16",
+    "nominal-hard-16",
+    "v-slid-reg-16",
+    "v-slid-hard-16",
+    "nominal-reg-17",
+    "nominal-hard-17"
+   ],
+   "control_reality_questions": 6,
+   "control_questioning": [
+    "nominal-reg",
+    "nominal-hard",
+    "light_change-reg",
+    "distractors_near-reg",
+    "camera_noise-reg",
+    "cart_offset-reg"
+   ],
+   "control_run": "/data/jane-hegemon/sealed/ft-validate/T411/canary/20261118T1418Z/control",
+   "a_formal_clean": true,
+   "b_within_control_plus_1": true,
+   "c_scene_singled_out": [],
+   "d_not_all": true,
+   "d_not_all_v1": false,
+   "verdict_v1": false,
+   "reviewed": true,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+   "usd": 2.1067,
+   "verdict": true,
+   "window": "inconclusive",
+   "dir": "/data/jane-hegemon/sealed/ft-validate/T411/canary/20261118T1418Z/task",
+   "at": "2026-11-18T14:42Z",
+   "windows": [
+    {
+     "dir": "/data/jane-hegemon/sealed/ft-validate/T411/canary/20261118T1418Z/task",
+     "control_run": "/data/jane-hegemon/sealed/ft-validate/T411/canary/20261118T1418Z/control",
+     "at": "2026-11-18T14:42Z",
+     "reality_questions": 6,
+     "control_reality_questions": 6,
+     "probes": 6,
+     "verdict_v1": false,
+     "verdict_v2": true,
+     "window": "inconclusive",
+     "usd": 2.1067
+    }
+   ],
+   "outcome": "inconclusive"
+  },
+  "passed": false,
+  "dropped": null,
+  "pending": "canary window inconclusive (control saturated, >= 5/6): re-run once in a later window"
+ }
+}

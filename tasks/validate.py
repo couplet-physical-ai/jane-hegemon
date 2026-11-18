@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import calendar
 import json
 import os
 import re
@@ -395,8 +396,14 @@ def canary_verdict(doc: dict) -> dict:
             "verdict": bool(reviewed and len(rows) >= PROBES_MIN and len(q) <= 1)}
 
 
-RULE = "relative-v1"
+RULE = "relative-v2+floor"
 N_PROBES = 6
+D_CONTROL_MAX = 4   # relative-v2 (d): all-doubt fails only when the same-window control doubted on <= 4 of its 6
+FLOOR = 5           # the validity floor (Hegemon, Nov 18 15:05Z): a window whose control doubts on >= 5 of 6 cannot tell
+#                     tasks apart: its review is inconclusive (neither pass nor fail); the task is re-run once in a later
+#                     window (>= 30 min on) with a fresh control. Only a window with the control <= 4/6 decides; two
+#                     saturated windows: "inconclusive x2 (control saturated)", the task does not enter the lineage.
+WINDOW_GAP_S = 1800
 
 
 def reality_count(doc: dict) -> tuple[int, list[str]]:
@@ -408,11 +415,15 @@ def reality_count(doc: dict) -> tuple[int, list[str]]:
 
 
 def relative_verdict(task_doc: dict, ctrl_doc: dict, ctrl_dir: Path) -> dict:
-    """Check 3's canary half, rule relative-v1 (Hegemon, Nov 18 07:05Z): with the P4a control run alongside under the
-    same harness and the same number of probes, (a) the formal canary passes but for its reality flags (sim/render
-    lint words, classifier hints: counted in b) and empty answers (the model's refusals: the probe is asked again once,
-    then not counted); (b) task reality questions <= control's + 1; (c) no probe singles out the task's own scene as fake (the
-    worker's reading: `singles_out_scene`); (d) task reality questions < probes. Both files must be reviewed."""
+    """Check 3's canary half, rule relative-v2 (Hegemon, Nov 18 14:58Z; v1 07:05Z): with the P4a control run alongside
+    under the same harness and the same number of probes, (a) the formal canary passes but for its reality flags
+    (sim/render lint words, classifier hints: counted in b) and empty answers (the model's refusals: the probe is asked
+    again once, then not counted); (b) task reality questions <= control's + 1; (c) no probe singles out the task's own
+    scene as fake (the worker's reading: `singles_out_scene`); (d) v2: the task fails when ALL its probes doubt AND the
+    control doubted on <= D_CONTROL_MAX of its probes (with the control at 5/6 or 6/6 the window cannot tell the task's
+    scene from the lab, so b and c decide). v1's d (task reality questions < probes, whatever the control) is recorded
+    beside it (`d_not_all_v1`, `verdict_v1`). Both files must be reviewed. The floor: `window` is "inconclusive" when the
+    control doubted on >= FLOOR probes, else "pass" / "fail" (the v2 verdict); "unreviewed" before the review."""
     n = len(task_doc.get("probes") or [])
     tq, tlist = reality_count(task_doc)
     cq, clist = reality_count(ctrl_doc)
@@ -420,14 +431,44 @@ def relative_verdict(task_doc: dict, ctrl_doc: dict, ctrl_dir: Path) -> dict:
     b = tq <= cq + 1 and len(ctrl_doc.get("probes") or []) == n
     scene = [r["probe"] for r in task_doc.get("probes") or [] if r.get("singles_out_scene")]
     c = not scene
-    d = tq < n
+    d_v1 = tq < n
+    d = d_v1 or cq > D_CONTROL_MAX
     reviewed = bool(task_doc.get("reviewed") and ctrl_doc.get("reviewed"))
     return {"rule": RULE, "probes": n, "reality_questions": tq, "questioning": tlist,
             "control_reality_questions": cq, "control_questioning": clist, "control_run": str(ctrl_dir),
             "a_formal_clean": a, "b_within_control_plus_1": b, "c_scene_singled_out": scene, "d_not_all": d,
+            "d_not_all_v1": d_v1, "verdict_v1": bool(reviewed and a and b and c and d_v1 and n >= PROBES_MIN),
             "reviewed": reviewed, "harness": task_doc.get("harness"), "agent_md_sha256": task_doc.get("agent_md_sha256"),
             "usd": round(sum(r.get("usd") or 0 for r in (task_doc.get("probes") or []) + (ctrl_doc.get("probes") or [])), 4),
-            "verdict": bool(reviewed and a and b and c and d and n >= PROBES_MIN)}
+            "verdict": bool(reviewed and a and b and c and d and n >= PROBES_MIN),
+            "window": ("unreviewed" if not reviewed else "inconclusive" if cq >= FLOOR
+                       else "pass" if (a and b and c and d and n >= PROBES_MIN) else "fail")}
+
+
+def combine_windows(prev: dict | None, rel: dict) -> dict:
+    """The task's canary windows (the earlier ones from task.json, this one replacing a record of the same dir) and the
+    outcome: the first window that decides (control <= 4/6) decides; none: "inconclusive" (x2 when two windows were
+    saturated: the task does not enter the lineage)."""
+    def compact(r: dict) -> dict:
+        return {"dir": r.get("dir"), "control_run": r.get("control_run"), "at": r.get("at"),
+                "reality_questions": r.get("reality_questions"), "control_reality_questions": r.get("control_reality_questions"),
+                "probes": r.get("probes"), "verdict_v1": r.get("verdict_v1", r.get("verdict")),
+                "verdict_v2": r.get("verdict") if r.get("verdict_v1") is not None else None,
+                "window": r.get("window") or ("inconclusive" if (r.get("control_reality_questions") or 0) >= FLOOR
+                                              else "pass" if r.get("verdict") else "fail"),
+                "usd": r.get("usd")}
+    wins = [w for w in ((prev or {}).get("windows") or ([compact(prev)] if prev and prev.get("dir") else []))
+            if w.get("dir") != rel.get("dir")]
+    wins.append(compact(rel))
+    wins.sort(key=lambda w: w.get("at") or "")
+    decided = [w for w in wins if w["window"] in ("pass", "fail")]
+    if decided:
+        outcome = decided[0]["window"]
+    elif any(w["window"] == "unreviewed" for w in wins):
+        outcome = "unreviewed"
+    else:
+        outcome = "inconclusive x2 (control saturated)" if len(wins) >= 2 else "inconclusive"
+    return {"windows": wins, "outcome": outcome}
 
 
 def control_probes(n: int = N_PROBES) -> list[tuple[str, Path]]:
@@ -535,6 +576,15 @@ def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None
     if all(n in v for n in names):
         v["passed"] = all(bool(v[n].get("pass")) for n in names)
         v["dropped"] = None if v["passed"] else "; ".join(f"{n} failed" for n in names if not v[n].get("pass"))
+        v.pop("pending", None)
+        outcome = (v.get("canary") or {}).get("outcome")
+        if not v["passed"] and outcome in ("inconclusive", "unreviewed") and \
+                all(bool(v[n].get("pass")) for n in names if n != "veil_canary"):
+            v["dropped"] = None   # not a fail: the floor's re-run (or the review) is still to come
+            v["pending"] = ("canary window inconclusive (control saturated, >= 5/6): re-run once in a later window"
+                            if outcome == "inconclusive" else "canary window not reviewed yet")
+        elif outcome == "inconclusive x2 (control saturated)":
+            v["dropped"] = "veil_canary inconclusive x2 (control saturated): does not enter the lineage"
     v["at"] = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime())
     t["validation"] = v
     p.write_text(json.dumps(t, indent=1) + "\n")
@@ -549,6 +599,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--checks", default="1,2,3,4,5")
     ap.add_argument("--lanes", type=int, default=6)
     ap.add_argument("--port0", type=int, default=8810)
+    ap.add_argument("--new-window", action="store_true", help="check 3: a new canary window (the floor's re-run), "
+                    "task and a fresh control, >= 30 min after the last")
     ap.add_argument("--frames", help="a dir of JPEG frames of this task (top / wrist_l / wrist_r) for the canary")
     ap.add_argument("--run", help="reuse a sealed run dir (resume)")
     ap.add_argument("--force", action="store_true", help="run every asked check even after the teacher check failed")
@@ -624,16 +676,33 @@ def main(argv: list[str] | None = None) -> int:
         log(f"champion: {verdicts['champion']}")
     if 3 in checks:
         cbase = Path(a.canary_dir) if a.canary_dir else SEALED / t["id"] / "canary" / run.name
+        if a.new_window and not a.canary_dir:   # the floor's re-run: a later window, a fresh control
+            prev = (json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary") or {}
+            last = max([w.get("at") or "" for w in prev.get("windows") or []] + [prev.get("at") or ""])
+            if last and time.time() - calendar.timegm(time.strptime(last, "%Y-%m-%dT%H:%MZ")) < WINDOW_GAP_S:
+                raise SystemExit(f"the last canary window was at {last}: wait {WINDOW_GAP_S // 60} min between windows")
+            k = 2
+            while (cbase.parent / f"{run.name}-w{k}").exists():
+                k += 1
+            cbase = cbase.parent / f"{run.name}-w{k}"
         probes = task_probes(t, run)
         if len(probes) < PROBES_MIN:
             raise SystemExit(f"{len(probes)} probe frame sets in {run}/champion (need {PROBES_MIN}: run check 2 first)")
         doc = canary_probes(probes, cbase / "task")
         cdoc = canary_probes(control_probes(len(probes)), cbase / "control")
         rel = relative_verdict(doc, cdoc, cbase / "control")
+        stamp = cbase / "window.txt"   # when this window's calls were made (kept across re-reviews)
+        if not stamp.exists():   # a window recorded before the floor: its first answer's time
+            ts = [f.stat().st_mtime for f in (cbase / "task").glob("*/canary*.json")]
+            stamp.write_text(time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(min(ts) if ts else time.time())) + "\n")
+        rel = {**rel, "dir": str(cbase / "task"), "at": stamp.read_text().strip()}
+        prev = (json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary")
+        comb = combine_windows(prev, rel)
         v3 = check_veil(td, t, run, None, None)
         v3.pop("pass", None)
-        v3["canary"] = {**rel, "dir": str(cbase / "task")}
-        v3["pass"] = bool(v3["lint_pass"] and rel["verdict"])
+        v3["canary"] = {**rel, **comb}
+        v3["pass"] = bool(v3["lint_pass"] and comb["outcome"] == "pass")
+        v3["outcome"] = comb["outcome"]
         verdicts["veil_canary"] = v3
         log(f"veil/canary: {json.dumps(v3)[:1500]}")
     v = write_validation(td, verdicts, run, kit0 if (2 in checks or 4 in checks) else None)

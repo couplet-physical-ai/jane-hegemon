@@ -502,6 +502,6 @@
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
   "at": "2026-11-18T14:38Z",
   "passed": false,
-  "dropped": "check 2 (champion) failed / not completed: the champion run was stopped after 63 min with 2 of 16 episodes finished, both failed (nominal: thermal trip on joint 2 while the champion's floor hook held the loaded arm, then capacity / reach failures; 22 and 27 min wall each); the other 6 running nominal episodes were 20-38 min in. A champion task-mean of 0 on the finished cells, and episodes this slow would cost the exam far more than any other task. Teacher 1.0 on all four scenarios, seed check ok; canary not run."
+  "dropped": "check 2 (champion) failed: the champion run was stopped after 63 min with 2 of 16 episodes finished, both failed (nominal): the champion's floor hook held the arm with the ream stack in hand while it waited, joint 2's winding reached 1.02-1.04 of continuous (thermal trip), and later attempts failed the capacity check; 22 and 27 min wall each, 6 more nominal episodes 20-38 min in. Physics, not apparatus: the same thermal model never tripped in the teacher's 16 episodes (0 of 16), which move the same load without holding. Teacher 1.0 on all four scenarios, seed check ok; canary not run."
  }
 }
