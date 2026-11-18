@@ -1,0 +1,232 @@
+# T417 battery cell test lab: a cell test bench in front of the bimanual OpenYAM bench (../../orb/anvil-openyam, never
+# re-authored); the next cell carrier on a black staging mat on the right, the cycler's loading bay on the left with a blue
+# done tote behind it; in v:finished the previous carrier is still in the bay.
+#
+#   python3 -m tasks.kit.build T417        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "lab" {
+  floor = [8, 6] m
+  color = "#8e9294"
+}
+
+# Cell test bench (top 0.78, grey ESD laminate): a black ESD staging mat on the right, the cycler's loading bay on
+# its left half (a shallow tray with a contact strip), a blue done tote behind it, a torque driver and a cell log.
+part "test_bench" {
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.6, 1.3, 0.03] m at = [0.62, 0.05, 0.765] m color = "#a9adaf" }   # ESD laminate top
+  collision "box" { size = [0.6, 1.3, 0.03] m at = [0.62, 0.05, 0.765] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.57, 0.375] m color = "#5f656b" }   # bench leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.57, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.67, 0.375] m color = "#5f656b" }   # bench leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.67, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.57, 0.375] m color = "#5f656b" }   # bench leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.57, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.67, 0.375] m color = "#5f656b" }   # bench leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.67, 0.375] m }
+  visual "box" { size = [0.56, 1.26, 0.04] m at = [0.63, 0.05, 0.12] m color = "#5f656b" }   # foot rail
+  visual "box" { size = [0.0006, 0.3, 0.08] m at = [0.3297, -0.3, 0.72] m color = "#e3c31f" }   # ESD ground point sign
+  visual "box" { size = [0.24, 0.18, 0.002] m at = [0.49, -0.02, 0.781] m color = "#1d1f21" }   # ESD staging mat
+  visual "box" { size = [0.03, 0.03, 0.003] m at = [0.59, -0.095, 0.7825] m color = "#c9b037" }   # mat snap
+  visual "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.34, 0.782] m color = "#3a3f45" }   # bay floor
+  collision "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.34, 0.782] m }
+  visual "box" { size = [0.006, 0.12, 0.022] m at = [0.295, 0.34, 0.795] m color = "#30353a" }
+  collision "box" { size = [0.006, 0.12, 0.022] m at = [0.295, 0.34, 0.795] m }
+  visual "box" { size = [0.15, 0.006, 0.022] m at = [0.37, 0.277, 0.795] m color = "#30353a" }
+  collision "box" { size = [0.15, 0.006, 0.022] m at = [0.37, 0.277, 0.795] m }
+  visual "box" { size = [0.006, 0.12, 0.022] m at = [0.445, 0.34, 0.795] m color = "#30353a" }
+  collision "box" { size = [0.006, 0.12, 0.022] m at = [0.445, 0.34, 0.795] m }
+  visual "box" { size = [0.15, 0.006, 0.022] m at = [0.37, 0.403, 0.795] m color = "#30353a" }
+  collision "box" { size = [0.15, 0.006, 0.022] m at = [0.37, 0.403, 0.795] m }
+  visual "box" { size = [0.1, 0.004, 0.006] m at = [0.37, 0.398, 0.787] m color = "#c8a640" }   # pogo contact strip
+  visual "box" { size = [0.0006, 0.07, 0.016] m at = [0.2917, 0.34, 0.796] m color = "#f2f0e8" }   # bay label CH 07
+  visual "box" { size = [0.0004, 0.03, 0.008] m at = [0.2913, 0.33, 0.796] m color = "#1d1d1d" }
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [0.291, 0.37, 0.802] m rpy = [0, 90, 0] deg color = "#2ecc71" }   # status LED
+  visual "box" { size = [0.3, 0.62, 0.55] m at = [0.98, 0.4, 1.055] m color = "#2b2f33" }   # cycler cabinet
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.8297, 0.14, 1.2] m color = "#11161a" }   # channel display
+  visual "cylinder" { radius = 0.003 m length = 0.002 m at = [0.8296, 0.17, 1.17] m rpy = [0, 90, 0] deg color = "#2ecc71" }   # channel LED
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.8297, 0.21, 1.2] m color = "#11161a" }   # channel display
+  visual "cylinder" { radius = 0.003 m length = 0.002 m at = [0.8296, 0.24, 1.17] m rpy = [0, 90, 0] deg color = "#2ecc71" }   # channel LED
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.8297, 0.28, 1.2] m color = "#11161a" }   # channel display
+  visual "cylinder" { radius = 0.003 m length = 0.002 m at = [0.8296, 0.31, 1.17] m rpy = [0, 90, 0] deg color = "#e67e22" }   # channel LED
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.8297, 0.35, 1.2] m color = "#11161a" }   # channel display
+  visual "cylinder" { radius = 0.003 m length = 0.002 m at = [0.8296, 0.38, 1.17] m rpy = [0, 90, 0] deg color = "#2ecc71" }   # channel LED
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.8297, 0.42, 1.2] m color = "#11161a" }   # channel display
+  visual "cylinder" { radius = 0.003 m length = 0.002 m at = [0.8296, 0.45, 1.17] m rpy = [0, 90, 0] deg color = "#2ecc71" }   # channel LED
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.8297, 0.49, 1.2] m color = "#11161a" }   # channel display
+  visual "cylinder" { radius = 0.003 m length = 0.002 m at = [0.8296, 0.52, 1.17] m rpy = [0, 90, 0] deg color = "#2ecc71" }   # channel LED
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.8297, 0.56, 1.2] m color = "#11161a" }   # channel display
+  visual "cylinder" { radius = 0.003 m length = 0.002 m at = [0.8296, 0.59, 1.17] m rpy = [0, 90, 0] deg color = "#e67e22" }   # channel LED
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.8297, 0.63, 1.2] m color = "#11161a" }   # channel display
+  visual "cylinder" { radius = 0.003 m length = 0.002 m at = [0.8296, 0.66, 1.17] m rpy = [0, 90, 0] deg color = "#2ecc71" }   # channel LED
+  visual "box" { size = [0.0006, 0.5, 0.003] m at = [0.8297, 0.4, 0.86] m color = "#1c2024" }   # cycler vents
+  visual "box" { size = [0.0006, 0.5, 0.003] m at = [0.8297, 0.4, 0.91] m color = "#1c2024" }   # cycler vents
+  visual "box" { size = [0.0006, 0.5, 0.003] m at = [0.8297, 0.4, 0.96] m color = "#1c2024" }   # cycler vents
+  visual "box" { size = [0.0006, 0.5, 0.003] m at = [0.8297, 0.4, 1.01] m color = "#1c2024" }   # cycler vents
+  visual "box" { size = [0.0006, 0.5, 0.003] m at = [0.8297, 0.4, 1.06] m color = "#1c2024" }   # cycler vents
+  visual "box" { size = [0.16, 0.2, 0.004] m at = [0.58, 0.42, 0.782] m color = "#2c5d8f" }   # done tote
+  collision "box" { size = [0.16, 0.2, 0.004] m at = [0.58, 0.42, 0.782] m }
+  visual "box" { size = [0.16, 0.006, 0.08] m at = [0.58, 0.323, 0.824] m color = "#285684" }
+  collision "box" { size = [0.16, 0.006, 0.08] m at = [0.58, 0.323, 0.824] m }
+  visual "box" { size = [0.006, 0.2, 0.08] m at = [0.503, 0.42, 0.824] m color = "#285684" }
+  collision "box" { size = [0.006, 0.2, 0.08] m at = [0.503, 0.42, 0.824] m }
+  visual "box" { size = [0.16, 0.006, 0.08] m at = [0.58, 0.517, 0.824] m color = "#285684" }
+  collision "box" { size = [0.16, 0.006, 0.08] m at = [0.58, 0.517, 0.824] m }
+  visual "box" { size = [0.006, 0.2, 0.08] m at = [0.657, 0.42, 0.824] m color = "#285684" }
+  collision "box" { size = [0.006, 0.2, 0.08] m at = [0.657, 0.42, 0.824] m }
+  visual "box" { size = [0.0006, 0.1, 0.04] m at = [0.4997, 0.42, 0.834] m color = "#f7f6f0" }   # DONE card
+  visual "box" { size = [0.0004, 0.06, 0.006] m at = [0.4993, 0.42, 0.839] m color = "#285684" }
+  visual "box" { size = [0.14, 0.03, 0.03] m at = [0.66, -0.36, 0.795] m rpy = [0, 0, 15] deg color = "#c0392b" }   # torque driver
+  visual "box" { size = [0.21, 0.15, 0.004] m at = [0.7, 0.04, 0.782] m rpy = [0, 0, -5] deg color = "#f4f2ea" }   # cell log clipboard
+  visual "box" { size = [0.15, 0.002, 0.0004] m at = [0.7, 0.09, 0.7845] m rpy = [0, 0, -5] deg color = "#3a3a3a" }
+  visual "box" { size = [0.15, 0.002, 0.0004] m at = [0.7, 0.076, 0.7845] m rpy = [0, 0, -5] deg color = "#3a3a3a" }
+  visual "box" { size = [0.15, 0.002, 0.0004] m at = [0.7, 0.062, 0.7845] m rpy = [0, 0, -5] deg color = "#3a3a3a" }
+  visual "box" { size = [0.15, 0.002, 0.0004] m at = [0.7, 0.048, 0.7845] m rpy = [0, 0, -5] deg color = "#3a3a3a" }
+  visual "box" { size = [0.15, 0.002, 0.0004] m at = [0.7, 0.034, 0.7845] m rpy = [0, 0, -5] deg color = "#3a3a3a" }
+  visual "box" { size = [0.15, 0.002, 0.0004] m at = [0.7, 0.02, 0.7845] m rpy = [0, 0, -5] deg color = "#3a3a3a" }
+  visual "box" { size = [0.15, 0.002, 0.0004] m at = [0.7, 0.006, 0.7845] m rpy = [0, 0, -5] deg color = "#3a3a3a" }
+  visual "box" { size = [0.12, 0.1, 0.06] m at = [0.82, -0.18, 0.81] m color = "#e3c31f" }   # handheld meter
+}
+
+# The next cell: a pouch cell clamped in a grey test carrier, 100 x 60 x 35 mm, 0.20 kg, its ID sticker on top.
+part "carrier" {
+  mass = 0.2 kg  com = [0, 0, 0] m  inertia = [0.000080, 0.000187, 0.000227, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.1, 0.06, 0.027] m at = [0, 0, -0.004] m color = "#8a8f94" }   # carrier body (glass-filled nylon)
+  visual "box" { size = [0.08, 0.045, 0.006] m at = [0, 0, 0.0105] m color = "#b7b9b1" }   # pouch cell (silver laminate)
+  visual "box" { size = [0.095, 0.008, 0.008] m at = [0, -0.026, 0.0135] m color = "#6c7176" }   # clamp bar
+  visual "box" { size = [0.095, 0.008, 0.008] m at = [0, 0.026, 0.0135] m color = "#6c7176" }
+  visual "box" { size = [0.012, 0.016, 0.002] m at = [-0.025, 0.025, 0.0185] m color = "#c8a640" }   # cell tab
+  visual "box" { size = [0.012, 0.016, 0.002] m at = [0.025, 0.025, 0.0185] m color = "#c8a640" }   # cell tab
+  visual "box" { size = [0.03, 0.02, 0.0006] m at = [-0.03, 0, 0.0138] m color = "#f4f2ea" }   # cell ID sticker
+  collision "box" { size = [0.1, 0.06, 0.035] m at = [0, 0, 0] m }
+}
+
+# The previous carrier, its test finished, still in the bay (only in v:finished): the same carrier with a yellow DONE dot.
+part "old_carrier" {
+  mass = 0.2 kg  com = [0, 0, 0] m  inertia = [0.000080, 0.000187, 0.000227, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.1, 0.06, 0.027] m at = [0, 0, -0.004] m color = "#8a8f94" }   # carrier body (glass-filled nylon)
+  visual "box" { size = [0.08, 0.045, 0.006] m at = [0, 0, 0.0105] m color = "#b7b9b1" }   # pouch cell (silver laminate)
+  visual "box" { size = [0.095, 0.008, 0.008] m at = [0, -0.026, 0.0135] m color = "#6c7176" }   # clamp bar
+  visual "box" { size = [0.095, 0.008, 0.008] m at = [0, 0.026, 0.0135] m color = "#6c7176" }
+  visual "box" { size = [0.012, 0.016, 0.002] m at = [-0.025, 0.025, 0.0185] m color = "#c8a640" }   # cell tab
+  visual "box" { size = [0.012, 0.016, 0.002] m at = [0.025, 0.025, 0.0185] m color = "#c8a640" }   # cell tab
+  visual "box" { size = [0.03, 0.02, 0.0006] m at = [-0.03, 0, 0.0138] m color = "#f1d34a" }   # cell ID sticker
+  collision "box" { size = [0.1, 0.06, 0.035] m at = [0, 0, 0] m }
+}
+
+# Cell test lab around the bench: racks of cyclers with channel lights, an environmental chamber, a fume
+# extractor arm, a fire cabinet with a red door, a whiteboard of test schedules.
+part "test_lab" {
+  visual "box" { size = [0.03, 6, 3] m at = [2, 0, 1.5] m color = "#d6d9d6" }   # wall
+  visual "box" { size = [0.6, 0.6, 1.9] m at = [1.55, -2, 0.95] m color = "#2b2f33" }   # cycler rack
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 0.35] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 0.35] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 0.5] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 0.5] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 0.65] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 0.65] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 0.8] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 0.8] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 0.95] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 0.95] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 1.1] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 1.1] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 1.25] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 1.25] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 1.4] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 1.4] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 1.55] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 1.55] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -2, 1.7] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -2.15, 1.7] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.6, 0.6, 1.9] m at = [1.55, -1.3, 0.95] m color = "#2b2f33" }   # cycler rack
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 0.35] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 0.35] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 0.5] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 0.5] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 0.65] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 0.65] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 0.8] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 0.8] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 0.95] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 0.95] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 1.1] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 1.1] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 1.25] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 1.25] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 1.4] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 1.4] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 1.55] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 1.55] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -1.3, 1.7] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -1.45, 1.7] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.6, 0.6, 1.9] m at = [1.55, -0.6, 0.95] m color = "#2b2f33" }   # cycler rack
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 0.35] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 0.35] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 0.5] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 0.5] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 0.65] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 0.65] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 0.8] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 0.8] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 0.95] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 0.95] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 1.1] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 1.1] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 1.25] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 1.25] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 1.4] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 1.4] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 1.55] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 1.55] m rpy = [0, 90, 0] deg color = "#e67e22" }
+  visual "box" { size = [0.004, 0.45, 0.02] m at = [1.248, -0.6, 1.7] m color = "#11161a" }   # rack channel row
+  visual "cylinder" { radius = 0.004 m length = 0.003 m at = [1.247, -0.75, 1.7] m rpy = [0, 90, 0] deg color = "#2ecc71" }
+  visual "box" { size = [0.9, 0.9, 1.8] m at = [1.5, 0.6, 0.9] m color = "#cfd3d6" }   # environmental chamber
+  visual "box" { size = [0.004, 0.35, 0.35] m at = [1.048, 0.6, 1.2] m color = "#5b6770" }   # chamber window
+  visual "box" { size = [0.6, 0.6, 1.2] m at = [1.6, 1.8, 0.6] m color = "#c0392b" }   # fire cabinet
+  visual "box" { size = [0.01, 1.4, 0.9] m at = [1.98, -0.4, 1.6] m color = "#f4f4f2" }   # whiteboard
+  visual "box" { size = [0.004, 0.9, 0.01] m at = [1.975, -0.4, 1.9] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.8, 0.01] m at = [1.975, -0.4, 1.8] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.7, 0.01] m at = [1.975, -0.4, 1.7] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.9, 0.01] m at = [1.975, -0.4, 1.6] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.8, 0.01] m at = [1.975, -0.4, 1.5] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.7, 0.01] m at = [1.975, -0.4, 1.4] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [4, 4, 0.002] m at = [0.5, 0, 0.001] m color = "#8e9294" }   # ESD epoxy floor
+  visual "box" { size = [0.06, 0.06, 1] m at = [0.95, -0.75, 1.5] m color = "#9aa0a4" }   # fume extractor arm
+}
+
+fn t417_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.test_bench, id = "test_bench", at = [0, 0, 0] m, body = "static"),
+    instance(part.test_lab, id = "test_lab", at = [0, 0, 0] m, body = "static"),
+    instance(part.carrier, id = "carrier", at = [0.47, -0.02, 0.7995] m, body = "dynamic"),
+    instance(part.old_carrier, id = "old_carrier", at = [0.37, 0.34, 0.8015] m, body = "dynamic"),
+    label = "cell test lab: cycler loading bay",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T417 cell test lab"
+  value  = t417_scene()
+}
+
+# Cell test lab: two 4000 K troffers (one over the bench, one over the racks; dimmer between), a cool LED task light
+# on an arm over the bay, the cyclers' channel lights, an exit sign's red glow by the door.
+light "troffer_bench" { kind = "rect"  at = [0.7, 0, 2.6] m  size = [0.6, 0.6] m  lumens = 2400  cct = 4000 }
+light "troffer_racks" { kind = "rect"  at = [1.4, -1.6, 2.6] m  size = [0.6, 0.6] m  lumens = 1800  cct = 4000 }
+light "task_arm" { kind = "disk"  at = [0.55, 0.2, 1.3] m  radius = 0.04 m  lumens = 500  cct = 5500  cone_deg = 55  cone_softness = 0.3  aim_rpy_deg = [0, 40, 170] }
+light "exit_sign" { kind = "rect"  at = [1.95, 2.3, 2.3] m  size = [0.3, 0.12] m  lumens = 40  cct = 1800  aim_rpy_deg = [0, -90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.09  cct = 4500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

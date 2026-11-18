@@ -1,0 +1,427 @@
+{
+ "id": "T417",
+ "title": "Load the next cell carrier into the cycler bay",
+ "setting": "Battery cell test lab, cycler bench: a grey ESD laminate bench in front of the robot, a black staging mat with the next cell carrier on the right, the cycler's shallow loading bay (channel 07, a gold contact strip at the back) on the left with the cycler cabinet and its channel displays behind it, a blue done tote, a torque driver, a handheld meter and the cell log; racks of cyclers with channel lights, an environmental chamber, a red fire cabinet and a schedule whiteboard around it.",
+ "lighting": "Two 4000 K troffers, one over the bench and one over the racks with a dimmer gap between, a cool LED task light on an arm over the bay, the cyclers' green and amber channel lights, an exit sign's red glow by the door.",
+ "objects": [
+  "cell carrier: a pouch cell clamped in a grey glass-filled nylon carrier, 100 x 60 x 35 mm, 0.20 kg, tabs and ID sticker on top",
+  "loading bay: shallow tray 140 x 110 mm inside, 22 mm walls, contact strip at the back",
+  "(v:finished) the previous carrier with a yellow DONE dot, still in the bay"
+ ],
+ "goal": "The new carrier lies flat in the loading bay, at rest, released; in v:finished the previous carrier is in the blue done tote, not in the bay.",
+ "challenges": [
+  {
+   "condition": "v:finished",
+   "what": "the previous cell's carrier is still sitting in the loading bay after its test finished: the robot has to see the bay is not empty and move the finished carrier into the blue done tote first, then load the new one."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:finished"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:finished": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T417.routine:Routine",
+ "gt": "tasks.T417.gt:score",
+ "horizon_s": 200.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the cell test lab today, cycler bench: the next cell carrier (grey carrier with a pouch cell, about 100 x 60 x 35 mm) is on the black staging mat. Load it into the cycler's loading bay on the left, tabs to the contact strip. Finished carriers go in the blue done tote behind the bay.",
+ "station_label": "Exowatt Austin battery lab, cell test bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "carrier": {
+    "at": [
+     0.47,
+     -0.02,
+     0.7995
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.015,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "old_carrier": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:finished": {
+    "items": {
+     "old_carrier": {
+      "absent": false,
+      "at": [
+       0.37,
+       0.34,
+       0.8015
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.01,
+       0.008
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "carrier",
+   "size": [
+    0.1,
+    0.06,
+    0.035
+   ],
+   "mass": 0.2,
+   "mu": 0.42,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.02
+   ],
+   "half": [
+    0.09,
+    0.06
+   ],
+   "surface_z": 0.782
+  },
+  "place": {
+   "center": [
+    0.37,
+    0.34
+   ],
+   "half": [
+    0.015,
+    0.012
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.01,
+   "clear": "done"
+  },
+  "place_check": {
+   "center": [
+    0.37,
+    0.34
+   ],
+   "half": [
+    0.065,
+    0.05
+   ],
+   "surface_z": 0.784
+  },
+  "done": {
+   "center": [
+    0.58,
+    0.42
+   ],
+   "half": [
+    0.02,
+    0.03
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.02
+  },
+  "grip_depth": 0.022,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [
+   "old_carrier"
+  ],
+  "item_sizes": {
+   "old_carrier": [
+    0.1,
+    0.06,
+    0.035
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "carrier_off_the_mat",
+    "kind": "left_start",
+    "object": "carrier",
+    "min_m": 0.1
+   },
+   {
+    "name": "carrier_in_the_bay",
+    "kind": "in_region",
+    "object": "carrier",
+    "region": {
+     "center": [
+      0.37,
+      0.34,
+      0.8015
+     ],
+     "half": [
+      0.06,
+      0.05,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "carrier_flat",
+    "kind": "upright",
+    "object": "carrier",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "carrier_at_rest",
+    "kind": "at_rest",
+    "object": "carrier"
+   },
+   {
+    "name": "carrier_released",
+    "kind": "released",
+    "object": "carrier"
+   },
+   {
+    "name": "old_carrier_in_done_tote",
+    "kind": "in_region",
+    "object": "old_carrier",
+    "region": {
+     "center": [
+      0.58,
+      0.42,
+      0.8240000000000001
+     ],
+     "half": [
+      0.075,
+      0.095,
+      0.045
+     ]
+    },
+    "conditions": [
+     "v:finished"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.1,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#a9adaf"
+   ],
+   "roughness": 0.45,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#1d1f21",
+    "#3a3f45",
+    "#30353a"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#8a8f94",
+    "#6c7176",
+    "#2c5d8f",
+    "#285684",
+    "#c0392b",
+    "#e3c31f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b7b9b1"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.6,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#c8a640",
+    "#c9b037"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#2b2f33",
+    "#11161a",
+    "#1c2024",
+    "#5f656b"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#f4f2ea",
+    "#f2f0e8",
+    "#f7f6f0",
+    "#f1d34a"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d6d9d6",
+    "#cfd3d6",
+    "#f4f4f2"
+   ],
+   "roughness": 0.7,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8e9294"
+   ],
+   "roughness": 0.35,
+   "clearcoat": 0.4,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#5b6770"
+   ],
+   "roughness": 0.08,
+   "clearcoat": 0.9,
+   "texture": "none"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_MonitorPC",
+   "at": [
+    0.86,
+    -0.5,
+    0.78
+   ],
+   "yaw_deg": 180,
+   "scale": 0.6
+  },
+  {
+   "asset": "office:SM_KeyboardPC",
+   "at": [
+    0.74,
+    -0.5,
+    0.78
+   ],
+   "yaw_deg": 180,
+   "scale": 0.8
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    -0.35,
+    1.1,
+    0.0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 10
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "ff6b3acd0baaa1db55fcd86c2039c7942a2f23323768e98ef3ea060580b010fe",
+  "usd": "298c63e746887eb4709d7011a69fe17a47e111431ef92240717523c9af8c30d1",
+  "isaac": "1cf6dade9b647d43325f5bc4d66b9f41631fc87fe227d493b2929d6399b2ea04"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T417/nominal/reg": 1.0,
+    "T417/nominal/hard": 1.0,
+    "T417/v:finished/reg": 1.0,
+    "T417/v:finished/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "0e41be03299ad22b",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T417/20261118T1705Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T17:19Z",
+  "pending": "champion + canary after the kit realism upgrade (Hegemon, Nov 18 17:08Z: teacher and seed check only for now)"
+ }
+}
