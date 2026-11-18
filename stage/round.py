@@ -273,6 +273,9 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
         return _fake_rows(cells, cand_id, lib_sha, l2_on, phase)
+    if skill is None and EXAM.get("vla"):   # D59: a VLA candidate's trained skill on all its cells (day, rehearsals,
+        from stage import vlaspec  # noqa: PLC0415     dev, guard, re-scores, final); None for every other candidate
+        skill = vlaspec.skill_spec(run, cand_id, cand_dir, EXAM)
     from stage import exam as stage_exam  # noqa: PLC0415 - real path only
     from stage import lanes  # noqa: PLC0415
     release = run / "heldout" / "cells.json" if split == "heldout" else None

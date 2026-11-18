@@ -44,8 +44,9 @@ STEP_S = {"ensure": 120, "lab": 60, "prep": 30, "upload": 900, "verify": 180, "l
           "inspect": 30, "pull": 120, "cleanup": 60}
 RESERVE_S = sum(STEP_S.values()) + 15 * (len(STEP_S) + 1)
 SAVE_MARGIN_S = 240      # the training script stops this long before the box's own timeout, to save
-LIB_CODE = ("floor/__init__.py", "floor/vlanet.py", "floor/vlaio.py", "vla/__init__.py", "vla/key.py", "vla/train.py",
-            "vla/data.py")
+LIB_CODE = ("floor/__init__.py", "floor/vlanet.py", "floor/vlaio.py", "vla/__init__.py", "vla/key.py", "vla/train.py")
+SHARDS_ROOT = Path(os.environ.get("JH_VLA_SHARDS", "/data/jane-hegemon/vla/shards"))
+ARCHIVE = REPO / "vla" / "archive.json"
 
 
 def log(msg: str) -> None:
@@ -157,30 +158,26 @@ json.dump(vis, open("out/diversity_visual.json", "w"))
 print("DIVERSITY " + json.dumps(vis), flush=True)
 from vla import train as T
 left = t_end - time.time()
-sys.exit(T.main(["--episodes", "/work/shiftlogs/episodes", "--config", "config.json", "--encoder", "/work/lib/encoder.pt",
+sys.exit(T.main(["--episodes", "/work/shiftlogs", "--config", "config.json", "--encoder", "/work/lib/encoder.pt",
                  "--out", "out", "--deadline-s", str(int(max(60, left)))]))
 '''
 
 
-def build_bundle(dest: Path, selection: dict, cfg: dict, key: dict, deadline_s: int) -> Path:
-    """dest/work/{shiftlogs/episodes, lib, jobs/vla}: hard links where possible (same filesystem), never links in the
-    bundle itself (rsync copies the content). -> dest."""
+def build_bundle(dest: Path, selection: dict, cfg: dict, key: dict, exam: dict, deadline_s: int) -> tuple[dict, str]:
+    """dest/work/{shiftlogs (the episodes: vla.manifest's bundle, checked file by file), lib (code, the frozen
+    encoder, the pinned diversity encoder), jobs/vla (the job script + config)} -> (the data manifest, the sha256sums
+    of every file under work/ for the box side). Fail closed: LeakError from vla.manifest."""
+    from vla import manifest as VM
     w = dest / "work"
-    eps_dir = w / "shiftlogs" / "episodes"
-    eps_dir.mkdir(parents=True, exist_ok=True)
-    for i, e in enumerate(selection["train"]):
-        src = Path(e["path"])
-        dst = eps_dir / f"{i:05d}-{e['source']}.npz"
-        try:
-            os.link(src, dst)
-        except OSError:
-            shutil.copyfile(src, dst)
+    data = w / "shiftlogs"
+    shards = SHARDS_ROOT / f"archive-{key['archive']['manifest_sha256'][:8]}" if key.get("archive") else SHARDS_ROOT
+    VM.stage_bundle(data, selection, shards, holdback=True)
+    man = VM.build_manifest(data, selection, exam, archive=ARCHIVE if key.get("archive") else None)
+    VM.verify(data, man)
     lib = w / "lib"
     for rel in LIB_CODE:
-        s = REPO / rel
-        if s.is_file():
-            (lib / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(s, lib / rel)
+        (lib / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / rel, lib / rel)
     shutil.copyfile(encoder_path(key), lib / "encoder.pt")
     div = lib / "jhdiv"
     div.mkdir(parents=True, exist_ok=True)
@@ -193,9 +190,21 @@ def build_bundle(dest: Path, selection: dict, cfg: dict, key: dict, deadline_s: 
     jd = w / "jobs" / JOB
     jd.mkdir(parents=True, exist_ok=True)
     (jd / "train.py").write_text(JOB_MAIN)
-    (jd / "config.json").write_text(json.dumps(cfg, indent=1, sort_keys=True) + "\n")
+    (jd / "config.json").write_text(json.dumps({**cfg, "chunk": dict(key["chunk"])}, indent=1, sort_keys=True) + "\n")
     (jd / "job.json").write_text(json.dumps({"deadline_s": int(deadline_s), "div_pin": EMB.WEIGHTS_SHA256}) + "\n")
-    return dest
+    sums = "".join(f"{e['sha256']}  shiftlogs/{e['path']}\n" for e in man["files"])
+    sums += f"{sha256_file(data / 'manifest.json')}  shiftlogs/manifest.json\n"
+    for p in sorted(x for x in (lib, w / "jobs") for x in x.rglob("*") if x.is_file()):
+        sums += f"{sha256_file(p)}  {p.relative_to(w)}\n"
+    for p in w.rglob("*"):
+        if p.is_symlink() or not (p.is_file() or p.is_dir()):
+            raise ValueError(f"{p}: a link or special file in the bundle")
+    return man, sums
+
+
+def manifest_sha(man: dict) -> str:
+    import hashlib
+    return hashlib.sha256(json.dumps(man, sort_keys=True).encode()).hexdigest()
 
 
 # ------------------------------------------------------------------------------------------------ the box
@@ -335,13 +344,23 @@ def run_for_round(run: Path, cand_id: str, cand_dir: Path | None, exam: dict, fa
 
 
 def _select(run: Path, cfg: dict, key: dict, exam: dict) -> dict:
+    """The candidate's data block over the archive shards the exam pins and the run's recorded train cells."""
     from vla import data as VD
-    return VD.select_for_job(run, cfg, key, exam)
+    idx = None
+    if key.get("archive"):
+        p = SHARDS_ROOT / f"archive-{key['archive']['manifest_sha256'][:8]}" / "index.json"
+        idx = json.loads(p.read_text()) if p.is_file() else None
+        if idx is None:
+            log(f"no archive shards at {p}: the archive sources are empty")
+    problems: list = []
+    lineage = VD.scan_run(run, exam, problems=problems)
+    sel = VD.select(cfg, key, idx, lineage, seed=0, exam=exam)
+    sel["scan_problems"] = len(problems)
+    return sel
 
 
 def _train(run, rd, cand_id, cfg, cfg_sha, key, exam, base, runner: Runner, ev) -> dict:
     from vla import data as VD
-    from vla import manifest as VM
     sel = _select(run, cfg, key, exam)
     if not sel.get("train"):
         return invalid(rd, "no training data selected", **base)
@@ -358,11 +377,9 @@ def _train(run, rd, cand_id, cfg, cfg_sha, key, exam, base, runner: Runner, ev) 
     ev({"event": "vla-train-started", "candidate": cand_id, "box": slot.name, "usd_h": slot.usd_h, "run_min": round(run_s / 60, 1),
         "episodes": len(sel["train"])})
     try:
-        build_bundle(stage, sel, cfg, key, run_s - SAVE_MARGIN_S)
-        man = VM.build_manifest(stage, sel, exam)
-        VM.verify(stage, man)
+        man, sums = build_bundle(stage, sel, cfg, key, exam, run_s - SAVE_MARGIN_S)
         jid = f"vla-{cand_id}-{int(time.time())}"[:60]
-        res = runner.run(slot, stage, jid, VM.sha256sums(man), run_s, stage / "back")
+        res = runner.run(slot, stage, jid, sums, run_s, stage / "back")
     finally:
         wall = time.time() - t_acq
     usd = round(wall * slot.usd_h / 3600.0, 4)
@@ -380,11 +397,13 @@ def _train(run, rd, cand_id, cfg, cfg_sha, key, exam, base, runner: Runner, ev) 
     div = {"labels": labels, "visual": visual}
     stored = put_checkpoint(run, cfg_sha, ck, {"candidate": cand_id, "config_sha256": cfg_sha, "metrics": metrics,
                                                "diversity": div, "manifest": {"episodes": len(sel["train"]),
-                                                                              "sha256": VM.manifest_sha(man)}, **meter})
+                                                                              "sha256": manifest_sha(man),
+                                                                              "counts": man.get("counts")}, **meter})
     shutil.rmtree(stage, ignore_errors=True)
     rec = {"ok": True, "cached": False, **base, "ckpt_sha256": stored["sha256"], "ckpt_local": stored["path"],
            "encoder_local": str(encoder_path(key)), **meter, "metrics": metrics, "diversity": div,
-           "selection": {k: v for k, v in sel.items() if k != "train"} | {"train": len(sel["train"])}}
+           "selection": {"counts": sel.get("counts"), "rules": sel.get("rules"), "scan_problems": sel.get("scan_problems")},
+           "manifest": {"sha256": manifest_sha(man), "counts": man.get("counts"), "bytes": man.get("bytes")}}
     _jdump(rd / "vla.json", rec)
     ev({"event": "vla-train", "candidate": cand_id, "ok": True, "ckpt": stored["sha256"][:12], **meter})
     return rec
