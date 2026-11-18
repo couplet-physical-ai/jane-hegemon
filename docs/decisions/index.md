@@ -1466,7 +1466,7 @@ decision heads, and Jane's night (L3) may train them. The rules:
     the sha256 checked there. Dev: 4 L2-off cells at 960016-960019 with r2 and with r1, 4/4 valid each; fast-layer p95
     per cell r2 15.3 / 22.3 / 14.5 / 10.3 ms (median 15.3; two backbone passes per question) vs r1 9.8 / 6.5 / 6.3 /
     6.1 ms, all under the 50 ms gate. GPU jobs: 2, 0.45 min, $0.015 metered (cap $2.50). Box: one g7.8xlarge spot,
-    88 min, ~$3.0, terminated. Two first attempts failed in the sandbox and are kept (`_failed-night-1`, `-2`): fixed
+    88 min, ~$3.0, terminated. Two first attempts failed in the sandbox and are kept (`_void-night-1`, `-2`): fixed
     in 1b2fb57 (`/work` permissions; CUDA needs `/sys/{devices,bus,module}`).
   - *Not covered yet.* GPU memory is not capped per job (only the free-memory check when the box is picked); a real
     model night has not used the tool (the smoke's agent was scripted, through the real sandbox, client, service and
