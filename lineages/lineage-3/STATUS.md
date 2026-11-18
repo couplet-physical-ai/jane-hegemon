@@ -16,4 +16,5 @@ Started Nov 18, 11:46Z by the lineage driver (`scripts/lineages.py`) from checko
 ## First-time score F (D44; updated every generation by the driver)
 
 - After gen 0: champion `g0-jane-harness-seed` F dev **0.507**; the seed's gen-0 F dev 0.507 (2 first-time-dev task(s) x R 6, 2 sealed for the final). Aggregate only: no task or scenario.
+- **Caveat: kit bug: challenge recovery impossible, nominal-only F (tasks/kit routine.run() cleared the decision before _allowed() read it; fixed from lineage 4 behind an exam key).** Read this lineage's F as nominal-only; never as a trend point against the next lineage's F.
 <!-- /lineages.py: first-time -->
