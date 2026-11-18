@@ -433,6 +433,11 @@ class GateBox:
     def hand_over(self, path: Path) -> None:   # make a driver-written dir the build user's
         pass
 
+    def reset_work(self) -> None:   # an empty work dir the driver can write into (the last run's files are gone)
+        if self.host_work.exists():
+            shutil.rmtree(self.host_work)
+        self.host_work.mkdir(parents=True)
+
     def call(self, cmd: list[str], env: dict, timeout_s: float, cwd: str) -> tuple[int, str, str]:
         raise NotImplementedError
 
@@ -470,6 +475,7 @@ class BwrapGate(GateBox):
         super().__init__(Path(host_rust), Path(host_cache), Path(host_work), Path(host_logs))
         uid, gid = SB.ensure_jane()
         Path(home).mkdir(parents=True, exist_ok=True)
+        SB.chown_tree(Path(home))
         self.SB = SB
         self.sb = SB.Sandbox(rt=Path(rt), work=self.host_work, home=Path(home), uid=uid, gid=gid,
                              ro=[(self.host_rust, S_RUST), (self.host_logs, S_LOGS)], rw=[(self.host_cache, S_CACHE)],
@@ -477,6 +483,11 @@ class BwrapGate(GateBox):
 
     def hand_over(self, path: Path) -> None:
         self.SB.chown_tree(Path(path), timeout=600)
+
+    def reset_work(self) -> None:   # the last run's files belong to the build user: removed with sudo (floor only)
+        if self.host_work.exists():
+            self.SB.sudo_rm(self.host_work)
+        self.host_work.mkdir(parents=True)
 
     def call(self, cmd, env, timeout_s, cwd):
         try:
@@ -583,8 +594,7 @@ def run_gate(lib: Path, box: GateBox, key: dict, log=print) -> dict:
 
     # 0. the gate's own copy of the library: fresh mtimes, no build output, no extension of Jane's
     work_lib = box.host_work / "lib"
-    if work_lib.exists():
-        shutil.rmtree(work_lib)
+    box.reset_work()
     if not (lib / LIB_RUST / "Cargo.toml").is_file():
         return fail("build", f"there is no {LIB_RUST}/Cargo.toml in the library")
     res["sources_sha256"] = sources_sha(lib / LIB_RUST)
@@ -650,17 +660,14 @@ def run_gate(lib: Path, box: GateBox, key: dict, log=print) -> dict:
     if rc:
         return fail("replay", "the library could not be built here for the replay: " +
                     " | ".join(short_errors(err) or err.strip().splitlines()[-2:])[:600])
-    here = box.host_cache / "target" / "release" / f"lib{module}.so"
-    rl = box.host_work / "replay"
-    if rl.exists():
-        shutil.rmtree(rl)
-    (rl / "library").mkdir(parents=True)
-    for p in sorted((work_lib / "library").glob("*.py")):
-        shutil.copyfile(p, rl / "library" / p.name)
-    shutil.copyfile(here, rl / "library" / f"{module}.abi3.so")
-    if (work_lib / "models").is_dir():
-        shutil.copytree(work_lib / "models", rl / "models")
-    box.hand_over(rl)
+    # the replay's library = the loaders + models + the module built here, assembled by the build user
+    rc, out, err = step("stage-replay", ["/bin/sh", "-c",
+                                         f"set -e; rm -rf replay; mkdir -p replay/library; cp lib/library/*.py "
+                                         f"replay/library/; cp {box.cache}/target/release/lib{module}.so "
+                                         f"replay/library/{module}.abi3.so; if [ -d lib/models ]; then "
+                                         f"cp -r lib/models replay/models; fi"], cwd=box.work, timeout=120)
+    if rc:
+        return fail("replay", "the library built here could not be staged for the replay: " + err.strip()[-300:])
     rc, out, err = step("replay", ["python3", f"{box.rust}/replay.py", "--lib", f"{box.work}/replay", "--logs",
                                    box.logs, "--out", f"{box.work}/replay.json", "--p95-ms",
                                    f"{key['replay_p95_ms']:g}"], cwd=box.work)
@@ -913,6 +920,29 @@ def readme(text: str, k: int, key: dict) -> str:
     if (n1, n2, n3) != (1, 1, 1):
         raise ValueError(f"jlbuild.readme: the night README changed shape ({n1}, {n2}, {n3}); update the anchors")
     return out
+
+
+API_NOTE = """
+
+## The compiled library (the robot runs it through `library/rK.py`)
+
+The library is the cargo workspace in `lib/rust/`; the loader `library/rK.py` imports the compiled module and its
+`make(sup)` returns the object the robot holds. That object has the five methods above with the same arguments and
+the same answers: `monitor`, `hold`, `accept`, `decide` (a recovery may come back as a `run(sup, ex)` callable) and
+`default_decide`. Nothing else of the Python base class exists on it.
+
+**An unsure monitor or hold answer is still applied when nobody else is asked.** With Jev not on the line (the
+rehearsal rig, and shifts that run the fast layer alone), the robot uses the library's `monitor` / `hold` answer
+even when it carries `confident: False`: an unsure "hand in the work area" pauses the arm like a sure one, for up to
+8 s, asked again every cycle, so unsure votes cost time on every such shift. Where the library cannot tell, no
+answer (`None`: the routine's own behaviour) or no hand is often better than an unsure hold.
+"""
+
+
+def api_reference(text: str) -> str:
+    """reference/library-api.md for a Rust library: the Python interface it mirrors, then how the compiled library
+    stands in for it and what an unsure monitor / hold answer does when nobody else is asked."""
+    return text.rstrip("\n") + API_NOTE
 
 
 def pristine_logs(shiftlogs: Path, dst: Path) -> dict:

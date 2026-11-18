@@ -730,6 +730,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     orders = {o["name"]: _cell(o, round_dir) for o in shifts["orders"]}
     lib_copy = JL.copy_library(library_in, w, "lib") if lib_key else copy_library(library_in, w, "lib")
     refs = write_references(raw_root, w, "reference") if raw_root and raw_root.exists() else {}
+    api = work / "reference" / "library-api.md"
+    if lib_key and api.is_file():   # D56: the reference Jane reads, for the compiled library (+ the unsure-hold fact)
+        w.text("reference/library-api.md", JL.api_reference(api.read_text()))
     if night_end is not None:   # the README's promise is the deadline itself
         ends_dt = dt.datetime.fromtimestamp(night_end, dt.timezone.utc)
     else:
@@ -1050,7 +1053,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if lib_key:   # D56: every code gate run (which check failed, in the floor's words; step times), the shipped module
         cs = cgate.summary() if hasattr(cgate, "summary") else {"runs": list(getattr(cgate, "runs", []))}
         man = JL.read_manifest(library_out) if ok else None
-        res["code"] = {**cs, "runtime": str(rust_rt), "shipped_module": man}
+        res["code"] = {**cs, "runtime": str(rust_rt), "shipped_module": man,
+                       "night_slice": getattr(isolation, "extra_slice", None)}
         last_run = (cs.get("runs") or [None])[-1]
         extra.update(code_checks=len(cs.get("runs") or []),
                      code_checks_passed=sum(1 for r_ in cs.get("runs") or [] if r_.get("ok")),

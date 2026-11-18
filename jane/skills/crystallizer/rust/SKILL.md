@@ -57,6 +57,15 @@ Other folders on the lab file server are not yours. Do not go looking in them.
 - **Invalid states are not representable.** Probabilities, attempt counts and budgets are types that
   can only hold valid values; a retry budget is bounded by construction; giving up is always
   reachable; the same failing attempt is never retried unchanged.
+- **An unsure answer still acts when nobody else is asked.** When Jev is not on the line (the
+  rehearsal rig, and every shift that runs the fast layer alone), the robot applies the library's
+  `monitor` and `hold` answers even when they say "not confident", because there is no one else to ask:
+  an unsure "hand in the work area" pauses the arm just like a sure one, for up to 8 s, and the question
+  comes back every cycle. Unsure votes cost time on every such shift. Where the library cannot tell,
+  giving no answer (the routine then does what it does on its own) or "no hand" is often better than an
+  unsure hold. A checker fitted on one station's frames can see hands everywhere at a station it has
+  never seen: before you trust it, count how often it says "hand" on frames from every procedure in the
+  logs.
 - **The crates you have are the crates there are.** Building is offline, from the lab's store. Do not
   add dependencies the store does not hold.
 

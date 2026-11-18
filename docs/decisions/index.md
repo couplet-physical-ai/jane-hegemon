@@ -1768,7 +1768,38 @@ Memory decided the job count and the scope:
 The x86 CPU box is not needed for building. The import check runs on a box at install time, before any rehearsal
 cell.
 
-**Smoke.** To follow (runs/smoke-jl-night).
+**Smoke (Nov 18, 20:08Z, `night/smoke_jl.py`, `runs/smoke-jl-night/smoke-report.json`).** Setup:
+- one real night: the real driver, BwrapIsolation, a night memory slice, the real code gate;
+- 4 train shifts at the D41 offsets +16..+19 (940116-940119), copied from `runs/smoke-models-l4`;
+- a stand-in library (`jl-py` / module `jl_py`, pyo3 abi3-py310, candle checker) as r1, built by the gate;
+- a scripted agent in place of the model;
+- a stand-in rehearsal rig that installs both libraries on a real x86_64 box (c7i.8xlarge spot, campaign
+  `jh-jnight`) and scores the new one ahead.
+
+Results:
+- **Staging.** It took 286 s once: the toolchain and zig copy 17 s, vendoring 171 crates, a cold warm-cache build
+  267 s at 2 jobs; the warm cache is 1.3 GB. Building r1 through the gate took 9.7 s.
+- **Jane's sandbox.** `cargo 1.99.0`, `clippy 0.1.99` and `cargo-zigbuild` are on PATH. `lab-check` on r1 took
+  7.1 s, and 3.8 s after her edit.
+- **Every gate fired, in order:**
+  1. a `needless_return` (plus nursery `missing_const_for_fn`) was refused at clippy: "the code does not pass the
+     lab's code checks (clippy at the lab's settings): 2 finding(s); first: crates/jl-skills/src/recovery.rs:38:1:
+     …", after the build had passed (4.6 s);
+  2. a monitor whose probabilities no longer sum to 1 was refused at the replay: "21 of 135 logged questions failed;
+     first: monitor (WO-5532 15:20:02, 'grasp: approach'): probs … not in [0, 1] summing to 1";
+  3. a one-line general edit ("straight-line" is a reach failure) passed in 4.2 s (build 1.6, clippy 0.5,
+     build-here 1.7, replay 0.2; p95 2.1 ms), was rehearsed (4 W / 0 L) and **shipped as r2**.
+
+  The two refusals did not count against the rehearsals.
+- **Install and import on the box.** `install_library` installed both r2 (`jhlib_a342c13d`, 1.9 s) and r1 (1.6 s):
+  sha256 here and there, then `IMPORT_OK x86_64 3.12.3 jl_py.abi3.so ['r1', 'r2']`.
+- **library.git** (a scratch repo). The shipped r2's tree has the 13 workspace files under `rust/`, `library/`
+  with `build.json`, and models, while `jl_py.abi3.so` appears only in `models.json` by sha256 (`"built": true`).
+- **Cost.** About $0.20 of box time (963 s). The box was terminated.
+
+The smoke found and fixed a real bug on the D53 path: `install_library`'s on-box `sha256sum` ran as
+`timeout N cd …`, which fails on every real box, so a lineage-4 library with checkpoints could never install. It
+now runs under `sh -c`.
 
 ## D57: the budget is $10,000 (Felipe, Nov 18)
 

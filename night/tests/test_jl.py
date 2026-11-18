@@ -209,6 +209,12 @@ class GatePieces(unittest.TestCase):
         self.assertFalse(JL.is_rust_skill((REPO / "jane" / "skills" / "crystallizer" / "SKILL.md").read_text()))
         self.assertFalse(hits(RUST_SKILL.read_text().split("\n---\n", 1)[1].replace("digital twin", "")))
 
+    def test_unsure_hold_fact_reaches_jane(self):
+        api = JL.api_reference("# The library interface\n\nmonitor ...\n")
+        self.assertIn("still applied when nobody else is asked", api)
+        self.assertFalse(hits(api))
+        self.assertIn("for up to 8 s", RUST_SKILL.read_text())
+
     def test_rust_recipe_is_bounded_like_the_python_one(self):
         a = json.loads((REPO / "jane/skills/crystallizer/rust/recipe.json").read_text())
         b = json.loads((REPO / "jane/skills/crystallizer/recipe.json").read_text())
@@ -551,7 +557,7 @@ class LibHistory(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("JL_TEST_RUNTIME"), "set JL_TEST_RUNTIME to a staged runtime dir to build real Rust")
 class RealGate(unittest.TestCase):
     """cargo + clippy + replay for real (LocalGate, no sandbox) on the stand-in library: a pass, then a planted clippy
-    finding, then a planted replay failure (decide panics -> a Python exception on every decide)."""
+    finding, then a planted replay failure (the monitor's probabilities no longer sum to 1)."""
 
     def test_gates(self):
         rt = Path(os.environ["JL_TEST_RUNTIME"])
@@ -570,8 +576,10 @@ class RealGate(unittest.TestCase):
             rec.write_text(text.replace("let budget = BUDGET?;", "let budget = BUDGET?;\n    let unused = 1;"))
             g = JL.run_gate(lib, box, KEY)
             self.assertEqual(g["failed"], "clippy", g["text"])
-            rec.write_text(text.replace("let budget = BUDGET?;", "let budget = BUDGET?;\n    #[expect(clippy::panic, "
-                                        "reason = \"planted\")]\n    if point.attempt > 0 { panic!(\"planted\") }"))
+            rec.write_text(text)
+            sk = lib / "rust" / "crates" / "jl-skills" / "src" / "lib.rs"
+            sk.write_text(sk.read_text().replace("Probability::saturating(1.0 - hand.get())",
+                                                 "Probability::saturating(1.05 - hand.get())"))
             g = JL.run_gate(lib, box, KEY)
             self.assertEqual(g["failed"], "replay", g["text"])
         finally:
