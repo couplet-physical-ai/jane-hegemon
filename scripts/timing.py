@@ -594,6 +594,11 @@ def derive(run: Run) -> dict:
                             "first arm -> 'round <cand>: done' (round.log) / last dev arm", gen=r["gen"], candidate=c,
                             outcome="open" if r["open"] and not done else ("ok" if end else "open"), kind="round"))
 
+    # an interval still open in a generation that stopped (the lineage ended under it) never closes: `stopped`
+    for iv in ivs:
+        if iv.get("outcome") == "open" and windows.get(iv.get("gen"), {}).get("outcome") == "stopped":
+            iv["outcome"] = "stopped"
+
     # -- restarts: the gap between the last thing the run wrote and a process start (inferred), inside a generation
     for e in run.timeline():
         if e["event"] != "_process-start":

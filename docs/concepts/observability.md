@@ -245,7 +245,7 @@ carry no `id`: the publisher gives each line its own (`<run>:timing.jsonl:<byte 
 |---|---|---|
 | `draft` | one drafter attempt: dossier written / process start → the core's `draft gen` spend row. `outcome` `ok` \| `failed` (a crash, a filtered or dropped response), `usd` | log |
 | `rescore` | the champion's re-score arm `g<N>-champ-*` | event |
-| `day`, `dev`, `guard`, `final` | one arm (`arm-started` → `arm-complete`), per backend; `outcome` `ok` \| `interrupted` (open at a restart; the new process resumes its lane job, keeping the cells it pulled) \| `open` | event |
+| `day`, `dev`, `guard`, `final` | one arm (`arm-started` → `arm-complete`), per backend; `outcome` `ok` \| `interrupted` (open at a restart; the new process resumes its lane job, keeping the cells it pulled) \| `open` \| `stopped` (still open when its generation stopped: the lineage ended under it) | event |
 | `night` | one night attempt (`dream-started` → `dream-finished` \| `night-failed`); `outcome` `void` when a restart killed it (re-run whole) | event |
 | `rehearsal` | one rehearsal pass: its `rehearse-<tag>-new/old` arm pair (`repeat` i for `-r<i>`); `outcome` `cutoff` when the night's deadline stopped it | event |
 | `round` | a candidate's round: its first arm → `round <cand>: done` (round.log) or its last dev arm | event / log |
