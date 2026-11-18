@@ -207,18 +207,35 @@ separable (π0.5's verb κ 0.76). So:
 
 | part | size |
 |---|---|
-| vision | the frozen distilled ViT (4 layers, width 192, 8 px patches, 96 px images), shared by 2-3 cameras + a camera embedding |
-| language | the frozen SigLIP text tower's token features of the instruction (<= 32 tokens), one linear projection |
-| state | 14 joint positions (2 x 6 joints + finger), each in 256 bins, as tokens |
+| vision | the frozen distilled ViT (4 layers, width 192, 8 px patches, 96 px images -> 12 x 12 tokens a camera), shared by 2-3 cameras + a camera embedding; `model.vision` "tune" fine-tunes it from the asset, "frozen" keeps it |
+| language | the asset's word table: the SigLIP text tower's pooled embedding (768-d) of each word of a generic vocabulary (17,778 words); lowercase, split on non-alphanumerics, <= 64 words, an unknown word -> a learned `<unk>`; one linear projection. A new work order is readable as long as its words are in the table; the verb reaches the model (test) |
+| state | 14 bench14 values (2 x (finger + 6 joints)), normalised with the training set's q01/q99, each in 256 bins, as tokens |
 | prefix transformer | 6 layers, width 256, GeGLU 1024 |
 | action expert | 6 layers, width 128, adaRMSNorm on the flow time; shared attention with the prefix |
-| output | 16 x 14 absolute joint targets, flow matching, 10 Euler steps |
-| trainable | ~10M parameters (the frozen encoder is not trained or paid for by a candidate) |
+| output | 16 x 14 joint targets, flow matching, 10 Euler steps; learned relative to the current state (`action_mode` delta), returned as absolute bench14 targets, never clipped |
+| trainable | 11.07M parameters at the defaults (vision 1.84M of them with `vision: tune`; the frozen encoder asset is not paid for by a candidate) |
 
 **Inference** runs in torch on the lane box's GPU, in the episode process, with the prefix cached across the flow
 steps. Not candle in the Rust library: the library answers a decision in microseconds and is rebuilt every night;
 the skill is a 10M-parameter GPU model run a few times a shift, trained in torch; a candle port would be a second
 implementation to keep bit-compatible for no latency gain on the GPU (the bake-off's servers were torch too).
+
+**The encoder asset** (`vla/encoder.py`, built once on Nov 18): sha256
+`a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6` (35 MB, `siglip-b16-distill-v1`): the student ViT
+distilled from `google/siglip-base-patch16-224` (revision `7fd15f06`) patch features at 192 px, 3,000 steps of 128 on
+77,634 train frames (71,640 from the 995 train archive episodes, never `holdback`; 5,994 lineage-3 crystal frames of
+252 train cells, each through `cell_problem`), val loss 0.838 (1 - cos + MSE), 3.7 min on the box; and the word table.
+
+**Smoke (Nov 18, archive shards only, the default config, P4a sampled x3):** 8,000 steps of 64 in 15.8 min on the
+RTX PRO 4500 (9.9 min when the GPU is not shared). On the 63 held-back archive episodes (449 chunks): mean |error| of
+the executed 5 rows 0.0133 rad (joints) / 0.85 mm (fingers), of all 16 rows 0.0347 rad / 1.05 mm, against 0.0152 rad
+/ 1.67 mm and 0.0475 rad / 2.31 mm for "hold the current pose". (Predicting absolute targets instead was worse than
+holding still on the executed rows, 0.039 rad: hence `action_mode` delta.) Chunk latency at batch 1, preprocessing
+included: 12.6 ms p50 as one CUDA graph (75 ms eager, 129 ms without the prefix cache); 38 ms p50 while another
+tenant held the GPU at 98 %. Nearest neighbours of held-back clips agree by verb (Cohen's kappa 0.98 for the frozen
+ViT, 0.90 for the model's prefix) and only weakly by lighting (0.25 / 0.42); the archive has one scene ("lab bench"),
+so scene vs verb is not testable on it: the lineage's dressed-lab recordings will be the first scene contrast.
+Checkpoint `/data/jane-hegemon/models/vla-smoke/71753a55...` (+ metrics, eval, config, log).
 
 ## The archive
 
