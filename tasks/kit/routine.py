@@ -20,10 +20,12 @@ top camera (an item-sized blob inside the place region). Its challenge handling,
   a wrist-camera look straight down over the pick region, widened by wide_m;
 - regrasp: a grasp that missed / an item dropped -> re-perceive, approach from the other side, once more;
 - reorient (opt-in, routine_cfg "reorient"): the item lies on its side -> grasp it across, lift it clear, turn the hand
-  90 degrees about the fingers' closing axis and set it down standing; then the normal pick.
+  90 degrees about the fingers' closing axis and set it down standing; then the normal pick;
+- unstack (opt-in, routine_cfg "unstack"): another item sits on top of the item -> take it off into the `aside` region
+  (move_aside) first; then the normal pick.
 `withhold(report)` (the Jev supervisor's mainline, tasks.kit.register) switches them off; a decision after a failed
 attempt (`on_decision`) turns the matching one back on for the next attempt: REPLAN_TO_OBSERVED -> look again,
-REGRASP or REPLAN_TO_OBSERVED -> regrasp, reorient. That restore needs the episode's `kit.restore_branch` (set by
+REGRASP or REPLAN_TO_OBSERVED -> regrasp, reorient; REPLAN_TO_OBSERVED -> unstack. That restore needs the episode's `kit.restore_branch` (set by
 stage/round.py exam_hooks under the exam key `tasks_kit.restore_branch`, lineage 4+): without it the decision is
 consumed before the attempt and the branch stays withheld (lineage 3's behaviour, kept byte-for-byte).
 No limits anywhere: nothing clamps a joint, a speed or the workspace.
@@ -114,7 +116,8 @@ class PickPlace(Transfer):
     def withhold(self, report) -> list[str]:
         """The mainline: the routine's challenge handling withheld (the supervisor's decision may restore it)."""
         self.mainline, self.report_fn = True, report
-        return ["kit:look_again", "kit:regrasp"] + (["kit:reorient"] if self.ro_cfg() is not None else [])
+        return (["kit:look_again", "kit:regrasp"] + (["kit:reorient"] if self.ro_cfg() is not None else [])
+                + (["kit:unstack"] if self.us_cfg() is not None else []))
 
     def on_decision(self, act: dict, verdict: dict) -> dict:
         self.next_action = (act or {}).get("action")
@@ -126,7 +129,7 @@ class PickPlace(Transfer):
         if not self.mainline:
             return True
         want = {"look_again": ("REPLAN_TO_OBSERVED",), "regrasp": ("REGRASP", "REPLAN_TO_OBSERVED"),
-                "reorient": ("REGRASP", "REPLAN_TO_OBSERVED")}[branch]
+                "reorient": ("REGRASP", "REPLAN_TO_OBSERVED"), "unstack": ("REPLAN_TO_OBSERVED",)}[branch]
         if self.next_action in want:
             return True
         if (self.kit or {}).get("restore_branch") and getattr(self, "cur_action", None) in want:
@@ -654,6 +657,55 @@ class PickPlace(Transfer):
             return None
         return ro if isinstance(ro, dict) else {}
 
+    def us_cfg(self) -> dict | None:
+        """routine_cfg `unstack` (opt-in): its dict ({} or true = defaults), None when absent, null or false."""
+        us = self.rc.get("unstack")
+        if us is None or us is False:
+            return None
+        return us if isinstance(us, dict) else {}
+
+    def stacked(self, cs: list[Cuboid]) -> dict | None:
+        """Something stacked on the current item (opt-in, routine_cfg `unstack`): a perceived blob as high as the item's
+        standing height plus the height of one of the items that may sit on it (`unstack.items`, default every
+        routine_cfg item_sizes entry other than the item; within `tol_m`, 8 mm), whose top face is that item's footprint
+        (+2 cm for the oblique view, at least 60 % seen). -> {cuboid (the top item, its known size, its perceived top
+        centre and yaw), name} or None."""
+        us = self.us_cfg()
+        if us is None or not cs:
+            return None
+        sizes = {n: np.asarray(v, float) for n, v in (self.rc.get("item_sizes") or {}).items()
+                 if n != self.cur["target"]["name"] and (not us.get("items") or n in us["items"])}
+        tol = float(us.get("tol_m", 0.008))
+        hs = [float(self.size[k]) for k in self.cur["target"].get("faces", (0, 1, 2))]
+        q = self.HM_RES
+        best = None
+        for c in cs:
+            for name, so in sizes.items():
+                big, small = float(max(so[:2])), float(min(so[:2]))
+                for h in hs:
+                    d = abs(c.height - (h + float(so[2])))
+                    if d > tol or c.major > big + 0.02 or c.minor > small + 0.02:
+                        continue
+                    if (c.major + q) * (c.minor + q) < 0.6 * big * small:
+                        continue
+                    if best is None or d < best[0]:
+                        best = (d, c, name, so)
+        if best is None:
+            return None
+        _, c, name, so = best
+        top = Cuboid(np.asarray(c.center, float), float(max(so[:2])), float(min(so[:2])), float(so[2]), c.yaw, c.cells,
+                     region=c.region, extra={"stacked": True})
+        return {"cuboid": top, "name": name, "seen": c}
+
+    def unstack(self, st: dict, cs: list[Cuboid]) -> StepResult:
+        """Take what is stacked on the item off first (the teacher's recovery; withheld in the mainline): the existing
+        move_aside into the task's `aside` region (`unstack.aside` names another region key)."""
+        top, seen = st["cuboid"], st["seen"]
+        self.obstacles = self.items_only([o for o in cs if o is not seen and np.linalg.norm(o.center[:2] - seen.center[:2]) > 0.06])
+        self.note("unstack", item=top.as_dict(), name=st["name"])
+        self.caption("something is on top of the item: take it off first")
+        return self.move_aside(top, key=str((self.us_cfg() or {}).get("aside", "aside")))
+
     def lying(self, cs: list[Cuboid]) -> dict | None:
         """The current item lying on its side (opt-in, routine_cfg `reorient`): a perceived blob as high as one of the
         item's two other dimensions (within `tol_m`, 8 mm) and clearly not its standing height, whose top face is that
@@ -1076,6 +1128,20 @@ class PickPlace(Transfer):
         for attempt in range(1, retries + 1):
             verdict["attempts"] = attempt
             cs, it = self.look("pick")
+            st = self.stacked(cs) if self.us_cfg() is not None else None
+            if st is not None:   # something sits on the item: take it off first (withheld in the mainline: it stops)
+                why = "something is stacked on the item"
+                if not self._allowed("unstack", why):
+                    verdict["reason"] = why
+                    break
+                r = self.unstack(st, cs)
+                if not r.ok:
+                    verdict["reason"] = r.reason
+                    self.held = None
+                    if attempt < retries:
+                        continue
+                    break
+                cs, it = self.look("pick")
             ly = self.lying(cs) if it is None and self.ro_cfg() is not None else None
             if ly is not None:   # the item lies on its side: stand it up first (withheld in the mainline: it stops)
                 why = "the item is lying on its side"

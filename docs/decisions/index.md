@@ -1861,8 +1861,18 @@ skill five times: every challenge went through `kit:look_again`.
     the task configures `reorient`. It maps to REGRASP / REPLAN_TO_OBSERVED.
   - The referee is unchanged: the existing `upright` check scores the result.
 
-**Proofs.** `tasks/kit/tests/test_reorient.py` covers the detector on synthetic cuboids (lying vs standing vs a wrong
-height, the top-end cue), the withheld list, and the restore truth table with the flag off, on, and on with no
+- **`kit:unstack`, opt-in** (`routine_cfg.unstack`, added the same evening on Hegemon's call: two distinct recoveries,
+  not one skill tested twice):
+  - The challenge is another item sitting on top of the item, as plain layout.
+  - The detector runs after the pole camera's look: a blob as high as the item's standing height plus a known item's
+    height, with that item's footprint.
+  - The teacher lifts the top item off with the existing `move_aside` into the `aside` region, then does the normal
+    pick.
+  - The mainline stops with "something is stacked on the item", withheld as `kit:unstack`. It is restored by
+    REPLAN_TO_OBSERVED only.
+
+**Proofs.** `tasks/kit/tests/test_reorient.py` covers both detectors on synthetic cuboids (lying vs standing vs a wrong
+height, the top-end cue; stacked vs alone vs a wrong height or footprint), the withheld list, and the restore truth table with the flag off, on, and on with no
 decision. It needs numpy and runs in the Orb venv; CI's plain image skips it. `stage/tests/test_kit_restore.py`
 shows that without the key, exam_hooks output is unchanged for the lineage 2, 3 and 4 exams, and that with the key
 only `params.kit.restore_branch` is added. `test_l3_frozen`, `test_dressing` and the kit suite are green. The lineage

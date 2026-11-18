@@ -1,5 +1,5 @@
-"""kit:reorient (opt-in, routine_cfg reorient) and the restore key (D58), on the routine's pure logic: the lying-item
-detector on synthetic cuboids, the top-end cue, the withheld list, and when a decision restores a withheld branch.
+"""kit:reorient and kit:unstack (opt-in, routine_cfg reorient / unstack) and the restore key (D58), on the routine's pure logic: the lying-item
+and stacked-item detectors on synthetic cuboids, the top-end cue, the withheld list, and when a decision restores a withheld branch.
 
 Needs numpy and scipy (the routine's own imports); the lab's modules are stubbed when absent. CI's plain image has no
 numpy, so this skips there; run it with the Orb venv (or on a box):
@@ -120,9 +120,31 @@ class Reorient(unittest.TestCase):
     def test_withheld_list(self):
         self.assertEqual(self.routine({}).withhold(None), ["kit:look_again", "kit:regrasp"])
         self.assertEqual(self.routine({"reorient": {}}).withhold(None), ["kit:look_again", "kit:regrasp", "kit:reorient"])
+        self.assertEqual(self.routine({"unstack": {}}).withhold(None), ["kit:look_again", "kit:regrasp", "kit:unstack"])
+        self.assertEqual(self.routine({"unstack": None, "reorient": False}).withhold(None), ["kit:look_again", "kit:regrasp"])
+
+    def test_detects_something_stacked_on_the_item(self):
+        rc = {"unstack": {}, "item_sizes": {"carton": [0.07, 0.05, 0.16], "lid_box": [0.10, 0.08, 0.04]}}
+        r = self.routine(rc)
+        # a 0.10 x 0.08 box (0.04 high) on the standing carton: a blob 0.20 high with the box's footprint
+        on = self.cub([0.45, 0.0, 0.2], 0.108, 0.085, 0.201, 30)
+        st = r.stacked([on, self.cub([0.40, 0.2, 0.05], 0.1, 0.08, 0.04, 0)])
+        self.assertIsNotNone(st)
+        self.assertEqual(st["name"], "lid_box")
+        self.assertAlmostEqual(st["cuboid"].height, 0.04)      # the top item's own size, not the stack's
+        self.assertAlmostEqual(st["cuboid"].major, 0.10)
+        self.assertTrue(st["seen"] is on)
+        # the carton alone, the box alone on the support, a stack of the wrong height or footprint: nothing stacked
+        self.assertIsNone(r.stacked([self.cub([0.45, 0.0, 0.16], 0.074, 0.054, 0.16, 0)]))
+        self.assertIsNone(r.stacked([self.cub([0.40, 0.2, 0.04], 0.1, 0.08, 0.04, 0)]))
+        self.assertIsNone(r.stacked([self.cub([0.45, 0.0, 0.2], 0.108, 0.085, 0.230, 0)]))
+        self.assertIsNone(r.stacked([self.cub([0.45, 0.0, 0.2], 0.160, 0.085, 0.201, 0)]))
+        # `items` limits the candidates; no unstack config: off
+        self.assertIsNone(self.routine({**rc, "unstack": {"items": ["other"]}}).stacked([on]))
+        self.assertIsNone(self.routine({k: v for k, v in rc.items() if k != "unstack"}).stacked([on]))
 
     def allowed(self, kit, cur_action, branch, next_action=None):
-        r = self.routine({"reorient": {}}, kit=kit)
+        r = self.routine({"reorient": {}, "unstack": {}}, kit=kit)
         r.withhold(None)
         r.cur_action, r.next_action = cur_action, next_action
         return r._allowed(branch, "why")
@@ -131,7 +153,7 @@ class Reorient(unittest.TestCase):
         on = {"restore_branch": True}
         for kit in (None, {}, {"restore_branch": False}):   # off: the decision consumed by run() restores nothing
             for act in (None, "REPLAN_TO_OBSERVED", "REGRASP", "RETRY_STAGE"):
-                for b in ("look_again", "regrasp", "reorient"):
+                for b in ("look_again", "regrasp", "reorient", "unstack"):
                     self.assertFalse(self.allowed(kit, act, b), (kit, act, b))
         # on: the attempt's decision restores the branches it maps to, nothing else
         self.assertTrue(self.allowed(on, "REPLAN_TO_OBSERVED", "look_again"))
@@ -140,7 +162,9 @@ class Reorient(unittest.TestCase):
         self.assertTrue(self.allowed(on, "REGRASP", "regrasp"))
         self.assertTrue(self.allowed(on, "REGRASP", "reorient"))
         self.assertFalse(self.allowed(on, "REGRASP", "look_again"))
-        for b in ("look_again", "regrasp", "reorient"):   # on, no decision (or a plain retry): withheld as before
+        self.assertTrue(self.allowed(on, "REPLAN_TO_OBSERVED", "unstack"))
+        self.assertFalse(self.allowed(on, "REGRASP", "unstack"))
+        for b in ("look_again", "regrasp", "reorient", "unstack"):   # on, no decision (or a plain retry): withheld as before
             self.assertFalse(self.allowed(on, None, b))
             self.assertFalse(self.allowed(on, "RETRY_STAGE", b))
         # the teacher (no mainline) runs every branch

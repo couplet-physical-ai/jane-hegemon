@@ -107,6 +107,15 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
     `tasks_kit.restore_branch`.
   - The challenge condition is plain layout: `layout.conditions["v:tipped"].items.<item>` with `rpy_deg` [90, 0, 0]
     (about x) or [0, 90, 0] (about y), and `at` z = the support + half the lying height.
+  - `unstack` (opt-in, D58; the challenge `kit:unstack`): another item may sit on top of the item. The detector, run
+    after the pole camera's look over `pick`, takes a blob as "something stacked on the item" when it is as high as the
+    item's standing height plus the height of an `item_sizes` entry (within `tol_m`, default 8 mm) and has that entry's
+    footprint (+2 cm, at least 60 % seen). Keys: `items` (which `item_sizes` entries may sit on it; default all but the
+    item) and `aside` (the region key it is set down in; default `aside`). The teacher lifts the top item off with the
+    existing `move_aside` into that region, then does the normal pick. In the mainline it stops with "something is
+    stacked on the item", withheld as `kit:unstack` (listed only when configured). REPLAN_TO_OBSERVED restores it
+    under `tasks_kit.restore_branch`. The condition is plain layout: the top item with `rel` set to the item and `at`
+    z = the item's top + half its height.
 - `gt_cfg.checks`: the ground-truth checks. Kinds: `in_region`, `upright`, `at_rest`, `released`, `left_start`,
   `not_moved`, `joint`.
 - `hero`: the camera for review renders.
