@@ -2093,10 +2093,19 @@ on SageMaker, on demand, nothing always-on, after agent-core's `ml/serverless` p
   frames, plus the lab's ground truth at each frame's time (the item's region and speed from `trace.json`) on train
   cells of every lineage. Never dev, guard, held-out, first-time or sealed. Every file in a job's dataset is checked
   (`vlm/manifest.py`, `night/trainset.py cell_problem`); held-back train cells are the offline eval.
+- **Model and recipe** (Felipe's recipe research, `/data/jane-hegemon/briefs/vlm-research.md`): Qwen3.5-2B
+  (Apache-2.0) as the student, 0.8B / 4B ablations; option log-likelihood in one prefill (lettered choices, no
+  generation); LoRA r16 on all language-model linears, vision frozen; frames at their logged 256 px. Evaluated on
+  held-back train cells against the **untuned base**: only the questions where the tuned model beats the base are
+  enabled; the base (adapter off) answers the rest.
 - **Use.** In front of Jev: an unsure L1 answer of a configured kind is asked of the look skill; at p >= `min_p` its
-  answer settles the question (no Jev call). On request: a library asks `sup.look(question)` (Python) or
-  `RoutineRequest::Look` (Rust), inside its own timed call. `sync` look calls count in `l1_ms`, so the existing 50 ms
-  p95 gate covers them.
+  answer settles the question (no Jev call). **Inline** questions (`serve.inline`, default monitor, hand, next,
+  go_on; only where L1 was unsure) are timed into `l1_ms`, so the existing 50 ms p95 gate holds them; a question whose
+  measured lane-GPU p95 is over the gate moves to the L2 slot (replacing the Jev call, latency in robot time).
+  **Background** questions (`serve.background`, default where, placed) run every few monitor ticks and are cached;
+  libraries read the cache (`sup.look(q)`; Rust `RoutineRequest::Look`) in microseconds.
+- **Terms.** Training an internal robot-perception skill on Jev's and Claude's answers is fine; Anthropic's terms bar
+  building competing models, which this is not.
 - **Veil.** Jane sees "the look skill" and the enum's words; the `label` text is Veil-linted before it is logged; the
   dataset never enters her night.
 

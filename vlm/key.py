@@ -62,12 +62,13 @@ KEY_DEFAULTS = {
     "train": {"backend": "sagemaker-job", "instance": "ml.g6.xlarge", "spot": True, "max_usd_per_candidate": 6.0,
               "max_minutes": 60, "region": "us-east-1"},
     "per_gen": 1,
-    "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "monitor": "sync"},
+    "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "inline": ["monitor", "hand", "next", "go_on"],
+              "background": ["where", "placed"], "background_every": 3},
     "data": {"holdback_mod": 7, "min_examples": 200},
 }
 KEY_BOUNDS = {
     "train.max_usd_per_candidate": (0.5, 60.0, False), "train.max_minutes": (10, 240, True), "per_gen": (0, 1, True),
-    "serve.decision_p95_ms": (1, 1000, True), "data.holdback_mod": (3, 50, True), "data.min_examples": (10, 100000, True),
+    "serve.decision_p95_ms": (1, 1000, True), "serve.background_every": (1, 100, True), "data.holdback_mod": (3, 50, True), "data.min_examples": (10, 100000, True),
 }
 KEY_FIELDS = ("train", "per_gen", "serve", "base", "data", "_doc")
 _INSTANCE = re.compile(r"^ml\.[a-z0-9]+\.[0-9]*x?large$")
@@ -126,8 +127,14 @@ def check_key(key) -> dict:
     s = out["serve"]
     if s["where"] not in ("lane-gpu",):
         raise ValueError('vlm.serve.where: only "lane-gpu" (in the episode process on the lane box\'s GPU)')
-    if s["monitor"] not in ("sync", "async"):
-        raise ValueError('vlm.serve.monitor: want "sync" or "async"')
+    for f in ("inline", "background"):
+        v = s[f]
+        if not isinstance(v, list) or len(set(v)) != len(v) or any(q not in QUESTIONS for q in v):
+            raise ValueError(f"vlm.serve.{f}: want distinct names from {list(QUESTIONS)}")
+    if "label" in s["inline"]:
+        raise ValueError("vlm.serve.inline: label is never inline (a generation, background only)")
+    if set(s["inline"]) & set(s["background"]):
+        raise ValueError("vlm.serve: a question is inline or background, not both")
     b = key.get("base")
     if (not isinstance(b, dict) or set(b) - {"name", "hf", "revision", "sha256"} or not isinstance(b.get("name"), str)
             or not isinstance(b.get("hf"), str) or not _sha(b.get("revision"), 40) or not _sha(b.get("sha256"))):

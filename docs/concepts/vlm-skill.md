@@ -34,8 +34,9 @@ Pre-registered in `pack/exams/lineage-4.json` before the lineage starts. Schema 
   "train": {"backend": "sagemaker-job", "instance": "ml.g6.xlarge", "spot": true,
             "max_usd_per_candidate": 6, "max_minutes": 60, "region": "us-east-1"},
   "per_gen": 1,
-  "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "monitor": "sync"},
-  "base": {"name": "smolvlm-500m", "hf": "HuggingFaceTB/SmolVLM-500M-Instruct", "revision": "<40 hex>",
+  "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "inline": ["monitor", "hand", "next", "go_on"],
+            "background": ["where", "placed"], "background_every": 3},
+  "base": {"name": "qwen3.5-2b", "hf": "Qwen/Qwen3.5-2B", "revision": "<40 hex>",
            "sha256": "<sha256 of the pinned weights tarball>"},
   "data": {"holdback_mod": 7, "min_examples": 200}
 }
@@ -46,18 +47,28 @@ Pre-registered in `pack/exams/lineage-4.json` before the lineage starts. Schema 
 | `train.backend` | `sagemaker-job`: a SageMaker managed training job on demand (our script in the pinned Hugging Face PyTorch image, `instance`, managed spot when `spot`; billed per second, nothing left running). `sagemaker-serverless`: SageMaker serverless model customization (`ServerlessJobConfig`, a SageMaker Hub VLM, SFT + LoRA, token-metered, as agent-core's `ml/serverless`). Both are on-demand; the first is the default (below). |
 | `train.max_usd_per_candidate`, `max_minutes` | the job's own cap: `MaxRuntimeInSeconds` (and `MaxWaitTimeInSeconds` for spot) are set from it, so AWS stops the job; the job script also budgets its steps to finish inside it |
 | `per_gen` | new VLM candidates per generation (a candidate whose `vlm/config.json` differs from the champion's) |
-| `serve` | where it runs (`lane-gpu`: in the episode process on the lane box's GPU), the latency gate, and `monitor`: `sync` (every call is part of the fast layer's timed answer, so the existing 50 ms p95 gate `l1_ms_p95` covers it) or `async` (monitor and hold answers arrive after their measured latency, like Jev's) |
+| `serve` | where it runs (`lane-gpu`: in the episode process on the lane box's GPU), the latency gate, which questions run **inline** (in the decision path, timed into `l1_ms`: the existing 50 ms p95 gate covers them) and which run in the **background** (every `background_every`-th monitor tick, cached; read by libraries in microseconds). Set from the smoke's latency measurement before the freeze (below) |
 | `base` | the pinned base model: Hugging Face id + commit + the sha256 of the weights tarball in the models store; a candidate never chooses the base (an instrument change, between lineages) |
 | `data` | the held-back train cells (cell hash mod `holdback_mod` == 0) for the offline eval, and the minimum training set |
 
+**The base and the recipe** follow Felipe's recipe research (`/data/jane-hegemon/briefs/vlm-research.md`, Nov 18):
+**Qwen3.5-2B** (Apache-2.0, natively multimodal, 2.27B parameters) as the student, Qwen3.5-0.8B as the speed
+ablation, Qwen3.5-4B as the quality ablation. Typed questions are answered by **option log-likelihood in one
+prefill** (the choices are lettered; the probability is the softmax over the letters' logits at the answer position;
+no generation). LoRA r16 on every language-model linear layer, the vision tower frozen, 2-3 epochs. Frames are the
+logged, Veil-camera-degraded frames Jev saw, at their logged size (256 px long side, about 48 visual tokens each for
+Qwen3.5's 32 px per token); serving shrinks a live frame exactly as the logger does. (The research's fixed 512 px
+would need new recordings: no labelled 512 px frames exist yet.) Questions the adapter was not taught (`label`,
+`obstacle`) and questions it did not win are answered by the base model with the adapter switched off, so the
+adapter cannot make them forget; v1 therefore needs no general-VQA rehearsal mix.
+
 **Why `sagemaker-job` is the default, not serverless model customization.** SageMaker's serverless customization
-(checked Nov 18 in the SageMaker public hub) fine-tunes VLMs only from about 2B effective parameters up (Gemma 4
-E2B, Qwen 3.5 4B, Ministral 3B), is billed by token with no instance price, and hands back an adapter for a model
-that would not answer within 50 ms on a lane GPU with three camera frames. A ~0.5B model (SmolVLM: SigLIP-B/16 at
-512 px, 64 tokens a frame, plus a 360M language model) answers one typed question in one forward pass. The managed
-training job runs our own script on an on-demand (spot) GPU instance, and its cost is exact at job end:
-`BillableTimeInSeconds x` the instance's on-demand price. The serverless path stays wired (`vlm/sm/submit.py`
-builds and preflights its request; tests) for a lineage that wants a bigger base and serves it async.
+(checked Nov 18 in the SageMaker public hub) fine-tunes VLMs only from Qwen3.5-4B / Gemma 4 E2B up (not the 0.8-2B
+students), is billed by token with no instance price, and its image training is unverified (a 16-row probe is the
+check). The managed training job runs our own script (the same script runs on our GPU boxes) on an on-demand or
+managed-spot GPU instance, and its cost is exact at job end: `BillableTimeInSeconds x` the instance's on-demand
+price. The serverless path stays wired (`vlm/sm/submit.py` builds and preflights its request; tests) for the 4B
+ablation. SageMaker Serverless *Inference* is CPU-only (<= 6 GB): not usable for serving.
 
 The key's files (the hook `floor/vlm.py`, the network `floor/vlmnet.py`, the leak check `vlm/manifest.py`, the key
 schema `vlm/key.py`) join the exam digest (`pack/pack.ts frozenFiles`) when the key is on.
@@ -128,9 +139,13 @@ The day is keyed by every skill's checkpoint sha (`day_key`). For the look skill
    (`s3://exowatt-jane-hegemon-archive/sagemaker/vlm/<run>/<cand>/`); `vlm/sm/submit.py` creates the training job
    (role `jh-vlm-sagemaker`, the pinned image by digest, network isolation on: the base comes in as an input channel
    from the models store's S3 copy, never from the internet), `vlm/sm/submit.py wait` polls it to its end.
-5. **evaluate**: the job itself scores the held-back train frames at its end (`evaluate.json`): agreement with
-   Jev per question, accuracy against ground truth where it exists, calibration (the share of answers at p >= min_p
-   and their agreement), the answers it would settle.
+5. **evaluate**: the job itself scores the held-back train frames at its end (`evaluate.json`), for the tuned model
+   **and the untuned base** (zero-shot, the same prompt): per question balanced accuracy against the label's argmax
+   (Jev's answer or ground truth), AUROC (yes/no questions), ECE, coverage at 95 % precision, the share at p >= min_p
+   and its agreement, per condition and on ground-truth rows separately (FailBench: tuned failure detectors overfit
+   and drift; the base is the bar). **Only the questions where the tuned model beats the base are enabled**
+   (`enabled` in `vlm.json`); the hook judges those, the base answers the rest. Leave-one-scene-out needs a second
+   scene (today every train cell is the P4a lab), so v1 reports per condition.
 6. **register**: `vlm/sm/finalize.py` downloads the adapter, checks its sha256 against the job's own record, stores it
    by sha in `/data/jane-hegemon/models/<run>/vlm/<config sha16>/<sha256>` (read-only, `index.jsonl`, `checkpoints.json`)
    and copies it to the archive bucket (`models/` prefix, the same key); `rounds/<id>/vlm.json` records the job, the
@@ -165,11 +180,24 @@ cell); the Rust library asks through the routine bridge, `RoutineRequest::Look {
 library's timed call, so its latency is the library's (the 50 ms gate). Without the skill hook the request answers
 `None` / `Unavailable`: a library that asks never breaks a lineage without it.
 
-**Latency.** `serve.monitor: sync`: every look call is part of the fast layer's answer and counted in `l1_ms`, so the
-existing gate (median over cells of `l1_ms_p95` <= 50 ms, `scoring.json`) covers it; the row adds `look_ms_p50/p95`,
-calls and abstains. `async` (for a bigger base): monitor and hold questions are submitted and their answers applied
-after their measured latency in robot time (as Jev's are); decide and accept stay sync. Measured on a lane GPU box
-(RTX PRO 4500): see the smoke below.
+**Latency: what runs inline and what runs in the background.** The research estimates a 2B prefill at 15-45 ms on
+the lane GPU (RTX PRO 4500); our frames are a quarter of its 512 px pixels. The rule:
+
+- **Inline** (`serve.inline`, default `monitor`, `hand`, `next`, `go_on`): the judge calls in front of Jev. They run
+  only where the library was unsure (a minority of questions) and are timed into `l1_ms`, so the existing gate (the
+  median over cells of `l1_ms_p95` <= 50 ms, `scoring.json`) holds them to it. A question goes inline only if its
+  measured p95 on the lane GPU (3 frames, 256 px, warm) is under `decision_p95_ms`; otherwise it moves to the L2 slot
+  (L2 on only: it replaces the Jev call, its latency charged in robot time like Jev's).
+- **Background** (`serve.background`, default `where`, `placed`): asked every `background_every`-th monitor tick
+  after the tick's own answer, cached with the frame time; the latency is reported (`look_ms_bg_p50/p95`), not in
+  `l1_ms`, because nothing waits for it.
+- **Library reads** (`sup.look(q)`): the cached answer (choice, p, age); a dict read, microseconds, inside the gate.
+  A library that wants a fresh inline answer may ask for it (`fresh=True`); that call is timed into `l1_ms` like any
+  of its own work.
+- `label`: background only, base model, on a library's request; never inline.
+
+The row adds `look_calls`, `look_settled` (questions it settled without Jev), `look_abstain`, `look_ms_p50/p95` and
+`look_ms_bg_p95`. The smoke's measured numbers set the key's lists before the freeze.
 
 **MuJoCo cells** have no camera images (D33, D43): the skill abstains there, as the hand checker does.
 
@@ -204,6 +232,12 @@ graduate). Before every job: effective number per axis (task, condition, profile
 and Vendi over the frames (pinned DINOv2-small), logged with the adapter; `rebalance` caps the dominant condition (by
 default `nominal`, which holds most frames). The offline eval reports agreement per condition, so a skill that only
 learned the nominal room shows it.
+
+## Terms
+
+The labels are Jev's (TypeSafe System One) and Jane's (Claude Opus via Bedrock) answers. Training a small internal
+robot-perception skill on them is fine: Anthropic's terms bar using outputs to build competing models, which this is
+not (research brief, Nov 18).
 
 ## The honest prior
 

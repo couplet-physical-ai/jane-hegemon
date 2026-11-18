@@ -7,7 +7,7 @@ from unittest import mock
 
 from vlm import key as K
 
-BASE = {"name": "smolvlm-500m", "hf": "HuggingFaceTB/SmolVLM-500M-Instruct", "revision": "b" * 40, "sha256": "a" * 64}
+BASE = {"name": "qwen3.5-2b", "hf": "Qwen/Qwen3.5-2B", "revision": "b" * 40, "sha256": "a" * 64}
 KEY = {"base": BASE}
 
 
@@ -17,11 +17,13 @@ class KeyTest(unittest.TestCase):
         self.assertEqual(k["train"]["backend"], "sagemaker-job")
         self.assertEqual(k["train"]["instance"], "ml.g6.xlarge")
         self.assertTrue(k["train"]["spot"])
-        self.assertEqual(k["serve"], {"where": "lane-gpu", "decision_p95_ms": 50, "monitor": "sync"})
+        self.assertEqual(k["serve"]["inline"], ["monitor", "hand", "next", "go_on"])
+        self.assertEqual(k["serve"]["background"], ["where", "placed"])
         self.assertEqual(k["base"], BASE)
         for bad in ({**KEY, "per_gen": 2}, {"base": {**BASE, "revision": "main"}}, {"base": {**BASE, "x": 1}}, {},
                     {**KEY, "train": {"backend": "ec2"}}, {**KEY, "train": {"instance": "g6.xlarge"}},
-                    {**KEY, "train": {"max_usd_per_candidate": 500}}, {**KEY, "serve": {"monitor": "later"}},
+                    {**KEY, "train": {"max_usd_per_candidate": 500}}, {**KEY, "serve": {"inline": ["think"]}},
+                    {**KEY, "serve": {"inline": ["label"]}}, {**KEY, "serve": {"inline": ["where"]}},
                     {**KEY, "nope": 1}, {**KEY, "train": {"spot": "yes"}}, {**KEY, "train": {"region": "eu-west-1"}}):
             with self.assertRaises(ValueError, msg=bad):
                 K.check_key(bad)
