@@ -2099,3 +2099,103 @@ on SageMaker, on demand, nothing always-on, after agent-core's `ml/serverless` p
   p95 gate covers them.
 - **Veil.** Jane sees "the look skill" and the enum's words; the `label` text is Veil-linted before it is logged; the
   dataset never enters her night.
+
+## D62: combinations, not one-offs: the component ledger, one combination a generation, ablations (Nov 18)
+
+**Context.** Felipe (via the overseer, Nov 18): Hegemon must stop discarding partial wins. In lineages 1-3 no
+candidate was promoted, but some moved one part: a condition category, the known score by a hair, or (from lineage 3)
+the first-time score. Each was dropped with its candidate. What Felipe asked for:
+
+1. a component ledger with the measured effect of every mechanism ever tried;
+2. at least one combination candidate per generation when two or more promising components exist;
+3. ablations, to measure what one component of a combination was worth;
+4. the ledger in the drafter's dossier, aggregates only;
+5. combinations and ablations counted as novel under D51.
+
+**Decision.** Like D51 these are drafting rules and observability. Nothing is in the exam digest, so they apply from
+**lineage 3 gen 2**: the gen-1 verdict lands, the lineage restarts at this commit, and gen 2 is drafted under the
+rules. The code is `pack/components.ts`; `pack/pack.ts` wires it into the dossier and the lint.
+
+- **A component** is one harness file a candidate changed: realtime skill, crystallizer skill, settings, recipe, or
+  a learned skill's config (`vla/config.json`, D59; `vlm/config.json`, D61). The markdown sections it touched and a
+  `learned-model` tag are kept as details. Its id is stable: `l<lineage>/g<gen>/<candidate label>/<area>`. A
+  candidate that changed several files has **one** measured effect for all its components (its bundle). The ledger
+  says so; only an ablation separates them, and no per-component split is invented.
+- **Its effect** is the candidate's paired dev comparison against the champion of its own generation:
+  - ΔK and ΔF with the 90 % CI from the generation record (lineages without first-time tasks: the objective, which
+    is K);
+  - per condition category on known scenarios: the scenario-mean paired Δ and the paired cells. The categories are
+    person, nudge, moved/reach, camera/light, object, stall and nominal;
+  - Δ LLM calls per shift, from the paired dev-on cells;
+  - which nights shipped, the kinds of secondary gates it failed (never their text), and the verdict.
+
+  A round that was voided, screened (D28: its nights changed nothing) or invalid (a failed skill job) is listed as
+  not measured. A night-side component whose nights never shipped is flagged: its library effect is unmeasured. Each
+  delta lives inside its own lineage's exam; the ledger shows the lineage and the dossier tells the drafter never to
+  compare numbers across lineages.
+- **Promising** (the threshold): the candidate was measured and failed neither the regression gate nor the guard
+  gate, and one of these holds:
+  - a one-sided 90 % lower bound above 0 on ΔK, ΔF or the objective;
+  - a point-positive ΔK or ΔF;
+  - a condition category up by **≥ 0.10 on ≥ 6 paired cells**.
+
+  Other gate failures (LLM calls, L2-on, strict, latency) do not disqualify a component. They are shown, so a
+  combination can bring the fix with it.
+- **The store.** `lineages/components.json` (machine-readable: rule, totals, candidates with effects, components
+  without their text) and `lineages/COMPONENTS.md` (the human view). Both are built by `node pack/components.ts` from
+  the run dirs, read-only. The lineage driver (`scripts/lineages.py` `components_ledger`) rebuilds and pushes them
+  when a candidate, verdict or screen lands under runs/ (`components_key`); the pack also writes its own snapshot,
+  `runs/lineage-N/components.json`, at every dossier. The dossier never waits for a push: it builds the same ledger
+  itself.
+- **Dossier** (harness domain, lineage 3+): a section "Component ledger: combine partial wins". It holds the rule,
+  one row per component (lineage, gen, layer, verdict, ΔK, ΔF, the categories that moved by ±0.05 or more, Δ LLM
+  calls, nights shipped, promising), and the requirement when it applies. It also gives the **changed lines of every
+  stackable promising component**, newest lineage first, at most 3,500 characters each and 24,000 in total. Those
+  lines are student-domain text, already linted at draft time; even so, a line with a Veil word, a first-time task id,
+  a sealed token or a number in the reserved range is withheld and counted. No first-time per-task data, no guard or
+  held-out detail, no scenario id beyond those the dossier already shows; the core's `assertNoHeldout` and
+  `assertNoOpaque` still check the whole dossier.
+- **Lint** (`noveltyLint`, with a violation going back to the drafter's repair round):
+  - **A combination**: the candidate contains ≥ 2 earlier components from ≥ 2 candidates. A component is contained
+    when ≥ 60 % of its added lines, or JSON leaves, are in the candidate (lines the champion already has are not
+    counted), and ≥ 50 % of the candidate's added lines come from the components. A combination is novel: D51's
+    near-duplicate check against earlier candidates is skipped for it.
+  - **An ablation**: an earlier combination, or an earlier candidate that changed several files, minus exactly one
+    component; this generation's own combination minus one component (a paired ablation in the same draft); or, once
+    a combination is promoted, the champion minus one of its components. An ablation is novel too. A plain re-run of
+    one earlier candidate (exactly its components) is still a near-duplicate.
+  - **The requirement**: when the ledger has ≥ 2 promising components from ≥ 2 candidates that the champion does not
+    already contain, in files this lineage's candidates may change, the last of the generation's K candidates
+    (`--candidates`; default 3) is sent back unless the draft already has a combination. The message: "D62: this
+    generation needs one combination candidate: N promising components from M earlier candidates exist (ids and
+    why) ...".
+  - A combination or an ablation is exempt from D51's third-same-layer rule, because the promising components decide
+    where a stack lands. It still counts as its layer for the other candidates. D51's other rules stand: no
+    knob-only candidate, and the per-skill per-generation limit (a combination that changes a skill config counts
+    toward it; its layer is `combo`, from vla-l4's `layerOf`). A ledger that cannot be built fails open to D51 alone.
+- **The citation rule** is a drafting instruction (`pack/domains/harness/SKILL.md`, "Combine partial wins"), because
+  the lint sees files, not rationales. A combination's rationale names each component by its ledger id and cites its
+  measured deltas. The D51 MDE argument for it is built from those deltas and says why they should add rather than
+  overlap. An ablation names the combination and the component it drops.
+
+**Backfill (lineages 1-3, Nov 18 21:26Z).** 27 components from 18 candidates (22 night-side, 5 day-side; 9 candidates
+changed two files). 8 candidates were measured, 4 voided (lineage 1), 4 screened (D28), and 2 pending (lineage 3 gen
+1, verdict ~02:30Z). 3 components are promising, from 2 candidates, so lineage 3 gen 2 needs a combination:
+- `l1/g1/never-worked-groups-change-geometry/crystallizer-skill`: moved/reach +0.13 (30 cells). ΔK −0.024
+  [−0.056, 0.008].
+- `l2/g2/open-groups-tried-on-twin`: a bundle of its crystallizer skill and recipe. ΔK +0.003 [−0.021, 0.027]; it
+  failed the LLM-calls gate (+2.02 calls per shift).
+
+The lineage-3 gen-1 verdict joins the ledger before gen 2 is drafted.
+
+**What does not change.** The exam digests of lineages 2, 3 and 4 are the same before and after, measured in the same
+directory: lineage 2 `2343e20063d6dde4` (an absolute-path digest), lineage 3 `e25720155a3f6551` and lineage 4
+`58ee8e2fe08925a5`. The ledger reads runs/ and never writes to it (only the pack's own snapshot file). A combination
+is drafted, screened and scored like any other candidate.
+
+**Costs and limits.**
+- Matching is by changed lines. A combination that rewords its components is not recognised as one. It is then
+  judged by D51 alone, and the requirement still asks for a stack. The dossier gives the lines to copy for this
+  reason.
+- File-level components cannot separate two mechanisms written into one file by one candidate. An ablation can.
+- A point-positive ΔK is a weak signal on its own. The ledger shows the CI next to it.
