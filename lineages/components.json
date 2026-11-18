@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-18T21:52:20Z",
+ "built_at": "2026-11-18T22:11:01Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -217,6 +217,10 @@
     "nights": [
      false,
      false
+    ],
+    "outOfTime": [
+     false,
+     true
     ],
     "note": "every night kept the champion's library (D28): never measured"
    },
@@ -683,6 +687,11 @@
      false,
      true
     ],
+    "outOfTime": [
+     true,
+     false
+    ],
+    "laneStarved": true,
     "note": "no verdict yet"
    },
    "kind": "new"
@@ -701,6 +710,11 @@
      false,
      false
     ],
+    "outOfTime": [
+     true,
+     true
+    ],
+    "laneStarved": true,
     "note": "no verdict yet"
    },
    "kind": "new"
@@ -720,8 +734,13 @@
      false,
      false
     ],
-    "cause": "night cutoff",
-    "note": "night cutoff: all 2 nights hit the 120-min cap before any rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak: a later candidate or a combination may carry it with a night plan that fits the cap (the dossier's Night time budget: head-only training in about 10 min, a rehearsal sized to the cap with the recipe's ship.full_set_frac)"
+    "outOfTime": [
+     true,
+     true
+    ],
+    "laneStarved": true,
+    "cause": "lane-starved nights",
+    "note": "lane-starved nights (its generation's nights ran on reduced lane capacity, an apparatus incident): all 2 nights hit the 120-min cap before any rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak; it deserves a fair retry: a later candidate or a combination may carry it with a night plan that fits the cap (the dossier's Night time budget: head-only training in about 10 min, a rehearsal sized to the cap with the recipe's ship.full_set_frac)"
    },
    "kind": "new"
   }

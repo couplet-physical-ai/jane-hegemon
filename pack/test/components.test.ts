@@ -241,8 +241,8 @@ test("a night cutoff is not-measured (untested, not weak): its own status, its l
   assert.equal(cd?.promising, null);
   assert.equal(led.components.find((c) => c.candidate === "g1-eeeeeeee")?.effect.status, "screened");
   const text = componentsDossier(led, champ).join("\n");
-  assert.match(text, /\| l3\/g1\/checker-first\/crystallizer-skill \| 3, 1 \| night \| not-measured \(night cutoff\): untested, not weak/);
-  assert.match(text, /### Untested components \(night cutoff\): untested, not weak/);
+  assert.match(text, /\| l3\/g1\/checker-first\/crystallizer-skill \| 3, 1 \| night \| not measured \(night cutoff\): untested, not weak/);
+  assert.match(text, /### Untested components \(their nights ran out of time\): untested, not weak/);
   assert.match(text, /\+ Run the checker's own rehearsal before the routines\./);
   assert.match(text, /"Night time budget": any training done by about 20 min \(a head-only fine-tune/);
   assert.match(text, /ship\.full_set_frac/);
@@ -277,4 +277,35 @@ test("the dossier section: aggregates, the requirement and the promising compone
   assert.equal(none, "");
   // the requirement only counts components a candidate may change in this lineage
   assert.equal(combinationNeed(led, champ, ["skills/crystallizer/SKILL.md"]), null);
+});
+
+test("lane-starved nights (change-ledger lane-capacity): the cut-off candidate is 'not measured, lane-starved', measured ones keep their deltas", () => {
+  const root = fixture();
+  const run = join(root, "lineage-3");
+  const id = "g1-dddddddd";
+  const d = join(run, "gens", "gen-1", "cands", id);
+  put(d, { ...champ, ...night("## Rehearse the checker first\nRun the checker's own rehearsal before the routines.\nFit the head on every pole frame of the day.\n") });
+  writeFileSync(join(d, "candidate.json"), JSON.stringify({ id, label: "checker-first", rationale: "x" }));
+  const cutNight = { shipped: false, wall_s: 7222, rehearsal: { orders: 0, sha: null } };
+  put(join(run, "rounds", id), {
+    "round.json": JSON.stringify({ nights: [cutNight, cutNight] }), "no-change.json": "{}",
+    "night/night.json": JSON.stringify({ hard_cap: { cap_min: 120, rehearsals_cut: 2 }, ship_reason: "no completed rehearsal" }),
+  });
+  put(join(run, "rounds", `${id}.n1`), { "night/night.json": JSON.stringify({ hard_cap: { cap_min: 120, rehearsals_cut: 1 }, ship_reason: "no completed rehearsal" }) });
+  // A (measured) had one night out of time
+  put(join(run, "rounds", "g1-aaaaaaaa"), { "night/night.json": JSON.stringify({ ship_reason: "last rehearsal covered 10 orders, 84 needed" }) });
+  writeFileSync(join(run, "change-ledger.jsonl"), `${JSON.stringify({ kind: "change-applied", subject: "lane-capacity", generation: 1, summary: "apparatus" })}\n{torn\n`);
+  const led = buildLedger(priorCandidates(root), root);
+  const cd = led.components.find((c) => c.candidate === id);
+  assert.equal(cd?.effect.status, "not-measured");
+  assert.equal(cd?.effect.cause, "lane-starved nights");
+  assert.equal(cd?.effect.laneStarved, true);
+  const a = led.components.find((c) => c.candidate === "g1-aaaaaaaa");
+  assert.equal(a?.effect.status, "measured");
+  assert.equal(a?.effect.dK, 0.01);
+  assert.deepEqual(a?.effect.outOfTime, [true, false]);
+  const text = componentsDossier(led, champ).join("\n");
+  assert.match(text, /\| l3\/g1\/checker-first\/crystallizer-skill \| 3, 1 \| night \| not measured, lane-starved: untested \(lane-starved nights\), deserves a fair retry/);
+  assert.match(text, /1 of 2 nights ran out of time \(lane-starved: the night outcome says nothing about the idea; the dev delta vs the same-generation champion stands\)/);
+  assert.match(cd?.effect.note ?? "", /^lane-starved nights .*deserves a fair retry/);
 });

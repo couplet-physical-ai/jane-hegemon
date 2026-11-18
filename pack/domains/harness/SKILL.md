@@ -107,8 +107,9 @@ point-positive ΔK or ΔF, or a category up by 0.10 or more on 6 or more paired 
   each was measured inside its own lineage's exam.
 - A candidate that changed several files has one measured effect for all its components (its bundle); only an
   ablation separates them. A night-side component whose nights never shipped has an unmeasured library effect.
-- **Untested is not weak.** A component marked `not-measured (night cutoff)` was never measured: every night hit its
-  wall cap before a rehearsal finished, so nothing could ship and dev never ran. You may carry it again, alone or in a
+- **Untested is not weak.** A component marked "not measured" (night cutoff, or lane-starved nights: an apparatus
+  incident left its generation fewer rehearsal lanes) was never measured: every night hit its wall cap before a
+  rehearsal finished, so nothing could ship and dev never ran. A lane-starved one deserves a fair retry. You may carry it again, alone or in a
   combination; that is not a near-duplicate. Give it a night plan that fits the cap, per the dossier's "Night time
   budget" (a head-only fine-tune of the small checker in about 10 min, not the backbone; one full-set rehearsal by
   about 30 min, sized with the recipe's `ship.full_set_frac`; a `## Night time plan` in the crystallizer skill), and

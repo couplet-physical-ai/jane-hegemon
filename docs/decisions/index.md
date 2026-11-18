@@ -2162,8 +2162,17 @@ rules. The code is `pack/components.ts`; `pack/pack.ts` wires it into the dossie
   components as **untested, not weak**, with their changed lines, so that a later candidate or a combination can carry
   one with a night plan that fits the cap. The dossier's "Night time budget" (pack/timebudget.ts) gives the plan:
   head-only training in about 10 min, and a rehearsal sized to the cap with the recipe's `ship.full_set_frac`.
-  Carrying it again is not a D51 near-duplicate. First case: lineage 3 gen 1 `hand-checker-from-own-audit` (`g1-fce9b31bf7a7df7c`). Both of its
-  nights were cut off at the 120-minute cap with no completed rehearsal. Each
+  Carrying it again is not a D51 near-duplicate.
+- **Lane-starved nights** (overseer ruling, Nov 18). When the lineage's change ledger has an apparatus `lane-capacity`
+  record for a generation, that generation's nights ran on fewer rehearsal lanes than planned. Lineage 3 gen 1 is the
+  case: 30 lanes after the 18:17Z idle sweep, against 42 for gen 0.
+  - A cut-off candidate of that generation is **"not measured, lane-starved"**. The dossier calls it "untested
+    (lane-starved nights), deserves a fair retry", never weak. The first case is `hand-checker-from-own-audit`
+    (`g1-fce9b31bf7a7df7c`): both of its nights hit the 120-minute cap with no completed rehearsal.
+  - Every other night of that generation that ran out of time carries the same label: the night driver's
+    `ship_reason` says "no completed rehearsal", or "covered N orders, M needed".
+  - Measured candidates keep their dev deltas as they are. Candidates and the same-generation champion's arms shared
+    one pool, so the comparisons stay valid. Each
   delta lives inside its own lineage's exam; the ledger shows the lineage and the dossier tells the drafter never to
   compare numbers across lineages.
 - **Promising** (the threshold): the candidate was measured and failed neither the regression gate nor the guard

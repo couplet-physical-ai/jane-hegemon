@@ -153,8 +153,14 @@ export interface Effect {
    * every night hit its wall cap before any rehearsal finished, so nothing could ship and dev never ran: untested, not
    * weak) | voided (instrument defect) | invalid (D59/D61: a learned skill's training job failed) */
   status: "measured" | "pending" | "screened" | "not-measured" | "voided" | "invalid";
-  /** not-measured: why ("night cutoff") */
+  /** not-measured: why ("night cutoff", or "lane-starved nights" when an apparatus lane-capacity record covers its
+   * generation) */
   cause?: string;
+  /** per night: did it run out of time (no completed rehearsal, or its last rehearsal covered too few orders) */
+  outOfTime?: boolean[];
+  /** its generation's nights ran on reduced lane capacity (change-ledger.jsonl `lane-capacity`, overseer ruling Nov 18):
+   * night outcomes that ran out of time say nothing about the idea; dev deltas vs the same-generation champion stay valid */
+  laneStarved?: boolean;
   note?: string;
   verdict?: string;
   promoted?: boolean;
@@ -190,7 +196,8 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.le
  * cap before a rehearsal finished (round.json: no night has a completed rehearsal; a night's night.json hard_cap shows
  * rehearsals cut, or the night ran to its cap) was never measured: the mechanism is untested, not weak. The note, or
  * null when the nights did finish a rehearsal (a real D28 no-change). */
-export function nightCutoff(runDir: string, id: string, nights: { wall_s?: number; rehearsal?: { sha?: string | null; orders?: number | null } }[]): string | null {
+export function nightCutoff(runDir: string, id: string, nights: { wall_s?: number; rehearsal?: { sha?: string | null; orders?: number | null } }[],
+  laneStarved = false): string | null {
   if (!nights.length || nights.some((n) => n.rehearsal?.sha || (n.rehearsal?.orders ?? 0) > 0)) return null;
   const caps: number[] = [];
   let cutAny = false;
@@ -203,10 +210,43 @@ export function nightCutoff(runDir: string, id: string, nights: { wall_s?: numbe
   });
   if (!cutAny) return null;
   const cap = caps.length ? `the ${Math.max(...caps)}-min cap` : "the wall cap";
-  return `night cutoff: ${nights.length === 1 ? "its night" : `all ${nights.length} nights`} hit ${cap} before any ` +
-    "rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak: a later candidate or a " +
+  return `${laneStarved ? "lane-starved nights (its generation's nights ran on reduced lane capacity, an apparatus " +
+    "incident)" : "night cutoff"}: ${nights.length === 1 ? "its night" : `all ${nights.length} nights`} hit ${cap} before any ` +
+    "rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak" +
+    `${laneStarved ? "; it deserves a fair retry" : ""}: a later candidate or a ` +
     "combination may carry it with a night plan that fits the cap (the dossier's Night time budget: head-only training " +
     "in about 10 min, a rehearsal sized to the cap with the recipe's ship.full_set_frac)";
+}
+
+/** Generations of a lineage whose nights ran on reduced lane capacity: change-ledger.jsonl rows with subject
+ * `lane-capacity` and a generation (an apparatus incident the operator recorded; overseer ruling, Nov 18). */
+export function laneStarvedGens(runDir: string): Set<number> {
+  const out = new Set<number>();
+  let text = "";
+  try {
+    text = readFileSync(join(runDir, "change-ledger.jsonl"), "utf8");
+  } catch {
+    return out;
+  }
+  for (const line of text.split("\n")) {
+    if (!line.includes("lane-capacity")) continue;
+    try {
+      const r = JSON.parse(line) as { subject?: string; generation?: number };
+      if (r.subject === "lane-capacity" && typeof r.generation === "number") out.add(r.generation);
+    } catch {
+      // a torn line
+    }
+  }
+  return out;
+}
+
+/** Per night of a round: did it run out of time (the night driver's ship_reason: no completed rehearsal, or its last
+ * rehearsal covered fewer orders than needed). */
+export function nightsOutOfTime(runDir: string, id: string, n: number): boolean[] {
+  return Array.from({ length: n }, (_, k) => {
+    const nj = readJson<{ ship_reason?: string }>(join(runDir, "rounds", k === 0 ? id : `${id}.n${k}`, "night", "night.json"));
+    return /no completed rehearsal|covered \d+ orders?, \d+ needed/i.test(String(nj?.ship_reason ?? ""));
+  });
 }
 
 /** A core gate reason as its kind (never the raw text: it may name regression scenarios and counts). */
@@ -240,15 +280,20 @@ export function candidateEffect(runDir: string, gen: number, id: string, verdict
   const rounds = join(runDir, "rounds", id);
   const round = readJson<{ nights?: { shipped?: boolean; wall_s?: number; rehearsal?: { sha?: string | null; orders?: number | null } }[] }>(join(rounds, "round.json"));
   const e: Effect = { status: "pending", ...(verdict ? { verdict } : {}) };
-  if (round?.nights?.length) e.nights = round.nights.map((n) => Boolean(n.shipped));
+  if (round?.nights?.length) {
+    e.nights = round.nights.map((n) => Boolean(n.shipped));
+    const oot = nightsOutOfTime(runDir, id, round.nights.length);
+    if (oot.some(Boolean)) e.outOfTime = oot;
+  }
+  if (laneStarvedGens(runDir).has(gen)) e.laneStarved = true;
   if (existsSync(join(rounds, "instrument-void.json")))
     return { ...e, status: "voided", note: "round voided for an instrument defect: never measured" };
   const invalid = existsSync(rounds) ? readdirSync(rounds).find((f) => /^[a-z0-9_]+-invalid\.json$/.test(f)) : undefined;
   if (invalid)   // D59/D61: a learned skill's training job failed or overran (rounds/<id>/<skill>-invalid.json)
     return { ...e, status: "invalid", note: `the ${invalid.replace("-invalid.json", "")} training job failed or overran: never scored` };
   if (existsSync(join(rounds, "no-change.json"))) {
-    const cut = nightCutoff(runDir, id, round?.nights ?? []);
-    if (cut) return { ...e, status: "not-measured", cause: "night cutoff", note: cut };
+    const cut = nightCutoff(runDir, id, round?.nights ?? [], e.laneStarved);
+    if (cut) return { ...e, status: "not-measured", cause: e.laneStarved ? "lane-starved nights" : "night cutoff", note: cut };
     return { ...e, status: "screened", note: "every night kept the champion's library (D28): never measured" };
   }
   const rec = readJson<GenRecord>(join(runDir, "gens", `gen-${gen}`, "record.json"));
@@ -532,7 +577,9 @@ const ci = (c?: [number, number]) => (c ? ` [${c[0].toFixed(3)}, ${c[1].toFixed(
 export function effectCells(e: Effect): { k: string; f: string; cats: string; calls: string; nights: string; verdict: string } {
   const nights = e.nights?.length ? `${e.nights.filter(Boolean).length}/${e.nights.length}` : "-";
   if (e.status === "not-measured")
-    return { k: "untested", f: "untested", cats: "-", calls: "-", nights, verdict: `not-measured (${e.cause ?? "?"}): untested, not weak` };
+    return { k: "untested", f: "untested", cats: "-", calls: "-", nights, verdict: e.cause === "lane-starved nights"
+      ? "not measured, lane-starved: untested (lane-starved nights), deserves a fair retry"
+      : `not measured (${e.cause ?? "?"}): untested, not weak` };
   if (e.status !== "measured") return { k: "-", f: "-", cats: "-", calls: "-", nights, verdict: `${e.status}${e.note ? `: ${e.note}` : ""}` };
   const cats = Object.entries(e.categories ?? {})
     .filter(([, v]) => Math.abs(v.d) >= 0.05)
@@ -546,7 +593,9 @@ export function effectCells(e: Effect): { k: string; f: string; cats: string; ca
     cats: cats || "none beyond ±0.05",
     calls: typeof e.dCalls === "number" ? sgn(e.dCalls, 2) : "-",
     nights,
-    verdict: `${e.promoted ? "promoted" : (e.verdict ?? "measured")}${e.gates?.length ? `; failed: ${e.gates.join(", ")}` : ""}`,
+    verdict: `${e.promoted ? "promoted" : (e.verdict ?? "measured")}${e.gates?.length ? `; failed: ${e.gates.join(", ")}` : ""}` +
+      (e.outOfTime?.some(Boolean) ? `; ${e.outOfTime.filter(Boolean).length} of ${e.outOfTime.length} nights ran out of time` +
+        (e.laneStarved ? " (lane-starved: the night outcome says nothing about the idea; the dev delta vs the same-generation champion stands)" : "") : ""),
   };
 }
 
@@ -656,9 +705,10 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
   }
   const unt = untested(led, champion, allowed);
   if (unt.length) {
-    lines.push("", "### Untested components (night cutoff): untested, not weak", "",
+    lines.push("", "### Untested components (their nights ran out of time): untested, not weak", "",
       "These candidates' nights all hit the wall cap before any rehearsal finished, so nothing could ship and dev never " +
-        "ran (D28). Their effect is unknown, not zero. A later candidate or a combination may carry one (a re-run of it " +
+        "ran (D28). Their effect is unknown, not zero; where the nights were lane-starved (an apparatus incident: fewer " +
+        "rehearsal lanes than planned), the mechanism deserves a fair retry. A later candidate or a combination may carry one (a re-run of it " +
         "is not a near-duplicate) with a night plan that fits the cap, per the dossier's \"Night time budget\": any " +
         "training done by about 20 min (a head-only fine-tune of the small checker in about 10 min, not the backbone), " +
         "one full-set rehearsal started by about 30 min and sized to the cap with the recipe's `ship.full_set_frac`, and " +
