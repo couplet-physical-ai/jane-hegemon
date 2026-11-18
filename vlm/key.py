@@ -156,7 +156,7 @@ CONFIG_DEFAULTS = {
     "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0}, "questions": "all", "rebalance": "condition",
              "max_share": 0.4, "max_per_cell": 40, "max_per_question": 3000},
     "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn", "epochs": 2, "lr": 0.0002,
-              "batch": 16, "image_px": 512, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": False},
+              "batch": 16, "image_px": 256, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": False},
 }
 CONFIG_BOUNDS = {
     "settle.min_p": (0.5, 0.999, False), "data.max_share": (0.05, 1.0, False), "data.max_per_cell": (1, 1000, True),

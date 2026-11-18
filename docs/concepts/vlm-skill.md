@@ -103,7 +103,7 @@ Veil lint applies). The student domain `vlm-skill` (`pack/domains/vlm-skill/SKIL
   "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0}, "questions": "all", "rebalance": "condition",
            "max_share": 0.4},
   "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn", "epochs": 2, "lr": 0.0002,
-            "batch": 16, "image_px": 512, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": false}
+            "batch": 16, "image_px": 256, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": false}
 }
 ```
 

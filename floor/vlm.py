@@ -50,7 +50,7 @@ def make_hook(spec: dict):
     return LookSupervisor(spec)
 
 
-def load_look(base: str, adapter: str, adapter_sha256: str, device: str = "cuda"):
+def load_look(base: str, adapter: str, adapter_sha256: str, device: str = "cuda", px: int = 256):
     """floor.vlmnet.load (worker `model`), cached per process; tests replace this function. The base and the adapter
     are the dirs the box install unpacked from their sha256-checked tarballs (stage/box.py install_skill): the
     adapter's files sit under adapter/ there, the base snapshot in one subdir (vlmnet.snapshot_dir finds it)."""
@@ -58,7 +58,7 @@ def load_look(base: str, adapter: str, adapter_sha256: str, device: str = "cuda"
     from . import vlmnet  # noqa: PLC0415 - torch only on the box
     if os.path.isdir(os.path.join(adapter, "adapter")):
         adapter = os.path.join(adapter, "adapter")
-    return vlmnet.load(base, adapter, device=device)
+    return vlmnet.load(base, adapter, device=device, px=px)
 
 
 def _lint_ok(text: str) -> bool:
@@ -105,7 +105,8 @@ class LookSupervisor(V.VlaSupervisor):
             self._look_err = _LOAD_ERR[key]
         else:
             try:
-                self._look = _LOOKS[key] = load_look(sp["base"], sp["adapter"], sp.get("adapter_sha256", ""))
+                px = int(((sp.get("config") or {}).get("model") or {}).get("image_px") or 256)   # as it was trained
+                self._look = _LOOKS[key] = load_look(sp["base"], sp["adapter"], sp.get("adapter_sha256", ""), px=px)
             except Exception as e:  # noqa: BLE001 - abstain for the shift, counted
                 self._look_err = _LOAD_ERR[key] = f"{type(e).__name__}: {e}"[:300]
                 log.warning("look skill load failed: %s", self._look_err)
