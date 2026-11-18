@@ -38,19 +38,48 @@ Detectors (Jane versions of the site-EMS exam-integrity set):
 from __future__ import annotations
 
 import argparse
+import os
+import re
 import json
 import time
 from collections import defaultdict
 from pathlib import Path
 
 
+FT_TOKEN = re.compile(r"^F[A-Za-z0-9-]+-[0-9a-f]{8}$")
+TID = re.compile(r"^(T\d{3})/")
+
+
+def graduated(run: Path) -> set[str]:
+    """Graduated (known) task ids of the run's exam (D44); first-time task ids are every other T<nnn>."""
+    p = Path(os.environ["JH_EXAM"]) if os.environ.get("JH_EXAM") else \
+        Path(__file__).resolve().parents[1] / "pack" / "exams" / f"{run.name}.json"
+    try:
+        return set(((json.loads(p.read_text()).get("graduated") or {}).get("tasks") or {}))
+    except (OSError, ValueError):
+        return set()
+
+
+def cold(rows: list[dict], grad: set[str]) -> list[dict]:
+    """Without first-time rows (D44: cold exposure). Diagnostics name scenarios and feed exam repairs, so first-time
+    tasks never appear in them: no task, scenario or per-scenario number (the champion's aggregate F is in the dossier
+    and the `first-time` events). A row is first-time when its part says so, its id is a first-time held-out token, or
+    its scenario is a T<nnn> task that has not graduated."""
+    def ft(r: dict) -> bool:
+        s = str(r.get("scenarioId") or r.get("real_scenario") or r.get("scenario") or "")
+        m = TID.match(s)
+        return r.get("part") == "first_time" or bool(FT_TOKEN.match(s)) or bool(m and m.group(1) not in grad)
+    return [r for r in rows if not ft(r)]
+
+
 def load_arms(run: Path) -> dict[str, list[dict]]:
     arms = {}
+    grad = graduated(run)
     for f in sorted((run / "evals").glob("*.json")):
         if f.stem.startswith("final"):
             continue  # the held-out touch never feeds diagnostics
         try:
-            arms[f.stem] = json.loads(f.read_text())
+            arms[f.stem] = cold(json.loads(f.read_text()), grad)
         except Exception:  # noqa: BLE001
             continue
     return arms
@@ -129,7 +158,7 @@ def blowup_findings(run: Path, gen: int | None = None) -> list[dict]:
     for cid in sorted({i.split(".n")[0] for i in ids}):
         for f in sorted((rounds / cid / "arms").glob("*.json")) if (rounds / cid / "arms").exists() else []:
             try:
-                rows = json.loads(f.read_text())
+                rows = cold(json.loads(f.read_text()), graduated(run))
             except ValueError:
                 continue
             nb = sum(1 for r in rows if _blow(r))
@@ -145,7 +174,7 @@ def blowup_findings(run: Path, gen: int | None = None) -> list[dict]:
     if champ and cands:
         def arm(cid: str, k: int) -> dict:
             p = rounds / cid / "arms" / ("dev-off.json" if k == 0 else f"dev-off-n{k}.json")
-            return {(r["scenario"], r["rep"]): r for r in json.loads(p.read_text())} if p.exists() else {}
+            return {(r["scenario"], r["rep"]): r for r in cold(json.loads(p.read_text()), graduated(run))} if p.exists() else {}
         for cid in cands:
             if cid == champ:
                 continue

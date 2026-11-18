@@ -259,6 +259,7 @@ def _fake_rows(cells: list[dict], cand_sha: str, lib_sha: str, l2_on: bool, phas
 def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
               cand_dir: Path | None, fake: bool, out_dir: Path, timeout_s: float | None = None,
               tags: dict | None = None) -> list[dict]:
+    cold_exposure_guard(split, cells)
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
         return _fake_rows(cells, cand_id, lib_sha, l2_on, phase)
@@ -293,6 +294,18 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
         job.update(tags)
     job.update(exam_job_keys(EXAM))
     return lanes.run_job(job)
+
+
+def cold_exposure_guard(split: str, cells: list[dict], exam: dict | None = None) -> None:
+    """D44: a first-time task's cell runs only as a scored dev cell (or a released held-out cell in the final): never in
+    a day shift or a rehearsal (train), nor as guard. Graduated tasks are known and may. Refused, never run."""
+    e = exam or EXAM
+    grad = set(FT.graduated_tids(e))
+    if split in ("train", "guard"):
+        bad = [c["scenario"] for c in cells if FT.is_ft_token(c["scenario"])
+               or ((t := FT.tid_of(c.get("real_scenario") or c["scenario"])) and t not in grad)]
+        if bad:
+            raise ValueError(f"first-time cells never run as {split} (cold exposure, D44): {len(bad)} refused")
 
 
 def exam_job_keys(exam: dict) -> dict:
