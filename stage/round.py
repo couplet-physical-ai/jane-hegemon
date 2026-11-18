@@ -268,7 +268,7 @@ def _fake_rows(cells: list[dict], cand_sha: str, lib_sha: str, l2_on: bool, phas
 # ---------------------------------------------------------------------------------------------------- real world
 def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
               cand_dir: Path | None, fake: bool, out_dir: Path, timeout_s: float | None = None,
-              tags: dict | None = None, skill: dict | None = None) -> list[dict]:
+              tags: dict | None = None, skill: dict | None = None, look: dict | None = None) -> list[dict]:
     cold_exposure_guard(split, cells)
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
@@ -276,6 +276,9 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if skill is None and EXAM.get("vla"):   # D59: a VLA candidate's trained skill on all its cells (day, rehearsals,
         from stage import vlaspec  # noqa: PLC0415     dev, guard, re-scores, final); None for every other candidate
         skill = vlaspec.skill_spec(run, cand_id, cand_dir, EXAM)
+    if look is None and EXAM.get("vlm"):   # D61: a VLM candidate's trained look skill on all its cells, as the hand skill
+        from stage import vlmspec  # noqa: PLC0415
+        look = vlmspec.skill_spec(run, cand_id, cand_dir, EXAM)
     from stage import exam as stage_exam  # noqa: PLC0415 - real path only
     from stage import lanes  # noqa: PLC0415
     release = run / "heldout" / "cells.json" if split == "heldout" else None
@@ -288,7 +291,7 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
         specs += ftexam.compile_ft_cells(cells=ft, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
                                          harness_dir=cand_dir, candidate=cand_id,
                                          release=run / "heldout" / ftexam.FT_RELEASE if split == "heldout" else None)
-    specs = exam_hooks(EXAM, specs, skill=skill)
+    specs = exam_hooks(EXAM, specs, skill=skill, look=look)
     # the id names THIS measurement: cells + library + where its shifts land. (Nov 17: without the library and out_dir,
     # two concurrent rehearsals of the same night got one id; the second adopted the first's lanes, so both arms read
     # each other's episodes and four cells were left "running" on no lane.)
@@ -309,6 +312,9 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if skill:   # D59: a VLA candidate's hand skill, installed on every box of the job (stage/box.py install_skill)
         from stage import vlaspec  # noqa: PLC0415
         job["vla_skill"] = vlaspec.job_skill(skill)
+    if look:   # D61: a VLM candidate's look skill (base model + adapter), installed on every box of the job
+        from stage import vlmspec  # noqa: PLC0415
+        job["vlm_skill"] = vlmspec.job_look(look)
     return lanes.run_job(job)
 
 
@@ -401,7 +407,7 @@ def kit_restore(specs: list[dict]) -> list[dict]:
     return out
 
 
-def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None) -> list[dict]:
+def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: dict | None = None) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
     subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
     (lineage 3+, D45): every cell's floor.camera.model says so, and the hook is floor.escalation (the subclass that
@@ -426,13 +432,22 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None) -> list
     repeat = "repeat_family" in (exam.get("escalation_triggers") or ())
     liberr = exam_library_rust(exam)
     if not repeat and cam in (None, "usb-v1") and not liberr:
-        return vlaspec.apply(exam, specs, skill)
+        return _look(exam, vlaspec.apply(exam, specs, skill), look)
     from stage.exam import HOOK  # noqa: PLC0415
     hook = LIBERR_HOOK if liberr else REPEAT_HOOK
     out = [{**s, "hooks": [hook if h in (HOOK, REPEAT_HOOK) else h for h in s.get("hooks") or []]} for s in specs]
     if cam == "usb-v2":
         out = [{**s, "floor": {**(s.get("floor") or {}), "camera": {"model": cam}}} if "floor" in s else s for s in out]
-    return vlaspec.apply(exam, out, skill)
+    return _look(exam, vlaspec.apply(exam, out, skill), look)
+
+
+def _look(exam: dict, specs: list[dict], look: dict | None) -> list[dict]:
+    """D61: last, stage/vlmspec.py: a VLM candidate's look skill on every cell (hook floor.vlm). Without the exam key
+    `vlm` or a look skill: the specs as they are (the same list)."""
+    if look is None or not exam.get("vlm"):
+        return specs
+    from stage import vlmspec  # noqa: PLC0415
+    return vlmspec.apply(exam, specs, look)
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))
@@ -510,7 +525,7 @@ def day_key(cand_dir: Path, lib_pkg: Path, skills: dict | None = None) -> str:
 # several): name -> (the exam key that turns it on, the candidate artifact, the job module). A job module has
 # `run_for_round(run, cand_id, cand_dir, exam, fake=False, event=None) -> None | rec` (None: key off or no artifact;
 # rec {"ok", "usd", "gpu_min", "ckpt_sha256", "why", ...} written as rounds/<id>/<name>.json, or <name>-invalid.json).
-SKILL_JOBS = {"vla": ("vla", "vla/config.json", "vla.job")}
+SKILL_JOBS = {"vla": ("vla", "vla/config.json", "vla.job"), "vlm": ("vlm", "vlm/config.json", "vlm.job")}
 
 
 def skill_phase(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:

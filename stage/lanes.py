@@ -581,6 +581,11 @@ class BoxOps:
                 if key not in self._installed:
                     B.install_skill(box, job["vla_skill"])
                     self._installed.add(key)
+            if job.get("vlm_skill"):   # D61: a VLM candidate's look skill (base model + adapter, sha256-checked, unpacked)
+                key = (b["id"], "vlm", json.dumps(job["vlm_skill"], sort_keys=True))
+                if key not in self._installed:
+                    B.install_skill(box, job["vlm_skill"])
+                    self._installed.add(key)
         return True
 
     def _import_bad(self, box: B.Box, job: dict, why: str) -> None:
