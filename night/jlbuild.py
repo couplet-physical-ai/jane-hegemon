@@ -488,6 +488,9 @@ def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=
                     shutil.rmtree(out / "warm")
                 _run(["cp", "-a", "--no-preserve=ownership", str(warm), str(out / "warm")], timeout=900, check=True)
                 _run(["chmod", "-R", "a+rX,go-w", str(out / "warm")], timeout=600, check=True)
+            clean = getattr(warm_runner, "cleanup", None)
+            if callable(clean):
+                clean()
             log(f"jl runtime {k}: warm cache built in {time.time() - t1:.0f} s")
         (out / "READY").write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
     return out
@@ -1174,6 +1177,11 @@ def warm_with(rt: Path, scratch: Path, log=print):
         subprocess.run(["sudo", "-n", "chown", "-R", f"{os.getuid()}:{os.getgid()}", str(scratch / "cache")],
                        timeout=600, check=True)
         return scratch / "cache" / "target"
+
+    def cleanup() -> None:   # the warm target was copied into the runtime: the scratch (~1.5 GB) goes
+        if scratch.exists():
+            subprocess.run(["sudo", "-n", "rm", "-rf", "--one-file-system", str(scratch)], timeout=600, check=False)
+    run.cleanup = cleanup
     return run
 
 
