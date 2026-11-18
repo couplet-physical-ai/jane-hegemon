@@ -462,6 +462,22 @@ class RealEnd(World_):
         self.d.tick()
         self.assertTrue(self.last_md().startswith("BLOCKED: budget"))
 
+    def test_hold_file_holds_the_boundary_until_removed(self):
+        hold = self.tmp / "driver" / "HOLD-boundary"
+        hold.parent.mkdir(parents=True, exist_ok=True)
+        hold.write_text("lineage 3 exam: night defer gate landing\n")
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.d.tick()
+        self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
+        self.assertEqual(self.starts(), [])
+        self.assertIn("held by HOLD-boundary: lineage 3 exam: night defer gate landing", self.last_md())
+        self.assertFalse(self.last_md().startswith("BLOCKED"))
+        hold.unlink()
+        for _ in range(4):
+            self.d.tick()
+        self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
+
     def test_dirty_live_checkout_blocks_the_boundary(self):
         (self.live / "jane/settings.json").write_text("local edit\n")
         self.end_with("plateau: 3 generations without a promotion")

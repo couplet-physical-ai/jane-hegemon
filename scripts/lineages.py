@@ -1042,6 +1042,11 @@ class Driver:
 
     def boundary_steps(self, m: int) -> str:
         n = m + 1
+        hold = DRIVER_DIR / "HOLD-boundary"
+        if hold.exists():   # an operator hold: lineage n's exam is still being finished; m's crash restarts are unaffected
+            why = hold.read_text().strip()[:200] or "no reason given"
+            self.next = f"remove {hold} to run the boundary {m} -> {n}"
+            raise Wait(f"boundary {m} -> {n} held by {hold.name}: {why}")
         rm, rn = run_dir(m), run_dir(n)
         dm = self.dj(m)
         dm.pop("boundary_blocked", None)

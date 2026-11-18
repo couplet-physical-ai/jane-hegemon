@@ -223,3 +223,10 @@ block (lineage 3: dev +4..+9 and guard +4..+7; lineage 4: dev +10..+15 and guard
 smoke / test offsets +16..+19 (D41), so the freeze's seed check passes and every layout is new. When the next offsets no longer fit in the block (lineage 5 with 6 dev reps), the
 driver writes BLOCKED: the next exam has to be hand-written with a widened compiler range (`stage/exam.py` `SPLITS`).
 That edit is allowed only at a boundary where no lineage that freezes `stage/exam.py` is running.
+
+## Holding a boundary
+
+`touch /data/jane-hegemon/driver/HOLD-boundary` (its text is the reason) makes the driver wait before the boundary
+from lineage m to m+1: no STATUS, exam, freeze or start, and `LAST.md` says "held by HOLD-boundary: <reason>". The
+running lineage is still watched (crash restarts work). Remove the file to proceed. Use it when lineage m+1's exam is
+still being finished on main and must not be frozen half-done.
