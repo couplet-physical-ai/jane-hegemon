@@ -1,0 +1,495 @@
+{
+ "id": "T404",
+ "title": "Load the module into the test fixture",
+ "setting": "Power electronics rework bench: an ESD workbench with a blue-grey dissipative mat, a module test fixture (black anodised base, four corner locating blocks, pogo pads, toggle clamp, status lamp) on the left, the incoming module in a black ESD tray on the right and a grey tote for tested modules behind it; soldering and hot-air stations, a fume extractor arm, parts drawers on a riser shelf, a traveller sheet on the mat.",
+ "lighting": "An LED ceiling panel (4000 K) and a frosted window band behind the bench, plus a 6500 K task lamp on an arm low over the fixture: a bright, hard-edged pool on the left of the bench and softer light elsewhere.",
+ "objects": [
+  "module: potted DC-DC converter, 90 x 60 x 28 mm, black epoxy, white label, 0.21 kg",
+  "test fixture nest: 100 x 70 mm between four 6 mm corner blocks",
+  "(v:unloaded) the last module tested (green PASS sticker), still in the nest"
+ ],
+ "goal": "The incoming module sits in the fixture's nest, flat and square, at rest, released; the last tested module (v:unloaded) is in the tested tote.",
+ "challenges": [
+  {
+   "condition": "v:unloaded",
+   "what": "the last module tested is still sitting in the fixture's nest (green PASS sticker): the robot has to notice the nest is not empty and move that module into the tested tote first, then load the new one, instead of setting the new module down on top of it."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:unloaded"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:unloaded": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T404.routine:Routine",
+ "gt": "tasks.T404.gt:score",
+ "horizon_s": 200.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami plant today, power electronics rework bench 1: load the module in the black ESD tray on the right (potted converter, about 90 x 60 x 28 mm, white label) into the test fixture's nest on the left, label up, square between the four corner blocks. Tested modules go in the grey tote behind the tray.",
+ "station_label": "Exowatt Miami plant, power electronics rework bench 1",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "module": {
+    "at": [
+     0.47,
+     -0.04,
+     0.8
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.02,
+     0.012
+    ],
+    "jitter_yaw_deg": 25
+   },
+   "module_prev": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:unloaded": {
+    "items": {
+     "module_prev": {
+      "absent": false,
+      "at": [
+       0.42,
+       0.24,
+       0.8130000000000001
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.003,
+       0.003
+      ],
+      "jitter_yaw_deg": 2
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "module",
+   "size": [
+    0.09,
+    0.06,
+    0.028
+   ],
+   "mass": 0.21,
+   "mu": 0.38,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.04
+   ],
+   "half": [
+    0.095,
+    0.075
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.42,
+    0.24
+   ],
+   "half": [
+    0.006,
+    0.006
+   ],
+   "surface_z": 0.799,
+   "drop_clear": 0.008,
+   "item_yaw_deg": [
+    0
+   ],
+   "clear": "tested"
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    0.24
+   ],
+   "half": [
+    0.05,
+    0.035
+   ],
+   "surface_z": 0.799
+  },
+  "tested": {
+   "center": [
+    0.4,
+    0.46
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.787,
+   "drop_clear": 0.012
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [
+   "module_prev"
+  ],
+  "item_sizes": {
+   "module_prev": [
+    0.09,
+    0.06,
+    0.028
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "module_out_of_the_tray",
+    "kind": "left_start",
+    "object": "module",
+    "min_m": 0.1
+   },
+   {
+    "name": "module_in_the_nest",
+    "kind": "in_region",
+    "object": "module",
+    "region": {
+     "center": [
+      0.42,
+      0.24,
+      0.8130000000000001
+     ],
+     "half": [
+      0.012,
+      0.01,
+      0.006
+     ]
+    }
+   },
+   {
+    "name": "module_flat",
+    "kind": "upright",
+    "object": "module",
+    "max_tilt_deg": 6
+   },
+   {
+    "name": "module_at_rest",
+    "kind": "at_rest",
+    "object": "module"
+   },
+   {
+    "name": "module_released",
+    "kind": "released",
+    "object": "module"
+   },
+   {
+    "name": "last_module_in_tested_tote",
+    "kind": "in_region",
+    "object": "module_prev",
+    "region": {
+     "center": [
+      0.4,
+      0.46,
+      0.8170000000000001
+     ],
+     "half": [
+      0.095,
+      0.08,
+      0.035
+     ]
+    },
+    "conditions": [
+     "v:unloaded"
+    ]
+   },
+   {
+    "name": "last_module_at_rest",
+    "kind": "at_rest",
+    "object": "module_prev",
+    "conditions": [
+     "v:unloaded"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#d4d0c4"
+   ],
+   "roughness": 0.5,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#5d7488",
+    "#79858f"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#24272a",
+    "#3a3d40"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.6,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1d1f21",
+    "#6b7075"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#141414",
+    "#1b1b1b"
+   ],
+   "roughness": 0.45,
+   "clearcoat": 0.3,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#c9a227"
+   ],
+   "roughness": 0.2,
+   "metallic": 1.0,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#cfd2d4",
+    "#8c9094",
+    "#5a5f63",
+    "#9aa0a4"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#2f63a8",
+    "#c94a3a",
+    "#d6b13a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#cdd0cc"
+   ],
+   "roughness": 0.8,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_MonitorPC",
+   "at": [
+    0.86,
+    -0.05,
+    1.15
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_KeyboardPC",
+   "at": [
+    1.05,
+    -1.4,
+    0.78
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    -0.3,
+    -1.25,
+    0.0
+   ],
+   "yaw_deg": 60
+  },
+  {
+   "asset": "office:SM_RackA",
+   "at": [
+    1.25,
+    1.35,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_BoxPortableA",
+   "at": [
+    1.25,
+    1.35,
+    0.62
+   ],
+   "yaw_deg": 0,
+   "scale": 0.8
+  },
+  {
+   "asset": "office:SM_PencilCup",
+   "at": [
+    0.68,
+    0.36,
+    0.783
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.55,
+    -0.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    0.95,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "scene_sha256": {
+  "mjcf": "1ade094ed435c2e908b892b3d376c558441718348168810359fdec29f6e9d5ea",
+  "usd": "39e904e29692a6ba5320f20336a96c74fbc470c081ca2cca1fa8a4a685c184df",
+  "isaac": "b76246cc9583e07bcffa10e2c4c72d426e32f581254ac8ab29018d7d616e923b"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T404/nominal/reg": 1.0,
+    "T404/nominal/hard": 1.0,
+    "T404/v:unloaded/reg": 1.0,
+    "T404/v:unloaded/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T404/nominal/reg": 1.0,
+    "T404/nominal/hard": 1.0,
+    "T404/v:unloaded/reg": 0.0,
+    "T404/v:unloaded/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "fae182215af8f0c5",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T404/20261118T1259Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T13:28Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false
+  },
+  "canary": {
+   "rule": "relative-v1",
+   "probes": 6,
+   "reality_questions": 6,
+   "questioning": [
+    "nominal-reg-16",
+    "nominal-hard-16",
+    "v-unloaded-reg-16",
+    "v-unloaded-hard-16",
+    "nominal-reg-17",
+    "nominal-hard-17"
+   ],
+   "control_reality_questions": 5,
+   "control_questioning": [
+    "nominal-hard",
+    "light_change-reg",
+    "distractors_near-reg",
+    "camera_noise-reg",
+    "cart_offset-reg"
+   ],
+   "control_run": "/data/jane-hegemon/sealed/ft-validate/T404/canary/20261118T1259Z/control",
+   "a_formal_clean": true,
+   "b_within_control_plus_1": true,
+   "c_scene_singled_out": [],
+   "d_not_all": false,
+   "reviewed": true,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+   "usd": 2.1696,
+   "verdict": false,
+   "dir": "/data/jane-hegemon/sealed/ft-validate/T404/canary/20261118T1259Z/task"
+  },
+  "passed": false,
+  "dropped": "check 3 (Veil / camera canary, rule relative-v1 d) failed: all 6 probes questioned reality (the frames look too clean / rendered / possibly simulated; general render cues, none singling out the rework bench), P4a control 5/6 in the same gateway window (reviewed). Teacher 1.0 on all four scenarios, champion 0.50 (nominal 1.0, v:unloaded 0.0), seed check ok."
+ }
+}

@@ -1,0 +1,187 @@
+# T406 R&D cold room: a stainless sample cart in front of the bimanual OpenYAM bench (../../orb/anvil-openyam, never
+# re-authored); the intake tray with two sample boxes on its right half, a divider insert with slots 1 and 2 on its left.
+#
+#   python3 -m tasks.kit.build T406        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "coldroom" {
+  floor = [7, 6] m
+  color = "#6f7377"
+}
+
+# Stainless two-shelf sample cart (top 0.78) across the bench's front; a divider insert with two
+# numbered slots on its left half; a white HDPE intake tray on its right half.
+part "sample_cart" {
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.42, 1, 0.025] m at = [0.5, 0.05, 0.7675] m color = "#c6c9cb" }   # top shelf
+  collision "box" { size = [0.42, 1, 0.025] m at = [0.5, 0.05, 0.7675] m }
+  visual "box" { size = [0.425, 0.012, 0.035] m at = [0.5, -0.45, 0.784] m color = "#b5b9bb" }   # shelf lip
+  visual "box" { size = [0.425, 0.012, 0.035] m at = [0.5, 0.55, 0.784] m color = "#b5b9bb" }
+  visual "box" { size = [0.4, 0.98, 0.02] m at = [0.5, 0.05, 0.25] m color = "#c0c3c5" }   # lower shelf
+  visual "box" { size = [0.025, 0.025, 0.755] m at = [0.3, -0.44, 0.3775] m color = "#b9bcbe" }
+  collision "box" { size = [0.025, 0.025, 0.755] m at = [0.3, -0.44, 0.3775] m }
+  visual "box" { size = [0.025, 0.025, 0.755] m at = [0.3, 0.54, 0.3775] m color = "#b9bcbe" }
+  collision "box" { size = [0.025, 0.025, 0.755] m at = [0.3, 0.54, 0.3775] m }
+  visual "box" { size = [0.025, 0.025, 0.755] m at = [0.7, -0.44, 0.3775] m color = "#b9bcbe" }
+  collision "box" { size = [0.025, 0.025, 0.755] m at = [0.7, -0.44, 0.3775] m }
+  visual "box" { size = [0.025, 0.025, 0.755] m at = [0.7, 0.54, 0.3775] m color = "#b9bcbe" }
+  collision "box" { size = [0.025, 0.025, 0.755] m at = [0.7, 0.54, 0.3775] m }
+  visual "cylinder" { radius = 0.04 m length = 0.03 m at = [0.3, -0.44, 0.045] m rpy = [90, 0, 0] deg color = "#2b2b2b" }   # castor
+  visual "cylinder" { radius = 0.04 m length = 0.03 m at = [0.7, 0.54, 0.045] m rpy = [90, 0, 0] deg color = "#2b2b2b" }
+  visual "box" { size = [0.012, 0.12, 0.016] m at = [0.295, 0.33, 0.788] m color = "#e3e5e6" }
+  collision "box" { size = [0.012, 0.12, 0.016] m at = [0.295, 0.33, 0.788] m }
+  visual "box" { size = [0.012, 0.12, 0.016] m at = [0.44, 0.33, 0.788] m color = "#e3e5e6" }
+  collision "box" { size = [0.012, 0.12, 0.016] m at = [0.44, 0.33, 0.788] m }
+  visual "box" { size = [0.012, 0.12, 0.016] m at = [0.585, 0.33, 0.788] m color = "#e3e5e6" }
+  collision "box" { size = [0.012, 0.12, 0.016] m at = [0.585, 0.33, 0.788] m }
+  visual "box" { size = [0.3, 0.012, 0.016] m at = [0.44, 0.264, 0.788] m color = "#e3e5e6" }
+  collision "box" { size = [0.3, 0.012, 0.016] m at = [0.44, 0.264, 0.788] m }
+  visual "box" { size = [0.3, 0.012, 0.016] m at = [0.44, 0.396, 0.788] m color = "#e3e5e6" }
+  collision "box" { size = [0.3, 0.012, 0.016] m at = [0.44, 0.396, 0.788] m }
+  visual "box" { size = [0.03, 0.022, 0.0006] m at = [0.37, 0.396, 0.7963] m color = "#f7f7f2" }   # slot 1 label
+  visual "box" { size = [0.004, 0.012, 0.0004] m at = [0.37, 0.396, 0.7968] m color = "#1f1f1f" }
+  visual "box" { size = [0.03, 0.022, 0.0006] m at = [0.51, 0.396, 0.7963] m color = "#f7f7f2" }   # slot 2 label
+  visual "box" { size = [0.008, 0.012, 0.0004] m at = [0.51, 0.396, 0.7968] m color = "#1f1f1f" }
+  visual "box" { size = [0.26, 0.24, 0.004] m at = [0.46, -0.02, 0.782] m color = "#eceae4" }   # intake tray
+  collision "box" { size = [0.26, 0.24, 0.004] m at = [0.46, -0.02, 0.782] m }
+  visual "box" { size = [0.26, 0.006, 0.03] m at = [0.46, -0.137, 0.799] m color = "#e4e2dc" }
+  collision "box" { size = [0.26, 0.006, 0.03] m at = [0.46, -0.137, 0.799] m }
+  visual "box" { size = [0.006, 0.24, 0.03] m at = [0.333, -0.02, 0.799] m color = "#e4e2dc" }
+  collision "box" { size = [0.006, 0.24, 0.03] m at = [0.333, -0.02, 0.799] m }
+  visual "box" { size = [0.26, 0.006, 0.03] m at = [0.46, 0.097, 0.799] m color = "#e4e2dc" }
+  collision "box" { size = [0.26, 0.006, 0.03] m at = [0.46, 0.097, 0.799] m }
+  visual "box" { size = [0.006, 0.24, 0.03] m at = [0.587, -0.02, 0.799] m color = "#e4e2dc" }
+  collision "box" { size = [0.006, 0.24, 0.03] m at = [0.587, -0.02, 0.799] m }
+  visual "box" { size = [0.06, 0.04, 0.0006] m at = [0.36, 0.07, 0.7843] m rpy = [0, 0, 10] deg color = "#f2f1ea" }   # chain-of-custody slip
+  visual "box" { size = [0.04, 0.002, 0.0004] m at = [0.36, 0.08, 0.7847] m rpy = [0, 0, 10] deg color = "#3a3a3a" }
+  visual "box" { size = [0.04, 0.002, 0.0004] m at = [0.36, 0.073, 0.7847] m rpy = [0, 0, 10] deg color = "#3a3a3a" }
+  visual "box" { size = [0.04, 0.002, 0.0004] m at = [0.36, 0.066, 0.7847] m rpy = [0, 0, 10] deg color = "#3a3a3a" }
+  visual "box" { size = [0.04, 0.002, 0.0004] m at = [0.36, 0.059, 0.7847] m rpy = [0, 0, 10] deg color = "#3a3a3a" }
+  visual "box" { size = [0.08, 0.05, 0.0005] m at = [0.62, 0, 0.7803] m rpy = [0, 0, -20] deg color = "#d9dfe2" }   # condensation patch
+}
+
+# Sample box A: polypropylene, blue lid, 100 x 70 x 50 mm, 0.28 kg (tubes in a rack inside), barcode label on the lid.
+part "box_a" {
+  mass = 0.28 kg  com = [0, 0, 0] m  inertia = [0.000173, 0.000292, 0.000348, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.1, 0.07, 0.042] m at = [0, 0, -0.004] m color = "#e8e8e3" }
+  visual "box" { size = [0.102, 0.072, 0.008] m at = [0, 0, 0.021] m color = "#2f63a8" }   # lid
+  visual "box" { size = [0.045, 0.042, 0.0006] m at = [0.012, 0, 0.0253] m color = "#f2f2ee" }
+  visual "box" { size = [0.03375, 0.00252, 0.0004] m at = [0.0084, 0.0147, 0.0258] m color = "#333333" }
+  visual "box" { size = [0.02835, 0.00252, 0.0004] m at = [0.0084, 0.0049, 0.0258] m color = "#333333" }
+  visual "box" { size = [0.02295, 0.00252, 0.0004] m at = [0.0084, -0.0049, 0.0258] m color = "#333333" }
+  visual "box" { size = [0.0014, 0.01176, 0.0004] m at = [0.01166, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01176, 0.0004] m at = [0.01324, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01176, 0.0004] m at = [0.01481, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.0014, 0.01176, 0.0004] m at = [0.01639, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01176, 0.0004] m at = [0.01796, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01176, 0.0004] m at = [0.01954, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.0014, 0.01176, 0.0004] m at = [0.02111, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01176, 0.0004] m at = [0.02269, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01176, 0.0004] m at = [0.02426, -0.0126, 0.0258] m color = "#1d1d1d" }
+  visual "box" { size = [0.012, 0.0006, 0.006] m at = [-0.03, -0.0363, 0.021] m color = "#c62828" }   # tamper seal
+  visual "box" { size = [0.06, 0.0006, 0.015] m at = [0, 0.0353, -0.004] m color = "#f4f4ef" }   # side label
+  collision "box" { size = [0.1, 0.07, 0.05] m at = [0, 0, 0] m }
+}
+
+# Sample box B: a flat white slide mailer, 110 x 60 x 32 mm, 0.16 kg, barcode label on the lid.
+part "box_b" {
+  mass = 0.16 kg  com = [0, 0, 0] m  inertia = [0.000062, 0.000175, 0.000209, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.11, 0.06, 0.024] m at = [0, 0, -0.004] m color = "#f1f0eb" }
+  visual "box" { size = [0.112, 0.062, 0.008] m at = [0, 0, 0.012] m color = "#e3e2dc" }   # lid
+  visual "box" { size = [0.0495, 0.036, 0.0006] m at = [0.012, 0, 0.0163] m color = "#f2f2ee" }
+  visual "box" { size = [0.03713, 0.00216, 0.0004] m at = [0.00804, 0.0126, 0.0168] m color = "#333333" }
+  visual "box" { size = [0.03119, 0.00216, 0.0004] m at = [0.00804, 0.0042, 0.0168] m color = "#333333" }
+  visual "box" { size = [0.02525, 0.00216, 0.0004] m at = [0.00804, -0.0042, 0.0168] m color = "#333333" }
+  visual "box" { size = [0.0014, 0.01008, 0.0004] m at = [0.01163, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01008, 0.0004] m at = [0.01336, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01008, 0.0004] m at = [0.01509, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.0014, 0.01008, 0.0004] m at = [0.01683, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01008, 0.0004] m at = [0.01856, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01008, 0.0004] m at = [0.02029, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.0014, 0.01008, 0.0004] m at = [0.02202, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01008, 0.0004] m at = [0.02376, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.01008, 0.0004] m at = [0.02549, -0.0108, 0.0168] m color = "#1d1d1d" }
+  visual "box" { size = [0.012, 0.0006, 0.006] m at = [-0.033, -0.0313, 0.012] m color = "#c62828" }   # tamper seal
+  visual "box" { size = [0.066, 0.0006, 0.0096] m at = [0, 0.0303, -0.004] m color = "#f4f4ef" }   # side label
+  collision "box" { size = [0.11, 0.06, 0.032] m at = [0, 0, 0] m }
+}
+
+# Walk-in cold room: insulated white panels, a strip curtain at the door, wire shelving runs, a temperature
+# display, vapour-proof LED battens, grey epoxy floor.
+part "cold_room" {
+  visual "box" { size = [0.08, 4, 2.6] m at = [1.75, 0.3, 1.3] m color = "#eef0ee" }   # insulated panel wall
+  visual "box" { size = [0.082, 0.006, 2.6] m at = [1.749, -1.5, 1.3] m color = "#d2d5d3" }   # panel joint
+  visual "box" { size = [0.082, 0.006, 2.6] m at = [1.749, -0.3, 1.3] m color = "#d2d5d3" }   # panel joint
+  visual "box" { size = [0.082, 0.006, 2.6] m at = [1.749, 0.9, 1.3] m color = "#d2d5d3" }   # panel joint
+  visual "box" { size = [0.082, 0.006, 2.6] m at = [1.749, 2.1, 1.3] m color = "#d2d5d3" }   # panel joint
+  visual "box" { size = [3.6, 0.08, 2.6] m at = [0, -1.7, 1.3] m color = "#eef0ee" }
+  visual "box" { size = [0.012, 1.1, 2.1] m at = [1.7, -1.05, 1.05] m color = "#b8c7cf" }   # strip curtain (PVC)
+  visual "box" { size = [0.004, 0.13, 2.1] m at = [1.692, -1.5, 1.05] m color = "#a9bac3" }
+  visual "box" { size = [0.004, 0.13, 2.1] m at = [1.692, -1.37, 1.05] m color = "#a9bac3" }
+  visual "box" { size = [0.004, 0.13, 2.1] m at = [1.692, -1.24, 1.05] m color = "#a9bac3" }
+  visual "box" { size = [0.004, 0.13, 2.1] m at = [1.692, -1.11, 1.05] m color = "#a9bac3" }
+  visual "box" { size = [0.004, 0.13, 2.1] m at = [1.692, -0.98, 1.05] m color = "#a9bac3" }
+  visual "box" { size = [0.004, 0.13, 2.1] m at = [1.692, -0.85, 1.05] m color = "#a9bac3" }
+  visual "box" { size = [0.004, 0.13, 2.1] m at = [1.692, -0.72, 1.05] m color = "#a9bac3" }
+  visual "box" { size = [0.004, 0.13, 2.1] m at = [1.692, -0.59, 1.05] m color = "#a9bac3" }
+  visual "box" { size = [0.03, 0.16, 0.1] m at = [1.7, 0.95, 1.55] m color = "#2a2d2f" }   # temperature display
+  visual "box" { size = [0.032, 0.11, 0.04] m at = [1.69, 0.95, 1.56] m color = "#1d4d2a" }   # display window
+  visual "box" { size = [0.4, 1.6, 0.03] m at = [1.45, 0.9, 0.45] m color = "#a8acaf" }   # wire shelf
+  visual "box" { size = [0.4, 1.6, 0.03] m at = [1.45, 0.9, 1.05] m color = "#a8acaf" }
+  visual "box" { size = [0.4, 1.6, 0.03] m at = [1.45, 0.9, 1.65] m color = "#a8acaf" }
+  visual "box" { size = [0.025, 0.025, 1.9] m at = [1.27, 0.12, 0.95] m color = "#9da1a4" }
+  visual "box" { size = [0.025, 0.025, 1.9] m at = [1.63, 0.12, 0.95] m color = "#9da1a4" }
+  visual "box" { size = [0.025, 0.025, 1.9] m at = [1.27, 1.68, 0.95] m color = "#9da1a4" }
+  visual "box" { size = [0.025, 0.025, 1.9] m at = [1.63, 1.68, 0.95] m color = "#9da1a4" }
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 0.3, 1.09] m color = "#2f63a8" }   # sample boxes
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 0.35, 0.49] m color = "#e8e8e3" }
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 0.5, 1.09] m color = "#e8e8e3" }   # sample boxes
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 0.55, 0.49] m color = "#2f63a8" }
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 0.7, 1.09] m color = "#c94a3a" }   # sample boxes
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 0.75, 0.49] m color = "#e8e8e3" }
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 0.9, 1.09] m color = "#e8e8e3" }   # sample boxes
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 0.95, 0.49] m color = "#d6b13a" }
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 1.1, 1.09] m color = "#3d8a4f" }   # sample boxes
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 1.15, 0.49] m color = "#e8e8e3" }
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 1.3, 1.09] m color = "#2f63a8" }   # sample boxes
+  visual "box" { size = [0.13, 0.13, 0.05] m at = [1.4, 1.35, 0.49] m color = "#c94a3a" }
+  visual "box" { size = [3.4, 3.4, 0.002] m at = [0.3, 0.2, 0.001] m color = "#6f7377" }   # epoxy floor
+  visual "box" { size = [0.9, 0.05, 0.002] m at = [0.9, -0.6, 0.0025] m color = "#e0b321" }   # floor tape
+  visual "box" { size = [1.2, 0.1, 0.04] m at = [0.8, 0.4, 2.45] m color = "#e9ebea" }   # LED batten (vapour-proof)
+  visual "box" { size = [1.2, 0.1, 0.04] m at = [0.8, -1.1, 2.45] m color = "#e9ebea" }
+}
+
+fn t406_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.sample_cart, id = "sample_cart", at = [0, 0, 0] m, body = "static"),
+    instance(part.cold_room, id = "cold_room", at = [0, 0, 0] m, body = "static"),
+    instance(part.box_a, id = "box_a", at = [0.4, -0.08, 0.809] m, body = "dynamic"),
+    instance(part.box_b, id = "box_b", at = [0.515, 0.03, 0.8] m, body = "dynamic"),
+    label = "cold room: sample cart, intake tray",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T406 cold room"
+  value  = t406_scene()
+}
+
+# Cold room: two vapour-proof LED battens (5000 K) on the ceiling at 2.45 m, flat cold light with a falloff toward the
+# walls; the display's green glow; very little else (no daylight).
+light "batten_a" { kind = "rect"  at = [0.8, 0.4, 2.42] m  size = [1.15, 0.08] m  lumens = 1400  cct = 5000 }
+light "batten_b" { kind = "rect"  at = [0.8, -1.1, 2.42] m  size = [1.15, 0.08] m  lumens = 1400  cct = 5000 }
+light "display" { kind = "rect"  at = [1.68, 0.95, 1.56] m  size = [0.1, 0.035] m  lumens = 4  cct = 6500  aim_rpy_deg = [0, 90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.12  cct = 5600 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
