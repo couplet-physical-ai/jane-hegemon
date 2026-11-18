@@ -4,8 +4,8 @@ gate (night/jlbuild.py), checked on an x86_64 lane box, recorded, and handed to 
 
     python3 scripts/jlseed.py check    --sha SHA [--repo DIR]                     the Veil preparation alone
     python3 scripts/jlseed.py build    --sha SHA --library generic-rs|r1-rs [--repo DIR] [--logs DIR] [--exam EXAM]
-                                       [--backbone FILE] [--box i-...] [--out-root DIR] [--force]
-    python3 scripts/jlseed.py verify   --seed DIR --box i-... [--logs DIR]        install + import + replay on a box
+                                       [--backbone FILE] [--box i-... [--prepare]] [--out-root DIR] [--force]
+    python3 scripts/jlseed.py verify   --seed DIR --box i-... [--logs DIR] [--prepare]  install + import + replay
     python3 scripts/jlseed.py override --lineage N --seed DIR --by WHO [--label T] [--desc T]
 
 `build` writes, under --out-root (default /data/jane-hegemon/libs):
@@ -317,16 +317,32 @@ print("JLSEED_BOX " + json.dumps(out, default=str))
 '''
 
 
-def box_python_script(home: str) -> str:
-    """The lanes' python on the box (as stage.box.import_check_script picks it), else a small venv with numpy and
-    Pillow for the replay (made once, bounded)."""
-    return ("if [ -x ~/jh/mjvenv/bin/python ]; then PY=~/jh/mjvenv/bin/python\n"
-            "elif [ -f ~/isaaclab3/env.sh ]; then source ~/isaaclab3/env.sh >/dev/null 2>&1; PY=$(command -v python)\n"
-            f"else\n  if [ ! -x {home}/venv/bin/python ]; then timeout 300 python3 -m venv {home}/venv && "
-            f"timeout 600 {home}/venv/bin/pip install -q numpy pillow; fi\n  PY={home}/venv/bin/python\nfi\n")
+BOX_PYTHON = ("if [ -x ~/jh/mjvenv/bin/python ]; then PY=~/jh/mjvenv/bin/python\n"
+              "elif [ -f ~/isaaclab3/env.sh ]; then source ~/isaaclab3/env.sh >/dev/null 2>&1; PY=$(command -v python)\n"
+              "else echo NO_LANES_PYTHON; exit 7; fi\n")
+LAB_EXAM = REPO / "pack" / "exams" / "lineage-4.json"
 
 
-def verify_on_box(seed: Path, box_id: str, logs: Path | None, key: dict | None) -> dict:
+def lanes_python(box, prepare_exam: Path | None) -> str:
+    """The box must have the lanes' python (a MuJoCo box's ~/jh/mjvenv, an Isaac box's env), the one
+    stage.box.import_check_script imports in. A fresh CPU box has none until a lane prepared it: with prepare_exam
+    (an exam with lab_commit and routing.scene_sha256) it is prepared here exactly as a lane does (mjlanes.prepare_mj).
+    -> "present" | "prepared"."""
+    from stage import box as B
+    rc, o, _ = B.bash(box, "if [ -x ~/jh/mjvenv/bin/python ] || [ -f ~/isaaclab3/env.sh ]; then echo HAVE; fi", 30)
+    if "HAVE" in o:
+        return "present"
+    if prepare_exam is None:
+        raise Refused(f"{box.name} has no lanes python yet (a fresh CPU box): check it after a lane used it, or with "
+                      "--prepare")
+    from stage import mjlanes as M
+    e = json.loads(Path(prepare_exam).read_text())
+    M.prepare_mj(box, e["lab_commit"], (e.get("routing") or {})["scene_sha256"], os.environ.get("JH_SRC_REF"))
+    return "prepared"
+
+
+def verify_on_box(seed: Path, box_id: str, logs: Path | None, key: dict | None,
+                  prepare_exam: Path | None = None) -> dict:
     """Install the seed on one of OUR x86_64 boxes exactly as a lane does (stage.box.install_library: the module's
     sha256 there, an import in the lanes' python), then on that box: the decision replay of the train logs through the
     x86_64 module, and make() + decide + take_errors()."""
@@ -336,6 +352,7 @@ def verify_on_box(seed: Path, box_id: str, logs: Path | None, key: dict | None) 
     man = JL.check_manifest(seed, key)
     box = B.own_box(box_id)
     out: dict = {"box": box.id, "name": box.name, "type": box.type, "region": box.region, "ok": False}
+    out["lanes_python"] = lanes_python(box, prepare_exam)
     prefix = B.install_library(box, seed)
     out["prefix"] = prefix
     rc, o, e = B.bash(box, B.import_check_script(prefix, man["module"]), 200)
@@ -347,7 +364,7 @@ def verify_on_box(seed: Path, box_id: str, logs: Path | None, key: dict | None) 
     (Path(tempfile.gettempdir()) / "jlseed-box-check.py").write_text(BOX_CHECK)
     if B.rsync(box, str(Path(tempfile.gettempdir()) / "jlseed-box-check.py"), f"{home.replace('~/', '')}/check.py", 120):
         raise RuntimeError("rsync of the box check failed")
-    py = box_python_script(home)
+    py = BOX_PYTHON
     rc, o, e = B.bash(box, py + f"cd {home} && timeout 300 $PY check.py ~/jh/libs {prefix}", 400)
     line = [x for x in o.splitlines() if x.startswith("JLSEED_BOX ")]
     out["check"] = json.loads(line[-1][len("JLSEED_BOX "):]) if line else {"error": (o + e).strip()[-600:]}
@@ -509,12 +526,17 @@ def main(argv=None) -> int:
             s.add_argument("--logs", default=str(TRAIN_LOGS))
             s.add_argument("--exam")
             s.add_argument("--box")
+            s.add_argument("--prepare", action="store_true", help="prepare a fresh CPU box as a lane does (needs "
+                                                                     "--prepare-exam's lab_commit and scene)")
+            s.add_argument("--prepare-exam", default=str(LAB_EXAM))
             s.add_argument("--out-root", default=str(LIBS))
             s.add_argument("--force", action="store_true")
     v = sub.add_parser("verify")
     v.add_argument("--seed", required=True)
     v.add_argument("--box", required=True)
     v.add_argument("--logs", default=str(TRAIN_LOGS))
+    v.add_argument("--prepare", action="store_true")
+    v.add_argument("--prepare-exam", default=str(LAB_EXAM))
     o = sub.add_parser("override")
     o.add_argument("--lineage", type=int, required=True)
     o.add_argument("--seed", required=True)
@@ -528,15 +550,18 @@ def main(argv=None) -> int:
             print(json.dumps(r, indent=1))
             return 0 if r["ok"] else 3
         if a.cmd == "build":
+            pe = Path(a.prepare_exam) if a.prepare else None
             m = build(Path(a.repo), a.sha, a.library, Path(a.out_root), Path(a.logs), Path(a.exam) if a.exam else None,
-                      Path(a.backbone), a.box, a.force, fetch=not a.no_fetch)
+                      Path(a.backbone), a.box, a.force, fetch=not a.no_fetch,
+                      verify_fn=lambda d, b, lg, k: verify_on_box(d, b, lg, k, pe))
             print(json.dumps({k: m.get(k) for k in ("ok", "dir", "library_sha", "build_id", "note")}, indent=1))
             return 0 if m["ok"] else 4
         if a.cmd == "verify":
             seed = Path(a.seed).resolve()
             mp = seed.with_name(seed.name + ".json")
             man = json.loads(mp.read_text()) if mp.is_file() else {}
-            r = verify_on_box(seed, a.box, Path(a.logs) if a.logs else None, man.get("key"))
+            r = verify_on_box(seed, a.box, Path(a.logs) if a.logs else None, man.get("key"),
+                              Path(a.prepare_exam) if a.prepare else None)
             if man:
                 man["box"] = r
                 man["ok"] = bool(r.get("ok"))

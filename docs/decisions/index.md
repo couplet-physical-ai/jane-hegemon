@@ -1665,7 +1665,57 @@ Tasks already judged at a level keep their verdict. Do not re-run them at anothe
 
 ## D56: Jane's library in Rust: nights evolve Rust code (lineage 4, Nov 18)
 
-*Overview (jl programme, Hegemon): to follow. The sections below are the workers' parts.*
+**Context.** Felipe directed that Jane's library (the robot's fast layer, L1) move from Python to Rust, with clippy at
+max, and that lineage 4 start on a Rust seed. The Python r1 library opens `decide()` with `if task != "P4a": return
+None`, so every first-time task falls to `default_decide`. That gate, more than the language, explains most of
+F ≈ 0.51. The frozen surfaces stay Python: the robot's supervisor, `learning/novel/crystal.py` and the referee. The
+library is therefore a compiled abi3 extension behind a one-line Python loader `library/rK.py` with `make(sup)`, and
+`crystal.py`'s Library API does not change. The devbox, where nights run, is aarch64; every lane box is x86_64. A
+night's library is cross-built for x86_64 and checked there at install.
+
+**Decision.** Jane's library is the cargo workspace of `Exowatt-Labs/jane-lib`:
+- `jl-core`: typed decision points, units and errors;
+- `jl-skills`: the generic, task-agnostic skills;
+- `jl-tasks`: task packages, and the only place a task name may appear;
+- `jl-r1`: the faithful port of r1;
+- the lab's crates `jl-gpu` (the checker on the GPU) and `jl-py` (the PyO3 shim). Jane never changes these two.
+
+From lineage 4 on, a night edits that Rust code and ships it only through the code gate: build for x86_64 → clippy
+at the lab's profile → the lab's source rules → the decision replay on the night's own train shift logs → the
+rehearsal and its ship rule (D34/D43). All of it is switched on by one exam key, `night.library`. Without the key a
+lineage is byte for byte what it was.
+
+The work, as the jl epic (robot-2qb) split it:
+
+| part | what | where |
+|---|---|---|
+| W1 | the workspace, `jl-core`, the abi3 shim, clippy at max, the cross build, CI | jane-lib (jl-scaffold) |
+| W2 | `r1-rs`, the faithful port, and its parity with r1 on recorded train logs (C1) | jane-lib (jl-scaffold) |
+| W3 | `generic-rs`, the generic library built from train data and general robotics only | jane-lib (jl-generic) |
+| W4 | the night: toolchain, vendored crates, warm cache, the code gate, the Rust crystallizer skill | below, "The night" |
+| W5 | C2, a one-shot 2×2 comparison (r1-py, generic-py, r1-rs, generic-rs) on lineage-3 gen-0 dev cells | jl-eval, never a builder |
+| W6 | the seed: jlseed, the driver's seed override, the key rule, a real-Jane smoke night | below, "The seed" |
+
+**How lineage 4 gets its seed (D52: nothing here holds a boundary).**
+- C2 and the second review pass pick the library.
+- `scripts/jlseed.py build` assembles it from one jane-lib commit, builds and gates it with the night's own code
+  gate, and checks it on one of our x86_64 boxes.
+- `jlseed.py override` writes `driver/seed-override-lineage-4.json`.
+- Only then does Hegemon add `night.library` to `pack/exams/lineage-4.json`.
+
+At the boundary the driver uses the override only if the exam carries the key and the library still has its
+recorded sha. If anything is missing, lineage 4 starts on the normal carry-over (the Python library, Python nights).
+One case blocks instead: the key without a valid Rust seed, because Rust nights on a Python library cannot run. The
+boundary blocks with the fix spelled out, and so does the reverse case.
+[Seeding a lineage on the Rust library](../operations/lineages.md#seeding-a-lineage-on-the-rust-library) has the
+details.
+
+**Ownership of the lint settings.** The lab owns the clippy settings, and they equal jane-lib's: the lab's profile
+`max-1` (`night/jlbuild.py CLIPPY_PROFILES`) and jane-lib's `clippy.toml` plus `[workspace.lints]` must agree
+setting for setting (`jlbuild.profile_drift`; jlseed refuses a commit that drifts). Changes to jane-lib's
+`clippy.toml` go through Hegemon.
+
+The sections below are the workers' parts.
 
 ### The night (W4, jl-night)
 

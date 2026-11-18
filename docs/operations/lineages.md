@@ -234,3 +234,90 @@ still being finished on main and must not be frozen half-done. **A hold never st
 the driver notes the hold's reason and expiry once in lineage m's change ledger when it first meets it; the driver renames it `HOLD-boundary.expired-<time>` and runs the boundary
 without it, so the fleet never idles on a hold. It writes a `note` row to lineage m's change ledger
 ("hold expired, starting lineage m+1 without …", with the hold's reason), its NOTES.md and its events. Whatever missed the boundary goes into lineage m+2's exam.
+
+## Seeding a lineage on the Rust library
+
+From lineage 4 on, a lineage can start on Jane's Rust library ([D56](../decisions/index.md#d56-janes-library-in-rust-nights-evolve-rust-code-lineage-4-nov-18)).
+Two things must agree: the lineage's exam must carry `night.library` (Rust nights), and its seed must be a Rust
+library with the Rust crystallizer skill. The normal carry-over cannot provide that seed, because lineage N−1's seed
+library and `jane/` are Python. So an operator file provides it, and the driver checks it at the boundary.
+
+**1. Build the seed** (`scripts/jlseed.py`, from one jane-lib commit):
+
+```bash
+cd ~/src/jane-hegemon
+python3 scripts/jlseed.py check --sha <jane-lib sha>                    # Veil + lint-settings check alone
+python3 scripts/jlseed.py build --sha <jane-lib sha> --library generic-rs --box <one of our x86_64 boxes>
+```
+
+`build` writes three things under `/data/jane-hegemon/libs/`:
+- `jl-seed-<sha8>-<library>/`: `library/` (the loader `r1.py`, plus `bridge.py` for generic-rs, and the module
+  `jane_lib.abi3.so` with `build.json`, both written only by the code gate), `models/` (the checker, by sha256) and
+  `rust/` (the workspace, minus jane-lib's ops/tools/python/docs/scripts/models and its CI and agent files);
+- `jl-seed-<sha8>-<library>.json`, the manifest: the jane-lib sha and whether origin/main has it, the library, the
+  build id, the module's sha256, the checkpoints' sha256, the gate's steps and replay, and the box check;
+- `jl-seed-<sha8>-<library>.harness/`: the harness patch `skills/crystallizer/{SKILL.md, recipe.json}`, a copy of
+  `jane/skills/crystallizer/rust/`.
+
+The build runs `night.jlbuild stage` (the runtime) and `night.jlbuild gate --install`: x86_64 build, clippy at the
+lab's profile, the source rules, and the decision replay on train shift logs. That is the night's own code gate.
+The box check installs the seed on the box exactly as a lane does (`stage.box.install_library`: sha256 there, then an
+import in the lanes' python). On that box it then replays the train logs through the x86_64 module and calls
+`make()`, `decide` and `take_errors()`. A fresh CPU box has no lanes python yet: run the check after a lane has used
+the box, or with `verify --prepare`.
+
+`build` refuses a jane-lib commit, and says why, when:
+- the tree fails the Veil runtime preparation (a line Jane's copy would redact would not build, so staging refuses
+  it), for example jane-lib's `jl-skills/tests/data/` fixtures before their rename;
+- its lint settings (`clippy.toml`, `[workspace.lints]`) differ from the lab's clippy profile
+  (`night/jlbuild.py profile_drift`; the lab owns these settings and jane-lib must match them);
+- the gate fails;
+- the backbone is not the one the commit pins.
+
+**2. Write the override** (`driver/seed-override-lineage-N.json`):
+
+```bash
+python3 scripts/jlseed.py override --lineage 4 --seed /data/jane-hegemon/libs/jl-seed-<sha8>-generic-rs --by hegemon
+```
+
+```json
+{"library": "/data/jane-hegemon/libs/jl-seed-<sha8>-generic-rs", "library_sha": "<files_sha, 16 hex>",
+ "harness_patch": {"skills/crystallizer/SKILL.md": ".../jl-seed-<sha8>-generic-rs.harness/skills/crystallizer/SKILL.md",
+                   "skills/crystallizer/recipe.json": ".../recipe.json"},
+ "requires_exam_key": "night.library", "label": "...", "desc": "...", "by": "hegemon"}
+```
+
+The command refuses a seed whose manifest is not ok, whose box check did not pass, or that changed since the build.
+
+**3. Put the key in the exam, last:** add `"library": {"lang": "rust"}` to `night` in `pack/exams/lineage-N.json`
+and push it. Hegemon adds the key only once the seed is built, gated, checked on a box and named in a valid
+override. The exam digest changes when the key goes in: the key itself, plus `floor/liberrors.py` joining the frozen
+set.
+
+**What the driver does at the boundary** (`scripts/lineages.py seed()`). It records the path it took, as a
+`seed-chosen` event in lineage N's events with `path` set to `override` or `carry-over`. The seed's description goes
+into the rule (`{{SEED}}`), the STATUS and the freeze.
+- **Override used.** The file exists, lineage N's exam (the hand-written one on origin/main) carries
+  `requires_exam_key`, the library dir's `files_sha` starts with `library_sha`, the library is a checked Rust build
+  (`check_manifest`: module sha256, sources and passed gates) and the patch carries the Rust skill. Then:
+  - `RUN/seed-library` is a copy of the library;
+  - `RUN/seed-harness/` is `jane/` on main with the patch applied;
+  - `RUN/seed-harness-patch/` is the patch alone.
+
+  `scripts/lineage.sh` sets `JH_SEED_HARNESS` only when `RUN/seed-harness` exists. `pack/pack.ts` then reads the
+  harness domains from there, so the core's gen-0 seed is the Rust harness. `jane/` on main is never edited, which
+  keeps it safe for the lineage that is still running from it.
+- **Override ignored, normal carry-over (D52, never a hold).** No file, or the exam lacks the key, or the sha does not
+  match, or the library is not a checked Rust build. The reasons are logged in the driver log, `seed-library.json`
+  `override.reasons` and the event.
+- **BLOCKED.** The exam carries `night.library` but the seed is not Rust (no valid override). Rust nights on a Python
+  library cannot run, so the boundary writes `BLOCKED` with the reason and the fix, plus a `seed-blocked` event. It
+  retries hourly. The reverse also blocks: a Rust seed (a carried Rust library or skill) under an exam without the
+  key. The fix is one of two: write a valid override, or take the key out of the exam.
+- **At the start.** `start()` checks the frozen exam against the seed once more. If the key or the override changed
+  between the seed step and the freeze, the seed is decided again from the boundary record, and that is noted (the
+  rule's seed line then names the earlier seed). Otherwise the start blocks. The seed harness must still have its
+  recorded sha.
+- **Later lineages.** A lineage that was not adopted carries its `seed-harness-patch/` and its Rust seed library to
+  the next lineage, and that needs no new override. An adopted champion's harness (with the Rust skill) goes into
+  `jane/` as before.
