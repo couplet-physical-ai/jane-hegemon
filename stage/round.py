@@ -315,6 +315,12 @@ def exam_job_keys(exam: dict) -> dict:
 
 
 REPEAT_HOOK = "floor.escalation:make_hook"
+LIBERR_HOOK = "floor.liberrors:make_hook"   # D56: floor.escalation + the library's error counter (exam night.library)
+
+
+def exam_library_rust(exam: dict) -> bool:
+    """Exam `night.library` (lineage 4+, D56): Jane's library is compiled and counts its own errors (take_errors)."""
+    return bool(((exam.get("night") or {}).get("library") or {}).get("lang") == "rust")
 
 
 CAMERA_MODELS = ("usb-v1", "usb-v2")   # veil/camera.py (lineages 1-2, the hook's default), veil/camera2.py (D45)
@@ -387,8 +393,9 @@ def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
     lane runs veil.dressing.batch, which starts the server on the dressed stage); hooks and floor are untouched. Exam
     `veil.lab_lighting` (lineage 5+, D54, needs the dressing): every P4a cell also carries `lab_lighting` (its lane runs
     veil.lighting.batch). Exam `tasks_kit.restore_branch` (lineage 4+, D58): every first-time kit cell carries
-    `params.kit.restore_branch` (a decision restores the withheld branch). All absent: the specs are untouched
-    (lineages 1-3)."""
+    `params.kit.restore_branch` (a decision restores the withheld branch). Exam `night.library` (lineage 4+, D56): the
+    hook is floor.liberrors (floor.escalation + the library's error counter on the record). All absent: the specs are
+    untouched (lineages 1-3)."""
     if exam_kit_restore(exam):
         specs = kit_restore(specs)
     dress = exam_lab_dressing(exam)
@@ -399,10 +406,12 @@ def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
         specs = [{**s, "lab_lighting": light} if s.get("task") in DRESSED_TASKS else s for s in specs]
     cam = exam_camera_model(exam)
     repeat = "repeat_family" in (exam.get("escalation_triggers") or ())
-    if not repeat and cam in (None, "usb-v1"):
+    liberr = exam_library_rust(exam)
+    if not repeat and cam in (None, "usb-v1") and not liberr:
         return specs
     from stage.exam import HOOK  # noqa: PLC0415
-    out = [{**s, "hooks": [REPEAT_HOOK if h == HOOK else h for h in s.get("hooks") or []]} for s in specs]
+    hook = LIBERR_HOOK if liberr else REPEAT_HOOK
+    out = [{**s, "hooks": [hook if h in (HOOK, REPEAT_HOOK) else h for h in s.get("hooks") or []]} for s in specs]
     if cam == "usb-v2":
         out = [{**s, "floor": {**(s.get("floor") or {}), "camera": {"model": cam}}} if "floor" in s else s for s in out]
     return out

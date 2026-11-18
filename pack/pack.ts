@@ -875,6 +875,60 @@ export function rustLibraryDossier(st: LibraryStructure): string[] {
   return lines;
 }
 
+/** D56: every round's library error counters (stage rows l1_errors, from floor.liberrors), aggregated per library over
+ * the train (day) and dev (dev-off/dev-on) arms only; [] when no row carries a count (libraries without take_errors). */
+export function libraryErrorsDossier(runDir: string): string[] {
+  const roundsDir = join(runDir, "rounds");
+  if (!existsSync(roundsDir)) return [];
+  type Agg = { shifts: number; total: number; withErrors: number; kinds: Record<string, number> };
+  const table = new Map<string, Agg>();
+  for (const id of readdirSync(roundsDir).sort()) {
+    const arms = join(roundsDir, id, "arms");
+    if (!existsSync(arms)) continue;
+    let libIn = "", libOut = "";
+    try {
+      const r = JSON.parse(readFileSync(join(roundsDir, id, "round.json"), "utf8")) as { library_in?: string; library_out?: string };
+      libIn = basename(r.library_in ?? "");
+      libOut = basename(r.library_out ?? r.library_in ?? "");
+    } catch { /* a round without round.json: labelled by its id */ }
+    for (const f of readdirSync(arms).sort()) {
+      const split = f === "day.json" ? "train" : /^dev-(off|on)(-n\d+)?\.json$/.test(f) ? "dev" : null;
+      if (!split) continue;
+      let rows: Array<Record<string, unknown>>;
+      try { rows = JSON.parse(readFileSync(join(arms, f), "utf8")); } catch { continue; }
+      if (!Array.isArray(rows)) continue;
+      const lib = (split === "train" ? libIn : libOut) || id;
+      const key = `${lib}\u0000${split}`;
+      for (const row of rows) {
+        const e = row.l1_errors;
+        if (!e || typeof e !== "object") continue;
+        const a = table.get(key) ?? { shifts: 0, total: 0, withErrors: 0, kinds: {} };
+        const t = Number(row.l1_errors_total ?? 0);
+        a.shifts += 1; a.total += t; a.withErrors += t > 0 ? 1 : 0;
+        for (const [k, v] of Object.entries(e as Record<string, number>)) a.kinds[k] = (a.kinds[k] ?? 0) + Number(v);
+        table.set(key, a);
+      }
+    }
+  }
+  if (table.size === 0) return [];
+  const lines = ["## The libraries' own error counters (D56: train and dev shifts only)", "",
+    "Calls the compiled library absorbed and counted instead of answering (take_errors: a checker that failed or gave " +
+      "a non-finite number, a panic caught at the boundary, a bridge or decode error). An error is not an answer: the " +
+      "routine's own behaviour ran instead. A library whose counter grows is degrading silently, whatever its score.", "",
+    "| library | split | shifts | with errors | errors | per shift | kinds |", "|---|---|---|---|---|---|---|"];
+  for (const [key, a] of table) {
+    const [lib, split] = key.split("\u0000");
+    const kinds = Object.entries(a.kinds).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(", ");
+    lines.push(`| ${lib} | ${split} | ${a.shifts} | ${a.withErrors} | ${a.total} | ${(a.total / a.shifts).toFixed(2)} | ${kinds || "-"} |`);
+  }
+  return lines;
+}
+
+/** D56: floor/liberrors.py (floor.escalation + the library's error counter) is the day hook under night.library. */
+export function libraryErrorFiles(exam: Pick<ExamFile, "night">): string[] {
+  return (exam.night?.library as { lang?: string } | undefined)?.lang === "rust" ? [join(REPO, "floor/liberrors.py")] : [];
+}
+
 /** D56: the dossier's line on the Rust library (only in a lineage whose exam has `night.library`). */
 export function rustLibraryDossierLine(k: Record<string, unknown>): string {
   return `- **Jane's library is Rust in this lineage** (exam night.library, D56: toolchain ${k.toolchain ?? "1.99.0"}, ` +
@@ -1179,6 +1233,8 @@ async function dossier(context: DossierContext, regression?: RegressionGate): Pr
     );
   }
   if (regression) lines.push("", ...regressionDossier(context.runDir, runs, regression));
+  const libErr = libraryErrorsDossier(context.runDir);
+  if (libErr.length) lines.push("", ...libErr);
   const roundPath = join(context.runDir, "rounds", context.champion.id, "round.json");
   if (existsSync(roundPath)) {
     const round = JSON.parse(await readFile(roundPath, "utf8")) as Record<string, unknown>;
@@ -1261,6 +1317,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...gpuTrainFiles(examFile),
     // D59: the hand skill's hook, network, episode format, key schema and train-only manifest check, with the key
     ...vlaFiles(examFile),
+    // D56: the day hook that puts the compiled library's error counter on every shift's record, with night.library
+    ...libraryErrorFiles(examFile),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions

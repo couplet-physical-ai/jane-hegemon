@@ -870,6 +870,10 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         # L2 on, which always runs on Isaac
         **({"l1_answers": int(crystal.get("l1_answers") or 0), "l1_unsure": int(crystal.get("l1_unsure") or 0)}
            if "l1_unsure" in crystal and valid and res.get("backend") != "mujoco" else {}),
+        # D56 (lineage 4+, floor.liberrors): the library's own error counter for this shift ({kind: n} + total), only
+        # when the hook read one (a library without take_errors, lineages 1-3: absent, the row unchanged)
+        **({"l1_errors": dict(crystal["l1_errors"]), "l1_errors_total": int(crystal.get("l1_errors_total") or 0)}
+           if isinstance(crystal.get("l1_errors"), dict) else {}),
     }
 
 
@@ -1222,7 +1226,8 @@ class JobRun:
         row["backend"] = self.job.get("backend") or "isaac"
         self._event("shift-scored", k, {"box": b["id"], "box_name": b.get("name"), "lane": lane}
                     | {x: row[x] for x in ("valid", "success", "strict", "llm_calls", "l1_ms_p95", "usd", "wall_s")}
-                    | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")},
+                    | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")}
+                    | {x: row[x] for x in ("l1_errors_total", "l1_errors") if x in row},   # D56, only with a count
                     attempt=c["attempts"])
         c["started"] = False
         if row["valid"] or c["attempts"] >= self.job["max_attempts"] or row["invalid_reason"] == BLOWUP_INVALID:

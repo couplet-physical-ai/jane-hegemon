@@ -84,7 +84,7 @@ SRCS = f"{HOME}/srcs"
 # cells load one gets a box only when it imported there at the box's current bundle (job_import_problem). So a broken
 # floor.escalation fails a lineage-3 job's pre-flight, never mid-shift, and never marks a box unready for a job
 # (lineage 2) that does not load it.
-JOB_MODS = ("floor.escalation",)
+JOB_MODS = ("floor.escalation", "floor.liberrors")
 BUNDLE_MODS = ("veil.core", "floor.hook", *JOB_MODS)   # what a bundle sync re-imports (the lab tree did not change)
 
 
@@ -815,7 +815,7 @@ def box_ready(imports: dict, pydeps) -> bool:
       being written (`stage smoke --hook crystal` ran the plain crystal hook "before floor/ lands"), so a box had to be
       ready without it. Every exam cell has loaded floor.hook since; a broken one fails each lane's episodes (invalid,
       retried), not the pre-flight. Lineage 2's boxes are prepared under this rule, so it stays as it is;
-    - JOB_MODS (floor.escalation): judged per job, by job_import_problem."""
+    - JOB_MODS (floor.escalation, floor.liberrors): judged per job, by job_import_problem."""
     bad = [m for m, v in imports.items() if not str(v).startswith("ok") and m != "floor.hook" and m not in JOB_MODS]
     return not bad and pydeps != "?" and not str(pydeps).startswith("FAILED")
 

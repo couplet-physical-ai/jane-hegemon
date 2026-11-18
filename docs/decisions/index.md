@@ -1757,6 +1757,31 @@ Tasks already judged at a level keep their verdict. Do not re-run them at anothe
   - versioned code units;
   - allow attributes.
 
+- **The library's error counter** (overseer ruling, Nov 18: library errors are counted, never hidden). jane-lib's
+  jl-py gains `take_errors() -> {kind: n}` (checker_error, checker_nonfinite, panic, bridge_error, decode_error, …,
+  counted since the last call). The ruling named `floor/escalation.py` as the place to read it, but that file is
+  frozen into the lineage-3 and lineage-4 exam digests (D32): any edit changes lineage 3's digest
+  (e25720155a3f6551 → eb84c24ce98f420b for a one-line comment). So the reading lives in a new module,
+  `floor/liberrors.py`:
+  - `LibErrorsFloorSupervisor` is `RepeatFloorSupervisor` plus `l1_errors` / `l1_errors_total` in
+    hook_results["crystal"]. A take_errors that raises or answers out of shape counts as `take_errors_failed`.
+  - `stage/round.py exam_hooks` swaps it in only under `night.library`; `stage/box.py` import-checks it per job.
+  - `pack.ts frozenFiles` freezes it only with the key.
+
+  The counts are carried to:
+  - the row (`build_row`) and the `shift-scored` event;
+  - Jane's shift logs: `order.json` `library_errors {total, by_kind}`, plus a totals line and a column in `index.md`
+    and a line in `digest.md`;
+  - the rehearsal table ("library errors per order … new 0.50 (1 over 2 orders: panic 1); current …"), the
+    rehearse answer, the events and `night.json` rehearsals;
+  - the drafter's dossier: a per-library table over the train (day) and dev arms, never guard or held-out
+    (`libraryErrorsDossier`).
+
+  A library without `take_errors` (Python r1) changes nothing, and tests prove it: identical hook output and
+  row, identical order.json, index.md and digest.md. The lineage 2/3/4 digests are unchanged; lineage 4's changes
+  when W6 adds the key (with the key and floor/liberrors.py frozen: 92b4ec0ff459c653 on a test copy of the exam
+  file; the exact value depends on W6's file).
+
 **Build time and memory: night builds stay on the devbox.** Measured on a stand-in workspace (pyo3 0.30 abi3,
 numpy, candle 0.11, 171 locked crates), toolchain 1.99, in a systemd scope with the night limits:
 

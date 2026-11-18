@@ -1010,6 +1010,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                    "wall_s": round((r.t1 or time.time()) - r.t0, 1),
                    **({k: (r.score or {}).get(k) for k in REPEAT_KEYS} if rule else {}),
                    **({"defer": (r.score or {}).get("defer")} if defer_gate(rule) else {}),
+                   **({"l1_errors": r.score["l1_errors"]} if (r.score or {}).get("l1_errors") else {}),
                    **({"cutoff": r.status == "cutoff", **(r.cut or {})} if hard else {})} for r in svc.done]
     reh_dir.mkdir(parents=True, exist_ok=True)
     for r in svc.done:

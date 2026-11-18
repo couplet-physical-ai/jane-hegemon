@@ -260,6 +260,39 @@ def defer_lines(d: dict) -> list[str]:
             f"{verdict}"]
 
 
+def errors_score(rows) -> dict | None:
+    """D56 (floor.liberrors): each library's own error counter over the rehearsal's shifts that carry one (stage row
+    l1_errors / l1_errors_total): {arm: {shifts, total, per_shift, by_kind}}; None when no row carries a count (every
+    library without take_errors: nothing changes)."""
+    out = {}
+    for arm, rs in rows_by_arm(rows).items():
+        rs = [r for r in rs if isinstance(r.get("l1_errors"), dict)]
+        if not rs:
+            continue
+        by: dict = {}
+        for r in rs:
+            for k, v in r["l1_errors"].items():
+                k = "other" if hits(str(k)) else str(k)   # Jane reads the kinds
+                by[k] = by.get(k, 0) + int(v)
+        tot = sum(int(r.get("l1_errors_total") or 0) for r in rs)
+        out[arm] = {"shifts": len(rs), "total": tot, "per_shift": round(tot / len(rs), 2), "by_kind": dict(sorted(by.items()))}
+    return out or None
+
+
+def error_lines(e: dict | None) -> list[str]:
+    """Jane's words for the libraries' error counters (D56)."""
+    if not e:
+        return []
+
+    def one(name: str, d: dict | None) -> str:
+        if not d:
+            return f"{name} not counted"
+        kinds = ", ".join(f"{k} {v}" for k, v in d["by_kind"].items())
+        return f"{name} {d['per_shift']:.2f} ({d['total']} over {d['shifts']} orders{': ' + kinds if kinds else ''})"
+    return ["library errors per order (calls the library absorbed and counted instead of answering): "
+            + "; ".join((one("new", e.get("new")), one("current", e.get("old"))))]
+
+
 def _times(n: int) -> str:
     return {1: "once", 2: "twice", 3: "three times"}.get(int(n), f"{int(n)} times")
 
@@ -297,6 +330,7 @@ def table_repeated(sc: dict, n: int, left: int, lib_name: str, bar: int) -> str:
           f"first time, before the repeats: wins {sc['first_pass_wins']}, losses {sc['first_pass_losses']}",
           f"lab ops ships at wins - losses of {bar} or more (README.md)",
           *(defer_lines(sc["defer"]) if sc.get("defer") else []),
+          *error_lines(sc.get("l1_errors")),
           f"rehearsals left tonight: {left}"]
     return "\n".join(L) + "\n"
 
@@ -312,6 +346,7 @@ def table(sc: dict, n: int, left: int, lib_name: str) -> str:
     L += ["", f"done: new {nd}, current {od}; wins {sc['wins']}, losses {sc['losses']}, "
               f"wins - losses = {sc['wins'] - sc['losses']}; both ran: {sc['paired']} of {len(sc['orders'])}",
           *(defer_lines(sc["defer"]) if sc.get("defer") else []),
+          *error_lines(sc.get("l1_errors")),
           f"rehearsals left tonight: {left}"]
     return "\n".join(L) + "\n"
 
@@ -551,6 +586,9 @@ class RehearsalService:
             sc = score(reh.cells, res, self.wo_of)
         if self.defer_gate:   # D43: both libraries' would-defer on the shifts they both ran (first pass + repeats)
             sc["defer"] = defer_score(reh.cells, reh.rows, self.defer_gate)
+        errs = errors_score(reh.rows)
+        if errs is not None:   # D56: the libraries' own error counters (rows carry them only under floor.liberrors)
+            sc["l1_errors"] = errs
         if self.hard_cap and self._past():   # its repeats ran into the night's end
             return self._cutoff(reh, rid, res, sc)
         reh.score, reh.status, reh.t1 = sc, "ok", time.time()
@@ -567,6 +605,8 @@ class RehearsalService:
             d = sc["defer"]
             rep["not_sure_per_order"] = {"new": d["new"], "current": d["old"], "bound": d["bound"], "runs": d["pairs"],
                                          "within_bound": d["ok"]}
+        if errs is not None:
+            rep["library_errors"] = {("current" if a == "old" else a): v for a, v in errs.items()}
         text = table_repeated(sc, n, left, name, int(self.ship_bar or 0)) if self.rerun_discordant else table(sc, n, left, name)
         self._respond(rid, {"id": rid, "status": "ok", "text": text, "wins": sc["wins"], "losses": sc["losses"],
                             "orders": sc["orders"], "rehearsal": n, "left": left, **rep})
@@ -577,6 +617,9 @@ class RehearsalService:
             if self.defer_gate:
                 extra.pop("not_sure_per_order", None)
                 extra["defer"] = {k: sc["defer"][k] for k in ("pairs", "new", "old", "bound", "ok")}
+            if errs is not None:
+                extra.pop("library_errors", None)
+                extra["l1_errors"] = {a: {k: v[k] for k in ("shifts", "total")} for a, v in errs.items()}
             self.on_event({"what": "rehearsal-finished", "n": n, "id": rid, "wins": sc["wins"], "losses": sc["losses"],
                            "paired": sc["paired"], "wall_s": round(reh.t1 - reh.t0, 1), **extra})
 
