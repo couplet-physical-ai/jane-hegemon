@@ -33,6 +33,7 @@ from veil.tests.fixtures import make_day, make_library
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 L3_NIGHT = json.loads((REPO / "pack" / "exams" / "lineage-3.json").read_text())["night"]
+L3_HC = {k: v for k, v in L3_NIGHT.items() if k != "defer_gate"}   # D34 + D42 (D43's gate: test_defer.py)
 
 
 class FastClock:
@@ -57,8 +58,10 @@ def rehearse_threads() -> list[str]:
 
 class Rule(unittest.TestCase):
     def test_exam_key(self):
-        self.assertEqual(L3_NIGHT, {"rerun_discordant": 2, "ship_floor": 2, "hard_cap": True})
+        self.assertEqual(L3_NIGHT, {"rerun_discordant": 2, "ship_floor": 2, "hard_cap": True,
+                                    "defer_gate": {"ratio": 1.25, "slack": 0.5}})
         self.assertEqual(night_rule(L3_NIGHT), L3_NIGHT)
+        self.assertEqual(night_rule(L3_HC), L3_HC)
         self.assertTrue(hard_cap(night_rule(L3_NIGHT)))
         # without the key (lineage 2: no rule at all; D34's rule alone): the soft cap, and the rule dict is unchanged
         self.assertFalse(hard_cap(None) or hard_cap(night_rule({"rerun_discordant": 2, "ship_floor": 2})))
@@ -71,7 +74,7 @@ class Rule(unittest.TestCase):
 
     def test_readme(self):
         line = "A rehearsal still running when the night ends is stopped there and does not count"
-        t = readme(1, 84, {}, "06:00", 120, night_rule(L3_NIGHT))
+        t = readme(1, 84, {}, "06:00", 120, night_rule(L3_HC))
         self.assertIn(line, t)
         self.assertEqual(lint(t.replace("learning.novel.judges", "")), [])
         self.assertEqual(hits(t.replace("learning.novel.judges", "")), [])
@@ -283,7 +286,7 @@ class HardCapNight(unittest.TestCase):
         clock = FastClock(60)
         rig = SlowRig(clock)
         try:
-            got = overrun_night(tmp, clock, rig, dict(L3_NIGHT))
+            got = overrun_night(tmp, clock, rig, dict(L3_HC))
             held, threads = set(rig.held), rehearse_threads()
         finally:
             rig.release.set()
@@ -331,7 +334,7 @@ class HardCapNight(unittest.TestCase):
             self.assertIn("A rehearsal still running when the night ends is stopped there", got["readme"])
             self.assertEqual(lint(got["readme"].replace("learning.novel.judges", "")), [])
             nj = json.loads((tmp / "runs" / "lineage-t" / "rounds" / "c3" / "night" / "night.json").read_text())
-            self.assertEqual(nj["rule"], {**L3_NIGHT, "ship_bar": 2})
+            self.assertEqual(nj["rule"], {**L3_HC, "ship_bar": 2})
             self.assertEqual(json.loads((tmp / "runs" / "lineage-t" / "rounds" / "c3" / "night" / "rehearsals" /
                                          "rehearsal-2.json").read_text())["rows"]["new"][0]["cutoff"], True)
         finally:

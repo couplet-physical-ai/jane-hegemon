@@ -842,9 +842,12 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         "invalid_reason": meta.get("invalid_reason") or (None if res.get("valid") else res.get("invalid_reason")),
         "failure_mode": res.get("failure_mode"),
         # D43 (lineage 3+, floor.escalation): the library's monitor + decide answers and the unsure ones among them (L2
-        # on would hand those to Jev), counted with L2 off too; absent when the hook does not count (lineages 1-2)
+        # on would hand those to Jev), counted with L2 off too; absent when the hook does not count (lineages 1-2), on an
+        # invalid row, and on a MuJoCo row: MuJoCo has no camera images, so the library's camera checks abstain on every
+        # monitor question (unsure = every question, for every library; the D43 calibration), which says nothing about
+        # L2 on, which always runs on Isaac
         **({"l1_answers": int(crystal.get("l1_answers") or 0), "l1_unsure": int(crystal.get("l1_unsure") or 0)}
-           if "l1_unsure" in crystal and valid else {}),
+           if "l1_unsure" in crystal and valid and res.get("backend") != "mujoco" else {}),
     }
 
 

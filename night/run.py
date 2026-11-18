@@ -23,6 +23,10 @@
    D = start + night_max_min: Jane is stopped at D, every rehearsal job (first pass and repeats) is bounded by D, a
    rehearsal not finished by D ends "cutoff" and never counts, and the driver waits for its rehearsals only until
    D + 2 min (no rehearsal thread outlives the night holding lanes).
+   rule.defer_gate (lineage 3+, D43) = {"ratio": R, "slack": S}: the deciding rehearsal must also show, over every
+   shift pair it ran (first pass + repeats, both libraries valid on the same order), the new library's mean
+   would-defer per shift (stage row l1_unsure: the library's answers L2 on would hand to Jev, counted with L2 off by
+   floor.escalation) <= the old library's x R + S; otherwise the night does not ship ("defer gate: ...").
 5. Lint Jane's library and night report (hits reported, not fatal), copy everything to round_dir/night/, emit
    dream-started / dream-finished (+ veil-violation) to events.jsonl, price the night from phi's usage.
 """
@@ -335,16 +339,33 @@ def flat(d, prefix="") -> list[tuple[str, object]]:
 
 def night_rule(rule: dict | None) -> dict | None:
     """The exam's `night` key (lineage 3+, D34): {"rerun_discordant": R, "ship_floor": F}, optionally "hard_cap": true
-    (D42: the night's wall cap is hard and includes in-flight rehearsals). None or {} (lineages 1-2): the old rule (one
-    pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap)."""
+    (D42: the night's wall cap is hard and includes in-flight rehearsals) and "defer_gate": {"ratio": r, "slack": s}
+    (D43: the deciding rehearsal's new library may not hand on more than old x r + s answers per shift). None or {}
+    (lineages 1-2): the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap)."""
     if not rule:
         return None
-    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap"})
+    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate"})
     r, f = int(rule.get("rerun_discordant", 0)), int(rule.get("ship_floor", 0))
     hc = rule.get("hard_cap", False)
+    dg = rule.get("defer_gate")
+    if dg is not None:
+        try:
+            ok = (isinstance(dg, dict) and set(dg) == {"ratio", "slack"} and 1.0 <= float(dg["ratio"]) <= 10.0
+                  and 0.0 <= float(dg["slack"]) <= 50.0)
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            bad.append("defer_gate")
     if bad or not 0 <= r <= 6 or not 0 <= f <= 168 or not isinstance(hc, bool):
-        raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168, hard_cap true/false)")
-    return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {})}
+        raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168, hard_cap true/false, "
+                         f"defer_gate {{ratio 1-10, slack 0-50}})")
+    return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {}),
+            **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {})}
+
+
+def defer_gate(rule: dict | None) -> dict | None:
+    """D43: the exam's `night.defer_gate` ({"ratio", "slack"}), or None (lineages 1-2, and lineage 3 without it)."""
+    return (rule or {}).get("defer_gate")
 
 
 def hard_cap(rule: dict | None) -> bool:
@@ -374,6 +395,15 @@ def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: d
         if hard_cap(rule):   # D42: Jane is told the rule she is held to
             cut = ("\nA rehearsal still running when the night ends is stopped there and does not count; lab ops then goes "
                    "by the last\nrehearsal that finished.")
+        dg = defer_gate(rule)
+        if dg:   # D43: Jane is told the rule she is held to, in her terms
+            fmt = lambda x: f"{x:g}"  # noqa: E731
+            cut += (f"\nHanding on: when your fast layer is not sure of a question on a normal shift, the robot hands it on "
+                    f"to Jev. The\nrehearsal rig counts those questions for both libraries (the robot does not ask Jev there; "
+                    f"it goes with the fast\nlayer's answer) and shows them per order next to wins and losses. Lab ops ships "
+                    f"only if, over the runs\nboth libraries finished in that last rehearsal (repeats included), your library "
+                    f"was not sure at most\n{fmt(dg['ratio'])} times as often as r{k} plus {fmt(dg['slack'])} per order. "
+                    f"A library that leans on Jev for questions r{k} settled\nitself costs every shift a wait for him.")
     return f"""# Tonight
 
 Your crystallizer pass over today's shifts. Everything you need is in this folder.
@@ -493,6 +523,14 @@ def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None =
         return False, f"last rehearsal covered {len(last.orders)} orders, {need} needed", None
     if sc.get("wins", 0) - sc.get("losses", 0) < floor:
         return False, f"last rehearsal wins - losses = {sc.get('wins', 0) - sc.get('losses', 0)} < {floor}", None
+    dg = defer_gate(rule)
+    if dg:   # D43: the deciding rehearsal's would-defer, new vs old on the same shifts
+        d = sc.get("defer") or {}
+        if not d.get("pairs"):
+            return False, "defer gate: not measured on any shift both libraries ran", None
+        if not d.get("ok"):
+            return False, (f"defer gate: new {d['new']:.2f}/shift > old {d['old']:.2f} x {dg['ratio']:g} + "
+                           f"{dg['slack']:g} = {d['bound']:.2f} ({d['pairs']} paired shifts)"), None
     vs = lib_versions(last.snapshot)
     if not vs or vs[-1] <= k_in:
         return False, f"no new library version above r{k_in} in the rehearsed library", None
@@ -654,6 +692,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                            work_inside=isolation.work_inside, on_event=on_event)
     if rule is not None:
         svc.rerun_discordant, svc.ship_bar = rule["rerun_discordant"], ship_bar(recipe, rule)
+        svc.defer_gate = defer_gate(rule)   # D43: None without the exam key
         if hard:   # D42: every rehearsal job of the night (first passes too) ends by the night's deadline
             svc.deadline, svc.hard_cap = night_end, True
         else:
@@ -754,6 +793,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                    "paired": (r.score or {}).get("paired"), "error": r.error,
                    "wall_s": round((r.t1 or time.time()) - r.t0, 1),
                    **({k: (r.score or {}).get(k) for k in REPEAT_KEYS} if rule else {}),
+                   **({"defer": (r.score or {}).get("defer")} if defer_gate(rule) else {}),
                    **({"cutoff": r.status == "cutoff", **(r.cut or {})} if hard else {})} for r in svc.done]
     reh_dir.mkdir(parents=True, exist_ok=True)
     for r in svc.done:
@@ -784,6 +824,11 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         extra = {"rehearsal_first_pass_wins": sc.get("first_pass_wins"),
                  "rehearsal_first_pass_losses": sc.get("first_pass_losses"), "rehearsal_reran": sc.get("reran"),
                  "rerun_discordant": rule["rerun_discordant"], "ship_floor": bar}
+        if defer_gate(rule):   # D43: the deciding rehearsal's would-defer per shift, new vs old, and the bound
+            d = sc.get("defer") or {}
+            res["rehearsal"]["defer"] = d or None
+            extra.update(rehearsal_defer_new=d.get("new"), rehearsal_defer_old=d.get("old"),
+                         rehearsal_defer_bound=d.get("bound"), rehearsal_defer_pairs=d.get("pairs"))
     if night_end is not None:   # D42: the deadline, what it cut, and proof that nothing of the night outlived it
         n_cut = sum(1 for r in svc.done if r.status == "cutoff")
         res["hard_cap"] = {"cap_min": cap_min, "deadline": dt.datetime.fromtimestamp(night_end, dt.timezone.utc).isoformat(),

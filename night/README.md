@@ -36,6 +36,17 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
   short cutoff answer, and `night.json` records it (`rehearsals[]`: `cutoff`, `cells_done`, `cells_cut`). The driver
   waits until D + 2 min, so no rehearsal thread outlives the night (`night.json` `hard_cap.threads_alive`). A
   request handled after D is refused. Tests: `tests/test_hard_cap.py`.
+- The defer gate. With `rule.defer_gate = {"ratio": R, "slack": S}` (lineage 3+, D43) the deciding rehearsal (the
+  last one that finished) must also show that the new library hands on no more than the old one: over every shift
+  pair it ran (the first pass and each discordant repeat; a pair = one order with both libraries' rows valid, not cut,
+  and carrying `l1_unsure`), the new library's mean would-defer per shift <= the old library's x R + S. Would-defer =
+  the stage row's `l1_unsure`: the library's monitor + decide answers that L2 on would have handed to Jev (no answer
+  or not confident), counted with L2 off by `floor/escalation.py`; MuJoCo rows carry no count (no camera images: the
+  camera checks abstain on every question). Otherwise the night does not ship (`defer gate: new X/shift > old Y x R +
+  S = B (N paired shifts)`; no measured pair = `defer gate: not measured ...`). The score's `defer` (`spool.defer_score`:
+  pairs, new, old, bound, ok, totals, unmeasured) is in `night.json` (`rehearsals[].defer`, `rehearsal.defer`); Jane's
+  table shows both rates and the bound, and her README states the rule in her terms (questions the fast layer is not
+  sure of, which a normal shift hands on to Jev). Without the key nothing changes. Tests: `tests/test_defer.py`.
 - `driver` (operator knobs): `floor_root` (default `/data/floor`), `runtime` (lab_repo, lab_commit, openyam_repo, venv,
   phi_dir, r18_weights), `wo_map` (default `<run>/veil/work-orders.json`), `train_min` (940100), `day`, `network`,
   `keep_night_dir`, `agent_cmd`/`test_cmd` (tests only).
@@ -46,7 +57,9 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
   ship_floor, wall_s`; wins / losses are the majorities), and `dream-finished` adds `rehearsal_first_pass_wins,
   rehearsal_first_pass_losses, rehearsal_reran, rerun_discordant, ship_floor`. With `rule.hard_cap`:
   `rehearsal-cutoff` (`round, n, id, orders, cells_done, cells_cut, wins, losses, paired, wall_s`) and
-  `dream-finished` adds `rehearsals_cut`.
+  `dream-finished` adds `rehearsals_cut`. With `rule.defer_gate`: `rehearsal-finished` adds `defer` (`pairs, new, old,
+  bound, ok`) and `dream-finished` adds `rehearsal_defer_new, rehearsal_defer_old, rehearsal_defer_bound,
+  rehearsal_defer_pairs`.
 - Outputs in `round_dir/night/`: `night.json`, `report.md` (Jane's), `system-prompt.md`, `phi.jsonl` (the JSON event
   stream), `agent.stderr.log`, `sessions/`, `workspace/` (the workspace as Jane left it), `rehearsals/*.json`.
 

@@ -58,6 +58,10 @@ itself overnight.
      (D42). Jane stops at the night's deadline, and every rehearsal job ends there. A rehearsal not finished by
      then is `cutoff`: it is recorded and never counts. The night ships, or not, on the last rehearsal that
      finished, and nothing of the night keeps fleet lanes busy after it.
+   - **The defer gate** (D43, exam `night.defer_gate`): the deciding rehearsal also compares how often each
+     library was not sure of a question (would-defer: the answers L2 on would hand to Jev, counted with L2 off
+     on the Isaac shifts both libraries ran, repeats included). The night ships only if the new library's rate
+     is at most the old one's x ratio + slack, the adoption gate's LLM-calls rule moved into the night.
    - **Lineages 1-2:** the cap was soft. A rehearsal Jane started late could hold the night up to
      `rehearse_wait_max_min` past her exit.
 3. **Score.** The candidate, now carrying its new library, runs the **dev** cells twice, L2 on and L2

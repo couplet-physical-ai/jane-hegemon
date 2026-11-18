@@ -23,6 +23,13 @@ deadline too, rehearse_fn(cells, library, baseline, deadline=t), so every rehear
 answer is not in by the deadline ends with status "cutoff" (its rows and counts are kept; it never counts toward
 shipping: last_ok() takes "ok" only) and its client gets a short "cutoff" answer; a request handled after the deadline
 is refused. Without it, the service is exactly as before.
+
+Lineage 3+ defer gate (exam `night.defer_gate` = {"ratio": R, "slack": S}, D43; `defer_gate` set): every rehearsal's
+score also carries `defer` (defer_score): over every shift pair the rehearsal ran (the first pass and each repeat; a
+pair = one order, both libraries valid with a would-defer count, stage row `l1_unsure`), each library's mean
+would-defer per shift (the library's monitor + decide answers L2 on would hand to Jev, counted by floor.escalation
+with L2 off), the bound old x R + S and whether new <= bound. Jane's table shows both rates and the bound. None: as
+before.
 """
 from __future__ import annotations
 
@@ -207,6 +214,52 @@ def score_repeated(cells: list[dict], res, reruns: list, wo_of: dict, rerun: int
             "reran": reran, "rerun": int(rerun), "repeats_run": len(reruns)}
 
 
+def defer_score(cells: list[dict], rows, gate: dict) -> dict:
+    """D43: the two libraries' mean would-defer per shift on the shifts they both ran. `rows` = the rehearsal's rows:
+    {"new", "old"} (first pass), plus "reruns": [{"new", "old"}, ...] when discordant orders were repeated. A pair =
+    one cell in one pass with both rows valid, not cut, and carrying `l1_unsure`; a valid pair without a count is
+    `unmeasured` (never counted). ok = at least one pair and new <= old x ratio + slack."""
+    rows = rows if isinstance(rows, dict) else rows_by_arm(rows)
+    passes = [rows_by_arm(rows)] + [rows_by_arm(r) for r in (rows.get("reruns") or []) if r is not None]
+    keys = [(str(c["scenario"]), int(c["seed"])) for c in cells]
+    n = n_new = n_old = unmeasured = 0
+    for p in passes:
+        idx = {a: _index(rs) for a, rs in p.items()}
+        for k in keys:
+            a, b = idx["new"].get(k), idx["old"].get(k)
+            if not a or not b or not a.get("valid") or not b.get("valid") or a.get("cutoff") or b.get("cutoff"):
+                continue
+            if "l1_unsure" not in a or "l1_unsure" not in b:
+                unmeasured += 1
+                continue
+            n += 1
+            n_new += int(a["l1_unsure"])
+            n_old += int(b["l1_unsure"])
+    ratio, slack = float(gate["ratio"]), float(gate["slack"])
+    new = n_new / n if n else None
+    old = n_old / n if n else None
+    bound = old * ratio + slack if n else None
+    return {"pairs": n, "new": None if new is None else round(new, 3), "old": None if old is None else round(old, 3),
+            "bound": None if bound is None else round(bound, 3), "ratio": ratio, "slack": slack,
+            "new_total": n_new, "old_total": n_old, "unmeasured": unmeasured, "ok": bool(n) and new <= bound}
+
+
+def _num(x: float) -> str:
+    return f"{x:.2f}".rstrip("0").rstrip(".") if x is not None else "-"
+
+
+def defer_lines(d: dict) -> list[str]:
+    """Jane's words for the defer gate (D43): both libraries' rates on the same runs and the bound."""
+    if not d.get("pairs"):
+        return ["not sure (questions the fast layer would hand on to Jev on a normal shift): not counted on any order "
+                "both libraries finished; lab ops does not ship without it"]
+    verdict = "within the bound" if d["ok"] else "over the bound: lab ops does not ship this library"
+    return [f"not sure (questions the fast layer would hand on to Jev on a normal shift), per order: new {d['new']:.2f}, "
+            f"current {d['old']:.2f}, over the {d['pairs']} runs both libraries finished (repeats included)",
+            f"lab ops ships only if new is at most current x {_num(d['ratio'])} + {_num(d['slack'])} = {d['bound']:.2f}: "
+            f"{verdict}"]
+
+
 def _times(n: int) -> str:
     return {1: "once", 2: "twice", 3: "three times"}.get(int(n), f"{int(n)} times")
 
@@ -243,6 +296,7 @@ def table_repeated(sc: dict, n: int, left: int, lib_name: str, bar: int) -> str:
           f"wins - losses = {sc['wins'] - sc['losses']}; both ran: {sc['paired']} of {len(sc['orders'])}",
           f"first time, before the repeats: wins {sc['first_pass_wins']}, losses {sc['first_pass_losses']}",
           f"lab ops ships at wins - losses of {bar} or more (README.md)",
+          *(defer_lines(sc["defer"]) if sc.get("defer") else []),
           f"rehearsals left tonight: {left}"]
     return "\n".join(L) + "\n"
 
@@ -257,6 +311,7 @@ def table(sc: dict, n: int, left: int, lib_name: str) -> str:
     od = sum(o["old"] == "done" for o in sc["orders"])
     L += ["", f"done: new {nd}, current {od}; wins {sc['wins']}, losses {sc['losses']}, "
               f"wins - losses = {sc['wins'] - sc['losses']}; both ran: {sc['paired']} of {len(sc['orders'])}",
+          *(defer_lines(sc["defer"]) if sc.get("defer") else []),
           f"rehearsals left tonight: {left}"]
     return "\n".join(L) + "\n"
 
@@ -328,6 +383,7 @@ class RehearsalService:
     deadline: float | None = None  # epoch s: the night's last moment for rehearsal shifts (repeats are bounded by it)
     rerun_min_s: float = 300.0   # no repeats start with less than this left before the deadline
     hard_cap: bool = False       # D42: `deadline` is the night's end for every rehearsal job; later answers do not count
+    defer_gate: dict | None = None  # D43 (exam night.defer_gate): {"ratio", "slack"}; the score carries `defer`
     done: list = field(default_factory=list)
     seen: set = field(default_factory=set)
     threads: list = field(default_factory=list)
@@ -476,6 +532,8 @@ class RehearsalService:
             sc = self._repeat(reh, rid, res)
         else:
             sc = score(reh.cells, res, self.wo_of)
+        if self.defer_gate:   # D43: both libraries' would-defer on the shifts they both ran (first pass + repeats)
+            sc["defer"] = defer_score(reh.cells, reh.rows, self.defer_gate)
         if self.hard_cap and self._past():   # its repeats ran into the night's end
             return self._cutoff(reh, rid, res, sc)
         reh.score, reh.status, reh.t1 = sc, "ok", time.time()
@@ -488,6 +546,10 @@ class RehearsalService:
         left = max(0, self.max_rehearsals - self.used())
         name = lib.replace(self.work_inside + "/", "") or "lib"
         rep = {k: sc[k] for k in ("first_pass_wins", "first_pass_losses", "reran")} if self.rerun_discordant else {}
+        if self.defer_gate:
+            d = sc["defer"]
+            rep["not_sure_per_order"] = {"new": d["new"], "current": d["old"], "bound": d["bound"], "runs": d["pairs"],
+                                         "within_bound": d["ok"]}
         text = table_repeated(sc, n, left, name, int(self.ship_bar or 0)) if self.rerun_discordant else table(sc, n, left, name)
         self._respond(rid, {"id": rid, "status": "ok", "text": text, "wins": sc["wins"], "losses": sc["losses"],
                             "orders": sc["orders"], "rehearsal": n, "left": left, **rep})
@@ -495,6 +557,9 @@ class RehearsalService:
         if self.on_event:
             extra = {**rep, "rerun": sc["rerun"], "repeats_run": sc["repeats_run"], "orders": len(sc["orders"]),
                      "ship_floor": self.ship_bar} if self.rerun_discordant else {}
+            if self.defer_gate:
+                extra.pop("not_sure_per_order", None)
+                extra["defer"] = {k: sc["defer"][k] for k in ("pairs", "new", "old", "bound", "ok")}
             self.on_event({"what": "rehearsal-finished", "n": n, "id": rid, "wins": sc["wins"], "losses": sc["losses"],
                            "paired": sc["paired"], "wall_s": round(reh.t1 - reh.t0, 1), **extra})
 

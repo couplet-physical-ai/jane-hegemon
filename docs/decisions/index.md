@@ -926,3 +926,98 @@ from the same worktree is unchanged (`d509ebfcb31d431f` at `/data/jane-hegemon/w
 `JobRun.give_up` changed for every job, but only a job's `timeout_s` reaches it, and lineage 2 sets none (its default is
 48 h). **Lineage-3 exam digest**: `e71709a2490442b0` → `d43a31018331fcf0` (relative paths, D29: the same from any
 checkout). Lineage 3 is not frozen yet.
+
+## D43: the night also checks how often the new library hands decisions on (lineage 3+, Nov 18)
+
+**Evidence** (lineage 2, `lineages/lineage-2/STATUS.md` gens 1-2). Every arm scored on a newly shipped night
+library made the fast layer (L1, Jane's library) hand far more decisions to the LLM layer (L2, Jev) in dev L2-on:
+5.94, 3.38 and 2.30 LLM calls per shift against the champion r1's 0.27. Per library (each arm is the mean of its two
+nights): g1-20ee night 0 (0f608520) 11.43, g2-ab61 night 0 (fd9bac66) 6.43, g2-bf50 night 0 (1f1f6402) 4.24, g2-bf50
+night 1 (c4246970) 0.36; the nights that kept r1 0.17-0.45. Almost all of it is `monitor:l2` (+ about 0.6 `hold:l2`).
+The adoption gate (`pack/scoring.json`: L2-on LLM calls/shift ≤ incumbent × 1.25 + 0.5) then rejected each arm, a
+whole round wasted. The night ships on rehearsals, which run L2 off, so it never saw the deferral: with L2 off
+crystal applies the library's unconfident answer as L1 and records no `confident` anywhere.
+
+**Counting would-defer with L2 off** (`floor/escalation.py`, the lineage-3 L1 extension hook, loaded only under the
+lineage-3 exam key and for every shift: day, dev, guard, held-out and the night's rehearsals, L2 on or off).
+`RepeatFloorSupervisor._timed` wraps every library call crystal makes (monitor, decide, accept, hold) and tallies
+whether L2 on would hand the answer to Jev, by crystal's own tests: no answer, monitor/hold not `confident`,
+decide/accept `confident` False. It never changes a decision. Jane asks fired by the repeat-family trigger are not
+library answers and are never counted. `hook_results.crystal` gains `l1_answers`, `l1_unsure`, `l1_none` and
+`l1_kinds` ({kind: [asked, unsure]}); `stage.lanes.build_row` carries `l1_answers` / `l1_unsure` onto valid rows.
+**MuJoCo rows carry no count**: MuJoCo has no camera images, so every library's camera checks abstain on every
+monitor question (calibration: 33.9 of 34.0 questions per shift unsure for all six arms, identical), which says
+nothing about L2 on, which always runs on Isaac. Lineage 3's L2-off cells of the 8 gated conditions run on MuJoCo
+(D33), so the gate sees the Isaac part of each rehearsal (52 of 84 orders when Jane rehearses them all).
+
+**Calibration** (Nov 18, `/data/jane-hegemon/runs/defer-calib`, its README; NOT a lineage). Six L2-off arms through
+`stage.round.arm()` exactly as a lineage-3 rehearsal runs its two libraries (phase `rehearse`, split `train`,
+`floor.escalation`, routing D33), on 21 train cells, one per condition (profiles alternate reg/hard, rep 0, seeds in
+the train block 940100-940999 every lineage's day and rehearsals use), on a smoke copy of the lineage-3 exam at the
+D41 smoke offsets. Libraries: base r1 (ca293f89, lineage 2's `library_in`) twice, and the four lineage-2 libraries
+that shipped (`night.json` `shipped`, all r2). 126/126 shifts valid; 13 per arm on Isaac, 8 on MuJoCo.
+
+| library | Isaac shifts | would-defer per shift (Isaac) | of which no answer | MuJoCo: unsure of asked per shift | dev L2-on LLM calls per shift, this library (lineage 2) | arm mean the gate saw |
+|---|---|---|---|---|---|---|
+| r1 (ca293f89) | 13 | 0.31 | 0 | 33.9 of 34.0 | 0.33 (4 r1 nights, 168 shifts) | 0.27 |
+| r1 again | 13 | 0.38 | 0 | 33.9 of 34.0 | | |
+| g1-20ee night 0 (0f608520) | 13 | **5.15** | 0 | 33.9 of 34.0 | 11.43 | 5.94 |
+| g2-ab61 night 0 (fd9bac66) | 13 | **4.62** | 0 | 33.9 of 34.0 | 6.43 | 3.38 |
+| g2-bf50 night 0 (1f1f6402) | 13 | **1.92** | 0 | 33.9 of 34.0 | 4.24 | 2.30 (both nights) |
+| g2-bf50 night 1 (c4246970) | 13 | 0.69 | 0 | 33.9 of 34.0 | 0.36 | 2.30 (both nights) |
+
+On Isaac the would-defer rate ranks the five libraries exactly as their dev L2-on LLM calls do (Spearman 1.0,
+Pearson 0.95); counting accept and hold too ranks them slightly worse (Spearman 0.97, Pearson 0.91), so the count is
+monitor + decide as briefed. It is smaller than the L2-on count for the deferring libraries: with L2 on, Jev's
+answers (pauses, holds) bring more questions, and their heaviest L2-on scenarios (missing_object, friction_low,
+stall, distractors) run on MuJoCo when L2 is off. r1 against r1 on the same cells: 0.31 and 0.38, the only
+difference one cell (hand_steal_relocate/hard, 4 vs 5). Per cell (Isaac): `per-cell.md` in the run dir.
+
+The gate as the night applies it, old = r1 on the same 13 cells (0.31 per shift):
+
+| new library | new per shift | bound 1.25 × 0.31 + 0.5 = 0.89 | +0.25 | +1.0 | the adoption gate on its own L2-on calls |
+|---|---|---|---|---|---|
+| r1 again | 0.38 | ships | ships | ships | passes |
+| g1-20ee night 0 | 5.15 | **refused** | refused | refused | refuses (11.43) |
+| g2-ab61 night 0 | 4.62 | **refused** | refused | refused | refuses (6.43) |
+| g2-bf50 night 0 | 1.92 | **refused** | refused | refused | refuses (4.24) |
+| g2-bf50 night 1 | 0.69 | ships | refused | ships | passes (0.36) |
+
+Cost: one g7.8xlarge spot box for 2.1 h and a second for 1.2 h (campaign `jh-defer`), one c7i.8xlarge for 0.7 h
+(`jh-defer-mj`): about $3.3 with EBS. All three terminated; the jobs closed their own lanes (empty ledger).
+
+**Decision.** Exam key `"night": {…, "defer_gate": {"ratio": 1.25, "slack": 0.5}}` (lineage 3:
+`pack/exams/lineage-3.json`, so it is in the exam digest), beside D34's `rerun_discordant` / `ship_floor` and D42's
+`hard_cap`. 1.25 and 0.5 are the adoption gate's own LLM-calls numbers; the calibration supports them unchanged: every
+library the adoption gate refused on its L2-on calls is refused, the two that pass it (r1 against itself, g2-bf50
+night 1) ship, with margins of 0.5 and 0.2 per shift; a slack of 0.25 would have refused g2-bf50 night 1, which the
+adoption gate passes. A real lineage-3 rehearsal pairs more shifts than 13 (Jane rehearses the day's 84 orders, 52 of
+them on Isaac, plus the repeats), so its rates are tighter than these.
+- **Measurement.** `floor/escalation.py` (above); `stage.lanes.build_row` copies `l1_answers` / `l1_unsure` onto
+  valid Isaac rows; rehearsal rows (both libraries, first pass and repeats, the shared baseline cache too) carry them.
+- **The rule** (`night/spool.py` `defer_score`, `night/run.py` `ship_check`). Over every shift pair of the deciding
+  rehearsal (first pass + each repeat; a pair = one order, both rows valid, not cut, with a count), new mean ≤ old mean
+  × ratio + slack. Checked after the wins − losses bar, before the version and unit checks. Refusal reason: `defer
+  gate: new X/shift > old Y x 1.25 + 0.5 = B (N paired shifts)`; no measured pair: `defer gate: not measured …` (never
+  a pass). `night_rule` validates the key (ratio 1-10, slack 0-50).
+- **Records.** The score's `defer` (`pairs, new, old, bound, ok, new_total, old_total, unmeasured`) in `night.json`
+  (`rehearsals[].defer`, `rehearsal.defer`, `rule.defer_gate`), `rehearsal-finished` adds `defer`, `dream-finished`
+  adds `rehearsal_defer_new/old/bound/pairs`.
+- **What Jane reads** (Veil-clean, linted in the tests). Her README, after "What ships": the fast layer's questions it
+  is not sure of are the ones a normal shift hands on to Jev; the rig counts them for both libraries; lab ops ships only
+  if, over the runs both libraries finished in that last rehearsal (repeats included), hers was not sure at most 1.25
+  times as often as r{k} plus 0.5 per order. Her rehearsal table adds both rates, the bound and the verdict; the
+  answer file adds `not_sure_per_order`.
+
+**Tests.** `floor/tests/test_escalation.py` `WouldDefer` (the count with L2 off and on, decisions unchanged against
+`floor.hook`, repeat-trigger asks not counted, `build_row` incl. invalid and MuJoCo rows); `night/tests/test_defer.py`
+(`defer_score` over first pass + repeats, cut/invalid/unmeasured pairs; the rule refuses and passes on the recorded
+lineage-2 rehearsal; without the key the score, table and ship decision are as before; README and table lines
+Veil-clean; whole fake nights that ship or are refused on the gate alone). Lineage 2's night byte for byte:
+`night/tests/test_rule.py` `Lineage2Unchanged` (the goldens). Suites: night, stage, floor, veil, sim, scripts, pack.
+
+**Lineage 2.** Unchanged: it runs its own checkout; its exam has no `night` key and no `escalation_triggers`, so no
+count is taken and the night rule is the old one. The lineage-2 exam digest from the same worktree is unchanged
+(`360503cddbcd43fc` at `/data/jane-hegemon/wt/jh-defer`, origin/main 97d1d49 before and this change after). **Lineage-3 exam
+digest**: `d43a31018331fcf0` → `dddd56a984f6514a` (relative paths, D29: the same from `/data/jane-hegemon/wt/jh-defer`
+and `/data/jane-hegemon/wt/jh-defer-base`). Lineage 3 is not frozen yet.

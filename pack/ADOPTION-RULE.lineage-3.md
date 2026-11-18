@@ -73,6 +73,20 @@ lineage-1/2 evidence before lineage 3, and none was tuned on any arm's score (D3
    the night ships, or not, on the last rehearsal that finished. Cut cells never enter the shared baseline cache. The
    driver waits for rehearsals only until the deadline + 2 min. Jane's README says so. Decided from lineage-2 night
    timings (6 of 14 nights ran 3-40 min past the cap waiting for a late rehearsal), not from any score.
+10. **`night.defer_gate: {ratio: 1.25, slack: 0.5}`** (D43): **the night ship rule also checks how often the new
+   library hands decisions on.** Every shift tallies the library's monitor + decide answers that L2 on would hand to
+   Jev (no answer or not confident; `floor/escalation.py`, with L2 off too; the stage row's `l1_unsure`). MuJoCo rows
+   carry no count (no camera images: every library's camera checks abstain there). On the deciding rehearsal (the
+   last that finished), over every shift pair it ran (the first pass and each repeat of a discordant order, both
+   libraries valid on the same order), the new library's mean would-defer per shift must be ≤ the old library's
+   × 1.25 + 0.5 (the adoption gate's LLM-calls numbers), or the night does not ship (`defer gate: new X/shift > old
+   Y x 1.25 + 0.5 = B`; no measured pair: not shipped). So a night ships only when D34's, D42's and this rule all
+   hold: coverage, majority wins − losses ≥ 2 on the last rehearsal that finished, would-defer within the bound,
+   and a new `rK+1.py` whose tests pass. Jane's README and rehearsal table state the rule and both libraries' rates in
+   her terms. The adoption gate's L2-on LLM-calls rule (`pack/scoring.json`) is unchanged; this moves its spirit into
+   the night, so a round is not spent on a library the gate would refuse. Decided from lineage-2 gen 1-2 evidence
+   (every shipped library raised dev L2-on calls, 2.30-5.94 per shift against r1's 0.27) and a calibration on
+   lineage-2 libraries on train cells (D43), never from a lineage-3 score.
 
 **Two nights per arm (D27).** Every round, the seed's included, runs two independent nights on the same day log and
 ships two libraries. Every dev, guard and held-out cell is run with both. Its score (and `strict`, `success_on`,

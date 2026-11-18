@@ -398,6 +398,8 @@ class WouldDefer(unittest.TestCase):
         self.assertEqual((row["l1_answers"], row["l1_unsure"]), (3, 1))
         bad = build_row(spec, {"valid": False, "hook_results": {"crystal": out}}, {})
         self.assertNotIn("l1_unsure", bad)   # an invalid shift does not vote
+        mj = build_row(spec, {"valid": True, "backend": "mujoco", "hook_results": {"crystal": out}}, {})
+        self.assertNotIn("l1_unsure", mj)    # MuJoCo: no camera images, the camera checks abstain on every question
         old = build_row(spec, {"valid": True, "hook_results": {"crystal": {"llm_calls": 0}}}, {})
         self.assertFalse({"l1_answers", "l1_unsure"} & set(old))   # lineages 1-2: the row as before
 

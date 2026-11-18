@@ -108,6 +108,9 @@ Caveats:
 
 - **No RGB, so the hand checker abstains.** The L1 hand checker reads frames. On a routed cell it never votes, so the
   cell measures Jane's library without its frame judge (on Isaac it cast 20 false PAUSE votes in 360 cells).
+  The same abstention makes every library "unsure" of every monitor question there (33.9 of 34.0 per shift for six
+  libraries alike, D43), so MuJoCo rows carry no would-defer count (`l1_unsure`) and the night's defer gate reads
+  the Isaac shifts only.
 - **Hard = reg on MuJoCo.** The hard profile's camera faults have nothing to act on (180/180 pairs had the same outcome
   in the gate). A hard cell on MuJoCo measures the layout, not the camera faults.
 - **Strict = success on MuJoCo.** In every gated condition no station disturbance past 3 mm registers on MuJoCo
