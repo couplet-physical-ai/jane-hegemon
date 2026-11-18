@@ -21,6 +21,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
+import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { type Classification, classify, combinationNeed, componentsDossier, type Ledger, ledgerFor, ledgerJson } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -1624,10 +1625,13 @@ export default function janePack(): Pack {
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
-        `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}`;
+        `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
+        `${(context.runDir ? timeBudgetDossier(context.runDir) : []).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain) => [
       ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, champion }),
+      ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake
+        ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
       ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake
         ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
           [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])),

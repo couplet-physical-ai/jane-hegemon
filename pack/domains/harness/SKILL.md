@@ -136,6 +136,13 @@ lists the gates, the stacked versions and the swallowed errors, computed from th
   the library's (the repeat trigger, D36), the library's recovery is dropped. So a candidate that wants a different
   outcome must give the step something to do. On the first-time kit routine the label matters more: from lineage 4
   (D58) REPLAN / REGRASP restore the withheld branch on the next attempt.
+- **Fit the night's cap (measured; the dossier's "Night time budget").** All of a generation's nights run at once and
+  share the rehearsal lanes, so a full-set rehearsal can take far longer than one night alone would. A night that has not
+  finished a qualifying rehearsal by the cap ships nothing, and a candidate whose nights ship nothing is not measured.
+  Every night-layer candidate states, in the crystallizer skill under `## Night time plan`, minutes per phase, the
+  rehearsal size and when it starts (training a small head, not a backbone, in about 10 min; one full-set rehearsal
+  started by about 30 min), and its rationale cites the measured numbers. `ship.full_set_frac` (0.25-1.0) and
+  `max_cells` in the recipe size the rehearsal; the ship rule still applies to what was rehearsed.
 - **Unsure holds cost time.** With L2 off, the supervisor applies the library's monitor and hold answer even when the
   library marks it unsure, because nobody else is asked. An unsure "hand in the work area" pauses the arm like a sure
   one: up to 8 s, re-armed every cycle. Where the library cannot tell, no answer (None) or no hand is often better than
