@@ -140,3 +140,13 @@ is not adopted, there is no final, and the held-out stays sealed.** No candidate
   their authoring and validation until 17:22:46Z at the latest (`driver/HOLD-boundary`, max_h 10). The Veil's
   frame-realism fix (R3, camera model v2) goes in if it is ready before the freeze.
 
+## Ended — Nov 18, 11:45Z: not adopted
+
+<!-- lineages.py: lineage-2 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **Stop**: `plateau: 3 generations without a promotion` after gen 3.
+- **Promotions**: none.
+- **Final**: not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed.
+- **Spend** (core ledger): $363.31.
+- **Next**: lineage 3, frozen and started by the driver.
