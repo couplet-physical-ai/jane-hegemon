@@ -225,6 +225,24 @@ The model is not Jane, but its outputs reach Jane's logs, so:
 cell_problem`), anything under `/data/jane-hegemon/sealed`, the Vault, the night's own workspace. L1 answers are
 never labels (the student's own answers), only their frames with ground truth.
 
+`vlm/data.py` builds the set (`python3 -m vlm.data build --into DIR`, `stats --dest DIR`); `vlm/manifest.py` checks
+it. A cell counts only on its spec: real path (links resolved) without a split word, not under the sealed dirs or
+the Vault, spec split train and phase day or rehearse, `cell_problem` clear for the exam **and** for the cell's own
+lineage's exam, not P1 and not a first-time task. Ground truth: the `trace.json` entry nearest the frame's time
+(|dt| <= 0.15 s); regions `air` -> gripper, `dish` -> source, `boat` / `boat_rim` -> target, `bench` -> bench,
+`floor` -> unseen; placed = in the boat and still (< 5 mm/s). The labels follow geometry, so a ball the gripper
+lowers into the boat is already `target`.
+
+**The set as built (Nov 18, default config, lineages 1-3):** 4,410 train cells. The scan refused 4,663 dev and
+399 guard shift cells by path, 639 lineage-1 cells by `cell_problem` (their seeds are outside lineage 4's per-cell
+train blocks), and 186 voided, superseded or unfinished cells. That gives 53,480 train and 8,796 held-back examples
+(553 whole cells), 92,754 frames, 1.07 GB. Ground truth is 99.5 % of it: 26,603 `where` and 26,603 `placed`
+examples. Jev and Jane together give only 274 train examples: `hand` 126, `monitor` 97 and `next` 51 (17 Jev, 34
+Jane). There are no `go_on` examples, because no Jev accept rows were logged in train cells. Train cells hold 188
+Jev / Jane rows with frames in all; most Jev calls ran in dev cells, and those never count. Every cell is the P4a
+bench, so the scene and lighting axes are at 1.0, while conditions are 19.8 of 21. The Vendi score over 512 top
+frames is 41.
+
 ## Diversity (D60)
 
 The look skill's data is one lab and one task family today (P4a, plus the first-time tasks' train cells once they
