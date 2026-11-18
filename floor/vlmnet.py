@@ -12,6 +12,11 @@ Frames: the logged ones are 256 px max side JPEG q88 (crystal's `_log_frames`); 
 (PIL resize to 256 max side with PIL's default resample, JPEG q88 round trip). The processor then sees the frame at its
 own size (32 px a visual token: 48 tokens for 256 x 192), never upscaled.
 
+Serving speed (lane GPU, RTX PRO 4500, Nov 18): the decoder and the vision tower replay CUDA graphs (GraphedDecoder,
+GraphedVision; JH_VLM_GRAPHS=0 / JH_VLM_GRAPH_VISION=0 turn them off), the cameras are prepared in parallel threads
+and `ask_many` encodes the shared frames once. Qwen3.5-2B + LoRA, 3 cameras at 256 px, one question: p50 37 ms (eager
+63 ms). Graph vs eager on 300 held-back rows: 99.7 % the same choice, |dp| p99 0.031, no answer crossed p = 0.85.
+
 Import is cheap (torch / transformers / peft are imported on first use), so any lane can import this module:
 
     look = load(base_dir, adapter_dir, device="cuda")        # cached per process; the adapter sha256 checked once
@@ -205,6 +210,9 @@ class Look:
     def _run(self, items, tuned: bool):
         import torch
         batch = encode(self.proc, items, self.px).to(self.device)
+        gv = getattr(vision_model(self.model).forward, "__self__", None)
+        if isinstance(gv, GraphedVision) and len(items) > 1:
+            gv.repeat = len(items)          # every item carries the same frames (ask_many)
         with torch.inference_mode():
             if tuned or not self.has_adapter:
                 return letter_logits(self.model, batch, self.ids).cpu().tolist()
@@ -364,6 +372,92 @@ class GraphedDecoder:
         return BaseModelOutputWithPast(last_hidden_state=out[:, :L].clone(), past_key_values=None)
 
 
+class GraphedVision:
+    """Serving only: the vision tower's blocks + merger replayed from a CUDA graph per image-grid layout (the logged
+    frames are all 256 x 192, so one or two layouts in practice). The patch embedding, position embeddings and rotary
+    set-up stay eager; cu_seqlens is kept on the CPU, so the per-image attention split needs no device sync (and can be
+    captured). Anything else (training, output recording) goes to the original forward."""
+
+    def __init__(self, vm, pool, max_graphs: int = 16):
+        import sys as _sys
+        self.vm, self.orig, self.pool, self.max_graphs = vm, vm.forward, pool, max_graphs
+        self.mod = _sys.modules[type(vm).__module__]
+        self.graphs: dict = {}
+        self.replays = 0
+        self.repeat = 1         # set by Look for one call: the batch repeats the same frames this many times
+        vm.forward = self.forward
+
+    def _prefix(self, pixels, grid_thw):
+        import torch
+        vm, mod = self.vm, self.mod
+        idx, w = mod.get_vision_bilinear_indices_and_weights(grid_thw, num_grid_per_side=vm.num_grid_per_side,
+                                                              spatial_merge_size=vm.config.spatial_merge_size)
+        pos_ids = mod.get_vision_position_ids(grid_thw, vm.spatial_merge_size)
+        h = vm.patch_embed(pixels)
+        h = h + (vm.pos_embed(idx) * w[:, :, None]).sum(0).to(h.dtype)
+        rot = vm.rotary_pos_emb(pos_ids).reshape(h.shape[0], -1)
+        emb = torch.cat((rot, rot), dim=-1)
+        return h.reshape(h.shape[0], -1), emb.cos(), emb.sin()
+
+    def _blocks(self, h, cos, sin, cu):
+        for blk in self.vm.blocks:
+            h = blk(h, cu_seqlens=cu, position_embeddings=(cos, sin))
+        return h, self.vm.merger(h)
+
+    def forward(self, hidden_states, grid_thw=None, **kw):
+        import torch
+        rep = int(self.repeat or 1)
+        self.repeat = 1
+        if (self.vm.training or torch.is_grad_enabled() or grid_thw is None
+                or set(kw) - {"return_dict", "use_cache"} or kw.get("return_dict") is False):
+            return self.orig(hidden_states, grid_thw=grid_thw, **kw)
+        if rep > 1:     # ask_many: the same frames for every question; encode them once, tile the result
+            if grid_thw.shape[0] % rep or hidden_states.shape[0] % rep:
+                rep = 1
+            else:
+                hidden_states, grid_thw = hidden_states[: hidden_states.shape[0] // rep], grid_thw[: grid_thw.shape[0] // rep]
+        out = self._run(hidden_states, grid_thw, kw)
+        if rep > 1:
+            from transformers.modeling_outputs import BaseModelOutputWithPooling
+            return BaseModelOutputWithPooling(last_hidden_state=out.last_hidden_state.repeat(rep, 1),
+                                              pooler_output=out.pooler_output.repeat(rep, 1))
+        return out
+
+    def _run(self, hidden_states, grid_thw, kw):
+        import torch
+        key = tuple(int(x) for x in grid_thw.flatten().tolist())
+        h, cos, sin = self._prefix(hidden_states, grid_thw)
+        g = self.graphs.get(key)
+        if g is None:
+            if len(self.graphs) >= self.max_graphs:
+                return self.orig(hidden_states, grid_thw=grid_thw, **kw)
+            cu = self.mod.get_vision_cu_seqlens(grid_thw).cpu()
+            static = {"h": h.clone(), "cos": cos.clone(), "sin": sin.clone()}
+            s = torch.cuda.Stream()
+            s.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(s):
+                for _ in range(3):
+                    self._blocks(static["h"], static["cos"], static["sin"], cu)
+            torch.cuda.current_stream().wait_stream(s)
+            graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(graph, pool=self.pool):
+                out = self._blocks(static["h"], static["cos"], static["sin"], cu)
+            g = self.graphs[key] = (graph, static, out)
+        graph, static, (hid, merged) = g
+        static["h"].copy_(h)
+        static["cos"].copy_(cos)
+        static["sin"].copy_(sin)
+        graph.replay()
+        self.replays += 1
+        from transformers.modeling_outputs import BaseModelOutputWithPooling
+        return BaseModelOutputWithPooling(last_hidden_state=hid.clone(), pooler_output=merged.clone())
+
+
+def vision_model(model):
+    inner = model.get_base_model() if hasattr(model, "get_base_model") else model
+    return inner.model.visual
+
+
 def language_model(model):
     """The decoder module (Qwen3_5TextModel) under a peft or a plain model."""
     inner = model.get_base_model() if hasattr(model, "get_base_model") else model
@@ -414,7 +508,9 @@ def load(base_dir, adapter_path=None, device: str = "cuda", sha256: str | None =
             model = PeftModel.from_pretrained(model, str(adapter_path))
         model.eval()
         if graphs:
-            GraphedDecoder(model, language_model(model))
+            gd = GraphedDecoder(model, language_model(model))
+            if os.environ.get("JH_VLM_GRAPH_VISION", "1") != "0":
+                GraphedVision(vision_model(model), gd.pool)
         look = Look(model, load_processor(base), meta, device, sha, px)
         _CACHE[key] = look
         return look
