@@ -720,6 +720,29 @@
    "lighting_label": "bright",
    "challenge_recovery": "reorient",
    "source": "tasks/T421/task.json"
+  },
+  {
+   "task": "T423",
+   "title": "Stand the granola bar box upright in the restock basket",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "dark green",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T423/task.json"
   }
  ]
 }

@@ -1,0 +1,177 @@
+# T423 site canteen after closing, back counter: a stainless counter in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a tall box of granola bars on the counter, a wire restock basket on the left; in
+# v:tipped the box lies on its side, lid end away from the robot.
+#
+#   python3 -m tasks.kit.build T423        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "canteen" {
+  floor = [8, 6] m
+  color = "#8d6a52"
+}
+
+# Canteen back counter after closing: brushed stainless top (0.78) with a backsplash, a wire restock basket on
+# the left, a coffee grinder, a stack of paper cups, a napkin dispenser, a cash drawer insert, a printed restock list.
+part "back_counter" {
+  mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
+  visual "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m color = "#3b3f43" }   # dark grey laminate top (worn)
+  collision "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m }
+  visual "box" { size = [0.62, 1.4, 0.002] m at = [0.62, 0.05, 0.781] m color = "#45494d" }   # scuffed wear on the laminate
+  visual "box" { size = [0.56, 1.3, 0.72] m at = [0.63, 0.05, 0.38] m color = "#8f9497" }   # stainless cabinet base
+  visual "box" { size = [0.004, 0.4, 0.55] m at = [0.348, -0.45, 0.4] m color = "#9ea3a6" }   # cabinet door
+  visual "box" { size = [0.006, 0.12, 0.012] m at = [0.344, -0.4, 0.64] m color = "#5a5d61" }   # door pull
+  visual "box" { size = [0.004, 0.4, 0.55] m at = [0.348, 0, 0.4] m color = "#9ea3a6" }   # cabinet door
+  visual "box" { size = [0.006, 0.12, 0.012] m at = [0.344, 0.05, 0.64] m color = "#5a5d61" }   # door pull
+  visual "box" { size = [0.004, 0.4, 0.55] m at = [0.348, 0.45, 0.4] m color = "#9ea3a6" }   # cabinet door
+  visual "box" { size = [0.006, 0.12, 0.012] m at = [0.344, 0.5, 0.64] m color = "#5a5d61" }   # door pull
+  visual "box" { size = [0.02, 1.4, 0.4] m at = [0.94, 0.05, 0.98] m color = "#2f4a45" }   # tiled backsplash (dark green)
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, -0.6, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, -0.5, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, -0.4, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, -0.3, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, -0.2, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, -0.1, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, 0, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, 0.1, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, 0.2, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, 0.3, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, 0.4, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, 0.5, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 0.002, 0.4] m at = [0.929, 0.6, 0.98] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 1.4, 0.002] m at = [0.929, 0.05, 0.83] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 1.4, 0.002] m at = [0.929, 0.05, 0.93] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 1.4, 0.002] m at = [0.929, 0.05, 1.03] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.0006, 1.4, 0.002] m at = [0.929, 0.05, 1.13] m color = "#1e2a28" }   # grout line
+  visual "box" { size = [0.2, 0.18, 0.006] m at = [0.42, 0.34, 0.783] m color = "#2a2b2e" }   # basket floor (black wire)
+  collision "box" { size = [0.2, 0.18, 0.006] m at = [0.42, 0.34, 0.783] m }
+  visual "box" { size = [0.2, 0.004, 0.08] m at = [0.42, 0.25, 0.826] m color = "#2a2b2e" }   # basket side
+  collision "box" { size = [0.2, 0.004, 0.08] m at = [0.42, 0.25, 0.826] m }
+  visual "box" { size = [0.004, 0.18, 0.08] m at = [0.32, 0.34, 0.826] m color = "#2a2b2e" }   # basket end
+  collision "box" { size = [0.004, 0.18, 0.08] m at = [0.32, 0.34, 0.826] m }
+  visual "box" { size = [0.2, 0.004, 0.08] m at = [0.42, 0.43, 0.826] m color = "#2a2b2e" }   # basket side
+  collision "box" { size = [0.2, 0.004, 0.08] m at = [0.42, 0.43, 0.826] m }
+  visual "box" { size = [0.004, 0.18, 0.08] m at = [0.52, 0.34, 0.826] m color = "#2a2b2e" }   # basket end
+  collision "box" { size = [0.004, 0.18, 0.08] m at = [0.52, 0.34, 0.826] m }
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.26, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.28, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.3, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.32, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.34, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.36, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.38, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.4, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.2, 0.002, 0.002] m at = [0.42, 0.42, 0.787] m color = "#3a3b3e" }   # basket wires
+  visual "box" { size = [0.0008, 0.09, 0.03] m at = [0.3175, 0.34, 0.836] m color = "#f2f2ee" }   # basket tag
+  visual "box" { size = [0.0004, 0.07, 0.003] m at = [0.3171, 0.335, 0.843] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.055, 0.003] m at = [0.3171, 0.335, 0.836] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.003] m at = [0.3171, 0.335, 0.829] m color = "#151515" }
+  visual "cylinder" { radius = 0.07 m length = 0.3 m at = [0.8, -0.35, 0.93] m color = "#1b1c1e" }   # coffee grinder body
+  visual "cylinder" { radius = 0.06 m length = 0.12 m at = [0.8, -0.35, 1.14] m color = "#1b1c1e" }   # grinder hopper (smoked black)
+  visual "cylinder" { radius = 0.045 m length = 0.012 m at = [0.78, 0.1, 0.786] m color = "#1b1c1e" }   # stacked black lids
+  visual "cylinder" { radius = 0.045 m length = 0.012 m at = [0.78, 0.1, 0.797] m color = "#1b1c1e" }   # stacked black lids
+  visual "cylinder" { radius = 0.045 m length = 0.012 m at = [0.78, 0.1, 0.808] m color = "#1b1c1e" }   # stacked black lids
+  visual "cylinder" { radius = 0.045 m length = 0.012 m at = [0.78, 0.1, 0.819] m color = "#1b1c1e" }   # stacked black lids
+  visual "cylinder" { radius = 0.045 m length = 0.012 m at = [0.78, 0.1, 0.83] m color = "#1b1c1e" }   # stacked black lids
+  visual "cylinder" { radius = 0.045 m length = 0.012 m at = [0.78, 0.1, 0.841] m color = "#1b1c1e" }   # stacked black lids
+  visual "cylinder" { radius = 0.045 m length = 0.012 m at = [0.78, 0.1, 0.852] m color = "#1b1c1e" }   # stacked black lids
+  visual "cylinder" { radius = 0.045 m length = 0.012 m at = [0.78, 0.1, 0.863] m color = "#1b1c1e" }   # stacked black lids
+  visual "box" { size = [0.1, 0.14, 0.12] m at = [0.8, 0.55, 0.84] m color = "#c9cdd0" }   # napkin dispenser
+  visual "box" { size = [0.004, 0.1, 0.03] m at = [0.749, 0.55, 0.88] m color = "#f2f2ee" }   # napkins
+  visual "box" { size = [0.3, 0.2, 0.03] m at = [0.7, -0.62, 0.795] m color = "#2b2f33" }   # cash drawer insert
+  visual "box" { size = [0.21, 0.15, 0.003] m at = [0.62, 0.25, 0.7815] m rpy = [0, 0, 6] deg color = "#f4f2ea" }   # restock list
+  visual "box" { size = [0.15, 0.0015, 0.0004] m at = [0.62, 0.3, 0.7833] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.15, 0.0015, 0.0004] m at = [0.62, 0.287, 0.7833] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.15, 0.0015, 0.0004] m at = [0.62, 0.274, 0.7833] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.15, 0.0015, 0.0004] m at = [0.62, 0.261, 0.7833] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.15, 0.0015, 0.0004] m at = [0.62, 0.248, 0.7833] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.15, 0.0015, 0.0004] m at = [0.62, 0.235, 0.7833] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.15, 0.0015, 0.0004] m at = [0.62, 0.222, 0.7833] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+}
+
+# Box of granola bars: dark green printed board with white panels and an orange lid end at the top, 75 x 70 x
+# 170 mm, 0.30 kg.
+part "bar_box" {
+  mass = 0.3 kg  com = [0, 0, 0] m  inertia = [0.000845, 0.000863, 0.000263, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.075, 0.07, 0.1394] m at = [0, 0, -0.0153] m color = "#24533a" }   # dark green printed board
+  visual "box" { size = [0.077, 0.072, 0.0306] m at = [0, 0, 0.0697] m color = "#d9762b" }   # orange lid end (top)
+  visual "box" { size = [0.06, 0.0006, 0.068] m at = [0, -0.0353, -0.0136] m color = "#f2f2ee" }   # print panel (white)
+  visual "box" { size = [0.04125, 0.0006, 0.0119] m at = [0, -0.0355, -0.0578] m color = "#151515" }   # barcode
+  visual "box" { size = [0.0006, 0.0525, 0.068] m at = [0.0378, 0, -0.0136] m color = "#f2f2ee" }   # print panel
+  visual "box" { size = [0.0006, 0.0525, 0.068] m at = [-0.0378, 0, -0.0136] m color = "#f2efe6" }   # nutrition panel
+  collision "box" { size = [0.075, 0.07, 0.17] m at = [0, 0, 0] m }
+}
+
+# Site canteen after closing around the counter: a drinks fridge with its light off, a steel prep table, stacked
+# chairs on tables, a menu board, a dish rack, a roller shutter half down over the serving hatch.
+part "canteen" {
+  visual "box" { size = [0.03, 6, 3] m at = [2, 0, 1.5] m color = "#d9d4c6" }   # block wall
+  visual "box" { size = [3.6, 0.03, 3] m at = [0.2, -2.95, 1.5] m color = "#d9d4c6" }   # side wall
+  visual "box" { size = [3.6, 0.03, 3] m at = [0.2, 2.95, 1.5] m color = "#d9d4c6" }   # side wall
+  visual "box" { size = [0.7, 0.7, 1.9] m at = [1.6, -1.5, 0.95] m color = "#2b2f33" }   # drinks fridge
+  visual "box" { size = [0.004, 0.55, 1.5] m at = [1.248, -1.5, 1] m color = "#3d4a52" }   # fridge glass door (dark)
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.75, 0.45] m color = "#c0392b" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.64, 0.45] m color = "#2c5d8f" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.53, 0.45] m color = "#e3b81f" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.42, 0.45] m color = "#2e6b3a" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.31, 0.45] m color = "#c0392b" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.75, 0.83] m color = "#2c5d8f" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.64, 0.83] m color = "#e3b81f" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.53, 0.83] m color = "#2e6b3a" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.42, 0.83] m color = "#c0392b" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.31, 0.83] m color = "#c0392b" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.75, 1.21] m color = "#e3b81f" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.64, 1.21] m color = "#2e6b3a" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.53, 1.21] m color = "#c0392b" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.42, 1.21] m color = "#c0392b" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.31, 1.21] m color = "#2c5d8f" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.75, 1.59] m color = "#2e6b3a" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.64, 1.59] m color = "#c0392b" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.53, 1.59] m color = "#c0392b" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.42, 1.59] m color = "#2c5d8f" }   # drinks
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [1.4, -1.31, 1.59] m color = "#e3b81f" }   # drinks
+  visual "box" { size = [0.7, 1.2, 0.9] m at = [1.5, 0.6, 0.45] m color = "#a9adb0" }   # steel prep table
+  visual "box" { size = [0.6, 0.4, 0.4] m at = [1.5, 0.4, 1.1] m color = "#c9cdd0" }   # dish rack
+  visual "box" { size = [0.01, 1.2, 0.8] m at = [1.98, 1.6, 1.8] m color = "#1b1c1e" }   # menu board
+  visual "box" { size = [0.004, 0.8, 0.012] m at = [1.975, 1.6, 2.1] m color = "#f2efe6" }   # menu lines
+  visual "box" { size = [0.004, 0.7, 0.012] m at = [1.975, 1.6, 2.02] m color = "#f2efe6" }   # menu lines
+  visual "box" { size = [0.004, 0.6, 0.012] m at = [1.975, 1.6, 1.94] m color = "#f2efe6" }   # menu lines
+  visual "box" { size = [0.004, 0.8, 0.012] m at = [1.975, 1.6, 1.86] m color = "#f2efe6" }   # menu lines
+  visual "box" { size = [0.004, 0.7, 0.012] m at = [1.975, 1.6, 1.78] m color = "#f2efe6" }   # menu lines
+  visual "box" { size = [0.004, 0.6, 0.012] m at = [1.975, 1.6, 1.7] m color = "#f2efe6" }   # menu lines
+  visual "box" { size = [0.004, 0.8, 0.012] m at = [1.975, 1.6, 1.62] m color = "#f2efe6" }   # menu lines
+  visual "box" { size = [0.01, 1.4, 0.6] m at = [1.98, -0.4, 1.9] m color = "#8a8f94" }   # roller shutter (half down)
+  visual "box" { size = [4, 5, 0.002] m at = [0.5, 0, 0.001] m color = "#8d6a52" }   # quarry tile floor
+}
+
+fn t423_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.back_counter, id = "back_counter", at = [0, 0, 0] m, body = "static"),
+    instance(part.canteen, id = "canteen", at = [0, 0, 0] m, body = "static"),
+    instance(part.bar_box, id = "bar_box", at = [0.44, 0.05, 0.865] m, body = "dynamic"),
+    label = "site canteen: back counter",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T423 site canteen"
+  value  = t423_scene()
+}
+
+# Canteen after closing: the room lights are off; one 4000 K LED strip under the wall cabinet over the counter, the
+# exit sign's red glow, a little cool light from the corridor through the half-open shutter.
+light "strip_counter" { kind = "rect"  at = [0.85, 0.05, 1.55] m  size = [0.05, 1] m  lumens = 420  cct = 4000  aim_rpy_deg = [0, 0, 0] }
+light "corridor_spill" { kind = "rect"  at = [1.95, -0.4, 1.4] m  size = [1.2, 0.5] m  lumens = 300  cct = 5500  aim_rpy_deg = [0, -90, 0] }
+light "exit_sign" { kind = "rect"  at = [1.95, 2.3, 2.3] m  size = [0.3, 0.12] m  lumens = 40  cct = 1800  aim_rpy_deg = [0, -90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.02  cct = 4000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
