@@ -282,3 +282,22 @@ streams byte for byte. All additive; `timing.py` reads them when present.
 | `lane-launched` | `job, lane, box, box_name, cells, l2_on, waited_s?` + the job's `candidate, split, phase, arm, night, backend` | `stage/lanes.py`: launch → the lane's first `shift-started` = simulator start |
 | `lanes-waiting` | `job, cells, reason` (`no free lane` \| `L2-on cap`) + the job's identity | `stage/lanes.py`: once per wait; the next `lane-launched` carries `waited_s` |
 | `rehearsal-started` / `rehearsal-repeats-started` | `candidate, night?, round, n, id, orders, sha` | `night/run.py` (the rehearsal service; `-finished` / `-cutoff` exist since lineage 3) |
+
+## Capacity incidents (Nov 18)
+
+`scripts/capacity_check.py` (user timer `jh-capacity.timer`, every 10 min, from a detached worktree of origin/main at
+/data/jane-hegemon/capacity/repo) compares a running lineage's live lanes with its plan and appends to that lineage's
+`events.jsonl` only on a transition:
+
+```json
+{"ts": "...", "lineage": "lineage-3", "gen": 2, "examDigest": "...", "event": "capacity-incident", "side": "system",
+ "actor": "capacity", "state": "started" | "ended", "campaign": "jh-l1", "lanes_live": 30, "lanes_planned": 48,
+ "nights_running": 6, "boxes_down": ["jh-jh-l1-8", ...], "since": "<started ts, on ended>", "min_lanes": 30,
+ "summary": "jh-l1: 30 of 48 planned lanes live (6 night(s) running)"}
+```
+
+- The plan is `runs/lineage-N/capacity.json` `{"campaign", "planned_lanes"}`, written by the operator; no file, no check.
+- Live lanes are the lanes of the campaign's running, ready boxes (`fleet status --json`). A night counts as running
+  while its `rounds/<id>/night/` has no `night.json` and was written in the last 15 min.
+- Why: on Nov 18 an idle sweep in a restart gap left lineage 3 gen 1's six nights on 30 of 42 lanes, and five full
+  rehearsals were cut at the cap without any record. The Timing page shows incidents on the generation's time line.
