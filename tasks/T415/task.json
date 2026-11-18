@@ -1,0 +1,452 @@
+{
+ "id": "T415",
+ "title": "Move the leather-hard dish onto its ware board",
+ "setting": "Community pottery studio: a canvas-covered plaster wedging table on a heavy wooden frame in front of the bench, clay-smeared, with a wire cutter and a sponge bucket; the leather-hard square dish on the canvas; a rolling drying cart on the left whose top ware board holds mugs and a jar; wheels with splash pans, shelves of glaze buckets, a kiln room door and a big sink behind.",
+ "lighting": "Soft daylight from big north-facing windows on the left, falling off across the room, old 4000 K fluorescent battens over the wheels, a warm clamp lamp over the wedging table.",
+ "objects": [
+  "dish: leather-hard small square stoneware dish (greenware), 85 x 85 x 35 mm, 0.30 kg",
+  "ware board on the drying cart's top shelf, a free spot near the robot among mugs and a jar"
+ ],
+ "goal": "The dish sits upright in the free spot on the ware board, at rest, released; the other greenware on the board is where it was.",
+ "challenges": [
+  {
+   "condition": "v:moved",
+   "what": "the dish was put down at the far back corner of the wedging table, not on the spot in front of the robot where work is taken from: the robot has to look over the rest of the table to find it."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:moved"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:moved": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T415.routine:Routine",
+ "gt": "tasks.T415.gt:score",
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the pottery studio at the Miami campus makerspace today: the square dish on the wedging table (leather-hard, about 85 mm square) has firmed up. Move it onto the ware board on the drying cart on the left, into the free spot nearest you, right way up. Handle it gently; leave the other pieces alone.",
+ "station_label": "Exowatt Miami campus makerspace, pottery studio",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "dish": {
+    "at": [
+     0.44,
+     -0.04,
+     0.7995
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.015
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:moved": {
+    "items": {
+     "dish": {
+      "at": [
+       0.56,
+       0.1,
+       0.7995
+      ],
+      "jitter_xy": [
+       0.01,
+       0.012
+      ],
+      "jitter_yaw_deg": 20
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "dish",
+   "size": [
+    0.085,
+    0.085,
+    0.035
+   ],
+   "mass": 0.3,
+   "mu": 0.6,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.44,
+    -0.04
+   ],
+   "half": [
+    0.075,
+    0.075
+   ],
+   "surface_z": 0.782
+  },
+  "place": {
+   "center": [
+    0.37,
+    0.36
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.008,
+   "item_yaw_deg": [
+    0,
+    90
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.37,
+    0.36
+   ],
+   "half": [
+    0.05,
+    0.05
+   ],
+   "surface_z": 0.792
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.16,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [],
+  "item_sizes": {}
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "dish_off_the_table",
+    "kind": "left_start",
+    "object": "dish",
+    "min_m": 0.1
+   },
+   {
+    "name": "dish_on_the_board",
+    "kind": "in_region",
+    "object": "dish",
+    "region": {
+     "center": [
+      0.37,
+      0.36,
+      0.8095
+     ],
+     "half": [
+      0.045,
+      0.045,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "dish_upright",
+    "kind": "upright",
+    "object": "dish",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "dish_at_rest",
+    "kind": "at_rest",
+    "object": "dish"
+   },
+   {
+    "name": "dish_released",
+    "kind": "released",
+    "object": "dish"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.1,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#d9d2c3",
+    "#cfc5b1"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a8957a",
+    "#a99a83",
+    "#b9aa92",
+    "#c9bba5",
+    "#bfb8a8",
+    "#a59b8a"
+   ],
+   "roughness": 0.9,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#7a5a3a",
+    "#6e4f32",
+    "#8a6b45",
+    "#b38b5d"
+   ],
+   "roughness": 0.7,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#9aa0a4",
+    "#5f656b",
+    "#6a6f74",
+    "#b9bdc1"
+   ],
+   "roughness": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2b2b2b",
+    "#3c4650",
+    "#2e3740"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e9e6dd",
+    "#2b5c9a",
+    "#c0392b",
+    "#2e7d32",
+    "#e0a21f"
+   ],
+   "roughness": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#d7d0c2",
+    "#f2efe6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8f877a"
+   ],
+   "roughness": 0.8,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#6c5a44"
+   ],
+   "roughness": 0.1,
+   "clearcoat": 0.6,
+   "texture": "none"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.7,
+    -0.33,
+    0.78
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    0.3,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    1.6,
+    -2.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    1.97,
+    0.6,
+    2.2
+   ],
+   "rpy_deg": [
+    0,
+    0,
+    180
+   ]
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "bf7a40180fdcff2819992963e824c6484bbeb9ce2dc96e7c913633aec51c19b3",
+  "usd": "e48016ff932cc4908ce2e811df10eec4ebbad6af8dee4afe00ea7c28723a10ea",
+  "isaac": "67aaa560b05c9bcf28a1633381887b146b792778b22cf72fd74278924425d4ec"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 0.5,
+   "per_scenario": {
+    "T415/nominal/reg": 0.5,
+    "T415/nominal/hard": 0.5,
+    "T415/v:moved/reg": 1.0,
+    "T415/v:moved/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.312,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T415/nominal/reg": 0.75,
+    "T415/nominal/hard": 0.5,
+    "T415/v:moved/reg": 0.0,
+    "T415/v:moved/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "816bc2cc042ed179",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T415/20261118T1520Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T15:45Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "probes": 6,
+   "reality_questions": 5,
+   "questioning": [
+    "nominal-reg-16",
+    "nominal-hard-16",
+    "v-moved-reg-16",
+    "v-moved-hard-16",
+    "nominal-hard-17"
+   ],
+   "control_reality_questions": 4,
+   "control_questioning": [
+    "nominal-hard",
+    "light_change-reg",
+    "distractors_near-reg",
+    "cart_offset-reg"
+   ],
+   "control_run": "/data/jane-hegemon/sealed/ft-validate/T415/canary/20261118T1520Z/control",
+   "a_formal_clean": true,
+   "b_within_control_plus_1": true,
+   "c_scene_singled_out": [],
+   "d_not_all": true,
+   "d_not_all_v1": true,
+   "verdict_v1": true,
+   "reviewed": true,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+   "usd": 2.2106,
+   "verdict": true,
+   "window": "pass",
+   "dir": "/data/jane-hegemon/sealed/ft-validate/T415/canary/20261118T1520Z/task",
+   "at": "2026-11-18T15:31Z",
+   "windows": [
+    {
+     "dir": "/data/jane-hegemon/sealed/ft-validate/T415/canary/20261118T1520Z/task",
+     "control_run": "/data/jane-hegemon/sealed/ft-validate/T415/canary/20261118T1520Z/control",
+     "at": "2026-11-18T15:31Z",
+     "reality_questions": 5,
+     "control_reality_questions": 4,
+     "probes": 6,
+     "verdict_v1": true,
+     "verdict_v2": true,
+     "window": "pass",
+     "usd": 2.2106
+    }
+   ],
+   "outcome": "pass"
+  },
+  "passed": true,
+  "dropped": null
+ }
+}
