@@ -1,0 +1,304 @@
+"""The first-time split (D44): draw which validated first-time tasks are held out, seal their packages and their cells,
+and release them once, at the final, under the registered ADOPTION-RULE.md.
+
+    python -m vault ft-draw    --lineage N --exam pack/exams/lineage-N.json [--avoid FILE] [--tasks-dir tasks]
+    python -m vault ft-release --lineage N --run RUN
+    python -m vault ft-verify  --lineage N
+
+ft-draw (scripts/freeze.sh, before the digest; once per lineage):
+  - n validated tasks (the exam's first_time.tasks, each a tasks/<TID>/ package): refuses n < 4. A secret seed (Vault
+    randomness) draws max(2, round(0.4 n)) held-out TIDs (`random.Random(seed).sample(sorted(tids), h)`); the seed is
+    sealed and its sha256 published, so the draw is checkable after the release and unknowable before.
+  - R, SE and the tolerances come from the drawn split (stage/firsttime.py plan_power), never from a score.
+  - Held-out cells: every held-out scenario x R seeds from the held-out block 970000-979999 (unused in the Vault's
+    seed ledger and outside `avoid`), burnt into the ledger, behind opaque tokens F<lineage>-<8 hex>.
+  - The sealed blob (SSE-KMS, openssl-encrypted with a per-lineage secret like the held-out one) holds the split seed,
+    the cells and every held-out package as a deterministic tar. The repo keeps the digest
+    (vault/digests/lineage-N.ft.json: counts, sha256s, where the blob is) and the token list (lineage-N.ft-tokens.json).
+  - The caller (freeze.sh) then writes the exam (dev TIDs, R, the plan, the tokens file; the held-out tasks leave
+    first_time.tasks) and `git rm`s the held-out packages.
+ft-release (inside the final only, like `release`): RUN/heldout/ft-cells.json (mode 600) and RUN/heldout/tasks/<TID>/
+(dir 700), the RUN/vault-ft-release.json marker first; the split seed goes into the release record.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import os
+import random
+import tarfile
+from pathlib import Path
+
+from . import core
+from .core import Refused, IntegrityError, sha256, canonical, iso, now
+from .store import PREFIX, SECRET_PREFIX, Store
+
+TID_PREFIX = "T"
+
+
+def secret_id(lineage: str) -> str:
+    return f"{SECRET_PREFIX}/lineage-{lineage}-ft"
+
+
+def blob_key(lineage: str) -> str:
+    return f"{PREFIX}/lineage-{lineage}/first-time.enc"
+
+
+def digest_path(digests: core.Digests, lineage: str) -> Path:
+    return digests.root / f"lineage-{lineage}.ft.json"
+
+
+def tokens_path(digests: core.Digests, lineage: str) -> Path:
+    return digests.root / f"lineage-{lineage}.ft-tokens.json"
+
+
+def make_token(lineage: str, salt: str, scenario: str) -> str:
+    return f"F{lineage}-{sha256(f'{salt}|{scenario}'.encode())[:8]}"
+
+
+def pack_task(task_dir: Path) -> bytes:
+    """A deterministic tar of one task package (sorted, mtime 0, uid/gid 0, no build outputs or caches)."""
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tf:
+        for p in sorted(task_dir.rglob("*")):
+            rel = p.relative_to(task_dir)
+            if any(part in ("__pycache__", "build", ".pytest_cache") for part in rel.parts) or p.suffix == ".pyc":
+                continue
+            if p.is_symlink():
+                raise Refused(f"{p}: symlinks are not sealed")
+            info = tarfile.TarInfo(f"{task_dir.name}/{rel.as_posix()}")
+            info.mtime, info.uid, info.gid, info.uname, info.gname = 0, 0, 0, "", ""
+            if p.is_dir():
+                info.type, info.mode = tarfile.DIRTYPE, 0o700
+                tf.addfile(info)
+            else:
+                data = p.read_bytes()
+                info.size, info.mode = len(data), 0o600
+                tf.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+def unpack_task(blob: bytes, dest: Path) -> None:
+    dest.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tarfile.open(fileobj=io.BytesIO(blob)) as tf:
+        tf.extractall(dest, filter="data")
+    for root, dirs, files in os.walk(dest):
+        os.chmod(root, 0o700)
+        for f in files:
+            os.chmod(os.path.join(root, f), 0o600)
+
+
+def split_draw(tids: list[str], h: int, seed: int) -> list[str]:
+    """The held-out TIDs: random.Random(seed).sample(sorted(tids), h), sorted."""
+    return sorted(random.Random(seed).sample(sorted(tids), h))
+
+
+def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, store: Store, digests: core.Digests,
+         rand=os.urandom, avoid: set[int] | None = None, draw_cfg: dict | None = None) -> dict:
+    """tasks: TID -> {conditions, profiles, ...} (the exam's first_time.tasks). plan_fn(dev, heldout) -> the power plan
+    (stage/firsttime.py plan_power) with "R". Returns the public result (dev, heldout count, R, plan, tokens, digest)."""
+    from stage import firsttime as FT  # noqa: PLC0415 - pure python, the split sizes and scenarios
+    core.check_lineage(lineage)
+    tids = sorted(tasks)
+    for t in tids:
+        FT.check_tid(t)
+        if not (tasks_dir / t / "task.json").is_file():
+            raise Refused(f"{tasks_dir / t}: no task package (task.json)")
+    try:
+        h, _d = FT.split_sizes(len(tids), draw_cfg)
+    except FT.FirstTimeError as e:
+        raise Refused(str(e)) from e
+    for p in (digest_path(digests, lineage), tokens_path(digests, lineage)):
+        if p.exists():
+            raise Refused(f"lineage {lineage}'s first-time split is already drawn ({p}); a lineage is drawn once")
+    sid, key = secret_id(lineage), blob_key(lineage)
+    if store.secret_exists(sid):
+        raise Refused(f"secret {sid} already exists; a lineage is drawn once")
+    if store.head(key) is not None:
+        raise Refused(f"{store.uri(key)} already exists; a lineage is drawn once")
+    ledger = core.Ledger(store, rand).load()
+    led_key = f"{lineage}-ft"
+    if led_key in ledger.used:
+        raise Refused(f"lineage {lineage} already drew first-time seeds (seed ledger)")
+
+    split_seed = int.from_bytes(rand(8), "big")
+    held = split_draw(tids, h, split_seed)
+    dev = [t for t in tids if t not in held]
+    plan = plan_fn(dev, held)
+    R = int(plan["R"])
+    drawn_at = iso(now())
+    scen = [s for t in held for s in FT.task_scenarios(t, tasks[t])]
+    taken = ledger.all_seeds() | {s for s in (avoid or ()) if core.SEED_LO <= s <= core.SEED_HI}
+    salt = rand(16).hex()
+    tokens = [make_token(lineage, salt, s) for s in scen]
+    if len(set(tokens)) != len(tokens):
+        raise Refused("token collision; draw again")
+    cells, burnt = {}, []
+    for tok, s in zip(tokens, scen):
+        seeds = []
+        for _ in range(R):
+            x = core.draw_seed(rand, taken)
+            taken.add(x)
+            seeds.append(x)
+        burnt += seeds
+        cells[tok] = {"scenario": s, "seeds": seeds}
+    core.check_seeds(burnt)
+    packages = {}
+    for t in held:
+        blob = pack_task(tasks_dir / t)
+        packages[t] = {"sha256": sha256(blob), "tar_b64": base64.b64encode(blob).decode()}
+    mapping = {"v": 1, "lineage": lineage, "kind": "first-time", "salt": salt, "split_seed": split_seed,
+               "tasks": tids, "heldout": held, "dev": dev, "reps": R, "drawn_at": drawn_at, "cells": cells,
+               "packages": packages}
+    plaintext = canonical(mapping)
+
+    ledger.burn(led_key, burnt, drawn_at)                       # burn first: never reused, even on a crash
+    key_hex = rand(32).hex()
+    store.create_secret(sid, key_hex, f"jane-hegemon vault: first-time held-out key, lineage {lineage}")
+    ciphertext = store.encrypt(key_hex, plaintext)
+    if store.decrypt(key_hex, ciphertext) != plaintext:
+        raise IntegrityError("round-trip decrypt mismatch")
+    store.put(key, ciphertext)
+    head = store.head(key) or {}
+    if head.get("ServerSideEncryption") != "aws:kms":
+        raise IntegrityError(f"{store.uri(key)} is not SSE-KMS encrypted")
+    toks = sorted(cells)
+    digest = {"lineage": lineage, "kind": "first-time", "tasks": len(tids), "heldout_tasks": len(held),
+              "dev_tasks": len(dev), "tokens": toks, "reps": R, "n_cells": len(toks) * R, "scenario_count": len(toks),
+              "split_seed_sha256": sha256(str(split_seed).encode()),
+              "split_method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout_tasks)",
+              "plaintext_sha256": sha256(plaintext), "ciphertext_sha256": sha256(ciphertext),
+              "s3_uri": store.uri(key), "secret_id": sid, "drawn_at": drawn_at,
+              "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt", "releases": []}
+    core._atomic_write(digest_path(digests, lineage), (json.dumps(digest, indent=2) + "\n").encode())
+    core._atomic_write(tokens_path(digests, lineage),
+                       (json.dumps({"lineage": lineage, "reps": R, "tokens": toks}, indent=2) + "\n").encode())
+    return {"dev": dev, "heldout_tasks": len(held), "heldout": held, "R": R, "plan": plan, "tokens": len(toks),
+            "cells": len(toks) * R, "split_seed_sha256": digest["split_seed_sha256"],
+            "vault": f"{digest['plaintext_sha256'][:16]}/{digest['ciphertext_sha256'][:16]}"}
+
+
+def _open(lineage: str, store: Store, digest: dict) -> dict:
+    key = blob_key(lineage)
+    if store.uri(key) != digest["s3_uri"]:
+        raise IntegrityError("digest s3_uri does not match the lineage's first-time blob location")
+    ciphertext, _ = store.get(key)
+    if sha256(ciphertext) != digest["ciphertext_sha256"]:
+        raise IntegrityError("ciphertext sha256 differs from the digest")
+    plaintext = store.decrypt(store.get_secret(digest["secret_id"]), ciphertext)
+    if sha256(plaintext) != digest["plaintext_sha256"]:
+        raise IntegrityError("plaintext sha256 differs from the digest")
+    m = json.loads(plaintext)
+    if m.get("lineage") != lineage or sorted(m["cells"]) != sorted(digest["tokens"]):
+        raise IntegrityError("sealed first-time mapping does not match the digest's lineage/tokens")
+    if sha256(str(m["split_seed"]).encode()) != digest["split_seed_sha256"]:
+        raise IntegrityError("the sealed split seed does not match its published sha256")
+    if split_draw(m["tasks"], len(m["heldout"]), int(m["split_seed"])) != sorted(m["heldout"]):
+        raise IntegrityError("the sealed held-out tasks are not the seed's draw")
+    core.check_seeds([s for c in m["cells"].values() for s in c["seeds"]])
+    for t, p in m["packages"].items():
+        if sha256(base64.b64decode(p["tar_b64"])) != p["sha256"]:
+            raise IntegrityError(f"sealed package {t} does not match its sha256")
+    return m
+
+
+def release(lineage: str, run: str | Path, *, store: Store, digests: core.Digests) -> dict:
+    """The first-time held-out touch, inside the final, under the registered rule (the held-out rules apply)."""
+    core.check_lineage(lineage)
+    run = Path(run).resolve()
+    dp = digest_path(digests, lineage)
+    if not dp.exists():
+        raise Refused(f"no first-time digest for lineage {lineage} ({dp})")
+    digest = json.loads(dp.read_text())
+    state = core._state(run)
+    started = state.get("finalStarted")
+    if not started:
+        raise Refused("state.json has no finalStarted: first-time held-out is released only inside final")
+    if (run / "final.json").exists():
+        raise Refused(f"{run / 'final.json'} exists: this lineage's final already finished")
+    marker = run / "vault-ft-release.json"
+    if digest.get("releases") or marker.exists():
+        raise Refused(f"lineage {lineage}'s first-time held-out was already released (touched once)")
+    regs = (digests.load(lineage).get("rule_registrations") or [])
+    if not regs:
+        raise Refused(f"no {core.RULE_NAME} registered for lineage {lineage}")
+    reg = regs[-1]
+    rule = run / core.RULE_NAME
+    if reg.get("run") != str(run) or not rule.is_file() or sha256(rule.read_bytes()) != reg["sha256"]:
+        raise Refused(f"{rule} is not the registered rule of this run")
+    if rule.stat().st_mtime_ns > reg["ts_ns"] or core.parse_iso(started) < core.parse_iso(reg["ts"]):
+        raise Refused("the rule changed after registration, or final started before it was registered")
+    m = _open(lineage, store, digest)
+    held = run / "heldout"
+    held.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(held, 0o700)
+    out, tdir = held / "ft-cells.json", held / "tasks"
+    if out.exists():
+        raise Refused(f"{out} already exists")
+    rec = {"ts": iso(now()), "run": str(run), "rule_sha256": reg["sha256"], "final_started": started,
+           "tokens": len(m["cells"]), "tasks": len(m["packages"]), "split_seed": int(m["split_seed"]),
+           "heldout": sorted(m["heldout"]), "ciphertext_sha256": digest["ciphertext_sha256"]}
+    fdm = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)   # record the touch first: fails closed
+    try:
+        os.write(fdm, (json.dumps({"lineage": lineage, **rec}, indent=2) + "\n").encode())
+    finally:
+        os.close(fdm)
+    digest.setdefault("releases", []).append(rec)
+    core._atomic_write(dp, (json.dumps(digest, indent=2) + "\n").encode())
+    for t, p in sorted(m["packages"].items()):
+        unpack_task(base64.b64decode(p["tar_b64"]), tdir)
+    os.chmod(tdir, 0o700)
+    tmp = held / ".ft-cells.json.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, (json.dumps({t: {"scenario": c["scenario"], "seeds": c["seeds"]}
+                                  for t, c in sorted(m["cells"].items())}, indent=2) + "\n").encode())
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.replace(tmp, out)
+    return {"tokens": len(m["cells"]), "tasks": len(m["packages"]), "path": str(out)}
+
+
+def verify(lineage: str, *, store: Store, digests: core.Digests) -> dict:
+    core.check_lineage(lineage)
+    dp = digest_path(digests, lineage)
+    if not dp.exists():
+        raise Refused(f"no first-time digest for lineage {lineage}")
+    digest = json.loads(dp.read_text())
+    head = store.head(blob_key(lineage))
+    if head is None or head.get("ServerSideEncryption") != "aws:kms":
+        raise IntegrityError(f"{digest['s3_uri']} is missing or not SSE-KMS encrypted")
+    ciphertext, _ = store.get(blob_key(lineage))
+    if sha256(ciphertext) != digest["ciphertext_sha256"]:
+        raise IntegrityError("ciphertext sha256 differs from the digest")
+    if not store.secret_exists(digest["secret_id"]):
+        raise IntegrityError(f"secret {digest['secret_id']} is missing")
+    if digest["n_cells"] != digest["scenario_count"] * digest["reps"]:
+        raise IntegrityError("digest counts are inconsistent")
+    return {"tokens": len(digest["tokens"]), "tasks": digest["heldout_tasks"], "cells": digest["n_cells"],
+            "released": len(digest.get("releases") or [])}
+
+
+def carry(lineage: str, tids: list[str], dest: Path, *, store: Store, digests: core.Digests) -> dict:
+    """Graduation (D44): lineage m ended without a final (no promotion), so its first-time held-out tasks were never
+    scored; they stay first-time and are carried into lineage m+1's draw. Writes their packages to dest/<TID>/ (for
+    the next freeze, which re-seals or exposes them by its own draw) and records the carry; lineage m's first-time
+    release is then refused forever."""
+    core.check_lineage(lineage)
+    dp = digest_path(digests, lineage)
+    digest = json.loads(dp.read_text())
+    if digest.get("releases"):
+        raise Refused(f"lineage {lineage}'s first-time held-out was released (scored at its final): it graduates, "
+                      "it is not carried")
+    m = _open(lineage, store, digest)
+    want = sorted(set(tids))
+    if want != sorted(m["heldout"]):
+        raise Refused(f"carry wants {want}, the sealed held-out tasks are {len(m['heldout'])} others")
+    for t in want:
+        unpack_task(base64.b64decode(m["packages"][t]["tar_b64"]), dest)
+    rec = {"ts": iso(now()), "carried": want, "to": str(dest), "split_seed": int(m["split_seed"])}
+    digest.setdefault("releases", []).append({**rec, "kind": "carried (never scored)"})
+    core._atomic_write(dp, (json.dumps(digest, indent=2) + "\n").encode())
+    return {"tasks": len(want)}

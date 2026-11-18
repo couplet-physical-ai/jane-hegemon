@@ -64,6 +64,60 @@ interface ExamFile {
   /** lineage 3+ (D40): scripts/freeze.sh runs stage/seedcheck.py and the Vault's overlap check. */
   seed_check?: boolean;
   dev_on_reps?: number[];
+  /** lineage 3+ (D44): first-time tasks (stage/firsttime.py has the schema); scored only once frozen (dev + reps set). */
+  first_time?: FirstTimeBlock;
+  /** lineage 4+ (D44): the previous lineage's first-time tasks, now known (train / dev / guard, their own offsets). */
+  graduated?: { tasks: Record<string, FirstTimeTask>; offsets?: Record<string, [number, number]> };
+}
+
+export interface FirstTimeTask {
+  conditions: string[];
+  profiles: string[];
+  backend?: Record<string, string>;
+}
+
+export interface FirstTimeBlock {
+  tasks: Record<string, FirstTimeTask>;
+  dev?: string[];
+  reps?: number;
+  heldout_reps?: number;
+  dev_on_reps?: number[];
+  heldout_tokens_file?: string;
+  plan?: { tol_k: number; tol_f: number; tol_k_heldout: number; tol_f_heldout: number; [k: string]: unknown };
+  [k: string]: unknown;
+}
+
+/** D44: the first-time block was drawn at the freeze (dev TIDs and R set), so first-time cells score. */
+export const ftFrozen = (exam: Pick<ExamFile, "first_time">): boolean =>
+  Boolean(exam.first_time?.tasks && exam.first_time.dev?.length && (exam.first_time.reps ?? 0) > 0);
+
+export const isFtScenario = (s: string): boolean => /^T\d{3}\//.test(s) || /^F[A-Za-z0-9-]+-[0-9a-f]{8}$/.test(s);
+
+/** First-time-dev scenarios, exam order (stage/firsttime.py dev_scenarios). */
+export function ftDevScenarios(exam: Pick<ExamFile, "first_time">): string[] {
+  if (!ftFrozen(exam)) return [];
+  const b = exam.first_time as FirstTimeBlock;
+  return (b.dev ?? []).flatMap((t) => b.tasks[t].conditions.flatMap((c) => b.tasks[t].profiles.map((p) => `${t}/${c}/${p}`)));
+}
+
+/** Graduated (known) scenarios of a split; guard uses reg only (stage/firsttime.py graduated_scenarios). */
+export function gradScenarios(exam: Pick<ExamFile, "graduated">, split: "dev" | "guard"): string[] {
+  const g = exam.graduated?.tasks ?? {};
+  return Object.keys(g).sort().flatMap((t) => {
+    const profs = split === "guard" ? (g[t].profiles.filter((p) => p === "reg").length ? ["reg"] : g[t].profiles.slice(0, 1)) : g[t].profiles;
+    return g[t].conditions.flatMap((c) => profs.map((p) => `${t}/${c}/${p}`));
+  });
+}
+
+/** The core's rule.parts for a frozen first-time block: O = 1/2 K + 1/2 F, the freeze's tolerances (D44). */
+export function partsFor(exam: Pick<ExamFile, "first_time">): Record<string, { weight: number; tol: number; heldoutTol: number; bar?: boolean; opaque?: boolean }> | undefined {
+  if (!ftFrozen(exam)) return undefined;
+  const p = exam.first_time?.plan;
+  if (!p) throw new Error("exam first_time is drawn but has no plan (tolerances): re-run the freeze");
+  return {
+    known: { weight: 0.5, tol: p.tol_k, heldoutTol: p.tol_k_heldout, bar: true },
+    first_time: { weight: 0.5, tol: p.tol_f, heldoutTol: p.tol_f_heldout, opaque: true },
+  };
 }
 
 /** Hegemon core `Pack.frozenRoots` for the exam: only when the exam opts in (absent = legacy absolute-path digest, which
@@ -92,21 +146,34 @@ export const scenarioId = (task: string, cond: string, profile: string) => `${ta
 
 /** Dev L2-off reps of one scenario: the exam's `dev_reps` (lineage 3+, D40), else the uniform `reps` (stage/round.py
  * dev_reps_of is the same rule on the python side). */
-export function devRepsOf(exam: Pick<ExamFile, "reps" | "dev_reps">, scenario: string): number {
+export function devRepsOf(exam: Pick<ExamFile, "reps" | "dev_reps" | "first_time" | "graduated">, scenario: string): number {
+  const tid = /^(T\d{3})\//.exec(scenario)?.[1];
+  if (tid && !(tid in (exam.graduated?.tasks ?? {}))) return exam.first_time?.reps ?? 0;   // first-time-dev (D44)
   const dr = exam.dev_reps;
   if (!dr) return exam.reps;
   return dr.regression?.scenarios.includes(scenario) ? dr.regression.reps : dr.default;
 }
 
+const readTokens = (file: string | undefined): string[] => {
+  const tokensPath = file ? resolve(REPO, file) : "";
+  return tokensPath && existsSync(tokensPath) && statSync(tokensPath).isFile()
+    ? (JSON.parse(readFileSync(tokensPath, "utf8")) as { tokens: string[] }).tokens : [];
+};
+
 export function buildExam(exam: ExamFile) {
   const dev = exam.conditions.flatMap((c) => exam.profiles.map((p) => scenarioId(exam.task, c, p)));
   const guard = exam.conditions.flatMap((c) => exam.guard_profiles.map((p) => scenarioId(exam.task, c, p)));
-  const tokens = process.env.JH_HELDOUT_TOKENS ?? exam.heldout_tokens_file;
-  const tokensPath = tokens ? resolve(REPO, tokens) : "";
   // Held-out ids are the Vault's opaque tokens (they name nothing); without a drawn Vault the lineage cannot start.
   // An exam not frozen yet (heldout_tokens_file "") has none.
-  const heldout = tokensPath && existsSync(tokensPath) && statSync(tokensPath).isFile()
-    ? (JSON.parse(readFileSync(tokensPath, "utf8")) as { tokens: string[] }).tokens : [];
+  const heldout = readTokens(process.env.JH_HELDOUT_TOKENS ?? exam.heldout_tokens_file);
+  // D44 (lineage 3+): graduated tasks are known (dev + guard); first-time-dev scenarios join dev and the sealed
+  // first-time held-out tokens join held-out. Without the keys nothing changes (lineages 1-2, lineage 3 w/o the block).
+  if (ftFrozen(exam) || exam.graduated) {
+    dev.push(...gradScenarios(exam, "dev"), ...ftDevScenarios(exam));
+    guard.push(...gradScenarios(exam, "guard"));
+    if (ftFrozen(exam)) heldout.push(...readTokens(process.env.JH_FT_HELDOUT_TOKENS ?? exam.first_time?.heldout_tokens_file));
+    return { dev, guard, heldout, reps: exam.reps, expected: { dev: dev.reduce((n, s) => n + devRepsOf(exam, s), 0) } };
+  }
   // Lineage 3+ (D40): uneven dev reps -> the core's exact expected dev count (absent in lineages 1-2: no key at all)
   if (exam.dev_reps) return { dev, guard, heldout, reps: exam.reps, expected: { dev: dev.reduce((n, s) => n + devRepsOf(exam, s), 0) } };
   return { dev, guard, heldout, reps: exam.reps };
@@ -114,8 +181,10 @@ export function buildExam(exam: ExamFile) {
 
 /** The promotion rule: pack/promotion.json, plus (lineage 3+, exam `objective: "scenario-mean"`, D40) the core's
  * scenario-equal weighting. Without the exam key the rule is promotion.json exactly. */
-export function promotionFor(exam: Pick<ExamFile, "objective">, promotion: Record<string, unknown>): Record<string, unknown> {
-  return exam.objective === "scenario-mean" ? { ...promotion, weighting: "scenario" } : promotion;
+export function promotionFor(exam: Pick<ExamFile, "objective" | "first_time">, promotion: Record<string, unknown>): Record<string, unknown> {
+  const p = exam.objective === "scenario-mean" ? { ...promotion, weighting: "scenario" } : promotion;
+  const parts = partsFor(exam);   // D44: O = 1/2 K + 1/2 F with the freeze's non-inferiority tolerances
+  return parts ? { ...p, parts } : p;
 }
 
 // ---------------------------------------------------------------- objective, gates
@@ -226,6 +295,33 @@ export function pairedMetric(cand: RunScore[], inc: RunScore[], metric: string):
 /** The pre-registered secondary gates (ADOPTION-RULE.md criteria 2 and 5; the same code in selection and final).
  * `opts.regression` (lineage 3+, D40): the regression gate, on dev and held-out. */
 export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">,
+  opts: { regression?: RegressionGate } = {}): string[] {
+  // D44: with parts, every existing secondary gate is on the known part; the first-time part has the L2-on drop and
+  // the LLM-calls gates (prefixed "first-time:"), on dev. Without parts (no run carries `part`) nothing changes.
+  if (cand.some((r) => r.part !== undefined) || inc.some((r) => r.part !== undefined)) {
+    const known = (rs: RunScore[]) => rs.filter((r) => r.part !== "first_time");
+    const ft = (rs: RunScore[]) => rs.filter((r) => r.part === "first_time");
+    const reasons = knownGate(known(cand), known(inc), context, opts);
+    if (context.split !== "heldout") reasons.push(...l2OnGates(ft(cand), ft(inc)).map((r) => `first-time: ${r}`));
+    return reasons;
+  }
+  return knownGate(cand, inc, context, opts);
+}
+
+function l2OnGates(cand: RunScore[], inc: RunScore[]): string[] {
+  const reasons: string[] = [];
+  const [oa, ob] = pairedMetric(cand, inc, "success_on");
+  if (oa.length && mean(oa) < mean(ob) - GATES.assistedDropTol) {
+    reasons.push(`L2-on success ${mean(oa).toFixed(3)} < ${mean(ob).toFixed(3)} - ${GATES.assistedDropTol} (${oa.length} paired cells)`);
+  }
+  const [ca, cb] = pairedMetric(cand, inc, "llm_calls_on");
+  if (ca.length && mean(ca) > mean(cb) * GATES.llmCallsRatio + GATES.llmCallsSlack) {
+    reasons.push(`LLM calls/shift ${mean(ca).toFixed(2)} > ${mean(cb).toFixed(2)} x ${GATES.llmCallsRatio} + ${GATES.llmCallsSlack}`);
+  }
+  return reasons;
+}
+
+function knownGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">,
   opts: { regression?: RegressionGate } = {}): string[] {
   const reasons: string[] = [];
   const allowed = opts.regression ? regressionAllowed(opts.regression, context.split) : undefined;
@@ -456,7 +552,16 @@ export function regressionDossier(runDir: string, championRuns: RunScore[], g: R
 
 async function dossier(context: DossierContext, regression?: RegressionGate): Promise<string> {
   const lines: string[] = ["## Jane-specific evidence (dev aggregates; cells are referenced by scenario only)", ""];
-  const runs = context.championRuns;
+  // D44: first-time runs are cold exposure: the drafter sees their aggregate F only (no task, scenario or number per
+  // scenario); the core checks the dossier for their ids (rule.parts opaque) as it does for held-out.
+  const runs = context.championRuns.filter((r) => r.part !== "first_time");
+  const ftRuns = context.championRuns.filter((r) => r.part === "first_time");
+  if (ftRuns.length) {
+    const by = new Map<string, number[]>();
+    for (const r of ftRuns.filter((x) => x.valid)) by.set(r.scenarioId, [...(by.get(r.scenarioId) ?? []), r.score]);
+    const f = by.size ? [...by.values()].reduce((s, v) => s + mean(v), 0) / by.size : Number.NaN;
+    lines.push(`First-time score F (the champion, L2 off, tasks it never saw before; aggregate only): ${f.toFixed(3)}.`, "");
+  }
   const byScen = new Map<string, RunScore[]>();
   for (const r of runs) byScen.set(r.scenarioId, [...(byScen.get(r.scenarioId) ?? []), r]);
   lines.push("| scenario | n | L2-off success | strict | L2-on success | LLM calls/shift (L2 on) | Jane calls/shift |", "|---|---|---|---|---|---|---|");
@@ -617,7 +722,7 @@ export default function janePack(): Pack {
     const reps = examFile.reps;
     // the real cell counts: dev L2-off per scenario (exam dev_reps, lineage 3+), else length x reps
     const nDev = exam.expected?.dev ?? exam.dev.length * reps, nGuard = exam.guard.length * reps;
-    const nTrain = exam.dev.length * (examFile.seeds.train_reps ?? examFile.seeds.train?.length ?? 0), nHeld = exam.heldout.length * reps;
+    const nTrain = exam.dev.filter((s) => !isFtScenario(s)).length * (examFile.seeds.train_reps ?? examFile.seeds.train?.length ?? 0), nHeld = exam.heldout.length * reps;
     const name = basename(runDir);
     await event(runDir, {
       event: "lineage-started", gen: 0, lineage: name, pack: "jane", backend: (examFile as { backend?: string }).backend ?? "isaac",
@@ -625,6 +730,7 @@ export default function janePack(): Pack {
       // JH_SEED_LABEL: set by scripts/lineage.sh for a lineage the driver seeded from the previous one (D35)
       seed: { id: seed.id, label: process.env.JH_SEED_LABEL || "Jane r1 library + current harness" },
       splits: { train: nTrain, dev: nDev, guard: nGuard, heldout: nHeld },
+      ...(ftFrozen(examFile) ? { first_time: { dev_scenarios: ftDevScenarios(examFile).length, dev_cells: ftDevScenarios(examFile).length * (examFile.first_time?.reps ?? 0), heldout_tokens: readTokens(examFile.first_time?.heldout_tokens_file).length, reps: examFile.first_time?.reps } } : {}),
       nights: examFile.nights ?? 1,
       seed_scheme: examFile.seed_scheme?.kind ?? "shared",
       max_usd: Number(process.env.JH_MAX_USD ?? 0) || undefined,
@@ -708,4 +814,4 @@ export default function janePack(): Pack {
   return pack;
 }
 
-export const _internal = { scriptedDraft, sha: (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 8) };
+export const _internal = { scriptedDraft, dossier, sha: (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 8) };

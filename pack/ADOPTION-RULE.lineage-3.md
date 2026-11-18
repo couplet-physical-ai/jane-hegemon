@@ -171,6 +171,60 @@ As in lineage 2, the candidate must pass all of these:
 `heldout_categories` has no categories in this pack and always passes. There is no re-test clause, and nothing else
 is re-run. If no candidate was ever promoted, the champion is the seed and lineage 3 is not adopted.
 
+<!-- first-time -->
+## First-time tasks (D44; active because the exam has a `first_time` block)
+
+Felipe's standing duty from lineage 3 on: Jane is also scored on how she does a task **the first time she ever sees
+it**. This section amends "What is measured", the statistic, selection and adoption above; everything above that it
+does not change stands.
+
+1. **The split, drawn at the freeze.** {{FT_N}} new tasks passed the five validation checks (learnability,
+   not everyone-passes / everyone-fails, Veil and camera canary, seed check, MuJoCo parity where routed). The Vault drew
+   **{{FT_HELDOUT}} first-time-held-out** (max(2, round(0.4 n))) and **{{FT_DEV}} first-time-dev** tasks
+   ({{FT_DEV_TIDS}}) with a secret seed: `random.Random(seed).sample(sorted(TIDs), {{FT_HELDOUT}})`. The seed's sha256
+   `{{FT_SEED_SHA}}…` is published; the seed itself is revealed at the final's release, so the draw can be checked. The
+   held-out tasks' packages and cells are sealed in the Vault (first-time digest `{{FT_VAULT}}`), removed from the
+   repo at the freeze and from every box bundle, and released only inside the final.
+2. **Cold exposure.** Every first-time cell is a first exposure: first-time tasks never enter a day shift, a night, a
+   rehearsal, the library, Jane's night workspace, the drafter's dossier (aggregate F only: no task, scenario or
+   per-scenario number; the core refuses a dossier that names one) or a diagnostic the drafter sees. Validation runs
+   live sealed under `/data/jane-hegemon/sealed/ft-validate/` and use only the offsets +16..+19, which never score.
+3. **Cells.** First-time-dev: {{FT_DEV_SCEN}} scenarios (each task's `nominal` and challenge conditions × reg / hard)
+   × **R = {{FT_R}}** L2-off cells = {{FT_DEV_CELLS}} per library, plus {{FT_DEV_ON}} L2-on cells (rep 0), on Isaac.
+   Seeds are per (task, seed): 960000 + 20 × (condition index × 2 + profile index) + rep. First-time-held-out:
+   {{FT_HO_TOKENS}} sealed scenarios × {{FT_HO_REPS}} Vault seeds. Both nights' libraries score every cell (D27).
+   First-time dev costs {{FT_COST}} of the known dev cells per library{{FT_OVER}}.
+4. **K, F, O.** K = the known score: the dev L2-off objective pre-registered above (scenario mean, 28 × 6 + 14 × 1).
+   F = the first-time score: the scenario mean of L2-off referee success over the first-time-dev scenarios. The
+   selection objective is **O = ½ K + ½ F** (hegemon core `rule.parts`, `known` and `first_time`, weight ½ each).
+5. **Selection** (every generation; the core's `compare` and `partsGate`, one code path for selection and final):
+   paired, scenario-stratified bootstrap, 4000 resamples, seed 7, one-sided 90 %; each part's delta comes from the
+   same resamples as O's.
+   - the lower bound of ΔO > 0;
+   - **non-inferiority on both parts:** the lower bound of ΔK > −{{FT_TOL_K}} and of ΔF > −{{FT_TOL_F}}. Each
+     tolerance is 2.56 × the planned SE of that part (a truly equal candidate passes non-inferiority 90 % of the time),
+     fixed here as numbers: SE_K = {{FT_SE_K}} (the power table above), SE_F = 0.215 / √(R × k_F) = {{FT_SE_F}}
+     (lineage 2's per-scenario paired sd, `docs/findings/data/l3_power.py`), SE_O = {{FT_SE_O}}; the 80 %-power MDE
+     of F is {{FT_MDE80_F}} and of O {{FT_MDE80_O}};
+   - every secondary gate of criterion 4 and the regression gate on the **known** part, as above; on the
+     **first-time** part, the L2-on success drop (≤ 0.05) and the LLM-calls gate (≤ 1.25 × + 0.5) too;
+   - the guard stays on known tasks only (guard ≥ the gen-0 incumbent − 0.05).
+6. **Adoption** (`final.json`): every criterion above, with these changes. `dev_gain` is the lower bound of ΔO > 0
+   (champion's final dev vs the seed's gen-0 dev, both parts); `dev_parts`: both non-inferiority checks on dev;
+   `heldout_score`: the champion's held-out O (½ known held-out + ½ first-time-held-out, each a scenario mean)
+   ≥ the seed's; `heldout_parts`: the lower bound of the held-out ΔK > −{{FT_TOL_K_HO}} and of ΔF > −{{FT_TOL_F_HO}}
+   (2.56 × SE_K,held-out {{FT_SE_K_HO}} and SE_F,held-out {{FT_SE_F_HO}}); the held-out secondary gates stay on the
+   known part. The final releases the first-time-held-out tasks from the Vault (packages and cells) in the same pass
+   as the known held-out: their one touch.
+7. **The bar stays on K** (`--bar 0.95` on the known part). **F is a headline**: every generation's lineage.log
+   line, STATUS, the dossier's aggregate, the `first-time` events and `lineages/FIRST-TIME.md` (target, not a gate:
+   F ≥ 0.90 on first-time-held-out by lineage 7, about +0.10 per lineage).
+8. **Graduation** at the lineage 3 → 4 boundary: the first-time-dev tasks, and the held-out ones scored at this
+   lineage's final, join lineage 4's known set (train, dev, guard; fresh (task, seed) offsets). Held-out tasks never
+   scored (no final) stay first-time and are carried into lineage 4's draw. Lineage 4 needs a fresh first-time batch
+   or a carried one, or the driver blocks.
+<!-- /first-time -->
+
 ## The bar (separate from adoption)
 
 Reported, never used to adopt: the champion's held-out L2-off success on the `reg` profile against the standing E1.4

@@ -29,6 +29,8 @@ import sys
 import time
 from pathlib import Path
 
+from stage import firsttime as FT
+
 REPO = Path(__file__).resolve().parents[1]
 EXAM = json.loads(Path(os.environ.get("JH_EXAM", str(REPO / "pack" / "exam.json"))).read_text())
 LIBS = Path(os.environ.get("JH_LIBS", "/data/jane-hegemon/libs"))
@@ -147,7 +149,28 @@ def cell_seed(split: str, scenario: str, rep: int, exam: dict | None = None) -> 
 
 
 def cells_for(split: str, scenarios: list[str], reps: list[int], exam: dict | None = None) -> list[dict]:
+    if any(FT.tid_of(s) for s in scenarios):   # lineage 3+ (D44): first-time / graduated tasks have their own blocks
+        return [c for s in scenarios for c in (ft_cells(split, [s], reps, exam) if FT.tid_of(s) else
+                                               [{"scenario": s, "rep": r, "seed": cell_seed(split, s, r, exam)} for r in reps])]
     return [{"scenario": s, "rep": r, "seed": cell_seed(split, s, r, exam)} for s in scenarios for r in reps]
+
+
+def ft_cells(split: str, scenarios: list[str], reps: list[int], exam: dict | None = None) -> list[dict]:
+    """Cells of first-time (offsets +0..+R-1, rep r = offset r) or graduated task scenarios (their graduated offsets),
+    D44. Only scenarios of tasks in the exam's first_time / graduated blocks; anything else is refused."""
+    e = exam or EXAM
+    out = []
+    grad = set(FT.graduated_tids(e))
+    for s in scenarios:
+        tid = FT.tid_of(s)
+        if tid in grad:
+            out += FT.graduated_cells(e, split, [s], lambda _s: max(reps) + 1 if reps else 0)
+            out = [c for c in out if c["scenario"] != s or c["rep"] in reps]
+        elif split == "dev" and tid in FT.dev_tids(e):
+            out += [{"scenario": s, "rep": r, "seed": FT.seed_of("dev", FT.task_spec(e, tid), s, r)} for r in reps]
+        else:
+            raise ValueError(f"{s}: not a first-time-dev or graduated scenario of this exam for split {split}")
+    return out
 
 
 def dev_reps_of(scenario: str, exam: dict | None = None) -> int:
@@ -155,6 +178,9 @@ def dev_reps_of(scenario: str, exam: dict | None = None) -> int:
     "scenarios": [...]}}` (the saturated scenarios run r reps as a regression gate, the rest R). Absent (lineages 1-2):
     the exam's uniform `reps`. dev-on (dev_on_reps), guard and held-out never use it."""
     e = exam or EXAM
+    tid = FT.tid_of(scenario)
+    if tid and tid not in FT.graduated_tids(e):   # a first-time-dev scenario (D44): the block's R
+        return FT.reps(e)
     dr = e.get("dev_reps")
     if not dr:
         return int(e["reps"])
@@ -171,6 +197,9 @@ def dev_off_cells(scenarios: list[str], reps: int, exam: dict | None = None) -> 
     """The dev L2-off cells of an arm. Without the exam's `dev_reps` (lineages 1-2): every scenario x range(reps), exactly
     `cells_for` as before. With it (lineage 3+): every scenario x range(dev_reps_of(scenario)), scenario-major."""
     e = exam or EXAM
+    if any(FT.tid_of(s) for s in scenarios):   # lineage 3+ (D44): each scenario its own reps and blocks
+        return [c for s in scenarios for c in cells_for("dev", [s], list(range(dev_reps_of(s, e) if e.get("dev_reps")
+                                                                             or FT.tid_of(s) else reps)), e)]
     if not e.get("dev_reps"):
         return cells_for("dev", scenarios, list(range(reps)), exam)
     return [{"scenario": s, "rep": r, "seed": cell_seed("dev", s, r, e)} for s in scenarios for r in range(dev_reps_of(s, e))]
@@ -191,9 +220,22 @@ def mark_regression(runs: list[dict], real: dict | None = None, exam: dict | Non
 
 
 def train_cells() -> list[dict]:
+    """The day shifts' cells: the known task's scenarios (+ graduated tasks', D44). Never a first-time-dev or held-out
+    task: first-time tasks are scored cold, so they never enter a day shift, a night or a rehearsal."""
     scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
     n = int(EXAM["seeds"].get("train_reps") or len(EXAM["seeds"].get("train") or []))
-    return [{"scenario": s, "rep": i, "seed": cell_seed("train", s, i)} for s in scen for i in range(n)]
+    out = [{"scenario": s, "rep": i, "seed": cell_seed("train", s, i)} for s in scen for i in range(n)]
+    grad = FT.graduated_scenarios(EXAM)
+    if grad:
+        out += FT.graduated_cells(EXAM, "train", grad, lambda _s: n)
+    return out
+
+
+def known_scenarios(split: str = "dev", exam: dict | None = None) -> list[str]:
+    """The known task's scenarios of a split (+ graduated tasks', D44); guard uses guard_profiles."""
+    e = exam or EXAM
+    profs = e.get("guard_profiles", e["profiles"]) if split == "guard" else e["profiles"]
+    return [f"{e['task']}/{c}/{p}" for c in e["conditions"] for p in profs] + FT.graduated_scenarios(e, split)
 
 
 # ---------------------------------------------------------------------------------------------------- fake world
@@ -223,8 +265,15 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     from stage import exam as stage_exam  # noqa: PLC0415 - real path only
     from stage import lanes  # noqa: PLC0415
     release = run / "heldout" / "cells.json" if split == "heldout" else None
-    specs = stage_exam.compile_cells(cells=cells, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
+    from stage import ftexam  # noqa: PLC0415
+    ft = [c for c in cells if ftexam.is_ft_cell(c)]
+    known = [c for c in cells if not ftexam.is_ft_cell(c)] if ft else cells
+    specs = stage_exam.compile_cells(cells=known, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
                                      harness_dir=cand_dir, candidate=cand_id, release=release)
+    if ft:   # lineage 3+ (D44): first-time / graduated tasks through the first-time compiler (new code)
+        specs += ftexam.compile_ft_cells(cells=ft, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
+                                         harness_dir=cand_dir, candidate=cand_id,
+                                         release=run / "heldout" / ftexam.FT_RELEASE if split == "heldout" else None)
     specs = exam_hooks(EXAM, specs)
     # the id names THIS measurement: cells + library + where its shifts land. (Nov 17: without the library and out_dir,
     # two concurrent rehearsals of the same night got one id; the second adopted the first's lanes, so both arms read
@@ -596,7 +645,7 @@ def no_change_rows(rows: list[dict], scenarios: list[str], reps: int, tag: str, 
     """Every dev run invalid with the D28 reason (spend kept), one per cell (the dev L2-off cells: per-scenario reps
     with the exam's `dev_reps`), so the core can never score it."""
     if not rows:
-        pairs = [(s, r) for s in scenarios for r in range(dev_reps_of(s) if EXAM.get("dev_reps") else reps)]
+        pairs = [(s, r) for s in scenarios for r in range(dev_reps_of(s) if EXAM.get("dev_reps") or FT.tid_of(s) else reps)]
         n = max(1, len(pairs))
         rows = [{"scenarioId": s, "rep": r, "runId": f"{tag}:{s}#{r}", "score": 0.0, "valid": False,
                  "metrics": {"usd": round(overhead_usd / n, 4)}} for s, r in pairs]
@@ -636,12 +685,14 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
         log(f"round {cand_id}: done (no change: dev not run)")
         return state
     log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else ""))
-    scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
+    scen = known_scenarios("dev")
+    # lineage 3+ (D44): the first-time-dev cells (cold: never in a day shift, a night or a rehearsal) join the dev arms
+    ft_off, ft_on = (FT.dev_off_cells(EXAM), FT.dev_on_cells(EXAM)) if FT.frozen(EXAM) else ([], [])
     with cf.ThreadPoolExecutor(2 * nn) as ex:
-        offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]), lib, False,
+        offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]) + ft_off, lib, False,
                           cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
-        ons = [ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])), lib, True,
-                         cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
+        ons = [ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on, lib,
+                         True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
         off_rows = [r for f in offs for r in f.result()]
         on_rows = [r for f in ons for r in f.result()]
     state["phases"]["dev-off"] = {"n": len(off_rows), "valid": sum(r["valid"] for r in off_rows)}
@@ -731,6 +782,34 @@ def instrument_void(run: Path, rd: Path, cand_id: str, tag: str, rows: list[dict
 
 
 def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
+    """RunScores of one arm; with a frozen first-time block (D44) every run carries `part` (known | first_time)."""
+    rows = _do_eval(run, cand_id, cand_dir, split, tag, scen_file, fake)
+    if FT.frozen(EXAM):
+        rows = FT.tag_parts(EXAM, rows)
+        ft_event(run, cand_id, split, tag, rows)
+    return rows
+
+
+def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict]) -> None:
+    """The `first-time` event of an arm (docs/concepts/observability.md): F, K and O of the arm, counts only (no
+    task id, no scenario id, no per-scenario number), for the console's F curve and the lineage headline."""
+    def smean(rs):
+        by: dict = {}
+        for r in rs:
+            if r.get("valid"):
+                by.setdefault(r["scenarioId"], []).append(float(r["score"]))
+        return (sum(sum(v) / len(v) for v in by.values()) / len(by)) if by else None
+    ft = [r for r in rows if r.get("part") == "first_time"]
+    kn = [r for r in rows if r.get("part") == "known"]
+    f, k = smean(ft), smean(kn)
+    o = 0.5 * f + 0.5 * k if f is not None and k is not None else None
+    r4 = lambda x: None if x is None else round(x, 4)  # noqa: E731
+    event(run, {"event": "first-time", "candidate": cand_id, "split": split, "arm": tag, "F": r4(f), "K": r4(k), "O": r4(o),
+                "ft_scenarios": len({r["scenarioId"] for r in ft}), "ft_cells": len(ft),
+                "ft_valid": sum(1 for r in ft if r.get("valid"))})
+
+
+def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
     spec = json.loads(scen_file.read_text())
     scenarios, reps = spec["scenarios"], int(spec["reps"])
     rd = run / "rounds" / cand_id
@@ -764,6 +843,9 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
             return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() for f in ons], tag))
     if split in ("guard", "heldout"):
         cells = cells_for("guard", scenarios, list(range(reps))) if split == "guard" else heldout_cells(run, scenarios, fake)
+        if split == "guard" and any(FT.tid_of(s) for s in scenarios):   # graduated tasks: the exam's guard reps
+            cells = [c for s in scenarios for c in (FT.graduated_cells(EXAM, "guard", [s], lambda _s: reps) if FT.tid_of(s)
+                                                    else cells_for("guard", [s], list(range(reps))))]
         real = {(c["scenario"], c["rep"]): c.get("real_scenario") or c["scenario"] for c in cells}
         with cf.ThreadPoolExecutor(len(libs)) as ex:
             futs = [ex.submit(arm, run, cand_id, tag, split, cells, lib, False, cand_dir, fake, sfx(tag, k),
@@ -774,7 +856,12 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
 
 
 def heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
-    """Token -> {scenario, seeds} from the Vault's release (final only). Rows keep the TOKEN as scenario id."""
+    """Token -> {scenario, seeds} from the Vault's release (final only). Rows keep the TOKEN as scenario id. First-time
+    held-out tokens (F..., D44) come from the Vault's first-time release (packages into RUN/heldout/tasks/)."""
+    ft = [t for t in tokens if FT.is_ft_token(t)]
+    if ft:
+        known = [t for t in tokens if not FT.is_ft_token(t)]
+        return (heldout_cells(run, known, fake) if known else []) + ft_heldout_cells(run, ft, fake)
     path = run / "heldout" / "cells.json"
     if fake and not path.exists():
         return [{"scenario": t, "rep": r, "seed": 970000 + i * 10 + r, "real_scenario": f"{EXAM['task']}/nominal/reg"}
@@ -782,6 +869,22 @@ def heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
     if not path.exists():
         from vault.__main__ import main as vault_main  # noqa: PLC0415
         vault_main(["release", "--lineage", run.name.split("-")[-1], "--run", str(run)])
+    m = json.loads(path.read_text())
+    m = m.get("tokens", m)
+    return [{"scenario": t, "rep": r, "seed": int(s), "real_scenario": m[t]["scenario"]}
+            for t in tokens for r, s in enumerate(m[t]["seeds"])]
+
+
+def ft_heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
+    """First-time held-out cells from RUN/heldout/ft-cells.json (`vault ft-release`, inside the final only)."""
+    path = run / "heldout" / "ft-cells.json"
+    if fake and not path.exists():
+        tids = sorted((FT.block(EXAM) or {}).get("tasks") or {}) or ["T399"]
+        return [{"scenario": t, "rep": r, "seed": 975000 + i * 10 + r, "real_scenario": f"{tids[i % len(tids)]}/nominal/reg"}
+                for i, t in enumerate(tokens) for r in range(FT.reps(EXAM) or 2)]
+    if not path.exists():
+        from vault.__main__ import main as vault_main  # noqa: PLC0415
+        vault_main(["ft-release", "--lineage", run.name.split("-")[-1], "--run", str(run)])
     m = json.loads(path.read_text())
     m = m.get("tokens", m)
     return [{"scenario": t, "rep": r, "seed": int(s), "real_scenario": m[t]["scenario"]}

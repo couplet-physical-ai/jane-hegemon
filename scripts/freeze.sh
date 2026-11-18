@@ -20,6 +20,30 @@ mkdir -p "$RUN"
 EXAM=pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=pack/exam.json
 export JH_EXAM="$REPO/$EXAM"
 
+# 0a. first-time split (D44; only when the exam has a `first_time` block): the Vault draws which validated first-time
+#     tasks are held out (max(2, round(0.4 n)), n >= 4), seals their packages and cells, and writes the exam's dev TIDs,
+#     R and the non-inferiority tolerances (stage/firsttime.py plan_power) before the seed check and the digest; the
+#     held-out packages leave this checkout (git rm) and so every box bundle. Needs the core's rule.parts (hegemon #14).
+FT=$(timeout 30 python3 -c "import json, os; print(1 if (json.load(open(os.environ['JH_EXAM'])).get('first_time') or {}).get('tasks') else 0)")
+if [ "$FT" = 1 ]; then
+  grep -q "export function partsGate" "$CORE_DIR/core/stats.ts" \
+    || { echo "refusing: the exam has first_time but the hegemon core at $CORE_DIR has no rule.parts (pull it to d1fe296+)" >&2; exit 2; }
+  if [ ! -f "vault/digests/lineage-$N.ft.json" ]; then
+    FT_ALL=$(timeout 30 python3 -c "import json, os; print(' '.join(sorted(json.load(open(os.environ['JH_EXAM']))['first_time']['tasks'])))")
+    timeout 900 python3 -m vault ft-draw --lineage "$N" --exam "$JH_EXAM" --tasks-dir tasks
+    FT_DEV=$(timeout 30 python3 -c "import json, os; print(' '.join(json.load(open(os.environ['JH_EXAM']))['first_time']['dev']))")
+    for t in $FT_ALL; do
+      case " $FT_DEV " in *" $t "*) ;; *) git rm -rq --ignore-unmatch "tasks/$t"; rm -rf "tasks/$t" ;; esac
+    done
+  fi
+  timeout 300 python3 -m vault ft-verify --lineage "$N"
+  timeout 30 python3 -c "
+import json, os; b = json.load(open(os.environ['JH_EXAM']))['first_time']; p = b['plan']
+print(f\"first-time plan, lineage $N: {len(b['dev'])} dev task(s), {b['split_draw']['heldout']} held-out (sealed); R {p['R']}; \"
+      f\"SE_K {p['se_k']} SE_F {p['se_f']} tol_K {p['tol_k']} tol_F {p['tol_f']}; held-out tol_K {p['tol_k_heldout']} \"
+      f\"tol_F {p['tol_f_heldout']}; first-time dev cells/library {p['ft_dev_cells_per_library']} = {p['cost_frac']} of known\")"
+fi
+
 # 0. seed overlap (D40; only when the exam opts in with "seed_check": true, lineage 3+): this lineage's dev and guard
 #    seeds were never used (earlier exams, train block, every run dir under $JH_ROOT, the repo's parity results;
 #    stage/seedcheck.py writes $JH_ROOT/seeds/used.json) and never drawn by the Vault (ledger, counts only). Before the
@@ -81,6 +105,7 @@ REPS=$(python3 -c "import json;print(json.load(open('$TOK'))['reps'])")
 
 # 3. commit the digest files first so the rule can name the commit they are in
 git add vault/digests/lineage-$N.json "$TOK" vault/digests/lineage-$N.log.jsonl "$EXAM" 2>/dev/null || true
+[ "$FT" = 1 ] && { git add vault/digests/lineage-$N.ft.json vault/digests/lineage-$N.ft-tokens.json 2>/dev/null || true; }
 git diff --cached --quiet || { git commit -qm "lineage $N: Vault digest ($NT held-out tokens x $REPS), exam $DIGEST"; push || { echo "push failed" >&2; exit 1; }; }
 # a rebase over someone else's push may have changed a frozen file: the rule must name the digest of what runs
 D2=$(digest); [ "$D2" = "$DIGEST" ] || { echo "refusing: the exam digest moved during the freeze ($DIGEST -> $D2); re-run" >&2; exit 1; }
@@ -94,6 +119,9 @@ if [ ! -f "$RUN/ADOPTION-RULE.md" ]; then
   sed -e "s|{{REGISTERED_AT}}|$TS|" -e "s|{{EXAM_DIGEST}}|$DIGEST|" -e "s|{{VAULT_DIGEST}}|$VD|" \
       -e "s|{{HELDOUT_TOKENS}}|$NT|" -e "s|{{HELDOUT_REPS}}|$REPS|" -e "s|{{REPO_COMMIT}}|$COMMIT|" \
       -e "s|{{CORE_COMMIT}}|$CORE_COMMIT|" "pack/ADOPTION-RULE.lineage-$N.md" > "$RUN/ADOPTION-RULE.md.tmp"
+  # D44: the "First-time tasks" section is active only when the exam has the block (filled from the exam's plan);
+  # without it the section is dropped and the rule reads exactly as before
+  timeout 30 python3 -m stage.ftrule "$JH_EXAM" "$RUN/ADOPTION-RULE.md.tmp"
   timeout 30 python3 -c '
 import os, sys
 p = sys.argv[1]; t = open(p).read()
@@ -123,4 +151,4 @@ git diff --cached --quiet || {
   push || { echo "push failed" >&2; exit 1; }
 }
 chmod 444 "$RUN/ADOPTION-RULE.md"
-echo "lineage $N frozen: exam $DIGEST, vault $VD ($NT tokens x $REPS), rule $(sha256sum "$RUN/ADOPTION-RULE.md" | cut -c1-16)"
+echo "lineage $N frozen: exam $DIGEST, vault $VD ($NT tokens x $REPS), rule $(sha256sum "$RUN/ADOPTION-RULE.md" | cut -c1-16)$([ "$FT" = 1 ] && echo ", first-time $(python3 -c "import json;d=json.load(open('vault/digests/lineage-$N.ft.json'));print(f\"{d['dev_tasks']} dev + {d['heldout_tasks']} sealed tasks, R {d['reps']}\")")")"

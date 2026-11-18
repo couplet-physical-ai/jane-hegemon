@@ -1,10 +1,15 @@
-"""`python -m vault {draw,register-rule,release,verify,check-overlap}`. Prints counts only; logs every call."""
+"""`python -m vault {draw,register-rule,release,verify,check-overlap,ft-draw,ft-release,ft-verify,ft-carry}`. Prints counts
+only; logs every call. The ft-* commands are the first-time split (D44, vault/firsttime.py)."""
 from __future__ import annotations
 
 import argparse
 import sys
 
+import json
+from pathlib import Path
+
 from . import core
+from . import firsttime as ftv
 from .store import Store, VaultError
 
 
@@ -31,7 +36,45 @@ def build_parser() -> argparse.ArgumentParser:
     o.add_argument("--against", required=True, help="JSON seed list (or stage/seedcheck.py's used.json)")
     o.add_argument("--scope", choices=["lineage", "ledger"], default="lineage",
                    help="lineage: this lineage's drawn held-out seeds (default); ledger: every seed ever drawn")
+    fd = sub.add_parser("ft-draw", help="first-time split (D44): draw the held-out tasks, seal their packages + cells, "
+                                         "write the exam's dev TIDs, R and tolerances (scripts/freeze.sh)")
+    fd.add_argument("--lineage", required=True)
+    fd.add_argument("--exam", required=True, help="pack/exams/lineage-N.json with a first_time block (rewritten in place)")
+    fd.add_argument("--tasks-dir", default="tasks")
+    fd.add_argument("--avoid", default=None, help="JSON seed list used outside the Vault: never drawn")
+    fr = sub.add_parser("ft-release", help="the first-time held-out touch, inside final")
+    fr.add_argument("--lineage", required=True)
+    fr.add_argument("--run", required=True)
+    fv = sub.add_parser("ft-verify", help="the first-time blob exists and matches its digest")
+    fv.add_argument("--lineage", required=True)
+    fc = sub.add_parser("ft-carry", help="graduation: a lineage without a final carries its never-scored held-out "
+                                         "first-time tasks into the next lineage's draw")
+    fc.add_argument("--lineage", required=True)
+    fc.add_argument("--tasks", required=True, help="comma-separated TIDs (the sealed held-out ones)")
+    fc.add_argument("--dest", required=True, help="tasks dir to write the packages into")
     return p
+
+
+def write_ft_exam(exam_path: str, lineage: str, res: dict, digests: core.Digests) -> None:
+    """The exam after the first-time draw: dev TIDs, R, the plan, the split record, the tokens file; the held-out tasks
+    leave first_time.tasks (their packages are sealed). Idempotent for the same draw."""
+    p = Path(exam_path)
+    e = json.loads(p.read_text())
+    b = e["first_time"]
+    dev = res["dev"]
+    b["tasks"] = {t: b["tasks"][t] for t in dev}
+    b["dev"] = dev
+    b["reps"] = res["R"]
+    b["heldout_reps"] = res["R"]
+    b.setdefault("dev_on_reps", [0])
+    b["plan"] = res["plan"]
+    b["split_draw"] = {"n": len(dev) + res["heldout_tasks"], "heldout": res["heldout_tasks"], "dev": len(dev),
+                       "seed_sha256": res["split_seed_sha256"], "vault": res["vault"],
+                       "method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout); the seed is "
+                                 "sealed, published at the final's release"}
+    b["heldout_tokens_file"] = str(ftv.tokens_path(digests, lineage).relative_to(Path.cwd())) \
+        if ftv.tokens_path(digests, lineage).is_relative_to(Path.cwd()) else str(ftv.tokens_path(digests, lineage))
+    p.write_text(json.dumps(e, indent=1) + "\n")
 
 
 def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None) -> int:
@@ -68,6 +111,44 @@ def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None
             res = core.release(args.lineage, args.run, store=store, digests=digests)
             msg = f"released lineage {args.lineage}: {res['tokens']} tokens, {res['cells']} cells -> {res['path']}"
             res = {"tokens": res["tokens"], "cells": res["cells"]}
+        elif args.cmd == "ft-draw":
+            from stage import firsttime as FT  # noqa: PLC0415
+            entry.update(exam=args.exam, tasks_dir=args.tasks_dir)
+            e = json.loads(Path(args.exam).read_text())
+            b = FT.block(e)
+            if b is None:
+                raise core.Refused(f"{args.exam} has no first_time block")
+            kw = {"rand": rand} if rand else {}
+            if args.avoid:
+                kw["avoid"] = core.read_seed_list(args.avoid)
+            full = json.loads(Path(args.exam).read_text())
+            res = ftv.draw(args.lineage, b["tasks"], Path(args.tasks_dir),
+                           lambda dev, held: FT.plan_power(full, dev, held), store=store, digests=digests,
+                           draw_cfg=b.get("draw"), **kw)
+            write_ft_exam(args.exam, args.lineage, res, digests)
+            p = res["plan"]
+            msg = (f"first-time split lineage {args.lineage}: {len(res['dev'])} dev task(s), {res['heldout_tasks']} "
+                   f"held-out task(s) sealed ({res['tokens']} scenarios x R {res['R']} = {res['cells']} cells); R {res['R']}, "
+                   f"SE_K {p['se_k']}, SE_F {p['se_f']}, tol_K {p['tol_k']}, tol_F {p['tol_f']}, held-out tol_K "
+                   f"{p['tol_k_heldout']}, tol_F {p['tol_f_heldout']}; first-time dev cells/library "
+                   f"{p['ft_dev_cells_per_library']} = {p['cost_frac']} of known {p['known_dev_cells_per_library']}"
+                   + (" (OVER the budget fraction: min reps)" if p["over_budget"] else ""))
+            res = {k: res[k] for k in ("heldout_tasks", "R", "tokens", "cells", "split_seed_sha256", "vault")} | \
+                {"dev": len(res["dev"]), "plan": p}
+        elif args.cmd == "ft-release":
+            entry["run"] = args.run
+            res = ftv.release(args.lineage, args.run, store=store, digests=digests)
+            msg = f"released lineage {args.lineage}'s first-time held-out: {res['tasks']} task(s), {res['tokens']} tokens"
+            res = {"tasks": res["tasks"], "tokens": res["tokens"]}
+        elif args.cmd == "ft-verify":
+            res = ftv.verify(args.lineage, store=store, digests=digests)
+            msg = (f"verified lineage {args.lineage}'s first-time blob: {res['tasks']} sealed task(s), {res['tokens']} "
+                   f"tokens, {res['cells']} cells, released {res['released']}x")
+        elif args.cmd == "ft-carry":
+            entry["dest"] = args.dest
+            res = ftv.carry(args.lineage, [t for t in args.tasks.split(",") if t], Path(args.dest), store=store,
+                            digests=digests)
+            msg = f"carried {res['tasks']} never-scored first-time held-out task(s) of lineage {args.lineage}"
         elif args.cmd == "check-overlap":
             entry.update(against=args.against, scope=args.scope)
             res = core.check_overlap(args.lineage, core.read_seed_list(args.against), store=store, scope=args.scope)
