@@ -415,5 +415,73 @@ class WouldDefer(unittest.TestCase):
         self.assertEqual((h.l1_counts()["l1_answers"], h.l1_counts()["l1_unsure"]), (2, 0))
 
 
+@unittest.skipUnless(fakes.HAVE_NUMPY and fakes.HAVE_PIL, "numpy + PIL")
+class CameraV2(unittest.TestCase):
+    """D45: floor.camera.model "usb-v2" (stage/round.py exam_hooks, exam veil.camera_model) runs veil/camera2.py in
+    `_camera`; without it the escalation hook's frames are floor.hook's (v1) byte for byte."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def frames(self, model=None, make=E.make_hook, faults=None):
+        from floor import hook as H
+
+        h, ctx, ex, bench = build(self._tmp.name, l2="off", make=make, faults=faults)
+        self.ctx, self.ex = ctx, ex
+        if model is not None:
+            h.camera_model = model   # what FloorSupervisor reads from spec floor.camera.model
+        ex.settle(1.0)
+        raw = {c: bench.cameras[c].read().rgb for c in ("top", "wrist_l", "wrist_r")}
+        return h, h._frames(), raw, H
+
+    def test_v2_on_key(self):
+        import numpy as np
+
+        from veil import camera, camera2
+
+        h, fr, raw, _ = self.frames("usb-v2")
+        idx = int(round(h._t_rel() * 30))
+        for c in raw:
+            self.assertTrue(np.array_equal(fr[c], camera2.apply(raw[c], c, h._cam_key, idx)), c)
+            self.assertFalse(np.array_equal(fr[c], camera.apply(raw[c], c, h._cam_key, idx)), c)
+        self.assertEqual(h.after_policy(self.ctx, self.ex, None)["camera"], {"model": "usb-v2", "v2_errors": 0})
+        h1, _, _, _ = self.frames(None)
+        self.assertNotIn("camera", h1.after_policy(self.ctx, self.ex, None))
+
+    def test_default_is_v1_byte_for_byte(self):
+        import numpy as np
+
+        from floor import hook as H
+
+        _, a, raw, _ = self.frames(None)
+        _, b, _, _ = self.frames(None, make=H.make_hook)
+        for c in raw:
+            self.assertTrue(np.array_equal(a[c], b[c]), c)
+
+    def test_spec_key_reaches_the_hook(self):
+        from floor.tests.fakes import spec
+
+        sp = spec(self._tmp.name, l2="off")
+        sp["floor"]["camera"] = {"model": "usb-v2"}
+        self.assertEqual(E.make_hook(sp).camera_model, "usb-v2")
+        self.assertEqual(E.make_hook(spec(self._tmp.name, l2="off")).camera_model, "usb-v1")
+
+    def test_v2_failure_falls_back_to_v1_and_is_counted(self):
+        import numpy as np
+
+        from unittest import mock
+
+        from veil import camera
+
+        with mock.patch("veil.camera2.apply", side_effect=RuntimeError("boom")):
+            h, fr, raw, _ = self.frames("usb-v2")
+        idx = int(round(h._t_rel() * 30))
+        self.assertEqual(h.cam2_errors, 3)
+        self.assertTrue(np.array_equal(fr["top"], camera.apply(raw["top"], "top", h._cam_key, idx)))
+
+
 if __name__ == "__main__":
     unittest.main()

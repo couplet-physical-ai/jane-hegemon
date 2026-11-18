@@ -51,6 +51,12 @@ task's own station label (spec ft_station, from task.json station_label via task
 message that still carries the task id, or an episode whose work order is missing or fails the Veil lint, is never
 sent to Jane (skipped "filtered", like the Veil filter in Realtime.ask).
 
+The bench cameras' sensor model v2 (D45, lineage 3+). The spec's floor.camera.model is "usb-v1" unless the round put
+"usb-v2" there (stage/round.py exam_hooks, from the exam key veil.camera_model). With "usb-v2" `_camera` runs
+veil/camera2.py on the raw frames instead of veil/camera.py, at the same point (before any sensing fault), keyed the
+same way (cell key, camera, frame index); a frame v2 fails on goes through v1 instead (never raw) and is counted:
+hook_results["crystal"]["camera"] = {model, v2_errors}, only when v2 is on. Any other model: FloorSupervisor's.
+
 It is a separate module, not an edit of floor/hook.py, because hook.py / realtime.py are frozen into the lineage-2
 exam digest.
 """
@@ -60,6 +66,7 @@ import json
 import logging
 import re
 
+from veil import camera2 as CAM2   # numpy / PIL only inside apply(): importable everywhere (the box's import check)
 from veil.core import lint, scrub_obj, scrub_text
 from veil.logs import failure_kind
 
@@ -216,6 +223,30 @@ class RepeatFloorSupervisor(H.FloorSupervisor):
     def after_policy(self, ctx, ex, stask) -> dict:
         out = super().after_policy(ctx, ex, stask)
         out.update(self.l1_counts())
+        if self.camera_model == CAM2.MODEL:
+            out["camera"] = {"model": CAM2.MODEL, "v2_errors": int(self.__dict__.get("cam2_errors", 0))}
+        return out
+
+    # ------------------------------------------------------------------ the camera model v2 (D45)
+    def _camera(self, frames: dict, tr: float) -> dict:
+        if self.camera_model != CAM2.MODEL or not frames:
+            return super()._camera(frames, tr)
+        from veil.camera import apply as v1  # noqa: PLC0415 - the fallback for a frame v2 fails on
+
+        idx = int(round(tr * 30))
+        out = {}
+        for c, rgb in frames.items():
+            try:
+                out[c] = CAM2.apply(rgb, c, self._cam_key, idx)
+            except Exception as e:  # noqa: BLE001 - reported once per camera, counted, the frame goes through v1
+                self.__dict__["cam2_errors"] = self.__dict__.get("cam2_errors", 0) + 1
+                if ("cam2", c) not in self._warned:
+                    self._warned.add(("cam2", c))
+                    log.warning("camera model v2 on %s failed: %r", c, e)
+                try:
+                    out[c] = v1(rgb, c, self._cam_key, idx)
+                except Exception:  # noqa: BLE001
+                    out[c] = rgb
         return out
 
     def _decide(self, ex, verdict: dict, att: dict) -> dict:

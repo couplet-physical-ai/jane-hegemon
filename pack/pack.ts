@@ -48,7 +48,7 @@ interface ExamFile {
   lab_commit: string;
   // lineage 3+ (D30-D32); absent in lineages 1-2, which keeps their behaviour, lint, objective and digest unchanged
   blowup?: "invalid";
-  veil?: { reflex_key?: string };
+  veil?: { reflex_key?: string; camera_model?: string };
   escalation_triggers?: string[];
   heldout_tokens_file: string;
   /** "relative" (lineage 3+): frozen files digest by repo-/lab-relative path, so the digest is checkout-independent. */
@@ -135,6 +135,9 @@ export function loadExamFile(path = EXAM_PATH): ExamFile {
 /** D32: the exam allows the harness setting `escalation.repeat_family_after` (floor/escalation.py). */
 export const repeatFamilyOn = (exam: Pick<ExamFile, "escalation_triggers">): boolean =>
   (exam.escalation_triggers ?? []).includes("repeat_family");
+
+/** D45: the bench cameras' sensor model v2 (veil/camera2.py, run by floor/escalation.py) is on in this exam. */
+export const cameraV2On = (exam: Pick<ExamFile, "veil">): boolean => exam.veil?.camera_model === "usb-v2";
 
 /** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
 export function objectiveFor(exam: Pick<ExamFile, "escalation_triggers">): string {
@@ -687,7 +690,9 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     // (pack.ts, stage/round.py, stage/lanes.py) is not frozen: fixing a runner bug mid-lineage must not change the exam.
     ...["floor/hook.py", "floor/faults.py", "floor/realtime.py", "veil/core.py", "veil/camera.py", "stage/exam.py", "jane/AGENT.md"].map((p) => join(REPO, p)),
     // D32: the repeat-family trigger is on Jane's L2 path only in a lineage whose exam turns it on
-    ...(repeatFamilyOn(examFile) ? [join(REPO, "floor/escalation.py")] : []),
+    ...(repeatFamilyOn(examFile) || cameraV2On(examFile) ? [join(REPO, "floor/escalation.py")] : []),
+    // D45: the camera model v2 is what every frame passes through in a lineage whose exam turns it on
+    ...(cameraV2On(examFile) ? [join(REPO, "veil/camera2.py")] : []),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions

@@ -317,13 +317,34 @@ def exam_job_keys(exam: dict) -> dict:
 REPEAT_HOOK = "floor.escalation:make_hook"
 
 
+CAMERA_MODELS = ("usb-v1", "usb-v2")   # veil/camera.py (lineages 1-2, the hook's default), veil/camera2.py (D45)
+
+
+def exam_camera_model(exam: dict) -> str | None:
+    """The exam's `veil.camera_model` (lineage 3+, D45), or None when absent (lineages 1-2: the hook's default, v1).
+    Anything but a known model fails closed."""
+    m = (exam.get("veil") or {}).get("camera_model")
+    if m is None:
+        return None
+    if m not in CAMERA_MODELS:
+        raise ValueError(f"exam veil.camera_model {m!r}: want one of {CAMERA_MODELS}")
+    return m
+
+
 def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
-    subclass, which honours the harness setting `escalation.repeat_family_after`. Absent: the specs are untouched."""
-    if "repeat_family" not in (exam.get("escalation_triggers") or ()):
+    subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
+    (lineage 3+, D45): every cell's floor.camera.model says so, and the hook is floor.escalation (the subclass that
+    runs veil/camera2.py). Both absent: the specs are untouched (lineages 1-2)."""
+    cam = exam_camera_model(exam)
+    repeat = "repeat_family" in (exam.get("escalation_triggers") or ())
+    if not repeat and cam in (None, "usb-v1"):
         return specs
     from stage.exam import HOOK  # noqa: PLC0415
-    return [{**s, "hooks": [REPEAT_HOOK if h == HOOK else h for h in s.get("hooks") or []]} for s in specs]
+    out = [{**s, "hooks": [REPEAT_HOOK if h == HOOK else h for h in s.get("hooks") or []]} for s in specs]
+    if cam == "usb-v2":
+        out = [{**s, "floor": {**(s.get("floor") or {}), "camera": {"model": cam}}} if "floor" in s else s for s in out]
+    return out
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))

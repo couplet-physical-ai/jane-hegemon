@@ -142,6 +142,19 @@ test("D33: an exam with `routing` freezes the router, the gate verdicts and the 
   assert.deepEqual(routed.slice(0, base.length), base);
 });
 
+test("D45: an exam with veil.camera_model usb-v2 freezes veil/camera2.py and floor/escalation.py; lineage 2 freezes neither", async () => {
+  const { frozenFiles, loadExamFile, REPO, cameraV2On } = await import("../pack.ts");
+  const { join, dirname, relative } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const l2 = loadExamFile(join(dirname(fileURLToPath(import.meta.url)), "..", "exams", "lineage-2.json"));
+  const base = frozenFiles(l2, "/lab").map((p) => relative(REPO, p));
+  assert.ok(!base.includes("veil/camera2.py") && !base.includes("floor/escalation.py"));
+  assert.equal(cameraV2On(l2), false);
+  const v2 = frozenFiles({ ...l2, veil: { camera_model: "usb-v2" } }, "/lab").map((p) => relative(REPO, p));
+  assert.deepEqual(v2.filter((p) => !base.includes(p)).sort(), ["floor/escalation.py", "veil/camera2.py"]);
+  assert.equal(cameraV2On({ veil: { camera_model: "usb-v1" } }), false);
+});
+
 test("D32: repeat_family_after bounds and objective text only when the exam has the trigger", async () => {
   const { objectiveFor, OBJECTIVE, repeatFamilyOn } = await import("../pack.ts");
   const s = (v: number) => ({ "settings.json": JSON.stringify({ escalation: { escalate_below: 0.55, repeat_family_after: v } }) });
