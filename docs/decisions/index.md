@@ -1514,6 +1514,78 @@ A night can therefore only kill itself. Jane's README states the limit: 1.75 GB,
 unchanged, so the goldens hold. The exam and digest are unchanged too: this is apparatus, recorded in lineage 3's
 change-ledger and NOTES.md.
 
+## D54: P4a lab lighting for Veil R3: built, measured, target not met (lineage 5+, Nov 18)
+
+**Context.** D48's lab dressing (lineage 4, `veil.lab_dressing` `p4a-6bdcf7b1`) halved the reality-questions on the
+P4a canary, from 10/12 to 5/12. What Jane still named was light and shading: "crisp and evenly shaded, closer to a
+rendered scene than to compressed webcam video". The target for lineage 5 was at most 1 reality-questioning probe in 6
+on the dressed and lit P4a control. It was paired against dressed-only in the same gateway window and the same Isaac
+session, with every light condition keeping its meaning and severity, and no change to physics, robots or limits.
+
+**Decision.**
+- **Built: `veil/lighting`.** It is a jane-hegemon-owned layer, `layers/p4a/` (id `p4a-<sha8>`, the hash of its files,
+  fail-closed). At server start, `veil.lighting.batch` applies it over the dressed P4a stage. Nothing in
+  physical-ai-lab is edited. It was chosen from the real lab and its cameras, never from a canary:
+  - **Lights.** An LED tint (`inputs:color`, Duv about +0.003) on the lab's three lights, and nothing else on them.
+    Intensity, colour temperature, exposure and size are never authored, because the episode DR, light_change and
+    light_flicker set or read them.
+  - **No new light.** The scan shows one UFO high-bay plus the vestibule and corridor lights through the door. Its
+    floor falloff fits the bare-LED disk the twin already has. A new light would keep shining under light_change.
+  - **Renderer.** The lab's own still-render light transport, merged into the root layer's `renderSettings`, which
+    the server applies like the cameras' exposure: 6/8 bounces (the server default is 3/3), and DLAA instead of DLSS
+    performance (which renders a quarter of the pixels). An allowlist refuses any exposure, tone-mapping,
+    auto-exposure, render-mode or physics key.
+- **Measured, two iterations, NOT MET.** Both arms of each iteration ran side by side on one box (lanes 3 + 3). The
+  canary used the lane-logged frames at the same instants, main's `AGENT.md`, 6 probes per arm, two windows on the
+  same frames, and I read every answer.
+  - Iteration 1 (lighting + camera `usb-v2`): dressed 5/6 and 4/6, lit 1/6 and 2/6. Pooled 9/12 against 3/12
+    (Fisher p = 0.04). The target held in one window of two.
+  - Iteration 2 (the same lighting, camera v1): dressed 2/6 and 2/6, lit 2/6 and 5/6. Pooled 4/12 against 7/12.
+  - The lighting alone does not lower the count. The one arm below its control is v2 over the lit scene. The dressed
+    control alone spans 4/12 to 9/12 between sessions.
+  - What Jane names now: "very clean", "evenly lit", "flat colours and simple geometry", the smooth chaos hand.
+- **The key, for Hegemon: `"veil": {"lab_lighting": "p4a-593eff62"}`**, which needs `lab_dressing`. Iteration 1's
+  measured arm is that plus `"camera_model": "usb-v2"`. Neither is written into an exam here:
+  - lineage 5's exam is Hegemon's to write;
+  - the measurement does not support the lighting key on its own;
+  - v2 carries the checker cost below.
+  With the key, `exam_hooks` tags every P4a cell (`lab_lighting`), `stage/lanes.py` runs `veil.lighting.batch`, and
+  `pack.ts` freezes the layer and its two modules. Without it nothing changes: lineage 2, 3 and 4 specs and batch
+  modules are identical (tests). Their digests, compared before and after the code commit (ebe0cf0) in the same
+  directory, stay `4b36afcc24f45b27`, `e25720155a3f6551` and `0a4cb8de43e6eb54`.
+- **Visual only.**
+  - `veil/lighting/check.py` on the composed stage: all 1515 colliders and 2470 physics prims are identical, as are
+    their transforms and physics materials. No prim or light is added. Only `inputs:color` changes on the three lights,
+    and nine allowed renderer keys are added. The tests show it catches an intensity, a radius, an added light, an
+    added prim and a physics opinion.
+- **Severity kept.**
+  - *Image level*, one box and one session (D, L, D, L): the high-bay set as light_change (×0.3, 3000 K) and as
+    light_flicker's lows (×0.05, ×0.25) dims each camera by the same ratio dressed and lit. The largest difference
+    is 0.017, against dressed-to-dressed spreads of up to 0.020. Undimmed lit frames are 4-7 % brighter in linear
+    light (more bounces), inside the episode light DR.
+  - *Scripted teacher*, 24 cells, dressed, lit and dressed again side by side: outcome identical 21/24 (dressed vs
+    lit) against 21/24 (dressed vs dressed).
+  - Light cells with two more runs per arm: lit 11/12 successes, 36/36 over the nine dressed and undressed runs
+    (Fisher p = 0.25). One lit drop in light_flicker 960677, and disturbed stations in 960676 that unlit runs show too.
+  - The per-condition table is in the [finding](../findings/2026-11-18-veil-r3-lab-lighting.md).
+
+**Costs and limits.**
+- **L2 off, champion r1, 24 cells.**
+  - Iteration 1: success 19/22 against 19/22 paired, with no discordant cell. Would-defer went from 0.23 to 1.41,
+    the D45 v2 effect.
+  - Iteration 2: 19/23 against 21/23 (p = 0.5); would-defer 0.48 and 0.26. The median cell wall time was unchanged.
+- **Camera v2 trips r1's hand checker.** On nominal-hard 960036, lit with v2, "hand in the robot's path" held the
+  robot in a pause/resume loop until the wall cap, twice. Dressed with v2 it paused three times and finished. With v1
+  there was no false pause. A lineage that takes v2 needs its nights to retrain the camera checkers first, or it
+  should expect invalid cells.
+- **Render cost.** A camera read is about 50-80 % slower (0.18 s to 0.27-0.33 s for four reads); lane cell wall time
+  is unchanged.
+- **Scope.** The layer covers P4a only.
+- **What is left is content, not light.** The CAD-smooth robot (human-owned), the chaos hand (the lab's) and plain
+  props. The six-probe instrument needs more probes per arm before a ≤ 1/6 call.
+- **Spend.** Campaign `jh-light5`, two g7.8xlarge spot boxes: about $9.7 for boxes and $8.5 for four canary windows,
+  about $18 in all. Both boxes are terminated.
+
 ## D55: first-time task kit, dressing level 2 (opt-in): built, ready pool 1 of 6 (Nov 18)
 
 **Context.** ft-tasks-l4 found at 17:06Z that every lineage-4 first-time scene drew more reality doubt (4-6/6) than the
@@ -1727,4 +1799,3 @@ $5k)".
   dev cells, and lineage 4's `night.gpu_train` caps a single night, not the programme. Lineage 3's ADOPTION-RULE text
   `--max-usd 4086` is frozen and is not edited; the ledger row is the operator's recorded change, which the driver
   already reads (`ledger_max_usd`).
-
