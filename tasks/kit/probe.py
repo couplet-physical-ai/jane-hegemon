@@ -35,6 +35,8 @@ def main(argv=None) -> int:
     td = Path(a.task_dir)
     task = load(td)
     spec = base_episode(td, a.condition, a.profile, a.seed)
+    from .dressing import ensure   # noqa: PLC0415
+    ensure(td)
     stage = write_stage(task, td, spec["params"]["kit"], out / "gen", T.REPO)
     rep = {"stage": str(stage)}
     srv = B.Server(a.port, out, out / "servers")

@@ -58,6 +58,8 @@ def make_spec_class():
 
         def server_spec(self, params: dict, out_dir: str, overrides=None) -> dict:
             kit = params["kit"]
+            from .dressing import ensure   # noqa: PLC0415 - a task with local dressing: its models on this box first
+            ensure(Path(self.task_dir))
             p = write_stage(self.meta, Path(self.task_dir), kit, Path(out_dir), T.REPO)
             return {"stage": str(p.resolve()), "env": {}}
 

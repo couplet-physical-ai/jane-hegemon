@@ -24,6 +24,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import zlib
@@ -163,7 +164,8 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
         for q in Usd.PrimRange(prim):
             if q.HasAPI(UsdPhysics.CollisionAPI):
                 UsdShade.MaterialBindingAPI.Apply(q).Bind(mat, UsdShade.Tokens.weakerThanDescendants, "physics")
-    dressing(stage, json.loads((tdir / "task.json").read_text()).get("dressing") or [])
+    tj = json.loads((tdir / "task.json").read_text())
+    urls = dressing(stage, tj.get("dressing") or [], local=bool(tj.get("dressing_local")))
     tex = finishes(stage, dst, json.loads((tdir / "task.json").read_text()).get("finishes") or [])
     texture_looks(stage, tdir, tex)
     smooth_visuals(stage)
@@ -173,6 +175,8 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     txt = dst.ExportToString()
     out.write_text(txt)
+    if tj.get("dressing_local"):
+        write_dressing_manifest(tdir, urls)
 
 
 FINISH_KEYS = {"roughness": "roughness", "metallic": "metallic", "clearcoat": "clearcoat",
@@ -279,17 +283,93 @@ def _asset_physics(url: str) -> list[tuple[str, set]]:
     return out
 
 
-def dressing(stage, items: list[dict]) -> None:
+def _fetch_cached(url: str) -> Path:
+    f = ASSET_CACHE / url.split("://", 1)[1]
+    if not f.exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(f.suffix + ".part")
+        subprocess.run(["curl", "-sfL", "--max-time", "120", "-o", str(tmp), url], check=True)
+        tmp.rename(f)
+    return f
+
+
+def asset_files(url: str) -> list[str]:
+    """Every file a library model needs, as URLs: the .usd and, recursively, its sublayers, references, payloads and
+    asset-valued attributes (textures, MDL modules beside it). Core MDL modules (a bare `OmniPBR.mdl`) are built in."""
+    from urllib.parse import urljoin
+
+    from pxr import Sdf
+
+    seen, order = set(), []
+
+    def deps(path: Path) -> set:
+        lay = Sdf.Layer.FindOrOpen(str(path))
+        out = set(lay.subLayerPaths) if lay is not None else set()
+
+        def visit(sp):
+            spec = lay.GetObjectAtPath(sp)
+            if isinstance(spec, Sdf.PrimSpec):
+                for lst in (spec.referenceList, spec.payloadList):
+                    for it in [*lst.prependedItems, *lst.appendedItems, *lst.explicitItems, *lst.addedItems]:
+                        if it.assetPath:
+                            out.add(it.assetPath)
+            elif isinstance(spec, Sdf.AttributeSpec):
+                v = spec.default
+                vals = [v] if isinstance(v, Sdf.AssetPath) else (list(v) if hasattr(v, "__len__") and not isinstance(v, str) else [])
+                out.update(x.path for x in vals if isinstance(x, Sdf.AssetPath) and x.path)
+
+        if lay is not None:
+            lay.Traverse(Sdf.Path.absoluteRootPath, visit)
+        return out
+
+    def crawl(u: str) -> None:
+        if u in seen:
+            return
+        seen.add(u)
+        f = _fetch_cached(u)
+        order.append(u)
+        if f.suffix in (".usd", ".usda", ".usdc"):
+            for d in sorted(deps(f)):
+                if d.endswith(".mdl") and "/" not in d:
+                    continue
+                crawl(urljoin(u, d))
+        elif f.suffix == ".mdl":   # its relative module imports (`using .::OmniUe4Base import *;`) sit beside it
+            for m in sorted(set(re.findall(r"^\s*(?:using|import)\s+\.::(\w+)", f.read_text(errors="replace"), re.M))):
+                crawl(urljoin(u, f"{m}.mdl"))
+
+    crawl(url)
+    return order
+
+
+def write_dressing_manifest(tdir: Path, urls: list[str]) -> None:
+    """isaac/dressing.json: every file the task's dressing models need, pinned by sha256 (tasks.kit.dressing)."""
+    import hashlib
+
+    files = {}
+    for u in urls:
+        for f in asset_files(u):
+            rel = f[len(ASSET_BASE) + 1:]
+            p = _fetch_cached(f)
+            files[rel] = {"path": rel, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "size": p.stat().st_size}
+    doc = {"doc": "tasks.kit.dressing: the dressing models' files, fetched on the box into the asset mirror; not committed",
+           "base": ASSET_BASE, "files": [files[k] for k in sorted(files)]}
+    (tdir / "isaac" / "dressing.json").write_text(json.dumps(doc, indent=1) + "\n")
+
+
+def dressing(stage, items: list[dict], local: bool = False) -> list[str]:
     """Set dressing (task.json `dressing`): real product and fixture models referenced from the asset library, placed
     outside every work region (racking, pallets, cartons, totes, signs, a fire extinguisher...). Static: their own
     colliders and rigid bodies are switched off (looks only, never an obstacle); they never enter the MJCF. Each entry:
-    {"asset": "<root>:<name>" (ASSET_ROOTS) or a full URL, "at": [x, y, z], "yaw_deg", "rpy_deg", "scale"}."""
+    {"asset": "<root>:<name>" (ASSET_ROOTS) or a full URL, "at": [x, y, z], "yaw_deg", "rpy_deg", "scale"}.
+    local (task.json `dressing_local`): reference `./dressing/<path under ASSET_BASE>` (tasks.kit.dressing's mirror)
+    instead of the URL, which the episode server cannot open. -> the models' URLs."""
     import re as _re
 
     from pxr import Gf, Sdf, UsdGeom
 
     if not items:
-        return
+        return []
+    urls = []
     UsdGeom.Xform.Define(stage, "/World/Setting/dressing")
     for k, d in enumerate(items):
         a = str(d["asset"])
@@ -301,7 +381,8 @@ def dressing(stage, items: list[dict]) -> None:
         nm = _re.sub(r"[^A-Za-z0-9_]", "_", url.rsplit("/", 1)[1].rsplit(".", 1)[0])
         x = UsdGeom.Xform.Define(stage, f"/World/Setting/dressing/d{k:02d}_{nm}")
         prim = x.GetPrim()
-        prim.GetReferences().AddReference(url)
+        urls.append(url)
+        prim.GetReferences().AddReference(f"./dressing/{url[len(ASSET_BASE) + 1:]}" if local and url.startswith(ASSET_BASE) else url)
         # looks only: every collider and rigid body of the model is switched off (it is dressing, never an obstacle)
         for rel, kinds in _asset_physics(url):
             q = stage.OverridePrim(prim.GetPath().AppendPath(rel)) if rel != "." else prim
@@ -315,6 +396,7 @@ def dressing(stage, items: list[dict]) -> None:
         sc = d.get("scale")
         if sc is not None:
             x.AddScaleOp().Set(Gf.Vec3f(*([float(sc)] * 3 if not isinstance(sc, list) else [float(v) for v in sc])))
+    return urls
 
 
 def texture_looks(stage, tdir: Path, tex: dict) -> None:

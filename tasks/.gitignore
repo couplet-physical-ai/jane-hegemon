@@ -3,3 +3,5 @@
 */build/
 */.orb/
 */orb.state.json
+# tasks.kit.dressing: the box links its asset mirror here (task.json dressing_local); never committed
+*/isaac/dressing
