@@ -13,7 +13,9 @@ Design: [docs/concepts/veil.md](../docs/concepts/veil.md).
 | box side (realtime requests, L2 fault injection) | **live** in `floor/` (uses `core.py`) |
 | `logs.py` | **live**: pulled shift dirs -> the veiled shift-log folder of the night (work orders, shift clock, in-world outcome, digest); `VeilWriter` lints every workspace byte, redacts and records; train shifts only (fails closed) |
 | `code.py`, `reading.py` | **live**: Python with comments/docstrings stripped (still runs), the library reading copy, API references; residual identifier debt in `night/VEIL_DEBT.md` |
-| `canary.py` | **live**: the probe shift (`python -m veil.canary --frames DIR --out FILE`). First real runs (Nov 16): **fail** — Jane says the frames "look rendered rather than photographed" (leak R3; needs a realism layer on Jane-facing frames) |
+| `camera.py` | **live** (lineages 1-3): the bench cameras' sensor model `usb-v1`, applied box-side in floor's `_frames()` |
+| `camera2.py` | **built, not adopted** (D45): `usb-v2`, the camera in physical order (lens, mosaic sensor with datasheet-class noise and fixed pattern, ISP), no warp; on only under the exam key `veil.camera_model: "usb-v2"` (floor.escalation) |
+| `canary.py` | **live**: the probe shift (`python -m veil.canary --frames DIR --out FILE`). Leak R3 is **open**: Jane still reads lab frames as possibly rendered. P4a control (Nov 18) 2 of 4 probes; paired on the same raw instants, v1 3/6, v2 4/6 and 3/6, v2 + truthful camera text 2/6 (target ≤ 1/6). The cues are in the scene (materials, lighting, props), not the camera: [finding](../docs/findings/2026-11-18-veil-r3-camera-v2.md) |
 
 What the Veil does (box side in `floor/`, night side in `logs.py` / `reading.py`):
 

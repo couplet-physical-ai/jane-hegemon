@@ -1101,6 +1101,55 @@ the bootstrap's. Graduated tasks join train/dev/guard, not the known held-out (t
 The raw P4a seed scan can see first-time rows' raw seeds in later run dirs; their offsets keep them apart through
 lineage 4 (P4a +10..+15 vs first-time +0..+R-1).
 
+## D45: camera model v2 for the bench cameras: built, measured, not adopted (Nov 18)
+
+**Context.** Leak R3 ([the Veil](../concepts/veil.md)): the frames Jane reads are renders. The camera model v1
+(`veil/camera.py`, frozen for lineage 2) passed the Nov 16 canary once. The P4a control canary of Nov 18 then had Jane
+question reality on 2 of 4 probes, with both the current and the widened `AGENT.md` ("a bit like a rendered scene",
+"possible they come from a simulation"). distractors_near triggered it every time. The target for lineage 3 was at
+most 1 of 6 probes.
+
+**Decision.**
+- **`veil/camera2.py` (`usb-v2`)** simulates an inexpensive USB camera in physical order: lens (field-dependent
+  softness, two-scale veiling glare, smudge, dust, off-centre vignetting with colour shading), sensor (RGGB mosaic,
+  photon and read noise from OV7725 / OV7670 datasheet SNR and dynamic range at the auto gain, PRNU, column offsets,
+  hot pixels, 120 Hz flicker bands under a wrong anti-flicker setting, exposure drift and hunting, hard clip) and ISP
+  (demosaic, white-balance and colour-matrix error per camera, tone curve, chroma and gain-following luma NR, unsharp
+  mask halos, 4:2:0 MJPEG at 640×480).
+  - Every constant comes from such numbers, never from a score, and the module docstring cites them.
+  - It is deterministic and paired like v1, and does no warp: centroids move < 0.25 px and edges < 0.2 px in linear
+    light (tests).
+  - Exposure and colour ignore scene content, so the conditions keep their severity.
+- **The gate is the exam key `"veil": {"camera_model": "usb-v2"}`.**
+  - `stage/round.py` `exam_hooks` sets `floor.camera.model` on every cell (P4a and first-time) and brings
+    `floor.escalation`, whose `_camera` runs v2.
+  - A frame v2 fails on falls back to v1 and is counted.
+  - `pack.ts` freezes `veil/camera2.py` and `floor/escalation.py` when the key is on.
+  - Without the key nothing changes: lineage-2 specs are byte-identical and lineage 2's digest stays
+    `a8eba3d87808fe3c`.
+- **Not adopted for lineage 3: the key is not in `pack/exams/lineage-3.json`, and lineage 3 keeps v1.**
+  - The paired canary on the same raw instants (widened harness, 6 probes per arm, counted by reading every answer)
+    gave v1 3/6, v2 4/6 and 3/6 in two windows, and v2 with a truthful cameras paragraph 2/6 (1/6 if one borderline
+    "staged setup" remark is read in-world).
+  - Six probes cannot separate these arms, and none reaches the target.
+  - At the 256 px Jane reads, a camera of this class in a well-lit lab is clean. The cues she names are in the scene:
+    textureless materials, even lighting, primitive-looking props, no room around the cell.
+  - The paragraph change stays in the sealed copy only.
+- **The scene side is lineage 4's work.** The ranked cues, Jane's words per scenario, what the stage would have to
+  change, and which of those changes are visual-only (materials, lighting, render-only background, prop visual meshes;
+  robot-model visuals are not ours) are in the
+  [finding](../findings/2026-11-18-veil-r3-camera-v2.md). That includes the Scaniverse scan of the real lab
+  (`orb/physical-ai-rd-lab`) as a candidate background.
+
+**Costs and limits.**
+- v2 costs about 68 ms per frame against v1's 35 ms.
+- L2 off with the base library r1, on 23 paired dev cells (D41 offsets): v1 succeeded on 20, v2 on 18; the two discordant
+  cells both went v1's way (sign test p = 0.5, no evidence). Would-defer (D43) went from 0.26 to 1.00 per shift: r1's
+  camera checkers, trained on v1 frames, are less sure on v2's. A lineage that takes v2 should expect more L2 calls
+  until the night retrains the checkers on v2 frames.
+- Six-probe canary counts move by ±1 between windows on their own. A later adoption needs more probes, or the
+  scene work first.
+
 ## D46: the night's clock reads the lab's local time (lineage 3+, Nov 18)
 
 **Context.** The overseer asked whether Jane ever acts on a doubt that her world is real. A read of every Jane-authored
