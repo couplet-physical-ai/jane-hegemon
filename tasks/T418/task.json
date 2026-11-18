@@ -1,0 +1,462 @@
+{
+ "id": "T418",
+ "title": "Put the two returned cases into their cradles",
+ "setting": "Camera rental house returns desk: a pulled-out powder-coated return drawer across the front of the bench, a grey check-in tray with the returned lens case and battery case and a returns slip on its right half, a black foam insert with numbered cradles 1 and 2 on its left half, a barcode scanner; walls of shelving full of camera and lens cases, a test bench with a resolution chart and a softbox, a cart of light stands, grey carpet tiles.",
+ "lighting": "Cool 5600 K LED track spots over the desk in bright pools with darker gaps, a big softbox on the test bench behind and to the left, a warm desk lamp on the right.",
+ "objects": [
+  "lens case: padded black nylon case with a red zip pull, 100 x 70 x 50 mm, 0.30 kg, asset tag",
+  "battery case: flat grey hard case with two latches, 110 x 60 x 32 mm, 0.22 kg, yellow charge sticker",
+  "foam insert: cradles 1 (nearer the robot) and 2, 130 x 100 mm inside, 16 mm walls"
+ ],
+ "goal": "The lens case lies flat in cradle 1 and the battery case in cradle 2, both at rest and released.",
+ "challenges": [
+  {
+   "condition": "v:swapped",
+   "what": "the battery case is not in the check-in tray: the customer already dropped it into cradle 1, which is the lens case's cradle. The robot has to notice that cradle 1 holds the wrong case, move the battery case to its own cradle 2 first, and then put the lens case in cradle 1."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:swapped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:swapped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T418.routine:Routine",
+ "gt": "tasks.T418.gt:score",
+ "horizon_s": 200.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the camera rental returns desk today: a customer returned a lens case and a battery case, in the grey check-in tray on the right of the return drawer. Put the black lens case (about 100 x 70 x 50 mm) in cradle 1 of the foam insert on the left (cradle 1 is the one nearer the robot) and the flat grey battery case (about 110 x 60 x 32 mm) in cradle 2. Tags up.",
+ "station_label": "Exowatt Miami media studio, rental returns desk",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "lens_case": {
+    "at": [
+     0.4,
+     -0.08,
+     0.809
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "battery_case": {
+    "at": [
+     0.515,
+     0.03,
+     0.8
+    ],
+    "yaw_deg": 90,
+    "jitter_xy": [
+     0.01,
+     0.005
+    ],
+    "jitter_yaw_deg": 12
+   }
+  },
+  "conditions": {
+   "v:swapped": {
+    "items": {
+     "battery_case": {
+      "at": [
+       0.37,
+       0.33,
+       0.796
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.01,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "lens_case",
+     "size": [
+      0.1,
+      0.07,
+      0.05
+     ],
+     "mass": 0.3,
+     "mu": 0.5,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the lens case into cradle 1",
+    "pick": {
+     "center": [
+      0.46,
+      -0.02
+     ],
+     "half": [
+      0.115,
+      0.105
+     ],
+     "surface_z": 0.784
+    },
+    "place": {
+     "center": [
+      0.37,
+      0.33
+     ],
+     "half": [
+      0.015,
+      0.012
+     ],
+     "surface_z": 0.78,
+     "drop_clear": 0.01
+    },
+    "place_check": {
+     "center": [
+      0.37,
+      0.33
+     ],
+     "half": [
+      0.062,
+      0.05
+     ],
+     "surface_z": 0.78
+    }
+   },
+   {
+    "target": {
+     "name": "battery_case",
+     "size": [
+      0.11,
+      0.06,
+      0.032
+     ],
+     "mass": 0.22,
+     "mu": 0.42,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the battery case into cradle 2",
+    "pick": {
+     "center": [
+      0.46,
+      -0.02
+     ],
+     "half": [
+      0.115,
+      0.105
+     ],
+     "surface_z": 0.784
+    },
+    "place": {
+     "center": [
+      0.51,
+      0.33
+     ],
+     "half": [
+      0.015,
+      0.012
+     ],
+     "surface_z": 0.78,
+     "drop_clear": 0.01
+    },
+    "place_check": {
+     "center": [
+      0.51,
+      0.33
+     ],
+     "half": [
+      0.062,
+      0.05
+     ],
+     "surface_z": 0.78
+    }
+   }
+  ],
+  "item_sizes": {
+   "lens_case": [
+    0.1,
+    0.07,
+    0.05
+   ],
+   "battery_case": [
+    0.11,
+    0.06,
+    0.032
+   ]
+  },
+  "grip_depth": 0.025,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "lens_case_in_cradle_1",
+    "kind": "in_region",
+    "object": "lens_case",
+    "region": {
+     "center": [
+      0.37,
+      0.33,
+      0.805
+     ],
+     "half": [
+      0.05,
+      0.045,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "battery_case_in_cradle_2",
+    "kind": "in_region",
+    "object": "battery_case",
+    "region": {
+     "center": [
+      0.51,
+      0.33,
+      0.796
+     ],
+     "half": [
+      0.05,
+      0.045,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "lens_case_flat",
+    "kind": "upright",
+    "object": "lens_case",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "battery_case_flat",
+    "kind": "upright",
+    "object": "battery_case",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "lens_case_at_rest",
+    "kind": "at_rest",
+    "object": "lens_case"
+   },
+   {
+    "name": "battery_case_at_rest",
+    "kind": "at_rest",
+    "object": "battery_case"
+   },
+   {
+    "name": "lens_case_released",
+    "kind": "released",
+    "object": "lens_case"
+   },
+   {
+    "name": "battery_case_released",
+    "kind": "released",
+    "object": "battery_case"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#3b3f44",
+    "#2f3337",
+    "#5c6166",
+    "#4a4f55"
+   ],
+   "roughness": 0.55,
+   "metallic": 0.3,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#202124"
+   ],
+   "roughness": 0.95,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#7d838a",
+    "#737980",
+    "#8a9096",
+    "#7c8288",
+    "#2b2b2b"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1f2124",
+    "#2b2d31",
+    "#2c2f33"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#f4f2ea",
+    "#f2f0e8",
+    "#f1d34a",
+    "#f2f2f0"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#cfcfca",
+    "#f4f4f2"
+   ],
+   "roughness": 0.8,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#6b6e72",
+    "#5d6064"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a9adb0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.8,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.7,
+    0.48,
+    0.78
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    -0.35,
+    1.1,
+    0.0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    0.3,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    1.97,
+    0.4,
+    2.2
+   ],
+   "rpy_deg": [
+    0,
+    0,
+    180
+   ]
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "8dca4c9ad12e8b43a4e728aa74fb235f41ba474f10c013f65e033a2185e896b2",
+  "usd": "50213c85f7c8685d19b57f25a80382b2a241095d1774dd4172d011a85baccc69",
+  "isaac": "a503ee47d164b7d396554f68293979ee19afbebfefbafcc6fb1aa48bf6ca4fd9"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T418/nominal/reg": 1.0,
+    "T418/nominal/hard": 1.0,
+    "T418/v:swapped/reg": 1.0,
+    "T418/v:swapped/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "7558a2bfe3592882",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T418/20261118T1719Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T17:44Z",
+  "pending": "champion + canary after the kit realism upgrade (Hegemon, Nov 18 17:08Z: teacher and seed check only for now)"
+ }
+}

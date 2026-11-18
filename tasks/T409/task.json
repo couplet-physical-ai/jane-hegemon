@@ -1,0 +1,418 @@
+{
+ "id": "T409",
+ "title": "Put the filled prescription into the patient's will-call bin",
+ "setting": "Pharmacy back room dispensing bench: a pale laminate counter in front of the bench, a blue counting tray with the filled prescription carton and a spatula on the right, a row of four labelled will-call bins along the left (bin 3 nearest the robot's left), a red returns tote behind them, a label printer and a patient printout; stock shelving with drug boxes, a glass-door fridge, a pass window to the bright shopfront.",
+ "lighting": "A 4000 K LED panel over the counter, bright daylight from the shopfront through the pass window behind the bench (back-lit, with glare off the laminate), the fridge's cold interior light and warm strips under the stock shelves.",
+ "objects": [
+  "prescription: white carton 90 x 55 x 35 mm, 0.09 kg, green maker's band, dispensing label on top",
+  "will-call bins: 140 x 110 mm inside, 60 mm walls, labelled 1-4",
+  "(v:stale) last week's uncollected prescription bag, white paper, folded and stapled, 120 x 70 x 40 mm, in bin 3"
+ ],
+ "goal": "The prescription carton lies flat in will-call bin 3, at rest, released; in v:stale the uncollected bag is in the red returns tote, not in the bin.",
+ "challenges": [
+  {
+   "condition": "v:stale",
+   "what": "last week's uncollected prescription bag is still sitting in bin 3: the robot has to notice the bin is not empty and move the old bag into the red returns tote first, so the new prescription does not go in on top of someone's stale order."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stale"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stale": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T409.routine:Routine",
+ "gt": "tasks.T409.gt:score",
+ "horizon_s": 200.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami clinic pharmacy today, dispensing bench: the prescription on the counting tray (white carton, about 90 x 55 x 35 mm, dispensing label on top) is checked. Put it in will-call bin 3 on the left, label up. Anything uncollected goes in the red returns tote behind the bins.",
+ "station_label": "Exowatt Miami clinic pharmacy, dispensing bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "rx_carton": {
+    "at": [
+     0.47,
+     -0.02,
+     0.7989999999999999
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.015,
+     0.01
+    ],
+    "jitter_yaw_deg": 20
+   },
+   "old_bag": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stale": {
+    "items": {
+     "old_bag": {
+      "absent": false,
+      "at": [
+       0.37,
+       0.34,
+       0.804
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.01,
+       0.008
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "rx_carton",
+   "size": [
+    0.09,
+    0.055,
+    0.035
+   ],
+   "mass": 0.09,
+   "mu": 0.38,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.02
+   ],
+   "half": [
+    0.09,
+    0.06
+   ],
+   "surface_z": 0.7815
+  },
+  "place": {
+   "center": [
+    0.37,
+    0.34
+   ],
+   "half": [
+    0.015,
+    0.012
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.01,
+   "clear": "returns"
+  },
+  "place_check": {
+   "center": [
+    0.37,
+    0.34
+   ],
+   "half": [
+    0.065,
+    0.05
+   ],
+   "surface_z": 0.784
+  },
+  "returns": {
+   "center": [
+    0.58,
+    0.42
+   ],
+   "half": [
+    0.02,
+    0.03
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.02
+  },
+  "grip_depth": 0.022,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [
+   "old_bag"
+  ],
+  "item_sizes": {
+   "old_bag": [
+    0.12,
+    0.07,
+    0.04
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "carton_off_the_tray",
+    "kind": "left_start",
+    "object": "rx_carton",
+    "min_m": 0.1
+   },
+   {
+    "name": "carton_in_bin_3",
+    "kind": "in_region",
+    "object": "rx_carton",
+    "region": {
+     "center": [
+      0.37,
+      0.34,
+      0.8015
+     ],
+     "half": [
+      0.06,
+      0.05,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "carton_flat",
+    "kind": "upright",
+    "object": "rx_carton",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "carton_at_rest",
+    "kind": "at_rest",
+    "object": "rx_carton"
+   },
+   {
+    "name": "carton_released",
+    "kind": "released",
+    "object": "rx_carton"
+   },
+   {
+    "name": "old_bag_in_returns",
+    "kind": "in_region",
+    "object": "old_bag",
+    "region": {
+     "center": [
+      0.58,
+      0.42,
+      0.8240000000000001
+     ],
+     "half": [
+      0.075,
+      0.095,
+      0.045
+     ]
+    },
+    "conditions": [
+     "v:stale"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.1,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#cfc8b8",
+    "#d9d4c8",
+    "#c9c5bb"
+   ],
+   "roughness": 0.4,
+   "clearcoat": 0.25,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#2f6aa8",
+    "#2a5f97",
+    "#c0392b",
+    "#b03426",
+    "#d4d7d9",
+    "#cfd2d4"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#f4f4f1",
+    "#f1efe8",
+    "#e9e6dd"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e5e8e6"
+   ],
+   "roughness": 0.7,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#d2d5d3",
+    "#d5d9dc",
+    "#c9cbcd"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.6,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#aebfc8"
+   ],
+   "roughness": 0.06,
+   "clearcoat": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9b3a6"
+   ],
+   "roughness": 0.4,
+   "clearcoat": 0.3,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "hospital:SM_PillBottleSet_01a",
+   "at": [
+    0.8,
+    0.25,
+    0.78
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "hospital:SM_MedicalCabinet_01a",
+   "at": [
+    1.45,
+    -1.9,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "hospital:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_MonitorPC",
+   "at": [
+    0.86,
+    0.5,
+    0.78
+   ],
+   "yaw_deg": 180,
+   "scale": 0.6
+  },
+  {
+   "asset": "office:SM_KeyboardPC",
+   "at": [
+    0.74,
+    0.5,
+    0.78
+   ],
+   "yaw_deg": 180,
+   "scale": 0.8
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    -0.35,
+    1.1,
+    0.0
+   ],
+   "yaw_deg": 200
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "f876a7b95feccc9e2621b71a8446570343bd68e51fc0f96a47c46374e46c9032",
+  "usd": "a7fc00cd4b017b9d293e8a4dec93cd19c18de968d447ca71699b2570a084b4e4",
+  "isaac": "c567cacd9bcfa3f30b1bb675abad9ae566b81ad1d173bac21bcedd7240ec19f3"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T409/nominal/reg": 1.0,
+    "T409/nominal/hard": 0.5,
+    "T409/v:stale/reg": 0.5,
+    "T409/v:stale/hard": 0.5
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": false,
+   "task_mean": 0.0,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T409/nominal/reg": 0.0,
+    "T409/nominal/hard": 0.0,
+    "T409/v:stale/reg": 0.0,
+    "T409/v:stale/hard": 0.0
+   },
+   "n_valid": 14,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "e808ce07c0f97b7b",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T409/20261118T1607Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T17:45Z",
+  "passed": false,
+  "dropped": "check 2 (champion) failed: task mean 0.0 on 14 valid episodes (2 had no result before the batch budget). The mainline stops at 'the place is not empty' in 8 episodes (its place check reads the bin's walls / the stale bag as an occupant), 'no arm reaches both a grasp and a release' in 3, and trips the pre-grasp capacity check in 2. Teacher: nominal 1.0/0.5, v:stale 0.5/0.5 (learnability passed), seed check ok, canary not run."
+ },
+ "pool": "dropped"
+}

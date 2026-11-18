@@ -1,0 +1,251 @@
+# T409 pharmacy dispensing bench: a dispensing counter in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored); the counting tray with the filled carton on the right, a row of four will-call bins on the left
+# (bin 3 is the patient's), a red returns tote behind them.
+#
+#   python3 -m tasks.kit.build T409        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "pharmacy" {
+  floor = [7, 6] m
+  color = "#b9b3a6"
+}
+
+# Dispensing counter (top 0.78, pale laminate): a counting tray and spatula on the right, a row of four
+# will-call bins on its left half (bin 3 nearest the robot), a returns tote behind them, a label printer.
+part "dispensing_counter" {
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.6, 1.3, 0.03] m at = [0.62, 0.05, 0.765] m color = "#cfc8b8" }   # laminate top
+  collision "box" { size = [0.6, 1.3, 0.03] m at = [0.62, 0.05, 0.765] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.57, 0.375] m color = "#c9c5bb" }
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.57, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.67, 0.375] m color = "#c9c5bb" }
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.67, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.57, 0.375] m color = "#c9c5bb" }
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.57, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.67, 0.375] m color = "#c9c5bb" }
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.67, 0.375] m }
+  visual "box" { size = [0.56, 1.26, 0.7] m at = [0.63, 0.05, 0.38] m color = "#d9d4c8" }   # counter cabinet
+  visual "box" { size = [0.0006, 0.28, 0.003] m at = [0.349, -0.45, 0.55] m color = "#a19c90" }   # drawer line
+  visual "box" { size = [0.0006, 0.28, 0.003] m at = [0.349, -0.15, 0.55] m color = "#a19c90" }   # drawer line
+  visual "box" { size = [0.0006, 0.28, 0.003] m at = [0.349, 0.15, 0.55] m color = "#a19c90" }   # drawer line
+  visual "box" { size = [0.0006, 0.28, 0.003] m at = [0.349, 0.45, 0.55] m color = "#a19c90" }   # drawer line
+  visual "box" { size = [0.22, 0.14, 0.0015] m at = [0.49, -0.02, 0.78075] m color = "#2f6aa8" }   # counting tray (thin)
+  visual "box" { size = [0.22, 0.006, 0.006] m at = [0.49, -0.087, 0.783] m color = "#2a5f97" }
+  visual "box" { size = [0.22, 0.006, 0.006] m at = [0.49, 0.047, 0.783] m color = "#2a5f97" }
+  visual "box" { size = [0.006, 0.14, 0.006] m at = [0.597, -0.02, 0.783] m color = "#2a5f97" }
+  visual "box" { size = [0.12, 0.012, 0.004] m at = [0.62, -0.2, 0.782] m rpy = [0, 0, 12] deg color = "#c9cbcd" }   # spatula
+  visual "box" { size = [0.05, 0.016, 0.006] m at = [0.69, -0.215, 0.783] m rpy = [0, 0, 12] deg color = "#2b2b2b" }   # spatula handle
+  visual "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.04, 0.782] m color = "#d4d7d9" }
+  collision "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.04, 0.782] m }
+  visual "box" { size = [0.006, 0.12, 0.06] m at = [0.295, 0.04, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.006, 0.12, 0.06] m at = [0.295, 0.04, 0.814] m }
+  visual "box" { size = [0.006, 0.12, 0.06] m at = [0.445, 0.04, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.006, 0.12, 0.06] m at = [0.445, 0.04, 0.814] m }
+  visual "box" { size = [0.15, 0.006, 0.06] m at = [0.37, -0.023, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.15, 0.006, 0.06] m at = [0.37, -0.023, 0.814] m }
+  visual "box" { size = [0.0006, 0.08, 0.03] m at = [0.2917, 0.04, 0.824] m color = "#f7f6f0" }   # bin 1 label
+  visual "box" { size = [0.0004, 0.02, 0.012] m at = [0.2913, 0.02, 0.826] m color = "#1d1d1d" }
+  visual "box" { size = [0.0004, 0.04, 0.003] m at = [0.2913, 0.055, 0.819] m color = "#555555" }
+  visual "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.19, 0.782] m color = "#d4d7d9" }
+  collision "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.19, 0.782] m }
+  visual "box" { size = [0.006, 0.12, 0.06] m at = [0.295, 0.19, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.006, 0.12, 0.06] m at = [0.295, 0.19, 0.814] m }
+  visual "box" { size = [0.006, 0.12, 0.06] m at = [0.445, 0.19, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.006, 0.12, 0.06] m at = [0.445, 0.19, 0.814] m }
+  visual "box" { size = [0.15, 0.006, 0.06] m at = [0.37, 0.127, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.15, 0.006, 0.06] m at = [0.37, 0.127, 0.814] m }
+  visual "box" { size = [0.0006, 0.08, 0.03] m at = [0.2917, 0.19, 0.824] m color = "#f7f6f0" }   # bin 2 label
+  visual "box" { size = [0.0004, 0.012, 0.012] m at = [0.2913, 0.17, 0.826] m color = "#1d1d1d" }
+  visual "box" { size = [0.0004, 0.04, 0.003] m at = [0.2913, 0.205, 0.819] m color = "#555555" }
+  visual "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.34, 0.782] m color = "#d4d7d9" }
+  collision "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.34, 0.782] m }
+  visual "box" { size = [0.006, 0.12, 0.06] m at = [0.295, 0.34, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.006, 0.12, 0.06] m at = [0.295, 0.34, 0.814] m }
+  visual "box" { size = [0.006, 0.12, 0.06] m at = [0.445, 0.34, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.006, 0.12, 0.06] m at = [0.445, 0.34, 0.814] m }
+  visual "box" { size = [0.15, 0.006, 0.06] m at = [0.37, 0.277, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.15, 0.006, 0.06] m at = [0.37, 0.277, 0.814] m }
+  visual "box" { size = [0.0006, 0.08, 0.03] m at = [0.2917, 0.34, 0.824] m color = "#f7f6f0" }   # bin 3 label
+  visual "box" { size = [0.0004, 0.02, 0.012] m at = [0.2913, 0.32, 0.826] m color = "#1d1d1d" }
+  visual "box" { size = [0.0004, 0.04, 0.003] m at = [0.2913, 0.355, 0.819] m color = "#555555" }
+  visual "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.49, 0.782] m color = "#d4d7d9" }
+  collision "box" { size = [0.15, 0.12, 0.004] m at = [0.37, 0.49, 0.782] m }
+  visual "box" { size = [0.006, 0.12, 0.06] m at = [0.295, 0.49, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.006, 0.12, 0.06] m at = [0.295, 0.49, 0.814] m }
+  visual "box" { size = [0.006, 0.12, 0.06] m at = [0.445, 0.49, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.006, 0.12, 0.06] m at = [0.445, 0.49, 0.814] m }
+  visual "box" { size = [0.15, 0.006, 0.06] m at = [0.37, 0.427, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.15, 0.006, 0.06] m at = [0.37, 0.427, 0.814] m }
+  visual "box" { size = [0.0006, 0.08, 0.03] m at = [0.2917, 0.49, 0.824] m color = "#f7f6f0" }   # bin 4 label
+  visual "box" { size = [0.0004, 0.012, 0.012] m at = [0.2913, 0.47, 0.826] m color = "#1d1d1d" }
+  visual "box" { size = [0.0004, 0.04, 0.003] m at = [0.2913, 0.505, 0.819] m color = "#555555" }
+  visual "box" { size = [0.15, 0.006, 0.06] m at = [0.37, 0.553, 0.814] m color = "#cfd2d4" }
+  collision "box" { size = [0.15, 0.006, 0.06] m at = [0.37, 0.553, 0.814] m }
+  visual "box" { size = [0.16, 0.2, 0.004] m at = [0.58, 0.42, 0.782] m color = "#c0392b" }   # returns tote
+  collision "box" { size = [0.16, 0.2, 0.004] m at = [0.58, 0.42, 0.782] m }
+  visual "box" { size = [0.16, 0.006, 0.08] m at = [0.58, 0.323, 0.824] m color = "#b03426" }
+  collision "box" { size = [0.16, 0.006, 0.08] m at = [0.58, 0.323, 0.824] m }
+  visual "box" { size = [0.006, 0.2, 0.08] m at = [0.503, 0.42, 0.824] m color = "#b03426" }
+  collision "box" { size = [0.006, 0.2, 0.08] m at = [0.503, 0.42, 0.824] m }
+  visual "box" { size = [0.16, 0.006, 0.08] m at = [0.58, 0.517, 0.824] m color = "#b03426" }
+  collision "box" { size = [0.16, 0.006, 0.08] m at = [0.58, 0.517, 0.824] m }
+  visual "box" { size = [0.006, 0.2, 0.08] m at = [0.657, 0.42, 0.824] m color = "#b03426" }
+  collision "box" { size = [0.006, 0.2, 0.08] m at = [0.657, 0.42, 0.824] m }
+  visual "box" { size = [0.0006, 0.1, 0.04] m at = [0.4997, 0.42, 0.834] m color = "#f7f6f0" }   # RETURN TO STOCK card
+  visual "box" { size = [0.0004, 0.07, 0.006] m at = [0.4993, 0.42, 0.839] m color = "#b03426" }
+  visual "box" { size = [0.16, 0.14, 0.12] m at = [0.8, -0.38, 0.84] m color = "#2d3238" }   # label printer
+  visual "box" { size = [0.1, 0.0006, 0.06] m at = [0.8, -0.4503, 0.87] m color = "#f4f3ee" }   # label strip
+  visual "box" { size = [0.1, 0.07, 0.0006] m at = [0.68, 0.1, 0.7803] m rpy = [0, 0, -6] deg color = "#f6f5ef" }   # patient profile printout
+  visual "box" { size = [0.07, 0.002, 0.0004] m at = [0.68, 0.125, 0.7807] m rpy = [0, 0, -6] deg color = "#303030" }
+  visual "box" { size = [0.06, 0.002, 0.0004] m at = [0.68, 0.116, 0.7807] m rpy = [0, 0, -6] deg color = "#303030" }
+  visual "box" { size = [0.05, 0.002, 0.0004] m at = [0.68, 0.107, 0.7807] m rpy = [0, 0, -6] deg color = "#303030" }
+  visual "box" { size = [0.07, 0.002, 0.0004] m at = [0.68, 0.098, 0.7807] m rpy = [0, 0, -6] deg color = "#303030" }
+  visual "box" { size = [0.06, 0.002, 0.0004] m at = [0.68, 0.089, 0.7807] m rpy = [0, 0, -6] deg color = "#303030" }
+  visual "box" { size = [0.05, 0.002, 0.0004] m at = [0.68, 0.08, 0.7807] m rpy = [0, 0, -6] deg color = "#303030" }
+}
+
+# The filled prescription: a white carton 90 x 55 x 35 mm, 0.09 kg, the pharmacy's dispensing label on top.
+part "rx_carton" {
+  mass = 0.09 kg  com = [0, 0, 0] m  inertia = [0.000032, 0.000070, 0.000083, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "box" { size = [0.09, 0.055, 0.035] m at = [0, 0, 0] m color = "#f4f4f1" }
+  visual "box" { size = [0.0904, 0.012, 0.0354] m at = [0, 0.015, 0] m color = "#3c7a3a" }   # maker's band
+  visual "box" { size = [0.075, 0.04, 0.0006] m at = [0, -0.004, 0.0178] m color = "#f2f2ee" }
+  visual "box" { size = [0.05625, 0.0024, 0.0004] m at = [-0.006, 0.01, 0.0183] m color = "#333333" }
+  visual "box" { size = [0.04725, 0.0024, 0.0004] m at = [-0.006, 0.003, 0.0183] m color = "#333333" }
+  visual "box" { size = [0.03825, 0.0024, 0.0004] m at = [-0.006, -0.004, 0.0183] m color = "#333333" }
+  visual "box" { size = [0.05625, 0.0024, 0.0004] m at = [-0.006, -0.011, 0.0183] m color = "#333333" }
+  visual "box" { size = [0.0014, 0.0112, 0.0004] m at = [-0.00056, -0.016, 0.0183] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.0112, 0.0004] m at = [0.00206, -0.016, 0.0183] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.0112, 0.0004] m at = [0.00469, -0.016, 0.0183] m color = "#1d1d1d" }
+  visual "box" { size = [0.0014, 0.0112, 0.0004] m at = [0.00731, -0.016, 0.0183] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.0112, 0.0004] m at = [0.00994, -0.016, 0.0183] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.0112, 0.0004] m at = [0.01256, -0.016, 0.0183] m color = "#1d1d1d" }
+  visual "box" { size = [0.0014, 0.0112, 0.0004] m at = [0.01519, -0.016, 0.0183] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.0112, 0.0004] m at = [0.01781, -0.016, 0.0183] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.0112, 0.0004] m at = [0.02044, -0.016, 0.0183] m color = "#1d1d1d" }
+  collision "box" { size = [0.09, 0.055, 0.035] m at = [0, 0, 0] m }
+}
+
+# An uncollected prescription bag from last week: white paper, folded over and stapled, 120 x 70 x 40 mm, 0.12 kg,
+# a stapled receipt.
+part "old_bag" {
+  mass = 0.12 kg  com = [0, 0, 0] m  inertia = [0.000065, 0.000160, 0.000193, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.12, 0.07, 0.034] m at = [0, 0, -0.003] m color = "#f1efe8" }
+  visual "box" { size = [0.035, 0.07, 0.006] m at = [-0.0425, 0, 0.017] m color = "#e9e6dd" }   # folded top
+  visual "box" { size = [0.06, 0.05, 0.0006] m at = [0.02, 0, 0.0203] m color = "#fbfaf6" }   # stapled receipt
+  visual "box" { size = [0.004, 0.012, 0.001] m at = [-0.028, 0, 0.0205] m color = "#9da2a6" }   # staple
+  visual "box" { size = [0.02, 0.002, 0.0004] m at = [0.02, 0.01, 0.0208] m color = "#c0392b" }
+  collision "box" { size = [0.12, 0.07, 0.04] m at = [0, 0, 0] m }
+}
+
+# Pharmacy back room: tall stock shelving with drug boxes, a fridge with a glass door, a sink, a pass
+# window to the front counter with a bright shopfront beyond.
+part "pharmacy_back" {
+  visual "box" { size = [0.03, 5, 3] m at = [1.75, 0, 1.5] m color = "#e5e8e6" }   # wall
+  visual "box" { size = [0.3, 1.8, 0.02] m at = [1.55, -0.9, 0.4] m color = "#d2d5d3" }   # stock shelf
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -1.7, 0.45] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -1.56, 0.47] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -1.42, 0.45] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -1.28, 0.47] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -1.14, 0.45] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -1, 0.47] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -0.86, 0.45] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -0.72, 0.47] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -0.58, 0.45] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -0.44, 0.47] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -0.3, 0.45] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -0.16, 0.47] m color = "#f2f2ef" }
+  visual "box" { size = [0.3, 1.8, 0.02] m at = [1.55, -0.9, 0.78] m color = "#d2d5d3" }   # stock shelf
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -1.7, 0.83] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -1.56, 0.85] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -1.42, 0.83] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -1.28, 0.85] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -1.14, 0.83] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -1, 0.85] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -0.86, 0.83] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -0.72, 0.85] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -0.58, 0.83] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -0.44, 0.85] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -0.3, 0.83] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -0.16, 0.85] m color = "#f2f2ef" }
+  visual "box" { size = [0.3, 1.8, 0.02] m at = [1.55, -0.9, 1.16] m color = "#d2d5d3" }   # stock shelf
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -1.7, 1.21] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -1.56, 1.23] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -1.42, 1.21] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -1.28, 1.23] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -1.14, 1.21] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -1, 1.23] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -0.86, 1.21] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -0.72, 1.23] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -0.58, 1.21] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -0.44, 1.23] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -0.3, 1.21] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -0.16, 1.23] m color = "#f2f2ef" }
+  visual "box" { size = [0.3, 1.8, 0.02] m at = [1.55, -0.9, 1.54] m color = "#d2d5d3" }   # stock shelf
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -1.7, 1.59] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -1.56, 1.61] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -1.42, 1.59] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -1.28, 1.61] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -1.14, 1.59] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -1, 1.61] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -0.86, 1.59] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -0.72, 1.61] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -0.58, 1.59] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -0.44, 1.61] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -0.3, 1.59] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -0.16, 1.61] m color = "#f2f2ef" }
+  visual "box" { size = [0.3, 1.8, 0.02] m at = [1.55, -0.9, 1.92] m color = "#d2d5d3" }   # stock shelf
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -1.7, 1.97] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -1.56, 1.99] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -1.42, 1.97] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -1.28, 1.99] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -1.14, 1.97] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -1, 1.99] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.1, 0.08] m at = [1.5, -0.86, 1.97] m color = "#f2f2ef" }
+  visual "box" { size = [0.2, 0.13, 0.12] m at = [1.5, -0.72, 1.99] m color = "#e7eff7" }
+  visual "box" { size = [0.2, 0.16, 0.08] m at = [1.5, -0.58, 1.97] m color = "#fbe9e4" }
+  visual "box" { size = [0.2, 0.1, 0.12] m at = [1.5, -0.44, 1.99] m color = "#eef6ea" }
+  visual "box" { size = [0.2, 0.13, 0.08] m at = [1.5, -0.3, 1.97] m color = "#f6f1e3" }
+  visual "box" { size = [0.2, 0.16, 0.12] m at = [1.5, -0.16, 1.99] m color = "#f2f2ef" }
+  visual "box" { size = [0.6, 0.65, 1.8] m at = [1.45, 1, 0.9] m color = "#d5d9dc" }   # pharmacy fridge
+  visual "box" { size = [0.012, 0.58, 1.6] m at = [1.145, 1, 0.95] m color = "#aebfc8" }   # glass door
+  visual "box" { size = [0.035, 1, 0.6] m at = [1.73, 0, 1.55] m color = "#fafafa" }   # pass window
+  visual "box" { size = [3.6, 3.6, 0.002] m at = [0.3, 0.2, 0.001] m color = "#b9b3a6" }   # vinyl floor
+  visual "box" { size = [1.2, 0.3, 0.04] m at = [0.9, 0.2, 2.6] m color = "#f2f2f0" }   # LED panel
+}
+
+fn t409_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.dispensing_counter, id = "dispensing_counter", at = [0, 0, 0] m, body = "static"),
+    instance(part.pharmacy_back, id = "pharmacy_back", at = [0, 0, 0] m, body = "static"),
+    instance(part.rx_carton, id = "rx_carton", at = [0.47, -0.02, 0.799] m, body = "dynamic"),
+    instance(part.old_bag, id = "old_bag", at = [0.37, 0.34, 0.804] m, body = "dynamic"),
+    label = "pharmacy dispensing bench: will-call bins",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T409 pharmacy dispensing bench"
+  value  = t409_scene()
+}
+
+# Pharmacy back room: a 4000 K LED panel over the counter, the bright daylight of the shopfront through the pass window
+# behind the bench (backlight), the fridge's interior light, warm under-shelf strips on the stock shelving.
+light "panel" { kind = "rect"  at = [0.9, 0.2, 2.57] m  size = [1.15, 0.28] m  lumens = 1300  cct = 4000 }
+light "pass_window" { kind = "rect"  at = [1.7, 0, 1.55] m  size = [0.55, 0.95] m  lumens = 1000  cct = 6000  aim_rpy_deg = [0, 90, 0] }
+light "fridge" { kind = "rect"  at = [1.14, 1, 1.7] m  size = [0.5, 0.1] m  lumens = 120  cct = 6500  aim_rpy_deg = [0, 90, 0] }
+light "shelf_strip" { kind = "rect"  at = [1.5, -0.9, 1.92] m  size = [0.2, 1.7] m  lumens = 300  cct = 3000 }
+light "ambient" { kind = "dome"  intensity = 0.12  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
