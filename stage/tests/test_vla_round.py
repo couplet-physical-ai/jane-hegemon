@@ -121,6 +121,45 @@ class VlaRound(unittest.TestCase):
         self.assertAlmostEqual(st["overhead_usd"], 1.5)
         self.assertNotIn("day", st["phases"])
 
+    def test_a_standalone_job_records_the_checkpoint_and_its_diversity(self):
+        """vla.job run (no round made rounds/<id> yet): the job's output -> the models store (checkpoints.json with
+        data_diversity, D60's form), vla.json, vla-diversity.json and the job log."""
+        self.with_config({"scope": "recovery"})
+        enc = self.tmp / "models" / "vla-encoder" / ("b" * 64)
+        enc.parent.mkdir(parents=True)
+        enc.write_bytes(b"enc")
+        sel = {"train": [{"source": "archive", "task": "P4a", "verbs": ["place"], "objects": ["ball"], "scene": "lab bench",
+                          "lighting": "lab", "condition": "nominal", "rows": 10, "weight": 1.0}] * 3,
+               "holdback": [], "counts": {"train": 3}, "rules": {}, "scan_problems": 0}
+
+        class Slot:
+            box, usd_h, name, devices = None, 0.9, "box-a", []
+
+        class Stub:
+            def acquire(self, gb):
+                return Slot()
+
+            def run(self, slot, bundle, jid, sums, run_s, back):
+                back.mkdir(parents=True)
+                (back / "ckpt.pt").write_bytes(b"weights")
+                (back / "metrics.json").write_text(json.dumps({"val_loss": 0.03}))
+                (back / "diversity_visual.json").write_text(json.dumps({"vendi_frames": 4.5, "frames": 9, "clips": 3,
+                                                                        "encoder": "dinov2-small"}))
+                return {"rc": 0, "timed_out": False, "log": "trained\n", "error": None}
+        with mock.patch.object(VJ, "MODELS_ROOT", self.tmp / "models"), mock.patch.object(VJ, "ENCODER_STORE", enc.parent), \
+                mock.patch.object(VJ, "STAGE_ROOT", self.tmp / "stage"), mock.patch.object(VJ, "_select", lambda *a: sel), \
+                mock.patch.object(VJ, "build_bundle", lambda *a: ({"files": [], "counts": {"train:archive": 3}}, "")):
+            rec = VJ.run_for_round(self.tmp / "standalone", "g0-s", self.cand, known(L4K), runner=Stub())
+        self.assertTrue(rec["ok"], rec)
+        rd = self.tmp / "standalone" / "rounds" / "g0-s"
+        self.assertEqual((rd / "vla-train.log").read_text(), "trained\n")
+        dd = rec["data_diversity"]
+        self.assertEqual((dd["by"], dd["n"], dd["vendi"]["vendi_frames"]), ("episodes", 3, 4.5))
+        self.assertEqual(dd["effective"]["verb"], 1.0)
+        ck = json.loads((Path(rec["ckpt_local"]).parent / "checkpoints.json").read_text())
+        self.assertEqual((ck["data_diversity"], ck["sha256"]), (dd, rec["ckpt_sha256"]))
+        self.assertEqual(json.loads((rd / "vla-diversity.json").read_text())["data_diversity"], dd)
+
     def test_grant_and_bad_config(self):
         k = VJ.VK.check_key(KEY)
         run_s, why = VJ.grant(k, 0.87)

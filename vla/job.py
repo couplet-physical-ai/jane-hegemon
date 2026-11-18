@@ -310,6 +310,7 @@ def run_for_round(run: Path, cand_id: str, cand_dir: Path | None, exam: dict, fa
     if key is None or text is None:
         return None
     run, rd = Path(run), Path(run) / "rounds" / cand_id
+    rd.mkdir(parents=True, exist_ok=True)   # (a round made it already; a standalone run has none yet)
     for name in ("vla.json", "vla-invalid.json"):
         p = rd / name
         if p.exists():
