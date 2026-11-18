@@ -59,7 +59,7 @@ def rehearse_threads() -> list[str]:
 class Rule(unittest.TestCase):
     def test_exam_key(self):
         self.assertEqual(L3_NIGHT, {"rerun_discordant": 2, "ship_floor": 2, "hard_cap": True,
-                                    "defer_gate": {"ratio": 1.25, "slack": 0.5}})
+                                    "defer_gate": {"ratio": 1.25, "slack": 0.5}, "tz": "America/New_York"})
         self.assertEqual(night_rule(L3_NIGHT), L3_NIGHT)
         self.assertEqual(night_rule(L3_HC), L3_HC)
         self.assertTrue(hard_cap(night_rule(L3_NIGHT)))

@@ -87,6 +87,11 @@ lineage-1/2 evidence before lineage 3, and none was tuned on any arm's score (D3
    the night, so a round is not spent on a library the gate would refuse. Decided from lineage-2 gen 1-2 evidence
    (every shipped library raised dev L2-on calls, 2.30-5.94 per shift against r1's 0.27) and a calibration on
    lineage-2 libraries on train cells (D43), never from a lineage-3 score.
+11. **`night.tz: "America/New_York"`** (D46): **the night's clock reads the lab's local time.** The workspace's `date`
+   (and every process Jane starts) runs with TZ = the lab's zone, the zone her shift logs are written in, instead of
+   the sandbox's UTC. A Veil consistency fix: in lineage 2 a night's `date` read UTC while the shift logs read Miami
+   time, and once Jane put the mismatch down to a "simulated" clock. Decided from a read of lineage 1-2 night
+   transcripts, never from a score; it changes no rule, gate or budget.
 
 **Two nights per arm (D27).** Every round, the seed's included, runs two independent nights on the same day log and
 ships two libraries. Every dev, guard and held-out cell is run with both. Its score (and `strict`, `success_on`,

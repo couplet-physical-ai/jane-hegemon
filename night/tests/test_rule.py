@@ -299,3 +299,25 @@ class FakeNightLineage3(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NightTzTest(unittest.TestCase):
+    """D46: exam night.tz sets the night's TZ (lineage 3+); absent, the sandbox's UTC is unchanged."""
+
+    def test_tz_validated_and_passed(self):
+        from night import run as R
+        self.assertEqual(R.night_rule({"rerun_discordant": 2, "tz": "America/New_York"})["tz"], "America/New_York")
+        self.assertEqual(R.night_tz(R.night_rule({"tz": "America/New_York"})), {"TZ": "America/New_York"})
+        self.assertEqual(R.night_tz(R.night_rule({"rerun_discordant": 2})), {})
+        self.assertEqual(R.night_tz(None), {})
+        self.assertNotIn("tz", R.night_rule({"rerun_discordant": 2}))
+        for bad in ("Mars/Olympus", "../etc/passwd", "UTC; rm -rf /", 5):
+            with self.assertRaises(ValueError):
+                R.night_rule({"tz": bad})
+
+    def test_lineage3_exam_sets_tz(self):
+        import json
+        from pathlib import Path
+        from night import run as R
+        ex = json.loads((Path(__file__).resolve().parents[2] / "pack/exams/lineage-3.json").read_text())
+        self.assertEqual(R.night_tz(R.night_rule(ex["night"])), {"TZ": "America/New_York"})

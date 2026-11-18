@@ -344,7 +344,7 @@ def night_rule(rule: dict | None) -> dict | None:
     (lineages 1-2): the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap)."""
     if not rule:
         return None
-    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate"})
+    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz"})
     r, f = int(rule.get("rerun_discordant", 0)), int(rule.get("ship_floor", 0))
     hc = rule.get("hard_cap", False)
     dg = rule.get("defer_gate")
@@ -356,11 +356,23 @@ def night_rule(rule: dict | None) -> dict | None:
             ok = False
         if not ok:
             bad.append("defer_gate")
+    tz = rule.get("tz")
+    if tz is not None and not (isinstance(tz, str) and re.fullmatch(r"[A-Za-z]+(/[A-Za-z_+-]+)+", tz)
+                               and Path("/usr/share/zoneinfo", tz).is_file()):
+        bad.append("tz")
     if bad or not 0 <= r <= 6 or not 0 <= f <= 168 or not isinstance(hc, bool):
         raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168, hard_cap true/false, "
-                         f"defer_gate {{ratio 1-10, slack 0-50}})")
+                         f"defer_gate {{ratio 1-10, slack 0-50}}, tz an IANA zone such as America/New_York)")
     return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {}),
-            **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {})}
+            **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {}),
+            **({"tz": tz} if tz is not None else {})}
+
+
+def night_tz(rule: dict | None) -> dict:
+    """Lineage 3+: the night's clock reads the lab's local time (exam `night.tz`), the zone the shift logs are written
+    in, so `date` in the workspace agrees with the shift clock. {} (lineages 1-2): the sandbox's UTC, unchanged."""
+    tz = (rule or {}).get("tz")
+    return {"TZ": tz} if tz else {}
 
 
 def defer_gate(rule: dict | None) -> dict | None:
@@ -713,7 +725,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         with open(stream, "wb") as so, open(errf, "wb") as se:
             agent_s = cap_min * 60 + 30 if night_end is None else max(60.0, night_end - time.time()) + 30
             proc = isolation.agent(cmd, timeout_s=agent_s, stdout=so, stderr=se,
-                                   env={"REHEARSE_WAIT_MIN": str(int(wait_min))})
+                                   env={"REHEARSE_WAIT_MIN": str(int(wait_min)), **night_tz(rule)})
             deadline = t_agent + cap_min * 60 + 90
             if night_end is not None:   # D42: Jane stops at the night's deadline
                 deadline = min(deadline, night_end)
