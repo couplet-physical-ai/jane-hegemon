@@ -24,6 +24,7 @@ nav:
       - The Veil: concepts/veil.md
       - Generations & parallelism: concepts/generations.md
       - Exam diagnostics & repair: concepts/exam-repair.md
+      - "The hand skill (VLA, D59)": concepts/vla-skill.md
       - Observability: concepts/observability.md
       - Lessons carried from Ender: concepts/lessons.md
   - Infra:

@@ -34,12 +34,14 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from night import divjob as DJ
+from night import embed as EMB
 from night import trainset as TS
 from veil.logs import hits
 
 MODELS_ROOT = Path(os.environ.get("JH_MODELS_ROOT", "/data/jane-hegemon/models"))
 CKPT_SUFFIXES = (".pt", ".pth", ".npz", ".npy", ".onnx", ".bin")   # what veil.reading.copy_library carries over
-RESERVE_S = 900          # worst-case box time around a job: the box-side steps' own timeouts (STEP_S) + ssh margins
+RESERVE_S = 1000         # worst-case box time around a job: the box-side steps' own timeouts (STEP_S) + ssh margins (D60: +100 for the diversity pre-step)
 MIN_RUN_S = 60           # a grant shorter than this is no grant
 OUT_MAX_MB = 200
 LOG_MAX = 200_000
@@ -162,6 +164,21 @@ def readme(key: dict, recipe: dict, k: int) -> str:
   `lib/` must stay under {int(key['max_library_mb'])} MB or it does not ship. On the robot the fast layer runs on its GPU:
   load a model the way the hand checker does (`dev = "cuda" if torch.cuda.is_available() else "cpu"`, load once,
   run under `torch.no_grad()`), and keep every answer of r{k1} well under 50 ms.
+
+## Variety of training data
+
+- Every `train` job's printout starts with a `data variety` line, measured before the job runs: over the pictures it
+  can read, the effective number of kinds of work, actions, rooms, light and situations (how many equally common
+  groups they fall into: 1.0 means all one kind), and a picture-variety score from a fixed image model (a Vendi
+  score: about how many truly different pictures; 1 means all alike). It is a measurement only and never stops a job;
+  the same numbers are kept next to every model file the job writes.
+- A model fit on pictures of one room learns the room, not the action. The hand checker in your library is the
+  example: frozen ImageNet features with a head fit on 80 pictures of hands from one lab answer confidently, and
+  wrongly, in other rooms. Name the action in what the model is given, and check a model on pictures from rooms it
+  was not fit on.
+- `bin/diversity.py` (plain Python; copy it into `jobs/NAME/` to use it in a job): `effective_number(counts)`,
+  `vendi(vectors, center=True)` and `rebalance(items, key, max_share)`, which keeps a subsample where no group holds
+  more than `max_share` of the examples. Prefer fewer, more varied examples over more of the same.
 """
 
 
@@ -258,15 +275,19 @@ class CheckpointStore:
         return rec
 
 
-def ref_checkpoints(lib: Path, store: CheckpointStore | None) -> dict:
+def ref_checkpoints(lib: Path, store: CheckpointStore | None, diversity: dict | None = None) -> dict:
     """Every checkpoint file of a shipped library -> the store, and `models/checkpoints.json` = {"files": {rel:
-    {"sha256", "bytes"}}} (rel to the package). -> {rel: record}. The file names no host path (Jane reads it)."""
+    {"sha256", "bytes"}}} (rel to the package). -> {rel: record}. The file names no host path (Jane reads it).
+    D60: `diversity` = {sha256: numbers} (TrainService.diversity_by_sha): a file a GPU job wrote carries its job's
+    training-data diversity as "data_diversity" (numbers only)."""
     lib = Path(lib)
     refs, out = {}, {}
     for p in sorted(x for x in lib.rglob("*") if is_checkpoint(x) and "__pycache__" not in x.parts):
         rel = str(p.relative_to(lib))
         rec = store.put(p, rel, "ship") if store is not None else {"sha256": TS.sha256_file(p), "bytes": p.stat().st_size}
         refs[rel] = {"sha256": rec["sha256"], "bytes": rec["bytes"]}
+        if diversity and diversity.get(rec["sha256"]):
+            refs[rel]["data_diversity"] = diversity[rec["sha256"]]
         out[rel] = rec
     if refs:
         (lib / "models").mkdir(exist_ok=True)
@@ -490,12 +511,17 @@ class BoxRunner:
     else JH_LANE_CAMPAIGNS, else jh-l1). Never a guest box, never a box of another class, never launches or stops one.
     `rt_lab` = the night runtime's stripped robot modules (night.sandbox stage_runtime()/lab)."""
 
-    def __init__(self, rt_lab: Path, rt_key: str, campaigns: str | None = None, tz: str | None = None):
+    def __init__(self, rt_lab: Path, rt_key: str, campaigns: str | None = None, tz: str | None = None,
+                 encoder_dir: Path | None = None):
         self.rt_lab = Path(rt_lab)
         self.key = f"{rt_key}-{RUNTIME_VERSION}"
         self.campaigns = campaigns or os.environ.get("JH_TRAIN_CAMPAIGNS") or os.environ.get("JH_LANE_CAMPAIGNS") or "jh-l1"
         self.tz = tz
         self.ready: set = set()
+        # D60: the pinned image encoder for the diversity pre-step (measurement only; absent = not measured)
+        enc = Path(encoder_dir) if encoder_dir else EMB.ASSET_DIR
+        self.encoder_dir = enc if (enc / "weights.npz").is_file() else None
+        self.enc_ready: set = set()
 
     def acquire(self, min_gpu_gb: float) -> Slot | None:
         from stage import box as B
@@ -560,6 +586,8 @@ class BoxRunner:
                                        f"sha256sum -c --quiet --strict ../sums; echo SUMS_OK", STEP_S["verify"])
             if rc != 0 or "SUMS_OK" not in out:
                 raise RuntimeError(f"the bundle on the box does not match its manifest: {(out + err)[-300:]}")
+            if self.encoder_dir is not None:   # D60: before the job runs; measurement only, fails open
+                res["diversity"] = self.diversity(slot, jd, rt, job)
             argv = sandbox_argv(rt, jd, job, run_s, slot.devices, job_env(self.tz))
             check_sandbox_argv(argv, jd, rt)
             inner = f"{shlex.join(argv)} > {jd}/log.txt 2>&1; echo $? > {jd}/rc; rm -f {pidf}"
@@ -609,10 +637,62 @@ class BoxRunner:
         return res
 
 
+    def diversity(self, slot: Slot, jd: str, rt: str, job: str) -> dict:
+        """D60: the pinned encoder over the bundle's shift-log pictures, in the job's own sandbox (no network, the
+        encoder bound read-only at /opt/enc, PYTHONPATH only /opt/enc so nothing of the bundle is imported), before
+        the job. -> night.embed's result, or {"error"} (never raises: measurement only)."""
+        from stage import box as B
+        box = slot.box
+        try:
+            enc = f"{rt}/enc"
+            if box.id not in self.enc_ready:   # once per box: code (base64 on stdin), weights only when missing
+                rc, out, _ = B.bash(box, enc_code_script(enc), 30)
+                if rc != 0 or "ENC_CODE_OK" not in out:
+                    raise RuntimeError("encoder code upload failed")
+                if out.split("ENC_CODE_OK")[-1].strip()[:64] != EMB.WEIGHTS_SHA256:
+                    if B.rsync(box, str(self.encoder_dir / "weights.npz"), f"{enc}/weights.npz".replace(BOX_HOME + "/", ""),
+                               60) != 0:
+                        raise RuntimeError("encoder upload failed")
+                rc, out, _ = B.ssh(box, f"chmod -R a+rX {enc} && sha256sum {enc}/weights.npz | cut -c1-64", 30)
+                if out.strip() != EMB.WEIGHTS_SHA256:
+                    raise RuntimeError("the encoder on the box does not match its pin")
+                self.enc_ready.add(box.id)
+            env = {**job_env(self.tz), "PYTHONPATH": "/opt/enc"}
+            argv = sandbox_argv(rt, jd, job, DIV_RUN_S, slot.devices, env)
+            i = argv.index("--clearenv")
+            argv[i:i] = ["--ro-bind", enc, "/opt/enc"]
+            argv[-1:] = ["/opt/enc/embed.py", "--enc", "/opt/enc", "--root", "/work/shiftlogs", "--max",
+                         str(DIV_MAX_FRAMES), "--pin", EMB.WEIGHTS_SHA256]
+            check_sandbox_argv(argv, jd, rt)
+            rc, out, err = B.bash(box, f"cd {jd} && chmod -R a+rX work/shiftlogs work/lib && "
+                                       f"{shlex.join(argv)} 2>&1 | grep '^DIVERSITY ' | tail -n 1", STEP_S["diversity"])
+            line = next((x for x in out.splitlines() if x.startswith("DIVERSITY ")), None)
+            if line is None:
+                return {"error": f"no result (rc {rc}) {err[-200:]}"}
+            return json.loads(line[len("DIVERSITY "):])
+        except Exception as e:  # noqa: BLE001 - measurement only: the job runs anyway
+            return {"error": f"{type(e).__name__}: {e}"[:300]}
+
+
 # every box-side step's own timeout (s); with the job's last poll (<= 60 s past its end) and each ssh/rsync's local
 # margin (15 s) they stay within RESERVE_S, so a job's metered box time is never above run_s + RESERVE_S
+# (D60 added the diversity pre-step: "enc" uploads the pinned encoder once per box, "diversity" runs it)
 STEP_S = {"ensure": 120, "lab": 60, "prep": 15, "upload": 90, "verify": 30, "launch": 30, "poll_over": 60,
-          "inspect": 30, "pull": 90, "cleanup": 45}
+          "inspect": 30, "pull": 90, "cleanup": 45, "enc": 120, "diversity": 90}
+DIV_RUN_S = 75           # the pre-step's own timeout inside the sandbox (< STEP_S["diversity"])
+DIV_MAX_FRAMES = 512
+
+
+def enc_code_script(enc: str) -> str:
+    """Box script: night/embed.py and night/diversity.py into the runtime's enc/ (base64 on stdin, atomic), then the
+    sha256 of the weights already there (empty when missing)."""
+    import base64
+    lines = ["set -e", f"mkdir -p {enc}"]
+    for name, src in (("embed.py", EMB.__file__), ("diversity.py", str(Path(DJ.__file__).with_name("diversity.py")))):
+        b64 = base64.b64encode(Path(src).read_bytes()).decode()
+        lines.append(f"base64 -d > {enc}/.{name}.tmp <<'B64EOF'\n{b64}\nB64EOF\nmv {enc}/.{name}.tmp {enc}/{name}")
+    lines.append(f"echo ENC_CODE_OK; sha256sum {enc}/weights.npz 2>/dev/null | cut -c1-64 || true")
+    return "\n".join(lines) + "\n"
 assert sum(STEP_S.values()) + 15 * (len(STEP_S) + 1) <= RESERVE_S
 BOX_HOME = "/home/ubuntu"
 RUNTIME_VERSION = "jrt-2"   # bump when the box runtime layout (ensure_script / STAGE_PY) changes
@@ -640,6 +720,7 @@ class Job:
     manifest: dict | None = None
     out_files: list = field(default_factory=list)
     checkpoints: list = field(default_factory=list)
+    diversity: dict | None = None      # D60: night.divjob measure (+ "visual": the box pre-step's encoder result)
     want_min: float = 0.0
     t0: float = field(default_factory=time.time)
     t1: float | None = None
@@ -651,7 +732,8 @@ class Job:
                 "min": round(self.wall_s / 60, 2), "usd": round(self.usd, 4), "rc": self.rc, "timed_out": self.timed_out,
                 "manifest": {"files": len(m.get("files") or []), "counts": m.get("counts"), "bytes": m.get("bytes"),
                              "cells": len(m.get("cells") or []), "train_only": m.get("train_only")} if m else None,
-                "out_files": self.out_files[:50], "checkpoints": self.checkpoints}
+                "out_files": self.out_files[:50], "checkpoints": self.checkpoints,
+                "diversity": DJ.public(self.diversity)}
 
 
 @dataclass
@@ -824,6 +906,10 @@ class TrainService:
             return self._refuse(job, "its folders could not be copied", f"{type(e).__name__}: {e}"[:300])
         job.manifest = man
         self._write(job.id, "manifest.json", man)
+        try:   # D60: before the job runs; measurement only, never a gate
+            job.diversity = DJ.measure_manifest(man)
+        except Exception as e:  # noqa: BLE001
+            job.diversity = {"error": f"{type(e).__name__}: {e}"[:300]}
         job.status, job.box, job.usd_h, job.run_s = "running", slot.name, slot.usd_h, run_s
         self._status()
         self._event("gpu-train-started", id=job.id, job=job.name, box=slot.name, usd_h=slot.usd_h, granted_s=run_s,
@@ -839,8 +925,14 @@ class TrainService:
                 job.usd = self.budget.charge(job.wall_s, slot.usd_h)
         job.rc, job.timed_out, job.t1 = res.get("rc"), bool(res.get("timed_out")), time.time()
         self._write(job.id, "run.json", {k: v for k, v in res.items() if k != "log"})
-        (self.out_dir / job.id / "train.log").write_text(res.get("log") or "")
-        n_files = self._bring_back(job, back if res.get("pulled") else None, res.get("log") or "")
+        if job.diversity is not None and "error" not in job.diversity:
+            job.diversity["visual"] = res.get("diversity") or {"error": "not measured on this box"}
+        div_line = DJ.log_line(job.diversity if job.diversity and "error" not in job.diversity else None)
+        self._write(job.id, "diversity.json", job.diversity)
+        self._event("gpu-train-diversity", id=job.id, job=job.name, **(DJ.public(job.diversity) or {}))
+        log_text = div_line + (res.get("log") or "")
+        (self.out_dir / job.id / "train.log").write_text(log_text)
+        n_files = self._bring_back(job, back if res.get("pulled") else None, log_text)
         ok = res.get("error") is None and job.rc == 0
         job.status = "ok" if ok else "failed"
         job.why = res.get("error") or ("" if ok else ("ran out of time" if job.timed_out else f"exit {job.rc}"))
@@ -857,7 +949,7 @@ class TrainService:
         self._respond(job.id, "ok" if ok else "error", text)
         self._event("gpu-train-finished", id=job.id, job=job.name, box=slot.name, ok=ok, rc=job.rc,
                     timed_out=job.timed_out, wall_s=round(job.wall_s, 1), usd=round(job.usd, 4),
-                    checkpoints=len(job.checkpoints), error=res.get("error"))
+                    checkpoints=len(job.checkpoints), error=res.get("error"), diversity=DJ.public(job.diversity))
 
     def _write(self, rid: str, name: str, obj) -> None:
         d = self.out_dir / rid
@@ -914,6 +1006,11 @@ class TrainService:
 
     def running(self) -> int:
         return sum(1 for j in self.jobs if j.status in ("queued", "running"))
+
+    def diversity_by_sha(self) -> dict:
+        """{checkpoint sha256: the numbers-only diversity of the job that wrote it} (D60, for models/checkpoints.json)."""
+        return {c["sha256"]: DJ.public(j.diversity) for j in self.jobs for c in j.checkpoints
+                if j.diversity and "error" not in j.diversity}
 
     def summary(self) -> dict:
         left = self.budget.left()

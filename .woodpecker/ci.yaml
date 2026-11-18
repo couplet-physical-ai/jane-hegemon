@@ -11,6 +11,8 @@
 # - night-tests: the Veil's shift-log / code scrubs and the crystallizer night driver (sandbox command, rehearse
 #   spool, ship rule, whole fake nights with a fake agent), and the night-library git history (scripts/libhistory.py;
 #   skips without git); stdlib only, no sudo, no network.
+# - vla-tests: the hand skill (D59): the exam key / candidate config schema, the train-only data checks, the
+#   network and the job plumbing (stdlib cases always; numpy / torch cases skip when the image lacks them).
 # - sim-tests: sim/ (MuJoCo backend, D24): routing + the no-limits guard on the .orb robot sources, stdlib only
 #   (the MuJoCo model / backend cases skip without mujoco and the Orb build; they run on the parity boxes).
 # - docs-build: the mkdocs site builds strictly (no key, nothing published) on pull requests.
@@ -76,7 +78,7 @@ steps:
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s tasks/kit/tests -t . -v'
+        --run='python -m unittest discover -s tasks/kit/tests -t . -v && python -m unittest discover -s tasks/tests -t . -v'
   - name: night-tests
     image: bash
     environment:
@@ -86,6 +88,15 @@ steps:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
         --run='python -m unittest discover -s veil/tests -t . -v && python -m unittest discover -s night/tests -t . -v && python -m unittest discover -s scripts/tests -p test_libhistory.py -v'
+  - name: vla-tests
+    image: bash
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python -m unittest discover -s vla/tests -t . -v'
   - name: sim-tests
     image: bash
     environment:

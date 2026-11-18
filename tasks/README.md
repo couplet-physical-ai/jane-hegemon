@@ -107,6 +107,15 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
     `tasks_kit.restore_branch`.
   - The challenge condition is plain layout: `layout.conditions["v:tipped"].items.<item>` with `rpy_deg` [90, 0, 0]
     (about x) or [0, 90, 0] (about y), and `at` z = the support + half the lying height.
+  - `unstack` (opt-in, D58; the challenge `kit:unstack`): another item may sit on top of the item. The detector, run
+    after the pole camera's look over `pick`, takes a blob as "something stacked on the item" when it is as high as the
+    item's standing height plus the height of an `item_sizes` entry (within `tol_m`, default 8 mm) and has that entry's
+    footprint (+2 cm, at least 60 % seen). Keys: `items` (which `item_sizes` entries may sit on it; default all but the
+    item) and `aside` (the region key it is set down in; default `aside`). The teacher lifts the top item off with the
+    existing `move_aside` into that region, then does the normal pick. In the mainline it stops with "something is
+    stacked on the item", withheld as `kit:unstack` (listed only when configured). REPLAN_TO_OBSERVED restores it
+    under `tasks_kit.restore_branch`. The condition is plain layout: the top item with `rel` set to the item and `at`
+    z = the item's top + half its height.
 - `gt_cfg.checks`: the ground-truth checks. Kinds: `in_region`, `upright`, `at_rest`, `released`, `left_start`,
   `not_moved`, `joint`.
 - `hero`: the camera for review renders.
@@ -144,6 +153,17 @@ Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (
    from the exam key `tasks_kit.restore_branch` (lineage 4+, D58), and `tasks.validate` sets it for T4xx and later
    tasks. Without it, `run()` consumes the decision before the attempt and the branch stays withheld. Lineage 3 runs
    that way, byte for byte.
+
+## The diversity ledger (D60)
+
+`diversity-ledger.json` holds one entry per task ever authored (P4a included): its verbs, the objects acted on, the
+scene type, the lighting label, the kit recovery its challenge calls for, its status, lineage and batch. It is authoring
+metadata only, from the controlled `vocabulary` in the same file. A new package adds its entry **in the same commit**
+(CI: `tasks/tests/test_diversity_ledger.py`). Held-out tasks live only in the sealed supplement
+(`/data/jane-hegemon/sealed/diversity/heldout.json`). `python3 -m tasks.diversity report` prints the effective number
+per axis (Hill q=1, `night.diversity`) over every task, the tasks in exams, the ready pool and each batch, plus the
+weakest axis the next batch should target. `--write` updates lineages/FIRST-TIME.md; `sync` and `check` keep the
+ledger honest. See docs/concepts/diversity.md.
 
 ## Tools
 
