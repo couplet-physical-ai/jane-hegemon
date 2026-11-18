@@ -102,7 +102,8 @@ class Repeat(unittest.TestCase):
                         for c in h.calls:   # the real L1 timings are wall-clock (perf_counter): not part of the record
                             if c.get("src") == "l1":
                                 c["latency_ms"] = 0
-                        for k in ("l1_ms_p50", "l1_ms_p95"):
+                        # D43's would-defer tally is additive accounting of the subclass (tested in WouldDefer)
+                        for k in ("l1_ms_p50", "l1_ms_p95", "l1_answers", "l1_unsure", "l1_none", "l1_kinds"):
                             out.pop(k, None)
                         outs.append(json.dumps([acts, h.calls, h.rt.gw.requests, out, ex.t, h.attempts,
                                                 lb.ran if lb else None], default=str, sort_keys=True)
@@ -323,6 +324,93 @@ class RepeatL1(unittest.TestCase):
         t = E.l1_message('x: the robot asked for help.\n\n{"a": 1, "jev": {}, "b": 2}\n\ntail', 2,
                          {"action": "REGRASP", "reflex": "r1:slip:search"})
         self.assertEqual(list(json.loads(t.split("\n\n")[1])), ["a", "fast_layer", "b"])
+
+
+class ScriptLib(FakeLib):
+    """FakeLib whose monitor / decide answers come from scripts: "sure", "unsure" (confident False), "none" (no answer),
+    "bare" (an answer without a `confident` key), "raise" (the library errors)."""
+
+    def __init__(self, monitor=(), decide=(), **kw):
+        super().__init__(**kw)
+        self.mon, self.dec = list(monitor), list(decide)
+
+    @staticmethod
+    def _ans(kind, base):
+        if kind == "none":
+            return None
+        if kind == "raise":
+            raise RuntimeError("library bug")
+        return base if kind == "bare" else {**base, "confident": kind == "sure"}
+
+    def monitor(self, frames, sensors, stage):
+        return self._ans(self.mon.pop(0), {"probs": {"CONTINUE": 0.9, "PAUSE": 0.1}, "hand": 0.1})
+
+    def decide(self, task, verdict, att, history, sensors, frames, stage):
+        kind = self.dec.pop(0)
+        r = super().decide(task, verdict, att, history, sensors, frames, stage)
+        r = self._ans(kind, {k: v for k, v in r.items() if k != "confident"})
+        return r
+
+
+class WouldDefer(unittest.TestCase):
+    """D43: the library's unsure monitor / decide answers are counted per shift, with L2 off too, without changing a
+    decision; Jane asks fired by the repeat trigger are not counted."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def shift(self, make, l2, mon, dec, **kw):
+        lib = ScriptLib(monitor=mon, decide=dec)
+        h, ctx, ex, bench = build(self._tmp.name, l2=l2, make=make, lib=lib, jev=FakeJev(decide=SURE),
+                                  settings=dict(fakes.SETTINGS, **kw))
+        mons = [h._monitor(ex, ex.t) for _ in mon]
+        acts = []
+        for _ in dec:
+            att = failed_attempt(h, reason=GEOM)
+            acts.append(h._decide(ex, {"success": False, "reason": GEOM}, att))
+        return h, mons, acts
+
+    def test_counts_with_l2_off_and_decisions_unchanged(self):
+        mon = ["sure", "unsure", "none", "bare", "sure", "raise"]
+        dec = ["unsure", "sure", "bare", "none"]
+        h, mons, acts = self.shift(E.make_hook, "off", mon, dec)
+        self.assertEqual(h.l1_counts(), {"l1_answers": 10, "l1_unsure": 6, "l1_none": 3,
+                                         "l1_kinds": {"monitor": [6, 4], "decide": [4, 2], "accept": [0, 0],
+                                                      "hold": [0, 0]}})
+        # monitor: unsure, none, bare (no `confident` = unsure), raise; decide: unsure, none ("bare" = confident)
+        from floor import hook as H
+        h0, mons0, acts0 = self.shift(H.make_hook, "off", mon, dec)
+        self.assertEqual((mons, acts), (mons0, acts0))
+        self.assertEqual([a["src"] for a in acts], ["l1"] * 4)
+        self.assertEqual(h.calls, h0.calls)
+        self.assertFalse(hasattr(h0, "l1_counts"))
+
+    def test_after_policy_carries_counts(self):
+        h, _, _ = self.shift(E.make_hook, "off", ["unsure", "sure"], ["sure"])
+        out = h.after_policy(h.ctx, h.ex, h.stask)
+        self.assertEqual((out["l1_answers"], out["l1_unsure"], out["l1_none"]), (3, 1, 0))
+        from stage.lanes import build_row
+        spec = {"seed": 940101, "cell_key": "k", "jh": {"scenario": "P4a/nominal/reg", "rep": 0, "phase": "rehearse"}}
+        row = build_row(spec, {"valid": True, "success": True, "hook_results": {"crystal": out}}, {})
+        self.assertEqual((row["l1_answers"], row["l1_unsure"]), (3, 1))
+        bad = build_row(spec, {"valid": False, "hook_results": {"crystal": out}}, {})
+        self.assertNotIn("l1_unsure", bad)   # an invalid shift does not vote
+        old = build_row(spec, {"valid": True, "hook_results": {"crystal": {"llm_calls": 0}}}, {})
+        self.assertFalse({"l1_answers", "l1_unsure"} & set(old))   # lineages 1-2: the row as before
+
+    def test_l2_on_unsure_goes_to_jev_and_counts_the_same(self):
+        h, mons, acts = self.shift(E.make_hook, "on", ["unsure", "sure"], ["unsure"])
+        self.assertEqual((mons, [a["src"] for a in acts]), (["l2", "l1"], ["l2"]))
+        self.assertEqual((h.l1_counts()["l1_answers"], h.l1_counts()["l1_unsure"]), (3, 2))
+
+    def test_repeat_trigger_asks_are_not_counted(self):
+        h, _, acts = self.shift(E.make_hook, "on", [], ["sure", "sure"], repeat_family_after=2)
+        self.assertEqual([a["src"] for a in acts], ["l1", "l2j"])   # Jane asked after L1's confident answer
+        self.assertEqual(len(h.jane_records), 1)
+        self.assertEqual((h.l1_counts()["l1_answers"], h.l1_counts()["l1_unsure"]), (2, 0))
 
 
 if __name__ == "__main__":

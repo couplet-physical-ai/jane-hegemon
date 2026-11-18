@@ -114,11 +114,29 @@ class StubCrystal:
     def _event(self, ex, action, reason, *, frames, boxes=None, extra=None, t=None):
         self.events.append({"t": ex.t, "action": action, "reason": reason, **(extra or {})})
 
+    def _timed(self, fn, *a, **k):   # crystal.py: every library call goes through it; an error is "no answer"
+        try:
+            return fn(*a, **k)
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _monitor(self, ex, t):   # crystal.py's library-first monitor, condensed (no async Jev, nothing applied)
+        if self.lib is None:
+            return None
+        j = self._timed(self.lib.monitor, self._frames(), self._sensors(), self._caption(ex) or "(starting)")
+        if j is not None and (j.get("confident") or not self._l2()):
+            self.q["monitor:l1"] += 1
+            return "l1"
+        if self._l2():
+            self.q["monitor:l2"] += 1
+            return "l2"
+        return None
+
     def _decide(self, ex, verdict, att):
         r = None
         if self.lib is not None:
             frames, sensors, stage = self._frames(), self._sensors(), self._caption(ex)
-            r = self.lib.decide(self.task, verdict, att, [], sensors, frames, stage)
+            r = self._timed(self.lib.decide, self.task, verdict, att, [], sensors, frames, stage)
         if r is not None and (r.get("confident", True) or not self._l2()):   # crystal.py's L1 branch, condensed
             self.stats["decisions"] += 1
             self.q["decide:l1"] += 1

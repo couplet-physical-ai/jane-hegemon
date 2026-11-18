@@ -30,6 +30,17 @@ asked after ("l1" or "l2"). With the trigger on, every Jane decide record carrie
 triggers), so veil.logs keeps a re-asked decision on the same next attempt and marks the replaced answer
 (`replaced_by`). With the setting at 0 (or absent) every decide is exactly FloorSupervisor's.
 
+Would-defer accounting (D43, lineage 3+: this module is loaded only under the lineage-3 exam key, for every shift,
+L2 on or off). Every question put to the library (`_timed`: monitor, decide, accept, hold) is tallied by kind with
+whether the library answered it confidently. An answer is "unsure" when L2 on would hand it to Jev: no answer (None)
+or not confident, by crystal.py's own tests (monitor/hold: `confident` falsy; decide/accept: `confident` False, absent =
+confident). With L2 off crystal applies the unsure answer as L1 and records no `confident` anywhere; this tally is
+the only place it is seen. after_policy adds to hook_results["crystal"]: l1_answers / l1_unsure / l1_none = monitor +
+decide questions, the unsure ones, and the unanswered ones among those (D43 counts these two kinds), and l1_kinds =
+{kind: [asked, unsure]} for all four. It never changes a decision, and Jane asks fired by the repeat trigger are
+not library answers, so they are never counted. stage.lanes.build_row carries l1_answers / l1_unsure onto the row;
+the lineage-3 night's defer gate (exam night.defer_gate) compares them between the two libraries of a rehearsal.
+
 It is a separate module, not an edit of floor/hook.py, because hook.py / realtime.py are frozen into the lineage-2
 exam digest.
 """
@@ -49,6 +60,18 @@ log = logging.getLogger("jane.floor")
 REPEAT_WHY = "the same failure came back on attempt {n}, though Jev still suggests a step"
 REPEAT_WHY_L1 = "the same failure came back on attempt {n}, though the robot's own routine still suggests a step"
 _ASKED = ": the robot asked for help."   # decide_message's lead for a reason it has no words for ("repeat")
+L1_KINDS = ("monitor", "decide", "accept", "hold")
+DEFER_KINDS = ("monitor", "decide")       # what l1_answers / l1_unsure count (D43)
+
+
+def l1_unsure(kind: str, r) -> bool:
+    """Would L2 on hand this library answer to Jev? crystal.py's tests: no answer, or monitor/hold not `confident`
+    (absent = unsure), decide/accept `confident` False (absent = confident)."""
+    if not isinstance(r, dict):
+        return True
+    if kind in ("monitor", "hold"):
+        return not r.get("confident")
+    return not r.get("confident", True)
 
 
 def make_hook(spec: dict):
@@ -96,6 +119,31 @@ def l1_message(text: str, n, l1: dict) -> str:
 
 
 class RepeatFloorSupervisor(H.FloorSupervisor):
+    # ------------------------------------------------------------------ would-defer accounting (D43)
+    def _timed(self, fn, *a, **k):
+        r = super()._timed(fn, *a, **k)
+        try:
+            kind = next((x for x in L1_KINDS if fn == getattr(self.lib, x, None)), None)
+            if kind is not None:
+                t = self.__dict__.setdefault("l1_tally", {x: [0, 0, 0] for x in L1_KINDS})   # asked, unsure, none
+                t[kind][0] += 1
+                if l1_unsure(kind, r):
+                    t[kind][1] += 1
+                    t[kind][2] += r is None
+        except Exception as e:  # noqa: BLE001 - accounting never touches a decision
+            log.debug("l1 tally: %r", e)
+        return r
+
+    def l1_counts(self) -> dict:
+        t = self.__dict__.get("l1_tally") or {x: [0, 0, 0] for x in L1_KINDS}
+        return {"l1_answers": sum(t[x][0] for x in DEFER_KINDS), "l1_unsure": sum(t[x][1] for x in DEFER_KINDS),
+                "l1_none": sum(t[x][2] for x in DEFER_KINDS), "l1_kinds": {x: t[x][:2] for x in L1_KINDS}}
+
+    def after_policy(self, ctx, ex, stask) -> dict:
+        out = super().after_policy(ctx, ex, stask)
+        out.update(self.l1_counts())
+        return out
+
     def _decide(self, ex, verdict: dict, att: dict) -> dict:
         n0, nj0 = len(self.calls), len(self.jane_records)
         self._dec_n0 = n0
