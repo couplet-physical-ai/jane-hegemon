@@ -298,6 +298,74 @@ was not sure of) faster and cheaper than Jev, and give first-time tasks a judge 
 frames. The offline eval on held-back train frames is reported before any day runs, and the selection gates (LLM
 calls, the 50 ms gate, dev) decide.
 
+## The model as built (worker `model`, measured Nov 18)
+
+**Bases** (`vlm/base.py fetch`: the Hub snapshot at a pinned commit, only what loading needs, every safetensors file
+checked against the Hub's LFS sha256, packed as one deterministic tar with one directory `<name>/`; the same command
+on the devbox and on the GPU box gave the same sha256). Stored read-only in `/data/jane-hegemon/models/vlm-base/`
+(`bases.json`) and at `s3://exowatt-jane-hegemon-archive/sagemaker/vlm/assets/bases/<sha256>.tar`. Apache-2.0.
+
+| name | Hugging Face id @ revision | tarball sha256 | bytes |
+|---|---|---|---|
+| `qwen3.5-2b` | `Qwen/Qwen3.5-2B` @ `15852e8c16360a2fea060d615a32b45270f8a8fc` | `bff7c59a847820d3c47315836107c11251eb6a328d6935258a9c0ad0e4694183` | 4,571,228,160 |
+| `qwen3.5-0.8b` | `Qwen/Qwen3.5-0.8B` @ `2fc06364715b967f1860aea9cf38778875588b17` | `9cf1e3478021e482643f26d5cac02f6b1f4da0f3c559770782abeda65f7f5965` | 1,769,932,800 |
+
+**The readout** (`floor/vlmnet.py`, shared by training and serving). The images (in `cams` order), then
+`vlm.key.prompt(q, ctx, cams)` in one user turn, the chat template with the assistant turn opened and thinking off;
+the answer is one letter (`A`..`H` are single tokens), p = softmax over the question's letters at the last position,
+one prefill, no generation (`label` only: the base model, at most 16 new tokens, Veil-linted, about 4 s, background).
+Frames are the logged ones (256 x 192, JPEG q88); `prep` makes a live frame identical (the logger's resize and JPEG
+round trip, tested pixel-exact), and the processor never upscales them: 48 visual tokens a frame, 154 tokens for one
+camera, 266 for three. Questions the adapter was not taught (`obstacle`, `label`, anything not in its `look.json`)
+are answered with the adapter disabled.
+
+**Training** (`vlm/train/entry.py`, the same script on SageMaker and on the box). LoRA r16 / alpha 32 / dropout 0.05
+on the language model only (`targets` attn: the full- and linear-attention projections; attn_mlp: also the MLPs),
+vision tower frozen, merger trainable only with `tune_connector`; soft-target cross-entropy over the question's
+letters at the answer position times the row weight; AdamW, cosine with 3 % warmup, seed 61, bf16 weights with fp32
+adapters. Outputs: `adapter/` (+ `look.json`: questions, cams, px, config and base sha), `adapter.sha256`
+(sha256sum lines, the form `vlm/sm/finalize.py` verifies), `metrics.json`, `evaluate.json` (tuned and base tables per
+question: n, agreement, balanced accuracy, AUROC for yes/no questions, ECE over 10 bins, coverage at 95 % precision,
+share and agreement at p >= `min_p`; per condition; ground-truth rows apart; `enabled`; GPU latency).
+
+**SageMaker validation** (`jh-vlm-smoke-vlm-model-val2-t-98c9926cbe`, ml.g5.xlarge on demand: ml.g6.xlarge had no
+capacity, spot or on demand, for 15+ min): the pinned DLC (torch 2.11, transformers 5.13.1) with network isolation
+ran the entry end to end on the 0.8B base and a 250-row set: channels unpacked, 32 steps in 124 s, 7.4 GB peak, the
+adapter verified by `vlm.sm.finalize`; 375 billed seconds, $0.15. The image ships `tilelang`, which breaks
+flash-linear-attention's import there; the entry hides it (fla's Triton kernels are used). Wheels vendored in the code
+tarball: peft 0.21.3, accelerate 1.16.0, fla-core / flash-linear-attention 0.6.0, einops 0.8.1.
+
+**Recipe measurements** (GPU box, set `104cfbec`, at most 3,000 training rows a question = 6,274 rows, 2 epochs, 786
+steps, about 20 min each; held back at most 600 a question; balanced accuracy tuned / untuned base, coverage at 95 %
+precision):
+
+| run | placed | where | next (n = 9) | trainable | peak |
+|---|---|---|---|---|---|
+| 2B, attn | 0.972 / 0.691, cov 1.00 | 0.730 / 0.197, cov 0.77 | 0.33 | 7.4 M | 12.5 GB |
+| 2B, attn, `tune_connector` | 0.935, cov 0.96 | 0.575, cov 0.48 | 0.33 | 32.6 M | 12.7 GB |
+| 2B, attn_mlp | 0.961, cov 1.00 | 0.788, cov 0.79 | 0.50 | 16.8 M | 14.7 GB |
+| 0.8B, attn | 0.950 / 0.500, cov 1.00 | 0.700 / 0.200, cov 0.70 | 0.33 | 5.5 M | 7.7 GB |
+
+A trainable merger lost on both ground-truth questions at the same budget, so `tune_connector` stays false. All
+linear layers (`attn_mlp`) won on `where` (+5.8 points) and lost 1.1 on `placed`. The held-back `hand` (17 rows, all
+"no"), `monitor` (14) and `next` (9) rows are too few to call; the untuned 2B answers "yes" to `hand` on every frame.
+
+**Latency on the lane GPU** (RTX PRO 4500, idle, warm, 200 calls, synchronised; LoRA loaded, frames prepared from a
+640 x 480 array, `vlm/bench.py`). The eager prefill was launch-bound (about 1,500 kernel launches for about 10 ms of GPU
+work), so serving replays the decoder and the vision tower from CUDA graphs; graph vs eager on 300 held-back rows:
+99.7 % the same choice, |dp| p99 0.031, no answer crossed p = 0.85.
+
+| p50 / p95 ms, 256 px | 1 camera, 1 question | 1 camera, 2 | 3 cameras, 1 | 3 cameras, 2 |
+|---|---|---|---|---|
+| 2B, CUDA graphs | 26.5 / 26.7 | 35.6 / 35.8 | **36.9 / 37.2** | 58.3 / 58.7 |
+| 2B, eager | 58.6 / 59.1 | 62.0 / 62.3 | 63.5 / 64.0 | 74.6 / 75.0 |
+| 0.8B, CUDA graphs | 20.3 / 20.5 | 25.6 / 25.8 | 26.7 / 27.1 | 39.8 / 40.2 |
+
+At 512 px (for the record) the 2B with three cameras takes 76.8 / 77.5 ms. The 2B serves one question on three frames
+inside the 50 ms gate on an idle GPU, with about 4.3 GB of GPU memory; two questions at once do not fit, and a lane box
+running Isaac next to it will be slower. vLLM was not tried (it pins its own torch, and the Isaac venv is never
+changed).
+
 ## The archive
 
 Adapters by sha256 in the models store (`/data/jane-hegemon/models/<run>/vlm/...`) and the archive bucket (`models/`);
