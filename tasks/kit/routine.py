@@ -800,8 +800,9 @@ class PickPlace(Transfer):
             chosen = None
             for k, sp in enumerate(spots):
                 self.spot = sp
-                _, mine = self.look("place_check")
-                if mine is None:
+                cs_sp, mine = self.look("place_check")
+                other = self.cur["place"].get("spots_any") and self.items_only([c for c in cs_sp if c.height > 0.01])
+                if mine is None and not other:   # spots_any: anything in it takes the position (another order's parcel)
                     chosen = sp
                     break
                 self.note("position_taken", position=k)

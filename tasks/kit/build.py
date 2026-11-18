@@ -161,6 +161,7 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
             if q.HasAPI(UsdPhysics.CollisionAPI):
                 UsdShade.MaterialBindingAPI.Apply(q).Bind(mat, UsdShade.Tokens.weakerThanDescendants, "physics")
     finishes(stage, dst, json.loads((tdir / "task.json").read_text()).get("finishes") or [])
+    smooth_visuals(stage)
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
     dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit"}
@@ -221,6 +222,136 @@ def finishes(stage, dst, rules: list[dict]) -> None:
                     m.GetAttribute("outputs:surface").SetConnections([Sdf.Path(f"{mpath}/Shader.outputs:surface")])
                     setf(shader(mpath), rule)
                 rel.SetTargets([Sdf.Path(mpath)])
+
+
+def _cyl_mesh(radius: float, height: float, axis: str, n: int = 96):
+    """A closed cylinder as a mesh: n sides with smooth (radial) normals, flat caps."""
+    pts, idx, cnt, nrm = [], [], [], []
+    h = height / 2
+    ring = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+    for c, sn in ring:
+        pts.append((radius * c, radius * sn, -h))
+    for c, sn in ring:
+        pts.append((radius * c, radius * sn, h))
+    pts += [(0.0, 0.0, -h), (0.0, 0.0, h)]
+    bc, tc = 2 * n, 2 * n + 1
+    for i in range(n):
+        j = (i + 1) % n
+        idx += [i, j, n + j, n + i]
+        cnt.append(4)
+        nrm += [(ring[i][0], ring[i][1], 0.0), (ring[j][0], ring[j][1], 0.0), (ring[j][0], ring[j][1], 0.0),
+                (ring[i][0], ring[i][1], 0.0)]
+    for i in range(n):
+        j = (i + 1) % n
+        idx += [bc, j, i]
+        cnt.append(3)
+        nrm += [(0.0, 0.0, -1.0)] * 3
+        idx += [tc, n + i, n + j]
+        cnt.append(3)
+        nrm += [(0.0, 0.0, 1.0)] * 3
+    perm = {"Z": lambda v: v, "X": lambda v: (v[2], v[0], v[1]), "Y": lambda v: (v[1], v[2], v[0])}[axis]
+    return [perm(v) for v in pts], idx, cnt, [perm(v) for v in nrm]
+
+
+def _rbox_mesh(size, r: float):
+    """A box with rounded edges and corners (radius r) as a mesh: each face a grid whose outer rows (at 0.3 r and r
+    from the edge) wrap the rounding; smooth normals. A real part's edges catch light; a primitive's knife edges do
+    not."""
+    H = [float(v) / 2 for v in size]
+    inner = [max(h - r, 0.0) for h in H]
+
+    def coords(h):
+        c = {-h, -h + 0.3 * r, -h + r, h - r, h - 0.3 * r, h, 0.0}
+        if h - r > 0.5 * h:
+            c |= {-0.5 * h, 0.5 * h}
+        return sorted(x for x in c if -h <= x <= h)
+
+    pts, nrm, idx, cnt = [], [], [], []
+
+    def put(c):
+        q = [min(max(c[i], -inner[i]), inner[i]) for i in range(3)]
+        d = [c[i] - q[i] for i in range(3)]
+        L = math.sqrt(sum(x * x for x in d)) or 1.0
+        nv = tuple(x / L for x in d)
+        pts.append(tuple(q[i] + r * nv[i] for i in range(3)))
+        nrm.append(nv)
+        return len(pts) - 1
+
+    for ax in range(3):
+        for sgn in (-1.0, 1.0):
+            u, v = [a for a in range(3) if a != ax]
+            cu, cv = coords(H[u]), coords(H[v])
+            grid = []
+            for a in cu:
+                row = []
+                for b in cv:
+                    c = [0.0, 0.0, 0.0]
+                    c[ax], c[u], c[v] = sgn * H[ax], a, b
+                    row.append(put(c))
+                grid.append(row)
+            for i in range(len(cu) - 1):
+                for j in range(len(cv) - 1):
+                    q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]
+                    if (sgn > 0) != ((u, v) in ((0, 1), (1, 2), (2, 0))):
+                        q = q[::-1]
+                    idx += q
+                    cnt.append(4)
+    return pts, idx, cnt, nrm
+
+
+def smooth_visuals(stage) -> None:
+    """Visual cylinders become 96-sided meshes (the renderer's implicit cylinders are visibly faceted close up);
+    visual boxes thicker than 4 mm get rounded edges (r = min(3 mm, a fifth of their thinnest side)). Collision
+    shapes are not touched: nothing physical changes."""
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics, Vt
+
+    for prim in list(stage.Traverse()):
+        tn = prim.GetTypeName()
+        if tn not in ("Cylinder", "Cube") or prim.HasAPI(UsdPhysics.CollisionAPI):
+            continue
+        if not str(prim.GetPath()).startswith(("/World/Setting", "/World/Props")):
+            continue
+        if tn == "Cylinder":
+            g = UsdGeom.Cylinder(prim)
+            rad, hgt = float(g.GetRadiusAttr().Get() or 1.0), float(g.GetHeightAttr().Get() or 2.0)
+            axis = str(g.GetAxisAttr().Get() or "Z")
+            pts, idx, cnt, nrm = _cyl_mesh(rad, hgt, axis)
+            props = ("radius", "height", "axis", "extent")
+        else:
+            g = UsdGeom.Cube(prim)
+            size = float(g.GetSizeAttr().Get() or 2.0)
+            # the cube's scale op carries the box's extents
+            sc = Gf.Vec3d(1, 1, 1)
+            for op in UsdGeom.Xformable(prim).GetOrderedXformOps():
+                if op.GetOpType() == UsdGeom.XformOp.TypeScale:
+                    sc = Gf.Vec3d(op.Get())
+            dims = [size * abs(sc[i]) for i in range(3)]
+            r = min(0.003, min(dims) / 5)
+            if min(dims) < 0.004 or r <= 0:
+                continue
+            # author the rounded box in the cube's unit frame: divide by the scale so the scale op still applies
+            pts, idx, cnt, nrm = _rbox_mesh(dims, r)
+            pts = [(p[0] / max(abs(sc[0]), 1e-9), p[1] / max(abs(sc[1]), 1e-9), p[2] / max(abs(sc[2]), 1e-9)) for p in pts]
+            nrm = [(n[0] * sc[0], n[1] * sc[1], n[2] * sc[2]) for n in nrm]
+            nrm = [tuple(c / (math.sqrt(sum(x * x for x in n)) or 1.0) for c in n) for n in nrm]
+            props = ("size", "extent")
+        for a in props:
+            if prim.HasAttribute(a):
+                prim.RemoveProperty(a)
+        prim.SetTypeName("Mesh")
+        mesh = UsdGeom.Mesh(prim)
+        mesh.CreatePointsAttr(Vt.Vec3fArray([Gf.Vec3f(*p) for p in pts]))
+        mesh.CreateFaceVertexIndicesAttr(Vt.IntArray(idx))
+        mesh.CreateFaceVertexCountsAttr(Vt.IntArray(cnt))
+        mesh.CreateSubdivisionSchemeAttr("none")
+        if tn == "Cylinder":
+            na = mesh.CreateNormalsAttr(Vt.Vec3fArray([Gf.Vec3f(*n) for n in nrm]))
+            mesh.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
+        else:
+            mesh.CreateNormalsAttr(Vt.Vec3fArray([Gf.Vec3f(*n) for n in nrm]))
+            mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]; zs = [p[2] for p in pts]
+        mesh.CreateExtentAttr(Vt.Vec3fArray([Gf.Vec3f(min(xs), min(ys), min(zs)), Gf.Vec3f(max(xs), max(ys), max(zs))]))
 
 
 def _num(v):
