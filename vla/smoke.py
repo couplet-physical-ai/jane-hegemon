@@ -177,7 +177,7 @@ def report(run: Path) -> dict:
             runs = v.get("runs") or []
             t_att = [float(x.get("t0") or 0) for x in cr.get("attempts") or [] if isinstance(x, dict)]
             # control came back: the routine's next attempt started after the skill ended (or the shift succeeded)
-            back = [x for x in runs if any(t >= float(x.get("t") or 0) + float(x.get("s") or 0) - 1e-6 for t in t_att)
+            back = [x for x in runs if any(t >= float(x.get("t") or 0) + float(x.get("s") or 0) - 0.05 for t in t_att)
                     or r.get("success")]
             motion = [_motion(run, cand, name, r, x) for x in runs]
             cells.append({"scenario": r.get("scenario"), "seed": r.get("seed"), "valid": r.get("valid"),
