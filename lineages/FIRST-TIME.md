@@ -11,7 +11,7 @@ Jane meets the unknown, not one task set.
 | lineage | first-time tasks (dev / held-out) | F dev, gen 0 (seed) | F dev, final champion | F held-out, final | target line | note |
 |---|---|---|---|---|---|---|
 | 1-2 | none (first-time tasks start in lineage 3) | | | | | |
-| 3 | 4 validated (2 dev / 2 held-out, drawn by the Vault at freeze); 6 authored, 2 dropped | | | | ≥ +0.10 over gen 0 | first batch, Nov 18 |
+| 3 | 2 / 2 (R 6) | 0.507 | 0.507 (gen 0, `g0-jane-harness-seed`) |  | ≥ +0.10 over gen 0 | first batch, Nov 18 |
 | 4 | authoring (T4xx, Nov 18, while lineage 3 runs); canary against the dressed P4a control (D49) | | | | ≥ +0.10 over lineage 3 | lab dressing on (D48 override) |
 | 5 | | | | | | |
 | 6 | | | | | | |
