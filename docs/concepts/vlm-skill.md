@@ -175,12 +175,16 @@ Jev, the D43 tally), the hook asks the look skill the same question on the same 
 before (L2 on), or the library's unsure answer applies (L2 off). With `l2_off: replace_unsure` this also works with
 L2 off, where it changes what the robot does; with `off` only Jev calls are saved.
 
-**On a library's request (the wire).** A library may ask a question itself: Python libraries call
-`self.sup.look(question, frames=None, cams=None)` -> `{"choice", "p", "probs", "ms"}` or `None` (no skill in this
-cell); the Rust library asks through the routine bridge, `RoutineRequest::Look { question: LookQuestion, cams }` ->
-`RoutineReply::Looked { choice, p, ms }` or `RoutineReply::Unavailable` (jl-core, exhaustive). The call runs inside the
-library's timed call, so its latency is the library's (the 50 ms gate). Without the skill hook the request answers
-`None` / `Unavailable`: a library that asks never breaks a lineage without it.
+**On a library's request (the wire).** A library may ask a question itself. Python libraries call
+`self.sup.look(question, fresh=False)` -> `{"choice", "p", "probs", "age_s"}` or `None` (no skill in this cell, or
+it abstained): the latest cached answer (background questions), or with `fresh=True` an inline ask on the frames of
+the library call in progress. The Rust library asks through the routine bridge (jane-lib PR #9, 0a2430e):
+`RoutineRequest::AskLook(AskLook { question: LookQuestion, fresh })` (wire op `ask_look`; `look` is the routine's own
+re-perception request) -> `RoutineReply::LookAnswer(LookAnswer { question, answer: Option<LookChoice>, p, age_s })`,
+with `LookQuestion` and `LookChoice` closed enums of exactly `vlm/key.py`'s words (a choice outside its question's set
+is a wire error) and `jl_skills::look::ask` as the one-line helper; `python/bridge.py` answers it from `sup.look`.
+A fresh call runs inside the library's timed call, so its latency is the library's (the 50 ms gate). Without the skill
+hook the answer is `None` (`answer: null`): a library that asks never breaks a lineage without it.
 
 **Latency: what runs inline and what runs in the background.** The research estimates a 2B prefill at 15-45 ms on
 the lane GPU (RTX PRO 4500); our frames are a quarter of its 512 px pixels. The rule:

@@ -2118,7 +2118,7 @@ on SageMaker, on demand, nothing always-on, after agent-core's `ml/serverless` p
   go_on; only where L1 was unsure) are timed into `l1_ms`, so the existing 50 ms p95 gate holds them; a question whose
   measured lane-GPU p95 is over the gate moves to the L2 slot (replacing the Jev call, latency in robot time).
   **Background** questions (`serve.background`, default where, placed) run every few monitor ticks and are cached;
-  libraries read the cache (`sup.look(q)`; Rust `RoutineRequest::Look`) in microseconds.
+  libraries read the cache (`sup.look(q)`; Rust `RoutineRequest::AskLook`, jane-lib 0a2430e) in microseconds.
 - **Terms.** Training an internal robot-perception skill on Jev's and Claude's answers is fine; Anthropic's terms bar
   building competing models, which this is not.
 - **Veil.** Jane sees "the look skill" and the enum's words; the `label` text is Veil-linted before it is logged; the
