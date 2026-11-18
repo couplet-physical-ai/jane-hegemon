@@ -2,7 +2,11 @@
 asserted by serve_lab), connect, list the props, settle 2 s, read every robot camera, report prop drift and the PhysX
 scene, save the camera frames. The kit's feasibility check (tasks/README.md) and a debugging aid.
 
-    python -m tasks.kit.probe --task-dir ~/jh/srcs/<c>/tasks/T301 --condition nominal --seed 960016 --out DIR --port 8890
+    python -m tasks.kit.probe --task-dir ~/jh/srcs/<c>/tasks/T301 --condition nominal --seed 960016 --out DIR --port 8890 \
+        [--level 1|2] [--review]
+
+--level writes the stage at that dressing level whatever task.json says (a design aid: level 1 and 2 of the same seed
+on one box, D55); --review adds review cameras (task.json `hero` and three views of the room around the bench).
 """
 from __future__ import annotations
 
@@ -21,6 +25,10 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=960016)
     ap.add_argument("--out", required=True)
     ap.add_argument("--port", type=int, default=8890)
+    ap.add_argument("--level", type=int, default=None)
+    ap.add_argument("--review", action="store_true")
+    ap.add_argument("--w", type=int, default=1280)
+    ap.add_argument("--h", type=int, default=720)
     a = ap.parse_args(argv)
     import numpy as np
 
@@ -35,6 +43,8 @@ def main(argv=None) -> int:
     td = Path(a.task_dir)
     task = load(td)
     spec = base_episode(td, a.condition, a.profile, a.seed)
+    if a.level is not None:
+        task = {**task, "dressing_level": a.level}
     from .dressing import ensure   # noqa: PLC0415
     ensure(td)
     stage = write_stage(task, td, spec["params"]["kit"], out / "gen", T.REPO)
@@ -67,12 +77,16 @@ def main(argv=None) -> int:
         from PIL import Image
         from lab_autonomy.run_transfer import warm_camera
 
-        for cam in bench.cameras.names:
+        robot = list(bench.cameras.names)
+        cams = list(robot)
+        if a.review:
+            cams += _review_cams(bench, task, a.w, a.h)
+        for cam in cams:
             warm_camera(bench, cam)
-        for cam in bench.cameras.names:
+        for cam in cams:
             for _ in range(4):
-                fr = bench.cameras[cam].read(depth=True)
-            rgb = np.asarray(fr.rgb)
+                fr = bench.cameras[cam].read(depth=cam in robot)
+            rgb = np.asarray(fr.rgb)[..., :3]
             Image.fromarray(rgb).save(out / f"{cam}.png")
             d = np.asarray(fr.depth, float) if fr.depth is not None else None
             rep[f"cam_{cam}"] = {"shape": list(rgb.shape), "mean_rgb": np.round(rgb.reshape(-1, rgb.shape[-1]).mean(0), 1).tolist(),
@@ -88,6 +102,46 @@ def main(argv=None) -> int:
     print("PROBE=" + json.dumps(rep, default=str))
     (out / "probe.json").write_text(json.dumps(rep, indent=1, default=str))
     return 0
+
+
+def _look_at(eye, target):
+    """4x4 camera-to-stage transform, optical frame (+Z forward, +X right, +Y down)."""
+    import numpy as np
+
+    e, t = np.asarray(eye, float), np.asarray(target, float)
+    z = t - e
+    z /= np.linalg.norm(z)
+    x = np.cross(z, [0.0, 0.0, 1.0])
+    x /= np.linalg.norm(x)
+    y = np.cross(z, x)
+    T = np.eye(4)
+    T[:3, 0], T[:3, 1], T[:3, 2], T[:3, 3] = x, y, z, e
+    return T
+
+
+def _review_cams(bench, task: dict, w: int, h: int) -> list[str]:
+    """Review cameras in the stage frame: the task's hero view, and three views of the room (over the bench, from the
+    right, from behind the robot)."""
+    import math
+
+    import numpy as np
+    from openyam_bench.geometry import Pose
+
+    hero = task.get("hero") or {"eye": [-0.5, -1.0, 1.65], "target": [0.45, 0.1, 0.8], "hfov_deg": 55}
+    views = {"rev_hero": (hero["eye"], hero["target"], float(hero.get("hfov_deg", 55))),
+             "rev_over": ((-0.6, 0.0, 1.9), (2.5, 0.0, 0.9), 90.0),
+             "rev_right": ((0.4, -1.4, 1.7), (0.6, 2.5, 0.8), 90.0),
+             "rev_back": ((1.2, 0.3, 1.8), (-2.5, -0.3, 1.0), 90.0)}
+    S_W = Pose.from_list(bench.description.stage_from_world).matrix
+    W_S = np.linalg.inv(S_W)
+    out = []
+    for name, (eye, tgt, hfov) in views.items():
+        f = w / (2 * math.tan(math.radians(hfov) / 2))
+        T_wc = W_S @ _look_at(eye, tgt)
+        bench.cameras.add(name, mount="world", pose=Pose.from_matrix(T_wc).to_list(), width=w, height=h, fx=f, fy=f,
+                          cx=w / 2, cy=h / 2, depth=False)
+        out.append(name)
+    return out
 
 
 if __name__ == "__main__":

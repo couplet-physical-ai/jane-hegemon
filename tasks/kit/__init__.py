@@ -123,6 +123,19 @@ def _quat_mul(a: list[float], b: list[float]) -> list[float]:
             w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2]
 
 
+def realism_sha(task_dir: Path) -> str | None:
+    """sha256 over the level-2 realism layer and its baked maps (tasks.kit.realism, D55); None if there is no layer."""
+    task_dir = Path(task_dir)
+    layer = task_dir / "isaac" / "realism.usda"
+    if not layer.exists():
+        return None
+    h = hashlib.sha256()
+    for p in [layer, *sorted((task_dir / "isaac" / "realism").glob("*.jpg"))]:
+        h.update(p.name.encode())
+        h.update(hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
 def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dict:
     """The learning.eval.batch episode spec of one episode of the task (see the module doc). Raises ValueError for an
     unknown condition or profile."""
@@ -140,6 +153,10 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
     setting = task_dir / SETTING
     if setting.exists() and sha.get("isaac") and file_sha(setting) != sha["isaac"]:
         raise ValueError(f"{t['id']}: {SETTING} does not match task.json scene_sha256.isaac (rebuild: python3 -m tasks.kit.build {t['id']})")
+    if int(t.get("dressing_level") or 1) >= 2:   # D55: the realism layer (and its baked maps) as pinned
+        if realism_sha(task_dir) != sha.get("realism"):
+            raise ValueError(f"{t['id']}: isaac/realism.usda does not match task.json scene_sha256.realism "
+                             f"(rebuild: python3 -m tasks.kit.realism.build {t['id']})")
     kit = {"tid": t["id"], "condition": condition, "profile": profile, "seed": seed, "scene_sha256": sha,
            "layout": layout(t, condition, seed), "task_json_sha256": file_sha(task_dir / "task.json")}
     return {"task": t["id"], "policy": "scripted", "seed": seed, "holdout_index": None, "dev": True,

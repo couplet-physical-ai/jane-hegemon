@@ -57,6 +57,17 @@ def light_intensity(setting_text: str, name: str) -> float | None:
     return float(k.group(1)) if k else None
 
 
+def sublayers(task: dict, setting: Path) -> str:
+    """The stage's sublayer lines: the setting layer; at dressing level 2 (D55) the task's realism layer over it."""
+    line = f"        @{Path(setting).resolve()}@"
+    if int(task.get("dressing_level") or 1) < 2:
+        return line
+    realism = Path(setting).parent / "realism.usda"
+    if not realism.exists():
+        raise ValueError(f"{task['id']}: dressing_level 2 needs {realism} (python3 -m tasks.kit.realism.build {task['id']})")
+    return f"        @{realism.resolve()}@,\n" + line
+
+
 def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     cld, phys = lab_parts(lab_repo)
     lay = kit["layout"]
@@ -100,7 +111,7 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     kilogramsPerUnit = 1
     metersPerUnit = 1
     subLayers = [
-        @{Path(setting).resolve()}@
+{sublayers(task, setting)}
     ]
     upAxis = "Z"
 )
