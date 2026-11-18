@@ -8,6 +8,7 @@ from __future__ import annotations
 ECE_BINS = 10
 PRECISION = 0.95
 ENABLE_MIN_N = 10       # a question needs at least this many held-back rows before it can be enabled
+ENABLE_MIN_CLASS = 5        # a question is enabled only if its held-back truth has >= 2 classes of >= this many rows
 
 
 def argmax(d: dict) -> str:
@@ -116,12 +117,15 @@ def table(rows, min_p: float, positive: str | None = None) -> dict:
 
 
 def enabled(tuned: dict, base: dict, min_n: int = ENABLE_MIN_N) -> list[str]:
-    """The questions on which the tuned model beats the base: more held-back rows than min_n, a higher balanced
-    accuracy and no lower coverage at 95 % precision. tuned/base: {q: table(...)}."""
+    """The questions on which the tuned model beats the base: more held-back rows than min_n, at least two
+    truth classes of >= ENABLE_MIN_CLASS rows each, a higher balanced accuracy and no lower coverage at 95 % precision. tuned/base: {q: table(...)}."""
     out = []
     for q in sorted(tuned):
         t, b = tuned[q], base.get(q) or {}
         if t.get("n", 0) < min_n or t.get("balanced_accuracy") is None:
+            continue
+        tc = t.get("truth_counts") or {}
+        if sum(1 for v in tc.values() if v >= ENABLE_MIN_CLASS) < 2:   # one class only: balanced accuracy says nothing
             continue
         if t["balanced_accuracy"] > (b.get("balanced_accuracy") or 0.0) and \
                 t.get("coverage_at_95", 0.0) >= b.get("coverage_at_95", 0.0):

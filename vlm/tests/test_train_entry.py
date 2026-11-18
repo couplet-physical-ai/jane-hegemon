@@ -79,14 +79,21 @@ class MetricsTest(unittest.TestCase):
         self.assertEqual(t["truth_counts"], {"no": 1, "yes": 1})
 
     def test_enabled(self):
-        tuned = {"hand": {"n": 20, "balanced_accuracy": 0.9, "coverage_at_95": 0.5},
+        two = {"truth_counts": {"yes": 8, "no": 12}}
+        tuned = {"hand": {"n": 20, "balanced_accuracy": 0.9, "coverage_at_95": 0.5, **two},
                  "monitor": {"n": 20, "balanced_accuracy": 0.6, "coverage_at_95": 0.1},
                  "next": {"n": 3, "balanced_accuracy": 1.0, "coverage_at_95": 1.0},
                  "where": {"n": 20, "balanced_accuracy": 0.9, "coverage_at_95": 0.2}}
         base = {"hand": {"n": 20, "balanced_accuracy": 0.5, "coverage_at_95": 0.0},
                 "monitor": {"n": 20, "balanced_accuracy": 0.7, "coverage_at_95": 0.0},
                 "where": {"n": 20, "balanced_accuracy": 0.5, "coverage_at_95": 0.3}}
+        for q in ("monitor", "next", "where"):
+            tuned[q].update(two)
         self.assertEqual(M.enabled(tuned, base), ["hand"])   # monitor: worse; next: too few; where: less coverage
+        one = {**tuned, "hand": {**tuned["hand"], "truth_counts": {"no": 20}}}
+        self.assertEqual(M.enabled(one, base), [])           # one truth class: balanced accuracy says nothing
+        thin = {**tuned, "hand": {**tuned["hand"], "truth_counts": {"no": 17, "yes": 3}}}
+        self.assertEqual(M.enabled(thin, base), [])
 
     def test_argmax(self):
         self.assertEqual(M.argmax({"a": 0.2, "b": 0.5, "c": 0.3}), "b")
