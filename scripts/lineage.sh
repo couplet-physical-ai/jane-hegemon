@@ -27,6 +27,9 @@ while [ $# -gt 0 ]; do
 done
 # the exam file this lineage runs (D26): pack/exams/lineage-N.json when it exists, else pack/exam.json (lineage 1)
 EXAM=$REPO/pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=$REPO/pack/exam.json
+# the unit's PATH always carries the tools the round needs (phi for Jane's night, uv/cargo, node), whatever started it
+# (a restart from a bare systemd unit once ran nights without phi on PATH, Nov 18)
+PATH="$HOME/.pi/agent/bin:$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH"
 ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
       --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}" --setenv=JH_MAX_USD="$USD"
       # the box bundle (floor/ veil/ jane/) is the commit this lineage runs from, never a moving origin/main: other
@@ -43,9 +46,11 @@ case $cmd in
   start)
     mkdir -p "$RUN"
     [ -f "$RUN/ADOPTION-RULE.md" ] || { echo "refusing: $RUN/ADOPTION-RULE.md must be pre-registered before gen 0" >&2; exit 2; }
-    # devbox no-starve rule: the orchestrator, round drivers and Jane's sandboxed nights share 4 cores / 8 GB
+    # devbox no-starve rule: the orchestrator, round drivers and Jane's sandboxed nights share 4 cores / 8 GB.
+    # OOMPolicy=continue: a night process the kernel kills for memory (Jane's own training, D53) fails that process
+    # only; systemd's default (stop) ended the whole lineage on it (Nov 18 18:59Z)
     timeout 30 systemd-run --user --unit="$UNIT" --collect --working-directory="$REPO" "${ENVS[@]}" \
-      -p CPUQuota=400% -p MemoryMax=8G \
+      -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
       node "$CORE" run --pack "$REPO/pack" --domain harness --out "$RUN" --generations "$GENS" --candidates "$K" \
         --drafter bedrock --effort "${JH_DRAFT_EFFORT:-high}" --max-usd "$USD" --bar "$BAR"
@@ -59,7 +64,7 @@ case $cmd in
     echo "${1:-stopped by Hegemon}" > "$RUN/STOP"; echo "wrote $RUN/STOP" ;;
   final)
     timeout 30 systemd-run --user --unit="$UNIT-final" --collect --working-directory="$REPO" "${ENVS[@]}" \
-      -p CPUQuota=400% -p MemoryMax=8G \
+      -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/final.log" --property=StandardError=append:"$RUN/final.log" \
       node "$CORE" final --pack "$REPO/pack" --domain harness --out "$RUN"
     echo "final started ($RUN/final.log)" ;;
