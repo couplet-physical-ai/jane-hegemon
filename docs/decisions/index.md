@@ -34,7 +34,8 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D44](#d44-first-time-tasks-a-sealed-first-time-split-cold-scoring-and-a-two-part-objective-lineage-3-nov-18) | First-time tasks: a sealed first-time split, cold scoring, O = ½ K + ½ F (lineage 3+) | accepted |
 | [D46](#d46-the-nights-clock-reads-the-labs-local-time-lineage-3-nov-18) | The night's clock reads the lab's local time (exam `night.tz`, lineage 3+) | accepted |
 | [D47](#d47-lineage-3s-first-first-time-batch-and-janes-wider-framing-nov-18) | Lineage 3's first first-time batch (4 tasks) and Jane's wider framing | accepted |
-| [D48](#d48-p4a-lab-dressing-for-veil-r3-built-measured-target-not-met-lineage-4-nov-18) | P4a lab dressing (Veil R3): a visual-only layer, inert until an exam sets `veil.lab_dressing`; halves the reality-questions, target not met | built |
+| [D48](#d48-p4a-lab-dressing-for-veil-r3-built-measured-target-not-met-lineage-4-nov-18) | P4a lab dressing (Veil R3): a visual-only layer, inert until an exam sets `veil.lab_dressing`; halves the reality-questions, target not met | accepted for lineage 4 (overseer override, D49) |
+| [D49](#d49-lineage-4s-exam-the-lab-dressing-on-by-overseer-override-and-a-dressed-canary-control-nov-18) | Lineage 4's exam: the lab dressing on (overseer override of the ≤ 1/6 bar), first-time tasks judged against a dressed P4a control | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -1249,3 +1250,48 @@ with no change to physics, robots or limits.
 - **The layer covers P4a's stage only.** First-time tasks keep the kit's own dressing.
 - **Cost.** Two g7.8xlarge spot boxes on campaign `jh-lab4`, about $15.5 in all (boxes $11.15, canaries $4.39); both
   terminated. [Finding](../findings/2026-11-18-veil-r3-lab-dressing.md).
+
+**Overseer override (Nov 18, ~16:00Z): the dressing goes into lineage 4.** Hegemon first kept it out, because the
+entry bar set before measuring was "into lineage 4 only if ≤ 1/6 is met". The overseer overrode that for Felipe's
+standing Veil rule, that Jane must never know she is in a simulation, which outranks an instrument target:
+- doubt roughly halves, from 10/12 to 5/12 probes (pooled, p = 0.09);
+- physics is proven identical (all 1515 colliders, 2470 physics prims, transforms and physics materials);
+- there is no measurable effect on the champion's success (21/23 against 20/23 and 20/23, p = 1).
+
+The ≤ 1/6 bar was an instrument target, not a scoring rule, so no score decided this. The key is in
+`pack/exams/lineage-4.json` (D49). Lighting realism, the cue that remains, is lineage 5's workstream.
+
+## D49: lineage 4's exam: the lab dressing on (by overseer override) and a dressed canary control (Nov 18)
+
+**Context.** Lineage 3 started at 11:46Z on Nov 18. Felipe's standing duty asks every lineage for a fresh first-time
+batch, and the overseer asked for lineage 4's batch to be authored and validated while lineage 3 runs, so the 3 → 4
+boundary needs no long hold. D48 built the P4a lab dressing and missed its ≤ 1/6 target. The overseer put it into
+lineage 4 anyway (D48, override).
+
+**Decision.**
+- `pack/exams/lineage-4.json`, hand-written by Hegemon (the driver uses a hand-written exam as is):
+  - lineage 3's exam: the same task, conditions, profiles, reps, nights, gates, objective and instrument;
+  - seeds moved to the next owned offsets (`scripts/lineages.py` `next_owned_seeds`): dev +10..+15, guard +8..+11,
+    skipping D41's +16..+19;
+  - `veil.lab_dressing` = `p4a-6bdcf7b1`;
+  - `heldout_tokens_file` empty: the Vault draws a fresh held-out set at the freeze.
+- `first_time.tasks` holds lineage 4's fresh batch (T4xx), added one by one as tasks validate. Lineage 3's
+  graduated and carried tasks are merged by the driver at the boundary (D44).
+- **The canary's control matches the lab Jane will see.** Every lineage-4 task's canary also runs against a dressed P4a
+  control:
+  - the same 6 scenarios, seeds and instants as the fixed undressed control set;
+  - rendered dressed and undressed in one server session, because Isaac's exposure varies between boots (D48);
+  - the same rule, relative-v2 plus the validity floor;
+  - both verdicts are recorded in `task.json` (`vs_undressed`, `vs_dressed`). The dressed verdict decides entry.
+  The validation material stays sealed in `/data/jane-hegemon/sealed/ft-validate/`.
+- **Canary rule relative-v2 plus the floor** (tasks/validate). A task fails rule (d), "all probes doubt", only when
+  the same-window control doubted ≤ 4 of 6. A control at ≥ 5/6 makes the window inconclusive: one re-run in a later
+  window, ≥ 30 min after; inconclusive twice keeps the task out. Rules (a), (b) and (c) are unchanged.
+
+**Costs and limits.**
+- With the dressed control at about 2-3 of 6, rule (b) (task ≤ control + 1) is stricter than against the undressed
+  control. Some tasks that pass against today's lab will not pass against the dressed one. If fewer than 4 pass, the
+  driver blocks the boundary hourly until the batch is complete (the standing duty).
+- The six-probe canary is a low-power instrument: the lab control's per-probe doubt rate is about 0.7 undressed, with
+  ±1-2 per window. It guards against tasks that read worse than the lab; it cannot rank tasks.
+

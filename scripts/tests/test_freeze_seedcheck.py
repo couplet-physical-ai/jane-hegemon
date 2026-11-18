@@ -34,6 +34,19 @@ def git(cwd: Path, *args: str) -> str:
                           env={**os.environ, **GIT}).stdout
 
 
+
+def unfreeze_lineage_3(src: Path, exam: dict | None = None) -> dict:
+    """Lineage 3 was frozen on Nov 18 (51ef3eb): these tests freeze it again in a sandbox, so the sandbox gets the exam
+    as it was before the freeze (no drawn first-time block, no held-out tokens file) and no lineage-3 Vault digests."""
+    ex = src / "pack/exams/lineage-3.json"
+    e = json.loads(ex.read_text()) if exam is None else json.loads(json.dumps(exam))
+    e.pop("first_time", None)
+    e["heldout_tokens_file"] = ""
+    ex.write_text(json.dumps(e, indent=1) + "\n")
+    for f in (src / "vault/digests").glob("lineage-3.*"):
+        f.unlink()
+    return e
+
 class FreezeSeedCheck(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="jh-freeze-"))
@@ -48,11 +61,8 @@ class FreezeSeedCheck(unittest.TestCase):
             d.parent.mkdir(parents=True, exist_ok=True)
             (shutil.copytree(s, d, ignore=ign) if s.is_dir() else shutil.copy2(s, d))
         # this test is the P4a seed check: the lineage-3 exam without its first-time block (D47; the first-time path
-        # needs the core's rule.parts and the Vault, covered by scripts/tests/test_ft_e2e.py)
-        ex = src / "pack/exams/lineage-3.json"
-        e = json.loads(ex.read_text())
-        e.pop("first_time", None)
-        ex.write_text(json.dumps(e, indent=1) + "\n")
+        # needs the core's rule.parts and the Vault, covered by scripts/tests/test_ft_e2e.py), as before its freeze
+        unfreeze_lineage_3(src)
         git(src, "checkout", "-q", "-b", "main")
         git(src, "add", "-A")
         git(src, "commit", "-q", "-m", "freeze inputs")

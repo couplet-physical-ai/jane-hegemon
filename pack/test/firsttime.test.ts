@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { _internal, buildExam, ftDevScenarios, janeGate, loadExamFile, partsFor, promotionFor } from "../pack.ts";
 
 const L3 = join(import.meta.dirname, "..", "exams", "lineage-3.json");
+const L4 = join(import.meta.dirname, "..", "exams", "lineage-4.json");   // D49: hand-written, no first-time block yet
 const L2 = join(import.meta.dirname, "..", "exams", "lineage-2.json");
 const tmp = mkdtempSync(join(tmpdir(), "jh-ft-"));
 const tokFile = join(tmp, "ft-tokens.json");
@@ -20,20 +21,20 @@ const frozen = (e: ReturnType<typeof loadExamFile>) => ({
   },
 });
 
-test("without the block, lineage 2 and 3 exams build exactly as before (no parts, no first-time ids)", () => {
-  for (const f of [L2, L3]) {
+test("without the block, lineage 2 and 4 exams build exactly as before (no parts, no first-time ids)", () => {
+  for (const f of [L2, L4]) {
     const e = loadExamFile(f);
     const x = buildExam(e);
     assert.ok(!x.dev.some((s) => /^T\d{3}\//.test(s)));
     assert.equal(partsFor(e), undefined);
     assert.equal("parts" in promotionFor(e, { confidence: 0.9 }), false);
   }
-  const x3 = buildExam(loadExamFile(L3));
-  assert.equal(x3.dev.length, 42);
-  assert.deepEqual(x3.expected, { dev: 182 });
+  const x4 = buildExam(loadExamFile(L4));
+  assert.equal(x4.dev.length, 42);
+  assert.deepEqual(x4.expected, { dev: 182 });
   // an undrawn block (Hegemon's integration commit, before the freeze) changes nothing either
-  const undrawn = { ...loadExamFile(L3), first_time: { tasks: { T901: { conditions: ["nominal"], profiles: ["reg"] } } } };
-  assert.deepEqual(buildExam(undrawn), x3);
+  const undrawn = { ...loadExamFile(L4), first_time: { tasks: { T901: { conditions: ["nominal"], profiles: ["reg"] } } } };
+  assert.deepEqual(buildExam(undrawn), x4);
   assert.equal(partsFor(undrawn), undefined);
 });
 
@@ -78,7 +79,10 @@ test("the dossier shows first-time as one aggregate F, never a task or scenario"
   assert.match(text, /First-time score F \(the champion, L2 off, tasks it never saw before; aggregate only\): 0\.500/);
   assert.ok(!/T90\d/.test(text), text);
   assert.ok(text.includes("P4a/nominal/reg"));
-  const l3ft = JSON.parse(readFileSync(L3, "utf8")).first_time;   // D47: Hegemon's block, not frozen until scripts/freeze.sh
-  assert.deepEqual(Object.keys(l3ft.tasks).sort(), ["T302", "T303", "T306", "T308"]);
-  assert.equal("plan" in l3ft || "dev" in l3ft, false, "the lineage-3 block on main is unfrozen (the freeze draws dev / held-out)");
+  // lineage 3 is frozen (D47, freeze 51ef3eb): its block keeps only the first-time-dev tasks (the held-out ones are sealed
+  // and named nowhere in the repo), with the plan; the dossier of a real run names no task either (above)
+  const l3ft = JSON.parse(readFileSync(L3, "utf8")).first_time;
+  assert.deepEqual(Object.keys(l3ft.tasks).sort(), [...l3ft.dev].sort());
+  assert.equal(l3ft.dev.length, 2);
+  assert.equal(l3ft.plan.R, l3ft.reps);
 });

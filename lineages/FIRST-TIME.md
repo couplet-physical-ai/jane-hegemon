@@ -12,7 +12,7 @@ Jane meets the unknown, not one task set.
 |---|---|---|---|---|---|---|
 | 1-2 | none (first-time tasks start in lineage 3) | | | | | |
 | 3 | 4 validated (2 dev / 2 held-out, drawn by the Vault at freeze); 6 authored, 2 dropped | | | | ≥ +0.10 over gen 0 | first batch, Nov 18 |
-| 4 | | | | | | |
+| 4 | authoring (T4xx, Nov 18, while lineage 3 runs); canary against the dressed P4a control (D49) | | | | ≥ +0.10 over lineage 3 | lab dressing on (D48 override) |
 | 5 | | | | | | |
 | 6 | | | | | | |
 | 7 | | | | | **≥ 0.90** | |

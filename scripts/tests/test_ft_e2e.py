@@ -47,6 +47,19 @@ def sh(cmd, cwd, env, timeout=600):
     return p.stdout + p.stderr
 
 
+def unfreeze_lineage_3(src: Path, exam: dict | None = None) -> dict:
+    """Lineage 3 was frozen on Nov 18 (51ef3eb): these tests freeze it again in a sandbox, so the sandbox gets the exam
+    as it was before the freeze (no drawn first-time block, no held-out tokens file) and no lineage-3 Vault digests."""
+    ex = src / "pack/exams/lineage-3.json"
+    e = json.loads(ex.read_text()) if exam is None else json.loads(json.dumps(exam))
+    e.pop("first_time", None)
+    e["heldout_tokens_file"] = ""
+    ex.write_text(json.dumps(e, indent=1) + "\n")
+    for f in (src / "vault/digests").glob("lineage-3.*"):
+        f.unlink()
+    return e
+
+
 @unittest.skipUnless(HAVE, "needs the hegemon core with rule.parts and the pinned lab tree")
 class FirstTimeEndToEnd(unittest.TestCase):
     def setUp(self):
@@ -63,7 +76,7 @@ class FirstTimeEndToEnd(unittest.TestCase):
         for d in (self.src / "tasks").glob("T[0-9][0-9][0-9]"):   # the real packages (D47) give way to the fakes
             shutil.rmtree(d)
         self.tasks = ftfakes.make_tasks(self.src / "tasks", 6, first=301)
-        e = json.loads(json.dumps(EXAM3))
+        e = unfreeze_lineage_3(self.src, EXAM3)                                  # lineage 3 as before its freeze
         e["first_time"] = ftfakes.ft_block(self.tasks)
         (self.src / "pack/exams/lineage-3.json").write_text(json.dumps(e, indent=1) + "\n")
         origin = t / "origin.git"

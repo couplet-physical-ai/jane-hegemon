@@ -220,9 +220,11 @@ test("D40: the lineage-3 exam: 182 dev L2-off cells, scenario-equal objective, r
   const { fileURLToPath } = await import("node:url");
   const l3 = loadExamFile(join(dirname(fileURLToPath(import.meta.url)), "..", "exams", "lineage-3.json"));
   const ex = buildExam(l3);
-  assert.deepEqual(ex.expected, { dev: 182 });
-  assert.equal(ex.dev.filter((s) => devRepsOf(l3, s) === 1).length, 14);
-  assert.equal(ex.dev.filter((s) => devRepsOf(l3, s) === 6).length, 28);
+  // lineage 3 is frozen with its first-time-dev scenarios (D47); the known P4a part is D40's 182 cells
+  const known = ex.dev.filter((s) => !/^T\d{3}\//.test(s));
+  assert.equal(known.reduce((a, s) => a + devRepsOf(l3, s), 0), 182);
+  assert.equal(known.filter((s) => devRepsOf(l3, s) === 1).length, 14);
+  assert.equal(known.filter((s) => devRepsOf(l3, s) === 6).length, 28);
   assert.equal(ex.reps, 4, "guard and held-out keep 4 uniform reps");
   assert.equal(promotionFor(l3, { confidence: 0.9 }).weighting, "scenario");
   const g = regressionGateFor(l3)!;
