@@ -434,6 +434,188 @@ export function dropNoChange(runDir: string, ids: string[]): string[] {
   return ids.filter((id) => !existsSync(join(runDir, "rounds", id, "no-change.json")));
 }
 
+// ---------------------------------------------------------------- D51: generations worth running (Felipe, Nov 18)
+// From lineage 3 gen 1 on, the three candidates of a generation are materially different from each other and from
+// every earlier candidate, and big enough to beat the MDE. Drafting rules, not instrument: nothing here is in the exam
+// digest (that hashes the exam, the instrument domains and the frozen files). The lint sends a violation back to the
+// drafter's repair round; the dossier lists what was tried and the MDE.
+export const NOVELTY_FROM_LINEAGE = 3;
+export const NEAR_DUPLICATE_JACCARD = 0.5;
+const DAY_FILES = ["skills/realtime/SKILL.md", "settings.json"];
+const NIGHT_FILES = ["skills/crystallizer/SKILL.md", "skills/crystallizer/recipe.json"];
+
+/** The lineage number of an exam file path (pack/exams/lineage-N.json), else null (pack/exam.json: lineage 1). */
+export function examLineage(path: string = EXAM_PATH): number | null {
+  const m = /lineage-(\d+)\.json$/.exec(path);
+  return m ? Number(m[1]) : null;
+}
+
+export const noveltyOn = (path: string = EXAM_PATH): boolean => (examLineage(path) ?? 1) >= NOVELTY_FROM_LINEAGE;
+
+const normLines = (text: string): string[] =>
+  text.split("\n").map((l) => l.trim().replace(/\s+/g, " ").toLowerCase()).filter((l) => l.length > 0);
+
+/** The lines a candidate adds or removes against a base, per file ("<file>:+<line>" / "<file>:-<line>"). */
+export function changeSet(files: Files, base: Files): Set<string> {
+  const out = new Set<string>();
+  for (const path of new Set([...Object.keys(files), ...Object.keys(base)])) {
+    if (!(path in files)) continue;   // a file the candidate does not carry is the base's (unchanged)
+    const a = normLines(files[path] ?? "");
+    const b = normLines(base[path] ?? "");
+    const sa = new Set(a);
+    const sb = new Set(b);
+    for (const x of sa) if (!sb.has(x)) out.add(`${path}:+${x}`);
+    for (const x of sb) if (!sa.has(x)) out.add(`${path}:-${x}`);
+  }
+  return out;
+}
+
+export function jaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 && b.size === 0) return 1;
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter += 1;
+  return inter / (a.size + b.size - inter);
+}
+
+/** day (realtime skill / settings), night (crystallizer skill / recipe) or both, by the files a change touches. */
+export function layerOf(change: Set<string>): "day" | "night" | "both" | "none" {
+  const files = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
+  const day = DAY_FILES.some((f) => files.has(f));
+  const night = NIGHT_FILES.some((f) => files.has(f));
+  return day && night ? "both" : day ? "day" : night ? "night" : "none";
+}
+
+export interface PriorCandidate {
+  id: string; label: string; lineage: string; gen: number; files: Files;
+  /** The harness it was drafted against (its lineage's seed/; promotions there change later bases only slightly). */
+  base?: Files;
+  verdict?: string; delta?: number;
+}
+
+function readTree(dir: string, root = dir): Files {
+  const out: Files = {};
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) Object.assign(out, readTree(p, root));
+    else if (e.name !== "candidate.json") out[p.slice(root.length + 1)] = readFileSync(p, "utf8");
+  }
+  return out;
+}
+
+/** Every candidate drafted in the lineage run dirs under `runsRoot` (runs/lineage-N/gens/gen-G/cands/<id>/), with the
+ * core's verdict from that lineage's state.json memory. Smoke and rehearsal runs are not lineages and are skipped. */
+export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data/jane-hegemon/runs"): PriorCandidate[] {
+  const out: PriorCandidate[] = [];
+  if (!existsSync(runsRoot)) return out;
+  for (const lin of readdirSync(runsRoot).filter((d) => /^lineage-\d+$/.test(d)).sort()) {
+    const gens = join(runsRoot, lin, "gens");
+    if (!existsSync(gens)) continue;
+    const mem = new Map<string, { verdict?: string; delta?: number }>();
+    const seedDir = join(runsRoot, lin, "seed");
+    const base = existsSync(seedDir) ? readTree(seedDir) : undefined;
+    try {
+      const st = JSON.parse(readFileSync(join(runsRoot, lin, "state.json"), "utf8")) as { memory?: { id: string; verdict?: string; delta?: number }[] };
+      for (const m of st.memory ?? []) mem.set(m.id, { verdict: m.verdict, delta: m.delta });
+    } catch {
+      // a lineage without state yet
+    }
+    for (const g of readdirSync(gens).filter((d) => /^gen-\d+$/.test(d))) {
+      const cands = join(gens, g, "cands");
+      if (!existsSync(cands)) continue;
+      for (const id of readdirSync(cands)) {
+        const dir = join(cands, id);
+        try {
+          const meta = JSON.parse(readFileSync(join(dir, "candidate.json"), "utf8")) as { label?: string };
+          out.push({ id, label: String(meta.label ?? id), lineage: lin, gen: Number(g.slice(4)), files: readTree(dir), base, ...mem.get(id) });
+        } catch {
+          // a half-written candidate dir: not a prior candidate
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** The drafting rules a harness candidate must meet (D51); [] when it does. `sameDraft`: the changes of this
+ * generation's candidates already accepted. */
+export function noveltyProblems(files: Files, champion: Files, prior: PriorCandidate[], sameDraft: Set<string>[] = []): string[] {
+  const change = changeSet(files, champion);
+  if (change.size === 0) return ["D51: the candidate changes nothing against the champion"];
+  const problems: string[] = [];
+  const touched = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
+  if ([...touched].every((f) => f.endsWith(".json"))) {
+    problems.push(`D51: a JSON-knob-only change (${[...touched].join(", ")}) is too small to be detectable: lineages 1-2 knob ` +
+      "candidates never moved dev beyond noise. Change how Jane decides or learns (a skill), or add a learned model, " +
+      "and move the knobs it needs with it");
+  }
+  for (const p of prior) {
+    const j = jaccard(change, changeSet(p.files, p.base ?? champion));
+    if (j >= NEAR_DUPLICATE_JACCARD) {
+      problems.push(`D51: near-duplicate of an earlier candidate "${p.label}" (${p.lineage} gen ${p.gen}, ${p.id}): ` +
+        `${Math.round(j * 100)}% of the changed lines are the same. Draft a different mechanism`);
+      break;
+    }
+  }
+  sameDraft.forEach((other, i) => {
+    const j = jaccard(change, other);
+    if (j >= NEAR_DUPLICATE_JACCARD) problems.push(`D51: near-duplicate of this generation's candidate #${i + 1} (${Math.round(j * 100)}% of the changed lines)`);
+  });
+  const layer = layerOf(change);
+  if (sameDraft.length >= 2 && layer !== "both" && sameDraft.every((o) => layerOf(o) === layer)) {
+    problems.push(`D51: this generation's other candidates are already all ${layer}-side; this one must change the ` +
+      `${layer === "day" ? "night (crystallizer skill / recipe, or a learned model the night trains)" : "day (realtime skill + the settings that make Jane be asked)"} layer`);
+  }
+  return problems;
+}
+
+const DRAFT_WINDOW_MS = 30 * 60 * 1000;
+let draftSeen: { at: number; champion: string; changes: Set<string>[] } = { at: 0, champion: "", changes: [] };
+
+/** D51 lint for one drafted candidate; remembers the accepted ones of the current draft (one process drafts one
+ * generation at a time; a draft older than 30 min or against another champion starts a new set). */
+export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now()): string[] {
+  const champ = createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
+  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [] };
+  const problems = noveltyProblems(files, champion, prior(), draftSeen.changes);
+  if (problems.length === 0) draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, changeSet(files, champion)] };
+  return problems;
+}
+
+export function _resetNoveltyDraft(): void {
+  draftSeen = { at: 0, champion: "", changes: [] };
+}
+
+/** The dossier section: the MDE, the rules, and every earlier candidate (lineages 1 on: one seed harness line). */
+export function noveltyDossier(examFile: Pick<ExamFile, "first_time">, prior: PriorCandidate[], champion: Files): string[] {
+  const plan = (examFile.first_time as { plan?: { se_k?: number; se_f?: number } } | undefined)?.plan;
+  const mdeK = plan?.se_k ? 2.8 * plan.se_k : 0.03;
+  const mdeF = plan?.se_f ? 2.8 * plan.se_f : 0.06;
+  const lines = [
+    "", "## What this generation's candidates must be (D51, Felipe's standing rule, Nov 18)", "",
+    `Lineages 1-2 drafted 15 candidates; none was promoted, and almost all were small edits to the night procedure whose ` +
+      `effect is lost in the noise. The smallest effect dev can detect (80% power): **ΔK ≈ ${mdeK.toFixed(3)}** on the ` +
+      `known score${plan?.se_f ? `, **ΔF ≈ ${mdeF.toFixed(3)}** on the first-time score` : ""}. A candidate whose plausible ` +
+      "effect is smaller than that is a wasted evaluation: do not draft it.",
+    "",
+    "- The three candidates are three different mechanisms, not all on the same layer (day: realtime skill + the " +
+      "settings that make Jane be asked; night: crystallizer skill / recipe, including small models the night trains).",
+    "- No JSON-knob-only candidate; no candidate sharing half or more of its changed lines with an earlier one (below). " +
+      "The lint enforces both and returns a violation to you for repair.",
+    "- Each rationale states the mechanism, the layer, the dev evidence and the expected ΔK (and ΔF) with why it can " +
+      "reach the MDE.",
+    "- Bigger levers are welcome: a learned model the night trains on the day's train-split frames (CPU in the night " +
+      "sandbox) and the library uses, a restructured night procedure, a different division of work between the fast " +
+      "layer, Jev and Jane.",
+    "", "| earlier candidate | lineage, gen | layer | changed lines | verdict |", "|---|---|---|---|---|",
+  ];
+  for (const p of [...prior].sort((a, b) => a.lineage.localeCompare(b.lineage) || a.gen - b.gen)) {
+    const ch = changeSet(p.files, p.base ?? champion);
+    const v = p.verdict ? `${p.verdict}${typeof p.delta === "number" && p.delta !== 0 ? ` (Δ ${p.delta >= 0 ? "+" : ""}${p.delta.toFixed(3)})` : ""}` : "-";
+    lines.push(`| ${p.label} | ${p.lineage.replace("lineage-", "")}, ${p.gen} | ${layerOf(ch)} | ${ch.size} | ${v.replace(/\|/g, "/").slice(0, 80)} |`);
+  }
+  return lines;
+}
+
 /** `opts.repeatFamily` (exam `escalation_triggers: ["repeat_family"]`, D32): `repeat_family_after` may be 0 or 2-5;
  * otherwise it must be 0 (the lever does not exist in that lineage). */
 export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean } = {}): string[] {
@@ -830,8 +1012,15 @@ export default function janePack(): Pack {
       return dropNoChange(runDir, candidates.map((c) => c.id));
     },
 
-    dossier: (context: DossierContext) => dossier(context, regression),
-    lint: (candidate: Files) => lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile) }),
+    dossier: async (context: DossierContext) => {
+      const text = await dossier(context, regression);
+      if (!noveltyOn() || context.domain?.name !== "harness") return text;
+      return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}`;
+    },
+    lint: (candidate: Files, champion?: Files, domain?: Domain) => [
+      ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile) }),
+      ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake ? noveltyLint(candidate, champion) : []),
+    ],
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
     scriptedDraft,
   };

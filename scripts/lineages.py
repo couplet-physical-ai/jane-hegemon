@@ -43,9 +43,6 @@ ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
 RUNS = Path(os.environ.get("JH_RUNS", str(ROOT / "runs")))
 HOLD_MAX_S = int(float(os.environ.get("JH_HOLD_MAX_H", "2")) * 3600)   # a boundary hold's default lifetime
 HOLD_CEIL_S = 12 * 3600   # never stop: no hold, whatever its file says, outlives 12 h after the lineage ended
-# D50: a boundary whose next lineage has fewer than 4 first-time tasks waits for Hegemon's batch at most this long after
-# the lineage ended (like an operator hold), then starts with what exists (never stop)
-FT_HOLD_S = max(0, min(int(float(os.environ.get("JH_FT_HOLD_MAX_H", "10")) * 3600), HOLD_CEIL_S))
 
 
 def read_hold(path: Path) -> tuple[str, int]:
@@ -384,6 +381,7 @@ def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
 # ------------------------------------------------------------------------------------------------ first-time (D44)
 FT_TID = re.compile(r"^T\d{3}$")
 FT_MIN_TASKS = 4
+FT_POOL_FROM_LINEAGE = 4   # D52: the ready pool feeds every boundary from 3 -> 4 on (lineage 3 was hand-integrated)
 
 
 def ft_drawn(exam: dict) -> bool:
@@ -393,6 +391,13 @@ def ft_drawn(exam: dict) -> bool:
 
 def _task_spec(tj: dict) -> dict:
     return {"conditions": list(tj["conditions"]), "profiles": list(tj["profiles"]), "backend": dict(tj.get("backend") or {})}
+
+
+def exam_task_ids(exam: dict) -> set[str]:
+    """Every task id an exam names: first_time (tasks, dev), graduated, first_time_carry (D44, D52)."""
+    ft = exam.get("first_time") or {}
+    return (set(ft.get("tasks") or {}) | set(ft.get("dev") or []) | set((exam.get("graduated") or {}).get("tasks") or {})
+            | set((exam.get("first_time_carry") or {}).get("tasks") or {}))
 
 
 def graduation_plan(m: int, exam_m: dict, run_m: Path) -> dict | None:
@@ -1326,11 +1331,7 @@ class Driver:
             b.setdefault("exam", "hand-written")
         save()
         # 4b. graduation (D44, keyed on lineage m's exam having a drawn first_time block)
-        try:
-            exam_n = self.graduate(m, n, exam_m, exam_n, b)
-        except Wait:   # D50's bounded wait: keep what graduation already did (carry, commits, the note)
-            save()
-            raise
+        exam_n = self.graduate(m, n, exam_m, exam_n, b)
         save()
         # 5. the rule template: a hand-written pack/ADOPTION-RULE.lineage-n.md wins; else generated from lineage m's
         if self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") is None:
@@ -1400,10 +1401,9 @@ class Driver:
         """D44 graduation at the m -> n boundary: lineage m's first-time-dev tasks (and its held-out ones scored at m's
         final) join lineage n's known set (`graduated`, fresh (task, seed) offsets), with their packages in tasks/;
         never-scored held-out tasks are carried (the Vault hands their packages over) and stay first-time. Lineage n
-        needs at least 4 first-time tasks (fresh + carried + m's carry-over): authoring them is Hegemon's standing duty.
-        With fewer the boundary waits at most FT_HOLD_S (10 h) after lineage m ended, then lineage n starts without a
-        first-time block and its tasks carry over to lineage n+1 (D50: never stop). Without a drawn first_time block or
-        a carry-over in m's exam: nothing (lineages 1-2)."""
+        takes the whole ready pool (D52); with fewer than 4 first-time tasks (pool + carried + m's carry-over) it
+        starts at once without a first-time block and they carry over to lineage n+1 (no holds, ever). Lineages 1-2:
+        nothing."""
         rm = run_dir(m)
         if b.get("ft_fallback"):   # D50 already lapsed and committed lineage n's exam (origin/main is the record)
             return exam_n
@@ -1411,7 +1411,9 @@ class Driver:
         grad = graduation_plan(m, exam_m, rm)
         if grad is None:
             if not prior:
-                return exam_n
+                if n < FT_POOL_FROM_LINEAGE:
+                    return exam_n
+                return self.ft_enough(m, n, dict(exam_n), carried={}, b=b)   # D52: the ready pool alone
             # D50: lineage m ran without a first-time block; its carried-over tasks join lineage n's batch
             merged = dict(exam_n)
             if merged.get("first_time_carry") == exam_m.get("first_time_carry"):
@@ -1473,59 +1475,74 @@ class Driver:
                                "carried": sorted(carried), "at": iso(self.w.now())}
         return self.ft_enough(m, n, merged, carried={**prior, **carried}, b=b)
 
+    def ready_pool(self, n: int, exam_n: dict) -> dict[str, dict]:
+        """D52: the ready pool on origin/main: every tasks/<TID>/task.json with `"pool": "ready"` (the task worker sets
+        it when a task passed every check against the lab lineage n will see) that no exam up to lineage n names yet
+        (first_time, graduated, first_time_carry)."""
+        r = self.w.git(self.scratch_repo(), "ls-tree", "--name-only", "origin/main", "tasks/", mutating=False)
+        if r.returncode:
+            return {}
+        used: set[str] = set()
+        for k in range(1, n):
+            used |= exam_task_ids(json.loads(self.show_main(f"pack/exams/lineage-{k}.json") or "{}"))
+        used |= exam_task_ids(exam_n)
+        out: dict[str, dict] = {}
+        for path in r.stdout.split():
+            tid = path.rstrip("/").split("/")[-1]
+            if not FT_TID.match(tid) or tid in used:
+                continue
+            try:
+                tj = json.loads(self.show_main(f"tasks/{tid}/task.json") or "")
+            except ValueError:
+                continue
+            if isinstance(tj, dict) and tj.get("pool") == "ready":
+                try:
+                    out[tid] = _task_spec(tj)
+                except (KeyError, TypeError):
+                    continue
+        return dict(sorted(out.items()))
+
     def ft_enough(self, m: int, n: int, merged: dict, *, carried: dict, b: dict) -> dict:
-        """D50: lineage n's exam with >= 4 first-time tasks goes on. With fewer, the boundary waits for Hegemon's batch
-        (Wait, re-read from origin/main every tick) at most FT_HOLD_S after lineage m ended; then (never stop) lineage n
-        starts without a first_time block: its first-time tasks (the carried ones still sealed from every model, the
-        fresh ones never shown to Jane) move to `first_time_carry` and join lineage n+1's batch. Noted once in lineage
-        m's ledger when the wait starts and again when it lapses."""
+        """D52 (Felipe, Nov 18: no holds, ever): the boundary takes the whole ready pool into lineage n's first-time
+        batch (committed to origin/main for the freeze) and never waits. With >= 4 first-time tasks (pool + carried +
+        any hand-listed) the Vault draws as usual (D44). With fewer, lineage n starts at once without a first_time block;
+        its tasks (the carried ones still sealed from every model, the pool ones never shown to Jane) move to
+        `first_time_carry` and join lineage n+1's batch. Logged in lineage m's ledger, as an event and in LAST.md."""
+        pool = self.ready_pool(n, merged)
+        if pool:
+            own = merged.get("first_time") or {}
+            merged = {**merged, "first_time": {**own, "tasks": {**pool, **(own.get("tasks") or {})}}}
+            if not b.get("pool"):
+                self.commit_push(f"lineage {n} exam: the ready pool's {len(pool)} first-time task(s) {sorted(pool)} join "
+                                 f"its batch (D52)",
+                                 lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", merged))
+                b["pool"] = {"tasks": sorted(pool), "at": iso(self.w.now())}
         tasks = (merged.get("first_time") or {}).get("tasks") or {}
         n_ft = len(tasks)
         if n_ft >= FT_MIN_TASKS:
             return merged
         rm = run_dir(m)
-        fresh = n_ft - len([t for t in tasks if t in carried])
-        have = f"{n_ft} first-time task(s) ({fresh} fresh, {n_ft - fresh} carried)"
-        ended_at = (jload(rm / "ended.json", {}) or self.virtual_ended.get(m) or {}).get("ended_at")
-        t_end = parse_iso(ended_at) if ended_at else None
-        t_end = t_end if t_end is not None else float(b.setdefault("ft_wait_seen", self.w.now()))
-        expires = t_end + FT_HOLD_S
-
-        def note(summary: str, event: bool = False) -> None:
-            row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "note",
-                   "subject": "first-time-wait", "summary": summary}
-            self.w.append(rm / "change-ledger.jsonl", json.dumps(row) + "\n")
-            self.w.append(rm / "NOTES.md", f"- {row['ts']} — [teacher/lineages] note: {summary}\n")
-            if event:
-                self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
-
-        if self.w.now() < expires:
-            if not b.get("ft_wait_noted"):
-                note(f"boundary {m} -> {n} waits for lineage {n}'s first-time batch: {have}, the split needs "
-                     f"{FT_MIN_TASKS}; the wait ends at {iso(expires)} ({FT_HOLD_S / 3600:g} h after lineage {m} ended), "
-                     f"then lineage {n} starts with what exists (D50)")
-                b["ft_wait_noted"] = iso(self.w.now())
-            left = int((expires - self.w.now()) / 60)
-            self.next = (f"add validated tasks to pack/exams/lineage-{n}.json `first_time.tasks` (Hegemon's standing "
-                         f"duty; {have}, needs {FT_MIN_TASKS}); the wait ends in {left} min")
-            raise Wait(f"boundary {m} -> {n} waits for the first-time batch: {have} < {FT_MIN_TASKS} (ends in {left} min, "
-                       f"then lineage {n} starts without a first-time block; D50)")
+        n_car = len([t for t in tasks if t in carried])
+        have = f"{n_ft} first-time task(s) ({n_ft - n_car} fresh, {n_car} carried)"
         out = dict(merged)
         out.pop("first_time", None)
         if tasks:
             out["first_time_carry"] = {"tasks": dict(sorted(tasks.items())), "since_lineage": n,
-                                       "why": f"{have} < {FT_MIN_TASKS} when the {FT_HOLD_S / 3600:g} h wait lapsed "
-                                              f"(D50)"}
+                                       "why": f"{have} < {FT_MIN_TASKS} at the boundary (D52: no holds)"}
         if not b.get("ft_fallback"):
-            self.commit_push(f"lineage {n} exam: no first-time block ({have} < {FT_MIN_TASKS} when the "
-                             f"{FT_HOLD_S / 3600:g} h wait lapsed); they carry over to lineage {n + 1} (D50, never stop)",
+            self.commit_push(f"lineage {n} exam: no first-time block ({have} < {FT_MIN_TASKS} at the boundary); "
+                             f"{'they carry over to lineage ' + str(n + 1) if tasks else 'nothing to carry'} (D52, no holds)",
                              lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", out))
             b["ft_fallback"] = {"tasks": sorted(tasks), "at": iso(self.w.now())}
-            note(f"first-time wait lapsed: lineage {n} starts without a first-time block ({have} < {FT_MIN_TASKS}, "
-                 f"{FT_HOLD_S / 3600:g} h after lineage {m} ended); its tasks {sorted(tasks)} carry over to lineage "
-                 f"{n + 1}'s batch, still unseen by Jane (D50, never stop)", event=True)
-            self.did(f"boundary {m} -> {n}: first-time wait lapsed; lineage {n} starts without a first-time block "
-                     f"({have})", f"the boundary {m} -> {n}")
+            summary = (f"lineage {n} starts without a first-time block: {have} < {FT_MIN_TASKS} at the boundary, and "
+                       f"boundaries never wait (D52)" + (f"; {sorted(tasks)} carry over to lineage {n + 1}'s batch, "
+                                                         "still unseen by Jane" if tasks else ""))
+            row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "note",
+                   "subject": "first-time", "summary": summary}
+            self.w.append(rm / "change-ledger.jsonl", json.dumps(row) + "\n")
+            self.w.append(rm / "NOTES.md", f"- {row['ts']} — [teacher/lineages] note: {summary}\n")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+            self.did(f"boundary {m} -> {n}: lineage {n} without a first-time block ({have})", f"the boundary {m} -> {n}")
         return out
 
     def seed(self, m: int, n: int, ended: dict, st: dict, b: dict) -> dict:

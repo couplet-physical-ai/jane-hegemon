@@ -1,0 +1,76 @@
+// node --test pack/test/novelty.test.ts  (D51: generations worth running; Node >= 22.18, no deps)
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { _resetNoveltyDraft, changeSet, examLineage, layerOf, noveltyDossier, noveltyLint, noveltyOn, noveltyProblems, priorCandidates } from "../pack.ts";
+
+const champ = {
+  "skills/realtime/SKILL.md": "# realtime\nRead the frames.\nDecide.\n",
+  "skills/crystallizer/SKILL.md": "# night\nMine the day.\nWrite the library.\nRehearse.\n",
+  "settings.json": '{\n "escalation": {\n  "escalate_below": 0.55\n }\n}\n',
+  "skills/crystallizer/recipe.json": '{\n "max_rehearsals": 3\n}\n',
+};
+const night = (extra: string) => ({ "skills/crystallizer/SKILL.md": `${champ["skills/crystallizer/SKILL.md"]}${extra}` });
+const day = (extra: string) => ({ "skills/realtime/SKILL.md": `${champ["skills/realtime/SKILL.md"]}${extra}`, "settings.json": '{\n "escalation": {\n  "escalate_below": 0.9\n }\n}\n' });
+const learned = "Train a small vision checker on every train frame of the day.\nUse it before Jev.\nKeep the band.\n";
+
+test("gating: lineage 3 on, lineages 1-2 off", () => {
+  assert.equal(examLineage("/x/pack/exams/lineage-3.json"), 3);
+  assert.equal(examLineage("/x/pack/exam.json"), null);
+  assert.equal(noveltyOn("/x/pack/exams/lineage-2.json"), false);
+  assert.equal(noveltyOn("/x/pack/exam.json"), false);
+  assert.equal(noveltyOn("/x/pack/exams/lineage-3.json"), true);
+  assert.equal(noveltyOn("/x/pack/exams/lineage-4.json"), true);
+});
+
+test("change sets and layers", () => {
+  assert.equal(layerOf(changeSet(night(learned), champ)), "night");
+  assert.equal(layerOf(changeSet(day("Ask when the same failure repeats.\n"), champ)), "day");
+  assert.equal(changeSet({ "settings.json": champ["settings.json"] }, champ).size, 0);
+});
+
+test("knob-only, nothing-changed and near-duplicates of earlier candidates are rejected; a new mechanism passes", () => {
+  assert.match(noveltyProblems({ "skills/crystallizer/recipe.json": '{\n "max_rehearsals": 4\n}\n' }, champ, []).join(), /JSON-knob-only/);
+  assert.match(noveltyProblems({ "settings.json": champ["settings.json"] }, champ, []).join(), /changes nothing/);
+  const prior = [{ id: "g1-a", label: "learned-checker", lineage: "lineage-2", gen: 1, files: { ...champ, ...night(learned) }, base: champ }];
+  assert.match(noveltyProblems(night(`${learned}Also log it.\n`), champ, prior).join(), /near-duplicate of an earlier candidate "learned-checker" \(lineage-2 gen 1/);
+  assert.deepEqual(noveltyProblems(night("Cluster the lost orders by the failing stage.\nWrite one recovery per cluster.\nRehearse those first.\n"), champ, prior), []);
+});
+
+test("one draft: a near-duplicate slot and a third same-layer slot go back for repair; the repaired slot passes", () => {
+  _resetNoveltyDraft();
+  const t = 1_000_000;
+  assert.deepEqual(noveltyLint(night(learned), champ, () => [], t), []);
+  assert.match(noveltyLint(night(learned), champ, () => [], t + 1).join(), /near-duplicate of this generation's candidate #1/);
+  assert.deepEqual(noveltyLint(night("Cluster the lost orders by the failing stage.\nWrite one recovery per cluster.\nRehearse those first.\n"), champ, () => [], t + 2), []);
+  assert.match(noveltyLint(night("Rehearse only the orders the new code touches.\nShip on two clean wins.\nReport the rest.\n"), champ, () => [], t + 3).join(), /already all night-side; this one must change the day/);
+  assert.deepEqual(noveltyLint(day("When the same failure repeats, ask Jane before retrying.\nName the frame that decided.\n"), champ, () => [], t + 4), []);
+  // a new draft (30 min later) starts a new set
+  assert.deepEqual(noveltyLint(night(learned), champ, () => [], t + 31 * 60 * 1000), []);
+});
+
+test("prior candidates come from lineage run dirs (seed as base, verdicts from state.json); the dossier lists them with the MDE", () => {
+  const root = mkdtempSync(join(tmpdir(), "jh-novelty-"));
+  const put = (dir: string, files: Record<string, string>) => {
+    for (const [p, t] of Object.entries(files)) {
+      mkdirSync(join(dir, p, ".."), { recursive: true });
+      writeFileSync(join(dir, p), t);
+    }
+  };
+  put(join(root, "lineage-2", "seed"), champ);
+  const c = join(root, "lineage-2", "gens", "gen-1", "cands", "g1-x");
+  put(c, { ...champ, ...night(learned) });
+  writeFileSync(join(c, "candidate.json"), JSON.stringify({ id: "g1-x", label: "learned-checker" }));
+  writeFileSync(join(root, "lineage-2", "state.json"), JSON.stringify({ memory: [{ id: "g1-x", verdict: "kept champion", delta: -0.01 }] }));
+  put(join(root, "smoke-l3", "gens", "gen-1", "cands", "g1-y"), champ);   // not a lineage
+  const prior = priorCandidates(root);
+  assert.equal(prior.length, 1);
+  assert.equal(prior[0].verdict, "kept champion");
+  const text = noveltyDossier({ first_time: { plan: { se_k: 0.0111, se_f: 0.0253 } } } as never, prior, champ).join("\n");
+  assert.match(text, /ΔK ≈ 0\.031/);
+  assert.match(text, /ΔF ≈ 0\.071/);
+  assert.match(text, /\| learned-checker \| 2, 1 \| night \| 3 \| kept champion \(Δ -0\.010\) \|/);
+  assert.ok(!/T\d{3}/.test(text));
+});

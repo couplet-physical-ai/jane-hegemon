@@ -36,7 +36,34 @@ stations). You improve the learner, never the lesson.
   those failures (what it mines, what evidence it requires, what it rehearses first), or how realtime records
   them during the day so the night can learn from them.
 - Respect the binding candidate memory: never re-propose a falsified mechanism without new evidence.
-- Small, surgical edits. Keep every file's structure; keep the typed action sets and the library API exactly.
+- Keep every file's structure; keep the typed action sets and the library API exactly. Edits are as large as the
+  mechanism needs: see "Generations must be worth running" below.
+
+## Generations must be worth running (Felipe's standing rule, Nov 18; D51)
+
+Lineages 1-2 drafted 15 candidates in 6 generations and promoted none. Almost every one was a small edit to the night
+procedure or a knob (log every third frame, rehearse twice the orders, leave finished orders alone, room to revise).
+Their effect could not be told from noise. From now on:
+
+- **Materially different.** The three candidates of a generation are three different mechanisms, and not all on the
+  same layer. The **day** layer is the realtime skill plus the settings that make Jane be asked. The **night** layer is
+  the crystallizer skill and recipe, including models the night trains. Each candidate also differs from every earlier
+  candidate. The dossier lists them all, with their verdicts.
+- **Big enough to detect.** The dossier gives the minimum detectable effect: about ΔK 0.03 on the known score and
+  ΔF 0.06 on the first-time score. Draft only a change whose plausible effect is at least that large, and say in the
+  rationale why it can reach it: the mechanism, the dev evidence, and the expected ΔK (and ΔF).
+- **Enforced.** The lint returns these to you for repair: a JSON-knob-only change, a candidate that changes nothing,
+  a candidate sharing half or more of its changed lines with an earlier candidate or with another candidate of this
+  generation, and a third candidate on the same layer as the other two.
+- **Bigger levers are in scope.** The night may train and use small learned models, from the day's train-split frames
+  and logs only, on the night machine's CPU within its limits:
+  - fine-tune the checker backbone instead of keeping it frozen;
+  - a small vision model for a typed question Jev keeps being asked;
+  - a small learned decision head over the typed answers, used by the library before Jev.
+
+  Training code, data and checkpoints stay in the night's workspace and library. Never train on anything but the
+  train shifts the night is given. Other big levers: restructure the night procedure, or change the division of work
+  between the fast layer, Jev and Jane, with the settings that make it real.
 
 ## Where Jane is actually reached (lineage 1, gen 0 evidence)
 

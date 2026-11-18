@@ -36,7 +36,10 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D47](#d47-lineage-3s-first-first-time-batch-and-janes-wider-framing-nov-18) | Lineage 3's first first-time batch (4 tasks) and Jane's wider framing | accepted |
 | [D48](#d48-p4a-lab-dressing-for-veil-r3-built-measured-target-not-met-lineage-4-nov-18) | P4a lab dressing (Veil R3): a visual-only layer, inert until an exam sets `veil.lab_dressing`; halves the reality-questions, target not met | accepted for lineage 4 (overseer override, D49) |
 | [D49](#d49-lineage-4s-exam-the-lab-dressing-on-by-overseer-override-and-a-dressed-canary-control-nov-18) | Lineage 4's exam: the lab dressing on (overseer override of the ≤ 1/6 bar), first-time tasks judged against a dressed P4a control | accepted |
-| [D50](#d50-a-short-first-time-batch-never-stops-the-loop-a-10-h-wait-then-carry-over-nov-18) | A short first-time batch never stops the loop: a 10 h wait, then the next lineage starts without first-time tasks and they carry over | accepted |
+| [D50](#d50-a-short-first-time-batch-never-stops-the-loop-a-10-h-wait-then-carry-over-nov-18) | A short first-time batch never stops the loop: a 10 h wait, then the next lineage starts without first-time tasks and they carry over | superseded by D52 |
+| [D51](#d51-generations-worth-running-materially-different-candidates-big-enough-to-detect-nov-18) | Generations worth running: materially different candidates, big enough to detect (drafter rules, lint, dossier; lineage 3 gen 1 on) | accepted |
+| [D52](#d52-no-holds-ever-the-ready-pool-and-a-continuous-task-pipeline-nov-18) | No holds, ever: the ready pool and a continuous task pipeline | accepted |
+| [D53](#d53-candidates-may-train-small-models-nov-18) | Candidates may train small models (lineage 3: the night's CPU, within the harness domain; lineage 4: GPU night training, pre-registered) | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -1276,7 +1279,7 @@ lineage 4 anyway (D48, override).
     skipping D41's +16..+19;
   - `veil.lab_dressing` = `p4a-6bdcf7b1`;
   - `heldout_tokens_file` empty: the Vault draws a fresh held-out set at the freeze.
-- `first_time.tasks` holds lineage 4's fresh batch (T4xx), added one by one as tasks validate. Lineage 3's
+- `first_time.tasks` gets lineage 4's fresh batch (T4xx) from the ready pool at the boundary (D52). Lineage 3's
   graduated and carried tasks are merged by the driver at the boundary (D44).
 - **The canary's control matches the lab Jane will see.** Every lineage-4 task's canary also runs against a dressed P4a
   control:
@@ -1291,12 +1294,14 @@ lineage 4 anyway (D48, override).
 
 **Costs and limits.**
 - With the dressed control at about 2-3 of 6, rule (b) (task ≤ control + 1) is stricter than against the undressed
-  control. Some tasks that pass against today's lab will not pass against the dressed one. If fewer than 4 pass, the
-  boundary waits at most 10 h (D50).
+  control. Some tasks that pass against today's lab will not pass against the dressed one. If fewer than 4 pass,
+  lineage 4 starts without a first-time block and they carry over (D52).
 - The six-probe canary is a low-power instrument: the lab control's per-probe doubt rate is about 0.7 undressed, with
   ±1-2 per window. It guards against tasks that read worse than the lab; it cannot rank tasks.
 
 ## D50: a short first-time batch never stops the loop: a 10 h wait, then carry-over (Nov 18)
+
+**Superseded by D52 the same day:** Felipe's standing instruction is no holds, ever. The wait is gone.
 
 **Context.** D44's driver BLOCKed a boundary whose next lineage had fewer than 4 first-time tasks (fresh + carried)
 and retried hourly with no end. Felipe's rule is that the loop never stops. The overseer set the bound to match the
@@ -1323,4 +1328,95 @@ ceiling):
 **Costs and limits.** A lineage started without first-time tasks moves the F trend's target (≥ +0.10 per lineage)
 one lineage later. The wait (at most 10 h) is cheap next to that, and the standing duty runs while lineage m does,
 so the wait normally never happens.
+
+## D51: generations worth running: materially different candidates, big enough to detect (Nov 18)
+
+**Context.** Lineages 1-2 drafted 15 candidates in 6 generations and promoted none. Almost every one was a small edit
+to the night procedure or a knob (log every third frame, rehearse twice the orders, leave finished orders alone,
+room to revise), with an effect lost in the noise. Felipe's standing instruction: each generation's three candidates
+must be materially different from each other and from earlier generations, with different layers and mechanisms,
+and big enough to plausibly beat the MDE (about 0.03 on K, 0.06 on F).
+
+**Decision.** These are drafting rules, not instrument changes: none of them is in the exam digest. The digest hashes
+the exam, the instrument domains and the frozen files. Lineage 3's digest stays `e25720155a3f6551`.
+- **Instructions.** `pack/domains/harness/SKILL.md` gets a new section, "Generations must be worth running", and
+  drops "small, surgical edits". The core reads it from disk at every draft.
+- **Dossier.** A new section gives the MDE from the frozen plan (2.8 × SE: ΔK ≈ 0.031 and ΔF ≈ 0.071 in lineage 3)
+  and the rules. It also lists every earlier candidate since lineage 1, with its layer, size and verdict.
+- **Lint** (`noveltyLint`, a violation goes back to the drafter's repair round). It rejects:
+  - a candidate that changes nothing;
+  - a JSON-knob-only change;
+  - a near-duplicate (changed-line Jaccard ≥ 0.5) of any earlier candidate in a lineage run dir, each measured
+    against its own lineage's seed, or of another candidate in the same draft;
+  - a third candidate on the same layer as the other two (day: realtime skill and settings; night: crystallizer
+    skill and recipe).
+- **Scope.** On from lineage 3 (by the exam's path), off for lineages 1-2 and in fake runs.
+- **Lineage 3, gen 1 on.** The core loads the pack once per process. So the lineage stops cleanly after gen 0 (RUN/STOP:
+  the core stops before the next generation), the live checkout fast-forwards to this commit, and lineage 3 restarts
+  with the same arguments. `JH_SRC_REF` stays pinned at `edc81cd`, so the boxes run byte-identical code.
+
+**Costs and limits.** The rules use the changed lines as a proxy for the mechanism. A genuinely new mechanism written
+in the same words as an old one would be rejected (the drafter can reword it, and the rationale states the
+mechanism). A small text change with a large effect is still allowed, as long as it is not knob-only. The repair
+round is bounded (2 rounds). A drafter that cannot satisfy the rules fails the draft closed, and the driver restarts
+the lineage.
+
+## D52: no holds, ever: the ready pool and a continuous task pipeline (Nov 18)
+
+**Context.** Felipe's standing instruction, which overrides D50 and every hold design: lineages never wait for
+tasks. Task authoring is a continuous parallel pipeline, never a phase. A task worker runs at all times alongside
+training and keeps authoring and validating new tasks. Every task that passes goes into a ready pool, and the next
+boundary takes the whole pool.
+
+**Decision.**
+- **The ready pool.** A task worker sets `"pool": "ready"` in a task's `task.json` when the task has passed every
+  check against the lab the next lineage will see (lineage 4: the dressed P4a control, D49). Dropped tasks get
+  `"pool": "dropped"` with their reason.
+- **At every boundary from 3 → 4 on** (`scripts/lineages.py` `ready_pool`, `ft_enough`), the driver adds every
+  ready task on origin/main that no exam names yet to lineage n's `first_time.tasks`, and commits that for the freeze.
+  Lineage m's carried, never-scored held-out tasks join them. With 4 or more, the Vault draws (D44). With fewer,
+  lineage n starts at once without a `first_time` block. Its tasks move to `first_time_carry` and join lineage n+1's
+  batch (the next boundary merges them). The event is logged in lineage m's ledger, as an event and in `LAST.md`.
+- **No wait anywhere.** D50's wait is removed, and `driver/HOLD-boundary` is in no plan. The operator-hold code
+  stays, capped at 12 h, for emergencies only.
+- **The pipeline.**
+  - Hegemon keeps a task worker running at all times on its own campaign and cap. When one finishes, the next starts.
+    The tasks it validates after lineage n freezes form lineage n+1's pool.
+  - Realism work (lineage 5: lighting) and the learned-model plumbing (D53) run alongside, within the fleet and
+    budget limits.
+
+**Costs and limits.** A lineage may start without first-time tasks (K-only). The F trend then skips that lineage,
+and its tasks are measured one lineage later. 2-3 carried tasks cannot form a split on their own (D44 needs 4). A
+held-out-only mode would need changes to the Vault, the pack and the core rule, and is not worth it for this case.
+
+## D53: candidates may train small models (Nov 18)
+
+**Context.** Felipe's standing instruction: candidates may go beyond the harness and skills. They may train or
+fine-tune small models, such as vision models for Jane's camera checkers and perception, or small learned policy and
+decision heads, and Jane's night (L3) may train them. The rules:
+- training data only from train, day and night, never dev, guard, held-out or first-time;
+- GPU training on the shared boxes, within the devbox's ≤ 4 cores / 8 GB rule;
+- checkpoints on /data, archived;
+- the frozen eval unchanged.
+
+**Decision.**
+- **Lineage 3, inside its frozen candidate domain (the harness files).** The night already fits checkers: a frozen
+  ResNet-18 backbone with a logistic head, on the night's train shifts only, on CPU in the sandbox (4 cores / 8 GB).
+  The drafter is now told (D51) that bigger learned models are in scope: a fine-tuned backbone, a small vision model,
+  or a learned decision head over the typed answers. They are trained by the night from train shifts only, and the
+  existing sandbox and leak tests enforce that. Nothing in the instrument changes.
+- **Lineage 4, pre-registered.**
+  - The night may submit GPU training jobs to the shared boxes on train-split data only. A train-only manifest is
+    checked by the Vault's seed and split lists, and a leak test fails on any dev, guard, held-out or first-time
+    frame.
+  - Checkpoints go under `/data/jane-hegemon/models/<lineage>/<candidate>/`, are archived to S3 with the run, and
+    are referenced by the library by sha256.
+  - Learned heads may run in Jane's fast layer on the robot's GPU (the 50 ms p95 gate is unchanged).
+  - All of it is gated by a lineage-4 exam key (`night.gpu_train`), so lineages 2-3 stay byte-identical. The frozen
+    eval is untouched.
+  - The plumbing is built in parallel with lineage 3. The key enters `pack/exams/lineage-4.json` only with its tests
+    green and a smoke run done.
+
+**Costs and limits.** GPU night training costs box time on the shared fleet. Each night's training job is capped (wall
+time and dollars), and that cost counts in the honest spend tracker and the $5,000 programme budget.
 

@@ -38,8 +38,10 @@ Jane is scored on how well she does a task **the first time she ever sees it**, 
 should climb, lineage after lineage, until it is very high on its own. Hegemon owns this every lineage:
 
 1. **New tasks every lineage.** At every lineage boundary Hegemon authors a fresh batch of brand-new tasks
-   (lineage 3: 6-10; never fewer than 4 enter an exam; the boundary waits for the batch at most 10 h, then the
-   next lineage starts without first-time tasks and they carry over, D50), genuinely unrelated to anything so far: a different
+   (never fewer than 4 enter an exam), genuinely unrelated to anything so far. Authoring is a continuous pipeline,
+   never a phase (D52): a task worker always runs alongside training, every task that passes goes into the ready pool
+   (`"pool": "ready"` in its task.json), and each boundary takes the whole pool without waiting; with fewer than 4 the
+   next lineage starts without first-time tasks and they carry over. Each task has a different
    setting (not the P4a bench: shelf picking, tote station, kitting table, machine-tending cell, sorting line,
    loading dock, ...), different lighting, objects, goals and challenges. Authored in OrbLang, compiled to
    MJCF + USD. Camera-dependent tasks run on Isaac; physics-only ones may run on MuJoCo after a parity check.
