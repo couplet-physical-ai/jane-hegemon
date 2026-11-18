@@ -218,3 +218,20 @@ implementation to keep bit-compatible for no latency gain on the GPU (the bake-o
 Checkpoints by sha256 in the models store (`/data/jane-hegemon/models/<run>/vla/...`), the frozen encoder in
 `/data/jane-hegemon/models/vla-encoder/<sha256>`, the archive manifest in the repo (`vla/archive.json`), the
 shards by sha256 in `/data/jane-hegemon/vla/shards/`. `scripts/archive.sh` (prefix `models`) carries the store.
+
+## Shared with the other learned skills (D61 judge / VLM, D62 combinations)
+
+The hand skill was designed first, so its plumbing is the shared one. A second learned skill plugs in at these
+points (vlm-l4 for the VLM judge; combos for candidates that carry several):
+
+| piece | where | how a skill plugs in |
+|---|---|---|
+| exam key | `pack/exams/lineage-N.json` `<skill>` | its own key (schema in its own `<skill>/key.py`); `pack.ts SKILL_CONFIGS[<skill>] = "<skill>/config.json"` turns its config into a harness artifact when the key is on |
+| candidate artifact | `jane/<skill>/config.json` | a harness file (Veil lint); a candidate may change several skills' configs and harness files at once (a combination) |
+| training phase | `stage/round.py skill_phase` + `SKILL_JOBS` | one entry `<skill>: (exam key, artifact, job module)`; the module's `run_for_round(run, cand_id, cand_dir, exam, fake=False, event=None)` returns None (key off / no artifact) or a record written as `rounds/<id>/<skill>.json` ({"ok", "usd", "gpu_min", "ckpt_sha256", "why", ...}) or `<skill>-invalid.json`. All of a candidate's jobs run in parallel before its day, each within its own per-candidate cap; **any** failed job makes the candidate invalid (screened out, never scored). The shared day is keyed by every trained artifact's sha256 |
+| invalid screen | `pack.ts dropNoChange` | `rounds/<id>/<skill>-invalid.json` for any skill in `SKILL_CONFIGS` |
+| novelty (D51) | `pack.ts layerOf`, `noveltyProblems` | a change that touches only `<skill>/config.json` is layer `<skill>`; a skill config plus anything else is `combo`; a skill's JSON is never a "knob-only" change; at most the key's `per_gen` candidates per generation may change each skill's config (combinations included) |
+| decide wire | jl-core `Step::RunSkill { skill: Skill, goal, then }`, `Skill` = {`Vla`, `Vlm`, ...} | rendered as `{"action": <then>, "skill": {"name": "<skill>", ...}}`: a plain retry where the hook is absent |
+| hook | one supervisor subclass (`floor/vla.py`, a runner per skill name) | the hook keeps a `skill` field of the library's answer aside and hands it to that skill's runner; a skill that is a judge (no motion) answers in the decision itself |
+| models store | `/data/jane-hegemon/models/<run>/<skill>/<config sha256[:16]>/<sha256>` + `index.jsonl` + `checkpoints.json` | the frozen encoders under `/data/jane-hegemon/models/<skill>-encoder/<sha256>` |
+| spend | `scripts/spend.py` `SKILLS`, `<skill>_train` (and `<skill>_infer` when billed apart) | jobs on our boxes are itemised inside `gpu_boxes`; a job billed elsewhere sets `billing: "service"` in its record |

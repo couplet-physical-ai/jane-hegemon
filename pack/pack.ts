@@ -201,9 +201,20 @@ export function labLightingFiles(exam: Pick<ExamFile, "veil">): string[] {
 export const vlaOn = (exam: Pick<ExamFile, "vla">): boolean => Boolean(exam.vla);
 export const VLA_CONFIG = "vla/config.json";
 
-/** D59: the harness domain's artifacts: the four harness files, plus the hand skill's config when the exam has `vla`. */
-export function harnessFiles(exam: Pick<ExamFile, "vla">): string[] {
-  return vlaOn(exam) ? [...HARNESS_FILES, VLA_CONFIG] : HARNESS_FILES;
+/** Learned skills a candidate may train before its day (D59 hand skill / VLA; D61 judge / VLM; D62 combinations carry
+ * several): skill name = the exam key that turns it on -> the candidate's config file (a harness file). Each has its
+ * own round marker rounds/<id>/<name>-invalid.json, novelty layer <name> and spend category <name>_train. */
+export const SKILL_CONFIGS: Record<string, string> = { vla: VLA_CONFIG };
+
+/** The learned skills this exam turns on (their keys present). */
+export function skillsOn(exam: object): string[] {
+  return Object.keys(SKILL_CONFIGS).filter((k) => Boolean((exam as Record<string, unknown>)[k]));
+}
+
+/** The harness domain's artifacts: the four harness files, plus the config of every learned skill the exam turns on. */
+export function harnessFiles(exam: object): string[] {
+  const extra = skillsOn(exam).map((k) => SKILL_CONFIGS[k]);
+  return extra.length ? [...HARNESS_FILES, ...extra] : HARNESS_FILES;
 }
 
 /** D59: what decides how the hand skill is invoked, executed and trained (the hook, the network, the episode format,
@@ -513,10 +524,10 @@ function walkNumbers(obj: unknown, path: string, out: [string, number][]): void 
 /** Content checks on a candidate: Veil vocabulary on every Jane-facing file, JSON shape and bounds, no sealed seeds. */
 /** D28: candidate ids minus those whose round wrote rounds/<id>/no-change.json (the screen's only filter). */
 export function dropNoChange(runDir: string, ids: string[]): string[] {
-  // D59: a hand-skill candidate whose training job failed or overran (rounds/<id>/vla-invalid.json) is invalid: it
-  // ran no day, night or dev and is never scored (the file exists only in a lineage whose exam has `vla`)
+  // D59: a candidate whose learned-skill training job failed or overran (rounds/<id>/<skill>-invalid.json) is invalid:
+  // it ran no day, night or dev and is never scored (the file exists only in a lineage whose exam has the skill key)
   return ids.filter((id) => !existsSync(join(runDir, "rounds", id, "no-change.json")) &&
-    !existsSync(join(runDir, "rounds", id, "vla-invalid.json")));
+    !Object.keys(SKILL_CONFIGS).some((k) => existsSync(join(runDir, "rounds", id, `${k}-invalid.json`))));
 }
 
 // ---------------------------------------------------------------- D51: generations worth running (Felipe, Nov 18)
@@ -562,11 +573,19 @@ export function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
-/** day (realtime skill / settings), night (crystallizer skill / recipe) or both, by the files a change touches; "vla"
- * (D59) when it touches the hand skill's config (a VLA candidate changes nothing else: lintCandidate). */
-export function layerOf(change: Set<string>): "day" | "night" | "both" | "vla" | "none" {
+/** The learned skills (D59, D61) whose config a change touches. */
+export function skillsTouched(change: Set<string>): string[] {
   const files = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
-  if (files.has(VLA_CONFIG)) return "vla";
+  return Object.entries(SKILL_CONFIGS).filter(([, f]) => files.has(f)).map(([k]) => k);
+}
+
+/** day (realtime skill / settings), night (crystallizer skill / recipe) or both, by the files a change touches; a
+ * learned skill's name (D59 "vla", D61 "vlm") when it touches only that skill's config; "combo" (D62) when it touches
+ * a skill's config and anything else (another skill's config or harness files). */
+export function layerOf(change: Set<string>): string {
+  const files = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
+  const sk = skillsTouched(change);
+  if (sk.length) return sk.length === 1 && files.size === 1 ? sk[0] : "combo";
   const day = DAY_FILES.some((f) => files.has(f));
   const night = NIGHT_FILES.some((f) => files.has(f));
   return day && night ? "both" : day ? "day" : night ? "night" : "none";
@@ -626,20 +645,23 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
 /** The drafting rules a harness candidate must meet (D51); [] when it does. `sameDraft`: the changes of this
  * generation's candidates already accepted. */
 export function noveltyProblems(files: Files, champion: Files, prior: PriorCandidate[], sameDraft: Set<string>[] = [],
-  opts: { vlaPerGen?: number } = {}): string[] {
+  opts: { vlaPerGen?: number; perGen?: Record<string, number> } = {}): string[] {
   const change = changeSet(files, champion);
   if (change.size === 0) return ["D51: the candidate changes nothing against the champion"];
   const problems: string[] = [];
   const touched = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
-  // D59: a hand-skill candidate trains a model; its JSON config is not a knob change. Its own layer, <= per_gen a gen.
-  if (layerOf(change) === "vla") {
-    const perGen = opts.vlaPerGen ?? 1;
-    const already = sameDraft.filter((o) => layerOf(o) === "vla").length;
+  // D59/D61: a candidate that changes a learned skill's config trains a model; that JSON is not a knob change. Each
+  // skill: at most its exam per_gen candidates (combinations included, D62) per generation.
+  const sk = skillsTouched(change);
+  for (const k of sk) {
+    const perGen = opts.perGen?.[k] ?? (k === "vla" ? opts.vlaPerGen : undefined) ?? 1;
+    const already = sameDraft.filter((o) => skillsTouched(o).includes(k)).length;
     if (already >= perGen) {
-      problems.push(`D59: at most ${perGen} hand-skill (vla/config.json) candidate${perGen === 1 ? "" : "s"} per generation; ` +
-        "this generation already has one: change how Jane decides or learns instead");
+      problems.push(`D59: at most ${perGen} candidate${perGen === 1 ? "" : "s"} per generation may change ${SKILL_CONFIGS[k]} ` +
+        "(it trains a model); this generation already has one: change something else instead");
     }
-  } else if ([...touched].every((f) => f.endsWith(".json"))) {
+  }
+  if (!sk.length && [...touched].every((f) => f.endsWith(".json"))) {
     problems.push(`D51: a JSON-knob-only change (${[...touched].join(", ")}) is too small to be detectable: lineages 1-2 knob ` +
       "candidates never moved dev beyond noise. Change how Jane decides or learns (a skill), or add a learned model, " +
       "and move the knobs it needs with it");
@@ -670,7 +692,7 @@ let draftSeen: { at: number; champion: string; changes: Set<string>[] } = { at: 
 /** D51 lint for one drafted candidate; remembers the accepted ones of the current draft (one process drafts one
  * generation at a time; a draft older than 30 min or against another champion starts a new set). */
 export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
-  opts: { vlaPerGen?: number } = {}): string[] {
+  opts: { vlaPerGen?: number; perGen?: Record<string, number> } = {}): string[] {
   const champ = createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
   if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [] };
   const problems = noveltyProblems(files, champion, prior(), draftSeen.changes, opts);
@@ -908,8 +930,8 @@ export function vlaDossierLines(k: VlaKey): string[] {
   const h = k.chunk?.horizon ?? 16, x = k.chunk?.execute ?? 5, hz = k.chunk?.action_hz ?? 15;
   return [
     `- **A hand skill (a small VLA) may be trained in this lineage** (exam vla, D59; at most ${per} such candidate a ` +
-      "generation, its own layer `vla`). Such a candidate changes ONLY `vla/config.json` (nothing else in the same " +
-      `candidate). Before its day shifts the round trains a ~10M-parameter microVLA-style model (frozen distilled SigLIP ` +
+      "generation, its own layer `vla` when it changes only `vla/config.json`; with other changes it is a combination, " +
+      `layer \`combo\`). Before its day shifts the round trains a ~10M-parameter microVLA-style model (frozen distilled SigLIP ` +
       `image encoder + per-word SigLIP text vectors, prefix transformer, flow-matching action expert) on train-split data ` +
       `only, on a GPU box, capped at $${usd} and ${min} GPU-min; if that job fails or overruns, the candidate is invalid ` +
       "(never scored). A promoted config's model is reused by later candidates that keep it.",
@@ -948,15 +970,11 @@ export function gpuTrainDossierLine(k: GpuTrainKey): string {
  * recipe.json may carry `gpu_train: {max_jobs, job_max_min}`; otherwise it must not (no GPU jobs in that lineage). */
 export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; champion?: Files } = {}): string[] {
   const problems: string[] = [];
-  // D59: the hand skill's config exists only with the exam key, is checked by vla/key.py, and a candidate that changes
-  // it changes nothing else (the skill is measured alone)
+  // D59: the hand skill's config exists only with the exam key and is checked by vla/key.py
+  // (a candidate may change it together with other files: a combination candidate, D62; its layer is then "combo")
   if (VLA_CONFIG in candidate) {
     if (!opts.vla) problems.push(`${VLA_CONFIG}: this lineage has no hand skill (exam vla)`);
     else problems.push(...vlaConfigProblems(candidate[VLA_CONFIG] ?? "", opts.vla));
-    if (opts.champion && candidate[VLA_CONFIG] !== opts.champion[VLA_CONFIG]) {
-      const others = Object.keys(candidate).filter((p) => p !== VLA_CONFIG && candidate[p] !== opts.champion?.[p]);
-      if (others.length) problems.push(`${VLA_CONFIG}: a hand-skill candidate changes only this file (it also changes ${others.join(", ")}); draft that as its own candidate`);
-    }
   }
   for (const [path, text] of Object.entries(candidate)) {
     problems.push(...veilHits(`jane/${path}`, text));
@@ -1373,7 +1391,8 @@ export default function janePack(): Pack {
     lint: (candidate: Files, champion?: Files, domain?: Domain) => [
       ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, champion }),
       ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake
-        ? noveltyLint(candidate, champion, undefined, undefined, { vlaPerGen: examFile.vla?.per_gen ?? 1 }) : []),
+        ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
+          [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])) }) : []),
     ],
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
     scriptedDraft,

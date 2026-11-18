@@ -1,4 +1,4 @@
-"""D59: the hand skill's training phase in a round (stage/round.py vla_phase, vla/job.py run_for_round). Without the exam
+"""D59: the learned skills' training phase in a round (stage/round.py skill_phase; the hand skill: vla/job.py). Without the exam
 key, or without vla/config.json in the candidate, a round is exactly as before; a failed job makes the candidate
 invalid (no day, night or dev; never scored); a trained skill keys the shared day by its checkpoint."""
 from __future__ import annotations
@@ -39,14 +39,14 @@ class VlaRound(unittest.TestCase):
         (self.cand / "vla" / "config.json").write_text(json.dumps(cfg if cfg is not None else {"scope": "recovery"}))
 
     def test_no_key_or_no_config_is_the_old_round(self):
-        self.assertEqual(R.day_key(self.cand, self.tmp / "nolib"), R.day_key(self.cand, self.tmp / "nolib", ""))
+        self.assertEqual(R.day_key(self.cand, self.tmp / "nolib"), R.day_key(self.cand, self.tmp / "nolib", {}))
         with mock.patch.object(R, "EXAM", known(L4N)):
-            self.assertIsNone(R.vla_phase(self.run, "g1-a", self.cand, True))
+            self.assertEqual(R.skill_phase(self.run, "g1-a", self.cand, True), {})
             self.with_config()
-            self.assertIsNone(R.vla_phase(self.run, "g1-a", self.cand, True))   # a config without the key: ignored here
+            self.assertEqual(R.skill_phase(self.run, "g1-a", self.cand, True), {})   # a config without the key
         with mock.patch.object(R, "EXAM", known(L4K)):
             (self.cand / "vla" / "config.json").unlink()
-            self.assertIsNone(R.vla_phase(self.run, "g1-a", self.cand, True))
+            self.assertEqual(R.skill_phase(self.run, "g1-a", self.cand, True), {})
         self.assertFalse((self.run / "rounds").exists())
 
     def test_fake_round_with_a_skill_runs_and_meters(self):
@@ -54,7 +54,7 @@ class VlaRound(unittest.TestCase):
         with mock.patch.object(R, "EXAM", known(L4K)), mock.patch.object(R, "LIBS", self.tmp / "libs"):
             st = R.do_round(self.run, "g1-v", self.cand, True)
         self.assertTrue(st["done"])
-        self.assertTrue(st["vla"]["ok"])
+        self.assertTrue(st["skills"]["vla"]["ok"])
         self.assertIn("dev-off", st["phases"])
         rec = json.loads((self.run / "rounds" / "g1-v" / "vla.json").read_text())
         self.assertTrue(rec["fake"])
@@ -77,11 +77,44 @@ class VlaRound(unittest.TestCase):
             sf.write_text(json.dumps({"scenarios": ["P4a/nominal/reg"], "reps": 2}))
             rows = R.do_eval(self.run, "g1-w", self.cand, "dev", "g1-g1-w-dev", sf, False)
         self.assertTrue(rows and all(not r["valid"] and r["score"] == 0.0 for r in rows))
-        self.assertIn("hand skill not trained", rows[0]["metrics"]["invalid_reason"])
+        self.assertIn("learned skill not trained: vla: no GPU box", rows[0]["metrics"]["invalid_reason"])
 
     def test_skill_keys_the_shared_day(self):
         a = R.day_key(self.cand, self.tmp / "nolib")
-        self.assertNotEqual(a, R.day_key(self.cand, self.tmp / "nolib", "c" * 64))
+        self.assertNotEqual(a, R.day_key(self.cand, self.tmp / "nolib", {"vla": "c" * 64}))
+        # several skills (a combination candidate, D62): order-free
+        self.assertEqual(R.day_key(self.cand, self.tmp / "nolib", {"vla": "c" * 64, "vlm": "d" * 64}),
+                         R.day_key(self.cand, self.tmp / "nolib", {"vlm": "d" * 64, "vla": "c" * 64}))
+
+    def test_two_skills_both_train_and_either_failing_invalidates(self):
+        self.with_config()
+        (self.cand / "vlm").mkdir()
+        (self.cand / "vlm" / "config.json").write_text("{}")
+        calls = []
+
+        def ok(name, usd):
+            def f(run, cand_id, cand_dir, exam, fake=False, runner=None, event=None):
+                calls.append(name)
+                return {"ok": True, "usd": usd, "ckpt_sha256": name[0] * 64}
+            return f
+
+        def bad(run, cand_id, cand_dir, exam, fake=False, runner=None, event=None):
+            calls.append("vlm")
+            return {"ok": False, "why": "over its cap", "usd": 0.5}
+        fake_vlm = type("M", (), {"run_for_round": staticmethod(ok("vlm", 2.0))})
+        jobs = {**R.SKILL_JOBS, "vlm": ("vlm", "vlm/config.json", "fake_vlm_job")}
+        exam = {**known(L4K), "vlm": {"x": 1}}
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(R, "SKILL_JOBS", jobs), \
+                mock.patch.object(VJ, "run_for_round", ok("vla", 1.0)), mock.patch.dict("sys.modules", {"fake_vlm_job": fake_vlm}):
+            out = R.skill_phase(self.run, "g1-c", self.cand, False)
+        self.assertEqual(sorted(out), ["vla", "vlm"])
+        fake_vlm.run_for_round = staticmethod(bad)
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(R, "SKILL_JOBS", jobs), mock.patch.object(R, "LIBS", self.tmp / "libs"), \
+                mock.patch.object(VJ, "run_for_round", ok("vla", 1.0)), mock.patch.dict("sys.modules", {"fake_vlm_job": fake_vlm}):
+            st = R.do_round(self.run, "g1-d", self.cand, False)
+        self.assertIn("vlm: over its cap", st["skills_invalid"])
+        self.assertAlmostEqual(st["overhead_usd"], 1.5)
+        self.assertNotIn("day", st["phases"])
 
     def test_grant_and_bad_config(self):
         k = VJ.VK.check_key(KEY)

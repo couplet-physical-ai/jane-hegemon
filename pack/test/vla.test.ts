@@ -44,12 +44,10 @@ test("D59: the config exists only with the key, is checked by vla/key.py, and ch
   const bad = { [VLA_CONFIG]: JSON.stringify({ model: { width: 4096 } }) };
   assert.ok(lintCandidate(bad, { vla: KEY })[0].includes("model.width"));
   assert.ok(lintCandidate({ [VLA_CONFIG]: "{not json" }, { vla: KEY })[0].includes("invalid JSON"));
+  // a combination (D62): the config together with other harness changes is allowed (layer "combo")
   const mixed = { ...CHAMP, ...good, "settings.json": "changed\n" };
-  assert.ok(lintCandidate(mixed, { vla: KEY, champion: CHAMP }).some((p) => p.includes("changes only this file")));
-  // a later candidate that keeps a promoted config unchanged may change anything else
-  const champWith = { ...CHAMP, ...good };
-  assert.deepEqual(lintCandidate({ ...champWith, "settings.json": "changed\n" }, { vla: KEY, champion: champWith })
-    .filter((p) => p.includes(VLA_CONFIG)), []);
+  assert.deepEqual(lintCandidate(mixed, { vla: KEY, champion: CHAMP }).filter((p) => p.includes(VLA_CONFIG)), []);
+  assert.equal(layerOf(changeSet(mixed, CHAMP)), "combo");
   // Veil: the config is a Jane file
   assert.ok(lintCandidate({ [VLA_CONFIG]: JSON.stringify({ scope: "recovery", note: "a sim" }) }, { vla: KEY }).length > 0);
 });
@@ -62,8 +60,12 @@ test("D59 + D51: a VLA candidate is its own layer, exempt from the JSON-knob rul
   const knob = { ...CHAMP, "settings.json": "a knob\n" };
   assert.ok(noveltyProblems(knob, CHAMP, [])[0].includes("JSON-knob-only"));
   const other = { ...CHAMP, [VLA_CONFIG]: JSON.stringify({ scope: "recovery", max_s: 9, model: { width: 192 } }, null, 1) };
-  assert.ok(noveltyProblems(other, CHAMP, [], [ch]).some((p) => p.includes("at most 1 hand-skill")));
-  assert.ok(noveltyProblems(other, CHAMP, [], [ch], { vlaPerGen: 0 }).some((p) => p.includes("at most 0")));
+  assert.ok(noveltyProblems(other, CHAMP, [], [ch]).some((p) => p.includes("at most 1 candidate per generation may change vla/config.json")));
+  assert.ok(noveltyProblems(other, CHAMP, [], [ch], { perGen: { vla: 0 } }).some((p) => p.includes("at most 0")));
+  // a combination that trains a new VLA counts toward the same per-generation limit
+  const combo = { ...other, "settings.json": "x\n" };
+  assert.ok(noveltyProblems(combo, CHAMP, [], [ch]).some((p) => p.includes("at most 1")));
+  assert.deepEqual(noveltyProblems(combo, CHAMP, [], []), []);
   // two day-side candidates drafted: a VLA third is a different layer
   const day = (s: string) => changeSet({ ...CHAMP, "skills/realtime/SKILL.md": s }, CHAMP);
   assert.ok(!noveltyProblems(vla, CHAMP, [], [day("a\n"), day("b\n")]).some((p) => p.includes("already all")));
@@ -74,7 +76,7 @@ test("D59: the dossier says what the skill can do, its budget and the honest pri
   const withK = noveltyDossier(withKey(4), [], {});
   assert.deepEqual(withK.filter((l) => !vlaDossierLines(KEY).includes(l)), without);
   const text = vlaDossierLines({ ...KEY, train: { max_usd_per_candidate: 15, max_gpu_min: 90 } }).join("\n");
-  for (const s of ["$15", "90 GPU-min", "19/90", "invalid", "ONLY `vla/config.json`", "verb"]) assert.ok(text.includes(s), s);
+  for (const s of ["$15", "90 GPU-min", "19/90", "invalid", "`combo`", "verb"]) assert.ok(text.includes(s), s);
 });
 
 test("D59: a round whose training job failed is screened out like a no-change round", () => {

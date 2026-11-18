@@ -595,8 +595,9 @@ def llm(acc, wins) -> dict:
                 det["gpu_train"].append({"night": str(nd.relative_to(RUNS)), "lineage": lineage,
                                          "usd": round(float(nj["gpu_usd"]), 4), "min": nj.get("gpu_min"),
                                          "jobs": nj.get("gpu_jobs"), "checkpoints": nj.get("gpu_checkpoints")})
-        # D59 (lineage 4+): the hand skill's gen-level training jobs (rounds/<id>/vla.json or vla-invalid.json)
-        det["vla_train"] += scan_vla(run, lineage)
+        # D59/D61 (lineage 4+): the learned skills' gen-level training jobs (rounds/<id>/<skill>.json or -invalid.json)
+        for sk in SKILLS:
+            det.setdefault(f"{sk}_train", []).extend(scan_skill(run, lineage, sk))
         # realtime: the cells' rows (every arm, rehearsals included)
         for af in run.glob("rounds/*/arms/*.json"):
             r = arms_fc.get(af, scan_arms)
@@ -771,7 +772,7 @@ def compute(use_aws: bool = True) -> dict:
                 "jane_realtime_rows": det["realtime_rows"],
                 "jane_realtime_call_log_usd": round(det["jane_calls_log_usd"], 4)},
         "gpu_train": gpu_train_summary(det["gpu_train"]),
-        "vla_train": vla_train_summary(det["vla_train"]),
+        **{f"{sk}_train": skill_train_summary(det.get(f"{sk}_train") or []) for sk in SKILLS},
         "cost_explorer": {k: v for k, v in ce.items() if k != "fetched_at"},
         "boxes": boxes,
         "aws": {"ok": aws.ok, "error": aws.err},
@@ -799,23 +800,30 @@ def gpu_train_summary(rows: list[dict]) -> dict:
             "nights": rows[-200:]}
 
 
-def scan_vla(run: Path, lineage: str) -> list[dict]:
-    """D59: one row per hand-skill training job of a run (ok, cached or invalid), as vla/job.py metered it."""
+# Learned skills a candidate may train before its day (D59 vla, D61 vlm): category <skill>_train each (and <skill>_infer
+# when a skill's inference is billed apart from the boxes)
+SKILLS = ("vla", "vlm")
+
+
+def scan_skill(run: Path, lineage: str, skill: str = "vla") -> list[dict]:
+    """D59/D61: one row per training job of a learned skill in a run (ok, cached or invalid), as its job metered it
+    (rounds/<id>/<skill>.json or <skill>-invalid.json: usd, gpu_min)."""
     rows = []
-    for p in sorted(set(run.glob("rounds/*/vla.json")) | set(run.glob("rounds/*/vla-invalid.json"))):
+    for p in sorted(set(run.glob(f"rounds/*/{skill}.json")) | set(run.glob(f"rounds/*/{skill}-invalid.json"))):
         d = load_json(p, {}) or {}
         if d.get("fake"):
             continue
-        rows.append({"round": str(p.parent.relative_to(RUNS)) if RUNS in p.parents else p.parent.name, "lineage": lineage,
-                     "usd": round(float(d.get("usd") or 0.0), 4), "min": float(d.get("gpu_min") or 0.0),
-                     "ok": bool(d.get("ok")), "cached": bool(d.get("cached"))})
+        rows.append({"round": p.parent.name, "lineage": lineage, "usd": round(float(d.get("usd") or 0.0), 4),
+                     "min": float(d.get("gpu_min") or 0.0), "ok": bool(d.get("ok")), "cached": bool(d.get("cached")),
+                     "inside_boxes": d.get("billing", "boxes") == "boxes"})
     return rows
 
 
-def vla_train_summary(rows: list[dict]) -> dict:
-    """D59 (lineage 4+): the `vla_train` category: the hand skill's gen-level training jobs, metered by vla/job.py (box
-    acquisition to clean-up x the box's $/h). They run on our own GPU boxes, whose running seconds are already in
-    gpu_boxes: itemised, never added to the total a second time (as D53's night jobs)."""
+def skill_train_summary(rows: list[dict]) -> dict:
+    """D59/D61 (lineage 4+): a `<skill>_train` category: a learned skill's gen-level training jobs, as metered by its
+    job. Jobs on our own GPU boxes (`billing` "boxes", the default) are already in gpu_boxes: itemised, never added a
+    second time (as D53's night jobs); jobs billed elsewhere (e.g. a managed service: `billing` "service") are listed
+    with `outside_boxes_usd` (vlm-l4 adds them to the total where its job runs)."""
     by = defaultdict(lambda: {"usd": 0.0, "min": 0.0, "jobs": 0, "invalid": 0, "cached": 0})
     for r in rows:
         b = by[r["lineage"]]
@@ -824,8 +832,9 @@ def vla_train_summary(rows: list[dict]) -> dict:
         b["jobs"] += 0 if r["cached"] else 1
         b["invalid"] += 0 if r["ok"] else 1
         b["cached"] += 1 if r["cached"] else 0
-    return {"note": "inside gpu_boxes (box time already counted); itemised, not added again",
+    return {"note": "jobs on our boxes are inside gpu_boxes (box time already counted); itemised, not added again",
             "usd": round(sum(r["usd"] for r in rows), 4),
+            "outside_boxes_usd": round(sum(r["usd"] for r in rows if not r.get("inside_boxes", True)), 4),
             "by_lineage": {k: {kk: round(vv, 4) if isinstance(vv, float) else vv for kk, vv in v.items()}
                            for k, v in sorted(by.items())},
             "jobs": rows[-200:]}
@@ -873,12 +882,13 @@ def summary_md(t: dict) -> str:
         L += ["", "## GPU training (night jobs, D53): inside gpu_boxes, not added again", "",
               "| lineage | nights | jobs | min | USD |", "|---|---:|---:|---:|---:|"]
         L += [f"| {k} | {v['nights']} | {v['jobs']} | {v['min']:,.1f} | {v['usd']:,.2f} |" for k, v in g["by_lineage"].items()]
-    v = t.get("vla_train") or {}
-    if v.get("by_lineage"):
-        L += ["", "## vla_train (the hand skill's training jobs, D59): inside gpu_boxes, not added again", "",
-              "| lineage | jobs | invalid | cached | min | USD |", "|---|---:|---:|---:|---:|---:|"]
-        L += [f"| {k} | {x['jobs']} | {x['invalid']} | {x['cached']} | {x['min']:,.1f} | {x['usd']:,.2f} |"
-              for k, x in v["by_lineage"].items()]
+    for sk in SKILLS:
+        v = t.get(f"{sk}_train") or {}
+        if v.get("by_lineage"):
+            L += ["", f"## {sk}_train (learned skill training jobs, D59/D61): on our boxes inside gpu_boxes, not added again", "",
+                  "| lineage | jobs | invalid | cached | min | USD |", "|---|---:|---:|---:|---:|---:|"]
+            L += [f"| {k} | {x['jobs']} | {x['invalid']} | {x['cached']} | {x['min']:,.1f} | {x['usd']:,.2f} |"
+                  for k, x in v["by_lineage"].items()]
     if t["warnings"]:
         L += ["", "## Warnings", ""] + [f"- {w}" for w in t["warnings"]]
     L += ["", "## Known gaps", ""] + [f"- {g}" for g in t["gaps"]]
@@ -1055,7 +1065,7 @@ def selftest() -> int:
                 (rd / cid / "vla-invalid.json").write_text(json.dumps({"ok": False, "usd": 0.25, "gpu_min": 6.0}))
             else:
                 (rd / cid / "vla.json").write_text(json.dumps(d))
-        v = vla_train_summary(scan_vla(Path(td) / "lineage-4", "lineage-4"))
+        v = skill_train_summary(scan_skill(Path(td) / "lineage-4", "lineage-4", "vla"))
         assert v["by_lineage"]["lineage-4"] == {"usd": 1.75, "min": 46.0, "jobs": 2, "invalid": 1, "cached": 1}, v
     print("selftest ok")
     return 0

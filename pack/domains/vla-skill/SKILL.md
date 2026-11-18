@@ -9,8 +9,9 @@ control back to the routine's next attempt.
 
 ## Mutable artifact
 
-`jane/vla/config.json` (a harness file: Veil-clean, no reserved numbers). A hand-skill candidate changes ONLY this
-file. Schema and bounds: `vla/key.py` (`check_config`); every field is optional (defaults in `CONFIG_DEFAULTS`):
+`jane/vla/config.json` (a harness file: Veil-clean, no reserved numbers). A candidate that changes only this file is
+layer `vla`; one that also changes other harness files or another learned skill's config is a combination (layer
+`combo`, D62). Schema and bounds: `vla/key.py` (`check_config`); every field is optional (defaults in `CONFIG_DEFAULTS`):
 
 ```json
 {
