@@ -349,7 +349,7 @@ def plan_job(*, run: str, candidate: str, campaign: str, code: dict, base: dict,
     req = job_request(name=name, run=run, candidate=candidate, campaign=campaign, instance=t["instance"],
                       spot=t["spot"], max_minutes=int(max_minutes or t["max_minutes"]), code=code, base=base,
                       dataset=dataset, config=config, mode=mode, adapter=adapter,
-                      min_p=config.get("judge", {}).get("min_p", 0.85), **kw)
+                      min_p=config.get("settle", {}).get("min_p", 0.85), **kw)
     expect = {"code": code["sha256"], "base": base["sha256"]}
     if dataset:
         expect["dataset"] = dataset["sha256"]
