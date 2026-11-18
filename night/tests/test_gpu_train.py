@@ -28,6 +28,7 @@ from veil.tests.fixtures import JPEG, make_library, make_shift
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 EXAMS = {n: json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text()) for n in (2, 3, 4)}
+L4_KEY = EXAMS[4]["night"].pop("gpu_train", None)   # lineage 4 pre-registers the key (D53); EXAMS[4] = without it
 KEY = {"max_usd_per_night": 2.5, "max_min": 60, "max_job_min": 30, "box_class": "gpu", "min_gpu_gb": 8,
        "max_library_mb": 200}
 
@@ -95,9 +96,11 @@ class Key(unittest.TestCase):
         with self.assertRaises(ValueError):
             night_rule({**EXAMS[4]["night"], "gpu_train": {"max_min": 5}})
 
-    def test_lineage_2_and_3_exams_have_no_key(self):
-        for n in (2, 3, 4):
+    def test_lineage_2_and_3_exams_have_no_key_and_lineage_4_pre_registers_it(self):
+        for n in (2, 3):
             self.assertNotIn("gpu_train", EXAMS[n].get("night") or {})
+        self.assertEqual(L4_KEY, KEY)
+        self.assertEqual(TS.check_key(L4_KEY), TS.check_key(KEY))
 
 
 # ------------------------------------------------------------------------------------------------ leak tests
@@ -571,7 +574,7 @@ class GpuNight(unittest.TestCase):
 
 # ------------------------------------------------------------------------------------------------ byte identity
 class Lineage3Unchanged(unittest.TestCase):
-    """Nights under lineage 3's rule (and lineage 4's, which has no gpu_train) are byte-identical to the code before the
+    """Nights under lineage 3's rule (and lineage 4's without its gpu_train key) are byte-identical to the code before the
     GPU plumbing (golden captured at 08d4639); lineage 2's goldens are test_rule.Lineage2Unchanged."""
 
     @classmethod

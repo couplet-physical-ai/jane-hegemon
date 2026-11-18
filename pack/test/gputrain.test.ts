@@ -9,10 +9,14 @@ import { frozenFiles, gpuTrainDossierLine, gpuTrainFiles, gpuTrainOn, lintCandid
 const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
 const KEY = { max_usd_per_night: 2.5, max_min: 60, max_job_min: 30, box_class: "gpu", min_gpu_gb: 8, max_library_mb: 200 };
 const withKey = (n: number) => { const e = exam(n); return { ...e, night: { ...(e.night ?? {}), gpu_train: KEY } }; };
+// lineage 4 pre-registers the key (D53, Felipe's standing instruction): "without" = its night block minus gpu_train
+const noKey = (n: number) => { const e = exam(n); const { gpu_train: _g, ...night } = e.night ?? {}; return { ...e, night }; };
 
-test("D53: no key, no change: lineages 2-4 freeze exactly what they did", () => {
+test("D53: no key, no change: lineages 2-4 freeze exactly what they did; lineage 4 pre-registers the key", () => {
+  assert.deepEqual(exam(4).night.gpu_train, KEY);
+  assert.equal(gpuTrainOn(exam(4)), true);
   for (const n of [2, 3, 4]) {
-    const e = exam(n);
+    const e = noKey(n);
     assert.equal(gpuTrainOn(e), false);
     assert.deepEqual(gpuTrainFiles(e), []);
     assert.ok(!frozenFiles(e, "/lab").some((f) => f.includes("night/")), `lineage ${n}`);
@@ -21,7 +25,7 @@ test("D53: no key, no change: lineages 2-4 freeze exactly what they did", () => 
 
 test("D53: the key freezes the train-only checks", () => {
   for (const n of [3, 4]) {
-    const before = frozenFiles(exam(n), "/lab");
+    const before = frozenFiles(noKey(n), "/lab");
     const after = frozenFiles(withKey(n), "/lab");
     assert.deepEqual([...after].sort(), [...before, join(REPO, "night/trainset.py")].sort());
   }
@@ -41,7 +45,7 @@ test("D53: recipe gpu_train knobs are bounded and exist only with the key", () =
 });
 
 test("D53: the dossier says it only when the key is on", () => {
-  const without = noveltyDossier(exam(4), [], {});
+  const without = noveltyDossier(noKey(4), [], {});
   const withK = noveltyDossier(withKey(4), [], {});
   assert.ok(!without.join("\n").includes("GPU training is on"));
   assert.deepEqual(withK.filter((l) => !l.includes("GPU training is on")), without);

@@ -17,6 +17,7 @@ from stage import exam as X
 REPO = Path(__file__).resolve().parents[2]
 L3 = json.loads((REPO / "pack" / "exams" / "lineage-3.json").read_text())
 L4 = json.loads((REPO / "pack" / "exams" / "lineage-4.json").read_text())
+L4["night"].pop("gpu_train", None)   # lineage 4 pre-registers the key (D53); the tests add it where they need it
 KEY = {"max_usd_per_night": 2.5, "max_min": 60, "max_library_mb": 1}
 
 

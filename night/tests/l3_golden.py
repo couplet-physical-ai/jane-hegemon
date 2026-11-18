@@ -16,7 +16,11 @@ REPO = HERE.parents[1]
 
 
 def rule(lineage: int = 3) -> dict:
-    return dict(json.loads((REPO / "pack" / "exams" / f"lineage-{lineage}.json").read_text())["night"])
+    """The lineage's night rule without its D53 key (lineage 4 pre-registers night.gpu_train; the golden is the
+    no-key path, which every lineage without the key runs)."""
+    r = dict(json.loads((REPO / "pack" / "exams" / f"lineage-{lineage}.json").read_text())["night"])
+    r.pop("gpu_train", None)
+    return r
 
 
 def _norm(x):

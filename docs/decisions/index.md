@@ -1487,3 +1487,8 @@ decision heads, and Jane's night (L3) may train them. The rules:
 **Costs and limits.** GPU night training costs box time on the shared fleet. Each night's training job is capped (wall
 time and dollars), and that cost counts in the honest spend tracker and the $5,000 programme budget.
 
+**Key in lineage 4 (Nov 18, ~19:00Z).** `pack/exams/lineage-4.json` `night.gpu_train` =
+`{"max_usd_per_night": 2.5, "max_min": 60, "max_job_min": 30, "box_class": "gpu", "min_gpu_gb": 8, "max_library_mb": 200}`.
+This is pre-registered under Felipe's standing instruction. The plumbing is tested: leak tests, byte-identity without
+the key, and a GPU smoke at about $3. Open: no real Jane night has used it yet, and there is no per-job GPU-memory cap.
+The first lineage-4 nights are the first real use, and their reports say how it went.
