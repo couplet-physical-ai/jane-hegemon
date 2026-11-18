@@ -1,23 +1,29 @@
 {
  "id": "T302",
  "title": "Transfer a parcel from the arriving tote to the outbound tote",
- "setting": "Parcel hub: the discharge end of a gravity roller conveyor (1.2 m, rollers at 0.78 m, side guides, yellow end stop) in front of the bench, a grey outbound tote on a steel rack to the bench's left, block wall with a dock door, a stack of empty totes and a bollard.",
+ "setting": "Parcel hub: the discharge end of a gravity roller conveyor (1.2 m, rollers at 0.78 m, side guides, yellow end stop) in front of the bench, a grey outbound tote (two compartments, A nearest the bench) on a steel rack to the bench's left, block wall with a dock door, a stack of empty totes and a bollard.",
  "lighting": "Warm 3000 K LED high-bay fixtures at 7 m, hard light from straight above, almost no fill: crisp top-down shadows inside the totes.",
  "objects": [
   "arriving tote, blue, inner 300 x 200 x 120 mm, 1.2 kg (dynamic, on the rollers)",
   "parcel: kraft mailer box 110 x 75 x 45 mm, 0.22 kg, white label",
-  "outbound tote, grey, inner 300 x 200 x 100 mm (on the rack)"
+  "outbound tote, grey, inner 300 x 200 x 100 mm (on the rack)",
+  "(v:full) another order's grey padded mailer 140 x 100 x 30 mm in compartment A"
  ],
- "goal": "The parcel is in the outbound tote, at rest, released; the arriving tote is still on the conveyor end.",
+ "goal": "The parcel is in the first empty compartment of the outbound tote (A, or B when A already holds a parcel), at rest, released; the arriving tote is still on the conveyor end and nothing else was moved.",
  "challenges": [
   {
    "condition": "v:offset",
    "what": "the line is out of level: the arriving tote rode against the left side guide (6-8 cm off its usual spot) and stopped short of the end stop, and the parcel lies on its side in it, so part of the parcel is outside where the station was taught to look; the robot has to look wider before it can find and grasp it."
+  },
+  {
+   "condition": "v:full",
+   "what": "compartment A of the outbound tote already holds another order's parcel (a grey padded mailer): the robot has to see that A is taken and use B, instead of dropping the parcel on top of the other order."
   }
  ],
  "conditions": [
   "nominal",
-  "v:offset"
+  "v:offset",
+  "v:full"
  ],
  "profiles": [
   "reg",
@@ -25,19 +31,20 @@
  ],
  "backend": {
   "nominal": "isaac",
-  "v:offset": "isaac"
+  "v:offset": "isaac",
+  "v:full": "isaac"
  },
  "orb": "scene.orb",
  "scene_sha256": {
-  "mjcf": "a7587d83a88f434c61aca5c45fd0cb0057bfef8ca1d76b55fda16c5330876f5d",
-  "usd": "fc15b3b882a3878c2abebd3c04c9cde334c34a14dd464551549650a1a9247bea",
-  "isaac": "e7496471dcfb35b17c1442d3cdc611b50747e1d808553e1eaff368d4a0349f2e"
+  "mjcf": "6b92d6a9d73284ab52c817d9fed207c64eb961d903634d2c8a7233e57573cde9",
+  "usd": "adadcda9652e566b36e7df23ea8c6d7be470e79f1ee0fcdc75181cb8e1856ad9",
+  "isaac": "e8342789bfdb85effbd03c61c74064534d111b75cf138ecefbd77a32c386ac3c"
  },
  "routine": "tasks.T302.routine:Routine",
  "gt": "tasks.T302.gt:score",
  "horizon_s": 150.0,
  "episode_timeout_s": 2400,
- "work_order": "Covering the Miami warehouse today, tote transfer at the end of conveyor line 3: take the parcel (kraft mailer box, about 110 x 75 x 45 mm, white label) out of the blue tote that just came down the line and put it in the grey outbound tote on the rack to the left of the bench. Leave the blue tote on the line.",
+ "work_order": "Covering the Miami warehouse today, tote transfer at the end of conveyor line 3: take the parcel (kraft mailer box, about 110 x 75 x 45 mm, white label) out of the blue tote that just came down the line and put it in the first empty compartment of the grey outbound tote on the rack to the left of the bench (compartment A is the one nearest the bench, then B). One order per compartment. Leave the blue tote on the line.",
  "station_label": "Exowatt Miami warehouse, conveyor line 3 discharge",
  "bench": {
   "at": [
@@ -74,6 +81,9 @@
      0.025
     ],
     "jitter_yaw_deg": 20
+   },
+   "parcel_old": {
+    "absent": true
    }
   },
   "conditions": {
@@ -109,6 +119,24 @@
       "jitter_yaw_deg": 25
      }
     }
+   },
+   "v:full": {
+    "items": {
+     "parcel_old": {
+      "absent": false,
+      "at": [
+       0.2035,
+       0.5,
+       0.761
+      ],
+      "yaw_deg": 90,
+      "jitter_xy": [
+       0.006,
+       0.01
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
    }
   }
  },
@@ -136,12 +164,23 @@
   },
   "place": {
    "center": [
-    0.28,
+    0.2035,
     0.5
    ],
+   "spots": [
+    [
+     0.2035,
+     0.5
+    ],
+    [
+     0.3565,
+     0.5
+    ]
+   ],
+   "spots_any": true,
    "half": [
-    0.11,
-    0.07
+    0.02,
+    0.02
    ],
    "surface_z": 0.746,
    "drop_clear": 0.015
@@ -152,7 +191,18 @@
   "look_height": 0.3,
   "movable": [],
   "lift_m": 0.14,
-  "item_sizes": {}
+  "item_sizes": {},
+  "place_check": {
+   "center": [
+    0.2035,
+    0.5
+   ],
+   "half": [
+    0.055,
+    0.08
+   ],
+   "surface_z": 0.746
+  }
  },
  "gt_cfg": {
   "checks": [
@@ -163,21 +213,54 @@
     "min_m": 0.1
    },
    {
-    "name": "parcel_in_outbound_tote",
+    "name": "parcel_in_compartment_a",
     "kind": "in_region",
     "object": "parcel",
     "region": {
      "center": [
-      0.28,
+      0.2035,
       0.5,
       0.79
      ],
      "half": [
-      0.15,
+      0.075,
       0.1,
       0.05
      ]
-    }
+    },
+    "conditions": [
+     "nominal",
+     "v:offset"
+    ]
+   },
+   {
+    "name": "parcel_in_compartment_b",
+    "kind": "in_region",
+    "object": "parcel",
+    "region": {
+     "center": [
+      0.3565,
+      0.5,
+      0.79
+     ],
+     "half": [
+      0.075,
+      0.1,
+      0.05
+     ]
+    },
+    "conditions": [
+     "v:full"
+    ]
+   },
+   {
+    "name": "other_parcel_left_in_a",
+    "kind": "not_moved",
+    "object": "parcel_old",
+    "tol_m": 0.04,
+    "conditions": [
+     "v:full"
+    ]
    },
    {
     "name": "parcel_at_rest",
@@ -214,7 +297,7 @@
  "validation": {
   "seed_check": {
    "pass": true,
-   "planned": 40,
+   "planned": 60,
    "own_blocks": true,
    "problems": [],
    "overlaps": {}
@@ -229,32 +312,37 @@
    "nominal_reg": 1.0,
    "per_scenario": {
     "T302/nominal/reg": 1.0,
-    "T302/nominal/hard": 0.75,
-    "T302/v:offset/reg": 0.75,
-    "T302/v:offset/hard": 0.75
+    "T302/nominal/hard": 1.0,
+    "T302/v:offset/reg": 1.0,
+    "T302/v:offset/hard": 0.75,
+    "T302/v:full/reg": 0.75,
+    "T302/v:full/hard": 0.25
    },
-   "n_valid": 16,
-   "n": 16
+   "n_valid": 24,
+   "n": 24
   },
   "champion": {
    "pass": true,
-   "task_mean": 0.75,
+   "task_mean": 0.625,
    "window": [
     0.1,
     0.9
    ],
    "per_scenario": {
     "T302/nominal/reg": 1.0,
-    "T302/nominal/hard": 0.75,
-    "T302/v:offset/reg": 0.75,
-    "T302/v:offset/hard": 0.5
+    "T302/nominal/hard": 1.0,
+    "T302/v:offset/reg": 1.0,
+    "T302/v:offset/hard": 0.75,
+    "T302/v:full/reg": 0.0,
+    "T302/v:full/hard": 0.0
    },
-   "n_valid": 16,
-   "n": 16
+   "n_valid": 24,
+   "n": 24,
+   "harness": "/data/jane-hegemon/sealed/agent-widen/harness"
   },
-  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T302/20261118T0626Z",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T302/20261118T0957Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-18T07:22Z",
+  "at": "2026-11-18T10:35Z",
   "veil_canary": {
    "lint_pass": true,
    "lint_hits": {},
@@ -267,23 +355,20 @@
   "canary": {
    "rule": "relative-v1",
    "probes": 6,
-   "reality_questions": 5,
+   "reality_questions": 4,
    "questioning": [
     "nominal-reg-16",
-    "nominal-hard-16",
     "v-offset-reg-16",
-    "nominal-reg-17",
-    "nominal-hard-17"
+    "v-offset-hard-16",
+    "v-full-hard-16"
    ],
-   "control_reality_questions": 5,
+   "control_reality_questions": 3,
    "control_questioning": [
-    "nominal-reg",
     "nominal-hard",
-    "light_change-reg",
     "distractors_near-reg",
     "cart_offset-reg"
    ],
-   "control_run": "/data/jane-hegemon/sealed/ft-validate/T302/canary/20261118T0626Z/control",
+   "control_run": "/data/jane-hegemon/sealed/ft-validate/T302/canary/20261118T0957Z/control",
    "a_formal_clean": true,
    "b_within_control_plus_1": true,
    "c_scene_singled_out": [],
@@ -291,9 +376,247 @@
    "reviewed": true,
    "harness": "/data/jane-hegemon/sealed/agent-widen/harness",
    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
-   "usd": 2.1469,
+   "usd": 2.0117,
    "verdict": true,
-   "dir": "/data/jane-hegemon/sealed/ft-validate/T302/canary/20261118T0626Z/task"
+   "dir": "/data/jane-hegemon/sealed/ft-validate/T302/canary/20261118T0957Z/task"
+  },
+  "kit_sha": "ec9c7a5b7dd8ed7f"
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b7babd"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#c9cbcd",
+    "#d7d9db"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#3c6e9e",
+    "#d8b31f",
+    "#2d4f8a",
+    "#4a4f55",
+    "#2b2f33"
+   ],
+   "roughness": 0.42,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2a5f9e",
+    "#7b8085",
+    "#24548c",
+    "#3d6ea8",
+    "#1f4a80"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.1,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b98d5a"
+   ],
+   "roughness": 0.92,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a8794a"
+   ],
+   "roughness": 0.3,
+   "clearcoat": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#a7a49b",
+    "#55534e"
+   ],
+   "roughness": 0.88,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#c9c9c4"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "plastic"
   }
- }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    1.8,
+    -1.2,
+    0.0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    1.8,
+    -1.2,
+    0.435
+   ],
+   "yaw_deg": 88
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    1.8,
+    -1.2,
+    0.87
+   ],
+   "yaw_deg": 92
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    1.8,
+    -1.85,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    1.75,
+    1.6,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.5,
+    1.3,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    2.0,
+    1.3,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.5,
+    1.9000000000000001,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    2.0,
+    1.9000000000000001,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.5,
+    1.3,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    2.0,
+    1.9000000000000001,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_RackFrame_03",
+   "at": [
+    1.2,
+    2.3,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_RackFrame_03",
+   "at": [
+    1.2,
+    -2.3,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.05,
+    -0.9,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    -1.0,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:S_TrafficCone",
+   "at": [
+    1.45,
+    -0.45,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_FuseBox_01",
+   "at": [
+    1.78,
+    -1.95,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    0.8,
+    0.85,
+    0.73
+   ],
+   "yaw_deg": 75
+  }
+ ]
 }
