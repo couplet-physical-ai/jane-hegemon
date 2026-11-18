@@ -171,6 +171,21 @@ class EntryPureTest(unittest.TestCase):
         self.assertEqual(got[0]["_w"], 1.0)
         self.assertEqual(got[1]["_t"], [1.0, 0.0])
 
+    def test_per_q_and_min_p(self):
+        cfg = K.check_config({}, {})
+        rows = [{"id": str(i), "q": "placed" if i < 30 else "hand", "choices": ["yes", "no"], "target": {"yes": 1},
+                 "source": "gt" if i < 30 else "jev", "images": {"top": "x"}} for i in range(35)]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "train.jsonl"
+            p.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+            got = E.load_rows(p, cfg, per_q=10)
+            self.assertEqual(sum(r["q"] == "placed" for r in got), 10)
+            self.assertEqual(sum(r["q"] == "hand" for r in got), 5)
+            self.assertEqual([r["id"] for r in got], [r["id"] for r in E.load_rows(p, cfg, per_q=10)])
+            self.assertEqual(len(E.load_rows(p, cfg, limit=7)), 7)
+        self.assertEqual(E.config_min_p({}), 0.85)
+        self.assertEqual(E.config_min_p({"settle": {"min_p": 0.9}}), 0.9)
+
     def test_batches_lr_and_targets(self):
         a = E.batches(10, 4, 61, 0)
         self.assertEqual(sorted(i for b in a for i in b), list(range(10)))

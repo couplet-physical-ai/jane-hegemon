@@ -156,7 +156,7 @@ def soft_target(row: dict) -> list[float]:
     return [v / s for v in t]
 
 
-def load_rows(path: Path, cfg: dict, limit: int | None = None) -> list[dict]:
+def load_rows(path: Path, cfg: dict, limit: int | None = None, per_q: int | None = None) -> list[dict]:
     """The dataset's rows this config trains/evaluates: its questions, its sources (weight x the source weight; a zero
     weight drops the row), its cameras (the row's cams in that set, top required)."""
     qs = set(K.questions_of(cfg))
@@ -178,6 +178,14 @@ def load_rows(path: Path, cfg: dict, limit: int | None = None) -> list[dict]:
         r["_w"] = float(r.get("weight", 1.0)) * float(sw[r["source"]])
         r["_t"] = soft_target(r)
         out.append(r)
+    if per_q:                           # at most per_q rows of each question (box runs only), deterministic
+        by: dict = {}
+        for i, r in enumerate(out):
+            by.setdefault(r["q"], []).append(i)
+        keep = set()
+        for q, idx in sorted(by.items()):
+            keep |= set(idx if len(idx) <= per_q else random.Random(SEED).sample(idx, per_q))
+        out = [r for i, r in enumerate(out) if i in keep]
     if limit and len(out) > limit:      # a deterministic random subset (box runs only), in file order
         keep = set(random.Random(SEED).sample(range(len(out)), limit))
         out = [r for i, r in enumerate(out) if i in keep]
@@ -398,7 +406,8 @@ def latency(model, proc, rows, dataset: Path, meta: dict, device: str, px: int) 
 
 
 def run(base: Path, dataset: Path, out: Path, cfg: dict, mode: str, deadline_s: int, min_p: float, seed: int,
-        adapter: Path | None = None, base_sha256: str = "", dataset_sha256: str = "", limit: int | None = None) -> dict:
+        adapter: Path | None = None, base_sha256: str = "", dataset_sha256: str = "", limit: int | None = None,
+        per_q: int | None = None, hold_per_q: int | None = None) -> dict:
     import torch
     from floor import vlmnet as N
     t_start = time.time()
@@ -409,8 +418,8 @@ def run(base: Path, dataset: Path, out: Path, cfg: dict, mode: str, deadline_s: 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     px = int(cfg["model"]["image_px"])
     out.mkdir(parents=True, exist_ok=True)
-    train_rows = load_rows(dataset / "train.jsonl", cfg, limit) if mode == "train" else []
-    hold = load_rows(dataset / "holdback.jsonl", cfg, limit)
+    train_rows = load_rows(dataset / "train.jsonl", cfg, limit, per_q) if mode == "train" else []
+    hold = load_rows(dataset / "holdback.jsonl", cfg, limit, hold_per_q)
     log(f"mode {mode}: {len(train_rows)} train rows, {len(hold)} held-back rows, device {device}, px {px}")
     if mode == "train" and not train_rows:
         raise SystemExit("no training rows for this config")
@@ -458,10 +467,30 @@ def run(base: Path, dataset: Path, out: Path, cfg: dict, mode: str, deadline_s: 
     return {"metrics": metrics, "evaluate": ev}
 
 
+def config_min_p(cfg: dict) -> float:
+    """The config's settle threshold (block `settle`; `judge` in drafts before Nov 18 22:00Z)."""
+    c = K.check_config(cfg, {})
+    return float((c.get("settle") or c.get("judge") or {}).get("min_p", 0.85))
+
+
+def work_dir(candidates) -> Path:
+    """The first candidate dir that can be created and written (extracted channels go there)."""
+    for d in candidates:
+        try:
+            Path(d).mkdir(parents=True, exist_ok=True)
+            probe = Path(d) / ".w"
+            probe.write_text("x")
+            probe.unlink()
+            return Path(d)
+        except OSError:
+            continue
+    raise SystemExit(f"no writable work dir among {[str(c) for c in candidates]}")
+
+
 def sm_main() -> int:
     hp = parse_hyperparameters(json.loads(HP_FILE.read_text()))
     data = SM / "input/data"
-    work = SM / "input/data/_work"
+    work = work_dir([data / "_work", Path("/tmp/jh-vlm-work")])
     base = channel(data / "base", "config.json", work)
     dataset = channel(data / "dataset", "train.jsonl", work) if hp.get("mode", "train") == "train" \
         else channel(data / "dataset", "holdback.jsonl", work)
@@ -469,7 +498,7 @@ def sm_main() -> int:
     if hp.get("mode") == "eval" and adapter is None:
         raise SystemExit("mode eval needs the adapter channel")
     run(base, dataset, SM / "model", hp["config"], hp.get("mode", "train"), int(hp.get("deadline_s", 1800)),
-        float(hp.get("min_p", hp["config"].get("judge", {}).get("min_p", 0.85))), int(hp.get("seed", SEED)),
+        float(hp.get("min_p", config_min_p(hp["config"]))), int(hp.get("seed", SEED)),
         adapter, str(hp.get("base_sha256", "")), str(hp.get("dataset_sha256", "")))
     return 0
 
@@ -489,15 +518,17 @@ def main(argv=None) -> int:
     ap.add_argument("--min-p", type=float)
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--per-q", type=int, help="at most this many training rows per question")
+    ap.add_argument("--hold-per-q", type=int, help="at most this many held-back rows per question")
     ap.add_argument("--base-sha256", default="")
     ap.add_argument("--dataset-sha256", default="")
     a = ap.parse_args(argv)
     from floor import vlmnet as N
     cfg = json.loads(Path(a.config).read_text())
     base = N.snapshot_dir(a.base)
-    min_p = a.min_p if a.min_p is not None else K.check_config(cfg, {})["judge"]["min_p"]
+    min_p = a.min_p if a.min_p is not None else config_min_p(cfg)
     run(base, Path(a.dataset), Path(a.out), cfg, a.mode, a.deadline_s, min_p, a.seed,
-        Path(a.adapter) if a.adapter else None, a.base_sha256, a.dataset_sha256, a.limit)
+        Path(a.adapter) if a.adapter else None, a.base_sha256, a.dataset_sha256, a.limit, a.per_q, a.hold_per_q)
     return 0
 
 
