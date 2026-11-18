@@ -148,7 +148,14 @@ CLIPPY_PROFILES = {
         "clippy_toml": ("# The lab's clippy settings (the code checks use this file, not the workspace's own).\n"
                         "too-many-arguments-threshold = 8\ncognitive-complexity-threshold = 30\n"
                         "allow-unwrap-in-tests = false\nallow-expect-in-tests = false\n"
-                        "allow-indexing-slicing-in-tests = false\n"),
+                        "allow-indexing-slicing-in-tests = false\n"
+                        # D56 (jl-seed, Nov 18, Hegemon's ruling): jl-core's three unit newtypes wrap an f64, so
+                        # their operators are float operations, which never panic or wrap. By their public path only:
+                        # clippy matches the type's printed path, so a bare name or jl_core::units::X matches nothing
+                        # (measured on jane-lib f3fa660 with clippy 1.99), and a type of the same name elsewhere is
+                        # never allowed. jane-lib's workspace clippy.toml must say the same (profile_drift).
+                        "arithmetic-side-effects-allowed = [\"jl_core::Metres\", \"jl_core::Radians\", "
+                        "\"jl_core::Seconds\"]\n"),
     },
 }
 GROUP_ALLOW = re.compile(r"#!?\[\s*(?:allow|expect)\s*\(([^\]]*)\)\s*\]", re.S)
@@ -342,10 +349,56 @@ def zigbuild_bin() -> Path:
 
 
 def runtime_key(key: dict, lock: bytes) -> str:
+    """The staged runtime's identity: the key, the lock, the replay tool and the clippy profile's settings file (a
+    profile change restages: a runtime holds its clippy.toml)."""
     replay = (REPO / "night" / "jlreplay.py").read_bytes()
+    toml = CLIPPY_PROFILES[key["clippy"]]["clippy_toml"].encode()
     h = hashlib.sha256(json.dumps([RT_VERSION, key, hashlib.sha256(lock).hexdigest(),
-                                   hashlib.sha256(replay).hexdigest()], sort_keys=True).encode())
+                                   hashlib.sha256(replay).hexdigest(), hashlib.sha256(toml).hexdigest()],
+                                  sort_keys=True).encode())
     return h.hexdigest()[:12]
+
+
+def _toml_settings(text: str) -> dict:
+    import tomllib
+    return tomllib.loads(text)
+
+
+def profile_drift(rust_dir: Path, profile: str = "max-1") -> list[str]:
+    """Where a library workspace's own lint settings and the lab's clippy profile disagree (D56: the lab's settings =
+    jane-lib's, owned by the lab; the lab gate must never pass what the workspace's CI fails, nor the reverse):
+    - clippy.toml: every setting equal (lists as sets), the arithmetic allow-list included;
+    - [workspace.lints] in Cargo.toml: the clippy and rustc lints the profile denies are denied there, the ones it
+      allows are allowed there, and nothing else is set there except `unsafe_code` (the lab enforces it by its source
+      rule: `unsafe` only in the lab's crates).
+    Empty = in step."""
+    import tomllib
+    rust_dir = Path(rust_dir)
+    prof = CLIPPY_PROFILES[profile]
+    out = []
+    lab = _toml_settings(prof["clippy_toml"])
+    p = rust_dir / "clippy.toml"
+    ws = _toml_settings(p.read_text()) if p.is_file() else {}
+    norm = lambda v: sorted(v) if isinstance(v, list) else v  # noqa: E731
+    for k in sorted(set(lab) | set(ws)):
+        if norm(lab.get(k)) != norm(ws.get(k)):
+            out.append(f"clippy.toml {k}: the lab has {lab.get(k)!r}, the workspace {ws.get(k)!r}")
+    try:
+        lints = (tomllib.loads((rust_dir / "Cargo.toml").read_text()).get("workspace") or {}).get("lints") or {}
+    except (OSError, ValueError) as e:
+        return out + [f"Cargo.toml: not readable ({e})"]
+    have: dict[str, str] = {}
+    for tool, table in lints.items():
+        for name, v in (table or {}).items():
+            have[name if tool == "rust" else f"{tool}::{name}"] = v.get("level") if isinstance(v, dict) else v
+    want = {**{x: "deny" for x in prof["deny"] if x != "warnings"}, **{x: "allow" for x in prof["allow"]}}
+    for name in sorted(set(want) | set(have)):
+        if name == "unsafe_code" and have.get(name) in ("deny", "forbid"):
+            continue
+        w, h = want.get(name), have.get(name)
+        if w != ("deny" if h == "forbid" else h):
+            out.append(f"lint {name}: the lab {w or 'does not set it'}, the workspace {h or 'does not set it'}")
+    return out
 
 
 def cargo_config(rust_root: str = S_RUST) -> str:
@@ -1131,6 +1184,9 @@ def find_runtime(key: dict, lib: Path, root: Path) -> Path | None:
             continue
         if not (d / "replay.py").is_file() or (d / "replay.py").read_bytes() != replay:
             continue
+        ct = d / "clippy" / "clippy.toml"
+        if not ct.is_file() or ct.read_text() != CLIPPY_PROFILES[key["clippy"]]["clippy_toml"]:
+            continue   # staged with another clippy profile text
         have = {x.name for x in (d / "vendor").iterdir()} if (d / "vendor").is_dir() else set()
         if need <= have:
             return d
