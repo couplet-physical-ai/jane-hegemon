@@ -2051,4 +2051,12 @@ a sealed entry appears anywhere, and Jane's line and files carry numbers and fix
 **What does not change.** Lineages 2 and 3 are unchanged: their exam digests (`5e48e7ee850291a8` and
 `e25720155a3f6551`, same directory before and after), their night READMEs (the l3 golden) and their nights. Lineage
 4's digest is unchanged too (`58ee8e2fe08925a5`): `night/gpu.py` is not frozen into it, only `night/trainset.py` is.
-The encoder pre-step adds about 15-30 s of metered box time per job, and `RESERVE_S` grows from 900 to 1000 s.
+The encoder pre-step adds metered box time to each job: 2.6 s warm and about 25 s on a box's first job, measured on a
+g7.8xlarge on Nov 18 (campaign jh-div). `RESERVE_S` grows from 900 to 1100 s: the encoder upload is 120 s and the
+pre-step 170 s, worst case.
+
+**Real-box check (Nov 18, jh-div, g7.8xlarge).** `BoxRunner.run` ran with the pre-step on the smoke-models-l4 shift
+logs. Over 66 frames from 4 work orders of P4a/nominal/reg, the effective number was 1.0 on every label axis and 3.98
+on clips. The encoder embedded the 22 top-camera frames on cuda: Vendi 10.77 over the frames (raw cosine 2.69) and 2.77
+over the clips. The CPU run on the devbox gave the same numbers. The first, cold run timed out silently, so the
+pre-step timeout went from 75 to 150 s and a failure now logs the tail of its output.

@@ -94,9 +94,16 @@ Both measurements are logged in four places:
 - `RUN/rounds/<c>/night/train/<id>/diversity.json` (driver side, labels kept);
 - `models/checkpoints.json` (`files.<rel>.data_diversity`, numbers only), next to every checkpoint a GPU job wrote.
 
-A sample printout line:
+A real printout line, from a g7.8xlarge on Nov 18 (smoke-models-l4 shift logs: 4 P4a work orders, 66 frames, of
+which 22 are top-camera frames embedded on cuda):
 
-    data variety (22 pictures; effective number = how many equally common groups): kinds of work 1.0, actions 1.0, rooms 1.0, light 1.0, situations 1.0, conditions 1.0, work orders 4.0; picture variety (Vendi, fixed image model, 22 pictures from 4 work orders): 10.8 (per work order 2.8)
+    data variety (66 pictures; effective number = how many equally common groups): kinds of work 1.0, actions 1.0, rooms 1.0, light 1.0, situations 1.0, conditions 1.0, work orders 4.0; picture variety (Vendi, fixed image model, 22 pictures from 4 work orders): 10.8 (per work order 2.8)
+
+Every label axis is 1.0 because today's training data is one task in one room. The pictures still differ, with a Vendi
+score of 10.8 over 22 frames, but that difference comes from within the room and the motion, not from new scenes.
+
+Cost: 2.6 s of box time per job when warm, about 25 s on a box's first job (torch import and CUDA init, which also
+warm the job's own start).
 
 **What Jane is told** (the lineage-4 night README, "Variety of training data"; lineage 3's README is byte-identical):
 
