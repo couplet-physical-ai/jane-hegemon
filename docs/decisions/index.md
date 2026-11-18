@@ -2060,3 +2060,42 @@ logs. Over 66 frames from 4 work orders of P4a/nominal/reg, the effective number
 on clips. The encoder embedded the 22 top-camera frames on cuda: Vendi 10.77 over the frames (raw cosine 2.69) and 2.77
 over the clips. The CPU run on the devbox gave the same numbers. The first, cold run timed out silently, so the
 pre-step timeout went from 75 to 150 s and a failure now logs the tail of its output.
+
+## D61: a small VLM as a learned Jane skill, one candidate per generation (lineage 4+, Nov 18)
+
+**Context.** Felipe (via the overseer, Nov 18): alongside the VLA track (D59), one candidate type may fine-tune a small
+vision-language model as a Jane skill for perception and judgement: is the item placed and upright, where is the item
+or a free spot, what went wrong in this failure frame, is a hand or obstacle in view, what does a label say. It is a
+crystallized replacement for expensive LLM calls (Jev, L2) and a generalizing judge for first-time tasks, ideally
+distilled from Jev's and Jane's realtime answers (L2 -> L1). Same rules as the VLA track: train split only,
+diversity-scored data (D60), checkpoints by sha256 and archived, inference within the 50 ms gate or async. Training
+on SageMaker, on demand, nothing always-on, after agent-core's `ml/serverless` pipeline.
+
+**Decision.** "The look skill": a typed judge, never a controller. Full design: [the look skill](../concepts/vlm-skill.md).
+
+- **Gate.** The lineage-4 exam key `vlm` (`train` {backend, instance, spot, max_usd_per_candidate, max_minutes};
+  `per_gen` 1; `serve` {where lane-gpu, decision_p95_ms 50, monitor sync|async}; the pinned `base` {hf id, revision,
+  weights sha256}; `data` {holdback_mod, min_examples}). Without the key, or with the key and no VLM candidate, specs
+  and behaviour are those of today (tests); with the key the hook, the network, the leak check and the key schema join
+  the exam digest. Domain `vlm-skill`, novelty layer `vlm` (one a generation, exempt from the JSON-knob rule).
+- **Candidate.** A harness candidate with `vlm/config.json` (judge kinds and threshold, data sources and weights, LoRA
+  knobs within fixed bounds); the base is the exam's.
+- **Questions.** One closed enum (`vlm/key.py QUESTIONS`, jl-core `LookQuestion`): monitor, hand, next, go_on, where,
+  placed, upright, obstacle, label; choices scored in one forward pass.
+- **Training.** The shared gen-level skill phase (with D59) before the candidate's day: a SageMaker managed training job
+  (default `sagemaker-job`: our LoRA script in the pinned Hugging Face PyTorch image on an on-demand or managed-spot
+  GPU instance, network isolation, the base as an input channel; `sagemaker-serverless` customization is wired for a
+  bigger base). Billed seconds x the instance's on-demand price at job end, `vlm_train` in the spend tracker, every job
+  tagged with its campaign. Adapters by sha256 in the models store and the archive bucket; a promoted config's adapter
+  is reused. **A failed or overrun job makes the candidate invalid** (D59's reason); a box that cannot load the model
+  makes the skill abstain in that cell.
+- **Data: train split only.** Jev's typed answers (src l2) and Jane's realtime decide answers (l2j) with their logged
+  frames, plus the lab's ground truth at each frame's time (the item's region and speed from `trace.json`) on train
+  cells of every lineage. Never dev, guard, held-out, first-time or sealed. Every file in a job's dataset is checked
+  (`vlm/manifest.py`, `night/trainset.py cell_problem`); held-back train cells are the offline eval.
+- **Use.** In front of Jev: an unsure L1 answer of a configured kind is asked of the look skill; at p >= `min_p` its
+  answer settles the question (no Jev call). On request: a library asks `sup.look(question)` (Python) or
+  `RoutineRequest::Look` (Rust), inside its own timed call. `sync` look calls count in `l1_ms`, so the existing 50 ms
+  p95 gate covers them.
+- **Veil.** Jane sees "the look skill" and the enum's words; the `label` text is Veil-linted before it is logged; the
+  dataset never enters her night.
