@@ -31,6 +31,11 @@ class VlaRound(unittest.TestCase):
         (self.cand / "skills" / "crystallizer").mkdir(parents=True)
         (self.cand / "skills" / "crystallizer" / "recipe.json").write_text("{}")
 
+    def lib(self) -> Path:   # a base library without the lab tree (CI has none); the skill phase fails before it is used
+        d = self.tmp / "libs" / "base-x"
+        (d / "library").mkdir(parents=True, exist_ok=True)
+        return d
+
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -66,7 +71,7 @@ class VlaRound(unittest.TestCase):
         def failing(run, cand_id, cand_dir, exam, fake=False, runner=None, event=None):
             return VJ.invalid(Path(run) / "rounds" / cand_id, "no GPU box with room for the job", usd=0.12)
 
-        with mock.patch.object(R, "EXAM", known(L4K)), mock.patch.object(R, "LIBS", self.tmp / "libs"), \
+        with mock.patch.object(R, "EXAM", known(L4K)), mock.patch.object(R, "base_library", self.lib), \
                 mock.patch.object(VJ, "run_for_round", failing):
             st = R.do_round(self.run, "g1-w", self.cand, False)
             self.assertTrue(st["done"])
@@ -109,7 +114,7 @@ class VlaRound(unittest.TestCase):
             out = R.skill_phase(self.run, "g1-c", self.cand, False)
         self.assertEqual(sorted(out), ["vla", "vlm"])
         fake_vlm.run_for_round = staticmethod(bad)
-        with mock.patch.object(R, "EXAM", exam), mock.patch.object(R, "SKILL_JOBS", jobs), mock.patch.object(R, "LIBS", self.tmp / "libs"), \
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(R, "SKILL_JOBS", jobs), mock.patch.object(R, "base_library", self.lib), \
                 mock.patch.object(VJ, "run_for_round", ok("vla", 1.0)), mock.patch.dict("sys.modules", {"fake_vlm_job": fake_vlm}):
             st = R.do_round(self.run, "g1-d", self.cand, False)
         self.assertIn("vlm: over its cap", st["skills_invalid"])
