@@ -15,7 +15,7 @@ from vlm.sm import submit as S
 from vlm.tests import sm_fakes as F
 
 KEY = K.check_key({"base": {"name": "smolvlm-500m", "hf": "HuggingFaceTB/SmolVLM-500M-Instruct", "revision": "b" * 40,
-                            "sha256": "a" * 64}})
+                            "sha256": "a" * 64}, "train": {"spot": True}})   # these cases exercise the spot path
 CFG = K.check_config({}, KEY)
 
 
