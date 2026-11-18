@@ -2293,3 +2293,11 @@ is drafted, screened and scored like any other candidate.
   reason.
 - File-level components cannot separate two mechanisms written into one file by one candidate. An ablation can.
 - A point-positive ΔK is a weak signal on its own. The ledger shows the CI next to it.
+
+## D63: measurement-neutral speed levers for lineage 4+ (Nov 19)
+
+**Status: shipping (worker speed-l4, Feads robot-ngr).** The full entry (evidence, why each lever cannot move a
+measured number, its switch, before/after per lever) lands with the code. Levers: per-night dev starts, gen 0's guard
+alongside its dev, rehearsals first at dispatch, the tail (one cell per lane; duplicates used only for a lost lane),
+the warm pool during drafting, and the capacity plan with a concurrent-night cap. Every one is an env flag that
+`scripts/lineage.sh` sets for lineage 4+ only (like `JH_TIMING_EVENTS`); none is an exam key, so no digest moves.
