@@ -1057,7 +1057,8 @@ def pristine_logs(shiftlogs: Path, dst: Path) -> dict:
                 shutil.copytree(od / "frames", dst / od.name / "frames")
             n += 1
     _run(["chmod", "-R", "a+rX,go-w", str(dst)], timeout=300, check=True)
-    return {"orders": n, "rows": sum(1 for _ in open(dst / "calls.jsonl"))}
+    with open(dst / "calls.jsonl") as f:
+        return {"orders": n, "rows": sum(1 for _ in f)}
 
 
 def floor_text(text: str) -> str:
