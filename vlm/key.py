@@ -54,7 +54,7 @@ QUESTIONS: dict[str, dict] = {
 }
 SETTLE_KINDS = ("monitor", "hand", "decide", "accept")   # crystal's question kinds the hook may put the skill in front of
 KIND_QUESTION = {"monitor": "monitor", "hand": "hand", "decide": "next", "accept": "go_on"}
-SOURCES = ("jev", "jane", "gt")
+SOURCES = ("jev", "jane", "gt", "teacher")   # teacher: the offline relabel (vlm/label.py), kept where it agrees with gt
 BACKENDS = ("sagemaker-job", "sagemaker-serverless")
 
 # ------------------------------------------------------------------------------------------------ the exam key
@@ -152,7 +152,7 @@ def exam_key(exam: dict) -> dict | None:
 # ------------------------------------------------------------------------------------------------ the candidate config
 CONFIG_DEFAULTS = {
     "settle": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
-    "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5}, "questions": "all", "rebalance": "condition",
+    "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0}, "questions": "all", "rebalance": "condition",
              "max_share": 0.4, "max_per_cell": 40},
     "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn", "epochs": 2, "lr": 0.0002,
               "batch": 16, "image_px": 512, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": False},

@@ -1,4 +1,4 @@
-"""vlm/data.py: train cells only, label mapping per kind, ground truth, holdback by whole cell, dedupe, determinism."""
+"""vlm/data.py: train cells only, label mapping per kind, ground truth, holdback by whole scene (scenario#seed), teacher labels, dedupe, determinism."""
 import json
 import re
 import tempfile
@@ -143,7 +143,8 @@ class DataTest(unittest.TestCase):
         self.assertTrue(tc and hc, (tc, hc))
         self.assertFalse(tc & hc)
         for e in sel["train"] + sel["holdback"]:
-            self.assertEqual(e["cell"] in hc, D.holdback_of(e["cell"], 3))
+            self.assertEqual(e["cell"] in hc, D.holdback_of(e["cell"], 3, e["_scenario"], e["_seed"]))
+        self.assertEqual(sel["holdback_fallback_cells"], 0)
         per = Counter((e["cell"], e["q"]) for e in sel["train"] + sel["holdback"])
         self.assertLessEqual(max(per.values()), 2)
         self.assertFalse(any(e["source"] == "jane" for e in sel["train"] + sel["holdback"]))   # weight 0 / absent
@@ -216,3 +217,106 @@ class DataTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SceneHoldbackTest(unittest.TestCase):
+    """Rehearsals replay a day's (scenario, seed): every replay of a scene is in one split (honest holdback)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fx = F.make(Path(self.tmp.name))
+        self.kw = dict(exams_dir=self.fx["exams"], sealed_roots=(str(self.fx["sealed"]),))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_no_scene_in_both_splits(self):
+        run = self.fx["runs"] / F.LIN
+        l1 = [{"kind": "monitor", "src": "l1", "ok": True, "t_obs": 1.0, "_log": True}]
+        for k in range(12):      # the day's scene replayed in 12 rehearsal dirs (different cell paths)
+            F.cell(run, f"rounds/g{k}-x/shifts/rehearse-r{k}-new/P4a-nominal-reg-s940100", "P4a/nominal/reg", 940100,
+                   l1, phase="rehearse", frame_tag=f"r{k}")
+        cells = D.scan(self.fx["runs"], self.fx["exam"], [F.LIN], **self.kw)
+        exs = [e for c in cells for e in D.cell_examples(c)]
+        cfg = D._check_config_nokey({})
+        for mod in (3, 4, 5, 7):
+            sel = D.select(cfg, {"data": {"holdback_mod": mod}}, self.fx["exam"], exs)
+            scene = lambda e: (e["meta"]["task"], e["meta"]["condition"], e["meta"]["profile"], e["_seed"])  # noqa: E731
+            tr, ho = {scene(e) for e in sel["train"]}, {scene(e) for e in sel["holdback"]}
+            self.assertFalse(tr & ho, mod)
+            self.assertTrue(tr, mod)
+        # the scene's cells by path alone would straddle the splits
+        paths = {c["cell"] for c in cells if c["seed"] == 940100}
+        self.assertGreater(len(paths), 10)
+        self.assertEqual(len({D.holdback_of(p, 3) for p in paths}), 2)
+        self.assertEqual(len({D.holdback_of(p, 3, "P4a/nominal/reg", 940100) for p in paths}), 1)
+        out = D.build(Path(self.tmp.name) / "ds", self.fx["runs"], {}, self.fx["exam"], [F.LIN], embed=False,
+                      ledger={}, **self.kw)
+        man = json.loads((Path(out["dest"]) / "manifest.json").read_text())
+        self.assertEqual(man["holdback_by"], "scenario#seed")
+        self.assertEqual(man["holdback_fallback"], 0)
+
+
+class TeacherTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fx = F.make(Path(self.tmp.name))
+        self.kw = dict(exams_dir=self.fx["exams"], sealed_roots=(str(self.fx["sealed"]),))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _labels(self, extra=()):
+        import hashlib
+        cells = D.scan(self.fx["runs"], self.fx["exam"], [F.LIN], **self.kw)
+        main = next(c for c in cells if c["cell"] == F.MAIN)
+        exs = D.cell_examples(main)
+        dec = next(e for e in exs if e["ctx"]["failure"] == "slipped")
+        mon = next(e for e in exs if e["q"] == "monitor")
+        key = lambda e: ":".join(hashlib.sha256(Path(e["_frames"][c]).read_bytes()).hexdigest() for c in K.CAMS)  # noqa: E731
+        tch = {"monitor": {"CONTINUE": 0.1, "PAUSE": 0.8, "ABORT_STAGE": 0.1}, "hand": 0.9, "where": "source",
+               "placed": "no"}
+        rows = [
+            {"key": key(dec), "cell": F.MAIN, "status": "ok", "agree": True,
+             "teacher": dict(tch, next={"RETRY_STAGE": 0.0, "REGRASP": 0.0, "REPLAN_TO_OBSERVED": 0.0,
+                                        "WAIT_CLEAR": 1.0, "GIVE_UP": 0.0})},
+            {"key": key(mon), "cell": F.MAIN, "status": "ok", "agree": True, "teacher": tch},
+            {"key": key(mon), "cell": F.MAIN, "status": "error"},                          # a later error row: no
+            {"key": "0" * 64 + "::", "cell": F.MAIN, "status": "ok", "agree": True, "teacher": tch},   # not logged
+            {"key": key(dec), "cell": "lineage-3/shared/day-aaa/nope", "status": "ok", "agree": True,
+             "teacher": tch},                                                              # not a cell of the set
+            {"key": "1" * 64 + "::", "cell": F.MAIN, "status": "ok", "agree": False, "teacher": tch},  # disagrees
+        ] + list(extra)
+        p = Path(self.tmp.name) / "labels.jsonl"
+        p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return p, key(dec), key(mon)
+
+    def test_teacher_examples_in_the_frames_split(self):
+        p, kdec, kmon = self._labels()
+        kept = D.read_teacher(p)
+        self.assertEqual(len(kept), 3)               # the mon key's last row is an error; the disagreeing one is out
+        out = D.build(Path(self.tmp.name) / "ds", self.fx["runs"], {}, self.fx["exam"], [F.LIN], embed=False,
+                      ledger={}, labels=p, **self.kw)
+        d = Path(out["dest"])
+        man = json.loads((d / "manifest.json").read_text())
+        self.assertEqual(man["labels"]["sha256"], D.TS.sha256_file(p))
+        self.assertEqual(man["labels"]["examples"], 3)            # dec: monitor, hand, next
+        self.assertEqual(man["skipped"]["teacher: frame-set not logged in its cell"], 1)
+        self.assertEqual(man["skipped"]["teacher: cell not in this set"], 1)
+        rows = {s: [json.loads(x) for x in (d / f"{s}.jsonl").read_text().splitlines()] for s in ("train", "holdback")}
+        tex = [(s, e) for s in rows for e in rows[s] if e["source"] == "teacher"]
+        self.assertEqual(sorted(e["q"] for _, e in tex), ["hand", "monitor", "next"])
+        main_split = {s for s in rows for e in rows[s] if e["cell"] == F.MAIN and e["source"] != "teacher"}
+        self.assertEqual({s for s, _ in tex}, main_split)
+        nxt = next(e for _, e in tex if e["q"] == "next")
+        self.assertEqual(nxt["target"]["WAIT_CLEAR"], 1.0)
+        self.assertEqual(nxt["ctx"]["failure"], "slipped")
+        self.assertEqual(next(e for _, e in tex if e["q"] == "hand")["target"], {"yes": 0.9, "no": 0.1})
+        for _, e in tex:
+            self.assertEqual(e["weight"], 1.0)
+            self.assertTrue(set(e["target"]) <= set(K.QUESTIONS[e["q"]]["choices"]))
+        D.M.verify(d, man, self.fx["exam"])
+        # without the source in the config: no teacher example
+        out2 = D.build(Path(self.tmp.name) / "ds2", self.fx["runs"], {"data": {"sources": {"jev": 1.0, "gt": 0.5}}},
+                       self.fx["exam"], [F.LIN], embed=False, ledger={}, labels=p, **self.kw)
+        self.assertNotIn("teacher", json.dumps(out2["counts"]))

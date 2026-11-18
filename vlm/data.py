@@ -81,7 +81,7 @@ REGION = {"air": "gripper", "dish": "source", "boat": "target", "boat_rim": "tar
           "floor": "unseen"}
 GT_DT_S = 0.15
 STILL_MM_S = 5.0
-SOURCE_ORDER = {"jev": 0, "jane": 1, "gt": 2}
+SOURCE_ORDER = {"jev": 0, "jane": 1, "teacher": 2, "gt": 3}
 FRAME = re.compile(r"^crystal_frames/[A-Za-z0-9_.-]+_(top|wrist_l|wrist_r)\.jpe?g$")
 EMBED_PYTHON = os.environ.get("JH_VLM_EMBED_PYTHON", "/data/jane-hegemon/jlib-cache/venv/bin/python")
 VENDI_MAX = 512
@@ -120,7 +120,7 @@ def _dumps(obj) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"))
 
 
-holdback_of = M.holdback_of   # whole cells: int(sha256(cell)[:8], 16) % holdback_mod == 0 (vlm/manifest.py, frozen)
+holdback_of = M.holdback_of   # whole scenes: int(sha256(scenario#seed)[:8], 16) % holdback_mod == 0 (vlm/manifest.py)
 
 
 def lineage_exam(lineage: str, exams_dir: Path = EXAMS_DIR) -> dict | None:
@@ -325,7 +325,7 @@ def cell_examples(cell: dict, skipped: Counter | None = None) -> list[dict]:
             "ctx": {"task": task_text, "stage": str(row.get("stage") or ""),
                     "failure": str(row.get("failure") or "") if row.get("kind") == "decide" else "",
                     "check": str(row.get("check") or "") if row.get("kind") == "accept" else ""},
-            "source": src, "cell": cell["cell"],
+            "source": src, "cell": cell["cell"], "_scenario": cell["scenario"], "_seed": cell["seed"],
             "meta": {"task": cell["task"], "condition": cell["condition"], "profile": cell["profile"],
                      "lineage": cell["lineage"], "t_obs": t}})
 
@@ -381,12 +381,77 @@ def cell_examples(cell: dict, skipped: Counter | None = None) -> list[dict]:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ teacher labels
+def read_teacher(path) -> list[dict]:
+    """vlm/label.py's labels.jsonl -> the KEPT rows (the latest row per (frame-set key, cell) with status ok and agree
+    true)."""
+    from vlm import label as LB
+    last = {}
+    for r in LB.read_labels(path):
+        last[(r["key"], str(r.get("cell")))] = r
+    return [r for _, r in sorted(last.items()) if r.get("status") == "ok" and r.get("agree") is True]
+
+
+def teacher_examples(exs: list[dict], labels: list[dict], skipped: Counter | None = None) -> list[dict]:
+    """Kept teacher labels -> examples (source `teacher`): monitor (soft), hand (soft yes/no) and, at a decision
+    point, next (soft). A label counts only when its cell is among these examples' cells AND its frame-set (the images'
+    sha256s) is a logged triple of that cell (no new frames, no new cells): the example takes that row's frames, cell,
+    context and meta, so it lands in the same split. Targets are the enum's choices only (no teacher text)."""
+    skipped = skipped if skipped is not None else Counter()
+    by_cell: dict = {}
+    for r in labels:
+        by_cell.setdefault(r.get("cell"), []).append(r)
+    cells = {}
+    for e in exs:
+        if e["cell"] in by_cell:
+            cells.setdefault(e["cell"], []).append(e)
+    skipped["teacher: cell not in this set"] += sum(len(v) for c, v in by_cell.items() if c not in cells)
+    hashes: dict = {}
+
+    def key_of(e):
+        imgs = {}
+        for cam, p in e["_frames"].items():
+            if p not in hashes:
+                hashes[p] = hashlib.sha256(Path(p).read_bytes()).hexdigest()
+            imgs[cam] = hashes[p]
+        return ":".join(imgs.get(c, "") for c in K.CAMS)
+
+    out = []
+    for cell, es in sorted(cells.items()):
+        tmpl: dict = {}
+        for e in sorted(es, key=lambda e: e["id"]):
+            k = key_of(e)
+            t = tmpl.get(k)
+            if t is None or (not t["ctx"].get("failure") and e["ctx"].get("failure")):
+                tmpl[k] = e
+        for r in by_cell[cell]:
+            e = tmpl.get(r["key"])
+            if e is None:
+                skipped["teacher: frame-set not logged in its cell"] += 1
+                continue
+            tch = r["teacher"]
+            tgts = {"monitor": _norm(tch.get("monitor"), K.QUESTIONS["monitor"]["choices"]), "hand": _yesno(tch.get("hand"))}
+            if tch.get("next") and e["ctx"].get("failure"):
+                tgts["next"] = _norm(tch["next"], K.QUESTIONS["next"]["choices"])
+            for q, tgt in tgts.items():
+                if tgt is None or set(tgt) != set(K.QUESTIONS[q]["choices"]):
+                    skipped[f"teacher: bad target for {q}"] += 1
+                    continue
+                out.append({"id": _sha(f"{cell}\0teacher\0{r['key']}\0{q}")[:16], "q": q,
+                            "choices": list(K.QUESTIONS[q]["choices"]), "target": tgt, "_frames": e["_frames"],
+                            "ctx": dict(e["ctx"]),
+                            "source": "teacher", "cell": cell, "_scenario": e.get("_scenario"),
+                            "_seed": e.get("_seed"), "meta": dict(e["meta"])})
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ selection
 def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict], seed: int = 0) -> dict:
     """The candidate's data block over the examples -> {"train": [...], "holdback": [...], "dropped": {...}}.
     Sources with weight > 0 (weight = the source's), the config's questions, at most `max_per_cell` per (cell,
-    question) (Jev, then Jane, then ground truth; a fixed draw within a source), whole cells held back (`holdback_of`
-    with the key's `holdback_mod`), then the train part `rebalance`d per question by condition or task to
+    question) (Jev, then Jane, then the teacher, then ground truth; a fixed draw within a source), whole scenes held
+    back (`holdback_of` on the cell's scenario#seed with the key's `holdback_mod`; by cell id only for a cell without
+    them, counted in holdback_fallback_cells), then the train part `rebalance`d per question by condition or task to
     `max_share` (night.diversity.rebalance; the held-back part is never rebalanced: it is the eval). Deterministic."""
     d = cfg["data"]
     srcw = {s: float(w) for s, w in d["sources"].items() if float(w) > 0}
@@ -409,8 +474,14 @@ def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict],
         dropped["max_per_cell"] += max(0, len(es) - cap)
         for e in es[:cap]:
             kept.append(dict(e, weight=srcw[e["source"]]))
-    train = [e for e in kept if not holdback_of(e["cell"], mod)]
-    hold = [e for e in kept if holdback_of(e["cell"], mod)]
+    hb, fallback = {}, 0
+    for e in kept:
+        if e["cell"] not in hb:
+            hb[e["cell"]] = holdback_of(e["cell"], mod, e.get("_scenario"), e.get("_seed"))
+            if M.holdback_key(e["cell"], e.get("_scenario"), e.get("_seed")) == e["cell"]:
+                fallback += 1
+    train = [e for e in kept if not hb[e["cell"]]]
+    hold = [e for e in kept if hb[e["cell"]]]
     if d["rebalance"] != "none":
         axis = d["rebalance"]
         out = []
@@ -422,7 +493,7 @@ def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict],
             out += keep
         train = out
     return {"train": sorted(train, key=lambda e: e["id"]), "holdback": sorted(hold, key=lambda e: e["id"]),
-            "dropped": dict(sorted(dropped.items())), "holdback_mod": mod}
+            "dropped": dict(sorted(dropped.items())), "holdback_mod": mod, "holdback_fallback_cells": fallback}
 
 
 # ------------------------------------------------------------------------------------------------ diversity
@@ -518,9 +589,11 @@ def _write_atomic(p: Path, data: bytes) -> None:
 
 def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | None = None,
           lineages=DEFAULT_LINEAGES, exams_dir: Path = EXAMS_DIR, sealed_roots=SEALED_ROOTS, seed: int = 0,
-          embed: bool = True, embed_python: str | None = None, ledger: dict | None = None) -> dict:
+          embed: bool = True, embed_python: str | None = None, ledger: dict | None = None, labels=None) -> dict:
     """Build the dataset dir at `dest` (must not exist or be empty): images content-addressed (the logged bytes,
     deduplicated), train.jsonl / holdback.jsonl sorted by id, manifest.json (vlm/manifest.py, every cell re-checked).
+    `labels`: vlm/label.py's labels.jsonl; its kept rows become `teacher` examples (teacher_examples) and the file is
+    listed in the manifest by sha256.
     -> {"dest", "manifest_sha256", "counts", "refused", "skipped", "frames", "bytes", "wall_s"}."""
     t0 = time.time()
     exam = exam if exam is not None else json.loads(DEFAULT_EXAM.read_text())
@@ -534,6 +607,13 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
     exs = []
     for c in cells:
         exs += cell_examples(c, skipped)
+    lab = None
+    if labels:
+        kept = read_teacher(labels)
+        tex = teacher_examples(exs, kept, skipped)
+        exs += tex
+        lab = {"file": Path(labels).name, "sha256": TS.sha256_file(Path(labels)), "kept_rows": len(kept),
+               "examples": len(tex), "framesets_used": len({e["_frames"]["top"] for e in tex})}
     sel = select(cfg, key, exam, exs, seed)
     (dest / "images").mkdir(parents=True, exist_ok=True)
     by_path: dict = {}
@@ -571,7 +651,9 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
                            holdback_mod=sel["holdback_mod"])
     man.update(counts=_counts(sel), diversity=div, data_diversity=DJ.public(div["train"]),
                config_sha256=K.config_sha(cfg), dropped=sel["dropped"], refused=dict(sorted(refused.items())),
-               skipped=dict(sorted(skipped.items())))
+               skipped=dict(sorted(skipped.items())), holdback_fallback_cells=sel["holdback_fallback_cells"])
+    if lab:
+        man["labels"] = lab
     text = json.dumps(man, indent=1, sort_keys=True) + "\n"
     _write_atomic(dest / "manifest.json", text.encode())
     M.verify(dest, man, exam)
@@ -610,6 +692,7 @@ def main(argv=None) -> int:
     b.add_argument("--runs", default=RUNS_ROOT)
     b.add_argument("--lineages", default=",".join(DEFAULT_LINEAGES))
     b.add_argument("--no-embed", action="store_true")
+    b.add_argument("--labels", help="vlm/label.py labels.jsonl: its kept rows become `teacher` examples")
     b.add_argument("--problems", help="write every refused cell (cell, reason) here as JSONL")
     s = sub.add_parser("stats")
     s.add_argument("--dest", required=True)
@@ -624,7 +707,7 @@ def main(argv=None) -> int:
         dest = Path(tempfile.mkdtemp(prefix=".build-", dir=a.into))
     else:
         dest = Path(a.dest)
-    res = build(dest, a.runs, cfg, exam, [x for x in a.lineages.split(",") if x], embed=not a.no_embed)
+    res = build(dest, a.runs, cfg, exam, [x for x in a.lineages.split(",") if x], embed=not a.no_embed, labels=a.labels)
     if a.into:
         final = Path(a.into) / res["manifest_sha256"][:16]
         if final.exists():

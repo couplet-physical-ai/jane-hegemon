@@ -50,7 +50,7 @@ Pre-registered in `pack/exams/lineage-4.json` before the lineage starts. Schema 
 | `per_gen` | new VLM candidates per generation (a candidate whose `vlm/config.json` differs from the champion's) |
 | `serve` | where it runs (`lane-gpu`: in the episode process on the lane box's GPU), the latency gate, which questions run **inline** (in the decision path, timed into `l1_ms`: the existing 50 ms p95 gate covers them) and which run in the **background** (every `background_every`-th monitor tick, cached; read by libraries in microseconds). Set from the smoke's latency measurement before the freeze (below) |
 | `base` | the pinned base model: Hugging Face id + commit + the sha256 of the weights tarball in the models store; a candidate never chooses the base (an instrument change, between lineages) |
-| `data` | the held-back train cells (cell hash mod `holdback_mod` == 0) for the offline eval, and the minimum training set |
+| `data` | the held-back train scenes (sha256(`scenario#seed`) mod `holdback_mod` == 0: every replay of a scene in one split) for the offline eval, and the minimum training set |
 
 **The base and the recipe** follow Felipe's recipe research (`/data/jane-hegemon/briefs/vlm-research.md`, Nov 18):
 **Qwen3.5-2B** (Apache-2.0, natively multimodal, 2.27B parameters) as the student, Qwen3.5-0.8B as the speed
@@ -100,7 +100,7 @@ Veil lint applies). The student domain `vlm-skill` (`pack/domains/vlm-skill/SKIL
 ```json
 {
   "settle": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
-  "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5}, "questions": "all", "rebalance": "condition",
+  "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0}, "questions": "all", "rebalance": "condition",
            "max_share": 0.4},
   "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn", "epochs": 2, "lr": 0.0002,
             "batch": 16, "image_px": 512, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": false}
@@ -130,8 +130,9 @@ The day is keyed by every skill's checkpoint sha (`day_key`). For the look skill
    candidate's config reuses its adapter: no job, no spend.
 2. **data**: `vlm/data.py` builds the distillation set from the lineage's own train cells and the earlier lineages'
    train cells (below) and its manifest (`vlm/manifest.py`: every cell through `night/trainset.py cell_problem`,
-   every file by sha256; anything else is a `LeakError` and the job is refused). Held-back train cells (hash mod
-   `holdback_mod`) never enter training; they are the offline eval.
+   every file by sha256; anything else is a `LeakError` and the job is refused). Held-back train scenes (hash of
+   `scenario#seed` mod `holdback_mod`: rehearsals replay a day's scenes, so every replay lands in one split) never
+   enter training; they are the offline eval.
 3. **diversity** (D60, measurement and the config's rebalance): effective number per axis (task, condition,
    profile, scene, lighting, question, source, cell) with `night/diversity.py`, and Vendi over the frames with the
    pinned DINOv2-small (`night/embed.py`) on the devbox's CPU slice (<= 512 frames). Logged in `vlm.json` and

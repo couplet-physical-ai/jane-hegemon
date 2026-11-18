@@ -39,6 +39,9 @@ class KeyTest(unittest.TestCase):
         self.assertEqual(c["settle"]["min_p"], 0.85)
         self.assertEqual(K.questions_of(c), list(K.TRAINED))
         self.assertNotIn("label", K.TRAINED)
+        self.assertEqual(c["data"]["sources"], {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0})
+        self.assertIn("teacher", K.SOURCES)
+        self.assertEqual(K.check_config({"data": {"sources": {"teacher": 2.0}}}, k)["data"]["sources"], {"teacher": 2.0})
         c2 = K.check_config({"settle": {"kinds": []}, "data": {"questions": ["where", "placed"]}}, k)
         self.assertEqual(K.questions_of(c2), ["where", "placed"])
         for bad in ({"settle": {"kinds": ["think"]}}, {"settle": {"min_p": 1.5}}, {"data": {"sources": {"l1": 1}}},

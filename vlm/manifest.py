@@ -15,7 +15,8 @@ Dataset dir (vlm/data.py writes it; nothing in it is a link or a special file):
 Refused (LeakError, fail closed): a link, a special file or any other name in the dir; an image whose bytes are not
 its name; an example whose cell is not a train cell of the exam (night.trainset.cell_problem), whose cell path is not
 a run's train shift dir (or has a split word, or is under /data/jane-hegemon/sealed or the Vault), whose task is P1
-or a first-time task; a held-back cell's example in train.jsonl or a train cell's in holdback.jsonl; an example
+or a first-time task; a held-back cell's example in train.jsonl or a train cell's in holdback.jsonl; one scene
+(scenario#seed: rehearsals replay a day's scenes) in both splits; an example
 naming an image that is not in the dir; a malformed example (question, choices, target).
 Stdlib only.
 """
@@ -42,12 +43,33 @@ CELL = re.compile(r"^lineage-\d+/(?:shared/(?:day|rehearse)-[^/]+|rounds/[^/]+/s
 SEALED_ROOTS = ("/data/jane-hegemon/sealed", "/data/jane-hegemon/vault")
 FORBIDDEN_TASKS = ("P1",)
 CHECKS = ["night.trainset.cell_problem (the exam)", "train shift dir, no split word", "not sealed / Vault",
-          "not P1, not a first-time task", "whole cells held back"]
+          "not P1, not a first-time task",
+          "whole scenes held back (sha256(scenario#seed) % holdback_mod; no scene in both splits)"]
 
 
-def holdback_of(cell: str, mod: int) -> bool:
-    """A whole cell is held back when int(sha256(cell)[:8], 16) % mod == 0 (cell = '<lineage>/<path under the run>')."""
-    return int(hashlib.sha256(cell.encode()).hexdigest()[:8], 16) % int(mod) == 0
+HOLDBACK_BY = "scenario#seed"
+
+
+def holdback_key(cell: str, scenario=None, seed=None) -> str:
+    """What a cell is held back by: f'{scenario}#{seed}' (its initial scene: rehearsals replay the day's (scenario,
+    seed) many times, so every replay of one scene lands in the same split); the cell id only when the cell has no
+    scenario or seed (counted by the callers as a fallback)."""
+    if scenario is None or seed is None or seed == "":
+        return cell
+    return f"{scenario}#{int(seed)}"
+
+
+def holdback_of(cell: str, mod: int, scenario=None, seed=None) -> bool:
+    """A whole scene is held back when int(sha256(holdback_key)[:8], 16) % mod == 0 (holdback_key: '<scenario>#<seed>',
+    else the cell id '<lineage>/<path under the run>'). Manifests before `holdback_by` held back by cell id only."""
+    k = holdback_key(cell, scenario, seed)
+    return int(hashlib.sha256(k.encode()).hexdigest()[:8], 16) % int(mod) == 0
+
+
+def _cell_holdback(name: str, rec: dict, mod, by: str | None) -> bool:
+    if by == HOLDBACK_BY:
+        return holdback_of(name, mod, rec.get("scenario"), rec.get("seed"))
+    return holdback_of(name, mod)                  # manifests from before the scene rule: by cell id
 
 
 _holdback = holdback_of
@@ -157,7 +179,7 @@ def _files(dataset: Path) -> dict:
     return dict(sorted(files.items()))
 
 
-def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None) -> None:
+def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None, by: str | None = None) -> None:
     seen = set()
     for split, rows in split_rows.items():
         for i, e in enumerate(rows):
@@ -171,11 +193,17 @@ def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None) -
                 raise LeakError(f"{where}: cell {e.get('cell')!r} is not a checked train cell")
             if bool(c.get("holdback")) != (split == "holdback"):
                 raise LeakError(f"{where}: cell {e['cell']} is {'held back' if c.get('holdback') else 'a train cell'}")
-            if mod and _holdback(e["cell"], mod) != bool(c.get("holdback")):
+            if mod and _cell_holdback(e["cell"], c, mod, by) != bool(c.get("holdback")):
                 raise LeakError(f"{where}: cell {e['cell']} breaks the holdback rule (mod {mod})")
             for rel in e["images"].values():
                 if rel not in files:
                     raise LeakError(f"{where}: image {rel} is not in the dataset")
+    if by == HOLDBACK_BY:            # no scene in both splits
+        scene = {}
+        for name, c in cells.items():
+            k = holdback_key(name, c.get("scenario"), c.get("seed"))
+            if scene.setdefault(k, bool(c.get("holdback"))) != bool(c.get("holdback")):
+                raise LeakError(f"scene {k} is in both splits")
 
 
 def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict | None = None,
@@ -201,11 +229,14 @@ def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict | 
         out_cells[name] = {"lineage": rec.get("lineage") or name.split("/", 1)[0], "split": "train",
                            "seed": int(rec["seed"]), "scenario": rec["scenario"],
                            "task": str(rec["scenario"]).split("/")[0], "phase": rec.get("phase"),
-                           "holdback": (_holdback(name, holdback_mod) if holdback_mod else name in held), "n": n,
+                           "holdback": (holdback_of(name, holdback_mod, rec.get("scenario"), rec.get("seed"))
+                                        if holdback_mod else name in held), "n": n,
                            "check": "ok"}
-    _check_splits(split_rows, out_cells, files, holdback_mod)
-    return {"schema": SCHEMA, "files": files, "cells": out_cells, "holdback_mod": holdback_mod, "checks": CHECKS,
-            "train_only": True}
+    by = HOLDBACK_BY if holdback_mod else None
+    _check_splits(split_rows, out_cells, files, holdback_mod, by)
+    fallback = sum(1 for n, c in out_cells.items() if holdback_key(n, c["scenario"], c["seed"]) == n)
+    return {"schema": SCHEMA, "files": files, "cells": out_cells, "holdback_mod": holdback_mod,
+            "holdback_by": by, "holdback_fallback": fallback, "checks": CHECKS, "train_only": True}
 
 
 def verify(dataset_dir, manifest: dict, exam: dict) -> None:
@@ -230,7 +261,8 @@ def verify(dataset_dir, manifest: dict, exam: dict) -> None:
         why = _cell_problem(name, rec, exam)
         if why:
             raise LeakError(why)
-    _check_splits({s: _read_split(dataset, s) for s in SPLITS}, cells, got, manifest.get("holdback_mod"))
+    _check_splits({s: _read_split(dataset, s) for s in SPLITS}, cells, got, manifest.get("holdback_mod"),
+                  manifest.get("holdback_by"))
 
 
 def sha256sums(manifest: dict) -> str:

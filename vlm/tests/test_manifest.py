@@ -44,7 +44,36 @@ class ManifestTest(unittest.TestCase):
         for c in self.man["cells"].values():
             self.assertEqual(c["split"], "train")
             self.assertEqual(c["check"], "ok")
-            self.assertEqual(c["holdback"], M.holdback_of(next(k for k, v in self.man["cells"].items() if v is c), 7))
+            name = next(k for k, v in self.man["cells"].items() if v is c)
+            self.assertEqual(c["holdback"], M.holdback_of(name, 7, c["scenario"], c["seed"]))
+        self.assertEqual(self.man["holdback_by"], "scenario#seed")
+
+    def test_scene_in_both_splits_refused(self):
+        # MAIN (the day) and rehearsal s940100 replay one scene: flip one cell's split -> refused
+        cells = self.man["cells"]
+        same = [k for k, c in cells.items() if c["scenario"] == "P4a/nominal/reg" and c["seed"] == 940100]
+        self.assertEqual(len(same), 2)
+        man = json.loads(json.dumps(self.man))
+        man["holdback_mod"] = None              # past the per-cell rule: the scene check still holds
+        man["cells"][same[0]]["holdback"] = not man["cells"][same[0]]["holdback"]
+        rows = {s: [json.loads(x) for x in (self.d / f"{s}.jsonl").read_text().splitlines()] for s in ("train", "holdback")}
+        moved = [e for s in rows for e in rows[s] if e["cell"] == same[0]]
+        for s in rows:
+            rows[s] = [e for e in rows[s] if e["cell"] != same[0]]
+        rows["holdback" if man["cells"][same[0]]["holdback"] else "train"] += moved
+        for s in rows:
+            self._rewrite(s, rows[s], man)
+        with self.assertRaisesRegex(M.LeakError, "in both splits"):
+            self.verify(man)
+
+    def test_old_manifest_by_cell(self):
+        man = json.loads(json.dumps(self.man))
+        del man["holdback_by"]
+        for name, c in man["cells"].items():
+            if c["holdback"] != M.holdback_of(name, 7):
+                with self.assertRaisesRegex(M.LeakError, "holdback rule"):
+                    self.verify(man)
+                return
 
     def test_tampered_file(self):
         img = next((self.d / "images").iterdir())
