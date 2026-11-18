@@ -26,6 +26,12 @@ python3 -m stage compile --scenarios P4a/nominal/reg P4a/v2:stall_long/hard --se
 python3 -m stage run-job JOB.json                # rows JSON on the last stdout line; shift-* events to job.events_path
 python3 -m stage status [--reap] [--json]        # our lanes per box + L2-on reservations vs the cap of 12
 python3 -m stage smoke --box i-… [--hook floor|crystal]   # 1 real episode: P4a nominal reg, train 940100, L2 off, r1 library
+# several libraries on the same dev cells, interleaved in one lane job (jl C2; JH_EXAM = the lineage's exam):
+python3 -m stage.libeval cells --known-reps 2 -o CELLS.json [--validation]       # K + F cells (or D41 +16.. offsets)
+python3 -m stage.libeval verify --cells CELLS.json --lib DIR --harness DIR --against RUN/rounds/<c>/shifts/dev-off
+python3 -m stage.libeval run --run RUN --sealed SEALED --cells CELLS.json --arm NAME=DIR … --harness DIR \
+    --campaign C --src-ref <the lineage's JH_SRC_REF> [--validation] [--preflight-only]
+python3 -m stage.libeval score --sealed SEALED --arms r1-py,r1-rs,generic-py,generic-rs -o REPORT.json
 python3 -m unittest discover -s stage/tests -t . # offline tests (CI: stage-tests)
 ```
 
