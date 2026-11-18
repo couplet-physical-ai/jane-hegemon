@@ -529,7 +529,14 @@ def first_time_row(text: str, n: int, s: dict) -> str:
             note = old[6] if old[6] and not old[6].startswith("pending") else "driver-written (scripts/lineages.py)"
             lines[i] = "| " + " | ".join(cells + [old[5], note]) + " |"
             return "\n".join(lines) + "\n"
-    last = max(i for i, ln in enumerate(lines) if ln.startswith("|"))
+    # the end of the lineage table (the first table, headed "| lineage |"), never a later table in the file
+    head = next((i for i, ln in enumerate(lines) if re.match(r"^\|\s*lineage\s*\|", ln)), None)
+    if head is None:
+        last = max(i for i, ln in enumerate(lines) if ln.startswith("|"))
+    else:
+        last = head
+        while last + 1 < len(lines) and lines[last + 1].startswith("|"):
+            last += 1
     lines.insert(last + 1, "| " + " | ".join(cells + ["", "driver-written (scripts/lineages.py)"]) + " |")
     return "\n".join(lines) + "\n"
 
