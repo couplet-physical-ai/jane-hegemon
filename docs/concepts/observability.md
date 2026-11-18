@@ -230,13 +230,14 @@ runs it every 5 min from its own detached checkout of origin/main (`/data/jane-h
 are backfilled and the running lineage stays current. Re-running it with nothing new appends nothing. The Ansible
 publisher tails the file like `events.jsonl`.
 
-Each line is one record; `id` is stable across runs, `rev` grows when an interval changes (an open interval closing, a
-generation finishing). **The newest `rev` of an id wins**; `void: true` retires an id that is no longer derived.
+Each line is one record; `key` is stable across runs, `rev` grows when an interval changes (an open interval closing, a
+generation finishing). **The newest `rev` of a key wins**; `void: true` retires a key that is no longer derived. Lines
+carry no `id`: the publisher gives each line its own (`<run>:timing.jsonl:<byte offset>`), as for `events.jsonl`.
 
 | `event` | fields |
 |---|---|
-| `stage-timing` | `id, rev, ts` (when derived), `schema: 1`, `lineage, gen, stage, start, end` (ISO; `end: null` = still open), `wall_s`, `provenance` (`event` \| `log` \| `inferred`), `source` (what it was read from), `outcome`; optional `candidate, arm, backend, night, repeat, attempt, n, usd, reason, kind` and `parts` (below) |
-| `generation-timing` | `id` (`timing:<lineage>:gen-<n>`), `rev, ts, schema, lineage, gen, start, end, as_of, wall_s, outcome` (`ok` \| `open` \| `stopped`), `critical_candidate`, `segments[] {stage, start, end, wall_s}`, `by_stage {stage: s}`, `where {category: s}`, `provenance: derived` |
+| `stage-timing` | `key, rev, ts` (when derived), `schema: 1`, `lineage, gen, stage, start, end` (ISO; `end: null` = still open), `wall_s`, `provenance` (`event` \| `log` \| `inferred`), `source` (what it was read from), `outcome`; optional `candidate, arm, backend, night, repeat, attempt, n, usd, reason, kind` and `parts` (below) |
+| `generation-timing` | `key` (`timing:<lineage>:gen-<n>`), `rev, ts, schema, lineage, gen, start, end, as_of, wall_s, outcome` (`ok` \| `open` \| `stopped`), `critical_candidate`, `segments[] {stage, start, end, wall_s}`, `by_stage {stage: s}`, `where {category: s}`, `provenance: derived` |
 
 `stage` of a `stage-timing` record:
 

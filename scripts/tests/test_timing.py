@@ -83,7 +83,8 @@ class Timing(unittest.TestCase):
                    log="2026-01-01T00:30:00Z gen 0 seed: dev objective 0.8\n")
         a = T.records(T.derive(T.Run(self.run)))
         b = T.records(T.derive(T.Run(self.run)))
-        self.assertEqual([r["id"] for r in a], [r["id"] for r in b])
+        self.assertEqual([r["key"] for r in a], [r["key"] for r in b])
+        self.assertTrue(all("id" not in r for r in a))
         for r in a:
             self.assertIn(r["event"], ("stage-timing", "generation-timing"))
             self.assertIn(r.get("provenance"), ("event", "log", "inferred", "derived"))

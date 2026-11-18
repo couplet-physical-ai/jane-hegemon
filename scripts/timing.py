@@ -706,7 +706,9 @@ def generation_summary(run: Run, g: int, w: dict, ivs: list[dict]) -> dict:
 
 # ---------------------------------------------------------------------------------------------------- the file
 def records(d: dict) -> list[dict]:
-    """The stage-timing records of one derivation, each with a stable id (the same interval keeps its id across runs)."""
+    """The stage-timing records of one derivation, each with a stable `key` (the same interval keeps its key across
+    runs). No `id`: the reader gives every line its own (the publisher: <run>:timing.jsonl:<offset>), and a key's
+    newest `rev` wins."""
     out = []
     ln = d["lineage"]
     for iv in d["intervals"]:
@@ -715,11 +717,11 @@ def records(d: dict) -> list[dict]:
         rec = {"event": "stage-timing", "schema": SCHEMA, "lineage": ln, **{k: v for k, v in iv.items() if k not in ("start", "end")},
                "start": iso(iv["start"]), "end": iso(iv["end"]),
                "wall_s": round(iv["end"] - iv["start"], 1) if iv["end"] is not None else None}
-        rec["id"] = f"timing:{ln}:{hashlib.sha256(key.encode()).hexdigest()[:16]}"
+        rec["key"] = f"timing:{ln}:{hashlib.sha256(key.encode()).hexdigest()[:16]}"
         out.append(rec)
     for gs in d["generations"]:
         rec = {"event": "generation-timing", "schema": SCHEMA, "lineage": ln, **gs, "provenance": "derived",
-               "id": f"timing:{ln}:gen-{gs['gen']}"}
+               "key": f"timing:{ln}:gen-{gs['gen']}"}
         out.append(rec)
     return out
 
@@ -729,26 +731,26 @@ def body_sha(rec: dict) -> str:
 
 
 def write(run: Run, d: dict) -> int:
-    """Append the records that are new or changed since the last line with their id (rev + 1); an id no longer derived
-    gets one `void` line. Returns the number of lines appended."""
+    """Append the records that are new or changed since the last line with their key (rev + 1); a key no longer
+    derived gets one `void` line. Returns the number of lines appended."""
     p = run.path / "timing.jsonl"
     have: dict[str, tuple[int, str, bool]] = {}
     for r in read_jsonl(p):
-        if "id" in r:
-            have[r["id"]] = (int(r.get("rev") or 1), body_sha(r), bool(r.get("void")))
+        if "key" in r:
+            have[r["key"]] = (int(r.get("rev") or 1), body_sha(r), bool(r.get("void")))
     now = iso(time.time())
     lines = []
     seen = set()
     for rec in records(d):
-        seen.add(rec["id"])
+        seen.add(rec["key"])
         sha = body_sha(rec)
-        old = have.get(rec["id"])
+        old = have.get(rec["key"])
         if old and old[1] == sha and not old[2]:
             continue
         lines.append({"ts": now, **rec, "rev": (old[0] + 1) if old else 1})
-    for rid, (rev, _, void) in have.items():
-        if rid not in seen and not void:
-            lines.append({"ts": now, "event": "stage-timing", "schema": SCHEMA, "lineage": run.name, "id": rid,
+    for k, (rev, _, void) in have.items():
+        if k not in seen and not void:
+            lines.append({"ts": now, "event": "stage-timing", "schema": SCHEMA, "lineage": run.name, "key": k,
                           "rev": rev + 1, "void": True})
     if lines:
         with open(p, "a") as f:
@@ -757,7 +759,6 @@ def write(run: Run, d: dict) -> int:
     return len(lines)
 
 
-# ---------------------------------------------------------------------------------------------------- cli
 def fmt_s(s: float | None) -> str:
     if s is None:
         return "-"
