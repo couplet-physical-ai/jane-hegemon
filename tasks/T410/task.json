@@ -1,0 +1,425 @@
+{
+ "id": "T410",
+ "title": "Put the boxed chain into the job's parts tray",
+ "setting": "Bike shop workshop service bench: an oiled butcher-block top with oil stains and a printed work order, a pegboard back panel with hanging wrenches, tyre levers, a chain whip and a tyre, a red drawer cabinet below; the boxed chain lies on the right, the job's grey parts tray (brake pads and a bag of cable ends already in it) on the left; a repair stand with a bike, wheels hung on the wall and the open roll-up door to the street beyond.",
+ "lighting": "Two enamel pendant shop lamps (2700 K) hanging low over the bench: hard warm pools with darker gaps between; cool daylight from the open roll-up door on the left; a dim ambient.",
+ "objects": [
+  "chain box: boxed 11-speed chain, 125 x 55 x 45 mm, 0.32 kg, blue-black carton with a product window",
+  "job tray: grey ABS, 240 x 180 x 35 mm, a job tag clipped on",
+  "(v:tight) another job's box of inner tubes, 110 x 60 x 90 mm standing, 0.30 kg, tight against the chain box's front"
+ ],
+ "goal": "The chain box lies flat in the job's parts tray, at rest, released; in v:tight the box of inner tubes is still standing on the bench.",
+ "challenges": [
+  {
+   "condition": "v:tight",
+   "what": "a box of inner tubes for another job was stood right against the front of the chain box, touching it: there is no room for a finger between them, so the robot has to slide the tube box aside along the bench first and then take the chain box."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tight"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tight": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T410.routine:Routine",
+ "gt": "tasks.T410.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami campus bike shop today, service bench: the chain for the job on the work order has come in (blue-black box, about 125 x 55 x 45 mm) and is on the bench on the right. Put it in the grey parts tray for the job on the left, flat. Leave the other jobs' stock on the bench.",
+ "station_label": "Exowatt Miami campus bike shop, service bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "chain_box": {
+    "at": [
+     0.46,
+     0.05,
+     0.8225
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.015
+    ],
+    "jitter_yaw_deg": 4
+   },
+   "tube_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:tight": {
+    "items": {
+     "tube_box": {
+      "absent": false,
+      "at": [
+       0.40149999999999997,
+       0.030000000000000002,
+       0.8450000000000001
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.0,
+       0.008
+      ],
+      "jitter_yaw_deg": 2
+     },
+     "chain_box": {
+      "jitter_xy": [
+       0.0,
+       0.008
+      ],
+      "jitter_yaw_deg": 1.5
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "chain_box",
+   "size": [
+    0.055,
+    0.125,
+    0.045
+   ],
+   "mass": 0.32,
+   "mu": 0.38,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    0.05
+   ],
+   "half": [
+    0.07,
+    0.09
+   ],
+   "surface_z": 0.8
+  },
+  "place": {
+   "center": [
+    0.38,
+    0.38
+   ],
+   "half": [
+    0.02,
+    0.015
+   ],
+   "surface_z": 0.804,
+   "drop_clear": 0.012,
+   "item_yaw_deg": [
+    0,
+    180
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.38,
+    0.38
+   ],
+   "half": [
+    0.1,
+    0.075
+   ],
+   "surface_z": 0.804
+  },
+  "grip_depth": 0.022,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [
+   "tube_box"
+  ],
+  "item_sizes": {
+   "tube_box": [
+    0.06,
+    0.11,
+    0.09
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "chain_off_the_bench",
+    "kind": "left_start",
+    "object": "chain_box",
+    "min_m": 0.1
+   },
+   {
+    "name": "chain_in_the_tray",
+    "kind": "in_region",
+    "object": "chain_box",
+    "region": {
+     "center": [
+      0.38,
+      0.38,
+      0.8265
+     ],
+     "half": [
+      0.1,
+      0.075,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "chain_flat",
+    "kind": "upright",
+    "object": "chain_box",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "chain_at_rest",
+    "kind": "at_rest",
+    "object": "chain_box"
+   },
+   {
+    "name": "chain_released",
+    "kind": "released",
+    "object": "chain_box"
+   },
+   {
+    "name": "tubes_still_standing",
+    "kind": "upright",
+    "object": "tube_box",
+    "max_tilt_deg": 15,
+    "conditions": [
+     "v:tight"
+    ]
+   },
+   {
+    "name": "tubes_on_the_bench",
+    "kind": "in_region",
+    "object": "tube_box",
+    "region": {
+     "center": [
+      0.5,
+      0.0,
+      0.8450000000000001
+     ],
+     "half": [
+      0.22,
+      0.3,
+      0.02
+     ]
+    },
+    "conditions": [
+     "v:tight"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.75
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.85
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b07a45",
+    "#9a6838"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.2,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#2f3439",
+    "#c0392b",
+    "#8e2a1f"
+   ],
+   "roughness": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c8a878",
+    "#6b5536"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5d6266"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1f2a3a",
+    "#2f6fb0",
+    "#e5e1d6",
+    "#c62828"
+   ],
+   "roughness": 0.6,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d6d2c8"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8a8781",
+    "#6e6a63"
+   ],
+   "roughness": 0.7,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#9aa0a4",
+    "#b9bdc0",
+    "#9ea3a6",
+    "#5b5f63"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.85,
+    -1.4,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.82,
+    -0.52,
+    0.8
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Flashlight",
+   "at": [
+    0.8,
+    0.55,
+    0.8
+   ],
+   "yaw_deg": 35
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    1.6,
+    -0.5,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "e7d8a1c7faee36b6e117428c1db2002f017aadc2ca4048924fc8162c000d176b",
+  "usd": "779cdeb661fe1578da64e9c6ca4667b6fa57224dbf208868fedd444eacbe1bb1",
+  "isaac": "8db9d4cc4b45c8d8ed2713e64116910642d5a7a3b8b55dcdffd2df7752f38c30"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T410/nominal/reg": 1.0,
+    "T410/nominal/hard": 1.0,
+    "T410/v:tight/reg": 1.0,
+    "T410/v:tight/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": false,
+   "task_mean": null,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {},
+   "n_valid": 0,
+   "n": 0,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "measured": false,
+   "note": "no valid champion episode yet: batch 1 ran on a box I had overloaded (>6 Isaac servers; all stalled); in a clean re-run (18:48-19:35Z) the 4 nominal/reg episodes of the clean re-run were all in Jev holds at 40 min (py-spy: supervisor _hold_in_motion; one had reached the release). The harness's Jev hand monitor votes 'hand in the robot's path' on these level-1 scenes (no hand in view) and re-arms its 8 s hold; stopped at the handover to kit-realism (Hegemon 19:35Z)."
+  },
+  "kit_sha": "66848f2109e757de",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T410/20261118T1745Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T18:50Z",
+  "passed": false,
+  "pending": "champion + canary: handed to kit-realism, which re-runs the full contract at dressing level 2 (D55; Hegemon 19:35Z). Teacher 1.0 on all four scenarios and seed check passed here; no level-1 canary (every level-1 scene failed the dressed P4a control)."
+ },
+ "pool": "pending"
+}
