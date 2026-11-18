@@ -165,7 +165,7 @@ def report(run: Path) -> dict:
         rows = json.loads(p.read_text())
         cells, dec_ms, chunk_ms = [], [], []
         for r in rows:
-            res = _result(run, r)
+            res = _result(run, cand, name, r)
             cr = ((res or {}).get("hook_results") or {}).get("crystal") or {}
             v = cr.get("vla") or {}
             runs = v.get("runs") or []
@@ -191,11 +191,10 @@ def report(run: Path) -> dict:
     return out
 
 
-def _result(run: Path, row: dict) -> dict | None:
-    for d in (run / "shared").glob("*/" + str(row.get("cell_key") or "") + "/result.json") if row.get("cell_key") else []:
-        return json.loads(d.read_text())
-    for d in run.rglob(f"{row.get('cell_key')}/result.json"):
-        return json.loads(d.read_text())
+def _result(run: Path, cand: str, name: str, row: dict) -> dict | None:
+    d = run / "rounds" / cand / "shifts" / name
+    for p in sorted(d.glob(f"**/{row.get('cell_key')}/result.json")) if row.get("cell_key") else []:
+        return json.loads(p.read_text())
     return None
 
 
