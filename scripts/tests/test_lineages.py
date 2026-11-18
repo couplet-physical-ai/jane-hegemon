@@ -88,8 +88,9 @@ class FakeWorld(L.World):
             return subprocess.CompletedProcess(cmd, 0, "", "")
         return super().sh(cmd, timeout, cwd, {**(env or {}), **GIT}, mutating)
 
-    def lineage_sh(self, args, timeout=60):
+    def lineage_sh(self, args, timeout=60, env=None):
         self.calls.append(("lineage.sh", *args))
+        self.lineage_env = dict(env or {})
         n = args[1]
         if args[0] == "start":
             self.active.add(f"jane-lineage-{n}.service")
@@ -290,6 +291,20 @@ class Crashes(World_):
         self.assertEqual(len(self.starts()), 2)
         ev = [json.loads(x) for x in (self.r2 / "events.jsonl").read_text().splitlines()]
         self.assertTrue(all(e["event"] == "note" and e["lineage"] == "lineage-2" for e in ev))
+
+    def test_crash_restart_keeps_the_box_bundle_pin(self):
+        """A restart reuses the running unit's JH_SRC_REF (its box bundle), never the live checkout's moved HEAD."""
+        (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 5000.0, "bar": 0.95}}))
+        self.w.active.add("jane-lineage-2.service")
+        self.w.show["jane-lineage-2"] = {
+            "InvocationID": "inv-pin", "ExecStart": "{ path=/usr/bin/node ; argv[]=node core/cli.ts run --pack p --generations 8 }",
+            "WorkingDirectory": str(L.LIVE), "Environment": "JH_EXAM=/x/lineage-2.json JH_SRC_REF=edc81cd6f2c93c06 PATH=/usr/bin"}
+        self.d.tick()                                                   # running: captured
+        self.assertEqual(self.driver_json(2)["src_ref"], "edc81cd6f2c93c06")
+        self.crash()
+        self.d.tick()
+        self.assertEqual(len(self.starts()), 1)
+        self.assertEqual(self.w.lineage_env, {"JH_SRC_REF": "edc81cd6f2c93c06"})
 
     def test_five_crashes_in_two_hours_block_then_retry_hourly(self):
         (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 5000.0, "bar": 0.95}}))

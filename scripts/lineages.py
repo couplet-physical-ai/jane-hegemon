@@ -617,7 +617,7 @@ class World:
 
     def unit_show(self, unit: str) -> dict:
         r = self.systemctl("show", unit, "-p", "ExecStart", "-p", "WorkingDirectory", "-p", "InvocationID",
-                           "-p", "ActiveState", "-p", "ExecMainStartTimestamp")
+                           "-p", "ActiveState", "-p", "ExecMainStartTimestamp", "-p", "Environment")
         return dict(ln.split("=", 1) for ln in r.stdout.splitlines() if "=" in ln)
 
     def unit_exists(self, unit: str) -> bool:
@@ -636,9 +636,9 @@ class World:
     def git(self, repo: Path, *args: str, timeout: int = 60, mutating: bool = True) -> subprocess.CompletedProcess:
         return self.sh(["git", "-C", str(repo), *args], timeout, mutating=mutating)
 
-    def lineage_sh(self, args: list[str], timeout: int = 60) -> subprocess.CompletedProcess:
+    def lineage_sh(self, args: list[str], timeout: int = 60, env: dict | None = None) -> subprocess.CompletedProcess:
         return self.sh(["bash", str(LIVE / "scripts/lineage.sh"), *args], timeout, cwd=LIVE,
-                       env={"AWS_PROFILE": "exowatt-sso", "AWS_PAGER": ""})
+                       env={"AWS_PROFILE": "exowatt-sso", "AWS_PAGER": "", **(env or {})})
 
     def freeze(self, n: int, env: dict, log: Path) -> int:
         """scripts/freeze.sh N from the live checkout, as a transient unit (it survives a driver restart)."""
@@ -937,6 +937,9 @@ class Driver:
                            "log_offset": log.stat().st_size if log.exists() else 0, "args": args}
         d["args"] = {**DEFAULTS, **(d.get("args") or {}), **{k: v for k, v in args.items() if k != "generations"}}
         d["checkout"] = info.get("WorkingDirectory") or d.get("checkout") or str(LIVE)
+        src = re.search(r"(?:^|\s)JH_SRC_REF=([0-9a-f]{7,40})(?:\s|$)", info.get("Environment", ""))
+        if src:   # the box bundle's pin: a restart reuses it, never the live checkout's HEAD (it may have moved)
+            d["src_ref"] = src.group(1)
         d.setdefault("first_seen", iso(self.w.now()))
         d.pop("stop_seen", None)
         d.pop("stop_absent_since", None)
@@ -991,7 +994,7 @@ class Driver:
         self.w.append(run / "lineage.log", f"{iso(t)} lineages: {'restart' if kind == 'crash' else 'resume'} lineage {n} "
                                            f"({kind}: {why[:300]}) -> lineage.sh {' '.join(argv)}\n")
         self.w.sh(["systemctl", "--user", "reset-failed", f"jane-lineage-{n}"], 30)
-        r = self.w.lineage_sh(argv)
+        r = self.w.lineage_sh(argv, env={"JH_SRC_REF": d["src_ref"]} if d.get("src_ref") else None)
         restarts.append({"t": t, "at": iso(t), "kind": kind, "why": why[:500], "argv": argv, "rc": r.returncode})
         d["restarts"] = restarts[-50:]
         d["invocation"] = {"id": "", "log_offset": 0}
