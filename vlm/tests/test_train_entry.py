@@ -192,6 +192,23 @@ class EntryPureTest(unittest.TestCase):
         self.assertEqual(E.pct(list(range(1, 101)), 0.95), 95)
 
 
+class AdapterSumsTest(unittest.TestCase):
+    def test_finalize_accepts_the_entry_sums(self):
+        from vlm.sm import finalize as F
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / "adapter").mkdir()
+            (out / "adapter" / "adapter_model.safetensors").write_bytes(b"weights")
+            (out / "adapter" / "adapter_config.json").write_text("{}")
+            (out / "adapter" / "look.json").write_text('{"questions": ["hand"]}')
+            sums = E.write_adapter_sums(out)
+            self.assertEqual(sorted(sums), ["adapter_config.json", "adapter_model.safetensors", "look.json"])
+            self.assertEqual(F.verify_adapter(out), sums)
+            (out / "adapter" / "look.json").write_text("{}")
+            with self.assertRaises(F.FinalizeError):
+                F.verify_adapter(out)
+
+
 class BaseTest(unittest.TestCase):
     def test_pack_is_deterministic(self):
         with tempfile.TemporaryDirectory() as d:

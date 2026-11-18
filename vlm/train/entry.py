@@ -4,11 +4,11 @@ job (script mode, the pinned Hugging Face PyTorch DLC, network isolation) and fo
 SageMaker (no arguments, or only the toolkit's `--<hyperparameter> value` pairs, which are ignored):
     channels  /opt/ml/input/data/base/<sha256>.tar      the pinned base (vlm/base.py: one dir `<name>/`, a HF snapshot)
               /opt/ml/input/data/dataset/dataset-<sha256>.tar   the dataset dir (train.jsonl, holdback.jsonl, images/)
-              /opt/ml/input/data/adapter/...            (mode eval) an adapter dir or its tarball
+              /opt/ml/input/data/adapter/<sha256>       (mode eval) the stored adapter tar (adapter/...; any name) or a dir
     hyperparameters (/opt/ml/input/config/hyperparameters.json, values may be JSON strings):
               config (the candidate's normalised vlm/config.json), mode (train|eval), deadline_s, min_p,
               base_sha256, dataset_sha256 [, seed]
-    outputs   /opt/ml/model/{adapter/, metrics.json, evaluate.json, adapter.sha256}
+    outputs   /opt/ml/model/{adapter/, metrics.json, evaluate.json, adapter.sha256 (sha256sum lines: <hex>  adapter/<f>)}
 Box:
     python3 vlm/train/entry.py --base DIR --dataset DIR --out DIR --config FILE --mode train|eval --deadline-s N
                                [--adapter DIR] [--min-p P] [--seed N] [--limit N]
@@ -135,7 +135,7 @@ def channel(ch: Path, marker: str, work: Path) -> Path:
         return find_dir(ch, marker)
     except FileNotFoundError:
         pass
-    tars = sorted(p for p in ch.iterdir() if p.is_file() and (p.name.endswith(".tar") or ".tar." in p.name))
+    tars = sorted(p for p in ch.iterdir() if p.is_file() and tarfile.is_tarfile(p))   # the stored adapter has no suffix
     if not tars:
         raise FileNotFoundError(f"{ch}: no {marker} and no tarball")
     dst = work / ch.name
@@ -178,8 +178,9 @@ def load_rows(path: Path, cfg: dict, limit: int | None = None) -> list[dict]:
         r["_w"] = float(r.get("weight", 1.0)) * float(sw[r["source"]])
         r["_t"] = soft_target(r)
         out.append(r)
-        if limit and len(out) >= limit:
-            break
+    if limit and len(out) > limit:      # a deterministic random subset (box runs only), in file order
+        keep = set(random.Random(SEED).sample(range(len(out)), limit))
+        out = [r for i, r in enumerate(out) if i in keep]
     return out
 
 
@@ -207,6 +208,18 @@ def sha256_file(p) -> str:
         for b in iter(lambda: f.read(1 << 22), b""):
             h.update(b)
     return h.hexdigest()
+
+
+def adapter_sums(d: Path) -> dict:
+    """{file name: sha256} of the adapter dir's files (adapter.sha256 is these as sha256sum lines, `adapter/<name>`)."""
+    return {p.name: sha256_file(p) for p in sorted(Path(d).iterdir()) if p.is_file()}
+
+
+def write_adapter_sums(out: Path) -> dict:
+    """out/adapter.sha256 from out/adapter/ -> the sums (vlm/sm/finalize.py verify_adapter reads it)."""
+    sums = adapter_sums(Path(out) / "adapter")
+    (Path(out) / "adapter.sha256").write_text("".join(f"{h}  adapter/{n}\n" for n, h in sorted(sums.items())))
+    return sums
 
 
 def pct(xs, q: float) -> float | None:
@@ -417,18 +430,18 @@ def run(base: Path, dataset: Path, out: Path, cfg: dict, mode: str, deadline_s: 
         meta = {"format": N.ADAPTER_FORMAT, "questions": sorted({r["q"] for r in train_rows}), "base_sha256": base_sha256,
                 "config_sha256": metrics["config_sha256"], "cams": cfg["model"]["cams"], "px": px}
         (ad / N.META_FILE).write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n")
-        sha = N.adapter_sha256(ad)
-        (out / "adapter.sha256").write_text(sha + "\n")
-        metrics["adapter_sha256"] = sha
+        metrics["adapter_files"] = write_adapter_sums(out)
+        metrics["adapter_dir_sha256"] = N.adapter_sha256(ad)
     else:
         mp = Path(adapter) / N.META_FILE
         meta = json.loads(mp.read_text()) if mp.exists() else {"questions": K.questions_of(cfg), "cams": cfg["model"]["cams"]}
-        metrics["adapter_sha256"] = N.adapter_sha256(adapter)
+        metrics["adapter_files"] = adapter_sums(Path(adapter))
+        metrics["adapter_dir_sha256"] = N.adapter_sha256(adapter)
     if device.startswith("cuda"):
         metrics["peak_mem_gb"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
     # ---- evaluate: tuned vs the untuned base on the held-back rows
     t_eval = time.time()
-    ev = {"format": "jh-vlm-eval/1", "min_p": min_p, "n": len(hold), "adapter_sha256": metrics["adapter_sha256"]}
+    ev = {"format": "jh-vlm-eval/1", "min_p": min_p, "n": len(hold), "adapter_files": metrics["adapter_files"]}
     if hold:
         pt = score(model, proc, hold, frames, device, px, tuned=True)
         pb = score(model, proc, hold, frames, device, px, tuned=False)
