@@ -1,0 +1,146 @@
+{
+ "doc": "tasks.kit.dressing: the dressing models' files, fetched on the box into the asset mirror; not committed",
+ "base": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets",
+ "files": [
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/MI_Clock.mdl",
+   "sha256": "3f6be04211e14c8932d2ae84e85cb588b63b49ebcbd8ce61e49ac1e6897ac7ba",
+   "size": 2342
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/MI_DoorEntrance_glass.mdl",
+   "sha256": "e72b4839ed5d0cddabc9ac180051f6bce171c54290ebed916b0dfe181819f7a5",
+   "size": 2560
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/MI_Props.mdl",
+   "sha256": "ffba10ac60b5f5d959d4f9a738b09e0ed68ec2537292163e64f9faa58aa473a4",
+   "size": 2222
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/OmniUe4Base.mdl",
+   "sha256": "5ca22bdae198012f2fa285de0c1b6c7041c8c539c76671a19e471f021b99370d",
+   "size": 8281
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/OmniUe4Function.mdl",
+   "sha256": "9217e09bfd17109af755e4a1910c8c6fa7fca3f859b9081ff28e75167795bd85",
+   "size": 46073
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/OmniUe4Translucent.mdl",
+   "sha256": "74b07964c117b62d393624cdc968230102b01361e3b173b0c11a19e233826d90",
+   "size": 7818
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Clock_ao_r_m_e.png",
+   "sha256": "98e8d94cf35f0b6d0e51e3492d5106dc41aa8ec3a373f28a2aa100c337d723cc",
+   "size": 1690516
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Clock_bc.png",
+   "sha256": "8bd54d1edec09cb8d917c48b67066b861fb9210bcd9a3facd8feed8cb130dee0",
+   "size": 1722609
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Clock_n.png",
+   "sha256": "d933a6b60a095771014368a46683e8790fbc6db657f04e55546a973a497c8eb7",
+   "size": 1195333
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Cooler_ao_r_m.png",
+   "sha256": "79d4e1f9a0b4cfe177ab110a1752202110686f80e3116c0aef623f613958eade",
+   "size": 2198077
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Cooler_bc.png",
+   "sha256": "90905544275f26601a014376ad7734ca7fba4bd2d68232453efe88977dc32452",
+   "size": 244623
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Cooler_n.png",
+   "sha256": "f8244e1be90e601bef107c1cc52cb832a6b99b0a5e9937242d92e321648f2e64",
+   "size": 775734
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_ToiletProps_ao_r_m.png",
+   "sha256": "f0535e74e816b4f8f59ab1b6021a1ece2cc0750534f30f5a7c31d38dd87ff72d",
+   "size": 1326782
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_ToiletProps_bc.png",
+   "sha256": "d5394bbc544424399648f19c8fcb8f2939289776bdbc494102e909bc88739fe5",
+   "size": 1871875
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_ToiletProps_n.png",
+   "sha256": "dda15c190bfbe091e696933c47319b41c03d5a2e5945190559e0fbf51c27829b",
+   "size": 733684
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Props/SM_Clock_A.usd",
+   "sha256": "b85d6b1e55d82305d64b68e7ad5d552d0b76545cb7575bf3088bcb78e4501516",
+   "size": 25237
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Props/SM_Dispenser.usd",
+   "sha256": "e29794a480c4573342f3ff7ebdf51a7d6673e12eb0dfbece1c877820da76a6cd",
+   "size": 5590
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Props/SM_Mirror.usd",
+   "sha256": "e2a2fac3c7431ab03e289f2ee16ab423c65a1a6b8c39eb418275b75d8e662ece",
+   "size": 5989
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Props/SM_PlasticCup.usd",
+   "sha256": "ebc9b0910fca5f27c607e032d24b43fa1993f8e3a0378d2268296cccbfb8f3b1",
+   "size": 8400
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Props/SM_TrashCan.usd",
+   "sha256": "62d6fbdefcf36fc1ed36baeffb4e2fe2f6aafcf586eb5f1b1789cf902249ff2a",
+   "size": 13507
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/MI_FrameA_01.mdl",
+   "sha256": "510828f6dab0648d6ac85c7c99b955d57ee37bc09e89960750ad1256fe6b17e2",
+   "size": 2769
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/OmniUe4Base.mdl",
+   "sha256": "5ca22bdae198012f2fa285de0c1b6c7041c8c539c76671a19e471f021b99370d",
+   "size": 8281
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/OmniUe4Function.mdl",
+   "sha256": "9217e09bfd17109af755e4a1910c8c6fa7fca3f859b9081ff28e75167795bd85",
+   "size": 46073
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CratePlastic_A_D.png",
+   "sha256": "ad0c6737fd98cfab06c8edd197fbe4b64d83d83bf175c668d0414b344619689f",
+   "size": 686316
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CratePlastic_A_M.png",
+   "sha256": "72c15ed1b62c05e650084cff48c82aca569ec863304dab85fe5415e16714684a",
+   "size": 2031342
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CratePlastic_A_N.png",
+   "sha256": "1b99427ef6bed9cfc9ed0bdac16f70dc43cb51c8724dd8e7760c2c5ef174f39b",
+   "size": 1712991
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CratePlastic_A_ORM.png",
+   "sha256": "ac0d0b4c9b2ade6ed5e2e860c2e8ca2a824764a68770f6bb9b22197b1c2dec18",
+   "size": 4469535
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_CratePlastic_A_01.usd",
+   "sha256": "a38e7cbecf566cb89f7c64e3f8e0d42ed1767cc0daee15c2d147a91b16676d28",
+   "size": 56741
+  }
+ ]
+}

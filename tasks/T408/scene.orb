@@ -1,0 +1,194 @@
+# T408 locker-room linen shelf: a laminate folding counter in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored); a wire tray with two folded hand towels on its right half, linen positions 1 and 2 taped on its left.
+#
+#   python3 -m tasks.kit.build T408        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "lockerroom" {
+  floor = [7, 6] m
+  color = "#9a958c"
+}
+
+# Laminate folding counter (top 0.76) across the bench's front: the laundry basket's tray of folded
+# towels on the right half, the linen shelf positions on its left (blue tape marks 1 and 2), wall shelving behind.
+part "linen_counter" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.6, 1.3, 0.03] m at = [0.62, 0.05, 0.745] m color = "#cbc4b6" }   # laminate counter
+  collision "box" { size = [0.6, 1.3, 0.03] m at = [0.62, 0.05, 0.745] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.34, -0.57, 0.365] m color = "#8f949a" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.34, -0.57, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.34, 0.67, 0.365] m color = "#8f949a" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.34, 0.67, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.9, -0.57, 0.365] m color = "#8f949a" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.9, -0.57, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.9, 0.67, 0.365] m color = "#8f949a" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.9, 0.67, 0.365] m }
+  visual "box" { size = [0.56, 1.24, 0.02] m at = [0.62, 0.05, 0.25] m color = "#cbc4b6" }   # lower shelf
+  visual "box" { size = [0.17, 0.012, 0.0005] m at = [0.36, 0.248, 0.7603] m color = "#3a7bd5" }
+  visual "box" { size = [0.17, 0.012, 0.0005] m at = [0.36, 0.352, 0.7603] m color = "#3a7bd5" }
+  visual "box" { size = [0.012, 0.104, 0.0005] m at = [0.272, 0.3, 0.7603] m color = "#3a7bd5" }
+  visual "box" { size = [0.012, 0.104, 0.0005] m at = [0.448, 0.3, 0.7603] m color = "#3a7bd5" }
+  visual "box" { size = [0.17, 0.012, 0.0005] m at = [0.36, 0.368, 0.7603] m color = "#3a7bd5" }
+  visual "box" { size = [0.17, 0.012, 0.0005] m at = [0.36, 0.472, 0.7603] m color = "#3a7bd5" }
+  visual "box" { size = [0.012, 0.104, 0.0005] m at = [0.272, 0.42, 0.7603] m color = "#3a7bd5" }
+  visual "box" { size = [0.012, 0.104, 0.0005] m at = [0.448, 0.42, 0.7603] m color = "#3a7bd5" }
+  visual "box" { size = [0.03, 0.02, 0.0006] m at = [0.3, 0.265, 0.7604] m color = "#f4f4f0" }   # label 1
+  visual "box" { size = [0.004, 0.012, 0.0004] m at = [0.3, 0.265, 0.7609] m color = "#1d1d1d" }
+  visual "box" { size = [0.03, 0.02, 0.0006] m at = [0.3, 0.385, 0.7604] m color = "#f4f4f0" }   # label 2
+  visual "box" { size = [0.009, 0.012, 0.0004] m at = [0.3, 0.385, 0.7609] m color = "#1d1d1d" }
+  visual "box" { size = [0.3, 0.26, 0.004] m at = [0.47, -0.02, 0.762] m color = "#c7cacc" }   # wire tray floor
+  collision "box" { size = [0.3, 0.26, 0.004] m at = [0.47, -0.02, 0.762] m }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, -0.14, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, -0.11, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, -0.08, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, -0.05, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, -0.02, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, 0.01, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, 0.04, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, 0.07, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.003, 0.003] m at = [0.47, 0.1, 0.7655] m color = "#b2b6b9" }
+  visual "box" { size = [0.3, 0.006, 0.03] m at = [0.47, -0.147, 0.779] m color = "#b2b6b9" }
+  collision "box" { size = [0.3, 0.006, 0.03] m at = [0.47, -0.147, 0.779] m }
+  visual "box" { size = [0.006, 0.26, 0.03] m at = [0.323, -0.02, 0.779] m color = "#b2b6b9" }
+  collision "box" { size = [0.006, 0.26, 0.03] m at = [0.323, -0.02, 0.779] m }
+  visual "box" { size = [0.3, 0.006, 0.03] m at = [0.47, 0.107, 0.779] m color = "#b2b6b9" }
+  collision "box" { size = [0.3, 0.006, 0.03] m at = [0.47, 0.107, 0.779] m }
+  visual "box" { size = [0.006, 0.26, 0.03] m at = [0.617, -0.02, 0.779] m color = "#b2b6b9" }
+  collision "box" { size = [0.006, 0.26, 0.03] m at = [0.617, -0.02, 0.779] m }
+  visual "box" { size = [0.1, 0.06, 0.0006] m at = [0.7, 0.2, 0.7603] m rpy = [0, 0, 8] deg color = "#f7f6f0" }   # linen count sheet
+  visual "box" { size = [0.07, 0.002, 0.0004] m at = [0.7, 0.215, 0.7608] m rpy = [0, 0, 8] deg color = "#3b3b3b" }
+  visual "box" { size = [0.07, 0.002, 0.0004] m at = [0.7, 0.207, 0.7608] m rpy = [0, 0, 8] deg color = "#3b3b3b" }
+  visual "box" { size = [0.07, 0.002, 0.0004] m at = [0.7, 0.199, 0.7608] m rpy = [0, 0, 8] deg color = "#3b3b3b" }
+  visual "box" { size = [0.07, 0.002, 0.0004] m at = [0.7, 0.191, 0.7608] m rpy = [0, 0, 8] deg color = "#3b3b3b" }
+  visual "box" { size = [0.07, 0.002, 0.0004] m at = [0.7, 0.183, 0.7608] m rpy = [0, 0, 8] deg color = "#3b3b3b" }
+}
+
+# Hand towel 1: white cotton, folded to 140 x 70 x 45 mm, 0.16 kg, grey dobby border.
+part "towel_1" {
+  mass = 0.16 kg  com = [0, 0, 0] m  inertia = [0.000092, 0.000288, 0.000327, 0, 0, 0] kg*m2
+  mu_static = 0.9  mu_dynamic = 0.8  restitution = 0.05
+  visual "box" { size = [0.14, 0.068, 0.01125] m at = [0, 0, -0.01688] m color = "#efeeea" }
+  visual "box" { size = [0.136, 0.07, 0.01125] m at = [0.002, 0, -0.00562] m color = "#efeeea" }
+  visual "box" { size = [0.14, 0.068, 0.01125] m at = [0, 0, 0.00562] m color = "#efeeea" }
+  visual "box" { size = [0.136, 0.07, 0.01125] m at = [0.002, 0, 0.01688] m color = "#efeeea" }
+  visual "box" { size = [0.004, 0.07, 0.045] m at = [-0.068, 0, 0] m color = "#efeeea" }   # fold
+  visual "box" { size = [0.13, 0.006, 0.002] m at = [0, 0.023, 0.0235] m color = "#9aa0a6" }   # dobby border stripe
+  visual "box" { size = [0.014, 0.01, 0.0008] m at = [0.05, -0.023, 0.0229] m color = "#f5f5f2" }   # care label
+  collision "box" { size = [0.14, 0.07, 0.045] m at = [0, 0, 0] m }
+}
+
+# Hand towel 2: white cotton, folded thinner, 140 x 70 x 35 mm, 0.13 kg, grey dobby border.
+part "towel_2" {
+  mass = 0.13 kg  com = [0, 0, 0] m  inertia = [0.000066, 0.000226, 0.000265, 0, 0, 0] kg*m2
+  mu_static = 0.9  mu_dynamic = 0.8  restitution = 0.05
+  visual "box" { size = [0.14, 0.068, 0.00875] m at = [0, 0, -0.01313] m color = "#f1f0ec" }
+  visual "box" { size = [0.136, 0.07, 0.00875] m at = [0.002, 0, -0.00438] m color = "#f1f0ec" }
+  visual "box" { size = [0.14, 0.068, 0.00875] m at = [0, 0, 0.00438] m color = "#f1f0ec" }
+  visual "box" { size = [0.136, 0.07, 0.00875] m at = [0.002, 0, 0.01313] m color = "#f1f0ec" }
+  visual "box" { size = [0.004, 0.07, 0.035] m at = [-0.068, 0, 0] m color = "#f1f0ec" }   # fold
+  visual "box" { size = [0.13, 0.006, 0.002] m at = [0, 0.023, 0.0185] m color = "#9aa0a6" }   # dobby border stripe
+  visual "box" { size = [0.014, 0.01, 0.0008] m at = [0.05, -0.023, 0.0179] m color = "#f5f5f2" }   # care label
+  collision "box" { size = [0.14, 0.07, 0.035] m at = [0, 0, 0] m }
+}
+
+# Another stack already on position 1 (only in v:taken): folded blue washcloths, 120 x 120 x 75 mm, 0.25 kg.
+part "washcloths" {
+  mass = 0.25 kg  com = [0, 0, 0] m  inertia = [0.000417, 0.000417, 0.000600, 0, 0, 0] kg*m2
+  mu_static = 0.9  mu_dynamic = 0.8  restitution = 0.05
+  visual "box" { size = [0.12, 0.118, 0.01875] m at = [0, 0, -0.02812] m color = "#7fa6cf" }
+  visual "box" { size = [0.116, 0.12, 0.01875] m at = [0.002, 0, -0.00938] m color = "#7fa6cf" }
+  visual "box" { size = [0.12, 0.118, 0.01875] m at = [0, 0, 0.00938] m color = "#7fa6cf" }
+  visual "box" { size = [0.116, 0.12, 0.01875] m at = [0.002, 0, 0.02813] m color = "#7fa6cf" }
+  visual "box" { size = [0.004, 0.12, 0.075] m at = [-0.058, 0, 0] m color = "#7fa6cf" }   # fold
+  visual "box" { size = [0.11, 0.006, 0.002] m at = [0, 0.048, 0.0385] m color = "#5b84b0" }   # dobby border stripe
+  visual "box" { size = [0.014, 0.01, 0.0008] m at = [0.04, -0.048, 0.0379] m color = "#f5f5f2" }   # care label
+  collision "box" { size = [0.12, 0.12, 0.075] m at = [0, 0, 0] m }
+}
+
+# Staff locker room laundry corner: tiled wall, slatted linen shelving with towel stacks, a laundry cart,
+# lockers along the side, a door with a push plate.
+part "locker_room" {
+  visual "box" { size = [0.03, 5, 3] m at = [1.75, 0, 1.5] m color = "#e7e4dd" }   # tiled wall
+  visual "box" { size = [0.032, 5, 0.003] m at = [1.74, 0, 0.3] m color = "#c9c3b8" }
+  visual "box" { size = [0.032, 5, 0.003] m at = [1.74, 0, 0.6] m color = "#c9c3b8" }
+  visual "box" { size = [0.032, 5, 0.003] m at = [1.74, 0, 0.9] m color = "#c9c3b8" }
+  visual "box" { size = [0.032, 5, 0.003] m at = [1.74, 0, 1.2] m color = "#c9c3b8" }
+  visual "box" { size = [0.032, 5, 0.003] m at = [1.74, 0, 1.5] m color = "#c9c3b8" }
+  visual "box" { size = [0.032, 5, 0.003] m at = [1.74, 0, 1.8] m color = "#c9c3b8" }
+  visual "box" { size = [0.032, 5, 0.003] m at = [1.74, 0, 2.1] m color = "#c9c3b8" }
+  visual "box" { size = [0.4, 1.6, 0.025] m at = [1.5, 0.7, 0.55] m color = "#c4a57a" }   # linen shelf
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 0.08, 0.63] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.17] m at = [1.5, 0.38, 0.645] m color = "#e9eef4" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 0.68, 0.63] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.17] m at = [1.5, 0.98, 0.645] m color = "#7fa6cf" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 1.28, 0.63] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.4, 1.6, 0.025] m at = [1.5, 0.7, 1] m color = "#c4a57a" }   # linen shelf
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 0.08, 1.08] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.17] m at = [1.5, 0.38, 1.095] m color = "#e9eef4" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 0.68, 1.08] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.17] m at = [1.5, 0.98, 1.095] m color = "#7fa6cf" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 1.28, 1.08] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.4, 1.6, 0.025] m at = [1.5, 0.7, 1.45] m color = "#c4a57a" }   # linen shelf
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 0.08, 1.53] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.17] m at = [1.5, 0.38, 1.545] m color = "#e9eef4" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 0.68, 1.53] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.17] m at = [1.5, 0.98, 1.545] m color = "#7fa6cf" }   # towel stacks
+  visual "box" { size = [0.3, 0.25, 0.14] m at = [1.5, 1.28, 1.53] m color = "#f1f0ec" }   # towel stacks
+  visual "box" { size = [0.03, 0.03, 1.6] m at = [1.31, -0.12, 0.8] m color = "#8f949a" }
+  visual "box" { size = [0.03, 0.03, 1.6] m at = [1.31, 1.52, 0.8] m color = "#8f949a" }
+  visual "box" { size = [3, 0.45, 1.85] m at = [0.4, -1.75, 0.925] m color = "#6f8796" }   # lockers
+  visual "box" { size = [0.004, 0.46, 1.84] m at = [-1.05, -1.52, 0.925] m color = "#5e7584" }
+  visual "box" { size = [0.02, 0.012, 0.1] m at = [-0.9, -1.52, 1.1] m color = "#c8ccd0" }
+  visual "box" { size = [0.004, 0.46, 1.84] m at = [-0.67, -1.52, 0.925] m color = "#5e7584" }
+  visual "box" { size = [0.02, 0.012, 0.1] m at = [-0.52, -1.52, 1.1] m color = "#c8ccd0" }
+  visual "box" { size = [0.004, 0.46, 1.84] m at = [-0.29, -1.52, 0.925] m color = "#5e7584" }
+  visual "box" { size = [0.02, 0.012, 0.1] m at = [-0.14, -1.52, 1.1] m color = "#c8ccd0" }
+  visual "box" { size = [0.004, 0.46, 1.84] m at = [0.09, -1.52, 0.925] m color = "#5e7584" }
+  visual "box" { size = [0.02, 0.012, 0.1] m at = [0.24, -1.52, 1.1] m color = "#c8ccd0" }
+  visual "box" { size = [0.004, 0.46, 1.84] m at = [0.47, -1.52, 0.925] m color = "#5e7584" }
+  visual "box" { size = [0.02, 0.012, 0.1] m at = [0.62, -1.52, 1.1] m color = "#c8ccd0" }
+  visual "box" { size = [0.004, 0.46, 1.84] m at = [0.85, -1.52, 0.925] m color = "#5e7584" }
+  visual "box" { size = [0.02, 0.012, 0.1] m at = [1, -1.52, 1.1] m color = "#c8ccd0" }
+  visual "box" { size = [0.004, 0.46, 1.84] m at = [1.23, -1.52, 0.925] m color = "#5e7584" }
+  visual "box" { size = [0.02, 0.012, 0.1] m at = [1.38, -1.52, 1.1] m color = "#c8ccd0" }
+  visual "box" { size = [0.004, 0.46, 1.84] m at = [1.61, -1.52, 0.925] m color = "#5e7584" }
+  visual "box" { size = [0.02, 0.012, 0.1] m at = [1.76, -1.52, 1.1] m color = "#c8ccd0" }
+  visual "box" { size = [0.6, 0.4, 0.7] m at = [1.2, -0.75, 0.35] m color = "#5b6b7a" }   # laundry cart
+  visual "box" { size = [0.56, 0.36, 0.25] m at = [1.2, -0.75, 0.8] m color = "#ece9e2" }   # laundry bag
+  visual "box" { size = [3.6, 3.6, 0.002] m at = [0.3, 0.2, 0.001] m color = "#9a958c" }   # non-slip floor
+  visual "box" { size = [1.25, 0.05, 0.05] m at = [0.9, 0.2, 2.6] m color = "#efefec" }   # fluorescent fitting
+  visual "box" { size = [1.25, 0.05, 0.05] m at = [0.9, -1.2, 2.6] m color = "#efefec" }
+}
+
+fn t408_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.linen_counter, id = "linen_counter", at = [0, 0, 0] m, body = "static"),
+    instance(part.locker_room, id = "locker_room", at = [0, 0, 0] m, body = "static"),
+    instance(part.towel_1, id = "towel_1", at = [0.42, -0.08, 0.7865] m, body = "dynamic"),
+    instance(part.towel_2, id = "towel_2", at = [0.52, 0.04, 0.7815] m, body = "dynamic"),
+    instance(part.washcloths, id = "washcloths", at = [0.36, 0.3, 0.7975] m, body = "dynamic"),
+    label = "locker room: linen counter",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T408 locker room"
+  value  = t408_scene()
+}
+
+# Locker room: two old fluorescent fittings (4100 K) on the ceiling, one with a dying tube at a third of its output
+# (dim, slightly greenish end), so the light is uneven along the counter; a dim ambient.
+light "tube_a" { kind = "rect"  at = [0.9, 0.2, 2.57] m  size = [1.2, 0.04] m  lumens = 1500  cct = 4100 }
+light "tube_b" { kind = "rect"  at = [0.9, -1.2, 2.57] m  size = [1.2, 0.04] m  lumens = 500  cct = 4700  color = [0.92, 1, 0.9] }
+light "ambient" { kind = "dome"  intensity = 0.14  cct = 4500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

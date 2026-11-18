@@ -1,0 +1,501 @@
+{
+ "id": "T408",
+ "title": "Stack the two folded hand towels on the linen shelf",
+ "setting": "Staff locker room laundry corner: a laminate folding counter across the front of the bench, a wire tray with two freshly folded white hand towels on its right half, two linen positions marked with blue tape (1 and 2) on its left half, a linen count sheet; slatted linen shelving with towel stacks behind, a laundry cart, a row of lockers.",
+ "lighting": "Two old fluorescent fittings (4100 K) on the ceiling, one tube dying at about a third of its output with a slightly greenish cast: uneven, flat light along the counter.",
+ "objects": [
+  "hand towel 1: white cotton, folded to 140 x 70 x 45 mm, 0.16 kg, grey border stripe",
+  "hand towel 2: white cotton, folded to 140 x 70 x 35 mm, 0.13 kg, grey border stripe",
+  "(v:taken) a stack of folded blue washcloths, 120 x 120 x 75 mm, already on position 1"
+ ],
+ "goal": "Both hand towels are stacked on the first free taped position (1, or 2 when 1 already holds a stack): the thicker towel flat on the counter inside the tape, the thinner one flat on top of it; at rest, released; the washcloths (v:taken) were not moved.",
+ "challenges": [
+  {
+   "condition": "v:taken",
+   "what": "position 1 already holds a stack of blue washcloths someone set there: the robot has to see that 1 is taken and build the towel stack on position 2, without moving or stacking onto the washcloths."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:taken"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:taken": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T408.routine:Routine",
+ "gt": "tasks.T408.gt:score",
+ "horizon_s": 220.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the staff locker rooms today, linen counter: two hand towels are folded in the wire tray on the right. Stack them on the first free taped position on the left (1 is nearer the robot, then 2): the thicker towel first, flat, the thinner one on top. One stack per position.",
+ "station_label": "Exowatt Miami office, staff locker room linen counter",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "towel_1": {
+    "at": [
+     0.42,
+     -0.08,
+     0.7865
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.008
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "towel_2": {
+    "at": [
+     0.52,
+     0.039999999999999994,
+     0.7815
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.008
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "washcloths": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:taken": {
+    "items": {
+     "washcloths": {
+      "absent": false,
+      "at": [
+       0.36,
+       0.3,
+       0.7975
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.006
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "towel_1",
+     "size": [
+      0.14,
+      0.07,
+      0.045
+     ],
+     "mass": 0.16,
+     "mu": 0.8,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the thicker towel onto the first free position",
+    "pick": {
+     "center": [
+      0.47,
+      -0.02
+     ],
+     "half": [
+      0.14,
+      0.12
+     ],
+     "surface_z": 0.764
+    },
+    "place": {
+     "center": [
+      0.36,
+      0.3
+     ],
+     "spots": [
+      [
+       0.36,
+       0.3
+      ],
+      [
+       0.36,
+       0.42
+      ]
+     ],
+     "spots_any": true,
+     "half": [
+      0.015,
+      0.012
+     ],
+     "surface_z": 0.76,
+     "drop_clear": 0.008
+    },
+    "place_check": {
+     "center": [
+      0.36,
+      0.3
+     ],
+     "half": [
+      0.075,
+      0.045
+     ],
+     "surface_z": 0.76
+    }
+   },
+   {
+    "target": {
+     "name": "towel_2",
+     "size": [
+      0.14,
+      0.07,
+      0.035
+     ],
+     "mass": 0.13,
+     "mu": 0.8,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the thinner towel on top",
+    "pick": {
+     "center": [
+      0.47,
+      -0.02
+     ],
+     "half": [
+      0.14,
+      0.12
+     ],
+     "surface_z": 0.764
+    },
+    "place": {
+     "on_item": "towel_1",
+     "center": [
+      0.36,
+      0.3
+     ],
+     "half": [
+      0.075,
+      0.04
+     ],
+     "surface_z": 0.805,
+     "drop_clear": 0.006
+    }
+   }
+  ],
+  "item_sizes": {
+   "towel_1": [
+    0.14,
+    0.07,
+    0.045
+   ],
+   "towel_2": [
+    0.14,
+    0.07,
+    0.035
+   ],
+   "washcloths": [
+    0.12,
+    0.12,
+    0.075
+   ]
+  },
+  "grip_depth": 0.022,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "towel_1_on_position_1",
+    "kind": "in_region",
+    "object": "towel_1",
+    "region": {
+     "center": [
+      0.36,
+      0.3,
+      0.7825
+     ],
+     "half": [
+      0.07,
+      0.04,
+      0.012
+     ]
+    },
+    "conditions": [
+     "nominal"
+    ]
+   },
+   {
+    "name": "towel_1_on_position_2",
+    "kind": "in_region",
+    "object": "towel_1",
+    "region": {
+     "center": [
+      0.36,
+      0.42,
+      0.7825
+     ],
+     "half": [
+      0.07,
+      0.04,
+      0.012
+     ]
+    },
+    "conditions": [
+     "v:taken"
+    ]
+   },
+   {
+    "name": "towel_2_on_towel_1",
+    "kind": "in_region",
+    "object": "towel_2",
+    "region": {
+     "frame": "towel_1",
+     "center": [
+      0,
+      0,
+      0.04
+     ],
+     "half": [
+      0.045,
+      0.03,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "towel_1_flat",
+    "kind": "upright",
+    "object": "towel_1",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "towel_2_flat",
+    "kind": "upright",
+    "object": "towel_2",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "stack_at_rest",
+    "kind": "at_rest",
+    "object": "towel_2"
+   },
+   {
+    "name": "towel_2_released",
+    "kind": "released",
+    "object": "towel_2"
+   },
+   {
+    "name": "washcloths_left",
+    "kind": "not_moved",
+    "object": "washcloths",
+    "tol_m": 0.03,
+    "conditions": [
+     "v:taken"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.1,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#cbc4b6"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#efeeea",
+    "#f1f0ec",
+    "#7fa6cf",
+    "#e9eef4"
+   ],
+   "roughness": 0.98,
+   "texture": "fibre",
+   "texture_m": 0.08
+  },
+  {
+   "colors": [
+    "#c7cacc",
+    "#b2b6b9",
+    "#8f949a"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#e7e4dd"
+   ],
+   "roughness": 0.25,
+   "clearcoat": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c4a57a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#6f8796",
+    "#5e7584"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.5,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Dispenser",
+   "at": [
+    1.73,
+    -0.3,
+    1.1
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_Mirror",
+   "at": [
+    1.73,
+    1.9,
+    1.2
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_PlasticCup",
+   "at": [
+    0.82,
+    0.52,
+    0.76
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    1.72,
+    -0.9,
+    2.1
+   ],
+   "rpy_deg": [
+    0,
+    0,
+    180
+   ]
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    1.25,
+    2.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "27531fa4374c542464f32c785c4e71c2844c02ffa9e301f4f52480507d0da3b0",
+  "usd": "8d151e4f56c3ec5f3dbc74b9f2483c1b2616981773dce1f8bc9a37f6d0650492",
+  "isaac": "c1010388816924530adc7cd401d8d707772a7078709c3414307e2b5f1180c6af"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T408/nominal/reg": 1.0,
+    "T408/nominal/hard": 1.0,
+    "T408/v:taken/reg": 1.0,
+    "T408/v:taken/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": false,
+   "task_mean": 0.062,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T408/nominal/reg": 0.25,
+    "T408/nominal/hard": 0.0,
+    "T408/v:taken/reg": 0.0,
+    "T408/v:taken/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "50fbc19dc89e8469",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T408/20261118T1438Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T16:07Z",
+  "dropped": "check 2 (champion) failed: task mean 0.062 < 0.10 (nominal reg 0.25, hard 0.0, v:taken 0.0). The champion stops at the second towel in most episodes ('the first position is taken': after its first towel is down, the mainline reads position 1 as taken instead of stacking on it), and several attempts trip the capacity check (joint 2 thermal) pre-grasp. Teacher 1.0 on all four scenarios, seed check ok, canary not run."
+ }
+}
