@@ -242,6 +242,49 @@ ViT, 0.90 for the model's prefix) and only weakly by lighting (0.25 / 0.42); the
 so scene vs verb is not testable on it: the lineage's dressed-lab recordings will be the first scene contrast.
 Checkpoint `/data/jane-hegemon/models/vla-smoke/71753a55...` (+ metrics, eval, config, log).
 
+## End-to-end smoke (Nov 18, train cells, `python3 -m vla.smoke`)
+
+A toy candidate on one lane box (`jh-jh-vla-1`, g7.8xlarge, RTX PRO 4500, shared by up to ten Isaac servers): Jane's
+harness plus a `vla/config.json` (scope recovery, goal regrasp, `max_s` 20, the archive sources only: the run had no
+recordings yet, model defaults), and a library `r2` = the base r1 whose `decide()` adds
+`{"skill": {"name": "vla", "goal": "regrasp"}}` to every retry or regrasp it decides. The same 16 train cells
+(lineage 4's train block; 8 picked by scenario, 8 whose lineage-3 day shift failed) ran with the plain r1 and no
+skill, L2 off (no LLM).
+
+**The gen-level job, for real** (`vla/job.py` through the D53 sandbox, `stage/round.py`'s path): 995 train episodes
+(758 archive + 237 corrections; 63 held back), a 3.92 GB bundle checked file by file by `vla/manifest.py` and by
+`sha256sum` on the box, the D60 pre-step (pinned DINOv2-small: Vendi 17.1 over 512 frames; effective numbers task
+6.9, verb 3.7, object 4.2, scene/lighting 3.2, condition 9.7), 8,000 steps in 586 s (13.7 steps/s), val loss 0.037;
+metered 10.8 GPU-min, $0.16 of the $15 cap; checkpoint `effa5b2c...` in the models store with `data_diversity`.
+
+**Offline eval of that checkpoint** (`vla/evaluate.py`, the 63 held-back train episodes, 449 chunks): executed 5 rows
+0.0121 rad / 0.86 mm against 0.0152 rad / 1.67 mm for holding the current pose; all 16 rows 0.0317 rad / 1.07 mm
+against 0.0475 / 2.31. Nearest-neighbour kappa: verb 0.98 (vision) / 0.97 (prefix), task 0.88 / 0.86, lighting
+0.25 / 0.30; scene not testable (one scene in the archive).
+
+| | hand skill (toy r2) | plain r1 |
+|---|---|---|
+| cells / valid / success | 16 / 16 / 11 | 16 / 16 / 10 |
+| cells where decide() asked for the skill | 7 (12 runs, the per-shift limit of 2) | - |
+| success on those 7 cells | 2 | 2 |
+| decide() latency, 19 calls | p50 0.01 ms, p95 2.2 ms | - |
+| fast-layer `l1_ms_p95`, median over cells | 9.2 ms | 9.9 ms |
+| chunk latency, 726 chunks (GPU shared) | p50 32 ms, p95 94 ms; the first chunk of each episode 0.64-0.73 s (load + CUDA graph capture) | - |
+| chunks executed | 726: 60-61 a run, each streamed over its 5 rows | - |
+| arm motion inside a run (trace.json) | 600 executor frames; left arm 10.6-23.5 rad of joint travel; the item moved 0-7.6 mm | - |
+| control back to the routine | 12 of 12 runs (the next attempt started) | - |
+| how runs ended | 12 of 12 at `max_s` (20 s); no run produced a "still" chunk | - |
+
+**What it shows.** The wiring is real end to end: candidate config, gen-level job, models store, skill spec, box
+install by sha256, `decide()`'s request on the wire, the hook running the policy in the recovery slot, the arms
+executing every chunk, control returning to the scripted routine, train-cell recordings (174-906 rows a cell) for
+the next job. The decision gate is the library's alone (microseconds). **What it does not show:** that the skill
+helps. Trained on whole archive episodes, it never decides it is done and spends its full 20 s moving without
+grasping the item (2 of 7 recovered with it, 2 of 7 without; n is tiny). That is the honest starting point for a
+candidate: a shorter `max_s`, goal-specific data (`recovered` episodes once the lineage records them), or `scope:
+attempt`. Chunk latency on a box shared with ten Isaac servers is ~2.5x the idle-GPU 12.6 ms; it is not on the
+decision path (robot time does not advance during inference in the sim; on hardware the arm holds).
+
 ## The archive
 
 Checkpoints by sha256 in the models store (`/data/jane-hegemon/models/<run>/vla/...`), the frozen encoder in
