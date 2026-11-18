@@ -1,0 +1,205 @@
+# T412 fleet garage parts counter: a parts counter with a rubber mat in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); the boxed bulbs on the mat on the right, the order's blue pick bin on the
+# left; in v:behind another order's tall carton of oil filters stands in front of the bulbs (toward the robot).
+#
+#   python3 -m tasks.kit.build T412        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "garage" {
+  floor = [8, 6] m
+  color = "#6c6a65"
+}
+
+# Fleet garage parts counter: a grey laminate counter (0.76) with a black rubber counter mat, a parts terminal,
+# a clipboard of work orders, the order's pick bin on the left.
+part "parts_counter" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.6, 1.4, 0.03] m at = [0.62, 0.05, 0.745] m color = "#8e9296" }   # laminate counter
+  collision "box" { size = [0.6, 1.4, 0.03] m at = [0.62, 0.05, 0.745] m }
+  visual "box" { size = [0.42, 0.6, 0.003] m at = [0.55, 0, 0.7615] m color = "#1f2123" }   # rubber counter mat (thin)
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, -0.27, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, -0.21, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, -0.15, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, -0.09, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, -0.03, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, 0.03, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, 0.09, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, 0.15, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, 0.21, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.42, 0.003, 0.0004] m at = [0.55, 0.27, 0.7632] m color = "#2c2f31" }   # mat ribs
+  visual "box" { size = [0.07, 0.04, 0.0006] m at = [0.7, -0.12, 0.7635] m rpy = [0, 0, 25] deg color = "#4a4036" }   # grease thumbprint smudge
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.34, -0.62, 0.365] m color = "#5a5f63" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.34, -0.62, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.34, 0.72, 0.365] m color = "#5a5f63" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.34, 0.72, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.9, -0.62, 0.365] m color = "#5a5f63" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.9, -0.62, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.9, 0.72, 0.365] m color = "#5a5f63" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.9, 0.72, 0.365] m }
+  visual "box" { size = [0.56, 1.3, 0.7] m at = [0.63, 0.05, 0.37] m color = "#3e5a78" }   # counter cabinet (blue)
+  visual "box" { size = [0.3, 0.22, 0.012] m at = [0.74, -0.4, 0.766] m rpy = [0, 0, -8] deg color = "#a77d4f" }   # clipboard
+  visual "box" { size = [0.21, 0.28, 0.003] m at = [0.74, -0.4, 0.7735] m rpy = [0, 0, -8] deg color = "#f4f2ea" }   # work orders
+  visual "box" { size = [0.15, 0.003, 0.0004] m at = [0.74, -0.3, 0.7752] m rpy = [0, 0, -8] deg color = "#303030" }
+  visual "box" { size = [0.13, 0.003, 0.0004] m at = [0.74, -0.322, 0.7752] m rpy = [0, 0, -8] deg color = "#303030" }
+  visual "box" { size = [0.11, 0.003, 0.0004] m at = [0.74, -0.344, 0.7752] m rpy = [0, 0, -8] deg color = "#303030" }
+  visual "box" { size = [0.15, 0.003, 0.0004] m at = [0.74, -0.366, 0.7752] m rpy = [0, 0, -8] deg color = "#303030" }
+  visual "box" { size = [0.13, 0.003, 0.0004] m at = [0.74, -0.388, 0.7752] m rpy = [0, 0, -8] deg color = "#303030" }
+  visual "box" { size = [0.11, 0.003, 0.0004] m at = [0.74, -0.41, 0.7752] m rpy = [0, 0, -8] deg color = "#303030" }
+  visual "box" { size = [0.15, 0.003, 0.0004] m at = [0.74, -0.432, 0.7752] m rpy = [0, 0, -8] deg color = "#303030" }
+  visual "box" { size = [0.13, 0.003, 0.0004] m at = [0.74, -0.454, 0.7752] m rpy = [0, 0, -8] deg color = "#303030" }
+  visual "box" { size = [0.05, 0.03, 0.01] m at = [0.74, -0.3, 0.78] m rpy = [0, 0, -8] deg color = "#b9bdc1" }   # clip
+  visual "box" { size = [0.2, 0.16, 0.004] m at = [0.37, 0.37, 0.762] m color = "#2b63b0" }   # pick bin
+  collision "box" { size = [0.2, 0.16, 0.004] m at = [0.37, 0.37, 0.762] m }
+  visual "box" { size = [0.2, 0.005, 0.07] m at = [0.37, 0.2925, 0.799] m color = "#2b63b0" }
+  collision "box" { size = [0.2, 0.005, 0.07] m at = [0.37, 0.2925, 0.799] m }
+  visual "box" { size = [0.2, 0.005, 0.07] m at = [0.37, 0.4475, 0.799] m color = "#2b63b0" }
+  collision "box" { size = [0.2, 0.005, 0.07] m at = [0.37, 0.4475, 0.799] m }
+  visual "box" { size = [0.005, 0.16, 0.1] m at = [0.4675, 0.37, 0.814] m color = "#2b63b0" }   # bin back (taller)
+  collision "box" { size = [0.005, 0.16, 0.1] m at = [0.4675, 0.37, 0.814] m }
+  visual "box" { size = [0.005, 0.16, 0.045] m at = [0.2725, 0.37, 0.7865] m color = "#2b63b0" }   # bin front (low lip)
+  collision "box" { size = [0.005, 0.16, 0.045] m at = [0.2725, 0.37, 0.7865] m }
+  visual "box" { size = [0.0006, 0.08, 0.03] m at = [0.2697, 0.37, 0.794] m color = "#f7f6f0" }   # order label
+  visual "box" { size = [0.0004, 0.05, 0.006] m at = [0.2693, 0.37, 0.799] m color = "#1d1d1d" }
+  visual "box" { size = [0.1, 0.07, 0.0006] m at = [0.34, 0.39, 0.7643] m rpy = [0, 0, 12] deg color = "#f4f2ea" }   # pick slip in the bin
+  visual "box" { size = [0.07, 0.003, 0.0004] m at = [0.34, 0.4, 0.7648] m rpy = [0, 0, 12] deg color = "#303030" }
+  visual "box" { size = [0.09, 0.09, 0.05] m at = [0.35, 0.53, 0.788] m color = "#d8d4c8" }   # air filter for the order (beside the bin)
+  visual "box" { size = [0.07, 0.07, 0.03] m at = [0.35, 0.53, 0.828] m color = "#3a3f45" }   # filter box lid band
+}
+
+# The part for the order: a pair of H7 headlight bulbs in a printed carton 130 x 60 x 50 mm, 0.12 kg.
+part "bulb_box" {
+  mass = 0.12 kg  com = [0, 0, 0] m  inertia = [0.000194, 0.000061, 0.000205, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "box" { size = [0.06, 0.13, 0.05] m at = [0, 0, 0] m color = "#f1f1ee" }
+  visual "box" { size = [0.0604, 0.0455, 0.0504] m at = [0, -0.026, 0] m color = "#1f4e8c" }   # printed band
+  visual "box" { size = [0.042, 0.052, 0.0006] m at = [0, 0.026, 0.0253] m color = "#f2f2ee" }   # part label
+  visual "box" { size = [0.03, 0.003, 0.0004] m at = [0, 0.0325, 0.0258] m color = "#202020" }
+  visual "box" { size = [0.024, 0.003, 0.0004] m at = [0, 0.0195, 0.0258] m color = "#202020" }
+  collision "box" { size = [0.06, 0.13, 0.05] m at = [0, 0, 0] m }
+}
+
+# Another order's oil filters: a printed carton of 12, 100 x 100 x 240 mm standing, 2.2 kg (only in v:behind).
+part "filters_box" {
+  mass = 2.2 kg  com = [0, 0, 0] m  inertia = [0.012393, 0.012393, 0.003667, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.1, 0.1, 0.24] m at = [0, 0, 0] m color = "#e6e2d8" }
+  visual "box" { size = [0.1004, 0.035, 0.2404] m at = [0, -0.02, 0] m color = "#c0392b" }   # printed band
+  visual "box" { size = [0.07, 0.04, 0.0006] m at = [0, 0.02, 0.1203] m color = "#f2f2ee" }   # part label
+  visual "box" { size = [0.05, 0.003, 0.0004] m at = [0, 0.025, 0.1208] m color = "#202020" }
+  visual "box" { size = [0.04, 0.003, 0.0004] m at = [0, 0.015, 0.1208] m color = "#202020" }
+  collision "box" { size = [0.1, 0.1, 0.24] m at = [0, 0, 0] m }
+}
+
+# Fleet garage behind the parts counter: steel parts shelving with labelled bins, a tyre rack, a roll-up door to
+# the workshop bays, a lift with a van beyond.
+part "garage" {
+  visual "box" { size = [0.03, 6, 3.4] m at = [2, 0, 1.7] m color = "#c9c4b6" }   # wall
+  visual "box" { size = [0.45, 1.8, 0.03] m at = [1.55, -1.2, 0.35] m color = "#5f6b78" }   # parts shelf
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -2, 0.44] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -2, 0.46] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.78, 0.44] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.78, 0.46] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.56, 0.44] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.56, 0.46] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.34, 0.44] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.34, 0.46] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.12, 0.44] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.12, 0.46] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.9, 0.44] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.9, 0.46] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.68, 0.44] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.68, 0.46] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.46, 0.44] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.46, 0.46] m color = "#f2f2ee" }
+  visual "box" { size = [0.45, 1.8, 0.03] m at = [1.55, -1.2, 0.77] m color = "#5f6b78" }   # parts shelf
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -2, 0.86] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -2, 0.88] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.78, 0.86] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.78, 0.88] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.56, 0.86] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.56, 0.88] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.34, 0.86] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.34, 0.88] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.12, 0.86] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.12, 0.88] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.9, 0.86] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.9, 0.88] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.68, 0.86] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.68, 0.88] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.46, 0.86] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.46, 0.88] m color = "#f2f2ee" }
+  visual "box" { size = [0.45, 1.8, 0.03] m at = [1.55, -1.2, 1.19] m color = "#5f6b78" }   # parts shelf
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -2, 1.28] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -2, 1.3] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.78, 1.28] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.78, 1.3] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.56, 1.28] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.56, 1.3] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.34, 1.28] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.34, 1.3] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.12, 1.28] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.12, 1.3] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.9, 1.28] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.9, 1.3] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.68, 1.28] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.68, 1.3] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.46, 1.28] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.46, 1.3] m color = "#f2f2ee" }
+  visual "box" { size = [0.45, 1.8, 0.03] m at = [1.55, -1.2, 1.61] m color = "#5f6b78" }   # parts shelf
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -2, 1.7] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -2, 1.72] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.78, 1.7] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.78, 1.72] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.56, 1.7] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.56, 1.72] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.34, 1.7] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.34, 1.72] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -1.12, 1.7] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -1.12, 1.72] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.9, 1.7] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.9, 1.72] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.68, 1.7] m color = "#e0a21f" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.68, 1.72] m color = "#f2f2ee" }
+  visual "box" { size = [0.3, 0.2, 0.14] m at = [1.52, -0.46, 1.7] m color = "#2b63b0" }   # parts bins
+  visual "box" { size = [0.003, 0.08, 0.03] m at = [1.369, -0.46, 1.72] m color = "#f2f2ee" }
+  visual "box" { size = [0.4, 1.2, 1.8] m at = [1.6, 1.6, 0.9] m color = "#4d5257" }   # tyre rack
+  visual "cylinder" { radius = 0.33 m length = 0.22 m at = [1.6, 1.2, 1.35] m rpy = [90, 0, 0] deg color = "#1b1b1b" }   # tyres
+  visual "cylinder" { radius = 0.33 m length = 0.22 m at = [1.6, 1.45, 1.35] m rpy = [90, 0, 0] deg color = "#1b1b1b" }   # tyres
+  visual "cylinder" { radius = 0.33 m length = 0.22 m at = [1.6, 1.7, 1.35] m rpy = [90, 0, 0] deg color = "#1b1b1b" }   # tyres
+  visual "cylinder" { radius = 0.33 m length = 0.22 m at = [1.6, 1.95, 1.35] m rpy = [90, 0, 0] deg color = "#1b1b1b" }   # tyres
+  visual "box" { size = [4, 4, 0.002] m at = [0.5, 0, 0.001] m color = "#6c6a65" }   # epoxy floor
+  visual "box" { size = [0.6, 0.5, 0.0015] m at = [1, 0.8, 0.002] m rpy = [0, 0, 20] deg color = "#4c4a46" }   # oil stain
+}
+
+fn t412_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.parts_counter, id = "parts_counter", at = [0, 0, 0] m, body = "static"),
+    instance(part.garage, id = "garage", at = [0, 0, 0] m, body = "static"),
+    instance(part.bulb_box, id = "bulb_box", at = [0.47, 0.06, 0.788] m, body = "dynamic"),
+    instance(part.filters_box, id = "filters_box", at = [0.345, 0.035, 0.883] m, body = "dynamic"),
+    label = "fleet garage parts counter: pick bin",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T412 fleet garage parts counter"
+  value  = t412_scene()
+}
+
+# Parts counter: two 5000 K LED high-bay fittings far up over the counter (hard, cool, top-down), the warm glow of a
+# workshop bay through the roll-up door behind on the right, the parts terminal's screen.
+light "highbay_a" { kind = "disk"  at = [0.7, -0.6, 4.2] m  radius = 0.2 m  lumens = 9000  cct = 5000  cone_deg = 70  cone_softness = 0.2 }
+light "highbay_b" { kind = "disk"  at = [0.7, 1.2, 4.2] m  radius = 0.2 m  lumens = 9000  cct = 5000  cone_deg = 70  cone_softness = 0.2 }
+light "bay_door" { kind = "rect"  at = [1.95, -0.4, 1.4] m  size = [1.6, 2.4] m  lumens = 1800  cct = 3200  aim_rpy_deg = [0, 90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.1  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

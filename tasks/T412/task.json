@@ -1,0 +1,393 @@
+{
+ "id": "T412",
+ "title": "Put the boxed headlight bulbs into the order's pick bin",
+ "setting": "Fleet garage parts counter: a grey laminate counter with a ribbed black rubber mat in front of the bench, the boxed headlight bulbs lying on the mat on the right, the order's blue pick bin with its pick slip on the left, the order's air filter waiting beside it, a clipboard of work orders; steel parts shelving with labelled blue and yellow bins, a tyre rack and the roll-up door to the workshop bays behind.",
+ "lighting": "Two 5000 K LED high-bay fittings far overhead: hard, cool, top-down light with crisp shadows on the counter; the warm light of a workshop bay through the roll-up door behind on the right.",
+ "objects": [
+  "bulb box: a pair of H7 headlight bulbs, printed carton 130 x 60 x 50 mm, 0.12 kg, blue band",
+  "pick bin: blue shelf bin 200 x 160 mm, low front lip, the pick slip in it",
+  "(v:behind) another order's carton of oil filters, 100 x 100 x 240 mm standing, 2.2 kg, set down just in front of the bulbs"
+ ],
+ "goal": "The bulb box lies in the order's pick bin, at rest, released; in v:behind the oil-filter carton is still standing on the counter.",
+ "challenges": [
+  {
+   "condition": "v:behind",
+   "what": "a tall carton of oil filters for another order was set down on the counter just in front of the bulbs, between them and the camera over the bench: from there the bulbs are hidden (at most a corner shows), so the robot has to look from above with a gripper camera to find them, then take them past the carton."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:behind"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:behind": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T412.routine:Routine",
+ "gt": "tasks.T412.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the fleet garage parts counter today: the H7 headlight bulbs for the open work order (blue-banded carton, about 130 x 60 x 50 mm) are on the counter mat on the right. Put them in the order's blue pick bin on the left. Other orders' parts stay on the counter.",
+ "station_label": "Exowatt Miami fleet garage, parts counter",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "bulb_box": {
+    "at": [
+     0.47,
+     0.06,
+     0.788
+    ],
+    "yaw_deg": 90,
+    "jitter_xy": [
+     0.004,
+     0.015
+    ],
+    "jitter_yaw_deg": 4
+   },
+   "filters_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:behind": {
+    "items": {
+     "filters_box": {
+      "absent": false,
+      "at": [
+       0.345,
+       0.034999999999999996,
+       0.883
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.004,
+       0.01
+      ],
+      "jitter_yaw_deg": 5
+     },
+     "bulb_box": {
+      "jitter_xy": [
+       0.003,
+       0.01
+      ],
+      "jitter_yaw_deg": 3
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "bulb_box",
+   "size": [
+    0.06,
+    0.13,
+    0.05
+   ],
+   "mass": 0.12,
+   "mu": 0.38,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    0.06
+   ],
+   "half": [
+    0.07,
+    0.09
+   ],
+   "surface_z": 0.763
+  },
+  "place": {
+   "center": [
+    0.37,
+    0.37
+   ],
+   "half": [
+    0.015,
+    0.012
+   ],
+   "surface_z": 0.764,
+   "drop_clear": 0.015,
+   "item_yaw_deg": [
+    0,
+    180
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.37,
+    0.37
+   ],
+   "half": [
+    0.09,
+    0.07
+   ],
+   "surface_z": 0.764
+  },
+  "grip_depth": 0.022,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [],
+  "item_sizes": {
+   "filters_box": [
+    0.1,
+    0.1,
+    0.24
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "bulbs_off_the_counter",
+    "kind": "left_start",
+    "object": "bulb_box",
+    "min_m": 0.1
+   },
+   {
+    "name": "bulbs_in_the_pick_bin",
+    "kind": "in_region",
+    "object": "bulb_box",
+    "region": {
+     "center": [
+      0.37,
+      0.37,
+      0.799
+     ],
+     "half": [
+      0.095,
+      0.075,
+      0.04
+     ]
+    }
+   },
+   {
+    "name": "bulbs_at_rest",
+    "kind": "at_rest",
+    "object": "bulb_box"
+   },
+   {
+    "name": "bulbs_released",
+    "kind": "released",
+    "object": "bulb_box"
+   },
+   {
+    "name": "filters_still_standing",
+    "kind": "upright",
+    "object": "filters_box",
+    "max_tilt_deg": 15,
+    "conditions": [
+     "v:behind"
+    ]
+   },
+   {
+    "name": "filters_on_the_counter",
+    "kind": "in_region",
+    "object": "filters_box",
+    "region": {
+     "center": [
+      0.45,
+      0.0,
+      0.883
+     ],
+     "half": [
+      0.22,
+      0.3,
+      0.02
+     ]
+    },
+    "conditions": [
+     "v:behind"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.7
+  ],
+  "target": [
+   0.45,
+   0.1,
+   0.82
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#8e9296"
+   ],
+   "roughness": 0.45,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#1f2123",
+    "#2c2f31"
+   ],
+   "roughness": 0.9,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#3e5a78",
+    "#5a5f63",
+    "#5f6b78",
+    "#4d5257"
+   ],
+   "roughness": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2b63b0",
+    "#e0a21f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#f1f1ee",
+    "#1f4e8c",
+    "#e6e2d8",
+    "#c0392b",
+    "#d8d4c8"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a77d4f"
+   ],
+   "roughness": 0.6,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#c9c4b6"
+   ],
+   "roughness": 0.8,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#6c6a65",
+    "#4c4a46"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.3,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#1b1b1b",
+    "#1d1d1d"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_MonitorPC",
+   "at": [
+    0.86,
+    0.3,
+    0.76
+   ],
+   "yaw_deg": 200,
+   "scale": 0.6
+  },
+  {
+   "asset": "office:SM_KeyboardPC",
+   "at": [
+    0.74,
+    0.28,
+    0.76
+   ],
+   "yaw_deg": 190,
+   "scale": 0.8
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.84,
+    0.55,
+    0.76
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    1.7,
+    0.2,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:S_TrafficCone",
+   "at": [
+    1.2,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "a2dba32e905c635ab13a14591c695d61de1eb81ee3dea902662777b63fff13ca",
+  "usd": "a27737a26896641d1a716fe379578fcc7f1e67d78268f97ca1c84688e8bef8b7",
+  "isaac": "975d50ff22d67285c58ca44ef8a395c20aa32793b5057fad3c491a783498b651"
+ },
+ "validation": {
+  "passed": false,
+  "dropped": "check 1 (learnability) not reached: the scripted teacher could not be made to pass v:behind in dev (two layouts, dev runs t12 and t19 at the D41 validation offsets): nominal 2/2, v:behind 0/4 ('item not found at the pick spot (pole and wrist camera)': the wrist look from above over the carton does not find the bulbs box; 'no arm reaches both a grasp and a release' past the carton). Not validated; no champion or canary run.",
+  "at": "2026-11-18T16:03Z"
+ }
+}
