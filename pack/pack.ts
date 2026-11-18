@@ -1596,6 +1596,12 @@ export default function janePack(): Pack {
       const gen = genOfTag(tag) ?? (existsSync(join(runDir, "state.json")) ? (JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { gen: number }).gen : 0);
       await timingEvent(runDir, null);   // process-started (JH_TIMING_EVENTS=1 only), once per core process
       if (gen === 0) await lineageStarted(runDir, candidate);
+      // D63 (JH_GUARD_WITH_DEV=1, scripts/lineage.sh sets it for lineage 4+): gen 0's guard request, exactly the one the
+      // core makes after this dev arm (the exam's guard split and reps), so the seed's round runs the guard arms next to
+      // its dev arms; the core's guard call then reads them from the arm cache. Unset (lineages 1-3): nothing.
+      if (tag === "g0-dev" && process.env.JH_GUARD_WITH_DEV === "1") {
+        await writeFile(join(runDir, "rounds", candidate.id, "g0-guard.scenarios.json"), JSON.stringify({ scenarios: exam.guard, reps: exam.reps }));
+      }
       if (isRoundDev) await ensureRound(candidate, runDir, gen);
       const scenFile = join(runDir, "rounds", candidate.id, `${tag}.scenarios.json`);
       await writeFile(scenFile, JSON.stringify({ scenarios: req.scenarios, reps: req.reps }));
