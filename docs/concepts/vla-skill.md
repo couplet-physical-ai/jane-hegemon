@@ -178,6 +178,13 @@ The model is not Jane, but everything around it that Jane can see is Veil-clean:
 every episode kept with its source, task, seed, seed block and the reason for every exclusion; it is audited once
 and frozen.
 
+**Audited Nov 18** (`vla/archive.json` sha256 `dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a`): of 1,331
+episodes, **1,058 kept** (995 train + 63 holdback, the bake-off's `val_p2` seeds, never trained on; 752,211 train rows),
+273 excluded (task P1: 177; chaos v2 physics class: 92; restart_*: 4); kept per subset: nominal 378, chaos-DR 285,
+lab day 140, DAgger 255. Shards (`vla/shards.py`): 1,058 files, 3.92 GB, 96 px, in
+`/data/jane-hegemon/vla/shards/archive-dad1ad44/` (`index.json`). The leak check is `vla/manifest.py`; the lineage
+sources, the selection and the diversity numbers are `vla/data.py`.
+
 ## Diversity (Scale AI Labs, "Measuring Robot Data Diversity")
 
 Vision-only encoders encode the scene, not the action; conditioning on the verb in language keeps actions
