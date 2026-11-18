@@ -18,10 +18,15 @@ attached to the hand for collision), straight descent into the place region, rel
 top camera (an item-sized blob inside the place region). Its challenge handling, which the mainline withholds:
 - look again: the item not seen by the top camera (hidden behind another item, partly outside the taught region) ->
   a wrist-camera look straight down over the pick region, widened by wide_m;
-- regrasp: a grasp that missed / an item dropped -> re-perceive, approach from the other side, once more.
-`withhold(report)` (the Jev supervisor's mainline, tasks.kit.register) switches both off; a decision after a failed
+- regrasp: a grasp that missed / an item dropped -> re-perceive, approach from the other side, once more;
+- reorient (opt-in, routine_cfg "reorient"): the item lies on its side -> grasp it across, lift it clear, turn the hand
+  90 degrees about the fingers' closing axis and set it down standing; then the normal pick.
+`withhold(report)` (the Jev supervisor's mainline, tasks.kit.register) switches them off; a decision after a failed
 attempt (`on_decision`) turns the matching one back on for the next attempt: REPLAN_TO_OBSERVED -> look again,
-REGRASP -> regrasp. No limits anywhere: nothing clamps a joint, a speed or the workspace.
+REGRASP or REPLAN_TO_OBSERVED -> regrasp, reorient. That restore needs the episode's `kit.restore_branch` (set by
+stage/round.py exam_hooks under the exam key `tasks_kit.restore_branch`, lineage 4+): without it the decision is
+consumed before the attempt and the branch stays withheld (lineage 3's behaviour, kept byte-for-byte).
+No limits anywhere: nothing clamps a joint, a speed or the workspace.
 """
 from __future__ import annotations
 
@@ -109,7 +114,7 @@ class PickPlace(Transfer):
     def withhold(self, report) -> list[str]:
         """The mainline: the routine's challenge handling withheld (the supervisor's decision may restore it)."""
         self.mainline, self.report_fn = True, report
-        return ["kit:look_again", "kit:regrasp"]
+        return ["kit:look_again", "kit:regrasp"] + (["kit:reorient"] if self.ro_cfg() is not None else [])
 
     def on_decision(self, act: dict, verdict: dict) -> dict:
         self.next_action = (act or {}).get("action")
@@ -120,9 +125,12 @@ class PickPlace(Transfer):
         is reported as withheld and does not run."""
         if not self.mainline:
             return True
-        want = {"look_again": ("REPLAN_TO_OBSERVED",), "regrasp": ("REGRASP", "REPLAN_TO_OBSERVED")}[branch]
+        want = {"look_again": ("REPLAN_TO_OBSERVED",), "regrasp": ("REGRASP", "REPLAN_TO_OBSERVED"),
+                "reorient": ("REGRASP", "REPLAN_TO_OBSERVED")}[branch]
         if self.next_action in want:
             return True
+        if (self.kit or {}).get("restore_branch") and getattr(self, "cur_action", None) in want:
+            return True   # the decision that started this attempt (run() consumes next_action before the attempt)
         self.withheld_fired.append({"id": f"kit:{branch}", "reason": reason})
         if self.report_fn is not None:
             try:
@@ -182,6 +190,7 @@ class PickPlace(Transfer):
         ok = (k[:, 0] >= 0) & (k[:, 1] >= 0) & (k[:, 0] < n[0]) & (k[:, 1] < n[1])
         k, zz = k[ok], above[ok, 2]
         krgb = argb[ok] if argb is not None else None
+        kxy = above[ok, :2] if self.ro_cfg() is not None else None   # the top face's points (reorient's top-end cue)
         kid = k[:, 0] * n[1] + k[:, 1]
         hm = np.full(n, -np.inf)
         np.maximum.at(hm, (k[:, 0], k[:, 1]), zz)
@@ -229,6 +238,8 @@ class PickPlace(Transfer):
                 sel = np.isin(kid, tf[:, 0] * n[1] + tf[:, 1]) & (zz > top - float(self.rc.get("top_band", 0.012)))
                 if sel.any():
                     extra["rgb"] = [round(float(v), 1) for v in krgb[sel].mean(axis=0)]
+                if kxy is not None and sel.any():
+                    extra["top_pts"] = np.c_[kxy[sel], krgb[sel]]
             out.append(Cuboid(np.array([cen[0], cen[1], top]), float(ext[0]), float(ext[1]), float(top - zs), yaw, int(len(cells)),
                               region=reg["key"], extra=extra))
         self.note("perceive_cuboids", camera=cam, region=reg["key"], support_z=round(zs, 4), cuboids=[o.as_dict() for o in out])
@@ -635,6 +646,216 @@ class PickPlace(Transfer):
         left = [c for c in self.items_only(cs or []) if c.height > 0.008]
         return max(left, key=lambda c: c.cells) if left else None
 
+    # ------------------------------------------------------------------ an item lying on its side (routine_cfg reorient)
+    def ro_cfg(self) -> dict | None:
+        """routine_cfg `reorient` (opt-in): its dict ({} or true = defaults), None when absent, null or false."""
+        ro = self.rc.get("reorient")
+        if ro is None or ro is False:
+            return None
+        return ro if isinstance(ro, dict) else {}
+
+    def lying(self, cs: list[Cuboid]) -> dict | None:
+        """The current item lying on its side (opt-in, routine_cfg `reorient`): a perceived blob as high as one of the
+        item's two other dimensions (within `tol_m`, 8 mm) and clearly not its standing height, whose top face is that
+        pair's remaining dimension (the width) x the standing height (the length; longer than the width by >= 2 cm, so
+        its direction is clear). `axis` "x" | "y" (optional): the item's axis it was tipped about ("x": it lies on its
+        y dimension). -> {cuboid, width, length, axis (world unit vector along the length, toward the top end),
+        top (the cue's reading)} or None."""
+        ro = self.ro_cfg()
+        if ro is None or not cs:
+            return None
+        s = self.size
+        tol = float(ro.get("tol_m", 0.008))
+        dims = {"x": (1,), "y": (0,)}.get(ro.get("axis"), (0, 1))
+        q = self.HM_RES
+        best = None
+        for c in cs:
+            if abs(c.height - s[2]) <= max(tol, 0.02):   # as high as it stands: not lying
+                continue
+            for hk in dims:
+                if abs(c.height - s[hk]) > tol:
+                    continue
+                w, L = float(s[1 - hk]), float(s[2])
+                if L < w + 0.02:
+                    continue
+                if c.major > L + 0.02 or c.minor > w + 0.02:
+                    continue
+                if (c.major + q) * (c.minor + q) < 0.75 * L * w or c.minor + q < 0.6 * w:
+                    continue
+                d = abs(c.height - s[hk]) + 0.5 * (abs(c.major - L) + abs(c.minor - w))
+                if best is None or d < best[0]:
+                    best = (d, c, w, L)
+        if best is None:
+            return None
+        _, c, w, L = best
+        e = np.array([math.cos(c.yaw), math.sin(c.yaw), 0.0])   # the major axis = the length
+        sgn, top = self.top_end(c, e, L, ro)
+        return {"cuboid": c, "width": w, "length": L, "axis": sgn * e, "top": top}
+
+    @staticmethod
+    def top_end(c: Cuboid, e: np.ndarray, L: float, ro: dict) -> tuple[int, dict]:
+        """Which end of a lying item is its top: the end band (outer quarter of the length) whose colour is nearer the
+        item master's top colour (`top_rgb`: a cap, a lid, a coloured end), compared as chromaticity so the room's
+        light shifts both ends alike. -> (+1 toward e / -1, the reading). No cue or no points: +1, unknown."""
+        pts = c.extra.get("top_pts")
+        cue = ro.get("top_rgb")
+        if cue is None or pts is None or len(pts) < 8:
+            return 1, {"known": False}
+        t = (pts[:, :2] - c.center[:2]) @ e[:2]
+        ends = {1: pts[t > 0.25 * L, 2:5], -1: pts[t < -0.25 * L, 2:5]}
+        if min(len(v) for v in ends.values()) < 3:
+            return 1, {"known": False}
+        ref = _chroma(cue)
+        d = {k: float(np.linalg.norm(_chroma(v.mean(axis=0)) - ref)) for k, v in ends.items()}
+        sgn = 1 if d[1] <= d[-1] else -1
+        return sgn, {"known": True, "d_plus": round(d[1], 4), "d_minus": round(d[-1], 4)}
+
+    def reorient_plan(self, ly: dict):
+        """Arm, grasp and stand-up poses for a lying item (offline-checkable: IK only). The grasp is top-down across its
+        width at the middle of its length, the hand's x along the length (either way round); the stand-up pose turns the
+        hand 90 degrees about the closing axis so the top end points up, the hand level and approaching sideways along a
+        direction `d`, the item's bottom `clear` above the support at a staging spot (`stage` [[x, y], ...] in the pick
+        region; default where it lies). -> dict or None."""
+        ro = self.ro_cfg() or {}
+        c, w, L, u = ly["cuboid"], ly["width"], ly["length"], np.asarray(ly["axis"], float)
+        h = float(c.height)
+        zsup = float(c.center[2] - h)
+        g = float(min(h / 2 + float(ro.get("grip_below_mid", 0.008)), h - 0.012))
+        oq = float(min(GRIPPER.max_opening_per_finger, w / 2 + 0.012))
+        zc = TIP_BELOW_TCP + h / 2 - g   # the item's centre below the TCP (TCP frame, z down)
+        clear = float(ro.get("clear", 0.01))
+        spots = [self.to_world([p[0], p[1], 0.0])[:2] for p in ro.get("stage") or []] or [np.asarray(c.center[:2], float)]
+        up = np.array([0.0, 0.0, 1.0])
+        held = Cuboid(np.asarray(c.center, float), L, w, h, float(math.atan2(u[1], u[0])), c.cells)
+        sides = sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - c.center[1]))
+        dyaws = [float(v) for v in ro.get("approach_deg", (0, -30, 30, -60, 60, -90, 90, 180, -120, 120, -150, 150))]
+        for side in sides:
+            pl = self.planners[side]
+            q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
+            for sgn in (1, -1):
+                R0 = sgn * u
+                Rg = _rot_down(math.atan2(R0[1], R0[0]))
+                pg = np.array([c.center[0], c.center[1], c.center[2] - g + TIP_BELOW_TCP]) - Rg[:, 0] * PAD_X
+                grasp = _pose(Rg, pg)
+                ckg = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+                ckg.pop("dynamic", None)
+                qg = pl.ik(grasp, q0, collision_kwargs=ckg)
+                if qg is None:
+                    continue
+                pre = qp = None
+                for dz in (0.08, 0.05):
+                    for sd in (qg, self.home):
+                        qp = pl.ik(grasp.translated(dz=dz), sd, collision_kwargs=self._ck(side, finger_q=oq), restarts=4)
+                        if qp is not None:
+                            pre = grasp.translated(dz=dz)
+                            break
+                    if qp is not None:
+                        break
+                if qp is None:
+                    continue
+                self._attach(held, g)
+                try:
+                    ckh = self._ck(side, holding=True)
+                    for sp in spots:
+                        ctr = np.array([sp[0], sp[1], zsup + clear + L / 2])
+                        for dy in dyaws:
+                            d = np.array([math.cos(math.radians(dy)), math.sin(math.radians(dy)), 0.0])
+                            X = sgn * up                      # the hand's x: the item's length, top end up
+                            Rr = np.stack([X, np.cross(d, X), d], axis=1)
+                            pr = ctr - Rr @ np.array([PAD_X, 0.0, zc])
+                            stand = _pose(Rr, pr)
+                            qa = pl.ik(stand.translated(dz=0.05), qg, collision_kwargs=ckh, restarts=4)
+                            if qa is None:
+                                continue
+                            ckp = {**ckh, "ignore_env": "fingers"}
+                            ckp.pop("dynamic", None)
+                            qs = pl.ik(stand, qa, collision_kwargs=ckp, restarts=4)
+                            if qs is None:
+                                continue
+                            back = _pose(Rr, pr - d * 0.07)
+                            ckr = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+                            ckr.pop("dynamic", None)
+                            if pl.ik(back, qs, collision_kwargs=ckr, restarts=4) is None:
+                                continue
+                            return {"side": side, "grasp": grasp, "q_grasp": qg, "pre": pre, "q_pre": qp, "g": g,
+                                    "open_q": oq, "half": w / 2, "held": held, "stand": stand, "q_above": qa,
+                                    "back": back, "approach_deg": dy, "sgn": sgn, "spot": [float(v) for v in sp],
+                                    "lift": L / 2 + float(ro.get("lift_extra", 0.04))}
+                finally:
+                    self.held = None
+        return None
+
+    def reorient(self, ly: dict, cs: list[Cuboid]) -> StepResult:
+        """Stand a tipped item back up (the teacher's recovery; withheld in the mainline): grasp it from above across
+        its width, lift it clear, turn the hand so its top end points up, set it down standing at the staging spot, open,
+        back the hand out sideways, park. The normal pick then finds it standing."""
+        c = ly["cuboid"]
+        self.obstacles = self.items_only([o for o in cs if o is not c and np.linalg.norm(o.center[:2] - c.center[:2]) > 0.02])
+        p = self.reorient_plan(ly)
+        self.note("reorient_plan", item=c.as_dict(), top=ly["top"], width=ly["width"], length=ly["length"],
+                  plan=None if p is None else {k: p[k] for k in ("side", "approach_deg", "sgn", "spot", "g", "lift")})
+        if p is None:
+            return StepResult(False, "the item lying on its side cannot be stood up (no reachable grasp and turn)")
+        side, oq = p["side"], p["open_q"]
+        self.caption("the item lies on its side: stand it up", cam=f"wrist_{side[0]}")
+        self.ex.gripper(side, oq, max_time=0.8)
+        r = self.plan_and_go(side, p["q_pre"], label="pre-grasp (lying item)", ck=self._ck(side, finger_q=oq))
+        if not r.ok:
+            return r
+        ck_d = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+        ck_d.pop("dynamic", None)
+        r = self.linear(side, p["grasp"], label="descend", ck=ck_d)
+        if not r.ok:
+            return r
+        self.ex.settle(0.1)
+        half = p["half"]
+        gr = self.ex.gripper(side, max(0.0, half - self.GRIP_PRELOAD), torque=GRIPPER.feedforward_torque, max_time=2.5,
+                             speed=0.02)
+        pos = float(gr.info.get("position", 0.0))
+        self.note("close", side=side, finger=round(pos, 4), expect=round(half, 4), lying=True)
+        if pos < half - self.GRIP_PRELOAD - 0.002:
+            self.ex.gripper(side, oq, max_time=0.6)
+            self.linear(side, p["pre"], label="retreat (missed)", ck=ck_d)
+            self.park()
+            return StepResult(False, f"grasp missed: fingers closed to {2e3 * pos:.0f} mm (item {2e3 * half:.0f} mm)")
+        self._attach(p["held"], p["g"])
+        ck_l = {**self._ck(side, holding=True), "ignore_env": "fingers"}
+        ck_l.pop("dynamic", None)
+        self.caption("lift")
+        r = self.linear(side, p["grasp"].translated(dz=p["lift"]), holding=True, label="lift", ck=ck_l, stroke=True)
+        if not r.ok:
+            r = self.linear(side, p["grasp"].translated(dz=0.04), holding=True, label="lift (short)", ck=ck_l, stroke=True)
+        self.caption("turn it upright")
+        r = self.plan_and_go(side, p["q_above"], holding=True, label="turn upright")
+        if not r.ok:
+            return self._drop_back(side, oq, r.reason)
+        g2 = float(getattr(self.bench.refresh(), side).gripper.position)
+        if g2 < half - 0.007:
+            return self._drop_back(side, oq, f"item slipped out while turning it (fingers {2e3 * g2:.0f} mm)")
+        ck_p = {**self._ck(side, holding=True), "ignore_env": "fingers"}
+        ck_p.pop("dynamic", None)
+        r = self.linear(side, p["stand"], holding=True, label="set it down upright", ck=ck_p, stroke=True, contact_tail=0.02)
+        if not r.ok:
+            return self._drop_back(side, oq, r.reason)
+        self.ex.settle(0.1)
+        self.caption("release")
+        self.ex.gripper(side, oq, max_time=0.8)
+        self.ex.settle(0.3)
+        self.held = None
+        ck_r = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+        ck_r.pop("dynamic", None)
+        self.linear(side, p["back"], label="back out", ck=ck_r, stroke=True)
+        self.linear(side, p["back"].translated(dz=0.06), label="up", ck=ck_r, stroke=True)
+        self.park()
+        return StepResult(True, "", info={"side": side})
+
+    def _drop_back(self, side: str, oq: float, why: str) -> StepResult:
+        """A turn that failed half way: open where the hand is (the item drops back to the support), park."""
+        self.ex.gripper(side, oq, max_time=0.8)
+        self.held = None
+        self.park()
+        return StepResult(False, f"could not stand the item up: {why}")
+
     # ------------------------------------------------------------------ the steps
     def pick_item_step(self, side: str, it: Cuboid, gp) -> StepResult:
         pose, q, pre, qp, yaw = gp
@@ -783,6 +1004,7 @@ class PickPlace(Transfer):
         self.placed = {}
         self._gains = None
         action, self.next_action = self.next_action, None
+        self.cur_action = action   # read by _allowed only under kit.restore_branch
         self.park()
         verdict = {"success": False, "reason": "", "attempts": 0}
         for i in range(len(self.steps)):
@@ -854,6 +1076,20 @@ class PickPlace(Transfer):
         for attempt in range(1, retries + 1):
             verdict["attempts"] = attempt
             cs, it = self.look("pick")
+            ly = self.lying(cs) if it is None and self.ro_cfg() is not None else None
+            if ly is not None:   # the item lies on its side: stand it up first (withheld in the mainline: it stops)
+                why = "the item is lying on its side"
+                if not self._allowed("reorient", why):
+                    verdict["reason"] = why
+                    break
+                r = self.reorient(ly, cs)
+                if not r.ok:
+                    verdict["reason"] = r.reason
+                    self.held = None
+                    if attempt < retries:
+                        continue
+                    break
+                cs, it = self.look("pick")
             if it is None:
                 pt = self.partial(cs)
                 why = ("item only partly seen at the pick spot (something in front of it)" if pt is not None

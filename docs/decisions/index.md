@@ -1799,3 +1799,44 @@ $5k)".
   dev cells, and lineage 4's `night.gpu_train` caps a single night, not the programme. Lineage 3's ADOPTION-RULE text
   `--max-usd 4086` is frozen and is not edited; the ledger row is the operator's recorded change, which the driver
   already reads (`ledger_max_usd`).
+
+## D58: the kit's withheld branches can be restored, and a re-orient challenge (lineage 4+, Nov 18)
+
+**Context.** ft-tasks-4b (Feads robot-rkw) found that a supervisor decision never restored a withheld branch of the
+first-time kit routine. `run()` consumed the decision (`next_action`) before the attempt, but `_allowed` read
+`next_action`, which by then was always None. So every challenge scenario fired the same withheld id on every attempt,
+whatever Jane or the L1 library decided. F's challenge half was structurally 0 for lineage 3's first-time tasks and for
+every T4xx validated so far: for example, T418's champion attempts were 4 x `kit:look_again`. Batch 1 also tested one
+skill five times: every challenge went through `kit:look_again`.
+
+**Decision.**
+- **The restore key.** The exam key `tasks_kit.restore_branch: true` (lineage 4+, written by Hegemon) makes
+  `stage/round.py` `exam_hooks` set `params.kit.restore_branch` on every first-time kit cell. The routine then also
+  accepts the decision that started the attempt (`cur_action`):
+  - REPLAN_TO_OBSERVED restores look_again, regrasp and reorient;
+  - REGRASP restores regrasp and reorient.
+  Without the key nothing changes. The routine never reads `cur_action`, `base_episode` specs and stage text are
+  byte-identical (`test_l3_frozen`), and lineage 3 runs its pinned bundle anyway. `tasks.validate` runs lineage-4+
+  tasks (T4xx, T5xx, ...) with the flag on, since that is how they are scored, and records `kit_restore_branch` in
+  `validation`. T418's ready verdict was measured without it, so its champion check is re-run with the flag on.
+- **`kit:reorient`, opt-in** (`routine_cfg.reorient`; tasks/README.md):
+  - The challenge is a tipped item, condition `v:tipped`, with layout `rpy_deg` on the item.
+  - The detector runs after the pole camera's look: a blob as high as one of the item's other two dimensions, whose
+    top face is the remaining width x the standing height.
+  - A coloured top end (cap, lid) tells which way is up.
+  - The teacher grasps across the width, lifts, turns the hand 90 degrees about the closing axis, sets the item down
+    standing and backs out sideways. Then the normal pick and place.
+  - The mainline stops with "the item is lying on its side", withheld as `kit:reorient`. That id is listed only when
+    the task configures `reorient`. It maps to REGRASP / REPLAN_TO_OBSERVED.
+  - The referee is unchanged: the existing `upright` check scores the result.
+
+**Proofs.** `tasks/kit/tests/test_reorient.py` covers the detector on synthetic cuboids (lying vs standing vs a wrong
+height, the top-end cue), the withheld list, and the restore truth table with the flag off, on, and on with no
+decision. It needs numpy and runs in the Orb venv; CI's plain image skips it. `stage/tests/test_kit_restore.py`
+shows that without the key, exam_hooks output is unchanged for the lineage 2, 3 and 4 exams, and that with the key
+only `params.kit.restore_branch` is added. `test_l3_frozen`, `test_dressing` and the kit suite are green. The lineage
+2, 3 and 4 exam digests are unchanged, compared before and after in the same directory.
+
+**Reach (offline IK, lab models).** A level hand reaches a collision-free pose only with the TCP about 9-12 cm above
+the support. The forward approach (+x) works for both arms at x 0.45-0.55 m; for the left arm -y, for the right +y.
+Re-orient items therefore stand about 14 cm or taller.
