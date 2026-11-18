@@ -249,6 +249,32 @@ Jev / Jane rows with frames in all; most Jev calls ran in dev cells, and those n
 bench, so the scene and lighting axes are at 1.0, while conditions are 19.8 of 21. The Vendi score over 512 top
 frames is 41.
 
+**Honest holdback.** Rehearsals replay the day's (scenario, seed) many times, so holding back by cell path put the
+same initial scene in both splits (all 84 held-back scenes also had train cells). `vlm/manifest.py` now holds back
+whole scenes: `int(sha256(f"{scenario}#{seed}")[:8], 16) % holdback_mod == 0` (the cell id only for a cell without
+them, counted). The manifest records `holdback_by: "scenario#seed"` and `verify` refuses a scene in both splits;
+manifests without `holdback_by` keep the old cell rule. The train cells hold only 84 distinct scenes (18 held back
+at mod 7), so the offline eval is small.
+
+**Teacher relabel (`teacher`, `vlm/label.py`).** Jev and Jane answers are too few to teach `monitor`, `hand` and
+`next`. Opus 5.5 (the realtime model, through `floor.realtime.Gateway`, effort `low`: 8 of 10 probes agreed with the
+ground truth at low, 7 of 10 at medium, for less money) labels frame-sets that are already in a built set: one call
+per frame-set, the three stored 256 px JPEGs as they are, a system prompt written from Jev's MONITOR_Q / DECIDE_Q
+texts, strict JSON out (monitor probabilities, hand p, where, placed, and next at decision points), validated
+against the enum (a malformed reply is asked again once, then skipped). The selection is stratified by condition
+(hand / steal / block x2, moved things x1.5), 40 % decision-point frames, the rest even over the ground truth's
+`where`, spread over cells, deterministic. A label is kept only when its `where` and `placed` match the ground truth
+of the same frames (`--teacher-agree occluded` also keeps a frame-set where the teacher sees a hand and calls the
+ball hidden). `vlm.data build --labels FILE` turns kept labels into `teacher` examples of the frame's own cell, so
+they land in its split; the manifest lists the file by sha256.
+
+As run on Nov 18: 3,658 frame-sets (3,000 stratified + 658 decide-row frames for `next`), $29.84 (+ $0.18 probes),
+about $0.008 a call, no malformed reply. Agreement was 61 %: 89 % when the ground truth says `source`, 85 % `gripper`,
+but 11 % `target` and `bench` (at 256 px the teacher calls a ball in the boat `source` or `gripper`). The strict rule
+drops the frames with a hand in them, because the hand hides the ball. Set v2 (`9525ba2c`, strict): 10,227 train /
+2,285 held-back examples, teacher 1,802 monitor + 1,802 hand + 375 next in train. Its minority classes stay small
+(hand yes 13, PAUSE 13, WAIT_CLEAR 8). The `occluded` variant (`88893689`) has about 100 of each.
+
 ## Diversity (D60)
 
 The look skill's data is one lab and one task family today (P4a, plus the first-time tasks' train cells once they
