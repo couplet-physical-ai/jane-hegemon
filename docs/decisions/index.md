@@ -1496,6 +1496,82 @@ This is pre-registered under Felipe's standing instruction. The plumbing is test
 the key, and a GPU smoke at about $3. Open: no real Jane night has used it yet, and there is no per-job GPU-memory cap.
 The first lineage-4 nights are the first real use, and their reports say how it went.
 
+## D55: first-time task kit, dressing level 2 (opt-in): built, ready pool 1 of 6 (Nov 18)
+
+**Context.** ft-tasks-l4 found at 17:06Z that every lineage-4 first-time scene drew more reality doubt (4-6/6) than the
+dressed P4a lab (2-4/6), so T403, T406, T411 and T415 all failed rule b against the dressed control (D49) and the ready
+pool (D52) was empty. Jane named clean plain shapes, flat even shading and "an office, not the lab". The kit's own
+dressing (`tasks/kit/dressing.py`, library props) is below the dressed lab's level. Worker kit-realism, Feads robot-tq9.
+
+**Decision.**
+- **Built: `tasks/kit/realism`, opt-in per task.** `task.json` `"dressing_level": 2` plus `"realism": {"site": <profile>}`
+  puts a generated render-only layer `isaac/realism.usda` over `setting.usda` (`tasks/kit/stage.py` `sublayers`), pinned
+  by `scene_sha256.realism` (and `realism_maps` for the shared class maps); `base_episode` refuses a layer that does not
+  match. Absent or 1 is today's dressing, byte-identical. It is designed from what the kind of site looks like (11
+  profiles in `sites.py`: greenhouse, cold room, library back room, pottery studio, battery lab, rental desk...), never
+  from canary results, and every task that opts in gets the same rules.
+- **Iteration 1** (commit 608c288). Worn CC0 photo materials (ambientCG, world-projected, roughness and normal maps) on
+  every large visual surface, each keeping its own mean colour; a visual floor sheet; walls and ceiling only in settings
+  without daylight; wall services (receptacles on conduit, extinguisher with sign, notice board, cove base, door, exit
+  sign, cable tray); housings with emissive diffusers on the rig's own rect and disk lights (the rig and the lighting
+  model unchanged); shelving with the site's products.
+- **Iteration 2** (commit f777b7a, `"realism": {"iteration": 2}`). Iteration 1's canaries read the materials as barely
+  visible at the canary's frame size and Jane still named "very little clutter, flat even shading"; the dressed lab's
+  frames are dense close-range station clutter. Iteration 2 adds what a robot station in a working room has, the same
+  for every site: wear at the 0.1-0.3 m scale the bench cameras resolve (`textures/v2`, about twice iteration 1's), 50 mm
+  yellow floor tape around the cell, a waste bin, a carton stack and a cord protector on the floor beside it, and on
+  the nearest walls a clipboard with the shift log, a whiteboard, a first-aid cabinet, glove and towel dispensers and a
+  power strip with plugged cords. Iteration-1 layers and maps are byte-identical under the new code (T403 rebuilt:
+  same sha). Iteration 2 was used only for tasks not yet judged (T417, T418); failed tasks were never re-run.
+- **Keep-outs (both iterations).** Nothing below 2.2 m within 1.3 m of the bench, except low floor items whose tops are
+  under the work surface - 0.25 m, which only clear the robot base (0.6 m); 0.1 m off every setting prim; out of the
+  hero line of sight and of sun shadows on the bench; no collider, physics schema, light or camera; all printed text
+  passes the Veil lint.
+
+**Proofs.**
+- *Visual-only:* `python -m tasks.kit.realism.check` (the D48 compare on the composed level-1 vs level-2 stages for every
+  scenario): colliders, physics prims, collider transforms, physics materials, task props and lights identical; every
+  added prim under `/World/Dressing` and outside the keep-outs. OK for T403, T406, T411, T415, T417, T418.
+- *Byte-identical where not opted in:* `tasks/kit/tests/test_l3_frozen.py` (T302/T306 stages and episodes golden) and
+  `test_realism.py` (level-1 sublayers and stage text unchanged, layer pin refused on mismatch) green. Exam digests
+  compared before and after each push in the same directory: lineage 2, 3 and 4 unchanged (for example e25720155a3f6551
+  and 0a4cb8de43e6eb54 for lineages 3 and 4).
+- *Teacher within run-to-run variation:* five tasks match their level-1 record within one episode in four per
+  scenario (T411's one new miss is the same lift IK failure as at level 1). T415's scripted teacher was already noisy at
+  level 1 (0.5-1.0 per scenario) and scored 0.75-1.0 at level 2.
+
+**Results** (full contract, champion = jane/ on main + base-r1, L2 off; canary relative-v2+floor, every answer read,
+cut-off and empty-after-rerun answers counted neither way, D48; the dressed verdict decides):
+
+| task | iter | teacher (n/r, v/r) | champion | canary vs undressed | vs dressed | level 1 vs dressed | pool |
+|---|---|---|---|---|---|---|---|
+| T403 greenhouse | 1 | 1.0 | 0.50 | 3 vs 4 pass | 3 vs 0 **fail** | 5 vs 3 | dropped |
+| T406 cold room | 1 | 1.0 | 0.438 | 4 vs 3 pass | 4 vs 2 **fail** | 4 vs 2 | dropped |
+| T411 library back room | 1 | 1.0, 0.75 | 0.50 | 6 vs 4 fail | 6 vs 3 **fail** | 6 vs 4 | dropped |
+| T415 pottery studio | 1 | 0.75-1.0 | 0.188 | 6 vs 3 fail | 6 vs 1 **fail** | 6 vs 4 | dropped |
+| T417 battery lab | 2 | 1.0 | 0.50 | 4 vs 4 pass | 4 vs 2 **fail** | - | dropped |
+| T418 rental desk | 2 | 1.0 | 0.50 | 4 vs 3 pass | 4 vs 4 pass | - | **ready** |
+
+Seed checks passed for all six. T409 and T414 were already dropped by ft-tasks-l4 for champion reasons; T410 and T416
+were not on main.
+
+**Reading.**
+- Iteration 1 did not move the canary: the tasks drew 19/24 against 21/24 at level 1. Iteration 2's two tasks drew 8/12.
+  Both are within noise of each other at this sample size.
+- The dressed control itself ranged from 0/6 to 4/6 across the six windows, so rule b swings more with the control's draw
+  than with the scene. T418 passed in a window where the control drew 4/6. That is the rule as defined (D49), and it is
+  recorded as such.
+- What Jane still names in the task scenes is the render itself: even light, flat shading, clean edges. That is the
+  lighting realism lineage 5 is working on (lighting-l5), not set dressing.
+
+**Cost.** About $29 of the $80 cap: two g7.8xlarge spot boxes (campaign `jh-kit2`) for about 3 box-hours, and $23 of
+canary calls. Both boxes are terminated.
+
+**For the next task worker.** To opt a task in: set `dressing_level: 2` and `realism: {site, iteration: 2}` (a
+profile in `tasks/kit/realism/sites.py`; add one for a new kind of site, from what that site looks like), then
+`python -m tasks.kit.realism.build <TID>` and `python -m tasks.kit.realism.check <TID>`, and run the normal contract.
+Tasks already judged at a level keep their verdict. Do not re-run them at another iteration.
+
 ## D57: the budget is $10,000 (Felipe, Nov 18)
 
 **Source.** Felipe, through the overseer (Nov 18, ~19:15Z): "$10,000 TOTAL for the whole Hegemon<->Jane effort (was
