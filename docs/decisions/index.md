@@ -2296,8 +2296,99 @@ is drafted, screened and scored like any other candidate.
 
 ## D63: measurement-neutral speed levers for lineage 4+ (Nov 19)
 
-**Status: shipping (worker speed-l4, Feads robot-ngr).** The full entry (evidence, why each lever cannot move a
-measured number, its switch, before/after per lever) lands with the code. Levers: per-night dev starts, gen 0's guard
-alongside its dev, rehearsals first at dispatch, the tail (one cell per lane; duplicates used only for a lost lane),
-the warm pool during drafting, and the capacity plan with a concurrent-night cap. Every one is an env flag that
-`scripts/lineage.sh` sets for lineage 4+ only (like `JH_TIMING_EVENTS`); none is an exam key, so no digest moves.
+**Context.** Felipe wants generations faster (overseer target for lineage 4: 2.5 h end to end). The timing worker
+measured a drafted generation at 4.6 h median ([generation timing](../findings/2026-11-19-generation-timing.md)).
+This entry pre-registers the levers that change only *when* work starts or *where* it runs, never which cells, seeds,
+libraries, rules or rows are measured, and switches them on for lineage 4 and later. Worker speed-l4, Feads
+robot-ngr.
+
+**Evidence** (`runs/lineage-{1,2,3}/timing.jsonl` and `events.jsonl`, Nov 18):
+- A candidate's two nights ended a median **45 min apart** in lineage 2 (13–76, 10 candidates), and dev waited for
+  the later night. In lineage 3, under the D42 hard cap, they ended within 1 min (both ran to 120 min).
+- Gen 0's guard started after its dev and took **54 / 56 / 32 min** (lineages 1 / 2 / 3). Nothing in it waits on
+  the dev result: both arms are the seed's.
+- **Tails.** A simulated dispatch over the 31 Isaac dev and guard arms of lineages 2–3 gives one cell per lane in
+  the last fifth a **0.5–1 min** gain per arm. A lost lane hit a tail cell in 2 of 178 tail cells in lineage 2 (2
+  of 17 arms) and 0 of 157 in lineage 3. Long single episodes (up to 30 min) make the rest of the tail, and only a
+  rule that reads finish order could cut them.
+- **Lanes.** Lineage 3 gen 0's day waited 15 min for the fleet to come up. In gen 1 an idle sweep took 12 of 42
+  lanes for 3.5 h (18:17–21:44Z) and nothing brought them back: six nights shared 30 lanes, and 7 of 10 full
+  rehearsal passes were cut at the night cap.
+- **Nights and dev are lane-bound.** A normal-pace night used 886–1,442 Isaac lane-minutes (lineage 3 gen 0: 5.45
+  lane-min per Isaac rehearsal cell, 2.08 per MuJoCo cell). One candidate's two dev libraries take about 2,700 Isaac
+  lane-minutes (lineage 3 gen 0: 71 min on 42 lanes).
+
+**Decision.** Seven levers, each an env flag set by `scripts/lineage.sh` only when N ≥ 4, the way
+`JH_TIMING_EVENTS` is. A flag can be turned off by exporting it as `0` before a start. None of them is an exam key, so
+no exam digest moves (below). Why each one cannot bias a measured number (K, F, O, the guard, the CIs, the D28
+screen, the night's ship decision, or which candidate wins):
+
+| lever | switch | what it does | why it is neutral |
+|---|---|---|---|
+| per-night dev | `JH_DEV_PER_NIGHT` (`stage/round.py` `_nights_and_dev`) | night k's dev arms start when night k ends, but only when the D28 ruling is already known to be "measure" (`d28_settled`: gen 0, the candidate is the champion, a scored file differs, or this night's library is none of the champion's); otherwise dev waits for every night, as before | The arm calls (cells, seeds, library, L2, arm names) are the same as before; the test proves the rows are identical with the flag on or off. D28 decides from libraries and files, which cannot change during a round, so an early start never pre-empts a no-change ruling. |
+| gen 0 guard with dev | `JH_GUARD_WITH_DEV` (`pack/pack.ts` writes `rounds/<seed>/g0-guard.scenarios.json`, which is the core's own request: the exam's guard split and reps; `stage/round.py` runs the guard arms next to dev) | the core's later `g0-guard` call reads the arm cache. A sidecar `arms/g0-guard*.cells.json` re-runs the arm if the cells ever differ | Same cells, seeds, library and L2 off. The guard is computed whatever the dev shows (gen 0 always runs it), so the only change is that it starts earlier. |
+| rehearsals first | `JH_REHEARSAL_FIRST` (`stage/lanes.py`) | a night's rehearsal job that has no lane marks itself in `fleet/rehearsal-waiting.json`; a scored arm (dev, guard or held-out) leaves freed lanes to it, for at most 90 s while they stay free | A scored cell's result does not depend on when it starts, so only its start time moves. It stops the earlier levers (and other candidates' dev) from slowing a running night's rehearsals and so changing what that night ships. That protects a late night, such as a learned-skill candidate's after its training job, from being starved by other candidates' dev. |
+| tail packing | `JH_TAIL_PACK` | once a job's undispatched cells are ≤ 20 % of it, one cell per lane | Every episode gets a fresh simulator, so which lane runs a cell and with whom changes nothing. |
+| lost-lane duplicates | `JH_TAIL_DUP` | when a scored L2-off Isaac arm is all dispatched and ≤ 10 % still runs, each running cell gets **one** duplicate lane on another box, while no rehearsal waits. The duplicate is adopted **only when the original's lane is lost**, under the same rule that requeues a lost cell today. It is dropped the moment the original is scored, valid or not. A dropped duplicate's result is never pulled or read and emits no shift event; a restarted runner keeps it a duplicate (ledger `dup`) | **"First finished wins" is rejected**: episode length correlates with the outcome. Here the result that counts is always the one today's rules would count. The duplicate is the requeued attempt, started early, and whether it is used depends only on the original's lane being lost (a box loss), never on either run's outcome or finish time. |
+| warm pool | `scripts/lineages.py` `keep_warm` (N ≥ 4; off with `driver/warm-off` or `JH_WARM_POOL=0`) | while lineage N runs (generations, drafting, between them), if its campaign's live ready lanes fall below `capacity.json` `planned_lanes`, it runs one `fleet up` to the plan (spot, the fleet's own rules) at most every 30 min. It holds past the D57 alert line (`spend/total.json` `alert`), with a STOP armed, or on a fleet status older than 15 min | Boxes are not measured. |
+| capacity plan + night cap | `scripts/capacity_plan.py`; the driver writes `runs/lineage-N/capacity.json` at the start of N ≥ 4 and emits a `capacity-plan` event; `JH_NIGHT_SLOTS` (`stage/round.py` `night_slot`) | `planned_lanes` = min(need, spot reach today); `nights_max` = planned // the smallest pool a full pass fits in. More nights than that queue whole: every night 0 before any night 1, then in the order they asked | Fleet size is apparatus, as it always was (lineage 3 ran on 30–48 lanes). The queue order is fixed before any night runs and never reads a result. A queued night is the same night, started later, and its D42 deadline counts from its own start. |
+
+**Capacity for lineage 4** (`lineages/lineage-4/capacity-plan.json`; the driver measures the reach again at the
+start):
+- **Need per night.** A full pass is 84 orders on both libraries. The exam's routing sends 32 orders to MuJoCo and
+  52 to Isaac. 2 × 52 × 5.45 lane-min / 60 min = **10 Isaac lanes a night**. A night is starved below **7**, where
+  a full pass would take more than 90 min.
+- **Need for the lineage.** 6 nights → **60** lanes, plus 18 MuJoCo lanes (the CPU autoscaler's).
+- **Spot reach today** (`python3 -m fleet plan --campaign jh-l1 --lanes 66`): 48 running + 12 more = **60**. That is 2
+  stopped g7e.4xlarge in us-east-2 and 1 new in us-east-1; us-west-2 has no G spot headroom. No quota request.
+- So `planned_lanes` 60 and `nights_max` 6: no night queues. The cap bites only below 42 lanes (at 30 lanes, 4
+  nights run and 2 queue).
+- `capacity_check.py` reads the same `planned_lanes`.
+- The parent's estimate of 67 assumed every rehearsal cell on Isaac at 4 min. With the routing, 60 covers it.
+
+**Dropped.** "First finished wins" speculative tails (biased, above).
+
+**Proposals only, not implemented** (they change what Jane experiences; Hegemon decides): night rehearsals on MuJoCo
+(an exam key plus parity evidence; the worker mj-rehearse runs the parity check) and a 75-minute night cap. Both are
+in the [generation-timing findings](../findings/2026-11-19-generation-timing.md#proposals-for-lineage-5-not-measurement-neutral).
+
+**The 2.5 h target is not reached by these levers.**
+- **Draft and night.** A gen ≥ 1 with a cached day spends 4 min drafting and up to **120 min** in the night (the D42
+  cap; lineage 3's nights all ran to it).
+- **Dev is lane-bound.** 3 candidates × 2 libraries × ~250 Isaac cells (126 known L2-off, 42 L2-on, first-time and
+  graduated cells) × 6 lane-min (lineage 3 gen 0, measured) ≈ 9,000 lane-min. That is **~2.5 h on 60 lanes**, or
+  ~1.7 h when D28 screens one candidate. Lineage 3 gen 1, with 2 candidates on 48 lanes, had scored 619 of 1,008
+  Isaac dev cells after 130 min.
+- **With these levers** a lineage-4 generation (cached day, no passer) is about **4.6 h with 3 candidates measured,
+  3.8 h with 2**. The same exam on 48 lanes without them would take about 5.3 / 4.4 h, before any capacity incident.
+- **What 2.5 h needs.** The night at ≤ 75 min, and the dev lane-minutes per generation cut by about 2.5× (more lanes,
+  more MuJoCo routing, fewer dev cells or candidates). Every one of those is an exam, budget or search-breadth
+  decision. The per-stage budget is in the findings.
+
+**What does not change.** The exam digests, computed in the same worktree before (`828259c`) and after (`63a814f`):
+- lineage 2: `82d5c1c395db3d8e` (an absolute-path digest, this checkout);
+- lineage 3: `e25720155a3f6551`;
+- lineage 4: `adb963484b38b00e`.
+
+No exam file, frozen file, referee or rule changes. Lineage 3 runs without any of the flags: `lineage.sh` sets them
+only for N ≥ 4, and the driver's capacity plan and warm pool act only on N ≥ 4. Unset, every code path is the old
+one: the existing stage, scripts and pack suites pass unchanged.
+
+**Tests.**
+- `stage/tests/test_speed_lanes.py` (13): off by default; tail packing; the waiting mark; the 90 s yield; stale and
+  other-backend marks; day and rehearsal never yield; a duplicate dropped when the original finishes (one pull, no
+  shift event); a duplicate adopted only on a lost box; an invalid original keeps today's retry; no duplicate for
+  L2-on, rehearsal or mid-job arms or while a rehearsal waits; a restarted runner keeps a duplicate a duplicate.
+- `stage/tests/test_speed_round.py` (9): rows identical with the flags on or off; the guard in the round only with
+  the flag and the request; a mismatched early guard is re-run; dev starts when its night ends only when D28 is
+  settled; `d28_settled` agrees with `no_change`; night slots (cap, order, events, dead holder).
+- `pack/test/speed.test.ts`: gen 0 through the pack, with the flag and without.
+- `scripts/tests/test_capacity_plan.py` (10): the lineage-4 plan, the cap on a short fleet, the driver's start and
+  override, a failed plan never blocks, the warm pool's top-up, throttle, holds, and never for lineage 3.
+
+**Costs and limits.**
+- The warm pool keeps up to 60 lanes running while a lineage runs: about $27/h of spot, ~$650 a day. That is the
+  fleet the lineage needs anyway; the tick already never sweeps while the driver runs.
+- Duplicates spend idle lanes in the tails of scored arms. They are rare: ≤ 10 % of an arm, L2-off only, and never
+  while a night waits.
+- `JH_REHEARSAL_FIRST` can delay a scored arm's start by up to 90 s per freed lane.

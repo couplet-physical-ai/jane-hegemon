@@ -281,7 +281,7 @@ streams byte for byte. All additive; `timing.py` reads them when present.
 | `draft-started` / `draft-finished` | `gen` (+ `k`) | `pack/pack.ts`: the dossier hook (right before the drafter call) / the screen (the drafted set) |
 | `stage-started` / `stage-finished` | `stage` (`round` \| `day` \| `nights` \| `dev` \| `eval`), `candidate, pid`, finished: `wall_s` (+ `nights, split, tag, outcome`) | `stage/round.py` `timing_event` |
 | `lane-launched` | `job, lane, box, box_name, cells, l2_on, waited_s?` + the job's `candidate, split, phase, arm, night, backend` | `stage/lanes.py`: launch → the lane's first `shift-started` = simulator start |
-| `lanes-waiting` | `job, cells, reason` (`no free lane` \| `L2-on cap`) + the job's identity | `stage/lanes.py`: once per wait; the next `lane-launched` carries `waited_s` |
+| `lanes-waiting` | `job, cells, reason` (`no free lane` \| `L2-on cap` \| `rehearsal first`, D63) + the job's identity | `stage/lanes.py`: once per wait; the next `lane-launched` carries `waited_s` |
 | `rehearsal-started` / `rehearsal-repeats-started` | `candidate, night?, round, n, id, orders, sha` | `night/run.py` (the rehearsal service; `-finished` / `-cutoff` exist since lineage 3) |
 
 ## Capacity incidents (Nov 18)
@@ -297,8 +297,26 @@ streams byte for byte. All additive; `timing.py` reads them when present.
  "summary": "jh-l1: 30 of 48 planned lanes live (6 night(s) running)"}
 ```
 
-- The plan is `runs/lineage-N/capacity.json` `{"campaign", "planned_lanes"}`, written by the operator; no file, no check.
+- The plan is `runs/lineage-N/capacity.json` `{"campaign", "planned_lanes", ...}`. For lineage 3 the operator wrote
+  it. From lineage 4 on, the lineage driver writes it at the start from `scripts/capacity_plan.py` (D63; see below).
+  No file, no check.
 - Live lanes are the lanes of the campaign's running, ready boxes (`fleet status --json`). A night counts as running
   while its `rounds/<id>/night/` has no `night.json` and was written in the last 15 min.
 - Why: on Nov 18 an idle sweep in a restart gap left lineage 3 gen 1's six nights on 30 of 42 lanes, and five full
   rehearsals were cut at the cap without any record. The Timing page shows incidents on the generation's time line.
+
+## Speed levers (D63, lineage 4+)
+
+[D63](../decisions/index.md) adds these events. All are additive. They appear only when `scripts/lineage.sh` set the
+lever's flag (lineage ≥ 4) or, for the driver's two, only for lineage ≥ 4. Lineages 1-3 write none of them.
+
+| event | fields | source |
+|---|---|---|
+| `capacity-plan` | `campaign, planned_lanes, lanes_needed, lanes_per_night, lanes_per_night_min, nights_in_flight, nights_max, achievable_spot_lanes, mujoco_lanes_needed, summary`; `side: system`, `actor: lineages` | `scripts/lineages.py` at the lineage's start, with `runs/lineage-N/capacity.json` (`scripts/capacity_plan.py`) |
+| `warm-pool` | `campaign, lanes_live, lanes_planned, max_usd, summary` | `scripts/lineages.py` `keep_warm`: the driver started a `fleet up` to the plan (at most every 30 min) |
+| `night-queued` / `night-slot` | `candidate, night`; queued: `nights_running, nights_max`; slot: `waited_s` | `stage/round.py` `night_slot` (`JH_NIGHT_SLOTS`): a night waited for one of `nights_max` slots / got one |
+| `dev-early` | `candidate, night, nights_left` | `stage/round.py` (`JH_DEV_PER_NIGHT`): night k's dev arms started while other nights of the round still ran |
+| `tail-dup` | `job, state` (`launched` \| `adopted` \| `dropped`), `cell_key, lane, box, why?` + the job's `candidate, split, phase, arm, night` | `stage/lanes.py` (`JH_TAIL_DUP`): a lost-lane duplicate. Only `adopted` ever affects a row, and then it is the requeued attempt today's rule would run. A duplicate never emits `shift-started` / `shift-scored` until it is adopted |
+
+The waiting rehearsals live in `fleet/rehearsal-waiting.json` (`JH_REHEARSAL_FIRST`), and the night slots in
+`runs/lineage-N/night-slots.json`. Neither is an event stream.

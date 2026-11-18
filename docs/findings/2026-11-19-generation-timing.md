@@ -11,6 +11,14 @@ own rehearsals** to come back from the simulator. The model itself is 12–18 % 
 pool would bring a generation to about **2 h** (1.6 h when the day is cached), about **2.3× faster**, without touching
 the exam.
 
+**Update (Nov 19, D63).**
+- **Not measurement-neutral after all.** Two of the wins above change Jane's night: the 75-min cap and more
+  rehearsals on MuJoCo. They are now proposals for lineage 5.
+- **Lineage 4's dev is bigger.** First-time and graduated cells, on 6 libraries, make dev lane-bound at ~2.5 h on the
+  60 lanes spot can reach today.
+- **What the shipped levers give.** About 4.6 h per lineage-4 generation with 3 candidates measured, and ~3.8 h with
+  2. See [Lineage 4: what shipped](#lineage-4-what-shipped-d63-and-the-25-h-budget).
+
 Data: `scripts/timing.py` over `runs/lineage-{1,2,3}` (`abf7626`), as of Nov 18 21:20Z, lineage 3 in gen 1. Every number
 below comes from `python3 scripts/timing.py show` or the derived intervals (`timing.jsonl`, schema in
 [Observability](../concepts/observability.md#generation-timing-nov-18)). No running lineage was changed.
@@ -201,3 +209,80 @@ still open and is not in them. The capacity incident is a failure to be fixed (n
 sweep stop a campaign's boxes while its lineage has a generation open; `capacity_check.py` now
 reports it within 10 min), not a pace to plan for. With the plan's 48 lanes the six nights of a
 3-candidate generation still need ~67 lanes for full 84-order passes to finish (see above).
+
+## Lineage 4: what shipped (D63) and the 2.5 h budget
+
+The overseer's target for lineage 4 is **≤ 2.5 h per generation**. [D63](../decisions/index.md) ships the levers
+that only move when work starts or where it runs: per-night dev, gen 0's guard alongside its dev, rehearsals first at
+dispatch, one cell per lane in the tail, lost-lane-only duplicates, the warm pool and a capacity plan with a
+concurrent-night cap. All are env flags that `lineage.sh` sets for lineage 4+ only. Before and after per lever, from
+`timing.jsonl` and the event logs:
+
+| lever | evidence | saving per generation |
+|---|---|---|
+| per-night dev | a candidate's two nights ended a median 45 min apart in lineage 2 (13–76); in lineage 3, under the D42 hard cap, within 1 min | 0–45 min; ~0 when both nights run to the cap, as all of lineage 3's did |
+| gen 0 guard with dev | g0-guard ran 54 / 56 / 32 min after dev (lineages 1 / 2 / 3); in parallel it adds ~15 % to the dev phase's lane load | ~20–30 min, gen 0 only |
+| rehearsals first | lineage 2 g1: one candidate's dev ran 70 min beside another's nights; a learned-skill candidate's night starts after its training job, beside the others' dev | 0 directly; keeps a late night's rehearsal pool, and what it ships, independent of the other candidates' dev |
+| tail packing | simulated dispatch over 31 Isaac dev/guard arms of lineages 2–3 | 0.5–1 min per arm |
+| lost-lane duplicates | a lost lane hit a tail cell in 2 of 178 (lineage 2) and 0 of 157 (lineage 3) tail cells | ~1–2 min expected; 5–15 min when a box dies under a critical tail |
+| warm pool | lineage 3 g0's day waited 15 min for the fleet; g1 ran 3.5 h on 30 of 42 lanes after an idle sweep | 10–15 min at a cold start; a capacity incident bounded to ~30 min instead of hours |
+| capacity plan, 48 → 60 lanes | dev is lane-bound (below); 60 = the nights' need and today's spot reach | dev ~20 % faster; nights fed (a full pass in ~60 min instead of cut) |
+
+**Dev is lane-bound, and lineage 4's dev is bigger than lineage 3's.**
+- **Per library.** ~250 Isaac cells: 126 known L2-off, 42 L2-on, and the first-time and graduated cells (lineage 3:
+  72 + 12). A cell takes about 6 lane-minutes (lineage 3 gen 0: 504 Isaac dev cells in 71 min on 42 lanes).
+- **Per generation, 3 candidates measured.** 6 libraries ≈ 9,000 lane-min, **~2.5 h on 60 lanes**; ~1.7 h when D28
+  screens one candidate.
+- **Lineage 3 gen 1,** 2 candidates on 30–48 lanes, had scored 619 of 1,008 Isaac dev cells after 130 min.
+
+**Per-stage budget** (minutes, a drafted generation with a cached day):
+
+| stage | lineage 3, normal pace | lineage 4 with D63, 60 lanes | a 2.5 h generation | what would get there |
+|---|---|---|---|---|
+| draft | 4 | 4 | 4 | |
+| learned-skill training + day | 0 (cached) | 0; a VLA/VLM candidate adds its training (VLA ~10–16 min measured, VLM ≤ 90 min cap) and its own day (45–68 min) before its night | 0 | not neutral (the skill trains on what the day needs) |
+| night | 120 (the cap) | 120 | 75 | proposal 7 below, with proposal 6 so the passes fit |
+| dev | 71 (1 candidate) – 130+ (2) | ~150 (3 measured), ~100 (2) | ~65 | about 2.5× fewer dev lane-min per lane: ~90 lanes (on-demand G headroom; spot is used up), and more dev cells on MuJoCo or fewer dev cells or candidates (exam and search-breadth decisions) |
+| guard | 0 (no passer) | 0 / ~25 with a passer | 0–10 | |
+| **total** | ~3.3 h with one candidate's dev (gen 0's shape); gen 1 still open at 4.6 h+ | **~4.6 h (3 measured), ~3.8 h (2)** | **2.5 h** | |
+
+**So the shipped set does not reach 2.5 h.** It takes about 35–45 min off a lineage-4 generation (against ~5.3 / 4.4 h
+on 48 lanes without it) and removes the starved-night failure mode. The rest needs Hegemon's decisions: the night cap,
+MuJoCo rehearsals, more lanes (spend), and the dev load (exam). One open measurement could help without touching the
+exam: lanes per box. g7.8xlarge runs 6 Isaac lanes (the cap) on 32 vCPU, and D18's rule of one lane per 4 free vCPU
+allows 8. Whether per-episode wall time and outcomes hold at 7–8 lanes is unmeasured; if they do, that is +17–33 %
+dev throughput on the same boxes.
+
+## Proposals for lineage 5 (not measurement-neutral)
+
+Both change what Jane experiences in her night, so each needs an exam key decided between lineages, never mid-lineage
+and never selected by a score. Hegemon decides.
+
+**6. Night rehearsals on MuJoCo (H11).**
+- **The change.** Route the rehearsal cells of the 11 D24-PASS conditions to MuJoCo: 44 of 84 orders, against D33's
+  32 today. Do it with an exam key scoped to the night's rehearsal arms. Dev, guard and held-out keep D33's routing.
+- **Parity requirement.** D24's scripted gate passed 11 of 14 ported conditions. Jane's night decides on paired wins
+  and losses, so parity must hold at the level of the ship decision: the worker mj-rehearse's pre-registered criteria
+  ([MuJoCo rehearsal parity](2026-11-19-mujoco-rehearsal-parity.md): decision agreement, per-order agreement and
+  kappa, coverage, night-visible differences). No key without a pass on those criteria.
+- **Expected saving.** Isaac orders per pass 52 → 40. A full pass on a 10-lane night goes from ~57 to ~44 min, and
+  Isaac lanes needed per night from 10 to 8 (48 for six nights, so the 60-lane spot reach then leaves 12 lanes for
+  dev). The MuJoCo part moves to CPU boxes, which use a separate quota: about 3 CPU lanes a night. On its own it
+  shortens the night only when Jane ends before the cap. Its real value is that the next proposal fits.
+
+**7. A 75-minute night cap (do not change it in a running lineage).** The cap is part of the measured night: the
+recipe's `night_max_min` (a student-domain knob in `[30, 240]`) and D42's hard deadline.
+- **Recommendation.** Seed lineage 5 with `night_max_min` 75, through the seed harness, which is decided before the
+  freeze. Optionally add an exam bound so that candidates cannot draft it back up.
+- **Expected saving.** 45 min a generation, the largest single saving left.
+- **Preconditions:**
+  1. **The passes must fit.** A typical night is one full pass, one round of D34 repeats (~15–20 min) and Jane's own
+     ~10–25 min of model time. At 10 Isaac lanes that is ~57 + 19 + 15 ≈ 91 min without H11 (cut at 75) and ~44 +
+     15 + 15 ≈ 74 min with H11. So H11 must pass first, or each night needs a ~15-lane pool (90 lanes for six,
+     beyond spot reach).
+  2. **Rescale the ship rule.** D34's ship floor (wins − losses ≥ 2) was set for full passes. If shorter nights push
+     Jane to subset passes, the floor needs rescaling under its own exam key, pre-registered.
+  3. **Tell the drafter.** The time-budget dossier (`pack/timebudget.ts`) and Jane's README carry the new cap, so the
+     drafter and Jane plan for 75 min.
+  4. **Measure, don't select.** Measure the effect on the lineage's own seed under the same exam digest, and never
+     choose the cap by the score it produces.

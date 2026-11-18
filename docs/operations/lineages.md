@@ -168,6 +168,8 @@ pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main eve
 | `runs/lineage-N/seed-library/`, `seed-library.json` | the boundary | the lineage's base library and why |
 | `runs/lineage-N/freeze.log` | the freeze unit | `freeze.sh` output and the driver's attempt markers |
 | `runs/BLOCKED-budget` | the boundary, or a budget-STOP end | the hard stop: the budget is spent |
+| `runs/lineage-N/capacity.json` | the driver at the start of N ≥ 4 (D63), or the operator | the capacity plan: `planned_lanes` (capacity_check, the warm pool), `nights_max` (the night cap) |
+| `/data/jane-hegemon/driver/warm-off` | the operator | pauses the D63 warm pool (no `fleet up`) |
 
 ## Operating it
 
@@ -321,3 +323,39 @@ into the rule (`{{SEED}}`), the STATUS and the freeze.
 - **Later lineages.** A lineage that was not adopted carries its `seed-harness-patch/` and its Rust seed library to
   the next lineage, and that needs no new override. An adopted champion's harness (with the Rust skill) goes into
   `jane/` as before.
+
+## Speed levers and the capacity plan (D63, lineage 4+)
+
+`scripts/lineage.sh` sets these env flags for lineage N ≥ 4 only (to turn one off for a start, export it as `0`
+first). None is an exam key, so no digest moves. Why each is measurement-neutral:
+[D63](../decisions/index.md).
+
+| flag | where | what |
+|---|---|---|
+| `JH_DEV_PER_NIGHT` | `stage/round.py` | night k's dev arms start when night k ends, if D28 is already settled (`d28_settled`) |
+| `JH_GUARD_WITH_DEV` | `pack/pack.ts`, `stage/round.py` | gen 0's guard arms run next to the seed's dev arms (the core's own request, cached for its guard call) |
+| `JH_NIGHT_SLOTS` | `stage/round.py` `night_slot` | at most `capacity.json` `nights_max` nights at once; every night 0 first; `night-queued` / `night-slot` events |
+| `JH_REHEARSAL_FIRST` | `stage/lanes.py` | a scored arm leaves freed lanes to a waiting night rehearsal (≤ 90 s) |
+| `JH_TAIL_PACK` | `stage/lanes.py` | one cell per lane for a job's last 20 % |
+| `JH_TAIL_DUP` | `stage/lanes.py` | a scored L2-off Isaac arm's last running cells get a duplicate on another box, adopted only if the original's lane is lost |
+
+**The capacity plan.**
+- **Where it comes from.** At the start of lineage N ≥ 4 the driver writes `runs/lineage-N/capacity.json` from
+  `scripts/capacity_plan.py` and emits a `capacity-plan` event. An existing file (an operator's) is kept. Fields
+  under `override` in `lineages/lineage-N/capacity-plan.json` win.
+- **What it says.** Isaac lanes a night = a full pass (`max_cells` orders × 2 libraries, routed as the exam routes
+  them) × 5.45 lane-min / 60 min. `planned_lanes` = min(nights × that, what `fleet plan` reaches on spot today).
+  `nights_max` = planned // the pool a full pass fits in within 90 min.
+- **Lineage 4 today:** 10 lanes a night, 60 needed, 60 reachable (48 running + 12), `nights_max` 6.
+- **Read it yourself:** `python3 scripts/capacity_plan.py N` (read-only; `--no-fleet` skips AWS).
+- **Change it.** Edit `runs/lineage-N/capacity.json` at any time. The night cap reads it at every slot request, and
+  the warm pool and `capacity_check.py` on their next pass.
+
+**The warm pool.**
+- **When it acts.** While lineage N ≥ 4 runs (generations, drafting, between generations) and the campaign's live
+  ready lanes (fleet `status.json`) fall below `planned_lanes`.
+- **What it does.** It starts `jh-warm-lineage-N` (`fleet up --campaign … --lanes <planned> --hours 4 --max-usd
+  <planned × $0.75 × 4> --approve`; spot, the fleet's own rules), at most once per 30 min, and emits a `warm-pool`
+  event. Its log is `/data/jane-hegemon/fleet/warm.log`.
+- **When it holds.** Past the D57 alert line, with a STOP armed, when `status.json` is older than 15 min, with
+  `driver/warm-off`, or with `JH_WARM_POOL=0` in the driver's environment.
