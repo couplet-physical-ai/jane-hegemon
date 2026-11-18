@@ -426,9 +426,11 @@
  "scene_sha256": {
   "mjcf": "8dca4c9ad12e8b43a4e728aa74fb235f41ba474f10c013f65e033a2185e896b2",
   "usd": "50213c85f7c8685d19b57f25a80382b2a241095d1774dd4172d011a85baccc69",
-  "isaac": "a503ee47d164b7d396554f68293979ee19afbebfefbafcc6fb1aa48bf6ca4fd9"
+  "isaac": "a503ee47d164b7d396554f68293979ee19afbebfefbafcc6fb1aa48bf6ca4fd9",
+  "realism": "3f73bed6562c1294c572d3b52592a9a7409faee07945d2ae41fa206798f40ba1",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
  },
- "validation": {
+ "validation_level1": {
   "seed_check": {
    "pass": true,
    "planned": 40,
@@ -457,6 +459,175 @@
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T418/20261118T1719Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
   "at": "2026-11-18T17:44Z",
-  "pending": "champion + canary after the kit realism upgrade (Hegemon, Nov 18 17:08Z: teacher and seed check only for now)"
- }
+  "pending": "champion + canary after the kit realism upgrade (Hegemon, Nov 18 17:08Z: teacher and seed check only for now)",
+  "pool": null,
+  "superseded": "re-validated at dressing_level 2 (D55, kit-realism, 2026-11-18T18:25Z): this record is the level-1 scene's"
+ },
+ "dressing_level": 2,
+ "realism": {
+  "site": "rental_house",
+  "iteration": 2
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T418/nominal/reg": 1.0,
+    "T418/nominal/hard": 1.0,
+    "T418/v:swapped/reg": 1.0,
+    "T418/v:swapped/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T418/nominal/reg": 1.0,
+    "T418/nominal/hard": 1.0,
+    "T418/v:swapped/reg": 0.0,
+    "T418/v:swapped/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "3c1cd5827c94b6f7",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T418/20261118T1838Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T19:19Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pass",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-hard-16",
+     "v-swapped-reg-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T418/canary/20261118T1838Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.3765,
+    "verdict": true,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T418/canary/20261118T1838Z/task",
+    "at": "2026-11-18T18:53Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T418/canary/20261118T1838Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T418/canary/20261118T1838Z/control",
+      "at": "2026-11-18T18:53Z",
+      "reality_questions": 4,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.3765
+     }
+    ],
+    "outcome": "pass"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-hard-16",
+     "v-swapped-reg-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T418/canary/20261118T1838Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.2752,
+    "verdict": true,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T418/canary/20261118T1838Z/task",
+    "at": "2026-11-18T18:53Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T418/canary/20261118T1838Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T418/canary/20261118T1838Z/control-dressed",
+      "at": "2026-11-18T18:53Z",
+      "reality_questions": 4,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.2752
+     }
+    ],
+    "outcome": "pass"
+   }
+  },
+  "passed": true,
+  "dropped": null,
+  "dressing_level": 2,
+  "realism_iteration": 2,
+  "note": "dressing level 2 (D55, iteration 2): every check passed. Canary in a deciding window (2026-11-18T18:53Z): vs the dressed P4a control 4 vs 4/6 (pass), vs the undressed 4 vs 3/6 (pass); one more task doubt (nominal-reg-16 Q2) is a cut-off answer, not counted (D48); counted, 5 vs 4 still passes against the dressed control (it would fail against the undressed one). Teacher 1.0 on every scenario (level 1: 1.0), champion 0.5 (nominal 1.0/1.0, v:swapped 0/0), seed check ok."
+ },
+ "pool": "ready"
 }
