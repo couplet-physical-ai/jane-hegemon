@@ -56,6 +56,13 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
   (committed) that multiply the material's colour (albedo variation, specks, grain, streaks, scratches) and vary its
   roughness by +-0.1, so surfaces are never one flat colour; the meshes carry UVs in tiles of their material's
   texture, offset per part.
+- `dressing`: real product and fixture models from the NVIDIA Isaac 6.1 / SimReady asset library (the same S3
+  library the lab's own Miami office scene references), placed outside every work region:
+  `{"asset": "wh:SM_CardBoxA_01" | "office:SM_KeyboardPC" | "hospital:..." | "props:..." | "simready:..." | URL,
+  "at", "yaw_deg" | "rpy_deg", "scale"}`. The build switches off every collider and rigid body of these models (looks
+  only, never an obstacle; the model's .usd is fetched once to find them) and they never enter the MJCF. The box
+  fetches them (and their textures) when the stage opens. Use them for the site's background instead of box
+  primitives: a scene built only from boxes reads as a mock-up.
 - Place `spots` + `spots_any: true`: a position counts as taken when anything stands in it (another order's parcel),
   not only the target item.
 - `routine_cfg`: the target item (its size, mass and friction; `faces` = which dimension may stand up; `colour` =

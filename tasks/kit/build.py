@@ -163,6 +163,7 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
         for q in Usd.PrimRange(prim):
             if q.HasAPI(UsdPhysics.CollisionAPI):
                 UsdShade.MaterialBindingAPI.Apply(q).Bind(mat, UsdShade.Tokens.weakerThanDescendants, "physics")
+    dressing(stage, json.loads((tdir / "task.json").read_text()).get("dressing") or [])
     tex = finishes(stage, dst, json.loads((tdir / "task.json").read_text()).get("finishes") or [])
     texture_looks(stage, tdir, tex)
     smooth_visuals(stage)
@@ -238,6 +239,82 @@ def finishes(stage, dst, rules: list[dict]) -> None:
                     settex(mpath, rule)
                 rel.SetTargets([Sdf.Path(mpath)])
     return tex
+
+
+ASSET_BASE = os.environ.get("JH_FT_ASSET_BASE", "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets")
+ASSET_ROOTS = {   # NVIDIA Isaac Sim 6.1 / SimReady content (the lab's own scenes reference the same library)
+    "wh": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props",
+    "office": "Isaac/6.1/Isaac/Environments/Office/Props",
+    "hospital": "Isaac/6.1/Isaac/Environments/Hospital/Props",
+    "props": "Isaac/6.1/Isaac/Props",
+    "simready": "simready_content/common_assets/props",
+}
+
+
+ASSET_CACHE = Path(os.environ.get("JH_FT_ASSET_CACHE", "/data/jane-hegemon/cache/ft-assets"))
+
+
+def _asset_physics(url: str) -> list[tuple[str, set]]:
+    """[(prim path relative to the model's default prim, {"collision", "rigid"})] of a library model (its .usd is fetched
+    once into ASSET_CACHE; textures are not)."""
+    from pxr import Usd, UsdPhysics
+
+    f = ASSET_CACHE / url.split("://", 1)[1]
+    if not f.exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".part")
+        subprocess.run(["curl", "-sfL", "--max-time", "120", "-o", str(tmp), url], check=True)
+        tmp.rename(f)
+    st = Usd.Stage.Open(str(f))
+    root = st.GetDefaultPrim()
+    out = []
+    for q in Usd.PrimRange(root):
+        kinds = set()
+        if q.HasAPI(UsdPhysics.CollisionAPI):
+            kinds.add("collision")
+        if q.HasAPI(UsdPhysics.RigidBodyAPI):
+            kinds.add("rigid")
+        if kinds:
+            out.append((str(q.GetPath().MakeRelativePath(root.GetPath())), kinds))
+    return out
+
+
+def dressing(stage, items: list[dict]) -> None:
+    """Set dressing (task.json `dressing`): real product and fixture models referenced from the asset library, placed
+    outside every work region (racking, pallets, cartons, totes, signs, a fire extinguisher...). Static: their own
+    colliders and rigid bodies are switched off (looks only, never an obstacle); they never enter the MJCF. Each entry:
+    {"asset": "<root>:<name>" (ASSET_ROOTS) or a full URL, "at": [x, y, z], "yaw_deg", "rpy_deg", "scale"}."""
+    import re as _re
+
+    from pxr import Gf, Sdf, UsdGeom
+
+    if not items:
+        return
+    UsdGeom.Xform.Define(stage, "/World/Setting/dressing")
+    for k, d in enumerate(items):
+        a = str(d["asset"])
+        if "://" in a:
+            url = a
+        else:
+            root, name = a.split(":", 1)
+            url = f"{ASSET_BASE}/{ASSET_ROOTS[root]}/{name}" + ("" if name.endswith((".usd", ".usda", ".usdc")) else ".usd")
+        nm = _re.sub(r"[^A-Za-z0-9_]", "_", url.rsplit("/", 1)[1].rsplit(".", 1)[0])
+        x = UsdGeom.Xform.Define(stage, f"/World/Setting/dressing/d{k:02d}_{nm}")
+        prim = x.GetPrim()
+        prim.GetReferences().AddReference(url)
+        # looks only: every collider and rigid body of the model is switched off (it is dressing, never an obstacle)
+        for rel, kinds in _asset_physics(url):
+            q = stage.OverridePrim(prim.GetPath().AppendPath(rel)) if rel != "." else prim
+            if "collision" in kinds:
+                q.CreateAttribute("physics:collisionEnabled", Sdf.ValueTypeNames.Bool).Set(False)
+            if "rigid" in kinds:
+                q.CreateAttribute("physics:rigidBodyEnabled", Sdf.ValueTypeNames.Bool).Set(False)
+        x.AddTranslateOp().Set(Gf.Vec3d(*[float(v) for v in d.get("at", [0, 0, 0])]))
+        rpy = d.get("rpy_deg") or [0.0, 0.0, float(d.get("yaw_deg", 0.0))]
+        x.AddRotateXYZOp().Set(Gf.Vec3f(*[float(v) for v in rpy]))
+        sc = d.get("scale")
+        if sc is not None:
+            x.AddScaleOp().Set(Gf.Vec3f(*([float(sc)] * 3 if not isinstance(sc, list) else [float(v) for v in sc])))
 
 
 def texture_looks(stage, tdir: Path, tex: dict) -> None:
