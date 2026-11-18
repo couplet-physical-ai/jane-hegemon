@@ -467,13 +467,25 @@ def shared_cells(run: Path, key: str, cells: list[dict], runner, deadline: float
     return [have.get(cell_key(c)) or transient[cell_key(c)] for c in cells if cell_key(c) in have or cell_key(c) in transient]
 
 
-def day_key(cand_dir: Path, lib_pkg: Path) -> str:
-    """What the day depends on: Jane's identity, her realtime skill, the escalation settings, the library."""
+def day_key(cand_dir: Path, lib_pkg: Path, skill: str = "") -> str:
+    """What the day depends on: Jane's identity, her realtime skill, the escalation settings, the library (and, D59,
+    the hand skill's checkpoint when the candidate has one; "" = the key every round had before)."""
     h = hashlib.sha256()
     for p in (REPO / "jane" / "AGENT.md", cand_dir / "skills/realtime/SKILL.md", cand_dir / "settings.json"):
         h.update(p.read_bytes() if p.exists() else b"(missing)")
     h.update(files_sha(lib_pkg).encode() if lib_pkg.exists() else lib_pkg.name.encode())
+    if skill:
+        h.update(f"\0vla:{skill}".encode())
     return h.hexdigest()[:12]
+
+
+def vla_phase(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict | None:
+    """D59 (exam `vla`): a hand-skill candidate's training job, before its day (vla/job.py). None without the key or
+    without vla/config.json in the candidate (the round is exactly as before); else vla.json (ok) or vla-invalid.json."""
+    if not EXAM.get("vla"):
+        return None
+    from vla import job as VJ  # noqa: PLC0415 - lineage 4+ only
+    return VJ.run_for_round(run, cand_id, cand_dir, EXAM, fake=fake, event=lambda e: event(run, e))
 
 
 def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
@@ -756,8 +768,19 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     lib_in = base_library() if not fake else _fake_base()
     state["library_in"] = str(lib_in)
     jdump(rj, state)
+    vrec = vla_phase(run, cand_id, cand_dir, fake)   # D59: None for every round without the key / a hand skill
+    if vrec is not None:
+        state["vla"] = {k: vrec.get(k) for k in ("ok", "cached", "ckpt_sha256", "usd", "gpu_min", "box", "why")}
+        jdump(rj, state)
+        if not vrec.get("ok"):   # invalid: no day, night or dev; pack.ts screens it out (vla-invalid.json)
+            state.update(vla_invalid=vrec.get("why"), overhead_usd=round(float(vrec.get("usd") or 0), 4), done=True)
+            jdump(rj, state)
+            log(f"round {cand_id}: invalid (hand skill: {vrec.get('why')})")
+            return state
+    vla_usd = float((vrec or {}).get("usd") or 0)
     log(f"round {cand_id}: day")
-    day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake, shared=f"day-{day_key(cand_dir, lib_in)}")
+    day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake,
+              shared=f"day-{day_key(cand_dir, lib_in, (vrec or {}).get('ckpt_sha256') or '')}")
     state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
     jdump(rj, state)
     nn = n_nights()
@@ -774,7 +797,7 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
     if nc:   # D28: the champion in every scored domain; no dev
         state["no_change"] = nc
-        state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress), 4)
+        state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + vla_usd, 4)
         state["done"] = True
         jdump(rj, state)
         log(f"round {cand_id}: done (no change: dev not run)")
@@ -792,7 +815,7 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
         on_rows = [r for f in ons for r in f.result()]
     state["phases"]["dev-off"] = {"n": len(off_rows), "valid": sum(r["valid"] for r in off_rows)}
     state["phases"]["dev-on"] = {"n": len(on_rows), "valid": sum(r["valid"] for r in on_rows)}
-    state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress), 4)
+    state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + vla_usd, 4)
     state["done"] = True
     jdump(rj, state)
     log(f"round {cand_id}: done")
@@ -915,6 +938,10 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
     if round_dev:
         if not state.get("done"):
             state = do_round(run, cand_id, cand_dir, fake)
+        if state.get("vla_invalid"):   # D59: the hand skill's training job failed: invalid, never scored
+            why = f"hand skill not trained: {state['vla_invalid']}"
+            event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": why})
+            return no_change_rows([], scenarios, reps, tag, {"reason": why}, float(state.get("overhead_usd") or 0))
         nn = len(state.get("library_outs") or [state.get("library_out")])
         libs = [Path(x) for x in (state.get("library_outs") or [state.get("library_out")]) if x]
         nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
