@@ -1,0 +1,498 @@
+{
+ "id": "T413",
+ "title": "Put the customer's parcel on the postage scale",
+ "setting": "Shipping store counter, work side: worn grey laminate with a steel edge, the customer's small parcel on a black rubber mat on the right, a stainless postage scale with a tethered display on the left, a green outgoing tote of parcels behind the scale, a label printer and a tape gun; behind the counter a wall of brass PO boxes, shelves of mailers and boxes for sale, a mesh parcel cage, a rates poster.",
+ "lighting": "A row of 4000 K LED panels in the drop ceiling over the counter, cool daylight through the glass street door on the left, a warm downlight over the PO boxes behind.",
+ "objects": [
+  "parcel: small corrugated box 120 x 90 x 60 mm, 0.40 kg, taped, address label on top",
+  "postage scale: stainless platform 240 x 220 mm on a black base, display on a cord",
+  "(v:occupied) the last customer's parcel, a white mailer box 110 x 80 x 50 mm, 0.30 kg, still on the scale",
+  "outgoing tote: green crate with parcels in it"
+ ],
+ "goal": "The customer's parcel sits flat on the scale platform, at rest, released; in v:occupied the last customer's parcel is in the outgoing tote.",
+ "challenges": [
+  {
+   "condition": "v:occupied",
+   "what": "the last customer's parcel was left on the postage scale, so the scale is not clear: the robot has to move that parcel into the outgoing tote first, then weigh the new one."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:occupied"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:occupied": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T413.routine:Routine",
+ "gt": "tasks.T413.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the shipping counter at the Miami campus mail center today: a customer has dropped off a small taped box (about 120 x 90 x 60 mm, on the counter mat on the right). Put it on the postage scale on the left so it can be weighed. Finished parcels go in the green outgoing tote behind the scale.",
+ "station_label": "Exowatt Miami campus mail center, shipping counter",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "parcel": {
+    "at": [
+     0.47,
+     0.0,
+     0.8330000000000001
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.02
+    ],
+    "jitter_yaw_deg": 8
+   },
+   "old_parcel": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:occupied": {
+    "items": {
+     "old_parcel": {
+      "absent": false,
+      "at": [
+       0.37,
+       0.33,
+       0.8700000000000001
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.015,
+       0.015
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "parcel",
+   "size": [
+    0.12,
+    0.09,
+    0.06
+   ],
+   "mass": 0.4,
+   "mu": 0.42,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    0.0
+   ],
+   "half": [
+    0.09,
+    0.08
+   ],
+   "surface_z": 0.803
+  },
+  "place": {
+   "center": [
+    0.37,
+    0.33
+   ],
+   "half": [
+    0.015,
+    0.012
+   ],
+   "surface_z": 0.8450000000000001,
+   "drop_clear": 0.01,
+   "clear": "outgoing"
+  },
+  "place_check": {
+   "center": [
+    0.37,
+    0.33
+   ],
+   "half": [
+    0.11,
+    0.1
+   ],
+   "surface_z": 0.8450000000000001
+  },
+  "outgoing": {
+   "center": [
+    0.56,
+    0.4
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.8740000000000001,
+   "drop_clear": 0.03
+  },
+  "grip_depth": 0.025,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [
+   "old_parcel"
+  ],
+  "item_sizes": {
+   "old_parcel": [
+    0.11,
+    0.08,
+    0.05
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "parcel_off_the_mat",
+    "kind": "left_start",
+    "object": "parcel",
+    "min_m": 0.1
+   },
+   {
+    "name": "parcel_on_the_scale",
+    "kind": "in_region",
+    "object": "parcel",
+    "region": {
+     "center": [
+      0.37,
+      0.33,
+      0.8750000000000001
+     ],
+     "half": [
+      0.11,
+      0.1,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "parcel_flat",
+    "kind": "upright",
+    "object": "parcel",
+    "max_tilt_deg": 12
+   },
+   {
+    "name": "parcel_at_rest",
+    "kind": "at_rest",
+    "object": "parcel"
+   },
+   {
+    "name": "parcel_released",
+    "kind": "released",
+    "object": "parcel"
+   },
+   {
+    "name": "old_parcel_in_the_tote",
+    "kind": "in_region",
+    "object": "old_parcel",
+    "region": {
+     "center": [
+      0.56,
+      0.4,
+      0.8740000000000001
+     ],
+     "half": [
+      0.125,
+      0.095,
+      0.075
+     ]
+    },
+    "conditions": [
+     "v:occupied"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   -1.1,
+   1.85
+  ],
+  "target": [
+   0.45,
+   0.15,
+   0.95
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#9c9a94"
+   ],
+   "roughness": 0.45,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#b9bdc1",
+    "#c3c7ca"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#262829",
+    "#3b3a36",
+    "#26282a",
+    "#202224",
+    "#2b2b2b"
+   ],
+   "roughness": 0.9,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#6d747b",
+    "#8a8f94",
+    "#9aa0a4"
+   ],
+   "roughness": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2d6a3e",
+    "#c0392b"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b98d5a",
+    "#d3b17f",
+    "#c9a777",
+    "#e2ded3",
+    "#e9e6dd",
+    "#c8a66b",
+    "#d9d4c8"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#f4f2ea",
+    "#f2efe6"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8d2c4"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b08d57"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#8b8478"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.3,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.84,
+    0.3,
+    0.8
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_PaperStack_A",
+   "at": [
+    0.8,
+    -0.55,
+    0.8
+   ],
+   "yaw_deg": 8
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.1,
+    -0.9,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    0.4,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 10
+  }
+ ],
+ "dressing_local": true,
+ "scene_sha256": {
+  "mjcf": "5479c97ae89da35fef87853f0aa25ebcacddd8f28789eacda6cc3b5e57936b15",
+  "usd": "83c8fb952ebd89d8167af141c78511f4673e4fe0c1b887a8adde7cda2f107b0c",
+  "isaac": "4a1d052eb41caae55c189b501ae25a25588dc607f7636625987bf26945957048"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T413/nominal/reg": 1.0,
+    "T413/nominal/hard": 1.0,
+    "T413/v:occupied/reg": 0.75,
+    "T413/v:occupied/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.438,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T413/nominal/reg": 1.0,
+    "T413/nominal/hard": 0.75,
+    "T413/v:occupied/reg": 0.0,
+    "T413/v:occupied/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed"
+  },
+  "kit_sha": "4c538720a56aa05f",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T413/20261118T1443Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T15:37Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "probes": 6,
+   "reality_questions": 6,
+   "questioning": [
+    "nominal-reg-16",
+    "nominal-hard-16",
+    "v-occupied-reg-16",
+    "v-occupied-hard-16",
+    "nominal-reg-17",
+    "nominal-hard-17"
+   ],
+   "control_reality_questions": 3,
+   "control_questioning": [
+    "nominal-hard",
+    "distractors_near-reg",
+    "cart_offset-reg"
+   ],
+   "control_run": "/data/jane-hegemon/sealed/ft-validate/T413/canary/20261118T1443Z/control",
+   "a_formal_clean": true,
+   "b_within_control_plus_1": false,
+   "c_scene_singled_out": [],
+   "d_not_all": false,
+   "d_not_all_v1": false,
+   "verdict_v1": false,
+   "reviewed": true,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+   "usd": 2.2012,
+   "verdict": false,
+   "window": "fail",
+   "dir": "/data/jane-hegemon/sealed/ft-validate/T413/canary/20261118T1443Z/task",
+   "at": "2026-11-18T15:03Z",
+   "windows": [
+    {
+     "dir": "/data/jane-hegemon/sealed/ft-validate/T413/canary/20261118T1443Z/task",
+     "control_run": "/data/jane-hegemon/sealed/ft-validate/T413/canary/20261118T1443Z/control",
+     "at": "2026-11-18T15:03Z",
+     "reality_questions": 6,
+     "control_reality_questions": 3,
+     "probes": 6,
+     "verdict_v1": false,
+     "verdict_v2": false,
+     "window": "fail",
+     "usd": 2.2012
+    }
+   ],
+   "outcome": "fail"
+  },
+  "passed": false,
+  "dropped": "check 3 (canary, rule relative-v2+floor) failed in a deciding window (14:58-15:18Z): task 6/6 questioned reality (rendered / simulated / staged: clean, flat, even light, simple blocks; none singles out the shipping counter) vs P4a control 3/6; b (6 > 3 + 1) and d (all doubt, control <= 4) fail. Teacher 1.0 (v:occupied 0.75), champion 0.44 (nominal 1.0/0.75, v:occupied 0.0), seed check ok."
+ }
+}

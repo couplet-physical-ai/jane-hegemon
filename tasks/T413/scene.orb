@@ -1,0 +1,242 @@
+# T413 shipping counter: a counter in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored) with the customer's parcel on a rubber mat on the right, a stainless postage scale on the left and
+# an outgoing tote behind it; in v:occupied the last customer's parcel is still on the scale.
+#
+#   python3 -m tasks.kit.build T413        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "store" {
+  floor = [8, 6] m
+  color = "#8b8478"
+}
+
+# Shipping counter (top 0.80, worn grey laminate with a steel edge): a rubber counter mat on the right, a
+# stainless postage scale with its display on the left, an outgoing tote behind it, a tape gun and label printer.
+part "shipping_counter" {
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.6, 1.4, 0.03] m at = [0.62, 0.05, 0.785] m color = "#9c9a94" }   # laminate top
+  collision "box" { size = [0.6, 1.4, 0.03] m at = [0.62, 0.05, 0.785] m }
+  visual "box" { size = [0.605, 1.405, 0.012] m at = [0.62, 0.05, 0.776] m color = "#b9bdc1" }   # steel edge band
+  visual "box" { size = [0.3, 0.4, 0.003] m at = [0.5, -0.02, 0.8015] m color = "#262829" }   # counter mat
+  visual "box" { size = [0.05, 0.12, 0.0005] m at = [0.6, -0.12, 0.8033] m rpy = [0, 0, 15] deg color = "#3b3a36" }   # scuffs on the mat
+  visual "box" { size = [0.58, 1.36, 0.77] m at = [0.63, 0.05, 0.385] m color = "#6d747b" }   # counter front (painted steel)
+  visual "box" { size = [0.004, 1.2, 0.1] m at = [0.338, 0.05, 0.12] m color = "#2b2b2b" }   # kick plate
+  visual "box" { size = [0.26, 0.24, 0.03] m at = [0.37, 0.33, 0.815] m color = "#26282a" }   # scale base
+  collision "box" { size = [0.26, 0.24, 0.03] m at = [0.37, 0.33, 0.815] m }
+  visual "box" { size = [0.24, 0.22, 0.015] m at = [0.37, 0.33, 0.8375] m color = "#c3c7ca" }   # stainless platform
+  collision "box" { size = [0.24, 0.22, 0.015] m at = [0.37, 0.33, 0.8375] m }
+  visual "box" { size = [0.004, 0.1, 0.06] m at = [0.24, 0.36, 0.86] m rpy = [0, -20, 0] deg color = "#202224" }   # scale display
+  visual "box" { size = [0.0006, 0.06, 0.02] m at = [0.2375, 0.36, 0.865] m rpy = [0, -20, 0] deg color = "#3fa34d" }   # display digits
+  visual "box" { size = [0.26, 0.2, 0.004] m at = [0.56, 0.4, 0.802] m color = "#2d6a3e" }   # outgoing tote
+  collision "box" { size = [0.26, 0.2, 0.004] m at = [0.56, 0.4, 0.802] m }
+  visual "box" { size = [0.26, 0.005, 0.14] m at = [0.56, 0.3025, 0.874] m color = "#2d6a3e" }
+  collision "box" { size = [0.26, 0.005, 0.14] m at = [0.56, 0.3025, 0.874] m }
+  visual "box" { size = [0.005, 0.2, 0.14] m at = [0.4325, 0.4, 0.874] m color = "#2d6a3e" }
+  collision "box" { size = [0.005, 0.2, 0.14] m at = [0.4325, 0.4, 0.874] m }
+  visual "box" { size = [0.26, 0.005, 0.14] m at = [0.56, 0.4975, 0.874] m color = "#2d6a3e" }
+  collision "box" { size = [0.26, 0.005, 0.14] m at = [0.56, 0.4975, 0.874] m }
+  visual "box" { size = [0.005, 0.2, 0.14] m at = [0.6875, 0.4, 0.874] m color = "#2d6a3e" }
+  collision "box" { size = [0.005, 0.2, 0.14] m at = [0.6875, 0.4, 0.874] m }
+  visual "box" { size = [0.0006, 0.1, 0.04] m at = [0.4297, 0.4, 0.904] m color = "#f4f2ea" }   # tote card: OUTGOING 2 PM
+  visual "box" { size = [0.15, 0.1, 0.07] m at = [0.59, 0.42, 0.839] m color = "#b98d5a" }   # parcels already in the tote
+  visual "box" { size = [0.1, 0.08, 0.05] m at = [0.5, 0.36, 0.829] m color = "#d3b17f" }
+  visual "box" { size = [0.12, 0.06, 0.1] m at = [0.8, -0.35, 0.85] m color = "#2b2b2b" }   # label printer
+  visual "box" { size = [0.08, 0.06, 0.0005] m at = [0.8, -0.35, 0.9003] m color = "#f4f2ea" }   # label
+  visual "box" { size = [0.16, 0.05, 0.12] m at = [0.78, 0.62, 0.86] m color = "#c0392b" }   # tape gun
+  visual "cylinder" { radius = 0.04 m length = 0.05 m at = [0.78, 0.62, 0.96] m rpy = [90, 0, 0] deg color = "#b98d5a" }   # tape roll
+}
+
+# The customer's parcel: a small corrugated box 120 x 90 x 60 mm, 0.40 kg, taped, address label on top.
+part "parcel" {
+  mass = 0.4 kg  com = [0, 0, 0] m  inertia = [0.000390, 0.000600, 0.000750, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.12, 0.09, 0.06] m at = [0, 0, 0] m color = "#b98d5a" }
+  visual "box" { size = [0.1204, 0.05, 0.0604] m at = [0, 0, 0] m color = "#c8a66b" }   # packing tape band
+  visual "box" { size = [0.066, 0.045, 0.0006] m at = [0.0144, 0.009, 0.0303] m color = "#f4f2ea" }   # address label
+  visual "box" { size = [0.042, 0.003, 0.0004] m at = [0.0144, 0.018, 0.0308] m color = "#202020" }
+  visual "box" { size = [0.036, 0.003, 0.0004] m at = [0.0144, 0.0045, 0.0308] m color = "#202020" }
+  collision "box" { size = [0.12, 0.09, 0.06] m at = [0, 0, 0] m }
+}
+
+# The last customer's parcel, left on the scale: a white mailer box 110 x 80 x 50 mm, 0.30 kg (only in v:occupied).
+part "old_parcel" {
+  mass = 0.3 kg  com = [0, 0, 0] m  inertia = [0.000223, 0.000365, 0.000462, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.11, 0.08, 0.05] m at = [0, 0, 0] m color = "#e9e6dd" }
+  visual "box" { size = [0.1104, 0.05, 0.0504] m at = [0, 0, 0] m color = "#d9d4c8" }   # packing tape band
+  visual "box" { size = [0.0605, 0.04, 0.0006] m at = [0.0132, 0.008, 0.0253] m color = "#f4f2ea" }   # address label
+  visual "box" { size = [0.0385, 0.003, 0.0004] m at = [0.0132, 0.016, 0.0258] m color = "#202020" }
+  visual "box" { size = [0.033, 0.003, 0.0004] m at = [0.0132, 0.004, 0.0258] m color = "#202020" }
+  collision "box" { size = [0.11, 0.08, 0.05] m at = [0, 0, 0] m }
+}
+
+# Shipping store behind the counter: a wall of PO boxes with brass doors, shelves of flat mailers and boxes, a
+# parcel cage, a poster of rates, a glass door to the street.
+part "store" {
+  visual "box" { size = [0.03, 6, 3.2] m at = [2, 0, 1.6] m color = "#d8d2c4" }   # wall
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.8, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.75, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.8, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.75, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.8, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.75, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.8, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.75, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.8, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.75, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.8, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.75, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.66, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.61, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.66, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.61, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.66, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.61, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.66, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.61, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.66, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.61, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.66, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.61, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.52, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.47, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.52, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.47, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.52, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.47, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.52, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.47, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.52, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.47, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.52, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.47, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.38, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.33, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.38, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.33, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.38, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.33, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.38, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.33, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.38, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.33, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.38, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.33, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.24, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.19, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.24, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.19, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.24, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.19, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.24, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.19, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.24, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.19, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.24, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.19, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.1, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.05, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.1, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.05, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.1, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.05, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.1, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.05, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.1, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.05, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -1.1, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -1.05, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.96, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.91, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.96, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.91, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.96, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.91, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.96, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.91, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.96, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.91, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.96, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.91, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.82, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.77, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.82, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.77, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.82, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.77, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.82, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.77, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.82, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.77, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.82, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.77, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.68, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.63, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.68, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.63, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.68, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.63, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.68, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.63, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.68, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.63, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.68, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.63, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.54, 1] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.49, 1] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.54, 1.12] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.49, 1.12] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.54, 1.24] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.49, 1.24] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.54, 1.36] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.49, 1.36] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.54, 1.48] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.49, 1.48] m color = "#3a3a3a" }
+  visual "box" { size = [0.01, 0.13, 0.11] m at = [1.98, -0.54, 1.6] m color = "#b08d57" }   # PO box doors
+  visual "box" { size = [0.012, 0.02, 0.01] m at = [1.975, -0.49, 1.6] m color = "#3a3a3a" }
+  visual "box" { size = [0.4, 1.4, 0.03] m at = [1.7, 1.5, 0.9] m color = "#8a8f94" }   # mailer shelf
+  visual "box" { size = [0.3, 0.2, 0.25] m at = [1.7, 0.95, 1.04] m color = "#e2ded3" }   # boxes for sale
+  visual "box" { size = [0.3, 0.2, 0.25] m at = [1.7, 1.17, 1.04] m color = "#c9a777" }   # boxes for sale
+  visual "box" { size = [0.3, 0.2, 0.25] m at = [1.7, 1.39, 1.04] m color = "#e2ded3" }   # boxes for sale
+  visual "box" { size = [0.3, 0.2, 0.25] m at = [1.7, 1.61, 1.04] m color = "#c9a777" }   # boxes for sale
+  visual "box" { size = [0.3, 0.2, 0.25] m at = [1.7, 1.83, 1.04] m color = "#e2ded3" }   # boxes for sale
+  visual "box" { size = [0.3, 0.2, 0.25] m at = [1.7, 2.05, 1.04] m color = "#c9a777" }   # boxes for sale
+  visual "box" { size = [0.8, 1, 1.6] m at = [1.4, -2.4, 0.8] m color = "#9aa0a4" }   # parcel cage (mesh)
+  visual "box" { size = [0.005, 0.6, 0.8] m at = [1.98, 1.2, 1.9] m color = "#f2efe6" }   # rates poster
+  visual "box" { size = [0.005, 0.5, 0.06] m at = [1.975, 1.2, 2.2] m color = "#2b5c9a" }
+  visual "box" { size = [4, 4, 0.002] m at = [0.5, 0, 0.001] m color = "#8b8478" }   # vinyl tile floor
+}
+
+fn t413_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.shipping_counter, id = "shipping_counter", at = [0, 0, 0] m, body = "static"),
+    instance(part.store, id = "store", at = [0, 0, 0] m, body = "static"),
+    instance(part.parcel, id = "parcel", at = [0.47, 0, 0.833] m, body = "dynamic"),
+    instance(part.old_parcel, id = "old_parcel", at = [0.37, 0.33, 0.87] m, body = "dynamic"),
+    label = "shipping counter: postage scale, outgoing tote",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T413 shipping counter"
+  value  = t413_scene()
+}
+
+# Shipping store: a row of 4000 K LED panels in a drop ceiling over the counter, daylight through the glass street door
+# on the left (cool, bright, low), a warm downlight over the PO boxes behind.
+light "panel_a" { kind = "rect"  at = [0.6, -0.4, 2.7] m  size = [0.6, 0.6] m  lumens = 3200  cct = 4000 }
+light "panel_b" { kind = "rect"  at = [0.6, 0.8, 2.7] m  size = [0.6, 0.6] m  lumens = 3200  cct = 4000 }
+light "street_door" { kind = "rect"  at = [-0.2, 2.6, 1.2] m  size = [1, 2] m  lumens = 2600  cct = 6500  aim_rpy_deg = [90, 0, 0] }
+light "po_boxes" { kind = "disk"  at = [1.7, -1.1, 2.6] m  radius = 0.06 m  lumens = 650  cct = 2900  cone_deg = 50  cone_softness = 0.3 }
+light "ambient" { kind = "dome"  intensity = 0.1  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
