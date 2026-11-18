@@ -158,9 +158,11 @@ sync_root_files() {
     f=${e%%|*}; prefix=${e#*|}
     [ -n "$ONLY" ] && [[ $prefix != $ONLY ]] && continue
     [ -f "$ROOT/$f" ] || { log "skip $prefix/$f: $ROOT/$f missing"; continue; }
+    local stamp=$ADIR/stamps/$(safe "$prefix/$f").synced
+    [ -f "$stamp" ] && ! [ "$ROOT/$f" -nt "$stamp" ] && continue     # unchanged since the last upload
     T=120 aws_ s3 cp "$ROOT/$f" "s3://$BUCKET/$prefix/$f" --only-show-errors >> "$LOG" 2>&1; rc=$?
     log "sync $prefix/$f <- $ROOT/$f rc=$rc"
-    [ $rc -eq 0 ] || fail=$((fail + 1))
+    if [ $rc -eq 0 ]; then touch -r "$ROOT/$f" "$stamp"; else fail=$((fail + 1)); fi
   done
   return $fail
 }

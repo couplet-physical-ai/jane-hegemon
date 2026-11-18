@@ -180,10 +180,12 @@ class LibHistoryTest(unittest.TestCase):
         for k in ("commit", "parent", "candidate", "round", "files_changed", "deletions", "at"):
             self.assertIn(k, row)
 
-        # second sync: nothing changes
+        # second sync: nothing changes, the index file included
         before = LH.refs()
+        idx_bytes = (self.root / "library-index.json").read_bytes()
         self.sync()
         self.assertEqual(LH.refs(), before)
+        self.assertEqual((self.root / "library-index.json").read_bytes(), idx_bytes)
         # a new night (night 1 of the lineage-2 seed, shipped) is added; the champion branch moves to it
         self.night(2, "g0-jane-harness-seed.n1", True, {"library/r2.py": "R = 9\n"}, gen=0)
         self.sync()

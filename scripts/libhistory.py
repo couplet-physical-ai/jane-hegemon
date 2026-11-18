@@ -569,6 +569,9 @@ def shortstat(parent: str | None, commit: str) -> dict:
 
 def write_index(rows: list[dict]) -> None:
     p = index_path()
+    old = load_json(p, {}) or {}
+    if old.get("rows") == rows:      # unchanged: keep the file byte-identical (no new archive version)
+        return
     doc = {"repo": str(repo_path()), "updated": fmt_ts(time.time()),
            "doc": "https://jane-hegemon.docs.exowatt.com/operations/library-history/", "rows": rows}
     tmp = p.with_name(p.name + ".tmp")
