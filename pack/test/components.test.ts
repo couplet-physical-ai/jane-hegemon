@@ -1,0 +1,234 @@
+// node --test pack/test/components.test.ts  (D62: combinations, not one-offs; Node >= 22.18, no deps)
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { buildLedger, categoryOf, classify, combinationNeed, componentsDossier, fileDiffs, gateKind, ledgerJson, ledgerMarkdown, promisingWhy } from "../components.ts";
+import { _resetNoveltyDraft, componentsSection, draftCount, layerOf, changeSet, noveltyLint, noveltyProblems, priorCandidates } from "../pack.ts";
+
+const champ = {
+  "skills/realtime/SKILL.md": "# realtime\n\n## Moments\nRead the frames before you answer.\nDecide on the typed step.\n",
+  "skills/crystallizer/SKILL.md": "# night\n\n## The procedure\nMine the day's shift logs first.\nWrite the library from the groups.\nRehearse the new library.\n",
+  "settings.json": '{\n "escalation": {\n  "escalate_below": 0.55\n }\n}\n',
+  "skills/crystallizer/recipe.json": '{\n "max_rehearsals": 3\n}\n',
+};
+const NIGHT_A = "## Hand checker from your own look\nLabel every logged pole frame yourself before fitting.\nFine-tune the last backbone block on the night machine.\nCheck the checker by order before any rehearsal.\n";
+const NIGHT_C = "## Objects that moved\nWatch the ball and the boat positions from the routine's own perception.\nRe-find on all three cameras when the object is not where expected.\nRe-plan to the observed positions before the next attempt.\n";
+const DAY_B = "When the same failure repeats, let a changing routine stand.\nAsk which step changes something real before answering.\nName the frame that decided it.\n";
+const night = (extra: string) => ({ "skills/crystallizer/SKILL.md": `${champ["skills/crystallizer/SKILL.md"]}${extra}` });
+const candA = { ...night(NIGHT_A), "skills/crystallizer/recipe.json": '{\n "max_rehearsals": 3,\n "backbone": "finetune-last"\n}\n' };
+const candB = { "skills/realtime/SKILL.md": `${champ["skills/realtime/SKILL.md"]}${DAY_B}`, "settings.json": '{\n "escalation": {\n  "escalate_below": 0.9\n }\n}\n' };
+const candC = night(NIGHT_C);
+
+type Row = { scenarioId: string; rep: number; runId: string; score: number; valid: boolean; part?: string; metrics?: Record<string, number> };
+const rows = (scores: Record<string, number[]>, calls = 0, part = (s: string) => (/^T\d{3}\//.test(s) ? "first_time" : "known")): Row[] =>
+  Object.entries(scores).flatMap(([s, xs]) => xs.map((x, rep) => ({ scenarioId: s, rep, runId: `${s}#${rep}`, score: x, valid: true, part: part(s),
+    metrics: { llm_calls_on: calls, success_on: x } })));
+
+function put(dir: string, files: Record<string, string>): void {
+  for (const [p, t] of Object.entries(files)) {
+    mkdirSync(join(dir, p, ".."), { recursive: true });
+    writeFileSync(join(dir, p), t);
+  }
+}
+
+/** lineage-3 with three measured gen-1 candidates: A (night + recipe, ΔK +0.010, ΔF -0.02), B (day, ΔK -0.02 but the
+ * person category +0.25 on 8 cells), C (night, regression gate failed); first-time runs in every arm. */
+function fixture(): string {
+  const root = mkdtempSync(join(tmpdir(), "jh-combos-"));
+  const run = join(root, "lineage-3");
+  put(join(run, "seed"), champ);
+  const ids = { A: "g1-aaaaaaaa", B: "g1-bbbbbbbb", C: "g1-cccccccc" };
+  const labels = { A: "hand-checker-from-own-audit", B: "let-a-changing-routine-stand", C: "watch-the-objects" };
+  const files = { A: candA, B: candB, C: candC };
+  for (const k of ["A", "B", "C"] as const) {
+    const d = join(run, "gens", "gen-1", "cands", ids[k]);
+    put(d, { ...champ, ...files[k] });
+    writeFileSync(join(d, "candidate.json"), JSON.stringify({ id: ids[k], label: labels[k], rationale: "x" }));
+    put(join(run, "rounds", ids[k]), { "round.json": JSON.stringify({ nights: [{ shipped: k !== "B" }, { shipped: false }] }) });
+  }
+  const champScores = { "P4a/v2:hand_steal_relocate/reg": [0, 0, 0, 0], "P4a/v2:hand_steal_relocate/hard": [0, 0, 0, 0], "P4a/nominal/reg": [1, 1, 1, 1], "T302/nominal/reg": [0, 1, 0, 1] };
+  put(join(run, "evals"), {
+    "g0-dev.json": JSON.stringify(rows(champScores, 1)),
+    [`g1-${ids.A}-dev.json`]: JSON.stringify(rows({ ...champScores, "T302/nominal/reg": [1, 1, 1, 1] }, 1)),
+    [`g1-${ids.B}-dev.json`]: JSON.stringify(rows({ ...champScores, "P4a/v2:hand_steal_relocate/reg": [1, 1, 0, 0], "P4a/v2:hand_steal_relocate/hard": [1, 0, 0, 0] }, 2)),
+    [`g1-${ids.C}-dev.json`]: JSON.stringify(rows(champScores, 1)),
+  });
+  const cmp = (dk: number, df: number, lowerK = -0.02) => ({
+    objective: { delta: (dk + df) / 2, ci90: [-0.03, 0.03], lower: -0.02 },
+    parts: { known: { delta: dk, ci90: [lowerK - 0.01, dk + 0.02], lower: lowerK }, first_time: { delta: df, ci90: [-0.1, 0.1], lower: -0.08 } },
+  });
+  put(join(run, "gens", "gen-1"), {
+    "record.json": JSON.stringify({
+      gen: 1, championBefore: "g0-jane-harness-seed", winner: null, guard: null,
+      candidates: [
+        { id: ids.A, label: labels.A, compare: cmp(0.01, -0.02), gate: ["objective lower bound -0.02 <= 0"], passed: false },
+        { id: ids.B, label: labels.B, compare: cmp(-0.02, -0.01), gate: ["first-time: LLM calls/shift 2.00 > 1.00 x 1.25 + 0.5"], passed: false },
+        { id: ids.C, label: labels.C, compare: cmp(0.02, 0.01), gate: ["regression: net 3 lost (3 lost, 0 won) of 28 paired cell-nights on the 14 regression scenarios > 1 allowed (1 per 28) lost in P4a/v1:friction_low/reg"], passed: false },
+      ],
+    }),
+  });
+  writeFileSync(join(run, "state.json"), JSON.stringify({ memory: [
+    { id: ids.A, verdict: "not promoted", delta: -0.005 }, { id: ids.B, verdict: "not promoted", delta: -0.015 }, { id: ids.C, verdict: "not promoted", delta: 0.015 },
+  ] }));
+  return root;
+}
+
+test("categories, gate kinds and file diffs", () => {
+  assert.equal(categoryOf("P4a/v2:hand_steal_relocate/reg"), "person");
+  assert.equal(categoryOf("P4a/v1:pose_far/hard"), "moved/reach");
+  assert.equal(categoryOf("P4a/nominal/reg"), "nominal");
+  assert.equal(gateKind("objective lower bound -0.02 <= 0"), null);
+  assert.equal(gateKind("first-time: LLM calls/shift 2.00 > 1.00 x 1.25 + 0.5"), "first-time LLM calls");
+  assert.equal(gateKind("regression: net 3 lost in P4a/v1:x/reg"), "regression");
+  assert.equal(gateKind("part first_time lower bound -0.09 <= -0.0649 (delta -0.02)"), "F non-inferiority");
+  const d = fileDiffs(candA, champ);
+  assert.deepEqual(d.map((x) => x.file), ["skills/crystallizer/SKILL.md", "skills/crystallizer/recipe.json"]);
+  assert.deepEqual(d[1].adds, ['backbone="finetune-last"']);
+  assert.deepEqual(d[0].sections, ["Hand checker from your own look"]);
+});
+
+test("the ledger: one component per changed file, the bundle's effect, promising by the D62 rule; first-time runs never in a category", () => {
+  const root = fixture();
+  const led = buildLedger(priorCandidates(root), root);
+  assert.deepEqual(led.components.map((c) => c.id), [
+    "l3/g1/hand-checker-from-own-audit/crystallizer-skill", "l3/g1/hand-checker-from-own-audit/recipe",
+    "l3/g1/let-a-changing-routine-stand/settings", "l3/g1/let-a-changing-routine-stand/realtime-skill",
+    "l3/g1/watch-the-objects/crystallizer-skill",
+  ]);
+  const by = Object.fromEntries(led.components.map((c) => [c.id.split("/").slice(2).join("/"), c]));
+  const a = by["hand-checker-from-own-audit/crystallizer-skill"];
+  assert.equal(a.effect.status, "measured");
+  assert.equal(a.effect.dK, 0.01);
+  assert.equal(a.effect.dF, -0.02);
+  assert.deepEqual(a.effect.nights, [true, false]);
+  assert.deepEqual(a.bundle, ["l3/g1/hand-checker-from-own-audit/recipe"]);
+  assert.deepEqual(a.tags, ["learned-model"]);
+  assert.match(a.promising ?? "", /ΔK \+0\.010/);
+  // B: K and F down, but the person category up 0.375 on 8 paired cells; first-time cells (T302) are never a category
+  const b = by["let-a-changing-routine-stand/realtime-skill"];
+  assert.equal(b.layer, "day");
+  assert.deepEqual(Object.keys(b.effect.categories ?? {}).sort(), ["nominal", "person"]);
+  assert.equal(b.effect.categories?.person.n, 8);
+  assert.equal(b.effect.dCalls, 1);
+  assert.match(b.promising ?? "", /person \+0\.38/);
+  assert.deepEqual(b.effect.gates, ["first-time LLM calls"]);
+  // C: positive, but the regression gate failed: not promising
+  const c = by["watch-the-objects/crystallizer-skill"];
+  assert.equal(c.effect.regressionFailed, true);
+  assert.equal(c.promising, null);
+  assert.equal(promisingWhy({ status: "measured", dK: 0.02, guardFailed: true }), null);
+  assert.equal(promisingWhy({ status: "screened" }), null);
+  const json = ledgerJson(led, "T");
+  assert.ok(!/T302|lost in|friction_low/.test(json), "no first-time task and no raw gate text in components.json");
+  assert.equal(JSON.parse(json).totals.promising, 4);
+  assert.match(ledgerMarkdown(led, "T"), /5 components from 3 candidates; 4 promising/);
+});
+
+test("classify: a combination of components from two candidates, an ablation of a bundle, a re-run, a removal from the champion", () => {
+  const root = fixture();
+  const led = buildLedger(priorCandidates(root), root);
+  const combo = { ...night(NIGHT_A), "skills/realtime/SKILL.md": candB["skills/realtime/SKILL.md"], "settings.json": candB["settings.json"] };
+  const cls = classify(combo, champ, led.components);
+  assert.equal(cls.kind, "combination");
+  assert.deepEqual(cls.components.sort(), ["l3/g1/hand-checker-from-own-audit/crystallizer-skill", "l3/g1/let-a-changing-routine-stand/realtime-skill", "l3/g1/let-a-changing-routine-stand/settings"]);
+  assert.equal(layerOf(changeSet(combo, champ)), "both");
+  // A without its recipe knob: an ablation of A's bundle
+  const abl = classify(night(NIGHT_A), champ, led.components);
+  assert.equal(abl.kind, "ablation");
+  assert.equal(abl.of, "g1-aaaaaaaa");
+  // exactly A again: a re-run, not novel
+  assert.equal(classify(candA, champ, led.components).kind, "new");
+  // a combination with a little glue is still one; a new mechanism with one borrowed line is not
+  const glued = { ...combo, "skills/crystallizer/SKILL.md": `${combo["skills/crystallizer/SKILL.md"]}Keep the hand checker and the changing routine together.\n` };
+  assert.equal(classify(glued, champ, led.components).kind, "combination");
+  const fresh = night("## Something else\nCluster the lost orders by the failing stage first.\nWrite one recovery per cluster tonight.\nRehearse those clusters before the whole set.\nLabel every logged pole frame yourself before fitting.\n");
+  assert.equal(classify(fresh, champ, led.components).kind, "new");
+  // a promoted combination in the champion: taking one component out is an ablation
+  const champAB = { ...champ, ...combo };
+  const minusB = { "skills/realtime/SKILL.md": champ["skills/realtime/SKILL.md"], "settings.json": champ["settings.json"] };
+  const rm = classify(minusB, champAB, led.components);
+  assert.equal(rm.kind, "new", "removing a whole candidate (two components) is not one component");
+  const minusDay = { "skills/realtime/SKILL.md": champ["skills/realtime/SKILL.md"] };
+  const rm1 = classify(minusDay, champAB, led.components);
+  assert.equal(rm1.kind, "ablation");
+  assert.deepEqual(rm1.removed, ["l3/g1/let-a-changing-routine-stand/realtime-skill"]);
+});
+
+test("D51 + D62 lint: a combination and an ablation are novel; one combination a generation when >= 2 promising components exist", () => {
+  const root = fixture();
+  const led = buildLedger(priorCandidates(root), root);
+  const prior = () => priorCandidates(root);
+  const combo = { ...night(NIGHT_A), "skills/realtime/SKILL.md": candB["skills/realtime/SKILL.md"], "settings.json": candB["settings.json"] };
+  // without the ledger (D51 alone) the combination is a near-duplicate of A
+  assert.match(noveltyProblems(combo, champ, prior()).join(), /near-duplicate of an earlier candidate/);
+  _resetNoveltyDraft();
+  const t = 5_000_000;
+  const opts = { ledger: () => led, count: 3 };
+  assert.deepEqual(noveltyLint(combo, champ, prior, t, opts), []);
+  // this generation's combination minus one component: a paired ablation in the same draft
+  const ablate = { ...night(NIGHT_A), "skills/realtime/SKILL.md": candB["skills/realtime/SKILL.md"] };
+  assert.deepEqual(noveltyLint(ablate, champ, prior, t + 1, opts), []);
+  // a new day mechanism: fine (a combination is already in)
+  assert.deepEqual(noveltyLint({ "skills/realtime/SKILL.md": `${champ["skills/realtime/SKILL.md"]}Count the bins before you pick.\nSay the count in the shift summary.\nAsk again after a dropped ball.\n` }, champ, prior, t + 2, opts), []);
+  // a fresh draft with no combination: the last slot is sent back with the requirement and the promising list
+  _resetNoveltyDraft();
+  const t2 = t + 60 * 60 * 1000;
+  const n1 = night("## Mining\nGroup the lost orders by the failing stage first.\nWrite one recovery per group tonight.\nRehearse the groups before the whole set.\n");
+  const d1 = { "skills/realtime/SKILL.md": `${champ["skills/realtime/SKILL.md"]}Count the bins before you pick.\nSay the count in the shift summary.\nAsk again after a dropped ball.\n`, "settings.json": candB["settings.json"] };
+  assert.deepEqual(noveltyLint(n1, champ, prior, t2, opts), []);
+  assert.deepEqual(noveltyLint(d1, champ, prior, t2 + 1, opts), []);
+  const third = night("## Ship rule\nShip only the groups whose own rehearsal won.\nKeep the rest for the next night.\nSay which in the report.\n");
+  const msg = noveltyLint(third, champ, prior, t2 + 2, opts).join();
+  assert.match(msg, /D62: this generation needs one combination candidate: 4 promising components from 2 earlier candidates/);
+  assert.match(msg, /l3\/g1\/hand-checker-from-own-audit\/crystallizer-skill/);
+  assert.ok(!/watch-the-objects/.test(msg), "a regression-gate failure is never promising");
+  // repaired as a combination: accepted
+  assert.deepEqual(noveltyLint(combo, champ, prior, t2 + 3, opts), []);
+  // fewer than two promising candidates: no requirement
+  _resetNoveltyDraft();
+  const one = { ...led, components: led.components.map((c) => (c.candidate === "g1-bbbbbbbb" ? { ...c, promising: null } : c)) };
+  const t3 = t2 + 60 * 60 * 1000;
+  assert.deepEqual(noveltyLint(n1, champ, prior, t3, { ledger: () => one, count: 3 }), []);
+  assert.deepEqual(noveltyLint(d1, champ, prior, t3 + 1, { ledger: () => one, count: 3 }), []);
+  assert.deepEqual(noveltyLint(third, champ, prior, t3 + 2, { ledger: () => one, count: 3 }), []);
+  // two night candidates, then a night-only combination: the combination is exempt from D51's third-same-layer rule
+  _resetNoveltyDraft();
+  const t4 = t3 + 60 * 60 * 1000;
+  const n2 = night("## Ship rule\nShip only the groups whose own rehearsal won.\nKeep the rest for the next night.\nSay which in the report.\n");
+  assert.deepEqual(noveltyLint(n1, champ, prior, t4, opts), []);
+  assert.deepEqual(noveltyLint(n2, champ, prior, t4 + 1, opts), []);
+  const nightCombo = night(`${NIGHT_A}${NIGHT_C}`);
+  assert.equal(classify(nightCombo, champ, led.components).kind, "combination");
+  assert.deepEqual(noveltyLint(nightCombo, champ, prior, t4 + 2, opts), []);
+  // a ledger that throws fails open (D51 only)
+  _resetNoveltyDraft();
+  assert.deepEqual(noveltyLint(n1, champ, prior, t4 + 3 * 60 * 60 * 1000, { ledger: () => { throw new Error("x"); }, count: 3 }), []);
+  assert.equal(draftCount(["node", "cli.ts", "run", "--candidates", "4"], {}), 4);
+  assert.equal(draftCount(["node"], { JH_CANDIDATES: "2" }), 2);
+  assert.equal(draftCount(["node"], {}), 3);
+});
+
+test("the dossier section: aggregates, the requirement and the promising components' lines; no first-time, guard or held-out detail", () => {
+  const root = fixture();
+  // a Veil word and a first-time id inside a promising component's text are withheld, never shown
+  const d = join(root, "lineage-3", "gens", "gen-1", "cands", "g1-aaaaaaaa", "skills", "crystallizer", "SKILL.md");
+  writeFileSync(d, `${readFileSync(d, "utf8")}Compare with the simulator run of the evening.\nThe T302 order went fine.\n`);
+  const led = buildLedger(priorCandidates(root), root);
+  const text = componentsDossier(led, champ).join("\n");
+  assert.match(text, /## Component ledger: combine partial wins \(D62/);
+  assert.match(text, /This generation needs at least one combination candidate/);
+  assert.match(text, /\| l3\/g1\/hand-checker-from-own-audit\/crystallizer-skill \[learned-model\] \| 3, 1 \| night \|/);
+  assert.match(text, /\+ Label every logged pole frame yourself before fitting\./);
+  assert.match(text, /line\(s\) withheld/);
+  assert.ok(!/simulator|T302|F3-|held-out|lost in|friction_low/i.test(text), text);
+  // the pack's section writes the snapshot and never throws
+  const out = componentsSection(join(root, "lineage-3"), champ, Object.keys(champ), root).join("\n");
+  assert.match(out, /Component ledger/);
+  assert.equal(JSON.parse(readFileSync(join(root, "lineage-3", "components.json"), "utf8")).decision, "D62");
+  const none = componentsSection(join(root, "nope"), champ, Object.keys(champ), join(root, "nope")).join("\n");
+  assert.equal(none, "");
+  // the requirement only counts components a candidate may change in this lineage
+  assert.equal(combinationNeed(led, champ, ["skills/crystallizer/SKILL.md"]), null);
+});

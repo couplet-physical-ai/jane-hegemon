@@ -15,12 +15,13 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
+import { type Classification, classify, combinationNeed, componentsDossier, type Ledger, ledgerFor, ledgerJson } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(PACK_DIR, "..");
@@ -645,7 +646,7 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
 /** The drafting rules a harness candidate must meet (D51); [] when it does. `sameDraft`: the changes of this
  * generation's candidates already accepted. */
 export function noveltyProblems(files: Files, champion: Files, prior: PriorCandidate[], sameDraft: Set<string>[] = [],
-  opts: { vlaPerGen?: number; perGen?: Record<string, number> } = {}): string[] {
+  opts: { vlaPerGen?: number; perGen?: Record<string, number>; novel?: NovelExemption } = {}): string[] {
   const change = changeSet(files, champion);
   if (change.size === 0) return ["D51: the candidate changes nothing against the champion"];
   const problems: string[] = [];
@@ -666,7 +667,9 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
       "candidates never moved dev beyond noise. Change how Jane decides or learns (a skill), or add a learned model, " +
       "and move the knobs it needs with it");
   }
-  for (const p of prior) {
+  // D62: a combination of earlier components, or an ablation of a combination, shares lines with earlier candidates
+  // by design: it is novel (the component ledger says what it stacks)
+  for (const p of opts.novel?.exemptPrior ? [] : prior) {
     const j = jaccard(change, changeSet(p.files, p.base ?? champion));
     if (j >= NEAR_DUPLICATE_JACCARD) {
       problems.push(`D51: near-duplicate of an earlier candidate "${p.label}" (${p.lineage} gen ${p.gen}, ${p.id}): ` +
@@ -675,11 +678,14 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
     }
   }
   sameDraft.forEach((other, i) => {
+    if (opts.novel?.exemptSameDraft.includes(i)) return;   // D62: this generation's combination and its ablation
     const j = jaccard(change, other);
     if (j >= NEAR_DUPLICATE_JACCARD) problems.push(`D51: near-duplicate of this generation's candidate #${i + 1} (${Math.round(j * 100)}% of the changed lines)`);
   });
   const layer = layerOf(change);
-  if (sameDraft.length >= 2 && layer !== "both" && sameDraft.every((o) => layerOf(o) === layer)) {
+  // D62: a combination's layer is its components'; it and an ablation are exempt from the third-same-layer rule (the
+  // promising components decide where a stack lands), and still count as their layer for the others
+  if (!opts.novel && sameDraft.length >= 2 && layer !== "both" && sameDraft.every((o) => layerOf(o) === layer)) {
     problems.push(`D51: this generation's other candidates are already all ${layer}-side; this one must change the ` +
       `${layer === "day" ? "night (crystallizer skill / recipe, or a learned model the night trains)" : "day (realtime skill + the settings that make Jane be asked)"} layer`);
   }
@@ -687,16 +693,61 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
 }
 
 const DRAFT_WINDOW_MS = 30 * 60 * 1000;
-let draftSeen: { at: number; champion: string; changes: Set<string>[] } = { at: 0, champion: "", changes: [] };
+let draftSeen: { at: number; champion: string; changes: Set<string>[]; kinds: (Classification | undefined)[] } =
+  { at: 0, champion: "", changes: [], kinds: [] };
+
+/** D62: what the D51 near-duplicate checks skip for a combination or an ablation (indices into this draft). */
+export interface NovelExemption { kind: "combination" | "ablation"; exemptPrior: boolean; exemptSameDraft: number[] }
+
+export function novelExemption(cls: Classification | undefined, sameDraft: (Classification | undefined)[]): NovelExemption | undefined {
+  if (!cls || cls.kind === "new") return undefined;
+  const exemptSameDraft: number[] = [];
+  sameDraft.forEach((o, i) => {
+    if (!o) return;
+    // an ablation and the combination it ablates, in either order (one component apart)
+    const sub = (a: string[], b: string[]) => b.length - a.length === 1 && a.length > 0 && a.every((x) => b.includes(x));
+    if (cls.of === `#${i + 1}` || sub(o.components, cls.components) || sub(cls.components, o.components)) exemptSameDraft.push(i);
+  });
+  return { kind: cls.kind, exemptPrior: true, exemptSameDraft };
+}
+
+/** D62: how many candidates this process drafts a generation (lineage.sh --candidates; core cli argv), default 3. */
+export function draftCount(argv: string[] = process.argv, env: NodeJS.ProcessEnv = process.env): number {
+  const fromEnv = Number(env.JH_CANDIDATES);
+  if (Number.isInteger(fromEnv) && fromEnv > 0) return fromEnv;
+  const i = argv.indexOf("--candidates");
+  const fromArgv = i >= 0 ? Number(argv[i + 1]) : Number.NaN;
+  return Number.isInteger(fromArgv) && fromArgv > 0 ? fromArgv : 3;
+}
 
 /** D51 lint for one drafted candidate; remembers the accepted ones of the current draft (one process drafts one
- * generation at a time; a draft older than 30 min or against another champion starts a new set). */
+ * generation at a time; a draft older than 30 min or against another champion starts a new set).
+ * D62 (`opts.ledger`): a combination or ablation of earlier components is novel, and once all but one of this
+ * generation's `count` candidates are accepted without a combination, the last one must be a combination when the
+ * ledger has >= 2 promising components from >= 2 candidates. A ledger that cannot be built fails open (D51 only). */
 export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
-  opts: { vlaPerGen?: number; perGen?: Record<string, number> } = {}): string[] {
+  opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number } = {}): string[] {
   const champ = createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
-  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [] };
-  const problems = noveltyProblems(files, champion, prior(), draftSeen.changes, opts);
-  if (problems.length === 0) draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, changeSet(files, champion)] };
+  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [], kinds: [] };
+  let led: Ledger | undefined;
+  let cls: Classification | undefined;
+  try {
+    led = opts.ledger?.();
+    cls = led ? classify(files, champion, led.components, draftSeen.kinds) : undefined;
+  } catch {
+    led = undefined;
+    cls = undefined;
+  }
+  const problems = noveltyProblems(files, champion, prior(), draftSeen.changes,
+    { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds) });
+  if (problems.length === 0 && led && cls?.kind !== "combination" && !draftSeen.kinds.some((k) => k?.kind === "combination") &&
+    draftSeen.changes.length >= (opts.count ?? 3) - 1) {
+    const need = combinationNeed(led, champion, opts.allowed);
+    if (need) problems.push(need.message);
+  }
+  if (problems.length === 0) {
+    draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, changeSet(files, champion)], kinds: [...draftSeen.kinds, cls] };
+  }
   return problems;
 }
 
@@ -940,7 +991,28 @@ export function rustLibraryDossierLine(k: Record<string, unknown>): string {
 }
 
 export function _resetNoveltyDraft(): void {
-  draftSeen = { at: 0, champion: "", changes: [] };
+  draftSeen = { at: 0, champion: "", changes: [], kinds: [] };
+}
+
+/** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
+ * ledger that cannot be built leaves a one-line note, never a failed generation. */
+export function componentsSection(runDir: string, champion: Files, allowed: string[], runsRoot?: string): string[] {
+  let led: Ledger;
+  try {
+    led = ledgerFor(runsRoot, Date.now(), true);
+  } catch {
+    return ["", "## Component ledger (D62)", "", "Not available this generation (the ledger could not be built)."];
+  }
+  try {
+    writeFileSync(join(runDir, "components.json"), ledgerJson(led));
+  } catch {
+    // the snapshot is observability only
+  }
+  try {
+    return componentsDossier(led, champion, allowed);
+  } catch {
+    return ["", "## Component ledger (D62)", "", "Not available this generation (the section could not be written)."];
+  }
 }
 
 /** The dossier section: the MDE, the rules, and every earlier candidate (lineages 1 on: one seed harness line). */
@@ -1137,7 +1209,7 @@ function candArgs(c: CandidateRef, runDir: string): string[] {
 /** The dev runs the champion `champId` was compared on in generation `gen` (the core's state.championRuns then): the
  * seed's gen-0 dev, else its re-evaluation g<K>-champ (K <= gen, the latest: a promotion is re-evaluated at the next
  * generation's start). */
-function championEvalsAt(runDir: string, gen: number, champId: string): RunScore[] | undefined {
+export function championEvalsAt(runDir: string, gen: number, champId: string): RunScore[] | undefined {
   const read = (f: string) => (existsSync(join(runDir, "evals", f)) ? (JSON.parse(readFileSync(join(runDir, "evals", f), "utf8")) as RunScore[]) : undefined);
   if (champId.startsWith("g0-")) return read("g0-dev.json");
   for (let k = gen; k >= 1; k -= 1) {
@@ -1470,13 +1542,16 @@ export default function janePack(): Pack {
       const text = await dossier(context, regression);
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
+        `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain) => [
       ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, champion }),
       ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake
         ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
-          [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])) }) : []),
+          [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])),
+          // D62: the component ledger (combinations / ablations are novel; one combination a generation)
+          ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount() }) : []),
     ],
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
     scriptedDraft,
