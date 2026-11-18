@@ -2,7 +2,7 @@
 
 Felipe's standing order: **the loop never stops.** When a lineage ends (plateau, budget, its generations or the bar),
 its final runs if it promoted anything, and the next lineage is frozen and started right away, then the next, through
-crashes. The only stops are a real hard blocker and the $5,000 total budget (D35).
+crashes. The only stops are a real hard blocker and the total budget (D35: $5,000; $10,000 from Nov 18, D57).
 
 `scripts/lineages.py` does this as the systemd user unit `jane-lineages.service` (`scripts/systemd/`). It makes one
 decision a minute and is cheap: every long thing it starts (a lineage, a final, a freeze, an archive sync) is a
@@ -66,23 +66,23 @@ generation it was stuck in, or ends. A crashed final is resumed the same way (th
 
 ### Two budgets
 
-Felipe's $5,000 is for the whole effort, and it is enforced at two levels:
+Felipe's budget ($10,000 from Nov 18, D57; was $5,000) is for the whole effort, and it is enforced at two levels:
 
 - **The core's `--max-usd`** (`remaining − $150`, set at each start) counts only the lineage's own `spend.jsonl`,
   which prices cells, not boxes, and undercounts the real cost 2–3.5× ([Spend](spend.md)). It is effectively
   **non-binding**. When it does trip (`budget: $X >= $Y` with no `RUN/STOP`), the lineage ends as a normal real end
   and the boundary decides from `spend.py remaining` whether a next lineage starts.
-- **The honest stop** is `scripts/spend.py` (every 15 min): when the honest total reaches **$4,600** (budget −
-  `JH_BUDGET_STOP_RESERVE_USD`, default $400: the generation in flight, ~$150–250, plus a final, ~$50–100) it writes
-  `RUN/STOP` for the active lineage: `budget: honest total $X of $5000 crossed $4600 (scripts/spend.py <as_of>); the
+- **The honest stop** is `scripts/spend.py` (every 15 min): when the honest total reaches **$9,200** (budget −
+  `JH_BUDGET_STOP_RESERVE_USD`, default 8 % = $800: the generations in flight plus a final; was $4,600 of $5,000) it writes
+  `RUN/STOP` for the active lineage: `budget: honest total $X of $10000 crossed $9200 (scripts/spend.py <as_of>); the
   generation in flight finishes, then the lineage ends`. The core stops at the next generation boundary. Once the unit
   is inactive the driver ends the lineage (final if it promoted anything, `ended.json` with `budget_stop: true`,
   STATUS with "Next: none", the adopted harness if the final adopted, the archive sync), writes `runs/BLOCKED-budget`
   and starts nothing. `LAST.md` line 1 is then `BLOCKED: budget: …` on every tick until a human raises the budget
   and removes `runs/BLOCKED-budget`.
 
-`LAST.md` shows the honest total on every tick (`- spend (honest, scripts/spend.py as of …): $T of $5,000; remaining
-$R; budget stop at $4,600 [ALERT-4000, BUDGET-STOP]`, read from `/data/jane-hegemon/spend/total.json`), so Hegemon
+`LAST.md` shows the honest total on every tick (`- spend (honest, scripts/spend.py as of …): $T of $10,000; remaining
+$R; budget stop at $9,200 [ALERT-8000, BUDGET-STOP]`, read from `/data/jane-hegemon/spend/total.json`), so Hegemon
 sees the money on its heartbeats. When `total.json` is over 1 h old the line reads `- spend: STALE since <as_of>`
 (spend.py needs the same AWS SSO as the archive) with the last numbers.
 
@@ -116,7 +116,7 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
      so they keep r1 from the frozen lab tree (`stage/tests/test_base_library.py`).
    - Fixed before any number of lineage N+1 exists, and written into its rule.
 3. **Budget.** `--max-usd` = `scripts/spend.py remaining` ([Spend](spend.md): boxes, LLM, drafter) − **$150** final
-   reserve. Only when `spend.py` is absent: $5,000 − Σ the core's `spend.jsonl` over every lineage. A `spend.py`
+   reserve. Only when `spend.py` is absent: the total budget (`JH_TOTAL_USD`, $10,000) − Σ the core's `spend.jsonl` over every lineage. A `spend.py`
    that fails blocks the boundary (never a weaker number). **≤ $300: lineage N+1 is not started**; the driver writes
    `runs/BLOCKED-budget` and stops looping. That is the hard stop; remove the file (after raising the budget) to resume.
 4. **Exam.** A hand-written `pack/exams/lineage-(N+1).json` on origin/main wins (Hegemon writes lineage 3's, with

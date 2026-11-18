@@ -62,7 +62,7 @@ SCRATCH = Path(os.environ.get("JH_DRIVER_CHECKOUT", str(ROOT / "driver-checkout"
 REMOTE = os.environ.get("JH_REMOTE_URL", "https://github.com/Exowatt-Labs/jane-hegemon.git")
 CORE = Path(os.environ.get("HEGEMON_CORE", str(HOME / "src/hegemon/core/cli.ts")))
 LIBS = Path(os.environ.get("JH_LIBS", str(ROOT / "libs")))
-TOTAL_USD = float(os.environ.get("JH_TOTAL_USD", "5000"))
+TOTAL_USD = float(os.environ.get("JH_TOTAL_USD", "10000"))   # Felipe: $5,000 (D35), $10,000 from Nov 18 (D57)
 SPEND_DIR = Path(os.environ.get("JH_SPEND_DIR", str(ROOT / "spend")))   # scripts/spend.py outputs (total.json)
 SPEND_STALE_S = 3600             # spend.py needs the same AWS SSO as the archive: an hour without a run is loud
 ARCHIVE_DIR = Path(os.environ.get("JH_ARCHIVE_DIR", str(ROOT / "archive")))   # scripts/archive.sh state
@@ -106,10 +106,10 @@ def spend_line(now: float) -> str:
         age = now - parse_iso(at)
     except (TypeError, ValueError):
         age = None
-    flags = [name for name in ("ALERT-4000", "BUDGET-STOP") if (SPEND_DIR / name).exists()]
+    flags = sorted(p.name for p in SPEND_DIR.glob("ALERT-*")) + (["BUDGET-STOP"] if (SPEND_DIR / "BUDGET-STOP").exists() else [])
     money = (f"${float(t['total']):,.2f} of ${float(t.get('budget', TOTAL_USD)):,.0f}; remaining "
              f"${float(t.get('remaining', TOTAL_USD - float(t['total']))):,.2f}; budget stop at "
-             f"${float(t.get('stop_at', TOTAL_USD - 400)):,.0f}" + (f" [{', '.join(flags)}]" if flags else ""))
+             f"${float(t.get('stop_at', 0.92 * TOTAL_USD)):,.0f}" + (f" [{', '.join(flags)}]" if flags else ""))
     if age is None or age > SPEND_STALE_S:
         return f"- spend: STALE since {at} (spend.py needs AWS SSO too); last honest total {money}"
     return f"- spend (honest, scripts/spend.py as of {at}): {money}"

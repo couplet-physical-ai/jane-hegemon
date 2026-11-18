@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -29,7 +30,7 @@ L = load("lineages_for_spend_test", "scripts/lineages.py")
 
 def total(usd: float) -> dict:
     return {"as_of": "2026-11-20T10:00:00Z", "total": usd, "budget": 5000.0, "remaining": round(5000.0 - usd, 2),
-            "alert_4000": usd >= 4000, "alert_threshold": 4000.0, "budget_stop": usd >= 4600, "stop_at": 4600.0,
+            "alert": usd >= 4000, "alert_threshold": 4000.0, "budget_stop": usd >= 4600, "stop_at": 4600.0,
             "stop_reserve": 400.0, "by_category": {k: 0.0 for k in S.CATS}, "by_lineage": {}, "by_campaign": {},
             "burn_usd_per_h": 1.0, "live": {"running": [], "stopped": []}, "core_vs_tracker": {}, "boxes": [],
             "warnings": [], "gaps": []}
@@ -39,7 +40,8 @@ class BudgetStop(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="jh-spend-"))
         self.runs, self.out = self.tmp / "runs", self.tmp / "spend"
-        self.p = mock.patch.multiple(S, RUNS=self.runs, OUT=self.out, BUDGET=5000.0, STOP_RESERVE=400.0, STOP_AT=4600.0)
+        self.p = mock.patch.multiple(S, RUNS=self.runs, OUT=self.out, BUDGET=5000.0, STOP_RESERVE=400.0, STOP_AT=4600.0,
+                                     ALERT_AT=4000.0)
         self.p.start()
         self.r2 = self.lineage(2, started=True)
 
@@ -141,3 +143,13 @@ class BudgetStop(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BudgetDefaults(unittest.TestCase):
+    def test_felipes_10k_budget_alert_at_8000_stop_at_9200(self):
+        """D57 (Nov 18): $10,000 total, alert $8,000, budget stop $9,200 (D38's 92 %), when no env override is set."""
+        with mock.patch.dict(os.environ, {}):
+            for k in ("JH_BUDGET_USD", "JH_BUDGET_ALERT_USD", "JH_BUDGET_STOP_RESERVE_USD"):
+                os.environ.pop(k, None)
+            m = load("spend_defaults_under_test", "scripts/spend.py")
+        self.assertEqual((m.BUDGET, m.ALERT_AT, m.STOP_RESERVE, m.STOP_AT), (10000.0, 8000.0, 800.0, 9200.0))

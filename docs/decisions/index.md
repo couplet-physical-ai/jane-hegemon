@@ -747,6 +747,9 @@ Every other STOP keeps its meaning (its owner acts; the driver waits). `LAST.md`
 on every tick. Docs: [Spend](../operations/spend.md#the-budget-stop), [Lineage driver](../operations/lineages.md#two-budgets).
 Tests: `scripts/tests/test_spend.py`, `scripts/tests/test_lineages.py` `BudgetStop`.
 
+**Amounts raised by D57 (Nov 18):** budget $10,000, alert $8,000, stop $9,200 (reserve 8 %, the same 92 % ratio).
+The mechanism is unchanged.
+
 ## D39: lineage 3 keeps the saturated dev scenarios (Nov 17, lineage 2 gen 1)
 
 **Finding.** Lineage 2's gen-1 diagnostics flag `everyone-passes` (critical) on 14 of 42 dev scenarios. Every arm
@@ -1485,10 +1488,41 @@ decision heads, and Jane's night (L3) may train them. The rules:
     the job to its box timeout, metered by the spend tracker's EC2 but not in that night.json.
 
 **Costs and limits.** GPU night training costs box time on the shared fleet. Each night's training job is capped (wall
-time and dollars), and that cost counts in the honest spend tracker and the $5,000 programme budget.
+time and dollars), and that cost counts in the honest spend tracker and the programme budget ($10,000 since D57).
 
 **Key in lineage 4 (Nov 18, ~19:00Z).** `pack/exams/lineage-4.json` `night.gpu_train` =
 `{"max_usd_per_night": 2.5, "max_min": 60, "max_job_min": 30, "box_class": "gpu", "min_gpu_gb": 8, "max_library_mb": 200}`.
 This is pre-registered under Felipe's standing instruction. The plumbing is tested: leak tests, byte-identity without
 the key, and a GPU smoke at about $3. Open: no real Jane night has used it yet, and there is no per-job GPU-memory cap.
 The first lineage-4 nights are the first real use, and their reports say how it went.
+
+## D57: the budget is $10,000 (Felipe, Nov 18)
+
+**Source.** Felipe, through the overseer (Nov 18, ~19:15Z): "$10,000 TOTAL for the whole Hegemon<->Jane effort (was
+$5k)".
+
+**Decision.** Every budget figure moves together, and the mechanisms stay the same:
+- **Budget:** `scripts/spend.py` `BUDGET` defaults to **$10,000** (`JH_BUDGET_USD`), and so does the driver's fallback
+  total `scripts/lineages.py` `TOTAL_USD` (`JH_TOTAL_USD`).
+- **Alert:** **$8,000**, 80 % of the budget (`JH_BUDGET_ALERT_USD`). The marker file `spend/ALERT-8000` and
+  `total.json` `alert` / `alert_threshold` are written once, the first time the total crosses it. Hegemon then reports
+  to the overseer, once. Earlier this was the $4,000 line, with `alert_4000` / `ALERT-4000`.
+- **Hard stop (D38):** STOP_AT = budget − reserve = **$9,200**. The reserve is 8 % of the budget
+  (`JH_BUDGET_STOP_RESERVE_USD`, $800), so the ratio is D38's own ($4,600 of $5,000). At the stop the driver writes
+  `runs/BLOCKED-budget` as before.
+- **Future lineages:** the driver still starts each one with `--max-usd = spend.py remaining − $150`. Remaining is now
+  measured against $10,000, so lineage 4 and later get the larger cap with no other change.
+- **Lineage 3's running cap** is a command-line argument of the running core (`--max-usd 4086`). It cannot change
+  without a restart. It is raised to **9086**, which is what the driver would have planned at lineage 3's start under
+  the new budget ($4,236.10 + $5,000 remaining − $150), at the next restart: the planned clean restart after gen 1, or
+  any crash restart before it. Records:
+  - lineage 3's change-ledger (`change-applied`, subject `max-usd`, "--max-usd 4086 -> 9086");
+  - `driver.json` `args.max_usd`.
+  
+  The core compares that cap only with lineage 3's own core spend (a few hundred dollars), so it does not bind before
+  the restart either way.
+- **Lineage digests are unchanged.** No exam carries a budget figure: `first_time.power.budget_frac` is a share of
+  dev cells, and lineage 4's `night.gpu_train` caps a single night, not the programme. Lineage 3's ADOPTION-RULE text
+  `--max-usd 4086` is frozen and is not edited; the ledger row is the operator's recorded change, which the driver
+  already reads (`ledger_max_usd`).
+

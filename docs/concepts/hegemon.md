@@ -76,7 +76,7 @@ should climb, lineage after lineage, until it is very high on its own. Hegemon o
    `lineages/FIRST-TIME.md` (one row per lineage: tasks, F on first-time-dev at gen 0 and at the final champion,
    F on first-time-held-out at the final, against the target line), and as its own curve on the console. A
    lineage that misses the trend is reported plainly; the target never changes a gate or a rule after the fact.
-9. **Budget.** Inside the $5,000 total; authoring and validation boxes run on their own campaign (`jh-ft`) and
+9. **Budget.** Inside the $10,000 total (D57; was $5,000); authoring and validation boxes run on their own campaign (`jh-ft`) and
    are in the spend tracker.
 
 ## Models and the known risk

@@ -14,9 +14,10 @@ EBS, public IPv4 and Jev are missing from it. This script builds the honest tota
         (arms rows usd_realtime), Jev calls (jev_calls.jsonl token usage, priced at an assumed rate: TypeSafe does
         not publish one) and the drafter (the core's spend.jsonl drafter rows, Bedrock tokens at list).
 
-Writes $JH_ROOT/spend/{total.json, history.jsonl, SUMMARY.md}; ALERT-4000 + a change-ledger note the first time the
-total crosses $4,000. The budget stop: when the total reaches budget - JH_BUDGET_STOP_RESERVE_USD ($400: the generation
-in flight plus a final), RUN/STOP `budget: ...` for the active lineage (never over another STOP), BUDGET-STOP + a
+Writes $JH_ROOT/spend/{total.json, history.jsonl, SUMMARY.md}; ALERT-<line> + a change-ledger note the first time the
+total crosses the alert line (80 % of the budget: $8,000 of Felipe's $10,000, D57). The budget stop: when the total
+reaches budget - JH_BUDGET_STOP_RESERVE_USD (8 % of the budget, $800: the generations in flight plus a final; stop at
+$9,200, the same 92 % as D38's $4,600 of $5,000), RUN/STOP `budget: ...` for the active lineage (never over another STOP), BUDGET-STOP + a
 change-ledger note once; the lineage driver ends the lineage on it and starts no next one (docs/operations/spend.md).
 `spend.py remaining` prints budget - total (a number) for the lineage driver's --max-usd.
 
@@ -52,10 +53,12 @@ FLEET = Path(os.environ.get("FLEET_DIR", str(ROOT / "fleet")))
 RUNS = ROOT / "runs"
 PROFILE = os.environ.get("AWS_PROFILE", "exowatt-sso")
 
-BUDGET = float(os.environ.get("JH_BUDGET_USD", "5000"))
-ALERT_AT = 4000.0
-# The honest stop: the generation in flight (~$150-250) and a final (~$50-100) still have to be paid after it.
-STOP_RESERVE = float(os.environ.get("JH_BUDGET_STOP_RESERVE_USD", "400"))
+# Felipe's total for the whole effort: $5,000 (Nov 17, D35/D38), raised to $10,000 (Nov 18, D57).
+BUDGET = float(os.environ.get("JH_BUDGET_USD", "10000"))
+ALERT_AT = float(os.environ.get("JH_BUDGET_ALERT_USD", str(0.8 * BUDGET)))     # report to the overseer once: $8,000
+# The honest stop: the generation in flight (~$150-250) and a final (~$50-100) still have to be paid after it. 8 % of
+# the budget keeps D38's ratio ($4,600 of $5,000 -> $9,200 of $10,000).
+STOP_RESERVE = float(os.environ.get("JH_BUDGET_STOP_RESERVE_USD", str(0.08 * BUDGET)))
 STOP_AT = BUDGET - STOP_RESERVE
 SINCE = datetime(2026, 11, 16, tzinfo=timezone.utc)      # the effort's first box (smoke) launched 2026-11-16 21:57Z
 DEADLINE_S = 100                                          # AWS refresh stops here; cached data covers the rest
@@ -750,7 +753,7 @@ def compute(use_aws: bool = True) -> dict:
     burn_h += sum(b["ebs_usd_h"] for b in live_boxes + stopped) + IPV4_USD_H * len(live_boxes)
     return {
         "as_of": iso(now()), "budget": BUDGET, "total": total, "remaining": round(BUDGET - total, 2),
-        "alert_4000": total >= ALERT_AT, "alert_threshold": ALERT_AT,
+        "alert": total >= ALERT_AT, "alert_threshold": ALERT_AT,
         "budget_stop": total >= STOP_AT, "stop_at": STOP_AT, "stop_reserve": STOP_RESERVE,
         "by_category": {k: round(by_cat.get(k, 0.0), 2) for k in CATS},
         "by_lineage": {k: fmt(v) for k, v in sorted(by_lineage.items())},
@@ -812,7 +815,7 @@ GAPS = [
 def summary_md(t: dict) -> str:
     L = [f"# Jane-Hegemon spend, as of {t['as_of']}", "",
          f"**Total ${t['total']:,.2f}** of ${t['budget']:,.0f}; remaining **${t['remaining']:,.2f}**"
-         f"{'; over the $4,000 alert line' if t['alert_4000'] else ''}"
+         f"{f'; over the ${ALERT_AT:,.0f} alert line' if t['alert'] else ''}"
          f"{'; **over the budget stop** (lineage STOP written)' if t.get('budget_stop') else ''}"
          f" (budget stop at ${t.get('stop_at', STOP_AT):,.0f}). Burn now ~${t['burn_usd_per_h']:.2f}/h "
          f"({len(t['live']['running'])} boxes running, {len(t['live']['stopped'])} stopped).", "",
@@ -927,8 +930,8 @@ def write(t: dict) -> None:
     tmp = OUT / "SUMMARY.md.tmp"
     tmp.write_text(summary_md(t))
     os.replace(tmp, OUT / "SUMMARY.md")
-    alert = OUT / "ALERT-4000"
-    if t["alert_4000"] and not alert.exists():
+    alert = OUT / f"ALERT-{ALERT_AT:.0f}"
+    if t["alert"] and not alert.exists():
         alert.write_text(f"{t['as_of']} total ${t['total']:.2f} of ${t['budget']:.0f} (crossed ${ALERT_AT:.0f})\n")
         lin = active_lineage()
         if lin is not None:
@@ -1029,7 +1032,7 @@ def main(argv=None) -> int:
     if t is None:
         print("another spend run holds the lock", file=sys.stderr)
         return 1
-    print(json.dumps({k: t[k] for k in ("as_of", "total", "remaining", "alert_4000", "by_category", "runtime_s")},
+    print(json.dumps({k: t[k] for k in ("as_of", "total", "remaining", "alert", "by_category", "runtime_s")},
                      indent=1))
     for w in t["warnings"]:
         print("warning:", w, file=sys.stderr)
