@@ -44,6 +44,14 @@ ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REG
 # timing events (stage-started/-finished, lane-launched, lanes-waiting, rehearsal-started, draft-started/-finished,
 # process-started). An env flag, never an exam key: lineages 1-3 keep their exam digests and their events byte for byte.
 if [ "$N" -ge 4 ]; then ENVS+=(--setenv=JH_TIMING_EVENTS="${JH_TIMING_EVENTS:-1}"); fi
+# D63 speed levers (measurement-neutral: they move when arms and nights start, never which cells, seeds, libraries or
+# rules; docs/decisions D63): lineage 4+ only, one env flag each (export one =0 before a start to turn it off). Never an
+# exam key: lineages 1-3 keep their digests and their rounds byte for byte.
+if [ "$N" -ge 4 ]; then
+  for f in JH_DEV_PER_NIGHT JH_GUARD_WITH_DEV JH_NIGHT_SLOTS JH_REHEARSAL_FIRST JH_TAIL_PACK JH_TAIL_DUP; do
+    ENVS+=(--setenv="$f=${!f:-1}")
+  done
+fi
 # a lineage the lineage driver seeded from the previous one (D35: scripts/lineages.py writes RUN/seed-library): every
 # round's base library. Absent (lineages 1 and 2): stage/round.py's default, r1 from the frozen lab tree.
 if [ -d "$RUN/seed-library" ]; then

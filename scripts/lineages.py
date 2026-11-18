@@ -31,6 +31,7 @@ import argparse
 import calendar
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -67,6 +68,12 @@ SPEND_DIR = Path(os.environ.get("JH_SPEND_DIR", str(ROOT / "spend")))   # script
 SPEND_STALE_S = 3600             # spend.py needs the same AWS SSO as the archive: an hour without a run is loud
 ARCHIVE_DIR = Path(os.environ.get("JH_ARCHIVE_DIR", str(ROOT / "archive")))   # scripts/archive.sh state
 BUDGET_STOP = "budget:"          # RUN/STOP text written by scripts/spend.py at the honest budget stop
+FLEET_DIR = Path(os.environ.get("FLEET_DIR", str(ROOT / "fleet")))   # the fleet controller's status.json
+SPEED_FROM = 4                   # D63: the capacity plan and the warm pool act on lineage 4 and later only
+WARM_EVERY_S = 1800              # D63 warm pool: at most one `fleet up` per lineage per 30 min
+WARM_USD_PER_LANE_H = 0.75       # its --max-usd: planned lanes x this x WARM_HOURS (g7.8xlarge spot ~$4.5/h / 6 lanes)
+WARM_HOURS = 4
+STATUS_FRESH_S = 900             # fleet status.json older than this: the warm pool does nothing
 FINAL_RESERVE_USD = 150.0
 MIN_START_USD = 300.0
 POLL_S = 60
@@ -805,6 +812,24 @@ class World:
             raise Blocked(f"vault ft-carry of lineage {m} failed (rc {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
         return [x for x in r.stdout.strip().rsplit(": ", 1)[-1].split(",") if FT_TID.match(x)]
 
+    def fleet_reach(self, campaign: str, lanes: int) -> tuple[int | None, str]:
+        """D63: the campaign's spot-reachable Isaac lanes today (`fleet plan`, read-only, from the live checkout)."""
+        return _capacity_plan().fleet_reach(campaign, lanes, cwd=LIVE)
+
+    def warm_up(self, n: int, campaign: str, lanes: int, max_usd: int) -> str:
+        """D63 warm pool: `fleet up` of the lineage's campaign to its planned lanes, as a transient unit (spot only, the
+        fleet's own rules: own tag-owned boxes, shutoff-at, health gate; never a quota request)."""
+        unit = f"jh-warm-lineage-{n}"
+        log = FLEET_DIR / "warm.log"
+        r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", f"--working-directory={LIVE}",
+                     "-p", "CPUQuota=100%", "-p", "MemoryMax=1G", "-p", "Nice=10",
+                     f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
+                     f"--setenv=PATH={os.environ.get('PATH', '')}", f"--setenv=HOME={HOME}",
+                     "--setenv=AWS_PROFILE=exowatt-sso", "--setenv=AWS_PAGER=", "--setenv=GIT_TERMINAL_PROMPT=0",
+                     "timeout", "2400", "python3", "-m", "fleet", "up", "--campaign", campaign, "--lanes", str(lanes),
+                     "--hours", str(WARM_HOURS), "--max-usd", str(max_usd), "--approve"], 60)
+        return f"started {unit}" if r.returncode == 0 else f"{unit} failed to start: {(r.stderr or r.stdout)[-300:]}"
+
     def enable_archive_path(self, n: int) -> str:
         if not self.unit_exists("jh-archive-boundary@.path"):
             return "jh-archive-boundary@.path absent: skipped"
@@ -973,6 +998,7 @@ class Driver:
             self.ft_progress(n, d, st)
             self.task_diversity(n, d)
             self.components_ledger(n, d)
+            self.keep_warm(n, d)
             stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
             self.next = f"wait for {unit} to exit"
             return f"lineage {n}: running, gen {st.get('gen', '-')}{stop}"
@@ -1914,6 +1940,7 @@ class Driver:
                   "start_argv": argv, "checkout": str(LIVE), "commit": commit, "examDigest": want,
                   "invocation": {"id": "", "log_offset": 0}})
         self.save_dj(n, d)
+        cap = self.capacity_at_start(n, d, int(plan.get("candidates", 3)))   # D63, lineage 4+: RUN/capacity.json
         r = self.w.lineage_sh(argv)   # the unit's first output comes long after systemd-run returns
         if r.returncode:
             self.block(n, f"lineage.sh {' '.join(argv)} failed: {(r.stderr or r.stdout)[-400:]}")
@@ -1924,9 +1951,94 @@ class Driver:
         self.event(n, {"event": "note", "side": "system", "actor": "lineages", "examDigest": want,
                        "summary": f"lineage {n} started by the lineage driver from {LIVE} @ {commit}: "
                                   f"lineage.sh {' '.join(argv)}; seed: {seed.get('desc', 'jane/ + base library')}"})
+        if cap:
+            self.event(n, {"event": "capacity-plan", "side": "system", "actor": "lineages", "examDigest": want,
+                           **{k: cap.get(k) for k in CAP_EVENT_FIELDS},
+                           "summary": f"capacity plan: {cap.get('planned_lanes')} Isaac lanes planned "
+                                      f"({cap.get('lanes_needed')} needed), at most {cap.get('nights_max')} nights at once"})
         self.did(f"lineage {n} started (exam {want}, lineage.sh {' '.join(argv)})", f"watch jane-lineage-{n}")
         self.post_start(n, d)
         return f"lineage {n}: started"
+
+    # ---- D63: the capacity plan at a lineage's start and the warm pool while it runs (lineage 4+ only)
+    def capacity_at_start(self, n: int, d: dict, candidates: int) -> dict | None:
+        """RUN/capacity.json from the plan (scripts/capacity_plan.py): what the nights need, what spot reaches today,
+        nights_max. An existing file (an operator's) is kept. The pre-registered lineages/lineage-N/capacity-plan.json
+        may pin fields (`override`). Never blocks the start: a failure starts the lineage without a plan."""
+        if n < SPEED_FROM:
+            return None
+        run = run_dir(n)
+        p = run / "capacity.json"
+        try:
+            if p.exists():
+                cap = jload(p, {}) or {}
+            else:
+                cp = _capacity_plan()
+                exam = json.loads((LIVE / f"pack/exams/lineage-{n}.json").read_text())
+                recipe = run / "seed-harness/skills/crystallizer/recipe.json"
+                mc = cp.max_cells_of(recipe if recipe.exists() else LIVE / "jane/skills/crystallizer/recipe.json")
+                need = cp.build(exam, candidates, None, mc)["lanes_needed"]
+                reach, src = self.w.fleet_reach(cp.CAMPAIGN, need)
+                if reach is None:   # fall back to what runs now (never more than the fleet showed)
+                    st = jload(FLEET_DIR / "status.json", {}) or {}
+                    reach, src = cp.live_lanes(st, cp.CAMPAIGN), f"{src}; live lanes from fleet status.json"
+                cap = cp.build(exam, candidates, reach, mc, now=self.w.now(), source=src)
+                pre = jload(LIVE / f"lineages/lineage-{n}/capacity-plan.json", {}) or {}
+                over = {k: v for k, v in (pre.get("override") or {}).items() if k in CAP_EVENT_FIELDS}
+                if over:
+                    cap.update(over, override=over)
+                self.w.write(p, json.dumps(cap, indent=1) + "\n")
+            d["capacity"] = {k: cap.get(k) for k in CAP_EVENT_FIELDS}
+            self.save_dj(n, d)
+            self.say(f"lineage {n} capacity plan: {cap.get('planned_lanes')} lanes, nights_max {cap.get('nights_max')}")
+            return cap
+        except Exception as e:  # noqa: BLE001 - D63 never stops a start
+            self.say(f"lineage {n}: no capacity plan written ({e!r})")
+            return None
+
+    def keep_warm(self, n: int, d: dict) -> None:
+        """D63 warm pool: while lineage n >= 4 runs (generations, drafting, between generations), keep its campaign at
+        RUN/capacity.json planned_lanes: when the fleet's live ready lanes fall short, one `fleet up` (spot, the
+        fleet's own rules) at most every 30 min. Holds (launches nothing) past the budget alert line (D57: total.json
+        `alert`), with a STOP armed, on a stale fleet status, with driver/warm-off or JH_WARM_POOL=0. Never raises."""
+        try:
+            if n < SPEED_FROM or os.environ.get("JH_WARM_POOL", "1") == "0" or (DRIVER_DIR / "warm-off").exists():
+                return
+            run = run_dir(n)
+            plan = jload(run / "capacity.json", {}) or {}
+            want, camp = int(plan.get("planned_lanes") or 0), str(plan.get("campaign") or "jh-l1")
+            if want <= 0 or (run / "STOP").exists():
+                return
+            st = jload(FLEET_DIR / "status.json", {}) or {}
+            if self.w.now() - float(st.get("ts") or 0) > STATUS_FRESH_S:
+                return
+            have = _capacity_plan().live_lanes(st, camp)
+            w = d.setdefault("warm", {})
+            if have >= want:
+                if w.get("short"):
+                    w.pop("short", None)
+                    self.save_dj(n, d)
+                return
+            if (jload(SPEND_DIR / "total.json", {}) or {}).get("alert"):
+                if not w.get("held"):
+                    w["held"] = iso(self.w.now())
+                    self.save_dj(n, d)
+                    self.say(f"warm pool: lineage {n} {have} of {want} lanes; past the budget alert line, nothing launched")
+                return
+            if w.get("last_up") and self.w.now() - parse_iso(w["last_up"]) < WARM_EVERY_S:
+                return
+            if self.w.unit_active(f"jh-warm-lineage-{n}"):
+                return
+            max_usd = int(math.ceil(want * WARM_USD_PER_LANE_H * WARM_HOURS))
+            msg = self.w.warm_up(n, camp, want, max_usd)
+            w.update(last_up=iso(self.w.now()), short=True, live=have, planned=want, result=msg)
+            self.save_dj(n, d)
+            self.event(n, {"event": "warm-pool", "side": "system", "actor": "lineages", "campaign": camp,
+                           "lanes_live": have, "lanes_planned": want, "max_usd": max_usd,
+                           "summary": f"warm pool: {camp} {have} of {want} planned lanes live; fleet up ({msg})"})
+            self.did(f"warm pool: lineage {n} {camp} {have} of {want} lanes live; fleet up to {want} ({msg})")
+        except Exception as e:  # noqa: BLE001 - the warm pool never breaks the driver
+            self.say(f"warm pool: lineage {n}: skipped ({e!r})")
 
     def seed_matches_exam(self, n: int, d: dict, seed: dict) -> dict:
         """D56, at the start of a driver-seeded lineage: the frozen exam's `night.library` and the seed must agree (a
@@ -2209,6 +2321,20 @@ class Driver:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text if not p.exists() else p.read_text().rstrip("\n") + "\n\n" + text)
         return [rel]
+
+
+CAP_EVENT_FIELDS = ("campaign", "planned_lanes", "lanes_needed", "lanes_per_night", "lanes_per_night_min",
+                    "nights_in_flight", "nights_max", "achievable_spot_lanes", "mujoco_lanes_needed")
+
+
+def _capacity_plan():
+    """scripts/capacity_plan.py (D63), loaded by path: the driver runs as a script and in tests by file path."""
+    import importlib.util  # noqa: PLC0415
+
+    spec_ = importlib.util.spec_from_file_location("jh_capacity_plan", Path(__file__).resolve().parent / "capacity_plan.py")
+    mod = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(mod)
+    return mod
 
 
 def final_summary(final: dict) -> str:
