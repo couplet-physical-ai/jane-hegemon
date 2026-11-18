@@ -518,11 +518,15 @@ class GpuNight(unittest.TestCase):
         out = tmp / "libs" / "out"
         refs = json.loads((out / "models" / "checkpoints.json").read_text())["files"]
         sha = TS.sha256_file(out / "models" / "head_r2.pt")
+        dd = refs["models/head_r2.pt"].pop("data_diversity")   # D60: the job's training-data diversity, numbers only
+        self.assertEqual(dd["by"], "frames")
+        self.assertEqual(dd["effective"]["task"], 1.0)
         self.assertEqual(refs, {"models/head_r2.pt": {"sha256": sha, "bytes": (out / "models" / "head_r2.pt").stat().st_size}})
         store = tmp / "models" / "smoke-gpu" / "c3" / "n0"
         self.assertTrue((store / sha).exists())
         self.assertEqual(job["checkpoints"][0]["sha256"], sha)
-        self.assertEqual(GT.check_checkpoints(out, 200), refs)
+        self.assertEqual({k: {"sha256": v["sha256"], "bytes": v["bytes"]} for k, v in GT.check_checkpoints(out, 200).items()},
+                         refs)
         # what Jane saw and got back: Veil-clean
         for p in ws.rglob("*"):
             if p.is_file() and p.suffix not in (".jpg", ".pt"):

@@ -753,6 +753,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         w.text("bin/lab-check", JL.lab_check_script(lib_key), mode=0o755)
     if gpu:
         w.text("bin/train", GT.CLIENT, mode=0o755)
+        w.text("bin/diversity.py", GT.DJ.jane_module())   # D60: effective_number, vendi, rebalance (README)
         exam_d = exam_file()
         snap = TS.snapshot(work / "shiftlogs", shifts["orders"], exam_d)   # LeakError: the night does not run
         (out_dir / "train").mkdir(parents=True, exist_ok=True)
@@ -988,7 +989,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         shutil.copytree(library_in, library_out, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
     shipped_ckpts = None
     if gpu and ok:   # D53: every checkpoint the shipped library carries -> the model store, by sha256
-        shipped_ckpts = GT.ref_checkpoints(library_out, tsvc.store if tsvc is not None else None)
+        shipped_ckpts = GT.ref_checkpoints(library_out, tsvc.store if tsvc is not None else None,
+                                           tsvc.diversity_by_sha() if tsvc is not None else None)
     lib_sha_out = files_sha(library_out)
     lint_lib = lint_tree(last.snapshot) if last is not None and last.snapshot else {}
     if lib_key and last is not None and last.snapshot:
