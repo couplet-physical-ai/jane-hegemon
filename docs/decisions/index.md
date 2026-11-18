@@ -36,6 +36,7 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D47](#d47-lineage-3s-first-first-time-batch-and-janes-wider-framing-nov-18) | Lineage 3's first first-time batch (4 tasks) and Jane's wider framing | accepted |
 | [D48](#d48-p4a-lab-dressing-for-veil-r3-built-measured-target-not-met-lineage-4-nov-18) | P4a lab dressing (Veil R3): a visual-only layer, inert until an exam sets `veil.lab_dressing`; halves the reality-questions, target not met | accepted for lineage 4 (overseer override, D49) |
 | [D49](#d49-lineage-4s-exam-the-lab-dressing-on-by-overseer-override-and-a-dressed-canary-control-nov-18) | Lineage 4's exam: the lab dressing on (overseer override of the ≤ 1/6 bar), first-time tasks judged against a dressed P4a control | accepted |
+| [D50](#d50-a-short-first-time-batch-never-stops-the-loop-a-10-h-wait-then-carry-over-nov-18) | A short first-time batch never stops the loop: a 10 h wait, then the next lineage starts without first-time tasks and they carry over | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -1291,7 +1292,35 @@ lineage 4 anyway (D48, override).
 **Costs and limits.**
 - With the dressed control at about 2-3 of 6, rule (b) (task ≤ control + 1) is stricter than against the undressed
   control. Some tasks that pass against today's lab will not pass against the dressed one. If fewer than 4 pass, the
-  driver blocks the boundary hourly until the batch is complete (the standing duty).
+  boundary waits at most 10 h (D50).
 - The six-probe canary is a low-power instrument: the lab control's per-probe doubt rate is about 0.7 undressed, with
   ±1-2 per window. It guards against tasks that read worse than the lab; it cannot rank tasks.
+
+## D50: a short first-time batch never stops the loop: a 10 h wait, then carry-over (Nov 18)
+
+**Context.** D44's driver BLOCKed a boundary whose next lineage had fewer than 4 first-time tasks (fresh + carried)
+and retried hourly with no end. Felipe's rule is that the loop never stops. The overseer set the bound to match the
+2 → 3 hold (Nov 18): at most 10 h after the lineage ended.
+
+**Decision** (`scripts/lineages.py` `ft_enough`, `FT_HOLD_S` = `JH_FT_HOLD_MAX_H`, default 10 h, never above the 12 h
+ceiling):
+- **The wait.** At the m → n boundary, if lineage n's exam has fewer than 4 first-time tasks, the boundary waits
+  instead of BLOCKing. It re-reads `pack/exams/lineage-n.json` from origin/main every tick, so tasks Hegemon adds as
+  they validate count at once. The wait and its end time go to lineage m's ledger once.
+- **The lapse.** 10 h after lineage m ended, lineage n starts with what exists:
+  - ≥ 4 tasks (fresh dressed-pass + lineage m's carried, never-scored held-out): the normal draw (D44).
+  - < 4: lineage n's exam is committed without a `first_time` block. Its tasks move to `first_time_carry`: the
+    carried ones were never shown to any model, and the fresh ones never to Jane. They join lineage n+1's batch at the
+    next boundary. The lapse is logged in the ledger, as an event and in `driver/LAST.md`.
+- **What a carry-over lineage loses.** Lineage n runs K-only (lineage 2's rule shape), and F has no row for n. The D44
+  split needs n ≥ 4 to leave at least one dev task and two held-out, so 2-3 carried tasks cannot form a first-time
+  measurement of their own. A held-out-only mode would need changes in the Vault, the pack and the core rule; it is
+  not worth that for an edge case.
+- **What the overseer asked for.** "Lineage 3's sealed held-out tasks carry the first-time measurement" holds whenever
+  fresh + carried ≥ 4. If lineage 3 is not adopted (no final), its 2 held-out tasks carry, so 2 fresh dressed-pass
+  T4xx tasks suffice.
+
+**Costs and limits.** A lineage started without first-time tasks moves the F trend's target (≥ +0.10 per lineage)
+one lineage later. The wait (at most 10 h) is cheap next to that, and the standing duty runs while lineage m does,
+so the wait normally never happens.
 

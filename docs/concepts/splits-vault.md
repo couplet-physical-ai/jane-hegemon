@@ -138,5 +138,7 @@ The exam key (Hegemon writes `tasks`; the freeze fills the rest before the diges
   first-time-held-out together (held-out O, and non-inferiority on both held-out parts).
 - **Graduation**: at the end of lineage m, its first-time-dev tasks and its held-out tasks scored at its final become
   known tasks of lineage m+1 (`graduated`: train, dev, guard, fresh (task, seed) offsets); held-out tasks never
-  scored stay first-time and are carried into m+1's draw. Lineage m+1 needs a fresh batch: fewer than 4 first-time
-  tasks blocks the boundary.
+  scored stay first-time and are carried into m+1's draw. Lineage m+1 needs a fresh batch. With fewer than 4
+  first-time tasks the boundary waits for it at most 10 h after lineage m ended (never a hold with no end, D50). Then
+  m+1 starts without a first-time block, and its tasks (carried ones still sealed, fresh ones never shown to Jane)
+  move to `first_time_carry` and join lineage m+2's batch.

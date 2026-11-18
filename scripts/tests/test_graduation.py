@@ -1,6 +1,7 @@
 """D44 at the lineage boundary (scripts/lineages.py), with fake lineages: graduation of a lineage's first-time tasks
-into the next lineage's known set (fresh (task, seed) offsets), the carry of never-scored held-out tasks, the BLOCK
-when the next lineage has fewer than 4 first-time tasks, and the F headline (FIRST-TIME.md row, STATUS, summary).
+into the next lineage's known set (fresh (task, seed) offsets), the carry of never-scored held-out tasks, the bounded
+wait when the next lineage has fewer than 4 first-time tasks (D50: at most 10 h after the lineage ended, then it starts
+without a first-time block and the tasks carry over), and the F headline (FIRST-TIME.md row, STATUS, summary).
 
     timeout 300 python3 -m unittest scripts.tests.test_graduation
 """
@@ -124,7 +125,7 @@ class Graduation(World_):
         self.d.tick()                                                   # ended
         ended = json.loads((self.r2 / "ended.json").read_text())
         self.assertEqual(ended["first_time"]["f_heldout"], 0.4)
-        self.d.tick()                                                   # boundary: graduates, then BLOCKs (no fresh batch)
+        self.d.tick()                                                   # boundary: graduates, then waits (no fresh batch)
         status = self.origin_file("lineages/lineage-2/STATUS.md")
         ended_part = status[status.index("## Ended"):]
         self.assertLess(ended_part.index("First-time score F"), ended_part.index("**Stop**"))   # leads with F
@@ -139,8 +140,9 @@ class Graduation(World_):
         self.assertNotIn("first_time", e3)
         self.assertIsNotNone(self.origin_file("tasks/T905/task.json"))  # released packages are known tasks now
         self.assertEqual(self.carried, [])
-        self.assertIn("BLOCKED", self.last_md())
-        self.assertIn("fresh batch", self.last_md())
+        self.assertNotIn("BLOCKED", self.last_md())                    # D50: a bounded wait, never a block
+        self.assertIn("waits for the first-time batch: 0 first-time task(s) (0 fresh, 0 carried) < 4", self.last_md())
+        self.assertIn("first_time.tasks", self.last_md())
         self.assertFalse([c for c in self.w.calls if c[0] == "freeze"])
         # Hegemon authors a fresh batch into the exam: the boundary goes on (freeze, start)
         repo = self.tmp / "hegemon"
@@ -151,11 +153,10 @@ class Graduation(World_):
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "lineage 3: fresh first-time batch")
         git(repo, "push", "-q", "origin", "main")
-        dj = json.loads((self.r2 / "driver.json").read_text())
-        dj.pop("boundary_blocked", None)
-        (self.r2 / "driver.json").write_text(json.dumps(dj))
         self.d.tick()
         self.assertTrue([c for c in self.w.calls if c[0] == "freeze"])
+        led = [json.loads(x) for x in (self.r2 / "change-ledger.jsonl").read_text().splitlines()]
+        self.assertEqual(len([r for r in led if r.get("subject") == "first-time-wait"]), 1)   # noted once, no lapse
 
     def test_never_scored_heldout_is_carried(self):
         self.end_with("plateau: 3 generations without a promotion")    # no promotion: no final, held-out never scored
@@ -171,6 +172,56 @@ class Graduation(World_):
         self.assertIn("2 carried", self.last_md())                     # 2 < 4: Hegemon adds a fresh batch
         self.d.tick()
         self.assertEqual(self.carried, [2])                            # carried once
+
+    def test_short_batch_waits_ten_hours_then_starts_without_and_carries_over(self):
+        """D50 (never stop): 2 carried + 1 fresh < 4 -> the boundary waits at most FT_HOLD_S after lineage 2 ended, then
+        lineage 3 starts without a first-time block; the 3 tasks join lineage 4's batch at the next boundary."""
+        repo = self.tmp / "hegemon"
+        git(self.tmp, "clone", "-q", str(self.origin), str(repo))
+        one = ftfakes.make_tasks(repo / "tasks", 1, first=301)
+        e3 = json.loads(json.dumps(self.e2))
+        e3.pop("first_time")
+        e3["first_time"] = ftfakes.ft_block(one)
+        (repo / "pack/exams/lineage-3.json").write_text(json.dumps(e3, indent=1) + "\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "lineage 3: one fresh task so far")
+        git(repo, "push", "-q", "origin", "main")
+        self.end_with("plateau: 3 generations without a promotion")    # no final: T905/T906 carried
+        self.d.tick()
+        self.d.tick()
+        self.assertIn("waits for the first-time batch: 3 first-time task(s) (1 fresh, 2 carried) < 4", self.last_md())
+        self.w.t += L.FT_HOLD_S - 120
+        self.d.tick()
+        self.assertFalse([c for c in self.w.calls if c[0] == "freeze"])
+        self.w.t += 240
+        for _ in range(4):
+            self.d.tick()
+        self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
+        e3m = json.loads(self.origin_file("pack/exams/lineage-3.json"))
+        self.assertNotIn("first_time", e3m)
+        self.assertEqual(sorted(e3m["first_time_carry"]["tasks"]), ["T301", "T905", "T906"])
+        self.assertEqual(e3m["first_time_carry"]["since_lineage"], 3)
+        self.assertEqual(sorted(e3m["graduated"]["tasks"]), ["T901", "T902", "T903", "T904"])
+        led = [json.loads(x) for x in (self.r2 / "change-ledger.jsonl").read_text().splitlines()]
+        rows = [r["summary"] for r in led if r.get("subject") == "first-time-wait"]
+        self.assertEqual(len(rows), 2)
+        self.assertIn("the wait ends at", rows[0])
+        self.assertIn("lineage 3 starts without a first-time block", rows[1])
+        self.assertIn("carry over to lineage 4", rows[1])
+        self.assertEqual(self.carried, [2])
+        # the next boundary (3 -> 4): lineage 3 drew nothing, so nothing graduates; its carry-over joins lineage 4's batch
+        dev = self.d
+        g = L.graduation_plan(3, e3m, self.tmp / "nowhere")
+        self.assertIsNone(g)
+        b: dict = {}
+        e4 = L.generated_exam(3, 4, e3m, 0)
+        self.assertIn("first_time_carry", e4)                          # the generated copy carries it ...
+        dev.commit_push = lambda msg, mutate: None
+        e4["first_time"] = ftfakes.ft_block(ftfakes.make_tasks(self.tmp / "pk4", 1, first=401))
+        merged = dev.graduate(3, 4, e3m, e4, b)
+        self.assertNotIn("first_time_carry", merged)                   # ... and graduate() merges it, never copies it
+        self.assertEqual(sorted(merged["first_time"]["tasks"]), ["T301", "T401", "T905", "T906"])
+        self.assertEqual(b["carry_over"]["tasks"], ["T301", "T905", "T906"])
 
     def test_every_generation_updates_f(self):
         self.w.active.add("jane-lineage-2.service")
