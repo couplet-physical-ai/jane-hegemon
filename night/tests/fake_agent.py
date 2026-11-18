@@ -1,6 +1,8 @@
 """A stand-in for `phi -p` as Jane: writes r2 + its test, rehearses through the real client, writes a report.
 
-FAKE_MODE: ship (default) | lose | badtest | subset | norehearse | revise_after
+FAKE_MODE: ship (default) | lose | badtest | subset | norehearse | revise_after | overrun
+(overrun, D42 tests: one rehearsal that finishes, then r2 marked SLOW and a second rehearsal waited on until the night
+stops the agent; the report and the usage lines are written before that wait)
 """
 import json
 import os
@@ -19,6 +21,18 @@ assert (work / "shiftlogs" / "index.md").exists() and (work / "README.md").exist
     "import unittest\nfrom library import r2\n\n\nclass T(unittest.TestCase):\n    def test_version(self):\n"
     + ("        self.assertEqual(1, 2)\n" if mode == "badtest" else "        self.assertEqual(r2.make(None).version, 'r2')\n"))
 out = ""
+USAGE = [json.dumps({"type": "message_end", "message": {"role": "assistant", "usage": {
+    "input": 10, "output": 5, "cacheRead": 0, "cacheWrite": 0, "cost": {"total": 0.5}}}}),
+    json.dumps({"type": "tool_execution_end", "toolName": "bash"})]
+if mode == "overrun":
+    client = [sys.executable, str(work / "bin" / "rehearse"), "--all"]
+    r = subprocess.run([*client, "--wait-min", "1"], capture_output=True, text=True, timeout=120)
+    (lib / "r2.py").write_text((lib / "r2.py").read_text() + "\nSLOW = True\n")
+    (work / "night-report.md").write_text("# Night report\n\n" + r.stdout + r.stderr)
+    print("\n".join(USAGE), flush=True)
+    r = subprocess.run([*client, "--wait-min", "30"], capture_output=True, text=True, timeout=3600)
+    (work / "late.txt").write_text(r.stdout + r.stderr)   # only if the night never stopped us
+    sys.exit(0)
 if mode != "norehearse":
     args = ["--all"]
     if mode == "subset":

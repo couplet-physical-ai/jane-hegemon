@@ -558,7 +558,8 @@ keys).
   `rehearsal` and each `rehearsals[]` entry carry the first-pass fields. Each `rehearsals/rehearsal-<n>.json` keeps the
   repeats' rows (`rows.reruns`).
 - **Cost guard.** Repeats count toward the night's rehearsal time. The service's deadline is Jane's start + `night_max_min` + 90 s
-  + `rehearse_wait_max_min`, shortened to agent end + `rehearse_wait_max_min` once Jane is done.
+  + `rehearse_wait_max_min`, shortened to agent end + `rehearse_wait_max_min` once Jane is done. (Lineage 3: D42's
+  hard cap replaces this deadline with the night's own end.)
   Every repeat job gets the lanes' `timeout_s` up to that deadline (unfinished cells end invalid, which means missing).
   No repeat starts with under 5 minutes left; those orders then count as not run, and the table says so. A rig
   exception in a repeat fails the whole rehearsal as a rig error, which does not count against Jane's budget. Expected
@@ -839,3 +840,89 @@ may own them.
   `stage/exam.py` SPLITS". A widened scheme (a larger stride) jumps over the reserved offsets too.
 - **The freeze's seed check** (`stage/seedcheck.py` `RESERVED_OFFSETS`) refuses a lineage exam whose `owned`
   offsets intersect +16..+19 or any of whose seeds lands there. The two constants are tested to match.
+
+## D42: the night's wall cap is hard and includes in-flight rehearsals (lineage 3+, Nov 18)
+
+**Evidence** (lineage 2, `/data/jane-hegemon/runs/lineage-2/rounds/*/night/night.json`, all 14 nights of gens 0-2;
+the cap is the `night starts … cap N min` line of each `round.log`). Jane finished inside her cap every night (no
+night stopped her), but 6 of 14 nights ran **3 to 40 minutes past the cap, 117 minutes in all**, because the driver
+waited for a rehearsal Jane had started late. The wait was `rehearse_wait_max_min` (90 min; 180 in some recipes), and
+the rehearsal's first pass had no deadline at all. A rehearsal that outlives that wait keeps its thread, and so its
+fleet lanes, running after the night has returned. Times in minutes from the night's start; "late" = a rehearsal that
+finished after the cap; the last column is the last rehearsal finished by the cap, which a hard cap would ship on.
+
+| night | cap | Jane | night wall | past the cap | waited after Jane | late rehearsals | outcome | last finished by the cap |
+|---|---|---|---|---|---|---|---|---|
+| g0-jane n0 | 120 | 104.0 | 104.2 | -15.8 | 0.2 | - | kept (W − L = −1) | #3 (84 orders, 5 W / 6 L) |
+| g0-jane n1 | 120 | 118.2 | 130.6 | **+10.6** | 12.4 | #2 at 130.6 | kept (−2) | #1 (9 orders, 0 W / 1 L) |
+| g1-03c3 n0 | 120 | 111.0 | 111.4 | -8.6 | 0.3 | - | kept (−5) | #3 (84 orders, 2 W / 7 L) |
+| g1-03c3 n1 | 120 | 107.7 | 159.0 | **+39.0** | 51.2 | #3 at 158.9 | kept (7 of 84 orders) | #2 (84 orders, 6 W / 7 L) |
+| g1-20ee n0 | 180 | 130.5 | 131.0 | -49.0 | 0.4 | - | shipped | #4 (84 orders, 5 W / 2 L) |
+| g1-20ee n1 | 180 | 176.7 | 176.9 | -3.1 | 0.2 | - | kept (−1) | #5 (84 orders, 4 W / 5 L) |
+| g1-bca3 n0 | 120 | 116.8 | 160.1 | **+40.1** | 43.3 | #2 at 134.7, #3 at 160.0 | kept (−2) | #1 (17 orders, 1 W / 2 L) |
+| g1-bca3 n1 | 120 | 117.6 | 132.1 | **+12.1** | 14.5 | #3 at 132.1 | kept (−5) | #2 (84 orders, 4 W / 9 L) |
+| g2-447d n0 | 120 | 109.6 | 109.9 | -10.1 | 0.3 | - | kept (−1) | #2 (84 orders, 6 W / 7 L) |
+| g2-447d n1 | 120 | 119.4 | 123.0 | **+3.0** | 3.6 | #2 at 123.0 | kept (−1) | #1 (14 orders, 1 W / 3 L) |
+| g2-ab61 n0 | 240 | 119.6 | 120.0 | -120.0 | 0.4 | - | shipped | #2 (84 orders, 6 W / 5 L) |
+| g2-ab61 n1 | 240 | 173.1 | 173.4 | -66.6 | 0.3 | - | kept (−4) | #3 (84 orders, 4 W / 8 L) |
+| g2-bf50 n0 | 120 | 112.4 | 112.8 | -7.2 | 0.4 | - | shipped | #3 (84 orders, 5 W / 4 L) |
+| g2-bf50 n1 | 120 | 118.9 | 132.3 | **+12.3** | 13.4 | #3 at 132.2 | **shipped** on #3 (6 W / 5 L) | #2 (84 orders, 4 W / 5 L) |
+
+In 5 of the 6 late nights the hard cap would have kept the library either way. In g2-bf50 night 1 the night shipped on
+a rehearsal that finished 12.2 minutes past the cap. Under the hard cap that rehearsal is cut, and the last finished
+one (#2, W − L = −1) keeps r1. This is a counterfactual: under the hard cap Jane's README tells her the rule, so she
+could have rehearsed earlier.
+
+**Decision.** Exam key `"night": {…, "hard_cap": true}` (lineage 3: `pack/exams/lineage-3.json`, so it is in the exam
+digest). It reaches `run_night(rule=…)` like D34's keys (`stage/round.py` `exam_night_rule`, `night/run.py`
+`night_rule`, which accepts `hard_cap` true/false). Without the key nothing changes.
+- **One deadline** D = the night's start (`run_night` start) + `night_max_min`, the time Jane's README promises ("The
+  night ends at HH:MM", now computed from D). Jane is stopped at min(her start + cap + 90 s, D), and her sandbox's own
+  `timeout` is D + 30 s.
+- **Every rehearsal job ends by D, the first pass included.** The service calls `rehearse_fn(cells, library, baseline,
+  deadline=D)` for the first pass, as it already did for D34's repeats. `stage/round.py` passes `deadline` to both
+  first-pass arms, and `arm()` turns it into the lane job's `timeout_s = max(60, D − now)` when the job starts. For the
+  shared baseline arm that is once it holds the cache lock. It waits for that lock (another night may hold it, running
+  its own missing baseline cells) only until D; after that its missing cells end cut without running.
+- **At its timeout a lane job gives up like the tail cutoff** (`stage/lanes.py` `JobRun.give_up`, now through
+  `close_lanes`). Every open lane is stopped by its recorded pids (`ops.stop`, the box-side STOP script reads
+  `~/jane-lanes/<lane>/pid` and the lane's `servers/*.pid`; never a pattern), cleaned up and released from the ledger.
+  Every unfinished cell ends invalid (`job timeout`) and `cutoff`, with no retry. A started shift gets its closing
+  `shift-scored`. Cut rows never enter the shared baseline cache (`shared_cells` keeps `cutoff` rows out, as for the
+  tail cutoff), so the next rehearsal runs those cells again.
+- **A rehearsal whose answer is not in by D ends `cutoff`** (`night/spool.py` `_cutoff`), first pass or repeats. Its
+  rows (`rehearsals/rehearsal-<n>.json`) and counts are kept: `night.json` `rehearsals[]` has `status: "cutoff"`,
+  `cutoff: true`, `cells_done` (orders both libraries finished) and `cells_cut`, plus the wins and losses of what
+  finished, for the record. The service sends a `rehearsal-cutoff` event and Jane's client gets a short `cutoff`
+  answer instead of nothing. A request handled at or after D is refused ("the night has ended").
+- **The ship decision is unchanged**: `last_ok()`, the last rehearsal that finished. That is what lineage 2 already did
+  when a rehearsal outlived the wait, but now nothing of it keeps running.
+- **After Jane exits** the driver waits for rehearsals until D + 2 min (`RehearsalService.wait_until`), instead of
+  `rehearse_wait_max_min`. A thread still alive then is stopping its lanes over ssh. The driver waits for it up to 15
+  more minutes (`ORPHAN_GRACE_S`) rather than leave it holding lanes, and records the count: `night.json` `hard_cap`
+  has `{cap_min, deadline, agent_stopped_at_deadline, rehearsals_cut, rehearsals_running, threads_alive}`, and
+  `dream-finished` adds `rehearsals_cut`.
+- **What Jane reads.** One README line under "What ships": "A rehearsal still running when the night ends is stopped
+  there and does not count; lab ops then goes by the last rehearsal that finished." It is Veil-clean, as is the cutoff
+  answer (`night/tests/test_hard_cap.py`).
+- **Supersedes D34's cost guard in lineage 3.** The repeats' deadline is D, no longer cap + 90 s +
+  `rehearse_wait_max_min`. Repeats still need 5 minutes left to start.
+
+**Tests.** `night/tests/test_hard_cap.py`: the rule and the README line; the service (first-pass deadline, a late answer
+is `cutoff` and does not count, repeats cut by the deadline, nothing starts after the night, a waiting client gets
+the cutoff answer); and whole fake nights on a fast clock (10 minutes in about 10 s, with lineage 3's own night block).
+In those, Jane stops at D, the late rehearsal is cut, the night ships on the last finished one, and when `run_night`
+returns no rehearsal thread is alive and no lane is held. The same night without the key keeps the old timing (Jane
+stopped at her start + cap + 90 s, no deadline reaches the rig, the `rehearse_wait_max_min` wait) and its orphan.
+`stage/tests/test_hard_cap.py`: the deadline reaches both first-pass arms (a lineage-2 exam: the same two calls as
+before), `arm()`'s job timeout, the cache that never keeps a cut row and the busy-lock path, `give_up` on fake boxes,
+and end to end: night.run + the spool + `round.night`'s `rehearse_fn` + `arm` + `run_cells` + `lanes.JobRun` on fake
+boxes and a fast clock. That run ends with no thread alive, an empty lane ledger, every lane of the cut job stopped,
+four closing `shift-scored` events and a baseline cache without a cut row.
+
+**Lineage 2.** Unchanged: it runs its own checkout, and without the key the night, the service, `rehearse_fn` and `arm`
+make exactly the old calls. The goldens (`Lineage2Unchanged`) and `test_rehearsal_rule` pass, and the lineage-2 digest
+from the same worktree is unchanged (`d509ebfcb31d431f` at `/data/jane-hegemon/wt/hardcap`, before and after).
+`JobRun.give_up` changed for every job, but only a job's `timeout_s` reaches it, and lineage 2 sets none (its default is
+48 h). **Lineage-3 exam digest**: `e71709a2490442b0` → `d43a31018331fcf0` (relative paths, D29: the same from any
+checkout). Lineage 3 is not frozen yet.

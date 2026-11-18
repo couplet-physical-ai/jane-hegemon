@@ -278,18 +278,40 @@ def job_id(run: Path, cand_id: str, phase: str, cells: list[dict], lib_pkg: Path
     return f"{run.name}-{cand_id}-{phase}-{sha8(*[str(c['seed']) + c['scenario'] for c in cells], lib, str(out_dir))}"
 
 
-def shared_cells(run: Path, key: str, cells: list[dict], runner) -> list[dict]:
+def cut_row(c: dict, why: str) -> dict:
+    """A cell the night's deadline ended before it ran (D42): invalid, `cutoff` (never cached), no spend."""
+    return {**c, "valid": False, "success": False, "strict": False, "cutoff": True, "invalid_reason": why, "usd": 0.0}
+
+
+def shared_cells(run: Path, key: str, cells: list[dict], runner, deadline: float | None = None) -> list[dict]:
     """Rows for `cells` from the lineage's shared cache run/shared/<key>.json (cell -> row); only missing cells run,
     under a flock so parallel candidate rounds never run the same shared cells twice. Used where two arms are the
     same measurement: the day of candidates whose day-time harness is identical, and the rehearsal baseline (the
-    lineage's base library, L2 off) that every candidate's night compares against."""
+    lineage's base library, L2 off) that every candidate's night compares against. Rows marked `cutoff` (a rehearsal's
+    tail cutoff, a job stopped at its timeout) are this call's answer only, never the cache's.
+
+    `deadline` (epoch s; a hard-capped night's rehearsal, D42): the lock is waited for only until then (another night
+    may hold it running its own missing baseline cells); at the deadline the cells still missing end as cut rows
+    without running. None: wait for the lock as long as it takes (lineages 1-2, as before)."""
     import fcntl  # noqa: PLC0415
 
     d = run / "shared"
     d.mkdir(parents=True, exist_ok=True)
     path = d / f"{key}.json"
     with open(d / f"{key}.lock", "w") as lk:
-        fcntl.flock(lk, fcntl.LOCK_EX)
+        if deadline is None:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+        else:
+            while True:
+                try:
+                    fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.time() >= deadline:   # the cache is written atomically: read it without the lock
+                        have = json.loads(path.read_text()) if path.exists() else {}
+                        why = "night deadline: the shared baseline was busy until the night ended"
+                        return [have.get(cell_key(c)) or cut_row(c, why) for c in cells]
+                    time.sleep(min(2.0, max(0.05, deadline - time.time())))
         have = json.loads(path.read_text()) if path.exists() else {}
         missing = [c for c in cells if cell_key(c) not in have]
         transient = {}
@@ -312,7 +334,10 @@ def day_key(cand_dir: Path, lib_pkg: Path) -> str:
 
 def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
         cand_dir: Path | None, fake: bool, cache_name: str | None = None, shared: str | None = None,
-        timeout_s: float | None = None, night: int | None = None) -> list[dict]:
+        timeout_s: float | None = None, night: int | None = None, deadline: float | None = None) -> list[dict]:
+    """`deadline` (epoch s; a hard-capped night's rehearsal, D42): the arm's lane job gets timeout_s = max(60, deadline -
+    now) at the moment it starts (for a shared arm: once it holds the cache lock, which it waits for only until the
+    deadline). None: as before."""
     rd = run / "rounds" / cand_id
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
@@ -323,17 +348,19 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
         event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(cs),
                     "cells": [f"{c['scenario']}#{c['rep']}" for c in cs], **tags})
     t0 = time.time()
+    until = (lambda: None) if deadline is None else (lambda: max(60.0, float(deadline) - time.time()))  # noqa: E731
     if shared:
         out = run / "shared" / shared
         rows = shared_cells(run, shared, cells, lambda miss: run_cells(run, cand_id, phase, split, miss, lib_pkg, l2_on,
-                                                                       cand_dir, fake, out, tags=tags))
+                                                                       cand_dir, fake, out, until(), tags=tags),
+                            deadline=deadline)
         (rd / "shifts").mkdir(parents=True, exist_ok=True)
         link = rd / "shifts" / (cache_name or phase)
         if not link.exists() and out.exists():
             link.symlink_to(out)
     else:
         rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase),
-                         timeout_s, tags)
+                         timeout_s if timeout_s is not None else until(), tags)
     jdump(cache, rows)
     for backend, rs in arm_rows_by_backend(groups, rows):
         event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(rs),
@@ -436,12 +463,14 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                                        rerun, deadline, nk.get("night"))
             tag = sha8(str(library_pkg_dir), str(time.time()))
             tags[str(library_pkg_dir)] = tag
+            # D42 (exam night.hard_cap): the night's deadline bounds the first pass too, both arms; absent: as before
+            dl = {"deadline": deadline} if deadline is not None else {}
             with cf.ThreadPoolExecutor(2) as ex:
                 a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(library_pkg_dir), False, cand_dir, False,
-                              f"rehearse-{tag}-new", **nk)
+                              f"rehearse-{tag}-new", **nk, **dl)
                 base = Path(baseline_pkg_dir)
                 b = ex.submit(arm, run, cand_id, "rehearse", "train", cells, base, False, cand_dir, False, f"rehearse-{tag}-old",
-                              f"rehearse-base-{files_sha(base)}", **nk)
+                              f"rehearse-base-{files_sha(base)}", **nk, **dl)
                 return {"new": a.result(), "old": b.result()}
 
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())

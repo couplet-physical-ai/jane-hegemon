@@ -19,6 +19,10 @@
    Lineage 3+ (`rule` = the exam's `night` key, D34): every rehearsal repeats its discordant orders
    rule.rerun_discordant more times on both libraries and counts majorities (night.spool), and the bar is
    max(rule.ship_floor, the recipe's). rule None (lineages 1-2): the old rule, byte for byte.
+   rule.hard_cap (lineage 3+, D42): the night's wall cap is hard and includes in-flight rehearsals. One deadline
+   D = start + night_max_min: Jane is stopped at D, every rehearsal job (first pass and repeats) is bounded by D, a
+   rehearsal not finished by D ends "cutoff" and never counts, and the driver waits for its rehearsals only until
+   D + 2 min (no rehearsal thread outlives the night holding lanes).
 5. Lint Jane's library and night report (hits reported, not fatal), copy everything to round_dir/night/, emit
    dream-started / dream-finished (+ veil-violation) to events.jsonl, price the night from phi's usage.
 """
@@ -54,6 +58,9 @@ RECIPE_DEFAULTS = {"night_max_min": 120, "max_rehearsals": 3, "max_cells": 84,
                    "unit_check_max_min": 15, "rehearse_wait_max_min": 90}
 # lineage 3+ (exam `night`): what a rehearsal's score adds when discordant orders are repeated (night.spool.score_repeated)
 REPEAT_KEYS = ("first_pass_wins", "first_pass_losses", "first_pass_paired", "reran", "repeats_run")
+# D42 (hard cap): a rehearsal thread still alive 2 min after the night's deadline is stopping its lanes over ssh (each
+# lane job stops at the deadline); the driver waits this much longer for it rather than leave it holding lanes
+ORPHAN_GRACE_S = 900
 
 
 def log(msg: str) -> None:
@@ -327,15 +334,22 @@ def flat(d, prefix="") -> list[tuple[str, object]]:
 
 
 def night_rule(rule: dict | None) -> dict | None:
-    """The exam's `night` key (lineage 3+, D34): {"rerun_discordant": R, "ship_floor": F}. None or {} (lineages 1-2):
-    the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0)."""
+    """The exam's `night` key (lineage 3+, D34): {"rerun_discordant": R, "ship_floor": F}, optionally "hard_cap": true
+    (D42: the night's wall cap is hard and includes in-flight rehearsals). None or {} (lineages 1-2): the old rule (one
+    pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap)."""
     if not rule:
         return None
-    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor"})
+    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap"})
     r, f = int(rule.get("rerun_discordant", 0)), int(rule.get("ship_floor", 0))
-    if bad or not 0 <= r <= 6 or not 0 <= f <= 168:
-        raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168)")
-    return {"rerun_discordant": r, "ship_floor": f}
+    hc = rule.get("hard_cap", False)
+    if bad or not 0 <= r <= 6 or not 0 <= f <= 168 or not isinstance(hc, bool):
+        raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168, hard_cap true/false)")
+    return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {})}
+
+
+def hard_cap(rule: dict | None) -> bool:
+    """D42: is the night's wall cap hard (exam `night.hard_cap`)? Lineages 1-2 (no rule) and a rule without it: no."""
+    return bool((rule or {}).get("hard_cap"))
 
 
 def ship_bar(recipe: dict, rule: dict | None = None) -> int:
@@ -349,6 +363,7 @@ def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: d
     need = max(1, math.ceil(frac * min(n_orders, mc)))
     k1 = k + 1
     bar, rep = 0, ""   # lineages 1-2 (rule None): the text as it always was
+    cut = ""
     if rule is not None:
         bar = ship_bar(recipe, rule)
         R = int(rule.get("rerun_discordant") or 0)
@@ -356,6 +371,9 @@ def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: d
             times = {1: "once", 2: "twice", 3: "three times"}.get(R, f"{R} times")
             rep = (f"\n  When the two libraries come out differently on an order, the rig runs that order {times} more on each"
                    f"\n  library and counts what most of the {R + 1} runs did; the table marks those orders.")
+        if hard_cap(rule):   # D42: Jane is told the rule she is held to
+            cut = ("\nA rehearsal still running when the night ends is stopped there and does not count; lab ops then goes "
+                   "by the last\nrehearsal that finished.")
     return f"""# Tonight
 
 Your crystallizer pass over today's shifts. Everything you need is in this folder.
@@ -385,7 +403,7 @@ checkers run on the CPU (slower than on the robot). Run your checks with
 
 What ships: in the morning lab ops ships the `lib/` your LAST rehearsal ran, only if that rehearsal covered at least
 {need} orders, its wins minus losses is at least {bar}, it contains `library/r{k1}.py`, and `test_r{k1}.py` passes.
-Otherwise the robot keeps r{k}. Changes you make after your last rehearsal do not ship.
+Otherwise the robot keeps r{k}. Changes you make after your last rehearsal do not ship.{cut}
 
 The night ends at {ends} ({minutes} minutes from the start). Every command you run has a timeout.
 """
@@ -536,6 +554,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     keep_night_dir, lineage."""
     t_start = time.time()
     rule = night_rule(rule)
+    hard = hard_cap(rule)
     round_dir, library_in = Path(round_dir), Path(library_in)
     recipe = dict(settings or {})
     drv = dict(driver or {})
@@ -549,6 +568,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     max_reh = int(min(5, max(1, int(recipe_value(recipe, "max_rehearsals")))))
     max_cells = int(min(168, max(1, int(recipe_value(recipe, "max_cells")))))
     lib_sha_in = files_sha(library_in)
+    # D42 (exam night.hard_cap): the night's one deadline, for Jane and for every rehearsal job; None = the soft cap
+    night_end = t_start + 60 * cap_min if hard else None
     ev.emit("dream-started", round=k_in, library_sha=lib_sha_in, night_max_min=cap_min)
     if _state is not None:
         _state.update(ev=ev, k_in=k_in, lib_sha_in=lib_sha_in, t0=t_start)
@@ -579,7 +600,10 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     orders = {o["name"]: _cell(o, round_dir) for o in shifts["orders"]}
     lib_copy = copy_library(library_in, w, "lib")
     refs = write_references(raw_root, w, "reference") if raw_root and raw_root.exists() else {}
-    ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
+    if night_end is not None:   # the README's promise is the deadline itself
+        ends_dt = dt.datetime.fromtimestamp(night_end, dt.timezone.utc)
+    else:
+        ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
     ends = ends_dt.strftime("%H:%M")
     brief = readme(k_in, len(orders), recipe, ends, cap_min, rule)
     w.text("README.md", brief)
@@ -621,16 +645,20 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     def on_event(e):
         events_log.append({"t": round(time.time() - t_start, 1), **e})
         log(f"rehearse: {json.dumps(e)[:300]}")
-        if rule is not None and e.get("what") == "rehearsal-finished":   # lineage 3+: also on the console's feed
-            ev.emit("rehearsal-finished", round=k_in, **{k: v for k, v in e.items() if k != "what"})
+        # lineage 3+: also on the console's feed (rehearsal-cutoff only arises under the hard cap, D42)
+        if rule is not None and e.get("what") in ("rehearsal-finished", "rehearsal-cutoff"):
+            ev.emit(e["what"], round=k_in, **{k: v for k, v in e.items() if k != "what"})
 
     svc = RehearsalService(spool=isolation.spool, orders=orders, rehearse_fn=rehearse_fn, baseline_pkg=library_in,
                            snap_root=snaps, copy_in=isolation.copy_in, max_rehearsals=max_reh, max_cells=max_cells,
                            work_inside=isolation.work_inside, on_event=on_event)
     if rule is not None:
-        # repeats count toward the night's rehearsal time: none runs past the night's cap plus the rehearsal wait
         svc.rerun_discordant, svc.ship_bar = rule["rerun_discordant"], ship_bar(recipe, rule)
-        svc.deadline = time.time() + 60 * cap_min + 90 + 60 * float(recipe_value(recipe, "rehearse_wait_max_min"))
+        if hard:   # D42: every rehearsal job of the night (first passes too) ends by the night's deadline
+            svc.deadline, svc.hard_cap = night_end, True
+        else:
+            # repeats count toward the night's rehearsal time: none runs past the night's cap plus the rehearsal wait
+            svc.deadline = time.time() + 60 * cap_min + 90 + 60 * float(recipe_value(recipe, "rehearse_wait_max_min"))
 
     # ---- Jane
     stream = out_dir / "phi.jsonl"
@@ -644,9 +672,12 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if key_ok:
         wait_min = float(recipe_value(recipe, "rehearse_wait_max_min"))
         with open(stream, "wb") as so, open(errf, "wb") as se:
-            proc = isolation.agent(cmd, timeout_s=cap_min * 60 + 30, stdout=so, stderr=se,
+            agent_s = cap_min * 60 + 30 if night_end is None else max(60.0, night_end - time.time()) + 30
+            proc = isolation.agent(cmd, timeout_s=agent_s, stdout=so, stderr=se,
                                    env={"REHEARSE_WAIT_MIN": str(int(wait_min))})
             deadline = t_agent + cap_min * 60 + 90
+            if night_end is not None:   # D42: Jane stops at the night's deadline
+                deadline = min(deadline, night_end)
             while proc.poll() is None:
                 svc.poll()
                 if time.time() > deadline:
@@ -657,10 +688,24 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             svc.poll()
             agent_rc = proc.returncode if proc.returncode is not None else proc.wait(timeout=60)
     agent_wall = time.time() - t_agent
-    if svc.deadline is not None:   # repeats that start from now on end with the wait below
-        svc.deadline = min(svc.deadline, time.time() + 60 * float(recipe_value(recipe, "rehearse_wait_max_min")))
-    # a rehearsal still running when the night ended still counts (bounded wait)
-    svc.wait(timeout_s=60 * float(recipe_value(recipe, "rehearse_wait_max_min")))
+    threads_alive = None
+    if night_end is not None:
+        # D42: a rehearsal still running ends at the night's deadline (its lane jobs stop there, cut cells end invalid,
+        # the rehearsal ends "cutoff" and does not count). Wait for it until the deadline + 2 min; a thread still
+        # alive then is stopping its lanes (ssh): wait for that too, bounded, so none outlives the night holding lanes.
+        svc.wait_until(night_end + 120)
+        if svc.alive():
+            log(f"{candidate}: {svc.alive()} rehearsal thread(s) still stopping their lanes {time.time() - night_end:.0f} s "
+                f"after the night's deadline; waiting up to {ORPHAN_GRACE_S} s more")
+            svc.wait_until(time.time() + ORPHAN_GRACE_S)
+        threads_alive = svc.alive()
+        if threads_alive:
+            log(f"{candidate}: {threads_alive} rehearsal thread(s) still alive after the grace (recorded in night.json)")
+    else:
+        if svc.deadline is not None:   # repeats that start from now on end with the wait below
+            svc.deadline = min(svc.deadline, time.time() + 60 * float(recipe_value(recipe, "rehearse_wait_max_min")))
+        # a rehearsal still running when the night ended still counts (bounded wait)
+        svc.wait(timeout_s=60 * float(recipe_value(recipe, "rehearse_wait_max_min")))
     if isinstance(isolation, BwrapIsolation) and isolation.relay is not None:
         gw_stats = dict(isolation.relay.stats)
     else:
@@ -708,7 +753,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                    "wins": (r.score or {}).get("wins"), "losses": (r.score or {}).get("losses"),
                    "paired": (r.score or {}).get("paired"), "error": r.error,
                    "wall_s": round((r.t1 or time.time()) - r.t0, 1),
-                   **({k: (r.score or {}).get(k) for k in REPEAT_KEYS} if rule else {})} for r in svc.done]
+                   **({k: (r.score or {}).get(k) for k in REPEAT_KEYS} if rule else {}),
+                   **({"cutoff": r.status == "cutoff", **(r.cut or {})} if hard else {})} for r in svc.done]
     reh_dir.mkdir(parents=True, exist_ok=True)
     for r in svc.done:
         if r.rows is not None:
@@ -738,6 +784,13 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         extra = {"rehearsal_first_pass_wins": sc.get("first_pass_wins"),
                  "rehearsal_first_pass_losses": sc.get("first_pass_losses"), "rehearsal_reran": sc.get("reran"),
                  "rerun_discordant": rule["rerun_discordant"], "ship_floor": bar}
+    if night_end is not None:   # D42: the deadline, what it cut, and proof that nothing of the night outlived it
+        n_cut = sum(1 for r in svc.done if r.status == "cutoff")
+        res["hard_cap"] = {"cap_min": cap_min, "deadline": dt.datetime.fromtimestamp(night_end, dt.timezone.utc).isoformat(),
+                           "agent_stopped_at_deadline": bool(killed), "rehearsals_cut": n_cut,
+                           "rehearsals_running": sum(1 for r in svc.done if r.status == "running"),
+                           "threads_alive": threads_alive}
+        extra["rehearsals_cut"] = n_cut
     (out_dir / "night.json").write_text(json.dumps(res, indent=1, default=str))
     ev.emit("dream-finished", round=k_in, library_sha=lib_sha_out, rehearsal_wins=res["rehearsal"]["wins"],
             rehearsal_losses=res["rehearsal"]["losses"], shipped=res["shipped"], usd=res["usd"], wall_s=wall,

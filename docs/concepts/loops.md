@@ -53,6 +53,13 @@ itself overnight.
 2. **Night.** The candidate's crystallizer mines its own train-pool logs, writes `rK+1.py` + tests +
    judge models, rehearses them on the twin and ships the library only if rehearsal wins (wins − losses
    ≥ 0).
+   - **Lineage 3+:** the bar is majority wins − losses ≥ 2 over repeated discordant orders (D34).
+   - **The night's wall cap** (the recipe's `night_max_min`) is **hard** and includes in-flight rehearsals
+     (D42). Jane stops at the night's deadline, and every rehearsal job ends there. A rehearsal not finished by
+     then is `cutoff`: it is recorded and never counts. The night ships, or not, on the last rehearsal that
+     finished, and nothing of the night keeps fleet lanes busy after it.
+   - **Lineages 1-2:** the cap was soft. A rehearsal Jane started late could hold the night up to
+     `rehearse_wait_max_min` past her exit.
 3. **Score.** The candidate, now carrying its new library, runs the **dev** cells twice, L2 on and L2
    off (autonomy), then the **guard** cells, which return pass/fail only. Rows carry success, strict
    success, `llm_calls`, `l1_ms_p95` and `usd`.

@@ -25,6 +25,17 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
   outcome is the strict majority of its 1 + R runs, and the night ships only at majority wins - losses >=
   max(F, `ship.wins_minus_losses_min`). Jane's table shows the majorities and the repeats; the README states the bar.
   `None` (lineages 1-2): the old rule, byte for byte (`tests/test_rule.py` goldens).
+- The night's wall cap. Without `rule.hard_cap` (lineages 1-2) it is soft: Jane is stopped at her start +
+  `night_max_min` + 90 s, and a rehearsal still running after her then gets up to `rehearse_wait_max_min` more (a
+  first pass has no deadline, so a rehearsal that outlives the wait keeps running, holding its lanes, after the night
+  returns). With `"hard_cap": true` (lineage 3+, D42) it is hard and includes in-flight rehearsals. One deadline D =
+  the night's start + `night_max_min` (the README's "The night ends at"). Jane is stopped at D, and every rehearsal
+  job is bounded by D: the first pass is `rehearse_fn(cells, library, baseline, deadline=D)`, and the lane job's
+  `timeout_s` stops its lanes by recorded pid and ends its unfinished cells invalid and `cutoff`. A rehearsal whose
+  answer is not in by D ends with status `cutoff`. It never counts toward shipping (`last_ok()`), its client gets a
+  short cutoff answer, and `night.json` records it (`rehearsals[]`: `cutoff`, `cells_done`, `cells_cut`). The driver
+  waits until D + 2 min, so no rehearsal thread outlives the night (`night.json` `hard_cap.threads_alive`). A
+  request handled after D is refused. Tests: `tests/test_hard_cap.py`.
 - `driver` (operator knobs): `floor_root` (default `/data/floor`), `runtime` (lab_repo, lab_commit, openyam_repo, venv,
   phi_dir, r18_weights), `wo_map` (default `<run>/veil/work-orders.json`), `train_min` (940100), `day`, `network`,
   `keep_night_dir`, `agent_cmd`/`test_cmd` (tests only).
@@ -33,7 +44,9 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
   examDigest, candidate` (`JH_GEN`, `JH_EXAM_DIGEST` from the environment). With a `rule`: `rehearsal-finished`
   (`round, n, id, wins, losses, paired, first_pass_wins, first_pass_losses, reran, rerun, repeats_run, orders,
   ship_floor, wall_s`; wins / losses are the majorities), and `dream-finished` adds `rehearsal_first_pass_wins,
-  rehearsal_first_pass_losses, rehearsal_reran, rerun_discordant, ship_floor`.
+  rehearsal_first_pass_losses, rehearsal_reran, rerun_discordant, ship_floor`. With `rule.hard_cap`:
+  `rehearsal-cutoff` (`round, n, id, orders, cells_done, cells_cut, wins, losses, paired, wall_s`) and
+  `dream-finished` adds `rehearsals_cut`.
 - Outputs in `round_dir/night/`: `night.json`, `report.md` (Jane's), `system-prompt.md`, `phi.jsonl` (the JSON event
   stream), `agent.stderr.log`, `sessions/`, `workspace/` (the workspace as Jane left it), `rehearsals/*.json`.
 

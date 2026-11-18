@@ -17,6 +17,12 @@ disagree in the done sense (a first-pass win or loss) runs R more times on BOTH 
 never from a cache), via rehearse_fn(cells, library, baseline, rerun=i, deadline=t). Each library's outcome on such an
 order is the strict majority of its 1 + R runs (`majority`; a run that did not finish does not vote; no majority =
 "not run"). Wins and losses count the majorities; the first pass is kept as first_pass_*. R = 0: the old service.
+
+Lineage 3+ hard cap (exam `night.hard_cap`, D42; `hard_cap` + `deadline` = the night's end): the first pass gets the
+deadline too, rehearse_fn(cells, library, baseline, deadline=t), so every rehearsal job stops there. A rehearsal whose
+answer is not in by the deadline ends with status "cutoff" (its rows and counts are kept; it never counts toward
+shipping: last_ok() takes "ok" only) and its client gets a short "cutoff" answer; a request handled after the deadline
+is refused. Without it, the service is exactly as before.
 """
 from __future__ import annotations
 
@@ -299,6 +305,7 @@ class Rehearsal:
     t0: float = field(default_factory=time.time)
     t1: float | None = None
     rows: object = None
+    cut: dict | None = None      # hard cap (D42): {cells_done, cells_cut} of a rehearsal the night's end stopped
 
 
 @dataclass
@@ -320,6 +327,7 @@ class RehearsalService:
     ship_bar: int | None = None  # the night's wins - losses bar (shown in the table, recorded in the events)
     deadline: float | None = None  # epoch s: the night's last moment for rehearsal shifts (repeats are bounded by it)
     rerun_min_s: float = 300.0   # no repeats start with less than this left before the deadline
+    hard_cap: bool = False       # D42: `deadline` is the night's end for every rehearsal job; later answers do not count
     done: list = field(default_factory=list)
     seen: set = field(default_factory=set)
     threads: list = field(default_factory=list)
@@ -394,7 +402,7 @@ class RehearsalService:
         except Exception as e:  # noqa: BLE001 - a broken rehearsal is an error answer, never a crash of the night
             with self.lock:
                 for r in self.done:
-                    if r.id == rid and r.status not in ("ok", "refused"):
+                    if r.id == rid and r.status not in ("ok", "refused", "cutoff"):
                         r.status, r.error, r.t1 = "error", repr(e)[:200], time.time()
             self._status()
             if self.on_event:
@@ -424,6 +432,8 @@ class RehearsalService:
         orders = uniq
         if len(orders) > self.max_cells:
             return self._refuse(rid, f"at most {self.max_cells} orders per rehearsal ({len(orders)} asked)")
+        if self.hard_cap and self._past():   # D42: nothing starts after the night's end
+            return self._refuse(rid, "the night has ended")
         lib = str(req.get("library") or f"{self.work_inside}/lib")
         if not (lib == self.work_inside or lib.startswith(self.work_inside + "/")) or ".." in lib.split("/"):
             return self._refuse(rid, f"the library must be a folder under {self.work_inside}")
@@ -453,12 +463,21 @@ class RehearsalService:
         reh.snapshot, reh.sha = snap, tree_sha(snap)
         if self.on_event:
             self.on_event({"what": "rehearsal-started", "n": n, "id": rid, "orders": len(orders), "sha": reh.sha})
-        res = self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg))
-        reh.rows = res
+        if self.hard_cap:   # D42: the first pass ends by the night's deadline too (never started past it)
+            res = {"new": [], "old": []} if self._past() else \
+                self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg), deadline=self.deadline)
+            reh.rows = res
+            if self._past():
+                return self._cutoff(reh, rid, res, None)
+        else:
+            res = self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg))
+            reh.rows = res
         if self.rerun_discordant:
             sc = self._repeat(reh, rid, res)
         else:
             sc = score(reh.cells, res, self.wo_of)
+        if self.hard_cap and self._past():   # its repeats ran into the night's end
+            return self._cutoff(reh, rid, res, sc)
         reh.score, reh.status, reh.t1 = sc, "ok", time.time()
         if self.veil_logs:
             try:
@@ -517,10 +536,52 @@ class RehearsalService:
         reh.rows = {**rows_by_arm(first), "reruns": reruns}
         return score_repeated(reh.cells, first, reruns, self.wo_of, R)
 
+    def _past(self) -> bool:
+        return self.deadline is not None and time.time() >= self.deadline
+
+    def _cutoff(self, reh: Rehearsal, rid: str, first, sc: dict | None) -> None:
+        """D42: the night ended before this rehearsal's answer was in. Its lane jobs stopped at the deadline (their
+        unfinished cells end invalid, `cutoff`). It ends "cutoff": the rows and the counts of what did finish are kept
+        for the record, and it never counts toward shipping (last_ok() takes "ok" only)."""
+        if sc is None:
+            sc = (score_repeated(reh.cells, first, [], self.wo_of, self.rerun_discordant) if self.rerun_discordant
+                  else score(reh.cells, first, self.wo_of))
+        idx = {a: _index(rows) for a, rows in rows_by_arm(first).items()}
+
+        def finished(arm: str, c: dict) -> bool:
+            r = idx[arm].get((str(c["scenario"]), int(c["seed"])))
+            return r is not None and not r.get("cutoff")
+
+        done = sum(1 for c in reh.cells if finished("new", c) and finished("old", c))
+        reh.cut = {"cells_done": done, "cells_cut": len(reh.cells) - done}
+        reh.score, reh.status, reh.t1 = sc, "cutoff", time.time()
+        left = max(0, self.max_rehearsals - self.used())
+        text = (f"rehearsal {reh.n}: the night ended before this rehearsal finished ({done} of {len(reh.cells)} orders "
+                f"done on both libraries). It was stopped there and does not count; lab ops goes by the last rehearsal "
+                f"that finished.\nrehearsals left tonight: {left}\n")
+        self._respond(rid, {"id": rid, "status": "cutoff", "text": text, "rehearsal": reh.n, "left": left})
+        self._status()
+        if self.on_event:
+            self.on_event({"what": "rehearsal-cutoff", "n": reh.n, "id": rid, "orders": len(reh.cells), **reh.cut,
+                           "wins": sc["wins"], "losses": sc["losses"], "paired": sc["paired"],
+                           "wall_s": round(reh.t1 - reh.t0, 1)})
+
     def wait(self, timeout_s: float) -> None:
         t_end = time.time() + timeout_s
         for t in self.threads:
             t.join(timeout=max(0.0, t_end - time.time()))
+
+    def wait_until(self, t_end: float) -> None:
+        """D42: wait for every rehearsal thread until the epoch t_end (short joins against this module's clock)."""
+        while time.time() < t_end:
+            alive = [t for t in self.threads if t.is_alive()]
+            if not alive:
+                return
+            alive[0].join(timeout=min(1.0, max(0.0, t_end - time.time())))
+
+    def alive(self) -> int:
+        """Rehearsal threads (and so their lane jobs) still running."""
+        return sum(1 for t in self.threads if t.is_alive())
 
     def last_ok(self) -> Rehearsal | None:
         ok = [r for r in self.done if r.status == "ok"]

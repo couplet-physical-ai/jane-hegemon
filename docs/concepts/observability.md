@@ -16,8 +16,9 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `screen-verdict` | `keep[], deltas` | core `screen.ts` (`verdict.json`) |
 | `shift-started` **new** | `shift, candidate, split, phase, cell, lane, box, backend` (`mujoco` \| `isaac`), `arm?, night?` | none: must come from the lane runner |
 | `shift-scored` **new** | `shift, candidate, split, phase, cell, box, backend, success, strict, valid, llm_calls, l1_ms_p95, usd, wall_s, arm?, night?` | none: from `learning/novel/score.py` rows via the pack |
-| `dream-started` / `dream-finished` **new** | `candidate, round, library sha, rehearsal wins/losses` (lineage 3+, D34: also `rehearsal_first_pass_wins/losses, rehearsal_reran, rerun_discordant, ship_floor`; wins/losses are majorities) | none: from the Jane harness |
+| `dream-started` / `dream-finished` **new** | `candidate, round, library sha, rehearsal wins/losses` (lineage 3+, D34: also `rehearsal_first_pass_wins/losses, rehearsal_reran, rerun_discordant, ship_floor`; wins/losses are majorities; D42 hard cap: also `rehearsals_cut`) | none: from the Jane harness |
 | `rehearsal-finished` **new** (lineage 3+, D34) | `candidate, round, n, wins, losses, paired, first_pass_wins, first_pass_losses, reran, rerun, repeats_run, orders, ship_floor` | `night/run.py` (the rehearsal service) |
+| `rehearsal-cutoff` **new** (lineage 3+, D42) | `candidate, round, n, orders, cells_done, cells_cut, wins, losses, paired, wall_s`: a rehearsal the night's deadline stopped. It does not count toward shipping, and its wins/losses cover only what finished | `night/run.py` (the rehearsal service) |
 | `arm-complete` | `candidate, split, phase, backend, n, valid, success, wall_s, arm?, night?` | none: must come from the evaluator |
 | `selection` | `candidate, compare, gate reasons, passed` | core `record.json` |
 | `guard` | `candidate, guard, incumbent, passed` | core `record.json` |

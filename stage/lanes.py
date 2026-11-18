@@ -1013,20 +1013,25 @@ class JobRun:
         return True
 
     def give_up(self, why: str) -> None:
-        by_box: dict[str, dict] = {}
-        for name, ln in self.lanes.items():
-            by_box.setdefault(ln["box"], {})[name] = ln["run"]
-        for box_id, lanes in by_box.items():
-            b = self._box_dict(box_id)
-            if b:
-                with contextlib.suppress(Exception):
-                    self.ops.stop(b, lanes)
-            for name in lanes:
-                self.ledger.release(name)
-        self.lanes.clear()
-        for k, c in self.cells.items():
-            if c["status"] != "done":
-                self._final_invalid(k, why)
+        """The job's `timeout_s` ran out (only a hard-capped night's rehearsal jobs and lineage-3 rehearsal repeats set
+        one, D34/D42; the default is 48 h). Like tail_cutoff: every lane still open is stopped by its recorded pids
+        (ops.stop, never a pattern), cleaned up and released (close_lanes), and every unfinished cell ends invalid with
+        no retry, marked `cutoff` (so a shared cache never keeps it), its open shift closed with a shift-scored."""
+        left = [k for k, c in self.cells.items() if c["status"] != "done"]
+        log(f"{self.id}: {why}: {len(left)} cell(s) unfinished, {len(self.lanes)} lane(s) stopped")
+        self.close_lanes()
+        for k in left:
+            c = self.cells[k]
+            if c["started"]:
+                t0 = c.get("started_ts")
+                self._event("shift-scored", k, {"box": c.get("started_box"), "lane": c.get("started_lane"), "valid": False,
+                                                "success": False, "strict": False, "llm_calls": 0, "usd": 0.0,
+                                                "wall_s": round(self.now() - t0, 1) if t0 else 0.0, "invalid_reason": why},
+                            attempt=c["attempts"] + 1)
+                c["started"] = False
+            self._final_invalid(k, why)
+            self.rows[k]["cutoff"] = True
+        self.save()
 
     def finish(self) -> None:
         self.save()

@@ -66,6 +66,13 @@ lineage-1/2 evidence before lineage 3, and none was tuned on any arm's score (D3
    P4a/v1:light_change/hard, P4a/v1:camera_dropout/hard, P4a/v1:different_ball/reg, P4a/v1:friction_low/reg,
    P4a/v1:friction_low/hard, P4a/v2:camera_dropouts/reg, P4a/v2:camera_dropouts/hard,
    P4a/v2:cart_parked_badly/hard, P4a/v2:light_flicker/hard, P4a/v2:stall_short/reg and P4a/v2:stall_short/hard.
+9. **`night.hard_cap: true`** (D42): **the night's wall cap is hard and includes in-flight rehearsals.** The night has
+   one deadline, its start + `night_max_min`. Jane stops there, and every rehearsal job of the night (first pass and
+   repeats, both libraries) is bounded by it: its lanes are stopped by recorded pid and its unfinished cells end
+   invalid. A rehearsal whose answer is not in by the deadline ends `cutoff` and **does not count toward shipping**:
+   the night ships, or not, on the last rehearsal that finished. Cut cells never enter the shared baseline cache. The
+   driver waits for rehearsals only until the deadline + 2 min. Jane's README says so. Decided from lineage-2 night
+   timings (6 of 14 nights ran 3-40 min past the cap waiting for a late rehearsal), not from any score.
 
 **Two nights per arm (D27).** Every round, the seed's included, runs two independent nights on the same day log and
 ships two libraries. Every dev, guard and held-out cell is run with both. Its score (and `strict`, `success_on`,
