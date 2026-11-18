@@ -1,0 +1,191 @@
+"""D44 at the lineage boundary (scripts/lineages.py), with fake lineages: graduation of a lineage's first-time tasks
+into the next lineage's known set (fresh (task, seed) offsets), the carry of never-scored held-out tasks, the BLOCK
+when the next lineage has fewer than 4 first-time tasks, and the F headline (FIRST-TIME.md row, STATUS, summary).
+
+    timeout 300 python3 -m unittest scripts.tests.test_graduation
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+from scripts.tests.test_lineages import EXAM2, L, World_, git, stop_json
+from stage import firsttime as FT
+from stage.tests import ftfakes
+
+FT_TABLE = """# First-time score across lineages
+
+| lineage | first-time tasks (dev / held-out) | F dev, gen 0 (seed) | F dev, final champion | F held-out, final | target line | note |
+|---|---|---|---|---|---|---|
+| 1 | none | | | | | |
+| 2 | pending (authoring, Nov 18) | | | | ≥ +0.10 over gen 0 | |
+| 3 | | | | | | |
+"""
+
+
+def drawn_exam2(tasks: dict) -> dict:
+    """Lineage 2's exam as if it had carried a drawn first_time block (T901-T904 dev, two sealed held-out, R 4)."""
+    e = json.loads(json.dumps(EXAM2))
+    dev = ["T901", "T902", "T903", "T904"]
+    e["first_time"] = {**ftfakes.ft_block({t: tasks[t] for t in dev}), "dev": dev, "reps": 4, "heldout_reps": 4,
+                       "heldout_tokens_file": "vault/digests/lineage-2.ft-tokens.json",
+                       "split_draw": {"n": 6, "heldout": 2, "dev": 4, "seed_sha256": "ab" * 32, "vault": "x/y"},
+                       "plan": {"R": 4, "tol_k": 0.03, "tol_f": 0.07, "tol_k_heldout": 0.03, "tol_f_heldout": 0.1}}
+    return e
+
+
+def ftrun(s: str, rep: int, score: float, part: str) -> dict:
+    return {"scenarioId": s, "rep": rep, "runId": f"{s}#{rep}", "score": score, "valid": True, "part": part}
+
+
+class Graduation(World_):
+    def setUp(self):
+        super().setUp()
+        self.tasks = ftfakes.make_tasks(self.tmp / "pkgs", 6)
+        e2 = drawn_exam2(self.tasks)
+        repo = self.tmp / "seedrepo"
+        (repo / "pack/exams/lineage-2.json").write_text(json.dumps(e2, indent=1) + "\n")
+        (repo / "lineages/FIRST-TIME.md").write_text(FT_TABLE)
+        for t in e2["first_time"]["dev"]:
+            shutil.copytree(self.tmp / "pkgs" / t, repo / "tasks" / t)
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "lineage 2 with a drawn first-time block")
+        git(repo, "push", "-q", "origin", "main")
+        git(self.live, "pull", "-q", "origin", "main")
+        self.e2 = e2
+        ev = self.r2 / "evals"
+        ev.mkdir()
+        (ev / "g0-dev.json").write_text(json.dumps([ftrun("P4a/nominal/reg", 0, 1, "known"),
+                                                    ftrun("T901/nominal/reg", 0, 0, "first_time"),
+                                                    ftrun("T902/nominal/reg", 0, 1, "first_time")]))
+        st = json.loads((self.r2 / "state.json").read_text())
+        st["championRuns"] = [ftrun("T901/nominal/reg", 0, 1, "first_time"), ftrun("T902/nominal/reg", 0, 1, "first_time")]
+        (self.r2 / "state.json").write_text(json.dumps(st))
+        self.carried = []
+        w = self.w
+
+        def carry(m, stage):
+            for t in ("T905", "T906"):
+                shutil.copytree(self.tmp / "pkgs" / t, stage / "tasks" / t)
+            (stage / "digests").mkdir(parents=True, exist_ok=True)
+            (stage / "digests" / f"lineage-{m}.ft.json").write_text('{"releases": [{"kind": "carried"}]}\n')
+            self.carried.append(m)
+            return ["T905", "T906"]
+        w.vault_ft_carry = carry
+
+    def end_with(self, reason: str):
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write(stop_json(reason, 4))
+
+    def test_plan_offsets_and_merge(self):
+        rm = self.r2
+        rel = rm / "heldout" / "tasks"
+        shutil.copytree(self.tmp / "pkgs" / "T905", rel / "T905")
+        (rm / "vault-ft-release.json").write_text("{}")
+        g = L.graduation_plan(2, self.e2, rm)
+        t = g["graduated"]["tasks"]
+        self.assertEqual(sorted(t), ["T901", "T902", "T903", "T904", "T905"])
+        self.assertEqual(t["T901"]["offsets"], {"dev": [4, 7], "guard": [0, 3], "train": [0, 1]})   # dev reps 4 (lineage 2)
+        self.assertEqual(t["T905"]["offsets"]["dev"], [0, 3])          # scored held-out: the dev range was never used
+        self.assertFalse(g["carry"])
+        e3 = L.merge_graduation(L.generated_exam(2, 3, self.e2, 0), g, {}, self.e2)
+        self.assertNotIn("first_time", e3)                               # lineage 2's draw is not lineage 3's
+        cells = FT.graduated_cells(e3, "dev", FT.graduated_scenarios(e3), lambda s: 4)
+        old = FT.keyed_seeds(FT.dev_off_cells(self.e2))
+        self.assertFalse(FT.keyed_seeds(cells) & old)                  # fresh (task, seed) layouts
+        self.assertFalse([c for c in cells if FT.is_validation_offset(c["seed"])])
+        # the next boundary moves them again; out of offsets -> Blocked
+        new = ftfakes.make_tasks(self.tmp / "pk3", 4, first=301)
+        e3["first_time"] = {**ftfakes.ft_block(new), "dev": sorted(new), "reps": 4, "split_draw": {"heldout": 0}}
+        g4 = L.graduation_plan(3, e3, self.tmp / "nowhere")
+        self.assertEqual(g4["graduated"]["tasks"]["T301"]["offsets"]["dev"], [4, 7])
+        self.assertEqual(g4["graduated"]["tasks"]["T901"]["offsets"]["dev"], [8, 11])
+        e = json.loads(json.dumps(e3))
+        e["graduated"]["tasks"]["T901"]["offsets"]["dev"] = [12, 15]
+        with self.assertRaises(L.Blocked):
+            L.graduation_plan(3, e, self.tmp / "nowhere")
+
+    def test_scored_heldout_graduates_and_no_fresh_batch_blocks(self):
+        st = json.loads((self.r2 / "state.json").read_text())
+        st["promotions"] = [{"gen": 1, "id": "g1-a", "label": "x"}]
+        (self.r2 / "state.json").write_text(json.dumps(st))
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()                                                   # final starts
+        self.w.active.discard("jane-lineage-2-final.service")
+        rel = self.r2 / "heldout" / "tasks"
+        for t in ("T905", "T906"):
+            shutil.copytree(self.tmp / "pkgs" / t, rel / t)
+        (self.r2 / "vault-ft-release.json").write_text("{}")
+        (self.r2 / "final.json").write_text(json.dumps({"adopt": False, "criteria": {}, "arms": {
+            "champ-heldout": {"parts": {"first_time": 0.4, "known": 0.9}}, "seed-heldout": {"parts": {"first_time": 0.3}}}}))
+        self.d.tick()                                                   # ended
+        ended = json.loads((self.r2 / "ended.json").read_text())
+        self.assertEqual(ended["first_time"]["f_heldout"], 0.4)
+        self.d.tick()                                                   # boundary: graduates, then BLOCKs (no fresh batch)
+        status = self.origin_file("lineages/lineage-2/STATUS.md")
+        ended_part = status[status.index("## Ended"):]
+        self.assertLess(ended_part.index("First-time score F"), ended_part.index("**Stop**"))   # leads with F
+        self.assertIn("held-out 0.400 vs the seed 0.300", ended_part)
+        self.assertIn("target ≥ 0.90", ended_part)
+        row = [ln for ln in self.origin_file("lineages/FIRST-TIME.md").splitlines() if ln.startswith("| 2 |")][0]
+        self.assertIn("4 / 2 (R 4)", row)
+        self.assertIn("0.400 (seed 0.300)", row)
+        self.assertIn("≥ +0.10 over gen 0", row)                       # the target column is kept
+        e3 = json.loads(self.origin_file("pack/exams/lineage-3.json"))
+        self.assertEqual(sorted(e3["graduated"]["tasks"]), ["T901", "T902", "T903", "T904", "T905", "T906"])
+        self.assertNotIn("first_time", e3)
+        self.assertIsNotNone(self.origin_file("tasks/T905/task.json"))  # released packages are known tasks now
+        self.assertEqual(self.carried, [])
+        self.assertIn("BLOCKED", self.last_md())
+        self.assertIn("fresh batch", self.last_md())
+        self.assertFalse([c for c in self.w.calls if c[0] == "freeze"])
+        # Hegemon authors a fresh batch into the exam: the boundary goes on (freeze, start)
+        repo = self.tmp / "hegemon"
+        git(self.tmp, "clone", "-q", str(self.origin), str(repo))
+        fresh = ftfakes.make_tasks(repo / "tasks", 4, first=301)
+        e3["first_time"] = ftfakes.ft_block(fresh)
+        (repo / "pack/exams/lineage-3.json").write_text(json.dumps(e3, indent=1) + "\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "lineage 3: fresh first-time batch")
+        git(repo, "push", "-q", "origin", "main")
+        dj = json.loads((self.r2 / "driver.json").read_text())
+        dj.pop("boundary_blocked", None)
+        (self.r2 / "driver.json").write_text(json.dumps(dj))
+        self.d.tick()
+        self.assertTrue([c for c in self.w.calls if c[0] == "freeze"])
+
+    def test_never_scored_heldout_is_carried(self):
+        self.end_with("plateau: 3 generations without a promotion")    # no promotion: no final, held-out never scored
+        self.d.tick()
+        self.d.tick()
+        self.assertEqual(self.carried, [2])
+        e3 = json.loads(self.origin_file("pack/exams/lineage-3.json"))
+        self.assertEqual(sorted(e3["first_time"]["tasks"]), ["T905", "T906"])
+        self.assertNotIn("se_k", e3["first_time"].get("power") or {})
+        self.assertEqual(sorted(e3["graduated"]["tasks"]), ["T901", "T902", "T903", "T904"])
+        self.assertIsNotNone(self.origin_file("tasks/T905/task.json"))
+        self.assertIn("carried", self.origin_file("vault/digests/lineage-2.ft.json"))
+        self.assertIn("2 carried", self.last_md())                     # 2 < 4: Hegemon adds a fresh batch
+        self.d.tick()
+        self.assertEqual(self.carried, [2])                            # carried once
+
+    def test_every_generation_updates_f(self):
+        self.w.active.add("jane-lineage-2.service")
+        self.d.tick()
+        st = self.origin_file("lineages/lineage-2/STATUS.md")
+        self.assertIn("First-time score F", st)
+        self.assertIn("F dev **1.000**", st)                           # champion
+        self.assertIn("gen-0 F dev 0.500", st)                         # the seed at gen 0
+        row = [ln for ln in self.origin_file("lineages/FIRST-TIME.md").splitlines() if ln.startswith("| 2 |")][0]
+        self.assertIn("| 0.500 |", row)
+        n = len(subprocess.run(["git", "--git-dir", str(self.origin), "log", "--oneline"], capture_output=True, text=True).stdout.splitlines())
+        self.d.tick()                                                   # the same generation: nothing new
+        self.assertEqual(n, len(subprocess.run(["git", "--git-dir", str(self.origin), "log", "--oneline"], capture_output=True,
+                                               text=True).stdout.splitlines()))
+
+
+if __name__ == "__main__":
+    unittest.main()

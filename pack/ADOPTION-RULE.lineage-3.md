@@ -174,7 +174,7 @@ is re-run. If no candidate was ever promoted, the champion is the seed and linea
 <!-- first-time -->
 ## First-time tasks (D44; active because the exam has a `first_time` block)
 
-Felipe's standing duty from lineage 3 on: Jane is also scored on how she does a task **the first time she ever sees
+Felipe's standing duty (Nov 18, 2026): Jane is also scored on how she does a task **the first time she ever sees
 it**. This section amends "What is measured", the statistic, selection and adoption above; everything above that it
 does not change stands.
 
@@ -219,10 +219,10 @@ does not change stands.
 7. **The bar stays on K** (`--bar 0.95` on the known part). **F is a headline**: every generation's lineage.log
    line, STATUS, the dossier's aggregate, the `first-time` events and `lineages/FIRST-TIME.md` (target, not a gate:
    F ≥ 0.90 on first-time-held-out by lineage 7, about +0.10 per lineage).
-8. **Graduation** at the lineage 3 → 4 boundary: the first-time-dev tasks, and the held-out ones scored at this
-   lineage's final, join lineage 4's known set (train, dev, guard; fresh (task, seed) offsets). Held-out tasks never
-   scored (no final) stay first-time and are carried into lineage 4's draw. Lineage 4 needs a fresh first-time batch
-   or a carried one, or the driver blocks.
+8. **Graduation** at this lineage's end: the first-time-dev tasks, and the held-out ones scored at this lineage's
+   final, join the next lineage's known set (train, dev, guard; fresh (task, seed) offsets). Held-out tasks never
+   scored (no final) stay first-time and are carried into the next lineage's draw. The next lineage needs at least
+   4 first-time tasks (a fresh batch, plus any carried), or the driver blocks at the boundary.
 <!-- /first-time -->
 
 ## The bar (separate from adoption)

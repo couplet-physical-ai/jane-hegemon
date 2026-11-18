@@ -281,7 +281,7 @@ def verify(lineage: str, *, store: Store, digests: core.Digests) -> dict:
             "released": len(digest.get("releases") or [])}
 
 
-def carry(lineage: str, tids: list[str], dest: Path, *, store: Store, digests: core.Digests) -> dict:
+def carry(lineage: str, dest: Path, *, store: Store, digests: core.Digests) -> dict:
     """Graduation (D44): lineage m ended without a final (no promotion), so its first-time held-out tasks were never
     scored; they stay first-time and are carried into lineage m+1's draw. Writes their packages to dest/<TID>/ (for
     the next freeze, which re-seals or exposes them by its own draw) and records the carry; lineage m's first-time
@@ -293,12 +293,10 @@ def carry(lineage: str, tids: list[str], dest: Path, *, store: Store, digests: c
         raise Refused(f"lineage {lineage}'s first-time held-out was released (scored at its final): it graduates, "
                       "it is not carried")
     m = _open(lineage, store, digest)
-    want = sorted(set(tids))
-    if want != sorted(m["heldout"]):
-        raise Refused(f"carry wants {want}, the sealed held-out tasks are {len(m['heldout'])} others")
+    want = sorted(m["heldout"])
     for t in want:
         unpack_task(base64.b64decode(m["packages"][t]["tar_b64"]), dest)
     rec = {"ts": iso(now()), "carried": want, "to": str(dest), "split_seed": int(m["split_seed"])}
     digest.setdefault("releases", []).append({**rec, "kind": "carried (never scored)"})
     core._atomic_write(dp, (json.dumps(digest, indent=2) + "\n").encode())
-    return {"tasks": len(want)}
+    return {"tasks": len(want), "tids": want}

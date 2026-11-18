@@ -76,7 +76,7 @@ SETTLE_S = 120                  # never act on a lineage whose log changed in th
 SELF_UPDATE_S = 600
 DEFAULTS = {"generations": 8, "candidates": 3, "bar": 0.95}
 LIVE_UNTRACKED_OK = {".pi/", "xclaim.pid"}
-VAULT_RECORD = re.compile(r"^vault/digests/lineage-\d+\.(json|log\.jsonl)$")
+VAULT_RECORD = re.compile(r"^vault/digests/lineage-\d+\.(json|log\.jsonl|ft\.json)$")   # .ft.json: the first-time release
 HARNESS_FILES = ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json", "skills/crystallizer/recipe.json"]
 REAL_END = ("budget:", "plateau:", "bar ", "ran ")
 MARKER = re.compile(r"(?m)^(?:\S+ lineages: (?:start|restart|resume)\b.*|\S+ boundary-restart: restarted\b.*"
@@ -378,6 +378,163 @@ def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
     return e
 
 
+# ------------------------------------------------------------------------------------------------ first-time (D44)
+FT_TID = re.compile(r"^T\d{3}$")
+FT_MIN_TASKS = 4
+
+
+def ft_drawn(exam: dict) -> bool:
+    ft = exam.get("first_time") or {}
+    return bool(ft.get("tasks") and ft.get("dev") and int(ft.get("reps") or 0) > 0)
+
+
+def _task_spec(tj: dict) -> dict:
+    return {"conditions": list(tj["conditions"]), "profiles": list(tj["profiles"]), "backend": dict(tj.get("backend") or {})}
+
+
+def graduation_plan(m: int, exam_m: dict, run_m: Path) -> dict | None:
+    """Lineage m's first-time tasks at the m -> m+1 boundary (D44); None unless m's exam had a drawn first_time block.
+
+    - first-time-dev tasks graduate: known in m+1 (train / dev / guard), their own fresh (task, seed) offsets: dev the
+      next window after +0..+R-1 of the exam's dev reps, guard and train from +0 (never used), skipping D41's +16..+19;
+    - first-time-held-out tasks scored at m's final (the Vault's first-time release, RUN/heldout/tasks/<TID>) graduate
+      too (dev from +0: only +16..+19 validation seeds were ever used in the dev range);
+    - held-out tasks never scored (no final) stay first-time: `carry` (the Vault hands their sealed packages to m+1's
+      draw, vault ft-carry);
+    - tasks graduated earlier move to their next windows. Raises Blocked when a window no longer fits the stride."""
+    if not ft_drawn(exam_m):
+        return None
+    ft = exam_m["first_time"]
+    stride = int((exam_m.get("seed_scheme") or {}).get("stride", 20))
+    widths = {"dev": int((exam_m.get("dev_reps") or {}).get("default") or exam_m["reps"]), "guard": int(exam_m["reps"]),
+              "train": int((exam_m.get("seeds") or {}).get("train_reps") or 0)}
+
+    def offsets(tid: str, start: dict) -> dict:
+        out = {}
+        for split, width in widths.items():
+            if width <= 0:
+                continue
+            w = next_window(int(start.get(split, 0)), width, stride)
+            if w is None:
+                raise Blocked(f"graduated task {tid}: no fresh {split} offsets left after +{int(start.get(split, 0)) - 1} "
+                              f"(needs {width} within the stride {stride}, skipping D41's +16..+19)")
+            out[split] = [w[0], w[1]]
+        return out
+
+    tasks: dict = {}
+    for tid, spec in sorted(((exam_m.get("graduated") or {}).get("tasks") or {}).items()):
+        prev = spec.get("offsets") or {}
+        tasks[tid] = {**spec, "offsets": offsets(tid, {k: int(v[1]) + 1 for k, v in prev.items()})}
+    R = int(ft["reps"])
+    for tid in ft["dev"]:
+        tasks[tid] = {**_task_spec(ft["tasks"][tid]), "from_lineage": m, "was": "first-time-dev",
+                      "offsets": offsets(tid, {"dev": R})}
+    released: dict[str, str] = {}
+    rel = run_m / "heldout" / "tasks"
+    scored = (run_m / "vault-ft-release.json").exists()
+    if scored and rel.is_dir():
+        for d in sorted(rel.iterdir()):
+            if d.is_dir() and FT_TID.match(d.name) and (d / "task.json").is_file():
+                tasks[d.name] = {**_task_spec(json.loads((d / "task.json").read_text())), "from_lineage": m,
+                                 "was": "first-time-held-out", "offsets": offsets(d.name, {})}
+                released[d.name] = str(d)
+    n_held = int((ft.get("split_draw") or {}).get("heldout") or 0)
+    return {"graduated": {"tasks": tasks}, "released": released, "carry": bool(n_held and not scored), "heldout": n_held}
+
+
+def ft_carried_block(exam_m: dict, carried: dict[str, dict]) -> dict | None:
+    """Lineage m+1's first_time block from the tasks carried over (never scored), with m's draw and power settings; the
+    lineage-specific pins (se_k: the known part's pre-registered SE) are dropped (recomputed at the freeze)."""
+    if not carried:
+        return None
+    ft = exam_m.get("first_time") or {}
+    power = {k: v for k, v in (ft.get("power") or {}).items() if k not in ("se_k", "se_k_heldout")}
+    return {"tasks": dict(sorted(carried.items())), "dev_on_reps": ft.get("dev_on_reps", [0]),
+            **({"draw": ft["draw"]} if ft.get("draw") else {}), **({"power": power} if power else {})}
+
+
+def merge_graduation(exam_n: dict, grad: dict, carried: dict[str, dict], exam_m: dict) -> dict:
+    """exam_n with lineage m's graduated tasks and its carried first-time tasks (a hand-written exam keeps its own
+    fresh first_time tasks and settings; the carried ones join them)."""
+    e = dict(exam_n)
+    e["graduated"] = {**(e.get("graduated") or {}), "tasks": {**((e.get("graduated") or {}).get("tasks") or {}),
+                                                             **grad["graduated"]["tasks"]}}
+    if ft_drawn(e):   # a copy of m's drawn block (a generated exam) is never m+1's: m's tasks graduated, its draw is m's
+        e.pop("first_time", None)
+    if carried:
+        own = e.get("first_time") or {}
+        if own.get("tasks"):
+            own = {k: v for k, v in own.items() if k not in ("dev", "reps", "heldout_reps", "plan", "split_draw",
+                                                             "heldout_tokens_file")}
+            own["tasks"] = {**carried, **own["tasks"]}
+            e["first_time"] = own
+        else:
+            e["first_time"] = ft_carried_block(exam_m, carried)
+    return e
+
+
+def ft_f(runs: list[dict]) -> float | None:
+    """F: the scenario mean of valid first-time runs (RunScore.part == first_time); None without any."""
+    by: dict[str, list[float]] = {}
+    for r in runs or []:
+        if r.get("part") == "first_time" and r.get("valid"):
+            by.setdefault(r["scenarioId"], []).append(float(r["score"]))
+    return sum(sum(v) / len(v) for v in by.values()) / len(by) if by else None
+
+
+def ft_summary(run: Path, exam: dict) -> dict | None:
+    """The lineage's first-time headline from the core's records: F dev of the seed at gen 0, of the current champion,
+    and F held-out at the final (champion and seed). None without a drawn first_time block."""
+    if not ft_drawn(exam):
+        return None
+    ft = exam["first_time"]
+    g0 = jload(run / "evals" / "g0-dev.json", []) or []
+    st = jload(run / "state.json", {}) or {}
+    fin = jload(run / "final.json") or {}
+    arms = fin.get("arms") or {}
+    part = lambda a: ((arms.get(a) or {}).get("parts") or {}).get("first_time")  # noqa: E731
+    d = ft.get("split_draw") or {}
+    return {"dev_tasks": len(ft.get("dev") or []), "heldout_tasks": int(d.get("heldout") or 0), "R": ft.get("reps"),
+            "f_gen0": ft_f(g0), "f_champion": ft_f(st.get("championRuns") or []), "gen": st.get("gen"),
+            "champion": (st.get("champion") or {}).get("id"),
+            "f_heldout": part("champ-heldout"), "f_heldout_seed": part("seed-heldout")}
+
+
+def _f(x) -> str:
+    return "" if x is None else f"{float(x):.3f}"
+
+
+def first_time_row(text: str, n: int, s: dict) -> str:
+    """lineages/FIRST-TIME.md with lineage n's row filled (tasks, F dev gen 0, F dev champion, F held-out; the target
+    column is kept). A missing row is added before the table ends."""
+    cells = [str(n), f"{s['dev_tasks']} / {s['heldout_tasks']} (R {s['R']})", _f(s.get("f_gen0")),
+             (f"{_f(s['f_champion'])} (gen {s.get('gen')}, `{s.get('champion')}`)" if s.get("f_champion") is not None else ""),
+             (f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))})" if s.get("f_heldout") is not None else "")]
+    lines = text.splitlines()
+    for i, ln in enumerate(lines):
+        if re.match(rf"^\|\s*{n}\s*\|", ln):
+            old = [c.strip() for c in ln.strip().strip("|").split("|")]
+            while len(old) < 7:
+                old.append("")
+            note = old[6] if old[6] and not old[6].startswith("pending") else "driver-written (scripts/lineages.py)"
+            lines[i] = "| " + " | ".join(cells + [old[5], note]) + " |"
+            return "\n".join(lines) + "\n"
+    last = max(i for i, ln in enumerate(lines) if ln.startswith("|"))
+    lines.insert(last + 1, "| " + " | ".join(cells + ["", "driver-written (scripts/lineages.py)"]) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def trend_line(text: str) -> str:
+    """'F held-out by lineage: 3 0.412, 4 0.530; target 0.90 by lineage 7 (+0.10 per lineage)' from FIRST-TIME.md."""
+    pts = []
+    for ln in text.splitlines():
+        c = [x.strip() for x in ln.strip().strip("|").split("|")]
+        if len(c) >= 5 and c[0].isdigit() and c[4]:
+            pts.append(f"{c[0]} {c[4].split(' ')[0]}")
+    return ("F held-out by lineage: " + (", ".join(pts) if pts else "none yet")
+            + "; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)")
+
+
 INTRO_OPEN, INTRO_CLOSE = "<!-- lineages.py: what changed -->", "<!-- /lineages.py -->"
 
 
@@ -515,6 +672,18 @@ class World:
                      "-p", "Nice=19", f"--setenv=PATH={os.environ.get('PATH', '')}", "--setenv=AWS_PROFILE=exowatt-sso",
                      "bash", str(sh_), "sync", "--reason", f"lineage-{m}-end"], 60)
         return f"archive sync started ({unit})" if r.returncode == 0 else f"archive sync failed to start: {r.stderr[-300:]}"
+
+    def vault_ft_carry(self, m: int, stage: Path) -> list[str]:
+        """`python -m vault ft-carry` (D44): lineage m's never-scored first-time held-out packages into stage/tasks/, its
+        first-time digest + Vault log updated in stage/digests/ (copies from origin/main). Returns the carried TIDs."""
+        if self.dry:
+            self.out(f"  WOULD run: python3 -m vault --digests {stage / 'digests'} ft-carry --lineage {m} --dest {stage / 'tasks'}")
+            return []
+        r = self.sh(["python3", "-m", "vault", "--digests", str(stage / "digests"), "ft-carry", "--lineage", str(m),
+                     "--dest", str(stage / "tasks")], 600, cwd=LIVE, env={"AWS_PROFILE": "exowatt-sso", "AWS_PAGER": ""})
+        if r.returncode:
+            raise Blocked(f"vault ft-carry of lineage {m} failed (rc {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
+        return [x for x in r.stdout.strip().rsplit(": ", 1)[-1].split(",") if FT_TID.match(x)]
 
     def enable_archive_path(self, n: int) -> str:
         if not self.unit_exists("jh-archive-boundary@.path"):
@@ -681,6 +850,7 @@ class Driver:
             if (run / "BLOCKED").exists() and st.get("gen", 0) > int(d.get("blocked_gen", -1)):
                 self.unblock(run / "BLOCKED")
             self.post_start(n, d)
+            self.ft_progress(n, d, st)
             stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
             self.next = f"wait for {unit} to exit"
             return f"lineage {n}: running, gen {st.get('gen', '-')}{stop}"
@@ -869,7 +1039,10 @@ class Driver:
         spend = core_spend(run)
         summary = (final_summary(final) if final else
                    "not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed")
+        exam_txt = self.show_main(f"pack/exams/lineage-{n}.json") if not self.w.dry else None
+        fts = ft_summary(run, json.loads(exam_txt)) if exam_txt else None
         ended = {"lineage": n, "ended_at": iso(self.w.now()), "reason": reason, "gen": st.get("gen"),
+                 **({"first_time": fts} if fts else {}),
                  "champion": (st.get("champion") or {}).get("id"), "promotions": promos, "adopted": adopted,
                  "final": summary, "spend_usd": spend, "examDigest": st.get("examDigest"),
                  "checkout": d.get("checkout", str(LIVE))}
@@ -1147,6 +1320,9 @@ class Driver:
             exam_n = json.loads(exam_n_txt)
             b.setdefault("exam", "hand-written")
         save()
+        # 4b. graduation (D44, keyed on lineage m's exam having a drawn first_time block)
+        exam_n = self.graduate(m, n, exam_m, exam_n, b)
+        save()
         # 5. the rule template: a hand-written pack/ADOPTION-RULE.lineage-n.md wins; else generated from lineage m's
         if self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") is None:
             tpl = None
@@ -1210,6 +1386,67 @@ class Driver:
                      f"push lineages/lineage-{n}/STATUS.md)")
             return f"boundary {m} -> {n}: (dry run) would freeze and start lineage {n}"
         return self.start(n)
+
+    def graduate(self, m: int, n: int, exam_m: dict, exam_n: dict, b: dict) -> dict:
+        """D44 graduation at the m -> n boundary: lineage m's first-time-dev tasks (and its held-out ones scored at m's
+        final) join lineage n's known set (`graduated`, fresh (task, seed) offsets), with their packages in tasks/;
+        never-scored held-out tasks are carried (the Vault hands their packages over) and stay first-time. Lineage n
+        must have at least 4 first-time tasks (fresh + carried) or the boundary BLOCKs: authoring them is Hegemon's
+        standing duty. Without a drawn first_time block in m's exam: nothing (lineages 1-2)."""
+        rm = run_dir(m)
+        grad = graduation_plan(m, exam_m, rm)
+        if grad is None:
+            return exam_n
+        stage = DRIVER_DIR / f"carry-lineage-{m}"
+        carried: dict[str, dict] = {}
+        if grad["carry"]:
+            if not b.get("carry"):
+                for f in (f"vault/digests/lineage-{m}.ft.json", f"vault/digests/lineage-{m}.log.jsonl"):
+                    txt = self.show_main(f)
+                    if txt is not None:
+                        self.w.write(stage / "digests" / Path(f).name, txt)
+                b["carry"] = {"tids": self.w.vault_ft_carry(m, stage), "at": iso(self.w.now())}
+            for tid in b["carry"]["tids"]:
+                tj = jload(stage / "tasks" / tid / "task.json", {}) or {}
+                if tj:
+                    carried[tid] = _task_spec(tj)
+        merged = merge_graduation(exam_n, grad, carried, exam_m)
+        n_ft = len((merged.get("first_time") or {}).get("tasks") or {})
+        fresh = n_ft - len(carried)
+        if not b.get("graduation"):
+            def mutate(repo):
+                paths = [f"pack/exams/lineage-{n}.json"]
+                if repo is None:
+                    self.say(f"  WOULD graduate {sorted(grad['graduated']['tasks'])} into lineage {n}'s known set; carry "
+                             f"{sorted(carried)}; copy released packages {sorted(grad['released'])} into tasks/")
+                    return paths
+                (repo / paths[0]).write_text(json.dumps(merged, indent=1) + "\n")
+                for tid, src in list(grad["released"].items()) + [(t, str(stage / "tasks" / t)) for t in carried]:
+                    dst = repo / "tasks" / tid
+                    if dst.exists():
+                        shutil.rmtree(dst)
+                    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+                    for root, dirs, files in os.walk(dst):
+                        os.chmod(root, 0o755)
+                        for f in files:
+                            os.chmod(os.path.join(root, f), 0o644)
+                    paths.append(f"tasks/{tid}")
+                for f in (stage / "digests").glob("*") if carried else []:
+                    (repo / "vault" / "digests").mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(f, repo / "vault" / "digests" / f.name)
+                    paths.append(f"vault/digests/{f.name}")
+                return paths
+            self.commit_push(f"lineage {n} exam: lineage {m}'s first-time tasks graduate ({len(grad['graduated']['tasks'])} "
+                             f"known task(s) with fresh (task, seed) offsets); {len(carried)} never-scored held-out "
+                             f"task(s) carried as first-time (D44)", mutate)
+            b["graduation"] = {"graduated": sorted(grad["graduated"]["tasks"]), "released": sorted(grad["released"]),
+                               "carried": sorted(carried), "at": iso(self.w.now())}
+        if n_ft < FT_MIN_TASKS:
+            raise Blocked(f"lineage {n} has {n_ft} first-time task(s) ({fresh} fresh, {len(carried)} carried from lineage "
+                          f"{m}); the split needs at least {FT_MIN_TASKS}. Hegemon's standing duty: author and validate a "
+                          f"fresh batch (T{n}xx) and add it to pack/exams/lineage-{n}.json `first_time.tasks` "
+                          f"(docs/concepts/hegemon.md, 'Standing duty: first-time tasks'); the driver retries hourly")
+        return merged
 
     def seed(self, m: int, n: int, ended: dict, st: dict, b: dict) -> dict:
         """runs/lineage-n/seed-library{,.json}: the adopted champion's first shipped night library, else lineage m's
@@ -1320,6 +1557,48 @@ class Driver:
         self.post_start(n, d)
         return f"lineage {n}: started"
 
+    def ft_progress(self, n: int, d: dict, st: dict) -> None:
+        """D44: F is a headline every generation. Once per finished generation (state.json gen), the lineage's row in
+        lineages/FIRST-TIME.md (F dev of the gen-0 seed and of the current champion) and a `First-time score` block in
+        its STATUS.md. Only with a drawn first_time block; a failed push is retried at the next tick, never fatal."""
+        gen = st.get("gen")
+        if gen is None or d.get("ft_gen") == gen or self.w.dry:
+            return
+        exam_txt = self.show_main(f"pack/exams/lineage-{n}.json")
+        s = ft_summary(run_dir(n), json.loads(exam_txt)) if exam_txt else None
+        if not s:
+            return
+        try:
+            self.commit_push(f"lineage {n} gen {gen}: first-time score F (champion {_f(s.get('f_champion')) or '-'}, "
+                             f"seed gen 0 {_f(s.get('f_gen0')) or '-'})", lambda repo: self.write_ft_status(repo, n, s))
+        except Blocked as e:
+            self.say(f"first-time status for lineage {n} gen {gen} not pushed yet: {e}")
+            return
+        d["ft_gen"] = gen
+        self.save_dj(n, d)
+
+    def write_ft_status(self, repo: Path | None, n: int, s: dict) -> list[str]:
+        rel, ftrel = f"lineages/lineage-{n}/STATUS.md", "lineages/FIRST-TIME.md"
+        if repo is None:
+            return [rel, ftrel]
+        o, c = "<!-- lineages.py: first-time -->", "<!-- /lineages.py: first-time -->"
+        block = (f"{o}\n## First-time score F (D44; updated every generation by the driver)\n\n"
+                 f"- After gen {s.get('gen')}: champion `{s.get('champion')}` F dev **{_f(s.get('f_champion')) or '-'}**; "
+                 f"the seed's gen-0 F dev {_f(s.get('f_gen0')) or '-'} ({s.get('dev_tasks')} first-time-dev task(s) x R "
+                 f"{s.get('R')}, {s.get('heldout_tasks')} sealed for the final). Aggregate only: no task or scenario.\n{c}\n")
+        p = repo / rel
+        cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
+        cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \
+            cur.rstrip("\n") + "\n\n" + block
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(cur)
+        out = [rel]
+        ft = repo / ftrel
+        if ft.exists():
+            ft.write_text(first_time_row(ft.read_text(), n, s))
+            out.append(ftrel)
+        return out
+
     def post_start(self, n: int, d: dict) -> None:
         """After a driver start: the archive boundary path unit and lineages/lineage-n/STATUS.md (retried until done)."""
         if not d.get("started_at") or self.w.dry:
@@ -1366,8 +1645,21 @@ class Driver:
         mark = f"<!-- lineages.py: lineage-{m} ended -->"
         promos = ended.get("promotions") or []
         pr = ", ".join(f"gen {p.get('gen')} `{p.get('id')}` \"{p.get('label', '')}\"" for p in promos) or "none"
+        fts = ended.get("first_time")
+        ftmd = (repo / "lineages" / "FIRST-TIME.md") if repo is not None else None
+        ftline = ""
+        if fts:   # D44: the lineage summary leads with F and the trend line
+            table = first_time_row(ftmd.read_text(), m, fts) if ftmd is not None and ftmd.exists() else ""
+            ho = _f(fts.get("f_heldout")) or "not scored (no final)"
+            if fts.get("f_heldout") is not None:
+                ho += f" vs the seed {_f(fts.get('f_heldout_seed'))}"
+            ftline = (f"- **First-time score F** (tasks Jane never saw before; L2 off): held-out {ho}; dev: seed gen 0 "
+                      f"{_f(fts.get('f_gen0')) or '-'}, final champion {_f(fts.get('f_champion')) or '-'} "
+                      f"({fts.get('dev_tasks')} dev / {fts.get('heldout_tasks')} held-out task(s), R {fts.get('R')}). "
+                      f"{trend_line(table) if table else ''}\n")
         text = (f"\n## Ended — {human(self.w.now())}: {'ADOPTED' if ended.get('adopted') else 'not adopted'}\n\n{mark}\n"
                 f"Recorded by the lineage driver (`scripts/lineages.py`, checkout `{ended.get('checkout')}`).\n\n"
+                + ftline +
                 f"- **Stop**: `{ended.get('reason')}` after gen {ended.get('gen')}.\n"
                 f"- **Promotions**: {pr}.\n- **Final**: {ended.get('final')}.\n"
                 f"- **Spend** (core ledger): ${ended.get('spend_usd', 0):,.2f}.\n"
@@ -1382,6 +1674,9 @@ class Driver:
         if mark not in cur:
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(cur.rstrip("\n") + "\n" + text)
+        if fts and ftmd is not None and ftmd.exists():
+            ftmd.write_text(first_time_row(ftmd.read_text(), m, fts))
+            return [rel, "lineages/FIRST-TIME.md"]
         return [rel]
 
     def status_started(self, repo: Path | None, n: int, d: dict) -> list[str]:

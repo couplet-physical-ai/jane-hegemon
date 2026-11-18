@@ -105,8 +105,11 @@ class FirstTimeVault(Base):
         e = json.loads(self.exam.read_text())["first_time"]
         held = sorted(set(self.tasks) - set(e["dev"]))
         dest = self.tmp / "carried"
-        rc, out, err = self.cli("ft-carry", "--lineage", "t3", "--tasks", ",".join(held), "--dest", str(dest))
+        rc, out, err = self.cli("ft-carry", "--lineage", "t3", "--dest", str(dest))
         self.assertEqual(rc, 0, err)
         self.assertEqual(sorted(d.name for d in dest.iterdir()), held)
-        rc, _, err = self.cli("ft-carry", "--lineage", "t3", "--tasks", held[0], "--dest", str(dest))
+        self.assertIn(",".join(held), out)
+        run = self.run_dir()                                     # a carried split is never released afterwards
+        self.start_final(run)
+        rc, _, err = self.cli("ft-release", "--lineage", "t3", "--run", str(run))
         self.assertNotEqual(rc, 0)

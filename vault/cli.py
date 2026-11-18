@@ -50,7 +50,6 @@ def build_parser() -> argparse.ArgumentParser:
     fc = sub.add_parser("ft-carry", help="graduation: a lineage without a final carries its never-scored held-out "
                                          "first-time tasks into the next lineage's draw")
     fc.add_argument("--lineage", required=True)
-    fc.add_argument("--tasks", required=True, help="comma-separated TIDs (the sealed held-out ones)")
     fc.add_argument("--dest", required=True, help="tasks dir to write the packages into")
     return p
 
@@ -146,9 +145,8 @@ def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None
                    f"tokens, {res['cells']} cells, released {res['released']}x")
         elif args.cmd == "ft-carry":
             entry["dest"] = args.dest
-            res = ftv.carry(args.lineage, [t for t in args.tasks.split(",") if t], Path(args.dest), store=store,
-                            digests=digests)
-            msg = f"carried {res['tasks']} never-scored first-time held-out task(s) of lineage {args.lineage}"
+            res = ftv.carry(args.lineage, Path(args.dest), store=store, digests=digests)
+            msg = f"carried {res['tasks']} never-scored first-time held-out task(s) of lineage {args.lineage}: {','.join(res['tids'])}"
         elif args.cmd == "check-overlap":
             entry.update(against=args.against, scope=args.scope)
             res = core.check_overlap(args.lineage, core.read_seed_list(args.against), store=store, scope=args.scope)

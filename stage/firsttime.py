@@ -168,12 +168,13 @@ def dev_on_cells(exam: dict | None) -> list[dict]:
 
 
 def graduated_cells(exam: dict | None, split: str, scenarios: list[str], reps_of) -> list[dict]:
-    """Cells of graduated (known) task scenarios: their own offsets from `graduated.offsets[split]` ([lo, hi])."""
+    """Cells of graduated (known) task scenarios: each task's offsets `graduated.tasks[TID].offsets[split]` ([lo, hi];
+    else the block's `graduated.offsets[split]`), rep r at offset lo + r, never past hi."""
     g = (exam or {}).get("graduated") or {}
-    lo, hi = [int(x) for x in (g.get("offsets") or {}).get(split, [0, STRIDE - 1])]
     out = []
     for s in scenarios:
         spec = g["tasks"][tid_of(s)]
+        lo, hi = [int(x) for x in (spec.get("offsets") or g.get("offsets") or {}).get(split, [0, STRIDE - 1])]
         for r in range(int(reps_of(s))):
             if lo + r > hi:
                 raise FirstTimeError(f"{s}: rep {r} past the graduated {split} offsets +{lo}..+{hi}")
