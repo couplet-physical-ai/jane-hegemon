@@ -1912,8 +1912,11 @@ skill five times: every challenge went through `kit:look_again`.
   - The detector runs after the pole camera's look: a blob as high as one of the item's other two dimensions, whose
     top face is the remaining width x the standing height.
   - A coloured top end (cap, lid) tells which way is up.
-  - The teacher grasps across the width, lifts, turns the hand 90 degrees about the closing axis, sets the item down
-    standing and backs out sideways. Then the normal pick and place.
+  - The teacher grasps across the width near the top end and pivots the item up on its bottom edge, which stays on the
+    support, by turning the grasp pose 90 degrees about that edge in six straight moves. Then the normal pick and
+    place. A first version turned the item in the air and lost it to a turning slip in the pinch, about 35 degrees
+    in sim. With the pivot, the support edge and the pinch fix the item's pose, so the fingers never have to resist
+    a turning slip.
   - The mainline stops with "the item is lying on its side", withheld as `kit:reorient`. That id is listed only when
     the task configures `reorient`. It maps to REGRASP / REPLAN_TO_OBSERVED.
   - The referee is unchanged: the existing `upright` check scores the result.
@@ -1936,8 +1939,9 @@ only `params.kit.restore_branch` is added. `test_l3_frozen`, `test_dressing` and
 2, 3 and 4 exam digests are unchanged, compared before and after in the same directory.
 
 **Reach (offline IK, lab models).** A level hand reaches a collision-free pose only with the TCP about 9-12 cm above
-the support. The forward approach (+x) works for both arms at x 0.45-0.55 m; for the left arm -y, for the right +y.
-Re-orient items therefore stand about 14 cm or taller.
+the support, so re-orient items stand about 15 cm or taller. The item must lie well out (x about 0.50-0.53 m) with its
+top end pointing away from the robot and toward the side of the arm that stands it up. Tall items also tilt in the
+pinch during a normal transport, so they go into open bins or onto flat tops, not into tight slots.
 
 **Pre-registered for lineage 4 (Hegemon, Nov 18).** `pack/exams/lineage-4.json` carries `tasks_kit.restore_branch: true`
 (lineage-4 digest 15183537bea64c9f → 58ee8e2fe08925a5, unfrozen; lineages 2 and 3 unchanged). Lineage 3 keeps the old

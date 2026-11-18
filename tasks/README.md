@@ -95,16 +95,21 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
     - `axis`: `"x"` or `"y"`, the item axis it was tipped about (`"x"` = it lies on its y dimension); default either.
     - `top_rgb`: the colour of the item's top end (a cap, a lid). The end band nearer it in chromaticity is the top;
       without it the routine cannot tell up from down.
-    - `stage`: `[[x, y], ...]` standing spots inside the pick region (default: where it lies). Also `clear`,
-      `grip_below_mid`, `lift_extra`, `approach_deg`.
+    - `grip_from_top` (default 35 mm), `grip_below_mid`, `steps` (default 6).
 
-    The teacher grasps it from above across its width, at the middle of its length, lifts it by half its length plus
-    4 cm, and turns the hand 90 degrees about the closing axis. It sets the item down standing, with the hand level and
-    approaching sideways (the arms reach that pose only with the TCP about 9-12 cm above the support, so items need a
-    standing height of about 14 cm or more). Then it opens, backs out sideways, parks, and the normal pick follows. In
-    the mainline the detector stops the attempt with "the item is lying on its side", withheld as `kit:reorient`
-    (listed only when `reorient` is configured). REGRASP or REPLAN_TO_OBSERVED restores it under the exam key
-    `tasks_kit.restore_branch`.
+    The teacher grasps the item from above, across its width, near its top end, and pivots it up on its bottom end's
+    lower edge, which stays on the support. The grasp pose is turned 90 degrees about that edge in `steps` straight
+    moves, so the item keeps its pose in the fingers the whole way. (Turning the item in the air needs the pinch to
+    resist a turning slip. It did not: in sim the item lagged the hand by about 35 degrees.) The item ends standing
+    where its bottom end lay, with the hand level and pointing along its former top-end direction. The open hand goes
+    straight up off its top, the arm parks, and the normal pick follows.
+
+    Reach (offline IK, lab models): the level end pose needs the item about 15 cm tall or more, lying well out (x about
+    0.50-0.53 m) with its top end pointing away from the robot and toward the side of the arm that stands it up, for
+    example the left arm at y about +0.10..+0.14 with the top end at +3..+27 degrees. Check every validation seed with
+    an offline plan before authoring. In the mainline the detector stops the attempt with "the item is lying on its
+    side", withheld as `kit:reorient` (listed only when `reorient` is configured). REGRASP or REPLAN_TO_OBSERVED
+    restores it under the exam key `tasks_kit.restore_branch`.
   - The challenge condition is plain layout: `layout.conditions["v:tipped"].items.<item>` with `rpy_deg` [90, 0, 0]
     (about x) or [0, 90, 0] (about y), and `at` z = the support + half the lying height.
   - `unstack` (opt-in, D58; the challenge `kit:unstack`): another item may sit on top of the item. The detector, run

@@ -19,8 +19,8 @@ top camera (an item-sized blob inside the place region). Its challenge handling,
 - look again: the item not seen by the top camera (hidden behind another item, partly outside the taught region) ->
   a wrist-camera look straight down over the pick region, widened by wide_m;
 - regrasp: a grasp that missed / an item dropped -> re-perceive, approach from the other side, once more;
-- reorient (opt-in, routine_cfg "reorient"): the item lies on its side -> grasp it across, lift it clear, turn the hand
-  90 degrees about the fingers' closing axis and set it down standing; then the normal pick;
+- reorient (opt-in, routine_cfg "reorient"): the item lies on its side -> grasp it across near its top end and pivot it
+  up on its bottom edge (the hand turning with it) until it stands; then the normal pick;
 - unstack (opt-in, routine_cfg "unstack"): another item sits on top of the item -> take it off into the `aside` region
   (move_aside) first; then the normal pick.
 `withhold(report)` (the Jev supervisor's mainline, tasks.kit.register) switches them off; a decision after a failed
@@ -758,39 +758,53 @@ class PickPlace(Transfer):
         if min(len(v) for v in ends.values()) < 3:
             return 1, {"known": False}
         ref = _chroma(cue)
-        d = {k: float(np.linalg.norm(_chroma(v.mean(axis=0)) - ref)) for k, v in ends.items()}
+        m = {k: v.mean(axis=0) for k, v in ends.items()}
+        d = {k: float(np.linalg.norm(_chroma(v) - ref)) for k, v in m.items()}
         sgn = 1 if d[1] <= d[-1] else -1
-        return sgn, {"known": True, "d_plus": round(d[1], 4), "d_minus": round(d[-1], 4)}
+        return sgn, {"known": True, "d_plus": round(d[1], 4), "d_minus": round(d[-1], 4),
+                     "rgb_plus": [round(float(x), 1) for x in m[1]], "rgb_minus": [round(float(x), 1) for x in m[-1]]}
+
+    @staticmethod
+    def _about(pose, B: np.ndarray, axis: np.ndarray, th: float):
+        """`pose` turned by `th` (rad) about the line through B along the unit vector `axis`."""
+        a = np.asarray(axis, float)
+        K = np.array([[0.0, -a[2], a[1]], [a[2], 0.0, -a[0]], [-a[1], a[0], 0.0]])
+        Rth = np.eye(3) + math.sin(th) * K + (1 - math.cos(th)) * (K @ K)
+        T = pose.matrix
+        return _pose(Rth @ T[:3, :3], B + Rth @ (T[:3, 3] - B))
 
     def reorient_plan(self, ly: dict):
-        """Arm, grasp and stand-up poses for a lying item (offline-checkable: IK only). The grasp is top-down across its
-        width at the middle of its length, the hand's x along the length (either way round); the stand-up pose turns the
-        hand 90 degrees about the closing axis so the top end points up, the hand level and approaching sideways along a
-        direction `d`, the item's bottom `clear` above the support at a staging spot (`stage` [[x, y], ...] in the pick
-        region; default where it lies). -> dict or None."""
+        """Arm and poses that stand a lying item up by pivoting it on its bottom edge (IK only, offline-checkable).
+
+        The grasp is top-down across the item's width near its top end (`grip_from_top`, default 35 mm from the end),
+        with the hand's x along the length (either way round). The stand-up then turns that grasp pose about the bottom
+        end's lower edge, which stays on the support, by 90 degrees in `steps` (default 6) straight-line moves. The item
+        keeps its pose in the fingers the whole way: the pinch and the support edge fix where it is, so the fingers
+        never have to resist a turning slip. At 90 degrees the item stands on its bottom face where its bottom end lay,
+        with the hand level and pointing along the item's former top-end direction; the open hand then goes straight up
+        off the item's top (or back along its approach). -> dict or None."""
         ro = self.ro_cfg() or {}
         c, w, L, u = ly["cuboid"], ly["width"], ly["length"], np.asarray(ly["axis"], float)
+        u = u / max(1e-9, float(np.linalg.norm(u)))
         h = float(c.height)
         zsup = float(c.center[2] - h)
-        g = float(min(h / 2 + float(ro.get("grip_below_mid", 0.008)), h - 0.012))
+        g = float(min(h / 2 + float(ro.get("grip_below_mid", 0.004)), h - 0.012))
+        dtop = float(ro.get("grip_from_top", 0.035))
         oq = float(min(GRIPPER.max_opening_per_finger, w / 2 + 0.012))
-        zc = TIP_BELOW_TCP + h / 2 - g   # the item's centre below the TCP (TCP frame, z down)
-        clear = float(ro.get("clear", 0.01))
-        spots = [self.to_world([p[0], p[1], 0.0])[:2] for p in ro.get("stage") or []] or [np.asarray(c.center[:2], float)]
-        up = np.array([0.0, 0.0, 1.0])
-        held = Cuboid(np.asarray(c.center, float), L, w, h, float(math.atan2(u[1], u[0])), c.cells)
+        n = int(ro.get("steps", 6))
+        B = np.array([c.center[0] - u[0] * L / 2, c.center[1] - u[1] * L / 2, zsup])   # the pivot edge's centre
+        axis = np.cross(u, np.array([0.0, 0.0, 1.0]))                                  # turning about it raises the top
+        Gxy = np.asarray(c.center[:2], float) + u[:2] * (L / 2 - dtop)
         sides = sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - c.center[1]))
-        dyaws = [float(v) for v in ro.get("approach_deg", (0, -30, 30, -60, 60, -90, 90, 180, -120, 120, -150, 150))]
         for side in sides:
             pl = self.planners[side]
             q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
+            ckg = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+            ckg.pop("dynamic", None)
             for sgn in (1, -1):
-                R0 = sgn * u
-                Rg = _rot_down(math.atan2(R0[1], R0[0]))
-                pg = np.array([c.center[0], c.center[1], c.center[2] - g + TIP_BELOW_TCP]) - Rg[:, 0] * PAD_X
+                Rg = _rot_down(math.atan2(sgn * u[1], sgn * u[0]))
+                pg = np.array([Gxy[0], Gxy[1], zsup + h - g + TIP_BELOW_TCP]) - Rg[:, 0] * PAD_X
                 grasp = _pose(Rg, pg)
-                ckg = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
-                ckg.pop("dynamic", None)
                 qg = pl.ik(grasp, q0, collision_kwargs=ckg)
                 if qg is None:
                     continue
@@ -805,47 +819,40 @@ class PickPlace(Transfer):
                         break
                 if qp is None:
                     continue
-                self._attach(held, g)
-                try:
-                    ckh = self._ck(side, holding=True)
-                    for sp in spots:
-                        ctr = np.array([sp[0], sp[1], zsup + clear + L / 2])
-                        for dy in dyaws:
-                            d = np.array([math.cos(math.radians(dy)), math.sin(math.radians(dy)), 0.0])
-                            X = sgn * up                      # the hand's x: the item's length, top end up
-                            Rr = np.stack([X, np.cross(d, X), d], axis=1)
-                            pr = ctr - Rr @ np.array([PAD_X, 0.0, zc])
-                            stand = _pose(Rr, pr)
-                            qa = pl.ik(stand.translated(dz=0.05), qg, collision_kwargs=ckh, restarts=4)
-                            if qa is None:
-                                continue
-                            ckp = {**ckh, "ignore_env": "fingers"}
-                            ckp.pop("dynamic", None)
-                            qs = pl.ik(stand, qa, collision_kwargs=ckp, restarts=4)
-                            if qs is None:
-                                continue
-                            back = _pose(Rr, pr - d * 0.07)
-                            ckr = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
-                            ckr.pop("dynamic", None)
-                            if pl.ik(back, qs, collision_kwargs=ckr, restarts=4) is None:
-                                continue
-                            return {"side": side, "grasp": grasp, "q_grasp": qg, "pre": pre, "q_pre": qp, "g": g,
-                                    "open_q": oq, "half": w / 2, "held": held, "stand": stand, "q_above": qa,
-                                    "back": back, "approach_deg": dy, "sgn": sgn, "spot": [float(v) for v in sp],
-                                    "lift": L / 2 + float(ro.get("lift_extra", 0.04))}
-                finally:
-                    self.held = None
+                arc, q, ok = [], qg, True
+                for k in range(1, n + 1):
+                    pk = self._about(grasp, B, axis, math.radians(90.0) * k / n)
+                    q = pl.ik(pk, q, collision_kwargs=ckg, restarts=4)
+                    if q is None:
+                        ok = False
+                        break
+                    arc.append(pk)
+                if not ok:
+                    continue
+                stand = arc[-1]
+                appr = stand.matrix[:3, 2]                   # the hand's approach, level now
+                # out: straight up (the open fingers slide off the item's top end), else back along the approach
+                back = None
+                for cand in (stand.translated(dz=dtop + 0.05), _pose(stand.matrix[:3, :3], stand.matrix[:3, 3] - appr * 0.07)):
+                    if pl.ik(cand, q, collision_kwargs=ckg, restarts=4) is not None:
+                        back = cand
+                        break
+                if back is None:
+                    continue
+                return {"side": side, "grasp": grasp, "q_grasp": qg, "pre": pre, "q_pre": qp, "g": g, "open_q": oq,
+                        "half": w / 2, "arc": arc, "stand": stand, "back": back, "sgn": sgn,
+                        "pivot": [round(float(v), 4) for v in B], "approach": [round(float(v), 3) for v in appr]}
         return None
 
     def reorient(self, ly: dict, cs: list[Cuboid]) -> StepResult:
         """Stand a tipped item back up (the teacher's recovery; withheld in the mainline): grasp it from above across
-        its width, lift it clear, turn the hand so its top end points up, set it down standing at the staging spot, open,
-        back the hand out sideways, park. The normal pick then finds it standing."""
+        its width near its top end, pivot it up on its bottom edge (the hand turning with it, the bottom end staying on
+        the support), open, back the hand out, park. The normal pick then finds it standing."""
         c = ly["cuboid"]
         self.obstacles = self.items_only([o for o in cs if o is not c and np.linalg.norm(o.center[:2] - c.center[:2]) > 0.02])
         p = self.reorient_plan(ly)
         self.note("reorient_plan", item=c.as_dict(), top=ly["top"], width=ly["width"], length=ly["length"],
-                  plan=None if p is None else {k: p[k] for k in ("side", "approach_deg", "sgn", "spot", "g", "lift")})
+                  plan=None if p is None else {k: p[k] for k in ("side", "sgn", "g", "pivot", "approach")})
         if p is None:
             return StepResult(False, "the item lying on its side cannot be stood up (no reachable grasp and turn)")
         side, oq = p["side"], p["open_q"]
@@ -870,34 +877,20 @@ class PickPlace(Transfer):
             self.linear(side, p["pre"], label="retreat (missed)", ck=ck_d)
             self.park()
             return StepResult(False, f"grasp missed: fingers closed to {2e3 * pos:.0f} mm (item {2e3 * half:.0f} mm)")
-        self._attach(p["held"], p["g"])
-        ck_l = {**self._ck(side, holding=True), "ignore_env": "fingers"}
-        ck_l.pop("dynamic", None)
-        self.caption("lift")
-        r = self.linear(side, p["grasp"].translated(dz=p["lift"]), holding=True, label="lift", ck=ck_l, stroke=True)
-        if not r.ok:
-            r = self.linear(side, p["grasp"].translated(dz=0.04), holding=True, label="lift (short)", ck=ck_l, stroke=True)
-        self.caption("turn it upright")
-        r = self.plan_and_go(side, p["q_above"], holding=True, label="turn upright")
-        if not r.ok:
-            return self._drop_back(side, oq, r.reason)
+        self.caption("tip it up on its bottom edge")
+        for k, pk in enumerate(p["arc"]):
+            r = self.linear(side, pk, label=f"stand up {k + 1}/{len(p['arc'])}", ck=ck_d)
+            if not r.ok:
+                return self._drop_back(side, oq, r.reason)
+        self.ex.settle(0.2)
         g2 = float(getattr(self.bench.refresh(), side).gripper.position)
-        if g2 < half - 0.007:
-            return self._drop_back(side, oq, f"item slipped out while turning it (fingers {2e3 * g2:.0f} mm)")
-        ck_p = {**self._ck(side, holding=True), "ignore_env": "fingers"}
-        ck_p.pop("dynamic", None)
-        r = self.linear(side, p["stand"], holding=True, label="set it down upright", ck=ck_p, stroke=True, contact_tail=0.02)
-        if not r.ok:
-            return self._drop_back(side, oq, r.reason)
-        self.ex.settle(0.1)
         self.caption("release")
         self.ex.gripper(side, oq, max_time=0.8)
         self.ex.settle(0.3)
         self.held = None
-        ck_r = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
-        ck_r.pop("dynamic", None)
-        self.linear(side, p["back"], label="back out", ck=ck_r, stroke=True)
-        self.linear(side, p["back"].translated(dz=0.06), label="up", ck=ck_r, stroke=True)
+        self.note("stood", side=side, finger_before_release=round(g2, 4))
+        self.linear(side, p["back"], label="hand out", ck=ck_d, stroke=True)
+        self.linear(side, p["back"].translated(dz=0.04), label="up", ck=ck_d, stroke=True)
         self.park()
         return StepResult(True, "", info={"side": side})
 
