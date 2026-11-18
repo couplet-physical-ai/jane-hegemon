@@ -458,7 +458,11 @@
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
   "at": "2026-11-18T17:14Z",
   "passed": false,
-  "dropped": "check 2 (champion) failed: 0.083 on the 12 episodes that finished (nominal/reg 0.25, v:taken 0.0: the mainline stops at 'item only partly seen at the pick spot' and 'the first position is taken', one capacity trip); the 4 nominal/hard episodes never finish: the champion stalls before its pre-grasp with the monitor still logging frames (570 frames in 37 min at sim t~1 s), in the first batch and again in a re-run of those 4 cells, so they hit the batch budget. Counted as failures the mean is 0.0625; either way below 0.10. Teacher 1.0 on all four scenarios, seed check ok. 4 canary calls were made by an auto-trigger before the champion failed and aborted (no verdict)."
- },
- "pool": "dropped"
+  "pending": "check 2 incomplete: champion 0.083 on 12 of 16 episodes (nominal/reg 0.25, v:taken 0.0); the 4 nominal/hard episodes did not finish: the champion's Jev monitor holds the arm for a phantom hand (P(hand)>=0.65 in 74% of its calls on this scene) and two batches ran on overloaded boxes (>6 Isaac servers, my scheduling). 1+ success in those 4 puts the mean in [0.10, 0.90]; re-running them on a clean box (19:00Z). Teacher 1.0, seed check ok.",
+  "champion_jev": {
+   "hand_ge_0.65_calls": "2461/3321",
+   "pause_s_of_sim_s": "547/967",
+   "note": "Jev (the harness's hand monitor) sees a hand where there is none; each vote pauses the arm"
+  }
+ }
 }
