@@ -51,6 +51,12 @@ if [ -d "$RUN/seed-library" ]; then
   SEED_LABEL=$(timeout 10 python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("label",""))' "$RUN/seed-library.json" 2>/dev/null || true)
   [ -n "$SEED_LABEL" ] && ENVS+=(--setenv=JH_SEED_LABEL="$SEED_LABEL")
 fi
+# a seed harness (D56: the driver writes RUN/seed-harness = jane/ on main + an operator override's harness patch, e.g.
+# lineage 4's Rust crystallizer skill): the core's gen-0 seed reads the harness files from there instead of jane/
+# (pack/pack.ts, the student domains' root). Absent (lineages 1-3): jane/ as before.
+if [ -d "$RUN/seed-harness" ]; then
+  ENVS+=(--setenv=JH_SEED_HARNESS="$RUN/seed-harness")
+fi
 case $cmd in
   start)
     mkdir -p "$RUN"

@@ -173,6 +173,67 @@ def harness_sha(files: dict) -> str:
     return h.hexdigest()[:8]
 
 
+# ------------------------------------------------------------------------------------------------ the seed (D35, D56)
+RUST_KEY = "night.library"   # D56: lineage 4+ nights evolve a Rust library (night/jlbuild.py)
+OVERRIDE_FIELDS = {"library", "library_sha", "harness_patch", "requires_exam_key", "label", "desc", "by"}
+OVERRIDE_REQUIRED = {"library", "library_sha", "requires_exam_key", "label", "desc", "by"}
+
+
+def override_path(n: int) -> Path:
+    """The operator's seed override of lineage n (docs/operations/lineages.md "Seeding a lineage on the Rust library")."""
+    return DRIVER_DIR / f"seed-override-lineage-{n}.json"
+
+
+def exam_has(exam: dict | None, dotted: str) -> bool:
+    """The exam carries the (dotted) key with a value (null and false count as absent)."""
+    cur = exam
+    for k in dotted.split("."):
+        if not isinstance(cur, dict) or k not in cur:
+            return False
+        cur = cur[k]
+    return cur is not None and cur is not False
+
+
+def files_sha_full(d: Path) -> str:
+    """files_sha's whole sha256 (an override may name the 8-character sha or more of it)."""
+    h = hashlib.sha256()
+    for p in sorted(x for x in d.rglob("*") if x.is_file() and "__pycache__" not in x.parts):
+        h.update(str(p.relative_to(d)).encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def is_rust_library(d: Path) -> bool:
+    """night/jlbuild.py is_rust_library: a library dir with a build manifest or a cargo workspace."""
+    return (Path(d) / "library" / "build.json").is_file() or (Path(d) / "rust" / "Cargo.toml").is_file()
+
+
+def is_rust_skill(text: str | None) -> bool:
+    """night/jlbuild.py is_rust_skill: the crystallizer SKILL.md for a Rust library (front matter `library: rust`)."""
+    text = text or ""
+    if not text.startswith("---\n"):
+        return False
+    end = text.find("\n---\n", 4)
+    return end > 0 and re.search(r"(?m)^library:\s*rust\s*$", text[4:end]) is not None
+
+
+def rust_library_problem(d: Path) -> str | None:
+    """None when d is a Rust library whose built module matches its manifest and passed every code check
+    (night/jlbuild.py check_manifest, from the checkout this driver runs from); else the problem."""
+    import sys   # noqa: PLC0415
+    repo = str(Path(__file__).resolve().parents[1])
+    if repo not in sys.path:
+        sys.path.insert(0, repo)
+    try:
+        from night import jlbuild  # noqa: PLC0415
+    except ImportError as e:   # fail closed: an override that cannot be checked is not used
+        return f"night/jlbuild.py does not import here ({e})"
+    try:
+        jlbuild.check_manifest(Path(d))
+    except (ValueError, OSError) as e:
+        return str(e)
+    return None
+
+
 def run_dir(n: int) -> Path:
     return RUNS / f"lineage-{n}"
 
@@ -1599,10 +1660,98 @@ class Driver:
             self.did(f"boundary {m} -> {n}: lineage {n} without a first-time block ({have})", f"the boundary {m} -> {n}")
         return out
 
-    def seed(self, m: int, n: int, ended: dict, st: dict, b: dict) -> dict:
+    def exam_for_seed(self, m: int, n: int) -> dict:
+        """Lineage n's exam as the freeze will see it: the hand-written one on origin/main, else lineage m's (the
+        generated exam copies its keys)."""
+        txt = (self.show_main(f"pack/exams/lineage-{n}.json") or self.show_main(f"pack/exams/lineage-{m}.json")
+               or self.show_main("pack/exam.json"))
+        try:
+            e = json.loads(txt) if txt else {}
+        except ValueError:
+            e = {}
+        return e if isinstance(e, dict) else {}
+
+    def read_override(self, n: int, exam_n: dict) -> dict | None:
+        """driver/seed-override-lineage-n.json, checked: None when absent; else {file, file_sha256, use, reasons, doc}.
+        It is used only when lineage n's exam carries `requires_exam_key`, the library dir's sha is `library_sha`
+        (files_sha, 8+ characters), and for `night.library` the library is a built Rust library (manifest, gates) and
+        the harness patch carries the Rust crystallizer skill."""
+        p = override_path(n)
+        if not p.exists():
+            return None
+        raw = p.read_bytes()
+        out = {"file": str(p), "file_sha256": hashlib.sha256(raw).hexdigest()[:16], "use": False, "reasons": [],
+               "doc": {}}
+        why = out["reasons"]
+        try:
+            doc = json.loads(raw)
+        except ValueError as e:
+            why.append(f"not valid JSON ({e})")
+            return out
+        if not isinstance(doc, dict):
+            why.append("not a JSON object")
+            return out
+        out["doc"] = doc
+        miss, extra = sorted(OVERRIDE_REQUIRED - set(doc)), sorted(set(doc) - OVERRIDE_FIELDS)
+        if miss:
+            why.append(f"missing field(s) {', '.join(miss)}")
+        if extra:
+            why.append(f"unknown field(s) {', '.join(extra)}")
+        key = doc.get("requires_exam_key")
+        if not isinstance(key, str) or not key:
+            why.append("no requires_exam_key")
+        elif not exam_has(exam_n, key):
+            why.append(f"lineage {n}'s exam does not carry `{key}`")
+        lib = Path(str(doc.get("library") or ""))
+        want = str(doc.get("library_sha") or "").lower()
+        if not doc.get("library") or not lib.is_absolute() or not lib.is_dir():
+            why.append(f"library dir `{doc.get('library')}` is not an existing absolute dir")
+        else:
+            got = files_sha_full(lib)
+            if len(want) < 8 or not got.startswith(want):
+                why.append(f"library sha mismatch: `{lib}` is `{got[:8]}`, the override says `{want or '-'}`")
+            if key == RUST_KEY:
+                prob = rust_library_problem(lib)
+                if prob:
+                    why.append(f"library `{lib}` is not a checked Rust library: {prob}")
+        patch = doc.get("harness_patch") or {}
+        if not isinstance(patch, dict):
+            why.append("harness_patch is not an object")
+            patch = {}
+        for rel, src in sorted(patch.items()):
+            if rel not in HARNESS_FILES and rel not in OPTIONAL_HARNESS_FILES:
+                why.append(f"harness_patch names `{rel}`, not a harness file")
+            elif not isinstance(src, str) or not Path(src).is_absolute() or not Path(src).is_file() \
+                    or not Path(src).read_text(errors="replace").strip():
+                why.append(f"harness_patch `{rel}`: `{src}` is not a non-empty file (absolute path)")
+        if key == RUST_KEY:
+            sk = patch.get("skills/crystallizer/SKILL.md")
+            if not (isinstance(sk, str) and Path(sk).is_file() and is_rust_skill(Path(sk).read_text(errors="replace"))):
+                why.append("harness_patch carries no Rust crystallizer skill (skills/crystallizer/SKILL.md with front "
+                           "matter `library: rust`)")
+        out["use"] = not why
+        return out
+
+    def seed_block(self, m: int, n: int, why: str) -> None:
+        """A seed that disagrees with lineage n's exam: a `seed-blocked` event in lineage n's events (once per reason;
+        the driver retries hourly) and BLOCKED with the reason."""
+        p = run_dir(n) / "events.jsonl"
+        seen = p.read_text() if p.exists() else ""
+        if json.dumps(why) not in seen:
+            self.event(n, {"event": "seed-blocked", "side": "teacher", "actor": "lineages", "summary": why})
+        self.block(m, why)
+
+    def seed(self, m: int, n: int, ended: dict, st: dict, b: dict, exam_n: dict | None = None) -> dict:
         """runs/lineage-n/seed-library{,.json}: the adopted champion's first shipped night library, else lineage m's
-        seed library. Fixed before any number of lineage n."""
-        if b.get("seed") and (run_dir(n) / "seed-library").exists():
+        seed library; or the operator's override (driver/seed-override-lineage-n.json, D56) when it is valid for lineage
+        n's exam. A harness patch (the override's, or lineage m's carried when m was not adopted) goes into
+        runs/lineage-n/seed-harness/ (jane/ on main + the patch), the harness the core seeds from (JH_SEED_HARNESS).
+        Blocked when the exam's `night.library` and the seed disagree (Rust nights on a Python seed, or the reverse).
+        Fixed before any number of lineage n; decided again only when the override file or the exam's key changed."""
+        exam_n = self.exam_for_seed(m, n) if exam_n is None else exam_n
+        ov = self.read_override(n, exam_n)
+        basis = {"override": ov["file_sha256"] if ov else None, "rust_key": exam_has(exam_n, RUST_KEY)}
+        if b.get("seed") and (run_dir(n) / "seed-library").exists() and b["seed"].get("basis", basis) == basis:
             return b["seed"]
         rm = run_dir(m)
         champ, seedc = st.get("champion") or {}, st.get("seed") or {}
@@ -1628,26 +1777,87 @@ class Driver:
             why = f"lineage {m} was not adopted, so its seed library"
             harness = f"lineage {m}'s seed harness (jane/ on main)"
             label = (jload(run_dir(m) / "seed-library.json", {}) or {}).get("label") or "Jane r1 library + current harness"
+        # the harness patch: the override's, else (not adopted) the one lineage m itself ran with; adopted = the
+        # champion's harness, already in jane/ on main
+        patch: dict[str, str] = {}
+        patch_from = None
+        if ov and ov["use"]:
+            doc = ov["doc"]
+            pick, k = Path(doc["library"]), None
+            why = f"operator seed override `{ov['file']}` by {doc['by']}: {doc['desc']}"
+            label = str(doc["label"])
+            patch = {rel: Path(src).read_text() for rel, src in sorted((doc.get("harness_patch") or {}).items())}
+            patch_from = f"the override `{override_path(n).name}`"
+        elif not ended.get("adopted") and (rm / "seed-harness-patch").is_dir():
+            pd = rm / "seed-harness-patch"
+            patch = {p.relative_to(pd).as_posix(): p.read_text() for p in sorted(pd.rglob("*")) if p.is_file()}
+            patch_from = f"lineage {m}'s seed harness patch"
+        if ov:
+            self.say(f"seed override for lineage {n} ({ov['file']}): " +
+                     ("used" if ov["use"] else "IGNORED: " + "; ".join(ov["reasons"])))
         if not pick.is_dir():
             self.block(m, f"seed library {pick} is missing")
         sha = files_sha(pick)
-        desc = f"{harness}, library `{sha}` ({why}; from `{pick}`)"
         main_h = {f: self.show_main(f"jane/{f}") or "" for f in HARNESS_FILES}
+        eff_h = {**main_h, **{f: t for f, t in patch.items() if f in HARNESS_FILES}}
+        if patch:
+            harness = f"{harness} with {', '.join(sorted(patch))} from {patch_from}"
+        desc = f"{harness}, library `{sha}` ({why}; from `{pick}`)"
         want = champ.get("files") if ended.get("adopted") else seedc.get("files")
-        if want and not self.w.dry and harness_sha(want) != harness_sha(main_h) and \
+        if want and not self.w.dry and harness_sha(want) != harness_sha(eff_h) and \
                 not (ended.get("adopted") and b.get("harness_commit")):
-            diff = [f for f in HARNESS_FILES if (want or {}).get(f) != main_h.get(f)]
+            diff = [f for f in HARNESS_FILES if (want or {}).get(f) != eff_h.get(f)]
             desc += f"; note: jane/ on main differs from it in {', '.join(diff)} (changed on main since; the core seeds from jane/)"
+        # D56: Rust nights need a Rust seed (library and crystallizer skill), Python nights a Python one
+        rust_key, rust_lib = basis["rust_key"], is_rust_library(pick)
+        rust_skill = is_rust_skill(eff_h.get("skills/crystallizer/SKILL.md"))
+        ov_txt = (f"the seed override {ov['file']} is " + ("used" if ov["use"] else "ignored: " + "; ".join(ov["reasons"]))
+                  if ov else f"there is no seed override ({override_path(n)})")
+        if rust_key and not (rust_lib and rust_skill):
+            self.seed_block(m, n, f"lineage {n}'s exam carries `{RUST_KEY}` (Rust nights) but its seed is not Rust "
+                          f"(library `{pick}` {'is' if rust_lib else 'is not'} a Rust library, the crystallizer skill "
+                          f"{'is' if rust_skill else 'is not'} the Rust one); {ov_txt}. Hegemon: write a valid "
+                          f"{override_path(n)} (a jlseed-built library, its sha, the Rust skill as harness_patch, "
+                          f"requires_exam_key {RUST_KEY}) or take `{RUST_KEY}` out of pack/exams/lineage-{n}.json "
+                          "(docs/operations/lineages.md, 'Seeding a lineage on the Rust library')")
+        if not rust_key and (rust_lib or rust_skill):
+            self.seed_block(m, n, f"lineage {n}'s exam has no `{RUST_KEY}` (Python nights) but its seed is Rust (library "
+                          f"`{pick}` {'is' if rust_lib else 'is not'} a Rust library, the crystallizer skill "
+                          f"{'is' if rust_skill else 'is not'} the Rust one); {ov_txt}. Hegemon: keep `{RUST_KEY}` in "
+                          f"pack/exams/lineage-{n}.json, or write {override_path(n)} with a Python seed")
         seed = {"harness": champ.get("id") if ended.get("adopted") else seedc.get("id"), "library": str(pick),
                 "library_sha": sha, "night": k, "why": why, "desc": desc, "label": label, "from_lineage": m,
-                "adopted": bool(ended.get("adopted"))}
+                "adopted": bool(ended.get("adopted")), "path": "override" if ov and ov["use"] else "carry-over",
+                "basis": basis}
+        if ov:
+            seed["override"] = {"file": ov["file"], "file_sha256": ov["file_sha256"], "used": ov["use"],
+                                "reasons": ov["reasons"], "by": ov["doc"].get("by")}
         dst = run_dir(n) / "seed-library"
         self.w.copy_library(pick, dst)
         if not self.w.dry and files_sha(dst) != sha:
             self.block(m, f"copied seed library sha {files_sha(dst)} != {sha}")
+        hd, pd = run_dir(n) / "seed-harness", run_dir(n) / "seed-harness-patch"
+        for d in (hd, pd):
+            if d.exists() and not self.w.dry:
+                shutil.rmtree(d)
+        if patch:   # the full harness the core seeds from (jane/ on main + the patch) and the patch alone (carried on)
+            files = {f: main_h[f] for f in HARNESS_FILES}
+            files.update({f: t for f in sorted(OPTIONAL_HARNESS_FILES) if (t := self.show_main(f"jane/{f}"))})
+            files.update(patch)
+            for rel, text in files.items():
+                self.w.write(hd / rel, text)
+            for rel, text in patch.items():
+                self.w.write(pd / rel, text)
+            seed["harness_dir"] = str(hd)
+            seed["harness_files_sha"] = harness_sha(files)
+            seed["harness_patch"] = {rel: hashlib.sha256(t.encode()).hexdigest() for rel, t in patch.items()}
         self.w.write(run_dir(n) / "seed-library.json", json.dumps(seed, indent=1) + "\n")
         b["seed"] = seed
-        self.say(f"seed for lineage {n}: {desc}")
+        self.event(n, {"event": "seed-chosen", "side": "teacher", "actor": "lineages", "path": seed["path"],
+                       "library_sha": sha, "summary": desc,
+                       **({"override": seed["override"]} if ov else {}),
+                       **({"harness_patch": sorted(patch)} if patch else {})})
+        self.say(f"seed for lineage {n} ({seed['path']}): {desc}")
         return seed
 
     # ---- start a frozen lineage
@@ -1675,8 +1885,18 @@ class Driver:
             self.block(n, f"live checkout {LIVE} is dirty before the start: {(other + vault)[:8]}")
         lib = run / "seed-library"
         seed = d.get("seed") or jload(run / "seed-library.json", {}) or {}
+        if lib.exists() and seed:
+            seed = self.seed_matches_exam(n, d, seed)
         if lib.exists() and seed.get("library_sha") and files_sha(lib) != seed["library_sha"]:
             self.block(n, f"lineage {n} seed-library sha {files_sha(lib)} != recorded {seed['library_sha']}")
+        hd = run / "seed-harness"
+        if seed.get("harness_dir"):
+            got = harness_sha({p.relative_to(hd).as_posix(): p.read_text() for p in sorted(hd.rglob("*")) if p.is_file()}) \
+                if hd.is_dir() else "missing"
+            if got != seed.get("harness_files_sha"):
+                self.block(n, f"lineage {n} seed-harness {got} != recorded {seed.get('harness_files_sha')}")
+        elif hd.exists():
+            self.block(n, f"lineage {n} has a seed-harness/ its seed-library.json does not record")
         plan = d.get("planned") or {}
         if not plan.get("max_usd"):
             remaining, source = self.w.spend_remaining()
@@ -1707,6 +1927,42 @@ class Driver:
         self.did(f"lineage {n} started (exam {want}, lineage.sh {' '.join(argv)})", f"watch jane-lineage-{n}")
         self.post_start(n, d)
         return f"lineage {n}: started"
+
+    def seed_matches_exam(self, n: int, d: dict, seed: dict) -> dict:
+        """D56, at the start of a driver-seeded lineage: the frozen exam's `night.library` and the seed must agree (a
+        Rust library with the Rust crystallizer skill, or neither). They can differ only when the exam or the override
+        changed between the seed step and the freeze: then the seed is decided again from the boundary record with the
+        frozen exam (seed() blocks when no valid seed exists), and the event says the rule's seed line is stale."""
+        exam = jload(LIVE / f"pack/exams/lineage-{n}.json")
+        if not isinstance(exam, dict):
+            return seed
+        run = run_dir(n)
+        key = exam_has(exam, RUST_KEY)
+        skill = (run / "seed-harness" / "skills/crystallizer/SKILL.md") if seed.get("harness_dir") else \
+            (LIVE / "jane/skills/crystallizer/SKILL.md")
+        rust_lib = is_rust_library(run / "seed-library")
+        rust_skill = is_rust_skill(skill.read_text(errors="replace") if skill.is_file() else "")
+        if (key and rust_lib and rust_skill) or (not key and not rust_lib and not rust_skill):
+            return seed
+        m = int(d.get("previous") or n - 1)
+        dm = self.dj(m)
+        b = dm.get("boundary")
+        if not isinstance(b, dict):
+            self.block(n, f"lineage {n}'s frozen exam {'carries' if key else 'has no'} `{RUST_KEY}` but its seed does "
+                          f"not match (Rust library {rust_lib}, Rust skill {rust_skill}) and there is no boundary record "
+                          f"of lineage {m} to decide the seed again from")
+        b.pop("seed", None)
+        ended = jload(run_dir(m) / "ended.json", {}) or {}
+        st = jload(run_dir(m) / "state.json", {}) or {}
+        new = self.seed(m, n, ended, st, b, exam_n=exam)   # Blocked when no valid seed exists
+        self.save_dj(m, dm)
+        d["seed"] = new
+        self.save_dj(n, d)
+        self.event(n, {"event": "note", "side": "teacher", "actor": "lineages",
+                       "summary": f"lineage {n}: seed decided again at the start (the frozen exam "
+                                  f"{'carries' if key else 'has no'} `{RUST_KEY}`): {new['desc'][:300]}; the rule's seed "
+                                  "line was written before and names the earlier seed"})
+        return new
 
     def ft_progress(self, n: int, d: dict, st: dict) -> None:
         """D44: F is a headline every generation. Once per finished generation (state.json gen), the lineage's row in

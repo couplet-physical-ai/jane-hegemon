@@ -1446,11 +1446,19 @@ function scriptedDraft(_domain: Domain, champion: Files, count: number, generati
 
 // ---------------------------------------------------------------- the pack
 
+/** Where the student domains (the harness) are read from: jane/, or the lineage's seed harness when the lineage driver
+ * wrote one (D56: RUN/seed-harness = jane/ on main + an operator override's harness patch, e.g. lineage 4's Rust
+ * crystallizer skill; scripts/lineage.sh sets JH_SEED_HARNESS only when that dir exists). The core reads it once, for
+ * the gen-0 seed; candidates live in the run dir. Student domains are not in the exam digest. */
+export function harnessRoot(env: NodeJS.ProcessEnv = process.env): string {
+  return env.JH_SEED_HARNESS ? resolve(env.JH_SEED_HARNESS) : JANE;
+}
+
 const STUDENT = (name: string, artifacts: string[], skill: string): Domain => ({
   name,
   kind: "student",
   skill: join(PACK_DIR, "domains", skill, "SKILL.md"),
-  root: JANE,
+  root: harnessRoot(),
   artifacts,
 });
 
