@@ -17,7 +17,7 @@ Steps (each bounded; heavy work only on the GPU box):
 
     python3 -m vla.encoder frames --out DIR                       # devbox: the checked lineage-3 train frames list
     python3 -m vla.encoder build --siglip SNAPSHOT --episodes D --jpgs D --out encoder.pt   # box (torch, transformers)
-    python3 -m vla.encoder publish encoder.pt --recipe recipe.json  # devbox: /data/jane-hegemon/models/vla-encoder/<sha>/
+    python3 -m vla.encoder publish encoder.pt --recipe recipe.json  # devbox: /data/jane-hegemon/models/vla-encoder/<sha256>
 
 `fake(path, words)` writes a small random asset of the same format (tests, the runtime's fakes).
 """
@@ -272,23 +272,29 @@ def build(siglip: str, episodes: list[str], jpgs: list[str], out: str, steps: in
 
 # ------------------------------------------------------------------------------------------------ devbox: publish
 def publish(path: str, recipe: dict, root: Path = ASSET_ROOT) -> Path:
-    """Copy the asset to root/<sha256>/encoder.pt (read-only) and append a row to root/index.jsonl."""
+    """Copy the asset to root/<sha256> (the file itself, read-only: vla/job.py encoder_path) with its recipe beside it
+    (root/<sha256>.recipe.json) and append a row to root/index.jsonl."""
     import shutil  # noqa: PLC0415
     h = hashlib.sha256(Path(path).read_bytes()).hexdigest()
-    d = Path(root) / h
-    d.mkdir(parents=True, exist_ok=True)
-    dst = d / "encoder.pt"
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    dst = root / h
     if not dst.exists():
-        shutil.copyfile(path, dst)
-        (d / "recipe.json").write_text(json.dumps(recipe, indent=1, sort_keys=True) + "\n")
-        for f in (dst, d / "recipe.json"):
-            os.chmod(f, 0o444)
-        os.chmod(d, 0o555)
+        tmp = root / f".{h}.tmp"
+        shutil.copyfile(path, tmp)
+        if hashlib.sha256(tmp.read_bytes()).hexdigest() != h:
+            tmp.unlink()
+            raise SystemExit("copy changed the bytes")
+        os.chmod(tmp, 0o444)
+        os.replace(tmp, dst)
+        rp = root / f"{h}.recipe.json"
+        rp.write_text(json.dumps(recipe, indent=1, sort_keys=True) + "\n")
+        os.chmod(rp, 0o444)
         row = {"sha256": h, "name": NAME, "path": str(dst), "bytes": dst.stat().st_size, "teacher": TEACHER,
                "revision": REVISION, "words": (recipe.get("words") or {}).get("count"),
                "frames": recipe.get("frames"), "distill_val_loss": (recipe.get("distill") or {}).get("val_loss"),
                "built_utc": recipe.get("built_utc")}
-        with open(Path(root) / "index.jsonl", "a") as f:
+        with open(root / "index.jsonl", "a") as f:
             f.write(json.dumps(row, sort_keys=True) + "\n")
     return dst
 
