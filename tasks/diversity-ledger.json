@@ -697,6 +697,29 @@
    "lighting_label": "variable",
    "challenge_recovery": "reorient",
    "source": "tasks/T424/task.json"
+  },
+  {
+   "task": "T421",
+   "title": "Stack the crucible box on the crucible tray",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "lab bench",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T421/task.json"
   }
  ]
 }
