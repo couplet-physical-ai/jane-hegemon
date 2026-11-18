@@ -559,7 +559,7 @@ def llm(acc, wins) -> dict:
         FileCache("files-phi")
     seen_sha: set[str] = set()
     det = {"nights": [], "jev_tokens": defaultdict(lambda: [0, 0, 0]), "jane_calls_log_usd": 0.0,
-           "realtime_rows": 0, "drafter": {}, "core": {}, "gpu_train": []}
+           "realtime_rows": 0, "drafter": {}, "core": {}, "gpu_train": [], "vla_train": []}
 
     def jev_dir(root: Path, lineage: str, campaign: str):
         for dp, _dn, fn in os.walk(root):
@@ -595,6 +595,8 @@ def llm(acc, wins) -> dict:
                 det["gpu_train"].append({"night": str(nd.relative_to(RUNS)), "lineage": lineage,
                                          "usd": round(float(nj["gpu_usd"]), 4), "min": nj.get("gpu_min"),
                                          "jobs": nj.get("gpu_jobs"), "checkpoints": nj.get("gpu_checkpoints")})
+        # D59 (lineage 4+): the hand skill's gen-level training jobs (rounds/<id>/vla.json or vla-invalid.json)
+        det["vla_train"] += scan_vla(run, lineage)
         # realtime: the cells' rows (every arm, rehearsals included)
         for af in run.glob("rounds/*/arms/*.json"):
             r = arms_fc.get(af, scan_arms)
@@ -769,6 +771,7 @@ def compute(use_aws: bool = True) -> dict:
                 "jane_realtime_rows": det["realtime_rows"],
                 "jane_realtime_call_log_usd": round(det["jane_calls_log_usd"], 4)},
         "gpu_train": gpu_train_summary(det["gpu_train"]),
+        "vla_train": vla_train_summary(det["vla_train"]),
         "cost_explorer": {k: v for k, v in ce.items() if k != "fetched_at"},
         "boxes": boxes,
         "aws": {"ok": aws.ok, "error": aws.err},
@@ -794,6 +797,38 @@ def gpu_train_summary(rows: list[dict]) -> dict:
             "by_lineage": {k: {kk: round(vv, 4) if isinstance(vv, float) else vv for kk, vv in v.items()}
                            for k, v in sorted(by.items())},
             "nights": rows[-200:]}
+
+
+def scan_vla(run: Path, lineage: str) -> list[dict]:
+    """D59: one row per hand-skill training job of a run (ok, cached or invalid), as vla/job.py metered it."""
+    rows = []
+    for p in sorted(set(run.glob("rounds/*/vla.json")) | set(run.glob("rounds/*/vla-invalid.json"))):
+        d = load_json(p, {}) or {}
+        if d.get("fake"):
+            continue
+        rows.append({"round": str(p.parent.relative_to(RUNS)) if RUNS in p.parents else p.parent.name, "lineage": lineage,
+                     "usd": round(float(d.get("usd") or 0.0), 4), "min": float(d.get("gpu_min") or 0.0),
+                     "ok": bool(d.get("ok")), "cached": bool(d.get("cached"))})
+    return rows
+
+
+def vla_train_summary(rows: list[dict]) -> dict:
+    """D59 (lineage 4+): the `vla_train` category: the hand skill's gen-level training jobs, metered by vla/job.py (box
+    acquisition to clean-up x the box's $/h). They run on our own GPU boxes, whose running seconds are already in
+    gpu_boxes: itemised, never added to the total a second time (as D53's night jobs)."""
+    by = defaultdict(lambda: {"usd": 0.0, "min": 0.0, "jobs": 0, "invalid": 0, "cached": 0})
+    for r in rows:
+        b = by[r["lineage"]]
+        b["usd"] += r["usd"]
+        b["min"] += r["min"]
+        b["jobs"] += 0 if r["cached"] else 1
+        b["invalid"] += 0 if r["ok"] else 1
+        b["cached"] += 1 if r["cached"] else 0
+    return {"note": "inside gpu_boxes (box time already counted); itemised, not added again",
+            "usd": round(sum(r["usd"] for r in rows), 4),
+            "by_lineage": {k: {kk: round(vv, 4) if isinstance(vv, float) else vv for kk, vv in v.items()}
+                           for k, v in sorted(by.items())},
+            "jobs": rows[-200:]}
 
 
 GAPS = [
@@ -838,6 +873,12 @@ def summary_md(t: dict) -> str:
         L += ["", "## GPU training (night jobs, D53): inside gpu_boxes, not added again", "",
               "| lineage | nights | jobs | min | USD |", "|---|---:|---:|---:|---:|"]
         L += [f"| {k} | {v['nights']} | {v['jobs']} | {v['min']:,.1f} | {v['usd']:,.2f} |" for k, v in g["by_lineage"].items()]
+    v = t.get("vla_train") or {}
+    if v.get("by_lineage"):
+        L += ["", "## vla_train (the hand skill's training jobs, D59): inside gpu_boxes, not added again", "",
+              "| lineage | jobs | invalid | cached | min | USD |", "|---|---:|---:|---:|---:|---:|"]
+        L += [f"| {k} | {x['jobs']} | {x['invalid']} | {x['cached']} | {x['min']:,.1f} | {x['usd']:,.2f} |"
+              for k, x in v["by_lineage"].items()]
     if t["warnings"]:
         L += ["", "## Warnings", ""] + [f"- {w}" for w in t["warnings"]]
     L += ["", "## Known gaps", ""] + [f"- {g}" for g in t["gaps"]]
@@ -1004,6 +1045,18 @@ def selftest() -> int:
     g = gpu_train_summary([{"lineage": "lineage-4", "usd": 0.25, "min": 8.0, "jobs": 2},
                            {"lineage": "lineage-4", "usd": 0.5, "min": 2.0, "jobs": 1}])
     assert g["by_lineage"]["lineage-4"] == {"usd": 0.75, "min": 10.0, "jobs": 3, "nights": 2}, g
+    # D59: the hand skill's training jobs are read from rounds/*/vla.json + vla-invalid.json, itemised (not added)
+    with tempfile.TemporaryDirectory() as td:
+        rd = Path(td) / "lineage-4" / "rounds"
+        for cid, d in (("g1-a", {"ok": True, "usd": 1.5, "gpu_min": 40.0}), ("g2-b", {"ok": True, "cached": True, "usd": 0.0}),
+                       ("g2-c", None), ("g3-f", {"ok": True, "fake": True, "usd": 9.0})):
+            (rd / cid).mkdir(parents=True)
+            if d is None:
+                (rd / cid / "vla-invalid.json").write_text(json.dumps({"ok": False, "usd": 0.25, "gpu_min": 6.0}))
+            else:
+                (rd / cid / "vla.json").write_text(json.dumps(d))
+        v = vla_train_summary(scan_vla(Path(td) / "lineage-4", "lineage-4"))
+        assert v["by_lineage"]["lineage-4"] == {"usd": 1.75, "min": 46.0, "jobs": 2, "invalid": 1, "cached": 1}, v
     print("selftest ok")
     return 0
 
