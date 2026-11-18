@@ -61,7 +61,19 @@ should climb, lineage after lineage, until it is very high on its own. Hegemon o
 6. **Never stop.** The boundary waits for authoring at most a bounded, auto-expiring hold
    (`driver/HOLD-boundary` with `max_h`), during which the fleet validates the new tasks. A lineage starts with
    the tasks that passed (at least 4) or without them; the missing ones go into the next lineage.
-7. **Budget.** Inside the $5,000 total; authoring and validation boxes run on their own campaign (`jh-ft`) and
+7. **Validation runs are exposure data.** The scripted-teacher and champion runs on a new task, made to validate it,
+   are kept out of every Jane-facing and drafter-facing path: they live under the sealed prefix
+   `/data/jane-hegemon/sealed/` (owner-only), are archived under the Vault-style deny-read prefix
+   (`vault-sealed/`), and the leak tests prove no night workspace, library, rehearsal, dossier or diagnostic shown
+   to the drafter can reach them.
+8. **The target (a target, not a gate).** Felipe's long-run goal is a very high first-time score. Measured on
+   first-time-held-out at each lineage's final (first-time-dev each generation in between), the target is
+   **F ≥ 0.90 within five lineages of lineage 3 (by lineage 7)**, with F rising every lineage (≥ +0.10 per lineage
+   until 0.90). F is the headline trend across lineages: in every lineage's STATUS and summary, in
+   `lineages/FIRST-TIME.md` (one row per lineage: tasks, F on first-time-dev at gen 0 and at the final champion,
+   F on first-time-held-out at the final, against the target line), and as its own curve on the console. A
+   lineage that misses the trend is reported plainly; the target never changes a gate or a rule after the fact.
+9. **Budget.** Inside the $5,000 total; authoring and validation boxes run on their own campaign (`jh-ft`) and
    are in the spend tracker.
 
 ## Models and the known risk
