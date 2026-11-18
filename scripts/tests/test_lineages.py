@@ -496,6 +496,11 @@ class RealEnd(World_):
             self.d.tick()
         self.assertFalse(hold.exists())
         self.assertTrue(list((self.tmp / "driver").glob("HOLD-boundary.expired-*")))
+        led = [json.loads(x) for x in (self.r2 / "change-ledger.jsonl").read_text().splitlines()]
+        rows = [r for r in led if r.get("subject") == "boundary-hold"]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("hold expired, starting lineage 3 without what it waited for (lineage 3 exam: night defer gate "
+                      "landing)", rows[0]["summary"])
         self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
         self.assertTrue(self.starts())
 

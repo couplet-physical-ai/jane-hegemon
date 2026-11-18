@@ -1058,6 +1058,14 @@ class Driver:
                 raise Wait(f"boundary {m} -> {n} held by {hold.name} (expires in {left} min): {why}")
             gone = DRIVER_DIR / f"HOLD-boundary.expired-{iso(self.w.now()).replace(':', '')}"
             hold.rename(gone)
+            row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages",
+                   "kind": "note", "subject": "boundary-hold",
+                   "summary": f"hold expired, starting lineage {n} without what it waited for ({why}); the hold lapsed "
+                              f"{HOLD_MAX_S // 3600} h after lineage {m} ended (never stop); the missing piece goes "
+                              f"into lineage {n + 1}'s exam"}
+            self.w.append(rm / "change-ledger.jsonl", json.dumps(row) + "\n")
+            self.w.append(rm / "NOTES.md", f"- {row['ts']} — [teacher/lineages] note: {row['summary']}\n")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": row["summary"]})
             self.did(f"boundary {m} -> {n}: hold expired {HOLD_MAX_S // 3600} h after lineage {m} ended ({why}); "
                      f"proceeding without it", f"the boundary {m} -> {n}")
         dm.pop("boundary_blocked", None)
