@@ -1,0 +1,222 @@
+# T306 loading dock: two small cartons from a staging cart onto the corner of an outbound pallet, stacked, inside the
+# tape marks, around the bimanual OpenYAM bench (../../orb/anvil-openyam, never re-authored).
+#
+#   python3 -m tasks.kit.build T306        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X. The pallet stands on a
+# pallet positioner (a lift table that keeps the load at waist height) in front of the bench, its near corner at
+# (0.32, 0.12); the staging cart is to the front left. Carton origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "dock" {
+  floor = [10, 8] m
+  color = "#6a6862"
+}
+
+# ---------------------------------------------------------------------------------------------- fixtures
+# Pallet positioner (lift table) with a 1.2 x 1.0 m wooden pallet on it: deck boards 0.10 m wide with 0.035 m gaps,
+# deck top at 0.80 m in the part (the lift table is set 40 mm lower in the scene: deck at 0.76 m). The positioner frame and scissor are below the deck.
+part "pallet_positioner" {
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.1
+  visual "box" { size = [1.20, 1.00, 0.06] m  at = [0.92, -0.54, 0.63] m  color = "#3a5f8c" }    # lift platform
+  visual "box" { size = [1.10, 0.90, 0.10] m  at = [0.92, -0.54, 0.05] m  color = "#2f4f75" }    # base frame
+  visual "box" { size = [0.06, 0.80, 0.55] m  at = [0.92, -0.54, 0.33] m  rpy = [0, 35, 0] deg  color = "#2b2f33" }
+  visual "box" { size = [0.06, 0.80, 0.55] m  at = [0.92, -0.54, 0.33] m  rpy = [0, -35, 0] deg color = "#2b2f33" }
+  # pallet: three stringers (blocks) and the top deck boards (running along X)
+  visual "box" { size = [1.20, 0.10, 0.08] m  at = [0.92, -0.09, 0.70] m  color = "#9c7b52" }
+  visual "box" { size = [1.20, 0.10, 0.08] m  at = [0.92, -0.54, 0.70] m  color = "#9c7b52" }
+  visual "box" { size = [1.20, 0.10, 0.08] m  at = [0.92, -0.99, 0.70] m  color = "#9c7b52" }
+  visual "box" { size = [1.20, 0.10, 0.02] m  at = [0.92, -0.09, 0.75] m  color = "#c4a26f" }
+  visual "box" { size = [1.20, 0.10, 0.02] m  at = [0.92, -0.225, 0.75] m color = "#bf9d69" }
+  visual "box" { size = [1.20, 0.10, 0.02] m  at = [0.92, -0.36, 0.75] m  color = "#c6a471" }
+  visual "box" { size = [1.20, 0.10, 0.02] m  at = [0.92, -0.495, 0.75] m color = "#c1a06c" }
+  visual "box" { size = [1.20, 0.10, 0.02] m  at = [0.92, -0.63, 0.75] m  color = "#c4a26f" }
+  visual "box" { size = [1.20, 0.10, 0.02] m  at = [0.92, -0.765, 0.75] m color = "#bf9d69" }
+  visual "box" { size = [1.20, 0.10, 0.02] m  at = [0.92, -0.90, 0.75] m  color = "#c6a471" }
+  visual "box" { size = [1.20, 0.10, 0.02] m  at = [0.92, -0.99, 0.75] m  color = "#c1a06c" }
+  # lift the deck to 0.80: a spacer course (the pallet's bottom deck, hidden under the boards)
+  visual "box" { size = [1.20, 1.00, 0.03] m  at = [0.92, -0.54, 0.775] m color = "#8a6a44" }
+  visual "box" { size = [1.20, 0.006, 0.0005] m at = [0.92, -0.040, 0.80025] m color = "#5e4529" }
+  visual "box" { size = [1.20, 0.006, 0.0005] m at = [0.92, -0.175, 0.80025] m color = "#5e4529" }
+  visual "box" { size = [1.20, 0.006, 0.0005] m at = [0.92, -0.310, 0.80025] m color = "#5e4529" }
+  visual "box" { size = [1.20, 0.006, 0.0005] m at = [0.92, -0.445, 0.80025] m color = "#5e4529" }
+  visual "box" { size = [1.20, 0.006, 0.0005] m at = [0.92, -0.580, 0.80025] m color = "#5e4529" }
+  visual "box" { size = [1.20, 0.006, 0.0005] m at = [0.92, -0.715, 0.80025] m color = "#5e4529" }
+  visual "box" { size = [1.20, 0.006, 0.0005] m at = [0.92, -0.850, 0.80025] m color = "#5e4529" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.35, -0.345, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.35, -0.480, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.35, -0.615, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.35, -0.750, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.35, -0.885, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.92, -0.075, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.92, -0.210, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.92, -0.345, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.92, -0.480, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.92, -0.615, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.92, -0.750, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [0.92, -0.885, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [1.49, -0.075, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [1.49, -0.210, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [1.49, -0.345, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [1.49, -0.480, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [1.49, -0.615, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [1.49, -0.750, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.006, 0.006, 0.0005] m at = [1.49, -0.885, 0.80025] m color = "#4b4b4b" }
+  visual "box" { size = [0.18, 0.12, 0.0005] m at = [1.10, -0.70, 0.8002] m rpy = [0, 0, 30] deg color = "#6f5434" }   # stain
+  visual "box" { size = [0.0006, 0.30, 0.04] m at = [0.3197, -0.54, 0.70] m color = "#f1efe6" }   # pallet tag
+  # yellow floor-tape corner marks on the deck (the stack goes inside them)
+  visual "box" { size = [0.22, 0.012, 0.0008] m at = [0.45, -0.075, 0.8004] m color = "#e2c21b" }
+  visual "box" { size = [0.012, 0.25, 0.0008] m at = [0.345, -0.195, 0.8004] m color = "#e2c21b" }
+  visual "box" { size = [0.22, 0.012, 0.0008] m at = [0.45, -0.172, 0.8004] m color = "#e2c21b" }   # position 1 | 2
+  visual "box" { size = [0.22, 0.012, 0.0008] m at = [0.45, -0.27, 0.8004] m color = "#e2c21b" }
+  visual "box" { size = [0.03, 0.03, 0.0008] m at = [0.59, -0.13, 0.8005] m color = "#1d1d1d" }     # "1" / "2" stencils
+  visual "box" { size = [0.03, 0.03, 0.0008] m at = [0.59, -0.225, 0.8005] m color = "#1d1d1d" }
+  collision "box" { size = [1.20, 1.00, 0.06] m at = [0.92, -0.54, 0.63] m }
+  collision "box" { size = [1.20, 1.00, 0.14] m at = [0.92, -0.54, 0.73] m }      # pallet block, top at 0.80
+}
+
+# Staging cart (two-shelf steel cart), top shelf at 0.78 m, a low lip around the top.
+part "staging_cart" {
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.1
+  visual "box" { size = [0.40, 0.46, 0.02] m  at = [0, 0, 0.77] m   color = "#8d939a" }
+  visual "box" { size = [0.40, 0.46, 0.02] m  at = [0, 0, 0.25] m   color = "#8d939a" }
+  visual "box" { size = [0.40, 0.012, 0.03] m at = [0, -0.224, 0.795] m color = "#6f757c" }
+  visual "box" { size = [0.40, 0.012, 0.03] m at = [0, 0.224, 0.795] m  color = "#6f757c" }
+  visual "box" { size = [0.012, 0.46, 0.03] m at = [0.194, 0, 0.795] m  color = "#6f757c" }
+  visual "box" { size = [0.0006, 0.10, 0.03] m at = [0.2003, 0.12, 0.795] m color = "#f2f2ec" }   # cart label
+  visual "box" { size = [0.12, 0.06, 0.0005] m at = [-0.08, -0.12, 0.78025] m rpy = [0, 0, 15] deg color = "#7c8288" }   # scuffs
+  visual "box" { size = [0.08, 0.03, 0.0005] m at = [0.10, 0.15, 0.78025] m rpy = [0, 0, -20] deg color = "#9aa0a6" }
+  visual "cylinder" { radius = 0.05 m length = 0.03 m at = [-0.185, -0.215, 0.05] m rpy = [90, 0, 0] deg color = "#222222" }   # castors
+  visual "cylinder" { radius = 0.05 m length = 0.03 m at = [0.185, -0.215, 0.05] m rpy = [90, 0, 0] deg color = "#222222" }
+  visual "box" { size = [0.025, 0.025, 0.76] m at = [-0.185, -0.215, 0.38] m color = "#55595e" }
+  visual "box" { size = [0.025, 0.025, 0.76] m at = [-0.185, 0.215, 0.38] m  color = "#55595e" }
+  visual "box" { size = [0.025, 0.025, 0.76] m at = [0.185, -0.215, 0.38] m  color = "#55595e" }
+  visual "box" { size = [0.025, 0.025, 0.76] m at = [0.185, 0.215, 0.38] m   color = "#55595e" }
+  collision "box" { size = [0.40, 0.46, 0.02] m  at = [0, 0, 0.77] m }
+  collision "box" { size = [0.40, 0.012, 0.03] m at = [0, -0.224, 0.795] m }
+  collision "box" { size = [0.40, 0.012, 0.03] m at = [0, 0.224, 0.795] m }
+  collision "box" { size = [0.012, 0.46, 0.03] m at = [0.194, 0, 0.795] m }
+  collision "box" { size = [0.025, 0.025, 0.76] m at = [-0.185, -0.215, 0.38] m }
+  collision "box" { size = [0.025, 0.025, 0.76] m at = [-0.185, 0.215, 0.38] m }
+}
+
+# Dock backdrop: the dock door (roll-up, open to daylight), dock leveller plate, a wrapped pallet, wall.
+part "dock_backdrop" {
+  visual "box" { size = [0.05, 6.0, 4.5] m   at = [3.0, 0, 2.25] m      color = "#b3b0a6" }    # wall
+  visual "box" { size = [0.06, 2.8, 3.0] m   at = [2.97, -0.6, 1.5] m   color = "#d9e4ee" }    # open door (sky)
+  visual "box" { size = [1.2, 2.6, 0.03] m   at = [2.3, -0.6, 0.015] m  color = "#7d8085" }    # leveller
+  visual "box" { size = [0.05, 0.05, 1.1] m  at = [-0.4, -1.3, 0.55] m  color = "#e2b417" }    # post
+  visual "box" { size = [0.07, 2.9, 0.12] m   at = [2.95, -0.6, 3.05] m  color = "#3c4046" }    # door header
+  visual "box" { size = [0.10, 0.12, 3.0] m   at = [2.93, -2.06, 1.5] m  color = "#1f1f1f" }    # door seals
+  visual "box" { size = [0.10, 0.12, 3.0] m   at = [2.93, 0.86, 1.5] m   color = "#1f1f1f" }
+  visual "box" { size = [0.04, 2.6, 0.03] m   at = [2.95, -0.6, 2.85] m  color = "#8d9399" }    # roll-up door slats (open)
+  visual "box" { size = [0.04, 2.6, 0.03] m   at = [2.95, -0.6, 2.92] m  color = "#8d9399" }
+  visual "box" { size = [0.40, 0.25, 0.30] m  at = [2.4, -0.6, 2.4] m    color = "#ffffff" }    # bright sky patch
+  visual "box" { size = [0.55, 1.15, 0.08] m  at = [1.1, 2.4, 0.08] m    color = "#c62828" }    # pallet jack forks
+  visual "box" { size = [0.25, 0.25, 0.20] m  at = [1.1, 3.0, 0.15] m    color = "#c62828" }
+  visual "cylinder" { radius = 0.015 m length = 1.1 m at = [1.1, 3.1, 0.7] m rpy = [20, 0, 0] deg color = "#2b2b2b" }
+  visual "box" { size = [0.12, 6.0, 0.002] m  at = [2.0, 0, 0.001] m    color = "#e0b321" }    # dock edge stripe
+  visual "box" { size = [0.6, 0.4, 0.001] m   at = [1.2, -1.4, 0.0012] m rpy = [0, 0, -15] deg color = "#6e6b65" }   # tyre marks
+  visual "box" { size = [0.080, 0.071, 0.008] m at = [-0.247, -0.958, 0.024] m rpy = [-7, 10, 70] deg color = "#d7dde2" }
+  visual "box" { size = [0.053, 0.097, 0.006] m at = [-0.220, -0.985, 0.027] m rpy = [5, 6, 59] deg color = "#d7dde2" }
+  visual "box" { size = [0.118, 0.065, 0.019] m at = [-0.388, -0.947, 0.022] m rpy = [7, 19, 68] deg color = "#d7dde2" }
+  visual "box" { size = [0.070, 0.060, 0.011] m at = [-0.355, -0.824, 0.028] m rpy = [2, 2, 1] deg color = "#d7dde2" }
+  visual "box" { size = [0.109, 0.071, 0.008] m at = [-0.239, -0.891, 0.011] m rpy = [0, -18, 4] deg color = "#d7dde2" }
+  visual "box" { size = [0.069, 0.075, 0.018] m at = [-0.367, -0.923, 0.024] m rpy = [-19, 24, 46] deg color = "#d7dde2" }
+  visual "box" { size = [0.9, 0.09, 0.018] m at = [1.4, -1.8, 0.012] m rpy = [0, 3, 28] deg color = "#a08055" }
+  visual "cylinder" { radius = 0.12 m length = 0.03 m at = [-0.6, 1.3, 0.015] m color = "#2b2b2b" }
+  visual "cylinder" { radius = 0.09 m length = 0.031 m at = [-0.6, 1.3, 0.015] m color = "#6f6f6f" }
+  visual "box" { size = [0.25, 0.08, 0.14] m at = [0.42, 0.37, 0.33] m rpy = [0, 0, 20] deg color = "#c62828" }
+  visual "cylinder" { radius = 0.045 m length = 0.05 m at = [0.33, 0.30, 0.285] m color = "#9b7b4c" }
+  visual "box" { size = [0.30, 0.22, 0.002] m at = [0.45, 0.47, 0.262] m rpy = [0, 0, -12] deg color = "#f2f0e8" }
+  visual "box" { size = [0.0008, 0.40, 0.28] m at = [2.94, 1.2, 1.4] m color = "#f2f0e8" }
+  visual "box" { size = [0.001, 0.30, 0.04] m at = [2.938, 1.2, 1.5] m color = "#c62828" }
+  visual "box" { size = [0.001, 0.30, 0.006] m at = [2.938, 1.2, 1.42] m color = "#333333" }
+  visual "box" { size = [0.001, 0.26, 0.006] m at = [2.938, 1.2, 1.38] m color = "#333333" }
+  visual "box" { size = [0.8, 0.5, 0.0012] m at = [1.0, 0.6, 0.0013] m rpy = [0, 0, 40] deg color = "#5d5a54" }
+}
+
+# ---------------------------------------------------------------------------------------------- props
+# Carton A: 140 x 70 x 90 mm, 0.55 kg, brown corrugated, a shipping label on top.
+part "carton_a" {
+  mass = 0.55 kg  com = [0, 0, 0] m  inertia = [0.000596, 0.001270, 0.001123, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box"    { size = [0.14, 0.07, 0.09] m at = [0, 0, 0] m color = "#a8835a" }
+  visual "box"    { size = [0.07, 0.045, 0.0006] m at = [0.02, 0, 0.0453] m color = "#f1f1ec" }
+  visual "box"    { size = [0.1402, 0.05, 0.0004] m at = [0, 0, 0.0452] m color = "#97714a" }   # packing tape
+  visual "box"    { size = [0.0004, 0.05, 0.05] m at = [0.0701, 0, 0.02] m color = "#97714a" }
+  visual "box"    { size = [0.0004, 0.05, 0.05] m at = [-0.0701, 0, 0.02] m color = "#97714a" }
+  visual "box"    { size = [0.04, 0.0004, 0.03] m at = [-0.03, 0.0351, 0.0] m color = "#3b3b3b" }   # "this side up" print
+  visual "box"    { size = [0.025, 0.0004, 0.004] m at = [0.035, -0.0351, -0.02] m color = "#2b2b2b" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0000, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0031, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0062, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0072, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0103, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0134, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0144, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0175, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0206, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0216, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0247, -0.01, 0.0458] m color = "#1d1d1d" }
+  visual "box"    { size = [0.0009, 0.014, 0.0004] m at = [0.0278, -0.01, 0.0458] m color = "#1d1d1d" }
+  collision "box" { size = [0.14, 0.07, 0.09] m at = [0, 0, 0] m }
+}
+
+# Carton B: 120 x 65 x 70 mm, 0.40 kg, white carton with a blue print band.
+part "carton_b" {
+  mass = 0.40 kg  com = [0, 0, 0] m  inertia = [0.000304, 0.000643, 0.000621, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box"    { size = [0.12, 0.065, 0.07] m at = [0, 0, 0] m color = "#e8e6df" }
+  visual "box"    { size = [0.1202, 0.0652, 0.015] m at = [0, 0, 0.012] m color = "#2c5f93" }
+  visual "box"    { size = [0.05, 0.0004, 0.02] m at = [0, 0.0327, -0.015] m color = "#2c5f93" }   # product print
+  visual "box"    { size = [0.035, 0.022, 0.0004] m at = [0.03, 0, 0.0352] m color = "#f7f7f2" }   # sticker
+  visual "box"    { size = [0.03, 0.003, 0.0004] m at = [-0.03, 0.01, 0.0352] m color = "#2c5f93" }
+  collision "box" { size = [0.12, 0.065, 0.07] m at = [0, 0, 0] m }
+}
+
+# Another order's carton (only in v:taken): 160 x 70 x 110 mm, 0.9 kg, grey-brown with a pick label, left in position 1.
+part "carton_other" {
+  mass = 0.9 kg  com = [0, 0, 0] m  inertia = [0.001275, 0.002828, 0.002287, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box"    { size = [0.16, 0.07, 0.11] m at = [0, 0, 0] m color = "#9c8a6c" }
+  visual "box"    { size = [0.08, 0.045, 0.0006] m at = [-0.03, 0.0, 0.0553] m color = "#f4f3ee" }
+  visual "box"    { size = [0.05, 0.004, 0.0004] m at = [-0.03, 0.012, 0.0557] m color = "#222222" }
+  visual "box"    { size = [0.06, 0.004, 0.0004] m at = [-0.03, 0.00, 0.0557] m color = "#222222" }
+  visual "box"    { size = [0.1602, 0.03, 0.0004] m at = [0, 0, 0.0552] m color = "#97714a" }
+  collision "box" { size = [0.16, 0.07, 0.11] m at = [0, 0, 0] m }
+}
+
+# ---------------------------------------------------------------------------------------------- composition
+fn t306_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.pallet_positioner, id = "pallet_positioner", at = [0, 0.16, -0.04] m, body = "static"),
+    instance(part.staging_cart, id = "staging_cart", at = [0.40, 0.37, 0] m, body = "static"),
+    instance(part.dock_backdrop, id = "dock_backdrop", at = [0, 0, 0] m, body = "static"),
+    instance(part.carton_a, id = "carton_a", at = [0.40, 0.28, 0.825] m, body = "dynamic"),
+    instance(part.carton_b, id = "carton_b", at = [0.40, 0.46, 0.815] m, body = "dynamic"),
+    instance(part.carton_other, id = "carton_other", at = [0.445, 0.035, 0.815] m, body = "dynamic"),
+    label = "loading dock: pallet positioner, staging cart",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T306 loading dock"
+  value  = t306_scene()
+}
+
+# ---------------------------------------------------------------------------------------------- lighting
+# Daylight through the open dock door: a low, hard sun from the door side (beyond the far end of the bench, shining
+# back toward it), sky fill, and the dock's own LED fixture.
+light "sun_high" { kind = "distant"  aim_rpy_deg = [10, -25, 0]  intensity = 12  cct = 5600 }
+light "sun_low"  { kind = "distant"  aim_rpy_deg = [0, -78, 8]   intensity = 60  cct = 4300 }
+light "dock_led" { kind = "disk"  at = [0.6, -0.2, 4.5] m  radius = 0.2 m  lumens = 600  cct = 4500 }
+light "sky"      { kind = "dome"  intensity = 0.15  cct = 7500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

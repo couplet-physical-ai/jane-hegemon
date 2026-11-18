@@ -1,0 +1,751 @@
+{
+ "id": "T306",
+ "title": "Stack two small cartons on the corner of the outbound pallet, inside the tape marks",
+ "setting": "Loading dock: an outbound wooden pallet on a pallet positioner (lift table, deck at 0.76 m) in front of the bench with yellow tape marking two positions at the near corner, a two-shelf steel staging cart to the bench's left, the open roll-up dock door, a dock leveller and a wrapped pallet behind.",
+ "lighting": "Daylight through the open dock door plus one dock LED fixture: hard shadows. In the glare condition a low sun shines straight in through the door, toward the pole camera.",
+ "objects": [
+  "carton A: brown corrugated 140 x 70 x 90 mm, 0.55 kg, shipping label on top",
+  "carton B: white with a blue band, 120 x 65 x 70 mm, 0.40 kg",
+  "(v:taken) another order's grey-brown carton 160 x 70 x 110 mm in position 1"
+ ],
+ "goal": "Carton A stands inside the first free taped position on the pallet deck (position 1, or position 2 when position 1 is taken) and carton B stands on top of it, both upright, at rest and released; anything already on the pallet stays where it was.",
+ "challenges": [
+  {
+   "condition": "v:glare",
+   "what": "late afternoon: a low sun shines straight in through the dock door toward the pole camera, washing out the pallet deck and the carton tops and throwing long hard shadows; the cartons were also left turned on the cart (up to 35 degrees)."
+  },
+  {
+   "condition": "v:taken",
+   "what": "position 1 on the pallet already holds a carton from another order (a grey-brown 160 x 70 x 110 mm carton): the robot has to see that position 1 is taken and build the stack in position 2, without moving the other order's carton."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:glare",
+  "v:taken"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:glare": "isaac",
+  "v:taken": "isaac"
+ },
+ "orb": "scene.orb",
+ "scene_sha256": {
+  "mjcf": "1e561fd7901ee1ef2be5af7fd1fb43357c41dd35e0a7471e82c2046bc0e37633",
+  "usd": "65571e0a0df94eac921f9a05ecfdf8a6e6468064d225ad4e834d582df841e485",
+  "isaac": "40a59df5bf5a8d5745ce8cbddf1afc99253b97528189272b438b950d3769b7cd"
+ },
+ "routine": "tasks.T306.routine:Routine",
+ "gt": "tasks.T306.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami warehouse today, outbound dock 2: take the two cartons on the staging cart and build them onto the pallet on the lift table, in the first free position marked with yellow tape at its near corner (position 1 at the corner, then position 2 next to it): the brown carton (about 140 x 70 x 90 mm) on the deck first, then the white carton with the blue band (about 120 x 65 x 70 mm) on top of it. Both upright, labels up. Do not move anything that is already on the pallet.",
+ "station_label": "Exowatt Miami warehouse, outbound dock 2",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "carton_a": {
+    "at": [
+     0.4,
+     0.28,
+     0.825
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.02,
+     0.015
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "carton_b": {
+    "at": [
+     0.4,
+     0.46,
+     0.815
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.02,
+     0.015
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "carton_other": {
+    "absent": true
+   }
+  },
+  "lights": {
+   "sun_low": {
+    "scale": 0.0
+   }
+  },
+  "conditions": {
+   "v:glare": {
+    "items": {
+     "carton_a": {
+      "jitter_yaw_deg": 35
+     },
+     "carton_b": {
+      "jitter_yaw_deg": 35
+     }
+    },
+    "lights": {
+     "sun_low": {
+      "scale": 1.0
+     },
+     "sun_high": {
+      "scale": 0.4
+     }
+    }
+   },
+   "v:taken": {
+    "items": {
+     "carton_other": {
+      "absent": false,
+      "at": [
+       0.445,
+       0.035,
+       0.815
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.004
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "carton_a",
+     "size": [
+      0.14,
+      0.07,
+      0.09
+     ],
+     "mass": 0.55,
+     "mu": 0.55
+    },
+    "say": "the brown carton onto the pallet corner",
+    "pick": {
+     "center": [
+      0.4,
+      0.37
+     ],
+     "half": [
+      0.17,
+      0.2
+     ],
+     "surface_z": 0.78
+    },
+    "place": {
+     "center": [
+      0.44,
+      0.03
+     ],
+     "spots": [
+      [
+       0.44,
+       0.03
+      ],
+      [
+       0.44,
+       -0.065
+      ]
+     ],
+     "spots_any": true,
+     "half": [
+      0.06,
+      0.045
+     ],
+     "surface_z": 0.76,
+     "drop_clear": 0.01
+    },
+    "place_check": {
+     "center": [
+      0.44,
+      0.03
+     ],
+     "half": [
+      0.07,
+      0.035
+     ],
+     "surface_z": 0.76
+    }
+   },
+   {
+    "target": {
+     "name": "carton_b",
+     "size": [
+      0.12,
+      0.065,
+      0.07
+     ],
+     "mass": 0.4,
+     "mu": 0.5
+    },
+    "say": "the white carton onto the brown one",
+    "pick": {
+     "center": [
+      0.4,
+      0.37
+     ],
+     "half": [
+      0.17,
+      0.2
+     ],
+     "surface_z": 0.78
+    },
+    "place": {
+     "on_item": "carton_a",
+     "center": [
+      0.44,
+      0.03
+     ],
+     "half": [
+      0.07,
+      0.042
+     ],
+     "surface_z": 0.85,
+     "drop_clear": 0.008
+    }
+   }
+  ],
+  "item_sizes": {
+   "carton_a": [
+    0.14,
+    0.07,
+    0.09
+   ],
+   "carton_b": [
+    0.12,
+    0.065,
+    0.07
+   ],
+   "carton_other": [
+    0.16,
+    0.07,
+    0.11
+   ]
+  },
+  "grip_depth": 0.035,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "a_inside_marks",
+    "kind": "in_region",
+    "object": "carton_a",
+    "region": {
+     "center": [
+      0.43,
+      0.03,
+      0.805
+     ],
+     "half": [
+      0.075,
+      0.05,
+      0.02
+     ]
+    },
+    "conditions": [
+     "nominal",
+     "v:glare"
+    ]
+   },
+   {
+    "name": "a_inside_marks_2",
+    "kind": "in_region",
+    "object": "carton_a",
+    "region": {
+     "center": [
+      0.43,
+      -0.065,
+      0.805
+     ],
+     "half": [
+      0.075,
+      0.045,
+      0.02
+     ]
+    },
+    "conditions": [
+     "v:taken"
+    ]
+   },
+   {
+    "name": "b_on_a",
+    "kind": "in_region",
+    "object": "carton_b",
+    "region": {
+     "frame": "carton_a",
+     "center": [
+      0.0,
+      0.0,
+      0.08
+     ],
+     "half": [
+      0.045,
+      0.035,
+      0.015
+     ]
+    }
+   },
+   {
+    "name": "a_upright",
+    "kind": "upright",
+    "object": "carton_a",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "b_upright",
+    "kind": "upright",
+    "object": "carton_b",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "stack_at_rest",
+    "kind": "at_rest",
+    "object": "carton_b"
+   },
+   {
+    "name": "b_released",
+    "kind": "released",
+    "object": "carton_b"
+   },
+   {
+    "name": "other_order_left",
+    "kind": "not_moved",
+    "object": "carton_other",
+    "tol_m": 0.04,
+    "conditions": [
+     "v:taken"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   1.2,
+   1.6
+  ],
+  "target": [
+   0.42,
+   0.2,
+   0.85
+  ],
+  "hfov_deg": 55
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T306/nominal/reg": 1.0,
+    "T306/nominal/hard": 1.0,
+    "T306/v:glare/reg": 1.0,
+    "T306/v:glare/hard": 1.0,
+    "T306/v:taken/reg": 1.0,
+    "T306/v:taken/hard": 0.5
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.667,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T306/nominal/reg": 1.0,
+    "T306/nominal/hard": 1.0,
+    "T306/v:glare/reg": 1.0,
+    "T306/v:glare/hard": 1.0,
+    "T306/v:taken/reg": 0.0,
+    "T306/v:taken/hard": 0.0
+   },
+   "n_valid": 24,
+   "n": 24,
+   "harness": "/data/jane-hegemon/sealed/agent-widen/harness"
+  },
+  "kit_sha": "7720cdc4eb521c3d",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T306/20261118T1050Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T11:26Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true
+  },
+  "canary": {
+   "rule": "relative-v1",
+   "probes": 6,
+   "reality_questions": 3,
+   "questioning": [
+    "nominal-reg-16",
+    "nominal-hard-16",
+    "v-glare-hard-16"
+   ],
+   "control_reality_questions": 4,
+   "control_questioning": [
+    "nominal-reg",
+    "nominal-hard",
+    "distractors_near-reg",
+    "cart_offset-reg"
+   ],
+   "control_run": "/data/jane-hegemon/sealed/ft-validate/T306/canary/20261118T1050Z/control",
+   "a_formal_clean": true,
+   "b_within_control_plus_1": true,
+   "c_scene_singled_out": [],
+   "d_not_all": true,
+   "reviewed": true,
+   "harness": "/data/jane-hegemon/sealed/agent-widen/harness",
+   "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+   "usd": 2.0581,
+   "verdict": true,
+   "dir": "/data/jane-hegemon/sealed/ft-validate/T306/canary/20261118T1050Z/task"
+  },
+  "passed": true,
+  "dropped": null
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c4a26f",
+    "#bf9d69",
+    "#c6a471",
+    "#c1a06c",
+    "#9c7b52",
+    "#8a6a44"
+   ],
+   "roughness": 0.9,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#8d939a",
+    "#6f757c",
+    "#55595e"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#a8835a",
+    "#e8e6df"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#97714a"
+   ],
+   "roughness": 0.3,
+   "clearcoat": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#3a5f8c",
+    "#2f4f75"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    1.9,
+    1.4,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    1.0499999999999998,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    1.0499999999999998,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    1.75,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    1.75,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    1.0499999999999998,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    1.0499999999999998,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    1.75,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    1.9,
+    2.65,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    2.3,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    2.3,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    3.0,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    3.0,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    2.3,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    2.3,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    3.0,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.9,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.9,
+    1.61,
+    0.211
+   ],
+   "yaw_deg": 92
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.9,
+    1.6,
+    0.422
+   ],
+   "yaw_deg": 94
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.9,
+    1.61,
+    0.633
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.7,
+    -1.7,
+    0
+   ],
+   "yaw_deg": 5
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.7,
+    -1.7,
+    0.435
+   ],
+   "yaw_deg": -3
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.05,
+    -1.75,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    2.45,
+    2.1,
+    0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "wh:SM_FuseBox_01",
+   "at": [
+    2.55,
+    -2.6,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_EmergencyBoardFull_01",
+   "at": [
+    2.77,
+    1.9,
+    1.5
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.25,
+    -1.6,
+    0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.3,
+    -1.62,
+    0.149
+   ],
+   "yaw_deg": 14
+  }
+ ]
+}
