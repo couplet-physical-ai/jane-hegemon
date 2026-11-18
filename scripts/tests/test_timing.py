@@ -100,6 +100,44 @@ class Timing(unittest.TestCase):
         self.assertIn(2, revs)
 
 
+class Capacity(unittest.TestCase):
+    def test_log_derived_incident_from_the_fleet_mutation_log_and_the_starved_overlap(self):
+        """Lineage 3 gen 1's shape: two campaign boxes stopped inside the generation (an idle sweep), restored by
+        two starts of other campaign boxes; the incident overlaps the night, and that overlap is the starved part.
+        A stop of another campaign, or a failed start, changes nothing."""
+        with tempfile.TemporaryDirectory() as td:
+            run = Path(td) / "runs" / "lineage-3"
+            fleet = Path(td) / "fleet"
+            (run / "gens" / "gen-1").mkdir(parents=True)
+            fleet.mkdir()
+            evs = [ev("2026-01-01T00:00:00Z", "lineage-started", gen=0),
+                   ev("2026-01-01T02:00:00Z", "dream-started", gen=1, candidate="g1-a"),
+                   ev("2026-01-01T04:00:00Z", "dream-finished", gen=1, candidate="g1-a")]
+            (run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))
+            (run / "lineage.log").write_text("2026-01-01T00:30:00Z gen 0 seed: dev objective 0.8\n")
+            (run / "capacity.json").write_text(json.dumps({"campaign": "jh-l1", "planned_lanes": 48}))
+            t = T.parse_ts("2026-01-01T01:00:00Z")
+            muts = [{"ts": t, "op": "ec2 stop-instances", "ids": ["i-8"], "why": "controller-owned, campaign jh-l1", "rc": 0},
+                    {"ts": t + 300, "op": "ec2 stop-instances", "ids": ["i-9"], "why": "controller-owned, campaign jh-l1", "rc": 0},
+                    {"ts": t + 600, "op": "ec2 stop-instances", "ids": ["i-x"], "why": "controller-owned, campaign other", "rc": 0},
+                    {"ts": t + 3 * 3600, "op": "ec2 start-instances", "ids": ["i-2"], "why": "controller-owned, campaign jh-l1", "rc": 254},
+                    {"ts": t + 3 * 3600 + 10, "op": "ec2 start-instances", "ids": ["i-3"], "why": "controller-owned, campaign jh-l1", "rc": 0},
+                    {"ts": t + 3 * 3600 + 20, "op": "ec2 start-instances", "ids": ["i-4"], "why": "controller-owned, campaign jh-l1", "rc": 0}]
+            (fleet / "mutations.jsonl").write_text("".join(json.dumps(m) + "\n" for m in muts))
+            (fleet / "state.json").write_text(json.dumps({"boxes": {"i-8": {"name": "jh-l1-8", "lanes": 6}, "i-9": {"name": "jh-l1-9", "lanes": 6}}}))
+            with mock.patch.dict(os.environ, {"JH_FLEET_DIR": str(fleet)}):
+                d = T.derive(T.Run(run))
+            caps = [iv for iv in d["intervals"] if iv["stage"] == "capacity"]
+            self.assertEqual(len(caps), 1)
+            c = caps[0]
+            self.assertEqual((c["provenance"], c["start"], c["end"], c["lanes_down"], c["boxes_down"], c["gen"]),
+                             ("log", t, t + 3 * 3600 + 20, 12, ["jh-l1-8", "jh-l1-9"], 1))
+            g1 = next(g for g in d["generations"] if g["gen"] == 1)
+            self.assertEqual(len(g1["capacity"]), 1)
+            self.assertEqual(g1["starved_by_stage"], {"night": 7200.0})
+            self.assertNotIn("capacity", g1["by_stage"])
+
+
 class RoundTimingEvent(unittest.TestCase):
     def test_flag_gates_round_events(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))

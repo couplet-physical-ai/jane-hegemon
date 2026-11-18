@@ -237,7 +237,7 @@ carry no `id`: the publisher gives each line its own (`<run>:timing.jsonl:<byte 
 | `event` | fields |
 |---|---|
 | `stage-timing` | `key, rev, ts` (when derived), `schema: 1`, `lineage, gen, stage, start, end` (ISO; `end: null` = still open), `wall_s`, `provenance` (`event` \| `log` \| `inferred`), `source` (what it was read from), `outcome`; optional `candidate, arm, backend, night, repeat, attempt, n, usd, reason, kind` and `parts` (below) |
-| `generation-timing` | `key` (`timing:<lineage>:gen-<n>`), `rev, ts, schema, lineage, gen, start, end, as_of, wall_s, outcome` (`ok` \| `open` \| `stopped`), `critical_candidate`, `segments[] {stage, start, end, wall_s}`, `by_stage {stage: s}`, `where {category: s}`, `provenance: derived` |
+| `generation-timing` | `key` (`timing:<lineage>:gen-<n>`), `rev, ts, schema, lineage, gen, start, end, as_of, wall_s, outcome` (`ok` \| `open` \| `stopped`), `critical_candidate`, `segments[] {stage, start, end, wall_s}`, `by_stage {stage: s}`, `where {category: s}`, `provenance: derived`; with a capacity incident over it also `capacity[] {start, end, wall_s, provenance, campaign?, boxes_down?, lanes_down?, lanes_live?, lanes_planned?, min_lanes?}` (clipped to the generation) and `starved_s` / `starved_by_stage`: the critical-path work the incidents overlapped (lane-starved time; it overlaps the stages, never adds to them) |
 
 `stage` of a `stage-timing` record:
 
@@ -250,6 +250,7 @@ carry no `id`: the publisher gives each line its own (`<run>:timing.jsonl:<byte 
 | `rehearsal` | one rehearsal pass: its `rehearse-<tag>-new/old` arm pair (`repeat` i for `-r<i>`); `outcome` `cutoff` when the night's deadline stopped it | event |
 | `round` | a candidate's round: its first arm → `round <cand>: done` (round.log) or its last dev arm | event / log |
 | `restart` | the lineage process was down: the last thing the run wrote → the restart line (`lineages: restart`, `boundary-restart: restarted`, a second `gen N resumed`) | inferred |
+| `capacity` | a lane-capacity incident: `capacity-incident` started → ended (event), or, for a lineage with a plan (`capacity.json` `campaign`), the campaign's boxes stopped inside a generation → started again or replaced, from the fleet controller's `fleet/mutations.jsonl` (log; the start call, lanes come up minutes later); `boxes_down`, `lanes_down` (from `fleet/state.json`), `lanes_live`, `lanes_planned`, `min_lanes` when known. Lineage 3 gen 1: jh-l1-8 / -9 stopped by the idle sweep at 18:17 / 18:22Z, replaced 21:44Z | event / log |
 
 `parts` (seconds inside the interval): arms `{compute, server_start, box_wait, tail}`: compute = a shift of the arm
 running; server_start = a lane launched (round.log) whose first episode has not started; box_wait = cells with neither

@@ -477,6 +477,76 @@ def rehearsals(run: Run, arm_list: list[dict]) -> list[dict]:
     return sorted(out, key=lambda r: r["start"])
 
 
+# ---------------------------------------------------------------------------------------------------- capacity
+FLEET = Path(os.environ.get("JH_FLEET_DIR", "/data/jane-hegemon/fleet"))  # read at call time via fleet_dir()
+
+
+def capacity_incidents(run: Run, windows: dict) -> list[dict]:
+    """Lane-capacity incidents: the lineage's own `capacity-incident` events (scripts/capacity_check.py, provenance
+    event), and, for a lineage with a plan (RUN/capacity.json `campaign`), the campaign's boxes stopped inside one of
+    its generations, from the fleet controller's own mutation log (fleet/mutations.jsonl, provenance log): an incident
+    runs from the first such stop until every stopped box is started again or replaced by another of the campaign's
+    boxes. Lanes per box from fleet/state.json. Nothing else is inferred."""
+    out: list[dict] = []
+    open_ = None
+    for e in run.events:
+        if e.get("event") != "capacity-incident":
+            continue
+        if e.get("state") == "started" and open_ is None:
+            open_ = {"start": e["_t"], "e": e}
+        elif e.get("state") == "ended" and open_ is not None:
+            out.append(interval("capacity", open_["start"], e["_t"], "event", "capacity-incident started -> ended",
+                                gen=gen_of(open_["e"]), campaign=e.get("campaign"), lanes_planned=e.get("lanes_planned"),
+                                lanes_live=open_["e"].get("lanes_live"), min_lanes=e.get("min_lanes"),
+                                boxes_down=open_["e"].get("boxes_down"), outcome="ok", kind="capacity"))
+            open_ = None
+    if open_ is not None:
+        e = open_["e"]
+        out.append(interval("capacity", open_["start"], None, "event", "capacity-incident started (not ended yet)",
+                            gen=gen_of(e), campaign=e.get("campaign"), lanes_planned=e.get("lanes_planned"),
+                            lanes_live=e.get("lanes_live"), boxes_down=e.get("boxes_down"), outcome="open", kind="capacity"))
+    plan = read_json(run.path / "capacity.json") or {}
+    camp = plan.get("campaign")
+    if not camp or not windows:
+        return out
+    fleet = Path(os.environ.get("JH_FLEET_DIR", str(FLEET)))
+    boxes = (read_json(fleet / "state.json") or {}).get("boxes") or {}
+    tag = f"campaign {camp}"
+    in_gen = lambda t: any(w["start"] <= t <= (w["end"] or run.now) for w in windows.values())  # noqa: E731
+    down: dict[str, float] = {}
+    cur = None
+    for m in read_jsonl(fleet / "mutations.jsonl"):
+        if tag not in str(m.get("why") or "") and not str(m.get("why") or "").endswith(f'("{camp}")'):
+            continue
+        if int(m.get("rc") or 0) != 0:
+            continue
+        t, op, ids = float(m.get("ts") or 0), m.get("op"), [i for i in (m.get("ids") or []) if str(i).startswith("i-")]
+        if op == "ec2 stop-instances" and (cur is not None or in_gen(t)):
+            for i in ids:
+                down.setdefault(i, t)
+            if cur is None:
+                cur = {"start": t, "boxes": set()}
+            cur["boxes"].update(ids)
+        elif op in ("ec2 start-instances", "ec2 run-instances") and cur is not None:
+            for i in ids or ["new"]:
+                if i in down:
+                    down.pop(i)
+                elif down:
+                    down.pop(next(iter(down)))   # another of the campaign's boxes replaces a stopped one
+            if not down:
+                names = sorted((boxes.get(i) or {}).get("name") or i for i in cur["boxes"])
+                lanes = sum(int((boxes.get(i) or {}).get("lanes") or 0) for i in cur["boxes"]) or None
+                if any(lo <= t and cur["start"] <= (hi or run.now) for lo, hi in ((w["start"], w["end"]) for w in windows.values())):
+                    if not any(o["provenance"] == "event" and o["start"] <= t and (o["end"] or run.now) >= cur["start"] for o in out):
+                        g = next((g for g, w in sorted(windows.items()) if w["start"] <= cur["start"] <= (w["end"] or run.now)), None)
+                        out.append(interval("capacity", cur["start"], t, "log",
+                                            "fleet/mutations.jsonl: the campaign's boxes stopped -> started or replaced"
+                                            " (the start call; their lanes come up a few minutes later)",
+                                            gen=g, campaign=camp, lanes_down=lanes, boxes_down=names, outcome="ok", kind="capacity"))
+                cur = None
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------- derive
 def derive(run: Run) -> dict:
     """Every interval of the run, plus a per-generation summary with the critical path (the stage the generation was
@@ -611,11 +681,15 @@ def derive(run: Run) -> dict:
         ivs.append(interval("restart", lo_t, t, "inferred", "last write before the restart -> the restart line (lineage.log)",
                             gen=g, reason=e["why"][:200], kind="restart"))
 
+    ivs.extend(capacity_incidents(run, windows))
+
     # -- generations: critical path + where the time went
     gens = []
     for g, w in sorted(windows.items()):
-        gens.append(generation_summary(run, g, w, [iv for iv in ivs if iv.get("gen") == g or
-                                                   (iv["stage"] == "restart" and iv.get("gen") == g)]))
+        hi_w = w["end"] or run.now
+        gens.append(generation_summary(run, g, w, [iv for iv in ivs if (iv.get("gen") == g and iv["stage"] != "capacity") or
+                                                   (iv["stage"] == "capacity" and iv["start"] < hi_w and
+                                                    (iv["end"] or run.now) > w["start"])]))
     return {"lineage": run.name, "intervals": ivs, "generations": gens}
 
 
@@ -715,10 +789,28 @@ def generation_summary(run: Run, g: int, w: dict, ivs: list[dict]) -> dict:
     by_stage: dict[str, float] = {}
     for s in out_segs:
         by_stage[s["stage"]] = by_stage.get(s["stage"], 0.0) + s["wall_s"]
+    # capacity incidents over the generation (clipped to it), and the critical-path work they overlapped: the
+    # lane-starved part of the generation (it overlaps the stages, never added to them)
+    caps = [iv for iv in ivs if iv["stage"] == "capacity"]
+    capacity, starved = [], {}
+    for c in caps:
+        a, b = max(lo, c["start"]), min(hi, c["end"] or run.now)
+        if b <= a:
+            continue
+        capacity.append({"start": iso(a), "end": iso(b), "wall_s": round(b - a, 1), "provenance": c["provenance"],
+                         **{k: c[k] for k in ("campaign", "lanes_planned", "lanes_live", "lanes_down", "min_lanes",
+                                              "boxes_down", "outcome") if c.get(k) is not None}})
+        for sg in segs:
+            if sg["stage"] in ("day", "night", "dev", "guard", "rescore"):
+                ov = min(b, sg["end"]) - max(a, sg["start"])
+                if ov > 0:
+                    starved[sg["stage"]] = starved.get(sg["stage"], 0.0) + ov
     return {"gen": g, "start": iso(lo), "end": iso(w["end"]), "as_of": iso(hi), "wall_s": round(hi - lo, 1), "outcome": w.get("outcome"),
             "provenance_end": w.get("prov_end"), "critical_candidate": cc, "segments": out_segs,
             "by_stage": {k: round(v, 1) for k, v in by_stage.items()},
-            "where": {k: round(v, 1) for k, v in sorted(where.items()) if v >= 0.5}}
+            "where": {k: round(v, 1) for k, v in sorted(where.items()) if v >= 0.5},
+            **({"capacity": capacity, "starved_s": round(sum(starved.values()), 1),
+                "starved_by_stage": {k: round(v, 1) for k, v in starved.items()}} if capacity else {})}
 
 
 # ---------------------------------------------------------------------------------------------------- the file

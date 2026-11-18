@@ -173,3 +173,31 @@ fleet/orchestration changes, the rest change the night's rules and land between 
    as well).
 5. **More of the rehearsal on MuJoCo** where parity holds (2.6–4.2× faster per cell, CPU lanes
    that do not compete with Isaac's GPUs).
+
+## Lane-starved vs normal pace (capacity incidents)
+
+Lineage 3 gen 1 ran inside a **capacity incident**: the fleet tick's idle sweep stopped two of the
+campaign's boxes (jh-l1-8 at 18:17:15Z, jh-l1-9 at 18:22:54Z, 12 lanes) during the 18:11–18:23Z
+restart gap, and nothing brought them back until jh-l1-2/-3/-4 were started at 21:44Z (lanes up
+about 21:47Z): 42 → 30 → 48 lanes. `scripts/timing.py` now derives that interval from the fleet
+controller's own `fleet/mutations.jsonl` (provenance `log`) and records it on the generation
+(`capacity[]`, `starved_s`); from lineage 4 on `scripts/capacity_check.py` writes
+`capacity-incident` events instead. Of gen 1's critical path so far, **2.7 h overlapped the
+incident**: day 17 min, both nights' 2.0 h, dev 25 min, i.e. every minute of work after the
+restart ran lane-starved.
+
+Separating the two paces:
+
+| | normal pace (lineage 2 g0–g3, lineage 3 g0) | lane-starved (lineage 3 g1, 30 of 42 lanes, 6 nights) |
+|---|---|---|
+| rehearsal shifts running at once (fleet) | median 23–43.5 | median **13** |
+| full 84-order pass | median 68–70 min, all completed | 7 of 10 **cut** at 33–46 of 84 pairs |
+| ≤ 20-order pass | median 24 min | median 85 min |
+| night share waiting on rehearsals | 62 % (L2), 75 % (L3 g0) | 82–91 % |
+
+Every number earlier in this page (the 4.6 h median, the per-stage medians, the top-5 sinks, the
+~2 h estimate) is from **finished** generations, which are all normal-pace: gen 1 of lineage 3 is
+still open and is not in them. The capacity incident is a failure to be fixed (never let the idle
+sweep stop a campaign's boxes while its lineage has a generation open; `capacity_check.py` now
+reports it within 10 min), not a pace to plan for. With the plan's 48 lanes the six nights of a
+3-candidate generation still need ~67 lanes for full 84-order passes to finish (see above).
