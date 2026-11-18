@@ -387,6 +387,24 @@ FT_MIN_TASKS = 4
 FT_POOL_FROM_LINEAGE = 4   # D52: the ready pool feeds every boundary from 3 -> 4 on (lineage 3 was hand-integrated)
 
 
+def components_key(runs: Path | None = None) -> str:
+    """D62: what the component ledger depends on (pack/components.ts): every lineage's candidates, generation verdicts
+    and round markers, by path, size and mtime. A new candidate, verdict or screen changes it."""
+    runs = runs or RUNS
+    h = hashlib.sha256()
+    for lin in sorted(runs.glob("lineage-*")):
+        files = [*lin.glob("gens/gen-*/cands/*/candidate.json"), *lin.glob("gens/gen-*/record.json"),
+                 *lin.glob("rounds/*/no-change.json"), *lin.glob("rounds/*/instrument-void.json"),
+                 *lin.glob("rounds/*/*-invalid.json")]
+        for p in sorted(files):
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            h.update(f"{p.relative_to(runs)}\t{st.st_size}\t{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()[:16]
+
+
 def ft_drawn(exam: dict) -> bool:
     ft = exam.get("first_time") or {}
     return bool(ft.get("tasks") and ft.get("dev") and int(ft.get("reps") or 0) > 0)
@@ -893,6 +911,7 @@ class Driver:
             self.post_start(n, d)
             self.ft_progress(n, d, st)
             self.task_diversity(n, d)
+            self.components_ledger(n, d)
             stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
             self.next = f"wait for {unit} to exit"
             return f"lineage {n}: running, gen {st.get('gen', '-')}{stop}"
@@ -1751,6 +1770,38 @@ class Driver:
                 return
             d["task_diversity_md"] = rep["sha"]
             self.save_dj(n, d)
+
+    def components_ledger(self, n: int, d: dict) -> None:
+        """D62: the component ledger (every candidate's components with its measured effect; aggregates only) in
+        lineages/components.json and lineages/COMPONENTS.md, rebuilt when a candidate, a verdict or a screen lands
+        (components_key). Built by `node pack/components.ts` from the live checkout (the code the lineage runs; it
+        reads runs/ only) into the scratch checkout. Observability only, never fatal; a failed push is retried at the
+        next tick. The dossier computes the same ledger itself at every draft, so a late push never delays a draft."""
+        if self.w.dry or not (LIVE / "pack/components.ts").exists():
+            return
+        key = components_key()
+        if d.get("components_key") == key:
+            return
+        stamp = iso(self.w.now())
+        try:
+            self.commit_push(f"lineages/components.json + COMPONENTS.md: the component ledger, rebuilt (D62; runs {key})",
+                             lambda repo: self.write_components(repo, stamp))
+        except Blocked as e:
+            self.say(f"component ledger not pushed yet: {e}")
+            return
+        d["components_key"] = key
+        self.save_dj(n, d)
+
+    def write_components(self, repo: Path | None, stamp: str) -> list[str]:
+        rel = ["lineages/components.json", "lineages/COMPONENTS.md"]
+        if repo is None:
+            return rel
+        (repo / "lineages").mkdir(parents=True, exist_ok=True)
+        r = self.w.sh(["node", str(LIVE / "pack/components.ts"), "--runs", str(RUNS), "--at", stamp,
+                       "--json", str(repo / rel[0]), "--md", str(repo / rel[1])], 180, cwd=LIVE)
+        if r.returncode:
+            raise Blocked(f"node pack/components.ts failed: {(r.stderr or r.stdout).strip()[-300:]}")
+        return rel
 
     @staticmethod
     def write_task_diversity(repo: Path | None, rep: dict, led: dict) -> list[str]:
