@@ -41,6 +41,10 @@ RUNS_ROOT = Path(os.environ.get("JH_RUNS", "/data/jane-hegemon/runs"))
 # the offline teacher relabel of train frames (vlm/label.py; kept rows become `teacher` examples; its sha256 is in the
 # dataset's manifest). Absent: no teacher examples.
 LABELS = Path(os.environ.get("JH_VLM_LABELS", "/data/jane-hegemon/vlm/label/labels.jsonl"))
+# which teacher labels are kept: `occluded` = where/placed agree with ground truth, or the teacher sees a hand and calls
+# the item unseen while ground truth has it on the bench (the hand hides it): the only way the minority answers (hand
+# yes, PAUSE, WAIT_CLEAR) reach ~100 examples (label worker, Nov 18: strict keeps 13 hand-yes, occluded 108)
+TEACHER_AGREE = os.environ.get("JH_VLM_TEACHER_AGREE", "occluded")
 # what the training job's code tarball carries (the entry is the `model` worker's vlm/train/entry.py)
 CODE_PATHS = ["vlm/__init__.py", "vlm/key.py", "vlm/train", "floor/__init__.py", "floor/vlmnet.py"]
 ENTRY = "vlm.train.entry"
@@ -99,7 +103,8 @@ class Pipeline:
 
     def dataset(self, dest: Path, cfg: dict, exam: dict) -> dict:
         from vlm import data as VD  # noqa: PLC0415
-        return VD.build(dest, RUNS_ROOT, config=cfg, exam=exam, labels=LABELS if LABELS.is_file() else None)
+        return VD.build(dest, RUNS_ROOT, config=cfg, exam=exam, labels=LABELS if LABELS.is_file() else None,
+                        teacher_agree=TEACHER_AGREE)
 
     def train(self, *, run: Path, cand_id: str, cfg: dict, cfg_sha: str, key: dict, dataset_dir: Path,
               campaign: str, event) -> dict:
