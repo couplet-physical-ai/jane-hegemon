@@ -395,7 +395,9 @@ def _quota(sq, instance: str, spot: bool) -> float | None:
     return None
 
 
-def _active_ours(sm, instance: str) -> list[str]:
+def _active_ours(sm, instance: str, spot: bool) -> list[str]:
+    """Our active jobs (jh-vlm-*) on this instance type that count against the same quota (spot and on-demand
+    training quotas are separate)."""
     out = []
     for status in ACTIVE:
         kw = {"StatusEquals": status, "NameContains": C.NAME_PREFIX, "MaxResults": 100}
@@ -405,7 +407,8 @@ def _active_ours(sm, instance: str) -> list[str]:
                 n = s.get("TrainingJobName", "")
                 if n.startswith(C.NAME_PREFIX):
                     d = sm.describe_training_job(TrainingJobName=n)
-                    if d.get("ResourceConfig", {}).get("InstanceType") == instance:
+                    if (d.get("ResourceConfig", {}).get("InstanceType") == instance
+                            and bool(d.get("EnableManagedSpotTraining")) == spot):
                         out.append(n)
             if not r.get("NextToken"):
                 break
@@ -485,7 +488,7 @@ def preflight(plan: dict, cl) -> list[str]:
                 probs.append(f"quota for {rc['InstanceType']} {'spot ' if spot else ''}training is {q} (never request "
                              f"an increase; pick an instance with quota)")
                 return
-            busy = _active_ours(cl.sagemaker, rc["InstanceType"])
+            busy = _active_ours(cl.sagemaker, rc["InstanceType"], spot)
             if len(busy) >= q:
                 probs.append(f"quota {q:g} for {rc['InstanceType']} is used by our active jobs {busy}")
         check("quota", quota)

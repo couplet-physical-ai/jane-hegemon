@@ -226,6 +226,8 @@ class PreflightSubmitTest(unittest.TestCase):
         cl.sagemaker.jobs["jh-vlm-other-c-t-0123456789"] = {"TrainingJobName": "jh-vlm-other-c-t-0123456789",
                                                            "TrainingJobStatus": "InProgress",
                                                            "ResourceConfig": {"InstanceType": "ml.g6.xlarge"}}
+        self.assertEqual(S.preflight(p, cl), [])          # an on-demand job does not use the spot quota
+        cl.sagemaker.jobs["jh-vlm-other-c-t-0123456789"]["EnableManagedSpotTraining"] = True
         self.assertTrue(any("used by our active jobs" in x for x in S.preflight(p, cl)))
         del cl.sagemaker.jobs["jh-vlm-other-c-t-0123456789"]
         # job exists

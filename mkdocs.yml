@@ -36,6 +36,7 @@ nav:
       - Spend: operations/spend.md
       - Lineage driver: operations/lineages.md
       - Data archive: operations/data-archive.md
+      - "Look skill on SageMaker (D61)": operations/vlm-sagemaker.md
       - Library history: operations/library-history.md
       - Devbox guard: operations/devbox.md
   - Reference:
