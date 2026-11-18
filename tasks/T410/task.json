@@ -373,9 +373,11 @@
  "scene_sha256": {
   "mjcf": "e7d8a1c7faee36b6e117428c1db2002f017aadc2ca4048924fc8162c000d176b",
   "usd": "779cdeb661fe1578da64e9c6ca4667b6fa57224dbf208868fedd444eacbe1bb1",
-  "isaac": "8db9d4cc4b45c8d8ed2713e64116910642d5a7a3b8b55dcdffd2df7752f38c30"
+  "isaac": "8db9d4cc4b45c8d8ed2713e64116910642d5a7a3b8b55dcdffd2df7752f38c30",
+  "realism": "8ce8af52b14bfe525ae10b7945a053b317043f2af837b80083d4c298c027751f",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
  },
- "validation": {
+ "validation_level1": {
   "seed_check": {
    "pass": true,
    "planned": 40,
@@ -419,7 +421,77 @@
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
   "at": "2026-11-18T18:50Z",
   "passed": false,
-  "pending": "champion + canary: handed to kit-realism, which re-runs the full contract at dressing level 2 (D55; Hegemon 19:35Z). Teacher 1.0 on all four scenarios and seed check passed here; no level-1 canary (every level-1 scene failed the dressed P4a control)."
+  "pending": "champion + canary: handed to kit-realism, which re-runs the full contract at dressing level 2 (D55; Hegemon 19:35Z). Teacher 1.0 on all four scenarios and seed check passed here; no level-1 canary (every level-1 scene failed the dressed P4a control).",
+  "pool": "pending",
+  "superseded": "re-validated at dressing_level 2 (D55, kit-realism, 2026-11-18T20:02Z): this record is the level-1 scene's"
  },
- "pool": "pending"
+ "dressing_level": 2,
+ "realism": {
+  "site": "bike_shop",
+  "iteration": 2
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T410/nominal/reg": 1.0,
+    "T410/nominal/hard": 1.0,
+    "T410/v:tight/reg": 1.0,
+    "T410/v:tight/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "643f5286c6d2bbe3",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T410/20261118T2035Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T22:05Z",
+  "champion": {
+   "pass": false,
+   "task_mean": 0.0,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T410/nominal/reg": 0.0,
+    "T410/v:tight/reg": 0.0,
+    "T410/v:tight/hard": 0.0
+   },
+   "n_valid": 11,
+   "n": 14,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true,
+   "holds_to_time_limit": {
+    "seeds": [
+     960017,
+     960036,
+     960037,
+     960038,
+     960039
+    ],
+    "note": "nominal episodes held at the pre-grasp by the champion's hand monitor until the 2400 s episode limit (first attempts; the batch's retries held again; 960038/960039's retries were cut by the batch budget). Counted as failures (Hegemon 19:36Z): 0/16."
+   },
+   "task_mean_holds_as_failures": 0.0
+  },
+  "kit_restore_branch": true,
+  "dressing_level": 2,
+  "realism_iteration": 2,
+  "passed": false,
+  "dropped": "dressing level 2 (D55, iteration 2): check 2 failed with the D58 restore key: champion 0.0 (11 finished episodes, every one gt_fail chain_off_the_bench; the other 5, all nominal, held at the pre-grasp until the time limit, counted as failures: 0/16). The hold frames show the setting's own warm-lit oiled butcher-block bench and pegboard (scene content, no dressing object in view), so the scene stands; not re-tuned. Teacher 1.0 on every scenario, seed check ok. No canary (champion outside the window)."
+ },
+ "pool": "dropped"
 }
