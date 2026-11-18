@@ -229,4 +229,6 @@ That edit is allowed only at a boundary where no lineage that freezes `stage/exa
 `touch /data/jane-hegemon/driver/HOLD-boundary` (its text is the reason) makes the driver wait before the boundary
 from lineage m to m+1: no STATUS, exam, freeze or start, and `LAST.md` says "held by HOLD-boundary: <reason>". The
 running lineage is still watched (crash restarts work). Remove the file to proceed. Use it when lineage m+1's exam is
-still being finished on main and must not be frozen half-done.
+still being finished on main and must not be frozen half-done. **A hold never stops the loop:** it lapses 2 h
+(`JH_HOLD_MAX_H`) after lineage m ended; the driver renames it `HOLD-boundary.expired-<time>` and runs the boundary
+without it, so the fleet never idles on a hold. Whatever missed the boundary goes into lineage m+2's exam.

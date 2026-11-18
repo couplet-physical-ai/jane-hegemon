@@ -471,12 +471,33 @@ class RealEnd(World_):
         self.d.tick()
         self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
         self.assertEqual(self.starts(), [])
-        self.assertIn("held by HOLD-boundary: lineage 3 exam: night defer gate landing", self.last_md())
+        self.assertIn("held by HOLD-boundary (expires in 120 min): lineage 3 exam: night defer gate landing", self.last_md())
         self.assertFalse(self.last_md().startswith("BLOCKED"))
+        self.assertIn("expires in", self.last_md())
         hold.unlink()
         for _ in range(4):
             self.d.tick()
         self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
+
+    def test_hold_expires_two_hours_after_the_lineage_ended(self):
+        """Never stop: an unremoved hold lapses HOLD_MAX_S after lineage m ended and the boundary runs without it."""
+        hold = self.tmp / "driver" / "HOLD-boundary"
+        hold.parent.mkdir(parents=True, exist_ok=True)
+        hold.write_text("lineage 3 exam: night defer gate landing\n")
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.d.tick()
+        self.assertEqual(self.starts(), [])
+        self.w.t += L.HOLD_MAX_S - 60
+        self.d.tick()
+        self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
+        self.w.t += 120
+        for _ in range(4):
+            self.d.tick()
+        self.assertFalse(hold.exists())
+        self.assertTrue(list((self.tmp / "driver").glob("HOLD-boundary.expired-*")))
+        self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
+        self.assertTrue(self.starts())
 
     def test_dirty_live_checkout_blocks_the_boundary(self):
         (self.live / "jane/settings.json").write_text("local edit\n")

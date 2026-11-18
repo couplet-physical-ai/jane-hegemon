@@ -41,6 +41,7 @@ from pathlib import Path
 HOME = Path.home()
 ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
 RUNS = Path(os.environ.get("JH_RUNS", str(ROOT / "runs")))
+HOLD_MAX_S = int(float(os.environ.get("JH_HOLD_MAX_H", "2")) * 3600)   # a boundary hold never outlives this
 DRIVER_DIR = Path(os.environ.get("JH_DRIVER_DIR", str(ROOT / "driver")))
 LIVE = Path(os.environ.get("JH_LIVE_CHECKOUT", str(HOME / "src/jane-hegemon")))
 SCRATCH = Path(os.environ.get("JH_DRIVER_CHECKOUT", str(ROOT / "driver-checkout")))
@@ -1042,13 +1043,23 @@ class Driver:
 
     def boundary_steps(self, m: int) -> str:
         n = m + 1
+        rm, rn = run_dir(m), run_dir(n)
+        dm = self.dj(m)
         hold = DRIVER_DIR / "HOLD-boundary"
         if hold.exists():   # an operator hold: lineage n's exam is still being finished; m's crash restarts are unaffected
             why = hold.read_text().strip()[:200] or "no reason given"
-            self.next = f"remove {hold} to run the boundary {m} -> {n}"
-            raise Wait(f"boundary {m} -> {n} held by {hold.name}: {why}")
-        rm, rn = run_dir(m), run_dir(n)
-        dm = self.dj(m)
+            ended_at = (jload(rm / "ended.json", {}) or self.virtual_ended.get(m) or {}).get("ended_at")
+            t_end = parse_iso(ended_at) if ended_at else None
+            t_end = t_end if t_end is not None else float(dm.setdefault("hold_seen", self.w.now()))
+            if self.w.now() - t_end < HOLD_MAX_S:   # never stop: a hold expires HOLD_MAX_S after lineage m ended
+                self.save_dj(m, dm)
+                left = int((HOLD_MAX_S - (self.w.now() - t_end)) / 60)
+                self.next = f"remove {hold} to run the boundary {m} -> {n} (the hold expires in {left} min)"
+                raise Wait(f"boundary {m} -> {n} held by {hold.name} (expires in {left} min): {why}")
+            gone = DRIVER_DIR / f"HOLD-boundary.expired-{iso(self.w.now()).replace(':', '')}"
+            hold.rename(gone)
+            self.did(f"boundary {m} -> {n}: hold expired {HOLD_MAX_S // 3600} h after lineage {m} ended ({why}); "
+                     f"proceeding without it", f"the boundary {m} -> {n}")
         dm.pop("boundary_blocked", None)
         b = dm.setdefault("boundary", {})
         ended = jload(rm / "ended.json", {}) or self.virtual_ended.get(m) or {}
