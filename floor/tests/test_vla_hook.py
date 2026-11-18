@@ -472,6 +472,51 @@ class Recording(Base):
         self.assertFalse((self.dir / "esc" / "vla_rec").exists())
 
 
+class RealNetwork(Base):
+    """The hook with the real network (floor/vlanet.py, a tiny random checkpoint + the fake encoder asset): the
+    runtime API end to end on a fake bench. Needs torch (the box's venv); skipped elsewhere."""
+
+    def setUp(self):
+        super().setUp()
+        try:
+            import torch  # noqa: F401
+        except Exception:  # noqa: BLE001
+            self.skipTest("no torch")
+        from floor import vlanet as N
+        from vla import encoder as EN
+        from vla.tests.test_net import SMALL, WORDS
+        self.enc = self.dir / "enc.pt"
+        enc_sha = EN.fake(str(self.enc), WORDS, seed=1)
+        torch.manual_seed(0)
+        net = N.build(N.default_cfg(**SMALL), N.load_encoder(str(self.enc))).eval()
+        norm = {"state": {"center": [0.0] * 14, "scale": [1.0] * 14},
+                "action": {"center": [0.0] * 14, "scale": [1.0] * 14}}
+        self.ckpt = self.dir / "policy.pt"
+        ck_sha = N.save_checkpoint(str(self.ckpt), net, net.state_dict(), norm, enc_sha,
+                                   {"horizon": 16, "execute": 5, "action_hz": 15}, {"steps": 0})
+        self.shas = (ck_sha, enc_sha)
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    def test_chunk_loop_with_the_real_policy(self):
+        spec = {**self.vla_spec(max_s=3), "ckpt_sha256": self.shas[0], "encoder_sha256": self.shas[1],
+                "device": self.device}
+        h, ctx, ex, bench = self.build(floor={"vla": spec})
+        att, act = self.give_up(h, ex)
+        self.assertEqual(act["action"], "RETRY_STAGE")
+        h._back_off(ex)
+        rec = att["skill"]
+        self.assertIn(rec["end"], ("time", "done", "stopped"))
+        self.assertGreaterEqual(rec["chunks"], 1)
+        self.assertGreater(len(bench.acts), 0)
+        self.assertLessEqual(rec["s"], 3.04)
+        self.assertTrue(all(len(a) == 14 for a in bench.acts))
+        self.assertGreater(rec["ms_p50"], 0.0)
+        res = h.after_policy(ctx, ex, None)
+        self.assertEqual(res["vla"]["errors"], 0)
+        self.assertEqual(res["vla"]["abstains"], 0)
+        print(f"real policy on {self.device}: {rec}")
+
+
 class Imports(unittest.TestCase):
     def test_module_imports_without_numpy_or_torch(self):
         import ast

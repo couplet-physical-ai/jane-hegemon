@@ -13,7 +13,8 @@ sensing faults; its fault counters are left as they were) and the bench14 joint 
 the end writes `vla_rec/episode.npz` (floor.vlaio) in the cell's output dir: action[k] = state[k+1]. Camera and state
 reads only: no extra steps, nothing commanded. MuJoCo cells have no images: nothing is recorded there.
 
-`floor.vla` = {"ckpt", "ckpt_sha256", "encoder", "encoder_sha256", "config", "chunk", "work_order", "goal_text"}:
+`floor.vla` = {"ckpt", "ckpt_sha256", "encoder", "encoder_sha256", "config", "chunk", "work_order", "goal_text"}
+(+ optional "device", default "cuda"):
 - the library's decide answer is read where crystal times it (`_timed`): a `skill` field ({"name": "vla", "goal"})
   is kept aside and the answer goes on unchanged (so `l1_ms` and the decision gate are the library's alone);
 - after the final decision (L1, Jev, Jane or the default) the config's `invoke` rule applies: `give_up` -> the
@@ -379,7 +380,7 @@ class VlaSupervisor(LE.LibErrorsFloorSupervisor):
                         if file_sha256(p) != want:
                             raise SkillAbstain(f"{Path(p).name} does not match its sha256")
                         _SHA_OK.add((p, want))
-                pol = load_policy(ck, en, "cuda")
+                pol = load_policy(ck, en, str(v.get("device") or "cuda"))
             except SkillAbstain:
                 raise
             except Exception as e:  # noqa: BLE001
