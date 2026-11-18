@@ -183,9 +183,7 @@ class LookSupervisor(V.VlaSupervisor):
             return r
         frames = self._frames_of(kind, a)
         ctx = self._ctx(kind, a)
-        qs = [(q, ctx)]
-        if kind == "monitor" and "hand" in self.lcfg["enabled"]:
-            qs.append(("hand", ctx))
+        qs = [(q, ctx)]   # one question per inline ask: 2B, 3 cams, 1 question p95 37 ms on the lane GPU; 2: 59 ms
         self.lstats["asked"] += 1
         self.lstats["by_kind"][kind][0] += 1
         out = self._ask(qs, frames)

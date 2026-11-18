@@ -198,8 +198,8 @@ class Settle(Base):
             m = h._timed(h.lib.monitor, FRAMES, {}, "carry")
             hold = h._timed(h.lib.hold, FRAMES, {}, "wait")
             acc = h._timed(h.lib.accept, "door_topup", "open the door: top up", {}, FRAMES, "door")
-        self.assertEqual(m, {"probs": MON[2], "hand": 0.1, "confident": True, "rule": "look"})
-        self.assertEqual(look.calls[0]["qs"], ["monitor", "hand"])
+        self.assertEqual(m, {"probs": MON[2], "hand": 0.3, "confident": True, "rule": "look"})   # the library's hand
+        self.assertEqual(look.calls[0]["qs"], ["monitor"])                 # one question per inline ask (latency)
         self.assertEqual(hold, {"hand": 0.1, "confident": True, "rule": "look"})
         self.assertEqual(acc, {"go_on": True, "p": 0.97, "confident": True, "rule": "look"})
         self.assertEqual(look.calls[2]["ctx"][0]["check"], "open the door: top up")
