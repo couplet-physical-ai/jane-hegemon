@@ -41,6 +41,23 @@ VENDOR = ROOT / "vendor"                    # pure-Python wheels the image may l
 if VENDOR.is_dir() and str(VENDOR) not in sys.path:
     sys.path.append(str(VENDOR))
 
+# The training image ships `tilelang`, whose Cython adapter fails to import there (`_xxsubinterpreters`, val1 job,
+# Nov 18); flash-linear-attention imports it whenever it is installed. We only need fla's Triton kernels: hide it.
+HIDDEN = tuple(m for m in os.environ.get("JH_VLM_HIDE_MODULES", "tilelang").split(",") if m)
+
+
+class _Hide:
+    """A meta-path finder that makes the HIDDEN modules look absent (ModuleNotFoundError, like a missing package)."""
+
+    def find_spec(self, name, path=None, target=None):
+        if any(name == m or name.startswith(m + ".") for m in HIDDEN):
+            raise ModuleNotFoundError(f"No module named {name!r} (hidden by vlm/train/entry.py)", name=name)
+        return None
+
+
+if HIDDEN and not any(isinstance(f, _Hide) for f in sys.meta_path):
+    sys.meta_path.insert(0, _Hide())
+
 from vlm import key as K                    # noqa: E402
 from vlm.train import metrics as M          # noqa: E402
 

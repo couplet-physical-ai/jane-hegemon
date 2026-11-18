@@ -171,6 +171,16 @@ class EntryPureTest(unittest.TestCase):
         self.assertEqual(got[0]["_w"], 1.0)
         self.assertEqual(got[1]["_t"], [1.0, 0.0])
 
+    def test_hidden_modules(self):
+        import importlib.util
+        self.assertIn("tilelang", E.HIDDEN)
+        with self.assertRaises(ModuleNotFoundError):
+            import tilelang  # noqa: F401
+        with self.assertRaises(ModuleNotFoundError) as cm:
+            importlib.util.find_spec("tilelang")
+        self.assertEqual(cm.exception.name, "tilelang")
+        self.assertIsNotNone(importlib.util.find_spec("json"))
+
     def test_per_q_and_min_p(self):
         cfg = K.check_config({}, {})
         rows = [{"id": str(i), "q": "placed" if i < 30 else "hand", "choices": ["yes", "no"], "target": {"yes": 1},

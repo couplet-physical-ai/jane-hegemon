@@ -174,6 +174,17 @@ def letter_logits(model, batch, ids):
     return out.logits[:, -1, :].float()[:, torch.as_tensor(ids, device=out.logits.device)]
 
 
+_POOL = None
+
+
+def _pool():
+    global _POOL
+    if _POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _POOL = ThreadPoolExecutor(max_workers=len(K.CAMS), thread_name_prefix="look-prep")
+    return _POOL
+
+
 class Look:
     """The loaded look skill on one device. Thread-safe (one lock around the GPU)."""
 
@@ -187,7 +198,9 @@ class Look:
 
     def _frames(self, frames: dict, cams) -> tuple[list[str], list]:
         cs = order_cams(cams or self.cams, frames)
-        return cs, [prep(frames[c], self.px) for c in cs]
+        if len(cs) == 1:
+            return cs, [prep(frames[cs[0]], self.px)]
+        return cs, list(_pool().map(lambda c: prep(frames[c], self.px), cs))   # PIL releases the GIL
 
     def _run(self, items, tuned: bool):
         import torch
