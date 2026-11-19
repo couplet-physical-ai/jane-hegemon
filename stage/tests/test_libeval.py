@@ -178,6 +178,12 @@ class Ops(unittest.TestCase):
         ok, c = self.device_check([])                          # the compiled library says nothing: unknown
         self.assertFalse(ok)
         self.assertEqual(c["devices"]["rs"], "unknown")
+        self.assertEqual(LE.stats_class({"device": "gpu NVIDIA (42 MB)"}), "gpu")
+        self.assertEqual(LE.stats_class({"device": "cuda"}), "gpu")
+        self.assertEqual(LE.stats_class({"device": "cpu, 2 threads"}), "cpu")
+        self.assertIsNone(LE.stats_class(None))
+        self.assertEqual(LE.box_devices({"m": {"log": [], "checker_stats": {"device": "gpu X"}}, "_torch": {"cuda": True}},
+                                        {"rs": "m"}, {"rs": True}), {"rs": "gpu"})   # a compiled library silent at make
         ok, c = self.device_check([], gate="record")           # record: run, but say so
         self.assertTrue(ok)
         self.assertFalse(c["devices_agree"])
@@ -300,8 +306,9 @@ class Score(unittest.TestCase):
             d = tmp / "rs.P4a-nominal-reg-s960004"
             d.mkdir()
             (d / "episode.log").write_text("2026-11-19 01:00:00,000 jane_lib hand checker on gpu NVIDIA (12 MB)\n")
-            LE.annotate_devices(rows, tmp, {"py": False, "rs": True, "rs2": True}, {"jh-g": "gpu"})
-            self.assertEqual([r["checker_device"] for r in rows], ["gpu", "gpu", "no-log"])
+            LE.annotate_devices(rows, tmp, {"py": False, "rs": True, "rs2": True}, {"jh-g": {"py": "gpu", "rs": "cpu", "rs2": "cpu"}})
+            self.assertEqual([r["checker_device"] for r in rows], ["gpu", "gpu", "cpu"])   # the episode log wins
+            self.assertEqual([r["checker_device_src"] for r in rows], ["box-preflight", "episode-log", "box-preflight"])
             rep = LE.score(rows, ["py", "rs", "rs2"], {"rs - py": {"rs": 1, "py": -1}}, n_boot=50)
             self.assertEqual(rep["device_mismatch_cells"], 1)
             self.assertEqual(rep["arms"]["rs"]["checker_device"], {"gpu": 1})

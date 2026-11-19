@@ -256,6 +256,17 @@ for m in MODS:
                 lib = mod.make(types.SimpleNamespace(ccfg={}))
                 r["object"] = type(lib).__name__
                 r["hooks"] = sorted(h for h in ("monitor", "hold", "accept", "decide", "default_decide") if callable(getattr(lib, h, None)))
+                for attr in ("build", "version"):
+                    v = getattr(lib, attr, None)
+                    if v is not None and not callable(v):
+                        r[attr] = str(v)[:300]
+                cs = getattr(lib, "checker_stats", None)
+                if callable(cs):
+                    try:
+                        st = cs()
+                        r["checker_stats"] = None if st is None else json.loads(json.dumps(st, default=str))
+                    except Exception as e:
+                        r["checker_stats"] = {"error": repr(e)[:200]}
             except Exception as e:
                 r["construct"] = "note: " + repr(e)[:200]
         files = [getattr(mod, "__file__", None)]
@@ -319,10 +330,28 @@ def log_class(lines) -> str:
     return found or "unknown"
 
 
+def stats_class(stats) -> str | None:
+    """The device class a library's own checker_stats() reports ({"device": "gpu ..." | "cuda" | "cpu, ..."}), or None."""
+    d = str((stats or {}).get("device") or "").strip().lower() if isinstance(stats, dict) else ""
+    if d.startswith(("gpu", "cuda")):
+        return "gpu"
+    return "cpu" if d.startswith("cpu") else None
+
+
 def box_devices(res: dict, mods: dict[str, str], compiled: dict[str, bool]) -> dict[str, str]:
-    """{arm: device class} on one box from its LIBCHECK result (mods: arm -> module)."""
+    """{arm: device class} on one box from its LIBCHECK result (mods: arm -> module): the compiled library's make-time
+    log line, else the library's own checker_stats(); a Python library's checker_stats(), else torch's rule."""
     tc = torch_class(res.get("_torch"))
-    return {a: (log_class((res.get(m) or {}).get("log")) if compiled[a] else tc) for a, m in mods.items()}
+    out = {}
+    for a, m in mods.items():
+        rec = res.get(m) or {}
+        sc = stats_class(rec.get("checker_stats"))
+        if compiled[a]:
+            lc = log_class(rec.get("log"))
+            out[a] = lc if lc in ("gpu", "cpu") else (sc or lc)
+        else:
+            out[a] = sc or tc
+    return out
 
 
 def devices_agree(dev: dict[str, str]) -> bool:
@@ -388,7 +417,7 @@ def multi_lib(base_cls):
                     raise RuntimeError(f"{lib}: installed as {prefix}, compiled as {mod}")
                 mods.append(mod)
             py = LIBCHECK.replace("MODS", repr(mods))
-            rc, out, err = B.bash(box, f"{self.env_for(job)}\ntimeout 300 \"$PYBIN\" - <<'PYEOF'\n{py}PYEOF\n", 360)
+            rc, out, err = B.bash(box, f"{self.env_for(job)}\ntimeout 900 \"$PYBIN\" - <<'PYEOF'\n{py}PYEOF\n", 960)
             res = json.loads(B._marked(out, "LIBCHECK") or "{}")
             ok = bool(res) and all(lib_ok(res.get(m)) for m in mods)
             dev = box_devices(res, dict(zip(self.arms, mods)), self.compiled) if res else {}
@@ -519,7 +548,7 @@ def run(exam: dict, run_dir: Path, sealed: Path, cells: list[dict], arms: dict[s
         r["part"] = "first_time" if FT.tid_of(r.get("scenario") or "") and FT.tid_of(r["scenario"]) not in \
             FT.graduated_tids(exam) else "known"
     annotate_devices(rows, sealed / "shifts", {a: is_compiled(p) for a, p in arms.items()},
-                     box_torch({**ops.checks, **mjo.checks}))
+                     box_devices_by_name({**ops.checks, **mjo.checks}))
     jdump(sealed / "rows.json", rows)
     meta["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     meta["valid"] = {a: sum(1 for r in rows if r["arm"] == a and r.get("valid")) for a in arms}
@@ -527,23 +556,27 @@ def run(exam: dict, run_dir: Path, sealed: Path, cells: list[dict], arms: dict[s
     return meta
 
 
-def box_torch(checks: dict) -> dict[str, str]:
-    """{box name: the device class a Python library's checker gets there} from the boxes' LIBCHECK results."""
-    return {c.get("box") or k: torch_class((c.get("res") or {}).get("_torch")) for k, c in checks.items()}
+def box_devices_by_name(checks: dict) -> dict[str, dict[str, str]]:
+    """{box name: {arm: device class}} from the boxes' preflight checks."""
+    return {c.get("box") or k: dict(c.get("devices") or {}) for k, c in checks.items()}
 
 
-def annotate_devices(rows: list[dict], shifts: Path, compiled: dict[str, bool], torch_by_box: dict[str, str]) -> None:
-    """row['checker_device'] per cell (M19): a compiled library's from the episode's own log, a Python library's from
-    the box's torch (the rule its checker follows)."""
+def annotate_devices(rows: list[dict], shifts: Path, compiled: dict[str, bool], box_dev: dict[str, dict[str, str]]) -> None:
+    """row['checker_device'] per cell (M19) and where it was read (checker_device_src): a compiled library's from the
+    episode's own log when the episode says (\"hand checker on ...\", a run-time GPU failure), else the box preflight's
+    class for that arm (the same lane environment); a Python library's from the box preflight."""
     for r in rows:
+        dev, src = None, "box-preflight"
         if compiled.get(r["arm"]):
             p = Path(shifts) / arm_key(r["arm"], r["cell_key"]) / "episode.log"
             try:
-                r["checker_device"] = log_class(p.read_text(errors="replace").splitlines())
+                lc = log_class(p.read_text(errors="replace").splitlines())
             except OSError:
-                r["checker_device"] = "no-log"
-        else:
-            r["checker_device"] = torch_by_box.get(r.get("box") or "", "unknown")
+                lc = "no-log"
+            if lc in ("gpu", "cpu", "gpu>cpu"):
+                dev, src = lc, "episode-log"
+        r["checker_device"] = dev or (box_dev.get(r.get("box") or "") or {}).get(r["arm"], "unknown")
+        r["checker_device_src"] = src
 
 
 # ------------------------------------------------------------------------------------------------ score
