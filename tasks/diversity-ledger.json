@@ -1213,6 +1213,34 @@
    "lighting_label": "bright",
    "challenge_recovery": "unstack",
    "source": "tasks/T445/task.json"
+  },
+  {
+   "task": "T447",
+   "title": "Put the tape dispenser back in the supplies tray",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "dispenser",
+     "colour": "black",
+     "material": "plastic/metal",
+     "state": "weighted tape dispenser with book tape"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, blue band",
+     "material": "cardboard",
+     "state": "box of spine labels; on top (v:stacked)"
+    }
+   ],
+   "scene_type": "office/library",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T447/task.json"
   }
  ]
 }
