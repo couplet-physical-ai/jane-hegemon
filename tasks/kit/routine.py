@@ -910,7 +910,9 @@ class PickPlace(Transfer):
     # ------------------------------------------------------------------ push an item along its support (routine_cfg slide)
     SLIDE_GAP = 0.015       # m between the leading finger face and the item before a push
     SLIDE_BACKOFF = 0.01    # m the hand backs off after a push, before the look
-    SLIDE_RELS = (math.pi, 0.0, math.pi - 0.26, math.pi + 0.26, 0.26, -0.26)   # the hand's x from the push direction
+    # the hand's x from the push direction: the fingers' flat front face leads (tasks/kit/slide.py), turned up to 26 deg
+    SLIDE_RELS = (0.0, 0.26, -0.26, 0.45, -0.45)
+    SLIDE_COOL = (0.75, 0.45, 30.0)   # thermal state that sends the arm to park, the state it waits for, max wait (s)
 
     def sl_cfg(self) -> dict | None:
         """routine_cfg `slide` (opt-in; a step's own `slide` in a task with `steps`): None when absent or empty."""
@@ -940,9 +942,9 @@ class PickPlace(Transfer):
                 "yaw": want, "dir_deg": d}
 
     def slide_region(self) -> dict:
-        """Where the pole camera looks during a slide: the pick region and the `to` region together (+3 cm)."""
+        """Where the pole camera looks during a slide: the pick region and the `to` region with the item in it (+3 cm)."""
         p, to = self.region("pick"), self.slide_to()
-        r = math.hypot(*to["half"])
+        r = math.hypot(*to["half"]) + 0.5 * math.hypot(*sorted(self.size)[1:])   # the whole item when it is there
         lo = np.minimum(p["c"] - p["half"], np.asarray(to["c"]) - r) - 0.03
         hi = np.maximum(p["c"] + p["half"], np.asarray(to["c"]) + r) + 0.03
         return {"c": (lo + hi) / 2, "half": (hi - lo) / 2, "z": p["z"], "key": "slide"}
@@ -963,6 +965,8 @@ class PickPlace(Transfer):
             cs, it = self.slide_look()
         finally:
             self._no_colour = False
+        if it is not None:
+            it = self._true(it, self.slide_u(it.center))
         return (it is not None and self.in_to(it)), it
 
     def _push_pose(self, xy, u, rel: float, ch: float, z: float):
@@ -1007,8 +1011,33 @@ class PickPlace(Transfer):
     def _hand_out(self, side: str, up: float) -> None:
         """Straight up off the support (the closed hand behind the item), then park."""
         tcp = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
-        self.linear(side, tcp.translated(dz=up), label="up from the push", ck=self._push_ck(side), stroke=True)
+        r = self.linear(side, tcp.translated(dz=up), label="up from the push", ck=self._push_ck(side), stroke=True)
+        if not r.ok:
+            self._go_pose(side, tcp.translated(dz=up), "up from the push (planned)")
         self.park()
+
+    def _go_pose(self, side: str, pose, label: str) -> StepResult:
+        """A planned (joint-space) move to a pose: where a straight line would flip the wrist."""
+        q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
+        q = self.planners[side].ik(pose, q0, collision_kwargs=self._push_ck(side), restarts=4)
+        if q is None:
+            return StepResult(False, f"no reachable pose ({label})")
+        return self.plan_and_go(side, q, label=label, ck=self._push_ck(side))
+
+    def _cool(self, side: str) -> None:
+        """The arm has held low, stretched push poses long enough to near its continuous torque rating (the controls
+        layer's thermal state): park and wait for it to come down before the next push."""
+        hi, lo, wait = self.SLIDE_COOL
+        mon = (getattr(self.ex, "monitors", None) or {}).get(side) if self.ex is not None else None
+        th = getattr(mon, "theta", None)
+        if th is None or float(np.max(th)) < hi:
+            return
+        self.note("cool_down", side=side, theta=round(float(np.max(th)), 3))
+        self.park()
+        t = 0.0
+        while t < wait and float(np.max(mon.theta)) > lo:
+            self.ex.settle(1.0)
+            t += 1.0
 
     def _engage(self, it: Cuboid, cs: list[Cuboid], u, ch: float, to: dict, corner: bool = False):
         """Bring the closed hand down behind the item for a push along u. -> (plan, StepResult)."""
@@ -1017,6 +1046,9 @@ class PickPlace(Transfer):
         if p is None:
             return None, StepResult(False, "the item cannot be pushed from here (no reachable push)")
         side = p["side"]
+        self.note("slide_engage", side=side, rel_deg=round(math.degrees(p["rel"])), corner=corner,
+                  tcp=[round(float(v), 4) for v in p["pose"].position])
+        self._cool(side)
         self.ex.gripper(side, 0.0, max_time=0.6)
         saved = self.obstacles
         self.obstacles = saved + [it]   # come down behind the item, never through it
@@ -1040,13 +1072,15 @@ class PickPlace(Transfer):
         g = self.SLIDE_GAP + dist
         end = p["pose"].translated(dx=float(u[0]) * g, dy=float(u[1]) * g)
         r = self.linear(side, end, label=label, ck=self._push_ck(side))
+        self.ex.settle(0.3)   # the arm catches up with the end of the push before it backs off
         b = g - self.SLIDE_BACKOFF
         self.linear(side, p["pose"].translated(dx=float(u[0]) * b, dy=float(u[1]) * b), label="back off", ck=self._push_ck(side))
         return r
 
     def _reaim(self, p: dict, it: Cuboid, u, ch: float, corner: bool = False) -> StepResult:
         """Move the engaged hand to the next contact pose (the push line through the item's centre again, or its
-        rearmost corner): straight, at the push height when the move is short, else up over and down."""
+        rearmost corner), staying at the push height behind the item: straight when the move is short, else back (2 cm
+        behind both the hand and the new contact), across, and in. Up and over only when that has no straight path."""
         side, rel = p["side"], p["rel"]
         zs = float(it.center[2] - it.height)
         xy = (SL.turn_contact if corner else SL.contact_xy)(it.center[:2], u, it.major, it.minor, it.yaw, p["face"],
@@ -1054,15 +1088,24 @@ class PickPlace(Transfer):
         pose = self._push_pose(xy, u, rel, ch, zs)
         cur = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
         ck = self._push_ck(side)
-        lat = abs(SL.dot((xy[0] - cur.position[0], xy[1] - cur.position[1]), SL.perp(u)))
-        if lat <= 0.02:
+        d = (xy[0] - cur.position[0], xy[1] - cur.position[1])
+        lat, fwd = SL.dot(d, SL.perp(u)), SL.dot(d, u)
+        if abs(lat) <= 0.02:
             r = self.linear(side, pose, label="re-aim the push", ck=ck)
         else:
-            r = self.linear(side, cur.translated(dz=p["up"]), label="up to re-aim", ck=ck)
+            back = min(0.0, fwd) - 0.02
+            w1 = cur.translated(dx=float(u[0]) * back, dy=float(u[1]) * back)
+            w2 = pose.translated(dx=float(u[0]) * (back - fwd), dy=float(u[1]) * (back - fwd))
+            r = self.linear(side, w1, label="back to re-aim", ck=ck)
             if r.ok:
-                r = self.linear(side, pose.translated(dz=p["up"]), label="over the next contact", ck=ck)
+                r = self.linear(side, w2, label="across to the next contact", ck=ck)
             if r.ok:
-                r = self.linear(side, pose, label="down behind the item", ck=ck)
+                r = self.linear(side, pose, label="in behind the item", ck=ck)
+            if not r.ok:
+                self.note("reaim_over", reason=r.reason)
+                r = self._go_pose(side, pose.translated(dz=p["up"]), "over the next contact")
+                if r.ok:
+                    r = self.linear(side, pose, label="down behind the item", ck=ck)
         if r.ok:
             p["pose"] = pose
         return r
@@ -1103,15 +1146,31 @@ class PickPlace(Transfer):
                 break
         return verdict
 
-    def _true(self, it: Cuboid | None) -> Cuboid | None:
-        """A perceived item with the item master's footprint (the pole camera's oblique view widens the perceived top
-        face by 5-15 mm): its centre, height and major-axis yaw as seen, its extents as known."""
+    def _true(self, it: Cuboid | None, u=None) -> Cuboid | None:
+        """A perceived item with the item master's footprint: its height and major-axis yaw as seen, its extents as known,
+        and its centre placed from its leading edge along the push u (when given). The pole camera sees the leading edge
+        clearly; the trailing part of the top face is hidden by the pushing hand (Isaac probe, Nov 19: the centroid of the
+        visible top face ran up to 3 cm ahead of the item) or widened by the oblique view."""
         if it is None:
             return None
         s = self.size
         hk = min(self.cur["target"].get("faces", (0, 1, 2)), key=lambda k: abs(it.height - float(s[k])))
         a, b = sorted([float(s[j]) for j in range(3) if j != hk], reverse=True)
-        return Cuboid(np.asarray(it.center, float), a, b, it.height, it.yaw, it.cells, region=it.region, extra=dict(it.extra))
+        c = np.asarray(it.center, float).copy()
+        if u is not None and not it.extra.get("true"):
+            d = SL.half_extent(it.major, it.minor, it.yaw, u) - SL.half_extent(a, b, it.yaw, u)
+            c[:2] += np.asarray(u, float) * d
+        return Cuboid(c, a, b, it.height, it.yaw, it.cells, region=it.region, extra={**it.extra, "true": True})
+
+    def slide_u(self, c, to: dict | None = None):
+        """The push direction from an item centre c: toward the `to` centre, or with a fixed `dir_deg` toward a point
+        20 cm beyond it along that direction (so a sideways drift is steered out gently, never pushed square across)."""
+        to = to or self.slide_to()
+        if to["dir_deg"] is None:
+            return SL.push_dir(c[:2], to["c"])
+        d = SL.push_dir(c[:2], to["c"], to["dir_deg"])
+        aim = (to["c"][0] + d[0] * 0.2, to["c"][1] + d[1] * 0.2)
+        return SL.push_dir(c[:2], aim)
 
     def slide(self, it: Cuboid, cs: list[Cuboid]) -> StepResult:
         """Push the item along its support into the `to` region: the closed hand behind it on the line through its centre,
@@ -1124,10 +1183,11 @@ class PickPlace(Transfer):
         step_m = float(sl.get("step_m", 0.03))
         max_steps = int(sl.get("max_steps", 12))
         ch = float(sl.get("contact_h", 0.4 * float(self.size[2])))
-        it = self._true(it)
+        it = self._true(it, self.slide_u(it.center, to))
         ref = to["yaw"] if to["yaw"] is not None else it.yaw
         det = SL.SnagDetector(tol)
         self._last_snag = None
+        self._lost = 0.0   # how much of a push's hand travel did not move the item (the arm's give, the oblique view)
         err = SL.yaw_err(it.yaw, ref, it.major, it.minor)
         self.note("slide_start", item=it.as_dict(), to=[round(v, 4) for v in to["c"]], yaw_err_deg=round(math.degrees(err), 1),
                   contact_h=round(ch, 4))
@@ -1149,7 +1209,7 @@ class PickPlace(Transfer):
                     if p is not None and not (r.info or {}).get("hand_out"):
                         self._hand_out(p["side"], p["up"])
                     return r
-                p, it, cs = r.info["plan"], self._true(r.info["item"]), r.info["cs"]
+                p, it, cs = r.info["plan"], self._true(r.info["item"], self.slide_u(r.info["item"].center, to)), r.info["cs"]
                 turns += 1
                 det.reset()
                 self._last_snag = None
@@ -1164,7 +1224,7 @@ class PickPlace(Transfer):
                     self._hand_out(p["side"], p["up"])
                 return StepResult(False, f"the item did not reach its place in {pushes} pushes")
             moves += 1
-            u = SL.push_dir(it.center[:2], to["c"], to["dir_deg"])
+            u = self.slide_u(it.center, to)
             rem = SL.dot((to["c"][0] - it.center[0], to["c"][1] - it.center[1]), u)
             step = min(step_m, max(0.006, rem))
             if p is None:
@@ -1177,7 +1237,13 @@ class PickPlace(Transfer):
                     self._hand_out(p["side"], p["up"])
                     p = None
                     continue
-            r = self._push(p, u, step, f"push {pushes + 1}")
+            mon = (getattr(self.ex, "monitors", None) or {}).get(p["side"])
+            if getattr(mon, "theta", None) is not None and float(np.max(mon.theta)) >= self.SLIDE_COOL[0]:
+                self._hand_out(p["side"], p["up"])   # rest the arm (thermal), then come down again
+                self._cool(p["side"])
+                p = None
+                continue
+            r = self._push(p, u, step + self._lost, f"push {pushes + 1}")
             if not r.ok:   # no straight push from here (IK): come down again, maybe with the other arm or hand yaw
                 self.note("push_failed", reason=r.reason)
                 self._hand_out(p["side"], p["up"])
@@ -1192,10 +1258,12 @@ class PickPlace(Transfer):
                 cs2, it2 = self.slide_look()
                 if it2 is None:
                     return StepResult(False, "lost sight of the item while pushing it")
-            cs, it = cs2, self._true(it2)
+            cs, it = cs2, self._true(it2, u)
             prog = float(SL.dot(np.asarray(it.center[:2], float) - c0, u))
             err = SL.yaw_err(it.yaw, ref, it.major, it.minor)
             self._last_snag = det.check(err, prog, step)
+            if prog > 0.003 and step >= 0.01:   # the next push makes up for what this one lost (never when stuck)
+                self._lost = float(min(0.02, max(0.0, 0.5 * self._lost + 0.5 * (step + self._lost - prog))))
             self.note("pushed", n=pushes, step=round(step, 4), progress=round(prog, 4), yaw_err_deg=round(math.degrees(err), 1),
                       snag=self._last_snag, item=it.as_dict())
 
@@ -1221,15 +1289,15 @@ class PickPlace(Transfer):
         swung past it."""
         sl = self.sl_cfg()
         tol = math.radians(float(sl.get("yaw_tol_deg", 12.0)))
-        tstep = float(sl.get("turn_step_m", 0.02))
+        tstep = float(sl.get("turn_step_m", 0.03))
         self.caption("the item is turned: push its back corner to square it up")
         err0 = SL.yaw_err(it.yaw, ref, it.major, it.minor)
-        it = self._true(it)
+        it = self._true(it, self.slide_u(it.center, to))
         for k in range(int(sl.get("max_turn_pushes", 10))):
             err = SL.yaw_err(it.yaw, ref, it.major, it.minor)
             if abs(err) <= tol / 2 or err * err0 < 0:
                 break
-            u = SL.push_dir(it.center[:2], to["c"], to["dir_deg"])
+            u = self.slide_u(it.center, to)
             if p is None:
                 p, r = self._engage(it, cs, u, ch, to, corner=True)
                 if p is None:
@@ -1239,7 +1307,7 @@ class PickPlace(Transfer):
                 if not r.ok:
                     self._hand_out(p["side"], p["up"])
                     return StepResult(False, f"could not turn the item back: {r.reason}", info={"hand_out": True})
-            self._push(p, u, tstep, f"turn push {k + 1}")
+            self._push(p, u, tstep + getattr(self, "_lost", 0.0), f"turn push {k + 1}")
             cs2, it2 = self.slide_look()
             if it2 is None:
                 self._hand_out(p["side"], p["up"])
@@ -1247,7 +1315,7 @@ class PickPlace(Transfer):
                 cs2, it2 = self.slide_look()
                 if it2 is None:
                     return StepResult(False, "lost sight of the item while turning it", info={"hand_out": True})
-            cs, it = cs2, self._true(it2)
+            cs, it = cs2, self._true(it2, u)
             self.note("turned", n=k + 1, yaw_err_deg=round(math.degrees(SL.yaw_err(it.yaw, ref, it.major, it.minor)), 1),
                       item=it.as_dict())
         err = SL.yaw_err(it.yaw, ref, it.major, it.minor)
@@ -1258,56 +1326,46 @@ class PickPlace(Transfer):
         return StepResult(True, "", info={"plan": p, "item": it, "cs": cs})
 
     def lift_over(self, it: Cuboid, cs: list[Cuboid], p: dict | None, ch: float, to: dict) -> StepResult:
-        """Lift the stuck item a little, carry it `over_m` (default: its depth along the push + 3 cm) on, set it down, go on
+        """Lift the stuck item a little, carry it `over_m` (default: its depth along the push + 5 cm) on, set it down, go on
         pushing. Only for an item the hand can grasp (`target.grasp` not false)."""
         if p is not None:
             self._hand_out(p["side"], p["up"])
         if self.cur["target"].get("grasp") is False:
             return StepResult(False, "the item stopped moving and cannot be lifted over", info={"hand_out": True})
         sl = self.sl_cfg()
-        it = self._true(it)
-        u = SL.push_dir(it.center[:2], to["c"], to["dir_deg"])
-        self.obstacles = self.items_only([o for o in cs if o is not it and np.linalg.norm(o.center[:2] - it.center[:2]) > 0.02])
-        sides = sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - it.center[1]))
-        gp = side = None
-        for s in sides:
-            gp = self.plan_grasp(s, it)
-            if gp is not None:
-                side = s
-                break
-        if gp is None:
-            return StepResult(False, "the stuck item cannot be grasped to lift it over", info={"hand_out": True})
-        self.caption("the item is stuck: lift it over")
-        saved = self.cur.get("lift_m")
-        self.cur["lift_m"] = float(sl.get("lift_m", 0.04))
+        u = self.slide_u(it.center, to)
+        it = self._true(it, u)
+        lift = float(sl.get("lift_m", 0.04))
+        # what stops it (a lip, a strip) is lower than the lift and is carried over: not an obstacle for the carry
+        self.obstacles = self.items_only([o for o in cs if o is not it and np.linalg.norm(o.center[:2] - it.center[:2]) > 0.02
+                                          and o.height > lift - 0.01])
+        over = float(sl.get("over_m", 2 * SL.half_extent(it.major, it.minor, it.yaw, u) + 0.05))
+        dst = np.array([it.center[0] + u[0] * over, it.center[1] + u[1] * over, it.center[2] - it.height, 1.0])
+        st = np.linalg.inv(self.world_T_stage) @ dst   # the set-down spot in the stage frame (regions are)
+        saved = {k: self.cur.get(k) for k in ("lift_m", "slide_over")}
+        self.cur["lift_m"] = lift
+        self.cur["slide_over"] = {"center": [float(st[0]), float(st[1])], "half": [0.005, 0.005], "surface_z": float(st[2]),
+                                  "drop_clear": 0.006}
+        side = None
         try:
-            r = self.pick_item_step(side, it, gp)
-        finally:
-            if saved is None:
-                self.cur.pop("lift_m", None)
+            side, gp = self.choose_arm(it, key="slide_over")   # a grasp and a set-down beyond what stops it
+            if side is None:
+                r = StepResult(False, "the stuck item cannot be grasped and set down past what stops it")
             else:
-                self.cur["lift_m"] = saved
-        if not r.ok:
-            self.held = None
-            self.park()
-            return StepResult(False, f"could not lift the item over: {r.reason}", info={"hand_out": True})
-        ck = {**self._ck(side, holding=True), "ignore_env": "fingers"}
-        ck.pop("dynamic", None)
-        cur = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
-        over = float(sl.get("over_m", 2 * SL.half_extent(it.major, it.minor, it.yaw, u) + 0.03))
-        fwd = cur.translated(dx=float(u[0]) * over, dy=float(u[1]) * over)
-        r = self.linear(side, fwd, holding=True, label="carry over", ck=ck, stroke=True)
-        down = float(sl.get("lift_m", 0.04)) - 0.006
-        if r.ok:
-            r = self.linear(side, fwd.translated(dz=-down), holding=True, label="set down", ck=ck, contact_tail=0.01, stroke=True)
-        oq = self.open_q(it)
-        self.ex.gripper(side, oq, max_time=0.8)
-        self.ex.settle(0.3)
+                self.caption("the item is stuck: lift it over")
+                self.note("lift_over", side=side, over=round(over, 3))
+                r = self.pick_item_step(side, it, gp)
+                if r.ok:
+                    r = self.place_item_step(side, it, "slide_over")
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    self.cur.pop(k, None)
+                else:
+                    self.cur[k] = v
+        if not r.ok and self.held is not None and side is not None:
+            self.ex.gripper(side, self.open_q(it), max_time=0.8)
         self.held = None
-        ck_r = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
-        ck_r.pop("dynamic", None)
-        tcp = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
-        self.linear(side, tcp.translated(dz=0.06), label="up from the item", ck=ck_r, stroke=True)
         self.park()
         if not r.ok:
             return StepResult(False, f"could not lift the item over: {r.reason}", info={"hand_out": True})
