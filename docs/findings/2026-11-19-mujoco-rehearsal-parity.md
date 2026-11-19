@@ -107,4 +107,200 @@ recorded Isaac lane-seconds per condition and the lineage-4 exam's dev and guard
 
 ## Results
 
-(Pending: the MuJoCo runs start after the commit that adds the section above.)
+**Verdict: FAIL.** Under the pre-registered criteria, moving the 11 D24-PASS conditions' rehearsal orders to MuJoCo
+(H11) changes the night's decision in 8 of 23 rehearsals. In all 8, Isaac kept the library (W − L < 0) and MuJoCo would
+have shipped it. No condition passes the per-condition test for dev. Nothing is pre-registered for lineage 4, and no
+code changes.
+
+MuJoCo runs (Nov 18 23:15Z to Nov 19 01:01Z): 1,646 first-pass cells plus 2 repeats, all valid, on our own boxes
+(campaign `jh-mjpar`, 4 × c7i.8xlarge spot). Scripts and per-rehearsal numbers: `docs/findings/data/mujoco-rehearsal-parity/`.
+
+| criterion | H11 (proposal) | pass? | H8 (live D33 routing, lineage-2 rehearsals) | H14 (FAIL conditions too; info) |
+|---|---|---|---|---|
+| 1. same ship decision (≥ 90 %, n ≥ 12) | **15 / 23 = 65 %** | no | 18 / 21 = 86 % | 8 / 23 = 35 % |
+| 1. Isaac loses, MuJoCo ships (must be 0) | **8** | no | 3 | 14 |
+| 2. success agreement per (order, library) (≥ 0.85) | 0.891 (1,137 pairs) | yes | 0.978 (734) | 0.852 (1,525) |
+| 2. Cohen's κ on win / loss / tie (≥ 0.6) | **0.04** (1,081 orders) | no | 0.30 (702) | 0.02 (1,445) |
+| 4. Veil break | none | yes | none | none |
+
+### Why the decisions move: MuJoCo is deterministic and shows no library differences
+
+- **MuJoCo has no run-to-run noise.** The base library ran 3 times on each of its 80 ported train cells: the outcome
+  and failure mode were identical in 80 of 80 (and a rehearsed library's repeated cell: 3 of 3). A D34 repeat on a MuJoCo order just copies the first pass.
+- **On MuJoCo the two libraries almost always agree.** Over the 1,081 moved orders, MuJoCo labels are 1,076 ties and
+  5 wins (3 in v2:stall_long, where Isaac agrees; 1 each in v2:pose_far and v2:cart_parked_badly). Isaac labels on the
+  same orders: 34 wins and 93 losses. In
+  lineage 3's real nights, which already route D33's 8 conditions, the MuJoCo orders gave 5 wins or losses in 337
+  first-pass orders and the Isaac orders 79 in 369.
+- **So moving an order mostly deletes it from W − L.** The Isaac losses vanish, and W − L moves up: by 1.5 on average
+  under H11 (range −1 to +5) and by 0.7 under H8. Every changed decision goes toward shipping (8 / 8, and 3 / 3 under H8).
+- **Part of what disappears is noise, but not all of it.** If the moved orders were simply re-run on Isaac (the
+  noise-floor model: each outcome flips with probability 0.095, or 0.15, the subset/full rate measured here), the same
+  23 rehearsals would keep their decision only 72 % (68 %) of the time under H11 and 74 % (71 %) under H8, with flips in
+  both directions (4.5 toward shipping, 2.0 toward keeping). So the 90 % bar is beyond Isaac's own repeatability, and
+  MuJoCo's agreement is about as good as an Isaac re-run. But MuJoCo's errors all go toward shipping, and it misses
+  effects that replicate on Isaac. In lineage 3, 3 wins or losses of the extra conditions survived the night's two
+  Isaac repeats (and 7 of the FAIL conditions), and MuJoCo shows a tie on all 10.
+- Likely cause, not proven here: many library changes act through the frame judges, which abstain on MuJoCo (no RGB,
+  D33), and the remaining routine is deterministic per seed.
+
+Reference for criterion 2 (Isaac against Isaac): where a night rehearsed the same library twice (a subset pass and the
+full pass, the same cached baseline row in both), the new library's success agreed in 0.850 of 127 pairs, and the
+win/loss/tie κ was 0.65 (0.72 on H11's conditions, 70 orders). MuJoCo's 0.891 success agreement is inside that noise.
+Its κ of 0.04 is not.
+
+### Decisions, rehearsal by rehearsal
+
+Full rehearsals (84 orders, status `ok`, library on disk). Bar: lineage 2 W − L ≥ 0; lineage 3 ≥ 2 after the D34
+repeats, plus the D43 defer gate. **≠** = H11 decides differently.
+
+| lineage | round | rehearsal | Isaac W / L | Isaac | H11 W / L | H11 | H8 W / L | H8 |
+|---|---|---|---|---|---|---|---|---|
+| 2 | g0-jane | #3 | 5 / 6 | kept | 4 / 3 | ships **≠** | 5 / 5 | ships |
+| 2 | g0-jane.n1 | #2 | 3 / 5 | kept | 2 / 1 | ships **≠** | 3 / 5 | kept |
+| 2 | g1-03c3 | #3 | 2 / 7 | kept | 2 / 3 | kept | 2 / 6 | kept |
+| 2 | g1-03c3.n1 | #2 | 6 / 7 | kept | 4 / 4 | ships **≠** | 6 / 6 | ships |
+| 2 | g1-20ee | #4 | 5 / 2 | ships | 4 / 0 | ships | 5 / 2 | ships |
+| 2 | g1-20ee.n1 | #5 | 4 / 5 | kept | 3 / 3 | ships **≠** | 4 / 5 | kept |
+| 2 | g1-bca3 | #2 | 4 / 5 | kept | 4 / 3 | ships **≠** | 4 / 5 | kept |
+| 2 | g1-bca3 | #3 | 4 / 6 | kept | 3 / 4 | kept | 4 / 5 | kept |
+| 2 | g1-bca3.n1 | #3 | 3 / 8 | kept | 2 / 5 | kept | 3 / 7 | kept |
+| 2 | g2-447d | #2 | 6 / 7 | kept | 4 / 3 | ships **≠** | 6 / 6 | ships |
+| 2 | g2-447d.n1 | #2 | 6 / 7 | kept | 4 / 5 | kept | 6 / 7 | kept |
+| 2 | g2-ab61 | #2 | 6 / 5 | ships | 5 / 4 | ships | 6 / 5 | ships |
+| 2 | g2-ab61.n1 | #3 | 4 / 8 | kept | 3 / 3 | ships **≠** | 4 / 7 | kept |
+| 2 | g2-bf50 | #3 | 5 / 4 | ships | 4 / 2 | ships | 5 / 3 | ships |
+| 2 | g2-bf50.n1 | #3 | 6 / 5 | ships | 4 / 3 | ships | 6 / 5 | ships |
+| 2 | g3-90cb | #3 | 4 / 6 | kept | 3 / 4 | kept | 4 / 6 | kept |
+| 2 | g3-90cb.n1 | #3 | 4 / 12 | kept | 3 / 6 | kept | 4 / 7 | kept |
+| 2 | g3-af01 | #2 | 5 / 5 | ships | 4 / 3 | ships | 5 / 5 | ships |
+| 2 | g3-af01.n1 | #5 | 5 / 8 | kept | 4 / 4 | ships **≠** | 5 / 7 | kept |
+| 2 | g3-cd9e | #2 | 4 / 7 | kept | 3 / 5 | kept | 4 / 7 | kept |
+| 2 | g3-cd9e.n1 | #1 | 4 / 4 | ships | 3 / 3 | ships | 4 / 4 | ships |
+| 3 | g0-jane | #2 | 2 / 1 | kept | 2 / 1 | kept | - | - |
+| 3 | g1-2a68.n1 | #1 | 4 / 0 | ships | 3 / 0 | ships | - | - |
+
+The 28 subset or cut-off rehearsals (not gating): H11 keeps the bar verdict in 21 and the sign of W − L in 17. H8
+keeps both in 16 of 16.
+
+### Per condition (the pre-registered dev test)
+
+Pairs = (Isaac row, MuJoCo first-pass row) of the same library and cell; labels = first-pass win / loss / tie per
+rehearsal order. Lineages 2 and 3 pooled.
+
+| condition | D24 | pairs | success agree | Isaac / MuJoCo success | κ (W/L on Isaac → MuJoCo) | confirmed |
+|---|---|---|---|---|---|---|
+| **v1:pose_far** | PASS | 145 | 0.641 | 0.64 / 1.00 | 0 (44 losses, 2 wins → ties) | **no** (b, c, d) |
+| **v2:pose_far** | PASS | 133 | 0.865 | 0.76 / 0.71 | −0.01 (26 losses, 23 wins → ties; 1 tie → win) | **no** (b, d) |
+| **v2:cart_parked_badly** | PASS | 125 | 0.696 | 0.78 / 0.50 | −0.01 (9 losses, 6 wins → ties; 1 tie → win) | **no** (b, c, d) |
+| nominal (D33) | PASS | 96 | 0.990 | 0.99 / 1.00 | 0 (3 losses → ties) | no (d) |
+| v1:different_ball (D33) | PASS | 104 | 0.971 | 0.97 / 1.00 | 0 (3 losses → ties) | no (d) |
+| v1:friction_low (D33) | PASS | 87 | 0.977 | 0.98 / 1.00 | 0 (2 losses → ties) | no (d) |
+| v1:distractors_near (D33) | PASS | 86 | 1.000 | 1.00 / 1.00 | no win or loss on either; all agree | yes |
+| v1:nudge_boat (D33) | PASS | 89 | 0.921 | 0.92 / 1.00 | no win or loss on either; all agree | yes |
+| v2:stall_short (D33) | PASS | 89 | 0.989 | 0.99 / 1.00 | 0 (1 loss → tie) | no (d) |
+| v2:stall_long (D33) | PASS | 96 | 1.000 | 0.73 / 0.73 | 1.0 (3 wins on both) | yes |
+| v2:missing_object (D33) | PASS | 87 | 0.977 | 0.98 / 1.00 | 0 (5 losses → ties) | no (d) |
+| v1:nudge_ball | FAIL | 127 | 0.701 | 0.91 / 0.77 | 0 | no |
+| v1:cart_offset | FAIL | 119 | 0.966 | 0.97 / 1.00 | 0 | no |
+| v1:obstacle_mid_reach | FAIL | 142 | 0.578 | 0.76 / 0.55 | 0 | no |
+
+- **None of the three candidates is confirmed, so dev, guard and rehearsals keep today's routing in lineage 4.**
+  v1:pose_far and v2:cart_parked_badly also differ in success level by 0.36 and 0.29, far outside D24's ±0.10. On
+  these train cells (seeds 940100-940999, Jane's libraries, L2 off), MuJoCo succeeds on every v1:pose_far cell; Isaac
+  on 65 %. The scripted gate's agreement does not carry over to the Jane stack here, as the D33 Jane-stack gate had
+  already found for v1:pose_far.
+- The 8 D33 conditions keep their success level on MuJoCo (agreement 0.92-1.00, difference ≤ 0.08), which is what
+  D33 routes dev and guard on. Five of them fail (d) only because Isaac shows 1-5 losses and MuJoCo none, so κ is 0 by
+  construction. That is the same "ties instead of losses" effect as above, and it matters for rehearsals, not for
+  dev's success rates. Reported, not re-decided here.
+- **First-time (F) cells**: unchanged. They are kit tasks, not P4a, so the router keeps them on Isaac; no data here
+  covers them.
+
+### Coverage and the saving that would have come
+
+| | conditions | rehearsal orders on MuJoCo (of 84) |
+|---|---|---|
+| today (D33, lineages 3-4) | 8 | 32 |
+| H11 (failed) | 11 | 44 |
+| never: D24 FAIL (3) and RGB (7) | 10 | stay 40 on Isaac |
+
+- **Rehearsals.** The 3 extra conditions are 24.9 % of lineage 3's Isaac rehearsal lane-seconds (median 252-317 s per
+  Isaac cell, against 74-173 s on MuJoCo). H11 would have cut a rehearsal's Isaac work by about a quarter: 6-10 min of
+  a 25-39 min first pass, 15-25 min of a night with three passes.
+- **Dev and guard, had the candidates passed.** Lineage-4 exam: 31 dev-off cells per arm (v1:pose_far 12, v2:pose_far
+  12, v2:cart_parked_badly 7: one regression rep on its hard profile) and 12 guard cells per arm. Lineage 3's mean Isaac
+  lane-seconds per cell: dev-off 315 / 373 / 491, guard 223 / 313 / 369. That is about 1,170 Isaac lane-minutes per
+  generation for dev (6 dev-off arms: 3 candidates × 2 libraries) and about 120 for guard (2 arms). **Freed: 0**, since
+  no condition was confirmed.
+
+### What Jane sees from a rehearsal (criterion 4)
+
+- **Only the answer** (`night/spool.py` `_handle_inner`): the veiled table and the answer file. Per order: new /
+  current = done / not done / disturbed station, win or loss, repeats as counts. Then the totals, the first-pass
+  counts, the bar, the D43 "not sure" rates over the runs both libraries finished, the D56 library error counters and
+  the rehearsals left.
+- **No frames or logs come back.** `run_night` passes `shift_dirs=[day_dir]`; the night's frames and shift logs come
+  from the day (Isaac, L2 on). The service's `veil_logs` hook is never set.
+- **No backend string reaches her.** Rows carry `backend`, `box` and `gpu`, but none of them enters the table or the
+  answer; the table text is Veil-linted in `night/tests`.
+- **What a MuJoCo order shows that an Isaac one cannot:**
+  - No "disturbed station" in the gated conditions. Strict equals success there, but v1:nudge_boat is disturbed on
+    both backends, so the counts are close: 90 on Isaac, 89 on MuJoCo over 1,137 pairs.
+  - A tie where Isaac would have shown a win or loss, as above.
+  - No would-defer count, so the "not sure" rates are measured over fewer runs.
+  - A faster answer.
+  - With a Rust library (lineage 4, D56), a camera-dependent error counter could also differ.
+  None of these names the backend. They are why the decision moves.
+
+### Would-defer on MuJoCo rows (Hegemon's question; D43 gate)
+
+**Not a recording gap: it depends on camera frames.** On the same 169 (library, cell) pairs of lineage-3 specs
+(`floor.escalation` counts on both backends; `result.json` keeps the counts that `build_row` drops for MuJoCo):
+
+| | monitor asked / unsure per shift | decide asked / unsure per shift | monitor + decide unsure per shift (the gate's count) |
+|---|---|---|---|
+| Isaac | 40.0 / 1.0 | 0.8 / 0.18 | 1.21 |
+| MuJoCo | 39.0 / 39.0 (all 6,597 have no answer: no frames) | 0.9 / 0.15 | 39.18 |
+
+The monitor questions are the frame judges' questions, and on MuJoCo every one goes unanswered. That makes the count
+39 for every library, as D43's calibration found. The decide part could be counted on MuJoCo (equal to Isaac on 143
+of 169 shifts), but it is 15 % of the Isaac signal, and the deferring libraries' signal was the monitor (D43). So
+`build_row` is right to drop it, and **the D43 gate must stay computed on Isaac rows only.**
+
+- **Minimum Isaac orders.** The gate refuses with no measured pair, and D43 was calibrated on 13 Isaac shifts per
+  library, which separated every library the adoption gate refused. So a deciding rehearsal needs **at least 13 paired
+  Isaac orders**.
+  - Today's routing guarantees 52 per full pass, because every recipe has `full_set_frac` 1 and the deciding rehearsal
+    covers all 84 orders.
+  - H11 would have left 40.
+  - A routing that sent every order to MuJoCo could never ship.
+  - A recipe that lowered `full_set_frac` could let Jane ship on a subset of only MuJoCo orders. The gate then refuses
+    ("not measured"); that fails safe, but it blocks shipping.
+- **The gate under H11** (lineage 3's 14 rehearsals recomputed): same verdict in 13 of 14, with 25 % fewer pairs
+  (e.g. 69 → 53, 67 → 49). The one change is a cut-off rehearsal that went from within the bound to over it (51 → 39
+  pairs). Under today's routing the gate already reads only the 52 Isaac orders and their repeats.
+
+### What would be needed to move rehearsals (or more dev) to MuJoCo
+
+1. **A reference that is not Isaac's single-pass noise.** Isaac decisions on these rules repeat only about 70 % of
+   the time, so no backend can reach 90 % agreement with them. A fair test needs replicated Isaac effects: for example,
+   5 Isaac runs per (library, order) on both libraries for 6-8 libraries, giving true wins and losses. Then MuJoCo's
+   sensitivity to those effects is the criterion. Here it was 0 of 10 on the replicated lineage-3 effects.
+2. **Library differences that MuJoCo can show.** As long as Jane's library changes act through frame judges that
+   abstain on MuJoCo, a MuJoCo order is a tie, whatever the change does on Isaac. A useful MuJoCo rehearsal needs RGB
+   on MuJoCo, or only libraries whose diff touches no frame judge, which the router cannot know at routing time.
+3. **A ship rule that knows MuJoCo is deterministic.** A MuJoCo order does not need D34's repeats, and Isaac's noise
+   floor (`ship_floor` 2) does not apply to it. A hybrid bar would count the MuJoCo orders' wins and losses at face value
+   and set the floor from the Isaac orders' noise alone.
+4. **Physics work before v1:pose_far or v2:cart_parked_badly move anywhere.** With the Jane stack on train cells,
+   their success levels differ by 0.36 and 0.29.
+
+**For the live D33 routing (H8: already in lineages 3 and 4).** On lineage 2's rehearsals it fails the same decision
+criterion (18 / 21, 3 one-way flips toward shipping). In lineage 3's real nights its 32 MuJoCo orders carried 5 wins
+or losses in 337. Dev and guard on D33 are unaffected: success agreement there is 0.92-1.00. But a night's rehearsal
+decision currently rests almost entirely on its 52 Isaac orders. This is a finding for Hegemon to weigh at the next
+lineage boundary, not a change made here (the lineage-3 exam is frozen; the lineage-4 exam is Hegemon's).
+
+**Cost.** $5.04 of the $30 budget at the controller's planned spot price ($0.74/h): 4 c7i.8xlarge boxes for 1.6 h,
+one of them 0.3 h longer for the 2 repeats. Every `jh-mjpar` box is terminated. No Isaac box, no `jh-l1` or `jh-mj` lane.
