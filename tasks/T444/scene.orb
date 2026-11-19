@@ -1,0 +1,201 @@
+# T444 winery terrace, outdoors under a vine pergola, a serving bar in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a nailed wine case at the front of the bar, a low oak ledge along its back;
+# slide the case back square against the ledge without lifting it. In v:snag it sits turned about 30 degrees.
+#
+#   python3 -m tasks.kit.build T444        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "terrace" {
+  floor = [16, 14] m
+  color = "#c4b49a"
+}
+
+# Winery terrace serving bar: a reclaimed oak bar top on a stone base, a low oak ledge along its back edge, a
+# slate menu board on an easel behind, wine glasses on a tray, a bottle cooler, a jug of water, an olive-wood board.
+part "terrace_bar" {
+  mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.05
+  visual "box" { size = [0.62, 1.6, 0.04] m at = [0.56, 0, 0.78] m color = "#8a6a48" }   # oak bar top (one rigid slab)
+  collision "box" { size = [0.62, 1.6, 0.04] m at = [0.56, 0, 0.78] m }
+  visual "box" { size = [0.62, 0.3, 0.001] m at = [0.56, -0.64, 0.8003] m color = "#8a6a48" }   # oak plank
+  visual "box" { size = [0.62, 0.004, 0.0006] m at = [0.56, -0.48, 0.8009] m color = "#4a3826" }   # plank seam
+  visual "box" { size = [0.62, 0.3, 0.001] m at = [0.56, -0.32, 0.8003] m color = "#94744f" }   # oak plank
+  visual "box" { size = [0.62, 0.004, 0.0006] m at = [0.56, -0.16, 0.8009] m color = "#4a3826" }   # plank seam
+  visual "box" { size = [0.62, 0.3, 0.001] m at = [0.56, 0, 0.8003] m color = "#7f6142" }   # oak plank
+  visual "box" { size = [0.62, 0.004, 0.0006] m at = [0.56, 0.16, 0.8009] m color = "#4a3826" }   # plank seam
+  visual "box" { size = [0.62, 0.3, 0.001] m at = [0.56, 0.32, 0.8003] m color = "#8f6f4b" }   # oak plank
+  visual "box" { size = [0.62, 0.004, 0.0006] m at = [0.56, 0.48, 0.8009] m color = "#4a3826" }   # plank seam
+  visual "box" { size = [0.62, 0.3, 0.001] m at = [0.56, 0.64, 0.8003] m color = "#866645" }   # oak plank
+  visual "box" { size = [0.62, 0.004, 0.0006] m at = [0.56, 0.8, 0.8009] m color = "#4a3826" }   # plank seam
+  visual "box" { size = [0.03, 0.01, 0.0004] m at = [0.4, -0.7, 0.801] m rpy = [0, 0, 0] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.06, 0.02, 0.0004] m at = [0.44, -0.6, 0.801] m rpy = [0, 0, 19] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.09, 0.01, 0.0004] m at = [0.48, -0.5, 0.801] m rpy = [0, 0, 38] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.03, 0.02, 0.0004] m at = [0.52, -0.4, 0.801] m rpy = [0, 0, 57] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.06, 0.01, 0.0004] m at = [0.56, -0.3, 0.801] m rpy = [0, 0, 76] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.09, 0.02, 0.0004] m at = [0.6, -0.2, 0.801] m rpy = [0, 0, 95] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.03, 0.01, 0.0004] m at = [0.4, -0.1, 0.801] m rpy = [0, 0, 114] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.06, 0.02, 0.0004] m at = [0.44, 0, 0.801] m rpy = [0, 0, 133] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.09, 0.01, 0.0004] m at = [0.48, 0.1, 0.801] m rpy = [0, 0, 152] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.03, 0.02, 0.0004] m at = [0.52, 0.2, 0.801] m rpy = [0, 0, 171] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.06, 0.01, 0.0004] m at = [0.56, 0.3, 0.801] m rpy = [0, 0, 190] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.09, 0.02, 0.0004] m at = [0.6, 0.4, 0.801] m rpy = [0, 0, 209] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.03, 0.01, 0.0004] m at = [0.4, 0.5, 0.801] m rpy = [0, 0, 228] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.06, 0.02, 0.0004] m at = [0.44, 0.6, 0.801] m rpy = [0, 0, 247] deg color = "#5a4230" }   # wine ring / wear mark
+  visual "box" { size = [0.58, 1.56, 0.76] m at = [0.56, 0, 0.38] m color = "#b9ae98" }   # stone base
+  collision "box" { size = [0.58, 1.56, 0.76] m at = [0.56, 0, 0.38] m }
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, -0.66, 0.12] m color = "#a89c84" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, -0.54, 0.25] m color = "#c4b9a2" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, -0.42, 0.38] m color = "#9e927a" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, -0.3, 0.51] m color = "#a89c84" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, -0.18, 0.64] m color = "#c4b9a2" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, -0.06, 0.12] m color = "#9e927a" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, 0.06, 0.25] m color = "#a89c84" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, 0.18, 0.38] m color = "#c4b9a2" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, 0.3, 0.51] m color = "#9e927a" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, 0.42, 0.64] m color = "#a89c84" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, 0.54, 0.12] m color = "#c4b9a2" }   # stone face
+  visual "box" { size = [0.0008, 0.24, 0.12] m at = [0.2696, 0.66, 0.25] m color = "#9e927a" }   # stone face
+  visual "box" { size = [0.025, 1.6, 0.08] m at = [0.6575, 0, 0.84] m color = "#6e5236" }   # oak back ledge
+  collision "box" { size = [0.025, 1.6, 0.08] m at = [0.6575, 0, 0.84] m }
+  visual "box" { size = [0.03, 0.8, 0.6] m at = [0.805, 0, 1.42] m rpy = [0, -8, 0] deg color = "#2f3236" }   # slate menu board
+  visual "box" { size = [0.004, 0.5, 0.02] m at = [0.785, 0, 1.6] m rpy = [0, -8, 0] deg color = "#e8e5dc" }   # chalk lettering
+  visual "box" { size = [0.004, 0.44, 0.02] m at = [0.785, 0, 1.54] m rpy = [0, -8, 0] deg color = "#e8e5dc" }   # chalk lettering
+  visual "box" { size = [0.004, 0.38, 0.02] m at = [0.785, 0, 1.48] m rpy = [0, -8, 0] deg color = "#e8e5dc" }   # chalk lettering
+  visual "box" { size = [0.004, 0.5, 0.02] m at = [0.785, 0, 1.42] m rpy = [0, -8, 0] deg color = "#e8e5dc" }   # chalk lettering
+  visual "box" { size = [0.004, 0.44, 0.02] m at = [0.785, 0, 1.36] m rpy = [0, -8, 0] deg color = "#e8e5dc" }   # chalk lettering
+  visual "box" { size = [0.004, 0.38, 0.02] m at = [0.785, 0, 1.3] m rpy = [0, -8, 0] deg color = "#e8e5dc" }   # chalk lettering
+  visual "box" { size = [0.04, 0.04, 1.2] m at = [0.865, -0.3, 0.6] m color = "#6e5236" }   # easel leg
+  visual "box" { size = [0.04, 0.04, 1.2] m at = [0.865, 0.3, 0.6] m color = "#6e5236" }   # easel leg
+  visual "box" { size = [0.3, 0.2, 0.01] m at = [0.5, 0.58, 0.805] m color = "#3a3d40" }   # glass tray
+  visual "cylinder" { radius = 0.035 m length = 0.002 m at = [0.42, 0.53, 0.811] m color = "#dfe8ee" }   # glass foot
+  visual "cylinder" { radius = 0.004 m length = 0.08 m at = [0.42, 0.53, 0.85] m color = "#dfe8ee" }   # glass stem
+  visual "cylinder" { radius = 0.038 m length = 0.09 m at = [0.42, 0.53, 0.935] m color = "#e8eef0" }   # wine glass bowl
+  visual "cylinder" { radius = 0.035 m length = 0.002 m at = [0.48, 0.53, 0.811] m color = "#dfe8ee" }   # glass foot
+  visual "cylinder" { radius = 0.004 m length = 0.08 m at = [0.48, 0.53, 0.85] m color = "#dfe8ee" }   # glass stem
+  visual "cylinder" { radius = 0.038 m length = 0.09 m at = [0.48, 0.53, 0.935] m color = "#e8eef0" }   # wine glass bowl
+  visual "cylinder" { radius = 0.035 m length = 0.002 m at = [0.54, 0.53, 0.811] m color = "#dfe8ee" }   # glass foot
+  visual "cylinder" { radius = 0.004 m length = 0.08 m at = [0.54, 0.53, 0.85] m color = "#dfe8ee" }   # glass stem
+  visual "cylinder" { radius = 0.038 m length = 0.09 m at = [0.54, 0.53, 0.935] m color = "#e8eef0" }   # wine glass bowl
+  visual "cylinder" { radius = 0.035 m length = 0.002 m at = [0.42, 0.62, 0.811] m color = "#dfe8ee" }   # glass foot
+  visual "cylinder" { radius = 0.004 m length = 0.08 m at = [0.42, 0.62, 0.85] m color = "#dfe8ee" }   # glass stem
+  visual "cylinder" { radius = 0.038 m length = 0.09 m at = [0.42, 0.62, 0.935] m color = "#e8eef0" }   # wine glass bowl
+  visual "cylinder" { radius = 0.035 m length = 0.002 m at = [0.48, 0.62, 0.811] m color = "#dfe8ee" }   # glass foot
+  visual "cylinder" { radius = 0.004 m length = 0.08 m at = [0.48, 0.62, 0.85] m color = "#dfe8ee" }   # glass stem
+  visual "cylinder" { radius = 0.038 m length = 0.09 m at = [0.48, 0.62, 0.935] m color = "#e8eef0" }   # wine glass bowl
+  visual "cylinder" { radius = 0.035 m length = 0.002 m at = [0.54, 0.62, 0.811] m color = "#dfe8ee" }   # glass foot
+  visual "cylinder" { radius = 0.004 m length = 0.08 m at = [0.54, 0.62, 0.85] m color = "#dfe8ee" }   # glass stem
+  visual "cylinder" { radius = 0.038 m length = 0.09 m at = [0.54, 0.62, 0.935] m color = "#e8eef0" }   # wine glass bowl
+  visual "cylinder" { radius = 0.1 m length = 0.22 m at = [0.74, 0.62, 0.91] m color = "#c9cdd0" }   # bottle cooler
+  visual "cylinder" { radius = 0.037 m length = 0.3 m at = [0.72, 0.6, 1] m color = "#2e4a2a" }   # wine bottle
+  visual "cylinder" { radius = 0.037 m length = 0.3 m at = [0.75, 0.62, 1] m color = "#5a1e2a" }   # wine bottle
+  visual "cylinder" { radius = 0.037 m length = 0.3 m at = [0.78, 0.6, 1] m color = "#e8d9a0" }   # wine bottle
+  visual "cylinder" { radius = 0.06 m length = 0.2 m at = [0.48, -0.58, 0.9] m color = "#e8eef0" }   # water jug
+  visual "box" { size = [0.34, 0.16, 0.02] m at = [0.72, -0.56, 0.81] m rpy = [0, 0, 8] deg color = "#b59a72" }   # olive-wood board
+  visual "box" { size = [0.05, 0.04, 0.02] m at = [0.64, -0.56, 0.83] m color = "#e8d9a0" }   # cheese / olives
+  visual "box" { size = [0.05, 0.04, 0.02] m at = [0.68, -0.54, 0.83] m color = "#c98d4a" }   # cheese / olives
+  visual "box" { size = [0.05, 0.04, 0.02] m at = [0.72, -0.56, 0.83] m color = "#6b8f3a" }   # cheese / olives
+  visual "box" { size = [0.05, 0.04, 0.02] m at = [0.76, -0.54, 0.83] m color = "#e8d9a0" }   # cheese / olives
+  visual "box" { size = [0.05, 0.04, 0.02] m at = [0.8, -0.56, 0.83] m color = "#c98d4a" }   # cheese / olives
+}
+
+# Pine wine case, lid nailed shut, branded in burgundy, end battens, 300 x 200 x 120 mm, 1.4 kg (three bottles), too
+# wide to grip.
+part "wine_case" {
+  mass = 1.4 kg  com = [0, 0, 0] m  inertia = [0.012180, 0.006347, 0.015167, 0, 0, 0] kg*m2
+  mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.05
+  visual "box" { size = [0.2, 0.3, 0.12] m at = [0, 0, 0] m color = "#c9a26a" }   # pine wine case
+  visual "box" { size = [0.202, 0.012, 0.122] m at = [0, -0.144, 0] m color = "#b38d58" }   # end batten
+  visual "box" { size = [0.202, 0.012, 0.122] m at = [0, 0.144, 0] m color = "#b38d58" }   # end batten
+  visual "box" { size = [0.0008, 0.165, 0.054] m at = [-0.1004, 0, 0] m color = "#5a1e2a" }   # branded panel (burgundy print)
+  visual "box" { size = [0.0006, 0.09, 0.0144] m at = [-0.1009, 0, -0.006] m color = "#e8d9a0" }   # estate name
+  visual "box" { size = [0.16, 0.06, 0.0006] m at = [0, -0.06, 0.0603] m color = "#5a1e2a" }   # lid brand
+  visual "box" { size = [0.2, 0.002, 0.0006] m at = [0, -0.1, 0.0604] m color = "#9a7a4e" }   # lid board joint
+  visual "box" { size = [0.2, 0.002, 0.0006] m at = [0, 0, 0.0604] m color = "#9a7a4e" }   # lid board joint
+  visual "box" { size = [0.2, 0.002, 0.0006] m at = [0, 0.1, 0.0604] m color = "#9a7a4e" }   # lid board joint
+  collision "box" { size = [0.2, 0.3, 0.12] m at = [0, 0, 0] m }
+}
+
+# Winery terrace around the bar: a pergola with vines, café tables and chairs on stone paving, terracotta pots of olive
+# trees, vineyard rows down the slope, hills, open sky.
+part "terrace" {
+  visual "box" { size = [0.12, 0.12, 2.8] m at = [1.6, 2, 1.4] m color = "#7a5a3a" }   # pergola post
+  visual "box" { size = [0.12, 0.12, 2.8] m at = [1.6, -2, 1.4] m color = "#7a5a3a" }   # pergola post
+  visual "box" { size = [0.12, 0.12, 2.8] m at = [-1, 2, 1.4] m color = "#7a5a3a" }   # pergola post
+  visual "box" { size = [0.12, 0.12, 2.8] m at = [-1, -2, 1.4] m color = "#7a5a3a" }   # pergola post
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, -2, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, -1.9, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, -1.5, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, -1.4, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, -1, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, -0.9, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, -0.5, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, -0.4, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, 0, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, 0.1, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, 0.5, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, 0.6, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, 1, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, 1.1, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, 1.5, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, 1.6, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "box" { size = [3, 0.08, 0.12] m at = [0.3, 2, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [2.6, 0.3, 0.04] m at = [0.3, 2.1, 2.93] m color = "#4f7a2e" }   # vine leaves on the pergola
+  visual "cylinder" { radius = 0.4 m length = 0.03 m at = [2.6, -1.6, 0.74] m color = "#2f3236" }   # café table top
+  visual "cylinder" { radius = 0.04 m length = 0.72 m at = [2.6, -1.6, 0.36] m color = "#2f3236" }   # café table leg
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [2.05, -1.6, 0.225] m color = "#c9cdd0" }   # chair
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [3.15, -1.6, 0.225] m color = "#c9cdd0" }   # chair
+  visual "cylinder" { radius = 0.4 m length = 0.03 m at = [2.6, 0, 0.74] m color = "#2f3236" }   # café table top
+  visual "cylinder" { radius = 0.04 m length = 0.72 m at = [2.6, 0, 0.36] m color = "#2f3236" }   # café table leg
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [2.05, 0, 0.225] m color = "#c9cdd0" }   # chair
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [3.15, 0, 0.225] m color = "#c9cdd0" }   # chair
+  visual "cylinder" { radius = 0.4 m length = 0.03 m at = [2.6, 1.6, 0.74] m color = "#2f3236" }   # café table top
+  visual "cylinder" { radius = 0.04 m length = 0.72 m at = [2.6, 1.6, 0.36] m color = "#2f3236" }   # café table leg
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [2.05, 1.6, 0.225] m color = "#c9cdd0" }   # chair
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [3.15, 1.6, 0.225] m color = "#c9cdd0" }   # chair
+  visual "cylinder" { radius = 0.25 m length = 0.45 m at = [-0.7, -1.6, 0.225] m color = "#b5653a" }   # terracotta pot
+  visual "cylinder" { radius = 0.4 m length = 0.9 m at = [-0.7, -1.6, 1] m color = "#6b7f4a" }   # olive tree crown
+  visual "cylinder" { radius = 0.25 m length = 0.45 m at = [-0.7, 0, 0.225] m color = "#b5653a" }   # terracotta pot
+  visual "cylinder" { radius = 0.4 m length = 0.9 m at = [-0.7, 0, 1] m color = "#6b7f4a" }   # olive tree crown
+  visual "cylinder" { radius = 0.25 m length = 0.45 m at = [-0.7, 1.6, 0.225] m color = "#b5653a" }   # terracotta pot
+  visual "cylinder" { radius = 0.4 m length = 0.9 m at = [-0.7, 1.6, 1] m color = "#6b7f4a" }   # olive tree crown
+  visual "box" { size = [14, 14, 0.002] m at = [2, 0, 0.001] m color = "#c4b49a" }   # stone paving
+  visual "box" { size = [0.6, 12, 1.1] m at = [6, 0, 0] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [7.6, 0, -0.25] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [9.2, 0, -0.5] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [10.8, 0, -0.75] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [12.4, 0, -1] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [14, 0, -1.25] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [15.6, 0, -1.5] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [17.2, 0, -1.75] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [18.8, 0, -2] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [0.6, 12, 1.1] m at = [20.4, 0, -2.25] m color = "#4f7a2e" }   # vineyard row
+  visual "box" { size = [40, 60, 8] m at = [40, 0, -2] m color = "#8a9a5e" }   # hills
+}
+
+fn t444_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.terrace_bar, id = "terrace_bar", at = [0, 0, 0] m, body = "static"),
+    instance(part.terrace, id = "terrace", at = [0, 0, 0] m, body = "static"),
+    instance(part.wine_case, id = "wine_case", at = [0.4, 0, 0.86] m, body = "dynamic"),
+    label = "winery: terrace bar",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T444 winery"
+  value  = t444_scene()
+}
+
+# Outdoors, early afternoon: sun through the vine pergola (dappled), open sky light.
+light "sun" { kind = "distant"  intensity = 19  cct = 5400  aim_rpy_deg = [10, -58, 140] }
+light "sky" { kind = "dome"  intensity = 0.45  cct = 7000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

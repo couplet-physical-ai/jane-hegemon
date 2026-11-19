@@ -1163,6 +1163,28 @@
    "lighting_label": "bright",
    "challenge_recovery": "reorient",
    "source": "tasks/T443/task.json"
+  },
+  {
+   "task": "T444",
+   "title": "Slide the wine case back to the ledge",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "wooden case",
+     "colour": "pine, burgundy brand",
+     "material": "wood",
+     "state": "nailed wine case; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "outdoor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T444/task.json"
   }
  ]
 }

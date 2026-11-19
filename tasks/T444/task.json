@@ -1,0 +1,491 @@
+{
+ "id": "T444",
+ "title": "Slide the wine case back to the ledge",
+ "setting": "Winery terrace, outdoors under a vine pergola: a serving bar with a worn reclaimed-oak top on a stone base; a nailed pine wine case branded in burgundy at the front of the bar; along the back a low oak ledge and a slate menu board on an easel; a tray of wine glasses, a steel bottle cooler with three bottles, a water jug, an olive-wood board of cheese and olives; caf\u00e9 tables and chairs on stone paving, terracotta pots of olive trees, vineyard rows down the slope, hills, open sky.",
+ "lighting": "Bright: outdoors early afternoon, sun through the vine pergola in patches, open sky light.",
+ "objects": [
+  "wine case: nailed pine wine case branded in burgundy, 300 x 200 x 120 mm, 1.4 kg, too wide to grip"
+ ],
+ "goal": "The wine case sits on the bar square against the back ledge, never lifted, at rest.",
+ "challenges": [
+  {
+   "condition": "v:snag",
+   "what": "the case was set down turned about 30 degrees: pushed as it is it would meet the ledge on a corner and end askew. The robot has to notice it is turned, push it square at its near corner first, then slide it back to the ledge."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:snag"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:snag": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T444.routine:Routine",
+ "gt": "tasks.T444.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Terrace bar: the wine case is at the front of the bar, in the way of service. Slide it back until it sits square against the back ledge. Keep it on the bar; don't lift it.",
+ "station_label": "Exowatt Napa winery, terrace bar",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "wine_case": {
+    "at": [
+     0.4,
+     0.0,
+     0.8600000000000001
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.01
+    ],
+    "jitter_yaw_deg": 4
+   }
+  },
+  "conditions": {
+   "v:snag": {
+    "items": {
+     "wine_case": {
+      "at": [
+       0.4,
+       0.0,
+       0.8600000000000001
+      ],
+      "yaw_deg": 30,
+      "jitter_xy": [
+       0.006,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "wine_case",
+   "size": [
+    0.2,
+    0.3,
+    0.12
+   ],
+   "mass": 1.4,
+   "mu": 0.4,
+   "faces": [
+    2
+   ],
+   "grasp": false
+  },
+  "pick": {
+   "center": [
+    0.4,
+    0.0
+   ],
+   "half": [
+    0.15,
+    0.17
+   ],
+   "surface_z": 0.8
+  },
+  "slide": {
+   "to": {
+    "center": [
+     0.55,
+     0.0
+    ],
+    "half": [
+     0.012,
+     0.025
+    ],
+    "surface_z": 0.8,
+    "yaw_deg": 90,
+    "box_yaw_deg": 0
+   },
+   "dir_deg": 0,
+   "yaw_tol_deg": 12
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "case_at_the_ledge",
+    "kind": "in_region",
+    "object": "wine_case",
+    "region": {
+     "center": [
+      0.542,
+      0.0,
+      0.8600000000000001
+     ],
+     "half": [
+      0.015,
+      0.03,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "case_never_lifted",
+    "kind": "not_lifted",
+    "object": "wine_case"
+   },
+   {
+    "name": "case_at_rest",
+    "kind": "at_rest",
+    "object": "wine_case"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.2,
+   -0.85,
+   1.4
+  ],
+  "target": [
+   0.5,
+   0.0,
+   0.86
+  ],
+  "hfov_deg": 48
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#2f3236"
+   ],
+   "roughness": 0.55,
+   "metallic": 0.35,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c9cdd0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#8a6a48",
+    "#94744f",
+    "#7f6142",
+    "#8f6f4b",
+    "#866645",
+    "#6e5236",
+    "#7a5a3a",
+    "#4a3826",
+    "#5a4230",
+    "#b59a72"
+   ],
+   "roughness": 0.7,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#c9a26a",
+    "#b38d58",
+    "#9a7a4e"
+   ],
+   "roughness": 0.85,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b9ae98",
+    "#a89c84",
+    "#c4b9a2",
+    "#9e927a",
+    "#c4b49a"
+   ],
+   "roughness": 0.9,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#3a3d40"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.5,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#dfe8ee",
+    "#e8eef0",
+    "#2e4a2a",
+    "#5a1e2a",
+    "#e8d9a0"
+   ],
+   "roughness": 0.08,
+   "clearcoat": 1.0,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#4f7a2e",
+    "#6b7f4a",
+    "#8a9a5e",
+    "#6b8f3a",
+    "#c98d4a",
+    "#b5653a",
+    "#e8e5dc"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.6,
+    0.9,
+    0.0
+   ],
+   "yaw_deg": 14
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "greenhouse",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "69bb32522136f6f626c1df068e524ba8995574b8874dd5b0f58c51bf384c0a4a",
+  "usd": "fd663dbd5c3e38fe1e59c7622d1e7b0c170a28fceee05349d88f02bfb02d63d2",
+  "isaac": "cb1bb73ff8c00c85413a964153c438d901eba70d459c33c11dbf37cdbc22938b",
+  "realism": "dfee3eb93e020171e4387b71fdd761af15ca3de2bf75917fc78c2aee5ba3016d",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T444/nominal/reg": 1.0,
+    "T444/nominal/hard": 1.0,
+    "T444/v:snag/reg": 0.75,
+    "T444/v:snag/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T444/nominal/reg": 1.0,
+    "T444/nominal/hard": 1.0,
+    "T444/v:snag/reg": 0.0,
+    "T444/v:snag/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "e48a71c94dbf61f4",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T444/20261119T0622Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T07:05Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pass",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 2,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T444/canary/20261119T0622Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.5087,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 3,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 4,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T444/canary/20261119T0622Z/task",
+    "at": "2026-11-19T06:39Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T444/canary/20261119T0622Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T444/canary/20261119T0622Z/control",
+      "at": "2026-11-19T06:39Z",
+      "reality_questions": 2,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.5087,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0
+     }
+    ],
+    "outcome": "pass"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 2,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T444/canary/20261119T0622Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.8811,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 3,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 10,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T444/canary/20261119T0622Z/task",
+    "at": "2026-11-19T06:39Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T444/canary/20261119T0622Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T444/canary/20261119T0622Z/control-dressed",
+      "at": "2026-11-19T06:39Z",
+      "reality_questions": 2,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.8811,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033
+     }
+    ],
+    "outcome": "pass"
+   }
+  },
+  "passed": true,
+  "dropped": null
+ },
+ "pool": "ready"
+}
