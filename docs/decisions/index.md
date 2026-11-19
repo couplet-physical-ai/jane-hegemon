@@ -3855,3 +3855,23 @@ call.
   exam), and batch 4 is authored at level 5. Fail or inconclusive: level 5 stays opt-in code, nothing enters an exam
   under it, and batch 4 is authored at level 2.
 - **Budget.** Within the worker's $150: `jh-ft5` g7.8xlarge spot boxes and six four-arm v2 windows (about $30).
+
+**Addendum: the build, frozen (Nov 19, 10:20Z, before any level-5 episode or canary call).** Code 241fbb5, key
+**`kit5-fe58c1db`**. Assets (`assets5/manifest.json`): 37 Poly Haven CC0 models in 15 classes and 6 CC0 indoor HDRIs
+(pharmacy `hospital_room_2`, optician lab `hospital_room`, battery lab `university_workshop`, library back room and
+rental house `storeroom`, bike shop `autoshop_01`, pottery `artist_workshop`), each with its source URL, source sha256
+and licence. Only the main opaque surface of a model is used (glass and film materials are left out). Without the key:
+the L2, L3 and L4 exam digests are `f17d920cabd17a50`, `e25720155a3f6551` and `dd71d6d41a752a5b` before (97c0d08) and
+after (26a0d48) in the same directory; levels 1-4 take the same code paths (`test_level4`, `test_l3_frozen` and the
+kit suite, 101 tests, pass; stage 310 and tasks 35 pass). Scratch checkout `wt/ft5-l5` at 241fbb5; the check
+(`python -m tasks.kit.realism.check`, both conditions of every task) is ok for all six
+(`sealed/ft-validate/_ft5/scratch-check.json`).
+
+| task | `realism5` | `realism3` | replaced: task item / setting stock (models) |
+|---|---|---|---|
+| T431 | `7fe6aa744ab0…` | `68d4454380fc…` | battery pack (device) / 10: tool case, 3 drivers, 4 parts bins, 2 chargers |
+| T432 | `610229bad0e0…` | `eff8a5390cd4…` | – (the extrusion has no class) / 1: offcut bin |
+| T434 | `6d491ba3bbed…` | `18a4de5aba4b…` | sharps container (bin) / 1: vortex mixer |
+| T436 | `b3350a6cd918…` | `1e90cf289b31…` | – (the coffee brick is level 4's carton) / 11: grinder, 3 pitchers, 6 pastries, order printer |
+| T437 | `8a023eb1f2c8…` | `a626ae23e742…` | coolant bottle (bottle) / 6: edger, 3 job trays, frame warmer, ultrasonic cleaner |
+| T439 | `7a562d46cd8d…` | `e7043fe714f0…` | BP monitor (device) / 3: sharps bin, ear thermometer, sanitizer bottle |
