@@ -300,7 +300,9 @@ The command refuses a seed whose manifest is not ok, whose box check did not pas
 
 **3. Put the key in the exam, last:** add `"library": {"lang": "rust"}` to `night` in `pack/exams/lineage-N.json`
 and push it. Hegemon adds the key only once the seed is built, gated, checked on a box and named in a valid
-override. The exam digest changes when the key goes in: the key itself, plus `floor/liberrors.py` joining the frozen
+override. **Never hold a boundary for the Rust seed (D52, zero wait; overseer, Nov 18).** If the seed is not ready
+when lineage N−1 ends, the key stays out of lineage N's exam, lineage N starts on the normal carry-over, and the Rust
+seed enters at the next boundary (lineage N+1). `driver/HOLD-boundary` is never used for it. The exam digest changes when the key goes in: the key itself, plus `floor/liberrors.py` joining the frozen
 set.
 
 **What the driver does at the boundary** (`scripts/lineages.py seed()`). It records the path it took, as a
