@@ -943,6 +943,28 @@
    "lighting_label": "bright",
    "challenge_recovery": "reorient",
    "source": "tasks/T434/task.json"
+  },
+  {
+   "task": "T432",
+   "title": "Slide the offcut back to the saw fence",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "extrusion",
+     "colour": "silver",
+     "material": "aluminium",
+     "state": "cut offcut, long; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T432/task.json"
   }
  ]
 }
