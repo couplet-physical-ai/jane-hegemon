@@ -46,6 +46,7 @@ FT_TOKEN_RE = re.compile(r"^F[A-Za-z0-9-]+-[0-9a-f]{8}$")
 STRIDE = 20
 PROFILE_SLOTS = ("reg", "hard")              # 2 cell blocks per condition, whatever profiles a task lists
 BASES = {"dev": 960000, "guard": 961000, "train": 940100}
+RANGES = {"dev": (960000, 960999), "guard": (961000, 961999), "train": (940100, 940999)}   # stage/exam.py SPLITS
 VALIDATION_OFFSETS = (16, 19)                # D41: smoke / test / validation offsets, never scored
 PARTS = ("known", "first_time")
 DEFAULT_POWER = {"sd": 0.215, "budget_frac": 0.4, "max_reps": 10, "min_reps": 2, "z_ni": 2.56,
@@ -140,15 +141,29 @@ def cell_index(spec: dict, cond: str, profile: str) -> int:
     return spec["conditions"].index(cond) * len(PROFILE_SLOTS) + PROFILE_SLOTS.index(profile)
 
 
+def page_cells(spec: dict) -> int:
+    """Cell blocks one page of a task's seeds spans (2 profile slots per condition, D81)."""
+    return len(spec["conditions"]) * len(PROFILE_SLOTS)
+
+
+def max_page(spec: dict, split: str) -> int:
+    """The last page of a task's blocks that fits the split's range (D81: a page = page_cells(spec) blocks)."""
+    lo, hi = RANGES[split]
+    return (hi - BASES[split] + 1) // (STRIDE * page_cells(spec)) - 1
+
+
 def seed_of(split: str, spec: dict, scenario: str, offset: int) -> int:
-    """seed = base(split) + 20 x cell index + offset, for one task's scenario (per (task, seed) freshness)."""
+    """seed = base(split) + 20 x (cell index + page x page_cells) + offset, for one task's scenario (per (task, seed)
+    freshness). The page (D81) is a graduated task's `pages[split]` (default 0): once a task's per-cell offsets are
+    used up (+0..+15; +16..+19 are D41's), its next lineages take fresh blocks further up the same split range."""
     if split not in BASES:
         raise FirstTimeError(f"split {split!r}: first-time seeds exist for {sorted(BASES)} (held-out: the Vault)")
     if not 0 <= int(offset) < STRIDE:
         raise FirstTimeError(f"offset {offset} outside the per-cell stride {STRIDE}")
     _t, cond, prof = scenario.split("/", 2)
-    seed = BASES[split] + STRIDE * cell_index(spec, cond, prof) + int(offset)
-    lo, hi = {"dev": (960000, 960999), "guard": (961000, 961999), "train": (940100, 940999)}[split]
+    page = int((spec.get("pages") or {}).get(split) or 0)
+    seed = BASES[split] + STRIDE * (cell_index(spec, cond, prof) + page * page_cells(spec)) + int(offset)
+    lo, hi = RANGES[split]
     if not lo <= seed <= hi:
         raise FirstTimeError(f"{scenario}: seed {seed} leaves the {split} range {lo}-{hi} (too many cells in the task)")
     return seed

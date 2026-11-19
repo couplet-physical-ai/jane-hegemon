@@ -462,6 +462,14 @@ def exam_diff(a: dict, b: dict, prefix: str = "") -> list[str]:
 # Block offsets no lineage may own (D41): +16..+19 of every cell's block are the smoke / test offsets. Must match
 # stage/seedcheck.py RESERVED_OFFSETS (checked by scripts/tests/test_lineages.py).
 RESERVED_OFFSETS = ((16, 19),)
+# D81: the known task's per-cell pages of every split, in the order lineages use them (page start; PAGE_SIZE seeds each,
+# 42 cells x stride 20 = 840 used). The first is stage/exam.py SPLITS; the rest are its SPLIT_PAGES, added by
+# lineages/lineage-5/boundary.patch at the 4 -> 5 boundary (checked by scripts/tests/test_boundary_patch.py). Lineage 5
+# (hand-written) owns dev +0..+5 of 963000 and guard +12..+15 of 961000; a generated lineage 6 takes dev +6..+11 of
+# 963000 and guard +0..+3 of 965000; lineage 7 dev +0..+5 of 964000; dev runs out again at lineage 9, guard at 10.
+SEED_PAGES = {"dev": (960000, 963000, 964000), "guard": (961000, 965000)}
+PAGE_SIZE = 1000
+BOUNDARY_PATCH = "lineages/lineage-{n}/boundary.patch"   # D81: a pre-registered `git diff` of frozen files
 
 
 def next_window(start: int, width: int, stride: int) -> tuple[int, int] | None:
@@ -481,8 +489,9 @@ def next_owned_seeds(exam_m: dict) -> dict | None:
     """Lineage m's seeds moved to the next unused offsets inside every cell's block (D40: lineage 3 owns dev +4..+9 and
     guard +4..+7; lineage 4 then takes dev +10..+15 and guard +8..+11), so a generated exam measures fresh layouts and
     passes the freeze's seed check. None when the exam has no owned offsets (lineages 1-2: the copy keeps its seeds and
-    the seed check, if enabled, decides). Raises Blocked when the next offsets no longer fit in the stride: the frozen
-    compiler's split ranges (stage/exam.py SPLITS) must be widened by hand at that boundary."""
+    the seed check, if enabled, decides). When the next offsets no longer fit in the stride, the next page of the split
+    (SEED_PAGES, D81) from offset +0. Raises Blocked when no page is left: the frozen compiler's split pages
+    (stage/exam.py SPLIT_PAGES) must be widened by a pre-registered boundary patch (lineages/lineage-N/boundary.patch)."""
     sch = exam_m.get("seed_scheme") or {}
     owned = sch.get("owned")
     if sch.get("kind") != "per-cell" or not owned:
@@ -495,15 +504,40 @@ def next_owned_seeds(exam_m: dict) -> dict | None:
         lo, hi = int(owned[split][0]), int(owned[split][1])
         width = hi - lo + 1
         win = next_window(hi + 1, width, stride)
-        if win is None:
-            raise Blocked(f"no fresh {split} seed offsets left: the next lineage needs {width} offsets after +{hi}, "
-                          f"outside the reserved smoke/test offsets (D41), within the per-cell stride {stride}; "
-                          f"hand-write the next exam with a widened compiler range (stage/exam.py SPLITS)")
-        nlo, nhi = win
         block = int(seeds[key]) - (int(seeds[key]) % stride)
+        if win is None:   # D81: the split's next page, from +0
+            later = [p for p in SEED_PAGES.get(split, ()) if p > block]
+            win = next_window(0, width, stride) if later else None
+            if win is None:
+                raise Blocked(f"no fresh {split} seed offsets left: the next lineage needs {width} offsets after +{hi}, "
+                              f"outside the reserved smoke/test offsets (D41), within the per-cell stride {stride}, "
+                              f"and no {split} page after {block} (SEED_PAGES); widen the frozen compiler's pages "
+                              f"(stage/exam.py SPLIT_PAGES) with a pre-registered lineages/lineage-N/boundary.patch "
+                              f"and hand-write the next exam")
+            block = later[0]
+            cells = len(exam_m.get("conditions") or ()) * len(exam_m.get("profiles") or ())
+            if stride * cells > PAGE_SIZE:
+                raise Blocked(f"{cells} cells x stride {stride} do not fit a {PAGE_SIZE}-seed {split} page")
+        nlo, nhi = win
         seeds[key] = block + nlo
         new_owned[split] = [nlo, nhi]
     return {"seeds": seeds, "seed_scheme": {**sch, "owned": {**owned, **new_owned}}}
+
+
+PATCH_REFUSED = ("pack/exams/", "lineages/", "runs/", "vault/digests/")   # D81: never a boundary patch's business
+
+
+def patch_files(text: str) -> list[str]:
+    """The repo files a `git diff` touches (its `diff --git a/X b/X` headers), sorted."""
+    return sorted({m_.group(2) for m_ in re.finditer(r"(?m)^diff --git a/(\S+) b/(\S+)$", text)})
+
+
+def patch_summary(text: str) -> str:
+    """A boundary patch's first non-empty line before its first `diff --git` (git apply ignores that header)."""
+    for line in text.split("\ndiff --git ", 1)[0].splitlines() if not text.startswith("diff --git ") else []:
+        if line.strip():
+            return line.strip()[:160]
+    return ""
 
 
 def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
@@ -597,42 +631,53 @@ def graduation_plan(m: int, exam_m: dict, run_m: Path) -> dict | None:
       too (dev from +0: only +16..+19 validation seeds were ever used in the dev range);
     - held-out tasks never scored (no final) stay first-time: `carry` (the Vault hands their sealed packages to m+1's
       draw, vault ft-carry);
-    - tasks graduated earlier move to their next windows. Raises Blocked when a window no longer fits the stride."""
+    - tasks graduated earlier move to their next windows; a task whose offsets are used up (+0..+15) moves to its next
+      page of blocks in the same split range (D81, `pages`: stage/firsttime.py seed_of). Raises Blocked when no page
+      is left."""
     if not ft_drawn(exam_m):
         return None
     ft = exam_m["first_time"]
+    FT = _ftmod()
     stride = int((exam_m.get("seed_scheme") or {}).get("stride", 20))
     widths = {"dev": int((exam_m.get("dev_reps") or {}).get("default") or exam_m["reps"]), "guard": int(exam_m["reps"]),
               "train": int((exam_m.get("seeds") or {}).get("train_reps") or 0)}
 
-    def offsets(tid: str, start: dict) -> dict:
-        out = {}
+    def offsets(tid: str, spec: dict, start: dict, pages0: dict | None = None) -> dict:
+        out, pages = {}, {}
         for split, width in widths.items():
             if width <= 0:
                 continue
+            page = int((pages0 or {}).get(split) or 0)
             w = next_window(int(start.get(split, 0)), width, stride)
+            if w is None:   # D81: the task's next page of blocks, from +0
+                page += 1
+                w = next_window(0, width, stride) if page <= FT.max_page(spec, split) else None
             if w is None:
                 raise Blocked(f"graduated task {tid}: no fresh {split} offsets left after +{int(start.get(split, 0)) - 1} "
-                              f"(needs {width} within the stride {stride}, skipping D41's +16..+19)")
+                              f"(needs {width} within the stride {stride}, skipping D41's +16..+19) and no page left "
+                              f"in the {split} range")
             out[split] = [w[0], w[1]]
-        return out
+            if page:
+                pages[split] = page
+        return {"offsets": out, **({"pages": pages} if pages else {})}
 
     tasks: dict = {}
     for tid, spec in sorted(((exam_m.get("graduated") or {}).get("tasks") or {}).items()):
         prev = spec.get("offsets") or {}
-        tasks[tid] = {**spec, "offsets": offsets(tid, {k: int(v[1]) + 1 for k, v in prev.items()})}
+        tasks[tid] = {**{k: v for k, v in spec.items() if k != "pages"},
+                      **offsets(tid, spec, {k: int(v[1]) + 1 for k, v in prev.items()}, spec.get("pages"))}
     R = int(ft["reps"])
     for tid in ft["dev"]:
-        tasks[tid] = {**_task_spec(ft["tasks"][tid]), "from_lineage": m, "was": "first-time-dev",
-                      "offsets": offsets(tid, {"dev": R})}
+        spec = _task_spec(ft["tasks"][tid])
+        tasks[tid] = {**spec, "from_lineage": m, "was": "first-time-dev", **offsets(tid, spec, {"dev": R})}
     released: dict[str, str] = {}
     rel = run_m / "heldout" / "tasks"
     scored = (run_m / "vault-ft-release.json").exists()
     if scored and rel.is_dir():
         for d in sorted(rel.iterdir()):
             if d.is_dir() and FT_TID.match(d.name) and (d / "task.json").is_file():
-                tasks[d.name] = {**_task_spec(json.loads((d / "task.json").read_text())), "from_lineage": m,
-                                 "was": "first-time-held-out", "offsets": offsets(d.name, {})}
+                spec = _task_spec(json.loads((d / "task.json").read_text()))
+                tasks[d.name] = {**spec, "from_lineage": m, "was": "first-time-held-out", **offsets(d.name, spec, {})}
                 released[d.name] = str(d)
     n_held = int((ft.get("split_draw") or {}).get("heldout") or 0)
     return {"graduated": {"tasks": tasks}, "released": released, "carry": bool(n_held and not scored), "heldout": n_held}
@@ -1726,6 +1771,9 @@ class Driver:
                           "the loop stops (runs/BLOCKED-budget)")
         budget_note = (f"`--max-usd {max_usd:.0f}` = ${remaining:,.2f} remaining of the ${TOTAL_USD:,.0f} programme "
                        f"budget ({source}) − a ${FINAL_RESERVE_USD:.0f} reserve for the final")
+        # 3b. D81: lineage n's pre-registered boundary patch (frozen files) lands now: lineage m has ended, n is not frozen
+        self.boundary_patch(m, n, b)
+        save()
         # 4. the exam: a hand-written pack/exams/lineage-n.json wins; else lineage m's, copied
         exam_m_txt = self.show_main(f"pack/exams/lineage-{m}.json") or self.show_main("pack/exam.json")
         if exam_m_txt is None:
@@ -1808,6 +1856,71 @@ class Driver:
                      f"push lineages/lineage-{n}/STATUS.md)")
             return f"boundary {m} -> {n}: (dry run) would freeze and start lineage {n}"
         return self.start(n)
+
+    def boundary_patch(self, m: int, n: int, b: dict) -> None:
+        """D81: lineage n's pre-registered boundary patch, lineages/lineage-n/boundary.patch on origin/main: a `git diff`
+        of frozen files (e.g. stage/exam.py) that may change only between lineages (the core refuses a drifted exam
+        digest at every generation). Applied once, here: lineage m has ended (no lineage unit is active) and lineage n's
+        exam is not yet written, pulled into the live checkout or frozen. `git apply --check` first; already applied
+        (the reverse applies) -> nothing to commit; a patch that does not apply -> Blocked with git's reason (LAST.md,
+        retried hourly). Commit "lineage n boundary patch (<the patch's first line>)"; lineage n's change ledger and
+        the driver log record it. No patch file: nothing."""
+        if b.get("boundary_patch"):
+            return
+        rel = BOUNDARY_PATCH.format(n=n)
+        text = self.show_main(rel)
+        if text is None:
+            return
+        files = patch_files(text)
+        if not files:
+            raise Blocked(f"lineage {n}'s boundary patch {rel} is not a git diff (no `diff --git a/X b/X` header)")
+        bad = [f for f in files if f.startswith("/") or ".." in Path(f).parts or f.startswith(PATCH_REFUSED)]
+        if bad:
+            raise Blocked(f"lineage {n}'s boundary patch {rel} touches {bad}: a boundary patch changes frozen code, "
+                          f"never {', '.join(PATCH_REFUSED)}")
+        what = patch_summary(text) or ", ".join(files)
+        out: dict = {}
+
+        def check(repo: Path, pf: Path) -> str:
+            fwd = self.w.git(repo, "apply", "--check", str(pf), mutating=False)
+            if fwd.returncode == 0:
+                return "apply"
+            if self.w.git(repo, "apply", "--check", "--reverse", str(pf), mutating=False).returncode == 0:
+                return "already applied"
+            raise Blocked(f"lineage {n}'s boundary patch {rel} ({what}) does not apply to origin/main: "
+                          f"{(fwd.stderr or fwd.stdout).strip()[-400:]}; fix the patch on main (the boundary retries "
+                          f"hourly); lineage {n} is not frozen without it")
+
+        def mutate(repo):
+            if repo is None:   # dry run: the check only, against the scratch (or live) checkout's working tree
+                r = self.scratch_repo()
+                pf = r / rel
+                out["result"] = check(r, pf) if pf.is_file() else "unchecked (no patch file in the checkout)"
+                self.say(f"  WOULD apply {rel} ({', '.join(files)}): git apply --check -> {out['result']}")
+                return files
+            out["result"] = check(repo, repo / rel)
+            if out["result"] != "apply":
+                return []
+            r = self.w.git(repo, "apply", str(repo / rel))
+            if r.returncode:
+                raise Blocked(f"git apply {rel} failed after its check passed: {(r.stderr or r.stdout).strip()[-400:]}")
+            out["result"] = "applied"
+            return files
+
+        sha = self.commit_push(f"lineage {n} boundary patch ({what})", mutate)
+        result = out.get("result", "?")
+        if self.w.dry:
+            return
+        b["boundary_patch"] = {"file": rel, "files": files, "result": result, "commit": sha,
+                               "patch_sha256": hashlib.sha256(text.encode()).hexdigest()[:16], "at": iso(self.w.now())}
+        summary = (f"boundary patch {rel} ({what}) {result} on origin/main at the {m} -> {n} boundary"
+                   + (f" (commit {sha})" if sha else "") + f", files {', '.join(files)}: after lineage {m} ended and "
+                   f"before lineage {n}'s exam, pull and freeze, so lineage {n}'s digest is the first with it")
+        row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages",
+               "kind": "change-applied", "subject": "boundary-patch", "generation": 0, "summary": summary}
+        self.w.append(run_dir(n) / "change-ledger.jsonl", json.dumps(row) + "\n")
+        self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+        self.did(f"boundary {m} -> {n}: {summary}", f"the boundary {m} -> {n}")
 
     def graduate(self, m: int, n: int, exam_m: dict, exam_n: dict, b: dict) -> dict:
         """D44 graduation at the m -> n boundary: lineage m's first-time-dev tasks (and its held-out ones scored at m's

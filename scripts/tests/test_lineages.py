@@ -869,11 +869,32 @@ class GeneratedExamSeeds(unittest.TestCase):
             self.assertEqual(len(s3), len(s4))
             self.assertFalse(s3 & s4, split)
 
-    def test_runs_out_of_offsets_blocks(self):
+    def test_runs_out_of_offsets_moves_to_the_next_page_then_blocks(self):
+        """D81: dev +16..+21 does not fit a stride of 20, so the next page (963000, 964000; guard 965000) from +0; when
+        no page is left: Blocked."""
         e3 = json.loads((REPO / "pack/exams/lineage-3.json").read_text())
         e4 = L.generated_exam(3, 4, e3, 0.0)
-        with self.assertRaises(L.Blocked):     # dev +16..+21 does not fit a stride of 20
-            L.generated_exam(4, 5, e4, 0.0)
+        e5 = L.generated_exam(4, 5, e4, 0.0)
+        self.assertEqual((e5["seeds"]["dev_base"], e5["seeds"]["guard_base"]), (963000, 961012))
+        self.assertEqual(e5["seed_scheme"]["owned"], {"dev": [0, 5], "guard": [12, 15]})
+        e6 = L.generated_exam(5, 6, e5, 0.0)
+        self.assertEqual((e6["seeds"]["dev_base"], e6["seeds"]["guard_base"]), (963006, 965000))
+        self.assertEqual(e6["seed_scheme"]["owned"], {"dev": [6, 11], "guard": [0, 3]})
+        e7 = L.generated_exam(6, 7, e6, 0.0)
+        self.assertEqual((e7["seeds"]["dev_base"], e7["seeds"]["guard_base"]), (964000, 965004))
+        e8 = L.generated_exam(7, 8, e7, 0.0)
+        with self.assertRaises(L.Blocked):     # dev: no page after 964000
+            L.generated_exam(8, 9, e8, 0.0)
+        sys.path.insert(0, str(REPO))
+        from stage.round import cells_for
+        scen = [f"{e3['task']}/{c}/{p}" for c in e3["conditions"] for p in e3["profiles"]]
+        seen: set[int] = set()
+        for e in (e3, e4, e5, e6, e7, e8):   # every lineage's dev layouts are fresh and inside one 1000-seed page
+            s = {c["seed"] for c in cells_for("dev", scen, list(range(6)), e)}
+            self.assertEqual(len(s), 42 * 6)
+            self.assertFalse(s & seen)
+            self.assertEqual(len({x // L.PAGE_SIZE for x in s}), 1)
+            seen |= s
 
     def test_allocator_skips_the_reserved_smoke_offsets(self):
         self.assertEqual(L.next_window(10, 6, 20), (10, 15))
@@ -886,8 +907,12 @@ class GeneratedExamSeeds(unittest.TestCase):
         g4 = dict(e4, seed_scheme=dict(e4["seed_scheme"], owned={"guard": [8, 11]}))
         self.assertEqual(L.next_owned_seeds(g4)["seed_scheme"]["owned"]["guard"], [12, 15])
         g5 = dict(e4, seed_scheme=dict(e4["seed_scheme"], owned={"guard": [12, 15]}))
-        with self.assertRaises(L.Blocked):                   # guard +16..+19 would be the reserved offsets
-            L.next_owned_seeds(g5)
+        nxt = L.next_owned_seeds(g5)                          # guard +16..+19 reserved: the next page (D81)
+        self.assertEqual((nxt["seeds"]["guard_base"], nxt["seed_scheme"]["owned"]["guard"]), (965000, [0, 3]))
+        g9 = dict(e4, seeds=dict(e4["seeds"], guard_base=965012),
+                  seed_scheme=dict(e4["seed_scheme"], owned={"guard": [12, 15]}))
+        with self.assertRaises(L.Blocked):                   # and after the last guard page: Blocked
+            L.next_owned_seeds(g9)
 
     def test_reserved_offsets_match_the_seed_check(self):
         sys.path.insert(0, str(REPO))

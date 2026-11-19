@@ -112,7 +112,22 @@ class Graduation(GradWorld):
         self.assertEqual(g4["graduated"]["tasks"]["T901"]["offsets"]["dev"], [8, 11])
         e = json.loads(json.dumps(e3))
         e["graduated"]["tasks"]["T901"]["offsets"]["dev"] = [12, 15]
-        with self.assertRaises(L.Blocked):
+        g = L.graduation_plan(3, e, self.tmp / "nowhere")       # D81: offsets used up -> the task's next page, +0
+        t901 = g["graduated"]["tasks"]["T901"]
+        self.assertEqual((t901["offsets"]["dev"], t901["pages"]), ([0, 3], {"dev": 1}))
+        self.assertEqual(t901["offsets"]["guard"], [4, 7])                 # the other splits stay on page 0
+        e4 = L.merge_graduation(L.generated_exam(3, 4, e, 0), g, {}, e)
+        old = FT.keyed_seeds(FT.graduated_cells(e, "dev", [s for s in FT.graduated_scenarios(e) if s.startswith("T901/")],
+                                                lambda s: 4))
+        new = FT.keyed_seeds(FT.graduated_cells(e4, "dev", [s for s in FT.graduated_scenarios(e4) if s.startswith("T901/")],
+                                                lambda s: 4))
+        self.assertFalse(new & old)
+        self.assertFalse(new & FT.keyed_seeds(FT.dev_off_cells(self.e2)))
+        self.assertTrue(all(960000 <= s <= 960999 for _t, s in new))
+        self.assertFalse([s for _t, s in new if FT.is_validation_offset(s)])
+        last = FT.max_page(t901, "dev")
+        e["graduated"]["tasks"]["T901"]["pages"] = {"dev": last}
+        with self.assertRaises(L.Blocked):                       # no page left in the split range
             L.graduation_plan(3, e, self.tmp / "nowhere")
 
     def test_scored_heldout_graduates_and_no_fresh_batch_starts_without(self):
