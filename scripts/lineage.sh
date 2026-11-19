@@ -47,8 +47,9 @@ if [ "$N" -ge 4 ]; then ENVS+=(--setenv=JH_TIMING_EVENTS="${JH_TIMING_EVENTS:-1}
 # D63 speed levers (measurement-neutral: they move when arms and nights start, never which cells, seeds, libraries or
 # rules; docs/decisions D63): lineage 4+ only, one env flag each (export one =0 before a start to turn it off). Never an
 # exam key: lineages 1-3 keep their digests and their rounds byte for byte.
+# D64 (JH_DEV_SPECULATE): one speculative dev pair per candidate on library_in during the nights, lowest lane priority.
 if [ "$N" -ge 4 ]; then
-  for f in JH_DEV_PER_NIGHT JH_GUARD_WITH_DEV JH_NIGHT_SLOTS JH_REHEARSAL_FIRST JH_TAIL_PACK JH_TAIL_DUP; do
+  for f in JH_DEV_PER_NIGHT JH_GUARD_WITH_DEV JH_NIGHT_SLOTS JH_REHEARSAL_FIRST JH_TAIL_PACK JH_TAIL_DUP JH_DEV_SPECULATE; do
     ENVS+=(--setenv="$f=${!f:-1}")
   done
 fi

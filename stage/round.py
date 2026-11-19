@@ -276,7 +276,8 @@ def _fake_rows(cells: list[dict], cand_sha: str, lib_sha: str, l2_on: bool, phas
 # ---------------------------------------------------------------------------------------------------- real world
 def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
               cand_dir: Path | None, fake: bool, out_dir: Path, timeout_s: float | None = None,
-              tags: dict | None = None, skill: dict | None = None, look: dict | None = None) -> list[dict]:
+              tags: dict | None = None, skill: dict | None = None, look: dict | None = None,
+              job_extra: dict | None = None) -> list[dict]:
     cold_exposure_guard(split, cells)
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
@@ -323,6 +324,8 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if look:   # D61: a VLM candidate's look skill (base model + adapter), installed on every box of the job
         from stage import vlmspec  # noqa: PLC0415
         job["vlm_skill"] = vlmspec.job_look(look)
+    if job_extra:   # D64 (JH_DEV_SPECULATE): `speculative` {promote_file, cancel_file}; lane scheduling only, never a spec
+        job.update(job_extra)
     return lanes.run_job(job)
 
 
@@ -563,10 +566,11 @@ def skill_phase(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
 
 def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
         cand_dir: Path | None, fake: bool, cache_name: str | None = None, shared: str | None = None,
-        timeout_s: float | None = None, night: int | None = None, deadline: float | None = None) -> list[dict]:
+        timeout_s: float | None = None, night: int | None = None, deadline: float | None = None,
+        job_extra: dict | None = None) -> list[dict]:
     """`deadline` (epoch s; a hard-capped night's rehearsal, D42): the arm's lane job gets timeout_s = max(60, deadline -
     now) at the moment it starts (for a shared arm: once it holds the cache lock, which it waits for only until the
-    deadline). None: as before."""
+    deadline). None: as before. `job_extra` (D64, a speculative dev arm): extra lane-job keys (scheduling only)."""
     rd = run / "rounds" / cand_id
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
@@ -589,7 +593,8 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
             link.symlink_to(out)
     else:
         rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase),
-                         timeout_s if timeout_s is not None else until(), tags)
+                         timeout_s if timeout_s is not None else until(), tags,
+                         **({"job_extra": job_extra} if job_extra else {}))
     jdump(cache, rows)
     for backend, rs in arm_rows_by_backend(groups, rows):
         event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(rs),
@@ -754,11 +759,12 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
         if out_pkg.exists():
             shutil.rmtree(out_pkg)
         shutil.copytree(lib_in, out_pkg)
-        # the fake night "learns" a different amount per harness: a marker file changes the library sha
-        (out_pkg / "models" / "night.txt").write_text(f"{cand_id} {files_sha(cand_dir)} night {k}\n")
-        res = {"library_out": str(out_pkg), "shipped": True, "usd": 0.0, "wall_s": 0, "rehearsal": {"wins": 1, "losses": 0}}
+        ships = fake_night_ships(k)
+        if ships:   # the fake night "learns" a different amount per harness: a marker file changes the library sha
+            (out_pkg / "models" / "night.txt").write_text(f"{cand_id} {files_sha(cand_dir)} night {k}\n")
+        res = {"library_out": str(out_pkg), "shipped": ships, "usd": 0.0, "wall_s": 0, "rehearsal": {"wins": 1, "losses": 0}}
         event(run, {"event": "dream-finished", "candidate": cand_id, "round": 1, "library_sha": files_sha(out_pkg),
-                    "rehearsal_wins": 1, "rehearsal_losses": 0, "shipped": True, "usd": 0.0, "wall_s": 0, **nk})
+                    "rehearsal_wins": 1, "rehearsal_losses": 0, "shipped": ships, "usd": 0.0, "wall_s": 0, **nk})
     else:
         from night.run import run_night  # noqa: PLC0415
         tags: dict = {}   # a rehearsal's library snapshot -> its first pass's tag (its repeats' arm names follow it)
@@ -804,6 +810,16 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                 night_preflight()
     jdump(done, res)
     return res
+
+
+def fake_night_ships(k: int) -> bool:
+    """--fake only: does the stand-in night k ship? JH_FAKE_NIGHT_SHIP unset: every night ships (as before); else a
+    comma list of the night indices that ship ("" = none, "1" = only night 1), so a smoke can exercise the rounds whose
+    nights kept their library (D28, D64)."""
+    v = os.environ.get("JH_FAKE_NIGHT_SHIP")
+    if v is None:
+        return True
+    return int(k) in {int(x) for x in v.split(",") if x.strip()}
 
 
 def exam_night_rule(exam: dict) -> dict | None:
@@ -950,7 +966,7 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     jdump(rj, state)
     nn = n_nights()
     log(f"round {cand_id}: night" + (f" x{nn} (independent, same day log)" if nn > 1 else ""))
-    if speed_on("JH_DEV_PER_NIGHT") or guard_prefetch(rd, cand_id):   # D63, lineage 4+
+    if speed_on("JH_DEV_PER_NIGHT") or speed_on("JH_DEV_SPECULATE") or guard_prefetch(rd, cand_id):   # D63/D64, L4+
         return _nights_and_dev(run, rd, rj, state, cand_id, cand_dir, lib_in, fake, nn, day, skill_usd, t_round)
     t0 = time.time()
     timing_event(run, "stage-started", "nights", cand_id, nights=nn)
@@ -1049,80 +1065,278 @@ def cells_sig(cells: list[dict]) -> list[str]:
     return [f"{c['scenario']}#{int(c['rep'])}#{int(c['seed'])}" for c in cells]
 
 
+# ---------------------------------------------------------------------------------------------------- D64 speculative dev
+SPEC_OFF, SPEC_ON = "spec-dev-off", "spec-dev-on"
+SPEC_STOP_WAIT_S = float(os.environ.get("JH_SPEC_STOP_WAIT_S", "900"))
+
+
+def _iso() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+class Speculation:
+    """JH_DEV_SPECULATE (D64, lineage 4+; scripts/lineage.sh sets it for N >= 4). A night that does not ship leaves
+    library_out = library_in, so the dev pair (dev-off + dev-on) that scores it could have run while the nights ran: the
+    same cells, seeds, reps, library files, harness, exam keys, routing and phase. One such pair per candidate starts
+    with the nights, on library_in, as arms spec-dev-off / spec-dev-on, at the lowest lane priority (stage/lanes.py:
+    one cell per lane, never while any other job of its backend waits for a lane, never an autoscale request; a
+    started cell runs to its end). Only when the D28 ruling is already "measure" for library_in (d28_settled):
+    otherwise a night that keeps library_in would make the candidate unmeasured.
+
+    The first night to finish with library_out's files_sha = library_in's adopts the pair, once (rounds/<cand>/spec/
+    spec.json); when that night's dev would start, the pair's promote file lifts it to an ordinary arm and its caches
+    are MOVED to the night's names (dev-off[-nK].json, dev-on[-nK].json): read where that night's own pair would be
+    read, and counted once in spend. Every other night runs its own pair, as before (each night's arm is its own
+    realization; D27 averages them). When no night can use it (every night shipped, D28 screened the candidate, or the
+    round failed) its cancel file stops it (lanes stopped, nothing read), its caches are kept as
+    `<arm>.discarded-<ts>.json` (their realtime spend still counts) and the wasted lane-minutes are recorded
+    (dev-speculate event, spec.json)."""
+
+    def __init__(self, run: Path, rd: Path, cand_id: str, cand_dir: Path, lib_in: Path, fake: bool,
+                 cells_off: list[dict], cells_on: list[dict], nn: int):
+        self.run, self.rd, self.cand_id, self.cand_dir, self.fake, self.nn = run, rd, cand_id, cand_dir, fake, nn
+        self.lib_in, self.cells_off, self.cells_on = lib_in, cells_off, cells_on
+        self.lib_sha = files_sha(lib_in)
+        self.d = rd / "spec"
+        self.state_p = self.d / "spec.json"
+        self.promote_p, self.cancel_p = self.d / "promote", self.d / "cancel"
+        st = self.read()
+        self.night: int | None = int(st["night"]) if st.get("state") == "assigned" else None
+        self.closed = st.get("state") == "discarded" or (self.night is None and self.cancel_p.exists())
+        self.off = self.on = None
+
+    def read(self) -> dict:
+        try:
+            return json.loads(self.state_p.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    @staticmethod
+    def names(k: int) -> tuple[str, str]:
+        return ("dev-off", "dev-on") if k == 0 else (f"dev-off-n{k}", f"dev-on-n{k}")
+
+    def _ev(self, state: str, **kw) -> None:
+        event(self.run, {"event": "dev-speculate", "candidate": self.cand_id, "state": state,
+                         "library_sha": self.lib_sha, **kw})
+
+    @classmethod
+    def start(cls, run: Path, rd: Path, cand_id: str, cand_dir: Path, lib_in: Path, fake: bool, ex,
+              cells_off: list[dict], cells_on: list[dict], nn: int) -> Speculation | None:
+        if not speed_on("JH_DEV_SPECULATE"):
+            return None
+        sp = cls(run, rd, cand_id, cand_dir, lib_in, fake, cells_off, cells_on, nn)
+        if sp.closed:   # discarded by an earlier process of this round: never started again
+            sp._tidy()
+            return None
+        if sp.night is None and not d28_settled(run, cand_id, cand_dir, lib_in):
+            sp._ev("skipped", why="D28 not settled for library_in: a night that keeps it leaves the candidate unmeasured")
+            log(f"round {cand_id}: no speculative dev (D28 not settled for library_in)")
+            return None
+        sp.d.mkdir(parents=True, exist_ok=True)
+        extra = {"speculative": {"promote_file": str(sp.promote_p), "cancel_file": str(sp.cancel_p)}}
+        moved = sp.names(sp.night) if sp.night is not None else (None, None)
+        if not (moved[0] and (rd / "arms" / f"{moved[0]}.json").exists()):
+            sp.off = ex.submit(arm, run, cand_id, "dev-off", "dev", cells_off, lib_in, False, cand_dir, fake, SPEC_OFF,
+                               job_extra=extra)
+        if not (moved[1] and (rd / "arms" / f"{moved[1]}.json").exists()):
+            sp.on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_on, lib_in, True, cand_dir, fake, SPEC_ON,
+                              job_extra=extra)
+        if sp.night is None:
+            sp._ev("started", cells_off=len(cells_off), cells_on=len(cells_on))
+            log(f"round {cand_id}: speculative dev pair on library_in {sp.lib_sha} ({len(cells_off)} + {len(cells_on)} "
+                "cells, lowest lane priority)")
+        return sp
+
+    def offer(self, k: int, lib_out: Path) -> bool:
+        """Night k finished with lib_out: it adopts the pair when nothing has yet, its library is library_in's files and
+        its own dev arms have not run. -> adopted now."""
+        if self.closed or self.night is not None or not Path(lib_out).exists():
+            return False
+        if files_sha(Path(lib_out)) != self.lib_sha:
+            return False
+        if any((self.rd / "arms" / f"{n}.json").exists() for n in self.names(k)):
+            return False
+        self.night = int(k)
+        jdump(self.state_p, {"state": "assigned", "night": self.night, "library_sha": self.lib_sha, "ts": _iso()})
+        self._ev("adopted", night=int(k), arms=list(self.names(k)))
+        log(f"round {self.cand_id}: night {k} kept library_in {self.lib_sha}: the speculative dev pair is its dev pair")
+        return True
+
+    def adopt(self, ex, k: int, lib: Path) -> tuple:
+        """Night k's dev pair (futures of rows): the speculative arms, promoted to an ordinary priority now."""
+        self.d.mkdir(parents=True, exist_ok=True)
+        self.promote_p.touch()
+        n_off, n_on = self.names(k)
+        return (ex.submit(self._take, self.off, SPEC_OFF, n_off, "dev-off", self.cells_off, False, k, lib),
+                ex.submit(self._take, self.on, SPEC_ON, n_on, "dev-on", self.cells_on, True, k, lib))
+
+    def _take(self, fut, spec_name: str, night_name: str, phase: str, cells: list[dict], l2_on: bool, k: int,
+              lib: Path) -> list[dict]:
+        dst = self.rd / "arms" / f"{night_name}.json"
+        err = None
+        if fut is not None:
+            try:
+                fut.result()
+            except Exception as e:  # noqa: BLE001 - the night's own arm runs instead (below)
+                err = e
+        if dst.exists():   # moved by an earlier process of this round
+            return json.loads(dst.read_text())
+        src = self.rd / "arms" / f"{spec_name}.json"
+        rows = json.loads(src.read_text()) if err is None and src.exists() else None
+        if rows is None or any(r.get("cutoff") for r in rows):   # never adopt a stopped arm: run the night's own
+            log(f"round {self.cand_id}: speculative {spec_name} unusable ({err!r}); night {k}'s own {night_name} runs")
+            return arm(self.run, self.cand_id, phase, "dev", cells, lib, l2_on, self.cand_dir, self.fake,
+                       None if k == 0 else night_name, night=nightk(k, self.nn))
+        os.replace(src, dst)
+        link, tgt = self.rd / "shifts" / night_name, self.rd / "shifts" / spec_name
+        if tgt.exists() and not link.exists() and not link.is_symlink():
+            link.symlink_to(spec_name)
+        return rows
+
+    def discard(self, why: str) -> None:
+        """No night can use the pair: stop it (cancel file; the lane runner stops its lanes), keep its caches as
+        discarded (never read), record the wasted lane-minutes."""
+        if self.closed or self.night is not None:
+            return
+        self.closed = True
+        self.d.mkdir(parents=True, exist_ok=True)
+        self.cancel_p.touch()
+        rows: list[dict] = []
+        for f in (self.off, self.on):
+            if f is None:
+                continue
+            try:
+                rows += f.result(timeout=SPEC_STOP_WAIT_S)
+            except Exception as e:  # noqa: BLE001 - recorded; nothing of it is ever read
+                log(f"round {self.cand_id}: speculative arm stop: {e!r}")
+        done = [r for r in rows if not r.get("cutoff")]
+        rec = {"state": "discarded", "why": why, "ts": _iso(), "library_sha": self.lib_sha, "cells_done": len(done),
+               "cells_stopped": len(rows) - len(done),
+               "lane_min_done": round(sum(float(r.get("lane_s") or 0) for r in done) / 60, 1),
+               "lane_min_stopped": round(self._stopped_lane_min(), 1),
+               "usd": round(sum(float(r.get("usd") or 0) for r in rows), 4)}
+        jdump(self.state_p, rec)
+        self._tidy()
+        self._ev("discarded", **{k: v for k, v in rec.items() if k not in ("state", "ts", "library_sha")})
+        log(f"round {self.cand_id}: speculative dev pair discarded ({why}): {rec['cells_done']} cells done, "
+            f"{rec['lane_min_done'] + rec['lane_min_stopped']:.0f} lane-min wasted")
+
+    def _tidy(self) -> None:
+        ts = int(time.time())
+        for n in (SPEC_OFF, SPEC_ON):
+            p = self.rd / "arms" / f"{n}.json"
+            if p.exists():
+                os.replace(p, p.with_name(f"{n}.discarded-{ts}.json"))
+
+    def _stopped_lane_min(self) -> float:
+        """Lane time of the cells the cancel stopped mid-episode (their closing shift-scored events)."""
+        tot = 0.0
+        try:
+            with open(self.run / "events.jsonl") as f:
+                for line in f:
+                    if '"spec-dev-' not in line or "speculative arm discarded" not in line:
+                        continue
+                    e = json.loads(line)
+                    if e.get("candidate") == self.cand_id and e.get("event") == "shift-scored":
+                        tot += float(e.get("wall_s") or 0) / 60
+        except (OSError, ValueError):
+            pass
+        return tot
+
+
 def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, cand_dir: Path, lib_in: Path, fake: bool,
                     nn: int, day: list[dict], skill_usd: float, t_round: float) -> dict:
-    """D63 (lineage 4+): do_round's nights + dev with two levers that only move WHEN arms start, never which cells,
-    seeds, libraries or rules: JH_DEV_PER_NIGHT starts night k's dev arms (the same arm calls as below) when night k
-    ends, if the D28 ruling is already known to be "measure" (d28_settled); otherwise they wait for every night, as
-    before. JH_GUARD_WITH_DEV runs gen 0's guard arms (the core's own request, guard_prefetch) next to the dev arms;
-    the core's later guard call reads them from the arm cache."""
+    """D63 (lineage 4+): do_round's nights + dev with levers that only move WHEN arms start, never which cells, seeds,
+    libraries or rules: JH_DEV_PER_NIGHT starts night k's dev arms (the same arm calls as below) when night k ends, if
+    the D28 ruling is already known to be "measure" (d28_settled); otherwise they wait for every night, as before.
+    JH_GUARD_WITH_DEV runs gen 0's guard arms (the core's own request, guard_prefetch) next to the dev arms; the core's
+    later guard call reads them from the arm cache. D64 JH_DEV_SPECULATE (Speculation): one speculative dev pair on
+    library_in during the nights, at the lowest lane priority; the first night that ends with library_in unchanged
+    adopts it as its own dev pair, otherwise it is discarded unread."""
     scen = known_scenarios("dev")
     ft_off, ft_on = (FT.dev_off_cells(EXAM), FT.dev_on_cells(EXAM)) if FT.frozen(EXAM) else ([], [])
+    cells_off = dev_off_cells(scen, EXAM["reps"]) + ft_off
+    cells_on = cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on
     early = speed_on("JH_DEV_PER_NIGHT")
     greq = guard_prefetch(rd, cand_id)
     t0 = t_dev = time.time()
     timing_event(run, "stage-started", "nights", cand_id, nights=nn)
     nress: list[dict | None] = [None] * nn
     devf: dict[int, tuple] = {}
+    spec: Speculation | None = None
 
     def dev_arms(ex, k: int, lib: Path) -> tuple:
         nonlocal t_dev
         if not devf:
             t_dev = time.time()
             timing_event(run, "stage-started", "dev", cand_id, nights=nn)
-        off = ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]) + ft_off, lib, False,
+        if spec is not None and spec.night == k:   # D64: the speculative pair is this night's dev pair
+            return spec.adopt(ex, k, lib)
+        off = ex.submit(arm, run, cand_id, "dev-off", "dev", cells_off, lib, False,
                         cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn))
-        on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on, lib,
+        on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_on, lib,
                        True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn))
         return off, on
 
-    with cf.ThreadPoolExecutor(nn) as nex, cf.ThreadPoolExecutor(3 * nn) as dex:
-        futs = {nex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k): k for k in range(nn)}
-        for f in cf.as_completed(futs):
-            k = futs[f]
-            nress[k] = f.result()
-            if early and nn > 1 and d28_settled(run, cand_id, cand_dir, Path(nress[k]["library_out"])):
-                devf[k] = dev_arms(dex, k, Path(nress[k]["library_out"]))
-                if any(x is None for x in nress):
-                    event(run, {"event": "dev-early", "candidate": cand_id, "night": int(k),
-                                "nights_left": sum(1 for x in nress if x is None)})
-                    log(f"round {cand_id}: night {k} done; its dev starts now (D28 already settled: measure)")
-        timing_event(run, "stage-finished", "nights", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
-        libs = [Path(n["library_out"]) for n in nress]
-        state["library_out"] = str(libs[0])
-        state["library_outs"] = [str(x) for x in libs]
-        state["night"] = {k: nress[0].get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")}
-        state["nights"] = [{k: n.get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")} for n in nress]
-        jdump(rj, state)
-        nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
-        overhead = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + skill_usd, 4)
-        if nc:   # D28: the champion in every scored domain; no dev (devf is empty: d28_settled said so)
-            state.update(no_change=nc, overhead_usd=overhead, done=True)
+    with cf.ThreadPoolExecutor(nn) as nex, cf.ThreadPoolExecutor(3 * nn + 4) as dex:
+        spec = Speculation.start(run, rd, cand_id, cand_dir, lib_in, fake, dex, cells_off, cells_on, nn)
+        try:
+            futs = {nex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k): k for k in range(nn)}
+            for f in cf.as_completed(futs):
+                k = futs[f]
+                nress[k] = f.result()
+                if spec is not None:   # D64: the first finished night that kept library_in takes the speculative pair
+                    spec.offer(k, Path(nress[k]["library_out"]))
+                if early and nn > 1 and d28_settled(run, cand_id, cand_dir, Path(nress[k]["library_out"])):
+                    devf[k] = dev_arms(dex, k, Path(nress[k]["library_out"]))
+                    if any(x is None for x in nress):
+                        event(run, {"event": "dev-early", "candidate": cand_id, "night": int(k),
+                                    "nights_left": sum(1 for x in nress if x is None)})
+                        log(f"round {cand_id}: night {k} done; its dev starts now (D28 already settled: measure)")
+            timing_event(run, "stage-finished", "nights", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
+            if spec is not None and spec.night is None:   # every night shipped: the pair measured a library nobody has
+                spec.discard("every night shipped a new library")
+            libs = [Path(n["library_out"]) for n in nress]
+            state["library_out"] = str(libs[0])
+            state["library_outs"] = [str(x) for x in libs]
+            state["night"] = {k: nress[0].get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")}
+            state["nights"] = [{k: n.get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")} for n in nress]
             jdump(rj, state)
-            log(f"round {cand_id}: done (no change: dev not run)")
-            timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1), outcome="no-change")
-            return state
-        log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else "")
-            + (" + gen 0's guard" if greq else ""))
-        for k, lib in enumerate(libs):
-            if k not in devf:
-                devf[k] = dev_arms(dex, k, lib)
-        gfuts = []
-        if greq:   # gen 0's guard: the arm calls _do_eval makes for the core's g0-guard request, started now
-            gcells = guard_cells(greq["scenarios"], greq["reps"])
+            nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
+            overhead = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + skill_usd, 4)
+            if nc:   # D28: the champion in every scored domain; no dev (devf is empty: d28_settled said so)
+                if spec is not None and not spec.closed:
+                    spec.discard("D28: the candidate is not measured")
+                state.update(no_change=nc, overhead_usd=overhead, done=True)
+                jdump(rj, state)
+                log(f"round {cand_id}: done (no change: dev not run)")
+                timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1),
+                             outcome="no-change")
+                return state
+            log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else "")
+                + (" + gen 0's guard" if greq else ""))
             for k, lib in enumerate(libs):
-                name = "g0-guard" if k == 0 else f"g0-guard-n{k}"
-                jdump(rd / "arms" / f"{name}.cells.json", cells_sig(gcells))
-                gfuts.append(dex.submit(arm, run, cand_id, "g0-guard", "guard", gcells, lib, False, cand_dir, fake, name,
-                                        night=nightk(k, nn)))
-        off_rows = [r for k in range(nn) for r in devf[k][0].result()]
-        on_rows = [r for k in range(nn) for r in devf[k][1].result()]
-        timing_event(run, "stage-finished", "dev", cand_id, nights=nn, wall_s=round(time.time() - t_dev, 1))
-        for g in gfuts:
-            try:
-                g.result()
-            except Exception as e:  # noqa: BLE001 - the core's own guard call re-runs what is missing
-                log(f"round {cand_id}: gen 0's early guard arm failed ({e!r}); the core's guard call runs it")
+                if k not in devf:
+                    devf[k] = dev_arms(dex, k, lib)
+            gfuts = []
+            if greq:   # gen 0's guard: the arm calls _do_eval makes for the core's g0-guard request, started now
+                gcells = guard_cells(greq["scenarios"], greq["reps"])
+                for k, lib in enumerate(libs):
+                    name = "g0-guard" if k == 0 else f"g0-guard-n{k}"
+                    jdump(rd / "arms" / f"{name}.cells.json", cells_sig(gcells))
+                    gfuts.append(dex.submit(arm, run, cand_id, "g0-guard", "guard", gcells, lib, False, cand_dir, fake, name,
+                                            night=nightk(k, nn)))
+            off_rows = [r for k in range(nn) for r in devf[k][0].result()]
+            on_rows = [r for k in range(nn) for r in devf[k][1].result()]
+            timing_event(run, "stage-finished", "dev", cand_id, nights=nn, wall_s=round(time.time() - t_dev, 1))
+            for g in gfuts:
+                try:
+                    g.result()
+                except Exception as e:  # noqa: BLE001 - the core's own guard call re-runs what is missing
+                    log(f"round {cand_id}: gen 0's early guard arm failed ({e!r}); the core's guard call runs it")
+        finally:
+            if spec is not None and spec.night is None and not spec.closed:   # a failure: never leave its lanes running
+                spec.discard("the round ended before a night could use it")
     state["phases"]["dev-off"] = {"n": len(off_rows), "valid": sum(r["valid"] for r in off_rows)}
     state["phases"]["dev-on"] = {"n": len(on_rows), "valid": sum(r["valid"] for r in on_rows)}
     state["overhead_usd"] = overhead

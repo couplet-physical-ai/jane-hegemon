@@ -28,7 +28,12 @@ fleet's status / idle-sweep count it as our live work and measure its throughput
   for one (fleet/rehearsal-waiting.json; at most 90 s per freed lane); JH_TAIL_PACK=1 one cell per lane once a job's
   undispatched cells are <= 20 % of it; JH_TAIL_DUP=1 a scored L2-off Isaac arm's last running cells get a duplicate
   lane on another box that is used ONLY when the original's lane is lost (the attempt today's rule would start anyway,
-  started early), never by finish order; a duplicate's own result is never read otherwise.
+  started early), never by finish order; a duplicate's own result is never read otherwise. JH_DEV_SPECULATE=1 (D64)
+  a job with the key `speculative` (stage/round.py's speculative dev arm) runs at the lowest priority: one cell per
+  lane, never while any other job of its backend waits for a lane (every non-speculative job marks itself in
+  fleet/lanes-waiting.json), never an autoscale request, no tail duplicates; a started cell always runs to its end
+  (no preemption: a killed-and-requeued cell would favour short episodes); its promote file makes it an ordinary
+  arm, its cancel file ends it (lanes stopped, nothing read).
 
 Rows: {scenario, seed, rep, cell_key, valid, success (success_referee), strict (success_referee_strict), llm_calls
 (Jev L2 questions + Jane realtime calls: floor's hook_results.crystal.llm_calls), jev_calls, l1_ms_p95, realtime_calls, wall_s (episode), lane_s (claim to
@@ -947,6 +952,21 @@ def rehearsals_waiting(backend: str, now: float, exclude: str = "") -> list[str]
                   and now - float(v.get("ts") or 0) <= REHEARSAL_WAIT_FRESH_S)
 
 
+def lanes_waiting_path() -> Path:
+    """JH_DEV_SPECULATE: {"jobs": {job id: {ts, cells, backend, l2_on}}}, every NON-speculative job (rehearsal, day, dev,
+    guard, held-out) that has queued cells and no free lane, fleet-wide. A speculative arm never dispatches while any
+    entry of its backend is fresh: it only takes lanes nothing else wants."""
+    return fleet_dir() / "lanes-waiting.json"
+
+
+def jobs_waiting(backend: str, now: float, exclude: str = "") -> list[str]:
+    """Job ids of non-speculative jobs of this backend that marked themselves waiting within REHEARSAL_WAIT_FRESH_S."""
+    w = read_json(lanes_waiting_path(), {}) or {}
+    return sorted(k for k, v in (w.get("jobs") or {}).items()
+                  if k != exclude and (v.get("backend") or "isaac") == backend
+                  and now - float(v.get("ts") or 0) <= REHEARSAL_WAIT_FRESH_S)
+
+
 # ------------------------------------------------------------------------------------------------ the job
 class JobRun:
     def __init__(self, job: dict, fleet=None, ops=None, ledger: Ledger | None = None, sleep=time.sleep, now=time.time):
@@ -986,6 +1006,7 @@ class JobRun:
         self.dups: dict[str, dict] = {}           # JH_TAIL_DUP: duplicate lanes not (yet) adopted: name -> lane record
         self.yield_since: float | None = None     # JH_REHEARSAL_FIRST: free lanes left to a waiting rehearsal since
         self.marked_waiting = False               # JH_REHEARSAL_FIRST: this rehearsal job is in waiting_path()
+        self.marked_lanes_waiting = False         # JH_DEV_SPECULATE: this (non-speculative) job is in lanes_waiting_path()
 
     # persistence -----------------------------------------------------------------------------------------------
     def save(self) -> None:
@@ -1051,6 +1072,9 @@ class JobRun:
         while not self.done():
             if self.now() > deadline:
                 self.give_up("job timeout")
+                break
+            if self._cancelled():   # JH_DEV_SPECULATE: a speculative arm whose night shipped (never read)
+                self.give_up("speculative arm discarded")
                 break
             boxes = {b["id"]: b for b in self.fleet.boxes()}
             self.poll(boxes)
@@ -1352,6 +1376,11 @@ class JobRun:
             self.yield_since = None
             self._mark_waiting(0)
             return
+        spec = self._speculative()
+        if spec and self._others_waiting():   # JH_DEV_SPECULATE: lowest priority, below every other job
+            self.yield_since = None
+            self._timing_wait(len(todo), "speculative: another job waits")
+            return
         led, _ = self.ledger.snapshot()
         held: dict[str, int] = {}
         for e in led.get("lanes", {}).values():
@@ -1379,7 +1408,7 @@ class JobRun:
             self._mark_waiting(len(todo))
             self._timing_wait(len(todo), "no free lane")
             want = getattr(self.fleet, "want", None)   # a fleet view that can bring boxes up (stage/mjlanes.py)
-            if want is not None:
+            if want is not None and not spec:          # a speculative arm never brings a box up
                 with contextlib.suppress(Exception):
                     want(len(todo))
             return
@@ -1388,6 +1417,8 @@ class JobRun:
         per = max(1, min(CELLS_PER_LANE, math.ceil(len(todo) / total)))
         if speed_on("JH_TAIL_PACK") and len(todo) <= max(1, int(TAIL_PACK_FRAC * len(self.order))):
             per = 1   # D63: the arm's last cells one per lane, so no straggler waits behind another episode
+        if spec:
+            per = 1   # JH_DEV_SPECULATE: a lane frees after the one cell it runs (a waiting job never waits for two)
         while todo and any(v > 0 for v in avail.values()):
             progressed = False
             for bid in sorted(avail, key=lambda x: (-avail[x], x)):
@@ -1413,6 +1444,7 @@ class JobRun:
                     if not self.l2_full_logged:
                         log(f"{self.id}: fleet-wide L2-on cap ({self.ledger.cap_now()}) reached; waiting")
                         self.l2_full_logged = True
+                    self._mark_lanes_waiting(len(todo))   # JH_DEV_SPECULATE: a speculative arm leaves L2-on slots too
                     return
                 if r != "ok":
                     avail[bid] = 0
@@ -1429,8 +1461,48 @@ class JobRun:
     def _is_scored_arm(self) -> bool:
         return self.job.get("split") in SCORED_SPLITS and self.job.get("phase") != "rehearse"
 
+    def _speculative(self) -> bool:
+        """JH_DEV_SPECULATE (lineage 4+): a speculative dev arm (job key `speculative`: {promote_file, cancel_file}, set by
+        stage/round.py) still at the lowest priority. Once its promote file exists (a night that did not ship adopted
+        it as its dev arm) it is an ordinary scored arm."""
+        sp = self.job.get("speculative")
+        if not sp:
+            return False
+        pf = sp.get("promote_file") if isinstance(sp, dict) else None
+        return not (pf and Path(pf).exists())
+
+    def _cancelled(self) -> bool:
+        sp = self.job.get("speculative")
+        cf_ = sp.get("cancel_file") if isinstance(sp, dict) else None
+        return bool(cf_) and Path(cf_).exists()
+
+    def _others_waiting(self) -> bool:
+        """Any other job of this backend waiting for a lane: a night's rehearsal (rehearsal-waiting.json) or any
+        non-speculative arm (lanes-waiting.json)."""
+        be = self.job.get("backend") or "isaac"
+        return bool(rehearsals_waiting(be, self.now(), exclude=self.id) or jobs_waiting(be, self.now(), exclude=self.id))
+
+    def _mark_lanes_waiting(self, n_left: int) -> None:
+        """JH_DEV_SPECULATE: every non-speculative job is in lanes_waiting_path() while it has cells and no lane."""
+        if not speed_on("JH_DEV_SPECULATE") or self._speculative():
+            return
+        if n_left <= 0 and not self.marked_lanes_waiting:
+            return
+        with contextlib.suppress(Exception), locked_json(lanes_waiting_path(), {"jobs": {}}) as w:
+            jobs = w["jobs"]
+            for k in [k for k, v in jobs.items() if self.now() - float(v.get("ts") or 0) > 3600]:
+                jobs.pop(k, None)
+            if n_left > 0:
+                jobs[self.id] = {"ts": self.now(), "cells": int(n_left), "backend": self.job.get("backend") or "isaac",
+                                 "l2_on": bool(self.job.get("l2_on"))}
+            else:
+                jobs.pop(self.id, None)
+        self.marked_lanes_waiting = n_left > 0
+
     def _mark_waiting(self, n_left: int) -> None:
-        """JH_REHEARSAL_FIRST, a night's rehearsal job: in waiting_path() while it has cells and no lane for them."""
+        """JH_REHEARSAL_FIRST, a night's rehearsal job: in waiting_path() while it has cells and no lane for them.
+        JH_DEV_SPECULATE: every non-speculative job also in lanes_waiting_path()."""
+        self._mark_lanes_waiting(n_left)
         if not (speed_on("JH_REHEARSAL_FIRST") and self.job.get("phase") == "rehearse"):
             return
         if n_left <= 0 and not self.marked_waiting:
@@ -1462,7 +1534,7 @@ class JobRun:
 
     def _dup_eligible(self) -> bool:
         """JH_TAIL_DUP applies to scored L2-off Isaac arms (no Jev calls, no L2-on slot) without a cutoff or timeout."""
-        return (speed_on("JH_TAIL_DUP") and self._is_scored_arm() and not self.job.get("l2_on")
+        return (speed_on("JH_TAIL_DUP") and self._is_scored_arm() and not self.job.get("l2_on") and not self._speculative()
                 and (self.job.get("backend") or "isaac") == "isaac" and not self.job.get("tail_cutoff")
                 and not self.job.get("timeout_s"))
 
