@@ -166,7 +166,7 @@ class Leak(unittest.TestCase):
         for patch in ({"cell": {"scenario": "P4a/nominal/reg", "seed": 960016}},           # dev
                       {"cell": {"scenario": "P4a/nominal/reg", "seed": 961016}},           # guard
                       {"cell": {"scenario": "P4a/nominal/reg", "seed": 970016}},           # held-out (Vault)
-                      {"cell": {"scenario": "T302/nominal/reg", "seed": 940100}},          # first-time
+                      {"cell": {"scenario": "T419/nominal/reg", "seed": 940100}},          # first-time (lineage 4's; T302 graduated at the 3->4 boundary)
                       {"cell": {"scenario": "FT302-0123abcd", "seed": 940100}},            # sealed token
                       {"dir": "/data/jane-hegemon/runs/lineage-4/rounds/x/shifts/dev-off/P4a-s940100"},
                       {"dir": "/home/ubuntu/jh/runs/x/heldout/P4a-s940100"},
