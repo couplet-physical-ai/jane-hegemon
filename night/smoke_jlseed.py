@@ -15,6 +15,10 @@ rehearsals on real MuJoCo lanes, outside any lineage.
    main + the seed's harness patch (the Rust crystallizer skill), as the lineage driver's RUN/seed-harness.
    Lanes, training jobs and MuJoCo lanes use --campaign only; the MuJoCo autoscaler is off (it would launch in jh-mj).
 4. report: RUN/smoke-report.json (did Jane edit Rust, gate runs and step times, rehearsals, ship, LLM cost, errors).
+
+--relax exercises the ship path alone (ship_floor 0, no repeats, no defer gate, a 60 min night): a MuJoCo-only
+rehearsal never measures the defer gate (MuJoCo rows carry no would-defer count), so under lineage 4's own rule such
+a night cannot ship.
 """
 from __future__ import annotations
 
@@ -32,9 +36,13 @@ DAY_SRC = Path("/data/jane-hegemon/runs/lineage-3/shared/day-80a1f44f4427")
 HARNESS = ("AGENT.md", "settings.json", "skills/realtime/SKILL.md")
 
 
-def smoke_exam(run: Path) -> Path:
+def smoke_exam(run: Path, relax: bool = False) -> Path:
     e = json.loads((REPO / "pack" / "exams" / "lineage-4.json").read_text())
     e["night"] = {**e["night"], "library": {"lang": "rust"}}
+    if relax:   # the ship path only: no repeats, ship at wins - losses >= 0, no defer gate (MuJoCo rows carry no
+        # would-defer count, stage/lanes.py build_row, so a MuJoCo-only rehearsal can never pass it)
+        e["night"].update(rerun_discordant=0, ship_floor=0)
+        e["night"].pop("defer_gate", None)
     if not e["night"].get("gpu_train"):
         raise SystemExit("lineage-4.json has no night.gpu_train")
     e["_doc"] = "jl-seed smoke (W6): lineage-4.json + night.library; NOT a lineage exam"
@@ -84,6 +92,8 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", required=True)
     ap.add_argument("--campaign", default="jh-jseed")
     ap.add_argument("--step", default="all", choices=["all", "exam", "day", "night", "report"])
+    ap.add_argument("--relax", action="store_true", help="the ship path only: ship_floor 0, no repeats, no defer gate, "
+                                                       "a 60 min night")
     a = ap.parse_args(argv)
     run = Path(a.run)
     if "/runs/lineage-" in str(run):
@@ -91,7 +101,7 @@ def main(argv=None) -> int:
     run.mkdir(parents=True, exist_ok=True)
     for k in ("JH_LANE_CAMPAIGNS", "JH_MJ_LANE_CAMPAIGNS", "JH_TRAIN_CAMPAIGNS"):
         os.environ[k] = a.campaign
-    os.environ["JH_EXAM"] = str(smoke_exam(run))
+    os.environ["JH_EXAM"] = str(smoke_exam(run, a.relax))
     seed = Path(a.seed).resolve()
     steps = {"exam", "day", "night", "report"} if a.step == "all" else {a.step}
     exam = json.loads(Path(os.environ["JH_EXAM"]).read_text())
@@ -103,6 +113,9 @@ def main(argv=None) -> int:
         from stage import round as R   # reads JH_EXAM at import
         mjlanes.MjFleetView.want = lambda self, n_todo, now=None: "off (smoke: campaign boxes only)"
         h = harness_dir(run, seed)
+        if a.relax:
+            rp = h / "skills" / "crystallizer" / "recipe.json"
+            rp.write_text(json.dumps({**json.loads(rp.read_text()), "night_max_min": 60}, indent=2) + "\n")
         day = run / "rounds" / CAND / "shifts" / "day"
         t0 = time.time()
         res = R.night(run, CAND, h, seed, day, fake=False)

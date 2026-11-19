@@ -295,13 +295,16 @@ def gate(lib: Path, logs: Path, exam_file: Path, work: Path, log_to: Path) -> di
 
 
 # ------------------------------------------------------------------------------------------------ the box check
-BOX_CHECK = r'''import importlib, json, platform, sys, types
+BOX_CHECK = r'''import importlib, json, pathlib, platform, re, sys, types
 sys.path.insert(0, sys.argv[1])
 pkg = sys.argv[2]
-m = importlib.import_module(pkg + ".library.r1")
+ks = sorted(int(x.group(1)) for p in (pathlib.Path(sys.argv[1]) / pkg / "library").glob("r*.py")
+            if (x := re.fullmatch(r"r(\d+)\.py", p.name)))
+m = importlib.import_module(pkg + ".library.r" + str(ks[-1]))   # the newest loader, as the supervisor loads it
 sup = types.SimpleNamespace(ccfg={"l2": "off"}, stask=None, bench=None, task="bench-check", cfg={})
 lib = m.make(sup)
-out = {"machine": platform.machine(), "python": sys.version.split()[0], "version": getattr(lib, "version", None)}
+out = {"machine": platform.machine(), "python": sys.version.split()[0], "loader": "r" + str(ks[-1]),
+       "version": getattr(lib, "version", None)}
 answers = []
 for reason in ("item not seen at the pick spot by the pole camera", "something nobody wrote down"):
     att = {"n": 1, "reason": reason, "success": False}

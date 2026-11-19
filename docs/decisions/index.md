@@ -1908,6 +1908,92 @@ The smoke found and fixed a real bug on the D53 path: `install_library`'s on-box
 `timeout N cd …`, which fails on every real box, so a lineage-4 library with checkpoints could never install. It
 now runs under `sh -c`.
 
+### The seed (W6, jl-seed)
+
+**What was built.**
+- **`scripts/jlseed.py`** turns one jane-lib commit and a library choice (`generic-rs` or `r1-rs`) into a lineage's
+  seed: `libs/jl-seed-<sha8>-<library>/` (`library/`, `models/` by sha256, `rust/`), a manifest
+  (`.json`) and the harness patch (`.harness/`, the Rust crystallizer skill). It gates the seed with the night's
+  own code gate (`night.jlbuild stage` + `gate --install`, replay on train shift logs) and checks it on one of our
+  x86_64 boxes: `install_library`, then the replay through the x86_64 module, then `make()`, `decide` and
+  `take_errors()`.
+  - `override` writes the driver's override file.
+  - It refuses, with the reason, a tree that fails the Veil runtime preparation or whose lint settings drift from
+    the lab's.
+- **The driver's seed override** (`driver/seed-override-lineage-N.json`) and the key rule (the exam's `night.library`
+  and the seed must agree, else BLOCKED). The harness patch reaches the core through `RUN/seed-harness` and
+  `JH_SEED_HARNESS`, so `jane/` on main is never edited while a lineage runs from it. Tests:
+  `scripts/tests/test_seed_override.py` and `test_jlseed.py`. They run in CI, together with `test_lineages.py`.
+  [Seeding a lineage on the Rust library](../operations/lineages.md#seeding-a-lineage-on-the-rust-library) has the
+  procedure.
+- **The lab's clippy settings** (Hegemon's ruling). jane-lib main failed the lab's `max-1` profile with 8
+  `arithmetic_side_effects` findings, all on jl-core's unit newtypes. The lab's `clippy.toml` lacked jane-lib's
+  allow-list, so every jane-lib seed was refused at the warm build.
+  - The profile now allows `jl_core::Metres`, `jl_core::Radians` and `jl_core::Seconds`, by their public path
+    only. Clippy 1.99 matches the printed type path: a bare name or `jl_core::units::Metres` matched nothing
+    (measured), so a same-named type elsewhere never inherits it.
+  - The profile's `clippy.toml` text is part of `runtime_key` and `find_runtime`, so a profile change restages
+    the runtime.
+  - `jlbuild.profile_drift` compares a workspace's `clippy.toml` and `[workspace.lints]` with the profile.
+
+**jane-lib changes needed (jl-scaffold; until then jlseed refuses jane-lib main, `jlseed.py check`):**
+1. rename `jl-skills/tests/data/` (the Veil words `/data/` in `tests/decide.rs` and `tests/geometry.rs`);
+2. `clippy.toml`: `arithmetic-side-effects-allowed = ["jl_core::Metres", "jl_core::Radians", "jl_core::Seconds"]`
+   exactly;
+3. `[workspace.lints.clippy]`: `allow_attributes_without_reason = "deny"`, which the lab denies.
+
+With those three (a local commit `0d8e6cb` on `f3fa660`, not pushed), jane-lib's own clippy (`-D warnings`, its
+`clippy.toml`) and the lab's profile both pass with 0 findings.
+
+**The seed, measured (Nov 18, `libs/jl-seed-0d8e6cb7-generic-rs`, sha `399318e9`, module `b27a31e36fc0`, 5.8 MB).**
+- **Build.** Staging the runtime took 314 s (vendored crates, warm cache at 2 jobs). The gate took 43 s: build
+  15.7 s, clippy 1.9 s, build here 12.7 s, replay 7.7 s. The replay covered 1,478 questions, all answered in
+  shape, with decisions p95 0.10 ms.
+- **Box check** on a c7i.8xlarge MuJoCo box. `IMPORT_OK x86_64 3.12.3 jane_lib.abi3.so ['r1']`. `make()` reports
+  version `generic-rs-2+cpu`, two decides gave typed answers, and `take_errors()` from the real jl-py returned
+  `{}`. The replay of 657 questions through the x86_64 module passed, with decisions p95 0.25 ms and the CPU
+  checker's p95 19.8 ms.
+
+**A night with real Jane on the seed** (`night/smoke_jlseed.py`, `runs/smoke-jlseed/smoke-report.json`).
+- **Setup.** The lineage-4 exam with `night.library` added (a temp copy). Lineage 3's train day shifts of the 16
+  scenarios that route to MuJoCo (32 orders, 1,343 call rows, 0 redactions). The night ran as it would in a
+  lineage: the real agent (Opus 5.5), the sandbox, the code gate and real rehearsals on MuJoCo lanes (campaign
+  `jh-jseed`).
+- **What Jane changed.** She edited the Rust substantially, crate by crate, and kept every change general:
+  - a new reach ladder in `ladder.rs`;
+  - in `library.rs`, `default_decide` now re-looks before it gives up, and one generic centring rule replaces
+    P4a's;
+  - a typed `CheckReason::OffAim` in `failures.rs`;
+  - in `recover.rs`, the sphere search tries the routine's own detector first;
+  - the sphere fit moved from `jl-r1` into `jl-skills/balls.rs` (one copy; `jl-r1` dropped nalgebra);
+  - version `r2`, and a loader `r2.py`.
+- **Gates and rehearsals.** All 3 gate runs passed (37-38 s each). All 3 rehearsals ran the 32 orders on both
+  libraries, every cell valid; each came out 0 wins, 0 losses (27 of 32 done each).
+- **Outcome: not shipped** (wins − losses 0 < 2). The night took 45 min of its 120; LLM $6.37 (77 messages, 0
+  errors), rehearsals $0.18. Jane's three rehearsed libraries were installed and imported on the x86_64 box by the
+  lanes. On her last one, `IMPORT_OK … ['r1', 'r2']`, `make()` reports `r2` and `take_errors()` returns `{}`.
+- **The ship path** (`--relax`, `runs/smoke-jlseed-ship`). A second night on the same seed and day under a smoke
+  rule (ship at wins − losses ≥ 0, no repeats, no defer gate, a 60 min night) **shipped r2**: 29 min, LLM $2.35.
+  - Jane's changes, all in `jl-skills`: `ladder.rs`, `library.rs`, `recover.rs`. Reach/no-IK got its own ladder
+    (other spot, look again, other arm), the approach/no-IK ladder got a fresh look, and a new `LookWider`
+    strategy widens the sphere search's region and size band.
+  - 3 of 3 gates passed (35-40 s each). The rehearsals came out 0 W / 0 L on 6, then 32, then 32 orders.
+  - The shipped library is `libs/rounds/smoke-jlseed-ship/smoke`, sha `29be718f`, module `ffd1ea47…`.
+  - `jlseed.py verify` on the x86_64 box gave `IMPORT_OK x86_64 3.12.3 jane_lib.abi3.so ['r1', 'r2']`. Loader
+    `r2` loaded, `take_errors()` returned `{}`, and the replay of 657 questions through the shipped x86_64 module
+    passed (decisions p95 0.24 ms).
+- **Cost** of W6: LLM $8.72; one c7i.8xlarge spot box, 95 min, about $1.23, terminated.
+
+What the night showed:
+- **Defer gate.** It was unmeasured in every rehearsal: MuJoCo rows carry no would-defer count
+  (`stage/lanes.py` `build_row`). A lineage-4 rehearsal whose orders all route to MuJoCo can never pass the defer
+  gate. Lineage 4's day shifts span all 42 scenarios, so its rehearsals include Isaac cells.
+- **Replay accept.** The replay's stand-in supervisor has `task = ""`, so generic-rs (which picks the task module by
+  `sup.task`) answered 0 of 16 accept questions in the replay. Jane worked around it with a task-free centring rule.
+- **Version.** `make()`'s version (`generic-rs-2+cpu`) is not the loader's name (`r1`), which the replay notes.
+- **Tests.** The gate runs no `cargo test`. Jane's last library left two `jl-skills` end-to-end tests failing (an
+  error count changed; she said so in her report), and every gate passed.
+
 ## D57: the budget is $10,000 (Felipe, Nov 18)
 
 **Source.** Felipe, through the overseer (Nov 18, ~19:15Z): "$10,000 TOTAL for the whole Hegemon<->Jane effort (was
