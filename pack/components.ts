@@ -638,11 +638,27 @@ function excerpt(c: Component, budget: number): { text: string; withheld: number
  * and moved the objective up without moving K or F down (point estimates: ΔO > 0, ΔK >= 0, ΔF >= 0 where measured), the
  * newest lineage's, then the highest ΔO lower bound, then the highest ΔO. null when none qualifies: no section, no lint
  * change. Within a lineage the numbers compare; across lineages the newest lineage's own candidates come first. */
+/** Gates whose failure alone does not disqualify a significant win as the base (Nov 19, lineage 4 gen 1): the
+ * first-time Jev-on gate is decided on 16 paired cells, where one cell (0.0625) exceeds its 0.05 tolerance. */
+export const BASE_SOFT_GATES = ["first-time L2-on success"];
+
+/** A candidate whose measured library is new without a shipped night: it carries a start library (D78). */
+function carriesStartLibrary(led: Ledger, c: LedgerCandidate): boolean {
+  return led.components.some((x) => x.candidate === c.id && x.file === "start-library.json");
+}
+
 export function stackBase(led: Ledger): LedgerCandidate | null {
   const ok = led.candidates.filter((c) => {
     const e = c.effect;
-    return e.status === "measured" && !e.promoted && !e.regressionFailed && !e.guardFailed && !(e.gates ?? []).length &&
-      (e.nights ?? []).some(Boolean) && typeof e.dO === "number" && e.dO > 0 && (e.dK ?? 0) >= 0 && (e.dF ?? 0) >= 0;
+    if (!(e.status === "measured" && !e.promoted && !e.regressionFailed && !e.guardFailed &&
+      typeof e.dO === "number" && e.dO > 0 && (e.dK ?? 0) >= 0 && (e.dF ?? 0) >= 0)) return false;
+    const gates = e.gates ?? [];
+    // D75: a partial win (positive, gate-clean, a night shipped) that only the promotion bar stopped
+    if (!gates.length && (e.nights ?? []).some(Boolean)) return true;
+    // Nov 19: a SIGNIFICANT win (objective lower bound above 0) stopped only by a soft gate, whose library is new
+    // through a shipped night or a start library (lineage 4 gen 1: the hybrid, ΔO +0.123, lower +0.112)
+    return (e.lowerO ?? 0) > 0 && gates.every((g) => BASE_SOFT_GATES.includes(g)) &&
+      ((e.nights ?? []).some(Boolean) || carriesStartLibrary(led, c));
   });
   ok.sort((a, b) => b.lineage - a.lineage || (b.effect.lowerO ?? -1) - (a.effect.lowerO ?? -1) ||
     (b.effect.dO ?? 0) - (a.effect.dO ?? 0) || b.gen - a.gen || a.id.localeCompare(b.id));
@@ -675,9 +691,15 @@ export function stackBaseDossier(led: Ledger, champion: Files, allowed?: string[
     "", "## The base to stack on: the strongest partial win so far (overseer, Nov 19)", "",
     `**${b.id} "${b.label}"** (lineage ${b.lineage}, gen ${b.gen}; ${what}). Its paired dev effect against the champion ` +
       `of its generation: ΔO ${f3(e.dO)}${ci(e.ciO)}, ΔK ${f3(e.dK)}${ci(e.ciK)}, ΔF ${f3(e.dF)}${ci(e.ciF)}; nights ` +
-      `shipped ${(e.nights ?? []).filter(Boolean).length}/${(e.nights ?? []).length}; no gate failed. It is the strongest ` +
-      "measured partial win in the ledger: it moved both scores up, and only the promotion bar (a lower bound above 0) " +
-      "stopped it. It is not in the champion.",
+      `shipped ${(e.nights ?? []).filter(Boolean).length}/${(e.nights ?? []).length}; ` +
+      ((e.gates ?? []).length
+        ? `its objective gain is significant (lower bound ${f3(e.lowerO)}), and only the ${(e.gates ?? []).join(", ")} ` +
+          "gate stopped it (Jev-on success on the paired first-time cells fell by at least one cell; that gate is decided " +
+          "on few cells). It is the strongest measured win in the ledger. It is not in the champion. Keep its gain and " +
+          "do not lose first-time cells with Jev on: a change on top should leave the escalation path (when and how Jane " +
+          "asks for help) as the base has it unless it is the change itself."
+        : "no gate failed. It is the strongest measured partial win in the ledger: it moved both scores up, and only the " +
+          "promotion bar (a lower bound above 0) stopped it. It is not in the champion."),
     "",
     "**This generation builds on it.** Every candidate that is not an ablation starts from the base: copy all of its " +
       "changed lines below into the same files (glue may adapt them to the new change), then stack one more mechanism " +

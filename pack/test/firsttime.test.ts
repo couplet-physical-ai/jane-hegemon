@@ -21,19 +21,24 @@ const frozen = (e: ReturnType<typeof loadExamFile>) => ({
   },
 });
 
+// lineage 4's exam without its first-time / graduated blocks (the 3->4 boundary added them, a3c03b5/6584b56)
+const l4NoBlock = () => {
+  const { first_time: _f, graduated: _g, ...rest } = loadExamFile(L4) as Record<string, unknown>;
+  return rest as ReturnType<typeof loadExamFile>;
+};
+
 test("without the block, lineage 2 and 4 exams build exactly as before (no parts, no first-time ids)", () => {
-  for (const f of [L2, L4]) {
-    const e = loadExamFile(f);
+  for (const e of [loadExamFile(L2), l4NoBlock()]) {
     const x = buildExam(e);
     assert.ok(!x.dev.some((s) => /^T\d{3}\//.test(s)));
     assert.equal(partsFor(e), undefined);
     assert.equal("parts" in promotionFor(e, { confidence: 0.9 }), false);
   }
-  const x4 = buildExam(loadExamFile(L4));
+  const x4 = buildExam(l4NoBlock());
   assert.equal(x4.dev.length, 42);
   assert.deepEqual(x4.expected, { dev: 182 });
   // an undrawn block (Hegemon's integration commit, before the freeze) changes nothing either
-  const undrawn = { ...loadExamFile(L4), first_time: { tasks: { T901: { conditions: ["nominal"], profiles: ["reg"] } } } };
+  const undrawn = { ...l4NoBlock(), first_time: { tasks: { T901: { conditions: ["nominal"], profiles: ["reg"] } } } };
   assert.deepEqual(buildExam(undrawn), x4);
   assert.equal(partsFor(undrawn), undefined);
 });

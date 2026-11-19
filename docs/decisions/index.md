@@ -3633,6 +3633,18 @@ base is refused. Without a qualifying base nothing changes. Dossier and lint onl
 unchanged). Tests: `pack/test/stackbase.test.ts`. Applied to lineage 3 by redrafting gen 3 (drafted 06:51Z before the
 ruling, no cell of it scored); lineage 4 inherits it through the cross-lineage ledger.
 
+**Addendum (Nov 19, lineage 4 gen 1).** The base may also be a *significant* win (objective lower bound above 0) that
+only a soft gate stopped, when its library is new through a shipped night or a start library (D78). Soft gates:
+`first-time L2-on success` only (pack/components.ts `BASE_SOFT_GATES`): lineage 4 decides it on 16 paired first-time
+Jev-on cells, so one cell (0.0625) exceeds its 0.05 tolerance. Lineage 4 gen 1's three candidates all started from the
+hybrid start library and gained ΔO +0.112..+0.123 (lower bounds +0.102..+0.112) and ΔF +0.229..+0.245, and each lost 1-2
+of those 16 cells (the hybrid: T430's tipped condition, reg and hard, half its nights); none was promoted (the rule
+stands: the gate is pre-registered and unchanged). The base selector excluded them (gate failed, no night shipped), so
+gen 2's first dossier named lineage 3's ΔO +0.008 combination as the base. Fixed before gen 2 drafted (its draft had not
+been written; lineage stopped at 22:12Z, gen-2 moved aside unscored, redrafted): the base is the hybrid, and its dossier
+section says which gate stopped it and to keep the escalation path as the base has it. Dossier guidance only: no exam
+key, digests unchanged.
+
 ## D76: a VLM arm's lanes: no cell scored without its look skill, one look server per box (lineage 4+, exam key `vlm`; Nov 19)
 
 **Context.** The look skill (D61) ran in each episode's own process on the lane GPU, and each episode loaded its own

@@ -66,3 +66,21 @@ test("D51 with a base: two stacks on it are not near-duplicates of each other; t
   assert.match(noveltyProblems(baseFiles, champion, prior, [], { baseLines })[0], /only the base's lines/);
   assert.deepEqual(noveltyProblems(a, champion, [], [], {}), noveltyProblems(a, champion, [], [], { baseLines: new Set() }));
 });
+
+test("stackBase (Nov 19): a significant win stopped only by the first-time Jev-on gate, with a start library, is the base", () => {
+  const hybrid = cand("hybrid", 4, 1, { dO: 0.123, lowerO: 0.112, dK: 0.007, dF: 0.24, nights: [false, false],
+    gates: ["first-time L2-on success"] });
+  const led = ledger([COMBO, hybrid]);
+  led.components.push({ ...led.components[1], id: "l4/g1/hybrid/start-library", file: "start-library.json" });
+  assert.equal(stackBase(led)?.id, "hybrid");
+  // without the start library and without a shipped night: not a new library, not a base
+  assert.equal(stackBase(ledger([COMBO, hybrid]))?.id, "combo");
+  // not significant, or another gate too: not a base
+  const weak = cand("weak", 4, 1, { dO: 0.01, lowerO: -0.002, dK: 0.0, dF: 0.02, gates: ["first-time L2-on success"] });
+  const kgate = cand("k", 4, 1, { dO: 0.11, lowerO: 0.1, dK: 0.0, dF: 0.2, gates: ["K non-inferiority", "first-time L2-on success"] });
+  assert.equal(stackBase(ledger([COMBO, weak, kgate]))?.id, "combo");
+  const d = stackBaseDossier(led, {}, undefined, { "start-library.json": '{"start":"hybrid-rs"}', "skills/crystallizer/SKILL.md": "x" }).join("\n");
+  assert.match(d, /\*\*hybrid "hybrid"\*\*/);
+  assert.match(d, /only the first-time L2-on success gate stopped it/);
+  assert.match(d, /\{"start":"hybrid-rs"\}/);
+});
