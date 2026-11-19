@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T22:07:19Z",
+ "built_at": "2026-11-19T22:21:51Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 27,
-  "components": 47,
+  "candidates": 30,
+  "components": 56,
   "promising": 12,
   "untested": 2
  },
@@ -1471,6 +1471,62 @@
     "nCalls": 53
    },
    "kind": "new"
+  },
+  {
+   "id": "g2-0154ea22bf7c6cc0",
+   "label": "hand-checker-from-shift-notes-fits-the-cap",
+   "lineage": 4,
+   "gen": 2,
+   "components": [
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/crystallizer-skill",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/recipe",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/realtime-skill",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l3/g1/hand-checker-from-own-audit/recipe",
+    "l3/g2/shift-end-stage-diagnosis/realtime-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library",
+    "l4/g1/hybrid-start-library/start-library",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/start-library"
+   ]
+  },
+  {
+   "id": "g2-c101fe8c118f9f73",
+   "label": "generic-half-recoveries-checked-across-procedures",
+   "lineage": 4,
+   "gen": 2,
+   "components": [
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-eb3ca5b2dc21566a",
+   "label": "keep-the-library-recovery-when-asked-over-it",
+   "lineage": 4,
+   "gen": 2,
+   "components": [
+    "l4/g2/keep-the-library-recovery-when-asked-over-it/settings",
+    "l4/g2/keep-the-library-recovery-when-asked-over-it/realtime-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -2511,6 +2567,222 @@
    "changed": {
     "added": 1,
     "removed": 0
+   }
+  },
+  {
+   "id": "l4/g2/hand-checker-from-shift-notes-fits-the-cap/crystallizer-skill",
+   "candidate": "g2-0154ea22bf7c6cc0",
+   "label": "hand-checker-from-shift-notes-fits-the-cap",
+   "lineage": 4,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "What you may read",
+    "How the library is built",
+    "The procedure",
+    "Night time plan",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/recipe",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/realtime-skill",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 74,
+    "removed": 18
+   }
+  },
+  {
+   "id": "l4/g2/hand-checker-from-shift-notes-fits-the-cap/recipe",
+   "candidate": "g2-0154ea22bf7c6cc0",
+   "label": "hand-checker-from-shift-notes-fits-the-cap",
+   "lineage": 4,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/crystallizer-skill",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/realtime-skill",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 5,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l4/g2/hand-checker-from-shift-notes-fits-the-cap/realtime-skill",
+   "candidate": "g2-0154ea22bf7c6cc0",
+   "label": "hand-checker-from-shift-notes-fits-the-cap",
+   "lineage": 4,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/crystallizer-skill",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/recipe",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 32,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l4/g2/hand-checker-from-shift-notes-fits-the-cap/start-library",
+   "candidate": "g2-0154ea22bf7c6cc0",
+   "label": "hand-checker-from-shift-notes-fits-the-cap",
+   "lineage": 4,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/crystallizer-skill",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/recipe",
+    "l4/g2/hand-checker-from-shift-notes-fits-the-cap/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+   "candidate": "g2-c101fe8c118f9f73",
+   "label": "generic-half-recoveries-checked-across-procedures",
+   "lineage": 4,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "The generic half: every answer changes something",
+    "Check a generic skill on a procedure it was not written from",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 89,
+    "removed": 16
+   }
+  },
+  {
+   "id": "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
+   "candidate": "g2-c101fe8c118f9f73",
+   "label": "generic-half-recoveries-checked-across-procedures",
+   "lineage": 4,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l4/g2/generic-half-recoveries-checked-across-procedures/start-library",
+   "candidate": "g2-c101fe8c118f9f73",
+   "label": "generic-half-recoveries-checked-across-procedures",
+   "lineage": 4,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l4/g2/keep-the-library-recovery-when-asked-over-it/settings",
+   "candidate": "g2-eb3ca5b2dc21566a",
+   "label": "keep-the-library-recovery-when-asked-over-it",
+   "lineage": 4,
+   "gen": 2,
+   "area": "settings",
+   "file": "settings.json",
+   "layer": "day",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l4/g2/keep-the-library-recovery-when-asked-over-it/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l4/g2/keep-the-library-recovery-when-asked-over-it/realtime-skill",
+   "candidate": "g2-eb3ca5b2dc21566a",
+   "label": "keep-the-library-recovery-when-asked-over-it",
+   "lineage": 4,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "How to decide",
+    "When you are asked over the fast layer's answer",
+    "Shift summary (shift end)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l4/g2/keep-the-library-recovery-when-asked-over-it/settings"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 28,
+    "removed": 6
    }
   }
  ]
