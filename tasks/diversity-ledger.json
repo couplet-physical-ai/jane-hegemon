@@ -557,7 +557,7 @@
    "title": "Put the pastry box in the first free pickup spot",
    "batch": "L4 batch 1",
    "lineage": 4,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "place"
    ],

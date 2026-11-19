@@ -423,9 +423,11 @@
  "scene_sha256": {
   "mjcf": "34a37a96f9456945bfc1ec338b8627d8eb1f53384a8e52a9e096ffa0403af3c4",
   "usd": "8bd04dccc1c06be45225a78da2bc94af52961bb8baa09b1fd4d13f077b3c3719",
-  "isaac": "c95a894cc95649dd3d229710b9cf50733d5871dbae8967ed96d0d03eafe34a7a"
+  "isaac": "c95a894cc95649dd3d229710b9cf50733d5871dbae8967ed96d0d03eafe34a7a",
+  "realism": "72a9d3afe66c1e242b5c3016c7cfe6f07a268ba6ba79159af76f7ec780462a05",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
  },
- "validation": {
+ "validation_level1": {
   "seed_check": {
    "pass": true,
    "planned": 40,
@@ -469,7 +471,87 @@
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
   "at": "2026-11-18T18:44Z",
   "passed": false,
-  "pending": "champion + canary: handed to kit-realism, which re-runs the full contract at dressing level 2 (D55; Hegemon 19:35Z). Teacher 1.0 on all four scenarios and seed check passed here; no level-1 canary (every level-1 scene failed the dressed P4a control)."
+  "pending": "champion + canary: handed to kit-realism, which re-runs the full contract at dressing level 2 (D55; Hegemon 19:35Z). Teacher 1.0 on all four scenarios and seed check passed here; no level-1 canary (every level-1 scene failed the dressed P4a control).",
+  "pool": "pending",
+  "superseded": "re-validated at dressing_level 2 (D55, kit-realism, 2026-11-18T20:02Z): this record is the level-1 scene's"
  },
- "pool": "pending"
+ "dressing_level": 2,
+ "realism": {
+  "site": "bakery",
+  "iteration": 2
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T416/nominal/reg": 1.0,
+    "T416/nominal/hard": 1.0,
+    "T416/v:taken/reg": 1.0,
+    "T416/v:taken/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": false,
+   "task_mean": 0.0,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T416/v:taken/reg": 0.0,
+    "T416/v:taken/hard": 0.0
+   },
+   "n_valid": 8,
+   "n": 8,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true,
+   "holds_to_time_limit": {
+    "seeds": [
+     960016,
+     960017,
+     960018,
+     960019,
+     960036,
+     960037,
+     960038,
+     960039
+    ],
+    "note": "every nominal episode (reg and hard) held at the pre-grasp by the champion's hand monitor until the 2400 s episode limit (first attempts; the batch's retries were stopped); counted as failures (Hegemon 19:36Z)"
+   },
+   "task_mean_holds_as_failures": 0.0,
+   "per_scenario_holds_as_failures": {
+    "T416/v:taken/reg": 0.0,
+    "T416/v:taken/hard": 0.0,
+    "T416/nominal/reg": 0.0,
+    "T416/nominal/hard": 0.0
+   },
+   "rerun": "10 cells re-run in champion-rerun after the main batch was stopped at its holds' time limit",
+   "n_with_holds": 16
+  },
+  "kit_sha": "d56d8e9aeb87d5bd",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T416/20261118T2315Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T00:47Z",
+  "dressing_level": 2,
+  "realism_iteration": 2,
+  "passed": false,
+  "dropped": "dressing level 2 (D55, iteration 2): check 2 failed with the D58 restore key: champion 0.0 on 16 (the 8 v:taken episodes all gt_fail box_off_the_counter; all 8 nominal episodes held at the pre-grasp by the hand monitor to the time limit, counted as failures). The hold frames show the setting's own warm-lit flour-dusted counter (the robot's fingers skin-toned under it), no dressing object in view: the scene stands, not re-tuned. Teacher 1.0 on every scenario, seed check ok. No canary. (A first champion run, 20261118T2205Z, lost every cell to ports held by an earlier batch's orphan servers and to the box's shutoff; partial results kept in champion-partial.)"
+ },
+ "pool": "dropped"
 }
