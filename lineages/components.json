@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T06:47:08Z",
+ "built_at": "2026-11-19T06:52:11Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 21,
-  "components": 32,
+  "candidates": 24,
+  "components": 39,
   "promising": 4,
   "untested": 2
  },
@@ -1079,6 +1079,56 @@
     "nCalls": 42
    },
    "kind": "new"
+  },
+  {
+   "id": "g3-4ae593ad7db4b85c",
+   "label": "own-eye-hand-labels-confident-or-silent",
+   "lineage": 3,
+   "gen": 3,
+   "components": [
+    "l3/g3/own-eye-hand-labels-confident-or-silent/crystallizer-skill",
+    "l3/g3/own-eye-hand-labels-confident-or-silent/recipe"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g3-828c01eec105da94",
+   "label": "combo-stage-notes-feed-reach-counts",
+   "lineage": 3,
+   "gen": 3,
+   "components": [
+    "l3/g3/combo-stage-notes-feed-reach-counts/crystallizer-skill",
+    "l3/g3/combo-stage-notes-feed-reach-counts/recipe",
+    "l3/g3/combo-stage-notes-feed-reach-counts/realtime-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l1/g1/never-worked-groups-change-geometry/crystallizer-skill",
+    "l3/g2/shift-end-stage-diagnosis/realtime-skill"
+   ]
+  },
+  {
+   "id": "g3-8d0a9436d2809865",
+   "label": "procedure-blind-ladder",
+   "lineage": 3,
+   "gen": 3,
+   "components": [
+    "l3/g3/procedure-blind-ladder/crystallizer-skill",
+    "l3/g3/procedure-blind-ladder/recipe"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -1764,6 +1814,174 @@
    "changed": {
     "added": 3,
     "removed": 3
+   }
+  },
+  {
+   "id": "l3/g3/own-eye-hand-labels-confident-or-silent/crystallizer-skill",
+   "candidate": "g3-4ae593ad7db4b85c",
+   "label": "own-eye-hand-labels-confident-or-silent",
+   "lineage": 3,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "Night time plan",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l3/g3/own-eye-hand-labels-confident-or-silent/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 63,
+    "removed": 12
+   }
+  },
+  {
+   "id": "l3/g3/own-eye-hand-labels-confident-or-silent/recipe",
+   "candidate": "g3-4ae593ad7db4b85c",
+   "label": "own-eye-hand-labels-confident-or-silent",
+   "lineage": 3,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g3/own-eye-hand-labels-confident-or-silent/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l3/g3/combo-stage-notes-feed-reach-counts/crystallizer-skill",
+   "candidate": "g3-828c01eec105da94",
+   "label": "combo-stage-notes-feed-reach-counts",
+   "lineage": 3,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked",
+    "Night time plan",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l3/g3/combo-stage-notes-feed-reach-counts/recipe",
+    "l3/g3/combo-stage-notes-feed-reach-counts/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 77,
+    "removed": 21
+   }
+  },
+  {
+   "id": "l3/g3/combo-stage-notes-feed-reach-counts/recipe",
+   "candidate": "g3-828c01eec105da94",
+   "label": "combo-stage-notes-feed-reach-counts",
+   "lineage": 3,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g3/combo-stage-notes-feed-reach-counts/crystallizer-skill",
+    "l3/g3/combo-stage-notes-feed-reach-counts/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l3/g3/combo-stage-notes-feed-reach-counts/realtime-skill",
+   "candidate": "g3-828c01eec105da94",
+   "label": "combo-stage-notes-feed-reach-counts",
+   "lineage": 3,
+   "gen": 3,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l3/g3/combo-stage-notes-feed-reach-counts/crystallizer-skill",
+    "l3/g3/combo-stage-notes-feed-reach-counts/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 32,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l3/g3/procedure-blind-ladder/crystallizer-skill",
+   "candidate": "g3-8d0a9436d2809865",
+   "label": "procedure-blind-ladder",
+   "lineage": 3,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: turning the day's decisions into skills",
+    "The procedure",
+    "One library for every procedure",
+    "Change one thing on a repeat",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l3/g3/procedure-blind-ladder/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 79,
+    "removed": 18
+   }
+  },
+  {
+   "id": "l3/g3/procedure-blind-ladder/recipe",
+   "candidate": "g3-8d0a9436d2809865",
+   "label": "procedure-blind-ladder",
+   "lineage": 3,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g3/procedure-blind-ladder/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 1
    }
   }
  ]
