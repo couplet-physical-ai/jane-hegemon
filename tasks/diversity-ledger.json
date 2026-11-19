@@ -1112,6 +1112,34 @@
    "lighting_label": "bright",
    "challenge_recovery": "unstack",
    "source": "tasks/T442/task.json"
+  },
+  {
+   "task": "T439",
+   "title": "Put the blood pressure monitor away",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "medical device",
+     "colour": "white, teal lid",
+     "material": "plastic",
+     "state": "blood pressure monitor, cuff stowed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "cardboard",
+     "state": "box of cuff covers; on top (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T439/task.json"
   }
  ]
 }
