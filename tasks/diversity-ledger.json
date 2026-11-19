@@ -825,6 +825,56 @@
    "lighting_label": "normal",
    "challenge_recovery": "unstack",
    "source": "tasks/T425/task.json"
+  },
+  {
+   "task": "T429",
+   "title": "Slide the returned books to the bookend",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "book",
+     "colour": "blue, red, green",
+     "material": "cloth board, paper",
+     "state": "banded stack of three; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T429/task.json"
+  },
+  {
+   "task": "T431",
+   "title": "Put the spent battery in the charge tray",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "battery",
+     "colour": "black, yellow base",
+     "material": "plastic",
+     "state": "spent"
+    },
+    {
+     "class": "towel",
+     "colour": "blue",
+     "material": "fabric",
+     "state": "folded; on top (v:stacked)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T431/task.json"
   }
  ]
 }

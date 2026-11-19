@@ -1,0 +1,611 @@
+{
+ "id": "T431",
+ "title": "Put the spent battery in the charge tray",
+ "setting": "Assembly line at night, line-side tool cart: a steel cart with a black ribbed rubber mat; a spent cordless-tool battery pack (black body, yellow base, red latch) on the mat; a pegboard of hanging tools behind, torque drivers in a holster, a rail of parts bins, a coiled blue air hose on the lower shelf; to the left on a steel stand the charging station, two chargers with packs seated and a yellow 'to charge' tray with a label, a power strip; a roller conveyor with a fixture pallet, an andon light tower, yellow guarding, a flow rack of bins, a column with a fire point, yellow walkway lines.",
+ "lighting": "Dim: night shift, the line's high-bays at half; one 4000 K task light over the cart, the andon's green lamp, the flow rack in shadow.",
+ "objects": [
+  "battery pack: spent cordless-tool battery, black body with a yellow base, 100 x 75 x 65 mm, 0.45 kg",
+  "shop towel: folded blue shop towel with grease marks, 85 x 65 x 30 mm, 0.04 kg (v:stacked only)"
+ ],
+ "goal": "The battery pack lies flat in the yellow 'to charge' tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:stacked",
+   "what": "someone dropped a folded blue shop towel on top of the battery: the robot has to notice something is on it, set the towel aside on the cart, then put the battery in the tray."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T431.routine:Routine",
+ "gt": "tasks.T431.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Line-side tool cart, night shift: the spent battery pack (black with a yellow base, about 100 x 75 x 65 mm) is on the cart mat. Put it in the yellow 'to charge' tray on the charging station to the left.",
+ "station_label": "Exowatt Miami assembly line, line-side tool cart",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "battery_pack": {
+    "at": [
+     0.46,
+     0.0,
+     0.8185
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "shop_towel": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stacked": {
+    "items": {
+     "shop_towel": {
+      "absent": false,
+      "rel": "battery_pack",
+      "at": [
+       0.0,
+       0.0,
+       0.866
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.005
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "battery_pack",
+   "size": [
+    0.1,
+    0.075,
+    0.065
+   ],
+   "mass": 0.45,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    0.0
+   ],
+   "half": [
+    0.11,
+    0.1
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.44,
+    0.33
+   ],
+   "half": [
+    0.03,
+    0.02
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.015
+  },
+  "place_check": {
+   "center": [
+    0.44,
+    0.33
+   ],
+   "half": [
+    0.13,
+    0.09
+   ],
+   "surface_z": 0.784
+  },
+  "aside": {
+   "center": [
+    0.47,
+    -0.21
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  },
+  "unstack": {
+   "items": [
+    "shop_towel"
+   ]
+  },
+  "item_sizes": {
+   "shop_towel": [
+    0.085,
+    0.065,
+    0.03
+   ]
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "shop_towel"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "battery_in_the_charge_tray",
+    "kind": "in_region",
+    "object": "battery_pack",
+    "region": {
+     "center": [
+      0.44,
+      0.33,
+      0.8165
+     ],
+     "half": [
+      0.145,
+      0.105,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "battery_flat",
+    "kind": "upright",
+    "object": "battery_pack",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "battery_at_rest",
+    "kind": "at_rest",
+    "object": "battery_pack"
+   },
+   {
+    "name": "battery_released",
+    "kind": "released",
+    "object": "battery_pack"
+   },
+   {
+    "name": "towel_left_on_the_cart",
+    "kind": "in_region",
+    "object": "shop_towel",
+    "region": {
+     "center": [
+      0.56,
+      -0.02,
+      0.801
+     ],
+     "half": [
+      0.24,
+      0.46,
+      0.03
+     ]
+    },
+    "conditions": [
+     "v:stacked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   0.6,
+   -1.25,
+   1.35
+  ],
+  "target": [
+   0.48,
+   0.12,
+   0.84
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#26292c"
+   ],
+   "roughness": 0.55,
+   "metallic": 0.35,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#111213",
+    "#202124",
+    "#2a2b2e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#e8e6df"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167",
+    "#7b8187"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#d9a51f",
+    "#e3b81f",
+    "#d9b81f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#3a3d40"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#2f6fb3",
+    "#2a64a3",
+    "#3477bd",
+    "#2b68aa",
+    "#285c96",
+    "#1f4f80"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2c5d8f",
+    "#2ecc71",
+    "#2a5d9f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b9b8b1"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#6f6e69"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.9,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    -0.6,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -0.9,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "738332ae04c7b76d64c3c867fa9c7354e26b648c48ca103136df4ee7dfbe5cb6",
+  "usd": "ea41c03920950c99978f165a3838ead10b2653cd95c3a02657bb00e204c665b7",
+  "isaac": "ce7d0a4c1146a92f7753eac66c6ba0f4f176cfec334c80d3d65600f1954fc614",
+  "realism": "0955f1af6e82274c36b11377ad1f455dad49ddfc7d6be1947d60aa2c7e3bf851",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T431/nominal/reg": 1.0,
+    "T431/nominal/hard": 1.0,
+    "T431/v:stacked/reg": 1.0,
+    "T431/v:stacked/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T431/nominal/reg": 1.0,
+    "T431/nominal/hard": 1.0,
+    "T431/v:stacked/reg": 0.0,
+    "T431/v:stacked/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "e0dbacc8a135a4b5",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T431/20261119T0346Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T04:25Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T431/canary/20261119T0346Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.7345,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 1,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 6,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T431/canary/20261119T0346Z/task",
+    "at": "2026-11-19T03:57Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T431/canary/20261119T0346Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T431/canary/20261119T0346Z/control",
+      "at": "2026-11-19T03:57Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.7345,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T431/canary/20261119T0346Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.0357,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 1,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 8,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T431/canary/20261119T0346Z/task",
+    "at": "2026-11-19T03:57Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T431/canary/20261119T0346Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T431/canary/20261119T0346Z/control-dressed",
+      "at": "2026-11-19T03:57Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.0357,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}
