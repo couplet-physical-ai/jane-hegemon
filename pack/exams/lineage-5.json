@@ -207,6 +207,40 @@
   }
  },
  "first_time": {
+  "tasks": {
+   "T901": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T902": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   }
+  },
+  "dev_on_reps": [
+   0,
+   1
+  ],
   "draw": {
    "heldout_frac": 0.4,
    "min_heldout": 2,
@@ -216,10 +250,200 @@
     "min_dev": 1,
     "sealed_carried": "heldout"
    }
-  },
-  "dev_on_reps": [
-   0,
-   1
-  ]
+  }
+ },
+ "graduated": {
+  "tasks": {
+   "T302": {
+    "conditions": [
+     "nominal",
+     "v:offset",
+     "v:full"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:offset": "isaac",
+     "v:full": "isaac"
+    },
+    "from_lineage": 3,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      0,
+      5
+     ],
+     "guard": [
+      4,
+      7
+     ],
+     "train": [
+      2,
+      3
+     ]
+    },
+    "pages": {
+     "dev": 1
+    }
+   },
+   "T306": {
+    "conditions": [
+     "nominal",
+     "v:glare",
+     "v:taken"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:glare": "isaac",
+     "v:taken": "isaac"
+    },
+    "from_lineage": 3,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      0,
+      5
+     ],
+     "guard": [
+      4,
+      7
+     ],
+     "train": [
+      2,
+      3
+     ]
+    },
+    "pages": {
+     "dev": 1
+    }
+   },
+   "T303": {
+    "conditions": [
+     "nominal",
+     "v:taken"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:taken": "isaac"
+    },
+    "from_lineage": 4,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   },
+   "T419": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    },
+    "from_lineage": 4,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   },
+   "T430": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    },
+    "from_lineage": 4,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   },
+   "T444": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    },
+    "from_lineage": 4,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   }
+  }
  }
 }

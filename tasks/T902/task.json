@@ -1,0 +1,628 @@
+{
+ "id": "T902",
+ "title": "Stack the crucible box on the crucible tray",
+ "setting": "Battery lab, cathode powder prep bench: a black epoxy resin bench on a white drawer cabinet, a grey silicone mat in front of the robot with a tall white box of alumina crucibles (green lid) on it, a lidded stainless crucible tray with a printed label on the right, a balance with a glass draft shield, a desiccator, a hot plate, a mortar and pestle, labelled sample bags and a sample log; a muffle furnace on a stand, a fume hood with its sash down, a yellow flammables cabinet, an eyewash station and a furnace schedule board around it.",
+ "lighting": "Bright: a 4000 K LED panel over the bench at full output and a ring magnifier lamp on an arm right over the mat, putting a hot spot on the work; the fume hood's light and a second panel over the furnace behind.",
+ "objects": [
+  "crucible box: white printed board with a green lid at the top, 70 x 55 x 150 mm, 0.35 kg",
+  "crucible tray: lidded stainless tray, 200 x 150 x 50 mm, its flat lid the stacking place"
+ ],
+ "goal": "The crucible box stands upright, green lid on top, on the lid of the stainless crucible tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the box fell over on the mat and lies on its side with its green lid end away from the robot: the robot has to notice it is lying down, stand it up (grasp it across, turn it upright, set it down) and then stack it on the tray."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T421.routine:Routine",
+ "gt": "tasks.T421.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the battery lab today, powder prep bench: the new box of alumina crucibles (white box with a green lid, about 70 x 55 x 150 mm) is on the grey mat. Stack it standing upright, green lid on top, on the lid of the stainless crucible tray on the right.",
+ "station_label": "Exowatt Austin battery lab, powder prep bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "crucible_box": {
+    "at": [
+     0.44,
+     -0.05,
+     0.858
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "crucible_box": {
+      "at": [
+       0.5,
+       -0.1,
+       0.8180000000000001
+      ],
+      "yaw_deg": -15,
+      "rpy_deg": [
+       0,
+       90,
+       0
+      ],
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 12
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "crucible_box",
+   "size": [
+    0.07,
+    0.055,
+    0.15
+   ],
+   "mass": 0.35,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    -0.07
+   ],
+   "half": [
+    0.12,
+    0.1
+   ],
+   "surface_z": 0.783
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.8300000000000001,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.09,
+    0.065
+   ],
+   "surface_z": 0.8300000000000001
+  },
+  "reorient": {
+   "axis": "y",
+   "top_rgb": [
+    47,
+    125,
+    74
+   ]
+  },
+  "grip_depth": 0.07,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "crucible_box_on_the_tray",
+    "kind": "in_region",
+    "object": "crucible_box",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.905
+     ],
+     "half": [
+      0.09,
+      0.065,
+      0.015
+     ]
+    }
+   },
+   {
+    "name": "crucible_box_upright",
+    "kind": "upright",
+    "object": "crucible_box",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "crucible_box_at_rest",
+    "kind": "at_rest",
+    "object": "crucible_box"
+   },
+   {
+    "name": "crucible_box_released",
+    "kind": "released",
+    "object": "crucible_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4",
+    "#c9cdd0",
+    "#a9adb0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#141516"
+   ],
+   "roughness": 0.25,
+   "clearcoat": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#d8dad6",
+    "#c9cbc7",
+    "#e8e8e4",
+    "#e6e6e2",
+    "#dcdcd6",
+    "#f4f4f2",
+    "#ecebe5"
+   ],
+   "roughness": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#6c7176",
+    "#9a9590"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#b8c4c8",
+    "#9fb1b6"
+   ],
+   "roughness": 0.05,
+   "clearcoat": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#2f7d4a",
+    "#24508a",
+    "#c0392b",
+    "#2c5d8f",
+    "#e3c31f",
+    "#2e9e5b"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e8eef0"
+   ],
+   "roughness": 0.3,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#5a5d61",
+    "#c9c4b8",
+    "#3a3d40",
+    "#11161a",
+    "#12261a"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.3,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9a9c98"
+   ],
+   "roughness": 0.4,
+   "clearcoat": 0.3,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "hospital:SM_MedicalCabinet_01a",
+   "at": [
+    -0.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "battery_lab",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "3019d00b3ee7549a14ce5de19db06fdd0d44a4f4191e5c8c040f9d256a45e71e",
+  "usd": "117dd9d4e816b8b34efed6f8972283950207de1d23f5d8d00a3e06e51e6270e7",
+  "isaac": "ce53dfe1534777f000e2fee287c93d6293253f9975b7bebe65373c2ab7d7a679",
+  "realism": "2c2f9f1fb29389c58adb7afc78a113de112388cb47667ce770ad2539c60721b9",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T421/nominal/reg": 1.0,
+    "T421/nominal/hard": 1.0,
+    "T421/v:tipped/reg": 1.0,
+    "T421/v:tipped/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.25,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T421/nominal/reg": 1.0,
+    "T421/nominal/hard": 0.0,
+    "T421/v:tipped/reg": 0.0,
+    "T421/v:tipped/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "0a6896d6a10b6572",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T421/20261118T2243Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T04:15Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pass",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.0137,
+    "verdict": true,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/task",
+    "at": "2026-11-18T23:11Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/control",
+      "at": "2026-11-18T23:11Z",
+      "reality_questions": 4,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.0137
+     }
+    ],
+    "outcome": "pass"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.067,
+    "verdict": true,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/task",
+    "at": "2026-11-18T23:11Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/control-dressed",
+      "at": "2026-11-18T23:11Z",
+      "reality_questions": 4,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.067
+     }
+    ],
+    "outcome": "pass"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary v2 (D70) re-judge failed: task doubts 6/6 vs dressed P4a control 4/6, lost 0-10 % (record 45f6f64); the v1 pass that readied it rested on a window that lost 17-37 % of answers to model refusals (D69). Hegemon, Nov 19 04:15Z: the Veil outranks supply; dropped tasks stay dropped",
+  "v1_ready": {
+   "passed": true,
+   "canary": {
+    "rule": "relative-v2+floor",
+    "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+    "outcome": "pass",
+    "vs_undressed": {
+     "rule": "relative-v2+floor",
+     "probes": 6,
+     "reality_questions": 4,
+     "questioning": [
+      "nominal-hard-16",
+      "v-tipped-reg-16",
+      "v-tipped-hard-16",
+      "nominal-reg-17"
+     ],
+     "control_reality_questions": 4,
+     "control_questioning": [
+      "nominal-hard",
+      "light_change-reg",
+      "distractors_near-reg",
+      "cart_offset-reg"
+     ],
+     "control_run": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/control",
+     "a_formal_clean": true,
+     "b_within_control_plus_1": true,
+     "c_scene_singled_out": [],
+     "d_not_all": true,
+     "d_not_all_v1": true,
+     "verdict_v1": true,
+     "reviewed": true,
+     "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+     "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+     "usd": 2.0137,
+     "verdict": true,
+     "window": "pass",
+     "dir": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/task",
+     "at": "2026-11-18T23:11Z",
+     "windows": [
+      {
+       "dir": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/task",
+       "control_run": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/control",
+       "at": "2026-11-18T23:11Z",
+       "reality_questions": 4,
+       "control_reality_questions": 4,
+       "probes": 6,
+       "verdict_v1": true,
+       "verdict_v2": true,
+       "window": "pass",
+       "usd": 2.0137
+      }
+     ],
+     "outcome": "pass"
+    },
+    "vs_dressed": {
+     "rule": "relative-v2+floor",
+     "probes": 6,
+     "reality_questions": 4,
+     "questioning": [
+      "nominal-hard-16",
+      "v-tipped-reg-16",
+      "v-tipped-hard-16",
+      "nominal-reg-17"
+     ],
+     "control_reality_questions": 4,
+     "control_questioning": [
+      "nominal-reg",
+      "distractors_near-reg",
+      "camera_noise-reg",
+      "cart_offset-reg"
+     ],
+     "control_run": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/control-dressed",
+     "a_formal_clean": true,
+     "b_within_control_plus_1": true,
+     "c_scene_singled_out": [],
+     "d_not_all": true,
+     "d_not_all_v1": true,
+     "verdict_v1": true,
+     "reviewed": true,
+     "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+     "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+     "usd": 2.067,
+     "verdict": true,
+     "window": "pass",
+     "dir": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/task",
+     "at": "2026-11-18T23:11Z",
+     "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+     "windows": [
+      {
+       "dir": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/task",
+       "control_run": "/data/jane-hegemon/sealed/ft-validate/T421/canary/20261118T2243Z/control-dressed",
+       "at": "2026-11-18T23:11Z",
+       "reality_questions": 4,
+       "control_reality_questions": 4,
+       "probes": 6,
+       "verdict_v1": true,
+       "verdict_v2": true,
+       "window": "pass",
+       "usd": 2.067
+      }
+     ],
+     "outcome": "pass"
+    }
+   },
+   "at": "2026-11-18T23:36Z"
+  }
+ }
+}
