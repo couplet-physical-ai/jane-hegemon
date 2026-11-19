@@ -85,6 +85,14 @@ for pf in glob.glob(os.path.expanduser("JOBDIR") + "/*.pid"):
     if pid is not None:
         out["jobs"] += 1
         roots.add(pid)
+svc_roots = set()   # D76: box services (the look server): ours, not lanes
+for pf in glob.glob(os.path.expanduser("SVCDIR") + "/*.pid"):
+    pid = readpid(pf)
+    if pid is not None:
+        svc_roots.add(pid)
+        roots.add(pid)
+if svc_roots:
+    out["services"] = len(svc_roots)
 t0, b0, p0 = time.time(), cpu_line(), procs()
 time.sleep(SAMPLE)
 t1, b1, p1 = time.time(), cpu_line(), procs()
@@ -95,6 +103,14 @@ while changed:
     for p, v in p1.items():
         if p not in ours and v[0] in ours:
             ours.add(p)
+            changed = True
+svc = {p for p, v in p1.items() if p in svc_roots or v[1] in svc_roots or v[2] in svc_roots}
+changed = bool(svc)
+while changed:
+    changed = False
+    for p, v in p1.items():
+        if p not in svc and v[0] in svc:
+            svc.add(p)
             changed = True
 hz = os.sysconf("SC_CLK_TCK")
 dt = max(t1 - t0, 0.001)
@@ -140,7 +156,8 @@ for line in s.splitlines():
     except Exception:
         user = "?"
     out["apps"].append({"pid": pid, "mem": num(f[1]) if len(f) > 1 else None, "name": f[2] if len(f) > 2 else "",
-                        "user": user, "ours": pid in ours, "sm": sm.get(pid) if rc == 0 else None})
+                        "user": user, "ours": pid in ours, "sm": sm.get(pid) if rc == 0 else None,
+                        **({"service": True} if pid in svc else {})})
 rc, s = sh("who")
 for line in s.splitlines():
     parts = line.split()
@@ -161,7 +178,7 @@ except Exception:
 out["ts"] = int(time.time())
 print("FLEET_PROBE=" + json.dumps(out))
 '''.replace("JOBDIR", config.BOX_JOB_DIR).replace("LANEDIR", config.LANE_DIR).replace(
-    "DCVPORT", str(config.DCV_PORT)).replace("SAMPLE", "2")
+    "DCVPORT", str(config.DCV_PORT)).replace("SAMPLE", "2").replace("SVCDIR", config.BOX_SERVICE_DIR)
 
 # Runs on OUR boxes only (after the ownership gate): the lab AMI autostarts its own Isaac units (owned by the image's
 # user, not a colleague) on every boot; on a box the controller launched they are our image's services eating our GPU.
@@ -298,6 +315,7 @@ want = set(json.loads(sys.argv[1])) if len(sys.argv) > 1 and sys.argv[1] != "all
 res = []
 targets = [(os.path.basename(os.path.dirname(p)), p) for p in sorted(glob.glob(os.path.expanduser("LANEDIR") + "/*/pid"))]
 targets += [("job:" + os.path.basename(p)[:-4], p) for p in sorted(glob.glob(os.path.expanduser("JOBDIR") + "/*.pid"))]
+targets += [("svc:" + os.path.basename(p)[:-4], p) for p in sorted(glob.glob(os.path.expanduser("SVCDIR") + "/*.pid"))]
 def alive(pid):
     if pid <= 1:   # signal hygiene (stage/safekill.py, inline: no repo here): os.kill(-1|0, 0) "succeeds"
         return False
@@ -348,7 +366,7 @@ for name, pid, group in pending:
     else:
         res.append({"lane": name, "pid": pid, "result": "stopped"})
 print("LANES_STOPPED=" + json.dumps(res))
-'''.replace("LANEDIR", config.LANE_DIR).replace("JOBDIR", config.BOX_JOB_DIR)
+'''.replace("LANEDIR", config.LANE_DIR).replace("JOBDIR", config.BOX_JOB_DIR).replace("SVCDIR", config.BOX_SERVICE_DIR)
 
 
 def _default_ssh_runner(argv, timeout, stdin):

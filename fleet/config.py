@@ -30,6 +30,7 @@ LANE_CAP = {"g7.8xlarge": 6}   # Jane: <= 6 lanes per g7.8xlarge
 # Shared tenancy (decision D18, 2026-11-16): GPUs are shared; we need cycles, not exclusivity. Lanes per box are
 # what fits right now next to whatever else runs there, measured on every probe.
 LANE_GPU_MB = 5000        # planning GPU memory per Isaac lane (3-7 GB each); a measured larger mean wins
+LANE_GPU_MB_MEASURED = 4000   # D76: what a lane really holds (prod 3.4-4.0 GB, speed-l4b D64): only with a box service
 GPU_HEADROOM_MB = 1536    # per GPU, never planned for lanes
 TENANT_MARGIN = 1.25      # the other tenant's measured vCPU and GPU memory are reserved x1.25 (room to burst)
 TENANT_BUSY_VCPU = 2.0    # another tenant using >= this many vCPU is active work
@@ -189,6 +190,10 @@ AUTOSTART_USER_UNITS = ["isaac-lab-stream.service", "isaac-sim-live.service", "i
 BOX_USER = "ubuntu"
 SYSTEM_GPU_USERS = ("gdm",)   # the image's display-manager greeter: never a tenant
 BOX_JOB_DIR = "~/.jane-hegemon/jobs"   # the lane runner writes <job>.pid here; idle-sweep reads it
+# D76: box services our lanes share (the look server, floor/lookserve.py: one model copy per box for a VLM arm's lanes)
+# write <name>.pid here. Ours (probe, idle-sweep, lanes-stop), but not a lane: capacity keeps their GPU memory out of
+# the per-lane mean and checks that it fits next to the lanes at their measured size (fleet/share.py).
+BOX_SERVICE_DIR = "~/.jane-hegemon/services"
 
 
 # Guest pool: shared boxes we do NOT own (e.g. the dodo-sim pool, a teammate's box) where our lanes may run

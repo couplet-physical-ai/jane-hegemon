@@ -30,22 +30,28 @@ def capacity(p: dict | None, itype: str = "", max_lanes: int | None = None,
     by_cpu = int(vcpu_free // config.VCPU_PER_LANE)
     gpus = [g for g in p.get("gpus", []) if g.get("mem_total") is not None]
     apps = p.get("apps", [])
-    ours_mem = sum(a.get("mem") or 0 for a in apps if a.get("ours"))
+    ours_all = sum(a.get("mem") or 0 for a in apps if a.get("ours"))
+    svc_mem = sum(a.get("mem") or 0 for a in apps if a.get("ours") and a.get("service"))   # D76: box services
+    ours_mem = ours_all - svc_mem
     used = sum(g.get("mem_used") or 0 for g in gpus)
     total = sum(g["mem_total"] for g in gpus)
-    other_mem = max(0, used - ours_mem)
+    other_mem = max(0, used - ours_all)
     lanes_ours = sum(1 for ln in p.get("lanes", []) if ln.get("alive"))
     per_lane = config.LANE_GPU_MB
     if lanes_ours and ours_mem:
         per_lane = max(per_lane, ours_mem / lanes_ours)
     gpu_free = max(0.0, total - other_mem * config.TENANT_MARGIN - config.GPU_HEADROOM_MB * len(gpus))
     by_mem = int(gpu_free // per_lane) if gpus else 0
+    if svc_mem and gpus:   # D76: a service (the look server) fits in the plan's slack only if the lanes, at their measured
+        real = max(config.LANE_GPU_MB_MEASURED, ours_mem / lanes_ours if lanes_ours and ours_mem else 0)   # size, fit too
+        by_mem = min(by_mem, int(max(0.0, gpu_free - svc_mem) // real))
     cap = max_lanes if max_lanes is not None else (config.LANE_CAP.get(itype) or config.lanes_for(itype, ncpu))
     fit = max(0, min(by_cpu, by_mem, cap))
     limit = "vcpu" if fit == by_cpu else "gpu_mem" if fit == by_mem else "cap"
     return {"vcpu": ncpu, "vcpu_other": round(other_vcpu, 2), "vcpu_free": round(vcpu_free, 2),
             "gpu_mem_total_mb": total, "gpu_mem_other_mb": other_mem, "gpu_mem_ours_mb": ours_mem,
             "gpu_mem_free_mb": int(gpu_free), "lane_gpu_mb": int(per_lane),
+            **({"gpu_mem_service_mb": svc_mem} if svc_mem else {}),
             "lanes_fit": fit, "lanes_ours": lanes_ours, "lanes_free": max(0, fit - lanes_ours),
             "over_capacity": lanes_ours > fit, "limit": limit}
 

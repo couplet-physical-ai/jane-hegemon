@@ -51,6 +51,26 @@ class CapacityTest(unittest.TestCase):
         self.assertEqual((c["lanes_fit"], c["lanes_ours"], c["lanes_free"]), (4, 3, 1))
         self.assertFalse(c["over_capacity"])
 
+    def test_box_service_memory_is_not_a_lane_and_must_fit(self):
+        """D76: the look server (one model copy for the box's VLM lanes) is ours but not a lane: its memory stays out of
+        the per-lane mean, and the lanes at their measured size plus the service must fit."""
+        lanes = [{"lane": f"l{i}", "alive": True} for i in range(6)]
+        svc = {"pid": 99, "user": "ubuntu", "name": "python", "mem": 5742, "ours": True, "sm": 5, "service": True}
+        apps = [{"pid": 100 + i, "user": "ubuntu", "name": "kit", "mem": 3800, "ours": True, "sm": 20} for i in range(6)]
+        p = probe(ncpu=32, mem_total=32607, mem_used=6 * 3800 + 5742, busy_vcpu=24, ours_vcpu=24, lanes=lanes,
+                  apps=[svc, *apps])
+        c = share.capacity(p, "g7.8xlarge")
+        self.assertEqual((c["lanes_fit"], c["lane_gpu_mb"], c["gpu_mem_service_mb"], c["gpu_mem_other_mb"]),
+                         (6, 5000, 5742, 0))
+        big = [{**a, "mem": 4600} for a in apps]     # lanes measured larger: 6 x 4.6 GB + 5.7 GB does not fit
+        p = probe(ncpu=32, mem_total=32607, mem_used=6 * 4600 + 5742, busy_vcpu=24, ours_vcpu=24, lanes=lanes,
+                  apps=[svc, *big])
+        self.assertEqual(share.capacity(p, "g7.8xlarge")["lanes_fit"], 5)
+        no_svc = share.capacity(probe(ncpu=32, mem_total=32607, mem_used=6 * 4600, busy_vcpu=24, ours_vcpu=24,
+                                      lanes=lanes, apps=big), "g7.8xlarge")
+        self.assertEqual(no_svc["lanes_fit"], 6)                              # without a service: as before
+        self.assertNotIn("gpu_mem_service_mb", no_svc)
+
     def test_guest_max_lanes_caps(self):
         c = share.capacity(probe(ncpu=64, mem_total=97887, mem_used=0), "", max_lanes=2)
         self.assertEqual(c["lanes_fit"], 2)
