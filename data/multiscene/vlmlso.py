@@ -39,7 +39,7 @@ P4A_ROOM = "lab bench"
 
 
 # the SageMaker quota is one job per instance type and market: the three jobs run side by side on the same GPU (A10G)
-INSTANCE = {"P": ("ml.g5.xlarge", False), "A": ("ml.g5.xlarge", True), "B": ("ml.g5.2xlarge", False)}
+INSTANCE = {"P": ("ml.g5.xlarge", False), "A": ("ml.g5.xlarge", True), "B": ("ml.g5.xlarge", False)}   # B: g5.2xlarge waited 45 min for capacity (Nov 19, 05:14Z)
 
 
 def exam_with(set_sha: str, job: str | None = None) -> dict:
@@ -88,7 +88,7 @@ def build(set_sha: str, job: str, out: Path) -> dict:
     return rec
 
 
-def train(job: str, out: Path) -> dict:
+def train(job: str, out: Path, attempt: int = 0) -> dict:
     from vlm import job as VJ
     from vlm import key as K
     rec = json.loads((Path(out) / f"dataset-{job}.json").read_text())
@@ -102,13 +102,14 @@ def train(job: str, out: Path) -> dict:
         log.write(json.dumps({"ts": time.time(), **e}) + "\n")
         log.flush()
     pipe = VJ.Pipeline()
-    for attempt in range(12):     # one g5.xlarge at a time if the quota says so: wait for our other job
+    cand = f"lso-{job}" + (f"r{attempt}" if attempt else "")
+    for tries in range(12):       # one g5.xlarge at a time if the quota says so: wait for our other job
         try:
-            res = pipe.train(run=Path(RUN), cand_id=f"lso-{job}", cfg=cfg, cfg_sha=cfg_sha, key=key,
+            res = pipe.train(run=Path(RUN), cand_id=cand, cfg=cfg, cfg_sha=cfg_sha, key=key,
                              dataset_dir=Path(rec["dataset"]), campaign=CAMPAIGN, event=ev)
             break
         except Exception as e:  # noqa: BLE001
-            if "quota" not in str(e) or attempt == 11:
+            if "quota" not in str(e) or tries == 11:
                 raise
             ev({"event": "waiting for quota", "why": str(e)[:300]})
             time.sleep(300)
@@ -157,6 +158,7 @@ def main(argv=None) -> int:
     ap.add_argument("--set", default="")
     ap.add_argument("--job", default="P", choices=("P", "A", "B"))
     ap.add_argument("--out", default=str(ROOT / "lso" / "vlm"))
+    ap.add_argument("--attempt", type=int, default=0, help="a new job name (the old one stopped or failed)")
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -167,7 +169,7 @@ def main(argv=None) -> int:
     elif a.cmd == "build":
         print(json.dumps(build(a.set, a.job, out), indent=1, default=str)[:4000])
     elif a.cmd == "train":
-        r = train(a.job, out)
+        r = train(a.job, out, a.attempt)
         print(json.dumps({k: r.get(k) for k in ("job", "status", "failure", "meter", "adapter_sha256")}, indent=1,
                          default=str))
     else:

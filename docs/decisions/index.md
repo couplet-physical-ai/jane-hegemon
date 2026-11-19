@@ -2966,7 +2966,7 @@ rooms, so these models meet scenes they never saw, which is the trap D60 measure
 not the action"). The overseer ordered a multi-scene frame set for lineage 4, train-only, no scene above 50 %
 (worker ms-data, Feads robot-p31).
 
-**Decision (built; numbers in the findings note when the set lands).**
+**Decision.**
 - **`data/multiscene/`** records and builds the set on Isaac lanes (`jh-msdata`, g7.8xlarge spot, 6 servers a box):
   the P4a train seeds of six conditions at train-block offsets 2..15 (offsets 0..1 are the lineages' own train cells,
   16..19 the D41 reserve) under the lab dressing the lineage-4 exam pins, and every task whose `task.json` says
@@ -2990,7 +2990,27 @@ not the action"). The overseer ordered a multi-scene frame set for lineage 4, tr
 
 **Digests.** L2 `e449edc33639e6c2` and L3 `e25720155a3f6551` unchanged. L4 `a056237694eb71e0` -> `7f6cce6d59233df8`
 (vlm/key.py: the `multiscene` source, `max_scene_share` and `data.multiscene_set`; vlm/manifest.py: multi-scene
-cells; night/trainset.py: the `stations` area; all inert without the keys). Same dir, before and after.
+cells; night/trainset.py: the `stations` area; all inert without the keys). Same dir, before and after. The later
+commits (4eb5696: the look skill's room cap keeps a capped room's source mix; the docs) leave every digest unchanged.
+
+**Result (Nov 19; [findings](../findings/2026-11-19-multiscene-set.md)).**
+- **The set.** `bda3a832da8dc6ba7900f2a2230b31233911f465fbc250aedc4a024c1941f6b7`. 18,930 frame triples from 429
+  episodes: 73 dressed P4a and 356 from 23 dropped tasks. 191 episodes have teacher actions. 9 room types; the largest
+  is the lab bench at 23 %, against the 50 % cap. Effective numbers: scene 7.4, lighting 3.8. Vendi with DINOv2:
+  48.7 over frames, 34.9 over clips. The person's hand appears in all 9 rooms. The leak check admits all 18,930 rows.
+  Archived at `s3://exowatt-jane-hegemon-archive/data/multiscene/bda3a832da8dc6ba/`.
+- **Jane's hand checker, room left out.** AUROC 0.870 for P4a plus the other rooms, against 0.601 for P4a only and
+  0.541 for the shipped r1 head. On dressed P4a it scores 0.876, against 0.814 and 0.438. **Offered.** Hegemon adds
+  `night.frames_extra: {"set": "bda3a832da8dc6ba7900f2a2230b31233911f465fbc250aedc4a024c1941f6b7", "labels": ["hand"]}`
+  to lineage 4, which moves L4 `d62b758a4712c9fe` -> `571d2e141b54e6a9` on main at the time of writing.
+- **The look skill, room left out** (3 SageMaker jobs). Mean balanced accuracy in unseen rooms, against P4a only:
+  `hand` 0.859 vs 0.754, `where` 0.567 vs 0.378, `placed` 0.738 vs 0.567. On P4a, `where` gains (0.71-0.73 vs 0.66)
+  and `hand` is level, but `placed` loses in both folds (0.84-0.85 vs 0.885, AUROC 0.975 vs 0.985). In one unseen room
+  (the greenhouse) `hand` is confidently wrong. The pre-set rule ("better on unseen rooms *without losing on P4a*")
+  is not met, so **the default weight stays 0 and the source is opt-in**. To make it available, the exam pins
+  `vlm.data.multiscene_set` (L4 -> `87d5f25cf799e508`; with the night key as well, `263bfa75b02a7f86`).
+- **The hand skill.** `vla/archive-ms.json` (`ef8c700a0a4f652c6a8fb960541ac8fb617e38bb692a4b5c6e80fa9d8802a8aa`) is
+  built and audited, but no hand-skill fit has been run on it yet. **Not pinned.**
 
 ## D69: the canary's lost answers are the model's safeguard, not the token budget; re-asks, logging, lost rate (Nov 19)
 
