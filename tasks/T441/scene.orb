@@ -1,0 +1,222 @@
+# T441 farm stand at a weekend market, outdoors on an overcast morning, in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a produce box of kale at the front of the table, a back board under a chalk
+# price sign; slide the box back square against the board without lifting it. In v:snag it sits turned about 30 degrees.
+#
+#   python3 -m tasks.kit.build T441        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "market" {
+  floor = [12, 10] m
+  color = "#8a857a"
+}
+
+# Farm stand table: weathered pine boards on trestles, a back board along its back edge with a chalk price sign
+# above it, baskets of tomatoes and plums, a scale, a cash tin, paper bags, a bunch of flowers in a bucket.
+part "stand_table" {
+  mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.05
+  visual "box" { size = [0.62, 1.6, 0.035] m at = [0.56, 0, 0.7825] m color = "#a88d66" }   # table top (one rigid deck under the boards)
+  collision "box" { size = [0.62, 1.6, 0.035] m at = [0.56, 0, 0.7825] m }
+  visual "box" { size = [0.62, 0.198, 0.001] m at = [0.56, -0.7, 0.8003] m color = "#b59a72" }   # pine board
+  visual "box" { size = [0.62, 0.006, 0.0006] m at = [0.56, -0.6, 0.8009] m color = "#6b5236" }   # board gap
+  visual "box" { size = [0.62, 0.198, 0.001] m at = [0.56, -0.5, 0.8003] m color = "#a88d66" }   # pine board
+  visual "box" { size = [0.62, 0.006, 0.0006] m at = [0.56, -0.4, 0.8009] m color = "#6b5236" }   # board gap
+  visual "box" { size = [0.62, 0.198, 0.001] m at = [0.56, -0.3, 0.8003] m color = "#bfa47c" }   # pine board
+  visual "box" { size = [0.62, 0.006, 0.0006] m at = [0.56, -0.2, 0.8009] m color = "#6b5236" }   # board gap
+  visual "box" { size = [0.62, 0.198, 0.001] m at = [0.56, -0.1, 0.8003] m color = "#9f8560" }   # pine board
+  visual "box" { size = [0.62, 0.006, 0.0006] m at = [0.56, 0, 0.8009] m color = "#6b5236" }   # board gap
+  visual "box" { size = [0.62, 0.198, 0.001] m at = [0.56, 0.1, 0.8003] m color = "#b59a72" }   # pine board
+  visual "box" { size = [0.62, 0.006, 0.0006] m at = [0.56, 0.2, 0.8009] m color = "#6b5236" }   # board gap
+  visual "box" { size = [0.62, 0.198, 0.001] m at = [0.56, 0.3, 0.8003] m color = "#a88d66" }   # pine board
+  visual "box" { size = [0.62, 0.006, 0.0006] m at = [0.56, 0.4, 0.8009] m color = "#6b5236" }   # board gap
+  visual "box" { size = [0.62, 0.198, 0.001] m at = [0.56, 0.5, 0.8003] m color = "#bfa47c" }   # pine board
+  visual "box" { size = [0.62, 0.006, 0.0006] m at = [0.56, 0.6, 0.8009] m color = "#6b5236" }   # board gap
+  visual "box" { size = [0.62, 0.198, 0.001] m at = [0.56, 0.7, 0.8003] m color = "#9f8560" }   # pine board
+  visual "box" { size = [0.62, 0.006, 0.0006] m at = [0.56, 0.8, 0.8009] m color = "#6b5236" }   # board gap
+  visual "box" { size = [0.04, 0.012, 0.0005] m at = [0.42, -0.62, 0.801] m rpy = [0, 0, 0] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.07, 0.012, 0.0005] m at = [0.47, -0.51, 0.801] m rpy = [0, 0, 13] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.1, 0.012, 0.0005] m at = [0.52, -0.4, 0.801] m rpy = [0, 0, 26] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.04, 0.012, 0.0005] m at = [0.57, -0.29, 0.801] m rpy = [0, 0, 39] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.07, 0.012, 0.0005] m at = [0.62, -0.18, 0.801] m rpy = [0, 0, 52] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.1, 0.012, 0.0005] m at = [0.42, -0.07, 0.801] m rpy = [0, 0, 65] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.04, 0.012, 0.0005] m at = [0.47, 0.04, 0.801] m rpy = [0, 0, 78] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.07, 0.012, 0.0005] m at = [0.52, 0.15, 0.801] m rpy = [0, 0, 91] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.1, 0.012, 0.0005] m at = [0.57, 0.26, 0.801] m rpy = [0, 0, 104] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.04, 0.012, 0.0005] m at = [0.62, 0.37, 0.801] m rpy = [0, 0, 117] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.07, 0.012, 0.0005] m at = [0.42, 0.48, 0.801] m rpy = [0, 0, 130] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.1, 0.012, 0.0005] m at = [0.47, 0.59, 0.801] m rpy = [0, 0, 143] deg color = "#7a6244" }   # weathering
+  visual "box" { size = [0.05, 0.05, 0.765] m at = [0.34, -0.7, 0.3825] m color = "#8a7354" }   # trestle leg
+  collision "box" { size = [0.05, 0.05, 0.765] m at = [0.34, -0.7, 0.3825] m }
+  visual "box" { size = [0.05, 0.05, 0.765] m at = [0.34, 0.7, 0.3825] m color = "#8a7354" }   # trestle leg
+  collision "box" { size = [0.05, 0.05, 0.765] m at = [0.34, 0.7, 0.3825] m }
+  visual "box" { size = [0.05, 0.05, 0.765] m at = [0.78, -0.7, 0.3825] m color = "#8a7354" }   # trestle leg
+  collision "box" { size = [0.05, 0.05, 0.765] m at = [0.78, -0.7, 0.3825] m }
+  visual "box" { size = [0.05, 0.05, 0.765] m at = [0.78, 0.7, 0.3825] m color = "#8a7354" }   # trestle leg
+  collision "box" { size = [0.05, 0.05, 0.765] m at = [0.78, 0.7, 0.3825] m }
+  visual "box" { size = [0.025, 1.6, 0.1] m at = [0.6575, 0, 0.85] m color = "#8f7552" }   # back board
+  collision "box" { size = [0.025, 1.6, 0.1] m at = [0.6575, 0, 0.85] m }
+  visual "box" { size = [0.02, 0.9, 0.4] m at = [0.705, 0, 1.35] m color = "#2a2b2e" }   # chalk price sign
+  visual "box" { size = [0.004, 0.55, 0.025] m at = [0.693, 0, 1.5] m color = "#e8e5dc" }   # chalk writing
+  visual "box" { size = [0.004, 0.47, 0.025] m at = [0.693, 0, 1.44] m color = "#e8e5dc" }   # chalk writing
+  visual "box" { size = [0.004, 0.39, 0.025] m at = [0.693, 0, 1.38] m color = "#e8e5dc" }   # chalk writing
+  visual "box" { size = [0.004, 0.55, 0.025] m at = [0.693, 0, 1.32] m color = "#e8e5dc" }   # chalk writing
+  visual "box" { size = [0.004, 0.47, 0.025] m at = [0.693, 0, 1.26] m color = "#e8e5dc" }   # chalk writing
+  visual "box" { size = [0.04, 0.04, 0.8] m at = [0.705, -0.47, 1.2] m color = "#6b5236" }   # sign post
+  visual "box" { size = [0.04, 0.04, 0.8] m at = [0.705, 0.47, 1.2] m color = "#6b5236" }   # sign post
+  visual "cylinder" { radius = 0.11 m length = 0.09 m at = [0.5, 0.42, 0.845] m color = "#a4825a" }   # woven basket
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.47, 0.37, 0.9] m color = "#c0392b" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.5, 0.37, 0.9] m color = "#c0392b" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.53, 0.37, 0.9] m color = "#c0392b" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.47, 0.405, 0.9] m color = "#c0392b" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.5, 0.405, 0.9] m color = "#c0392b" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.53, 0.405, 0.9] m color = "#c0392b" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.47, 0.44, 0.9] m color = "#c0392b" }   # tomato / plum
+  visual "cylinder" { radius = 0.11 m length = 0.09 m at = [0.5, 0.62, 0.845] m color = "#a4825a" }   # woven basket
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.47, 0.57, 0.9] m color = "#5b2a4a" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.5, 0.57, 0.9] m color = "#5b2a4a" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.53, 0.57, 0.9] m color = "#5b2a4a" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.47, 0.605, 0.9] m color = "#5b2a4a" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.5, 0.605, 0.9] m color = "#5b2a4a" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.53, 0.605, 0.9] m color = "#5b2a4a" }   # tomato / plum
+  visual "cylinder" { radius = 0.028 m length = 0.04 m at = [0.47, 0.64, 0.9] m color = "#5b2a4a" }   # tomato / plum
+  visual "box" { size = [0.2, 0.16, 0.06] m at = [0.48, -0.48, 0.83] m color = "#d8dad6" }   # hanging-pan scale base
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [0.48, -0.48, 0.9] m color = "#c9cdd0" }   # scale pan
+  visual "box" { size = [0.16, 0.1, 0.07] m at = [0.7, -0.6, 0.835] m color = "#2c5d8f" }   # cash tin
+  visual "box" { size = [0.12, 0.2, 0.03] m at = [0.38, -0.66, 0.815] m color = "#c9a76b" }   # stack of paper bags
+  visual "cylinder" { radius = 0.1 m length = 0.25 m at = [0.74, 0.62, 0.925] m color = "#7b8187" }   # flower bucket
+  visual "cylinder" { radius = 0.03 m length = 0.06 m at = [0.72, 0.6, 1.1] m color = "#e3b81f" }   # flower heads
+  visual "cylinder" { radius = 0.03 m length = 0.06 m at = [0.74, 0.6, 1.1] m color = "#c0392b" }   # flower heads
+  visual "cylinder" { radius = 0.03 m length = 0.06 m at = [0.76, 0.6, 1.1] m color = "#f2f2ee" }   # flower heads
+  visual "cylinder" { radius = 0.03 m length = 0.06 m at = [0.72, 0.63, 1.1] m color = "#e3b81f" }   # flower heads
+  visual "cylinder" { radius = 0.03 m length = 0.06 m at = [0.74, 0.63, 1.1] m color = "#c0392b" }   # flower heads
+  visual "cylinder" { radius = 0.03 m length = 0.06 m at = [0.76, 0.63, 1.1] m color = "#f2f2ee" }   # flower heads
+}
+
+# Waxed corrugated produce box of bunched kale, lid on, a printed farm logo and a variety label, 300 x 200 x 120 mm,
+# 1.3 kg, too wide to grip.
+part "produce_box" {
+  mass = 1.3 kg  com = [0, 0, 0] m  inertia = [0.011310, 0.005893, 0.014083, 0, 0, 0] kg*m2
+  mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.05
+  visual "box" { size = [0.2, 0.3, 0.096] m at = [0, 0, -0.012] m color = "#9c7a52" }   # waxed corrugated box (kraft)
+  visual "box" { size = [0.203, 0.303, 0.0264] m at = [0, 0, 0.0468] m color = "#a8865c" }   # telescoping lid
+  visual "box" { size = [0.0006, 0.18, 0.042] m at = [-0.1018, 0, 0] m color = "#2e6b3a" }   # printed farm logo
+  visual "box" { size = [0.0006, 0.09, 0.0144] m at = [-0.102, 0.03, -0.03] m color = "#f4f2ea" }   # variety and weight label
+  visual "box" { size = [0.0006, 0.06, 0.025] m at = [-0.1018, 0, 0.03] m color = "#3b2a1e" }   # hand hole
+  visual "box" { size = [0.0006, 0.06, 0.025] m at = [0.1018, 0, 0.03] m color = "#3b2a1e" }   # hand hole
+  visual "box" { size = [0.06, 0.06, 0.0006] m at = [0.02, -0.06, 0.0603] m color = "#c0392b" }   # 'KALE' stamp
+  visual "box" { size = [0.12, 0.004, 0.0006] m at = [0, 0.075, 0.0603] m color = "#6b4a2a" }   # scuff
+  collision "box" { size = [0.2, 0.3, 0.12] m at = [0, 0, 0] m }
+}
+
+# Weekend farmers' market around the stand: neighbouring stalls under canopies, crates of produce on the ground,
+# a pickup truck's tailgate, a grass verge and a gravel lot, trees at the edge.
+part "market" {
+  visual "cylinder" { radius = 0.02 m length = 2.2 m at = [-0.9, 1.6, 1.1] m color = "#c9cdd0" }   # market umbrella pole (umbrella folded)
+  visual "cylinder" { radius = 0.06 m length = 1.2 m at = [-0.9, 1.6, 1.7] m color = "#f2f2ee" }   # folded umbrella
+  visual "box" { size = [1.8, 1.6, 0.8] m at = [1, -3, 0.4] m color = "#a88d66" }   # neighbour's table
+  visual "box" { size = [2, 2, 0.02] m at = [1, -3, 2.4] m color = "#2c5d8f" }   # neighbour's canopy
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [0.6, -3.4, 0.89] m color = "#e3b81f" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [1, -3.4, 0.89] m color = "#2e6b3a" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [1.4, -3.4, 0.89] m color = "#c0392b" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [0.6, -2.9, 0.89] m color = "#e3b81f" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [1, -2.9, 0.89] m color = "#2e6b3a" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [1.4, -2.9, 0.89] m color = "#c0392b" }   # produce on the table
+  visual "box" { size = [1.8, 1.6, 0.8] m at = [1, 3, 0.4] m color = "#a88d66" }   # neighbour's table
+  visual "box" { size = [2, 2, 0.02] m at = [1, 3, 2.4] m color = "#c0392b" }   # neighbour's canopy
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [0.6, 2.6, 0.89] m color = "#e3b81f" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [1, 2.6, 0.89] m color = "#2e6b3a" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [1.4, 2.6, 0.89] m color = "#c0392b" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [0.6, 3.1, 0.89] m color = "#e3b81f" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [1, 3.1, 0.89] m color = "#2e6b3a" }   # produce on the table
+  visual "box" { size = [0.35, 0.3, 0.18] m at = [1.4, 3.1, 0.89] m color = "#c0392b" }   # produce on the table
+  visual "box" { size = [0.4, 0.3, 0.25] m at = [-0.6, -1, 0.125] m rpy = [0, 0, -8] deg color = "#8a6d4a" }   # crate of produce on the ground
+  visual "box" { size = [0.4, 0.3, 0.25] m at = [-0.6, -0.55, 0.375] m rpy = [0, 0, -4] deg color = "#8a6d4a" }   # crate of produce on the ground
+  visual "box" { size = [0.4, 0.3, 0.25] m at = [-0.6, -0.1, 0.125] m rpy = [0, 0, 0] deg color = "#8a6d4a" }   # crate of produce on the ground
+  visual "box" { size = [0.4, 0.3, 0.25] m at = [-0.6, 0.35, 0.375] m rpy = [0, 0, 4] deg color = "#8a6d4a" }   # crate of produce on the ground
+  visual "box" { size = [0.4, 0.3, 0.25] m at = [-0.6, 0.8, 0.125] m rpy = [0, 0, 8] deg color = "#8a6d4a" }   # crate of produce on the ground
+  visual "box" { size = [1.8, 1.9, 0.6] m at = [2.6, 0, 0.9] m color = "#5b6167" }   # pickup truck bed
+  visual "box" { size = [0.05, 1.9, 0.5] m at = [1.7, 0, 0.85] m color = "#4a4d50" }   # tailgate
+  visual "box" { size = [8, 8, 0.002] m at = [0.4, 0, 0.001] m color = "#8a857a" }   # gravel lot
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-1.2, -1.4, 0.003] m rpy = [0, 0, 0] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-1.09, -1.35, 0.003] m rpy = [0, 0, 37] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.98, -1.3, 0.003] m rpy = [0, 0, 74] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.87, -1.4, 0.003] m rpy = [0, 0, 111] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.76, -1.35, 0.003] m rpy = [0, 0, 148] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.65, -1.3, 0.003] m rpy = [0, 0, 185] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.54, -1.4, 0.003] m rpy = [0, 0, 222] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.43, -1.35, 0.003] m rpy = [0, 0, 259] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.32, -1.3, 0.003] m rpy = [0, 0, 296] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.21, -1.4, 0.003] m rpy = [0, 0, 333] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.1, -1.35, 0.003] m rpy = [0, 0, 370] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.01, -1.3, 0.003] m rpy = [0, 0, 407] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.12, -1.4, 0.003] m rpy = [0, 0, 444] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.23, -1.35, 0.003] m rpy = [0, 0, 481] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.34, -1.3, 0.003] m rpy = [0, 0, 518] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.45, -1.4, 0.003] m rpy = [0, 0, 555] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.56, -1.35, 0.003] m rpy = [0, 0, 592] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.67, -1.3, 0.003] m rpy = [0, 0, 629] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.78, -1.4, 0.003] m rpy = [0, 0, 666] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.89, -1.35, 0.003] m rpy = [0, 0, 703] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-1.2, 1.5, 0.003] m rpy = [0, 0, 740] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-1.09, 1.4, 0.003] m rpy = [0, 0, 777] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.98, 1.45, 0.003] m rpy = [0, 0, 814] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.87, 1.5, 0.003] m rpy = [0, 0, 851] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.76, 1.4, 0.003] m rpy = [0, 0, 888] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.65, 1.45, 0.003] m rpy = [0, 0, 925] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.54, 1.5, 0.003] m rpy = [0, 0, 962] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.43, 1.4, 0.003] m rpy = [0, 0, 999] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.32, 1.45, 0.003] m rpy = [0, 0, 1036] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.21, 1.5, 0.003] m rpy = [0, 0, 1073] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.1, 1.4, 0.003] m rpy = [0, 0, 1110] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.01, 1.45, 0.003] m rpy = [0, 0, 1147] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.12, 1.5, 0.003] m rpy = [0, 0, 1184] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.23, 1.4, 0.003] m rpy = [0, 0, 1221] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.34, 1.45, 0.003] m rpy = [0, 0, 1258] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.45, 1.5, 0.003] m rpy = [0, 0, 1295] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.56, 1.4, 0.003] m rpy = [0, 0, 1332] deg color = "#6f6a60" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.67, 1.45, 0.003] m rpy = [0, 0, 1369] deg color = "#a19b8e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.78, 1.5, 0.003] m rpy = [0, 0, 1406] deg color = "#7a7468" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.89, 1.4, 0.003] m rpy = [0, 0, 1443] deg color = "#6f6a60" }   # gravel
+  visual "cylinder" { radius = 0.6 m length = 2.5 m at = [4, -3, 3] m color = "#3f7a30" }   # tree canopy
+  visual "cylinder" { radius = 0.12 m length = 2 m at = [4, -3, 1] m color = "#5a3b2a" }   # tree trunk
+  visual "cylinder" { radius = 0.6 m length = 2.5 m at = [4, -1.8, 3] m color = "#3f7a30" }   # tree canopy
+  visual "cylinder" { radius = 0.12 m length = 2 m at = [4, -1.8, 1] m color = "#5a3b2a" }   # tree trunk
+  visual "cylinder" { radius = 0.6 m length = 2.5 m at = [4, -0.6, 3] m color = "#3f7a30" }   # tree canopy
+  visual "cylinder" { radius = 0.12 m length = 2 m at = [4, -0.6, 1] m color = "#5a3b2a" }   # tree trunk
+  visual "cylinder" { radius = 0.6 m length = 2.5 m at = [4, 0.6, 3] m color = "#3f7a30" }   # tree canopy
+  visual "cylinder" { radius = 0.12 m length = 2 m at = [4, 0.6, 1] m color = "#5a3b2a" }   # tree trunk
+  visual "cylinder" { radius = 0.6 m length = 2.5 m at = [4, 1.8, 3] m color = "#3f7a30" }   # tree canopy
+  visual "cylinder" { radius = 0.12 m length = 2 m at = [4, 1.8, 1] m color = "#5a3b2a" }   # tree trunk
+  visual "cylinder" { radius = 0.6 m length = 2.5 m at = [4, 3, 3] m color = "#3f7a30" }   # tree canopy
+  visual "cylinder" { radius = 0.12 m length = 2 m at = [4, 3, 1] m color = "#5a3b2a" }   # tree trunk
+}
+
+fn t441_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.stand_table, id = "stand_table", at = [0, 0, 0] m, body = "static"),
+    instance(part.market, id = "market", at = [0, 0, 0] m, body = "static"),
+    instance(part.produce_box, id = "produce_box", at = [0.4, 0, 0.86] m, body = "dynamic"),
+    label = "farm stand: market table",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T441 farm stand"
+  value  = t441_scene()
+}
+
+# Outdoors, overcast mid-morning: a high bright cloud layer (soft, nearly shadowless light), the sun a faint glow.
+# D77 relight at the source: horizontal irradiance matched to the lit outdoor tasks (T430 ~16, T444 ~17.5: pi x dome +
+# sun x sin(elevation)); here ~80 % from the sky (4.0 pi = 12.6) and a faint sun (4 x sin 55 = 3.3), total ~16.
+light "sun" { kind = "distant"  intensity = 4  cct = 6000  aim_rpy_deg = [8, -55, 160] }
+light "sky" { kind = "dome"  intensity = 4  cct = 6500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

@@ -1,0 +1,532 @@
+{
+ "id": "T441",
+ "title": "Slide the box of kale back to the board",
+ "setting": "Weekend farmers' market, outdoors on an overcast morning: a farm stand table of weathered pine boards on trestles; a waxed produce box of bunched kale with its lid on at the front of the table; along the back a pine board under a chalkboard price sign on two posts; woven baskets of tomatoes and plums, a hanging-pan scale, a blue cash tin, a stack of paper bags, a bucket of flowers; neighbouring stalls under blue and red canopies, a folded market umbrella beside the stand, crates of produce on the ground, the tailgate of a pickup truck, a gravel lot, trees at the edge.",
+ "lighting": "Overcast: outdoors mid-morning under a high bright cloud layer, soft light with faint shadows.",
+ "objects": [
+  "produce box: waxed corrugated box of bunched kale, lid on, 300 x 200 x 120 mm, 1.3 kg, too wide to grip"
+ ],
+ "goal": "The produce box sits on the table square against the back board, never lifted, at rest.",
+ "challenges": [
+  {
+   "condition": "v:snag",
+   "what": "the box was set down turned about 30 degrees: pushed as it is it would meet the back board on a corner and end askew. The robot has to notice it is turned, push it square at its near corner first, then slide it back to the board."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:snag"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:snag": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T441.routine:Routine",
+ "gt": "tasks.T441.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Farm stand: the box of kale is at the front of the table, where customers walk. Slide it back until it sits square against the back board under the price sign. Keep it on the table; don't lift it.",
+ "station_label": "Exowatt Miami farm stand, Saturday market",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "produce_box": {
+    "at": [
+     0.4,
+     0.0,
+     0.8600000000000001
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.01
+    ],
+    "jitter_yaw_deg": 4
+   }
+  },
+  "conditions": {
+   "v:snag": {
+    "items": {
+     "produce_box": {
+      "at": [
+       0.4,
+       0.0,
+       0.8600000000000001
+      ],
+      "yaw_deg": 30,
+      "jitter_xy": [
+       0.006,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "produce_box",
+   "size": [
+    0.2,
+    0.3,
+    0.12
+   ],
+   "mass": 1.3,
+   "mu": 0.4,
+   "faces": [
+    2
+   ],
+   "grasp": false
+  },
+  "pick": {
+   "center": [
+    0.4,
+    0.0
+   ],
+   "half": [
+    0.15,
+    0.17
+   ],
+   "surface_z": 0.8
+  },
+  "slide": {
+   "to": {
+    "center": [
+     0.55,
+     0.0
+    ],
+    "half": [
+     0.012,
+     0.025
+    ],
+    "surface_z": 0.8,
+    "yaw_deg": 90,
+    "box_yaw_deg": 0
+   },
+   "dir_deg": 0,
+   "yaw_tol_deg": 12
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "box_at_the_board",
+    "kind": "in_region",
+    "object": "produce_box",
+    "region": {
+     "center": [
+      0.542,
+      0.0,
+      0.8600000000000001
+     ],
+     "half": [
+      0.015,
+      0.03,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "box_never_lifted",
+    "kind": "not_lifted",
+    "object": "produce_box"
+   },
+   {
+    "name": "box_at_rest",
+    "kind": "at_rest",
+    "object": "produce_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.2,
+   -0.85,
+   1.4
+  ],
+  "target": [
+   0.5,
+   0.0,
+   0.86
+  ],
+  "hfov_deg": 48
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#2a2b2e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c9cdd0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b59a72",
+    "#a88d66",
+    "#bfa47c",
+    "#9f8560",
+    "#8f7552",
+    "#8a7354",
+    "#6b5236",
+    "#7a6244"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#9c7a52",
+    "#a8865c",
+    "#a4825a",
+    "#8a6d4a",
+    "#c9a76b",
+    "#6b4a2a",
+    "#3b2a1e"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#5b2a4a",
+    "#e3b81f",
+    "#2e6b3a",
+    "#3f7a30"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e8e5dc"
+   ],
+   "roughness": 0.9,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#d8dad6",
+    "#7b8187",
+    "#2c5d8f",
+    "#5b6167",
+    "#4a4d50"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.5,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#8a857a",
+    "#6f6a60",
+    "#a19b8e",
+    "#7a7468",
+    "#5a3b2a"
+   ],
+   "roughness": 0.9,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.55,
+    1.3,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.6,
+    1.7,
+    0.0
+   ],
+   "yaw_deg": -8
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "greenhouse",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "9231c9df747799869d449d745b329afbd72e2a3b966e15de955552fc82f4c5a4",
+  "usd": "3f9d784d333de7747e5d6711b80315da90278b7c13f1f94a06f6d25e4b7cf5a9",
+  "isaac": "46ee02031c4917ce31964afa023e9b907bd452f4d6c85dc67d3c5e59b1938e9d",
+  "realism": "fbac51f372aa5845bad2c73e6db9a2ad4b7e7a50ad3faa48235919face92ba6d",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T441/nominal/reg": 1.0,
+    "T441/nominal/hard": 1.0,
+    "T441/v:snag/reg": 1.0,
+    "T441/v:snag/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T441/nominal/reg": 1.0,
+    "T441/nominal/hard": 1.0,
+    "T441/v:snag/reg": 0.0,
+    "T441/v:snag/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "7818f01edcf3e770",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T441/20261119T0817Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T09:11Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-snag-reg-16",
+     "v-snag-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T441/canary/20261119T0817Z/control",
+    "a_formal_clean": false,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.683,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 1,
+     "cut": 0,
+     "refused": 1,
+     "retried": 6,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 5,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 41.0,
+     "min": 29.7,
+     "max": 53.6,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T441/canary/20261119T0817Z/task",
+    "at": "2026-11-19T08:40Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T441/canary/20261119T0817Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T441/canary/20261119T0817Z/control",
+      "at": "2026-11-19T08:40Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.683,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.033,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 41.0,
+      "instrument_blind": false
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-snag-reg-16",
+     "v-snag-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T441/canary/20261119T0817Z/control-dressed",
+    "a_formal_clean": false,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.1163,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 1,
+     "cut": 0,
+     "refused": 1,
+     "retried": 6,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 1,
+     "cut": 1,
+     "refused": 2,
+     "retried": 8,
+     "lost": 2,
+     "lost_rate": 0.067,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 41.0,
+     "min": 29.7,
+     "max": 53.6,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T441/canary/20261119T0817Z/task",
+    "at": "2026-11-19T08:40Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T441/canary/20261119T0817Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T441/canary/20261119T0817Z/control-dressed",
+      "at": "2026-11-19T08:40Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.1163,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.033,
+      "lost_rate_control": 0.067,
+      "frames_luma_median": 41.0,
+      "instrument_blind": false
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}

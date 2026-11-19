@@ -1292,6 +1292,28 @@
    "lighting_label": "bright",
    "challenge_recovery": "unstack",
    "source": "tasks/T449/task.json"
+  },
+  {
+   "task": "T441",
+   "title": "Slide the box of kale back to the board",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "kraft, green logo",
+     "material": "waxed cardboard",
+     "state": "produce box of peaches, lid on; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "outdoor",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T441/task.json"
   }
  ]
 }
