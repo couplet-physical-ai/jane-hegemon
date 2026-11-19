@@ -51,3 +51,25 @@ class Floor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class Reap(unittest.TestCase):
+    """Nov 19: every run first reaps dead runners' lane reservations (stage status --reap); a failure never stops it."""
+
+    def test_reap_runs_stage_status_reap_and_counts(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            led = Path(d) / "stage-lanes.json"
+            led.write_text(json.dumps({"lanes": {"a": {}, "b": {}}}))
+            calls = []
+
+            def fake_run(argv, **kw):
+                calls.append(argv)
+                led.write_text(json.dumps({"lanes": {"a": {}}}))
+                return mock.Mock(returncode=0, stdout="", stderr="")
+
+            with mock.patch.object(C.subprocess, "run", fake_run), mock.patch.dict(C.os.environ, {"JH_FLEET_DIR": d}):
+                out = C.reap()
+            self.assertEqual(calls[0][1:], ["-m", "stage", "status", "--reap"])
+            self.assertEqual(out, "reap: 2 -> 1 lane reservations")

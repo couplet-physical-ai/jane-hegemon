@@ -11,6 +11,11 @@ check for that lineage). Live lanes: `python3 -m fleet status --json`, the campa
 A night is running when a rounds/<id>/night/ dir has no night.json yet and was written in the last 15 min.
 Only transitions are logged (state in /data/jane-hegemon/driver/capacity-state.json). Read-only on the fleet.
 
+Reap (Nov 19): every run first releases lane reservations whose runner is dead and whose lane is no longer alive on its
+box (`python3 -m stage status --reap`). Without it a lane job that dies or is abandoned (an operator stop, a voided
+draft) keeps its reservations forever: Nov 19 07:02-07:51Z lineage 3 gen 3's nights got no Isaac lane at all behind the
+voided draft's 25 dead reservations. A live lane is never touched; a lane alive on its box is released on a later run.
+
     python3 scripts/capacity_check.py [--dry-run]
 """
 from __future__ import annotations
@@ -99,10 +104,29 @@ def check(status: dict, runs: Path, state: dict, now: float) -> tuple[list[tuple
     return out, new
 
 
+def reserved() -> int:
+    path = Path(os.environ.get("JH_FLEET_DIR", "/data/jane-hegemon/fleet")) / "stage-lanes.json"
+    return len((jload(path, {}) or {}).get("lanes") or {})
+
+
+def reap() -> str:
+    """Release dead runners' lane reservations whose lanes are gone (stage status --reap); a one-line summary."""
+    before = reserved()
+    r = subprocess.run([sys.executable, "-m", "stage", "status", "--reap"], capture_output=True, text=True, timeout=300,
+                       stdin=subprocess.DEVNULL)
+    after = reserved()
+    return f"reap: {before} -> {after} lane reservations" + ("" if r.returncode == 0 else f" (rc {r.returncode})")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
+    if not a.dry_run:
+        try:
+            print(f"[{iso()}] {reap()}")
+        except Exception as e:  # noqa: BLE001 - the capacity check runs either way
+            print(f"[{iso()}] reap failed: {e!r}")
     r = subprocess.run([sys.executable, "-m", "fleet", "status", "--json"], capture_output=True, text=True,
                        timeout=420, stdin=subprocess.DEVNULL)
     try:

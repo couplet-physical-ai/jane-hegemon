@@ -194,6 +194,19 @@ To stop a **lineage**, write its STOP (`scripts/lineage.sh stop N REASON`): the 
 boundary and the driver leaves it alone. Stopping the unit with `systemctl` instead looks like a crash and is
 restarted.
 
+**Stopping it by hand mid-generation** (a redraft, re-running a generation's nights): stop `jane-lineages` first, then
+the lineage unit, then release the stopped runners' lanes before the driver restarts it, or the abandoned jobs'
+reservations keep their lane slots (Nov 19: gen 3's nights got no Isaac lane for 49 min):
+
+```bash
+# stop the abandoned jobs' lanes on their boxes: stage.lanes BoxOps.stop (recorded pids only), per box
+AWS_PROFILE=exowatt-sso timeout 600 python3 -m stage status --reap   # releases dead runners' lanes that are gone
+```
+
+`scripts/capacity_check.py` (jh-capacity, every 10 min) also reaps, so a lane left alive on its box is released once it
+ends. Record the stop in the lineage's change-ledger (`operator-redraft` / `operator-rerun`, and `lane-capacity` for
+the generation when its nights lost lanes) and in NOTES.md.
+
 Install (once; the unit file is the repo's):
 
 ```bash
