@@ -771,6 +771,29 @@
    "lighting_label": "variable",
    "challenge_recovery": "unstack",
    "source": "tasks/T422/task.json"
+  },
+  {
+   "task": "T426",
+   "title": "Stand the returned fuse box upright in the restock crate",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "variable",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T426/task.json"
   }
  ]
 }

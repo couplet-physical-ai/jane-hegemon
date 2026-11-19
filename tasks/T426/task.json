@@ -1,0 +1,505 @@
+{
+ "id": "T426",
+ "title": "Stand the returned fuse box upright in the restock crate",
+ "setting": "Site tool crib, returns counter: a dark grey phenolic counter on a blue-grey steel drawer cabinet, a black ribbed counter mat, a tall white box of cartridge fuses (red bands, teal lid end) on it, a black ventilated restock crate with a RESTOCK card on the right, a barcode scanner on a stand, a returns slip tray, a charging rack of red and black tool batteries with green LEDs, and a steel mesh security screen above the counter's back edge; behind it steel shelving of bins and tool cases, a grey pegboard of hand tools, a yellow cord reel, a window to the yard and a steel door with a card reader.",
+ "lighting": "Mid-morning: daylight through the window behind the shelving back-lights the crib, with a 4000 K batten over the counter and a darker shelving aisle between; the counter is lit from above while the far side glows.",
+ "objects": [
+  "fuse box: white printed board with red bands and a teal lid end at the top, 70 x 55 x 150 mm, 0.30 kg",
+  "restock crate: black ventilated plastic, 200 x 180 mm, 70 mm sides"
+ ],
+ "goal": "The fuse box stands upright, teal lid end on top, in the restock crate, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the box fell over on the counter and lies on its side, teal lid end away from the robot and to the right: the robot has to notice it is lying down, stand it up (grasp it across near its top end and tip it up on its bottom edge) and then put it in the crate standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T426.routine:Routine",
+ "gt": "tasks.T426.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the tool crib returns counter today: a box of 100 A cartridge fuses came back unused (tall white box with a teal lid end, about 70 x 55 x 150 mm). Stand it upright, lid end on top, in the black restock crate on the right.",
+ "station_label": "Exowatt Austin site tool crib, returns counter",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "fuse_box": {
+    "at": [
+     0.44,
+     -0.05,
+     0.858
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "fuse_box": {
+      "at": [
+       0.5,
+       -0.1,
+       0.8180000000000001
+      ],
+      "yaw_deg": -20,
+      "rpy_deg": [
+       0,
+       90,
+       0
+      ],
+      "jitter_xy": [
+       0.008,
+       0.008
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "fuse_box",
+   "size": [
+    0.07,
+    0.055,
+    0.15
+   ],
+   "mass": 0.3,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    -0.07
+   ],
+   "half": [
+    0.12,
+    0.1
+   ],
+   "surface_z": 0.783
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.786
+  },
+  "reorient": {
+   "axis": "y",
+   "top_rgb": [
+    23,
+    128,
+    138
+   ]
+  },
+  "grip_depth": 0.07,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "fuse_box_in_the_crate",
+    "kind": "in_region",
+    "object": "fuse_box",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.861
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "fuse_box_upright",
+    "kind": "upright",
+    "object": "fuse_box",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "fuse_box_at_rest",
+    "kind": "at_rest",
+    "object": "fuse_box"
+   },
+   {
+    "name": "fuse_box_released",
+    "kind": "released",
+    "object": "fuse_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#3b3f43",
+    "#2b2f33",
+    "#4d5a66",
+    "#56636f",
+    "#3a3d40"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#1d1f21",
+    "#26282b",
+    "#3a3b3e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#8f969c",
+    "#5a5d61"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#ecebe5",
+    "#17808a",
+    "#c0392b",
+    "#2f5e8e",
+    "#e3b81f",
+    "#2e6b3a",
+    "#2ecc71"
+   ],
+   "roughness": 0.6,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#dfe8ee"
+   ],
+   "roughness": 0.05,
+   "clearcoat": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#7d7f80"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    -3.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    1.7,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "rental_house",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "ef4a6faa1cf4042359dfb3dc01d49cee88158e4a8409f0921ccd733be6a43fb1",
+  "usd": "e95fb5d86103cc87fa532983f2d8f994bb91bb963556eef3b5c8736956b19d78",
+  "isaac": "8e6d87e178daa867e28afe36cfc1bda06d20b2bc821f735faa76dfb7c925ec2f",
+  "realism": "c0b46155d791809845ba0031c41155d8b932e6a1b5c2a753dca719f60ecb3e27",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T426/nominal/reg": 1.0,
+    "T426/nominal/hard": 1.0,
+    "T426/v:tipped/reg": 1.0,
+    "T426/v:tipped/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T426/nominal/reg": 1.0,
+    "T426/nominal/hard": 1.0,
+    "T426/v:tipped/reg": 0.0,
+    "T426/v:tipped/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "0eb9a1879e461d7b",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T426/20261118T2333Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T00:13Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T426/canary/20261118T2333Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [
+     "v-tipped-hard-16"
+    ],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.1102,
+    "verdict": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T426/canary/20261118T2333Z/task",
+    "at": "2026-11-18T23:46Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T426/canary/20261118T2333Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T426/canary/20261118T2333Z/control",
+      "at": "2026-11-18T23:46Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.1102
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17"
+    ],
+    "control_reality_questions": 2,
+    "control_questioning": [
+     "nominal-reg",
+     "camera_noise-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T426/canary/20261118T2333Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [
+     "v-tipped-hard-16"
+    ],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.0156,
+    "verdict": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T426/canary/20261118T2333Z/task",
+    "at": "2026-11-18T23:46Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T426/canary/20261118T2333Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T426/canary/20261118T2333Z/control-dressed",
+      "at": "2026-11-18T23:46Z",
+      "reality_questions": 5,
+      "control_reality_questions": 2,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.0156
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}
