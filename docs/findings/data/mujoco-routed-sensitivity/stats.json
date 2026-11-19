@@ -1,0 +1,1604 @@
+{
+ "L2|isaac|libdiff=False|D33": {
+  "n": 384,
+  "disc": 27,
+  "rate": 0.0703,
+  "ci": [
+   0.0488,
+   0.1004
+  ],
+  "W": 11,
+  "L": 16,
+  "mean_d": -0.013,
+  "champ_succ": 0.932
+ },
+ "L2|isaac|libdiff=False|other": {
+  "n": 624,
+  "disc": 77,
+  "rate": 0.1234,
+  "ci": [
+   0.0999,
+   0.1515
+  ],
+  "W": 35,
+  "L": 42,
+  "mean_d": -0.0112,
+  "champ_succ": 0.801
+ },
+ "L2|isaac|libdiff=False|all": {
+  "n": 1008,
+  "disc": 104,
+  "rate": 0.1032,
+  "ci": [
+   0.0859,
+   0.1235
+  ],
+  "W": 46,
+  "L": 58,
+  "mean_d": -0.0119,
+  "champ_succ": 0.851
+ },
+ "L2|isaac|libdiff=True|D33": {
+  "n": 384,
+  "disc": 22,
+  "rate": 0.0573,
+  "ci": [
+   0.0381,
+   0.0852
+  ],
+  "W": 6,
+  "L": 16,
+  "mean_d": -0.026,
+  "champ_succ": 0.943
+ },
+ "L2|isaac|libdiff=True|other": {
+  "n": 624,
+  "disc": 75,
+  "rate": 0.1202,
+  "ci": [
+   0.097,
+   0.1481
+  ],
+  "W": 39,
+  "L": 36,
+  "mean_d": 0.0048,
+  "champ_succ": 0.814
+ },
+ "L2|isaac|libdiff=True|all": {
+  "n": 1008,
+  "disc": 97,
+  "rate": 0.0962,
+  "ci": [
+   0.0795,
+   0.116
+  ],
+  "W": 45,
+  "L": 52,
+  "mean_d": -0.0069,
+  "champ_succ": 0.863
+ },
+ "L3|isaac|libdiff=False|other": {
+  "n": 588,
+  "disc": 25,
+  "rate": 0.0425,
+  "ci": [
+   0.029,
+   0.062
+  ],
+  "W": 12,
+  "L": 13,
+  "mean_d": -0.0017,
+  "champ_succ": 0.687
+ },
+ "L3|isaac|libdiff=False|all": {
+  "n": 588,
+  "disc": 25,
+  "rate": 0.0425,
+  "ci": [
+   0.029,
+   0.062
+  ],
+  "W": 12,
+  "L": 13,
+  "mean_d": -0.0017,
+  "champ_succ": 0.687
+ },
+ "L3|isaac|libdiff=True|other": {
+  "n": 196,
+  "disc": 13,
+  "rate": 0.0663,
+  "ci": [
+   0.0392,
+   0.1102
+  ],
+  "W": 5,
+  "L": 8,
+  "mean_d": -0.0153,
+  "champ_succ": 0.684
+ },
+ "L3|isaac|libdiff=True|all": {
+  "n": 196,
+  "disc": 13,
+  "rate": 0.0663,
+  "ci": [
+   0.0392,
+   0.1102
+  ],
+  "W": 5,
+  "L": 8,
+  "mean_d": -0.0153,
+  "champ_succ": 0.684
+ },
+ "L3|mujoco|libdiff=False|D33": {
+  "n": 168,
+  "disc": 0,
+  "rate": 0.0,
+  "ci": [
+   0.0,
+   0.0224
+  ],
+  "W": 0,
+  "L": 0,
+  "mean_d": 0.0,
+  "champ_succ": 0.893
+ },
+ "L3|mujoco|libdiff=False|all": {
+  "n": 168,
+  "disc": 0,
+  "rate": 0.0,
+  "ci": [
+   0.0,
+   0.0224
+  ],
+  "W": 0,
+  "L": 0,
+  "mean_d": 0.0,
+  "champ_succ": 0.893
+ },
+ "L3|mujoco|libdiff=True|D33": {
+  "n": 56,
+  "disc": 0,
+  "rate": 0.0,
+  "ci": [
+   0.0,
+   0.0642
+  ],
+  "W": 0,
+  "L": 0,
+  "mean_d": 0.0,
+  "champ_succ": 0.893
+ },
+ "L3|mujoco|libdiff=True|all": {
+  "n": 56,
+  "disc": 0,
+  "rate": 0.0,
+  "ci": [
+   0.0,
+   0.0642
+  ],
+  "W": 0,
+  "L": 0,
+  "mean_d": 0.0,
+  "champ_succ": 0.893
+ },
+ "L2+3|isaac|libdiff=False|D33": {
+  "n": 384,
+  "disc": 27,
+  "rate": 0.0703,
+  "ci": [
+   0.0488,
+   0.1004
+  ],
+  "W": 11,
+  "L": 16,
+  "mean_d": -0.013,
+  "champ_succ": 0.932
+ },
+ "L2+3|isaac|libdiff=False|other": {
+  "n": 1212,
+  "disc": 102,
+  "rate": 0.0842,
+  "ci": [
+   0.0698,
+   0.1011
+  ],
+  "W": 47,
+  "L": 55,
+  "mean_d": -0.0066,
+  "champ_succ": 0.746
+ },
+ "L2+3|isaac|libdiff=False|all": {
+  "n": 1596,
+  "disc": 129,
+  "rate": 0.0808,
+  "ci": [
+   0.0684,
+   0.0952
+  ],
+  "W": 58,
+  "L": 71,
+  "mean_d": -0.0081,
+  "champ_succ": 0.791
+ },
+ "L2+3|isaac|libdiff=True|D33": {
+  "n": 384,
+  "disc": 22,
+  "rate": 0.0573,
+  "ci": [
+   0.0381,
+   0.0852
+  ],
+  "W": 6,
+  "L": 16,
+  "mean_d": -0.026,
+  "champ_succ": 0.943
+ },
+ "L2+3|isaac|libdiff=True|other": {
+  "n": 820,
+  "disc": 88,
+  "rate": 0.1073,
+  "ci": [
+   0.0879,
+   0.1304
+  ],
+  "W": 44,
+  "L": 44,
+  "mean_d": 0.0,
+  "champ_succ": 0.783
+ },
+ "L2+3|isaac|libdiff=True|all": {
+  "n": 1204,
+  "disc": 110,
+  "rate": 0.0914,
+  "ci": [
+   0.0764,
+   0.109
+  ],
+  "W": 50,
+  "L": 60,
+  "mean_d": -0.0083,
+  "champ_succ": 0.834
+ },
+ "L2+3|mujoco|libdiff=False|D33": {
+  "n": 168,
+  "disc": 0,
+  "rate": 0.0,
+  "ci": [
+   0.0,
+   0.0224
+  ],
+  "W": 0,
+  "L": 0,
+  "mean_d": 0.0,
+  "champ_succ": 0.893
+ },
+ "L2+3|mujoco|libdiff=False|all": {
+  "n": 168,
+  "disc": 0,
+  "rate": 0.0,
+  "ci": [
+   0.0,
+   0.0224
+  ],
+  "W": 0,
+  "L": 0,
+  "mean_d": 0.0,
+  "champ_succ": 0.893
+ },
+ "L2+3|mujoco|libdiff=True|D33": {
+  "n": 56,
+  "disc": 0,
+  "rate": 0.0,
+  "ci": [
+   0.0,
+   0.0642
+  ],
+  "W": 0,
+  "L": 0,
+  "mean_d": 0.0,
+  "champ_succ": 0.893
+ },
+ "L2+3|mujoco|libdiff=True|all": {
+  "n": 56,
+  "disc": 0,
+  "rate": 0.0,
+  "ci": [
+   0.0,
+   0.0642
+  ],
+  "W": 0,
+  "L": 0,
+  "mean_d": 0.0,
+  "champ_succ": 0.893
+ },
+ "excess": {
+  "L2 isaac D33": {
+   "excess_disc": -0.013,
+   "ci": [
+    -0.0469,
+    0.0208
+   ],
+   "did_mean_d": -0.013,
+   "did_ci": [
+    -0.0469,
+    0.0208
+   ],
+   "n": [
+    384,
+    384
+   ]
+  },
+  "L2 isaac other": {
+   "excess_disc": -0.0032,
+   "ci": [
+    -0.0417,
+    0.0369
+   ],
+   "did_mean_d": 0.016,
+   "did_ci": [
+    -0.0256,
+    0.0561
+   ],
+   "n": [
+    624,
+    624
+   ]
+  },
+  "L3 isaac P4a-other": {
+   "excess_disc": 0.0323,
+   "ci": [
+    -0.0309,
+    0.1013
+   ],
+   "did_mean_d": -0.0323,
+   "did_ci": [
+    -0.0907,
+    0.0228
+   ],
+   "n": [
+    124,
+    372
+   ]
+  },
+  "L3 isaac F(T3xx)": {
+   "excess_disc": 0.0093,
+   "ci": [
+    -0.0139,
+    0.0417
+   ],
+   "did_mean_d": 0.0185,
+   "did_ci": [
+    0.0,
+    0.0509
+   ],
+   "n": [
+    72,
+    216
+   ]
+  },
+  "L3 mujoco D33": {
+   "excess_disc": 0.0,
+   "ci": [
+    0.0,
+    0.0
+   ],
+   "did_mean_d": 0.0,
+   "did_ci": [
+    0.0,
+    0.0
+   ],
+   "n": [
+    56,
+    168
+   ]
+  },
+  "L2+3 isaac P4a non-D33": {
+   "excess_disc": 0.0149,
+   "ci": [
+    -0.0182,
+    0.0465
+   ],
+   "did_mean_d": 0.0057,
+   "did_ci": [
+    -0.0264,
+    0.039
+   ],
+   "n": [
+    748,
+    996
+   ]
+  }
+ },
+ "per_condition": {
+  "T302": {
+   "L3|isaac|diff": {
+    "n": 36,
+    "disc": 1,
+    "rate": 0.0278,
+    "ci": [
+     0.0049,
+     0.1417
+    ],
+    "W": 1,
+    "L": 0,
+    "mean_d": 0.0278,
+    "champ_succ": 0.333
+   },
+   "L3|isaac|same": {
+    "n": 108,
+    "disc": 1,
+    "rate": 0.0093,
+    "ci": [
+     0.0016,
+     0.0506
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0093,
+    "champ_succ": 0.352
+   }
+  },
+  "T306": {
+   "L3|isaac|diff": {
+    "n": 36,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0964
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.667
+   },
+   "L3|isaac|same": {
+    "n": 108,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0343
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.667
+   }
+  },
+  "nominal": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|mujoco|diff": {
+    "n": 2,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.6576
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|mujoco|same": {
+    "n": 6,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3903
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   }
+  },
+  "v1:camera_dropout": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 2,
+    "rate": 0.0417,
+    "ci": [
+     0.0115,
+     0.1398
+    ],
+    "W": 0,
+    "L": 2,
+    "mean_d": -0.0417,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 1,
+    "rate": 0.0208,
+    "ci": [
+     0.0037,
+     0.109
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0208,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|diff": {
+    "n": 7,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3543
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|same": {
+    "n": 21,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.1546
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   }
+  },
+  "v1:camera_noise": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 7,
+    "rate": 0.1458,
+    "ci": [
+     0.0725,
+     0.2717
+    ],
+    "W": 6,
+    "L": 1,
+    "mean_d": 0.1042,
+    "champ_succ": 0.875
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 7,
+    "rate": 0.1458,
+    "ci": [
+     0.0725,
+     0.2717
+    ],
+    "W": 6,
+    "L": 1,
+    "mean_d": 0.1042,
+    "champ_succ": 0.875
+   },
+   "L3|isaac|diff": {
+    "n": 12,
+    "disc": 1,
+    "rate": 0.0833,
+    "ci": [
+     0.0149,
+     0.3539
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0833,
+    "champ_succ": 0.917
+   },
+   "L3|isaac|same": {
+    "n": 36,
+    "disc": 1,
+    "rate": 0.0278,
+    "ci": [
+     0.0049,
+     0.1417
+    ],
+    "W": 1,
+    "L": 0,
+    "mean_d": 0.0278,
+    "champ_succ": 0.972
+   }
+  },
+  "v1:cart_offset": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.75
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 1,
+    "rate": 0.0208,
+    "ci": [
+     0.0037,
+     0.109
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0208,
+    "champ_succ": 0.75
+   },
+   "L3|isaac|diff": {
+    "n": 12,
+    "disc": 1,
+    "rate": 0.0833,
+    "ci": [
+     0.0149,
+     0.3539
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0833,
+    "champ_succ": 0.917
+   },
+   "L3|isaac|same": {
+    "n": 36,
+    "disc": 3,
+    "rate": 0.0833,
+    "ci": [
+     0.0287,
+     0.2183
+    ],
+    "W": 1,
+    "L": 2,
+    "mean_d": -0.0278,
+    "champ_succ": 0.861
+   }
+  },
+  "v1:different_ball": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 4,
+    "rate": 0.0833,
+    "ci": [
+     0.0329,
+     0.1955
+    ],
+    "W": 2,
+    "L": 2,
+    "mean_d": 0.0,
+    "champ_succ": 0.958
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 5,
+    "rate": 0.1042,
+    "ci": [
+     0.0453,
+     0.2217
+    ],
+    "W": 4,
+    "L": 1,
+    "mean_d": 0.0625,
+    "champ_succ": 0.917
+   },
+   "L3|mujoco|diff": {
+    "n": 7,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3543
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.857
+   },
+   "L3|mujoco|same": {
+    "n": 21,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.1546
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.857
+   }
+  },
+  "v1:distractors_near": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 2,
+    "rate": 0.0417,
+    "ci": [
+     0.0115,
+     0.1398
+    ],
+    "W": 0,
+    "L": 2,
+    "mean_d": -0.0417,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|mujoco|diff": {
+    "n": 7,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3543
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.857
+   },
+   "L3|mujoco|same": {
+    "n": 21,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.1546
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.857
+   }
+  },
+  "v1:friction_low": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|mujoco|diff": {
+    "n": 2,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.6576
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|mujoco|same": {
+    "n": 6,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3903
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   }
+  },
+  "v1:light_change": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 3,
+    "rate": 0.0625,
+    "ci": [
+     0.0215,
+     0.1684
+    ],
+    "W": 0,
+    "L": 3,
+    "mean_d": -0.0625,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|diff": {
+    "n": 7,
+    "disc": 1,
+    "rate": 0.1429,
+    "ci": [
+     0.0257,
+     0.5131
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.1429,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|same": {
+    "n": 21,
+    "disc": 2,
+    "rate": 0.0952,
+    "ci": [
+     0.0265,
+     0.2891
+    ],
+    "W": 0,
+    "L": 2,
+    "mean_d": -0.0952,
+    "champ_succ": 1.0
+   }
+  },
+  "v1:nudge_ball": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 15,
+    "rate": 0.3125,
+    "ci": [
+     0.1995,
+     0.4533
+    ],
+    "W": 11,
+    "L": 4,
+    "mean_d": 0.1458,
+    "champ_succ": 0.708
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 18,
+    "rate": 0.375,
+    "ci": [
+     0.2522,
+     0.5164
+    ],
+    "W": 13,
+    "L": 5,
+    "mean_d": 0.1667,
+    "champ_succ": 0.667
+   },
+   "L3|isaac|diff": {
+    "n": 12,
+    "disc": 5,
+    "rate": 0.4167,
+    "ci": [
+     0.1933,
+     0.6805
+    ],
+    "W": 2,
+    "L": 3,
+    "mean_d": -0.0833,
+    "champ_succ": 0.75
+   },
+   "L3|isaac|same": {
+    "n": 36,
+    "disc": 9,
+    "rate": 0.25,
+    "ci": [
+     0.1375,
+     0.4107
+    ],
+    "W": 7,
+    "L": 2,
+    "mean_d": 0.1389,
+    "champ_succ": 0.583
+   }
+  },
+  "v1:nudge_boat": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 4,
+    "rate": 0.0833,
+    "ci": [
+     0.0329,
+     0.1955
+    ],
+    "W": 0,
+    "L": 4,
+    "mean_d": -0.0833,
+    "champ_succ": 0.875
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 8,
+    "rate": 0.1667,
+    "ci": [
+     0.087,
+     0.2958
+    ],
+    "W": 0,
+    "L": 8,
+    "mean_d": -0.1667,
+    "champ_succ": 0.875
+   },
+   "L3|mujoco|diff": {
+    "n": 12,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.2425
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.75
+   },
+   "L3|mujoco|same": {
+    "n": 36,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0964
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.75
+   }
+  },
+  "v1:obstacle_mid_reach": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 10,
+    "rate": 0.2083,
+    "ci": [
+     0.1173,
+     0.3426
+    ],
+    "W": 8,
+    "L": 2,
+    "mean_d": 0.125,
+    "champ_succ": 0.625
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 9,
+    "rate": 0.1875,
+    "ci": [
+     0.1019,
+     0.3194
+    ],
+    "W": 6,
+    "L": 3,
+    "mean_d": 0.0625,
+    "champ_succ": 0.625
+   },
+   "L3|isaac|diff": {
+    "n": 12,
+    "disc": 3,
+    "rate": 0.25,
+    "ci": [
+     0.0889,
+     0.5323
+    ],
+    "W": 1,
+    "L": 2,
+    "mean_d": -0.0833,
+    "champ_succ": 0.833
+   },
+   "L3|isaac|same": {
+    "n": 36,
+    "disc": 2,
+    "rate": 0.0556,
+    "ci": [
+     0.0154,
+     0.1814
+    ],
+    "W": 1,
+    "L": 1,
+    "mean_d": 0.0,
+    "champ_succ": 0.889
+   }
+  },
+  "v1:pose_far": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 14,
+    "rate": 0.2917,
+    "ci": [
+     0.1824,
+     0.4318
+    ],
+    "W": 0,
+    "L": 14,
+    "mean_d": -0.2917,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 14,
+    "rate": 0.2917,
+    "ci": [
+     0.1824,
+     0.4318
+    ],
+    "W": 0,
+    "L": 14,
+    "mean_d": -0.2917,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|diff": {
+    "n": 12,
+    "disc": 1,
+    "rate": 0.0833,
+    "ci": [
+     0.0149,
+     0.3539
+    ],
+    "W": 1,
+    "L": 0,
+    "mean_d": 0.0833,
+    "champ_succ": 0.5
+   },
+   "L3|isaac|same": {
+    "n": 36,
+    "disc": 1,
+    "rate": 0.0278,
+    "ci": [
+     0.0049,
+     0.1417
+    ],
+    "W": 1,
+    "L": 0,
+    "mean_d": 0.0278,
+    "champ_succ": 0.556
+   }
+  },
+  "v2:camera_dropouts": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 1,
+    "rate": 0.0208,
+    "ci": [
+     0.0037,
+     0.109
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0208,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 1,
+    "rate": 0.0208,
+    "ci": [
+     0.0037,
+     0.109
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0208,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|diff": {
+    "n": 2,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.6576
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|same": {
+    "n": 6,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3903
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   }
+  },
+  "v2:cart_parked_badly": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 1,
+    "rate": 0.0208,
+    "ci": [
+     0.0037,
+     0.109
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0208,
+    "champ_succ": 0.75
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 1,
+    "rate": 0.0208,
+    "ci": [
+     0.0037,
+     0.109
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0208,
+    "champ_succ": 0.75
+   },
+   "L3|isaac|diff": {
+    "n": 7,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3543
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.571
+   },
+   "L3|isaac|same": {
+    "n": 21,
+    "disc": 1,
+    "rate": 0.0476,
+    "ci": [
+     0.0085,
+     0.2267
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0476,
+    "champ_succ": 0.571
+   }
+  },
+  "v2:hand_block_path": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 11,
+    "rate": 0.2292,
+    "ci": [
+     0.1331,
+     0.3654
+    ],
+    "W": 10,
+    "L": 1,
+    "mean_d": 0.1875,
+    "champ_succ": 0.667
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 8,
+    "rate": 0.1667,
+    "ci": [
+     0.087,
+     0.2958
+    ],
+    "W": 4,
+    "L": 4,
+    "mean_d": 0.0,
+    "champ_succ": 0.583
+   },
+   "L3|isaac|diff": {
+    "n": 10,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     -0.0,
+     0.2775
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.8
+   },
+   "L3|isaac|same": {
+    "n": 30,
+    "disc": 2,
+    "rate": 0.0667,
+    "ci": [
+     0.0185,
+     0.2132
+    ],
+    "W": 1,
+    "L": 1,
+    "mean_d": 0.0,
+    "champ_succ": 0.733
+   }
+  },
+  "v2:hand_steal_relocate": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 7,
+    "rate": 0.1458,
+    "ci": [
+     0.0725,
+     0.2717
+    ],
+    "W": 2,
+    "L": 5,
+    "mean_d": -0.0625,
+    "champ_succ": 0.417
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 9,
+    "rate": 0.1875,
+    "ci": [
+     0.1019,
+     0.3194
+    ],
+    "W": 1,
+    "L": 8,
+    "mean_d": -0.1458,
+    "champ_succ": 0.458
+   },
+   "L3|isaac|diff": {
+    "n": 12,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.2425
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.75
+   },
+   "L3|isaac|same": {
+    "n": 36,
+    "disc": 1,
+    "rate": 0.0278,
+    "ci": [
+     0.0049,
+     0.1417
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0278,
+    "champ_succ": 0.806
+   }
+  },
+  "v2:light_flicker": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 1,
+    "rate": 0.0208,
+    "ci": [
+     0.0037,
+     0.109
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0208,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 1,
+    "rate": 0.0208,
+    "ci": [
+     0.0037,
+     0.109
+    ],
+    "W": 0,
+    "L": 1,
+    "mean_d": -0.0208,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|diff": {
+    "n": 7,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3543
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|isaac|same": {
+    "n": 21,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.1546
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   }
+  },
+  "v2:missing_object": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 7,
+    "rate": 0.1458,
+    "ci": [
+     0.0725,
+     0.2717
+    ],
+    "W": 1,
+    "L": 6,
+    "mean_d": -0.1042,
+    "champ_succ": 0.875
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 8,
+    "rate": 0.1667,
+    "ci": [
+     0.087,
+     0.2958
+    ],
+    "W": 3,
+    "L": 5,
+    "mean_d": -0.0417,
+    "champ_succ": 0.875
+   },
+   "L3|mujoco|diff": {
+    "n": 12,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.2425
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|mujoco|same": {
+    "n": 36,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0964
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   }
+  },
+  "v2:pose_far": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 3,
+    "rate": 0.0625,
+    "ci": [
+     0.0215,
+     0.1684
+    ],
+    "W": 2,
+    "L": 1,
+    "mean_d": 0.0208,
+    "champ_succ": 0.792
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 7,
+    "rate": 0.1458,
+    "ci": [
+     0.0725,
+     0.2717
+    ],
+    "W": 5,
+    "L": 2,
+    "mean_d": 0.0625,
+    "champ_succ": 0.708
+   },
+   "L3|isaac|diff": {
+    "n": 12,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.2425
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.583
+   },
+   "L3|isaac|same": {
+    "n": 36,
+    "disc": 2,
+    "rate": 0.0556,
+    "ci": [
+     0.0154,
+     0.1814
+    ],
+    "W": 0,
+    "L": 2,
+    "mean_d": -0.0556,
+    "champ_succ": 0.639
+   }
+  },
+  "v2:stall_long": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 5,
+    "rate": 0.1042,
+    "ci": [
+     0.0453,
+     0.2217
+    ],
+    "W": 3,
+    "L": 2,
+    "mean_d": 0.0208,
+    "champ_succ": 0.833
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 6,
+    "rate": 0.125,
+    "ci": [
+     0.0586,
+     0.247
+    ],
+    "W": 4,
+    "L": 2,
+    "mean_d": 0.0417,
+    "champ_succ": 0.792
+   },
+   "L3|mujoco|diff": {
+    "n": 12,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.2425
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.917
+   },
+   "L3|mujoco|same": {
+    "n": 36,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0964
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 0.917
+   }
+  },
+  "v2:stall_short": {
+   "L2|isaac|diff": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L2|isaac|same": {
+    "n": 48,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.0741
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|mujoco|diff": {
+    "n": 2,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.6576
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   },
+   "L3|mujoco|same": {
+    "n": 6,
+    "disc": 0,
+    "rate": 0.0,
+    "ci": [
+     0.0,
+     0.3903
+    ],
+    "W": 0,
+    "L": 0,
+    "mean_d": 0.0,
+    "champ_succ": 1.0
+   }
+  }
+ }
+}

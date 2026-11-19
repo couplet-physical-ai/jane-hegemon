@@ -1,0 +1,59 @@
+{
+ "W": 4,
+ "L": 22,
+ "labels": 1041,
+ "new_succ": 0.9375600384245918,
+ "old_succ": 0.96875,
+ "cells": 32,
+ "loss_cells": 9,
+ "per_cond": {
+  "v1:different_ball": [
+   145,
+   149,
+   4,
+   4
+  ],
+  "v2:stall_long": [
+   98,
+   141,
+   3,
+   4
+  ],
+  "nominal": [
+   132,
+   134,
+   4,
+   4
+  ],
+  "v1:nudge_boat": [
+   118,
+   128,
+   4,
+   4
+  ],
+  "v2:stall_short": [
+   124,
+   125,
+   4,
+   4
+  ],
+  "v1:friction_low": [
+   116,
+   119,
+   4,
+   4
+  ],
+  "v2:missing_object": [
+   122,
+   124,
+   4,
+   4
+  ],
+  "v1:distractors_near": [
+   121,
+   121,
+   4,
+   4
+  ]
+ }
+}
