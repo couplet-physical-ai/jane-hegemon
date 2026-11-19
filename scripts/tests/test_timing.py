@@ -76,6 +76,24 @@ class Timing(unittest.TestCase):
         self.assertIn("draft_failed", g1["where"])
         self.assertAlmostEqual(sum(s["wall_s"] for s in g1["segments"]), g1["wall_s"], delta=1)
 
+    def test_speculative_dev_never_hides_the_night(self):
+        """D64: a speculative dev arm that runs during the critical candidate's night is its own stage; the night stays
+        the night on the critical path, and the adopted arm's part after the night counts as dev."""
+        self.write([
+            ev("2026-01-01T00:00:00Z", "lineage-started", gen=0),
+            ev("2026-01-01T01:00:00Z", "generation-started", gen=1),
+            ev("2026-01-01T01:00:00Z", "dream-started", gen=1, candidate="g1-a"),
+            ev("2026-01-01T01:00:00Z", "arm-started", gen=1, candidate="g1-a", phase="dev-off", arm="spec-dev-off", n=1),
+            ev("2026-01-01T03:00:00Z", "dream-finished", gen=1, candidate="g1-a"),
+            ev("2026-01-01T03:10:00Z", "arm-complete", gen=1, candidate="g1-a", phase="dev-off", arm="spec-dev-off", n=1),
+        ], log=("2026-01-01T00:30:00Z gen 0 seed: dev objective 0.8\n"
+                "2026-01-01T01:00:00Z gen 1 drafted: g1-a \"a\"\n"), record={"at": "2026-01-01T03:11:00Z"})
+        d = T.derive(T.Run(self.run))
+        self.assertEqual([iv["stage"] for iv in d["intervals"] if iv["stage"] in ("dev", "speculative")], ["speculative"])
+        g1 = next(g for g in d["generations"] if g["gen"] == 1)
+        self.assertAlmostEqual(g1["by_stage"].get("night", 0), 7200, delta=5)
+        self.assertAlmostEqual(g1["by_stage"].get("dev", 0), 600, delta=5)
+
     def test_records_have_stable_ids_and_provenance(self):
         self.write([ev("2026-01-01T00:00:00Z", "lineage-started", gen=0),
                     ev("2026-01-01T00:00:00Z", "arm-started", gen=0, candidate="g0-s", phase="day", n=1),

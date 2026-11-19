@@ -242,6 +242,8 @@ def arm_key(e: dict) -> str:
 def stage_of_arm(phase: str, arm: str) -> str:
     if phase == "day":
         return "day"
+    if (arm or "").startswith("spec-dev"):   # D64: a speculative dev arm runs during the nights, at the lowest priority
+        return "speculative"
     if phase in ("dev-off", "dev-on"):
         return "dev"
     if phase == "rehearse":
@@ -649,13 +651,13 @@ def derive(run: Run) -> dict:
     rounds: dict[str, dict] = {}
     for iv in ivs:
         c = iv.get("candidate")
-        if not c or iv["stage"] not in ("day", "night", "dev", "rehearsal"):
+        if not c or iv["stage"] not in ("day", "night", "dev", "rehearsal", "speculative"):
             continue
         r = rounds.setdefault(c, {"gen": iv.get("gen"), "start": iv["start"], "end": None, "dev_end": None, "open": False})
         r["start"] = min(r["start"], iv["start"])
         if iv["end"] is None and iv.get("outcome") == "open":
             r["open"] = True
-        if iv["stage"] == "dev" and iv["end"]:
+        if iv["stage"] in ("dev", "speculative") and iv["end"]:
             r["dev_end"] = max(r["dev_end"] or 0.0, iv["end"])
     for c, r in rounds.items():
         done = [t for t, txt in run.round_logs.get(c, []) if txt.startswith(f"round {c}: done")]
@@ -717,6 +719,9 @@ def generation_summary(run: Run, g: int, w: dict, ivs: list[dict]) -> dict:
         ("dev", [iv for iv in ivs if iv["stage"] == "dev" and iv.get("candidate") == cc and ok(iv)]),
         ("night", [iv for iv in ivs if iv["stage"] == "night" and iv.get("candidate") == cc and ok(iv)]),
         ("day", [iv for iv in ivs if iv["stage"] == "day" and iv.get("candidate") == cc and ok(iv)]),
+        # D64: the critical candidate's speculative dev arm counts as dev only where nothing else of it runs (after its
+        # nights: the adopted pair finishing as its dev; never inside a night)
+        ("dev", [iv for iv in ivs if iv["stage"] == "speculative" and iv.get("candidate") == cc and ok(iv)]),
         # another candidate still working while the critical one has nothing running
         ("dev", [iv for iv in ivs if iv["stage"] == "dev" and ok(iv)]),
         ("night", [iv for iv in ivs if iv["stage"] == "night" and ok(iv)]),
@@ -729,7 +734,8 @@ def generation_summary(run: Run, g: int, w: dict, ivs: list[dict]) -> dict:
                 if lo < x < hi:
                     cuts.add(x)
     cuts = sorted(cuts)
-    last_work = max([iv["end"] or run.now for iv in ivs if iv["stage"] in ("dev", "guard", "rescore") and (iv["end"] or 0) <= hi] or [lo])
+    last_work = max([iv["end"] or run.now for iv in ivs if iv["stage"] in ("dev", "guard", "rescore", "speculative")
+                     and (iv["end"] or 0) <= hi] or [lo])
     segs: list[dict] = []
     for a, b in zip(cuts, cuts[1:]):
         mid = (a + b) / 2

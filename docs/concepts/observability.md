@@ -267,6 +267,7 @@ carry no `id`: the publisher gives each line its own (`<run>:timing.jsonl:<byte 
 | `draft` | one drafter attempt: dossier written / process start → the core's `draft gen` spend row. `outcome` `ok` \| `failed` (a crash, a filtered or dropped response), `usd` | log |
 | `rescore` | the champion's re-score arm `g<N>-champ-*` | event |
 | `day`, `dev`, `guard`, `final` | one arm (`arm-started` → `arm-complete`), per backend; `outcome` `ok` \| `interrupted` (open at a restart; the new process resumes its lane job, keeping the cells it pulled) \| `open` \| `stopped` (still open when its generation stopped: the lineage ended under it) | event |
+| `speculative` | a D64 speculative dev arm (`spec-dev-off` / `spec-dev-on`), which runs during the nights at the lowest lane priority | event |
 | `night` | one night attempt (`dream-started` → `dream-finished` \| `night-failed`); `outcome` `void` when a restart killed it (re-run whole) | event |
 | `rehearsal` | one rehearsal pass: its `rehearse-<tag>-new/old` arm pair (`repeat` i for `-r<i>`); `outcome` `cutoff` when the night's deadline stopped it | event |
 | `round` | a candidate's round: its first arm → `round <cand>: done` (round.log) or its last dev arm | event / log |
@@ -283,7 +284,8 @@ rehearsals}`: llm = model latency (request → reply); rehearsal_wait = tool cal
 A generation's window: gen 0 = `lineage-started` → the core's `gen 0 seed:` line; gen N = gen N−1's end → its
 `record.json` `at`. `segments` is the **critical path**: at each moment the stage the generation waited on, by priority
 `restart`, `draft`, `lost` (a voided night), `rescore`, `guard`, then the critical candidate's (its round ends last)
-`dev`, `night`, `day`, then any candidate's; nothing running = `verdict` after the last arm, else `idle` (≥ 60 s; a
+`dev`, `night`, `day`, its `speculative` arm as `dev` (only where nothing else of it runs: never inside its night),
+then any candidate's; nothing running = `verdict` after the last arm, else `idle` (≥ 60 s; a
 shorter sliver is `other`). `where` splits the critical path by cause: `llm` (drafter + Jane's night model time),
 `draft_failed`, `compute`, `server_start`, `box_wait`, `rehearsal_wait`, `night_tools`, `night_overhead`,
 `night_unsplit` (no session on disk yet), `arm_unsplit`, `restart`, `lost`, `idle`, `verdict`, `other`.
