@@ -19,6 +19,13 @@ ft-draw (scripts/freeze.sh, before the digest; once per lineage):
     first_time.tasks) and `git rm`s the held-out packages.
 ft-release (inside the final only, like `release`): RUN/heldout/ft-cells.json (mode 600) and RUN/heldout/tasks/<TID>/
 (dir 700), the RUN/vault-ft-release.json marker first; the split seed goes into the release record.
+
+D72 (the exam's `first_time.sealed_carry` {"lineage": m, "tasks": k}, written by scripts/lineages.py): lineage m's k
+never-scored held-out tasks never leave the Vault. ft-draw reads them from lineage m's sealed blob in memory (packages and
+task specs), marks lineage m's first-time digest "carried sealed into lineage N" (counts only; lineage m's release and
+carry are refused from then on), holds them out first and draws the rest of the held-out side as usual; their packages
+are sealed again in lineage N's blob as they were (same tar bytes). No TID or package of theirs is ever written to the
+repo, the exam, a log or stdout.
 """
 from __future__ import annotations
 
@@ -89,24 +96,94 @@ def unpack_task(blob: bytes, dest: Path) -> None:
             os.chmod(os.path.join(root, f), 0o600)
 
 
-def split_draw(tids: list[str], h: int, seed: int) -> list[str]:
-    """The held-out TIDs: random.Random(seed).sample(sorted(tids), h), sorted."""
-    return sorted(random.Random(seed).sample(sorted(tids), h))
+def split_draw(tids: list[str], h: int, seed: int, forced: list[str] | None = None) -> list[str]:
+    """The held-out TIDs: random.Random(seed).sample(sorted(tids), h), sorted. D72: `forced` (tasks carried sealed) are
+    held out first and the seed draws the other h - len(forced) from the rest; without it the draw is exactly D44's."""
+    forced = sorted(forced or [])
+    if not forced:
+        return sorted(random.Random(seed).sample(sorted(tids), h))
+    rest = sorted(t for t in tids if t not in forced)
+    return sorted(forced + random.Random(seed).sample(rest, h - len(forced)))
+
+
+CARRIED_SEALED = "carried sealed (never scored)"
+
+
+def _tar_task_json(tid: str, tar_b64: str) -> dict:
+    with tarfile.open(fileobj=io.BytesIO(base64.b64decode(tar_b64))) as tf:
+        f = tf.extractfile(f"{tid}/task.json")
+        if f is None:
+            raise IntegrityError("a sealed carried package has no task.json")
+        return json.loads(f.read())
+
+
+def sealed_carried(src: str, into: str, expect: int, *, store: Store, digests: core.Digests) -> dict[str, dict]:
+    """D72: lineage `src`'s never-scored first-time held-out tasks, read from its sealed blob in memory, for lineage
+    `into`'s draw: TID -> {"spec": {conditions, profiles, backend}, "sha256", "tar_b64"}. Refuses a split that was
+    released (scored at its final), carried out of the Vault (ft-carry) or carried sealed into another lineage, and a
+    count other than `expect` (the exam's sealed_carry.tasks). draw() records the carry on lineage src's digest once its
+    own checks pass (mark_carried_sealed: counts only), so src's release and carry are refused from then on. Never
+    prints or logs a TID."""
+    core.check_lineage(src)
+    core.check_lineage(into)
+    if src == into:
+        raise Refused("sealed_carry names the lineage being drawn")
+    dp = digest_path(digests, src)
+    if not dp.exists():
+        raise Refused(f"no first-time digest for lineage {src} ({dp}): nothing sealed to carry")
+    digest = json.loads(dp.read_text())
+    other = [r for r in digest.get("releases") or []
+             if not (r.get("kind") == CARRIED_SEALED and str(r.get("into_lineage")) == str(into))]
+    if other:
+        raise Refused(f"lineage {src}'s first-time held-out already left the Vault or was carried elsewhere "
+                      f"({other[-1].get('kind', 'released at its final')}): it cannot be carried sealed into lineage {into}")
+    m = _open(src, store, digest)
+    held = sorted(m["heldout"])
+    if len(held) != int(expect):
+        raise Refused(f"lineage {src} sealed {len(held)} held-out task(s), the exam's sealed_carry says {expect}")
+    out = {}
+    for t in held:
+        p = m["packages"][t]
+        tj = _tar_task_json(t, p["tar_b64"])
+        out[t] = {"spec": {"conditions": list(tj["conditions"]), "profiles": list(tj["profiles"]),
+                           "backend": dict(tj.get("backend") or {})},
+                  "sha256": p["sha256"], "tar_b64": p["tar_b64"]}
+    return out
+
+
+def mark_carried_sealed(src: str, into: str, k: int, *, digests: core.Digests) -> None:
+    """Lineage src's first-time digest: one release record "carried sealed (never scored)" into lineage `into` (counts
+    only, no TID, no seed: the tasks stay held out). Idempotent for the same `into`."""
+    dp = digest_path(digests, src)
+    digest = json.loads(dp.read_text())
+    if digest.get("releases"):
+        return
+    digest["releases"] = [{"ts": iso(now()), "kind": CARRIED_SEALED, "into_lineage": str(into), "tasks": int(k)}]
+    core._atomic_write(dp, (json.dumps(digest, indent=2) + "\n").encode())
 
 
 def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, store: Store, digests: core.Digests,
-         rand=os.urandom, avoid: set[int] | None = None, draw_cfg: dict | None = None) -> dict:
-    """tasks: TID -> {conditions, profiles, ...} (the exam's first_time.tasks). plan_fn(dev, heldout) -> the power plan
-    (stage/firsttime.py plan_power) with "R". Returns the public result (dev, heldout count, R, plan, tokens, digest)."""
+         rand=os.urandom, avoid: set[int] | None = None, draw_cfg: dict | None = None,
+         sealed: dict[str, dict] | None = None, sealed_from: str | None = None) -> dict:
+    """tasks: TID -> {conditions, profiles, ...} (the exam's first_time.tasks). plan_fn(dev, heldout, specs) -> the power
+    plan (stage/firsttime.py plan_power) with "R". Returns the public result (dev, heldout count, R, plan, tokens,
+    digest). `sealed` (D72, `sealed_carried`): tasks carried sealed from lineage `sealed_from`, held out first, their
+    packages taken from the Vault as they are (never from tasks_dir)."""
     from stage import firsttime as FT  # noqa: PLC0415 - pure python, the split sizes and scenarios
     core.check_lineage(lineage)
-    tids = sorted(tasks)
+    sealed = dict(sealed or {})
+    if sealed and not sealed_from:
+        raise Refused("tasks carried sealed without the lineage they come from")
+    if set(sealed) & set(tasks):
+        raise Refused("a task carried sealed is also named in the exam's first_time.tasks")
+    specs = {**tasks, **{t: s["spec"] for t, s in sealed.items()}}
+    tids = sorted(specs)
     for t in tids:
         FT.check_tid(t)
-        if not (tasks_dir / t / "task.json").is_file():
+        if t not in sealed and not (tasks_dir / t / "task.json").is_file():
             raise Refused(f"{tasks_dir / t}: no task package (task.json)")
     try:
-        h, _d = FT.split_sizes(len(tids), draw_cfg)
+        h, _d = FT.split_sizes(len(tids), draw_cfg, sealed=len(sealed))
     except FT.FirstTimeError as e:
         raise Refused(str(e)) from e
     for p in (digest_path(digests, lineage), tokens_path(digests, lineage)):
@@ -121,14 +198,18 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
     led_key = f"{lineage}-ft"
     if led_key in ledger.used:
         raise Refused(f"lineage {lineage} already drew first-time seeds (seed ledger)")
+    if sealed:
+        mark_carried_sealed(str(sealed_from), lineage, len(sealed), digests=digests)   # before anything is burnt
 
     split_seed = int.from_bytes(rand(8), "big")
-    held = split_draw(tids, h, split_seed)
+    held = split_draw(tids, h, split_seed, sorted(sealed))
     dev = [t for t in tids if t not in held]
-    plan = plan_fn(dev, held)
+    if set(dev) & set(sealed):
+        raise IntegrityError("a task carried sealed was drawn into dev")
+    plan = plan_fn(dev, held, specs)
     R = int(plan["R"])
     drawn_at = iso(now())
-    scen = [s for t in held for s in FT.task_scenarios(t, tasks[t])]
+    scen = [s for t in held for s in FT.task_scenarios(t, specs[t])]
     taken = ledger.all_seeds() | {s for s in (avoid or ()) if core.SEED_LO <= s <= core.SEED_HI}
     salt = rand(16).hex()
     tokens = [make_token(lineage, salt, s) for s in scen]
@@ -146,11 +227,17 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
     core.check_seeds(burnt)
     packages = {}
     for t in held:
+        if t in sealed:
+            if sha256(base64.b64decode(sealed[t]["tar_b64"])) != sealed[t]["sha256"]:
+                raise IntegrityError("a sealed carried package does not match its sha256")
+            packages[t] = {"sha256": sealed[t]["sha256"], "tar_b64": sealed[t]["tar_b64"]}
+            continue
         blob = pack_task(tasks_dir / t)
         packages[t] = {"sha256": sha256(blob), "tar_b64": base64.b64encode(blob).decode()}
     mapping = {"v": 1, "lineage": lineage, "kind": "first-time", "salt": salt, "split_seed": split_seed,
                "tasks": tids, "heldout": held, "dev": dev, "reps": R, "drawn_at": drawn_at, "cells": cells,
-               "packages": packages}
+               "packages": packages,
+               **({"forced": sorted(sealed), "sealed_from": str(sealed_from)} if sealed else {})}
     plaintext = canonical(mapping)
 
     ledger.burn(led_key, burnt, drawn_at)                       # burn first: never reused, even on a crash
@@ -167,7 +254,10 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
     digest = {"lineage": lineage, "kind": "first-time", "tasks": len(tids), "heldout_tasks": len(held),
               "dev_tasks": len(dev), "tokens": toks, "reps": R, "n_cells": len(toks) * R, "scenario_count": len(toks),
               "split_seed_sha256": sha256(str(split_seed).encode()),
-              "split_method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout_tasks)",
+              "split_method": ("random.Random(split_seed).sample(sorted(validated TIDs), heldout_tasks)" if not sealed else
+                               "the tasks carried sealed are held out first (D72); random.Random(split_seed).sample("
+                               "sorted(other TIDs), heldout_tasks - sealed_carried)"),
+              **({"sealed_carried": len(sealed), "sealed_from_lineage": str(sealed_from)} if sealed else {}),
               "plaintext_sha256": sha256(plaintext), "ciphertext_sha256": sha256(ciphertext),
               "s3_uri": store.uri(key), "secret_id": sid, "drawn_at": drawn_at,
               "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt", "releases": []}
@@ -176,7 +266,8 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
                        (json.dumps({"lineage": lineage, "reps": R, "tokens": toks}, indent=2) + "\n").encode())
     return {"dev": dev, "heldout_tasks": len(held), "heldout": held, "R": R, "plan": plan, "tokens": len(toks),
             "cells": len(toks) * R, "split_seed_sha256": digest["split_seed_sha256"],
-            "vault": f"{digest['plaintext_sha256'][:16]}/{digest['ciphertext_sha256'][:16]}"}
+            "vault": f"{digest['plaintext_sha256'][:16]}/{digest['ciphertext_sha256'][:16]}",
+            **({"sealed_carried": len(sealed), "sealed_from": str(sealed_from)} if sealed else {})}
 
 
 def _open(lineage: str, store: Store, digest: dict) -> dict:
@@ -194,7 +285,7 @@ def _open(lineage: str, store: Store, digest: dict) -> dict:
         raise IntegrityError("sealed first-time mapping does not match the digest's lineage/tokens")
     if sha256(str(m["split_seed"]).encode()) != digest["split_seed_sha256"]:
         raise IntegrityError("the sealed split seed does not match its published sha256")
-    if split_draw(m["tasks"], len(m["heldout"]), int(m["split_seed"])) != sorted(m["heldout"]):
+    if split_draw(m["tasks"], len(m["heldout"]), int(m["split_seed"]), m.get("forced")) != sorted(m["heldout"]):
         raise IntegrityError("the sealed held-out tasks are not the seed's draw")
     core.check_seeds([s for c in m["cells"].values() for s in c["seeds"]])
     for t, p in m["packages"].items():
@@ -290,8 +381,8 @@ def carry(lineage: str, dest: Path, *, store: Store, digests: core.Digests) -> d
     dp = digest_path(digests, lineage)
     digest = json.loads(dp.read_text())
     if digest.get("releases"):
-        raise Refused(f"lineage {lineage}'s first-time held-out was released (scored at its final): it graduates, "
-                      "it is not carried")
+        raise Refused(f"lineage {lineage}'s first-time held-out was released (scored at its final: it graduates), "
+                      "already carried, or carried sealed into the next lineage (D72): it is not carried again")
     m = _open(lineage, store, digest)
     want = sorted(m["heldout"])
     for t in want:

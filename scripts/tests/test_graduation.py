@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from scripts.tests.test_lineages import EXAM2, L, World_, git, stop_json
 from stage import firsttime as FT
@@ -42,7 +43,10 @@ def ftrun(s: str, rep: int, score: float, part: str) -> dict:
     return {"scenarioId": s, "rep": rep, "runId": f"{s}#{rep}", "score": score, "valid": True, "part": part}
 
 
-class Graduation(World_):
+class GradWorld(World_):
+    """Lineage 2 frozen with a drawn first-time block (T901-T904 dev, two sealed held-out the fake Vault carries as
+    T905/T906)."""
+
     def setUp(self):
         super().setUp()
         self.tasks = ftfakes.make_tasks(self.tmp / "pkgs", 6)
@@ -81,6 +85,8 @@ class Graduation(World_):
         with open(self.r2 / "lineage.log", "a") as f:
             f.write(stop_json(reason, 4))
 
+
+class Graduation(GradWorld):
     def test_plan_offsets_and_merge(self):
         rm = self.r2
         rel = rm / "heldout" / "tasks"
@@ -248,6 +254,216 @@ class Graduation(World_):
         self.d.tick()                                                   # the same generation: nothing new
         self.assertEqual(n, len(subprocess.run(["git", "--git-dir", str(self.origin), "log", "--oneline"], capture_output=True,
                                                text=True).stdout.splitlines()))
+
+
+
+FB_DRAW = {"heldout_frac": 0.4, "min_heldout": 2, "min_tasks": 4,
+           "fallback": {"min_tasks": 3, "min_dev": 1, "sealed_carried": "heldout"}}
+
+
+class Fallback3(GradWorld):
+    """D72 at the boundary into a lineage whose exam opts in (`first_time.draw.fallback`): exactly 3 first-time tasks
+    (pool + carried + carry-over) form a block; lineage m's never-scored held-out tasks stay sealed in the Vault (no
+    ft-carry, no package, no TID in the repo) and are held out first by the freeze's draw. <= 2 and >= 4: unchanged.
+    The fake world's lineage 2 -> 3 boundary stands in for 3 -> 4 (FT_FALLBACK_FROM_LINEAGE patched to 3)."""
+
+    SEALED = ("T905", "T906")    # what the fake vault_ft_carry would hand over (lineage 2's never-scored held-out)
+
+    def setUp(self):
+        super().setUp()
+        self.gate = mock.patch.object(L, "FT_FALLBACK_FROM_LINEAGE", 3)
+        self.gate.start()
+        self.repo = self.tmp / "hegemon"
+        git(self.tmp, "clone", "-q", str(self.origin), str(self.repo))
+
+    def tearDown(self):
+        self.gate.stop()
+        super().tearDown()
+
+    def ready(self, n: int, first: int = 301, key: bool = True):
+        """n ready tasks on main and, with key, lineage 3's hand-written exam carrying the D72 key."""
+        for t in ftfakes.make_tasks(self.repo / "tasks", n, first=first):
+            tj = json.loads((self.repo / "tasks" / t / "task.json").read_text())
+            (self.repo / "tasks" / t / "task.json").write_text(json.dumps({**tj, "pool": "ready"}))
+        if key:
+            e3 = {k: v for k, v in L.generated_exam(2, 3, self.e2, 0).items() if k != "first_time"}
+            e3["first_time"] = {"draw": FB_DRAW}
+            (self.repo / "pack/exams/lineage-3.json").write_text(json.dumps(e3, indent=1) + "\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", f"{n} ready task(s)" + (" and the D72 key" if key else ""))
+        git(self.repo, "push", "-q", "origin", "main")
+
+    def boundary(self, ticks: int = 4):
+        self.end_with("plateau: 3 generations without a promotion")    # no final: lineage 2's held-out never scored
+        for _ in range(ticks):
+            self.d.tick()
+        return json.loads(self.origin_file("pack/exams/lineage-3.json"))
+
+    def history(self) -> str:
+        """Every path and message ever committed to origin, and the driver's own records."""
+        log = subprocess.run(["git", "--git-dir", str(self.origin), "log", "--all", "--name-only", "--format=%B"],
+                             capture_output=True, text=True).stdout
+        recs = "".join(p.read_text() for p in (self.tmp / "driver").glob("*.md"))
+        recs += "".join(p.read_text() for p in self.r2.glob("*") if p.is_file() and p.suffix in (".jsonl", ".md", ".json"))
+        return log + recs
+
+    def test_three_two_carried_sealed_plus_one_ready(self):
+        self.ready(1)
+        e3 = self.boundary()
+        b = e3["first_time"]
+        self.assertEqual(sorted(b["tasks"]), ["T301"])                  # only the ready one is named
+        self.assertEqual(b["sealed_carry"], {"lineage": 2, "tasks": 2})
+        self.assertEqual(b["draw"], FB_DRAW)                            # the merge keeps the exam's key
+        self.assertIn("D72 3-task fallback", b["_doc"])
+        self.assertEqual(sorted(e3["graduated"]["tasks"]), ["T901", "T902", "T903", "T904"])
+        self.assertNotIn("first_time_carry", e3)
+        self.assertEqual(self.carried, [])                              # never out of the Vault
+        self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
+        self.assertNotIn("BLOCKED", self.last_md())
+        dj = self.driver_json(2)["boundary"]
+        self.assertEqual(dj["ft_sealed"]["tasks"], 2)
+        self.assertEqual(dj["ft_fallback3"]["n"], 3)
+        self.assertNotIn("ft_fallback", dj)                              # not the D52 lapse
+        led = [json.loads(x) for x in (self.r2 / "change-ledger.jsonl").read_text().splitlines()]
+        rows = [r["summary"] for r in led if r.get("subject") == "first-time"]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("lineage 3 runs a 3-task first-time block (D72 fallback", rows[0])
+        self.assertIn("3 first-time task(s) (1 fresh, 2 carried, 2 of them sealed)", rows[0])
+        # the carried packages never came back into the repo, and no record names them
+        self.assertIsNone(self.origin_file("tasks/T905/task.json"))
+        self.assertIsNone(self.origin_file("vault/digests/lineage-2.ft.json"))
+        hist = self.history()
+        for t in self.SEALED:
+            self.assertNotIn(t, hist)
+            self.assertNotIn(t, json.dumps(e3))
+        # what a box bundle and the drafter can reach after the freeze: the dev task and the graduated ones only
+        frozen = json.loads(json.dumps(e3))
+        frozen["first_time"].update(dev=["T301"], reps=10)
+        self.assertEqual(sorted(FT.bundle_tids(frozen)), ["T301", "T901", "T902", "T903", "T904"])
+        rule = self.origin_file("pack/ADOPTION-RULE.lineage-3.md") or ""
+        for t in self.SEALED:
+            self.assertNotIn(t, rule)
+        self.d.tick()                                                    # idempotent: decided and committed once
+        self.assertEqual(self.carried, [])
+        self.assertEqual(len([r for r in (self.r2 / "change-ledger.jsonl").read_text().splitlines() if "D72" in r]), 1)
+
+    def test_vault_draw_of_the_boundary_exam(self):
+        """The freeze's Vault draw on the exam the driver committed: held-out = lineage 2's 2 sealed tasks, dev = the
+        ready one, the plan recorded with the fallback mark (fake AWS; lineage 2 drawn over T901-T906 first)."""
+        import contextlib
+        import io
+        from vault import cli as vcli
+        from vault.store import Store
+        from vault.tests.fakes import FakeWorld as VaultWorld
+        self.ready(1)
+        e3 = self.boundary()
+        vw = VaultWorld()
+        store, dig, tdir = Store(vw), self.tmp / "vdig", self.tmp / "vtasks"
+        shutil.copytree(self.tmp / "pkgs", tdir)
+        shutil.copytree(self.repo / "tasks/T301", tdir / "T301")
+
+        def vault(*argv):
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = vcli.main(["--digests", str(dig), *argv], store=store)
+            self.assertEqual(rc, 0, err.getvalue())
+            return out.getvalue() + err.getvalue()
+
+        extra = ftfakes.make_tasks(tdir, 2, first=907)
+        v2 = {t: self.tasks[t] for t in ("T905", "T906")} | extra      # disjoint from the graduated T901-T904
+        ex2 = self.tmp / "e2.json"
+        ex2.write_text(json.dumps({**self.e2, "first_time": ftfakes.ft_block(v2)}))
+        vault("ft-draw", "--lineage", "2", "--exam", str(ex2), "--tasks-dir", str(tdir))
+        held2 = sorted(set(v2) - set(json.loads(ex2.read_text())["first_time"]["dev"]))
+        for t in held2:
+            shutil.rmtree(tdir / t)
+        ex3 = self.tmp / "e3.json"
+        ex3.write_text(json.dumps(e3))
+        out = vault("ft-draw", "--lineage", "3", "--exam", str(ex3), "--tasks-dir", str(tdir))
+        b = json.loads(ex3.read_text())["first_time"]
+        self.assertEqual(b["dev"], ["T301"])
+        self.assertEqual((b["split_draw"]["n"], b["split_draw"]["heldout"], b["split_draw"]["sealed_carried"]), (3, 2, 2))
+        self.assertEqual(b["plan"]["fallback"], "3-task (D72)")
+        self.assertEqual(b["plan"]["k_f"], 4)
+        self.assertEqual(b["plan"]["k_f_heldout"], 8)
+        sealed3 = json.loads(store.decrypt(vw.secrets["jane-hegemon/vault/lineage-3-ft"],
+                                           vw.objects["jane-hegemon/vault/lineage-3/first-time.enc"][0]))
+        self.assertEqual(sorted(sealed3["heldout"]), held2)
+        for t in held2:
+            self.assertNotIn(t, out)
+            self.assertNotIn(t, ex3.read_text())
+
+    def test_two_no_block_and_carry_over_unchanged(self):
+        """2 carried + 0 ready with the key on: below the fallback's 3, D52 as before (ft-carry, first_time_carry)."""
+        self.ready(0)
+        e3 = self.boundary()
+        self.assertNotIn("first_time", e3)
+        self.assertEqual(sorted(e3["first_time_carry"]["tasks"]), ["T905", "T906"])
+        self.assertNotIn("sealed_carry", e3["first_time_carry"])
+        self.assertEqual(self.carried, [2])
+        self.assertNotIn("ft_fallback3", self.driver_json(2)["boundary"])
+        self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
+
+    def test_four_normal_draw_unchanged(self):
+        """2 carried + 2 ready with the key on: the D44 path (ft-carry, packages in tasks/, the Vault's plain draw)."""
+        self.ready(2)
+        e3 = self.boundary()
+        b = e3["first_time"]
+        self.assertEqual(sorted(b["tasks"]), ["T301", "T302", "T905", "T906"])
+        self.assertNotIn("sealed_carry", b)
+        self.assertNotIn("_doc", b)
+        self.assertEqual(b["draw"], FB_DRAW)                             # kept; it does not apply at 4
+        self.assertEqual(self.carried, [2])
+        self.assertIsNotNone(self.origin_file("tasks/T905/task.json"))
+        dj = self.driver_json(2)["boundary"]
+        self.assertNotIn("ft_sealed", dj)
+        self.assertNotIn("ft_fallback3", dj)
+
+    def test_lineages_up_to_3_untouched(self):
+        """The gate: without FT_FALLBACK_FROM_LINEAGE <= n the same 3 tasks take the D52 path, key or not."""
+        self.gate.stop()
+        self.ready(1)
+        e3 = self.boundary()
+        self.gate.start()
+        self.assertNotIn("first_time", e3)
+        self.assertEqual(sorted(e3["first_time_carry"]["tasks"]), ["T301", "T905", "T906"])
+        self.assertEqual(self.carried, [2])
+
+    def test_without_the_key_three_is_d52(self):
+        self.ready(1, key=False)
+        e3 = self.boundary()
+        self.assertNotIn("first_time", e3)
+        self.assertEqual(sorted(e3["first_time_carry"]["tasks"]), ["T301", "T905", "T906"])
+
+    def test_sealed_tasks_carry_over_still_sealed_when_the_pool_shrinks(self):
+        """Decided sealed, then the ready task is dropped before the count (a crash between the two, or a race): D52,
+        and the 2 tasks stay sealed in first_time_carry; the next boundary forms its block with them (sealed first)."""
+        self.ready(1)
+        calls = {"n": 0}
+        real = self.d.ready_pool
+
+        def pool(n, exam):
+            calls["n"] += 1
+            return real(n, exam) if calls["n"] == 1 else {}
+        self.d.ready_pool = pool
+        e3 = self.boundary()
+        self.assertNotIn("first_time", e3)
+        self.assertEqual(e3["first_time_carry"]["sealed_carry"], {"lineage": 2, "tasks": 2})
+        self.assertEqual(e3["first_time_carry"]["draw"], FB_DRAW)
+        self.assertEqual(self.carried, [])
+        for t in self.SEALED:
+            self.assertNotIn(t, json.dumps(e3))
+        # the next boundary (3 -> 4): lineage 3 drew nothing; its carry-over (still sealed) + 1 ready -> a 3-task block
+        b: dict = {}
+        self.d.commit_push = lambda msg, mutate: None
+        self.d.ready_pool = lambda n, exam: {"T401": {"conditions": ["nominal"], "profiles": ["reg", "hard"]}}
+        e4 = {k: v for k, v in e3.items() if k not in ("first_time_carry",)}
+        merged = self.d.graduate(3, 4, e3, e4, b)
+        self.assertEqual(sorted(merged["first_time"]["tasks"]), ["T401"])
+        self.assertIn("D72 3-task fallback", merged["first_time"]["_doc"])
+        self.assertEqual(merged["first_time"]["sealed_carry"], {"lineage": 2, "tasks": 2})
+        self.assertEqual(merged["first_time"]["draw"], FB_DRAW)            # carried forward with the carry-over
+        self.assertEqual(b["carry_over"]["sealed"], 2)
 
 
 if __name__ == "__main__":

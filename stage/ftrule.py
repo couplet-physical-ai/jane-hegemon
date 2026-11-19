@@ -40,12 +40,34 @@ def values(exam: dict) -> dict[str, str]:
     }
 
 
+def fallback_text(exam: dict) -> str:
+    """D72: the paragraph a lineage drawn under the 3-task fallback adds at the end of its First-time section; "" for
+    a normal draw (the rule then reads exactly as before D72)."""
+    b = FT.block(exam)
+    p, d = b["plan"], b["split_draw"]
+    if not p.get("fallback"):
+        return ""
+    k = int(d.get("sealed_carried") or 0)
+    how = (f"the {k} task(s) carried sealed from lineage {d.get('sealed_from_lineage')} (never scored, never out of the "
+           f"Vault) are held out first" + (f" and the seed drew {d['heldout'] - k} more" if d["heldout"] > k else "")
+           if k else f"the seed drew {d['heldout']} held-out task(s) as above")
+    return (f"\n9. **The {p['fallback']} fallback** (pre-registered in D72 before the boundary). This lineage had "
+            f"{d['n']} first-time tasks at the boundary, one short of the usual 4; it runs a first-time block anyway "
+            f"rather than none (a lineage without F is lost on the lineage-7 F target). The split keeps the held-out "
+            f"side sealed: {how}; the other {d['dev']} task(s) are first-time-dev. Everything above holds with the "
+            f"numbers fixed here: SE_F {p['se_f']}, tol_F {p['tol_f']}, the 80 %-power MDE of F {p['mde80_f']} "
+            f"(wider than a 4-task batch). **{p['note'][0].upper() + p['note'][1:]}**: F dev measures this "
+            f"lineage's first-time-dev task(s), not first-time tasks in general; a claim that a change generalizes "
+            f"to new tasks needs the first-time-held-out result at the final.\n")
+
+
 def fill(text: str, exam: dict) -> str:
     if OPEN not in text:
         return text
     if not FT.frozen(exam):
         return SECTION.sub("", text, count=1)
     v = values(exam)
+    text = text.replace("\n" + CLOSE, fallback_text(exam).rstrip("\n") + "\n" + CLOSE, 1) if fallback_text(exam) else text
     body = text.replace(OPEN + "\n", "").replace("\n" + CLOSE, "")
     for k, x in v.items():
         body = body.replace("{{" + k + "}}", x)

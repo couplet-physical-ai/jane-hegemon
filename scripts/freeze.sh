@@ -24,7 +24,10 @@ export JH_EXAM="$REPO/$EXAM"
 #     tasks are held out (max(2, round(0.4 n)), n >= 4), seals their packages and cells, and writes the exam's dev TIDs,
 #     R and the non-inferiority tolerances (stage/firsttime.py plan_power) before the seed check and the digest; the
 #     held-out packages leave this checkout (git rm) and so every box bundle. Needs the core's rule.parts (hegemon #14).
+#     D72: with `first_time.sealed_carry` (the driver's 3-task fallback) the Vault reads the previous lineage's carried
+#     tasks from its sealed blob and holds them out first; that lineage's ft digest records the carry (committed below).
 FT=$(timeout 30 python3 -c "import json, os; print(1 if (json.load(open(os.environ['JH_EXAM'])).get('first_time') or {}).get('tasks') else 0)")
+FT_SC=$(timeout 30 python3 -c "import json, os; print(((json.load(open(os.environ['JH_EXAM'])).get('first_time') or {}).get('sealed_carry') or {}).get('lineage') or '')")
 if [ "$FT" = 1 ]; then
   grep -q "export function partsGate" "$CORE_DIR/core/stats.ts" \
     || { echo "refusing: the exam has first_time but the hegemon core at $CORE_DIR has no rule.parts (pull it to d1fe296+)" >&2; exit 2; }
@@ -41,7 +44,8 @@ if [ "$FT" = 1 ]; then
 import json, os; b = json.load(open(os.environ['JH_EXAM']))['first_time']; p = b['plan']
 print(f\"first-time plan, lineage $N: {len(b['dev'])} dev task(s), {b['split_draw']['heldout']} held-out (sealed); R {p['R']}; \"
       f\"SE_K {p['se_k']} SE_F {p['se_f']} tol_K {p['tol_k']} tol_F {p['tol_f']}; held-out tol_K {p['tol_k_heldout']} \"
-      f\"tol_F {p['tol_f_heldout']}; first-time dev cells/library {p['ft_dev_cells_per_library']} = {p['cost_frac']} of known\")"
+      f\"tol_F {p['tol_f_heldout']}; first-time dev cells/library {p['ft_dev_cells_per_library']} = {p['cost_frac']} of known\"
+      + (f\"; FALLBACK {p['fallback']}: {p['note']} (MDE80 F {p['mde80_f']})\" if p.get('fallback') else ''))"
 fi
 
 # 0. seed overlap (D40; only when the exam opts in with "seed_check": true, lineage 3+): this lineage's dev and guard
@@ -106,6 +110,7 @@ REPS=$(python3 -c "import json;print(json.load(open('$TOK'))['reps'])")
 # 3. commit the digest files first so the rule can name the commit they are in
 git add vault/digests/lineage-$N.json "$TOK" vault/digests/lineage-$N.log.jsonl "$EXAM" 2>/dev/null || true
 [ "$FT" = 1 ] && { git add vault/digests/lineage-$N.ft.json vault/digests/lineage-$N.ft-tokens.json 2>/dev/null || true; }
+[ "$FT" = 1 ] && [ -n "$FT_SC" ] && { git add "vault/digests/lineage-$FT_SC.ft.json" 2>/dev/null || true; }
 git diff --cached --quiet || { git commit -qm "lineage $N: Vault digest ($NT held-out tokens x $REPS), exam $DIGEST"; push || { echo "push failed" >&2; exit 1; }; }
 # a rebase over someone else's push may have changed a frozen file: the rule must name the digest of what runs
 D2=$(digest); [ "$D2" = "$DIGEST" ] || { echo "refusing: the exam digest moved during the freeze ($DIGEST -> $D2); re-run" >&2; exit 1; }

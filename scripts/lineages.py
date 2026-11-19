@@ -469,6 +469,8 @@ def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
 FT_TID = re.compile(r"^T\d{3}$")
 FT_MIN_TASKS = 4
 FT_POOL_FROM_LINEAGE = 4   # D52: the ready pool feeds every boundary from 3 -> 4 on (lineage 3 was hand-integrated)
+FT_FALLBACK_FROM_LINEAGE = 4   # D72: the 3-task fallback, only into lineage 4+ and only when lineage n's exam opts in
+FT_DRAWN_KEYS = ("dev", "reps", "heldout_reps", "plan", "split_draw", "heldout_tokens_file")
 
 
 def components_key(runs: Path | None = None) -> str:
@@ -566,9 +568,44 @@ def ft_carried_block(exam_m: dict, carried: dict[str, dict]) -> dict | None:
             **({"draw": ft["draw"]} if ft.get("draw") else {}), **({"power": power} if power else {})}
 
 
+def ft_draw_cfg(exam_n: dict, exam_m: dict) -> dict:
+    """The first-time draw settings lineage n's freeze will use: lineage n's own `first_time.draw` (the hand-written
+    exam), else lineage m's (carried forward, as ft_carried_block does), else none (the D44 defaults)."""
+    return dict(((exam_n.get("first_time") or {}).get("draw")) or ((exam_m.get("first_time") or {}).get("draw")) or {})
+
+
+def _ftmod():
+    """stage/firsttime.py of the checkout this driver runs from (stdlib only; the same code the freeze's Vault draw uses)."""
+    import sys   # noqa: PLC0415
+    repo = str(Path(__file__).resolve().parents[1])
+    if repo not in sys.path:
+        sys.path.insert(0, repo)
+    from stage import firsttime  # noqa: PLC0415
+    return firsttime
+
+
+def ft_fallback(n: int, cfg: dict, n_ft: int, n_sealed: int) -> dict | None:
+    """D72: the 3-task fallback when it applies at the boundary into lineage n: lineage 4+, the exam's
+    `first_time.draw.fallback` (stage/firsttime.py check_fallback), fallback.min_tasks <= n_ft < draw.min_tasks, and a
+    split that keeps every sealed carried task held out while leaving fallback.min_dev dev tasks (3 sealed carried and
+    nothing fresh: no). None otherwise (the D44 / D52 paths, unchanged)."""
+    if n < FT_FALLBACK_FROM_LINEAGE:
+        return None
+    FT = _ftmod()
+    try:
+        fb = FT.fallback(cfg, n_ft)
+        if not fb:
+            return None
+        FT.split_sizes(n_ft, cfg, sealed=n_sealed if fb.get("sealed_carried") == "heldout" else 0)
+    except FT.FirstTimeError:
+        return None
+    return fb
+
+
 def merge_graduation(exam_n: dict, grad: dict, carried: dict[str, dict], exam_m: dict) -> dict:
     """exam_n with lineage m's graduated tasks and its carried first-time tasks (a hand-written exam keeps its own
-    fresh first_time tasks and settings; the carried ones join them)."""
+    fresh first_time tasks and settings; the carried ones join them). A hand-written block without tasks (settings
+    only, e.g. D72's `draw.fallback`) keeps its settings over lineage m's."""
     e = dict(exam_n)
     if e.get("first_time_carry") is not None and e.get("first_time_carry") == exam_m.get("first_time_carry"):
         e.pop("first_time_carry")      # a copy of lineage m's carry-over (D50): graduate() merges it, never copies it
@@ -577,14 +614,12 @@ def merge_graduation(exam_n: dict, grad: dict, carried: dict[str, dict], exam_m:
     if ft_drawn(e):   # a copy of m's drawn block (a generated exam) is never m+1's: m's tasks graduated, its draw is m's
         e.pop("first_time", None)
     if carried:
-        own = e.get("first_time") or {}
+        own = {k: v for k, v in (e.get("first_time") or {}).items() if k not in FT_DRAWN_KEYS}
         if own.get("tasks"):
-            own = {k: v for k, v in own.items() if k not in ("dev", "reps", "heldout_reps", "plan", "split_draw",
-                                                             "heldout_tokens_file")}
             own["tasks"] = {**carried, **own["tasks"]}
             e["first_time"] = own
         else:
-            e["first_time"] = ft_carried_block(exam_m, carried)
+            e["first_time"] = {**ft_carried_block(exam_m, carried), **{k: v for k, v in own.items() if k != "tasks"}}
     return e
 
 
@@ -624,11 +659,14 @@ def ft_summary(run: Path, exam: dict) -> dict | None:
     arms = fin.get("arms") or {}
     part = lambda a: ((arms.get(a) or {}).get("parts") or {}).get("first_time")  # noqa: E731
     d = ft.get("split_draw") or {}
+    plan = ft.get("plan") or {}
+    fb = ({"fallback": plan["fallback"], "fallback_note": plan.get("note", ""), "tol_f": plan.get("tol_f"),
+           "mde80_f": plan.get("mde80_f")} if plan.get("fallback") else {})
     return {"dev_tasks": len(ft.get("dev") or []), "heldout_tasks": int(d.get("heldout") or 0), "R": ft.get("reps"),
             "f_gen0": ft_f(g0), "f_champion": ft_f(st.get("championRuns") or []), "gen": st.get("gen"),
             "champion": (st.get("champion") or {}).get("id"),
             "f_heldout": part("champ-heldout"), "f_heldout_seed": part("seed-heldout"),
-            **({"caveat": ft_caveat(run)} if ft_caveat(run) else {})}
+            **({"caveat": ft_caveat(run)} if ft_caveat(run) else {}), **fb}
 
 
 def _f(x) -> str:
@@ -652,6 +690,8 @@ def first_time_row(text: str, n: int, s: dict) -> str:
             note = old[6] if old[6] and not old[6].startswith("pending") else "driver-written (scripts/lineages.py)"
             if s.get("caveat") and "kit bug" not in note.lower():
                 note = f"**{s['caveat']}**. {note}"
+            if s.get("fallback") and "D72" not in note:
+                note = f"**{s['fallback']} fallback: {s.get('fallback_note', '')}**. {note}"
             lines[i] = "| " + " | ".join(cells + [old[5], note]) + " |"
             return "\n".join(lines) + "\n"
     # the end of the lineage table (the first table, headed "| lineage |"), never a later table in the file
@@ -1588,9 +1628,10 @@ class Driver:
         if b.get("ft_fallback"):   # D50 already lapsed and committed lineage n's exam (origin/main is the record)
             return exam_n
         prior = dict(sorted(((exam_m.get("first_time_carry") or {}).get("tasks") or {}).items()))
+        prior_sealed = (exam_m.get("first_time_carry") or {}).get("sealed_carry")   # D72: still in the Vault
         grad = graduation_plan(m, exam_m, rm)
         if grad is None:
-            if not prior:
+            if not prior and not prior_sealed:
                 if n < FT_POOL_FROM_LINEAGE:
                     return exam_n
                 return self.ft_enough(m, n, dict(exam_n), carried={}, b=b)   # D52: the ready pool alone
@@ -1601,16 +1642,34 @@ class Driver:
             if ft_drawn(merged):
                 merged.pop("first_time", None)
             own = merged.get("first_time") or {}
-            merged["first_time"] = {**own, "tasks": {**prior, **(own.get("tasks") or {})}}
+            merged["first_time"] = {**own, "tasks": {**prior, **(own.get("tasks") or {})},
+                                    **({"sealed_carry": prior_sealed} if prior_sealed else {})}
+            if "draw" not in merged["first_time"] and (exam_m.get("first_time_carry") or {}).get("draw"):
+                merged["first_time"]["draw"] = exam_m["first_time_carry"]["draw"]
             if not b.get("carry_over") and merged != exam_n:
-                self.commit_push(f"lineage {n} exam: {len(prior)} first-time task(s) carried over from lineage {m}, "
-                                 f"which ran without a first-time block, join lineage {n}'s batch (D50)",
+                k = int((prior_sealed or {}).get("tasks") or 0)
+                self.commit_push(f"lineage {n} exam: {len(prior) + k} first-time task(s) carried over from lineage {m}, "
+                                 f"which ran without a first-time block, join lineage {n}'s batch (D50"
+                                 + (f"; {k} of them still sealed in the Vault, D72)" if k else ")"),
                                  lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", merged))
-                b["carry_over"] = {"tasks": sorted(prior), "at": iso(self.w.now())}
+                b["carry_over"] = {"tasks": sorted(prior), **({"sealed": k} if k else {}), "at": iso(self.w.now())}
             return self.ft_enough(m, n, merged, carried=prior, b=b)
         stage = DRIVER_DIR / f"carry-lineage-{m}"
         carried: dict[str, dict] = {}
-        if grad["carry"]:
+        sealed = 0
+        if grad["carry"] and not b.get("carry") and not b.get("ft_sealed"):
+            # D72: decided once, before anything leaves the Vault. With the exam's 3-task fallback applying (pool +
+            # m's carried + carry-over = exactly 3) and `sealed_carried: "heldout"`, lineage m's never-scored held-out
+            # tasks stay sealed: no ft-carry, no package in the repo; the freeze's Vault draw holds them out first.
+            base = merge_graduation(exam_n, grad, {}, exam_m)
+            known = set(((base.get("first_time") or {}).get("tasks") or {})) | set(prior)
+            n_ft = len(known | set(self.ready_pool(n, base))) + int(grad["heldout"])
+            fb = ft_fallback(n, ft_draw_cfg(exam_n, exam_m), n_ft, int(grad["heldout"]))
+            if fb and fb.get("sealed_carried") == "heldout":
+                b["ft_sealed"] = {"from_lineage": m, "tasks": int(grad["heldout"]), "n_ft": n_ft, "at": iso(self.w.now())}
+        if grad["carry"] and b.get("ft_sealed"):
+            sealed = int(b["ft_sealed"]["tasks"])
+        elif grad["carry"]:
             if not b.get("carry"):
                 for f in (f"vault/digests/lineage-{m}.ft.json", f"vault/digests/lineage-{m}.log.jsonl"):
                     txt = self.show_main(f)
@@ -1622,6 +1681,12 @@ class Driver:
                 if tj:
                     carried[tid] = _task_spec(tj)
         merged = merge_graduation(exam_n, grad, carried, exam_m)
+        if sealed:   # D72: counts only; lineage m's settings (draw) unless lineage n's exam has its own
+            own = {k: v for k, v in (merged.get("first_time") or {}).items() if k not in FT_DRAWN_KEYS}
+            ftm = exam_m.get("first_time") or {}
+            merged["first_time"] = {"dev_on_reps": ftm.get("dev_on_reps", [0]),
+                                    **({"draw": ftm["draw"]} if ftm.get("draw") else {}), **own,
+                                    "tasks": own.get("tasks") or {}, "sealed_carry": {"lineage": m, "tasks": sealed}}
         if prior:   # a lineage that both drew and carried over cannot happen (D50 pops the block); kept for safety
             own = merged.get("first_time") or {}
             merged["first_time"] = {**own, "tasks": {**prior, **(own.get("tasks") or {})}}
@@ -1630,7 +1695,8 @@ class Driver:
                 paths = [f"pack/exams/lineage-{n}.json"]
                 if repo is None:
                     self.say(f"  WOULD graduate {sorted(grad['graduated']['tasks'])} into lineage {n}'s known set; carry "
-                             f"{sorted(carried)}; copy released packages {sorted(grad['released'])} into tasks/")
+                             f"{sorted(carried)}" + (f" and keep {sealed} sealed in the Vault (D72)" if sealed else "")
+                             + f"; copy released packages {sorted(grad['released'])} into tasks/")
                     return paths
                 (repo / paths[0]).write_text(json.dumps(merged, indent=1) + "\n")
                 for tid, src in list(grad["released"].items()) + [(t, str(stage / "tasks" / t)) for t in carried]:
@@ -1649,10 +1715,13 @@ class Driver:
                     paths.append(f"vault/digests/{f.name}")
                 return paths
             self.commit_push(f"lineage {n} exam: lineage {m}'s first-time tasks graduate ({len(grad['graduated']['tasks'])} "
-                             f"known task(s) with fresh (task, seed) offsets); {len(carried)} never-scored held-out "
-                             f"task(s) carried as first-time (D44)", mutate)
+                             f"known task(s) with fresh (task, seed) offsets); "
+                             + (f"{sealed} never-scored held-out task(s) carried sealed: they stay in the Vault and "
+                                f"are held out first at the freeze (D72 3-task fallback)" if sealed else
+                                f"{len(carried)} never-scored held-out task(s) carried as first-time (D44)"), mutate)
             b["graduation"] = {"graduated": sorted(grad["graduated"]["tasks"]), "released": sorted(grad["released"]),
-                               "carried": sorted(carried), "at": iso(self.w.now())}
+                               "carried": sorted(carried), **({"sealed": sealed} if sealed else {}),
+                               "at": iso(self.w.now())}
         return self.ft_enough(m, n, merged, carried={**prior, **carried}, b=b)
 
     def ready_pool(self, n: int, exam_n: dict) -> dict[str, dict]:
@@ -1697,26 +1766,63 @@ class Driver:
                                  f"its batch (D52)",
                                  lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", merged))
                 b["pool"] = {"tasks": sorted(pool), "at": iso(self.w.now())}
-        tasks = (merged.get("first_time") or {}).get("tasks") or {}
-        n_ft = len(tasks)
+        ftb = merged.get("first_time") or {}
+        tasks = ftb.get("tasks") or {}
+        sc = ftb.get("sealed_carry") if isinstance(ftb.get("sealed_carry"), dict) else None
+        n_sealed = int((sc or {}).get("tasks") or 0)
+        n_ft = len(tasks) + n_sealed
+        fb = ft_fallback(n, ftb.get("draw") or {}, n_ft, n_sealed)
+        rm = run_dir(m)
+        n_car = len([t for t in tasks if t in carried]) + n_sealed
+        have = f"{n_ft} first-time task(s) ({n_ft - n_car} fresh, {n_car} carried" + (
+            f", {n_sealed} of them sealed)" if n_sealed else ")")
         if n_ft >= FT_MIN_TASKS:
             return merged
-        rm = run_dir(m)
-        n_car = len([t for t in tasks if t in carried])
-        have = f"{n_ft} first-time task(s) ({n_ft - n_car} fresh, {n_car} carried)"
+        if fb:   # D72: exactly 3 (the exam's fallback): a first-time block anyway, the held-out side kept sealed
+            sealed_first = fb.get("sealed_carried") == "heldout"
+            doc = (f"D72 {n_ft}-task fallback (pre-registered before the boundary): {have} at the {m} -> {n} boundary, "
+                   f"one short of {FT_MIN_TASKS}. " + (
+                       f"The {n_sealed} carried sealed task(s) never left the Vault (not named here, not in tasks/) and "
+                       f"are held out first; " if n_sealed and sealed_first else "")
+                   + f"the Vault's seed draws the rest of the held-out side (min_heldout 2) and the other task(s) go "
+                   f"to dev (at least {fb['min_dev']}). Same plan formulas; with so few dev tasks SE_F, tol_F and the MDE "
+                   f"are wider (plan.fallback, plan.note): F dev rests on the dev task(s) alone, so a claim that a "
+                   f"change generalizes to new tasks needs the first-time-held-out result at the final.")
+            merged = {**merged, "first_time": {**ftb, "_doc": doc}}
+            if not b.get("ft_fallback3"):
+                self.commit_push(f"lineage {n} exam: the D72 {n_ft}-task first-time fallback ({have}); the held-out side "
+                                 f"stays sealed, the plan (wider tolerance and MDE) is fixed at the freeze",
+                                 lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", merged))
+                b["ft_fallback3"] = {"n": n_ft, "sealed": n_sealed, "dev_candidates": sorted(tasks), "at": iso(self.w.now())}
+                summary = (f"lineage {n} runs a {n_ft}-task first-time block (D72 fallback, below the usual "
+                           f"{FT_MIN_TASKS}): {have}; the held-out side stays sealed, the rest go to dev; the freeze "
+                           f"records the wider plan (F dev rests on fewer tasks)")
+                row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages",
+                       "kind": "note", "subject": "first-time", "summary": summary}
+                self.w.append(rm / "change-ledger.jsonl", json.dumps(row) + "\n")
+                self.w.append(rm / "NOTES.md", f"- {row['ts']} — [teacher/lineages] note: {summary}\n")
+                self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+                self.did(f"boundary {m} -> {n}: lineage {n} with the D72 {n_ft}-task first-time fallback ({have})",
+                         f"the boundary {m} -> {n}")
+            return merged
         out = dict(merged)
         out.pop("first_time", None)
-        if tasks:
+        if tasks or n_sealed:
             out["first_time_carry"] = {"tasks": dict(sorted(tasks.items())), "since_lineage": n,
-                                       "why": f"{have} < {FT_MIN_TASKS} at the boundary (D52: no holds)"}
+                                       "why": f"{have} < {FT_MIN_TASKS} at the boundary (D52: no holds)",
+                                       **({"sealed_carry": sc} if n_sealed else {}),
+                                       **({"draw": ftb["draw"]} if ftb.get("draw") else {})}
         if not b.get("ft_fallback"):
             self.commit_push(f"lineage {n} exam: no first-time block ({have} < {FT_MIN_TASKS} at the boundary); "
-                             f"{'they carry over to lineage ' + str(n + 1) if tasks else 'nothing to carry'} (D52, no holds)",
+                             f"{'they carry over to lineage ' + str(n + 1) if tasks or n_sealed else 'nothing to carry'} "
+                             "(D52, no holds)",
                              lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", out))
             b["ft_fallback"] = {"tasks": sorted(tasks), "at": iso(self.w.now())}
             summary = (f"lineage {n} starts without a first-time block: {have} < {FT_MIN_TASKS} at the boundary, and "
                        f"boundaries never wait (D52)" + (f"; {sorted(tasks)} carry over to lineage {n + 1}'s batch, "
-                                                         "still unseen by Jane" if tasks else ""))
+                                                         "still unseen by Jane" if tasks else "")
+                       + (f"; {n_sealed} carried task(s) stay sealed in the Vault for lineage {n + 1} (D72)"
+                          if n_sealed else ""))
             row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "note",
                    "subject": "first-time", "summary": summary}
             self.w.append(rm / "change-ledger.jsonl", json.dumps(row) + "\n")
@@ -2296,7 +2402,11 @@ class Driver:
                  f"the seed's gen-0 F dev {_f(s.get('f_gen0')) or '-'} ({s.get('dev_tasks')} first-time-dev task(s) x R "
                  f"{s.get('R')}, {s.get('heldout_tasks')} sealed for the final). Aggregate only: no task or scenario.\n"
                  + (f"- **Caveat: {s['caveat']}.** Read this lineage's F as nominal-only; never as a trend point against "
-                    f"the next lineage's F.\n" if s.get("caveat") else "") + f"{c}\n")
+                    f"the next lineage's F.\n" if s.get("caveat") else "")
+                 + (f"- **{s['fallback']} fallback: {s.get('fallback_note', '')}.** This lineage's first-time block "
+                    f"was formed from {s.get('dev_tasks', 0) + s.get('heldout_tasks', 0)} tasks, one short of 4 (D72); "
+                    f"tol_F {s.get('tol_f')}, 80 %-power MDE of F {s.get('mde80_f')} (wider than a 4-task batch).\n"
+                    if s.get("fallback") else "") + f"{c}\n")
         p = repo / rel
         cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
         cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \

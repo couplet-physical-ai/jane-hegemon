@@ -10,7 +10,12 @@ The exam key (docs/concepts/splits-vault.md "First-time split"; the contract /da
       "tasks":   {"T301": {"conditions": ["nominal", "v:<challenge>"], "profiles": ["reg", "hard"],
                            "backend": {"nominal": "isaac", ...}}, ...},      # Hegemon, the validated tasks (n >= 4)
       "dev_on_reps": [0],                                                    # L2-on cells per scenario (rep 0)
-      "draw":    {"heldout_frac": 0.4, "min_heldout": 2, "min_tasks": 4},   # the Vault's split draw
+      "draw":    {"heldout_frac": 0.4, "min_heldout": 2, "min_tasks": 4,   # the Vault's split draw
+                  # D72 (opt-in, lineage 4+): a batch of exactly 3 still gets a block; sealed carried tasks stay held-out
+                  "fallback": {"min_tasks": 3, "min_dev": 1, "sealed_carried": "heldout"}},
+      # D72, written by scripts/lineages.py at the boundary: lineage m's never-scored held-out tasks kept sealed in the
+      # Vault (no TID, no package in the repo); the freeze's ft-draw re-seals them as held-out, ahead of any draw
+      "sealed_carry": {"lineage": 3, "tasks": 2},
       "power":   {"sd": 0.215, "se_k": 0.0123, "budget_frac": 0.4, "max_reps": 10, "min_reps": 2, "z_ni": 2.56},
       # filled by scripts/freeze.sh (vault ft-draw), before the digest:
       "dev": ["T301", ...],                       # first-time-dev TIDs (the rest of `tasks` was sealed and removed)
@@ -236,7 +241,7 @@ def _regression(exam: dict) -> set[str]:
     return set((((exam.get("dev_reps") or {}).get("regression") or {}).get("scenarios")) or ())
 
 
-def plan_power(exam: dict, dev: list[str], heldout: list[str]) -> dict:
+def plan_power(exam: dict, dev: list[str], heldout: list[str], specs: dict | None = None) -> dict:
     """R and the pre-registered non-inferiority tolerances, fixed at the freeze from the drawn split (never a score).
 
     F's SE (uniform R): sd / sqrt(R x k_F) with sd the lineage-2 per-scenario paired sd (docs/findings/data/l3_power.py,
@@ -244,12 +249,16 @@ def plan_power(exam: dict, dev: list[str], heldout: list[str]) -> dict:
     <= budget_frac x known dev cells per library; below min_reps the plan says so (`over_budget`). SE_K is the known
     part's pre-registered SE (`power.se_k`, lineage 3: 0.0123 from the rule's power table), else the analytic one.
     tol = z_ni x SE (z_ni 2.56: a truly equal candidate passes non-inferiority 90 % of the time at the one-sided 90 %
-    lower bound). Held-out: SE of the champion-vs-seed paired held-out delta with the same sd and the held-out reps."""
+    lower bound). Held-out: SE of the champion-vs-seed paired held-out delta with the same sd and the held-out reps.
+    `specs` adds task specs the exam does not name (D72: the tasks carried sealed, read inside the Vault).
+    A batch below draw.min_tasks (the D72 fallback) is marked in the plan (`fallback`, `note`): same formulas, fewer
+    dev tasks, so a wider SE_F, tolerance and MDE; F dev rests on that many tasks."""
     b = block(exam) or {}
     pw = {**DEFAULT_POWER, **(b.get("power") or {})}
     sd = float(pw["sd"])
-    k_f = sum(len(task_scenarios(t, b["tasks"][t])) for t in dev)
-    k_fh = sum(len(task_scenarios(t, b["tasks"][t])) for t in heldout)
+    tasks = {**(b.get("tasks") or {}), **(specs or {})}
+    k_f = sum(len(task_scenarios(t, tasks[t])) for t in dev)
+    k_fh = sum(len(task_scenarios(t, tasks[t])) for t in heldout)
     n_on = len(b.get("dev_on_reps") or [0])
     known = known_dev_cells(exam)
     cap = float(pw["budget_frac"]) * known
@@ -263,7 +272,12 @@ def plan_power(exam: dict, dev: list[str], heldout: list[str]) -> dict:
     se_fh = sd / math.sqrt(R * k_fh) if k_fh else float("nan")
     z = float(pw["z_ni"])
     r4 = lambda x: round(float(x), 4)  # noqa: E731
-    return {"R": R, "heldout_reps": R, "k_f": k_f, "k_f_heldout": k_fh, "sd": sd,
+    n = len(dev) + len(heldout)
+    fb = {}
+    if fallback(b.get("draw"), n):
+        fb = {"fallback": f"{n}-task (D72)",
+              "note": f"F dev rests on {len(dev)} task{'' if len(dev) == 1 else 's'}; generalization claims need held-out"}
+    return {**fb, "R": R, "heldout_reps": R, "k_f": k_f, "k_f_heldout": k_fh, "sd": sd,
             "ft_dev_cells_per_library": k_f * (R + n_on), "known_dev_cells_per_library": known,
             "cost_frac": r4(k_f * (R + n_on) / known) if known else None, "budget_frac": float(pw["budget_frac"]),
             "over_budget": over,
@@ -276,15 +290,60 @@ def plan_power(exam: dict, dev: list[str], heldout: list[str]) -> dict:
             "z_ni": z, "formula": "tol = z_ni x SE; SE_F = sd / sqrt(R k_F); SE_O = 0.5 sqrt(SE_K^2 + SE_F^2)"}
 
 
-def split_sizes(n: int, draw: dict | None = None) -> tuple[int, int]:
-    """(heldout, dev) of n validated tasks: max(min_heldout, round(frac x n)) held out; refuses n < min_tasks."""
+FALLBACK_KEYS = {"min_tasks", "min_dev", "sealed_carried"}
+
+
+def check_fallback(draw: dict | None) -> dict | None:
+    """The exam's `first_time.draw.fallback` (D72), validated, or None. min_tasks in [min_heldout + min_dev,
+    draw.min_tasks), min_dev >= 1, sealed_carried "heldout" (or absent: carried tasks join the draw as in D44)."""
     d = {**DEFAULT_DRAW, **(draw or {})}
-    if n < int(d["min_tasks"]):
-        raise FirstTimeError(f"{n} validated first-time task(s): the split needs at least {d['min_tasks']}")
-    h = max(int(d["min_heldout"]), int(round(float(d["heldout_frac"]) * n)))
-    if n - h < 2:
-        raise FirstTimeError(f"{n} tasks leave {n - h} first-time-dev task(s) after {h} held out: need at least 2")
+    fb = d.get("fallback")
+    if fb is None:
+        return None
+    if not isinstance(fb, dict) or set(fb) - FALLBACK_KEYS:
+        raise FirstTimeError(f"first_time.draw.fallback {fb!r}: want a dict of {sorted(FALLBACK_KEYS)}")
+    lo, dev = int(fb.get("min_tasks", 3)), int(fb.get("min_dev", 1))
+    if dev < 1 or not int(d["min_heldout"]) + dev <= lo < int(d["min_tasks"]):
+        raise FirstTimeError(f"first_time.draw.fallback: min_tasks {lo} must be in [min_heldout + min_dev, "
+                             f"draw.min_tasks {d['min_tasks']}) with min_dev {dev} >= 1")
+    if fb.get("sealed_carried") not in (None, "heldout"):
+        raise FirstTimeError(f"first_time.draw.fallback.sealed_carried {fb['sealed_carried']!r}: want \"heldout\"")
+    return {"min_tasks": lo, "min_dev": dev, "sealed_carried": fb.get("sealed_carried")}
+
+
+def fallback(draw: dict | None, n: int) -> dict | None:
+    """D72: the exam's fallback when it applies to a batch of n tasks (fallback.min_tasks <= n < draw.min_tasks), else
+    None. Without the key (every lineage up to 3) always None."""
+    fb = check_fallback(draw)
+    d = {**DEFAULT_DRAW, **(draw or {})}
+    return fb if fb and fb["min_tasks"] <= n < int(d["min_tasks"]) else None
+
+
+def split_sizes(n: int, draw: dict | None = None, sealed: int = 0) -> tuple[int, int]:
+    """(heldout, dev) of n validated tasks: max(min_heldout, round(frac x n)) held out; refuses n < min_tasks.
+
+    D72: with the exam's `draw.fallback`, a batch of fallback.min_tasks <= n < min_tasks is split too, leaving at
+    least fallback.min_dev dev tasks (else at least 2). `sealed` tasks (carried sealed from the previous lineage) are
+    held out first, so the held-out side is at least that many; the Vault refuses a split that would have to unseal
+    one into dev."""
+    d = {**DEFAULT_DRAW, **(draw or {})}
+    fb = fallback(draw, n)
+    if n < (fb["min_tasks"] if fb else int(d["min_tasks"])):
+        raise FirstTimeError(f"{n} validated first-time task(s): the split needs at least {d['min_tasks']}"
+                             + (f" (or {check_fallback(draw)['min_tasks']} with the D72 fallback)" if check_fallback(draw) else ""))
+    min_dev = fb["min_dev"] if fb else 2
+    h = max(int(d["min_heldout"]), int(round(float(d["heldout_frac"]) * n)), int(sealed))
+    if n - h < min_dev:
+        raise FirstTimeError(f"{n} tasks leave {n - h} first-time-dev task(s) after {h} held out"
+                             + (f" ({sealed} carried sealed, held out first)" if sealed else "") + f": need at least {min_dev}")
     return h, n - h
+
+
+def sealed_carry(exam: dict | None) -> dict | None:
+    """D72: the block's `sealed_carry` ({"lineage": m, "tasks": k}): k never-scored held-out tasks of lineage m that
+    stay in the Vault and are held out again (scripts/lineages.py writes it; vault ft-draw re-seals them)."""
+    sc = ((exam or {}).get("first_time") or {}).get("sealed_carry")
+    return sc if isinstance(sc, dict) and int(sc.get("tasks") or 0) > 0 else None
 
 
 def promotion_parts(exam: dict | None) -> dict | None:

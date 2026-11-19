@@ -1404,6 +1404,9 @@ boundary takes the whole pool.
 and its tasks are measured one lineage later. 2-3 carried tasks cannot form a split on their own (D44 needs 4). A
 held-out-only mode would need changes to the Vault, the pack and the core rule, and is not worth it for this case.
 
+**Amended by [D72](#d72-the-3-task-first-time-fallback-exactly-3-first-time-tasks-still-make-a-block-the-held-out-side-sealed-lineage-4-exam-key-pre-registered-nov-19) (Nov 19):** exactly 3 tasks form a block (1 dev, the held-out side sealed) when lineage n's
+exam opts in.
+
 ## D53: candidates may train small models (Nov 18)
 
 **Context.** Felipe's standing instruction: candidates may go beyond the harness and skills. They may train or
@@ -3287,3 +3290,91 @@ Cost $11.49.
   these windows the task scenes draw more reality questions than the control.
 - The doubts are the D66 ones: even shading, plain surfaces, "closer to a render than our USB cameras".
 
+
+## D72: the 3-task first-time fallback: exactly 3 first-time tasks still make a block, the held-out side sealed (lineage 4+, exam key; pre-registered Nov 19)
+
+**Context.** At the 3 → 4 boundary lineage 3's first-time-dev tasks T302 and T306 graduate (D44), lineage 3's 2 sealed
+first-time-held-out tasks are carried (never scored unless a promotion sends lineage 3 to its final), and the ready
+pool is T419 alone (T418 and T421 dropped on the canary v2 re-judge, D70). That is 3 first-time tasks, one short of
+D44's 4, so [D52](#d52-no-holds-ever-the-ready-pool-and-a-continuous-task-pipeline-nov-18) would start lineage 4
+without a first-time block. The overseer's order (Nov 19): "if exactly 3 first-time tasks are ready (T419 + 2 carried
+held-out), L4 runs with those 3, split however keeps the held-out side sealed. Record the wider MDE honestly. If it's
+≤ 2, then no block, per D52." Worker ft-fallback, Feads robot-wcs. Written before the boundary and before any lineage-4
+score.
+
+**Why.** F is the programme's lineage-7 target (≥ 0.90 on first-time-held-out, about +0.10 per lineage, D44). A lineage
+without a first-time block has no F row: it is lost on that target and its tasks are measured a lineage later. Three
+tasks can form a split: 2 held-out (D44's minimum) and 1 dev. D50 and D52 said 2-3 tasks cannot, because D44 keeps at
+least 2 dev tasks. This note lowers that to 1 for a 3-task batch only, and records the price (a wider tolerance and
+MDE) in the plan before any score exists.
+
+**Decision** (`scripts/lineages.py` `graduate` / `ft_enough` / `ft_fallback`, `stage/firsttime.py` `fallback` /
+`split_sizes` / `plan_power`, `vault ft-draw`, `scripts/freeze.sh`, `stage/ftrule.py`). Opt-in per lineage by its exam.
+
+1. **When it applies.** At the m → n boundary, all of these must hold:
+   - n ≥ 4 (`FT_FALLBACK_FROM_LINEAGE`);
+   - lineage n's exam has `first_time.draw.fallback`;
+   - the batch (ready pool + lineage m's never-scored held-out + m's carry-over + any task the exam lists) is exactly
+     `fallback.min_tasks` = 3, below `draw.min_tasks` = 4;
+   - a split exists that keeps every sealed carried task held out and leaves at least `min_dev` = 1 dev task.
+
+   Otherwise nothing changes: ≤ 2 is D52 (no block, carry-over), ≥ 4 is D44's draw, and lineages up to 3 are
+   untouched (their exams carry no key, and the gate). The driver reads the key from lineage n's exam (else lineage
+   m's, carried forward). It counts the batch once, before anything leaves the Vault, and keeps that decision
+   (`driver.json` `boundary.ft_sealed`).
+2. **The split: sealed first** (the general rule for any mix of 3).
+   - h = max(min_heldout 2, round(0.4 n), s) held out, where s = the sealed carried tasks; dev = n − h ≥ 1.
+   - The s sealed carried tasks are held out first. The Vault's sealed seed draws the other h − s:
+     `sorted(sealed + random.Random(seed).sample(sorted(others), h − s))`. With no sealed task this is exactly D44's
+     draw, and `_open` re-checks it.
+   - 2 sealed + 1 fresh (lineage 4's case): held-out = the 2 carried tasks, dev = the fresh one. No draw is needed.
+   - 1 sealed + 2 fresh: the carried task and one drawn fresh task are held out; the other is dev.
+   - 3 fresh: 2 drawn held-out, 1 dev.
+   - 3 sealed and nothing fresh: a dev task would have to be unsealed, so the fallback does not apply (D52 as before).
+3. **Sealed means sealed.**
+   - The driver does not run `vault ft-carry`. No TID, package or digest of the carried tasks enters the repo, a
+     commit message, `LAST.md`, the ledger or an event.
+   - Lineage n's exam names only the other tasks, plus `first_time.sealed_carry: {"lineage": m, "tasks": s}`, a count.
+   - The freeze's `ft-draw` reads the s packages and their task specs from lineage m's sealed blob, in memory. It
+     seals them again unchanged (same tar bytes and sha256) in lineage n's blob. It then marks lineage m's
+     first-time digest "carried sealed (never scored)" into n (counts only, no seed). From then on, lineage m's
+     release and carry are refused.
+   - Lineage n's final releases them once, like any first-time held-out. The drafter sees aggregate F only (D44), and
+     the box bundle carries only dev and graduated tasks (`bundle_tids`).
+   - If the count drops below 3 after the decision (a pool task dropped mid-boundary), they carry over still sealed
+     (`first_time_carry.sealed_carry`). The next boundary counts them and holds them out the same way.
+4. **Honest power.** The plan uses the same formulas (`plan_power`: R the largest in [2, 10] within 40 % of the
+   known dev cells; SE_F = 0.215 / √(R k_F); tol = 2.56 × SE; MDE80 = 2.12 × SE).
+   - It is marked `"fallback": "3-task (D72)"` and `"note": "F dev rests on 1 task; generalization claims need
+     held-out"`.
+   - `split_draw` records `sealed_carried` and `sealed_from_lineage`, and the block gets a `_doc`.
+   - The rule's First-time section gets item 9 (`stage/ftrule.py`). The STATUS first-time block and the
+     `FIRST-TIME.md` note state it every generation.
+   - Selection and the final are unchanged: `partsGate` reads the recorded tolerances.
+   - SE_F is the within-task sampling SE. With one dev task it says nothing about how F varies from task to task;
+     only the first-time-held-out result at the final speaks to that.
+5. **Lineage 4's expected plan** (T419 + the 2 carried tasks, computed with `plan_power` on lineage-4.json + the key
+   + T302/T306 graduated; held-out scenarios 8, from lineage 3's public plan; SE_K analytic, no `power.se_k` pin):
+
+   | | lineage 3 (4 tasks: 2 dev + 2 held-out) | lineage 4, 3-task fallback (1 dev + 2 carried held-out) |
+   |---|---|---|
+   | k_F (dev scenarios), R | 12, R 6 | 4, R 10 (the ceiling) |
+   | first-time dev cells per library | 84 of 224 (37.5 %) | 44 of 308 (14.3 %) |
+   | SE_F, tol_F | 0.0253, 0.0649 | **0.0340, 0.0870** |
+   | 80 %-power MDE of F | 0.0538 | **0.0722** |
+   | SE_K, tol_K | 0.0111, 0.0283 | 0.0103, 0.0263 |
+   | SE_O, MDE80 of O | 0.0138, 0.0293 | 0.0178, 0.0377 |
+   | held-out SE_F, tol_F (8 scenarios × R) | 0.0310, 0.0794 | 0.0240, 0.0615 |
+
+6. **The key** (Hegemon adds it to `pack/exams/lineage-4.json`; the driver's merge keeps it, the D52 path drops it with
+   the block): `"first_time": {"draw": {"heldout_frac": 0.4, "min_heldout": 2, "min_tasks": 4, "fallback":
+   {"min_tasks": 3, "min_dev": 1, "sealed_carried": "heldout"}}}`, appended with `json.dumps(e, indent=1)`. On
+   lineage-4.json at a963a16 the digest moves 7f6cce6d59233df8 → f7098673b034a9c3; L2 and L3 are unchanged. Without
+   the key, lineage 4 follows D52.
+7. **Live.** The driver runs from `/data/jane-hegemon/driver-checkout`. Every 10 min it pulls main, and it exits when
+   `lineages.py` changed (systemd restarts it 60 s later). The freeze runs in the live checkout after `live_sync`, at
+   origin/main. Code on main ≥ 11 min before the boundary is the code that runs it.
+
+**Costs and limits.** F dev rests on one task: a candidate that happens to suit T419 moves F, and a loss of up to
+tol_F 0.087 on F dev passes non-inferiority. The held-out F (2 tasks, 8 scenarios × R 10) carries the
+generalization claim. The fallback reads only counts from the pools, never a score.

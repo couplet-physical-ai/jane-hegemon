@@ -71,6 +71,15 @@ def write_ft_exam(exam_path: str, lineage: str, res: dict, digests: core.Digests
                        "seed_sha256": res["split_seed_sha256"], "vault": res["vault"],
                        "method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout); the seed is "
                                  "sealed, published at the final's release"}
+    if res.get("sealed_carried"):   # D72: counts only; the carried tasks were never named in the exam
+        k = res["sealed_carried"]
+        b["split_draw"].update({
+            "sealed_carried": k, "sealed_from_lineage": res["sealed_from"],
+            "method": f"the {k} task(s) carried sealed from lineage {res['sealed_from']} are held out first (D72; their "
+                      f"packages never left the Vault); random.Random(split_seed).sample(sorted(other TIDs), heldout - "
+                      f"{k}) draws the rest; the seed is sealed, published at the final's release"})
+    if res["plan"].get("fallback"):
+        b["split_draw"]["fallback"] = res["plan"]["fallback"]
     b["heldout_tokens_file"] = str(ftv.tokens_path(digests, lineage).relative_to(Path.cwd())) \
         if ftv.tokens_path(digests, lineage).is_relative_to(Path.cwd()) else str(ftv.tokens_path(digests, lineage))
     p.write_text(json.dumps(e, indent=1) + "\n")
@@ -120,9 +129,19 @@ def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None
             kw = {"rand": rand} if rand else {}
             if args.avoid:
                 kw["avoid"] = core.read_seed_list(args.avoid)
+            sc = FT.sealed_carry(e)
+            if sc:   # D72: lineage m's never-scored held-out tasks, from its sealed blob (in memory), held out first
+                entry["sealed_carry"] = {"lineage": str(sc["lineage"]), "tasks": int(sc["tasks"])}
+                try:
+                    FT.split_sizes(len(b["tasks"]) + int(sc["tasks"]), b.get("draw"), sealed=int(sc["tasks"]))
+                except FT.FirstTimeError as err:
+                    raise core.Refused(str(err)) from err
+                kw["sealed"] = ftv.sealed_carried(str(sc["lineage"]), args.lineage, int(sc["tasks"]), store=store,
+                                                  digests=digests)
+                kw["sealed_from"] = str(sc["lineage"])
             full = json.loads(Path(args.exam).read_text())
             res = ftv.draw(args.lineage, b["tasks"], Path(args.tasks_dir),
-                           lambda dev, held: FT.plan_power(full, dev, held), store=store, digests=digests,
+                           lambda dev, held, specs: FT.plan_power(full, dev, held, specs), store=store, digests=digests,
                            draw_cfg=b.get("draw"), **kw)
             write_ft_exam(args.exam, args.lineage, res, digests)
             p = res["plan"]
@@ -131,9 +150,13 @@ def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None
                    f"SE_K {p['se_k']}, SE_F {p['se_f']}, tol_K {p['tol_k']}, tol_F {p['tol_f']}, held-out tol_K "
                    f"{p['tol_k_heldout']}, tol_F {p['tol_f_heldout']}; first-time dev cells/library "
                    f"{p['ft_dev_cells_per_library']} = {p['cost_frac']} of known {p['known_dev_cells_per_library']}"
-                   + (" (OVER the budget fraction: min reps)" if p["over_budget"] else ""))
+                   + (" (OVER the budget fraction: min reps)" if p["over_budget"] else "")
+                   + (f"; {res['sealed_carried']} of the held-out carried sealed from lineage {res['sealed_from']}"
+                      if res.get("sealed_carried") else "")
+                   + (f"; fallback {p['fallback']}: {p['note']}; MDE80 F {p['mde80_f']}" if p.get("fallback") else ""))
             res = {k: res[k] for k in ("heldout_tasks", "R", "tokens", "cells", "split_seed_sha256", "vault")} | \
-                {"dev": len(res["dev"]), "plan": p}
+                {"dev": len(res["dev"]), "plan": p} | \
+                ({"sealed_carried": res["sealed_carried"]} if res.get("sealed_carried") else {})
         elif args.cmd == "ft-release":
             entry["run"] = args.run
             res = ftv.release(args.lineage, args.run, store=store, digests=digests)
