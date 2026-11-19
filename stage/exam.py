@@ -12,8 +12,9 @@ builds P4a pool episodes: the recorder's own params for the seed, `dev: true`), 
 that has its deps. Then each spec gets hooks ["floor.hook:make_hook"], jev {mode: jev}, crystal {...} and floor {...}.
 
 Refused at compile time (robo-novel's and the bake-off's sealed ranges, pack/CONTRACT.md "Hard constraints"):
-seeds outside our split ranges (train 940100-940999, dev 960000-960999, guard 961000-961999, parity 962000-962999,
-held-out 970000-979999 only with the Vault's release), every seed in 900000-959999 except our train block, task P1 (any task but P4a), conditions
+seeds outside our split ranges (train 940100-940999, dev 960000-960999 and the D81 pages 963000-964999, guard
+961000-961999 and the D81 page 965000-965999, parity 962000-962999, held-out 970000-979999 only with the Vault's
+release), every seed in 900000-959999 except our train block, task P1 (any task but P4a), conditions
 outside the 21 E1 conditions, v2 families physics / compound and restart_* classes.
 """
 from __future__ import annotations
@@ -43,6 +44,11 @@ CONDITIONS = (
 PROFILES = ("reg", "hard")
 SPLITS = {"train": (940100, 940999), "dev": (960000, 960999), "guard": (961000, 961999), "parity": (962000, 962999),
           "heldout": (970000, 979999)}   # parity: scripted-teacher sim-backend parity runs (D24), never held-out
+# D81 (lineage 5+, applied at the 4 -> 5 boundary from lineages/lineage-5/boundary.patch): more 1000-seed pages for the
+# known task's per-cell layouts (42 cells x stride 20 = 840 seeds a page), once lineages 2-4 had used dev offsets +0..+15
+# and guard +0..+11 of 960000-960999 / 961000-961999 (+16..+19: the D41 smoke offsets). Never used by anyone (0 seeds in
+# 963000-969999 in seeds/used.json at lineage 4's freeze); outside FORBIDDEN, parity, held-out and the task blocks.
+SPLIT_PAGES = {"dev": ((963000, 963999), (964000, 964999)), "guard": ((965000, 965999),)}
 FORBIDDEN = (
     (900000, 929999, "bake-off held-outs"),
     (930000, 930999, "Jane validation (robo-novel)"),
@@ -158,8 +164,9 @@ def check_seed(seed: int, split: str) -> None:
         if lo <= seed <= hi:
             raise Refused(f"seed {seed} is in {lo}-{hi} ({why}): never used")
     lo, hi = SPLITS[split]
-    if not lo <= seed <= hi:
-        raise Refused(f"seed {seed} is not a {split} seed ({lo}-{hi})")
+    pages = SPLIT_PAGES.get(split, ())
+    if not (lo <= seed <= hi or any(a <= seed <= b for a, b in pages)):
+        raise Refused(f"seed {seed} is not a {split} seed ({', '.join(f'{a}-{b}' for a, b in ((lo, hi), *pages))})")
     if SEALED[0] <= seed <= SEALED[1] and split != "train":
         raise Refused(f"seed {seed} is inside robo-novel's block {SEALED[0]}-{SEALED[1]}")
 
