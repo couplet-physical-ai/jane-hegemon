@@ -1,0 +1,533 @@
+{
+ "id": "T435",
+ "title": "Slide the toolbox back to the board",
+ "setting": "Bike shop workshop, service bench: a worn, oil-stained beech butcher-block bench on steel legs with folded tyres on its lower shelf; a red steel cantilever toolbox with worn paint at the front of the bench; along the back a beech back board under a pegboard of tools (screwdrivers, spanners, hex keys, cone spanners); a blue bench vise at the left end, a truing stand with a wheel in it at the right, a tub of grease, a magnetic parts tray with bearings and bolts, a red rag, a work ticket; bikes hanging on a wall rack, a stand with a bike up for service, boxed parts on steel shelving, a compressor, block walls, a scuffed concrete floor.",
+ "lighting": "Ordinary: 4000 K LED battens over the bench and the racks, daylight from the shop front behind the robot, a warm clamp lamp on the pegboard.",
+ "objects": [
+  "toolbox: red steel cantilever toolbox, lid closed, 330 x 170 x 150 mm, 1.6 kg, too wide to grip"
+ ],
+ "goal": "The toolbox sits on the bench square against the back board, never lifted, at rest.",
+ "challenges": [
+  {
+   "condition": "v:snag",
+   "what": "the toolbox was set down turned about 30 degrees: pushed as it is it would meet the back board on a corner and end askew. The robot has to notice it is turned, push it square at its near corner first, then slide it back to the board."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:snag"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:snag": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T435.routine:Routine",
+ "gt": "tasks.T435.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Service bench: the red toolbox is at the front of the bench, in the way. Slide it back until it sits square against the back board under the pegboard. Keep it on the bench; don't lift it.",
+ "station_label": "Exowatt Miami bike shop, service bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "toolbox": {
+    "at": [
+     0.4,
+     0.0,
+     0.875
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.01
+    ],
+    "jitter_yaw_deg": 4
+   }
+  },
+  "conditions": {
+   "v:snag": {
+    "items": {
+     "toolbox": {
+      "at": [
+       0.4,
+       0.0,
+       0.875
+      ],
+      "yaw_deg": 30,
+      "jitter_xy": [
+       0.006,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "toolbox",
+   "size": [
+    0.17,
+    0.33,
+    0.15
+   ],
+   "mass": 1.6,
+   "mu": 0.4,
+   "faces": [
+    2
+   ],
+   "grasp": false
+  },
+  "pick": {
+   "center": [
+    0.4,
+    0.0
+   ],
+   "half": [
+    0.15,
+    0.17
+   ],
+   "surface_z": 0.8
+  },
+  "slide": {
+   "to": {
+    "center": [
+     0.557,
+     0.0
+    ],
+    "half": [
+     0.012,
+     0.025
+    ],
+    "surface_z": 0.8,
+    "yaw_deg": 90,
+    "box_yaw_deg": 0
+   },
+   "dir_deg": 0,
+   "yaw_tol_deg": 12
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "toolbox_at_the_board",
+    "kind": "in_region",
+    "object": "toolbox",
+    "region": {
+     "center": [
+      0.557,
+      0.0,
+      0.875
+     ],
+     "half": [
+      0.015,
+      0.03,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "toolbox_never_lifted",
+    "kind": "not_lifted",
+    "object": "toolbox"
+   },
+   {
+    "name": "toolbox_at_rest",
+    "kind": "at_rest",
+    "object": "toolbox"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.2,
+   -0.85,
+   1.4
+  ],
+  "target": [
+   0.5,
+   0.0,
+   0.86
+  ],
+  "hfov_deg": 48
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#1b1c1e",
+    "#2a2b2e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4",
+    "#c9cdd0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f2f2ee"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#a77b4f",
+    "#94693f",
+    "#8c6440",
+    "#c9b08a",
+    "#6d5a40",
+    "#4a3a28",
+    "#5a4630"
+   ],
+   "roughness": 0.7,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b3261e",
+    "#a3221b",
+    "#8e1d17",
+    "#7a1a14"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167",
+    "#5a5d61"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.6,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2c5d8f",
+    "#2e6b3a",
+    "#e3b81f",
+    "#a32e2e"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#d2cfc6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7f7c76",
+    "#5f5d58"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.2,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.55,
+    -1.3,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.6,
+    -0.9,
+    0.0
+   ],
+   "yaw_deg": -8
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "bike_shop",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "dc08e1ae3ba4244ddcbbcc66bfe09af5c91985f0db0e9ddec890b758a63bcdb9",
+  "usd": "664563431943412d112be803b2cf3a152b2c7a58c7cb813f590b200a3a17f370",
+  "isaac": "7b5d3cf3c347f2c335636c52a12faf29c9970bc089799080030d0d1094921cd9",
+  "realism": "78a43443fd0082094fa7ccb4ac3f4debd7d112387a4a3d73bcc172e99f574ab0",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T435/nominal/reg": 1.0,
+    "T435/nominal/hard": 1.0,
+    "T435/v:snag/reg": 1.0,
+    "T435/v:snag/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T435/nominal/reg": 1.0,
+    "T435/nominal/hard": 1.0,
+    "T435/v:snag/reg": 0.0,
+    "T435/v:snag/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "8b390ab245c39cb4",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T435/20261119T0441Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T05:44Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-snag-reg-16",
+     "v-snag-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T435/canary/20261119T0441Z/control",
+    "a_formal_clean": false,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.9705,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 10,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 6,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T435/canary/20261119T0441Z/task",
+    "at": "2026-11-19T05:17Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T435/canary/20261119T0441Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T435/canary/20261119T0441Z/control",
+      "at": "2026-11-19T05:17Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.9705,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-snag-reg-16",
+     "v-snag-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T435/canary/20261119T0441Z/control-dressed",
+    "a_formal_clean": false,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.3916,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 10,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 11,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T435/canary/20261119T0441Z/task",
+    "at": "2026-11-19T05:17Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T435/canary/20261119T0441Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T435/canary/20261119T0441Z/control-dressed",
+      "at": "2026-11-19T05:17Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.3916,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}

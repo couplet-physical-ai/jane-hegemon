@@ -988,6 +988,28 @@
    "lighting_label": "normal",
    "challenge_recovery": "reorient",
    "source": "tasks/T436/task.json"
+  },
+  {
+   "task": "T435",
+   "title": "Slide the toolbox back to the board",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "toolbox",
+     "colour": "red",
+     "material": "steel",
+     "state": "lid closed, worn paint; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T435/task.json"
   }
  ]
 }
