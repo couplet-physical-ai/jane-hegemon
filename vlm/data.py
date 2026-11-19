@@ -494,13 +494,19 @@ def scene_of(e: dict) -> str | None:
 
 
 def cap_scenes(rows: list[dict], max_share: float, seed: int, dropped: Counter) -> list[dict]:
-    """Per question, no room above max_share of the rows (night.diversity.rebalance on scene_of; fixed draw)."""
+    """Per question, no room above max_share of the rows: how many each room keeps is night.diversity.rebalance's
+    answer on scene_of; which ones, answers first (Jev, Jane, the teacher), then ground truth, in a fixed draw."""
     out = []
     for q in sorted({e["q"] for e in rows}):
         part = sorted((e for e in rows if e["q"] == q), key=lambda e: e["id"])
-        keep = DV.rebalance(part, scene_of, float(max_share), rng=random.Random(int(_sha(f"{seed}\0scene\0{q}")[:8], 16)))
-        dropped["max_scene_share"] += len(part) - len(keep)
-        out += keep
+        n = Counter(scene_of(e) for e in DV.rebalance(part, scene_of, float(max_share), rng=0))
+        by: dict = {}
+        for e in part:
+            by.setdefault(scene_of(e), []).append(e)
+        for room, es in by.items():
+            es = sorted(es, key=lambda e: (SOURCE_ORDER[e["source"]], _sha(f"{seed}\0scene\0{e['id']}")))
+            out += es[:n.get(room, 0)]
+        dropped["max_scene_share"] += len(part) - sum(n.values())
     return out
 
 
@@ -587,16 +593,21 @@ def teacher_examples(exs: list[dict], labels: list[dict], skipped: Counter | Non
 
 
 # ------------------------------------------------------------------------------------------------ selection
+MS_HOLD_PER_ROOM = 120     # D68: held-back multi-scene rows per room and question (the eval's per-room slice)
+
+
 def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict], seed: int = 0,
-           ms_holdout_scenes=None) -> dict:
+           ms_holdout_scenes=None, ms_hold_per_room: int = MS_HOLD_PER_ROOM) -> dict:
     """The candidate's data block over the examples -> {"train": [...], "holdback": [...], "dropped": {...}}.
     Sources with weight > 0 (weight = the source's), the config's questions, at most `max_per_cell` per (cell,
     question) (Jev, then Jane, then the teacher, then ground truth; a fixed draw within a source), whole scenes held
     back (`holdback_of` on the cell's scenario#seed with the key's `holdback_mod`; by cell id only for a cell without
     them, counted in holdback_fallback_cells), then the train part `rebalance`d per question by condition or task to
     `max_share` (night.diversity.rebalance; the held-back part is never rebalanced: it is the eval). With multi-scene
-    examples in the training part, no room above `max_scene_share` per question (before and after the per-question
-    cap); `ms_holdout_scenes` holds multi-scene cells back by room instead of by the scene hash. Deterministic."""
+    examples in the training part, no room above `max_scene_share` per question, and the per-question cap keeps each
+    room's share; `ms_holdout_scenes` holds multi-scene cells back by room instead of by the scene hash, and the
+    held-back multi-scene rows are capped per room (`ms_hold_per_room`), not by the exam's per-question cap (which
+    still caps the lineage cells' held-back rows). Deterministic."""
     d = cfg["data"]
     srcw = {s: float(w) for s, w in d["sources"].items() if float(w) > 0}
     qs = set(K.questions_of(cfg))
@@ -643,16 +654,46 @@ def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict],
     # per-question caps (D61): the candidate's `max_per_question` on train, the exam's `holdback_per_question` on the
     # eval (an instrument: the same eval size for every candidate); answers first (Jev, Jane, teacher), then ground truth
     ms_on = any(e["source"] == "multiscene" for e in train)
-    if ms_on:
+    if ms_on:      # D68: no room above max_scene_share, and the per-question cap keeps each room's share
         train = cap_scenes(train, float(d.get("max_scene_share", 0.5)), seed, dropped)
-    train = _cap_per_question(train, int(d["max_per_question"]), seed, "train", dropped)
-    if ms_on:
-        train = cap_scenes(train, float(d.get("max_scene_share", 0.5)), seed, dropped)
+        train = _cap_per_question_by_scene(train, int(d["max_per_question"]), seed, dropped)
+    else:
+        train = _cap_per_question(train, int(d["max_per_question"]), seed, "train", dropped)
     hcap = int(((key or {}).get("data") or K.KEY_DEFAULTS["data"]).get("holdback_per_question")
                or K.KEY_DEFAULTS["data"]["holdback_per_question"])
-    hold = _cap_per_question(hold, hcap, seed, "holdback", dropped)
+    ms_hold = [e for e in hold if e["source"] == "multiscene"]
+    hold = _cap_per_question([e for e in hold if e["source"] != "multiscene"], hcap, seed, "holdback", dropped)
+    if ms_hold:    # D68: the held-back multi-scene rows, at most ms_hold_per_room a room and question (same rows in
+        by_room: dict = {}   # every dataset built from the set: a fixed order within each room)
+        for e in ms_hold:
+            by_room.setdefault(scene_of(e), []).append(e)
+        for room, es in sorted(by_room.items(), key=lambda kv: str(kv[0])):
+            hold += _cap_per_question(es, int(ms_hold_per_room), seed, "holdback, multi-scene", dropped)
     return {"train": sorted(train, key=lambda e: e["id"]), "holdback": sorted(hold, key=lambda e: e["id"]),
             "dropped": dict(sorted(dropped.items())), "holdback_mod": mod, "holdback_fallback_cells": fallback}
+
+
+def _cap_per_question_by_scene(rows: list[dict], cap: int, seed: int, dropped: Counter) -> list[dict]:
+    """D68: at most `cap` per question, each room keeping its share (largest remainder), and within a room answers
+    first (Jev, Jane, the teacher), then ground truth, in a fixed draw. A cut never raises a room's share."""
+    out = []
+    for q in sorted({e["q"] for e in rows}):
+        part = [e for e in rows if e["q"] == q]
+        if len(part) <= cap:
+            out += part
+            continue
+        by: dict = {}
+        for e in part:
+            by.setdefault(str(scene_of(e)), []).append(e)
+        exact = {r: cap * len(v) / len(part) for r, v in by.items()}
+        quota = {r: int(x) for r, x in exact.items()}
+        for r in sorted(by, key=lambda r: (-(exact[r] - quota[r]), r))[:cap - sum(quota.values())]:
+            quota[r] += 1
+        for r, es in sorted(by.items()):
+            es = sorted(es, key=lambda e: (SOURCE_ORDER[e["source"]], _sha(f"{seed}\0cap\0{e['id']}")))
+            out += es[:quota[r]]
+        dropped["max per question (train)"] += len(part) - cap
+    return out
 
 
 def _cap_per_question(rows: list[dict], cap: int, seed: int, split: str, dropped: Counter) -> list[dict]:

@@ -71,6 +71,17 @@ class Select(unittest.TestCase):
         self.assertNotIn("kitchen", rooms_train)
         self.assertEqual({D.scene_of(e) for e in sel["holdback"] if e["source"] == "multiscene"}, {"kitchen"})
         self.assertGreater(sel["dropped"].get("max_scene_share", 0), 0)
+        # a small per-question cap keeps every room's share; held-back rooms are capped per room, the same rows each time
+        cfg2 = K.check_config({"data": {"sources": {"gt": 1.0, "multiscene": 1.0}, "rebalance": "none",
+                                        "max_per_cell": 100, "max_per_question": 40}}, key_with("e" * 64))
+        s2 = D.select(cfg2, key_with("e" * 64), L4, exs, ms_holdout_scenes=["kitchen"], ms_hold_per_room=7)
+        r2 = Counter(D.scene_of(e) for e in s2["train"])
+        self.assertEqual(sum(r2.values()), 40)
+        self.assertLessEqual(max(r2.values()), 20)
+        held = [e for e in s2["holdback"] if e["source"] == "multiscene"]
+        self.assertEqual(len(held), 7)
+        s3 = D.select(cfg2, key_with("e" * 64), L4, exs, ms_holdout_scenes=["kitchen"], ms_hold_per_room=7)
+        self.assertEqual([e["id"] for e in s3["holdback"]], [e["id"] for e in s2["holdback"]])
         # without multi-scene examples the selection is what it was (no room cap)
         p4a = [e for e in exs if e["source"] == "gt"]
         cfg0 = K.check_config({"data": {"rebalance": "none", "max_per_cell": 100}}, K.check_key(L4["vlm"]))
