@@ -3938,3 +3938,34 @@ all at level 2: the carton rooms at level 4 (`kit4-ea4ba871`). READY: T456, T457
 room), all at level 4; dropped: T450, T460 (level 4), T451, T453, T454 (level 2). Lineage 5 needs
 `tasks_kit.dressing = kit4-ea4ba871` in its exam to run them as built (Hegemon's decision). The optional renderer-side
 test was not run.
+
+## D80: a resolution-aware first-time Jev-on gate (lineage 5), and lineage 4's end rule at gen 2 (overseer, Nov 19; written 22:20Z, before lineage 4 gen 2 is drafted or scored)
+
+**An instrument-resolution defect, found in lineage 4, fixed forward.** The first-time part's Jev-on gate
+(`pack/pack.ts` `l2OnGates`, `scoring.json` `assisted_drop_tol` 0.05) fails a candidate whose paired first-time L2-on
+success falls more than 0.05 below the champion's. Lineage 4 decides it on 16 paired cells (4 tasks × 2 conditions ×
+2 profiles × `dev_on_reps` [0]), where one cell is 0.0625 > 0.05: the gate means "zero losses". Lineage 4 gen 1's three
+candidates (all on the D78 hybrid start library) gained ΔO +0.112..+0.123 (lower bounds +0.102..+0.112) and ΔF
++0.229..+0.245, and each lost 1-2 of the 16 cells (champion 14/16; the hybrid 13/16). **Lineage 4's rule is kept as
+pre-registered** (never changed after reading its result).
+
+**Lineage 5 (pre-registered now, exam keys, lineage 4's digest untouched):**
+- `gates.first_time_l2on = {"mode": "net-cells", "tol": 0.05, "min_cells": 1}`: with n paired first-time L2-on cells
+  (each cell's value the mean over the round's nights), the gate fails only when the net cells lost,
+  n × (champion mean − candidate mean), exceed max(1, 0.05 × n). Without the key (lineages 3-4): the 0.05 drop, as before.
+- `first_time.dev_on_reps = [0, 1]`: two Jev-on reps per first-time cell (32 cells with 4 tasks).
+- `tasks_kit.dressing = "kit4-ea4ba871"` (D79: T456-T459 were built and judged at level 4); the pool: T456-T459 plus
+  the tasks the boundary carries (D44/D50 as usual).
+
+**Lineage 4's end rule (a bound on the coin flips).** At lineage 4 gen 2's verdict:
+- a gen-2 candidate **promoted** → lineage 4 continues normally on it;
+- else, any gen-2 candidate with a **significant objective gain (ΔO lower bound > 0)** whose **only** failed gate is
+  the first-time L2-on gate → **lineage 4 ends at that verdict** (reason "D80"), and lineage 5 starts at once (no hold,
+  no wait) with the pre-registered seed library = hybrid-rs (`jl-seed-f21cf688-hybrid-rs`, library_sha
+  c501d0ad31204fbb; its gen-1 lower bound +0.112) or that candidate's measured library, whichever has the higher ΔO
+  lower bound (ties: hybrid-rs), the seed harness = lineage 4's seed harness, `night.library` rust, the fixed gate,
+  the pool above and kit4 dressing;
+- else lineage 4 continues normally.
+Mechanics: `scripts/lineages.py` applies it from `driver/end-rule-lineage-4.json` (written with this note): it stops
+the lineage unit at the verdict (a gen-3 draft in flight is voided unscored), writes the seed override for lineage 5
+and ends lineage 4; the boundary starts lineage 5.
