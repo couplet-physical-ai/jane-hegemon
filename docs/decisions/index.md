@@ -3666,3 +3666,16 @@ VLM arm would get 3 lanes of a box's 6. At D64's measured 51.5 cells per box-hou
 time-sliced with Isaac like the server is (C: background p50 110 vs 108 ms, p95 744 vs 222 ms), and it adds a model load to every episode.
 
 Details: [the look skill](../concepts/vlm-skill.md#a-vlm-arms-lanes-one-look-server-per-box-and-no-cell-without-its-skill-d76-nov-19).
+
+**Hegemon ruling on the latency (Nov 19, after the box proof).** Under six Isaac lanes one look call takes p50 105 /
+p95 231 ms (34 ms on an idle GPU), above D61's 50 ms design target (`vlm.serve.decision_p95_ms`, which nothing
+enforces). Kept as is, with the inline questions inline:
+- The pre-registered gate is the promotion rule's: the median over a candidate's valid cells of the fast layer's p95
+  (`l1_ms_p95_max`). It holds (8-13 ms medians): inline asks are rare (only when the library is unsure and the question
+  is enabled), and their time is in `l1_ms`, never hidden.
+- The robot waits the ask's wall time, as it waits Jev's and Jane's. The lane GPU shared with Isaac is slower than a
+  robot's own GPU, so the bias runs against a VLM candidate, never for it: a promotion under it is conservative.
+- Moving the inline questions to the background would change what D61 measures (the look skill in front of Jev);
+  three lanes per box (option b) would cost up to 2x box time per VLM arm. Neither is worth it for a bias in the safe
+  direction. Revisit if a VLM candidate's arm fails the latency gate or its `look_ms` tail grows.
+
