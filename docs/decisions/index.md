@@ -4001,6 +4001,10 @@ at dev +6..+11: their next window +12..+17 hits the D41 offsets.
   left (`max_page`: 8 pages for a 3-condition task in dev).
 - **The allocator** (`next_owned_seeds`): when the stride is used up, the split's next page (`SEED_PAGES`, which must
   equal the patched `SPLIT_PAGES`: tested) from +0.
+- **First-time settings carry in a generated exam** (`merge_graduation`): a generated lineage's copy of lineage m's drawn
+  block used to be dropped whole, so with nothing carried (the pool alone) lineage m+1 fell back to `dev_on_reps` [0]
+  and the D44 draw defaults; it now keeps `dev_on_reps`, `draw` and `power` (without the pinned SEs), as
+  `ft_carried_block` does. Lineage 5's hand-written block was never affected (its own keys win).
 
 **Lineage 5's exam** (`pack/exams/lineage-5.json`, hand-written, D80): lineage 4's pre-boundary exam (c13e0f2) with
 `dev_base` 963000 / owned dev +0..+5 (182 dev-off layouts 963000-963820, dev-on = rep 0), `guard_base` 961012 / owned

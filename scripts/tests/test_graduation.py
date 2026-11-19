@@ -99,7 +99,9 @@ class Graduation(GradWorld):
         self.assertEqual(t["T905"]["offsets"]["dev"], [0, 3])          # scored held-out: the dev range was never used
         self.assertFalse(g["carry"])
         e3 = L.merge_graduation(L.generated_exam(2, 3, self.e2, 0), g, {}, self.e2)
-        self.assertNotIn("first_time", e3)                               # lineage 2's draw is not lineage 3's
+        self.assertEqual(e3["first_time"], {"dev_on_reps": [0], "draw": self.e2["first_time"]["draw"],   # lineage 2's draw
+                                            "power": {k: v for k, v in self.e2["first_time"]["power"].items()   # is not 3's;
+                                                      if k != "se_k"}})                                 # D81: settings carry
         cells = FT.graduated_cells(e3, "dev", FT.graduated_scenarios(e3), lambda s: 4)
         old = FT.keyed_seeds(FT.dev_off_cells(self.e2))
         self.assertFalse(FT.keyed_seeds(cells) & old)                  # fresh (task, seed) layouts
@@ -192,6 +194,45 @@ class Graduation(GradWorld):
         self.assertEqual(sorted(e3["first_time"]["tasks"]), ["T301", "T302", "T905", "T906"])
         self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
         self.assertEqual(sorted(fresh), ["T301", "T302", "T303"])
+
+    def test_generated_exam_keeps_the_first_time_settings_with_the_pool_alone(self):
+        """D81: a generated lineage-3 exam (lineage 2's copied) whose held-out tasks were scored at the final (nothing
+        carried) takes the ready pool with lineage 2's first-time settings (dev_on_reps [0, 1] as D80 set for lineage 5,
+        the draw), not the D44 defaults."""
+        e2 = json.loads(json.dumps(self.e2))
+        e2["first_time"]["dev_on_reps"] = [0, 1]
+        e2["first_time"]["draw"] = {**e2["first_time"]["draw"], "fallback": {"min_tasks": 3, "min_dev": 1,
+                                                                             "sealed_carried": "heldout"}}
+        repo = self.tmp / "hegemon"
+        git(self.tmp, "clone", "-q", str(self.origin), str(repo))
+        (repo / "pack/exams/lineage-2.json").write_text(json.dumps(e2, indent=1) + "\n")
+        for tid in ftfakes.make_tasks(repo / "tasks", 4, first=301):
+            tj = json.loads((repo / "tasks" / tid / "task.json").read_text())
+            (repo / "tasks" / tid / "task.json").write_text(json.dumps({**tj, "pool": "ready"}))
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "lineage 2 with dev_on_reps [0, 1]; four ready tasks")
+        git(repo, "push", "-q", "origin", "main")
+        st = json.loads((self.r2 / "state.json").read_text())
+        st["promotions"] = [{"gen": 1, "id": "g1-a", "label": "x"}]
+        (self.r2 / "state.json").write_text(json.dumps(st))
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()                                                   # final starts
+        self.w.active.discard("jane-lineage-2-final.service")
+        for tid in ("T905", "T906"):
+            shutil.copytree(self.tmp / "pkgs" / tid, self.r2 / "heldout" / "tasks" / tid)
+        (self.r2 / "vault-ft-release.json").write_text("{}")
+        (self.r2 / "final.json").write_text(json.dumps({"adopt": False, "criteria": {}}))
+        for _ in range(4):
+            self.d.tick()
+        e3 = json.loads(self.origin_file("pack/exams/lineage-3.json"))
+        self.assertEqual(self.carried, [])
+        self.assertEqual(sorted(e3["first_time"]["tasks"]), ["T301", "T302", "T303", "T304"])
+        self.assertEqual(e3["first_time"]["dev_on_reps"], [0, 1])
+        self.assertEqual(e3["first_time"]["draw"], e2["first_time"]["draw"])
+        self.assertNotIn("se_k", e3["first_time"].get("power") or {})
+        for k in ("dev", "reps", "plan", "split_draw", "heldout_tokens_file"):
+            self.assertNotIn(k, e3["first_time"])
+        self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
 
     def test_never_scored_heldout_is_carried(self):
         repo = self.tmp / "hegemon"
