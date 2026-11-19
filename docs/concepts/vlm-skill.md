@@ -438,7 +438,7 @@ ship path (D34): same night, same rehearsal.
 **Who controls it.** The exam key `night.vlm_refresh: {"max_min": 10, "max_usd": 0.5}` (it needs `vlm` and
 `night.gpu_train`; with it `vlm/night.py` joins the exam digest). The candidate's `vlm/config.json` block `night`
 (`vlm/night.py` check_config; refused by the pack lint without the key; never part of the trained config or its cache
-key): `on` (default false), `epochs` 1-3, `lr`, `batch`, `replay` 0-3, `max_rows`, `max_min`, `sources` (jev, jane,
+key): `on` (default false), `epochs` 1-3, `lr` (default 1e-5, below), `batch`, `replay` 0-3, `max_rows`, `max_min`, `sources` (jev, jane,
 gt). Jane decides whether to run it: her README gets a "The look model" paragraph and `bin/refresh-look` (once a night;
 `--no-wait`, `--wait ID`, `--status`), in floor words.
 
@@ -482,7 +482,49 @@ tarball re-hashed; a pointer to an adapter no refresh kept is refused). A night 
 the pointer names a kept refresh (`night/run.py`, the D34 ship check). Deleting the file goes back to the morning's
 adapter; the floor hook (`floor/vlm.py`, frozen) is unchanged: it gets the adapter through the spec, as before.
 
-**Time.** About 7 minutes on an idle lane GPU for a day's set (load 29 s, scoring 1,626 rows 151 s cold and 54 s warm,
-146 training steps in 174 s at 13 examples/s); up to 10 min of training plus about 10 min of set-up and checks in the
-worst case. The crystallizer skills (Python and Rust) say when to run it and to start it in the background in the
-first 10 minutes; a candidate that turns it on must budget it in its `## Night time plan` (pack lint).
+**Time and memory on the lane GPU** (g7.8xlarge, RTX PRO 4500 32 GB; lineage 3's day-41267e1c3961; Nov 19):
+
+| run | rows | training | job wall | GPU |
+|---|---|---|---|---|
+| idle box, `lr` 1e-4 | 2,328 | 146 steps in 129 s (18 ex/s) | 4.5 min (load 9 s, scoring 1,626 rows 71 + 61 s) | 10.2 GB peak allocated, 11 GB on the card |
+| 4 Isaac lanes running, `replay` 2, `lr` 5e-5 | 3,492 | 160 of 219 steps in 294 s (8.7 ex/s), cut at its deadline | 8.6 min (scoring after 151 s) | 10.1 GB peak; the card at 31.3 of 31.9 GB |
+| no training (control) | - | - | 2.1 min | 4.8 GB (scoring only); before = after exactly |
+
+So the refresh fits next to about 4 Isaac lanes on a 32 GB card, at half speed, and not next to 6. The job asks for
+12 GB free (`JH_LOOK_MIN_GPU_GB`) and is refused, in floor words, when no box has it. At the key's $0.5 on a $2.02/h
+box the training budget is 293 s (`max_usd` binds before `max_min`); $0.75 would let the full 10 minutes run. The
+crystallizer skills (Python and Rust) say when to run it and to start it in the background in the first 10 minutes;
+a candidate that turns it on must budget it in its `## Night time plan` (pack lint).
+
+**Smoke (D67, Nov 19).** `night/smoke_vlmdist.py`: real nights (bubblewrap sandbox, rehearsal service, the refresh on
+the lane box, Isaac rehearsals) with a scripted agent, a temp lineage-4 exam copy with the key and a relaxed ship path,
+and vlm-l4's smoke-2 adapter (`61f83acb…`) as the candidate's skill.
+
+- Night 1 (`lr` 1e-4, the first default): the refresh ran (4.7 min, $0.16) and the rule **kept the current adapter** (day slice: losses
+  on `placed` and `where`; fixed set: worse on `monitor`, `next`, `where`). Jane's answer and the README paragraph
+  are Veil-clean. The night's rehearsal hit the hard cap (23 of 24 orders) and did not ship.
+- Night 2 (`--force-ship`, `lr` 5e-5, `replay` 2, the rehearsal started 90 s after the refresh): the rule again said
+  keep (fixed set: `monitor`, `placed`, `where`); the smoke kept it anyway to run the ship path. The pointer reached
+  Jane's library, rehearsal 2's new arm ran with the refreshed adapter `0ff88c92…` (old arm: `61f83acb…`), the
+  night shipped the library with the pointer, and the shipped library resolves to the refreshed adapter for the next
+  phase (`vlm/night.py` resolve: "refreshed").
+- The refreshed adapter loads in `floor/vlm.py` on the lane box (`load_look` 10 s; inline look p50 39 ms, p95 43 ms;
+  settled 220 of 360 held-back answers at 0.99-1.0 precision, the same as the current adapter).
+- Controls on an idle box (the same set): no training gives before = after exactly (scoring is deterministic);
+  training on the job's own replay rows only, at `lr` 1e-4, loses `where` (fixed 0.65 -> 0.59) just as the day's
+  rows do, so the loss comes from restarting the optimizer on a converged adapter, not from the day's data. At
+  `lr` 1e-5 (2,328 rows, 130 s) `where` wins on the day slice (balanced 0.65 -> 0.68) and rises on the fixed set
+  (0.65 -> 0.69), `hand` (0.70 -> 0.80) and `placed` (0.90 -> 0.91) rise, and only `monitor` falls (0.65 -> 0.52:
+  two of the five PAUSE answers), which the rule counts as a regression, so it still keeps the current adapter.
+  The default `lr` is now 1e-5. Those two PAUSE answers flipped in every run at every `lr`: `monitor`'s rare classes
+  are what a refresh puts at risk, and the rule protects them.
+- A day adds about 10 % new rows to an adapter trained on 11,500. The honest prior: a one-day refresh rarely ships;
+  the rule is what keeps it from shipping a worse one.
+
+**Two lane faults the smoke found (D61, Nov 19).** (1) Fixed: the lane bundle had no `vlm/key.py`, so every lane's
+look skill failed to load ("'NoneType' object has no attribute 'LETTERS'"), and the Isaac venv has no peft /
+accelerate / fla: `stage/box.py` now ships `vlm/key.py` in the bundle and `install_skill` installs the vendored
+wheels in `~/jh/pydeps`. (2) Open: every lane process loads its own copy of the model (about 5 GB of GPU memory on
+top of an Isaac lane's 3-5 GB), while the fleet plans 5 GB a lane, so on a 32 GB card most cells of a VLM arm ran
+without the skill ("CUDA out of memory" in `load_error`). A VLM arm needs about half the lanes per box, or one
+shared look server per box.

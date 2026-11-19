@@ -58,7 +58,10 @@ KEY_BOUNDS = {"max_min": (1, 30, True), "max_usd": (0.05, 5.0, False)}
 
 # ------------------------------------------------------------------------------------------------ the candidate's block
 CONFIG_BLOCK = "night"                     # vlm/config.json `night`
-CONFIG_DEFAULTS = {"on": False, "epochs": 1, "lr": 1e-4, "batch": 16, "replay": 1.0, "max_rows": 4000, "max_min": 10,
+# lr 1e-5 (D67 smoke, Nov 19, lineage 3's train day-41267e1c3961): a fresh optimizer at 1e-4 or 5e-5 knocked the
+# trained adapter off its optimum (`where` fell 6 points on the fixed set even when training on the job's own rows
+# only); at 1e-5 `where`, `hand` and `placed` rose and only `monitor`'s 5-row PAUSE class fell
+CONFIG_DEFAULTS = {"on": False, "epochs": 1, "lr": 1e-5, "batch": 16, "replay": 1.0, "max_rows": 4000, "max_min": 10,
                    "sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5}}
 CONFIG_BOUNDS = {"epochs": (1, 3, True), "lr": (1e-6, 1e-3, False), "batch": (1, 32, True), "replay": (0.0, 3.0, False),
                  "max_rows": (100, 12000, True), "max_min": (1, 30, True)}

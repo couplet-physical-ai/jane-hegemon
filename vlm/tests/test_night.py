@@ -63,7 +63,7 @@ class KeyConfigTest(unittest.TestCase):
             VN.check_config(blk, None)
         n = VN.check_config(blk, KEY)
         self.assertTrue(n["on"])
-        self.assertEqual(n["epochs"], 1)
+        self.assertEqual((n["epochs"], n["lr"]), (1, 1e-5))
         self.assertEqual(n["sources"], {"jev": 1.0, "jane": 1.0, "gt": 0.5})
         n2 = VN.check_config({"on": True, "epochs": 2, "lr": 5e-5, "replay": 0, "sources": {"gt": 1.0}}, KEY)
         self.assertEqual((n2["epochs"], n2["lr"], n2["replay"], n2["sources"]), (2, 5e-5, 0.0, {"gt": 1.0}))

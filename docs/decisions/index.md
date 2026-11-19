@@ -2942,8 +2942,20 @@ the rare classes are thin. Worker vlm-distill, Feads robot-q79. Full design: [th
 - **Time plan.** The crystallizer skills (Python and Rust) describe the tool and its place in the night; a candidate
   that turns it on must budget it in its `## Night time plan` (pack lint); the dossier's time budget names it.
 
-**Digests.** L2 `d981cb36d72b70ac`, L3 `e25720155a3f6551`, L4 `a056237694eb71e0`: unchanged by this code (same dir,
-before and after). L4 with the key: see the worker's report (it moves with every change to `vlm/night.py`).
+**Digests.** L2 `d981cb36d72b70ac`, L3 `e25720155a3f6551`, L4 `7f6cce6d59233df8` (after D68): unchanged by this
+code (same dir, before and after). The key `"vlm_refresh": {"max_min": 10, "max_usd": 0.5}` appended to `night` after
+`gpu_train` (the file's one-space indent) gives L4 `1b745006e986618f`; `max_usd` 0.75 (the full 10 min of training on
+a $2/h box) gives `1e1561fdde7ab536`. Not added: Hegemon decides.
+
+**Smoke (Nov 19, lineage 3's day-41267e1c3961, g7.8xlarge).** The refresh trains on the lane GPU: 2,328 rows in 129 s
+idle (10.2 GB peak), at half speed next to 4 Isaac lanes (the card full at 31.3 of 31.9 GB). The pre-registered rule
+kept the current adapter in every refresh. At `lr` 1e-4 and 5e-5 `where` fell even when training on the job's own rows
+only (an optimizer restart on a converged adapter); at 1e-5 `where`, `hand` and `placed` rose and only `monitor`'s
+5-row PAUSE class fell (two answers), so the default `lr` is 1e-5 and the rule still said keep. A
+forced keep exercised the ship path end to end (pointer, rehearsal with the refreshed adapter, shipped library, the
+adapter loading in `floor/vlm.py` at p95 43 ms). The smoke also found two D61 lane faults: the lane bundle lacked
+`vlm/key.py` and the lanes lacked peft (fixed), and a lane's own copy of the model (about 5 GB) is not in the fleet's
+lane plan, so most cells of a VLM arm on a 32 GB card ran without the skill (open; see the look skill page).
 
 ## D68: a multi-scene train-only data set for lineage 4's learned skills (opt-in per model; Nov 19)
 
