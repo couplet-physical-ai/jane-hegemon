@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildLedger, categoryOf, classify, combinationNeed, componentsDossier, fileDiffs, gateKind, ledgerJson, ledgerMarkdown, promisingWhy } from "../components.ts";
-import { _resetNoveltyDraft, componentsSection, draftCount, layerOf, changeSet, noveltyLint, noveltyProblems, priorCandidates } from "../pack.ts";
+import { _resetNoveltyDraft, COMBO_MISSES_MAX, componentsSection, draftCount, layerOf, changeSet, noveltyLint, noveltyProblems, priorCandidates } from "../pack.ts";
 
 const champ = {
   "skills/realtime/SKILL.md": "# realtime\n\n## Moments\nRead the frames before you answer.\nDecide on the typed step.\n",
@@ -202,6 +202,24 @@ test("D51 + D62 lint: a combination and an ablation are novel; one combination a
   const nightCombo = night(`${NIGHT_A}${NIGHT_C}`);
   assert.equal(classify(nightCombo, champ, led.components).kind, "combination");
   assert.deepEqual(noveltyLint(nightCombo, champ, prior, t4 + 2, opts), []);
+  // L3 gen 2 (Nov 19): two night candidates, then the combination slot refused twice (stacks not recognized): the slot
+  // is never refused by D51's balance rule (it must sit where the components are), and the third attempt is accepted
+  // with D62 waived, so authoring never fails closed on D62
+  _resetNoveltyDraft();
+  const t5 = t4 + 2 * 60 * 60 * 1000;
+  assert.deepEqual(noveltyLint(n1, champ, prior, t5, opts), []);
+  assert.deepEqual(noveltyLint(n2, champ, prior, t5 + 1, opts), []);
+  const nightNew = night("## Night order\nTry the cheapest recovery first tonight.\nRecord why each one failed.\nRehearse those first.\n");
+  const m1 = noveltyLint(nightNew, champ, prior, t5 + 2, opts).join();
+  assert.match(m1, /D62: this generation needs one combination candidate/);
+  assert.ok(!/all night-side/.test(m1), "the combination slot is exempt from the balance rule");
+  assert.match(noveltyLint(nightNew, champ, prior, t5 + 3, opts).join(), /D62/);
+  assert.deepEqual(noveltyLint(nightNew, champ, prior, t5 + 4, opts), [], `waived after ${COMBO_MISSES_MAX} refusals`);
+  // a candidate another check refused (commit: false) never joins the draft: its repair is no duplicate of itself
+  _resetNoveltyDraft();
+  const t6 = t5 + 2 * 60 * 60 * 1000;
+  assert.deepEqual(noveltyLint(n1, champ, prior, t6, { ...opts, commit: false }), []);
+  assert.deepEqual(noveltyLint(n1, champ, prior, t6 + 1, opts), []);
   // a ledger that throws fails open (D51 only)
   _resetNoveltyDraft();
   assert.deepEqual(noveltyLint(n1, champ, prior, t4 + 3 * 60 * 60 * 1000, { ledger: () => { throw new Error("x"); }, count: 3 }), []);

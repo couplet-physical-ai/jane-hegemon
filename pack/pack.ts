@@ -680,7 +680,8 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
 /** The drafting rules a harness candidate must meet (D51); [] when it does. `sameDraft`: the changes of this
  * generation's candidates already accepted. */
 export function noveltyProblems(files: Files, champion: Files, prior: PriorCandidate[], sameDraft: Set<string>[] = [],
-  opts: { vlaPerGen?: number; perGen?: Record<string, number>; novel?: NovelExemption; untested?: Set<string> } = {}): string[] {
+  opts: { vlaPerGen?: number; perGen?: Record<string, number>; novel?: NovelExemption; untested?: Set<string>;
+    comboSlot?: boolean } = {}): string[] {
   const change = changeSet(files, champion);
   if (change.size === 0) return ["D51: the candidate changes nothing against the champion"];
   const problems: string[] = [];
@@ -718,8 +719,9 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
   });
   const layer = layerOf(change);
   // D62: a combination's layer is its components'; it and an ablation are exempt from the third-same-layer rule (the
-  // promising components decide where a stack lands), and still count as their layer for the others
-  if (!opts.novel && sameDraft.length >= 2 && layer !== "both" && sameDraft.every((o) => layerOf(o) === layer)) {
+  // promising components decide where a stack lands), and still count as their layer for the others. So is the slot that
+  // D62 asks to be the combination (opts.comboSlot): the components' layer decides it, not the balance rule
+  if (!opts.novel && !opts.comboSlot && sameDraft.length >= 2 && layer !== "both" && sameDraft.every((o) => layerOf(o) === layer)) {
     problems.push(`D51: this generation's other candidates are already all ${layer}-side; this one must change the ` +
       `${layer === "day" ? "night (crystallizer skill / recipe, or a learned model the night trains)" : "day (realtime skill + the settings that make Jane be asked)"} layer`);
   }
@@ -727,8 +729,13 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
 }
 
 const DRAFT_WINDOW_MS = 30 * 60 * 1000;
-let draftSeen: { at: number; champion: string; changes: Set<string>[]; kinds: (Classification | undefined)[] } =
-  { at: 0, champion: "", changes: [], kinds: [] };
+let draftSeen: { at: number; champion: string; changes: Set<string>[]; kinds: (Classification | undefined)[]; comboMisses: number } =
+  { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0 };
+
+/** D62 never fails a generation closed (L3 gen 2, Nov 19: the drafter's stacks were not recognized twice, then the
+ * balance rule refused the night-side slot and authoring failed closed): after this many refused attempts at the
+ * combination slot in one draft, the requirement is waived for that draft (recorded in the problems-free result's log). */
+export const COMBO_MISSES_MAX = 2;
 
 /** D62: what the D51 near-duplicate checks skip for a combination or an ablation (indices into this draft). */
 export interface NovelExemption { kind: "combination" | "ablation"; exemptPrior: boolean; exemptSameDraft: number[] }
@@ -760,9 +767,10 @@ export function draftCount(argv: string[] = process.argv, env: NodeJS.ProcessEnv
  * generation's `count` candidates are accepted without a combination, the last one must be a combination when the
  * ledger has >= 2 promising components from >= 2 candidates. A ledger that cannot be built fails open (D51 only). */
 export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
-  opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number } = {}): string[] {
+  opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number;
+    commit?: boolean } = {}): string[] {
   const champ = createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
-  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [], kinds: [] };
+  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0 };
   let led: Ledger | undefined;
   let cls: Classification | undefined;
   try {
@@ -772,17 +780,31 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
     led = undefined;
     cls = undefined;
   }
+  // D62: is this the slot that must be the combination (the last one, none accepted yet, a need exists)?
+  let need: ReturnType<typeof combinationNeed> = null;
+  const lastSlot = led && cls?.kind !== "combination" && !draftSeen.kinds.some((k) => k?.kind === "combination") &&
+    draftSeen.changes.length >= (opts.count ?? 3) - 1;
+  if (lastSlot && led) {
+    try {
+      need = combinationNeed(led, champion, opts.allowed);
+    } catch {
+      need = null;
+    }
+  }
+  const waived = need !== null && draftSeen.comboMisses >= COMBO_MISSES_MAX;
   const problems = noveltyProblems(files, champion, prior(), draftSeen.changes,
-    { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds),
+    { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds), comboSlot: need !== null,
       // a candidate whose nights were cut off before any rehearsal finished was never measured: carrying it again is no
       // near-duplicate (Hegemon, Nov 18)
       untested: new Set((led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id)) });
-  if (problems.length === 0 && led && cls?.kind !== "combination" && !draftSeen.kinds.some((k) => k?.kind === "combination") &&
-    draftSeen.changes.length >= (opts.count ?? 3) - 1) {
-    const need = combinationNeed(led, champion, opts.allowed);
-    if (need) problems.push(need.message);
+  if (problems.length === 0 && need && !waived) {
+    problems.push(need.message);
+    draftSeen.comboMisses += 1;
+  } else if (problems.length === 0 && need && waived) {
+    console.error(`D62: combination requirement waived for this draft after ${draftSeen.comboMisses} refused attempts ` +
+      "(the drafter's stacks were not recognized); the slot is accepted as a new candidate");
   }
-  if (problems.length === 0) {
+  if (problems.length === 0 && opts.commit !== false) {
     draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, changeSet(files, champion)], kinds: [...draftSeen.kinds, cls] };
   }
   return problems;
@@ -1028,7 +1050,7 @@ export function rustLibraryDossierLine(k: Record<string, unknown>): string {
 }
 
 export function _resetNoveltyDraft(): void {
-  draftSeen = { at: 0, champion: "", changes: [], kinds: [] };
+  draftSeen = { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0 };
 }
 
 /** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
@@ -1642,16 +1664,23 @@ export default function janePack(): Pack {
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
         `${(context.runDir ? timeBudgetDossier(context.runDir) : []).map((l) => `\n${l}`).join("")}`;
     },
-    lint: (candidate: Files, champion?: Files, domain?: Domain) => [
-      ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, champion }),
-      ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake
-        ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
-      ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake
-        ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
-          [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])),
-          // D62: the component ledger (combinations / ablations are novel; one combination a generation)
-          ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount() }) : []),
-    ],
+    lint: (candidate: Files, champion?: Files, domain?: Domain) => {
+      const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
+      const other = [
+        ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, champion }),
+        ...(harness && champion ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
+      ];
+      return [...other,
+        ...(harness && champion
+          ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
+            [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])),
+            // D62: the component ledger (combinations / ablations are novel; one combination a generation)
+            ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount(),
+            // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
+            // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
+            commit: other.length === 0 }) : []),
+      ];
+    },
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
     scriptedDraft,
   };

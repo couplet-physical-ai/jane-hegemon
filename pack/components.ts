@@ -31,7 +31,7 @@ export const CATEGORY_CELLS = 6;
 /** A component is in a candidate when this share of its added lines (those the champion does not already have) is. */
 export const INCLUDE_MIN = 0.6;
 /** A combination / ablation is mostly made of earlier components: this share of its added lines comes from them. */
-export const COVERAGE_MIN = 0.5;
+export const COVERAGE_MIN = 0.3;   // L3 gen 2 (Nov 19): a real 2-candidate stack with glue covered 0.36; 0.5 failed it
 /** Dossier budget for the promising components' changed lines (characters): per component, and in total. */
 export const EXCERPT_PER = 3500;
 export const EXCERPT_TOTAL = 24000;
@@ -564,7 +564,7 @@ export function combinationNeed(led: Ledger, champion: Files, allowed?: string[]
     message: `D62: this generation needs one combination candidate: ${st.length} promising components from ` +
       `${new Set(st.map((c) => c.candidate)).size} earlier candidates exist (${list}${st.length > 8 ? "; ..." : ""}). ` +
       "Stack two or more of them from different candidates: copy each one's changed lines from the dossier's " +
-      "\"Promising components\" section into one candidate (glue lines may be added; at least half of its added lines " +
+      "\"Promising components\" section into one candidate (glue lines may be added; at least 30% of its added lines " +
       "must come from the components), and cite each component's measured deltas in the rationale",
   };
 }
@@ -652,7 +652,7 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
       "(night cutoff: never measured, which is not a zero effect).",
     "",
     "- **A combination** stacks two or more earlier components from different candidates (copy their changed lines " +
-      "below; glue lines may be added, at least half of its added lines come from the components). It is novel under " +
+      "below; glue lines may be added, at least 30% of its added lines come from the components). It is novel under " +
       "D51 even though it shares lines with earlier candidates. Its rationale names each component (by its id here) " +
       "and cites its measured deltas; the D51 MDE argument for it is built from those deltas, and says why they should " +
       "add (different categories or layers) rather than overlap.",
