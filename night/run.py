@@ -382,8 +382,15 @@ def night_rule(rule: dict | None) -> dict | None:
     (lineages 1-2): the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap)."""
     if not rule:
         return None
-    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library"})
+    bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library",
+                              "rehearsal_backend"})
     gpu = lib = None
+    if "rehearsal_backend" in rule:   # lineage 4+ (mj-sense): validated here, read by the lane side only
+        from stage import rehearsalroute as RR   # (stage/round.py); never in the returned rule, so no night surface
+        try:                                     # can carry the backend's name
+            RR.check(rule)
+        except ValueError as e:
+            raise ValueError(f"exam night: {e}") from e
     if "library" in rule:   # lineage 4+ (D56): Jane's library is Rust (night.jlbuild: toolchain, code gate, layout)
         from night import jlbuild as JL
         try:

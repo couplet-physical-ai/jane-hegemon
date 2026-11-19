@@ -2721,6 +2721,36 @@ as in D63.
 Pre-registered in [lanes per box](../findings/2026-11-19-lanes-per-box.md) before any episode ran. Results and the
 ruling below.
 
+## D65: lineage 4 runs everything on Isaac (no MuJoCo routing; Nov 19)
+
+**Decision (overseer ruling, Hegemon's exam edit).** `pack/exams/lineage-4.json` has no `routing` key: every cell of
+lineage 4 (night rehearsals, dev, guard, held-out, first-time) runs on Isaac. D33's MuJoCo routing stays in lineage 3's
+frozen exam, where it is applied identically to every candidate and the champion, so lineage 3's comparisons stay fair.
+
+**Evidence, never a score:**
+- [MuJoCo rehearsal parity](../findings/2026-11-19-mujoco-rehearsal-parity.md) (mj-rehearse, criteria pushed before any
+  MuJoCo result): moving the 11 D24-PASS conditions failed (same ship decision 15/23, κ 0.04, 8 "Isaac keeps, MuJoCo
+  ships"). MuJoCo has no camera frames, so the library's camera checks never run there: new and old libraries tie on
+  699 of 702 orders where Isaac shows 17 non-ties. Today's 8 routed conditions also fail the decision test (18/21).
+  MuJoCo rows carry no would-defer count, so the D43 defer gate already rests on Isaac rows only.
+- [MuJoCo-routed sensitivity](../findings/2026-11-19-mujoco-routed-sensitivity.md) (mj-sense): the routed dev cells are
+  deterministic and showed 0 of 56 discordant pairs against a changed library; the 16 routed scenarios are 38 % of K's
+  weight, so about 37 % of K's sensitivity to an evenly spread library effect is lost (MDE x1.58). The bias estimate is
+  small and undetectable (+0.5 pp, CI −0.8..+1.8). Lineage 4's learned skills (VLA D59, VLM D61) act through the
+  cameras and are not installed on MuJoCo lanes, so a skill candidate's routed cells would not measure the skill.
+- Options (i) status quo, (ii) rehearsals only on Isaac (key `night.rehearsal_backend: "isaac"`, built in 6b07389 and
+  kept for a lineage that wants it), (iii) everything on Isaac, (iv) MuJoCo cells counted as blind in the statistic
+  (not meaningful: Δ and SE shrink together). The overseer's rule: validity beats speed; take (ii), and (iii) as well when
+  dev is library-blind there. (iii) is one exam change and makes (ii) implicit.
+
+**Cost (accepted).** Isaac rehearsal lane-minutes x1.6 (84 Isaac orders a full pass instead of 52; a night needs about
+16 Isaac lanes, starved below 11) and +310 lane-min per dev library. Generation about 4.3 h at 80 lanes with 3
+candidates measured (D64's on-demand fill to 70-80 lanes; 70 is the minimum for 6 concurrent nights), about 3.6 h with 2.
+The ≤ 2.5 h target is withdrawn: speed comes from lanes and packing (D63/D64), never from a less faithful instrument.
+
+**Digest.** Lineage 4 adb963484b38b00e → a056237694eb71e0 (unfrozen; it moves again with any later lineage-4 key).
+The MuJoCo files leave lineage 4's digest; no MuJoCo box runs in lineage 4 (the `jh-mj` campaign idles out).
+
 ## D66: first-time task kit, dressing level 3 (opt-in, keyed); its design measurement pre-registered (Nov 19)
 
 **Context.** Level 2 ([D55](#d55-first-time-task-kit-dressing-level-2-opt-in-built-ready-pool-1-of-9-nov-18-19)) did

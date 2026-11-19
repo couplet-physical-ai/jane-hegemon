@@ -52,4 +52,5 @@ nav:
       - "Veil R3: lab lighting (Nov 18)": findings/2026-11-18-veil-r3-lab-lighting.md
       - "Generation timing (Nov 19)": findings/2026-11-19-generation-timing.md
       - "MuJoCo rehearsal parity (Nov 19)": findings/2026-11-19-mujoco-rehearsal-parity.md
+      - "MuJoCo-routed cells: library sensitivity (Nov 19)": findings/2026-11-19-mujoco-routed-sensitivity.md
       - "Lanes per box, 6 vs 8 (Nov 19)": findings/2026-11-19-lanes-per-box.md

@@ -63,11 +63,12 @@ def pass_orders(exam: dict, max_cells: int = DEFAULT_MAX_CELLS) -> tuple[int, in
     max_cells of them, split by the exam's routing exactly as the lane runner splits them (L2 off)."""
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))
-    from stage import routing  # noqa: PLC0415
+    from stage import rehearsalroute, routing  # noqa: PLC0415
 
     reps = int((exam.get("seeds") or {}).get("train_reps") or len((exam.get("seeds") or {}).get("train") or []) or 1)
     sc = train_scenarios(exam)
-    mj = sum(1 for s in sc if routing.route_scenario(s, False, exam.get("routing")) == "mujoco") * reps
+    rt = rehearsalroute.routing_for(exam, rehearsalroute.PHASE)   # night.rehearsal_backend "isaac": every order on Isaac
+    mj = sum(1 for s in sc if routing.route_scenario(s, False, rt) == "mujoco") * reps
     total = len(sc) * reps
     scale = min(1.0, max_cells / total) if total else 1.0
     mj_n = round(mj * scale)
