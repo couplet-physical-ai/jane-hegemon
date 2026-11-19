@@ -82,3 +82,21 @@ class VisualOnlyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrimNameTest(unittest.TestCase):
+    """A setting with no dome or distant light gets walls named by side ('wall+x'): those must become valid prim names,
+    and every name that was already valid (every committed layer's) must stay as it was."""
+
+    def test_wall_sides_become_valid_names(self):
+        from tasks.kit.realism.build import prim_name
+        self.assertEqual(prim_name("wall+x"), "wall_px")
+        self.assertEqual(prim_name("cove-y"), "cove_ny")
+        self.assertEqual(prim_name("d_recept plate.1"), "d_recept_plate_1")
+
+    def test_valid_names_unchanged(self):
+        import re
+        from tasks.kit.realism.build import prim_name
+        for n in ("floor_tape", "bin_liner", "waste_bin", "Shelf_03", "wb_face", "d_recept_plate"):
+            self.assertEqual(prim_name(n), n)
+            self.assertRegex(prim_name(n), re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$"))
