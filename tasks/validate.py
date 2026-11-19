@@ -421,6 +421,46 @@ DEGRADED = "inconclusive (instrument-degraded)"
 GATED_VERSIONS: set[str] = {"v2"}   # D70: on with canary v2
 
 
+# D77: the canary is blind on near-dark frames. A probe set whose frames' median mean luma (0-255, PIL "L") is under
+# LUMA_MIN cannot show Jane the cues she doubts on, so its window is BLIND whatever the counts say (pass or fail): neither
+# is evidence, and the task cannot be READY on it (Hegemon, Nov 19 08:10Z; T441 at 25, T446 at 18, while the outdoor
+# ready tasks sit at 50-70 and indoor scenes at 100-170). Fix the light at its source (transmissive glazing, real roof
+# openings, sky light), never an exposure or camera key, and re-judge in a new window. Measured on the task arm only
+# (the controls are fixed P4a frames). A measurement that finds no frames (or no PIL) is blind too: fail closed.
+LUMA_MIN = 40.0
+BLIND = "instrument-blind (probe frames under the luma floor, D77)"
+
+
+def frames_luma(probe_dir: Path, doc: dict) -> dict:
+    """A probe set's frames as the canary saw them (`<probe_dir>/<probe>/frames/<name>`) -> median, min and max of their
+    mean luma, and how many frames were read (D77)."""
+    vals: list[float] = []
+    try:
+        from PIL import Image, ImageStat
+    except ImportError:
+        return {"median": None, "n": 0, "error": "PIL unavailable"}
+    for r in doc.get("probes") or []:
+        for name in r.get("frames") or []:
+            f = probe_dir / r["probe"] / "frames" / name
+            if f.is_file():
+                with Image.open(f) as im:
+                    vals.append(float(ImageStat.Stat(im.convert("L")).mean[0]))
+    if not vals:
+        return {"median": None, "n": 0}
+    vals.sort()
+    m = len(vals) // 2
+    med = vals[m] if len(vals) % 2 else (vals[m - 1] + vals[m]) / 2
+    return {"median": round(med, 1), "min": round(vals[0], 1), "max": round(vals[-1], 1), "n": len(vals)}
+
+
+def luma_blind(luma: dict | None) -> bool:
+    """D77: True when a measured probe set is under the floor or could not be measured; None (no measurement taken, e.g.
+    a record from before D77) is not gated."""
+    if luma is None:
+        return False
+    return luma.get("median") is None or luma["median"] < LUMA_MIN
+
+
 def canary_version_of(doc: dict) -> str:
     """A probe set's canary version (rows from before D69: v1); "mixed" if its probes disagree."""
     vs = {r.get("canary_version", "v1") for r in doc.get("probes") or []} or {doc.get("canary_version", "v1")}
@@ -502,8 +542,11 @@ def relative_verdict(task_doc: dict, ctrl_doc: dict, ctrl_dir: Path) -> dict:
     scene from the lab, so b and c decide). v1's d (task reality questions < probes, whatever the control) is recorded
     beside it (`d_not_all_v1`, `verdict_v1`). Both files must be reviewed. The floor: `window` is "inconclusive" when the
     control doubted on >= FLOOR probes, else "pass" / "fail" (the v2 verdict); "unreviewed" before the review. D69: a
-    would-be "pass" with either arm's lost rate over LOST_MAX is DEGRADED instead (the gate, on by default)."""
+    would-be "pass" with either arm's lost rate over LOST_MAX is DEGRADED instead (the gate, on by default). D77: a
+    task arm whose `frames_luma` is under LUMA_MIN makes the reviewed window BLIND, pass or fail."""
     n = len(task_doc.get("probes") or [])
+    luma = task_doc.get("frames_luma")
+    blind = luma_blind(luma)
     version = canary_version_of(task_doc)
     if version == "mixed" or canary_version_of(ctrl_doc) != version:
         raise SystemExit(f"canary versions differ: task {version}, control {canary_version_of(ctrl_doc)} (never compared)")
@@ -526,7 +569,8 @@ def relative_verdict(task_doc: dict, ctrl_doc: dict, ctrl_dir: Path) -> dict:
             "usd": round(sum(r.get("usd") or 0 for r in (task_doc.get("probes") or []) + (ctrl_doc.get("probes") or [])), 4),
             "verdict": bool(reviewed and a and b and c and d and n >= PROBES_MIN),
             "lost_task": lost_t, "lost_control": lost_c, "instrument_degraded": degraded, "canary_version": version,
-            "window": ("unreviewed" if not reviewed else "inconclusive" if cq >= FLOOR
+            "frames_luma": luma, "instrument_blind": blind,
+            "window": ("unreviewed" if not reviewed else BLIND if blind else "inconclusive" if cq >= FLOOR
                        else ("pass" if not (degraded and gate_degraded(version)) else DEGRADED)
                        if (a and b and c and d and n >= PROBES_MIN) else "fail")}
 
@@ -546,7 +590,9 @@ def combine_windows(prev: dict | None, rel: dict) -> dict:
                 **({"instrument_degraded": r["instrument_degraded"], "canary_version": r.get("canary_version"),
                     "lost_rate_task": (r.get("lost_task") or {}).get("lost_rate"),
                     "lost_rate_control": (r.get("lost_control") or {}).get("lost_rate")}
-                   if "instrument_degraded" in r else {})}
+                   if "instrument_degraded" in r else {}),
+                **({"frames_luma_median": (r.get("frames_luma") or {}).get("median"),
+                    "instrument_blind": r.get("instrument_blind")} if "frames_luma" in r else {})}
     wins = [w for w in ((prev or {}).get("windows") or ([compact(prev)] if prev and prev.get("dir") else []))
             if w.get("dir") != rel.get("dir")]
     wins.append(compact(rel))
@@ -559,7 +605,7 @@ def combine_windows(prev: dict | None, rel: dict) -> dict:
     elif sum(w["window"] == "inconclusive" for w in wins) >= 2:   # two saturated controls (a degraded one is not)
         outcome = "inconclusive x2 (control saturated)"
     else:
-        outcome = DEGRADED if wins[-1]["window"] == DEGRADED else "inconclusive"
+        outcome = wins[-1]["window"] if wins[-1]["window"] in (DEGRADED, BLIND) else "inconclusive"
     return {"windows": wins, "outcome": outcome}
 
 
@@ -695,13 +741,15 @@ def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None
         v["dropped"] = None if v["passed"] else "; ".join(f"{n} failed" for n in names if not v[n].get("pass"))
         v.pop("pending", None)
         outcome = (v.get("canary") or {}).get("outcome")
-        if not v["passed"] and outcome in ("inconclusive", DEGRADED, "unreviewed", "no dressed-control verdict") and \
+        if not v["passed"] and outcome in ("inconclusive", DEGRADED, BLIND, "unreviewed", "no dressed-control verdict") and \
                 all(bool(v[n].get("pass")) for n in names if n != "veil_canary"):
             v["dropped"] = None   # not a fail: the floor's re-run (or the review) is still to come
             v["pending"] = {"inconclusive": "canary window inconclusive (dressed control saturated, >= 5/6): re-run once "
                                             "in a later window",
                             DEGRADED: "canary window instrument-degraded (> 10 % of a probe set's answers lost after "
                                       "the re-asks, D69): re-run in a later window",
+                            BLIND: f"canary instrument-blind: the probe frames' median luma is under {LUMA_MIN:g} (D77): "
+                                   "fix the light at its source and re-judge in a new window",
                             "unreviewed": "canary window not reviewed yet",
                             "no dressed-control verdict": "canary vs the dressed P4a control not run yet (lineage 4)"}[outcome]
         elif outcome == "inconclusive x2 (control saturated)":
@@ -831,6 +879,7 @@ def main(argv: list[str] | None = None) -> int:
         old_window = any((cbase / "task").glob("*/canary.json")) and not (cbase / "control-dressed").is_dir()
         dressed = bool(DRESSED_CONTROL) and not old_window
         doc = canary_probes(probes, cbase / "task")
+        doc["frames_luma"] = frames_luma(cbase / "task", doc)   # D77: the task arm's exposure, measured on its own frames
         cdoc = canary_probes(control_probes(len(probes)), cbase / "control")
         ddoc = canary_probes(dressed_control_probes(len(probes)), cbase / "control-dressed") if dressed else None
         stamp = cbase / "window.txt"   # when this window's calls were made (kept across re-reviews)

@@ -3679,3 +3679,15 @@ enforces). Kept as is, with the inline questions inline:
   three lanes per box (option b) would cost up to 2x box time per VLM arm. Neither is worth it for a bias in the safe
   direction. Revisit if a VLM candidate's arm fails the latency gate or its `look_ms` tail grows.
 
+
+## D77: the canary's luma floor: near-dark probe frames make a window instrument-blind (first-time tasks; Nov 19)
+
+**Decision.** `tasks/validate.py` measures the median mean luma (0-255) of the task arm's probe frames in every canary
+window (`frames_luma`). Under `LUMA_MIN = 40` the window is **instrument-blind**, pass or fail: neither is evidence and
+the task cannot be READY on it (pending: fix the light at its source, then re-judge in a new window). A measurement that
+reads no frames is blind too (fail closed); records from before D77 carry no measurement and are not gated.
+**Why.** Batch 3's T446 (opaque glasshouse glazing, median luma 18) drew 0/6 doubts and T441 (an overcast relight,
+luma 25) 2/6: Jane said the views were "uniformly dark … lights off or underexposed", so the canary could not see the
+cues it measures. Outdoor ready tasks sit at 50-70 (T430 62, T444 57) and indoor scenes at 100-170. **Cost.** None for
+lit scenes; a dark scene must be fixed in its geometry or lights (transmissive glass, real roof openings, sky light),
+never by an exposure or camera key.
