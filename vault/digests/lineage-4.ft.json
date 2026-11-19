@@ -1,0 +1,29 @@
+{
+  "lineage": "4",
+  "kind": "first-time",
+  "tasks": 6,
+  "heldout_tasks": 2,
+  "dev_tasks": 4,
+  "tokens": [
+    "F4-3413ddbc",
+    "F4-6336715a",
+    "F4-8fd29fae",
+    "F4-c50d7c85",
+    "F4-c6870049",
+    "F4-d5a8daa5",
+    "F4-d91fd5e5",
+    "F4-ec0b7faa"
+  ],
+  "reps": 6,
+  "n_cells": 48,
+  "scenario_count": 8,
+  "split_seed_sha256": "278c8447a06fbde05906f01bd06248d0b9203fe0ec0f444c4589afcc5905edb3",
+  "split_method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout_tasks)",
+  "plaintext_sha256": "03eb614921d81bec61ed5fc87c4df098c9e4d358a68f1867d94331502c1e3b3c",
+  "ciphertext_sha256": "31116209705fef88cc017ad858d00bb2d8fe65114dc8841ea449da10cd0bdf7e",
+  "s3_uri": "s3://exowatt-ml-models-340752802981/jane-hegemon/vault/lineage-4/first-time.enc",
+  "secret_id": "jane-hegemon/vault/lineage-4-ft",
+  "drawn_at": "2026-11-19T11:26:57.154864Z",
+  "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
+  "releases": []
+}
