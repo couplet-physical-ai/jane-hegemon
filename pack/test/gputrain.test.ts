@@ -8,9 +8,10 @@ import { frozenFiles, gpuTrainDossierLine, gpuTrainFiles, gpuTrainOn, lintCandid
 
 const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
 const KEY = { max_usd_per_night: 2.5, max_min: 60, max_job_min: 30, box_class: "gpu", min_gpu_gb: 8, max_library_mb: 200 };
-const withKey = (n: number) => { const e = exam(n); return { ...e, night: { ...(e.night ?? {}), gpu_train: KEY } }; };
 // lineage 4 pre-registers the key (D53, Felipe's standing instruction): "without" = its night block minus gpu_train
-const noKey = (n: number) => { const e = exam(n); const { gpu_train: _g, ...night } = e.night ?? {}; return { ...e, night }; };
+// (and the keys that ride on gpu_train: D67 vlm_refresh, D68 frames_extra, both in lineage 4 since Nov 19)
+const noKey = (n: number) => { const e = exam(n); const { gpu_train: _g, vlm_refresh: _r, frames_extra: _f, ...night } = e.night ?? {}; return { ...e, night }; };
+const withKey = (n: number) => { const e = noKey(n); return { ...e, night: { ...(e.night ?? {}), gpu_train: KEY } }; };
 
 test("D53: no key, no change: lineages 2-4 freeze exactly what they did; lineage 4 pre-registers the key", () => {
   assert.deepEqual(exam(4).night.gpu_train, KEY);

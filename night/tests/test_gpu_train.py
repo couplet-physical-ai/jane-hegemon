@@ -30,6 +30,7 @@ REPO = HERE.parents[1]
 EXAMS = {n: json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text()) for n in (2, 3, 4)}
 L4_KEY = EXAMS[4]["night"].pop("gpu_train", None)   # lineage 4 pre-registers the key (D53); EXAMS[4] = without it
 EXAMS[4]["night"].pop("vlm_refresh", None)          # D67 needs gpu_train, so the "without it" baseline drops it too
+EXAMS[4]["night"].pop("frames_extra", None)         # D68 rides on the GPU job's stations area too
 KEY = {"max_usd_per_night": 2.5, "max_min": 60, "max_job_min": 30, "box_class": "gpu", "min_gpu_gb": 8,
        "max_library_mb": 200}
 

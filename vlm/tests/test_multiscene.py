@@ -14,6 +14,8 @@ from vlm import key as K
 from vlm import manifest as M
 
 L4 = json.loads((Path(__file__).resolve().parents[2] / "pack" / "exams" / "lineage-4.json").read_text())
+L4_REAL = json.loads(json.dumps(L4))
+(L4["vlm"].get("data") or {}).pop("multiscene_set", None)   # the "without the pin" baseline (lineage 4 pins it since Nov 19)
 
 
 def key_with(sha: str) -> dict:

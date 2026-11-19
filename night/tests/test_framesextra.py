@@ -14,6 +14,8 @@ from veil.core import lint
 from veil.logs import VeilWriter
 
 L4 = json.loads((Path(__file__).resolve().parents[2] / "pack" / "exams" / "lineage-4.json").read_text())
+L4_REAL = json.loads(json.dumps(L4))
+L4["night"].pop("frames_extra", None)   # the "without the key" baseline (lineage 4 carries it since Hegemon added it, Nov 19)
 
 
 class Key(unittest.TestCase):
