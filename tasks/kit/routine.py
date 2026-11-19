@@ -1491,8 +1491,8 @@ class PickPlace(Transfer):
         """routine_cfg `insert` (opt-in; a step's own `insert` in a task with `steps`): its dict ({} or true = defaults),
         None when absent, null or false. Keys: `yaw_deg` (the dock's long axis in the stage frame, default the place
         region's item_yaw_deg[0] or 0), `seat_tol_m` (0.006: the item's top within this of its seated height),
-        `pos_tol_m` (0.015: its centre within this of the dock's centre), `yaw_tol_deg` (8), `lift_m` (0.06 over the
-        lip before the squared re-seat)."""
+        `pos_tol_m` (0.015: its centre within this of the dock's centre), `yaw_tol_deg` (8), `look_widen_m` (0: how far
+        the dock look reaches past `place_check`)."""
         v = self.cur.get("insert") if "steps" in self.rc else self.rc.get("insert")
         if v is None or v is False:
             return None
@@ -1565,9 +1565,12 @@ class PickPlace(Transfer):
         return {"cuboid": top, "seen": c, "why": why}
 
     def dock_look(self) -> tuple[list[Cuboid], Cuboid | None]:
+        """The pole camera over the dock (`place_check`), widened by insert `look_widen_m` (default 0): an item hanging
+        on the lip reaches past the pocket, and a region cut at the pocket's walls would clip it to the pocket's shape."""
         self._no_colour = True
         try:
-            return self.look("place_check" if "place_check" in self.cur else "place")
+            return self.look("place_check" if "place_check" in self.cur else "place",
+                             widen=float((self.in_cfg() or {}).get("look_widen_m", 0.0)))
         finally:
             self._no_colour = False
 

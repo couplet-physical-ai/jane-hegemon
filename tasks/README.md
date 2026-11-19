@@ -154,7 +154,8 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
     fitted dock, charger or tray pocket (the `place` region, with `item_yaw_deg` the dock's axis so the release squares
     it; `place_check` = the pocket's inside, its walls left out). Keys: `yaw_deg` (the dock's axis), `seat_tol_m`
     (0.006: the item's top within this of its seated height), `pos_tol_m` (0.015: its centre from the dock's),
-    `yaw_tol_deg` (8). The routine looks at the dock first, acts, then looks again (the act-and-look loop of `slide`):
+    `yaw_tol_deg` (8), `look_widen_m` (0; how far the dock look reaches past `place_check`, so an item hanging on the
+    lip is seen whole, not clipped to the pocket). The routine looks at the dock first, acts, then looks again (the act-and-look loop of `slide`):
     seated within the tolerance -> done; empty -> the normal pick and place into it; something hanging on the lip (a
     blob over the pocket higher than the seated item by more than `seat_tol_m`, at most 60 % of its long side, with the
     item's footprint) or the item off its seat (turned or off centre) -> the mainline stops with "the item is not seated

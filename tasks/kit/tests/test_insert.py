@@ -79,6 +79,14 @@ class Insert(unittest.TestCase):
         self.assertTrue(r.seat_check(c(math.radians(93)))[0])
         self.assertFalse(r.seat_check(c(math.radians(45)))[0])
 
+    def test_dock_look_widens_by_look_widen_m(self):
+        seen = []
+        for cfg, want in (({}, 0.0), ({"look_widen_m": 0.05}, 0.05)):
+            r = self.routine({"insert": cfg})
+            r.look = lambda key, widen=0.0: (seen.append((key, widen)), ([], None))[1]
+            r.dock_look()
+            self.assertEqual(seen[-1], ("place_check", want))
+
     def test_jam_detector(self):
         r = self.routine()
         self.assertIsNone(r.jammed([]))
