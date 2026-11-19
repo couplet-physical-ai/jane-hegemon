@@ -64,8 +64,10 @@ def serverless_policy(bucket: str = C.BUCKET, account: str = C.ACCOUNT, region: 
     garns = [f"arn:aws:sagemaker:{region}:{account}:model-package-group/{g}" for g in groups]
     pkgs = [f"arn:aws:sagemaker:{region}:{account}:model-package/{g}/*" for g in groups]
     return {"Version": "2012-10-17", "Statement": base + [
+        # "*" as agent-core's role has it: the service checks DescribeHubContent on a resource the public-hub ARN
+        # pattern does not match (live, Nov 18: "Access denied to hub content: SageMakerPublicHub/Model/<m>/null").
         {"Sid": "DescribePublicHubModel", "Effect": "Allow", "Action": "sagemaker:DescribeHubContent",
-         "Resource": [f"arn:aws:sagemaker:{region}:aws:hub-content/SageMakerPublicHub/*"]},
+         "Resource": ["*", f"arn:aws:sagemaker:{region}:aws:hub-content/SageMakerPublicHub/*"]},
         {"Sid": "ListPublicHubModels", "Effect": "Allow", "Action": "sagemaker:ListHubContents",
          "Resource": f"arn:aws:sagemaker:{region}:aws:hub/SageMakerPublicHub"},
         {"Sid": "CreateOutputPackages", "Effect": "Allow", "Action": "sagemaker:CreateModelPackage",
