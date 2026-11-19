@@ -70,6 +70,8 @@ class Plan(unittest.TestCase):
                         {"id": "c", "campaign": "jh-l1", "state": "running", "lifecycle": "spot", "launched_at": 9},
                         {"id": "d", "campaign": "jh-l1", "state": "stopped", "lifecycle": "on-demand"}]}
         self.assertEqual([b["id"] for b in CP.od_boxes(st, "jh-l1")], ["b", "a"])
+        fs = {"boxes": {"a": {"last_start_at": 9}, "b": {"launched_at": 2}}}   # fleet state.json wins
+        self.assertEqual([b["id"] for b in CP.od_boxes(st, "jh-l1", fs)], ["a", "b"])
 
     def test_live_lanes_counts_running_ready_boxes_of_the_campaign(self):
         st = {"boxes": [{"campaign": "jh-l1", "state": "running", "ready": True, "lanes": 6},

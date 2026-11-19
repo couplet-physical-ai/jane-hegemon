@@ -147,10 +147,16 @@ def fleet_reach_od(campaign: str, lanes: int, cap: float, regions=OD_REGIONS, cw
         return None, None, f"fleet plan failed: {e!r}"[:200]
 
 
-def od_boxes(status: dict, campaign: str) -> list[dict]:
-    """The campaign's running on-demand boxes (fleet status.json `lifecycle`), newest first."""
+def od_boxes(status: dict, campaign: str, fleet_state: dict | None = None) -> list[dict]:
+    """The campaign's running on-demand boxes (fleet status.json `lifecycle`), newest (last started) first: the start
+    time from fleet state.json `boxes[id].last_start_at` / `launched_at` when given."""
+    recs = (fleet_state or {}).get("boxes") or {}
+
+    def started(b: dict) -> float:
+        r = recs.get(b.get("id")) or {}
+        return float(r.get("last_start_at") or r.get("launched_at") or b.get("launched_at") or 0)
     return sorted((b for b in status.get("boxes") or [] if b.get("campaign") == campaign and b.get("state") == "running"
-                   and b.get("lifecycle") == "on-demand"), key=lambda b: -float(b.get("launched_at") or 0))
+                   and b.get("lifecycle") == "on-demand"), key=lambda b: -started(b))
 
 
 def live_lanes(status: dict, campaign: str) -> int:

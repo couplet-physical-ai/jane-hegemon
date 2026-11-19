@@ -2123,7 +2123,7 @@ class Driver:
             cp = _capacity_plan()
             camp = str(plan.get("campaign") or "jh-l1")
             live = cp.live_lanes(st, camp)
-            for b in cp.od_boxes(st, camp):
+            for b in cp.od_boxes(st, camp, jload(FLEET_DIR / "state.json", {}) or {}):
                 if int((b.get("capacity") or {}).get("lanes_ours") or 0) > 0:
                     continue
                 lanes = int(b.get("lanes") or 0)
