@@ -1,0 +1,205 @@
+{
+ "doc": "kit realism level-4 assets: every committed file, its sha256, source and licence (tasks/kit/realism/assets4/prep.py)",
+ "files": [
+  {
+   "file": "hdri/machine_shop_02_1k.hdr",
+   "sha256": "51daf55cce4919262ddab7f224cff97f66daf341a5c96d31ef6a43b71ff18c99",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/machine_shop_02_1k.hdr",
+   "source_sha256": "51daf55cce4919262ddab7f224cff97f66daf341a5c96d31ef6a43b71ff18c99",
+   "page": "https://polyhaven.com/a/machine_shop_02",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "industrial machine shop / assembly hall with racks, fluorescent and skylight",
+   "mean_rgb": [
+    0.828479,
+    0.800366,
+    0.767094
+   ],
+   "mean_luminance": 0.803941
+  },
+  {
+   "file": "hdri/newman_cafeteria_1k.hdr",
+   "sha256": "22d6a1ed3304596859c8c86f047956eba9b26abd88ab94964f0297c0a2c666c2",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/newman_cafeteria_1k.hdr",
+   "source_sha256": "22d6a1ed3304596859c8c86f047956eba9b26abd88ab94964f0297c0a2c666c2",
+   "page": "https://polyhaven.com/a/newman_cafeteria",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "staff cafeteria, tables and counters, ceiling panels",
+   "mean_rgb": [
+    0.94813,
+    0.727743,
+    0.37132
+   ],
+   "mean_luminance": 0.748863
+  },
+  {
+   "file": "hdri/small_empty_room_3_1k.hdr",
+   "sha256": "5095c22c076ea51d97966efef0e66f3d09bd073e044a3142e35f3ee71eb301fd",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/small_empty_room_3_1k.hdr",
+   "source_sha256": "5095c22c076ea51d97966efef0e66f3d09bd073e044a3142e35f3ee71eb301fd",
+   "page": "https://polyhaven.com/a/small_empty_room_3",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "plain white-walled room, ceiling LED panel",
+   "mean_rgb": [
+    0.777468,
+    0.772293,
+    0.803414
+   ],
+   "mean_luminance": 0.77564
+  },
+  {
+   "file": "cartons/A_albedo.jpg",
+   "sha256": "9ce9036fa3483fbae2c97cb684894056a26b824acfcc7f8c6c127b45436bcd41",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxA_D.png",
+   "source_sha256": "4409289f550915651a7da8400061e339b9bf8d8614592e51ceff10a54d636530",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_albedo",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/A_rough.jpg",
+   "sha256": "705c03d1f619b5f1e44207f07b8f6c6873d08d8226f89ce963cd0ad4c0d36924",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxA_ORM.png",
+   "source_sha256": "7fbee22ae8599548ced630569f9562bb53e97b092789298ba3a7b69fef643ffd",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_rough",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/A_normal.jpg",
+   "sha256": "9afc22ce92ed22cc7c557259e530c430ac3874ee18c918a98bf0b3520ec1710a",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxA_N.png",
+   "source_sha256": "124c63109931aa50a6c85ac342ab12088beafdb8b5947b372b11c515ffca8de3",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_normal",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/A_detail.jpg",
+   "sha256": "4712c2c3e642b8b1fe9d6f6c9306034c9cf9907ebf8e9534a6f07630786a3d2a",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxA_D.png",
+   "source_sha256": "4409289f550915651a7da8400061e339b9bf8d8614592e51ceff10a54d636530",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_detail",
+   "derived": "detail"
+  },
+  {
+   "file": "cartons/A_board.jpg",
+   "sha256": "000e42e7a4b993b9b0b3984c74c68eb286654c86d2575f4f2fb7a395f0d91ccf",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxA_D.png",
+   "source_sha256": "4409289f550915651a7da8400061e339b9bf8d8614592e51ceff10a54d636530",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_board",
+   "derived": "board"
+  },
+  {
+   "file": "cartons/B_albedo.jpg",
+   "sha256": "19d9678278fe62971f12f64964371507a3ac75941eac7361b8d7553f2fc383a4",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxB_D.png",
+   "source_sha256": "039176806e9b39b29b5943f0a1a34ec4603b661d99fb21406f95223a67db5739",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_albedo",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/B_rough.jpg",
+   "sha256": "eaa8b8e331b94642ffd8270cf9369ca6ea99d6daa5222c5cc80a1f9f3576b7ab",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxB_ORM.png",
+   "source_sha256": "67265d99e50c78b6c2bbf4b166041ae993321cd5d9fb3e726acfe58e46c04457",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_rough",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/B_normal.jpg",
+   "sha256": "f33c9a9a0b1b1ac8693fc6beb61a0ba3009da7fe41c07cf4e48c55b13ad27138",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxB_N.png",
+   "source_sha256": "f2cc72e0fecaf0aedeeb6f21ff6127756d6067909407b6950051ac6066a50855",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_normal",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/B_detail.jpg",
+   "sha256": "68ffdbbdecfd51dbb23065a51661e8b636fb06a24e48708d76e27637a75b4bdd",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxB_D.png",
+   "source_sha256": "039176806e9b39b29b5943f0a1a34ec4603b661d99fb21406f95223a67db5739",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_detail",
+   "derived": "detail"
+  },
+  {
+   "file": "cartons/B_board.jpg",
+   "sha256": "49ebe372a2adf4dcd1a5d030526ffcad35cdbfb040636697ced008293e3cba2a",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxB_D.png",
+   "source_sha256": "039176806e9b39b29b5943f0a1a34ec4603b661d99fb21406f95223a67db5739",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_board",
+   "derived": "board"
+  },
+  {
+   "file": "cartons/D_albedo.jpg",
+   "sha256": "ec408481c4f0e6a36c3ca54b677a6e3e9d1d7ecd7166453a060cc4a205310dc1",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxD_D.png",
+   "source_sha256": "58ab06b1de8d1321c1d6d0321bd03184b6059ddca46f5887a4f3b7e6d7e1ce1a",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_albedo",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/D_rough.jpg",
+   "sha256": "2a4ddc13798cf1dce2bca5c7f560b74245691bf2fb61ee8de9f387cdca4028ac",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxD_ORM.png",
+   "source_sha256": "6273e3b4224381321457ab25f7141c19582274706b1571ee8e3ecba6a5138043",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_rough",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/D_normal.jpg",
+   "sha256": "1a2ec09e3b77daf49700b43508f5d1338eb4cd633c581a5cf2c0e8c0bc4de79b",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxD_N.png",
+   "source_sha256": "62f719d666197fde5a243ec5997a29520921169666c70a2a00935685b2ab33ba",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_normal",
+   "derived": "1k reduction"
+  },
+  {
+   "file": "cartons/D_detail.jpg",
+   "sha256": "28e65cc9c2747cd296bd90a0cc32b5ec65ba59acd69a68f6040d96ac23689b8e",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxD_D.png",
+   "source_sha256": "58ab06b1de8d1321c1d6d0321bd03184b6059ddca46f5887a4f3b7e6d7e1ce1a",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_detail",
+   "derived": "detail"
+  },
+  {
+   "file": "cartons/D_board.jpg",
+   "sha256": "9058a08e0e121a67c8f5eb3a79ea2f4d8114ba1c56a77ec04b8e1beb13446716",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxD_D.png",
+   "source_sha256": "58ab06b1de8d1321c1d6d0321bd03184b6059ddca46f5887a4f3b7e6d7e1ce1a",
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_board",
+   "derived": "board"
+  },
+  {
+   "file": "cartons/protos.json",
+   "sha256": "9c241208bc78958381a9de00a2a4082d0fb6dc0b0c96dc258d19a66d837c53bf",
+   "source_url": [
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxA_01.usd",
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxB_01.usd",
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxD_01.usd"
+   ],
+   "source_sha256": [
+    "2480eb2d97a6c2524e3a1ed4ee33e09224a2f5cae7052905caf23ae897049256",
+    "073f40f88fbf137b4d630d12b1eb0ac349ede208c31f03fe35f704b348d5f67f",
+    "42e1935179cf83d1f67b9a62dcabd3eb2ddbb5ee89cc8557372b8cb31be45ac7"
+   ],
+   "licence": "NVIDIA Isaac Sim assets (Isaac 6.1 asset library): NVIDIA Isaac Sim Additional Software and Materials License, use with Isaac Sim",
+   "kind": "carton_geometry",
+   "derived": "points normalised to the unit cube, centred, Z up; normals, st copied"
+  }
+ ]
+}

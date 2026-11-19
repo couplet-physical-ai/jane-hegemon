@@ -424,16 +424,17 @@ def kit_restore(specs: list[dict]) -> list[dict]:
 
 
 def exam_kit_dressing(exam: dict) -> str | None:
-    """The exam's `tasks_kit.dressing` (D66): the first-time kit's dressing level-3 key `kit3-<sha8>`
-    (tasks/kit/realism/level3.py key()), or None when absent (level-3 tasks then refuse to run). A value that is not
-    the key of this checkout's level-3 generator fails closed."""
+    """The exam's `tasks_kit.dressing` (D66): the first-time kit's dressing key, level 3's `kit3-<sha8>`
+    (tasks/kit/realism/level3.py key()) or level 4's `kit4-<sha8>` (level4.py key()), or None when absent (level-3 and
+    level-4 tasks then refuse to run). A value that is not the key of one of this checkout's generators fails closed."""
     k = (exam.get("tasks_kit") or {}).get("dressing")
     if k is None:
         return None
-    from tasks.kit.realism.level3 import key  # noqa: PLC0415
+    from tasks.kit.realism import level3, level4  # noqa: PLC0415
 
-    if k != key():
-        raise ValueError(f"exam tasks_kit.dressing {k!r} is not this checkout's level-3 key {key()!r}")
+    if k not in (level3.key(), level4.key()):
+        raise ValueError(f"exam tasks_kit.dressing {k!r} is not this checkout's level-3 key {level3.key()!r} "
+                         f"or level-4 key {level4.key()!r}")
     return k
 
 
@@ -456,7 +457,7 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     `veil.lab_lighting` (lineage 5+, D54, needs the dressing): every P4a cell also carries `lab_lighting` (its lane runs
     veil.lighting.batch). Exam `tasks_kit.restore_branch` (lineage 4+, D58): every first-time kit cell carries
     `params.kit.restore_branch` (a decision restores the withheld branch). Exam `tasks_kit.dressing` (D66): every
-    first-time kit cell carries `params.kit.dressing` (the level-3 key; level-3 tasks run only under it). Exam `night.library` (lineage 4+, D56): the
+    first-time kit cell carries `params.kit.dressing` (the level-3 or level-4 key; such tasks run only under their own). Exam `night.library` (lineage 4+, D56): the
     hook is floor.liberrors (floor.escalation + the library's error counter on the record). Exam `vla` (lineage 4+,
     D59): last, stage/vlaspec.py (train cells record, a VLA candidate's `skill` on every cell, hook floor.vla). All
     absent: the specs are untouched (lineages 1-3)."""

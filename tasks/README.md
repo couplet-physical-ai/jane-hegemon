@@ -74,7 +74,11 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
   /World/Dressing and kept out of the robot's reach (1.3 m below 2.2 m), 0.1 m off every setting prim, out of the
   hero view and of sun shadows on the bench. `python3 -m tasks.kit.realism.check <TID>` proves it on the composed
   episode stages (the D48 compare; tasks/kit/tests/test_realism.py). A task re-validated at level 2 keeps its
-  level-1 record in `validation_level1`.
+  level-1 record in `validation_level1`. Level 3 (D66, `tasks/kit/realism/level3.py`) and level 4 (`tasks/kit/realism/level4.py`: the room's
+  image-based light from a CC0 indoor HDRI at the brightness the task's own rig implies, the RTX light-transport
+  settings of D54, per-episode fixture variation, and library carton meshes fitted to the cartons' boxes; assets,
+  sha256s and licences in `tasks/kit/realism/assets4/manifest.json`) go on top, each only under its exam key
+  `tasks_kit.dressing` (`kit3-…` / `kit4-…`, recorded in task.json `realism.l3_key` / `l4_key`).
 - Place `spots` + `spots_any: true`: a position counts as taken when anything stands in it (another order's parcel),
   not only the target item.
 - `routine_cfg`: the target item (its size, mass and friction; `faces` = which dimension may stand up; `colour` =

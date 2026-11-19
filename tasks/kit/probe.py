@@ -47,7 +47,8 @@ def main(argv=None) -> int:
         task = {**task, "dressing_level": a.level}
     kit = spec["params"]["kit"]
     if int(task.get("dressing_level") or 1) >= 3:
-        kit = {**kit, "dressing": (task.get("realism") or {}).get("l3_key")}
+        from .realism.level4 import task_key   # noqa: PLC0415
+        kit = {**kit, "dressing": task_key(task)}
     from .dressing import ensure   # noqa: PLC0415
     ensure(td)
     stage = write_stage(task, td, kit, out / "gen", T.REPO)

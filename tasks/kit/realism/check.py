@@ -21,6 +21,16 @@ with level 1 the same way, and the compare's findings are narrowed to what level
 - task items: nothing under /World/Props differs at all (as at level 2);
 - the labels under /World/Dressing/Labels3 are exempt from the reach keep-out only because they are flat (thinner
   than 3 mm), on a face (within 1 mm of a setting visual's box), and outside every work region and task item.
+At dressing level 4 (tasks.kit.realism.level4) the level-4 stage (under the task's level-4 key) is compared with level
+1 the same way as level 3 (narrow3), and on top:
+- task items: under /World/Props only collider-free meshes may differ, and only in render geometry and the render
+  material binding; every rigid body, mass, collider and transform is identical (props4);
+- lights: the same lights; a DomeLight may change only its texture, intensity, colour and colour temperature, and
+  every other light only `inputs:exposure` and `inputs:color` (the episode's fixture variation) (lights4);
+- the episode root's renderSettings add only keys veil.lighting allows, and none the lab root already sets;
+- fit (fit4): every carton mesh lies centred in the box it replaced (the item's body box, a stock box), each axis
+  within max(5 mm, 5 %), Z up (its top face's points at its top), never outside a task item's collider;
+- neighbours: no two stock cartons within 3 cm of each other have the same geometry and material.
 Exit 0 only when every task is ok. Needs pxr (re-executes under ORB_PYTHON like the builder).
 """
 from __future__ import annotations
@@ -240,6 +250,145 @@ def labels3(stage_path: str, task: dict) -> dict:
     return {"labels": n, "violations": bad[:20], "n_violations": len(bad)}
 
 
+def props4(a_path: str, b_path: str) -> list[str]:
+    """Level 4: prims under /World/Props that differ in anything but a collider-free mesh's render geometry and
+    binding (empty = ok)."""
+    from pxr import Usd, UsdPhysics
+
+    allowed = set(L3_GEOM) | {"primvars:st:indices"}
+
+    def sig(st):
+        out = {}
+        for p in Usd.PrimRange(st.GetPrimAtPath("/World/Props")):
+            free = p.GetTypeName() == "Mesh" and not any(q.HasAPI(UsdPhysics.CollisionAPI) for q in Usd.PrimRange(p))
+            props = {}
+            for a in p.GetAttributes():
+                if free and (a.GetName() in allowed or a.GetName().startswith("normals")):
+                    continue
+                props[a.GetName()] = repr(a.Get())
+            for r in p.GetRelationships():
+                if free and r.GetName() == "material:binding":
+                    continue
+                props["rel:" + r.GetName()] = repr([str(x) for x in r.GetTargets()])
+            out[str(p.GetPath())] = (p.GetTypeName(), tuple(p.GetAppliedSchemas()), tuple(sorted(props.items())))
+        return out
+
+    a, b = sig(Usd.Stage.Open(a_path)), sig(Usd.Stage.Open(b_path))
+    return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
+L4_DOME = {"inputs:texture:file", "inputs:texture:format", "inputs:intensity", "inputs:color", "inputs:colorTemperature",
+           "inputs:enableColorTemperature"}
+L4_LIGHT = {"inputs:exposure", "inputs:color"}
+
+
+def lights4(a_path: str, b_path: str) -> list[dict]:
+    """Level 4's light rule (module doc) -> violations."""
+    from pxr import Usd, UsdLux
+
+    def ls(p):
+        st = Usd.Stage.Open(p)
+        return {str(q.GetPath()): (q.GetTypeName(), {a.GetName(): repr(a.Get()) for a in q.GetAttributes() if a.HasValue()})
+                for q in st.Traverse() if q.HasAPI(UsdLux.LightAPI) or "Light" in q.GetTypeName()}
+
+    a, b = ls(a_path), ls(b_path)
+    bad = []
+    if set(a) != set(b):
+        bad.append({"lights_added_or_removed": sorted(set(a) ^ set(b))})
+    for k in sorted(set(a) & set(b)):
+        (ta, xa), (tb, xb) = a[k], b[k]
+        if ta != tb:
+            bad.append({"light": k, "type": [ta, tb]})
+            continue
+        diff = {n for n in set(xa) | set(xb) if xa.get(n) != xb.get(n)}
+        ok = L4_DOME if ta == "DomeLight" else L4_LIGHT
+        if diff - ok:
+            bad.append({"light": k, "changed": sorted(diff - ok)})
+    return bad
+
+
+def render4(stage_path: str, lab: Path) -> list[str]:
+    """Level 4's root renderSettings: keys the lab root does not set, all allowed by veil.lighting."""
+    from pxr import Sdf
+
+    from veil.lighting import render_key_ok
+
+    from ..stage import LAB_STAGE
+
+    have = dict(Sdf.Layer.FindOrOpen(str(stage_path)).customLayerData.get("renderSettings", {}))
+    lab_rs = dict(Sdf.Layer.FindOrOpen(str(Path(lab) / LAB_STAGE)).customLayerData.get("renderSettings", {}))
+    bad = [k for k in have if k not in lab_rs and not render_key_ok(k)]
+    bad += [k for k in lab_rs if repr(have.get(k)) != repr(lab_rs[k])]
+    return bad
+
+
+def fit4(plain_path: str, dressed_path: str) -> dict:
+    """Every carton mesh of level 4 against the box it replaced (module doc): -> {"cartons", "violations", ...}."""
+    import numpy as np
+    from pxr import Usd, UsdPhysics
+
+    from .level4 import FIT_TOL_FRAC, FIT_TOL_M, LOOKS4, NEIGHBOUR_GAP
+
+    a, b = Usd.Stage.Open(plain_path), Usd.Stage.Open(dressed_path)
+    bad, rows = [], []
+    stock = []
+    for q in b.Traverse():
+        if q.GetTypeName() != "Mesh":
+            continue
+        rel = q.GetRelationship("material:binding")
+        tg = [str(x) for x in rel.GetTargets()] if rel else []
+        if not tg or not tg[0].startswith(LOOKS4 + "/"):
+            continue
+        p0 = a.GetPrimAtPath(q.GetPath())
+        P = np.asarray(q.GetAttribute("points").Get(), float)
+        P0 = np.asarray(p0.GetAttribute("points").Get(), float) if p0 else None
+        if P0 is None:
+            bad.append({"prim": str(q.GetPath()), "why": "no such mesh at level 1"})
+            continue
+        s = np.abs(np.asarray(q.GetAttribute("xformOp:scale").Get(), float))
+        lo, hi = P.min(0) * s, P.max(0) * s
+        lo0, hi0 = P0.min(0) * s, P0.max(0) * s
+        size, size0 = hi - lo, hi0 - lo0
+        tol = np.maximum(FIT_TOL_M, FIT_TOL_FRAC * size0)
+        why = []
+        if (np.abs(size - size0) > tol).any():
+            why.append(f"size {np.round(size, 4).tolist()} vs {np.round(size0, 4).tolist()}")
+        if (np.abs((lo + hi) / 2 - (lo0 + hi0) / 2) > tol / 2).any():
+            why.append("not centred")
+        top = P[:, 2] >= P[:, 2].max() - 1e-6
+        nz = np.asarray(q.GetAttribute("normals").Get(), float)
+        if len(nz) == len(P) and float(nz[top][:, 2].mean()) < 0.5:
+            why.append("not Z up")
+        par = q.GetParent()
+        cols = [c for c in par.GetChildren() if c.HasAPI(UsdPhysics.CollisionAPI)] if str(par.GetPath()).startswith("/World/Props/") else []
+        for c in cols:
+            cs = np.abs(np.asarray(c.GetAttribute("xformOp:scale").Get(), float))
+            ct = np.asarray(c.GetAttribute("xformOp:translate").Get() or (0, 0, 0), float)
+            t = np.asarray(q.GetAttribute("xformOp:translate").Get() or (0, 0, 0), float)
+            if ((t + hi) > ct + cs / 2 + 1e-4).any() or ((t + lo) < ct - cs / 2 - 1e-4).any():
+                why.append("outside the item's collider")
+        rows.append({"prim": str(q.GetPath()), "size": np.round(size, 4).tolist(), "box": np.round(size0, 4).tolist()})
+        if why:
+            bad.append({"prim": str(q.GetPath()), "why": why})
+        if str(q.GetPath()).startswith("/World/Setting/"):
+            from pxr import UsdGeom
+            r = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render]).ComputeWorldBound(q).ComputeAlignedRange()
+            stock.append((str(q.GetPath()), np.asarray(r.GetMin()), np.asarray(r.GetMax()), P.round(6).tobytes() + tg[0].encode()))
+    same, pairs = [], 0
+    for i in range(len(stock)):
+        for j in range(i + 1, len(stock)):
+            pa, la, ha, ga = stock[i]
+            pb, lb, hb, gb = stock[j]
+            if (np.maximum(la, lb) - np.minimum(ha, hb) <= NEIGHBOUR_GAP).all():
+                pairs += 1
+                if ga == gb:
+                    same.append([pa, pb])
+    if same:
+        bad.append({"identical_neighbours": same[:10], "n": len(same)})
+    return {"cartons": len(rows), "stock": len(stock), "neighbour_pairs": pairs, "violations": bad[:20],
+            "n_violations": len(bad), "rows": rows[:6]}
+
+
 def check_task(tdir: Path, lab: Path, work: Path) -> dict:
     from veil.dressing.check import compare
 
@@ -255,27 +404,33 @@ def check_task(tdir: Path, lab: Path, work: Path) -> dict:
         spec = base_episode(tdir, c, prof, _seed(task, c, prof))
         kit = spec["params"]["kit"]
         p1 = write_stage({**task, "dressing_level": 1}, tdir, kit, work / "l1", lab)
+        extra = {}
         if lvl >= 3:
-            kit3 = {**kit, "dressing": (task.get("realism") or {}).get("l3_key")}
-            p2 = write_stage(task, tdir, kit3, work / "l3", lab)
+            from .level4 import task_key
+            kit3 = {**kit, "dressing": task_key(task)}
+            p2 = write_stage(task, tdir, kit3, work / f"l{lvl}", lab)
             cmp = narrow3(compare(str(p1), str(p2)), str(p1), str(p2))
             ko = keepout(str(p2), task, skip=LABELS3)
             l3 = labels3(str(p2), task)
             ko = {**ko, "labels3": l3, "n_violations": ko["n_violations"] + l3.get("n_violations", 0)}
-            pdiff = props_identical(str(p1), str(p2))
+            pdiff = props_identical(str(p1), str(p2)) if lvl == 3 else props4(str(p1), str(p2))
+            if lvl >= 4:
+                extra = {"lights4": lights4(str(p1), str(p2)), "render4": render4(str(p2), lab), "fit4": fit4(str(p1), str(p2))}
         else:
             p2 = write_stage({**task, "dressing_level": 2}, tdir, kit, work / "l2", lab)
             cmp = compare(str(p1), str(p2))
             ko = keepout(str(p2), task)
             pdiff = props_identical(str(p1), str(p2))
-        lsame = lights_same(str(p1), str(p2))
+        lsame = lights_same(str(p1), str(p2)) if lvl < 4 else not extra["lights4"]
         good = cmp["ok"] and not ko["n_violations"] and not pdiff and lsame
+        if lvl >= 4:
+            good = good and not extra["render4"] and not extra["fit4"]["n_violations"]
         ok &= good
         out["conditions"][c] = {"ok": good, "compare": {k: cmp[k] for k in ("ok", "plain_prims", "dressed_prims", "added_prims",
                                                                             "rebound_visuals", "colliders", "physics_prims",
                                                                             "physics_prims_identical", "problems")
                                             if k in cmp} | ({"allowed3": cmp["allowed3"]} if "allowed3" in cmp else {}),
-                                "keepout": ko, "props_changed": pdiff[:10], "lights_identical": lsame}
+                                "keepout": ko, "props_changed": pdiff[:10], "lights_identical": lsame, **extra}
     out["ok"] = ok
     return out
 

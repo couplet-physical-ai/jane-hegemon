@@ -11,7 +11,10 @@ The stage (usda) sublayers tasks/<TID>/isaac/setting.usda (tasks.kit.build) and 
   it, at the task's bench pose (the Orb scene composes the same bench at the same pose: never re-authored);
 - an `over` per prop with this seed's pose (tasks.kit.layout), `active = false` for an absent one;
 - light overrides of the condition: {"scale": k} multiplies the setting's intensity, {"off": true} hides it,
-  {"cct": K} re-colours it.
+  {"cct": K} re-colours it;
+- at dressing level 4 only (tasks.kit.realism.level4, under its key): the level's light-transport settings merged into
+  the root's renderSettings (never a camera key), and each light's per-episode fixture variation from the seed
+  (`inputs:exposure`, `inputs:color`).
 No limits of any kind are authored (no joint, velocity or effort limit; nothing clamps).
 """
 from __future__ import annotations
@@ -59,9 +62,9 @@ def light_intensity(setting_text: str, name: str) -> float | None:
 
 def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     """The stage's sublayer lines: the setting layer; at dressing level 2 (D55) the task's realism layer over it; at
-    level 3 (D66) also the task's realism3 layer over that, only when the episode's kit params carry the level-3 key
-    the layer was built with (`dressing`, the exam key tasks_kit.dressing): otherwise refused, never run at another
-    level."""
+    level 3 (D66) also the task's realism3 layer over that, and at level 4 also its realism4 layer over that, only when
+    the episode's kit params carry the key the task was built with (`dressing`, the exam key tasks_kit.dressing: level
+    3's `realism.l3_key`, level 4's `realism.l4_key`): otherwise refused, never run at another level."""
     line = f"        @{Path(setting).resolve()}@"
     lvl = int(task.get("dressing_level") or 1)
     if lvl < 2:
@@ -72,15 +75,42 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     out = f"        @{realism.resolve()}@,\n" + line
     if lvl < 3:
         return out
-    want = (task.get("realism") or {}).get("l3_key")
+    want = (task.get("realism") or {}).get("l3_key" if lvl == 3 else "l4_key")
     got = (kit or {}).get("dressing")
     if not want or got != want:
-        raise ValueError(f"{task['id']}: dressing_level 3 runs only under the exam key tasks_kit.dressing {want!r} "
+        raise ValueError(f"{task['id']}: dressing_level {lvl} runs only under the exam key tasks_kit.dressing {want!r} "
                          f"(the episode carries {got!r})")
     realism3 = Path(setting).parent / "realism3.usda"
     if not realism3.exists():
         raise ValueError(f"{task['id']}: dressing_level 3 needs {realism3} (python3 -m tasks.kit.realism.level3 {task['id']})")
-    return f"        @{realism3.resolve()}@,\n" + out
+    out = f"        @{realism3.resolve()}@,\n" + out
+    if lvl < 4:
+        return out
+    realism4 = Path(setting).parent / "realism4.usda"
+    if not realism4.exists():
+        raise ValueError(f"{task['id']}: dressing_level 4 needs {realism4} (python3 -m tasks.kit.realism.level4 {task['id']})")
+    return f"        @{realism4.resolve()}@,\n" + out
+
+
+def _level4_root(task: dict, cld: str, setting_text: str, seed: int) -> tuple[str, dict]:
+    """Dressing level 4 (tasks.kit.realism.level4): the root's customLayerData with the level's light-transport
+    settings merged into renderSettings (the cameras' own keys untouched: a clash is refused), and the seed's light
+    variation {light: body lines}. Levels 1-3: unchanged, nothing."""
+    if int(task.get("dressing_level") or 1) < 4:
+        return cld, {}
+    from veil.lighting import merge_render_settings  # noqa: PLC0415
+
+    from .realism import level4  # noqa: PLC0415
+
+    merged = merge_render_settings(["    customLayerData = " + cld], level4.render_settings())
+    assert len(merged) == 1 and merged[0].startswith("    customLayerData = ")
+    cld = merged[0][len("    customLayerData = "):]
+    lines = {}
+    for name, v in sorted(level4.seed_light_overs(setting_text, int(seed)).items()):
+        c = v["color"]
+        lines[name] = [f"            float inputs:exposure = {v['exposure']}",
+                       f"            color3f inputs:color = ({c[0]}, {c[1]}, {c[2]})"]
+    return cld, lines
 
 
 def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
@@ -103,8 +133,9 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
                      f'            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]\n        }}\n')
     lights = []
     st = setting.read_text()
+    cld, var = _level4_root(task, cld, st, kit.get("seed", 0))
     for name, ov in sorted((lay.get("lights") or {}).items()):
-        body = []
+        body = list(var.pop(name, []))
         if ov.get("off"):
             body.append('            token visibility = "invisible"')
             body.append("            float inputs:intensity = 0")
@@ -117,6 +148,8 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
             body.append(f"            float inputs:colorTemperature = {float(ov['cct'])}")
         if ov.get("at") is not None:
             body.append(f"            double3 xformOp:translate = ({', '.join(str(float(v)) for v in ov['at'])})")
+        lights.append(f'        over "{name}"\n        {{\n' + "\n".join(body) + "\n        }\n")
+    for name, body in sorted(var.items()):
         lights.append(f'        over "{name}"\n        {{\n' + "\n".join(body) + "\n        }\n")
     return f"""#usda 1.0
 (

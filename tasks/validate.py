@@ -71,12 +71,13 @@ def teacher_specs(td: Path, t: dict) -> list[dict]:
 
 
 def dressed(t: dict, specs: list[dict]) -> list[dict]:
-    """D66: a dressing-level-3 task is validated under the level-3 key it was built with (task.json realism.l3_key),
-    the value the exam's tasks_kit.dressing must carry for it to run; other tasks' specs untouched."""
+    """D66: a dressing-level-3 (or level-4) task is validated under the key it was built with (task.json realism.l3_key,
+    or l4_key), the value the exam's tasks_kit.dressing must carry for it to run; other tasks' specs untouched."""
     if int(t.get("dressing_level") or 1) < 3:
         return specs
     from stage.round import kit_dressing   # noqa: PLC0415
-    return kit_dressing(specs, (t.get("realism") or {}).get("l3_key"))
+    from tasks.kit.realism.level4 import task_key   # noqa: PLC0415
+    return kit_dressing(specs, task_key(t))
 
 
 def restore_branch(t: dict) -> bool:
