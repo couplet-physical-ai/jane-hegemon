@@ -88,8 +88,9 @@ const range = (xs: number[]): string => {
   return lo === hi ? `${lo}` : `${lo}-${hi}`;
 };
 
-/** The dossier section; [] when the lineage has no recorded night yet. */
-export function timeBudgetDossier(runDir: string, capMin = 120): string[] {
+/** The dossier section; [] when the lineage has no recorded night yet. `lookRefreshMin` (D67, exam
+ * night.vlm_refresh.max_min): the look model's refresh is a phase a plan may budget. */
+export function timeBudgetDossier(runDir: string, capMin = 120, lookRefreshMin?: number): string[] {
   const nights = nightTimes(runDir);
   if (!nights.length) return [];
   const gens = [...new Set(nights.map((n) => n.gen))].sort((a, b) => (a ?? -1) - (b ?? -1));
@@ -116,21 +117,46 @@ export function timeBudgetDossier(runDir: string, capMin = 120): string[] {
     "rehearsal and `max_cells` caps it; the ship rule (wins - losses with re-runs) applies to whatever was rehearsed. " +
     "State the plan in the crystallizer skill Jane follows, under a heading `## Night time plan` (minutes per phase, " +
     "the rehearsal size and when it starts), and cite the numbers above in the rationale.");
+  if (lookRefreshMin) {
+    lines.push("", `A look-model refresh (D67: \`refresh-look\`, a VLM candidate with \`night.on\` in vlm/config.json) ` +
+      `takes at most ${lookRefreshMin} min of training plus about 10 min of set-up and checks on the GPU machine, while ` +
+      "Jane goes on mining and coding. A plan that uses it starts it in the first 10 min, in the background, so the " +
+      "full-set rehearsal (started by about 30 min) already runs with the refreshed model; the plan names it with its " +
+      "minutes.");
+  }
   const notes = join(runDir, "dossier-notes", "time-budget.md");   // operator facts about the apparatus (e.g. lane count)
   if (existsSync(notes)) lines.push("", readFileSync(notes, "utf8").trim());
   return lines;
 }
 
-/** Lint (lineage 3+ with novelty): a candidate that changes the night layer states the time plan Jane follows. */
+/** D67: does this vlm/config.json turn the look model's night refresh on (`night.on`)? */
+export function lookRefreshOn(text: string | undefined): boolean {
+  if (!text) return false;
+  try {
+    const o = JSON.parse(text) as { night?: { on?: unknown } };
+    return o?.night?.on === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Lint (lineage 3+ with novelty): a candidate that changes the night layer states the time plan Jane follows. D67: so
+ * does one whose vlm/config.json newly turns the look model's night refresh on, and that plan budgets the refresh. */
 export function timePlanProblems(candidate: Files, champion: Files | undefined, nightFiles: readonly string[]): string[] {
   if (!champion) return [];
   const changed = nightFiles.some((f) => f in candidate && candidate[f] !== champion[f]);
-  if (!changed) return [];
+  const look = lookRefreshOn(candidate["vlm/config.json"] ?? champion["vlm/config.json"]);
+  const lookChanged = look && "vlm/config.json" in candidate && candidate["vlm/config.json"] !== champion["vlm/config.json"];
+  if (!changed && !lookChanged) return [];
   const skill = candidate["skills/crystallizer/SKILL.md"] ?? champion["skills/crystallizer/SKILL.md"] ?? "";
   const m = /^##+\s*Night time plan\b[\s\S]*?(?=^##\s|(?![\s\S]))/im.exec(skill);
   if (!m) return ["night-layer candidate: skills/crystallizer/SKILL.md needs a `## Night time plan` section (minutes per " +
     "phase, the rehearsal size and when it starts) that fits the night's cap; see the dossier's Night time budget"];
   if (!/\d+\s*(min|minutes)\b/i.test(m[0])) return ["`## Night time plan` must give minutes per phase (e.g. \"training ≤ 10 min\")"];
+  if (look && !/refresh-look|look model/i.test(m[0])) {
+    return ["vlm/config.json turns the look model's night refresh on: `## Night time plan` must budget it (refresh-look, " +
+      "its minutes and when it starts)"];
+  }
   return [];
 }
 

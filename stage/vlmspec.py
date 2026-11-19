@@ -91,7 +91,8 @@ def skill_spec(run: Path, cand_id: str, cand_dir: Path | None, exam: dict) -> di
             raise ValueError(f"{p}: {k} {rec[k]} is not a file")
     cfg = K.check_config(rec["config"], key)
     if cand_dir is not None and (Path(cand_dir) / K.CONFIG_FILE).is_file():
-        mine = K.check_config(json.loads((Path(cand_dir) / K.CONFIG_FILE).read_text()), key)
+        from vlm import night as VN   # D67: the `night` block is not part of the trained config
+        mine = K.check_config(VN.split_config(json.loads((Path(cand_dir) / K.CONFIG_FILE).read_text()))[0], key)
         if K.config_sha(mine) != K.config_sha(cfg):
             raise ValueError(f"{cand_id}: {K.CONFIG_FILE} differs from the config the skill was trained for")
     enabled = [q for q in (rec.get("enabled") or []) if q in K.QUESTIONS]

@@ -2838,3 +2838,41 @@ solid block with its beams and boxed stock inside it, so the cameras see 2 m sla
   exam; batch 3 onwards may opt in). Fail: level 3 stays opt-in code for lineage 5 (D52), nothing enters an exam.
 - **Budget.** This phase spends within the worker's $130 total cap (about $49 spent before it): one g7.8xlarge spot
   box (campaign `jh-kit2`) and four canary windows.
+
+## D67: the night refreshes the look skill's adapter from the day (lineage 4+, opt-in, exam key; Nov 19)
+
+**Context.** D61 trains a VLM candidate's adapter once, before its day, from every lineage's train cells. The overseer
+ordered a night-side refresh for lineage 4 so Jane can move the look skill's answers from L2 to L1 as she does the
+library's. The vlm-l4 finding applies: a lineage's train cells hold only about 190 Jev/Jane answers with frames, and
+the rare classes are thin. Worker vlm-distill, Feads robot-q79. Full design: [the look skill, "Night distillation
+(v2)"](../concepts/vlm-skill.md).
+
+**Decision.**
+- **Exam key** `night.vlm_refresh: {"max_min": 10, "max_usd": 0.5}` (bounds 1-30 min, $0.05-5; it needs `vlm` and
+  `night.gpu_train`). With it `vlm/night.py` joins the exam digest: what the night may train on, the ship rule, and
+  which adapter a library's cells run with. Hegemon adds the key to `pack/exams/lineage-4.json` (or not) at the lineage
+  boundary; this worker does not edit the exam.
+- **Opt-in.** A `night` block in the candidate's `vlm/config.json` (`on`, default false; `epochs`, `lr`, `batch`,
+  `replay`, `max_rows`, `max_min`, `sources`), checked by `vlm/night.py` (the pack lint refuses it without the key) and
+  stripped before `vlm/key.py` (frozen with `vlm`) sees the config, so the trained config and its cache key do not
+  change. Without the key, or without `night.on`, a lineage-4 night is byte-for-byte what it was.
+- **Data: the day's train cells only.** The lab's labels on the day's logged frames (`where`, `placed`, `hand`), Jev
+  and Jane answers only where they agree with a label (then with the label), the other answers as given; the day's
+  held-back scenes (the job's `holdback_mod`) checked, never trained on; replay rows from the candidate's own job set;
+  the frozen `vlm/manifest.py` checks on everything before it leaves the driver. A lineage-3 day yields about 1,160-
+  1,420 training rows, 95 % of them labels.
+- **Training on the lane GPU,** not SageMaker: a LoRA continuation of the current adapter (`vlm/nightjob.py`, the
+  same `vlm/train/entry.py` code), inside the night's GPU budget (D53) and the key's caps, once a night, Jane's choice
+  (`refresh-look`). 10.6 GB peak at micro-batch 4; a day's set trains in about 3 min of an idle GPU.
+- **Ship rule (pre-registered).** The refreshed adapter replaces the current one only if, on the day's held-back
+  slice, it beats it on at least one question by the `enabled` rule and loses none by that rule reversed, and on the
+  candidate's fixed held-back set (300 rows a question of its job's held-back set) no question falls by more than
+  max(1 point, one answer of its smallest class) in balanced accuracy or 2 points in coverage at 95 % precision.
+- **Ship path (D34).** A kept adapter is stored by sha256 and named in the library (`lib/models/look.json`); the
+  night's rehearsals of that library run with it, and the library ships with it or not by the usual rule. A library may
+  name only an adapter a refresh of this run kept (night ship check; `stage/round.py` refuses anything else).
+- **Time plan.** The crystallizer skills (Python and Rust) describe the tool and its place in the night; a candidate
+  that turns it on must budget it in its `## Night time plan` (pack lint); the dossier's time budget names it.
+
+**Digests.** L2 `d981cb36d72b70ac`, L3 `e25720155a3f6551`, L4 `a056237694eb71e0`: unchanged by this code (same dir,
+before and after). L4 with the key: see the worker's report (it moves with every change to `vlm/night.py`).
