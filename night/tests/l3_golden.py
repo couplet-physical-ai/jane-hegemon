@@ -20,6 +20,7 @@ def rule(lineage: int = 3) -> dict:
     no-key path, which every lineage without the key runs)."""
     r = dict(json.loads((REPO / "pack" / "exams" / f"lineage-{lineage}.json").read_text())["night"])
     r.pop("gpu_train", None)
+    r.pop("vlm_refresh", None)   # D67 rides on gpu_train (lineage 4 carries it since Nov 19)
     return r
 
 

@@ -8,7 +8,13 @@ import { test } from "node:test";
 import { frozenFiles, lintCandidate, noveltyDossier, REPO, VLM_CONFIG, vlmRefreshFiles, vlmRefreshOn } from "../pack.ts";
 import { lookRefreshOn, timeBudgetDossier, timePlanProblems } from "../timebudget.ts";
 
-const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
+// lineage n's exam without the D67 key (lineage 4 carries it since Hegemon added it, Nov 19): the "no key" baseline
+const exam = (n: number) => {
+  const e = JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
+  if (e.night) delete e.night.vlm_refresh;
+  return e;
+};
+const real = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
 const KEY = { base: { name: "qwen3.5-2b", hf: "Qwen/Qwen3.5-2B", revision: "b".repeat(40), sha256: "a".repeat(64) } };
 const REFRESH = { max_min: 10, max_usd: 0.5 };
 const withRefresh = (n: number) => ({ ...exam(n), night: { ...exam(n).night, vlm_refresh: REFRESH } });
@@ -30,6 +36,12 @@ test("D67: the key freezes vlm/night.py and adds the dossier line (with the look
   assert.deepEqual([...frozenFiles(e, "/lab")].sort(), [...frozenFiles(exam(4), "/lab"), join(REPO, "vlm/night.py")].sort());
   const d = noveltyDossier(e, [], {}).join("\n");
   assert.ok(d.includes("refresh the adapter") && d.includes("at most 10 min of training"));
+});
+
+test("D67: lineage 4 carries the key (Hegemon, Nov 19); lineages 2-3 do not", () => {
+  assert.ok(vlmRefreshOn(real(4)));
+  assert.deepEqual(real(4).night.vlm_refresh, { max_min: 10, max_usd: 0.75 });
+  for (const n of [2, 3]) assert.equal(vlmRefreshOn(real(n)), false);
 });
 
 test("D67: the config's night block is refused without the key and checked with it", () => {

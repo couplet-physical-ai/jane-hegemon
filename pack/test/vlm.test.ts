@@ -11,7 +11,9 @@ import {
   REPO, VLM_CONFIG, vlmDossierLines, vlmFiles, vlmOn,
 } from "../pack.ts";
 
-const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
+// lineage n's exam without D67's night.vlm_refresh (lineage 4 carries it since Nov 19; its dossier line rides on the
+// look skill, tested in vlmrefresh.test.ts)
+const exam = (n: number) => { const e = JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8")); if (e.night) delete e.night.vlm_refresh; return e; };
 const KEY = { base: { name: "qwen3.5-2b", hf: "Qwen/Qwen3.5-2B", revision: "b".repeat(40), sha256: "a".repeat(64) } };
 const withKey = (n: number) => ({ ...exam(n), vlm: KEY });
 const noKey = (n: number) => { const { vlm: _v, ...e } = exam(n); return e; };
