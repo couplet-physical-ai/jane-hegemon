@@ -1,7 +1,7 @@
 # The look skill: a small VLM as a learned Jane skill (lineage 4+, D61)
 
 Status: **design v1** (Nov 18, 2026, worker `vlm-l4`, Feads `robot-5gx`); night distillation **v2 built** (Nov 19,
-D67, below). Gated by the lineage-4 exam key `vlm`;
+D67, below); one look server per box and fail-closed VLM cells (Nov 19, D76, below). Gated by the lineage-4 exam key `vlm`;
 without the key nothing on this page exists for a lineage (lineages 1-3 are byte-identical, and so is lineage 4
 without the key or without a VLM candidate). Decision: [D61](../decisions/index.md). Sister skill: the hand skill
 ([D59](vla-skill.md)); the two share the gen-level job phase, the models store, the spend scheme and the decide wire.
@@ -524,7 +524,88 @@ and vlm-l4's smoke-2 adapter (`61f83acb…`) as the candidate's skill.
 **Two lane faults the smoke found (D61, Nov 19).** (1) Fixed: the lane bundle had no `vlm/key.py`, so every lane's
 look skill failed to load ("'NoneType' object has no attribute 'LETTERS'"), and the Isaac venv has no peft /
 accelerate / fla: `stage/box.py` now ships `vlm/key.py` in the bundle and `install_skill` installs the vendored
-wheels in `~/jh/pydeps`. (2) Open: every lane process loads its own copy of the model (about 5 GB of GPU memory on
-top of an Isaac lane's 3-5 GB), while the fleet plans 5 GB a lane, so on a 32 GB card most cells of a VLM arm ran
-without the skill ("CUDA out of memory" in `load_error`). A VLM arm needs about half the lanes per box, or one
-shared look server per box.
+wheels in `~/jh/pydeps`. (2) Fixed by [D76](../decisions/index.md) (next section): every lane process loaded its own copy
+of the model (about 5 GB of GPU memory on top of an Isaac lane's 3-5 GB), while the fleet plans 5 GB a lane, so on a
+32 GB card most cells of a VLM arm ran without the skill ("CUDA out of memory" in `load_error`) and were scored anyway.
+
+## A VLM arm's lanes: one look server per box, and no cell without its skill (D76, Nov 19)
+
+The D67 smoke found the look skill missing in most cells of a VLM arm: every episode (a process of its own) loaded its
+own copy of the model, and six copies do not fit on a 32 GB card next to six Isaac lanes. Those cells ran without the
+skill and were scored as if the candidate had its change. [D76](../decisions/index.md) fixes the measurement and the
+capacity.
+
+**Fail closed (the measurement).** A cell of an arm whose candidate has the look skill (its spec carries `floor.vlm`)
+that ran without the skill is apparatus, never the candidate's score:
+
+- `floor/vlm.py` records in the shift's `vlm` block whether the skill was there: `loaded` (true/false, decided when
+  the shift starts), `load_error` (it did not load: out of GPU memory, no look server, missing deps) and `unavailable`
+  (a call failed for any reason other than its input: a CUDA error, the server gone). A frame or question the skill
+  cannot answer (no top camera) stays an ordinary abstain. The robot always goes on with its library.
+- `stage/lanes.py` (`look_problem`) makes such a cell `valid: false`, `invalid_reason: "apparatus: look skill
+  unavailable: <cause>"`, and retries it like a lost box (`max_attempts`). A shift that kept no `vlm` record at all
+  counts too. MuJoCo cells are exempt (no images there: the skill abstains by design).
+- The row carries `look` {loaded, via, adapter, server_pid, asked, settled, bg_asked, abstain, errors, ms_p95,
+  bg_ms_p95, problem} and `look_invalid_attempts`; the arm-complete event carries `look_cells`, `look_loaded`,
+  `look_invalid` and `look_lost_attempts` (`stage/round.py look_counts`); the exam diagnostics report `look-skill`
+  (warning when an arm ends with such invalid cells, info when retries recovered them, critical if a valid row of a VLM
+  arm ever says the skill was not there).
+- Rows of every other arm are unchanged: no `look` field, the same validity, the same launch script.
+
+**One look server per box (the capacity).** `floor/lookserve.py`: one process per lane box, per base model and lane
+bundle, holds the base model once and every adapter in use (peft multi-adapter: an adapter is about 35 MB), and the
+episodes ask it over a Unix socket (`~/jh/look/<base sha8>-<bundle>.sock`).
+
+- A VLM lane's `lane.sh` runs `python -m floor.lookserve ensure` before its batch (one starter per box under a flock;
+  the others wait for it and register their adapter). The episode connects when its shift starts. Without the server
+  the episode records `load_error` and the cell is invalid (above), never silently degraded.
+- Its answers are the in-process Look's answers. The client prepares each frame as `vlmnet.prep` would (resize to the
+  trained size, JPEG q88) and the server decodes those bytes as they are; a test checks the pixels are identical. The
+  server runs the same `vlmnet.Look.ask_many`. CUDA graphs are keyed per active adapter (and the vision graph too when
+  an adapter tunes the merger), so one adapter's graph never replays for another. The processor's CPU work runs
+  before the GPU lock.
+- One GPU lock with priority: an inline question goes before a waiting background pair, which goes before a label.
+  The time an episode waits for an answer (prep, socket, queue, GPU) is what `floor/vlm.py` adds to `l1_ms`, as
+  before.
+- The server is ours, but it is not a lane. Its pid sits under `~/.jane-hegemon/services/`, the fleet probe counts its
+  GPU memory as a service (kept out of the per-lane mean), and `fleet lanes-stop` stops it. It exits by itself after
+  20 minutes with no request and no client. A newer bundle starts its own server, so a lane never asks an older bundle's
+  code.
+- Capacity (`fleet/share.py`): with a service on the box, the lanes at their measured size (at least 4 GB each) plus
+  the service must fit next to the headroom. A g7.8xlarge keeps **6 lanes**: 6 × 3.7 GB Isaac + 5.0-5.4 GB for the
+  server, peak 30,400 MB of 32,623 in the proof below.
+
+**The proof (Nov 19, one g7.8xlarge, train cells, L2 off, vlm-l4's smoke-2 adapter `61f83acb…`).**
+
+| phase | on the box | VLM cells | valid | skill loaded (logged per cell) | invalid: look skill unavailable | silent (valid without the skill) | cells' `l1_ms_p95` median / max | background look p50 / p95 (cell medians) |
+|---|---|---|---|---|---|---|---|---|
+| A | a VLM arm on 6 lanes, plus a 10x synthetic inline stress on the server for 8 min | 12 | 12 | 12 | 0 | **0** | 13.1 / 27.1 ms | 151 / 455 ms |
+| B | a VLM arm (3 lanes) and the champion arm (3 lanes) at once | 6 (+ 6 champion) | 6 (+ 6) | 6 (champion rows: no `look`) | 0 | **0** | 8.6 / 107.8 ms (champion 7.6 / 9.2) | 108 / 222 ms |
+| C | option (b)'s configuration: a VLM arm on 3 lanes, a model copy per episode | 6 | 6 | 6 | 0 | **0** | 8.2 / 10.8 ms | 110 / 744 ms |
+| D | D67's configuration: 6 lanes, a model copy per episode | 6 | 5 | 5 (6 attempts did not load) | 1 | **0** | 7.7 / 13.9 ms | |
+
+One copy of the model on the GPU (5.0-5.4 GB) served all six lanes; peak GPU memory 30,400 MB of 32,623 (A) and
+30,377 (B). The server's own errors: 0 of 1,808 requests. Phase D reproduces the bug with the fail-closed path on:
+six attempts ran out of GPU memory, each ended `invalid (apparatus: look skill unavailable:
+did not load: OutOfMemoryError: CUDA out of memory …)` and went back to the queue; five loaded on their retry, and one
+cell (`v1:camera_noise/hard`) ended invalid with its cause. Before D76 all six would have been scored as the
+candidate's.
+
+**Latency under load: the inline gate.** Next to six Isaac lanes the GPU is about 90 % busy and time-sliced between processes.
+One look forward then holds the GPU p50 90 ms / p95 212 ms (34 ms on an idle GPU). A low-rate inline probe (6 clients,
+one question each about every 10 s, phase B) measured the round trip at p50 105 ms / p95 231 ms; queueing (wait p95
+16 ms) and prep plus socket (about 10 ms) are a small part of it. A copy per episode is no faster. With half the lanes
+(C), its background p50 is the same (110 vs 108 ms) and its p95 is 3.3 times worse (744 vs 222 ms), because each
+episode captures its own CUDA graphs. So D61's per-question rule (a question runs inline only if the look's p95 is
+under `decision_p95_ms` = 50 ms) was measured on an idle GPU and does not hold next to six Isaac lanes for any 2B
+design. The scoring gate does hold: the median over cells of `l1_ms_p95` stayed at 8-13 ms (one cell 108 ms), because
+inline asks are rare (5 in 24 VLM cells with the champion's library). A candidate whose library is often unsure would
+ask more often. Moving inline questions to the background or the L2 slot is a change to the exam key (lineage 4's
+`vlm.serve`) and is Hegemon's call.
+
+**The night cutoff's survivors (also D76).** The night's cutoff (D42) stopped a lane by killing its leader's process
+group. But GNU `timeout` moves itself into a process group of its own, so `timeout <batch>` and the batch under it
+survived. The batch then booted a new Isaac server and ran the lane's next cell after its night had ended. `STOP` now
+also signals every process of the lane's own session below its leader, each by its exact pid (collected before
+anything is signalled). A box service the lane started, such as the look server, has a session of its own and is
+left alone.
