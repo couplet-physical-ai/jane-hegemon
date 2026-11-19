@@ -88,7 +88,7 @@ def copy_day(run: Path) -> list[str]:
     return got
 
 
-def candidate(run: Path, night_over: dict) -> Path:
+def candidate(run: Path, night_over: dict, orders: int = ORDERS) -> Path:
     """RUN/rounds/<cand>/vlm.json (the smoke-2 skill) + the harness: jane/ files, a recipe for a 75 min night with a
     24-order rehearsal, and vlm/config.json = the trained config + `night`."""
     rd = run / "rounds" / CAND
@@ -101,7 +101,7 @@ def candidate(run: Path, night_over: dict) -> Path:
         shutil.copyfile(REPO / "jane" / rel, h / rel)
     rp = h / "skills" / "crystallizer" / "recipe.json"
     r = json.loads(rp.read_text())
-    r.update(night_max_min=75, max_cells=ORDERS)
+    r.update(night_max_min=75, max_cells=orders)
     r["ship"] = {**(r.get("ship") or {}), "full_set_frac": 0.25}
     rp.write_text(json.dumps(r, indent=2) + "\n")
     (h / "vlm").mkdir(exist_ok=True)
@@ -119,7 +119,7 @@ def force_ship() -> None:
     VN.decide = forced
 
 
-def night(run: Path, h: Path, stagger: int = 0) -> dict:
+def night(run: Path, h: Path, stagger: int = 0, orders: int = ORDERS) -> dict:
     from night.run import run_night
     from stage import round as R   # reads JH_EXAM at import
     day = run / "rounds" / CAND / "shifts" / "day"
@@ -156,7 +156,7 @@ def night(run: Path, h: Path, stagger: int = 0) -> dict:
     res = run_night(round_dir=nd, library_in=SEED_LIB, shift_dirs=[day], harness_dir=h, settings=recipe,
                     rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl", candidate=CAND,
                     rule=R.exam_night_rule(R.EXAM),
-                    driver={"agent_cmd": ["bash", "-c", AGENT.replace("__N__", str(ORDERS)).replace(
+                    driver={"agent_cmd": ["bash", "-c", AGENT.replace("__N__", str(orders)).replace(
                         "__STAGGER__", str(stagger))], "keep_night_dir": True})
     (nd / "night" / "night.json").write_text(json.dumps(res, indent=1, default=str))
     return res
@@ -194,6 +194,7 @@ def main(argv=None) -> int:
     ap.add_argument("--step", default="all", choices=["all", "exam", "day", "night", "report"])
     ap.add_argument("--night", default="{}", help="extra keys of the candidate's night block (JSON)")
     ap.add_argument("--force-ship", action="store_true")
+    ap.add_argument("--orders", type=int, default=ORDERS, help="orders a rehearsal covers")
     ap.add_argument("--stagger", type=int, default=0, help="s between the refresh and the rehearsal (0: at once)")
     ap.add_argument("--cand", default="g1-vlmd")
     a = ap.parse_args(argv)
@@ -215,9 +216,9 @@ def main(argv=None) -> int:
     if "night" in steps:
         if a.force_ship:
             force_ship()
-        h = candidate(run, json.loads(a.night))
+        h = candidate(run, json.loads(a.night), a.orders)
         t0 = time.time()
-        res = night(run, h, a.stagger)
+        res = night(run, h, a.stagger, a.orders)
         t[f"night_s_{CAND}"] = round(time.time() - t0, 1)
         print(json.dumps({k: res.get(k) for k in ("shipped", "ship_reason", "usd", "gpu_usd", "library_out")}),
               flush=True)

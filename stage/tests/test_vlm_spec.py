@@ -221,7 +221,8 @@ class InstallLook(unittest.TestCase):
         pip = next(t for t in text if "uv pip install" in t)
         self.assertIn("--no-deps", pip)
         self.assertIn("--target ~/jh/pydeps", pip)
-        self.assertIn("peft-0.21.3-py3-none-any.whl", pip)
+        self.assertIn("$HOME/jh/vlmwheels/peft-0.21.3-py3-none-any.whl", pip)
+        self.assertNotIn("'~", pip)                                     # a quoted ~ is never expanded
         self.assertIn(("rsync", f"{self.tmp / 'wheels'}/", "jh/vlmwheels/"),
                       [(c[0], c[1], c[2].split(":", 1)[-1]) for c in self.calls if c[0] == "rsync"])
         self.assertLess(text.index(pip), next(i for i, t in enumerate(text) if "sha256sum" in t))

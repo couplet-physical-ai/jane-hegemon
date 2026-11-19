@@ -578,7 +578,8 @@ def install_vlm_deps(box: Box) -> str:
         rc = rsync(box, f"{VLM_WHEELS}/", "jh/vlmwheels/", 900)
         if rc != 0:
             raise RuntimeError(f"install_vlm_deps on {box.name}: rsync rc={rc}")
-        files = " ".join(shlex.quote(f"{HOME}/vlmwheels/{w}") for w in wheels)
+        # $HOME, never a quoted ~ (uv resolves a literal ~/... against the venv's cwd: the D67 smoke's first run)
+        files = " ".join(f"$HOME/jh/vlmwheels/{shlex.quote(w)}" for w in wheels)
         rc, o, err = bash(box, "source ~/isaaclab3/env.sh >/dev/null 2>&1; timeout 600 uv pip install -q --python "
                                f"\"$(which python)\" --target {HOME}/pydeps --no-deps {files} && touch {mark} && echo VLMDEPS_OK",
                           700)
