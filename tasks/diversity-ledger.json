@@ -1317,6 +1317,28 @@
    "lighting_label": "normal",
    "challenge_recovery": "reslide",
    "source": "tasks/T441/task.json"
+  },
+  {
+   "task": "T456",
+   "title": "Seat the contactor box in the kit tray",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "brown kraft, grey band",
+     "material": "cardboard",
+     "state": "boxed contactor, taped; hanging tilted on the kit tray pocket's lip (v:jam)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reseat",
+   "source": "tasks/T456/task.json"
   }
  ]
 }
