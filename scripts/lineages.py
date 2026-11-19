@@ -468,6 +468,31 @@ def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
 # ------------------------------------------------------------------------------------------------ first-time (D44)
 FT_TID = re.compile(r"^T\d{3}$")
 FT_MIN_TASKS = 4
+# D73 (seed-text fix, overseer Nov 19): the crystallizer skill's "the digital twin is clean ... the light is always right"
+# is our text priming the comparison the live frames then fail (veil-unprompted, docs/findings/2026-11-19-veil-unprompted.md);
+# from lineage 4 on the seed harness carries the reworded sentence, whichever seed (Python carry-over or Rust override).
+SEED_TEXT_FIX_FROM = 4
+SEED_TEXT_FIXES = [
+    ("skills/crystallizer/SKILL.md",
+     re.compile(r"The digital twin is clean:\s+the lenses are never smudged,\s+nothing lags,\s+the light is always right\.\s+The\s+floor is messier\."),
+     "The digital twin is a tidy copy of the bench kept for rehearsals: it leaves out the wear, the clutter and the\n"
+     "small hiccups of a working day. The floor is messier."),
+]
+
+
+def seed_text_fixes(n: int, files: dict[str, str]) -> dict[str, str]:
+    """D73: the harness files lineage n's seed changes (rel -> new text); {} below SEED_TEXT_FIX_FROM or when the old
+    sentence is absent (a night or a candidate already rewrote it: their words stand)."""
+    out = {}
+    if n < SEED_TEXT_FIX_FROM:
+        return out
+    for rel, pat, repl in SEED_TEXT_FIXES:
+        t = files.get(rel)
+        if t and pat.search(t):
+            out[rel] = pat.sub(repl, t, count=1)
+    return out
+
+
 FT_POOL_FROM_LINEAGE = 4   # D52: the ready pool feeds every boundary from 3 -> 4 on (lineage 3 was hand-integrated)
 FT_FALLBACK_FROM_LINEAGE = 4   # D72: the 3-task fallback, only into lineage 4+ and only when lineage n's exam opts in
 FT_DRAWN_KEYS = ("dev", "reps", "heldout_reps", "plan", "split_draw", "heldout_tokens_file")
@@ -1973,11 +1998,17 @@ class Driver:
         eff_h = {**main_h, **{f: t for f, t in patch.items() if f in HARNESS_FILES}}
         if patch:
             harness = f"{harness} with {', '.join(sorted(patch))} from {patch_from}"
+        eff_h0 = eff_h
+        fixes = seed_text_fixes(n, eff_h)   # D73: whichever seed it is, its harness text gets the seed-text fix
+        if fixes:
+            patch = {**patch, **fixes}
+            eff_h = {**eff_h, **fixes}
+            harness = f"{harness}; seed-text fix D73 in {', '.join(sorted(fixes))}"
         desc = f"{harness}, library `{sha}` ({why}; from `{pick}`)"
         want = champ.get("files") if ended.get("adopted") else seedc.get("files")
-        if want and not self.w.dry and harness_sha(want) != harness_sha(eff_h) and \
+        if want and not self.w.dry and harness_sha(want) != harness_sha(eff_h0) and \
                 not (ended.get("adopted") and b.get("harness_commit")):
-            diff = [f for f in HARNESS_FILES if (want or {}).get(f) != eff_h.get(f)]
+            diff = [f for f in HARNESS_FILES if (want or {}).get(f) != eff_h0.get(f)]
             desc += f"; note: jane/ on main differs from it in {', '.join(diff)} (changed on main since; the core seeds from jane/)"
         # D56: Rust nights need a Rust seed (library and crystallizer skill), Python nights a Python one
         rust_key, rust_lib = basis["rust_key"], is_rust_library(pick)

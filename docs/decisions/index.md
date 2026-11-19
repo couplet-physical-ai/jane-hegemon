@@ -3507,6 +3507,13 @@ end time in the night's zone. Without the key, lineages 1-3 print UTC exactly as
 digests unchanged). Added to lineage 4's exam (unfrozen) by Hegemon. Jane-facing text, so it changes only at a lineage
 boundary, never inside one.
 
-**Not changed here.** The same finding names the crystallizer skill's "the digital twin is clean … the light is always
-right" as setting up the comparison the live frames then fail. That line is student-owned seed text (the night may edit
-it); it is left to the next seed decision, not changed by the instrument.
+**Seed-text fix (overseer ruling, Nov 19).** The same finding names the crystallizer skill's "The digital twin is clean:
+the lenses are never smudged, nothing lags, the light is always right." That is our text priming her (it sets up the
+comparison the live frames then fail), a Veil leak, not something she learned. From lineage 4 on, the seed harness
+carries instead: "The digital twin is a tidy copy of the bench kept for rehearsals: it leaves out the wear, the clutter
+and the small hiccups of a working day." The twin-vs-floor meaning stays (an idealised rehearsal copy; the floor is
+messier); nothing says the twin's light is perfect. `scripts/lineages.py` `seed_text_fixes` applies it at the seed step
+to whichever seed lineage n gets (Python carry-over from jane/ on main, an adopted champion's harness, or the Rust
+override's harness patch), only when the old sentence is still there (a night's or a candidate's own rewrite stands),
+and records "seed-text fix D73" in the seed's description and its harness patch. jane/ on main is not edited, so
+lineages 1-3 and their night goldens are byte-identical. Tests: scripts/tests/test_seed_text_fix.py.
