@@ -199,6 +199,39 @@
   }
  },
  "first_time": {
+  "tasks": {
+   "T303": {
+    "conditions": [
+     "nominal",
+     "v:taken"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:taken": "isaac"
+    }
+   },
+   "T308": {
+    "conditions": [
+     "nominal",
+     "v:occupied"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:occupied": "isaac"
+    }
+   }
+  },
+  "dev_on_reps": [
+   0
+  ],
   "draw": {
    "heldout_frac": 0.4,
    "min_heldout": 2,
@@ -221,6 +254,74 @@
   "required": {
    "choice": "hybrid-rs",
    "gen": 1
+  }
+ },
+ "graduated": {
+  "tasks": {
+   "T302": {
+    "conditions": [
+     "nominal",
+     "v:offset",
+     "v:full"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:offset": "isaac",
+     "v:full": "isaac"
+    },
+    "from_lineage": 3,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   },
+   "T306": {
+    "conditions": [
+     "nominal",
+     "v:glare",
+     "v:taken"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:glare": "isaac",
+     "v:taken": "isaac"
+    },
+    "from_lineage": 3,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   }
   }
  }
 }

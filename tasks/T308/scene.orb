@@ -1,0 +1,208 @@
+# T308 clinic specimen carrier: a specimen cup from the counter into the first free position of a specimen carrier,
+# upright, around the bimanual OpenYAM bench (../../orb/anvil-openyam, never re-authored).
+#
+#   python3 -m tasks.kit.build T308        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X. A white clinic counter
+# (0.76 m) runs across the bench's front: the specimen cup front centre-right, the carrier to the right.
+# Cup origins are their geometric centres. NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "clinic" {
+  floor = [7, 6] m
+  color = "#d9dcd8"
+}
+
+# ---------------------------------------------------------------------------------------------- fixtures
+# Clinic counter: white solid-surface top at 0.76 m, stainless backsplash, a sharps bin and a glove box on the back.
+part "counter" {
+  mu_static = 0.45  mu_dynamic = 0.35  restitution = 0.1
+  visual "box" { size = [0.60, 1.30, 0.04] m  at = [0.45, -0.05, 0.74] m   color = "#dddcd5" }
+  visual "box" { size = [0.58, 1.28, 0.72] m  at = [0.45, -0.05, 0.36] m   color = "#cfd5d9" }
+  visual "box" { size = [0.01, 1.30, 0.50] m  at = [0.755, -0.05, 1.01] m  color = "#b9bec2" }    # backsplash
+  visual "box" { size = [0.12, 0.10, 0.18] m  at = [0.66, 0.40, 0.85] m    color = "#d0342c" }    # sharps bin
+  visual "box" { size = [0.12, 0.24, 0.08] m  at = [0.66, 0.15, 0.80] m    color = "#3d7fc1" }    # glove box
+  visual "box" { size = [0.125, 0.105, 0.03] m at = [0.665, 0.40, 0.955] m rpy = [0, -14, 0] deg color = "#f2c400" }    # sharps lid (sloped)
+  visual "box" { size = [0.05, 0.03, 0.006] m at = [0.64, 0.40, 0.972] m rpy = [0, -14, 0] deg color = "#2a2a2a" }     # lid slot
+  visual "box" { size = [0.002, 0.10, 0.012] m at = [0.599, 0.40, 0.92] m color = "#f2c400" }                          # fill line band
+  visual "box" { size = [0.002, 0.06, 0.06] m at = [0.599, 0.40, 0.86] m   color = "#f4f4f0" }    # biohazard label
+  visual "box" { size = [0.002, 0.03, 0.03] m at = [0.598, 0.40, 0.86] m   color = "#c4271f" }
+  visual "box" { size = [0.002, 0.12, 0.04] m at = [0.599, 0.15, 0.80] m   color = "#f1f4f8" }    # glove box print
+  visual "cylinder" { radius = 0.03 m length = 0.002 m at = [0.66, 0.15, 0.8405] m color = "#1c2a3a" }    # dispensing hole
+  visual "box" { size = [0.018, 0.025, 0.007] m at = [0.662, 0.141, 0.848] m rpy = [22, 25, 80] deg color = "#a9c8e8" }
+  visual "box" { size = [0.021, 0.013, 0.008] m at = [0.645, 0.132, 0.846] m rpy = [8, 11, 43] deg color = "#a9c8e8" }
+  visual "box" { size = [0.024, 0.016, 0.011] m at = [0.654, 0.152, 0.846] m rpy = [-6, 16, 46] deg color = "#a9c8e8" }
+  visual "box" { size = [0.019, 0.013, 0.012] m at = [0.654, 0.143, 0.849] m rpy = [12, -1, 23] deg color = "#a9c8e8" }
+  visual "box" { size = [0.020, 0.011, 0.009] m at = [0.656, 0.164, 0.846] m rpy = [-21, 23, 70] deg color = "#a9c8e8" }
+  visual "box" { size = [0.018, 0.018, 0.005] m at = [0.660, 0.149, 0.844] m rpy = [29, 11, 88] deg color = "#a9c8e8" }
+  visual "box" { size = [0.0006, 0.080, 0.004] m at = [0.5992, 0.15, 0.815] m color = "#22406a" }
+  visual "box" { size = [0.0006, 0.050, 0.004] m at = [0.5992, 0.15, 0.805] m color = "#22406a" }
+  visual "box" { size = [0.0006, 0.090, 0.004] m at = [0.5992, 0.15, 0.790] m color = "#22406a" }
+  visual "box" { size = [0.10, 0.28, 0.32] m at = [0.70, -0.40, 1.15] m    color = "#eceeed" }    # towel dispenser
+  visual "box" { size = [0.012, 0.22, 0.02] m at = [0.645, -0.40, 1.00] m color = "#d8dcdc" }
+  visual "cylinder" { radius = 0.035 m length = 0.16 m at = [0.66, -0.12, 0.84] m color = "#dfe9ef" }   # sanitizer
+  visual "cylinder" { radius = 0.012 m length = 0.05 m at = [0.66, -0.12, 0.945] m color = "#f4f4f4" }
+  visual "box" { size = [0.003, 0.05, 0.06] m at = [0.6245, -0.12, 0.84] m color = "#2a7ab8" }
+  visual "box" { size = [0.16, 0.22, 0.002] m at = [0.58, 0.02, 0.761] m rpy = [0, 0, 12] deg color = "#f6f6f2" }   # requisition forms
+  visual "box" { size = [0.16, 0.22, 0.002] m at = [0.585, 0.025, 0.763] m rpy = [0, 0, 4] deg color = "#eef3f8" }
+  visual "box" { size = [0.11, 0.004, 0.0004] m at = [0.585, 0.000, 0.7642] m rpy = [0, 0, 4] deg color = "#6a6a6a" }
+  visual "box" { size = [0.11, 0.004, 0.0004] m at = [0.585, 0.020, 0.7642] m rpy = [0, 0, 4] deg color = "#6a6a6a" }
+  visual "box" { size = [0.11, 0.004, 0.0004] m at = [0.585, 0.040, 0.7642] m rpy = [0, 0, 4] deg color = "#6a6a6a" }
+  visual "box" { size = [0.11, 0.004, 0.0004] m at = [0.585, 0.060, 0.7642] m rpy = [0, 0, 4] deg color = "#6a6a6a" }
+  visual "box" { size = [0.11, 0.004, 0.0004] m at = [0.585, 0.080, 0.7642] m rpy = [0, 0, 4] deg color = "#6a6a6a" }
+  visual "box" { size = [0.003, 1.28, 0.012] m at = [0.75, -0.05, 0.765] m color = "#9aa1a6" }   # backsplash joint
+  visual "box" { size = [0.075, 0.075, 0.004] m at = [0.52, 0.42, 0.762] m rpy = [0, 0, 8] deg color = "#f6e36b" }   # sticky notes
+  visual "box" { size = [0.075, 0.075, 0.003] m at = [0.535, 0.43, 0.765] m rpy = [0, 0, -5] deg color = "#f3dc5a" }
+  visual "box" { size = [0.05, 0.003, 0.0004] m at = [0.535, 0.43, 0.7668] m rpy = [0, 0, -5] deg color = "#2a3f8f" }
+  visual "box" { size = [0.028, 0.034, 0.022] m at = [0.413, 0.336, 0.775] m rpy = [37, -14, 63] deg color = "#ecebe4" }
+  visual "box" { size = [0.032, 0.032, 0.018] m at = [0.387, 0.329, 0.775] m rpy = [32, -15, 23] deg color = "#ecebe4" }
+  visual "box" { size = [0.021, 0.025, 0.023] m at = [0.396, 0.337, 0.774] m rpy = [1, 17, 75] deg color = "#ecebe4" }
+  visual "box" { size = [0.024, 0.027, 0.018] m at = [0.398, 0.327, 0.781] m rpy = [36, -33, 17] deg color = "#ecebe4" }
+  visual "box" { size = [0.037, 0.033, 0.020] m at = [0.392, 0.332, 0.779] m rpy = [-38, -15, 61] deg color = "#ecebe4" }
+  visual "box" { size = [0.15, 0.22, 0.002] m at = [0.300, 0.520, 0.761] m rpy = [0, 0, 1] deg color = "#dfe8ee" }
+  visual "box" { size = [0.15, 0.22, 0.002] m at = [0.306, 0.516, 0.763] m rpy = [0, 0, -6] deg color = "#dfe8ee" }
+  visual "box" { size = [0.15, 0.22, 0.002] m at = [0.312, 0.512, 0.765] m rpy = [0, 0, 3] deg color = "#dfe8ee" }
+  visual "box" { size = [0.15, 0.22, 0.002] m at = [0.318, 0.508, 0.767] m rpy = [0, 0, -4] deg color = "#dfe8ee" }
+  visual "box" { size = [0.14, 0.03, 0.0004] m at = [0.318, 0.505, 0.7695] m color = "#c62828" }   # bag biohazard band
+  visual "box" { size = [0.18, 0.05, 0.0008] m at = [0.50, -0.20, 0.7605] m rpy = [0, 0, 15] deg color = "#d3d2ca" }   # water mark
+  visual "cylinder" { radius = 0.03 m length = 0.0006 m at = [0.33, 0.15, 0.7603] m color = "#d1d0c8" }   # cup ring
+  collision "box" { size = [0.60, 1.30, 0.04] m at = [0.45, -0.05, 0.74] m }
+  collision "box" { size = [0.01, 1.30, 0.50] m at = [0.755, -0.05, 1.01] m }
+  collision "box" { size = [0.12, 0.10, 0.18] m at = [0.66, 0.40, 0.85] m }
+  collision "box" { size = [0.12, 0.24, 0.08] m at = [0.66, 0.15, 0.80] m }
+}
+
+# Specimen carrier: a white ABS tray, 315 x 96 mm, with a row of four square pockets 64 mm, 20 mm deep (floor at
+# 0.775 m, top at 0.795 m), position numbers moulded at the near edge. Position 1 is the one nearest the bench (x = 0.24).
+part "carrier" {
+  mu_static = 0.45  mu_dynamic = 0.35  restitution = 0.05
+  visual "box"    { size = [0.315, 0.096, 0.015] m at = [0.3525, -0.33, 0.7675] m color = "#f1f2ee" }   # base / floor
+  visual "box"    { size = [0.0130, 0.0160, 0.02] m at = [0.2015, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0130, 0.0640, 0.02] m at = [0.2015, -0.3300, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0130, 0.0160, 0.02] m at = [0.2015, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0640, 0.0160, 0.02] m at = [0.2400, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0640, 0.0160, 0.02] m at = [0.2400, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0160, 0.02] m at = [0.2775, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0640, 0.02] m at = [0.2775, -0.3300, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0160, 0.02] m at = [0.2775, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0640, 0.0160, 0.02] m at = [0.3150, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0640, 0.0160, 0.02] m at = [0.3150, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0160, 0.02] m at = [0.3525, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0640, 0.02] m at = [0.3525, -0.3300, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0160, 0.02] m at = [0.3525, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0640, 0.0160, 0.02] m at = [0.3900, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0640, 0.0160, 0.02] m at = [0.3900, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0160, 0.02] m at = [0.4275, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0640, 0.02] m at = [0.4275, -0.3300, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0110, 0.0160, 0.02] m at = [0.4275, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0640, 0.0160, 0.02] m at = [0.4650, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0640, 0.0160, 0.02] m at = [0.4650, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0130, 0.0160, 0.02] m at = [0.5035, -0.3700, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0130, 0.0640, 0.02] m at = [0.5035, -0.3300, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.0130, 0.0160, 0.02] m at = [0.5035, -0.2900, 0.785] m color = "#f1f2ee" }
+  visual "box"    { size = [0.010, 0.004, 0.0006] m at = [0.24, -0.288, 0.7953] m color = "#3a6ea5" }   # "1" mark
+  visual "box"    { size = [0.010, 0.004, 0.0006] m at = [0.315, -0.288, 0.7953] m color = "#3a6ea5" }
+  visual "box"    { size = [0.004, 0.006, 0.0006] m at = [0.315, -0.2935, 0.7953] m color = "#3a6ea5" }
+  visual "box"    { size = [0.010, 0.004, 0.0006] m at = [0.39, -0.288, 0.7953] m color = "#3a6ea5" }
+  visual "box"    { size = [0.004, 0.008, 0.0006] m at = [0.39, -0.2935, 0.7953] m color = "#3a6ea5" }
+  visual "box"    { size = [0.010, 0.004, 0.0006] m at = [0.465, -0.288, 0.7953] m color = "#3a6ea5" }
+  visual "box"    { size = [0.004, 0.010, 0.0006] m at = [0.465, -0.2935, 0.7953] m color = "#3a6ea5" }
+  collision "box" { size = [0.315, 0.096, 0.015] m at = [0.3525, -0.33, 0.7675] m }
+  collision "box" { size = [0.0130, 0.0160, 0.02] m at = [0.2015, -0.3700, 0.785] m }
+  collision "box" { size = [0.0130, 0.0640, 0.02] m at = [0.2015, -0.3300, 0.785] m }
+  collision "box" { size = [0.0130, 0.0160, 0.02] m at = [0.2015, -0.2900, 0.785] m }
+  collision "box" { size = [0.0640, 0.0160, 0.02] m at = [0.2400, -0.3700, 0.785] m }
+  collision "box" { size = [0.0640, 0.0160, 0.02] m at = [0.2400, -0.2900, 0.785] m }
+  collision "box" { size = [0.0110, 0.0160, 0.02] m at = [0.2775, -0.3700, 0.785] m }
+  collision "box" { size = [0.0110, 0.0640, 0.02] m at = [0.2775, -0.3300, 0.785] m }
+  collision "box" { size = [0.0110, 0.0160, 0.02] m at = [0.2775, -0.2900, 0.785] m }
+  collision "box" { size = [0.0640, 0.0160, 0.02] m at = [0.3150, -0.3700, 0.785] m }
+  collision "box" { size = [0.0640, 0.0160, 0.02] m at = [0.3150, -0.2900, 0.785] m }
+  collision "box" { size = [0.0110, 0.0160, 0.02] m at = [0.3525, -0.3700, 0.785] m }
+  collision "box" { size = [0.0110, 0.0640, 0.02] m at = [0.3525, -0.3300, 0.785] m }
+  collision "box" { size = [0.0110, 0.0160, 0.02] m at = [0.3525, -0.2900, 0.785] m }
+  collision "box" { size = [0.0640, 0.0160, 0.02] m at = [0.3900, -0.3700, 0.785] m }
+  collision "box" { size = [0.0640, 0.0160, 0.02] m at = [0.3900, -0.2900, 0.785] m }
+  collision "box" { size = [0.0110, 0.0160, 0.02] m at = [0.4275, -0.3700, 0.785] m }
+  collision "box" { size = [0.0110, 0.0640, 0.02] m at = [0.4275, -0.3300, 0.785] m }
+  collision "box" { size = [0.0110, 0.0160, 0.02] m at = [0.4275, -0.2900, 0.785] m }
+  collision "box" { size = [0.0640, 0.0160, 0.02] m at = [0.4650, -0.3700, 0.785] m }
+  collision "box" { size = [0.0640, 0.0160, 0.02] m at = [0.4650, -0.2900, 0.785] m }
+  collision "box" { size = [0.0130, 0.0160, 0.02] m at = [0.5035, -0.3700, 0.785] m }
+  collision "box" { size = [0.0130, 0.0640, 0.02] m at = [0.5035, -0.3300, 0.785] m }
+  collision "box" { size = [0.0130, 0.0160, 0.02] m at = [0.5035, -0.2900, 0.785] m }
+}
+
+part "clinic_backdrop" {
+  visual "box" { size = [0.05, 5.0, 3.0] m  at = [1.6, 0, 1.5] m      color = "#eef0ee" }
+  visual "box" { size = [0.04, 0.9, 1.2] m  at = [1.57, -1.2, 1.4] m  color = "#c7d6e0" }    # window (frosted)
+  visual "box" { size = [0.02, 0.42, 0.56] m at = [1.575, 0.2, 1.65] m color = "#f5f5f0" }      # poster
+  visual "box" { size = [0.022, 0.36, 0.05] m at = [1.574, 0.2, 1.86] m color = "#1d5c96" }
+  visual "box" { size = [0.022, 0.30, 0.25] m at = [1.574, 0.2, 1.6] m color = "#cfdbe6" }
+}
+
+# ---------------------------------------------------------------------------------------------- props
+# Specimen cup with its sample: 55 mm across, 70 mm tall (translucent white body, screw lid 12 mm), 0.06 kg.
+part "cup_a" {
+  mass = 0.06 kg  com = [0, 0, -0.012] m  inertia = [0.0000360, 0.0000360, 0.0000227, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.4  restitution = 0.05
+  visual "cylinder" { radius = 0.0265 m  length = 0.058 m  at = [0, 0, -0.006] m  color = "#e8ece9" }
+  visual "cylinder" { radius = 0.0275 m  length = 0.012 m  at = [0, 0, 0.029] m   color = "#e6c229" }
+  visual "box"      { size = [0.002, 0.03, 0.025] m  at = [0.0265, 0, -0.01] m  color = "#ffffff" }   # label
+  visual "box"      { size = [0.0015, 0.008, 0.0008] m  at = [-0.0262, 0, -0.025] m  color = "#9aa3a8" }
+  visual "box"      { size = [0.0015, 0.008, 0.0008] m  at = [-0.0262, 0, -0.015] m  color = "#9aa3a8" }
+  visual "box"      { size = [0.0015, 0.008, 0.0008] m  at = [-0.0262, 0, -0.005] m  color = "#9aa3a8" }
+  visual "box"      { size = [0.0015, 0.008, 0.0008] m  at = [-0.0262, 0, 0.005] m  color = "#9aa3a8" }
+  visual "box"      { size = [0.0006, 0.022, 0.003] m  at = [0.0272, 0, -0.004] m  color = "#2a2a2a" }   # label print
+  visual "box"      { size = [0.0006, 0.016, 0.002] m  at = [0.0272, 0, -0.012] m  color = "#2a2a2a" }
+  visual "box"      { size = [0.0006, 0.024, 0.004] m  at = [0.0272, 0, -0.019] m  color = "#cc3333" }
+  collision "cylinder" { radius = 0.0275 m  length = 0.07 m  at = [0, 0, 0] m }
+}
+
+# A cup someone else already put in position 1 (only in the challenge): red lid.
+part "cup_c" {
+  mass = 0.06 kg  com = [0, 0, -0.012] m  inertia = [0.0000360, 0.0000360, 0.0000227, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.4  restitution = 0.05
+  visual "cylinder" { radius = 0.0265 m  length = 0.058 m  at = [0, 0, -0.006] m  color = "#e8ece9" }
+  visual "cylinder" { radius = 0.0275 m  length = 0.012 m  at = [0, 0, 0.029] m   color = "#c23b30" }
+  visual "box"      { size = [0.0015, 0.008, 0.0008] m  at = [-0.0262, 0, -0.025] m  color = "#9aa3a8" }
+  visual "box"      { size = [0.0015, 0.008, 0.0008] m  at = [-0.0262, 0, -0.015] m  color = "#9aa3a8" }
+  visual "box"      { size = [0.0015, 0.008, 0.0008] m  at = [-0.0262, 0, -0.005] m  color = "#9aa3a8" }
+  visual "box"      { size = [0.0015, 0.008, 0.0008] m  at = [-0.0262, 0, 0.005] m  color = "#9aa3a8" }
+  visual "box"      { size = [0.0006, 0.022, 0.003] m  at = [0.0272, 0, -0.004] m  color = "#2a2a2a" }   # label print
+  visual "box"      { size = [0.0006, 0.016, 0.002] m  at = [0.0272, 0, -0.012] m  color = "#2a2a2a" }
+  visual "box"      { size = [0.0006, 0.024, 0.004] m  at = [0.0272, 0, -0.019] m  color = "#cc3333" }
+  collision "cylinder" { radius = 0.0275 m  length = 0.07 m  at = [0, 0, 0] m }
+}
+
+# ---------------------------------------------------------------------------------------------- composition
+fn t308_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.counter, id = "counter", at = [0, 0, 0] m, body = "static"),
+    instance(part.carrier, id = "carrier", at = [0, 0, 0] m, body = "static"),
+    instance(part.clinic_backdrop, id = "clinic_backdrop", at = [0, 0, 0] m, body = "static"),
+    instance(part.cup_a, id = "cup_a", at = [0.42, -0.07, 0.795] m, body = "dynamic"),
+    instance(part.cup_c, id = "cup_c", at = [0.24, -0.33, 0.81] m, body = "dynamic"),
+    label = "clinic sample counter: specimen cup, specimen carrier",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T308 clinic specimen carrier"
+  value  = t308_scene()
+}
+
+# ---------------------------------------------------------------------------------------------- lighting
+# Bright clinical white: two 6500 K ceiling panels close above the counter, a white room (high fill).
+light "panel_a" { kind = "rect"  at = [0.45, -0.25, 2.5] m  size = [0.6, 1.2] m  lumens = 380  cct = 6500 }
+light "panel_b" { kind = "rect"  at = [-0.6, 0.4, 2.5] m   size = [0.6, 1.2] m  lumens = 200  cct = 6500 }
+light "undercab" { kind = "rect"  at = [0.70, -0.05, 1.30] m  size = [0.06, 1.1] m  lumens = 60  cct = 4000 }
+light "window"   { kind = "rect"  at = [1.5, -1.2, 1.4] m  size = [0.9, 1.2] m  lumens = 250  cct = 6800  aim_rpy_deg = [0, -70, 0] }
+light "ambient" { kind = "dome"  intensity = 0.3  cct = 6500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

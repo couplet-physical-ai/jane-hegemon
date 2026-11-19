@@ -1,0 +1,617 @@
+{
+ "id": "T303",
+ "title": "Kit three parts into their cutouts in the foam kitting tray",
+ "setting": "Kitting table on an assembly floor: grey laminate table across the bench's front with a pegboard upright, a blue parts bin front centre-right holding a cast mounting bracket, a capped vial and a cable spool, and a black foam kitting tray to the bench's right with three labelled cutouts.",
+ "lighting": "A bright cool-white LED task lamp clamped to the table, its head 36 cm over the tray (hot spot and glare on the tray), the shop's ceiling panels far above, little fill.",
+ "objects": [
+  "mounting bracket: cast aluminium 60 x 40 x 25 mm, 0.16 kg",
+  "capped vial: glass 28 x 60 mm, red cap, 0.05 kg (stands upright)",
+  "cable spool: 70 mm across, 40 mm tall, blue cable, 0.14 kg",
+  "foam kitting tray with cutouts 82 x 62, 45 x 45 and 88 x 88 mm, 15 mm deep"
+ ],
+ "goal": "Each part sits in its own cutout (bracket, vial upright, spool), at rest and released; nothing left in the bin.",
+ "challenges": [
+  {
+   "condition": "v:taken",
+   "what": "the previous shift left the bracket in the spool's cutout: the spool's place is taken, so the robot has to see that and move the bracket to its own cutout before the spool can go in."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:taken"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:taken": "isaac"
+ },
+ "orb": "scene.orb",
+ "scene_sha256": {
+  "mjcf": "3564241c2880d4f62565e043561b3cda465a670c06e9d9370023d946f2159b9f",
+  "usd": "f819ee7f1163cf718187c8531cfb0c9844e35f85bb6846ccd8798d6cbc4eaf54",
+  "isaac": "c833e3fa96bf016a9ac72638b935355d4c8effed32e4c497c63ac77d06ed736c"
+ },
+ "routine": "tasks.T303.routine:Routine",
+ "gt": "tasks.T303.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami assembly floor today, kitting table 4: kit one set into the black foam tray. The cable spool goes in the big square cutout, the mounting bracket in the rectangular one, the capped vial standing up in the small one. Parts come from the blue bin. One part per cutout.",
+ "station_label": "Exowatt Miami assembly floor, kitting table 4",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "bracket": {
+    "at": [
+     0.37,
+     -0.03,
+     0.7875
+    ],
+    "yaw_deg": 90,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 20
+   },
+   "vial": {
+    "at": [
+     0.44,
+     -0.13,
+     0.805
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.01
+    ],
+    "jitter_yaw_deg": 180
+   },
+   "spool": {
+    "at": [
+     0.51,
+     -0.04,
+     0.795
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 180
+   }
+  },
+  "conditions": {
+   "v:taken": {
+    "items": {
+     "bracket": {
+      "at": [
+       0.42,
+       -0.33,
+       0.7975
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.012
+      ],
+      "jitter_yaw_deg": 15
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "spool",
+     "size": [
+      0.07,
+      0.07,
+      0.04
+     ],
+     "mass": 0.14,
+     "mu": 0.5,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the cable spool into the big cutout",
+    "pick": {
+     "center": [
+      0.44,
+      -0.07
+     ],
+     "half": [
+      0.13,
+      0.09
+     ],
+     "surface_z": 0.775
+    },
+    "place": {
+     "center": [
+      0.42,
+      -0.33
+     ],
+     "half": [
+      0.004,
+      0.004
+     ],
+     "surface_z": 0.8,
+     "drop_clear": 0.006
+    },
+    "place_check": {
+     "center": [
+      0.42,
+      -0.33
+     ],
+     "half": [
+      0.05,
+      0.05
+     ],
+     "surface_z": 0.785
+    }
+   },
+   {
+    "target": {
+     "name": "bracket",
+     "size": [
+      0.06,
+      0.04,
+      0.025
+     ],
+     "mass": 0.16,
+     "mu": 0.45,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the bracket into the rectangular cutout",
+    "pick": {
+     "center": [
+      0.44,
+      -0.07
+     ],
+     "half": [
+      0.13,
+      0.09
+     ],
+     "surface_z": 0.775
+    },
+    "place": {
+     "center": [
+      0.245,
+      -0.33
+     ],
+     "half": [
+      0.004,
+      0.004
+     ],
+     "surface_z": 0.8,
+     "drop_clear": 0.006,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.245,
+      -0.33
+     ],
+     "half": [
+      0.048,
+      0.038
+     ],
+     "surface_z": 0.785
+    }
+   },
+   {
+    "target": {
+     "name": "vial",
+     "size": [
+      0.028,
+      0.028,
+      0.06
+     ],
+     "mass": 0.05,
+     "mu": 0.4,
+     "faces": [
+      2
+     ]
+    },
+    "say": "the vial, standing, into the small cutout",
+    "pick": {
+     "center": [
+      0.44,
+      -0.07
+     ],
+     "half": [
+      0.13,
+      0.09
+     ],
+     "surface_z": 0.775
+    },
+    "place": {
+     "center": [
+      0.33,
+      -0.33
+     ],
+     "half": [
+      0.003,
+      0.003
+     ],
+     "surface_z": 0.8,
+     "drop_clear": 0.004
+    },
+    "place_check": {
+     "center": [
+      0.33,
+      -0.33
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.785
+    }
+   }
+  ],
+  "item_sizes": {
+   "spool": [
+    0.07,
+    0.07,
+    0.04
+   ],
+   "bracket": [
+    0.06,
+    0.04,
+    0.025
+   ],
+   "vial": [
+    0.028,
+    0.028,
+    0.06
+   ]
+  },
+  "grip_depth": 0.018,
+  "retries": 2,
+  "wide_m": 0.05,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [],
+  "edge_m": 0.008
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "spool_in_cutout",
+    "kind": "in_region",
+    "object": "spool",
+    "region": {
+     "center": [
+      0.42,
+      -0.33,
+      0.805
+     ],
+     "half": [
+      0.012,
+      0.012,
+      0.006
+     ]
+    }
+   },
+   {
+    "name": "bracket_in_cutout",
+    "kind": "in_region",
+    "object": "bracket",
+    "region": {
+     "center": [
+      0.245,
+      -0.33,
+      0.7975
+     ],
+     "half": [
+      0.014,
+      0.014,
+      0.006
+     ]
+    }
+   },
+   {
+    "name": "vial_in_cutout",
+    "kind": "in_region",
+    "object": "vial",
+    "region": {
+     "center": [
+      0.33,
+      -0.33,
+      0.815
+     ],
+     "half": [
+      0.012,
+      0.012,
+      0.006
+     ]
+    }
+   },
+   {
+    "name": "vial_upright",
+    "kind": "upright",
+    "object": "vial",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "parts_at_rest",
+    "kind": "at_rest",
+    "object": "spool"
+   },
+   {
+    "name": "vial_released",
+    "kind": "released",
+    "object": "vial"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.4,
+   -1.2,
+   1.6
+  ],
+  "target": [
+   0.38,
+   -0.2,
+   0.8
+  ],
+  "hfov_deg": 55
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T303/nominal/reg": 1.0,
+    "T303/nominal/hard": 1.0,
+    "T303/v:taken/reg": 1.0,
+    "T303/v:taken/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T303/nominal/reg": 1.0,
+    "T303/nominal/hard": 1.0,
+    "T303/v:taken/reg": 0.0,
+    "T303/v:taken/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/agent-widen/harness"
+  },
+  "kit_sha": "b349b6944834fb14",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T303/20261118T0957Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-18T10:35Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true
+  },
+  "canary": {
+   "rule": "relative-v1",
+   "probes": 6,
+   "reality_questions": 3,
+   "questioning": [
+    "v-taken-reg-16",
+    "v-taken-hard-16",
+    "nominal-reg-17"
+   ],
+   "control_reality_questions": 3,
+   "control_questioning": [
+    "nominal-hard",
+    "distractors_near-reg",
+    "cart_offset-reg"
+   ],
+   "control_run": "/data/jane-hegemon/sealed/ft-validate/T303/canary/20261118T0957Z/control",
+   "a_formal_clean": true,
+   "b_within_control_plus_1": true,
+   "c_scene_singled_out": [],
+   "d_not_all": true,
+   "reviewed": true,
+   "harness": "/data/jane-hegemon/sealed/agent-widen/harness",
+   "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+   "usd": 2.0533,
+   "verdict": true,
+   "dir": "/data/jane-hegemon/sealed/ft-validate/T303/canary/20261118T0957Z/task"
+  },
+  "passed": true,
+  "dropped": null
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#a9adb1"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#cfe0e6"
+   ],
+   "roughness": 0.08,
+   "clearcoat": 1.0,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b3262b",
+    "#2a64a8",
+    "#22558f"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#5b5f63"
+   ],
+   "roughness": 0.95,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#a3a097"
+   ],
+   "roughness": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#1f5fae",
+    "#1a529a",
+    "#2468b8",
+    "#1c579f",
+    "#2a6fbf",
+    "#184e94"
+   ],
+   "roughness": 0.3,
+   "clearcoat": 0.3,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#8b9096",
+    "#9aa0a6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.35,
+    -0.6,
+    0.92
+   ],
+   "yaw_deg": 96
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.36,
+    -0.58,
+    1.069
+   ],
+   "yaw_deg": 88
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.45,
+    0.05,
+    0.92
+   ],
+   "yaw_deg": -4
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    0.95,
+    1.0,
+    0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0.282
+   ],
+   "yaw_deg": 3
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    0.9,
+    -1.0,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.3,
+    1.2,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_FileCabinet_01",
+   "at": [
+    2.0,
+    -1.6,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.3,
+    0.47,
+    0.76
+   ],
+   "yaw_deg": 0
+  }
+ ]
+}
