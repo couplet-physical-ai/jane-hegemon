@@ -419,7 +419,7 @@ def kit_restore(specs: list[dict]) -> list[dict]:
 
 
 def exam_kit_dressing(exam: dict) -> str | None:
-    """The exam's `tasks_kit.dressing` (D65): the first-time kit's dressing level-3 key `kit3-<sha8>`
+    """The exam's `tasks_kit.dressing` (D66): the first-time kit's dressing level-3 key `kit3-<sha8>`
     (tasks/kit/realism/level3.py key()), or None when absent (level-3 tasks then refuse to run). A value that is not
     the key of this checkout's level-3 generator fails closed."""
     k = (exam.get("tasks_kit") or {}).get("dressing")
@@ -450,7 +450,7 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     lane runs veil.dressing.batch, which starts the server on the dressed stage); hooks and floor are untouched. Exam
     `veil.lab_lighting` (lineage 5+, D54, needs the dressing): every P4a cell also carries `lab_lighting` (its lane runs
     veil.lighting.batch). Exam `tasks_kit.restore_branch` (lineage 4+, D58): every first-time kit cell carries
-    `params.kit.restore_branch` (a decision restores the withheld branch). Exam `tasks_kit.dressing` (D65): every
+    `params.kit.restore_branch` (a decision restores the withheld branch). Exam `tasks_kit.dressing` (D66): every
     first-time kit cell carries `params.kit.dressing` (the level-3 key; level-3 tasks run only under it). Exam `night.library` (lineage 4+, D56): the
     hook is floor.liberrors (floor.escalation + the library's error counter on the record). Exam `vla` (lineage 4+,
     D59): last, stage/vlaspec.py (train cells record, a VLA candidate's `skill` on every cell, hook floor.vla). All
@@ -459,7 +459,7 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     if exam_kit_restore(exam):
         specs = kit_restore(specs)
     kd = exam_kit_dressing(exam)
-    if kd:   # D65: the kit's dressing level-3 key on every first-time kit cell
+    if kd:   # D66: the kit's dressing level-3 key on every first-time kit cell
         specs = kit_dressing(specs, kd)
     dress = exam_lab_dressing(exam)
     if dress:

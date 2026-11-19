@@ -157,7 +157,7 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
         if realism_sha(task_dir) != sha.get("realism"):
             raise ValueError(f"{t['id']}: isaac/realism.usda does not match task.json scene_sha256.realism "
                              f"(rebuild: python3 -m tasks.kit.realism.build {t['id']})")
-    if int(t.get("dressing_level") or 1) >= 3:   # D65: the level-3 layer (and its printed labels) as pinned
+    if int(t.get("dressing_level") or 1) >= 3:   # D66: the level-3 layer (and its printed labels) as pinned
         from .realism.level3 import realism3_sha   # noqa: PLC0415
         if realism3_sha(task_dir) != sha.get("realism3"):
             raise ValueError(f"{t['id']}: isaac/realism3.usda does not match task.json scene_sha256.realism3 "

@@ -12,7 +12,7 @@ kit's own rules (tasks.kit.realism):
   of sight's box;
 - no prop touched: nothing under /World/Props differs at all (bindings included);
 - the light rig is identical (every UsdLux light's attributes, by the compare above, plus their count).
-At dressing level 3 (D65, tasks.kit.realism.level3) the level-3 stage (under the task's own level-3 key) is compared
+At dressing level 3 (D66, tasks.kit.realism.level3) the level-3 stage (under the task's own level-3 key) is compared
 with level 1 the same way, and the compare's findings are narrowed to what level 3 may do and nothing else:
 - a changed prim is allowed only when it is a Mesh with no collider at or below it and every changed attribute is
   render geometry (points, normals, face lists, texture coordinates, extent, the subset family type);

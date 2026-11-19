@@ -1,4 +1,4 @@
-"""Kit realism level 3 (D65): opt-in, only under its exam key, render geometry only, and nothing below it changes.
+"""Kit realism level 3 (D66): opt-in, only under its exam key, render geometry only, and nothing below it changes.
 
 The visual-only proof on composed stages (tasks.kit.realism.check at level 3) needs pxr and runs in the Orb venv; it
 is exercised here on a scratch copy of a level-2 task when pxr is importable and the lab tree is present.

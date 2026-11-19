@@ -71,7 +71,7 @@ def teacher_specs(td: Path, t: dict) -> list[dict]:
 
 
 def dressed(t: dict, specs: list[dict]) -> list[dict]:
-    """D65: a dressing-level-3 task is validated under the level-3 key it was built with (task.json realism.l3_key),
+    """D66: a dressing-level-3 task is validated under the level-3 key it was built with (task.json realism.l3_key),
     the value the exam's tasks_kit.dressing must carry for it to run; other tasks' specs untouched."""
     if int(t.get("dressing_level") or 1) < 3:
         return specs

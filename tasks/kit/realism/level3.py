@@ -1,4 +1,4 @@
-"""Kit realism, dressing level 3 (D65): real edges, open racks, edge wear and grime, labels, over level 2.
+"""Kit realism, dressing level 3 (D66): real edges, open racks, edge wear and grime, labels, over level 2.
 
 A task opts in with `"dressing_level": 3` in task.json (level 2's `realism` block stays: level 3 goes over the level-2
 layer, which is unchanged). `python3 -m tasks.kit.realism.level3 <TID>` writes `tasks/<TID>/isaac/realism3.usda` (+ its
@@ -818,7 +818,7 @@ def build_task(tdir: Path) -> dict:
     station = [c for c in cands if not (c[3][2] * 2 >= 1.2 and max(c[3][0], c[3][1]) * 2 >= 0.9)
                and np.linalg.norm(np.asarray(c[1][3][:2], float) - bxy) < 2.5]
     rep["labels"] = labels(st, looks, task, station, rng)
-    lay.documentation = (f"{task['id']} kit realism level 3 (tasks.kit.realism.level3, D65, key {key()}): rounded edges "
+    lay.documentation = (f"{task['id']} kit realism level 3 (tasks.kit.realism.level3, D66, key {key()}): rounded edges "
                          "on the kit's box meshes (render geometry only), edge wear and grime subsets on the setting, "
                          "printed labels under /World/Dressing/Labels3")
     lay.Save()

@@ -2721,7 +2721,7 @@ as in D63.
 Pre-registered in [lanes per box](../findings/2026-11-19-lanes-per-box.md) before any episode ran. Results and the
 ruling below.
 
-## D65: first-time task kit, dressing level 3 (opt-in, keyed); its design measurement pre-registered (Nov 19)
+## D66: first-time task kit, dressing level 3 (opt-in, keyed); its design measurement pre-registered (Nov 19)
 
 **Context.** Level 2 ([D55](#d55-first-time-task-kit-dressing-level-2-opt-in-built-ready-pool-1-of-9-nov-18-19)) did
 not move the canary: batch 2's scenes still drew 5-6/6 reality questions. Hegemon asked for a real level 3 (00:56Z,
@@ -2753,7 +2753,7 @@ solid block with its beams and boxed stock inside it, so the cameras see 2 m sla
   attribute is render geometry of a setting mesh with no collider, every added prim is a GeomSubset under such a mesh
   or render-only under `/World/Dressing`, and every label lies flat on a face, outside the work regions and the items.
   No collision shape changes anywhere; nothing is clamped or limited.
-- **Keyed.** Level 3 runs only under the exam key `tasks_kit.dressing` = **`kit3-de8450f9`** (sha256 of
+- **Keyed.** Level 3 runs only under the exam key `tasks_kit.dressing` = **`kit3-e1305e8b`** (sha256 of
   `level3.py`; any change to the generator is a new key). `stage/round.py` `exam_hooks` puts the key on every
   first-time kit cell (`params.kit.dressing`), and an exam value that is not this checkout's key fails closed. A
   level-3 task whose cell does not carry the key it was built with (`realism.l3_key`) is refused, never run at
@@ -2781,7 +2781,7 @@ solid block with its beams and boxed stock inside it, so the cameras see 2 m sla
 - **Reported, not deciding.** Level 3 against the undressed control (pooled and per task); per-task rows; the
   champion's success at level 3 against level 2 on the same seeds; the share of hand-monitor calls with P(hand) ≥ 0.65
   (level 2: 7 of 2116).
-- **One measurement.** The design is frozen at `kit3-de8450f9` before the first episode. Every window counts as it
+- **One measurement.** The design is frozen at `kit3-e1305e8b` before the first episode. Every window counts as it
   comes: none is dropped, repeated or re-drawn for its result, and a saturated dressed control (≥ 5/6) counts as it is
   (the per-task "inconclusive" re-run of D49 does not apply to this pooled measurement). A bug that forces a generator
   change means a new key and all four windows again, never a mix.

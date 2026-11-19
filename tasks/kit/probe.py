@@ -6,7 +6,7 @@ scene, save the camera frames. The kit's feasibility check (tasks/README.md) and
         [--level 1|2|3] [--review]
 
 --level writes the stage at that dressing level whatever task.json says (a design aid: level 1 and 2 of the same seed
-on one box, D55; level 3 runs under the task's own recorded level-3 key, D65); --review adds review cameras (task.json `hero` and three views of the room around the bench).
+on one box, D55; level 3 runs under the task's own recorded level-3 key, D66); --review adds review cameras (task.json `hero` and three views of the room around the bench).
 """
 from __future__ import annotations
 

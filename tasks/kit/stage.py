@@ -59,7 +59,7 @@ def light_intensity(setting_text: str, name: str) -> float | None:
 
 def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     """The stage's sublayer lines: the setting layer; at dressing level 2 (D55) the task's realism layer over it; at
-    level 3 (D65) also the task's realism3 layer over that, only when the episode's kit params carry the level-3 key
+    level 3 (D66) also the task's realism3 layer over that, only when the episode's kit params carry the level-3 key
     the layer was built with (`dressing`, the exam key tasks_kit.dressing): otherwise refused, never run at another
     level."""
     line = f"        @{Path(setting).resolve()}@"
