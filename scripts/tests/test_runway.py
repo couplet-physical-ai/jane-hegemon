@@ -82,6 +82,7 @@ class Burn(Tmp):
         b6, b24 = r["burn_6h"], r["burn_24h"]
         self.assertEqual((b6["hours"], b6["usd_h"], b6["fleet_usd_h"], b6["llm_usd_h"]), (6.0, 42.0, 38.0, 4.0))
         self.assertEqual(b6["by_campaign_usd_h"], {"jh-l1": 38.0, "llm": 4.0})
+        self.assertEqual(b6["by_category_usd_h"], {"ebs": 7.6, "gpu_boxes": 30.4, "jane_nights": 4.0})
         self.assertEqual(b24["hours"], 24.0)
         self.assertAlmostEqual(b24["usd_h"], (6 * 42 + 18 * 21) / 24, places=2)
         self.assertEqual(r["fleet_run_rate"], {"usd_h": 20.44, "as_of": iso(T0),

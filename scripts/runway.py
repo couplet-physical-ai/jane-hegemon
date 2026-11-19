@@ -128,7 +128,8 @@ def window(rows: list[dict], now_row: dict, hours: float) -> dict | None:
     out = {"hours": round(span, 2), "from": base.get("as_of"), "to": now_row.get("as_of"),
            "usd": round(float(now_row["total"]) - float(base["total"]), 2),
            "usd_h": round((float(now_row["total"]) - float(base["total"])) / span, 2),
-           "fleet_usd_h": rate(FLEET_CATS), "llm_usd_h": rate(LLM_CATS), "other_usd_h": rate(OTHER_CATS)}
+           "fleet_usd_h": rate(FLEET_CATS), "llm_usd_h": rate(LLM_CATS), "other_usd_h": rate(OTHER_CATS),
+           "by_category_usd_h": {k: rate((k,)) for k in sorted(set(c0) | set(c1)) if abs(rate((k,))) >= 0.005}}
     b0, b1 = base.get("by_campaign"), now_row.get("by_campaign")
     if isinstance(b0, dict) and isinstance(b1, dict):
         out["by_campaign_usd_h"] = {k: round((float(v or 0) - float(b0.get(k) or 0)) / span, 2)
@@ -221,6 +222,7 @@ def contributors(r: dict) -> dict:
     camp = b6.get("by_campaign_usd_h") or {}
     return {"burn_6h_usd_h": b6.get("usd_h"), "fleet_usd_h": b6.get("fleet_usd_h"), "llm_usd_h": b6.get("llm_usd_h"),
             "other_usd_h": b6.get("other_usd_h"),
+            "burn_6h_by_category": dict(sorted((b6.get("by_category_usd_h") or {}).items(), key=lambda kv: -kv[1])),
             "fleet_run_rate_usd_h": rr.get("usd_h"),
             "fleet_run_rate_by_campaign": dict(list((rr.get("by_campaign") or {}).items())[:8]),
             "burn_6h_by_campaign": dict(sorted(camp.items(), key=lambda kv: -kv[1])[:8])}
