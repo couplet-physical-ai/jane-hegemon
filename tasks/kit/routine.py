@@ -1522,7 +1522,9 @@ class PickPlace(Transfer):
         if d > float(ic.get("pos_tol_m", 0.015)):
             return False, f"it sits {1e3 * d:.0f} mm off the dock's centre"
         yaw = it.yaw if it.major >= it.minor else it.yaw + math.pi / 2
-        dy = abs((yaw - self.dock_yaw() + math.pi / 2) % math.pi - math.pi / 2)
+        L, W = sorted([float(s[j]) for j in range(3) if j != hk], reverse=True)
+        per = math.pi / 2 if L - W < 0.01 else math.pi   # a square footprint seats every quarter turn
+        dy = abs((yaw - self.dock_yaw() + per / 2) % per - per / 2)
         if math.degrees(dy) > float(ic.get("yaw_tol_deg", 8.0)):
             return False, f"it is turned {math.degrees(dy):.0f} degrees to the dock"
         return True, ""

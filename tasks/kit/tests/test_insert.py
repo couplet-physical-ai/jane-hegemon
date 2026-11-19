@@ -70,6 +70,15 @@ class Insert(unittest.TestCase):
         self.assertFalse(r2.seat_check(self.cub())[0])
         self.assertTrue(r2.seat_check(self.cub(yaw=math.pi / 2))[0])
 
+    def test_square_item_seats_every_quarter_turn(self):
+        r = self.routine({"target": {**TARGET, "size": [0.07, 0.07, 0.12]}})
+        r.cur["target"] = r.rc["target"]
+        r.size = np.asarray([0.07, 0.07, 0.12])
+        c = lambda yaw: R.Cuboid(np.array([0.44, 0.30, 0.92]), 0.07, 0.07, 0.12, yaw, 300)
+        self.assertTrue(r.seat_check(c(math.pi / 2))[0])
+        self.assertTrue(r.seat_check(c(math.radians(93)))[0])
+        self.assertFalse(r.seat_check(c(math.radians(45)))[0])
+
     def test_jam_detector(self):
         r = self.routine()
         self.assertIsNone(r.jammed([]))
