@@ -447,25 +447,25 @@ class LookRefresh:
         r.record.update(tables=t, decision=dec, train=preds.get("train"), memory=preds.get("memory"),
                         timing=preds.get("timing"), versions=preds.get("versions"), adapter_tar_sha256=art["sha256"],
                         adapter_bytes=art["bytes"])
-        stored = None
+        # every refreshed adapter is stored (auditable); only one the rule keeps may be named by a library
+        stored = VN.put_adapter(self.run, tar, {
+            "ship": bool(dec["ship"]), "parent_sha256": self.look["adapter_sha256"], "root_sha256": self.root_sha256,
+            "base_sha256": self.look["base_sha256"], "config_sha256": K.config_sha(self.look["config"]),
+            "candidate": self.candidate, "night": self.night, "refresh": r.id, "decision": dec,
+            "rows": s["rows"], "train": {k: (preds.get("train") or {}).get(k) for k in
+                                         ("steps", "train_s", "examples_seen", "deadline_hit")}})
+        r.record["stored"] = {k: stored[k] for k in ("sha256", "bytes", "path")}
         if dec["ship"]:
-            stored = VN.put_adapter(self.run, tar, {
-                "ship": True, "parent_sha256": self.look["adapter_sha256"], "root_sha256": self.root_sha256,
-                "base_sha256": self.look["base_sha256"], "config_sha256": K.config_sha(self.look["config"]),
-                "candidate": self.candidate, "night": self.night, "refresh": r.id, "decision": dec,
-                "rows": s["rows"], "train": {k: (preds.get("train") or {}).get(k) for k in
-                                             ("steps", "train_s", "examples_seen", "deadline_hit")}})
             staged = back.parent / "look.json"
             staged.write_text(VN.pointer_text(stored["sha256"]))
             os.chmod(staged, 0o644)
             self.isolation.put_back(staged, f"lib/{VN.POINTER}")
-            r.record["stored"] = {k: stored[k] for k in ("sha256", "bytes", "path")}
         r.status, r.t1 = "ok", time.time()
         r.why = dec["why"]
         self._respond(r.id, "ok", self._answer(r, s, t, dec))
         self._event("look-refresh-finished", id=r.id, ok=True, ship=dec["ship"], wins=dec["wins"],
                     losses=dec["losses"], regressions=dec["regressions"], wall_s=round(r.wall_s, 1),
-                    usd=round(r.usd, 4), adapter=(stored or {}).get("sha256"))
+                    usd=round(r.usd, 4), adapter=stored["sha256"], shipped_adapter=dec["ship"])
         self._write(r)
 
     def _answer(self, r: Refresh, s: dict, t: dict, dec: dict) -> str:

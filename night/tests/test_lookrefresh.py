@@ -151,6 +151,12 @@ class LookRefreshTest(unittest.TestCase):
         self.assertEqual(r["status"], "ok")
         self.assertIn("kept the current look model", r["text"])
         self.assertFalse((self.work / "lib" / VN.POINTER).exists())
+        rec = json.loads((s.out_dir / "refresh-010101-cccccc.json").read_text())
+        st = VN.store_record(self.run, rec["stored"]["sha256"])   # stored for the audit, never nameable
+        self.assertFalse(st["ship"])
+        (self.work / "lib" / "models").mkdir(parents=True, exist_ok=True)
+        (self.work / "lib" / VN.POINTER).write_text(VN.pointer_text(rec["stored"]["sha256"]))
+        self.assertIn("no refresh of this run kept", LR.pointer_problem(self.run, self.work / "lib"))
         self.assertEqual(hits(r["text"]), [])
 
     def test_refusals(self):

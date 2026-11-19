@@ -163,9 +163,14 @@ class InstallLook(unittest.TestCase):
                 return 0, "SKILL_OK\n", ""
             if "tar -tvf" in (stdin or remote):
                 return 0, "XOK\n", ""
+            if "uv pip install" in (stdin or remote):
+                return 0, "VLMDEPS_OK\n", ""
             return 0, "ok\n", ""
 
         B.set_ssh_runner(ssh)
+        self.wheels = mock.patch.object(B, "VLM_WHEELS", self.tmp / "wheels")   # none: as in CI
+        self.wheels.start()
+        self.addCleanup(self.wheels.stop)
         B.set_rsync_runner(lambda argv, timeout: self.calls.append(("rsync", argv[-2], argv[-1])) or 0)
         self.box = B.Box(id="i-0vlm", ip="10.9.9.7", name="jh-lane-2")
         (self.tmp / "adapter.tar").write_bytes(b"adapter")
@@ -188,6 +193,44 @@ class InstallLook(unittest.TestCase):
         self.assertLess(i_x, i_done)
         self.assertIn("--no-same-owner", text[i_x])
         self.assertIn(f"jh/vlm/{ADAPTER[:8]}", text[i_x])
+
+    def test_the_lane_bundle_carries_the_prompt_module(self):
+        """D61 fix (found by the D67 smoke): floor/vlmnet.py needs vlm/key.py; the lane bundle (SRC_PATHS) has it, so a
+        lane with only the bundle on its path imports it (else every look skill load fails on 'LETTERS')."""
+        import subprocess
+        import sys
+        out, _ = B.build_src(src_dir=B.REPO, out=self.tmp / "bundle")
+        self.assertTrue((out / "vlm" / "key.py").is_file())
+        self.assertFalse((out / "vlm" / "night.py").exists())     # only what the hook needs
+        r = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = [sys.argv[1]]; from floor import vlmnet; "
+                            "print(vlmnet.K is not None and len(vlmnet.K.LETTERS) > 0)", str(out)],
+                           cwd=str(self.tmp), capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin"})
+        self.assertEqual(r.stdout.strip(), "True", r.stderr[-500:])
+
+    def test_look_runtime_wheels_on_the_lane_pydeps(self):
+        """D67: the lanes' Isaac venv has no peft / accelerate / fla; install_skill puts the vendored wheels in
+        ~/jh/pydeps (no deps: torch and transformers untouched), once per wheel set."""
+        self.assertEqual(B.install_vlm_deps(self.box), "")          # no wheels on this host: nothing, no calls
+        self.assertEqual(self.calls, [])
+        (self.tmp / "wheels").mkdir()
+        for w in ("peft-0.21.3-py3-none-any.whl", "accelerate-1.16.0-py3-none-any.whl"):
+            (self.tmp / "wheels" / w).write_bytes(b"w")
+        with mock.patch.dict("os.environ", {"JH_STAGE_DIR": str(self.tmp / "stage")}):
+            B.install_skill(self.box, self.job)
+        text = [(c[1] or "") + (c[2] or "") for c in self.calls if c[0] == "ssh"]
+        pip = next(t for t in text if "uv pip install" in t)
+        self.assertIn("--no-deps", pip)
+        self.assertIn("--target ~/jh/pydeps", pip)
+        self.assertIn("peft-0.21.3-py3-none-any.whl", pip)
+        self.assertIn(("rsync", f"{self.tmp / 'wheels'}/", "jh/vlmwheels/"),
+                      [(c[0], c[1], c[2].split(":", 1)[-1]) for c in self.calls if c[0] == "rsync"])
+        self.assertLess(text.index(pip), next(i for i, t in enumerate(text) if "sha256sum" in t))
+        # a VLA skill never gets them
+        self.calls.clear()
+        vla = {"files": [{**self.job["files"][0], "box": f"{exam.BOX_HOME}/jh/vla/{ADAPTER[:8]}/adapter.tar"}]}
+        with mock.patch.dict("os.environ", {"JH_STAGE_DIR": str(self.tmp / "stage")}):
+            B.install_skill(self.box, vla)
+        self.assertFalse(any("uv pip install" in ((c[1] or "") + (c[2] or "")) for c in self.calls if c[0] == "ssh"))
 
     def test_job_mods_and_lanes(self):
         self.assertIn("floor.vlm", B.JOB_MODS)
