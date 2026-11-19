@@ -353,8 +353,10 @@ first). None is an exam key, so no digest moves. Why each is measurement-neutral
 - **Where it comes from.** At the start of lineage N ≥ 4 the driver writes `runs/lineage-N/capacity.json` from
   `scripts/capacity_plan.py` and emits a `capacity-plan` event. An existing file (an operator's) is kept. Fields
   under `override` in `lineages/lineage-N/capacity-plan.json` win.
-- **What it says.** Isaac lanes a night = a full pass (`max_cells` orders × 2 libraries, routed as the exam routes
-  them) × 5.45 lane-min / 60 min. `planned_lanes` = min(nights × that, what `fleet plan` reaches on spot today).
+- **What it says.** Isaac lanes a night = a full pass (`max_cells` orders, routed as the exam routes them) × 5.45
+  lane-min / 60 min. The pass's baseline side counts once (D64): it is the lineage's shared cache
+  (`run/shared/rehearse-base-<sha>.json`), run in gen 0's first passes and read by every later night. Lineage 4
+  (D65, all on Isaac): 8 lanes a night, starved below 6, 48 for six nights. `planned_lanes` = min(nights × that, what `fleet plan` reaches on spot today).
   `nights_max` = planned // the pool a full pass fits in within 90 min.
 - **Lineage 4 today:** 10 lanes a night, 60 needed, 60 reachable (48 running + 12), `nights_max` 6.
 - **On-demand fill (D64).** With an `on_demand` block in `lineages/lineage-N/capacity-plan.json` (lineage 4:

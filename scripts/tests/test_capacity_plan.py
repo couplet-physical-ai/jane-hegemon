@@ -38,25 +38,45 @@ class Plan(unittest.TestCase):
         # D65: lineage 4 has no routing, so a full rehearsal pass is 84 Isaac orders; 70 lanes fit 6 nights
         self.assertNotIn("routing", EXAM4_REAL)
         self.assertEqual(CP.pass_orders(EXAM4_REAL), (84, 0))
+        old = CP.build(EXAM4_REAL, 3, None, baseline_cached=False)     # both libraries (D63's count)
+        self.assertEqual((old["lanes_per_night"], old["lanes_per_night_min"], old["lanes_needed"]), (16, 11, 96))
+        self.assertEqual(CP.build(EXAM4_REAL, 3, 70, baseline_cached=False)["nights_max"], 6)
+        self.assertEqual(CP.build(EXAM4_REAL, 3, 60, baseline_cached=False)["nights_max"], 5)
+
+    def test_lineage4_d65_cached_baseline_counts_once(self):
+        """D64: the baseline side of a pass is the lineage's shared cache (run once), so a night's pass is the new
+        library's 84 orders: 8 lanes a night, starved below 6; six nights fit at 60 lanes (and at 36)."""
+        p = CP.build(EXAM4_REAL, 3, None)
+        self.assertTrue(p["baseline_cached"])
+        self.assertEqual((p["lanes_per_night"], p["lanes_per_night_min"], p["lanes_needed"]), (8, 6, 48))
+        self.assertEqual([CP.build(EXAM4_REAL, 3, n)["nights_max"] for n in (60, 36, 30)], [6, 6, 5])
+        od = {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}
+        p = CP.build(EXAM4_REAL, 3, 72, od=od, od_reach={"lanes_on_demand": 12, "usd_h_on_demand": 8.172})
+        self.assertEqual((p["planned_lanes"], p["lanes_spot"], p["lanes_on_demand"], p["nights_max"]), (80, 72, 8, 6))
 
     def test_lineage4_plan(self):
         self.assertEqual(CP.pass_orders(EXAM4), (52, 32))              # D33 routing: 16 of 42 scenarios on MuJoCo
-        p = CP.build(EXAM4, 3, None)
+        p = CP.build(EXAM4, 3, None, baseline_cached=False)
         self.assertEqual((p["lanes_per_night"], p["lanes_per_night_min"], p["nights_in_flight"], p["lanes_needed"]),
                          (10, 7, 6, 60))
         self.assertEqual((p["planned_lanes"], p["nights_max"], p["campaign"]), (60, 6, "jh-l1"))
         self.assertEqual(p["mujoco_lanes_needed"], 18)
+        p = CP.build(EXAM4, 3, None)                                    # the baseline cached once
+        self.assertEqual((p["lanes_per_night"], p["lanes_per_night_min"], p["lanes_needed"], p["mujoco_lanes_needed"]),
+                         (5, 4, 30, 12))
 
     def test_short_fleet_caps_nights_instead_of_starving_them(self):
-        self.assertEqual((CP.build(EXAM4, 3, 60)["planned_lanes"], CP.build(EXAM4, 3, 60)["nights_max"]), (60, 6))
-        self.assertEqual((CP.build(EXAM4, 3, 90)["planned_lanes"], CP.build(EXAM4, 3, 90)["nights_max"]), (60, 6))
-        self.assertEqual(CP.build(EXAM4, 3, 42)["nights_max"], 6)
-        self.assertEqual(CP.build(EXAM4, 3, 30)["nights_max"], 4)        # 30 lanes: 4 nights at 7, 2 queue
-        self.assertEqual(CP.build(EXAM4, 3, 0)["nights_max"], 1)
+        b = lambda n: CP.build(EXAM4, 3, n, baseline_cached=False)  # noqa: E731 - D63's count
+        self.assertEqual((b(60)["planned_lanes"], b(60)["nights_max"]), (60, 6))
+        self.assertEqual((b(90)["planned_lanes"], b(90)["nights_max"]), (60, 6))
+        self.assertEqual(b(42)["nights_max"], 6)
+        self.assertEqual(b(30)["nights_max"], 4)        # 30 lanes: 4 nights at 7, 2 queue
+        self.assertEqual(b(0)["nights_max"], 1)
 
     def test_unrouted_exam_is_all_isaac(self):
         self.assertEqual(CP.pass_orders(EXAM2), (84, 0))
-        self.assertEqual(CP.build(EXAM2, 3, None)["lanes_per_night"], 16)
+        self.assertEqual(CP.build(EXAM2, 3, None, baseline_cached=False)["lanes_per_night"], 16)
+        self.assertEqual(CP.build(EXAM2, 3, None)["lanes_per_night"], 8)
 
     def test_on_demand_fill_tops_spot_up_to_the_target(self):
         od = {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}
@@ -64,7 +84,7 @@ class Plan(unittest.TestCase):
         self.assertEqual((p["lanes_target"], p["lanes_spot"], p["lanes_on_demand"], p["planned_lanes"]), (80, 60, 18, 78))
         self.assertEqual((p["usd_h_cap_extra"], p["usd_h_on_demand"], p["od_regions"]), (15.0, 12.258,
                                                                                          ["us-east-1", "us-east-2"]))
-        self.assertEqual((p["lanes_needed"], p["nights_max"]), (60, 6))
+        self.assertEqual((p["lanes_needed"], p["nights_max"]), (30, 6))
         p = CP.build(EXAM4, 3, 76, od=od, od_reach={"lanes_on_demand": 18, "usd_h_on_demand": 12.258})
         self.assertEqual((p["lanes_spot"], p["lanes_on_demand"], p["planned_lanes"]), (76, 4, 80))   # never past target
         p = CP.build(EXAM4, 3, 42, od={**od, "usd_h_cap_extra": 0}, od_reach={"lanes_on_demand": 18})
@@ -122,10 +142,10 @@ class Driver(TL.World_):
         self.assertFalse((self.runs / "lineage-3/capacity.json").exists())
         (self.runs / "lineage-4").mkdir(parents=True)
         cap = self.d.capacity_at_start(4, d, 3)
-        self.assertEqual((cap["planned_lanes"], cap["nights_max"], cap["achievable_spot_lanes"]), (54, 6, 54))
+        self.assertEqual((cap["planned_lanes"], cap["nights_max"], cap["achievable_spot_lanes"]), (30, 6, 54))
         on_disk = json.loads((self.runs / "lineage-4/capacity.json").read_text())
-        self.assertEqual(on_disk["planned_lanes"], 54)
-        self.assertEqual(d["capacity"]["lanes_needed"], 60)
+        self.assertEqual(on_disk["planned_lanes"], 30)    # D33 shape, baseline cached once: 6 nights x 5 lanes
+        self.assertEqual(d["capacity"]["lanes_needed"], 30)
 
     def test_existing_plan_and_override_win(self):
         (self.runs / "lineage-4").mkdir(parents=True)

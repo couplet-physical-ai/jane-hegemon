@@ -2696,6 +2696,18 @@ night's dev arm is its own realization (D27 averages them), so one pair can repl
   on-demand part. If lineage 4 rehearses all 84 orders on Isaac, the need is 6 × 16 = 96 lanes and the cap decides:
   ~78 lanes from today's 60-lane spot pool plus 3 on-demand g7.8xlarge ($12.78/h).
 
+**The cached baseline counts once** (approved Nov 19, after D65). A rehearsal pass compares the new library with the
+lineage's base library on the same orders. The base side is one shared cache per lineage (`stage/round.py`
+`shared_cells`, `run/shared/rehearse-base-<sha>.json`, keyed by cell), and every round starts from that base library.
+So the base cells run once, in gen 0's first passes, and every later night reads them.
+- `scripts/capacity_plan.py` now sizes a night's pass as the new library's orders only (`baseline_cached`, default on;
+  off = D63's count).
+- Lineage 4 under D65 (84 Isaac orders): 8 lanes a night, starved below 6, so 48 for six nights. Six nights run at
+  once at 60 lanes, and still at 36. D63's count said 16 and 11 (96, and 5 nights at 60).
+- Gen 0 has one candidate, so its one-off baseline fits inside the pool sized for six nights.
+- Neutral: it changes only `nights_max` and `planned_lanes`, never a cell. The warm pool still aims at 80
+  (`lanes_target`), so dev keeps its lanes.
+
 **Release order.** On-demand boxes go first. Past the $8k alert line (D57), with a STOP armed, when the live lanes
 exceed the plan, and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of our lanes,
 newest first:

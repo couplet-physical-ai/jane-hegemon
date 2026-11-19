@@ -20,6 +20,12 @@ The model (docs/findings/2026-11-19-generation-timing.md "Lane-starved vs normal
   + what `fleet plan` would start or launch, us-east-1 -> us-east-2 -> us-west-2; never a quota request);
 - nights_max = min(nights, planned_lanes // lanes_per_night_min): with fewer lanes than that, nights queue (whole,
   never starved), every night 0 first.
+- the cached baseline counts once (D64, approved Nov 19): a pass's "old" side is the lineage's base library, L2 off,
+  in one shared cache per lineage (stage/round.py `shared_cells`, `run/shared/rehearse-base-<sha>.json`, keyed by
+  cell). Every round starts from that base library, so the baseline cells run once, in gen 0's first passes, and every
+  later pass of every night reads them: a night's pass costs the new library's orders only (`baseline_cached`, the
+  default; False = the D63 count, both libraries). Gen 0 has one candidate (2 nights), so its one-off baseline fits in
+  the pool sized for 6 nights.
 
 On-demand fill (D64, lineage 4+; the plan's pre-registered `on_demand` block: {lanes_target, usd_h_cap_extra,
 regions}): the fleet aims at lanes_target (>= the nights' need; the lanes beyond it serve dev), spot first
@@ -77,12 +83,14 @@ def pass_orders(exam: dict, max_cells: int = DEFAULT_MAX_CELLS) -> tuple[int, in
 
 def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_cells: int = DEFAULT_MAX_CELLS,
           campaign: str = CAMPAIGN, now: float | None = None, source: str = "", od: dict | None = None,
-          od_reach: dict | None = None) -> dict:
+          od_reach: dict | None = None, baseline_cached: bool = True) -> dict:
     """`od` (D64): the pre-registered on-demand block {lanes_target, usd_h_cap_extra, regions}; `od_reach`: what
-    `fleet plan --on-demand-ok --od-max-usd-h` reached today {lanes_on_demand, usd_h_on_demand} (None: unknown)."""
+    `fleet plan --on-demand-ok --od-max-usd-h` reached today {lanes_on_demand, usd_h_on_demand} (None: unknown).
+    `baseline_cached`: a pass costs the new library's orders only (the baseline is the lineage's shared cache)."""
     isaac, mj = pass_orders(exam, max_cells)
-    per = max(1, math.ceil(2 * isaac * ISAAC_CELL_MIN / PASS_TARGET_MIN))
-    per_min = max(1, math.ceil(2 * isaac * ISAAC_CELL_MIN / PASS_MAX_MIN))
+    libs = 1 if baseline_cached else 2
+    per = max(1, math.ceil(libs * isaac * ISAAC_CELL_MIN / PASS_TARGET_MIN))
+    per_min = max(1, math.ceil(libs * isaac * ISAAC_CELL_MIN / PASS_MAX_MIN))
     nights = max(1, int(candidates) * max(1, int(exam.get("nights") or 1)))
     need = nights * per
     extra: dict = {}
@@ -98,8 +106,9 @@ def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_ce
     else:
         planned = need if achievable is None else max(0, min(need, int(achievable)))
     nights_max = max(1, min(nights, planned // per_min))
-    mj_per = math.ceil(2 * mj * MJ_CELL_MIN / PASS_TARGET_MIN) if mj else 0
-    why = (f"{nights} nights in flight x {per} Isaac lanes a night (full pass {2 * isaac} Isaac cells x "
+    mj_per = math.ceil(libs * mj * MJ_CELL_MIN / PASS_TARGET_MIN) if mj else 0
+    why = (f"{nights} nights in flight x {per} Isaac lanes a night (full pass {libs * isaac} Isaac cells"
+           f"{' (the baseline cached once)' if baseline_cached else ''} x "
            f"{ISAAC_CELL_MIN} lane-min in {PASS_TARGET_MIN:.0f} min) = {need}; spot reachable today "
            f"{'unknown' if achievable is None else achievable}; nights_max {nights_max} (a night is starved below "
            f"{per_min} lanes)")
@@ -110,6 +119,7 @@ def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_ce
     return {"campaign": campaign, "planned_lanes": planned, "lanes_needed": need, "lanes_per_night": per,
             "lanes_per_night_min": per_min, "nights_in_flight": nights, "nights_max": nights_max,
             "achievable_spot_lanes": achievable, "pass_orders": {"isaac": isaac, "mujoco": mj, "max_cells": max_cells},
+            "baseline_cached": bool(baseline_cached),
             "mujoco_lanes_needed": nights * mj_per, **extra, "basis": BASIS,
             "set_by": "lineages (D63 capacity plan" + (" + D64 on-demand fill)" if od else ")"),
             "at": iso(now), "why": why, **({"achievable_source": source} if source else {})}
