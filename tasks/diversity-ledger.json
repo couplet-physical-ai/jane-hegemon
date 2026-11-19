@@ -1084,6 +1084,34 @@
    "lighting_label": "normal",
    "challenge_recovery": "reorient",
    "source": "tasks/T440/task.json"
+  },
+  {
+   "task": "T442",
+   "title": "Put the multimeter back in its case",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "tool",
+     "colour": "yellow",
+     "material": "rubber/plastic",
+     "state": "multimeter in a holster"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft",
+     "material": "cardboard",
+     "state": "carton of connectors; on top (v:stacked)"
+    }
+   ],
+   "scene_type": "outdoor",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T442/task.json"
   }
  ]
 }

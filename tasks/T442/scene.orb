@@ -1,0 +1,312 @@
+# T442 solar array service road, outdoors, a folding work table in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a multimeter on the table's mat, its open hard case on a low table to the
+# left; in v:stacked a small carton of connectors sits on top of the meter.
+#
+#   python3 -m tasks.kit.build T442        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "array_field" {
+  floor = [16, 14] m
+  color = "#a89a80"
+}
+
+# Folding work table beside the field service pickup at a solar array: a dusty aluminium top with a black rubber mat,
+# a low table to the left holding the meter's open hard case, a clipboard of string readings, a torque wrench, a box of
+# cable ties, a water bottle, work gloves.
+part "tailgate_table" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m color = "#1b1c1e" }   # rubber mat
+  collision "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m }
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.46, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.41, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.36, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.31, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.26, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.21, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.16, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.11, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.06, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, -0.01, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, 0.04, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, 0.09, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, 0.14, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, 0.19, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, 0.24, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, 0.29, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, 0.34, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.46, 0.002, 0.001] m at = [0.56, 0.39, 0.7865] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.05, 0.04, 0.0004] m at = [0.4, -0.4, 0.7872] m rpy = [0, 0, 0] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.08, 0.04, 0.0004] m at = [0.44, -0.3, 0.7872] m rpy = [0, 0, 29] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.11, 0.04, 0.0004] m at = [0.48, -0.2, 0.7872] m rpy = [0, 0, 58] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.05, 0.04, 0.0004] m at = [0.52, -0.1, 0.7872] m rpy = [0, 0, 87] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.08, 0.04, 0.0004] m at = [0.56, 0, 0.7872] m rpy = [0, 0, 116] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.11, 0.04, 0.0004] m at = [0.4, 0.1, 0.7872] m rpy = [0, 0, 145] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.05, 0.04, 0.0004] m at = [0.44, 0.2, 0.7872] m rpy = [0, 0, 174] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.08, 0.04, 0.0004] m at = [0.48, 0.3, 0.7872] m rpy = [0, 0, 203] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.11, 0.04, 0.0004] m at = [0.52, 0.4, 0.7872] m rpy = [0, 0, 232] deg color = "#8a7d68" }   # dust on the mat
+  visual "box" { size = [0.5, 0.94, 0.03] m at = [0.56, -0.02, 0.765] m color = "#b9bec2" }   # aluminium table top
+  collision "box" { size = [0.5, 0.94, 0.03] m at = [0.56, -0.02, 0.765] m }
+  visual "box" { size = [0.51, 0.95, 0.004] m at = [0.56, -0.02, 0.748] m color = "#9aa0a4" }   # table edge
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.34, -0.46, 0.375] m color = "#9aa0a4" }   # folding leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.34, -0.46, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.34, 0.42, 0.375] m color = "#9aa0a4" }   # folding leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.34, 0.42, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.78, -0.46, 0.375] m color = "#9aa0a4" }   # folding leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.78, -0.46, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.78, 0.42, 0.375] m color = "#9aa0a4" }   # folding leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.78, 0.42, 0.375] m }
+  visual "box" { size = [0.15, 0.22, 0.012] m at = [0.72, -0.3, 0.792] m rpy = [0, 0, -6] deg color = "#3a3d40" }   # clipboard
+  visual "box" { size = [0.14, 0.2, 0.003] m at = [0.72, -0.3, 0.799] m rpy = [0, 0, -6] deg color = "#f4f2ea" }   # string readings sheet
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.37, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.354, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.338, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.322, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.306, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.29, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.274, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.258, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.11, 0.0015, 0.0004] m at = [0.72, -0.242, 0.8008] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.4, 0.03, 0.025] m at = [0.74, 0.1, 0.7985] m rpy = [0, 0, 80] deg color = "#7b8187" }   # torque wrench
+  visual "box" { size = [0.06, 0.035, 0.03] m at = [0.73, 0.28, 0.801] m rpy = [0, 0, 80] deg color = "#1b1c1e" }   # wrench handle
+  visual "box" { size = [0.12, 0.08, 0.05] m at = [0.64, -0.46, 0.811] m color = "#1b1c1e" }   # bag of cable ties
+  visual "cylinder" { radius = 0.035 m length = 0.24 m at = [0.8, 0.32, 0.906] m color = "#2c5d8f" }   # water bottle
+  visual "box" { size = [0.16, 0.1, 0.02] m at = [0.62, 0.2, 0.796] m rpy = [0, 0, 25] deg color = "#c8a640" }   # work gloves
+  visual "box" { size = [0.0006, 0.12, 0.0006] m at = [0.3215, -0.1, 0.7773] m color = "#f2f2ee" }
+  visual "box" { size = [0.00048, 0.0084, 0.0004] m at = [0.32146, -0.07, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.00039, 0.0054, 0.0004] m at = [0.32146, -0.103, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.00011, 0.0054, 0.0004] m at = [0.3217, -0.103, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32147, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32149, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32151, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32153, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32155, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32156, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32158, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.3216, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32162, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32164, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32165, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.34, 0.46, 0.012] m at = [0.48, 0.42, 0.774] m color = "#b9bec2" }   # low table top
+  collision "box" { size = [0.34, 0.46, 0.012] m at = [0.48, 0.42, 0.774] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.32, 0.2, 0.39] m color = "#9aa0a4" }   # low table leg
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.32, 0.2, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.32, 0.64, 0.39] m color = "#9aa0a4" }   # low table leg
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.32, 0.64, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.64, 0.2, 0.39] m color = "#9aa0a4" }   # low table leg
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.64, 0.2, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.64, 0.64, 0.39] m color = "#9aa0a4" }   # low table leg
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.64, 0.64, 0.39] m }
+  visual "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m color = "#2a2b2e" }   # hard case foam floor
+  collision "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m }
+  visual "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.223, 0.809] m color = "#c8a640" }   # hard case side
+  collision "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.223, 0.809] m }
+  visual "box" { size = [0.006, 0.22, 0.05] m at = [0.293, 0.33, 0.809] m color = "#c8a640" }   # hard case end
+  collision "box" { size = [0.006, 0.22, 0.05] m at = [0.293, 0.33, 0.809] m }
+  visual "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.437, 0.809] m color = "#c8a640" }   # hard case side
+  collision "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.437, 0.809] m }
+  visual "box" { size = [0.006, 0.22, 0.05] m at = [0.587, 0.33, 0.809] m color = "#c8a640" }   # hard case end
+  collision "box" { size = [0.006, 0.22, 0.05] m at = [0.587, 0.33, 0.809] m }
+  visual "box" { size = [0.3, 0.22, 0.045] m at = [0.44, 0.556, 0.8065] m color = "#c8a640" }   # hard case lid, opened flat behind it
+  visual "box" { size = [0.28, 0.2, 0.002] m at = [0.44, 0.556, 0.83] m color = "#2a2b2e" }   # lid foam
+  visual "box" { size = [0.03, 0.012, 0.012] m at = [0.595, 0.39, 0.814] m color = "#1b1c1e" }   # case latch
+  visual "box" { size = [0.03, 0.012, 0.012] m at = [0.595, 0.49, 0.814] m color = "#1b1c1e" }   # case latch
+  visual "box" { size = [0.1, 0.015, 0.012] m at = [0.38, 0.4, 0.79] m color = "#c0392b" }   # test leads
+  visual "box" { size = [0.1, 0.015, 0.012] m at = [0.5, 0.4, 0.79] m color = "#1b1c1e" }   # test leads
+}
+
+# Digital multimeter in a yellow rubber holster, a rotary dial and probe jacks, an asset tag, 100 x 75 x 65 mm, 0.45
+# kg.
+part "multimeter" {
+  mass = 0.45 kg  com = [0, 0, 0] m  inertia = [0.000369, 0.000533, 0.000586, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.1, 0.075, 0.065] m at = [0, 0, 0] m color = "#e3b81f" }   # yellow rubber holster
+  visual "box" { size = [0.092, 0.0645, 0.002] m at = [0, 0, 0.033] m color = "#2a2b2e" }   # meter face
+  visual "box" { size = [0.035, 0.04125, 0.0008] m at = [-0.022, 0, 0.0343] m color = "#9fb3a8" }   # display
+  visual "cylinder" { radius = 0.018 m length = 0.004 m at = [0.018, 0, 0.0345] m color = "#1b1c1e" }   # rotary dial
+  visual "box" { size = [0.012, 0.004, 0.0008] m at = [0.018, 0, 0.0367] m color = "#e8e5dc" }   # dial pointer
+  visual "cylinder" { radius = 0.004 m length = 0.002 m at = [0.04, -0.01875, 0.0335] m color = "#c0392b" }   # probe jacks
+  visual "cylinder" { radius = 0.004 m length = 0.002 m at = [0.04, 0, 0.0335] m color = "#1b1c1e" }   # probe jacks
+  visual "cylinder" { radius = 0.004 m length = 0.002 m at = [0.04, 0.01875, 0.0335] m color = "#1b1c1e" }   # probe jacks
+  visual "box" { size = [0.04, 0.0006, 0.0117] m at = [0, -0.0378, -0.01625] m color = "#f2f2ee" }   # asset tag
+  collision "box" { size = [0.1, 0.075, 0.065] m at = [0, 0, 0] m }
+}
+
+# Small taped kraft carton of solar cable connectors with a parts label, 80 x 60 x 50 mm, 0.25 kg (only in
+# v:stacked: set down on top of the meter).
+part "connector_box" {
+  mass = 0.25 kg  com = [0, 0, 0] m  inertia = [0.000127, 0.000185, 0.000208, 0, 0, 0] kg*m2
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
+  visual "box" { size = [0.08, 0.06, 0.05] m at = [0, 0, 0] m color = "#a4825a" }   # small kraft carton
+  visual "box" { size = [0.064, 0.0006, 0.025] m at = [0, -0.0303, 0] m color = "#f2f2ee" }   # parts label
+  visual "box" { size = [0.048, 0.0004, 0.004] m at = [0, -0.0307, 0.006] m color = "#1b1c1e" }
+  visual "box" { size = [0.048, 0.0004, 0.004] m at = [0, -0.0307, -0.004] m color = "#1b1c1e" }
+  visual "box" { size = [0.048, 0.0004, 0.004] m at = [0, -0.0307, -0.014] m color = "#1b1c1e" }
+  visual "box" { size = [0.08, 0.014, 0.0005] m at = [0, 0, 0.0253] m color = "#c9a76b" }   # tape across the lid
+  collision "box" { size = [0.08, 0.06, 0.05] m at = [0, 0, 0] m }
+}
+
+# Solar array service road around the table: rows of panels on single-axis trackers, a white field service pickup
+# with its tailgate down, a combiner box on a post, a gravel road, a chain-link fence, scrub, open sky.
+part "array_field" {
+  visual "box" { size = [1, 2, 0.04] m at = [2.4, -5, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [2.4, -4, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [2.4, -5, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [2.4, -2.9, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [2.4, -1.9, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [2.4, -2.9, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [2.4, -0.8, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [2.4, 0.2, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [2.4, -0.8, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [2.4, 1.3, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [2.4, 2.3, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [2.4, 1.3, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [2.4, 3.4, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [2.4, 4.4, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [2.4, 3.4, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [2.4, 5.5, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [2.4, 6.5, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [2.4, 5.5, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [4.6, -5, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [4.6, -4, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [4.6, -5, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [4.6, -2.9, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [4.6, -1.9, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [4.6, -2.9, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [4.6, -0.8, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [4.6, 0.2, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [4.6, -0.8, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [4.6, 1.3, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [4.6, 2.3, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [4.6, 1.3, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [4.6, 3.4, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [4.6, 4.4, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [4.6, 3.4, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [4.6, 5.5, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [4.6, 6.5, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [4.6, 5.5, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [6.8, -5, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [6.8, -4, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [6.8, -5, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [6.8, -2.9, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [6.8, -1.9, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [6.8, -2.9, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [6.8, -0.8, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [6.8, 0.2, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [6.8, -0.8, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [6.8, 1.3, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [6.8, 2.3, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [6.8, 1.3, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [6.8, 3.4, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [6.8, 4.4, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [6.8, 3.4, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [6.8, 5.5, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [6.8, 6.5, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [6.8, 5.5, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [9, -5, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [9, -4, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [9, -5, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [9, -2.9, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [9, -1.9, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [9, -2.9, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [9, -0.8, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [9, 0.2, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [9, -0.8, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [9, 1.3, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [9, 2.3, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [9, 1.3, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [9, 3.4, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [9, 4.4, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [9, 3.4, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [1, 2, 0.04] m at = [9, 5.5, 1.6] m rpy = [0, 25, 0] deg color = "#1e2a3a" }   # solar panel on tracker
+  visual "box" { size = [1.02, 0.02, 0.05] m at = [9, 6.5, 1.6] m rpy = [0, 25, 0] deg color = "#c9cdd0" }   # panel frame
+  visual "cylinder" { radius = 0.06 m length = 1.5 m at = [9, 5.5, 0.75] m color = "#9aa0a4" }   # tracker post
+  visual "box" { size = [2, 5.2, 1.2] m at = [-1.6, -0.2, 1] m color = "#eef0ee" }   # field service pickup body
+  visual "box" { size = [2, 1.8, 0.9] m at = [-1.6, 1.4, 1.9] m color = "#eef0ee" }   # pickup cab
+  visual "cylinder" { radius = 0.38 m length = 0.28 m at = [-2.5, -2, 0.38] m rpy = [90, 0, 0] deg color = "#1b1c1e" }   # wheel
+  visual "cylinder" { radius = 0.38 m length = 0.28 m at = [-0.7, -2, 0.38] m rpy = [90, 0, 0] deg color = "#1b1c1e" }   # wheel
+  visual "cylinder" { radius = 0.38 m length = 0.28 m at = [-2.5, 1.4, 0.38] m rpy = [90, 0, 0] deg color = "#1b1c1e" }   # wheel
+  visual "cylinder" { radius = 0.38 m length = 0.28 m at = [-0.7, 1.4, 0.38] m rpy = [90, 0, 0] deg color = "#1b1c1e" }   # wheel
+  visual "box" { size = [0.05, 1.8, 0.5] m at = [-0.58, -2.5, 0.85] m color = "#eef0ee" }   # tailgate down
+  visual "box" { size = [0.3, 0.2, 0.4] m at = [1.6, 2.6, 1.1] m color = "#c9cdd0" }   # combiner box
+  visual "cylinder" { radius = 0.04 m length = 1 m at = [1.6, 2.6, 0.5] m color = "#9aa0a4" }   # combiner post
+  visual "box" { size = [14, 14, 0.002] m at = [2, 0, 0.001] m color = "#a89a80" }   # gravel road
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-1.2, -1.4, 0.003] m rpy = [0, 0, 0] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-1.09, -1.35, 0.003] m rpy = [0, 0, 37] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.98, -1.3, 0.003] m rpy = [0, 0, 74] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.87, -1.4, 0.003] m rpy = [0, 0, 111] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.76, -1.35, 0.003] m rpy = [0, 0, 148] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.65, -1.3, 0.003] m rpy = [0, 0, 185] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.54, -1.4, 0.003] m rpy = [0, 0, 222] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.43, -1.35, 0.003] m rpy = [0, 0, 259] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.32, -1.3, 0.003] m rpy = [0, 0, 296] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.21, -1.4, 0.003] m rpy = [0, 0, 333] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.1, -1.35, 0.003] m rpy = [0, 0, 370] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.01, -1.3, 0.003] m rpy = [0, 0, 407] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.12, -1.4, 0.003] m rpy = [0, 0, 444] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.23, -1.35, 0.003] m rpy = [0, 0, 481] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.34, -1.3, 0.003] m rpy = [0, 0, 518] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.45, -1.4, 0.003] m rpy = [0, 0, 555] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.56, -1.35, 0.003] m rpy = [0, 0, 592] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.67, -1.3, 0.003] m rpy = [0, 0, 629] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.78, -1.4, 0.003] m rpy = [0, 0, 666] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.89, -1.35, 0.003] m rpy = [0, 0, 703] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-1.2, 1.5, 0.003] m rpy = [0, 0, 740] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-1.09, 1.4, 0.003] m rpy = [0, 0, 777] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.98, 1.45, 0.003] m rpy = [0, 0, 814] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.87, 1.5, 0.003] m rpy = [0, 0, 851] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.76, 1.4, 0.003] m rpy = [0, 0, 888] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.65, 1.45, 0.003] m rpy = [0, 0, 925] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.54, 1.5, 0.003] m rpy = [0, 0, 962] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.43, 1.4, 0.003] m rpy = [0, 0, 999] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.32, 1.45, 0.003] m rpy = [0, 0, 1036] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.21, 1.5, 0.003] m rpy = [0, 0, 1073] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [-0.1, 1.4, 0.003] m rpy = [0, 0, 1110] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.01, 1.45, 0.003] m rpy = [0, 0, 1147] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.12, 1.5, 0.003] m rpy = [0, 0, 1184] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.23, 1.4, 0.003] m rpy = [0, 0, 1221] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.34, 1.45, 0.003] m rpy = [0, 0, 1258] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.45, 1.5, 0.003] m rpy = [0, 0, 1295] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.56, 1.4, 0.003] m rpy = [0, 0, 1332] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.67, 1.45, 0.003] m rpy = [0, 0, 1369] deg color = "#b6a78c" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.78, 1.5, 0.003] m rpy = [0, 0, 1406] deg color = "#7a6f5e" }   # gravel
+  visual "box" { size = [0.03, 0.025, 0.004] m at = [0.89, 1.4, 0.003] m rpy = [0, 0, 1443] deg color = "#8a7d68" }   # gravel
+  visual "box" { size = [0.02, 14, 2] m at = [-4, 0, 1] m color = "#9aa0a4" }   # chain-link fence
+  visual "cylinder" { radius = 0.3 m length = 0.5 m at = [-4.5, -6, 0.25] m color = "#7a7a4a" }   # scrub
+  visual "cylinder" { radius = 0.4 m length = 0.5 m at = [-4.5, -4.4, 0.25] m color = "#7a7a4a" }   # scrub
+  visual "cylinder" { radius = 0.5 m length = 0.5 m at = [-4.5, -2.8, 0.25] m color = "#7a7a4a" }   # scrub
+  visual "cylinder" { radius = 0.3 m length = 0.5 m at = [-4.5, -1.2, 0.25] m color = "#7a7a4a" }   # scrub
+  visual "cylinder" { radius = 0.4 m length = 0.5 m at = [-4.5, 0.4, 0.25] m color = "#7a7a4a" }   # scrub
+  visual "cylinder" { radius = 0.5 m length = 0.5 m at = [-4.5, 2, 0.25] m color = "#7a7a4a" }   # scrub
+  visual "cylinder" { radius = 0.3 m length = 0.5 m at = [-4.5, 3.6, 0.25] m color = "#7a7a4a" }   # scrub
+  visual "cylinder" { radius = 0.4 m length = 0.5 m at = [-4.5, 5.2, 0.25] m color = "#7a7a4a" }   # scrub
+}
+
+fn t442_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.tailgate_table, id = "tailgate_table", at = [0, 0, 0] m, body = "static"),
+    instance(part.array_field, id = "array_field", at = [0, 0, 0] m, body = "static"),
+    instance(part.multimeter, id = "multimeter", at = [0.46, 0, 0.8185] m, body = "dynamic"),
+    instance(part.connector_box, id = "connector_box", at = [0.47, -1.11, 0.811] m, body = "dynamic"),
+    label = "solar field: service table",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T442 solar field"
+  value  = t442_scene()
+}
+
+# Outdoors, late morning: direct sun from high in the south, open sky light, the white pickup throwing light back.
+light "sun" { kind = "distant"  intensity = 20  cct = 5400  aim_rpy_deg = [6, -55, 200] }
+light "sky" { kind = "dome"  intensity = 0.45  cct = 7000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
