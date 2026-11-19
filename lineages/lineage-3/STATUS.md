@@ -25,3 +25,15 @@ Started Nov 18, 11:46Z by the lineage driver (`scripts/lineages.py`) from checko
 - spend (honest, scripts/spend.py as of 2026-11-19T06:46:02Z): $1,552.53 of $10,000; remaining $8,447.47; budget stop at $9,200 [ALERT-BURN45]
 - runway: 5.6 days at $56/h (6 h burn; fleet $26/h, LLM $29/h, VLM jobs $1/h) → hard stop ~Nov 24 5 PM ET; $8,000 alert in 4.8 days; burn over $45/h (ALERT-BURN45) (24 h burn $36/h; fleet run-rate now $30/h)
 <!-- /lineages.py: spend -->
+
+## Ended — Nov 19, 11:26Z: not adopted
+
+<!-- lineages.py: lineage-3 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out not scored (no final); dev: seed gen 0 0.507, final champion 0.507 (2 dev / 2 held-out task(s), R 6). **Caveat: kit bug: challenge recovery impossible, nominal-only F (tasks/kit routine.run() cleared the decision before _allowed() read it; fixed from lineage 4 behind an exam key).** F held-out by lineage: none yet; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Stop**: `plateau: 3 generations without a promotion` after gen 3.
+- **Promotions**: none.
+- **Final**: not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed.
+- **Spend** (core ledger): $214.79.
+- **Next**: lineage 4, frozen and started by the driver.
