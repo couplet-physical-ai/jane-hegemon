@@ -2750,3 +2750,72 @@ The ≤ 2.5 h target is withdrawn: speed comes from lanes and packing (D63/D64),
 
 **Digest.** Lineage 4 adb963484b38b00e → a056237694eb71e0 (unfrozen; it moves again with any later lineage-4 key).
 The MuJoCo files leave lineage 4's digest; no MuJoCo box runs in lineage 4 (the `jh-mj` campaign idles out).
+
+## D66: first-time task kit, dressing level 3 (opt-in, keyed); its design measurement pre-registered (Nov 19)
+
+**Context.** Level 2 ([D55](#d55-first-time-task-kit-dressing-level-2-opt-in-built-ready-pool-1-of-9-nov-18-19)) did
+not move the canary: batch 2's scenes still drew 5-6/6 reality questions. Hegemon asked for a real level 3 (00:56Z,
+Nov 19), measured the D48 way: canary only, both P4a controls in the same windows, on dropped batch-2 scenes, with the
+bar written here before any measurement. Worker kit-realism, Feads robot-tq9.
+
+What the robot's cameras show in those scenes, at level 2: the Orb scenes draw a "tall rack" or "parts rack" as one
+solid block with its beams and boxed stock inside it, so the cameras see 2 m slabs of plain colour behind the bench
+(T420, T422); the stock that is visible carries no label; every edge is knife-sharp.
+
+**Decision.**
+- **Built: `tasks/kit/realism/level3.py`, opt-in per task.** `task.json` `"dressing_level": 3` puts a generated
+  render-only layer `isaac/realism3.usda` over the level-2 layer (`tasks/kit/stage.py` `sublayers`), pinned by
+  `scene_sha256.realism3` (`base_episode` refuses a layer that does not match). The module doc has the rules. In short:
+  1. solid blocks that hold other visuals well inside them (≥ 2, each > 2 cm inside) are opened into the furniture they
+     stand for: back, sides, top and bottom panels and a front frame around an opening toward the bench, so the rack's
+     stock shows (T420: 3 racks, T422: 3, T423: the fridge, T424: 2 shelving units);
+  2. every other box-shaped setting visual gets a rounded edge (25 % of its smallest side, 0.8-4 mm) and edge wear and
+     grime subsets (the level-2 material with another tint);
+  3. labels: every carton-sized box facing the robot (sides 8-60 cm) gets a part label (part number, barcode, quantity,
+     lot), and about one other face in three gets an asset tag, a calibration or inspection sticker, a maintenance tag,
+     blue painter's tape or a warning triangle, nearest the bench first, at most 40, outside every work region (all
+     words through the Veil lint);
+  4. the task items (`/World/Props`) and every setting prim that overlaps a work region of `routine_cfg` (the deck,
+     mat, tote, tray) are untouched: what the routine reads by depth and colour does not change.
+- **Visual only, proven on the composed stages.** `python -m tasks.kit.realism.check <TID>` at level 3 runs the D48
+  compare between the level-1 and level-3 episode stages of every condition: every collider, physics prim and
+  attribute, physics material, collider transform and light is identical, `/World/Props` is identical, every changed
+  attribute is render geometry of a setting mesh with no collider, every added prim is a GeomSubset under such a mesh
+  or render-only under `/World/Dressing`, and every label lies flat on a face, outside the work regions and the items.
+  No collision shape changes anywhere; nothing is clamped or limited.
+- **Keyed.** Level 3 runs only under the exam key `tasks_kit.dressing` = **`kit3-e1305e8b`** (sha256 of
+  `level3.py`; any change to the generator is a new key). `stage/round.py` `exam_hooks` puts the key on every
+  first-time kit cell (`params.kit.dressing`), and an exam value that is not this checkout's key fails closed. A
+  level-3 task whose cell does not carry the key it was built with (`realism.l3_key`) is refused, never run at
+  another level. Levels 1 and 2 ignore the key. `tasks.validate` runs a level-3 task under its recorded key. P4a and
+  the known tasks are not touched, so the key changes no known cell (no K-measurement change); lineages 1-4 as frozen
+  today carry no key, so their digests do not change.
+- **Unchanged.** All 17 committed level-2 layers rebuild byte-identical; L2, L3 and L4 exam digests are the same before
+  and after; `test_dressing`, `test_realism`, `test_l3_frozen` and the new `test_level3` pass.
+
+**Pre-registered design measurement (written before any level-3 champion episode or canary call).**
+- **Set.** The dropped batch-2 scenes T420, T422, T423 and T424, at level 3 in a scratch checkout only. On main their
+  task.json stays as it is: dropped tasks stay dropped, and nothing here re-judges them.
+- **Per task.** The champion (check 2) at level 3 on the same 16 seeds as its level-2 validation (D41 offsets
+  +16..+19, the D58 restore key, the same champion harness `_kit4/harness-l3seed`), then one canary window (check 3) on
+  that run's frames: 6 task probes, the undressed P4a control and the dressed P4a control
+  (`frames-dressed-20261118T1558Z`, lab dressing `p4a-6bdcf7b1`), all in the same window. Answers are read under the
+  D49 rules (a cut-off or empty answer is asked again once, then not counted).
+- **The bar (all of it).**
+  1. **Canary.** The pooled level-3 task reality-question count over the four windows (24 probes) is ≤ the pooled
+     dressed-control count in the same four windows (24 probes). Rule b without the +1.
+  2. **No phantom-hand regression.** The champion's holds to the 2400 s episode limit at level 3, pooled over the four
+     tasks, are ≤ level 2's on the same seeds. Level 2 (the sealed batch-2 runs T420 `20261118T2207Z`, T422
+     `…2324Z`, T423 `…2300Z`, T424 `…2239Z`): 0 of 64 episodes. So level 3 passes only with 0.
+  3. **Visual only and unchanged** as above, checked before the first episode.
+- **Reported, not deciding.** Level 3 against the undressed control (pooled and per task); per-task rows; the
+  champion's success at level 3 against level 2 on the same seeds; the share of hand-monitor calls with P(hand) ≥ 0.65
+  (level 2: 7 of 2116).
+- **One measurement.** The design is frozen at `kit3-e1305e8b` before the first episode. Every window counts as it
+  comes: none is dropped, repeated or re-drawn for its result, and a saturated dressed control (≥ 5/6) counts as it is
+  (the per-task "inconclusive" re-run of D49 does not apply to this pooled measurement). A bug that forces a generator
+  change means a new key and all four windows again, never a mix.
+- **Outcome.** Pass: the key goes to Hegemon for lineage 4's `tasks_kit.dressing` (Hegemon decides and edits the
+  exam; batch 3 onwards may opt in). Fail: level 3 stays opt-in code for lineage 5 (D52), nothing enters an exam.
+- **Budget.** This phase spends within the worker's $130 total cap (about $49 spent before it): one g7.8xlarge spot
+  box (campaign `jh-kit2`) and four canary windows.

@@ -12,6 +12,15 @@ kit's own rules (tasks.kit.realism):
   of sight's box;
 - no prop touched: nothing under /World/Props differs at all (bindings included);
 - the light rig is identical (every UsdLux light's attributes, by the compare above, plus their count).
+At dressing level 3 (D66, tasks.kit.realism.level3) the level-3 stage (under the task's own level-3 key) is compared
+with level 1 the same way, and the compare's findings are narrowed to what level 3 may do and nothing else:
+- a changed prim is allowed only when it is a Mesh with no collider at or below it and every changed attribute is
+  render geometry (points, normals, face lists, texture coordinates, extent, the subset family type);
+- an added prim outside /World/Dressing is allowed only when it is a GeomSubset (no physics schema or attribute)
+  under such a mesh;
+- task items: nothing under /World/Props differs at all (as at level 2);
+- the labels under /World/Dressing/Labels3 are exempt from the reach keep-out only because they are flat (thinner
+  than 3 mm), on a face (within 1 mm of a setting visual's box), and outside every work region and task item.
 Exit 0 only when every task is ok. Needs pxr (re-executes under ORB_PYTHON like the builder).
 """
 from __future__ import annotations
@@ -26,7 +35,7 @@ from . import KEEP_R, KEEP_Z, ORB_PYTHON, ROOT
 from .build import BASE_R
 
 
-def keepout(stage_path: str, task: dict) -> dict:
+def keepout(stage_path: str, task: dict, skip: str | None = None) -> dict:
     """Added prims vs the reach cylinder and the task props' boxes (world boxes, render purpose)."""
     from pxr import Usd, UsdGeom
 
@@ -43,7 +52,7 @@ def keepout(stage_path: str, task: dict) -> dict:
     floor_z = (min(a[2] for _, a, _ in props) if props else 0.75) - 0.25
     dr = st.GetPrimAtPath("/World/Dressing")
     for q in (Usd.PrimRange(dr) if dr else []):
-        if not q.IsA(UsdGeom.Gprim):
+        if not q.IsA(UsdGeom.Gprim) or (skip and str(q.GetPath()).startswith(skip)):
             continue
         n += 1
         r = cache.ComputeWorldBound(q).ComputeAlignedRange()
@@ -101,6 +110,136 @@ def lights_same(a_path: str, b_path: str) -> bool:
     return ls(a_path) == ls(b_path)
 
 
+L3_GEOM = ("points", "normals", "faceVertexCounts", "faceVertexIndices", "primvars:st", "primvars:st:indices", "extent",
+           "subsetFamily:materialBind:familyType")
+LABELS3 = "/World/Dressing/Labels3"
+
+
+def narrow3(cmp: dict, plain_path: str, dressed_path: str) -> dict:
+    """The D48 compare's problems minus what level 3 may do (module doc). -> the compare with `problems` narrowed and
+    `allowed3` counts."""
+    from pxr import Usd
+    from veil.dressing.check import PHYS_TOKENS, signature
+
+    b = Usd.Stage.Open(dressed_path)
+    sb = signature(b)
+    ok_mesh = {p for p, y in sb.items() if y["type"] == "Mesh" and not y["collider"] and not y["collider_below"]}
+    a = Usd.Stage.Open(plain_path)
+    sa = signature(a)
+    probs, n_geom, n_sub = [], 0, 0
+    for pr in cmp["problems"]:
+        if "changed_prims" in pr:
+            rest = []
+            for ch in [c for c in _all_changed(sa, sb)]:
+                if ch["prim"] in ok_mesh and ch["schemas_same"] and ch["type"][0] == ch["type"][1] \
+                        and all(k in L3_GEOM for k in ch["props"]):
+                    n_geom += 1
+                    continue
+                rest.append(ch)
+            if rest:
+                probs.append({"changed_prims": rest[:20], "n": len(rest)})
+        elif "bad_added" in pr:
+            rest = []
+            for path in sorted(set(sb) - set(sa)):
+                y = sb[path]
+                phys = [s for s in y["schemas"] if any(t in s.lower() for t in PHYS_TOKENS)]
+                attrs = [k for k in y["props"] if any(k.lower().startswith(t) or k.lower().startswith("rel:" + t) for t in PHYS_TOKENS)]
+                bad = (not path.startswith("/World/Dressing") or phys or attrs or "Light" in y["type"]
+                       or y["type"] == "Camera" or y["type"].startswith("Physics"))
+                if not bad:
+                    continue
+                if y["type"] == "GeomSubset" and not phys and not attrs and path.rsplit("/", 1)[0] in ok_mesh:
+                    n_sub += 1
+                    continue
+                rest.append({"prim": path, "type": y["type"]})
+            if rest:
+                probs.append({"bad_added": rest[:20], "n": len(rest)})
+        else:
+            probs.append(pr)
+    same = not any("changed_prims" in p or "missing_prims" in p for p in probs)
+    return {**cmp, "ok": not probs, "problems": probs, "physics_prims_identical": same,
+            "allowed3": {"render_geometry_prims": n_geom, "geom_subsets": n_sub}}
+
+
+def _all_changed(sa: dict, sb: dict) -> list:
+    out = []
+    for path, x in sa.items():
+        y = sb.get(path)
+        if y is None:
+            continue
+        if (x["type"], x["schemas"], x["props"]) != (y["type"], y["schemas"], y["props"]):
+            diff = sorted(k for k in set(x["props"]) | set(y["props"]) if x["props"].get(k) != y["props"].get(k))
+            out.append({"prim": path, "type": [x["type"], y["type"]], "schemas_same": x["schemas"] == y["schemas"],
+                        "props": diff})
+    return out
+
+
+def labels3(stage_path: str, task: dict) -> dict:
+    """Level 3's labels: each one flat on a face of a setting visual mesh's box (its points' box in its own frame: all
+    four corners within -0.5..+1.5 mm of the face's plane and inside the face), outside every work region (tasks.kit.realism.level3.regions) and every task
+    item's box."""
+    import numpy as np
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    from .level3 import _xf_scale, regions
+
+    st = Usd.Stage.Open(stage_path)
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+    xc = UsdGeom.XformCache(Usd.TimeCode.Default())
+    lab = st.GetPrimAtPath(LABELS3)
+    if not lab:
+        return {"labels": 0, "violations": [], "n_violations": 0}
+    boxes = []
+    for q in Usd.PrimRange(st.GetPrimAtPath("/World/Setting")):
+        if q.GetTypeName() != "Mesh" or q.HasAPI(UsdPhysics.CollisionAPI):
+            continue
+        pts = UsdGeom.Mesh(q).GetPointsAttr().Get()
+        if not pts:
+            continue
+        pts = np.asarray(pts, float)
+        lo, hi = pts.min(0), pts.max(0)
+        if (hi - lo <= 0).any():
+            continue
+        M = np.asarray(xc.GetLocalToWorldTransform(q), float)
+        boxes.append((np.linalg.inv(M), (lo + hi) / 2, (hi - lo) / 2, np.asarray(_xf_scale(q), float)))
+    props = []
+    for p in st.GetPrimAtPath("/World/Props").GetChildren():
+        r = cache.ComputeWorldBound(p).ComputeAlignedRange()
+        if not r.IsEmpty():
+            props.append((list(r.GetMin()), list(r.GetMax())))
+    regs = regions(task)
+
+    def on_face(P):
+        H = np.c_[P, np.ones(len(P))]
+        for Minv, c, h, s in boxes:
+            L = (H @ Minv)[:, :3] - c
+            for a in range(3):
+                for sg in (1.0, -1.0):
+                    d = (sg * L[:, a] - h[a]) * s[a]
+                    if not ((d >= -0.0005) & (d <= 0.0015)).all():
+                        continue
+                    o = [k for k in range(3) if k != a]
+                    if all((np.abs(L[:, k]) <= h[k] * 1.001).all() for k in o):
+                        return True
+        return False
+
+    bad, n = [], 0
+    for q in lab.GetChildren():
+        if q.GetTypeName() != "Mesh":
+            continue
+        n += 1
+        P = np.asarray(UsdGeom.Mesh(q).GetPointsAttr().Get(), float)
+        lo, hi = P.min(0).tolist(), P.max(0).tolist()
+        why = None
+        if not on_face(P):
+            why = "not flat on a setting face"
+        elif any(all(lo[i] < b[i] and hi[i] > a[i] for i in range(3)) for a, b in regs + props):
+            why = "in a work region or on a task item"
+        if why:
+            bad.append({"prim": str(q.GetPath()), "why": why})
+    return {"labels": n, "violations": bad[:20], "n_violations": len(bad)}
+
+
 def check_task(tdir: Path, lab: Path, work: Path) -> dict:
     from veil.dressing.check import compare
 
@@ -108,23 +247,34 @@ def check_task(tdir: Path, lab: Path, work: Path) -> dict:
     from ..stage import write_stage
 
     task = load(tdir)
-    out = {"tid": task["id"], "conditions": {}}
+    lvl = int(task.get("dressing_level") or 1)
+    out = {"tid": task["id"], "level": lvl, "conditions": {}}
     ok = True
     for c in task["conditions"]:
         prof = task["profiles"][0]
         spec = base_episode(tdir, c, prof, _seed(task, c, prof))
         kit = spec["params"]["kit"]
         p1 = write_stage({**task, "dressing_level": 1}, tdir, kit, work / "l1", lab)
-        p2 = write_stage({**task, "dressing_level": 2}, tdir, kit, work / "l2", lab)
-        cmp = compare(str(p1), str(p2))
-        ko = keepout(str(p2), task)
-        pdiff = props_identical(str(p1), str(p2))
+        if lvl >= 3:
+            kit3 = {**kit, "dressing": (task.get("realism") or {}).get("l3_key")}
+            p2 = write_stage(task, tdir, kit3, work / "l3", lab)
+            cmp = narrow3(compare(str(p1), str(p2)), str(p1), str(p2))
+            ko = keepout(str(p2), task, skip=LABELS3)
+            l3 = labels3(str(p2), task)
+            ko = {**ko, "labels3": l3, "n_violations": ko["n_violations"] + l3.get("n_violations", 0)}
+            pdiff = props_identical(str(p1), str(p2))
+        else:
+            p2 = write_stage({**task, "dressing_level": 2}, tdir, kit, work / "l2", lab)
+            cmp = compare(str(p1), str(p2))
+            ko = keepout(str(p2), task)
+            pdiff = props_identical(str(p1), str(p2))
         lsame = lights_same(str(p1), str(p2))
         good = cmp["ok"] and not ko["n_violations"] and not pdiff and lsame
         ok &= good
         out["conditions"][c] = {"ok": good, "compare": {k: cmp[k] for k in ("ok", "plain_prims", "dressed_prims", "added_prims",
                                                                             "rebound_visuals", "colliders", "physics_prims",
-                                                                            "physics_prims_identical", "problems")},
+                                                                            "physics_prims_identical", "problems")
+                                            if k in cmp} | ({"allowed3": cmp["allowed3"]} if "allowed3" in cmp else {}),
                                 "keepout": ko, "props_changed": pdiff[:10], "lights_identical": lsame}
     out["ok"] = ok
     return out

@@ -57,15 +57,30 @@ def light_intensity(setting_text: str, name: str) -> float | None:
     return float(k.group(1)) if k else None
 
 
-def sublayers(task: dict, setting: Path) -> str:
-    """The stage's sublayer lines: the setting layer; at dressing level 2 (D55) the task's realism layer over it."""
+def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
+    """The stage's sublayer lines: the setting layer; at dressing level 2 (D55) the task's realism layer over it; at
+    level 3 (D66) also the task's realism3 layer over that, only when the episode's kit params carry the level-3 key
+    the layer was built with (`dressing`, the exam key tasks_kit.dressing): otherwise refused, never run at another
+    level."""
     line = f"        @{Path(setting).resolve()}@"
-    if int(task.get("dressing_level") or 1) < 2:
+    lvl = int(task.get("dressing_level") or 1)
+    if lvl < 2:
         return line
     realism = Path(setting).parent / "realism.usda"
     if not realism.exists():
         raise ValueError(f"{task['id']}: dressing_level 2 needs {realism} (python3 -m tasks.kit.realism.build {task['id']})")
-    return f"        @{realism.resolve()}@,\n" + line
+    out = f"        @{realism.resolve()}@,\n" + line
+    if lvl < 3:
+        return out
+    want = (task.get("realism") or {}).get("l3_key")
+    got = (kit or {}).get("dressing")
+    if not want or got != want:
+        raise ValueError(f"{task['id']}: dressing_level 3 runs only under the exam key tasks_kit.dressing {want!r} "
+                         f"(the episode carries {got!r})")
+    realism3 = Path(setting).parent / "realism3.usda"
+    if not realism3.exists():
+        raise ValueError(f"{task['id']}: dressing_level 3 needs {realism3} (python3 -m tasks.kit.realism.level3 {task['id']})")
+    return f"        @{realism3.resolve()}@,\n" + out
 
 
 def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
@@ -111,7 +126,7 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     kilogramsPerUnit = 1
     metersPerUnit = 1
     subLayers = [
-{sublayers(task, setting)}
+{sublayers(task, setting, kit)}
     ]
     upAxis = "Z"
 )
