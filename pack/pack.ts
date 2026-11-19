@@ -1067,8 +1067,9 @@ export function libraryErrorFiles(exam: Pick<ExamFile, "night">): string[] {
 export function rustLibraryDossierLine(k: Record<string, unknown>): string {
   return `- **Jane's library is Rust in this lineage** (exam night.library, D56: toolchain ${k.toolchain ?? "1.99.0"}, ` +
     `clippy profile ${k.clippy ?? "max-1"}): the night evolves a cargo workspace; before every rehearsal a code gate ` +
-    "builds the x86_64 abi3 module, runs clippy at maximum (-D warnings) and replays the day's train shift logs through " +
-    "the library (answers in shape, deterministic, p95 bound); a library that fails a check is not rehearsed and ships " +
+    "builds the x86_64 abi3 module, runs clippy at maximum (-D warnings), runs the workspace's own tests (cargo test, " +
+    "time-capped) and replays the day's train shift logs through the library, each order with its own procedure (answers " +
+    "in shape, deterministic, p95 bound); a library that fails a check is not rehearsed and ships " +
     "nothing. The night's crystallizer SKILL.md must keep front matter `library: rust` (seed: " +
     "jane/skills/crystallizer/rust/). Recipe knobs are the same as for the Python library.";
 }
