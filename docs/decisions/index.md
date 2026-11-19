@@ -3461,3 +3461,20 @@ MDE) in the plan before any score exists.
 **Costs and limits.** F dev rests on one task: a candidate that happens to suit T419 moves F, and a loss of up to
 tol_F 0.087 on F dev passes non-inferiority. The held-out F (2 tasks, 8 scenarios × R 10) carries the
 generalization claim. The fallback reads only counts from the pools, never a score.
+
+## D73: the night's end time in the night's own zone (lineage 4+, exam `night.local_end`; Nov 19)
+
+**Context.** D46 set the night's clock to the lab's zone (`night.tz`, America/New_York), so `date` in Jane's workspace
+agrees with her shift logs. The night README and task prompt still printed the end time in UTC: `date` read 14:29 while
+the README said "the night ends at 21:28". [Unprompted doubt in lineage 3](../findings/2026-11-19-veil-unprompted.md)
+(veil-unprompted, read-only) traced 13 of lineage 3's 23 clock remarks to that mismatch; some reached her night reports
+and memory notes ("time seems simulated here"). It is a leak in our own text, not in the scene.
+
+**Decision.** Exam key `night.local_end: true` (valid only with `night.tz`): `night/run.py night_end_text` formats the
+end time in the night's zone. Without the key, lineages 1-3 print UTC exactly as before (golden tests unchanged; L2/L3
+digests unchanged). Added to lineage 4's exam (unfrozen) by Hegemon. Jane-facing text, so it changes only at a lineage
+boundary, never inside one.
+
+**Not changed here.** The same finding names the crystallizer skill's "the digital twin is clean … the light is always
+right" as setting up the comparison the live frames then fail. That line is student-owned seed text (the night may edit
+it); it is left to the next seed decision, not changed by the instrument.

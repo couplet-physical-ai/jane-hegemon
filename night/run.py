@@ -383,7 +383,7 @@ def night_rule(rule: dict | None) -> dict | None:
     if not rule:
         return None
     bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library",
-                              "rehearsal_backend", "vlm_refresh", "frames_extra"})
+                              "rehearsal_backend", "vlm_refresh", "frames_extra", "local_end"})
     gpu = lib = vr = fx = None
     if "frames_extra" in rule:   # lineage 4+ (D68): frames from other lab stations in the workspace (night.framesextra)
         from night import framesextra as FX
@@ -432,6 +432,9 @@ def night_rule(rule: dict | None) -> dict | None:
     if tz is not None and not (isinstance(tz, str) and re.fullmatch(r"[A-Za-z]+(/[A-Za-z_+-]+)+", tz)
                                and Path("/usr/share/zoneinfo", tz).is_file()):
         bad.append("tz")
+    le = rule.get("local_end")
+    if le is not None and not (le is True and tz is not None):   # D73: only meaningful with the night's own zone
+        bad.append("local_end")
     if bad or not 0 <= r <= 6 or not 0 <= f <= 168 or not isinstance(hc, bool):
         raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168, hard_cap true/false, "
                          f"defer_gate {{ratio 1-10, slack 0-50}}, tz an IANA zone such as America/New_York)")
@@ -439,7 +442,7 @@ def night_rule(rule: dict | None) -> dict | None:
             **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {}),
             **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {}),
             **({"library": lib} if lib is not None else {}), **({"vlm_refresh": vr} if vr is not None else {}),
-            **({"frames_extra": fx} if fx is not None else {})}
+            **({"frames_extra": fx} if fx is not None else {}), **({"local_end": True} if le else {})}
 
 
 def vlm_refresh(rule: dict | None) -> dict | None:
@@ -459,6 +462,16 @@ def night_tz(rule: dict | None) -> dict:
     in, so `date` in the workspace agrees with the shift clock. {} (lineages 1-2): the sandbox's UTC, unchanged."""
     tz = (rule or {}).get("tz")
     return {"TZ": tz} if tz else {}
+
+
+def night_end_text(ends_dt: dt.datetime, rule: dict | None) -> str:
+    """The night's end time as the README and task prompt print it. D73 (lineage 4+, exam `night.local_end`): in the
+    night's own zone (`night.tz`), the clock `date` shows in the workspace; without the key (lineages 1-3): UTC, as
+    before (the Veil leak veil-unprompted found: `date` read 14:29 while the README said "ends at 21:28")."""
+    if (rule or {}).get("local_end") and (rule or {}).get("tz"):
+        from zoneinfo import ZoneInfo
+        return ends_dt.astimezone(ZoneInfo(rule["tz"])).strftime("%H:%M")
+    return ends_dt.strftime("%H:%M")
 
 
 def defer_gate(rule: dict | None) -> dict | None:
@@ -771,7 +784,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         ends_dt = dt.datetime.fromtimestamp(night_end, dt.timezone.utc)
     else:
         ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
-    ends = ends_dt.strftime("%H:%M")
+    ends = night_end_text(ends_dt, rule)
     brief = readme(k_in, len(orders), recipe, ends, cap_min, rule)
     if lib_key:   # D56: the lib/ bullet, the building paragraph and the ship paragraph for a Rust library
         brief = JL.readme(brief, k_in, lib_key, JL.tests_cap(recipe))
