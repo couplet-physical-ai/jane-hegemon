@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-18T22:11:01Z",
+ "built_at": "2026-11-19T00:23:04Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -682,7 +682,8 @@
     "l3/g1/watch-the-objects-not-only-hands/crystallizer-skill"
    ],
    "effect": {
-    "status": "pending",
+    "status": "measured",
+    "verdict": "not promoted",
     "nights": [
      false,
      true
@@ -692,7 +693,60 @@
      false
     ],
     "laneStarved": true,
-    "note": "no verdict yet"
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.004,
+    "ciO": [
+     -0.012,
+     0.004
+    ],
+    "lowerO": -0.01,
+    "dK": -0.008,
+    "ciK": [
+     -0.024,
+     0.008
+    ],
+    "lowerK": -0.02,
+    "dF": 0,
+    "ciF": [
+     0,
+     0
+    ],
+    "lowerF": 0,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.033,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.017,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "person": {
+      "d": 0,
+      "n": 22
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -0.548,
+    "nCalls": 42
    },
    "kind": "new"
   },
@@ -705,7 +759,8 @@
     "l3/g1/let-a-changing-routine-stand/realtime-skill"
    ],
    "effect": {
-    "status": "pending",
+    "status": "measured",
+    "verdict": "not promoted",
     "nights": [
      false,
      false
@@ -715,7 +770,60 @@
      true
     ],
     "laneStarved": true,
-    "note": "no verdict yet"
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.005,
+    "ciO": [
+     -0.011,
+     0.001
+    ],
+    "lowerO": -0.01,
+    "dK": -0.01,
+    "ciK": [
+     -0.022,
+     0.002
+    ],
+    "lowerK": -0.02,
+    "dF": 0,
+    "ciF": [
+     0,
+     0
+    ],
+    "lowerF": 0,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.058,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "person": {
+      "d": -0.021,
+      "n": 22
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -1.512,
+    "nCalls": 42
    },
    "kind": "new"
   },
@@ -730,6 +838,7 @@
    ],
    "effect": {
     "status": "not-measured",
+    "verdict": "screened out before evaluation",
     "nights": [
      false,
      false
