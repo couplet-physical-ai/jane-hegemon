@@ -1241,6 +1241,29 @@
    "lighting_label": "normal",
    "challenge_recovery": "unstack",
    "source": "tasks/T447/task.json"
+  },
+  {
+   "task": "T448",
+   "title": "Stand the tomato feed in the crate",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "bottle",
+     "colour": "white, red cap",
+     "material": "plastic",
+     "state": "square bottle of tomato feed, part used; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "outdoor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T448/task.json"
   }
  ]
 }
