@@ -1,0 +1,215 @@
+# T437 optician finishing lab edger bench in front of the bimanual OpenYAM bench (../../orb/anvil-openyam, never
+# re-authored); a bottle of edger coolant on the anti-static mat, its drip tray on a riser to the right beside the edger; in
+# v:tipped the bottle lies on its side.
+#
+#   python3 -m tasks.kit.build T437        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "lab" {
+  floor = [9, 7] m
+  color = "#c3c2bd"
+}
+
+# Optician finishing lab, edger bench: a scuffed white laminate top, a grey anti-static mat in front of the robot,
+# the coolant drip tray on a riser to the right beside a lens edger, job trays with lenses and frames, a lensmeter, a
+# frame warmer, an ultrasonic cleaner, a screwdriver set, a lens cloth.
+part "edger_bench" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m color = "#e6e4de" }   # white laminate top
+  collision "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m }
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.52, -0.45, 0.7802] m rpy = [0, 0, -20] deg color = "#c9c6bd" }   # scuff
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.57, -0.3, 0.7802] m rpy = [0, 0, -9] deg color = "#c9c6bd" }   # scuff
+  visual "box" { size = [0.2, 0.0015, 0.0004] m at = [0.62, -0.15, 0.7802] m rpy = [0, 0, 2] deg color = "#c9c6bd" }   # scuff
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.67, 0, 0.7802] m rpy = [0, 0, 13] deg color = "#c9c6bd" }   # scuff
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.52, 0.15, 0.7802] m rpy = [0, 0, 24] deg color = "#c9c6bd" }   # scuff
+  visual "box" { size = [0.2, 0.0015, 0.0004] m at = [0.57, 0.3, 0.7802] m rpy = [0, 0, -20] deg color = "#c9c6bd" }   # scuff
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.62, 0.45, 0.7802] m rpy = [0, 0, -9] deg color = "#c9c6bd" }   # scuff
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.62, 0.375] m color = "#c9cdd0" }   # bench leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.62, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.72, 0.375] m color = "#c9cdd0" }   # bench leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.72, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.62, 0.375] m color = "#c9cdd0" }   # bench leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.62, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.72, 0.375] m color = "#c9cdd0" }   # bench leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.72, 0.375] m }
+  visual "box" { size = [0.56, 1.3, 0.7] m at = [0.63, 0.05, 0.38] m color = "#dcdad4" }   # drawer pedestals
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, -0.45, 0.55] m color = "#cfcdc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, -0.45, 0.6] m color = "#5a5d61" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, -0.12, 0.55] m color = "#cfcdc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, -0.12, 0.6] m color = "#5a5d61" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, 0.21, 0.55] m color = "#cfcdc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, 0.21, 0.6] m color = "#5a5d61" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, 0.54, 0.55] m color = "#cfcdc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, 0.54, 0.6] m color = "#5a5d61" }   # drawer pull
+  visual "box" { size = [0.3, 0.26, 0.003] m at = [0.46, -0.05, 0.7815] m color = "#8e9296" }   # anti-static mat
+  collision "box" { size = [0.3, 0.26, 0.003] m at = [0.46, -0.05, 0.7815] m }
+  visual "box" { size = [0.03, 0.02, 0.0008] m at = [0.54, 0.04, 0.7834] m color = "#b8b4a8" }   # coolant drip stain
+  visual "box" { size = [0.02, 0.06, 0.0008] m at = [0.35, -0.14, 0.7834] m color = "#1b1c1e" }   # ground cord snap
+  visual "box" { size = [0.2, 0.15, 0.046] m at = [0.42, -0.34, 0.803] m color = "#9aa0a4" }   # tray riser
+  collision "box" { size = [0.2, 0.15, 0.046] m at = [0.42, -0.34, 0.803] m }
+  visual "box" { size = [0.205, 0.155, 0.004] m at = [0.42, -0.34, 0.828] m color = "#5b6167" }   # drip tray floor
+  collision "box" { size = [0.205, 0.155, 0.004] m at = [0.42, -0.34, 0.828] m }
+  visual "box" { size = [0.205, 0.003, 0.012] m at = [0.42, -0.4175, 0.836] m color = "#5b6167" }   # tray lip
+  visual "box" { size = [0.205, 0.003, 0.012] m at = [0.42, -0.2625, 0.836] m color = "#5b6167" }   # tray lip
+  visual "box" { size = [0.05, 0.03, 0.0006] m at = [0.46, -0.32, 0.8303] m color = "#c9d6de" }   # dried coolant ring
+  visual "box" { size = [0.3, 0.36, 0.26] m at = [0.84, -0.38, 0.91] m color = "#e8e8e4" }   # lens edger body
+  visual "box" { size = [0.004, 0.2, 0.1] m at = [0.689, -0.38, 0.95] m color = "#1b1c1e" }   # edger screen
+  visual "box" { size = [0.004, 0.14, 0.06] m at = [0.688, -0.38, 0.95] m color = "#5e8fb0" }   # screen image
+  visual "box" { size = [0.12, 0.16, 0.06] m at = [0.84, -0.38, 1.07] m color = "#9fb3bd" }   # edger lid window
+  visual "box" { size = [0.2, 0.16, 0.035] m at = [0.78, 0.05, 0.7975] m color = "#2c5d8f" }   # job tray
+  visual "cylinder" { radius = 0.03 m length = 0.006 m at = [0.74, 0.01, 0.812] m color = "#dfe8ee" }   # lens blank
+  visual "cylinder" { radius = 0.03 m length = 0.006 m at = [0.74, 0.09, 0.812] m color = "#dfe8ee" }   # lens blank
+  visual "box" { size = [0.13, 0.01, 0.04] m at = [0.82, 0.05, 0.82] m color = "#1b1c1e" }   # spectacle frame
+  visual "box" { size = [0.06, 0.05, 0.0006] m at = [0.86, 0, 0.8153] m color = "#f4f2ea" }   # job ticket
+  visual "box" { size = [0.2, 0.16, 0.035] m at = [0.78, 0.25, 0.7975] m color = "#c0392b" }   # job tray
+  visual "cylinder" { radius = 0.03 m length = 0.006 m at = [0.74, 0.21, 0.812] m color = "#dfe8ee" }   # lens blank
+  visual "cylinder" { radius = 0.03 m length = 0.006 m at = [0.74, 0.29, 0.812] m color = "#dfe8ee" }   # lens blank
+  visual "box" { size = [0.13, 0.01, 0.04] m at = [0.82, 0.25, 0.82] m color = "#1b1c1e" }   # spectacle frame
+  visual "box" { size = [0.06, 0.05, 0.0006] m at = [0.86, 0.2, 0.8153] m color = "#f4f2ea" }   # job ticket
+  visual "box" { size = [0.2, 0.16, 0.035] m at = [0.78, 0.45, 0.7975] m color = "#2e6b3a" }   # job tray
+  visual "cylinder" { radius = 0.03 m length = 0.006 m at = [0.74, 0.41, 0.812] m color = "#dfe8ee" }   # lens blank
+  visual "cylinder" { radius = 0.03 m length = 0.006 m at = [0.74, 0.49, 0.812] m color = "#dfe8ee" }   # lens blank
+  visual "box" { size = [0.13, 0.01, 0.04] m at = [0.82, 0.45, 0.82] m color = "#1b1c1e" }   # spectacle frame
+  visual "box" { size = [0.06, 0.05, 0.0006] m at = [0.86, 0.4, 0.8153] m color = "#f4f2ea" }   # job ticket
+  visual "box" { size = [0.14, 0.12, 0.1] m at = [0.58, 0.58, 0.83] m color = "#d8dad6" }   # lensmeter base
+  visual "box" { size = [0.05, 0.05, 0.22] m at = [0.6, 0.58, 0.94] m color = "#d8dad6" }   # lensmeter column
+  visual "cylinder" { radius = 0.03 m length = 0.06 m at = [0.56, 0.58, 1.02] m rpy = [0, 90, 0] deg color = "#1b1c1e" }   # lensmeter eyepiece
+  visual "box" { size = [0.16, 0.12, 0.08] m at = [0.42, 0.56, 0.82] m color = "#c0392b" }   # frame warmer
+  visual "box" { size = [0.1, 0.06, 0.002] m at = [0.42, 0.56, 0.861] m color = "#5a5d61" }   # warmer grille
+  visual "box" { size = [0.18, 0.14, 0.1] m at = [0.44, 0.34, 0.83] m color = "#c9cdd0" }   # ultrasonic cleaner
+  visual "box" { size = [0.15, 0.11, 0.002] m at = [0.44, 0.34, 0.881] m color = "#9fb3bd" }   # cleaner tank water
+  visual "box" { size = [0.1, 0.06, 0.02] m at = [0.66, 0.36, 0.79] m rpy = [0, 0, 15] deg color = "#2a2b2e" }   # screwdriver set case
+  visual "box" { size = [0.12, 0.1, 0.003] m at = [0.38, -0.4, 0.7815] m rpy = [0, 0, -20] deg color = "#7aa3c9" }   # lens cloth
+}
+
+# 500 ml rectangular bottle of lens edger coolant concentrate: white HDPE, blue flip-top cap, product
+# label, part full, 70 x 55 x 150 mm, 0.55 kg.
+part "coolant_bottle" {
+  mass = 0.55 kg  com = [0, 0, 0] m  inertia = [0.001170, 0.001256, 0.000363, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.07, 0.055, 0.126] m at = [0, 0, -0.012] m color = "#eef0ee" }   # white HDPE bottle body
+  visual "box" { size = [0.0708, 0.0558, 0.024] m at = [0, 0, 0.063] m color = "#2a5fa8" }   # blue flip-top cap, full width
+  visual "box" { size = [0.021, 0.0165, 0.0008] m at = [0, 0, 0.0754] m color = "#1f4a85" }   # cap spout lid
+  visual "box" { size = [0.0574, 0.0006, 0.063] m at = [0, -0.0278, -0.012] m color = "#f7f7f2" }   # product label
+  visual "box" { size = [0.049, 0.0006, 0.012] m at = [0, -0.028, 0.0075] m color = "#2a5fa8" }   # label band
+  visual "box" { size = [0.042, 0.0004, 0.003] m at = [0, -0.0282, -0.012] m color = "#2a2a2a" }   # label text
+  visual "box" { size = [0.035, 0.0004, 0.003] m at = [0, -0.0282, -0.022] m color = "#2a2a2a" }   # label text
+  visual "box" { size = [0.028, 0.0004, 0.003] m at = [0, -0.0282, -0.032] m color = "#2a2a2a" }   # label text
+  visual "box" { size = [0.021, 0.0004, 0.003] m at = [0, -0.0282, -0.042] m color = "#2a2a2a" }   # label text
+  visual "box" { size = [0.006, 0.044, 0.075] m at = [0.0353, 0, -0.0225] m color = "#c9d6de" }   # level window (coolant inside)
+  collision "box" { size = [0.07, 0.055, 0.15] m at = [0, 0, 0] m }
+}
+
+# Optician finishing lab: wall shelving of job trays and frame boards, a second edger and a tracer on a side bench,
+# a sink, a window with blinds, painted walls with notices, a sheet vinyl floor.
+part "lab" {
+  visual "box" { size = [0.03, 7, 2.75] m at = [2.2, 0, 1.375] m color = "#e1e0da" }   # painted wall
+  visual "box" { size = [3.8, 0.03, 2.75] m at = [0.3, -3.45, 1.375] m color = "#e1e0da" }   # side wall
+  visual "box" { size = [3.8, 0.03, 2.75] m at = [0.3, 3.45, 1.375] m color = "#e1e0da" }   # side wall
+  visual "box" { size = [0.35, 2.2, 0.02] m at = [2, 1.3, 0.9] m color = "#c9cdd0" }   # tray shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.35, 0.935] m rpy = [0, 0, -3] deg color = "#5a5d61" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.585, 0.935] m rpy = [0, 0, 0] deg color = "#2c5d8f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.82, 0.935] m rpy = [0, 0, 3] deg color = "#c0392b" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.055, 0.935] m rpy = [0, 0, -3] deg color = "#2e6b3a" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.29, 0.935] m rpy = [0, 0, 0] deg color = "#e3b81f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.525, 0.935] m rpy = [0, 0, 3] deg color = "#5a5d61" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.76, 0.935] m rpy = [0, 0, -3] deg color = "#2c5d8f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.995, 0.935] m rpy = [0, 0, 0] deg color = "#c0392b" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 2.23, 0.935] m rpy = [0, 0, 3] deg color = "#2e6b3a" }   # job tray on the shelf
+  visual "box" { size = [0.35, 2.2, 0.02] m at = [2, 1.3, 1.3] m color = "#c9cdd0" }   # tray shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.35, 1.335] m rpy = [0, 0, -3] deg color = "#e3b81f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.585, 1.335] m rpy = [0, 0, 0] deg color = "#5a5d61" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.82, 1.335] m rpy = [0, 0, 3] deg color = "#2c5d8f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.055, 1.335] m rpy = [0, 0, -3] deg color = "#c0392b" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.29, 1.335] m rpy = [0, 0, 0] deg color = "#2e6b3a" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.525, 1.335] m rpy = [0, 0, 3] deg color = "#e3b81f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.76, 1.335] m rpy = [0, 0, -3] deg color = "#5a5d61" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.995, 1.335] m rpy = [0, 0, 0] deg color = "#2c5d8f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 2.23, 1.335] m rpy = [0, 0, 3] deg color = "#c0392b" }   # job tray on the shelf
+  visual "box" { size = [0.35, 2.2, 0.02] m at = [2, 1.3, 1.7] m color = "#c9cdd0" }   # tray shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.35, 1.735] m rpy = [0, 0, -3] deg color = "#2e6b3a" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.585, 1.735] m rpy = [0, 0, 0] deg color = "#e3b81f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 0.82, 1.735] m rpy = [0, 0, 3] deg color = "#5a5d61" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.055, 1.735] m rpy = [0, 0, -3] deg color = "#2c5d8f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.29, 1.735] m rpy = [0, 0, 0] deg color = "#c0392b" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.525, 1.735] m rpy = [0, 0, 3] deg color = "#2e6b3a" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.76, 1.735] m rpy = [0, 0, -3] deg color = "#e3b81f" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 1.995, 1.735] m rpy = [0, 0, 0] deg color = "#5a5d61" }   # job tray on the shelf
+  visual "box" { size = [0.3, 0.2, 0.05] m at = [2, 2.23, 1.735] m rpy = [0, 0, 3] deg color = "#2c5d8f" }   # job tray on the shelf
+  visual "box" { size = [0.02, 1.2, 0.9] m at = [2.18, -1.3, 1.5] m color = "#6b4a2a" }   # frame board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.75, 1.2] m color = "#1b1c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.75, 1.4] m color = "#7a2c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.75, 1.6] m color = "#c9cdd0" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.75, 1.8] m color = "#2c5d8f" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.57, 1.2] m color = "#7a2c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.57, 1.4] m color = "#c9cdd0" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.57, 1.6] m color = "#2c5d8f" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.57, 1.8] m color = "#1b1c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.39, 1.2] m color = "#c9cdd0" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.39, 1.4] m color = "#2c5d8f" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.39, 1.6] m color = "#1b1c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.39, 1.8] m color = "#7a2c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.21, 1.2] m color = "#2c5d8f" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.21, 1.4] m color = "#1b1c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.21, 1.6] m color = "#7a2c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.21, 1.8] m color = "#c9cdd0" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.03, 1.2] m color = "#1b1c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.03, 1.4] m color = "#7a2c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.03, 1.6] m color = "#c9cdd0" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -1.03, 1.8] m color = "#2c5d8f" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -0.85, 1.2] m color = "#7a2c1e" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -0.85, 1.4] m color = "#c9cdd0" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -0.85, 1.6] m color = "#2c5d8f" }   # frame on the board
+  visual "box" { size = [0.01, 0.13, 0.04] m at = [2.16, -0.85, 1.8] m color = "#1b1c1e" }   # frame on the board
+  visual "box" { size = [0.7, 0.6, 0.9] m at = [1.5, -2.6, 0.45] m color = "#dcdad4" }   # side bench
+  visual "box" { size = [0.35, 0.35, 0.3] m at = [1.4, -2.6, 1.05] m color = "#e8e8e4" }   # second edger
+  visual "box" { size = [0.25, 0.25, 0.2] m at = [1.75, -2.6, 1] m color = "#1b1c1e" }   # frame tracer
+  visual "box" { size = [0.02, 1.4, 1] m at = [-1, 3.43, 1.5] m color = "#cfe3ee" }   # window
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.05] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.12] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.19] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.26] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.33] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.4] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.47] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.54] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.61] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.68] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.75] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.82] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.89] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [0.03, 1.4, 0.012] m at = [-1, 3.41, 1.96] m color = "#f2f2ee" }   # blind slat
+  visual "box" { size = [6, 7, 0.002] m at = [0.4, 0, 0.001] m color = "#c3c2bd" }   # sheet vinyl floor
+}
+
+fn t437_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.edger_bench, id = "edger_bench", at = [0, 0, 0] m, body = "static"),
+    instance(part.lab, id = "lab", at = [0, 0, 0] m, body = "static"),
+    instance(part.coolant_bottle, id = "coolant_bottle", at = [0.44, -0.05, 0.858] m, body = "dynamic"),
+    label = "optician lab: edger bench",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T437 optician lab"
+  value  = t437_scene()
+}
+
+# Optician finishing lab: bright 5000 K lensed troffers in the tile grid, daylight through the blinds of the window
+# behind the robot, the edger's own screen.
+light "troffer_bench" { kind = "rect"  at = [0.6, 0, 2.7] m  size = [0.6, 1.2] m  lumens = 3000  cct = 5000 }
+light "troffer_shelves" { kind = "rect"  at = [1.6, 0.9, 2.7] m  size = [0.6, 1.2] m  lumens = 2400  cct = 5000 }
+light "window_blinds" { kind = "rect"  at = [-1, 3.3, 1.5] m  size = [1.4, 0.02] m  lumens = 2500  cct = 6200 }
+light "ambient" { kind = "dome"  intensity = 0.03  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
