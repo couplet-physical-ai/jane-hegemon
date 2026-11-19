@@ -15,6 +15,10 @@ rehearsals on real MuJoCo lanes, outside any lineage.
    main + the seed's harness patch (the Rust crystallizer skill), as the lineage driver's RUN/seed-harness.
    Lanes, training jobs and MuJoCo lanes use --campaign only; the MuJoCo autoscaler is off (it would launch in jh-mj).
 4. report: RUN/smoke-report.json (did Jane edit Rust, gate runs and step times, rehearsals, ship, LLM cost, errors).
+5. gate (offline, no LLM, no box; never part of `all`): the night's code gate, as run_night builds it (the staged
+   runtime the night would find, a fresh cache from its warm build, the bubblewrap sandbox, the night's shift logs,
+   the seed as the base library, the recipe's tests cap), on each --gate-lib (default: the seed and Jane's last
+   workspace library of the night) -> RUN/gate/<name>.json. RUN/exam.json is read as it is (never rewritten).
 
 --relax exercises the ship path alone (ship_floor 0, no repeats, no defer gate, a 60 min night): a MuJoCo-only
 rehearsal never measures the defer gate (MuJoCo rows carry no would-defer count), so under lineage 4's own rule such
@@ -91,7 +95,8 @@ def main(argv=None) -> int:
     ap.add_argument("--run", default="/data/jane-hegemon/runs/smoke-jlseed")
     ap.add_argument("--seed", required=True)
     ap.add_argument("--campaign", default="jh-jseed")
-    ap.add_argument("--step", default="all", choices=["all", "exam", "day", "night", "report"])
+    ap.add_argument("--step", default="all", choices=["all", "exam", "day", "night", "report", "gate"])
+    ap.add_argument("--gate-lib", action="append", default=[], help="(--step gate) a library dir; repeatable")
     ap.add_argument("--relax", action="store_true", help="the ship path only: ship_floor 0, no repeats, no defer gate, "
                                                        "a 60 min night")
     a = ap.parse_args(argv)
@@ -101,8 +106,13 @@ def main(argv=None) -> int:
     run.mkdir(parents=True, exist_ok=True)
     for k in ("JH_LANE_CAMPAIGNS", "JH_MJ_LANE_CAMPAIGNS", "JH_TRAIN_CAMPAIGNS"):
         os.environ[k] = a.campaign
-    os.environ["JH_EXAM"] = str(smoke_exam(run, a.relax))
     seed = Path(a.seed).resolve()
+    if a.step == "gate":
+        os.environ["JH_EXAM"] = str(run / "exam.json")
+        libs = [Path(x).resolve() for x in a.gate_lib] or [seed, run / "rounds" / CAND / "night" / "workspace" / "lib"]
+        print(json.dumps(gate(run, seed, libs), indent=1, default=str))
+        return 0
+    os.environ["JH_EXAM"] = str(smoke_exam(run, a.relax))
     steps = {"exam", "day", "night", "report"} if a.step == "all" else {a.step}
     exam = json.loads(Path(os.environ["JH_EXAM"]).read_text())
     t = json.loads((run / "timing.json").read_text()) if (run / "timing.json").exists() else {}
@@ -128,6 +138,44 @@ def main(argv=None) -> int:
         (run / "smoke-report.json").write_text(json.dumps(rep, indent=1, default=str))
         print(json.dumps(rep, indent=1, default=str)[:8000])
     return 0
+
+
+def gate(run: Path, seed: Path, libs: list[Path]) -> dict:
+    """The night's code gate on each library, offline (see step 5 of the module doc)."""
+    from night import jlbuild as JL
+    from night import sandbox as SB
+    key = JL.check_key(json.loads((run / "exam.json").read_text())["night"]["library"])
+    floor = Path(os.environ.get("JH_FLOOR_ROOT", "/data/floor"))
+    rt = SB.stage_runtime(SB.RuntimeSources.from_settings(None), root=floor / "rt", log=print)
+    recipe = json.loads((run / "harness" / "skills" / "crystallizer" / "recipe.json").read_text())
+    shiftlogs = run / "rounds" / CAND / "night" / "workspace" / "shiftlogs"
+    out = {}
+    for i, lib in enumerate(libs):
+        name = "input" if lib == seed else f"lib-{i}"   # bind paths carry no Veil word ("seed" is one)
+        rust_rt = JL.find_runtime(key, lib, floor / "rt")
+        if rust_rt is None:   # as run_night does: stage from the seed (the night's input library)
+            rust_rt = JL.stage_runtime(key, seed, floor / "rt", log=print,
+                                       warm_runner=JL.warm_with(rt, floor / "rt" / ".jl-warm-smoke", log=print))
+        base = floor / f"g-smoke-{name}"
+        if base.exists():
+            SB.sudo_rm(base)
+        base.mkdir(parents=True)
+        logs = base / "logs"
+        JL.pristine_logs(shiftlogs, logs)
+        JL.prepare_cache(base / "cache", rust_rt / "warm" if (rust_rt / "warm").is_dir() else None)
+        box = JL.bwrap_box(rt, rust_rt, base, logs)
+        box.hand_over(base / "cache")
+        t0 = time.time()
+        g = JL.run_gate(lib, box, key, log=print, base=seed, tests_max_s=JL.tests_cap(recipe))
+        g["text"] = JL.floor_text(g.get("text") or "")
+        g.update(lib=str(lib), runtime=rust_rt.name, wall_s=round(time.time() - t0, 1),
+                 at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+        (run / "gate").mkdir(exist_ok=True)
+        (run / "gate" / f"{name}.json").write_text(json.dumps(g, indent=1, default=str))
+        out[name] = {k: g.get(k) for k in ("ok", "failed", "text", "steps", "wall_s", "tests", "runtime")}
+        out[name]["replay_by_kind"] = (g.get("replay") or {}).get("by_kind")
+        SB.sudo_rm(base)
+    return out
 
 
 def report(run: Path, seed: Path, t: dict) -> dict:

@@ -1,6 +1,6 @@
 ---
 name: crystallizer
-description: Jane's after-shift skill. Use between shifts to mine the day's shift logs and grow the robot's fast-layer library (a Rust workspace) so it makes more of the day's decisions itself, rehearse the new library on the lab's digital twin, and ship it only if it builds, passes the lab's code checks and wins.
+description: Jane's after-shift skill. Use between shifts to mine the day's shift logs and grow the robot's fast-layer library (a Rust workspace) so it makes more of the day's decisions itself, rehearse the new library on the lab's digital twin, and ship it only if it builds, passes the lab's code checks (its own tests included) and wins.
 library: rust
 ---
 
@@ -105,12 +105,16 @@ Other folders on the lab file server are not yours. Do not go looking in them.
       move.
     - `default_decide(task, verdict, att)`: what to do with no help and no recovery; pick the default
       the logs support.
-5. **Check it.** `timeout 900 lab-check` runs the lab's three code checks, the same ones the rehearsal
+5. **Check it.** `timeout 900 lab-check` runs the lab's four code checks, the same ones the rehearsal
    rig runs before every rehearsal: the code builds for the robot's computer; clippy at the lab's
    settings is clean (every warning is an error; an `allow` names one check and gives its reason, and
-   never switches off a whole group); and the decision replay puts every question of today's shift
+   never switches off a whole group); every test of the workspace passes (`cargo test --workspace`,
+   within the time your README gives); and the decision replay puts every question of today's shift
    logs to the library and gets an answer of the right shape, the same answers from a second copy
-   asked the same questions in the same order, and the decisions' p95 under the bound. Fix what it reports; do not argue with it.
+   asked the same questions in the same order, and the decisions' p95 under the bound. Fix what it
+   reports; do not argue with it. The tests are part of the library: when you change behaviour on
+   purpose, update the tests that pin the old behaviour and say so in the night report; never delete
+   or skip a test just to get past the check.
 6. **Rehearse on the digital twin.** The lab's digital twin is the rehearsal rig: replay the day's
    hardest situations and run the new library against the current one, both with no help from Jev or
    you (fast layer alone), on the same situations. Start with one situation per failure group, then

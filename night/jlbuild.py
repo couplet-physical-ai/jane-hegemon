@@ -26,11 +26,15 @@ library it ships, in this order (the first failure stops it; the rehearsal does 
      ELF check: x86-64, `PyInit_<module>` exported, no libpython, no glibc symbol newer than the key's floor;
   2. clippy at maximum (the key's lint profile on the command line, `-D warnings`, the lab's clippy.toml; no `allow` of
      a whole lint group in the sources);
-  3. the decision replay (night/jlreplay.py) of the library built for this machine, on the night's own train shift
-     logs (a copy taken before Jane started, which she cannot edit).
+  3. the workspace's own tests (`cargo test --workspace --locked --offline --no-fail-fast`, built for this machine in
+     the dev profile without debug info; running them is capped at the recipe's `tests_max_s`, default 120 s): the
+     Rust counterpart of the Python night's `test_rK+1.py` ship condition;
+  4. the decision replay (night/jlreplay.py) of the library built for this machine, on the night's own train shift
+     logs (a copy taken before Jane started, which she cannot edit), one library per work order made with that
+     order's task, as on the floor.
 
 Builds run on the devbox: an incremental rebuild + clippy + replay takes ~5-11 s and peaks at ~0.12-0.36 GB (D56 has
-the numbers; the ruling's thresholds for moving them to an x86 box are ~3 min and the night's memory). The gate's sandbox
+the numbers; the tests add ~25-30 s and ~0.5 GB anon on jane-lib with a warm cache, measured Nov 19; the ruling's thresholds for moving them to an x86 box are ~3 min and the night's memory). The gate's sandbox
 is the night's (bubblewrap, user jane, no network) and, under the lineage's memory slices, runs in the night's own slice
 (night/sandbox.py night_slice) together with Jane's sandbox: a Rust night still holds one night's memory, never two. The import check of the x86_64 artifact runs on a box, in
 stage/box.py install_library (sha256 + `import` in the box's python), before any rehearsal cell runs.
@@ -56,7 +60,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-RT_VERSION = "jlrt-1"          # bump when the staged layout changes
+RT_VERSION = "jlrt-2"          # bump when the staged layout changes (jlrt-2: the warm cache holds the test build)
 LIB_RUST = "rust"              # the workspace inside a library dir
 MANIFEST = "library/build.json"
 MANIFEST_FORMAT = "jl-build-1"
@@ -69,6 +73,10 @@ RUSTUP_HOME = Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup")
 # holds a full rebuild of every crate at 2 jobs (~1.1-1.3 GB peak) but not at 4 (~1.4-1.65 GB); incremental rebuilds
 # (the normal case, a warm cache) peak at ~0.12-0.36 GB either way. Measured on the devbox, D56.
 BUILD_JOBS = 2
+# The test stage (D56, Nov 19): running the tests is capped by the recipe's tests_max_s (default, bounds); building
+# them by the key's build_max_min like every build.
+TESTS_MAX_S = 120
+TESTS_MAX_S_BOUNDS = (30, 600)
 JLIB_CACHE = Path(os.environ.get("JL_NIGHT_CACHE") or "/data/jane-hegemon/jlib-cache/night")
 
 # ------------------------------------------------------------------------------------------------ the exam key
@@ -290,10 +298,11 @@ def read_manifest(lib: Path) -> dict | None:
     return m if isinstance(m, dict) else None
 
 
-def check_manifest(lib: Path, key: dict | None = None) -> dict:
+def check_manifest(lib: Path, key: dict | None = None, require: tuple = ("build", "clippy", "replay")) -> dict:
     """A Rust library's artifact against its manifest: the file exists, its sha256 and size match, it is the only
-    extension in library/, it was built from the workspace now in rust/ (sources sha256), every gate passed, and (with a
-    key) for the key's target, glibc floor, abi3 floor, toolchain and clippy profile. -> the manifest, else ValueError."""
+    extension in library/, it was built from the workspace now in rust/ (sources sha256), every gate in `require`
+    passed (the ship rule adds "test"; a library gated before the test stage existed, like the jl-seed seed, has no test
+    record and still installs), and (with a key) for the key's target, glibc floor, abi3 floor, toolchain and clippy profile. -> the manifest, else ValueError."""
     lib = Path(lib)
     m = read_manifest(lib)
     if m is None:
@@ -316,7 +325,7 @@ def check_manifest(lib: Path, key: dict | None = None) -> dict:
     if sources_sha(lib / LIB_RUST) != m.get("sources_sha256"):
         raise ValueError(f"{art} was not built from the sources in {LIB_RUST}/ (sources sha256 differs)")
     gates = m.get("gates") or {}
-    failed = [g for g in ("build", "clippy", "replay") if not (gates.get(g) or {}).get("ok")]
+    failed = [g for g in require if not (gates.get(g) or {}).get("ok")]
     if failed:
         raise ValueError(f"{MANIFEST}: gate(s) not passed: {', '.join(failed)}")
     if key is not None:
@@ -426,7 +435,10 @@ def sandbox_env(key: dict, rust: str = S_RUST, cache: str = S_CACHE, extra_path:
             "CARGO_HOME": f"{cache}/cargo-home", "CARGO_TARGET_DIR": f"{cache}/target", "CARGO_BUILD_JOBS": str(BUILD_JOBS),
             "CARGO_TERM_COLOR": "never", "CARGO_NET_OFFLINE": "true", "ZIG_GLOBAL_CACHE_DIR": f"{cache}/zig",
             "XDG_CACHE_HOME": f"{cache}/xdg", "CLIPPY_CONF_DIR": f"{rust}/clippy",
-            "CARGO_PROFILE_RELEASE_INCREMENTAL": "false"}
+            "CARGO_PROFILE_RELEASE_INCREMENTAL": "false",
+            # the test build without debug info: a cold test build of jane-lib at 2 jobs with it outgrows a night's
+            # memory (OOM in 1792M), without it peaks at ~1.3 GB anon; a test failure still names its file and line
+            "CARGO_PROFILE_DEV_DEBUG": "0"}
 
 
 def prepare_cache(dst: Path, warm: Path | None, rust_root: str = S_RUST) -> None:
@@ -486,11 +498,12 @@ def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=
                                f"rustup target add --toolchain {key['toolchain']} {key['target']}")
         t0 = time.time()
         lock_sha = hashlib.sha256(lock).hexdigest()
-        donor = _same_build(Path(root), key, lock_sha)
+        donor, warm_ok = _same_build(Path(root), key, lock_sha)
         if donor is not None:   # same toolchain, crates and key; only the replay tool differs: hard links, no rebuild
-            for sub in ("toolchain", "zig", "bin", "vendor", "warm"):
+            # (a donor of an older runtime version lends its toolchain and crates; its warm cache is rebuilt here)
+            for sub in ("toolchain", "zig", "bin", "vendor") + (("warm",) if warm_ok else ()):
                 _run(["cp", "-al", str(donor / sub), str(tmp / sub)], timeout=900, check=True)
-            log(f"jl runtime {k}: toolchain, crates and warm cache linked from {donor.name}")
+            log(f"jl runtime {k}: toolchain, crates{' and warm cache' if warm_ok else ''} linked from {donor.name}")
         else:
             # the toolchain without sources and docs
             ign = shutil.ignore_patterns("rustc-src", "src", "doc", "rust-docs", "*.md")
@@ -504,7 +517,7 @@ def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=
         (tmp / "clippy").mkdir()
         (tmp / "clippy" / "clippy.toml").write_text(CLIPPY_PROFILES[key["clippy"]]["clippy_toml"])
         log(f"jl runtime {k}: toolchain + zig in place in {time.time() - t0:.0f} s")
-        if donor is not None:
+        if donor is not None and warm_ok:
             (tmp / "KEY.json").write_text(json.dumps({"key": key, "runtime": k, "rt_version": RT_VERSION,
                                                       "lock_sha256": lock_sha, "toolchain_dir": str(tc),
                                                       "zig": str(zig_dir()), "linked_from": donor.name}, indent=1))
@@ -514,21 +527,23 @@ def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=
             tmp.rename(out)
             (out / "READY").write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
             return out
-        # the vendored registry for the seed's lock (network here, at staging time, never in a night)
-        work = tmp / ".vendor-src"
-        shutil.copytree(seed_lib / LIB_RUST, work, ignore=shutil.ignore_patterns("target"))
-        env = {**os.environ, "CARGO_HOME": str(JLIB_CACHE / "cargo-home"), "RUSTUP_TOOLCHAIN": key["toolchain"],
-               "CARGO_TERM_COLOR": "never"}
-        (JLIB_CACHE / "cargo-home").mkdir(parents=True, exist_ok=True)
-        r = _run(["cargo", "vendor", "--locked", "--versioned-dirs", str(tmp / "vendor")], timeout=1800, cwd=work,
-                 env=env)
-        if r.returncode:
-            raise RuntimeError(f"cargo vendor: rc {r.returncode}: {r.stderr[-800:]}")
-        shutil.rmtree(work)
-        log(f"jl runtime {k}: vendored {len(list((tmp / 'vendor').iterdir()))} crates")
+        if donor is None:   # the vendored registry for the seed's lock (network here, at staging time, never in a night)
+            work = tmp / ".vendor-src"
+            shutil.copytree(seed_lib / LIB_RUST, work, ignore=shutil.ignore_patterns("target"))
+            env = {**os.environ, "CARGO_HOME": str(JLIB_CACHE / "cargo-home"), "RUSTUP_TOOLCHAIN": key["toolchain"],
+                   "CARGO_TERM_COLOR": "never"}
+            (JLIB_CACHE / "cargo-home").mkdir(parents=True, exist_ok=True)
+            r = _run(["cargo", "vendor", "--locked", "--versioned-dirs", str(tmp / "vendor")], timeout=1800, cwd=work,
+                     env=env)
+            if r.returncode:
+                raise RuntimeError(f"cargo vendor: rc {r.returncode}: {r.stderr[-800:]}")
+            shutil.rmtree(work)
+            log(f"jl runtime {k}: vendored {len(list((tmp / 'vendor').iterdir()))} crates")
         (tmp / "KEY.json").write_text(json.dumps({"key": key, "runtime": k, "rt_version": RT_VERSION,
                                                   "lock_sha256": hashlib.sha256(lock).hexdigest(),
-                                                  "toolchain_dir": str(tc), "zig": str(zig_dir())}, indent=1))
+                                                  "toolchain_dir": str(tc), "zig": str(zig_dir()),
+                                                  **({"linked_from": donor.name} if donor is not None else {})},
+                                                 indent=1))
         _run(["chmod", "-R", "a+rX,go-w", str(tmp)], timeout=600, check=True)
         if out.exists():
             shutil.rmtree(out)
@@ -701,19 +716,77 @@ def py_module(meta: dict, py_crate: str) -> tuple[str | None, list[str]]:
 GATE_WORDS = {
     "build": "the code does not build for the robot's computer (x86_64)",
     "clippy": "the code does not pass the lab's code checks (clippy at the lab's settings)",
+    "test": "the library's own tests do not pass (cargo test on the whole workspace)",
     "replay": "the library fails the decision replay on today's shift logs",
 }
 
 
-def run_gate(lib: Path, box: GateBox, key: dict, log=print, base: Path | None = None) -> dict:
-    """The code gate on a library dir (see the module doc). -> {ok, failed: None|build|clippy|replay, text (floor
+def tests_cap(recipe: dict | None) -> float:
+    """The recipe's `tests_max_s` (seconds the tests may run), bounded; TESTS_MAX_S when unset or not a number."""
+    v = (recipe or {}).get("tests_max_s", TESTS_MAX_S)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        v = TESTS_MAX_S
+    lo, hi = TESTS_MAX_S_BOUNDS
+    return float(min(hi, max(lo, v)))
+
+
+def test_failures(out: str, err: str) -> dict:
+    """What `cargo test --no-fail-fast` reports: {passed, failed: [(name, first error line)], targets: ["crate
+    tests/x.rs", ...]} from its stdout (libtest's per-test output and `failures:` lists) and stderr (cargo's `Running`
+    lines and `error: test failed` lines)."""
+    passed = sum(int(m.group(1)) for m in re.finditer(r"^test result: \w+\. (\d+) passed", out, re.M))
+    first: dict[str, str] = {}
+    for m in re.finditer(r"^---- (.+?) stdout ----\n(.*?)(?=^---- .+? stdout ----$|^failures:$|\Z)", out, re.M | re.S):
+        lines = [x.strip() for x in m.group(2).splitlines() if x.strip()]
+        if lines and lines[0].startswith("thread '") and lines[0].endswith(":") and len(lines) > 1:
+            lines = [f"{lines[0]} {lines[1]}"]   # a panic: where, then what
+        line = lines[0] if lines else ""
+        if "\\n" in line:   # an error's Debug text: its first line only
+            line = line.split("\\n", 1)[0] + " ..."
+        first[m.group(1)] = line[:240]
+    names: list[str] = []
+    for blk in re.finditer(r"^failures:\n((?:    \S.*\n?)+)", out, re.M):
+        names += [x.strip() for x in blk.group(1).splitlines() if x.strip() and x.strip() not in names]
+    for n in first:
+        if n not in names:
+            names.append(n)
+    targets, cur = [], None
+    for line in err.splitlines():
+        t = line.strip()
+        m = re.match(r"Running (.+?) \(", t) or re.match(r"Doc-tests (\S+)", t)
+        if m:
+            cur = m.group(1) if t.startswith("Running") else f"doc tests of {m.group(1)}"
+            continue
+        m = re.match(r"error: test failed, to rerun pass `-p (\S+)", t)
+        if m:
+            where = f"{m.group(1)} {cur}" if cur and not cur.startswith("doc tests") else (cur or m.group(1))
+            if where not in targets:
+                targets.append(where)
+    return {"passed": passed, "failed": [(n, first.get(n, "")) for n in names], "targets": targets}
+
+
+def tests_text(tf: dict, err: str) -> str:
+    """The test stage's failure, in floor words: how many failed and where, then each test with its first error line."""
+    if not tf["failed"]:
+        e = short_errors(err) or [x for x in err.strip().splitlines() if x.strip()][-3:]
+        return (f"the test run failed ({', '.join(tf['targets']) or 'no test named'}): " + " | ".join(e))[:900]
+    head = f"{len(tf['failed'])} test(s) failed" + (f" ({', '.join(tf['targets'])})" if tf["targets"] else "")
+    body = " | ".join(f"{n}: {line}" if line else n for n, line in tf["failed"][:6])
+    more = f" | and {len(tf['failed']) - 6} more" if len(tf["failed"]) > 6 else ""
+    return f"{head}: {body}{more}"[:1200]
+
+
+def run_gate(lib: Path, box: GateBox, key: dict, log=print, base: Path | None = None,
+             tests_max_s: float = TESTS_MAX_S) -> dict:
+    """The code gate on a library dir (see the module doc). -> {ok, failed: None|build|clippy|test|replay, text (floor
     language, for Jane and the report), steps: [{step, ok, wall_s, ...}], module, artifact: host path, sources_sha256,
-    glibc_max, replay: {...}}. Never raises for the library's own faults; raises only when the rig itself breaks."""
+    glibc_max, tests: {...}, replay: {...}}. Never raises for the library's own faults; raises only when the rig itself
+    breaks."""
     lib = Path(lib)
     t0 = time.time()
     steps: list[dict] = []
     res: dict = {"ok": False, "failed": None, "text": "", "steps": steps, "module": None, "artifact": None,
-                 "sources_sha256": None, "replay": None}
+                 "sources_sha256": None, "tests": None, "replay": None}
     tmax = 60 * float(key["build_max_min"])
     env = box.env(key)
     rust_cwd = f"{box.work}/lib/{LIB_RUST}"
@@ -799,7 +872,28 @@ def run_gate(lib: Path, box: GateBox, key: dict, log=print, base: Path | None = 
                     " | ".join(x for x in err.strip().splitlines()[-3:])[:600])
     steps[-1]["findings"] = 0
 
-    # 3. the decision replay, with the library built for this machine, on the pristine shift logs
+    # 3. the workspace's own tests, built for this machine (dev profile), then run under the recipe's cap
+    rc, out, err = step("test-build", ["cargo", "test", "--workspace", "--locked", "--offline", "--no-run",
+                                       "--message-format", "short"])
+    if rc:
+        if rc == 124:
+            return fail("test", f"building the tests ran over {key['build_max_min']:g} min")
+        return fail("test", "the tests do not build: " +
+                    " | ".join(short_errors(err) or [x for x in err.strip().splitlines() if x.strip()][-3:])[:900])
+    rc, out, err = step("test", ["cargo", "test", "--workspace", "--locked", "--offline", "--no-fail-fast",
+                                 "--message-format", "short", "--", "--test-threads", str(BUILD_JOBS)],
+                        timeout=tests_max_s)
+    tf = test_failures(out, err)
+    res["tests"] = {"passed": tf["passed"], "failed": [n for n, _ in tf["failed"]], "targets": tf["targets"],
+                    "max_s": tests_max_s}
+    steps[-1].update(passed=tf["passed"], failed=len(tf["failed"]))
+    if rc == 124:
+        done = f"; {tf['passed']} passed before that" if tf["passed"] else ""
+        return fail("test", f"the tests ran over {tests_max_s:g} s (the recipe's tests_max_s){done}")
+    if rc:
+        return fail("test", tests_text(tf, err))
+
+    # 4. the decision replay, with the library built for this machine, on the pristine shift logs
     rc, out, err = step("build-here", ["cargo", "build", "--release", "--offline", "-p", key["py_crate"],
                                        "--message-format", "short"])
     if rc:
@@ -833,7 +927,7 @@ def run_gate(lib: Path, box: GateBox, key: dict, log=print, base: Path | None = 
         return fail("replay", str(rep.get("summary") or "failed"))
     res["ok"], res["wall_s"] = True, round(time.time() - t0, 1)
     res["text"] = (f"code checks passed: builds for the robot ({key['target']}, glibc <= {key['glibc']}), clippy clean, "
-                   f"replay: {rep.get('summary')}")
+                   f"{tf['passed']} tests pass, replay: {rep.get('summary')}")
     log(f"code gate: ok in {res['wall_s']} s ({', '.join(f'{s['step']} {s['wall_s']}s' for s in steps)})")
     return res
 
@@ -856,6 +950,8 @@ def install_artifact(lib: Path, gate: dict, key: dict) -> dict:
          "lock_sha256": sha256_file(lib / LIB_RUST / "Cargo.lock") if (lib / LIB_RUST / "Cargo.lock").is_file() else None,
          "gates": {"build": {"ok": True, "wall_s": _wall(gate, "build")},
                    "clippy": {"ok": True, "wall_s": _wall(gate, "clippy"), "profile": key["clippy"]},
+                   "test": {"ok": True, "wall_s": _wall(gate, "test"), "build_s": _wall(gate, "test-build"),
+                            "passed": (gate.get("tests") or {}).get("passed")},
                    "replay": {"ok": True, "wall_s": _wall(gate, "replay"),
                               "summary": (gate.get("replay") or {}).get("summary"),
                               "points": (gate.get("replay") or {}).get("points"),
@@ -879,6 +975,7 @@ class CodeGate:
     key: dict
     box_for: object
     base: Path | None = None     # the night's input library (the lab's crates must stay as they are there)
+    tests_max_s: float = TESTS_MAX_S   # the recipe's tests_max_s (tests_cap)
     on_event: object = None
     log: object = print
     runs: list = field(default_factory=list)
@@ -888,7 +985,8 @@ class CodeGate:
         with self.lock:
             t0 = time.time()
             try:
-                g = run_gate(Path(snap), self.box_for(n), self.key, log=self.log, base=self.base)
+                g = run_gate(Path(snap), self.box_for(n), self.key, log=self.log, base=self.base,
+                             tests_max_s=self.tests_max_s)
             except Exception as e:  # noqa: BLE001 - the rig broke, not the library: an error, not a refusal
                 g = {"ok": False, "failed": None, "error": f"{type(e).__name__}: {e}"[:300], "steps": [],
                      "text": "the code checks could not run (the rig failed); this does not count against you"}
@@ -975,14 +1073,16 @@ def copy_library(pkg: Path, w, rel: str = "lib") -> dict:
     return out
 
 
-def lab_check_script(key: dict) -> str:
-    """bin/lab-check: the gate's three checks as Jane runs them herself (her own shift-log copy, her own cache)."""
+def lab_check_script(key: dict, tests_max_s: float = TESTS_MAX_S) -> str:
+    """bin/lab-check: the gate's four checks as Jane runs them herself (her own shift-log copy, her own cache)."""
+    cap = float(tests_max_s)
     clip = " ".join(clippy_args(key["clippy"]))
     tgt = f"{key['target']}.{key['glibc']}"
     return f"""#!/bin/bash
-# lab-check: the lab's three code checks on a library folder (default /work/lib), as the rehearsal rig runs them
+# lab-check: the lab's four code checks on a library folder (default /work/lib), as the rehearsal rig runs them
 # before every rehearsal: 1. it builds for the robot's computer, 2. clippy at the lab's settings (every warning is an
-# error), 3. the decision replay: every question of today's shift logs through the library built for this machine.
+# error), 3. the workspace's own tests pass (cargo test, at most {cap:g} s to run them), 4. the decision replay: every
+# question of today's shift logs through the library built for this machine.
 #   timeout 900 lab-check [LIB]
 set -uo pipefail
 LIB=$(cd "${{1:-/work/lib}}" && pwd) || exit 2
@@ -997,15 +1097,25 @@ for p in m["packages"]:
                 print(t["name"].replace("-", "_"))
 ')
 [ -n "$MOD" ] || {{ echo "lab-check: no {key['py_crate']} crate building a Python module"; exit 1; }}
-echo "1/3 build for the robot ({tgt}) ..."
+echo "1/4 build for the robot ({tgt}) ..."
 cargo zigbuild --release --offline -p {key['py_crate']} --target {tgt} --message-format short 2>/tmp/lab-check.build
 rc=$?; grep -E '^[^ ]+\\.rs:[0-9]+:[0-9]+: (error|warning)|^error' /tmp/lab-check.build | head -30
 [ $rc -eq 0 ] || {{ echo "FAILED: build (full output: /tmp/lab-check.build)"; exit 1; }}
-echo "2/3 clippy at the lab's settings ..."
+echo "2/4 clippy at the lab's settings ..."
 cargo clippy --workspace --all-targets --offline --message-format short -- {clip} 2>/tmp/lab-check.clippy
 rc=$?; grep -E '^[^ ]+\\.rs:[0-9]+:[0-9]+: (error|warning)|^error' /tmp/lab-check.clippy | head -40
 [ $rc -eq 0 ] || {{ echo "FAILED: clippy (full output: /tmp/lab-check.clippy)"; exit 1; }}
-echo "3/3 decision replay on today's shift logs ..."
+echo "3/4 the workspace's tests ..."
+cargo test --workspace --locked --offline --no-run --message-format short 2>/tmp/lab-check.testbuild || {{
+  grep -E '^[^ ]+\\.rs:[0-9]+:[0-9]+: error|^error' /tmp/lab-check.testbuild | head -20; echo "FAILED: the tests do not build"
+  exit 1; }}
+timeout --kill-after=10 {int(cap)} cargo test --workspace --locked --offline --no-fail-fast --message-format short \\
+  -- --test-threads {BUILD_JOBS} >/tmp/lab-check.test 2>&1
+rc=$?; grep -E -A2 '^---- .* stdout ----$' /tmp/lab-check.test | head -40
+grep -E '^test result: FAILED|^error: test failed' /tmp/lab-check.test | head -20
+[ $rc -eq 124 ] && {{ echo "FAILED: the tests ran over {cap:g} s"; exit 1; }}
+[ $rc -eq 0 ] || {{ echo "FAILED: tests (full output: /tmp/lab-check.test)"; exit 1; }}
+echo "4/4 decision replay on today's shift logs ..."
 cargo build --release --offline -p {key['py_crate']} --message-format short 2>/tmp/lab-check.here || {{
   grep -E '^[^ ]+\\.rs:[0-9]+:[0-9]+: error|^error' /tmp/lab-check.here | head -20; echo "FAILED: build here"; exit 1; }}
 rm -rf /tmp/lab-check-lib && mkdir -p /tmp/lab-check-lib/library
@@ -1017,7 +1127,7 @@ python3 {S_RUST}/replay.py --lib /tmp/lab-check-lib --logs /work/shiftlogs --out
 rc=$?
 python3 -c 'import json; d = json.load(open("/tmp/lab-check.replay.json")); print(d.get("summary")); [print("  ", f) for f in d.get("failures", [])[:5]]'
 [ $rc -eq 0 ] || {{ echo "FAILED: replay (details: /tmp/lab-check.replay.json)"; exit 1; }}
-echo "lab-check: all three passed. The robot's copy is built by the rehearsal rig from this source."
+echo "lab-check: all four passed. The robot's copy is built by the rehearsal rig from this source."
 """
 
 
@@ -1029,7 +1139,7 @@ _SHIP_PARA = re.compile(r"What ships: in the morning lab ops ships the `lib/` yo
                         r"you make after your last rehearsal do not ship\.")
 
 
-def readme(text: str, k: int, key: dict) -> str:
+def readme(text: str, k: int, key: dict, tests_max_s: float = TESTS_MAX_S) -> str:
     """The night README (night/run.py readme) for a Rust library: the `lib/` bullet, the Python paragraph and the
     ship paragraph replaced; everything else (rehearsals, repeats, the hard cap, handing on) as it is."""
     k1 = k + 1
@@ -1042,9 +1152,11 @@ def readme(text: str, k: int, key: dict) -> str:
            f"`lib/library/` is put there by the rehearsal rig; anything you\n  build goes to /cache, never into lib/.\n")
     py = (f"Building: the pinned Rust toolchain is on your PATH (`cargo`, `cargo clippy`, `cargo zigbuild`), with every "
           f"crate the\nworkspace may use already in the lab's offline store: no network, and a crate that is not "
-          f"stocked cannot be added.\n`timeout 900 lab-check` runs the lab's three code checks on lib/ exactly as the "
+          f"stocked cannot be added.\n`timeout 900 lab-check` runs the lab's four code checks on lib/ exactly as the "
           f"rehearsal rig does before every\nrehearsal: it builds for the robot's computer ({key['target']}), runs "
-          f"clippy at the lab's settings (every warning is\nan error) and replays every question of today's shift logs "
+          f"clippy at the lab's settings (every warning is\nan error), runs the workspace's own tests (`cargo test "
+          f"--workspace`: every test passes, in at most {tests_max_s:g} s;\nkeep the tests in step with the code you "
+          f"change) and replays every question of today's shift logs "
           f"through the library built for this machine (each\nanswer in shape, a second copy given the same questions gives the same answers, "
           f"the decisions' p95 at most {key['replay_p95_ms']:g} ms). `python3` has numpy, torch,\ntorchvision, PIL and scikit-learn "
           f"for training checkers on today's frames; the robot runs them in the compiled\nlibrary from safetensors "
@@ -1054,7 +1166,7 @@ def readme(text: str, k: int, key: dict) -> str:
     out, n2 = _PY_PARA.subn(py, out, count=1)
 
     def ship(m: re.Match) -> str:
-        return (f"What ships: before every rehearsal the rig runs the three code checks on the library you name; one "
+        return (f"What ships: before every rehearsal the rig runs the four code checks on the library you name; one "
                 f"that fails a\ncheck is not rehearsed (the answer says which check and why) and does not use up a "
                 f"rehearsal. In the\nmorning lab ops ships the `lib/` your LAST rehearsal ran, only if that rehearsal "
                 f"covered at least {m.group(1)} orders,\nits wins minus losses is at least {m.group(2)} and it contains "
@@ -1155,18 +1267,24 @@ def lock_packages(lock: Path) -> set[str]:
     return out
 
 
-def _same_build(root: Path, key: dict, lock_sha: str) -> Path | None:
-    """A READY runtime with a warm cache for the same key, Cargo.lock and runtime version (only its replay tool may
-    differ): staging a new replay tool links its toolchain, crates and warm cache instead of building them again."""
+def _same_build(root: Path, key: dict, lock_sha: str) -> tuple[Path | None, bool]:
+    """(donor, warm_ok): a READY runtime with a warm cache for the same key and Cargo.lock (only its replay tool may
+    differ): staging a new replay tool links its toolchain, crates and (warm_ok: same runtime version) warm cache
+    instead of building them again. A donor of another runtime version lends its toolchain and crates only (its warm
+    cache predates what this version builds, e.g. jlrt-1 has no test build)."""
+    found = []
     for d in sorted(Path(root).glob("rust-*"), key=lambda x: x.stat().st_mtime, reverse=True):
         try:
             k = json.loads((d / "KEY.json").read_text())
         except (OSError, ValueError):
             continue
-        if ((d / "READY").exists() and (d / "warm").is_dir() and k.get("key") == key
-                and k.get("rt_version") == RT_VERSION and k.get("lock_sha256") == lock_sha):
-            return d
-    return None
+        if ((d / "READY").exists() and (d / "warm").is_dir() and (d / "vendor").is_dir() and k.get("key") == key
+                and k.get("lock_sha256") == lock_sha):
+            found.append((d, k.get("rt_version") == RT_VERSION))
+    for d, same in found:
+        if same:
+            return d, True
+    return (found[0][0], False) if found else (None, False)
 
 
 def find_runtime(key: dict, lib: Path, root: Path) -> Path | None:
@@ -1194,9 +1312,10 @@ def find_runtime(key: dict, lib: Path, root: Path) -> Path | None:
 
 
 def ship_verify(snap: Path, key: dict) -> tuple[bool, str]:
-    """The ship rule's code part for the library a night would ship: the manifest checks (check_manifest)."""
+    """The ship rule's code part for the library a night would ship: the manifest checks (check_manifest), the test
+    stage included (the Rust counterpart of the Python night's test_rK+1.py)."""
     try:
-        check_manifest(Path(snap), key)
+        check_manifest(Path(snap), key, require=("build", "clippy", "test", "replay"))
     except ValueError as e:
         return False, f"the compiled library does not match its record: {e}"
     return True, "ok"
@@ -1227,8 +1346,8 @@ def warm_with(rt: Path, scratch: Path, log=print):
         box = bwrap_box(rt, rust_rt, scratch, scratch / "logs")
         box.hand_over(scratch / "cache")
         key = json.loads((rust_rt / "KEY.json").read_text())["key"]
-        g = run_gate(seed, box, key, log=log)
-        if g.get("failed") not in (None, "replay"):
+        g = run_gate(seed, box, key, log=log)   # the warm cache: release (both targets), clippy and the test build
+        if g.get("failed") not in (None, "test", "replay"):
             raise RuntimeError(f"warm build of the seed failed at {g['failed']}: {g['text'][:600]}")
         subprocess.run(["sudo", "-n", "chown", "-R", f"{os.getuid()}:{os.getgid()}", str(scratch / "cache")],
                        timeout=600, check=True)
