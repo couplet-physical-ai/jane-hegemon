@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T16:28:11Z",
+ "built_at": "2026-11-19T22:07:19Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,7 +11,7 @@
  "totals": {
   "candidates": 27,
   "components": 47,
-  "promising": 4,
+  "promising": 12,
   "untested": 2
  },
  "candidates": [
@@ -1229,8 +1229,77 @@
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.12,
+    "ciO": [
+     0.108,
+     0.131
+    ],
+    "lowerO": 0.111,
+    "dK": 0.01,
+    "ciK": [
+     -0.004,
+     0.023
+    ],
+    "lowerK": -0.001,
+    "dF": 0.229,
+    "ciF": [
+     0.208,
+     0.245
+    ],
+    "lowerF": 0.214,
+    "gates": [
+     "first-time L2-on success"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.017,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 24
+     },
+     "object": {
+      "d": 0.021,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.007,
+      "n": 72
+     },
+     "person": {
+      "d": 0.073,
+      "n": 21
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -0.085,
+    "nCalls": 53
    },
    "kind": "new"
   },
@@ -1243,8 +1312,77 @@
     "l4/g1/hybrid-start-library/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.123,
+    "ciO": [
+     0.109,
+     0.137
+    ],
+    "lowerO": 0.112,
+    "dK": 0.007,
+    "ciK": [
+     -0.006,
+     0.019
+    ],
+    "lowerK": -0.003,
+    "dF": 0.24,
+    "ciF": [
+     0.214,
+     0.26
+    ],
+    "lowerF": 0.219,
+    "gates": [
+     "first-time L2-on success"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.033,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0.01,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0,
+      "n": 72
+     },
+     "person": {
+      "d": 0.027,
+      "n": 21
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -0.075,
+    "nCalls": 53
    },
    "kind": "new"
   },
@@ -1259,8 +1397,78 @@
     "l4/g1/base-hybrid-hand-audit-on-gpu/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.112,
+    "ciO": [
+     0.099,
+     0.124
+    ],
+    "lowerO": 0.102,
+    "dK": -0.021,
+    "ciK": [
+     -0.035,
+     -0.007
+    ],
+    "lowerK": -0.032,
+    "dF": 0.245,
+    "ciF": [
+     0.224,
+     0.266
+    ],
+    "lowerF": 0.229,
+    "gates": [
+     "K non-inferiority",
+     "first-time L2-on success"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.025,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.067,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.021,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.014,
+      "n": 72
+     },
+     "person": {
+      "d": -0.035,
+      "n": 21
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.415,
+    "nCalls": 53
    },
    "kind": "new"
   }
@@ -2138,7 +2346,7 @@
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library"
    ],
-   "promising": null,
+   "promising": "ΔK +0.010, ΔF CI-positive",
    "changed": {
     "added": 86,
     "removed": 35
@@ -2160,7 +2368,7 @@
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library"
    ],
-   "promising": null,
+   "promising": "ΔK +0.010, ΔF CI-positive",
    "changed": {
     "added": 2,
     "removed": 2
@@ -2186,7 +2394,7 @@
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library"
    ],
-   "promising": null,
+   "promising": "ΔK +0.010, ΔF CI-positive",
    "changed": {
     "added": 32,
     "removed": 2
@@ -2208,7 +2416,7 @@
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
     "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill"
    ],
-   "promising": null,
+   "promising": "ΔK +0.010, ΔF CI-positive",
    "changed": {
     "added": 1,
     "removed": 0
@@ -2226,7 +2434,7 @@
    "sections": [],
    "tags": [],
    "bundle": [],
-   "promising": null,
+   "promising": "ΔK +0.007, ΔF CI-positive",
    "changed": {
     "added": 1,
     "removed": 0
@@ -2255,7 +2463,7 @@
     "l4/g1/base-hybrid-hand-audit-on-gpu/recipe",
     "l4/g1/base-hybrid-hand-audit-on-gpu/start-library"
    ],
-   "promising": null,
+   "promising": "ΔF CI-positive",
    "changed": {
     "added": 128,
     "removed": 33
@@ -2278,7 +2486,7 @@
     "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill",
     "l4/g1/base-hybrid-hand-audit-on-gpu/start-library"
    ],
-   "promising": null,
+   "promising": "ΔF CI-positive",
    "changed": {
     "added": 5,
     "removed": 3
@@ -2299,7 +2507,7 @@
     "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill",
     "l4/g1/base-hybrid-hand-audit-on-gpu/recipe"
    ],
-   "promising": null,
+   "promising": "ΔF CI-positive",
    "changed": {
     "added": 1,
     "removed": 0
