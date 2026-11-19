@@ -1449,6 +1449,28 @@
    "lighting_label": "bright",
    "challenge_recovery": "reseat",
    "source": "tasks/T454/task.json"
+  },
+  {
+   "task": "T460",
+   "title": "Slide the returned parcel into its bay",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "brown kraft, red strip",
+     "material": "cardboard",
+     "state": "returned parcel, taped, too wide to grip; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T460/task.json"
   }
  ]
 }
