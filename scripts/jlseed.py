@@ -3,7 +3,7 @@
 gate (night/jlbuild.py), checked on an x86_64 lane box, recorded, and handed to the lineage driver as a seed override.
 
     python3 scripts/jlseed.py check    --sha SHA [--repo DIR]                     the Veil preparation alone
-    python3 scripts/jlseed.py build    --sha SHA --library generic-rs|r1-rs [--repo DIR] [--logs DIR] [--exam EXAM]
+    python3 scripts/jlseed.py build    --sha SHA --library generic-rs|r1-rs|hybrid-rs [--repo DIR] [--logs DIR] [--exam EXAM]
                                        [--backbone FILE] [--box i-... [--prepare]] [--out-root DIR] [--force]
     python3 scripts/jlseed.py verify   --seed DIR --box i-... [--logs DIR] [--prepare]  install + import + replay
     python3 scripts/jlseed.py override --lineage N --seed DIR --by WHO [--label T] [--desc T]
@@ -12,9 +12,12 @@ gate (night/jlbuild.py), checked on an x86_64 lane box, recorded, and handed to 
 
     jl-seed-<sha8>-<library>/          the library dir (what the lineage copies into RUN/seed-library):
         library/__init__.py, library/r1.py      the loader (r1.py: the slot the robot's supervisor loads), and for
-                                                generic-rs bridge.py + test_library.py, as jane-lib's assemble does
+                                                generic-rs and hybrid-rs bridge.py + test_library.py, as jane-lib's
+                                                assemble does (hybrid-rs, D78: r1-rs for the round-1 port's own
+                                                procedure, generic-rs for every other, dispatched in make(sup))
         library/jane_lib.abi3.so, build.json    the x86_64 abi3 module and its manifest, written ONLY by the code gate
         models/                                 the checker: the head json + resnet18.safetensors, each by sha256
+                                                (hybrid-rs: the head as hand.json and hand_r1.json, the same file)
         rust/                                   the cargo workspace: jane-lib minus EXCLUDE (ops, tools, python, docs,
                                                 scripts, models, the repo's CI and agent files)
     jl-seed-<sha8>-<library>.json      the manifest (jane-lib sha and whether origin has it, the library, the build id,
@@ -57,7 +60,7 @@ BACKBONE = Path(os.environ.get("JH_BACKBONE", str(ROOT / "jlib-cache" / "models-
 FLOOR = Path(os.environ.get("JH_FLOOR_ROOT", "/data/floor"))
 TRAIN_LOGS = ROOT / "runs" / "lineage-3" / "rounds" / "g0-jane-harness-seed" / "night" / "workspace" / "shiftlogs"
 RUST_SKILL = REPO / "jane" / "skills" / "crystallizer" / "rust"
-LIBRARIES = ("generic-rs", "r1-rs")
+LIBRARIES = ("generic-rs", "r1-rs", "hybrid-rs")
 FORMAT = "jl-seed-1"
 # jane-lib paths that never go into a library's rust/: the repo's operations, tools, the Python reference build, docs,
 # scripts, the checker files (they go to models/), its CI and its developer-agent notes
@@ -160,8 +163,9 @@ def loader_files(tree: Path, library: str) -> dict[str, Path]:
     """library/<name> -> source file in the jane-lib tree, as jane-lib's own assemble scripts lay a package out."""
     if library == "r1-rs":
         out = {"r1.py": tree / "jl-r1" / "package" / "r1.py"}
-    elif library == "generic-rs":
-        out = {"r1.py": tree / "python" / "package" / "generic_rs.py",   # r1.py: the slot the supervisor loads
+    elif library in ("generic-rs", "hybrid-rs"):
+        loader = "generic_rs.py" if library == "generic-rs" else "hybrid_rs.py"
+        out = {"r1.py": tree / "python" / "package" / loader,   # r1.py: the slot the supervisor loads
                "bridge.py": tree / "python" / "bridge.py",
                "test_library.py": tree / "python" / "package" / "test_library.py"}
     else:
@@ -173,7 +177,8 @@ def loader_files(tree: Path, library: str) -> dict[str, Path]:
 
 
 def model_files(tree: Path, library: str, backbone: Path) -> dict[str, Path]:
-    """models/<name> -> source: the head json (hand_r1.json; generic-rs names it hand.json) and the backbone."""
+    """models/<name> -> source: the head json (hand_r1.json; generic-rs names it hand.json; hybrid-rs carries it under
+    both names, one for each library it holds) and the backbone."""
     head = tree / "models" / "hand_r1.json"
     if not head.is_file():
         raise Refused("the jane-lib commit has no models/hand_r1.json (the checker head)")
@@ -183,7 +188,8 @@ def model_files(tree: Path, library: str, backbone: Path) -> dict[str, Path]:
     got = sha256_file(backbone)
     if got != want:
         raise Refused(f"{backbone}: sha256 {got}, the jane-lib commit pins {want}")
-    return {("hand.json" if library == "generic-rs" else "hand_r1.json"): head, "resnet18.safetensors": backbone}
+    heads = {"generic-rs": ("hand.json",), "r1-rs": ("hand_r1.json",), "hybrid-rs": ("hand.json", "hand_r1.json")}
+    return {**{name: head for name in heads[library]}, "resnet18.safetensors": backbone}
 
 
 def assemble(tree: Path, library: str, backbone: Path, dst: Path) -> dict:

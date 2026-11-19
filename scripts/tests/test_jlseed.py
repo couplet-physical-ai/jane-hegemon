@@ -60,6 +60,7 @@ def fake_jane_lib(d: Path, test_dir: str = "fixtures") -> str:
         "jl-r1/package/assemble.py": f"BACKBONE_SHA256 = \"{hashlib.sha256(BACKBONE).hexdigest()}\"\n",
         "python/bridge.py": "def handle(sup, text):\n    return text\n",
         "python/package/generic_rs.py": "from . import bridge, jane_lib\n\n\ndef make(sup):\n    return None\n",
+        "python/package/hybrid_rs.py": "from . import bridge, jane_lib\n\n\ndef make(sup):\n    return sup.task\n",
         "python/package/test_library.py": "def test_x():\n    pass\n",
         "python/jl_generic/__init__.py": "",
         "models/hand_r1.json": "{\"coef\": [], \"intercept\": 0.0}\n",
@@ -172,6 +173,38 @@ class JLSeed(unittest.TestCase):
                          ["__init__.py", "build.json", "jane_lib.abi3.so", "r1.py"])
         self.assertEqual((d / "library/r1.py").read_text(), (self.repo / "jl-r1/package/r1.py").read_text())
         self.assertEqual(sorted(p.name for p in (d / "models").iterdir()), ["hand_r1.json", "resnet18.safetensors"])
+
+    def test_hybrid_rs_layout(self):
+        """D78: the hybrid loader in the supervisor's slot, generic-rs's bridge and test, the head under both names."""
+        m = self.build("hybrid-rs")
+        d = Path(m["dir"])
+        self.assertEqual(d.name, f"jl-seed-{self.sha[:8]}-hybrid-rs")
+        self.assertEqual(sorted(p.name for p in (d / "library").iterdir()),
+                         ["__init__.py", "bridge.py", "build.json", "jane_lib.abi3.so", "r1.py", "test_library.py"])
+        self.assertEqual((d / "library/r1.py").read_text(), (self.repo / "python/package/hybrid_rs.py").read_text())
+        self.assertEqual((d / "library/bridge.py").read_text(), (self.repo / "python/bridge.py").read_text())
+        self.assertEqual(sorted(p.name for p in (d / "models").iterdir()),
+                         ["hand.json", "hand_r1.json", "resnet18.safetensors"])
+        self.assertEqual((d / "models/hand.json").read_bytes(), (self.repo / "models/hand_r1.json").read_bytes())
+        self.assertEqual((d / "models/hand_r1.json").read_bytes(), (self.repo / "models/hand_r1.json").read_bytes())
+        self.assertEqual(m["checkpoints"]["models/hand.json"], m["checkpoints"]["models/hand_r1.json"])
+        self.assertEqual(m["loaders"]["library/r1.py"], "python/package/hybrid_rs.py")
+        self.assertEqual(m["library"], "hybrid-rs")
+        self.assertEqual(m["build_id"], f"hybrid-rs-{self.sha[:8]}-{m['module']['sha256'][:12]}")
+        self.assertTrue(m["ok"])
+        JL.check_manifest(d, JL.check_key({"lang": "rust"}))
+
+    def test_hybrid_rs_needs_the_hybrid_loader(self):
+        (self.repo / "python/package/hybrid_rs.py").unlink()
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "no hybrid loader")
+        self.sha = git(self.repo, "rev-parse", "HEAD").strip()
+        g = fake_gate()
+        with self.assertRaises(S.Refused) as cm:
+            self.build("hybrid-rs", gate_fn=g)
+        self.assertIn("python/package/hybrid_rs.py (the hybrid-rs loader)", str(cm.exception))
+        self.assertEqual(g.calls, [])
+        self.build("generic-rs")   # the other libraries of the same commit still build
 
     def test_veil_refusal_names_the_file_and_word(self):
         shutil.rmtree(self.repo / "jl-skills/tests/fixtures")
