@@ -794,6 +794,34 @@
    "lighting_label": "variable",
    "challenge_recovery": "reorient",
    "source": "tasks/T426/task.json"
+  },
+  {
+   "task": "T425",
+   "title": "Sort the earplug refill boxes into their bins",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "sort"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, yellow lid",
+     "material": "cardboard",
+     "state": "closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue lid",
+     "material": "cardboard",
+     "state": "closed; stacked on top (v:stacked)"
+    }
+   ],
+   "scene_type": "utility room",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T425/task.json"
   }
  ]
 }
