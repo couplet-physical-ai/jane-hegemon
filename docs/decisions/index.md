@@ -3760,3 +3760,8 @@ generic-rs loses where r1's procedure-specific recoveries act (object and reach:
 the bench, 2 cells) and wins one cell (nudge). No known-bench category favours generic-rs beyond one cell, so the known
 procedure stays r1's whole. A finer boundary would be drawn on noise.
 
+**Adoption (Hegemon, Nov 19).** A champion carrying `start-library.json` is adoptable at its lineage's end. The file is
+consumed, never committed to `jane/`: its round's `library_in` is the chosen package, so the next lineage's seed library
+(the first shipped night's library, else that `library_in`) already starts from the hybrid, and that lineage's candidates
+start from the seed without a `start_library` choice (`scripts/lineages.py` `CONSUMED_HARNESS_FILES`; test
+`test_d78_a_hybrid_champion_is_adopted_its_start_library_consumed`). A lineage-5 exam may still list choices of its own.

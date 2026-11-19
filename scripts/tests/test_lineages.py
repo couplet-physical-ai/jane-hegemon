@@ -485,6 +485,33 @@ class RealEnd(World_):
         self.assertIn("night 1", self.origin_file("pack/ADOPTION-RULE.lineage-3.md"))
         self.assertEqual(len(self.starts()), 1)
 
+    def test_d78_a_hybrid_champion_is_adopted_its_start_library_consumed(self):
+        """D78: a champion carrying start-library.json is adoptable; the file never reaches jane/, and the seed library
+        is its round's library (library_in = the chosen package when no night shipped)."""
+        champ_files = {**HARNESS, "start-library.json": "{\"start\": \"hybrid-rs\"}\n"}
+        st = json.loads((self.r2 / "state.json").read_text())
+        st["promotions"] = [{"gen": 1, "id": "g1-hyb", "label": "hybrid-start-library"}]
+        st["champion"] = {"id": "g1-hyb", "label": "hybrid-start-library", "dir": "x", "files": champ_files, "sinceGen": 1}
+        (self.r2 / "state.json").write_text(json.dumps(st))
+        pkg = lib(self.libs / "jl-seed-f21cf688-hybrid-rs", ["r1"])
+        (pkg / "library" / "r1.py").write_text("# the hybrid loader\n")
+        n0 = self.libs / "rounds/lineage-2/g1-hyb"
+        shutil.copytree(pkg, n0)                                       # no night shipped: library_outs = library_in
+        rd = self.r2 / "rounds/g1-hyb"
+        rd.mkdir(parents=True)
+        (rd / "round.json").write_text(json.dumps({"library_in": str(pkg), "library_outs": [str(n0)]}))
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.w.active.discard("jane-lineage-2-final.service")
+        (self.r2 / "final.json").write_text(json.dumps({"adopt": True, "criteria": {"dev_gain": {"pass": True, "detail": "+"}}}))
+        self.d.tick()
+        self.d.tick()                                                  # boundary
+        self.assertFalse((self.r2 / "BLOCKED").exists(), (self.r2 / "BLOCKED").read_text() if (self.r2 / "BLOCKED").exists() else "")
+        self.assertIsNone(self.origin_file("jane/start-library.json"))
+        seed = json.loads((self.runs / "lineage-3/seed-library.json").read_text())
+        self.assertEqual(seed["library_sha"], L.files_sha(pkg))
+        self.assertEqual(len(self.starts()), 1)
+
     def test_final_crash_is_resumed(self):
         st = json.loads((self.r2 / "state.json").read_text())
         st["promotions"] = [{"gen": 3, "id": "g3-aaa", "label": "better"}]

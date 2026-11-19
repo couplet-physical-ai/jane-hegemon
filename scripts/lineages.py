@@ -89,6 +89,15 @@ HARNESS_FILES = ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "se
 # D59: a lineage-4+ champion may also carry the hand skill's config (exam `vla`). It is not written into jane/ at
 # adoption: the skill's model was trained under that lineage's exam, and the next exam decides on its own key.
 OPTIONAL_HARNESS_FILES = {"vla/config.json", "vlm/config.json"}   # + D61: the look skill's config, the same rule
+# D78: a champion's start-library.json is consumed at adoption, never carried into jane/: its round's library_in IS the
+# chosen package (stage/startlib.py), so the seed library (the first shipped night's library, else library_in) already
+# starts from it; the next lineage's candidates start from that seed and need no start_library choice.
+CONSUMED_HARNESS_FILES = {"start-library.json"}
+
+
+def adoptable_files(files: dict) -> dict:
+    """A champion's harness files as jane/ on main takes them (the consumed files left out, D78)."""
+    return {k: v for k, v in (files or {}).items() if k not in CONSUMED_HARNESS_FILES}
 REAL_END = ("budget:", "plateau:", "bar ", "ran ")
 MARKER = re.compile(r"(?m)^(?:\S+ lineages: (?:start|restart|resume)\b.*|\S+ boundary-restart: restarted\b.*"
                     r"|started jane-lineage-\d+ -> .*)$")
@@ -1464,7 +1473,7 @@ class Driver:
             save()
         champ = (jload(run_dir(m) / "state.json", {}) or {}).get("champion") or {}
         if ended.get("adopted") and not b.get("harness_commit"):
-            files = champ.get("files") or {}
+            files = adoptable_files(champ.get("files") or {})
             if not set(HARNESS_FILES) <= set(files) <= set(HARNESS_FILES) | OPTIONAL_HARNESS_FILES:
                 self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
             sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
@@ -1535,7 +1544,7 @@ class Driver:
         st = jload(rm / "state.json", {}) or {}
         champ = st.get("champion") or {}
         if ended.get("adopted") and not b.get("harness_commit"):
-            files = champ.get("files") or {}
+            files = adoptable_files(champ.get("files") or {})
             if not set(HARNESS_FILES) <= set(files) <= set(HARNESS_FILES) | OPTIONAL_HARNESS_FILES:
                 self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
             sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
@@ -2005,7 +2014,7 @@ class Driver:
             eff_h = {**eff_h, **fixes}
             harness = f"{harness}; seed-text fix D73 in {', '.join(sorted(fixes))}"
         desc = f"{harness}, library `{sha}` ({why}; from `{pick}`)"
-        want = champ.get("files") if ended.get("adopted") else seedc.get("files")
+        want = adoptable_files(champ.get("files")) if ended.get("adopted") else seedc.get("files")
         if want and not self.w.dry and harness_sha(want) != harness_sha(eff_h0) and \
                 not (ended.get("adopted") and b.get("harness_commit")):
             diff = [f for f in HARNESS_FILES if (want or {}).get(f) != eff_h0.get(f)]
