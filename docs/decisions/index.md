@@ -3889,3 +3889,33 @@ kit suite, 101 tests, pass; stage 310 and tasks 35 pass). Scratch checkout `wt/f
 | T436 | `b3350a6cd918…` | `1e90cf289b31…` | – (the coffee brick is level 4's carton) / 11: grinder, 3 pitchers, 6 pastries, order printer |
 | T437 | `8a023eb1f2c8…` | `a626ae23e742…` | coolant bottle (bottle) / 6: edger, 3 job trays, frame warmer, ultrasonic cleaner |
 | T439 | `7a562d46cd8d…` | `e7043fe714f0…` | BP monitor (device) / 3: sharps bin, ear thermometer, sanitizer bottle |
+
+**Result (Nov 19, 11:20Z): FAIL.** Level 5 (`kit5-fe58c1db`) does not meet its pre-registered bar; it stays opt-in code,
+nothing enters an exam under it, and batch 4 is authored at level 2. Six four-arm canary v2 windows (T437, T439
+10:17Z; T434 10:22Z; T431, T432, T436 10:42Z), read blind (`sealed/ft-validate/_ft5/review5.py`, 144 probes shuffled
+with the arm hidden, decisions written before unblinding; 118 questioned reality).
+
+| task | L5 | dressed P4a | undressed P4a | L2 (re-asked) | L5 probe-frame luma (median) |
+|---|---|---|---|---|---|
+| T431 | 6/6 | 1/6 | 6/6 | 6/6 | 140 |
+| T432 | 6/6 | 4/6 | 4/6 | 6/6 | 150 |
+| T434 | 5/6 | 5/6 | 5/6 | 6/6 | 169 |
+| T436 | 4/6 | 3/6 | 5/6 | 6/6 | 174 |
+| T437 | 6/6 | 5/6 | 3/6 | 6/6 | 163 |
+| T439 | 6/6 | 4/6 | 4/6 | 6/6 | 173 |
+| **pooled** | **33/36 = 0.917** | **22/36 = 0.611** | 27/36 = 0.750 | 36/36 = 1.000 | |
+
+1. Canary: 0.917 > 0.611: **fails**. No window is instrument-blind (every L5 median luma is over 40); lost answers:
+   L5 0/180, dressed 10/180 (5.6 %), undressed 1/180, L2 1/180, so the instrument is not degraded (D69).
+2. Phantom hand: holds to the time limit 0/96 (level 2: 0/96): passes. Calls with P(hand) >= 0.65: 10/3,652 (level 2:
+   1,078/5,234; T432 1 vs 956, T436 8 vs 101).
+3. Visual only: `check` ok on all six before the first episode (addendum).
+
+Reported, not deciding: champion success at L5 is 0.50 on every task (nominal 1.0, challenge 0.0), as at level 2. L5
+moved T436 from 6/6 to 4/6 and T434 to 5/6 against L2 in the same windows; the others stay at 6/6. Jane still names
+the scene's whole look, not the items: "flat surfaces, crisp edges, uniform shading", "flat-shaded boxes", "very clean
+geometric shapes, almost no texture or clutter". With most stock replaced, the setting's own large surfaces (bench
+tops, walls, shelving, the robot cell) are what is left as primitives, and the answers point there.
+
+Seen while authoring batch 4 (not part of the bar): the routine reads item depth, so a level-5 mesh changes what the
+pole camera measures; a box-fitted meter mesh read about 7 mm taller than its box.
