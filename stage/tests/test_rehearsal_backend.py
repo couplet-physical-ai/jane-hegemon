@@ -20,7 +20,12 @@ PHASES = ("day", "rehearse", "dev-off", "dev-on", "g0-guard", "guard", "heldout"
 
 
 def exam(n: int) -> dict:
-    return json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text())
+    """Lineage n's exam in the D33-routed shape these tests pin: lineage 4 has no routing since D65 (everything on
+    Isaac), so its routed shape borrows lineage 3's routing block."""
+    e = json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text())
+    if "routing" not in e and n >= 4:
+        e["routing"] = json.loads((REPO / "pack" / "exams" / "lineage-3.json").read_text())["routing"]
+    return e
 
 
 def with_key(n: int) -> dict:

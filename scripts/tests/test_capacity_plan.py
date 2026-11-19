@@ -27,11 +27,18 @@ def _load(name: str, path: Path):
 CP = _load("capacity_plan_t", REPO / "scripts/capacity_plan.py")
 TL = _load("test_lineages_for_capacity", REPO / "scripts/tests/test_lineages.py")
 L = TL.L
-EXAM4 = json.loads((REPO / "pack/exams/lineage-4.json").read_text())
+EXAM4_REAL = json.loads((REPO / "pack/exams/lineage-4.json").read_text())
+# the D33-routed lineage-4 shape these tests pin (lineage 4 itself has no routing since D65: everything on Isaac)
+EXAM4 = {**EXAM4_REAL, "routing": json.loads((REPO / "pack/exams/lineage-3.json").read_text())["routing"]}
 EXAM2 = json.loads((REPO / "pack/exams/lineage-2.json").read_text())
 
 
 class Plan(unittest.TestCase):
+    def test_lineage4_d65_everything_on_isaac(self):
+        # D65: lineage 4 has no routing, so a full rehearsal pass is 84 Isaac orders; 70 lanes fit 6 nights
+        self.assertNotIn("routing", EXAM4_REAL)
+        self.assertEqual(CP.pass_orders(EXAM4_REAL), (84, 0))
+
     def test_lineage4_plan(self):
         self.assertEqual(CP.pass_orders(EXAM4), (52, 32))              # D33 routing: 16 of 42 scenarios on MuJoCo
         p = CP.build(EXAM4, 3, None)
