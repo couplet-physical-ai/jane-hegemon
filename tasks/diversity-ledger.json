@@ -1185,6 +1185,34 @@
    "lighting_label": "bright",
    "challenge_recovery": "reslide",
    "source": "tasks/T444/task.json"
+  },
+  {
+   "task": "T445",
+   "title": "Put the speaker on its charger",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "speaker",
+     "colour": "sage",
+     "material": "fabric/rubber",
+     "state": "portable Bluetooth speaker"
+    },
+    {
+     "class": "carton",
+     "colour": "green",
+     "material": "cardboard",
+     "state": "box of tea; on top (v:stacked)"
+    }
+   ],
+   "scene_type": "home",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T445/task.json"
   }
  ]
 }
