@@ -1,16 +1,16 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T00:23:04Z",
+ "built_at": "2026-11-19T00:46:09Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
   "include_min": 0.6,
-  "coverage_min": 0.5
+  "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 18,
-  "components": 27,
+  "candidates": 21,
+  "components": 32,
   "promising": 3,
   "untested": 2
  },
@@ -852,6 +852,55 @@
     "note": "lane-starved nights (its generation's nights ran on reduced lane capacity, an apparatus incident): all 2 nights hit the 120-min cap before any rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak; it deserves a fair retry: a later candidate or a combination may carry it with a night plan that fits the cap (the dossier's Night time budget: head-only training in about 10 min, a rehearsal sized to the cap with the recipe's ship.full_set_frac)"
    },
    "kind": "new"
+  },
+  {
+   "id": "g2-82261acdd4eec330",
+   "label": "combo-open-groups-with-reach-counts",
+   "lineage": 3,
+   "gen": 2,
+   "components": [
+    "l3/g2/combo-open-groups-with-reach-counts/crystallizer-skill",
+    "l3/g2/combo-open-groups-with-reach-counts/recipe"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l1/g1/never-worked-groups-change-geometry/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/recipe"
+   ]
+  },
+  {
+   "id": "g2-8aa8a67925e6427c",
+   "label": "shift-end-stage-diagnosis",
+   "lineage": 3,
+   "gen": 2,
+   "components": [
+    "l3/g2/shift-end-stage-diagnosis/realtime-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-d335d5660abc9d3f",
+   "label": "one-flat-library-for-every-procedure",
+   "lineage": 3,
+   "gen": 2,
+   "components": [
+    "l3/g2/one-flat-library-for-every-procedure/crystallizer-skill",
+    "l3/g2/one-flat-library-for-every-procedure/recipe"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -1425,6 +1474,118 @@
    "changed": {
     "added": 1,
     "removed": 1
+   }
+  },
+  {
+   "id": "l3/g2/combo-open-groups-with-reach-counts/crystallizer-skill",
+   "candidate": "g2-82261acdd4eec330",
+   "label": "combo-open-groups-with-reach-counts",
+   "lineage": 3,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l3/g2/combo-open-groups-with-reach-counts/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 79,
+    "removed": 22
+   }
+  },
+  {
+   "id": "l3/g2/combo-open-groups-with-reach-counts/recipe",
+   "candidate": "g2-82261acdd4eec330",
+   "label": "combo-open-groups-with-reach-counts",
+   "lineage": 3,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g2/combo-open-groups-with-reach-counts/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l3/g2/shift-end-stage-diagnosis/realtime-skill",
+   "candidate": "g2-8aa8a67925e6427c",
+   "label": "shift-end-stage-diagnosis",
+   "lineage": 3,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 32,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l3/g2/one-flat-library-for-every-procedure/crystallizer-skill",
+   "candidate": "g2-d335d5660abc9d3f",
+   "label": "one-flat-library-for-every-procedure",
+   "lineage": 3,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "One library for every procedure",
+    "The procedure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l3/g2/one-flat-library-for-every-procedure/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 62,
+    "removed": 22
+   }
+  },
+  {
+   "id": "l3/g2/one-flat-library-for-every-procedure/recipe",
+   "candidate": "g2-d335d5660abc9d3f",
+   "label": "one-flat-library-for-every-procedure",
+   "lineage": 3,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g2/one-flat-library-for-every-procedure/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
    }
   }
  ]
