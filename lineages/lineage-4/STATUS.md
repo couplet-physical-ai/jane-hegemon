@@ -24,3 +24,9 @@ Started Nov 19, 11:27Z by the lineage driver (`scripts/lineages.py`) from checko
 - spend (honest, scripts/spend.py as of 2026-11-19T22:01:15Z): $2,151.84 of $10,000; remaining $7,848.16; budget stop at $9,200
 - runway: 9.6 days at $31/h (6 h burn; fleet $22/h, LLM $9/h) → hard stop ~Nov 29 7 AM ET; $8,000 alert in 7.9 days (24 h burn $45/h; fleet run-rate now $28/h)
 <!-- /lineages.py: spend -->
+
+<!-- lineages.py: verdicts -->
+## Generations (updated every generation by the driver)
+
+- gen 1: **significant, gate-blocked** (champion retained by the rule): 2 candidate(s) with ΔO lower bound > 0 stopped only by first-time L2-on success; best g1-541bb9b9c2523d11 "hybrid-start-library" ΔO +0.123 (CI90 +0.109..+0.137), ΔK +0.007, ΔF +0.240
+<!-- /lineages.py: verdicts -->
