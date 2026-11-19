@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { frozenFiles, harnessFiles, HARNESS_FILES, REPO, startLibraryFiles, startLibraryOn } from "../pack.ts";
+import { frozenFiles, harnessFiles, HARNESS_FILES, noveltyProblems, REPO, startLibraryFiles, startLibraryOn } from "../pack.ts";
 
 const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
 const noKey = (n: number) => { const { start_library: _s, ...e } = exam(n); return e; };
@@ -50,4 +50,181 @@ test("D78: lineage 3's exam digest is unchanged (e25720155a3f6551)", { skip: !ex
 
 test("D78: the harness domain of lineages 2-3 is the four files, unchanged", () => {
   for (const n of [2, 3]) assert.deepEqual(harnessFiles(exam(n)), HARNESS_FILES);
+});
+
+// ---------------------------------------------------------------- phase 2: the required candidate, lint, ledger, dossier
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { areaOf, fileDiffs } from "../components.ts";
+import { F_NEED_MESSAGE } from "../fsteer.ts";
+import {
+  _resetNoveltyDraft, carriedChoices, changeSet, HYBRID_RATIONALE, layerOf, lintCandidate, noveltyLint, requiredStartLibrary,
+  START_LIBRARY, startChoice, startLibraryDossier, veilHits,
+} from "../pack.ts";
+
+const SHA = "0123456789abcdef";
+const KEY = (sha = SHA) => ({ choices: { "hybrid-rs": { jane_lib: "5079e1d8cdda80a056474e719cb9345d70acd2c4", library: "hybrid-rs", library_sha: sha } },
+  required: { choice: "hybrid-rs", gen: 1 } });
+const HYB = `${JSON.stringify({ start: "hybrid-rs" })}\n`;
+const CHAMP = Object.fromEntries(HARNESS_FILES.map((f) => [f, readFileSync(join(REPO, "jane", f), "utf8")]));
+const ready = () => null;
+
+test("D78: start-library.json is a harness file only with the key; L4's harness domain carries it", () => {
+  assert.deepEqual(harnessFiles(exam(4)), [...harnessFiles(noKey(4)), START_LIBRARY]);
+  assert.ok(!harnessFiles(noKey(4)).includes(START_LIBRARY));
+});
+
+test("D78 lint: only an exam choice whose package is pinned, in a lineage with a Rust night", () => {
+  const f = { [START_LIBRARY]: HYB };
+  assert.match(lintCandidate(f)[0], /no start libraries/);
+  assert.match(lintCandidate(f, { startLibrary: KEY(""), rustNight: true })[0], /not built yet/);
+  assert.match(lintCandidate(f, { startLibrary: KEY(), rustNight: false })[0], /compiled library/);
+  assert.deepEqual(lintCandidate(f, { startLibrary: KEY(), rustNight: true }), []);
+  assert.match(lintCandidate({ [START_LIBRARY]: '{"start": "other-rs"}' }, { startLibrary: KEY(), rustNight: true })[0], /not one of/);
+  assert.match(lintCandidate({ [START_LIBRARY]: '{"start": "hybrid-rs", "x": 1}' }, { startLibrary: KEY(), rustNight: true })[0], /want exactly/);
+  assert.equal(startChoice(HYB), "hybrid-rs");
+  assert.equal(startChoice("{"), null);
+});
+
+test("D78: its own D51 layer and D62 area; with a skill change it is a combination", () => {
+  assert.equal(layerOf(changeSet({ [START_LIBRARY]: HYB }, CHAMP)), "start-library");
+  assert.equal(layerOf(changeSet({ [START_LIBRARY]: HYB, "skills/crystallizer/SKILL.md": "# new\n" }, CHAMP)), "combo");
+  assert.equal(areaOf(START_LIBRARY), "start-library");
+  const d = fileDiffs({ ...CHAMP, [START_LIBRARY]: HYB }, CHAMP);
+  assert.deepEqual(d.map((x) => [x.file, x.adds]), [[START_LIBRARY, ['start="hybrid-rs"']]]);
+});
+
+function runWith(gens: Record<number, Record<string, Record<string, string>>>, voided: string[] = []): string {
+  const run = mkdtempSync(join(tmpdir(), "jh-sl-run-"));
+  for (const [g, cands] of Object.entries(gens)) {
+    for (const [id, files] of Object.entries(cands)) {
+      for (const [p, t] of Object.entries(files)) {
+        mkdirSync(join(run, "gens", `gen-${g}`, "cands", id, p, ".."), { recursive: true });
+        writeFileSync(join(run, "gens", `gen-${g}`, "cands", id, p), t);
+      }
+    }
+  }
+  for (const id of voided) {
+    mkdirSync(join(run, "rounds", id), { recursive: true });
+    writeFileSync(join(run, "rounds", id, "instrument-void.json"), "{}");
+  }
+  return run;
+}
+
+test("D78 requiredDrafts: gen >= required, pinned and ready, champion without it, never carried before; else none", () => {
+  const e = { start_library: KEY() };
+  const empty = runWith({});
+  try {
+    const r = requiredStartLibrary(e, 1, CHAMP, empty, ready);
+    assert.equal(r.draft?.label, "hybrid-start-library");
+    assert.deepEqual(r.draft?.files, { ...CHAMP, [START_LIBRARY]: HYB });   // the champion's files plus the file, nothing else
+    assert.equal(r.draft?.rationale, HYBRID_RATIONALE);
+    assert.equal(requiredStartLibrary({}, 1, CHAMP, empty, ready).draft, null);
+    assert.equal(requiredStartLibrary({ start_library: { choices: KEY().choices } }, 1, CHAMP, empty, ready).draft, null);
+    assert.equal(requiredStartLibrary(e, 0, CHAMP, empty, ready).draft, null);
+    assert.match(requiredStartLibrary({ start_library: KEY("") }, 1, CHAMP, empty, ready).why, /not built/);
+    assert.match(requiredStartLibrary(e, 1, CHAMP, empty, () => "its package is missing").why, /not ready: its package is missing/);
+    // not ready at gen 1: the first later generation carries it
+    assert.ok(requiredStartLibrary(e, 3, CHAMP, empty, ready).draft);
+    assert.match(requiredStartLibrary(e, 2, { ...CHAMP, [START_LIBRARY]: HYB }, empty, ready).why, /champion already/);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+  const carried = runWith({ 1: { "g1-hyb": { ...CHAMP, [START_LIBRARY]: HYB }, "g1-other": CHAMP } });
+  const voidRun = runWith({ 1: { "g1-hyb": { ...CHAMP, [START_LIBRARY]: HYB } } }, ["g1-hyb"]);
+  try {
+    assert.deepEqual([...carriedChoices(carried, 2)], ["hybrid-rs"]);
+    assert.deepEqual([...carriedChoices(carried, 1)], []);   // only earlier generations
+    assert.match(requiredStartLibrary(e, 2, CHAMP, carried, ready).why, /already carried/);
+    assert.ok(requiredStartLibrary(e, 2, CHAMP, voidRun, ready).draft, "a voided round never measured it: carried again");
+  } finally {
+    rmSync(carried, { recursive: true, force: true });
+    rmSync(voidRun, { recursive: true, force: true });
+  }
+});
+
+test("D78: the rationale and the dossier lines keep the Veil's words, task ids and reserved numbers out", () => {
+  const draft = requiredStartLibrary({ start_library: KEY() }, 1, CHAMP, "/nonexistent", ready).draft;
+  const texts = [HYBRID_RATIONALE, ...startLibraryDossier({ start_library: KEY() }, CHAMP, draft, 3),
+    ...startLibraryDossier({ start_library: KEY() }, { ...CHAMP, [START_LIBRARY]: HYB }, null, 3)];
+  for (const t of texts) {
+    assert.deepEqual(veilHits("jane/x.md", t), [], t);
+    assert.ok(!/\bT\d{3}\b|(?<![\w.])9\d{5}(?!\w)/.test(t), t);
+  }
+  const d = startLibraryDossier({ start_library: KEY() }, CHAMP, draft, 3).join("\n");
+  assert.match(d, /One slot of this generation is already taken: the hybrid-rs start library/);
+  assert.match(d, /takes one of the 3 slots: draft the other 2/);
+  assert.match(d, /first-time \(F\) candidate/);
+  assert.match(startLibraryDossier({ start_library: KEY() }, { ...CHAMP, [START_LIBRARY]: HYB }, null, 3).join("\n"), /every candidate keeps it/);
+  assert.deepEqual(startLibraryDossier({}, CHAMP, null, 3), []);
+  assert.deepEqual(startLibraryDossier({ start_library: KEY() }, CHAMP, null, 3), []);
+});
+
+test("D78 lint: the required candidate is exempt (D51 knob-only, near-duplicate, D75 base-only, balance) and is the F candidate", () => {
+  const req = { [START_LIBRARY]: HYB };
+  const prior = [{ id: "old", label: "old", lineage: "lineage-4", gen: 1, files: { ...CHAMP, [START_LIBRARY]: HYB }, base: CHAMP }] as never;
+  const baseLines = changeSet({ [START_LIBRARY]: HYB }, CHAMP);
+  _resetNoveltyDraft();
+  // not exempt: a drafted start-library-only candidate is refused (D78 message, near-duplicate of the earlier one)
+  const plain = noveltyProblems(req, CHAMP, prior, []);
+  assert.ok(plain.some((p) => /D78: a candidate that only chooses a start library/.test(p)), plain.join(" | "));
+  assert.ok(plain.some((p) => /near-duplicate/.test(p)), plain.join(" | "));
+  assert.match(noveltyProblems(req, CHAMP, prior, [], { baseLines })[0], /only the base's lines/);   // D75 base-only
+  _resetNoveltyDraft();
+  assert.deepEqual(noveltyLint(req, CHAMP, () => prior, 1000, { count: 3, firstTime: true, required: true }), []);
+  // the drafter's two slots: day-side both, neither an F candidate; the required one is the F candidate and a slot
+  const day = (s: string) => ({ "skills/realtime/SKILL.md": `${CHAMP["skills/realtime/SKILL.md"]}\n${s}\n${s.replace("When", "Also when")} Say it twice.\n${s.replace("When", "Before")} Name the frame that decided it.\n` });
+  // the drafter answers after the draft window (a long draft): the required candidate is still in this generation's set
+  const late = 1000 + 31 * 60 * 1000;
+  assert.deepEqual(noveltyLint(day("When the item slips, say which finger lost it first."), CHAMP, () => [], late + 1, { count: 3, firstTime: true }), []);
+  assert.deepEqual(noveltyLint(day("When the bench is cluttered, name the nearest obstacle."), CHAMP, () => [], late + 2, { count: 3, firstTime: true }), []);
+  // without the required candidate the last slot must be an F candidate, and a third day-side one is refused
+  _resetNoveltyDraft();
+  noveltyLint(day("When the item slips, say which finger lost it first."), CHAMP, () => [], 2000, { count: 3, firstTime: true });
+  noveltyLint(day("When the bench is cluttered, name the nearest obstacle."), CHAMP, () => [], 2001, { count: 3, firstTime: true });
+  const third = noveltyLint(day("When a person walks by, wait two seconds."), CHAMP, () => [], 2002, { count: 3, firstTime: true });
+  assert.ok(third.some((p) => p.includes("already all day-side")), third.join(" | "));
+  _resetNoveltyDraft();
+  noveltyLint(day("When the item slips, say which finger lost it first."), CHAMP, () => [], 3000, { count: 2, firstTime: true });
+  assert.deepEqual(noveltyLint(day("When a person walks by, wait two seconds."), CHAMP, () => [], 3001, { count: 2, firstTime: true }), [F_NEED_MESSAGE]);
+  _resetNoveltyDraft();
+});
+
+test("D78 pack object (subprocess, L4 exam pinned on a fake package): requiredDrafts, the harness domain, the exact exemption", () => {
+  const t = mkdtempSync(join(tmpdir(), "jh-sl-pack-"));
+  try {
+    const libs = join(t, "libs");
+    const pkg = join(libs, "jl-seed-5079e1d8-hybrid-rs");
+    mkdirSync(join(pkg, "library"), { recursive: true });
+    mkdirSync(join(pkg, "models"), { recursive: true });
+    writeFileSync(join(pkg, "library", "__init__.py"), "");
+    writeFileSync(join(pkg, "library", "r1.py"), "# hybrid loader\n");
+    const sha = execFileSync("python3", ["-c", "import sys; from stage.startlib import files_sha_full; print(files_sha_full(sys.argv[1])[:16])", pkg],
+      { cwd: REPO, encoding: "utf8", timeout: 60_000 }).trim();
+    const e = exam(4);
+    e.start_library.choices["hybrid-rs"] = { jane_lib: "5079e1d8cdda80a056474e719cb9345d70acd2c4", library: "hybrid-rs", library_sha: sha };
+    e.night = { ...e.night, library: { lang: "rust" } };
+    mkdirSync(join(t, "exams"));
+    writeFileSync(join(t, "exams", "lineage-4.json"), JSON.stringify(e));
+    writeFileSync(join(t, "champion.json"), JSON.stringify(CHAMP));
+    mkdirSync(join(t, "runs", "lineage-4"), { recursive: true });
+    const out = execFileSync(process.execPath, [join(REPO, "pack", "test", "startlib-pack.ts"), join(t, "runs", "lineage-4"), join(t, "champion.json")], {
+      env: { ...process.env, NODE_TEST_CONTEXT: "", JH_EXAM: join(t, "exams", "lineage-4.json"), JH_LIBS: libs, JH_RUNS: join(t, "runs"), JH_FAKE: "" },
+      timeout: 120_000, encoding: "utf8",
+    });
+    const r = JSON.parse(out.trim().split("\n").pop()!);
+    assert.ok(r.harnessArtifacts.includes(START_LIBRARY));
+    assert.equal(r.required.length, 1);
+    assert.equal(r.required[0].label, "hybrid-start-library");
+    assert.deepEqual(r.required[0].changed, { [START_LIBRARY]: HYB });
+    assert.equal(r.requiredGen0, 0);
+    assert.equal(r.requiredOtherDomain, 0);
+    assert.equal(r.requiredChampionHasIt, 0);
+    assert.deepEqual(r.lintRequired, []);                                   // exactly the required candidate: exempt
+    assert.ok(r.lintCopy.some((p: string) => p.startsWith("D78: a candidate that only chooses")), r.lintCopy.join(" | "));
+    assert.deepEqual(r.lintCombo, []);                                      // a drafted combination may carry it
+    assert.match(r.lintUnknown.join(" "), /not one of/);
+  } finally {
+    rmSync(t, { recursive: true, force: true });
+  }
 });

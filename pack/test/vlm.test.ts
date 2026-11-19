@@ -15,8 +15,9 @@ import {
 // look skill, tested in vlmrefresh.test.ts)
 const exam = (n: number) => { const e = JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8")); if (e.night) delete e.night.vlm_refresh; return e; };
 const KEY = { base: { name: "qwen3.5-2b", hf: "Qwen/Qwen3.5-2B", revision: "b".repeat(40), sha256: "a".repeat(64) } };
-const withKey = (n: number) => ({ ...exam(n), vlm: KEY });
-const noKey = (n: number) => { const { vlm: _v, ...e } = exam(n); return e; };
+const withKey = (n: number) => { const { start_library: _s, ...e } = exam(n); return { ...e, vlm: KEY }; };
+// D78's start_library (lineage 4, Nov 19) adds its own harness file: stripped here
+const noKey = (n: number) => { const { vlm: _v, start_library: _s, ...e } = exam(n); return e; };
 const CHAMP = Object.fromEntries(HARNESS_FILES.map((f) => [f, `${f} line one\n${f} line two\n`]));
 const VLM_FILES = ["floor/vlm.py", "floor/vlmnet.py", "floor/lookserve.py", "vlm/key.py", "vlm/manifest.py"].map((p) => join(REPO, p));
 

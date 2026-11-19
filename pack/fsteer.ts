@@ -9,6 +9,8 @@
  *   any/every/unseen procedure, procedure-agnostic or generic behaviour, or the procedure gate)?
  * Used by pack.ts noveltyLint: from lineage 3 with first-time tasks, one candidate a generation must be an F candidate
  * (the last slot is sent back once none is; waived after 2 refused attempts, like D62, so it never fails a generation).
+ * D78: in a generation that carries the operator's required start-library candidate (pack.ts requiredDrafts), that
+ * candidate counts as the generation's F candidate (pack.ts noveltyLint `required`), so the drafter's slots are free.
  * Drafting rules only: no exam digest change.
  */
 import { fileDiffs, type Ledger } from "./components.ts";

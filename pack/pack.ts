@@ -244,7 +244,8 @@ export function skillsOn(exam: object): string[] {
 
 /** The harness domain's artifacts: the four harness files, plus the config of every learned skill the exam turns on. */
 export function harnessFiles(exam: object): string[] {
-  const extra = skillsOn(exam).map((k) => SKILL_CONFIGS[k]);
+  // D78: a candidate's start-library.json (its start library) is a harness file in a lineage whose exam has start_library
+  const extra = [...skillsOn(exam).map((k) => SKILL_CONFIGS[k]), ...(startLibraryOn(exam as Pick<ExamFile, "start_library">) ? [START_LIBRARY] : [])];
   return extra.length ? [...HARNESS_FILES, ...extra] : HARNESS_FILES;
 }
 
@@ -309,6 +310,36 @@ export function gpuTrainFiles(exam: Pick<ExamFile, "night">): string[] {
 
 /** D78: a candidate may choose its start library in a lineage whose exam has `start_library`. */
 export const startLibraryOn = (exam: Pick<ExamFile, "start_library">): boolean => Boolean(exam.start_library);
+/** D56: the lineage's nights evolve a compiled (Rust) library (exam night.library); D78's start libraries need it. */
+export const rustNightOn = (exam: Pick<ExamFile, "night">): boolean => (exam.night?.library as { lang?: string } | undefined)?.lang === "rust";
+/** D78: the harness file that chooses it: `{"start": "<choice>"}`; absent = the lineage's seed library. */
+export const START_LIBRARY = "start-library.json";
+
+/** D78: the choice a start-library.json names, or null when it is not exactly `{"start": "<name>"}`. */
+export function startChoice(text: string | undefined): string | null {
+  if (typeof text !== "string") return null;
+  try {
+    const v = JSON.parse(text) as unknown;
+    if (v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 1 && typeof (v as { start?: unknown }).start === "string")
+      return (v as { start: string }).start;
+  } catch {
+    // not JSON
+  }
+  return null;
+}
+
+/** D78: a candidate's start-library.json against the exam key: [] or the problems. Only an exam choice whose package
+ * is pinned (library_sha set) in a lineage whose nights evolve a Rust library (exam night.library) may be named. */
+export function startLibraryProblems(text: string, key: StartLibraryKey | undefined, rustNight: boolean): string[] {
+  if (!key) return [`${START_LIBRARY}: this lineage has no start libraries (exam start_library)`];
+  const choice = startChoice(text);
+  if (choice === null) return [`${START_LIBRARY}: want exactly {"start": "<choice>"}`];
+  const rec = key.choices?.[choice];
+  if (!rec) return [`${START_LIBRARY}: "${choice}" is not one of this lineage's start libraries (${Object.keys(key.choices ?? {}).join(", ")})`];
+  if (!rec.library_sha) return [`${START_LIBRARY}: "${choice}" is not built yet; it cannot be chosen until it is`];
+  if (!rustNight) return [`${START_LIBRARY}: "${choice}" is a compiled library and this lineage's nights evolve a Python one`];
+  return [];
+}
 
 /** D78: what decides which library a candidate's day, nights and dev start from (the choice's package, checked against
  * the exam's pin, fail closed) joins the exam digest when the exam has `start_library`; [] otherwise (lineages 1-3). */
@@ -656,6 +687,8 @@ export function skillsTouched(change: Set<string>): string[] {
  * a skill's config and anything else (another skill's config or harness files). */
 export function layerOf(change: Set<string>): string {
   const files = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
+  // D78: the start library is its own layer; chosen together with anything else, the candidate is a combination
+  if (files.has(START_LIBRARY)) return files.size === 1 ? "start-library" : "combo";
   const sk = skillsTouched(change);
   if (sk.length) return sk.length === 1 && files.size === 1 ? sk[0] : "combo";
   const day = DAY_FILES.some((f) => files.has(f));
@@ -742,7 +775,11 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
         "(it trains a model); this generation already has one: change something else instead");
     }
   }
-  if (!sk.length && [...touched].every((f) => f.endsWith(".json"))) {
+  if (!sk.length && touched.has(START_LIBRARY) && [...touched].every((f) => f.endsWith(".json"))) {
+    problems.push("D78: a candidate that only chooses a start library is the one the operator puts in itself (once a " +
+      "lineage, never drafted); a drafted candidate may carry start-library.json only together with a change to how Jane " +
+      "decides or learns (a skill)");
+  } else if (!sk.length && [...touched].every((f) => f.endsWith(".json"))) {
     problems.push(`D51: a JSON-knob-only change (${[...touched].join(", ")}) is too small to be detectable: lineages 1-2 knob ` +
       "candidates never moved dev beyond noise. Change how Jane decides or learns (a skill), or add a learned model, " +
       "and move the knobs it needs with it");
@@ -814,9 +851,13 @@ export function draftCount(argv: string[] = process.argv, env: NodeJS.ProcessEnv
  * ledger has >= 2 promising components from >= 2 candidates. A ledger that cannot be built fails open (D51 only). */
 export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
   opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number;
-    commit?: boolean; firstTime?: boolean } = {}): string[] {
-  const champ = createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
-  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
+    commit?: boolean; firstTime?: boolean; required?: boolean } = {}): string[] {
+  const champ = championDigest(champion);
+  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) {
+    draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
+    // D78: the generation's required candidate stays in it however long the drafter takes (linted before the drafter)
+    if (requiredSeen?.champion === champ) draftSeen = { ...draftSeen, changes: [requiredSeen.change], kinds: [requiredSeen.kind], fCands: [true] };
+  }
   let led: Ledger | undefined;
   let cls: Classification | undefined;
   try {
@@ -825,6 +866,18 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   } catch {
     led = undefined;
     cls = undefined;
+  }
+  // D78: the operator's required candidate (pack requiredDrafts; the lint exempts exactly it, matched by takeRequired):
+  // no D51 / D62 / D75 / first-time refusal applies to it; it joins this draft's set as the generation's F candidate,
+  // so the drafter's slots are counted and checked against it
+  if (opts.required) {
+    if (opts.commit !== false) {
+      const change = changeSet(files, champion);
+      draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, change], kinds: [...draftSeen.kinds, cls],
+        fCands: [...draftSeen.fCands, true] };
+      requiredSeen = { champion: champ, change, kind: cls };
+    }
+    return [];
   }
   // D62: is this the slot that must be the combination (the last one, none accepted yet, a need exists)?
   let need: ReturnType<typeof combinationNeed> = null;
@@ -874,6 +927,128 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
       fCands: [...draftSeen.fCands, isF] };
   }
   return problems;
+}
+
+const championDigest = (champion: Files): string => createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
+
+// ---------------------------------------------------------------- D78: the required start-library candidate
+
+/** The required candidate requiredDrafts handed the core, until the lint has seen it once (the exemption is for exactly
+ * that candidate: the same champion and the same start-library.json, nothing else changed). */
+let requiredPending: { champion: string; text: string } | null = null;
+/** The required candidate the lint accepted this generation (kept in the draft's set across the draft window). */
+let requiredSeen: { champion: string; change: Set<string>; kind: Classification | undefined } | null = null;
+
+/** True once, for the candidate requiredDrafts returned (then cleared): the lint exempts exactly it. */
+export function takeRequired(files: Files, champion: Files): boolean {
+  const p = requiredPending;
+  if (!p || p.champion !== championDigest(champion)) return false;
+  const changed = Object.keys(files).filter((f) => files[f] !== champion[f]);
+  if (changed.length !== 1 || changed[0] !== START_LIBRARY || files[START_LIBRARY] !== p.text) return false;
+  requiredPending = null;
+  return true;
+}
+
+export function _resetRequired(): void {
+  requiredPending = null;
+  requiredSeen = null;
+}
+
+/** D78's rationale for the hybrid start library (aggregates only; the Veil's words never appear: the lint checks it). */
+export const HYBRID_RATIONALE =
+  "Start library choice (D78), put in by the operator, not drafted: the champion's files unchanged plus " +
+  "start-library.json {\"start\": \"hybrid-rs\"}. Its day and its nights start from one library that answers the known " +
+  "procedure exactly as the current library does (the same code) and every other procedure the procedure-agnostic " +
+  "way, chosen by procedure only (no learned switch, no confidence rule). The two designs were measured paired on the " +
+  "same development cells with the fast layer alone: the current design K 0.881, F 0.514; the procedure-agnostic " +
+  "design K 0.798, F 0.764 (F +0.250, 95% 0.042 to 0.486; K -0.083, 95% -0.167 to -0.012). The agnostic design lost K " +
+  "only where the current design's own recoveries act on the known procedure (object -0.250 over 16 cells, person " +
+  "-0.286 over 7, moved/reach -0.100 over 20) and won one cell, so the known procedure keeps the current answers " +
+  "whole. Expected: K about 0.881, F about 0.764, objective about 0.82: about +0.12 over the current library, about " +
+  "four times the smallest detectable effect. A composite of two measured designs: this measurement is its test.";
+
+const requiredLabel = (choice: string): string => (choice === "hybrid-rs" ? "hybrid-start-library" : `start-library-${choice}`);
+const requiredRationale = (choice: string): string => (choice === "hybrid-rs" ? HYBRID_RATIONALE :
+  `Start library choice (D78), put in by the operator, not drafted: the champion's files unchanged plus start-library.json {"start": "${choice}"}.`);
+
+/** D78: is the choice's package ready (stage/startlib.py resolve: pinned, present, files equal to the pin, a Rust
+ * night)? -> null, or why not. The round runs the same check and fails closed on it. */
+export function startLibraryNotReady(choice: string, examPath: string = EXAM_PATH): string | null {
+  const r = spawnSync(PY, ["-m", "stage.startlib", "resolve", "--choice", choice, "--exam", examPath], {
+    cwd: REPO, encoding: "utf8", timeout: 120_000, env: { ...process.env, PYTHONPATH: REPO },
+  });
+  if (r.status === 0) return null;
+  return `${r.stderr ?? ""}`.trim().split("\n").filter((l) => l.trim()).pop() ?? `the check did not run (${r.error?.message ?? r.status})`;
+}
+
+/** The choices earlier generations of this run already carried (gens/gen-K/cands/<id>/start-library.json, K < gen),
+ * except a candidate whose round was voided or refused its start library (never measured). */
+export function carriedChoices(runDir: string, generation: number): Set<string> {
+  const out = new Set<string>();
+  const gens = join(runDir, "gens");
+  if (!existsSync(gens)) return out;
+  for (const g of readdirSync(gens).filter((d) => /^gen-\d+$/.test(d) && Number(d.slice(4)) < generation)) {
+    const cands = join(gens, g, "cands");
+    if (!existsSync(cands)) continue;
+    for (const id of readdirSync(cands)) {
+      const f = join(cands, id, START_LIBRARY);
+      if (!existsSync(f)) continue;
+      const rd = join(runDir, "rounds", id);
+      if (existsSync(join(rd, "instrument-void.json")) || existsSync(join(rd, "start-library-error.json"))) continue;
+      const c = startChoice(readFileSync(f, "utf8"));
+      if (c) out.add(c);
+    }
+  }
+  return out;
+}
+
+/** D78: the required start-library candidate for this generation, or null (with why, for the log). Only with the exam's
+ * start_library.required, from its generation on, once its package is pinned and resolves, when the champion does not
+ * already start from it and no earlier generation of this run carried it (no repeat). The champion's files plus
+ * start-library.json, nothing else. If the package is not ready at the required generation, the first later
+ * generation carries it. */
+export function requiredStartLibrary(examFile: Pick<ExamFile, "start_library">, generation: number, champion: Files, runDir: string,
+  notReady: (choice: string) => string | null = startLibraryNotReady): { draft: DraftedCandidate | null; why: string } {
+  const key = examFile.start_library;
+  const req = key?.required;
+  if (!key || !req) return { draft: null, why: "no required start library in this exam" };
+  if (generation < req.gen) return { draft: null, why: `required from generation ${req.gen}` };
+  const rec = key.choices?.[req.choice];
+  if (!rec?.library_sha) return { draft: null, why: `${req.choice} not built yet (library_sha empty)` };
+  if (startChoice(champion[START_LIBRARY]) === req.choice) return { draft: null, why: `the champion already starts from ${req.choice}` };
+  if (carriedChoices(runDir, generation).has(req.choice)) return { draft: null, why: `an earlier generation already carried ${req.choice}` };
+  const nr = notReady(req.choice);
+  if (nr) return { draft: null, why: `${req.choice} not ready: ${nr}` };
+  const text = `${JSON.stringify({ start: req.choice })}\n`;
+  return {
+    draft: { label: requiredLabel(req.choice), rationale: requiredRationale(req.choice), files: { ...champion, [START_LIBRARY]: text } },
+    why: "",
+  };
+}
+
+/** The dossier lines on start libraries (only with the exam key): the slot the required candidate takes this generation,
+ * or that the champion starts from one (candidates inherit it). Words that never reach Jane are kept out. */
+export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, champion: Files, draft: DraftedCandidate | null, count: number): string[] {
+  if (!examFile.start_library) return [];
+  const lines: string[] = [];
+  const mine = startChoice(champion[START_LIBRARY]);
+  if (draft) {
+    const choice = startChoice(draft.files[START_LIBRARY]) ?? "";
+    lines.push("", `## One slot of this generation is already taken: the ${choice} start library (D78)`, "",
+      `The operator puts this candidate in itself; you do not draft it. It is the champion's files unchanged plus ` +
+        `\`${START_LIBRARY}\` \`{"start": "${choice}"}\`, nothing else: its day and its nights start from that library ` +
+        "instead of the current one. " + (choice === "hybrid-rs" ? "That library answers the known procedure exactly as the " +
+        "current library does and every other procedure the procedure-agnostic way (the design measured in the " +
+        "first-time section: F 0.764 against 0.514), chosen by procedure only. " : "") +
+        `It counts as this generation's first-time (F) candidate and takes one of the ${count} slots: draft the other ` +
+        `${Math.max(0, count - 1)}, each a different mechanism from it and from each other. Do not draft another candidate ` +
+        "that only chooses a start library.");
+  } else if (mine) {
+    lines.push("", `## The champion starts from the ${mine} start library (D78)`, "",
+      `The champion's \`${START_LIBRARY}\` chooses \`${mine}\`: every candidate keeps it (leave the file out), so its day ` +
+        "and its nights start from that library, and your changes build on it.");
+  }
+  return lines;
 }
 
 /** The component ledger, or undefined when it cannot be built (the dossier fails open). */
@@ -1145,6 +1320,7 @@ export function rustLibraryDossierLine(k: Record<string, unknown>): string {
 
 export function _resetNoveltyDraft(): void {
   draftSeen = { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
+  requiredPending = requiredSeen = null;
 }
 
 /** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
@@ -1304,8 +1480,11 @@ export function gpuTrainDossierLine(k: GpuTrainKey): string {
 /** `opts.repeatFamily` (exam `escalation_triggers: ["repeat_family"]`, D32): `repeat_family_after` may be 0 or 2-5;
  * otherwise it must be 0 (the lever does not exist in that lineage). `opts.gpuTrain` (exam `night.gpu_train`, D53):
  * recipe.json may carry `gpu_train: {max_jobs, job_max_min}`; otherwise it must not (no GPU jobs in that lineage). */
-export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; vlm?: VlmKey; vlmRefresh?: VlmRefreshKey; champion?: Files } = {}): string[] {
+export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; vlm?: VlmKey; vlmRefresh?: VlmRefreshKey; champion?: Files;
+  startLibrary?: StartLibraryKey; rustNight?: boolean } = {}): string[] {
   const problems: string[] = [];
+  // D78: start-library.json names an exam choice whose package is pinned (a Rust night); refused without the key
+  if (START_LIBRARY in candidate) problems.push(...startLibraryProblems(candidate[START_LIBRARY] ?? "", opts.startLibrary, Boolean(opts.rustNight)));
   // D61: the look skill's config exists only with the exam key and is checked by vlm/key.py
   if (VLM_CONFIG in candidate) {
     if (!opts.vlm) problems.push(`${VLM_CONFIG}: this lineage has no look skill (exam vlm)`);
@@ -1787,14 +1966,20 @@ export default function janePack(): Pack {
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
         `${(context.runDir ? timeBudgetDossier(context.runDir, 120, vlmOn(examFile) && vlmRefreshOn(examFile)
           ? (examFile.night?.vlm_refresh?.max_min ?? 10) : undefined) : []).map((l) => `\n${l}`).join("")}` +
-        `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}`;
+        `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}` +
+        `${(startLibraryOn(examFile) ? startLibraryDossier(examFile, context.champion.files,
+          requiredStartLibrary(examFile, context.generation, context.champion.files, context.runDir).draft, draftCount()) : [])
+          .map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
       const other = [
-        ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, vlmRefresh: examFile.night?.vlm_refresh, champion }),
+        ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, vlmRefresh: examFile.night?.vlm_refresh, champion,
+          startLibrary: examFile.start_library, rustNight: rustNightOn(examFile) }),
         ...(harness && champion ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
       ];
+      // D78: exactly the candidate requiredDrafts put in (once): exempt from D51 / D62 / D75 / first-time steering
+      const required = Boolean(champion) && startLibraryOn(examFile) && takeRequired({ ...(champion ?? {}), ...candidate }, champion ?? {});
       return [...other,
         ...(harness && champion
           ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
@@ -1803,8 +1988,22 @@ export default function janePack(): Pack {
             ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount(),
             // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
             // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
-            commit: other.length === 0, firstTime: ftFrozen(examFile) }) : []),
+            commit: other.length === 0, firstTime: ftFrozen(examFile), ...(required ? { required: true } : {}) }) : []),
       ];
+    },
+    // D78 (hegemon core Pack.requiredDrafts): the operator's own candidate in a generation, before the drafter's
+    requiredDrafts: (rctx: { generation: number; domain: Domain; champion: Files; runDir: string }): DraftedCandidate[] => {
+      if (!startLibraryOn(examFile) || rctx.domain?.name !== "harness") return [];
+      requiredPending = requiredSeen = null;   // a new generation
+      const { draft, why } = requiredStartLibrary(examFile, rctx.generation, rctx.champion, rctx.runDir);
+      if (!draft) {
+        if (examFile.start_library?.required && rctx.generation >= examFile.start_library.required.gen)
+          console.error(`D78: no required start-library candidate in generation ${rctx.generation}: ${why}`);
+        return [];
+      }
+      requiredPending = { champion: championDigest(rctx.champion), text: draft.files[START_LIBRARY] };
+      console.error(`D78: generation ${rctx.generation} carries the required candidate "${draft.label}"`);
+      return [draft];
     },
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
     scriptedDraft,

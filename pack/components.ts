@@ -65,6 +65,7 @@ const AREA: Record<string, string> = {
   "settings.json": "settings",
   "skills/crystallizer/recipe.json": "recipe",
   "vla/config.json": "vla-config",
+  "start-library.json": "start-library",   // D78: the start library a candidate chooses (its own layer and area)
 };
 export const areaOf = (file: string): string =>
   AREA[file] ?? file.replace(/\.(md|json)$/i, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
