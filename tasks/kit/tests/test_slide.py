@@ -126,6 +126,11 @@ class PushLine(unittest.TestCase):
         self.assertGreater(xy[1], 0.0)
         xy = SL.turn_contact(c, u, 0.24, 0.04, d(-30), SL.FINGER_HALF_X, 0.015, err=d(-30))
         self.assertGreater(self.turned_by(c, u, 0.24, 0.04, d(-30), d(-30), xy), 0)
+        # the wide tote's contact is its rearmost corner on the flat face, 1 cm in from the face's end (as squared a
+        # 30-deg tote in Isaac), not the slanted side beyond it
+        t, sc = SL.rearmost_corner(c, u, 0.30, 0.20, d(120))
+        xy = SL.turn_contact(c, u, 0.30, 0.20, d(120), SL.FINGER_HALF_X, 0.015, err=d(30))
+        self.assertAlmostEqual(xy[1] - c[1], sc - 0.01, places=4)
 
     def test_in_box(self):
         self.assertTrue(SL.in_box((0.50, 0.01), (0.50, 0.0), (0.02, 0.02)))

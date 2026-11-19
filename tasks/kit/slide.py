@@ -135,41 +135,71 @@ def rear_profile(c, u, major: float, minor: float, yaw: float, s: float) -> floa
 
 
 def turn_contact(c, u, major: float, minor: float, yaw: float, face: float, gap: float, err: float = 0.0,
-                 half_w: float = FINGER_HALF_Y, inset: float = 0.01, res: float = 0.002):
+                 half_w: float = FINGER_HALF_Y, inset: float = 0.01, res: float = 0.002, mu: float = 0.4):
     """The TCP's xy for a turn-back push along u. The flat finger face (half_w either side of the TCP) meets the item at
-    the rearmost point of its footprint within the face's span. A push there acts at that point's lateral offset s, so
-    it turns the item by -s (torque -s F): to turn back an item whose yaw error is err, the contact must be on the side
-    s of the same sign as err. Of the TCP lateral offsets whose contact is on that side and at least `inset` inside the
-    footprint's lateral extent, the one with the longest lever. For a wide item square-ish across the push this is its
-    rearmost corner; for a long item along the push it is on its long side, not its rear end (pushing the rear end
-    would turn it further). err = 0: the rearmost corner. -> (x, y) or None."""
+    the rearmost point of its footprint within the face's span. Where that point is inside the span, an item corner
+    (or a face square to the push) meets the flat finger face and the push force is along u; where it is at the
+    span's end, the finger's edge meets a slanted item side and the force is along that side's inward normal (turned
+    toward u by at most the friction angle, atan mu). Of the TCP lateral offsets whose contact is at least `inset`
+    inside the footprint's lateral extent, the one with the largest turn-back torque (its torque against the yaw error
+    err) per unit of push (force . u >= 0.3). When the rearmost corner itself is on the turn-back side (a wide item
+    across the push) it is used directly, on the flat face; a long item along the push gets the front half of its long side (pushing its rear end would turn it further: Isaac probe,
+    a 240 mm bar went 28 -> 58 deg). err = 0: the rearmost corner. -> (x, y) or None."""
     v = perp(u)
     ks = [(dot((k[0] - c[0], k[1] - c[1]), u), dot((k[0] - c[0], k[1] - c[1]), v)) for k in corners(c, major, minor, yaw)]
     smin, smax = min(k[1] for k in ks), max(k[1] for k in ks)
-    n = max(2, int((smax - smin) / res) + 1)
-    grid = [smin + (smax - smin) * i / (n - 1) for i in range(n)]
-    prof = [(sg, rear_profile(c, u, major, minor, yaw, sg)) for sg in grid]
-    prof = [(sg, t) for sg, t in prof if t is not None]
-    if abs(err) < 1e-9:
-        t, s = rearmost_corner(c, u, major, minor, yaw)
+    t, s = rearmost_corner(c, u, major, minor, yaw)
+    if abs(err) < 1e-9 or s * err > 0:
+        # the rearmost corner is on the side whose push turns the item back: it goes on the flat finger face, `inset`
+        # in from the face's end (what squared a 30-deg tote in Isaac: 34 -> 8 deg in 7 pushes)
         lat = s - math.copysign(min(inset, abs(s)), s)
         back = -t + face + gap
         return c[0] - u[0] * back + v[0] * lat, c[1] - u[1] * back + v[1] * lat
+    n = max(3, int((smax - smin) / res) + 1)
+    prof = []
+    for i in range(n):
+        sg = smin + (smax - smin) * i / (n - 1)
+        t = rear_profile(c, u, major, minor, yaw, sg)
+        if t is not None:
+            prof.append((sg, t))
+    if len(prof) < 3:
+        return None
     sign = 1.0 if err > 0 else -1.0
+    fa = math.atan(mu)
     best = None
     for i in range(n):
         lat = smin + (smax - smin) * i / (n - 1)
-        win = [(sg, t) for sg, t in prof if lat - half_w <= sg <= lat + half_w]
-        if not win:
+        idx = [j for j, (sg, _) in enumerate(prof) if lat - half_w <= sg <= lat + half_w]
+        if not idx:
             continue
-        sc, tc = min(win, key=lambda q: q[1])
-        if sign * sc <= 0 or sc < smin + inset or sc > smax - inset:
+        j = min(idx, key=lambda q: prof[q][1])
+        sc, tc = prof[j]
+        if sc < smin + inset or sc > smax - inset:
             continue
-        if best is None or sign * sc > sign * best[1]:
-            best = (lat, sc, tc)
+        if idx[0] < j < idx[-1] or (j in (0, len(prof) - 1)):
+            fu, fv = 1.0, 0.0                       # a corner (or a square face) on the flat finger face
+        else:                                       # the finger's edge on a slanted side: along its inward normal
+            j0, j1 = max(0, j - 1), min(len(prof) - 1, j + 1)
+            slope = (prof[j1][1] - prof[j0][1]) / max(1e-9, prof[j1][0] - prof[j0][0])
+            nu, nv = 1.0, -slope
+            nn = math.hypot(nu, nv)
+            nu, nv = nu / nn, nv / nn
+            ang = math.acos(max(-1.0, min(1.0, nu)))
+            rot = min(ang, fa)                      # friction turns the force toward u
+            sgn = 1.0 if nv > 0 else -1.0
+            th = math.atan2(nv, nu) - sgn * rot
+            fu, fv = math.cos(th), math.sin(th)
+        if fu < 0.3:
+            continue
+        tau = tc * fv - sc * fu                     # r x F, (u, v) frame
+        score = -sign * tau * fu
+        if score <= 0:
+            continue
+        if best is None or score > best[0]:
+            best = (score, lat, tc)
     if best is None:
         return None
-    lat, sc, tc = best
+    _, lat, tc = best
     back = -tc + face + gap
     return c[0] - u[0] * back + v[0] * lat, c[1] - u[1] * back + v[1] * lat
 
