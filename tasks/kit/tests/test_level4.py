@@ -205,7 +205,7 @@ class PinTest(unittest.TestCase):
     def test_level4_tasks_are_pinned_and_keyed(self):
         for td in K.task_dirs(ROOT):
             t = json.loads((td / "task.json").read_text())
-            if int(t.get("dressing_level") or 1) < 4:
+            if int(t.get("dressing_level") or 1) != 4:   # level 5 (D79) is pinned by realism5 (test_level5)
                 continue
             self.assertEqual(L4.realism4_sha(td), (t.get("scene_sha256") or {}).get("realism4"), td.name)
             self.assertRegex((t.get("realism") or {}).get("l4_key") or "", r"^kit4-[0-9a-f]{8}$", td.name)

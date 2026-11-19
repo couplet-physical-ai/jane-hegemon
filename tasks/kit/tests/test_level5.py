@@ -7,6 +7,7 @@ exercised on a scratch copy of a level-2 task when pxr is importable and the lab
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import math
 import re
@@ -23,6 +24,7 @@ from tasks.kit.realism import level5 as L5
 from tasks.kit.tests.test_level4 import LAB, SETTING
 
 ROOT = Path(__file__).resolve().parents[2]
+HAVE_NP = importlib.util.find_spec("numpy") is not None
 
 
 def _iso(d: str, names=("setting.usda", "realism.usda", "realism3.usda", "realism4.usda", "realism5.usda")) -> Path:
@@ -137,11 +139,13 @@ class ChoiceTest(unittest.TestCase):
         self.assertIsNone(L5.classify("white laminate top"))
         self.assertEqual(L5.classify("coolant bottle 500 ml white HDPE with a blue cap", part_words=False), "bottle")
 
+    @unittest.skipUnless(HAVE_NP, "numpy not importable (run under the Orb venv)")
     def test_distortion_and_turns(self):
         self.assertAlmostEqual(L5.distortion([0.2, 0.1, 0.1], [0.4, 0.2, 0.2], 0), 0.0)
         self.assertAlmostEqual(L5.distortion([0.1, 0.2, 0.1], [0.4, 0.2, 0.2], 90), 0.0)
         self.assertAlmostEqual(L5.distortion([0.1, 0.2, 0.1], [0.4, 0.2, 0.2], 0), math.log(4))
 
+    @unittest.skipUnless(HAVE_NP, "numpy not importable (run under the Orb venv)")
     def test_choose_never_too_distorted_and_avoids_taken(self):
         rows = [{"model": "a", "size_m": [0.1, 0.1, 0.1]}, {"model": "b", "size_m": [0.1, 0.1, 0.12]}]
         self.assertIsNone(L5.choose(rows, [1.0, 0.1, 0.1], 0, set()))
