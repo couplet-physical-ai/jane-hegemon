@@ -2203,6 +2203,8 @@ class Driver:
             plan = jload(run / "capacity.json", {}) or {}
             want, camp = int(plan.get("planned_lanes") or 0), str(plan.get("campaign") or "jh-l1")
             od_cap = float(plan.get("usd_h_cap_extra") or 0)
+            # overseer, Nov 19: with `od_floor` on-demand only while the live lanes are under it (the lane minimum)
+            od_floor = int(plan["od_floor"]) if od_cap > 0 and plan.get("od_floor") is not None else None
             if (run / "STOP").exists():
                 if od_cap > 0:
                     self.release_on_demand(n, d, "a STOP is armed")
@@ -2215,9 +2217,11 @@ class Driver:
             have = _capacity_plan().live_lanes(st, camp)
             w = d.setdefault("warm", {})
             alert = bool((jload(SPEND_DIR / "total.json", {}) or {}).get("alert"))
-            if od_cap > 0 and (alert or have > want):
-                self.release_on_demand(n, d, "past the budget alert line" if alert else f"{have} live lanes over the "
-                                       f"plan's {want}", keep=None if alert else want)
+            keep = want if od_floor is None else min(want, od_floor)
+            if od_cap > 0 and (alert or have > keep):
+                self.release_on_demand(n, d, "past the budget alert line" if alert else (
+                    f"{have} live lanes over the plan's {want}" if od_floor is None else
+                    f"{have} live lanes over the on-demand floor {keep}"), keep=None if alert else keep)
             if have >= want:
                 if w.get("short"):
                     w.pop("short", None)
@@ -2233,18 +2237,22 @@ class Driver:
                 return
             if self.w.unit_active(f"jh-warm-lineage-{n}"):
                 return
-            max_usd = int(math.ceil((want * WARM_USD_PER_LANE_H + od_cap) * WARM_HOURS))
             od = {"usd_h_cap": od_cap, "regions": list(plan.get("od_regions") or _capacity_plan().OD_REGIONS)} \
                 if od_cap > 0 else None
-            msg = self.w.warm_up(n, camp, want, max_usd, od) if od else self.w.warm_up(n, camp, want, max_usd)
-            w.update(last_up=iso(self.w.now()), short=True, live=have, planned=want, result=msg)
+            if od and od_floor is not None and have >= od_floor:
+                od = None                               # spot keeps the floor: spot only toward the plan
+            up_to = want if not od or od_floor is None else min(want, od_floor)
+            max_usd = int(math.ceil((up_to * WARM_USD_PER_LANE_H + (od_cap if od else 0)) * WARM_HOURS))
+            msg = self.w.warm_up(n, camp, up_to, max_usd, od) if od else self.w.warm_up(n, camp, up_to, max_usd)
+            w.update(last_up=iso(self.w.now()), short=True, live=have, planned=want, result=msg,
+                     **({"up_to": up_to} if up_to != want else {}))
             self.save_dj(n, d)
             self.event(n, {"event": "warm-pool", "side": "system", "actor": "lineages", "campaign": camp,
                            "lanes_live": have, "lanes_planned": want, "max_usd": max_usd,
                            **({"usd_h_cap_extra": od_cap} if od else {}),
-                           "summary": f"warm pool: {camp} {have} of {want} planned lanes live; fleet up "
+                           "summary": f"warm pool: {camp} {have} of {want} planned lanes live; fleet up to {up_to} "
                                       f"{'(spot, then on-demand <= $%g/h) ' % od_cap if od else ''}({msg})"})
-            self.did(f"warm pool: lineage {n} {camp} {have} of {want} lanes live; fleet up to {want} ({msg})")
+            self.did(f"warm pool: lineage {n} {camp} {have} of {want} lanes live; fleet up to {up_to} ({msg})")
         except Exception as e:  # noqa: BLE001 - the warm pool never breaks the driver
             self.say(f"warm pool: lineage {n}: skipped ({e!r})")
 

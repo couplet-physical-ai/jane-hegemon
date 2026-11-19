@@ -267,6 +267,40 @@ class Driver(TL.World_):
         self.assertEqual(sorted(self.downs), [(4, "od1"), (4, "od2")])
         self.assertEqual(self.ups, [])
 
+    def test_on_demand_only_up_to_the_floor(self):
+        """Overseer, Nov 19: on-demand only while spot cannot keep the lane minimum (od_floor), never toward the target."""
+        cp = L._capacity_plan()
+        exam = EXAM4_REAL
+        od = {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1"], "lanes_floor": 70}
+        p = cp.build(exam, 3, 60, od=od, od_reach={"lanes_on_demand": 30, "usd_h_on_demand": 20})
+        self.assertEqual((p["planned_lanes"], p["lanes_spot"], p["lanes_on_demand"], p["od_floor"]), (70, 60, 10, 70))
+        p = cp.build(exam, 3, 74, od=od, od_reach={"lanes_on_demand": 30, "usd_h_on_demand": 20})
+        self.assertEqual((p["planned_lanes"], p["lanes_on_demand"]), (74, 0))
+        p0 = cp.build(exam, 3, 60, od={k: v for k, v in od.items() if k != "lanes_floor"},
+                      od_reach={"lanes_on_demand": 30, "usd_h_on_demand": 20})
+        self.assertEqual((p0["planned_lanes"], p0["lanes_on_demand"]), (80, 20))
+        self.assertNotIn("od_floor", p0)
+        # the warm pool: under the floor, spot then on-demand up to the floor only
+        (self.runs / "lineage-4").mkdir(parents=True, exist_ok=True)
+        (self.runs / "lineage-4/capacity.json").write_text(json.dumps(
+            {"campaign": "jh-l1", "planned_lanes": 80, "usd_h_cap_extra": 15, "od_regions": ["us-east-1"], "od_floor": 70}))
+        self.od_status(54, [])
+        self.d.keep_warm(4, {})
+        self.assertEqual(len(self.ups), 1)
+        self.assertEqual(self.ups[0][2], 70)
+        self.assertEqual(self.ups[0][4], {"usd_h_cap": 15.0, "regions": ["us-east-1"]})
+        # at or over the floor: spot only toward the plan
+        self.ups.clear()
+        self.od_status(72, [])
+        self.d.keep_warm(4, {})
+        self.assertEqual(self.ups[0][2], 80)
+        self.assertEqual(len(self.ups[0]), 4)                                   # no on-demand argument
+        # spot keeps the floor: idle on-demand boxes go (the floor kept)
+        self.ups.clear()
+        self.od_status(72, [("od1", 0), ("od2", 0)])                            # 84 live
+        self.d.keep_warm(4, {})
+        self.assertEqual(sorted(self.downs), [(4, "od1"), (4, "od2")])
+
     def test_lineage_end_releases_on_demand_and_spot_plans_never(self):
         self.od_plan()
         self.od_status(60, [("od1", 0)])

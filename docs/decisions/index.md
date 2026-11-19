@@ -2764,6 +2764,11 @@ runs alike, for an apparatus stall recorded before run 2.
   out-of-memory there would hit only those candidates: a validity confound.
 - **Re-measure with a skill candidate's cells before 8 lanes are ever used.**
 
+**On-demand only up to the lane floor (overseer, Nov 19; 24 h burn $41/h).** The plan's `on_demand.lanes_floor`
+(lineage 4: 70) caps the fill: on-demand lanes are added only while spot cannot keep the floor, never toward
+`lanes_target` (80; spot still aims there), and idle on-demand boxes are released once spot keeps the floor
+(`scripts/capacity_plan.py` `od_floor`, `scripts/lineages.py` keep_warm; test `test_on_demand_only_up_to_the_floor`).
+
 ## D65: lineage 4 runs everything on Isaac (no MuJoCo routing; Nov 19)
 
 **Decision (overseer ruling, Hegemon's exam edit).** `pack/exams/lineage-4.json` has no `routing` key: every cell of
@@ -3765,6 +3770,15 @@ consumed, never committed to `jane/`: its round's `library_in` is the chosen pac
 (the first shipped night's library, else that `library_in`) already starts from the hybrid, and that lineage's candidates
 start from the seed without a `start_library` choice (`scripts/lineages.py` `CONSUMED_HARNESS_FILES`; test
 `test_d78_a_hybrid_champion_is_adopted_its_start_library_consumed`). A lineage-5 exam may still list choices of its own.
+
+**A retried component rides on the hybrid (overseer, Nov 19).** The hand checker's retraining has gone two lineage-3
+generations without a fair measurement (gen 1 lane-starved; gen 3 its nights lost the known orders 1-4 and 0-1, so
+nothing shipped): a checker swap alone rarely wins the night's known orders. In the generation that carries the
+required start-library candidate, the dossier tells the drafter that a retry of an untested component, above all the
+hand checker's retraining on `night.frames_extra`'s station frames, carries the same `start-library.json` plus its own
+change, never the change alone (pack/pack.ts `startLibraryDossier`). Its own effect is then its paired score minus the
+start-library candidate's on the same cells; once the hybrid is the champion or the D75 base, every candidate stacks on it
+anyway.
 
 ## D79: first-time task kit, dressing level 5: real item meshes on the bench (opt-in, keyed); its design measurement pre-registered (Nov 19)
 

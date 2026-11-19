@@ -1042,7 +1042,13 @@ export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, c
         "first-time section: F 0.764 against 0.514), chosen by procedure only. " : "") +
         `It counts as this generation's first-time (F) candidate and takes one of the ${count} slots: draft the other ` +
         `${Math.max(0, count - 1)}, each a different mechanism from it and from each other. Do not draft another candidate ` +
-        "that only chooses a start library.");
+        "that only chooses a start library.",
+      "",
+      `**A retried component rides on it (overseer, Nov 19).** A candidate that retries a component the ledger lists as ` +
+        "untested, above all the hand checker's retraining on frames from other stations, carries the same " +
+        `\`${START_LIBRARY}\` \`{"start": "${choice}"}\` plus its own change, never the change alone: a checker swap on its ` +
+        "own rarely wins the night's known orders, so its night does not ship and it is never measured. On top of the start " +
+        "library, its effect is its score minus the start-library candidate's on the same cells.");
   } else if (mine) {
     lines.push("", `## The champion starts from the ${mine} start library (D78)`, "",
       `The champion's \`${START_LIBRARY}\` chooses \`${mine}\`: every candidate keeps it (leave the file out), so its day ` +

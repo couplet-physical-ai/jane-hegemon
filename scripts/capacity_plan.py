@@ -32,6 +32,10 @@ regions}): the fleet aims at lanes_target (>= the nights' need; the lanes beyond
 (lanes_spot), then on-demand G in `regions` only (lanes_on_demand), whose list price never exceeds usd_h_cap_extra $/h
 above the spot pool, within today's on-demand quota headroom (never a quota request); planned_lanes = lanes_spot +
 lanes_on_demand. Without the block: exactly the D63 plan.
+With `lanes_floor` in the block (overseer, Nov 19): on-demand fills only up to the floor (the lineage's lane minimum),
+never toward lanes_target: lanes_on_demand = min(lanes_floor - lanes_spot, what on-demand reaches) when spot falls short
+of the floor, else 0; spot still aims at lanes_target. The warm pool (scripts/lineages.py keep_warm) adds on-demand only
+while the live lanes are under the floor and releases idle on-demand boxes once spot keeps the floor.
 """
 from __future__ import annotations
 
@@ -98,9 +102,12 @@ def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_ce
         target = max(need, int(od.get("lanes_target") or need))
         spot = target if achievable is None else max(0, min(target, int(achievable)))
         cap = float(od.get("usd_h_cap_extra") or 0)
-        od_lanes = max(0, min(target - spot, int((od_reach or {}).get("lanes_on_demand") or 0))) if cap > 0 else 0
+        floor = od.get("lanes_floor")
+        fill_to = target if floor is None else max(0, min(target, int(floor)))
+        od_lanes = max(0, min(fill_to - spot, int((od_reach or {}).get("lanes_on_demand") or 0))) if cap > 0 else 0
         planned = spot + od_lanes
         extra = {"lanes_target": target, "lanes_spot": spot, "lanes_on_demand": od_lanes, "usd_h_cap_extra": cap,
+                 **({"od_floor": fill_to} if floor is not None else {}),
                  "usd_h_on_demand": round(float((od_reach or {}).get("usd_h_on_demand") or 0), 3) if od_lanes else 0.0,
                  "od_regions": list(od.get("regions") or OD_REGIONS)}
     else:
@@ -113,7 +120,8 @@ def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_ce
            f"{'unknown' if achievable is None else achievable}; nights_max {nights_max} (a night is starved below "
            f"{per_min} lanes)")
     if od:
-        why += (f"; on-demand fill (D64): target {extra['lanes_target']}, spot {extra['lanes_spot']} + on-demand "
+        why += (f"; on-demand fill (D64): target {extra['lanes_target']}"
+                f"{', on-demand only up to the floor %d' % extra['od_floor'] if 'od_floor' in extra else ''}, spot {extra['lanes_spot']} + on-demand "
                 f"{extra['lanes_on_demand']} (${extra['usd_h_on_demand']}/h, cap ${extra['usd_h_cap_extra']:g}/h, "
                 f"{'/'.join(extra['od_regions'])})")
     return {"campaign": campaign, "planned_lanes": planned, "lanes_needed": need, "lanes_per_night": per,

@@ -1,5 +1,5 @@
 {
- "_doc": "Lineage 4's pre-registered capacity plan (D63, worker speed-l4, Nov 19 00:00Z). scripts/lineages.py writes runs/lineage-4/capacity.json from scripts/capacity_plan.py when it starts lineage 4 (spot reach measured again then); fields under `override` here win over the computed ones (empty: none). capacity_check.py logs incidents against planned_lanes; the driver's warm pool keeps the fleet there; stage/round.py runs at most nights_max nights at once (JH_NIGHT_SLOTS). D64 (worker speed-l4b, overseer ruling Nov 19): `on_demand` = the on-demand fill: the warm pool aims at lanes_target, spot first, then on-demand G in us-east-1/us-east-2 only (the devbox and gateway-tunnel side; ap-northeast-1 stays out: no lab AMI or snapshot there and +~145 ms on every L2 call through the tunnel), list price at most usd_h_cap_extra $/h above the spot pool, within today's on-demand quota (never a quota request); on-demand boxes are released first (lineage end, budget alert, STOP, plan shrink).",
+ "_doc": "Lineage 4's pre-registered capacity plan (D63, worker speed-l4, Nov 19 00:00Z). scripts/lineages.py writes runs/lineage-4/capacity.json from scripts/capacity_plan.py when it starts lineage 4 (spot reach measured again then); fields under `override` here win over the computed ones (empty: none). capacity_check.py logs incidents against planned_lanes; the driver's warm pool keeps the fleet there; stage/round.py runs at most nights_max nights at once (JH_NIGHT_SLOTS). D64 (worker speed-l4b, overseer ruling Nov 19): `on_demand` = the on-demand fill: the warm pool aims at lanes_target, spot first, then on-demand G in us-east-1/us-east-2 only (the devbox and gateway-tunnel side; ap-northeast-1 stays out: no lab AMI or snapshot there and +~145 ms on every L2 call through the tunnel), list price at most usd_h_cap_extra $/h above the spot pool, within today's on-demand quota (never a quota request); on-demand boxes are released first (lineage end, budget alert, STOP, plan shrink). Overseer, Nov 19 (24 h burn $41/h): `lanes_floor` 70 = on-demand only while spot cannot keep the 70-lane minimum, never toward lanes_target 80 (spot still aims at 80); idle on-demand boxes are released once spot keeps the floor.",
  "plan_as_of": {
   "campaign": "jh-l1",
   "planned_lanes": 60,
@@ -27,7 +27,8 @@
   "regions": [
    "us-east-1",
    "us-east-2"
-  ]
+  ],
+  "lanes_floor": 70
  },
  "override": {}
 }
