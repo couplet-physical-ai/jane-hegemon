@@ -743,6 +743,34 @@
    "lighting_label": "dim",
    "challenge_recovery": "reorient",
    "source": "tasks/T423/task.json"
+  },
+  {
+   "task": "T422",
+   "title": "Seat the parts box in its kit tray pocket",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "black",
+     "material": "plastic",
+     "state": "lidded, full"
+    },
+    {
+     "class": "box",
+     "colour": "silver",
+     "material": "aluminium",
+     "state": "closed, stacked on top (v:stacked)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "variable",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T422/task.json"
   }
  ]
 }

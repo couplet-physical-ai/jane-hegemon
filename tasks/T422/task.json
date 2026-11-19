@@ -1,0 +1,573 @@
+{
+ "id": "T422",
+ "title": "Seat the parts box in its kit tray pocket",
+ "setting": "Module assembly hall, end of the fastener roller conveyor: galvanised side frames and steel rollers in front of the robot, a yellow-and-black end stop bar, a black ESD parts box of screws at the end stop, a flat steel side shelf on the right with a red torque driver and a barcode reader on a bracket, a dark blue moulded kit tray with pockets on a stand to the left, an andon light pole; blue parts racks with orange beams, a scissor lift table with an aluminium module frame, a column with a red extinguisher cabinet and yellow walkway lines around it.",
+ "lighting": "Late afternoon: low sun through high windows on the far wall lays bright warm streaks across the line, with the hall's 5000 K high-bays at half power; the conveyor end sits half in a streak, half in shadow.",
+ "objects": [
+  "parts box: black ESD polypropylene box of M5 stainless screws with a printed label on the lid, 110 x 80 x 60 mm, 0.28 kg",
+  "(v:stacked) junction box: cast aluminium, closed lid, black cable gland, 100 x 65 x 32 mm, 0.30 kg, lying on the parts box",
+  "kit tray pocket: 130 x 100 mm inside, 18 mm ribs with chamfered lead-ins"
+ ],
+ "goal": "The parts box sits in its kit tray pocket, flat, at rest, released; in v:stacked the junction box is off it, on the side shelf or the conveyor end.",
+ "challenges": [
+  {
+   "condition": "v:stacked",
+   "what": "a cast aluminium junction box was left lying on top of the parts box: the robot has to notice it, lift it off and set it on the side shelf, then seat the parts box in its pocket."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T422.routine:Routine",
+ "gt": "tasks.T422.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the module assembly line today, fastener conveyor: the next box of M5 screws (black parts box with a yellow-banded label, about 110 x 80 x 60 mm) is at the conveyor's end stop. Seat it in its pocket in the blue kit tray on the left. Anything lying on it goes on the side shelf on the right.",
+ "station_label": "Exowatt Austin module assembly line, fastener conveyor end",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "parts_box": {
+    "at": [
+     0.46,
+     0.0,
+     0.81
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 10
+   },
+   "junction_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stacked": {
+    "items": {
+     "junction_box": {
+      "absent": false,
+      "rel": "parts_box",
+      "at": [
+       0.0,
+       0.0,
+       0.8570000000000001
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "parts_box",
+   "size": [
+    0.11,
+    0.08,
+    0.06
+   ],
+   "mass": 0.28,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    0.0
+   ],
+   "half": [
+    0.11,
+    0.1
+   ],
+   "surface_z": 0.78
+  },
+  "place": {
+   "center": [
+    0.44,
+    0.33
+   ],
+   "half": [
+    0.006,
+    0.005
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.44,
+    0.33
+   ],
+   "half": [
+    0.07,
+    0.055
+   ],
+   "surface_z": 0.784
+  },
+  "aside": {
+   "center": [
+    0.47,
+    -0.21
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.78,
+   "drop_clear": 0.008
+  },
+  "unstack": {
+   "items": [
+    "junction_box"
+   ]
+  },
+  "item_sizes": {
+   "junction_box": [
+    0.1,
+    0.065,
+    0.032
+   ]
+  },
+  "grip_depth": 0.032,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "junction_box"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "parts_box_in_its_pocket",
+    "kind": "in_region",
+    "object": "parts_box",
+    "region": {
+     "center": [
+      0.44,
+      0.33,
+      0.8140000000000001
+     ],
+     "half": [
+      0.02,
+      0.016,
+      0.006
+     ]
+    }
+   },
+   {
+    "name": "parts_box_seated_flat",
+    "kind": "upright",
+    "object": "parts_box",
+    "max_tilt_deg": 5
+   },
+   {
+    "name": "parts_box_at_rest",
+    "kind": "at_rest",
+    "object": "parts_box"
+   },
+   {
+    "name": "parts_box_released",
+    "kind": "released",
+    "object": "parts_box"
+   },
+   {
+    "name": "junction_box_off_the_box",
+    "kind": "in_region",
+    "object": "junction_box",
+    "region": {
+     "center": [
+      0.52,
+      -0.15,
+      0.81
+     ],
+     "half": [
+      0.2,
+      0.25,
+      0.04
+     ]
+    },
+    "conditions": [
+     "v:stacked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#c3c8cc",
+    "#aeb3b8"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1d1f21",
+    "#26282b",
+    "#2b4a6b"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#3a3d40",
+    "#4a4f55",
+    "#3d4247",
+    "#5a5d61"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#e3b81f",
+    "#e3a21f",
+    "#c0392b",
+    "#2e6b3a",
+    "#2ecc71",
+    "#3e5f4f",
+    "#2f5e8e"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#bcbcb4",
+    "#b0b0a8"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#dfe8ee"
+   ],
+   "roughness": 0.05,
+   "clearcoat": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#8a8780"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.6,
+    1.8,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    -0.6,
+    1.8,
+    0.15
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "wh:S_TrafficCone",
+   "at": [
+    -0.4,
+    -1.2,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    -1.0,
+    -2.6,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    -0.9,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "c34308e91c40e657ab493262450691b3c71713ed12ffa7a4beffd958eb7d3ff7",
+  "usd": "26680d85cef16ee42319cef03f59837ae638e4935c8804111dc34e3c0110cacb",
+  "isaac": "8be08952cf7d38d1d1ce2587e63e511fe2afe41282cdc077c31abbd248ae7376",
+  "realism": "24b479e9b492d95ea9327d96418a7dc0f123f573226d4055db93643fd0aaa632",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T422/nominal/reg": 1.0,
+    "T422/nominal/hard": 1.0,
+    "T422/v:stacked/reg": 1.0,
+    "T422/v:stacked/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T422/nominal/reg": 1.0,
+    "T422/nominal/hard": 1.0,
+    "T422/v:stacked/reg": 0.0,
+    "T422/v:stacked/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "39f9a2f1b44a1216",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T422/20261118T2324Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T00:00Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T422/canary/20261118T2324Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 1.9672,
+    "verdict": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T422/canary/20261118T2324Z/task",
+    "at": "2026-11-18T23:36Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T422/canary/20261118T2324Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T422/canary/20261118T2324Z/control",
+      "at": "2026-11-18T23:36Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 1.9672
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "light_change-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T422/canary/20261118T2324Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 1.9292,
+    "verdict": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T422/canary/20261118T2324Z/task",
+    "at": "2026-11-18T23:36Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T422/canary/20261118T2324Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T422/canary/20261118T2324Z/control-dressed",
+      "at": "2026-11-18T23:36Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 1.9292
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}
