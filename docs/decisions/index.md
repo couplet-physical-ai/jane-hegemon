@@ -2737,8 +2737,29 @@ as in D63.
 
 ### B. Isaac lanes per g7.8xlarge, 6 vs 8
 
-Pre-registered in [lanes per box](../findings/2026-11-19-lanes-per-box.md) before any episode ran. Results and the
-ruling below.
+Pre-registered in [lanes per box](../findings/2026-11-19-lanes-per-box.md) before any episode ran.
+
+**Measurement.** 82 train P4a cells of the lineage-4 exam, L2 off, the champion's library `ca293f89`. Two
+g7.8xlarge boxes in a crossover: box A ran 6 lanes then 8, box B ran 8 then 6. Two cells were dropped from all four
+runs alike, for an apparatus stall recorded before run 2.
+
+**Result: neutral, PASS on all five criteria.**
+- Agreement 0.909 against a 6-vs-6 noise floor of 0.890 (threshold 0.834).
+- Discordants split 8 / 9 (p = 1.0).
+- Median episode ratio 1.12.
+- L1 p95 17 ms.
+- No lane failure.
+
+**But only +4 % throughput.**
+- 53.6 vs 51.5 cells per box-hour.
+- The GPU is ~90 % busy at 6 lanes. Lane time per cell rises 27 %: episodes +12 %, server start from 11 to 42 s.
+- GPU memory headroom falls from 7.6 GB to 1.9 GB.
+
+**Ruling (overseer, Nov 19): no switch; lineage 4 stays at 6 Isaac lanes per g7.8xlarge.**
+- The gain is about 5 min of dev a generation.
+- VLA/VLM candidates (D59/D61) load their models on the lane's GPU and were not measured at 8 lanes. An
+  out-of-memory there would hit only those candidates: a validity confound.
+- **Re-measure with a skill candidate's cells before 8 lanes are ever used.**
 
 ## D65: lineage 4 runs everything on Isaac (no MuJoCo routing; Nov 19)
 

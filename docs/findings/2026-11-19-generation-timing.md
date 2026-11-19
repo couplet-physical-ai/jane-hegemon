@@ -19,6 +19,11 @@ the exam.
 - **What the shipped levers give.** About 4.6 h per lineage-4 generation with 3 candidates measured, and ~3.8 h with
   2. See [Lineage 4: what shipped](#lineage-4-what-shipped-d63-and-the-25-h-budget).
 
+**Update (Nov 19, D64/D65).** Lineage 4 runs everything on Isaac (D65), the night stays at 120 min, and the target is
+~3.5–4 h. D64's levers (speculative dev, the on-demand fill to 80 lanes, the cached baseline counted once) bring a
+generation to **~4.0 h at 80 lanes / 4.2 h at 70** with 3 candidates measured. 8 lanes per box is neutral but adds
+only 4 % and is not used. See [Lineage 4 under D65](#lineage-4-under-d65-with-d64-nov-19-speed-l4b).
+
 Data: `scripts/timing.py` over `runs/lineage-{1,2,3}` (`abf7626`), as of Nov 18 21:20Z, lineage 3 in gen 1. Every number
 below comes from `python3 scripts/timing.py show` or the derived intervals (`timing.jsonl`, schema in
 [Observability](../concepts/observability.md#generation-timing-nov-18)). No running lineage was changed.
@@ -253,7 +258,66 @@ exam: lanes per box. g7.8xlarge runs 6 Isaac lanes (the cap) on 32 vCPU, and D18
 allows 8. Whether per-episode wall time and outcomes hold at 7–8 lanes is unmeasured; if they do, that is +17–33 %
 dev throughput on the same boxes.
 
+## Lineage 4 under D65, with D64 (Nov 19, speed-l4b)
+
+**Three overseer rulings change the budget:**
+- MuJoCo parity failed, so lineage 4 runs everything on Isaac
+  ([D65](../decisions/index.md#d65-lineage-4-runs-everything-on-isaac-no-mujoco-routing-nov-19)).
+- The 75-minute night is not happening.
+- ~3.5–4 h a generation is accepted, and speed comes only from lane count and packing.
+
+[D64](../decisions/index.md#d64-speculative-dev-during-the-nights-on-demand-fill-lanes-per-box-lineage-4-nov-19)
+adds speculative dev (A) and the on-demand fill (C). It measured 8 lanes per box (B): neutral, but +4 % throughput,
+so it is not used.
+
+**Model** (every constant from lineage 3 gen 0; script `/data/jane-hegemon/speed2/analysis/projection3.py`):
+- **Night.** 120 min, the D42 cap; every lineage-3 night ran to it.
+- **A full pass is the new library's 84 Isaac orders.** The baseline is the lineage's shared cache, counted once
+  (D64). Each order takes 5.45 lane-min, so a pass is fed at 8 lanes (≤ 60 min) and starved below 6 (> 90 min).
+- **Dev.** 306 Isaac cells per library: 182 known L2-off (D65 adds the 8 formerly routed conditions' 56), 42 L2-on,
+  and ~82 first-time and graduated cells (lineage 3's count, an assumption until lineage 4 freezes its tasks). Each
+  costs 4.6 raw lane-min, plus a 15-min tail per dev stage. That model gives lineage 3 gen 0's measured 71 min on
+  42 lanes. 6 libraries (3 candidates measured, the overseer's case) = 8,450 lane-min.
+- **Speculative dev** gets only each night's opening window: all-Isaac rehearsals fill every lane once they start
+  (~19 lanes a night at lineage 3's pace). That window is lanes × 9 lane-min, and saves ~8 min.
+- **Guard** (only when a candidate passes): 2 × 84 Isaac cells.
+
+**Per stage, minutes** (a drafted generation with a cached day):
+
+| lanes | lanes / night (plan) | nights at once | full pass | draft | night | dev | guard (a passer) | **total, 3 measured** | 2 measured (D28 screens one) |
+|---|---|---|---|---|---|---|---|---|---|
+| 60 | 8 (starved < 6) | 6 | ~46 min | 4 | 120 | 148 | 28 | **4.5 h** (5.0 with a passer) | 3.75 h |
+| 70 | 8 (starved < 6) | 6 | ~39 min | 4 | 120 | 128 | 26 | **4.2 h** (4.6) | 3.5 h |
+| 80 | 8 (starved < 6) | 6 | ~34 min | 4 | 120 | 113 | 25 | **3.95 h** (4.4) | 3.35 h |
+
+- **Without the cached baseline counted once** (D63's count: 16 lanes a night, starved below 11), 60 lanes run only
+  5 nights at once. The sixth queues for 120 min, and a generation takes 5.0 h. At 70–80 lanes nothing changes.
+- **Rehearsals all on Isaac but dev routed as D33 (case ii).** This is not what D65 chose and is shown only for
+  comparison: 4.1 / 3.8 / 3.6 h at 60 / 70 / 80 lanes.
+- **8 lanes per box** would take ~5 min off dev (+4 % throughput). It is not used: no switch.
+- **So ~4 h is reached at 80 lanes** with 3 candidates measured, and 3.4–3.75 h when D28 screens one. Dev is the long
+  pole: ~1,400 lane-min per library.
+
+**Fleet and $/h** (`fleet plan`, Nov 19 02:20Z; spot prices move by the hour):
+- **Today's G spot headroom is zero in all three regions.** Others' campaigns, plus this worker's two measurement
+  boxes, which are terminated now and give 12 lanes back. On-demand G: us-east-2 64 vCPU (2 g7.8xlarge); us-east-1
+  none now (104 of 128 used by others; it had 56 at 23:55Z); Tokyo stays out.
+
+| fleet | how | compute + EBS $/h |
+|---|---|---|
+| 48 (lineage 3's jh-l1 today) | 8 g7.8xlarge spot | ~$10.4 |
+| 60 | + 2 g7.8xlarge on-demand, us-east-2 | ~$19 |
+| 70–72 | + 12 spot lanes back (us-east-1/2) | ~$21–23 |
+| 80 | + one more on-demand box when us-east-1 has headroom (cap $15/h on-demand) | ~$25–28 |
+
+- A generation of ~4 h on 70–80 lanes costs ~$90–110 of fleet.
+- The capacity plan aims at 80 (`lanes_target`). The warm pool keeps it there, and it releases on-demand boxes first.
+
 ## Proposals for lineage 5 (not measurement-neutral)
+
+**Overseer, Nov 19:** neither proposal happens. MuJoCo rehearsal parity failed
+([parity](2026-11-19-mujoco-rehearsal-parity.md)), and the night stays at 120 min. Kept as the record of what was
+considered.
 
 Both change what Jane experiences in her night, so each needs an exam key decided between lineages, never mid-lineage
 and never selected by a score. Hegemon decides.
