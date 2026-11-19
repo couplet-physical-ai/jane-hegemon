@@ -3517,3 +3517,31 @@ to whichever seed lineage n gets (Python carry-over from jane/ on main, an adopt
 override's harness patch), only when the old sentence is still there (a night's or a candidate's own rewrite stands),
 and records "seed-text fix D73" in the seed's description and its harness patch. jane/ on main is not edited, so
 lineages 1-3 and their night goldens are byte-identical. Tests: scripts/tests/test_seed_text_fix.py.
+
+## D74: C2 picks lineage 4's seed library; the rule, written before any C2 outcome was read (Nov 19)
+
+**Context.** D56 says "C2 and the second review pass pick the library" without a numeric rule. The review pass is done
+(generic-rs fit to seed at jane-lib 5079e1d). C2 (jl-eval, `stage.libeval`, robot-dfh) is running: 4 arms × 156 cells
+on lineage 3's gen-0 dev cells, L2 off, paired by cell (r1-py `ca293f89`, r1-rs `dd6db089`, generic-py `49d213c3`,
+generic-rs `e0cd5cd9` = the jlseed night-gate build lineage 4 would run). This rule was written at 05:55Z on Nov 19, when
+the run had finished 128/128 MuJoCo and 107/496 Isaac cells and Hegemon had read only those progress counts, never a
+success, a contrast or a row.
+
+**Rule.** `python3 -m stage.libeval score --arms r1-py,r1-rs,generic-py,generic-rs` (scenario-cluster bootstrap).
+Write ΔK, ΔF for a contrast's estimates and ΔO = ½ΔK + ½ΔF, its 95% interval from the two bootstrap SEs
+(independent scenario sets, normal approximation).
+1. **An arm is eligible** only if ≥ 90% of its cells are valid in each part (K and F), `device_mismatch_cells` = 0
+   (M19), every Isaac cell's hand checker ran on the GPU, and its median per-cell L1 p95 is within the 50 ms gate.
+2. **generic-rs seeds lineage 4** unless, against r1-py (the headline contrast), it is worse by the lineage's own
+   yardstick: ΔK < −0.03 (lineage 3's MDE for K) or ΔF < −0.06 (its MDE for F), or ΔO's 95% interval lies entirely
+   below 0.
+3. **Else r1-rs**, by the same test against r1-py (the language contrast within r1).
+4. **Else, or if C2 is not scored when the 3 → 4 seed step runs:** the Python carry-over (D52: nothing holds a
+   boundary); Rust enters at lineage 5.
+5. The other contrasts (design, language, interaction) are reported and never decide. C2 compares arms with each other,
+   never with gen 0's recorded scores.
+
+**Why point estimates and not a confidence bar.** With 12-ish first-time scenarios the paired interval on ΔF is wider
+than the MDE, so an interval-based non-inferiority bar would refuse an equal library by noise. The default is Rust unless
+it is clearly worse, which follows the direction already set (lineage 4 on the Rust seed, D56) and D52. The seed is not
+a promotion: lineage 4's own candidates are measured against whatever it seeds on, under its own frozen rule.
