@@ -1586,7 +1586,7 @@ session, with every light condition keeping its meaning and severity, and no cha
 - **Spend.** Campaign `jh-light5`, two g7.8xlarge spot boxes: about $9.7 for boxes and $8.5 for four canary windows,
   about $18 in all. Both boxes are terminated.
 
-## D55: first-time task kit, dressing level 2 (opt-in): built, ready pool 1 of 6 (Nov 18)
+## D55: first-time task kit, dressing level 2 (opt-in): built, ready pool 1 of 9 (Nov 18-19)
 
 **Context.** ft-tasks-l4 found at 17:06Z that every lineage-4 first-time scene drew more reality doubt (4-6/6) than the
 dressed P4a lab (2-4/6), so T403, T406, T411 and T415 all failed rule b against the dressed control (D49) and the ready
@@ -1662,6 +1662,34 @@ canary calls. Both boxes are terminated.
 profile in `tasks/kit/realism/sites.py`; add one for a new kind of site, from what that site looks like), then
 `python -m tasks.kit.realism.build <TID>` and `python -m tasks.kit.realism.check <TID>`, and run the normal contract.
 Tasks already judged at a level keep their verdict. Do not re-run them at another iteration.
+
+**Addendum (Nov 18-19): T410, T414, T416 and the D58 restore key.** Hegemon handed over T414 (back to pending) and T410 and
+T416 (teacher passed, champion and canary left to this work). All three ran the full contract at level 2, iteration 2,
+with the champion under the D58 restore key (`kit_restore_branch: true`) and the canary on the keyed champion's frames.
+T418's champion was re-run under the key; its canary stands (the key does not change the frames).
+
+| task | teacher | champion (restore key) | canary vs undressed | vs dressed | pool |
+|---|---|---|---|---|---|
+| T418 rental desk | 1.0 | 0.50 (re-run) | 4 vs 3 pass | 4 vs 4 pass | **ready** |
+| T414 optician's lab | 1.0 | 0.40 (0.375 with its hold) | 5 vs 4 pass | 5 vs 3 **fail** | dropped |
+| T410 bike shop | 1.0 | **0.0** (0/16 with holds) | - | - | dropped |
+| T416 bakery | 1.0 | **0.0** (0/16 with holds) | - | - | dropped |
+
+- **Hand-monitor holds.** The champion's hand monitor held the arm at the pre-grasp until the 2400 s episode limit in
+  T414 (1 episode), T410 (5) and T416 (all 8 nominal episodes). Per Hegemon, a hold to the time limit counts as a failure, never an
+  invalid cell; `champion.holds_to_time_limit` lists the seeds and `task_mean_holds_as_failures` is the deciding mean.
+  The hold frames (sealed, `<TID>/hold-frames/`) show only the settings' own content under their own light rigs: the
+  warm-lit bike-shop and bakery benches, where the robot's grey fingers turn skin-toned, and T414's pale, evenly lit
+  bench (which held the same way at level 1). No dressing object is in those views, so no scene was changed.
+- **Ready pool: 1 of 9** (T418).
+- **Operations.** A batch stopped by its budget leaves its Isaac servers running (they are `setsid`), and they keep the
+  lane ports: T416's first champion run lost every cell to "address already in use" after T410's batch was stopped on
+  the same box. Kill a stopped batch's servers by PID and check the ports before the next batch. A fleet box also stops
+  itself at its `exowatt:shutoff-at`; give `fleet up --hours` the whole job, or run `fleet extend` first.
+- **Also fixed:** `tasks/kit/realism/room.py` built invalid prim names (`wall+x`) in settings with no dome or distant
+  light, and the room's own walls refused every shelf and wall item (b7b3a0d). No committed layer changes.
+- **Cost to Nov 19, 00:55Z:** about $49: four g7.8xlarge spot boxes, about $22 (all terminated), and seven canary
+  windows, about $27.
 
 ## D56: Jane's library in Rust: nights evolve Rust code (lineage 4, Nov 18)
 
