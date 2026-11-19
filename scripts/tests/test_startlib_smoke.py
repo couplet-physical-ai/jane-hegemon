@@ -204,7 +204,10 @@ class StartLibrarySmoke(unittest.TestCase):
                  "const p = janePack(); const h = p.domains.find((d) => d.name === 'harness');"
                  "console.log(JSON.stringify({ artifacts: h.artifacts, hook: typeof p.requiredDrafts,"
                  " req: p.requiredDrafts({ generation: 1, domain: h, champion: {}, runDir: '/nonexistent' }) }));")
-        for n, digest in ((2, None), (3, "e25720155a3f6551")):
+        # D81: lineage 5's boundary patch (stage/exam.py SPLIT_PAGES, at the 4 -> 5 boundary) moves lineage 3's digest on
+        # main to 8f1ca15166a49c09 (e25720155a3f6551 reproduces at any commit before it)
+        d81 = "SPLIT_PAGES" in (self.src / "stage/exam.py").read_text()
+        for n, digest in ((2, None), (3, "8f1ca15166a49c09" if d81 else "e25720155a3f6551")):
             env = {**self.env, "JH_EXAM": str(self.src / f"pack/exams/lineage-{n}.json")}
             out = json.loads(sh(["node", "--input-type=module", "-e", probe], self.src, env).strip().splitlines()[-1])
             self.assertEqual(out["artifacts"], ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json",

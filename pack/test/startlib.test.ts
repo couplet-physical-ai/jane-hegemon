@@ -45,7 +45,11 @@ test("D78: lineage 3's exam digest is unchanged (e25720155a3f6551)", { skip: !ex
   const out = execFileSync(process.execPath, [core, "domains", "--pack", join(REPO, "pack")], {
     env: { ...process.env, NODE_TEST_CONTEXT: "", JH_EXAM: join(REPO, "pack", "exams", "lineage-3.json") }, timeout: 120_000, encoding: "utf8",
   });
-  assert.equal((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1], "e25720155a3f6551");
+  // D81: lineage 5's boundary patch (stage/exam.py SPLIT_PAGES, applied at the 4 -> 5 boundary after lineage 4 ended)
+  // changes a file in every lineage's frozen set: lineage 3's digest on main is then 8f1ca15166a49c09 (e25720155a3f6551
+  // reproduces at any commit before the patch)
+  const d81 = readFileSync(join(REPO, "stage", "exam.py"), "utf8").includes("SPLIT_PAGES");
+  assert.equal((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1], d81 ? "8f1ca15166a49c09" : "e25720155a3f6551");
 });
 
 test("D78: the harness domain of lineages 2-3 is the four files, unchanged", () => {

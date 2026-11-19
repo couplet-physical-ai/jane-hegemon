@@ -3969,3 +3969,64 @@ pre-registered** (never changed after reading its result).
 Mechanics: `scripts/lineages.py` applies it from `driver/end-rule-lineage-4.json` (written with this note): it stops
 the lineage unit at the verdict (a gen-3 draft in flight is voided unscored), writes the seed override for lineage 5
 and ends lineage 4; the boundary starts lineage 5.
+
+## D81: lineage 5's fresh seeds (a boundary patch of the frozen compiler) and graduated-task pages (Hegemon, Nov 19; written 22:45Z while lineage 4 runs gen 1)
+
+**Two latent blockers of the 4 → 5 boundary, found before it.** (1) `scripts/lineages.py` `next_owned_seeds(lineage 4's
+exam)` raised Blocked ("no fresh dev seed offsets left ... after +15"): the known task's seeds are per-cell blocks
+(seed = base + 20 × (condition × 2 + profile) + rep); lineages 2-4 used dev offsets +0..+15 of every block, +16..+19 are
+the D41 smoke offsets, and the frozen compiler (`stage/exam.py` `SPLITS["dev"]` 960000-960999, `check_seed`) refuses
+any dev seed outside it (42 cells × 20 = 840 seeds taken, 160 left: fewer than 42 × 6). A hand-written lineage-5 exam
+skips the allocator but still needs fresh dev seeds that pass the compiler and `stage/seedcheck.py`. (2) Even with a
+hand-written exam, `graduation_plan` (always run at the boundary) raised Blocked for T302/T306, graduated in lineage 4
+at dev +6..+11: their next window +12..+17 hits the D41 offsets.
+
+**Design.**
+- **New pages for the known task** (frozen code, so it lands only at the boundary): `stage/exam.py` `SPLIT_PAGES =
+  {"dev": ((963000, 963999), (964000, 964999)), "guard": ((965000, 965999),)}`, accepted by `check_seed` besides
+  `SPLITS` (unchanged). Free: 0 seeds in 963000-969999 in `seeds/used.json` at lineage 4's freeze, outside FORBIDDEN
+  (900000-959999), parity 962000-962999, held-out 970000-979999 and every first-time / graduated task block (those stay
+  in 960000-960999 / 961000-961999 / 940100-940999, keyed by (task, seed)); the lab's plan builder takes any seed ≥ 900000.
+- **The boundary patch** (generic, pre-registered): `lineages/lineage-N/boundary.patch`, a `git diff` of frozen files
+  with a free-text header. `Driver.boundary_patch` (boundary step 3b) applies it on origin/main after lineage N-1 ended
+  (no lineage unit active) and before lineage N's exam is written, the live checkout is pulled and lineage N is
+  frozen: `git apply --check` first; already applied (the reverse applies) → nothing; does not apply, or touches
+  `pack/exams/`, `lineages/`, `runs/` or `vault/digests/` → Blocked with git's reason (LAST.md, retried hourly; lineage N
+  is not frozen without it). Commit "lineage N boundary patch (<header line>)"; a `change-applied` / `boundary-patch` row
+  in lineage N's change ledger and a note event in lineage N-1's. Lineage 5's patch: `stage/exam.py` only (the pages
+  above); it applies to origin/main e950b97 (`git apply --check`, `scripts/tests/test_boundary_patch.py`).
+- **Graduated-task pages** (no frozen change): `stage/firsttime.py` `seed_of` adds `pages[split]` × 2 × conditions blocks
+  for a graduated task (default 0: every existing exam's seeds unchanged); `graduation_plan` moves a task whose offsets
+  are used up to its next page from +0 (T302/T306 → dev page 1 +0..+5), Blocked only when the split range has no page
+  left (`max_page`: 8 pages for a 3-condition task in dev).
+- **The allocator** (`next_owned_seeds`): when the stride is used up, the split's next page (`SEED_PAGES`, which must
+  equal the patched `SPLIT_PAGES`: tested) from +0.
+
+**Lineage 5's exam** (`pack/exams/lineage-5.json`, hand-written, D80): lineage 4's pre-boundary exam (c13e0f2) with
+`dev_base` 963000 / owned dev +0..+5 (182 dev-off layouts 963000-963820, dev-on = rep 0), `guard_base` 961012 / owned
+guard +12..+15 (84 layouts), `gates.first_time_l2on` net-cells, `first_time {draw: lineage 4's, dev_on_reps: [0, 1]}`,
+`tasks_kit.dressing` kit4-ea4ba871, no `start_library`, `heldout_tokens_file` "". **Kit level:** `tasks/kit/stage.py`
+`sublayers` reads the dressing key only for tasks at level ≥ 3; every carried and graduated task (T301/T305/T429 sealed
+pair: level ≤ 2; T302/T303/T306 level 1; T419/T430/T444 level 2) ignores kit4 and runs at its own level; T456-T459
+(level 4, `l4_key` kit4-ea4ba871) run under it; a level-3 or level-5 task would be refused (`ValueError`, cell invalid).
+
+**Dry run** (temp origin and checkouts under /data/jane-hegemon/wt/l5-dry, the driver's own functions, the Vault and
+systemd never called; stand-ins for lineage 4's two sealed held-out tasks): patch applied (commit "lineage 5 boundary
+patch (D81 ...)"), a second run "already applied"; graduation T302/T306 dev page 1 +0..+5, T303/T419/T430/T444 dev +6..+11;
+pool T456-T459 joined; `dev_on_reps` [0, 1] kept (own keys win in `merge_graduation`; `vault ft-draw` keeps it,
+`setdefault`); a simulated draw (R 8 from `plan_power`, 32 first-time dev-on cells) passes `stage/seedcheck.py` against
+the real run dirs (266 dev/guard seeds and 408 (task, seed) cells, 0 overlaps over 49 sources); `cli.ts domains` on the
+patched clone: lineage 5 5923c416 (boundary exam), cfb5e431 (with the simulated draw). Full suites green on main and on
+the patched clone, except test_ft_e2e's fallback freeze (fails on main already: `vault ft-verify`, S3) and, on the
+patched clone only, tasks/tests' diversity-ledger sync (every boundary needs it: ab2ef04 after 3 → 4; here also the
+stand-ins). The tests that pin lineage 2's fingerprint and lineage 3's digest take the post-patch values when
+`stage/exam.py` has `SPLIT_PAGES` (L2 d2e8d794 → 5c0f5ff9, L3 e2572015 → 8f1ca151), so main stays green across it.
+
+**Digests.** Lineage 2-4 digests are unchanged by every commit before the boundary (no frozen file changes). After the
+patch lands, `cli.ts domains` on main no longer reproduces them (L3 → 8f1ca151, L4 → a81a3a7f): they reproduce at any
+pre-patch commit (e950b97). Nothing re-checks an ended lineage's digest (finals run before the boundary, restarts only
+for the active lineage).
+
+**Lineage 6 outlook.** A generated lineage-6 exam takes dev +6..+11 of 963000 and guard +0..+3 of 965000 (no new patch);
+lineage 7 dev +0..+5 of 964000, lineage 8 dev +6..+11 of 964000; dev runs out at lineage 9 and guard at lineage 10 (a new
+boundary patch then). Graduated tasks move through their own pages inside the old ranges.
