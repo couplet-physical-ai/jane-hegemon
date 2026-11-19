@@ -28,6 +28,7 @@ included) / tasks authored. Low yield is a pipeline problem worth fixing on its 
 | L4 batch 1 | ft-tasks-l4 (Nov 18) | 18 (T401-T418) | 1 (T418, at dressing level 2 by kit-realism); T410/T414/T416 pending at level 2 | 6 % | 7 failed the dressed control (scenes read as rendered / office); 5 champion < 0.10 (all high library phantom-hand scenes); 2 not simulable/learnable | author at dressing level 2 against the realism gap; vary the recovery (not only look-again); screen phantom hands before the contract; ≤ 6 servers per box |
 | L4 batch 2 | ft-tasks-4b (Nov 18 20:00Z-00:15Z, ~$37) | 8 (T419-T426) | 2 (T419, T421) | 25 % | 6 failed the dressed control (Jane names mesh-level cues: primitive shapes, flat-colour faces, no wear, bare planes; both dim scenes among them, n=6 per window may be noise); 0 champion/phantom losses (8/8 passed teacher and phantom screen after one realism redesign of T423) | targeted verb/recovery: kit:reorient + kit:unstack (D58), verbs stand-up/stack/insert/sort; next: dressing level 3 (real meshes, bevels, wear, labels) with kit-realism, and kit:slide (push without a grasp: verb axis) |
 | L4 batch 3 | ft-tasks-4c (from Nov 19 00:20Z) | | | | | |
+| L5 batch 4 | ft-tasks-5 (Nov 19 09:25Z-13:40Z, ~$104 with D79) | 9 (T450, T451, T453, T454, T456-T460) | 4 (T456, T457, T458, T459; all at dressing level 4, kit4-ea4ba871) | 44 % | 4 failed the dressed control (T450 dim assembly line, T453 clinic, T454 nursery yard, T460 goods-in dock); 1 phantom-hand screen (T451 cafe, 23.6 % on hard) | dressing level 5 (real item meshes, D79) failed and made it worse: the canary now reads the renderer, not the props (Hegemon, 11:15Z). Author in carton rooms at level 4: the stores cage (T420) and the sample cold room (T424) passed 4 of 4, the goods-in dock did not. kit:insert (new verb, kit:reseat) works in Isaac; a jam needs the dock look widened past the pocket (`look_widen_m`) |
 
 <!-- tasks.diversity: report -->
 ## Task diversity (effective number per axis)
@@ -42,18 +43,18 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 60 | 60.00 (60) | 4.40 (8) | 17.93 (38) | 9.45 (11) | 3.83 (4) | 4.50 (6) |
+| (a) every task ever authored | 62 | 62.00 (62) | 4.49 (8) | 18.05 (39) | 9.44 (11) | 3.83 (4) | 4.68 (6) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 5 | 5.00 (5) | 2.38 (3) | 5.74 (6) | 3.79 (4) | 1.96 (2) | 1.65 (2) |
-| (c) the ready pool | 7 | 7.00 (7) | 3.57 (4) | 3.17 (4) | 3.86 (4) | 2.94 (3) | 2.60 (3) |
+| (c) the ready pool | 8 | 8.00 (8) | 3.79 (4) | 2.93 (4) | 3.75 (4) | 2.83 (3) | 2.83 (3) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 6 | 6.00 (6) | 3.17 (4) | 5.30 (6) | 2.75 (3) | 3.46 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
 | batch: L4 batch 2 | 8 | 8.00 (8) | 3.77 (5) | 1.46 (2) | 8.00 (8) | 3.75 (4) | 1.94 (2) |
 | batch: L4 batch 3 | 20 | 20.00 (20) | 2.79 (3) | 14.43 (19) | 6.79 (9) | 3.02 (4) | 2.99 (3) |
-| batch: L5 batch 4 | 7 | 7.00 (7) | 1.98 (2) | 2.60 (3) | 3.59 (4) | 2.73 (3) | 1.98 (2) |
+| batch: L5 batch 4 | 9 | 9.00 (9) | 1.99 (2) | 3.16 (4) | 4.33 (5) | 2.62 (3) | 1.99 (2) |
 
 **Weakest axis** over the tasks in exams: **recovery** (over every task authored: lighting; over the
-ready pool: recovery).
+ready pool: lighting).
 
 **Target (a target, not a gate):** the effective number over the tasks that entered an exam grows every lineage on every
 axis, per lineage:

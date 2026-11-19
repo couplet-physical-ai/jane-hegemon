@@ -3919,3 +3919,10 @@ tops, walls, shelving, the robot cell) are what is left as primitives, and the a
 
 Seen while authoring batch 4 (not part of the bar): the routine reads item depth, so a level-5 mesh changes what the
 pole camera measures; a box-fitted meter mesh read about 7 mm taller than its box.
+
+**After the result (Hegemon's ruling, Nov 19 11:15Z).** No more scene-asset levels: level 5 reading worse than level 2
+says the prompted canary now mostly reads the renderer, not the props. Batch 4 went to rooms that already pass, not
+all at level 2: the carton rooms at level 4 (`kit4-ea4ba871`). READY: T456, T457 (stores cage), T458, T459 (sample cold
+room), all at level 4; dropped: T450, T460 (level 4), T451, T453, T454 (level 2). Lineage 5 needs
+`tasks_kit.dressing = kit4-ea4ba871` in its exam to run them as built (Hegemon's decision). The optional renderer-side
+test was not run.
