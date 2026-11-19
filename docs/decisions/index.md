@@ -2301,6 +2301,12 @@ on SageMaker, on demand, nothing always-on, after agent-core's `ml/serverless` p
   libraries read the cache (`sup.look(q)`; Rust `RoutineRequest::AskLook`, jane-lib 0a2430e) in microseconds.
 - **Terms.** Training an internal robot-perception skill on Jev's and Claude's answers is fine; Anthropic's terms bar
   building competing models, which this is not.
+- **Smoke (Nov 18).** Two candidate rounds through `vlm.job` on SageMaker (`ml.g5.xlarge` on demand; $1.14 and $1.35):
+  on held-back scenes the tuned 2B beat the untuned base on every question (balanced accuracy placed 0.88 vs 0.71,
+  where 0.67 vs 0.25, hand 0.68 vs 0.50 with AUROC 1.00 vs 0.54, monitor 0.67 vs 0.33, next 0.45 vs 0.25), and on
+  ground truth it agreed more often than Opus itself on the same frames (where 76 % vs 63 %, placed 93 % vs 88 %).
+  On the lane GPU, inline look calls took p95 40 ms. Monitor / next labels are the teacher's and Jev's, so "beats
+  Jev" is unmeasured there; their minority classes are thin. Details: [the look skill](../concepts/vlm-skill.md).
 - **Veil.** Jane sees "the look skill" and the enum's words; the `label` text is Veil-linted before it is logged; the
   dataset never enters her night.
 

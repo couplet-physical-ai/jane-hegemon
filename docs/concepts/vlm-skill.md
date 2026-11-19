@@ -372,6 +372,51 @@ inside the 50 ms gate on an idle GPU, with about 4.3 GB of GPU memory; two quest
 running Isaac next to it will be slower. vLLM was not tried (it pins its own torch, and the Isaac venv is never
 changed).
 
+## The end-to-end smoke (Nov 18, vlm-l4)
+
+Two candidate rounds through the real code path, `python -m vlm.job run` (the round's skill phase without the day):
+config `{}` (the defaults), the train-only set built by `vlm.data` (all lineages, scene holdback, the teacher labels
+kept by the `occluded` rule, at most 3,000 rows a question, 600 held back a question), one SageMaker training job
+(`ml.g5.xlarge` on demand, the pinned DLC, network isolation), finalize and register by sha256. Both finished `ok`;
+every question was enabled (the tuned model beat the untuned base on held-back scenes).
+
+| | smoke 1 | smoke 2 (the registered key's defaults) |
+|---|---|---|
+| job | `jh-vlm-smoke-vlm-e2e-g0-vlm-t-060a7b4a77` | `jh-vlm-smoke-vlm-e2e2-g0-vlm-t-d658ba22e4` |
+| LoRA targets / hand ground truth | attn / no | attn_mlp / yes (the lab's hand events) |
+| training rows (train / held back), cells | 10,512 / 2,285, 2,766 / 689 | 11,503 / 2,413, 2,788 / 691 |
+| frames | 26,089 | 28,527 |
+| billed | 2,903 s = **$1.14** | 3,461 s = **$1.35** |
+| adapter sha256 | `74a2bd01a403…` | `61f83acb48fb…` |
+
+Held-back scenes, the tuned model / the untuned Qwen3.5-2B (smoke 2): balanced accuracy, AUROC (yes/no questions),
+coverage at 95 % precision.
+
+| question | n | balanced accuracy | AUROC | coverage @ 95 % precision | truth |
+|---|---|---|---|---|---|
+| `placed` (ground truth) | 600 | **0.879** / 0.711 | 0.977 / 0.757 | 0.943 / 0.007 | 82 yes |
+| `where` (ground truth) | 600 | **0.672** / 0.250 | | 0.052 / 0 | 5 classes |
+| `hand` (ground truth + teacher + Jev) | 600 | **0.681** / 0.501 | 0.998 / 0.540 | 1.00 / 0 | 36 yes |
+| `monitor` (teacher + Jev) | 467 | **0.666** / 0.333 | | 1.00 / 1.00 | 6 PAUSE, 14 ABORT |
+| `next` (teacher + Jev + Jane) | 146 | **0.454** / 0.250 | | 0.918 / 0.411 | 130 RETRY_STAGE |
+
+Against the LLM itself on ground truth: Opus 5.5 (the teacher, effort low, the same 256 px frames) agreed with the
+lab's ground truth on `where` 62.7 % of 3,658 frame-sets (bench 11 %, target 19 %) and on `placed` 88.1 %; the tuned
+2B agrees 76.2 % and 93.3 % on the held-back scenes (different frame samples: indicative, not paired). On `monitor`,
+`hand` (in part) and `next` the labels are the teacher's and Jev's own answers, so "beats Jev" cannot be measured there
+yet: those questions need ground truth (hand now has it) or a paired Jev-vs-skill check on dev before they are
+trusted. The minority classes are still thin (PAUSE 6, ABORT 14, the non-retry `next` choices 5-6 each).
+
+**On the lane GPU** (RTX PRO 4500, `jh-jh-vlm-1`, smoke 1's adapter): `stage/box.py install_skill` copied and checked
+both tarballs by sha256 and unpacked them (42 s, the 4.5 GB base included); `floor.vlm.load_look` loaded them in 6.5 s;
+`LookSupervisor` (over the stub crystal: no sim) settled unsure library answers on held-back frames: monitor 91 of 120
+at p >= 0.85 (95.6 % agreed with the label), hand 119 of 120 (98.3 %), next 0 of 120 (its p never reached 0.85: those
+stay with the library or Jev). Inline look time p50 / p95 **35.8 / 40.0 ms** (one question, three cameras).
+
+**SageMaker serverless image probe** (worker `probe`): Qwen3.5-4B SFT LoRA through serverless customization accepts
+image rows (the sequence lengths match the tokenizer count with 70 image tokens a frame); 22,879 tokens = $0.011
+(docs/operations/vlm-sagemaker.md). Serverless Inference is CPU-only: serving stays on our GPU boxes.
+
 ## The archive
 
 Adapters by sha256 in the models store (`/data/jane-hegemon/models/<run>/vlm/...`) and the archive bucket (`models/`);
