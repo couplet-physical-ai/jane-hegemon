@@ -493,6 +493,8 @@ def import_check_script(prefix: str, module: str) -> str:
             "if [ -x ~/jh/mjvenv/bin/python ]; then PY=~/jh/mjvenv/bin/python\n"
             "elif [ -f ~/isaaclab3/env.sh ]; then source ~/isaaclab3/env.sh >/dev/null 2>&1; PY=python\n"
             "else PY=python3; fi\n"
+            # the Isaac env.sh changes directory (cd $IL3_ROOT/IsaacLab): return to the libraries before importing
+            f"cd {HOME}/libs || exit 3\n"
             f"timeout 120 $PY - <<'PYEOF'\n"
             "import importlib, pathlib, platform, sys\n"
             f"m = importlib.import_module('{prefix}.library.{module}')\n"
