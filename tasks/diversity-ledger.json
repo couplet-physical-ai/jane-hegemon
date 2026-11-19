@@ -1237,7 +1237,7 @@
      "state": "box of spine labels; on top (v:stacked)"
     }
    ],
-   "scene_type": "office/library",
+   "scene_type": "office/clinic",
    "lighting_label": "normal",
    "challenge_recovery": "unstack",
    "source": "tasks/T447/task.json"
