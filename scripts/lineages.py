@@ -73,6 +73,7 @@ SPEED_FROM = 4                   # D63: the capacity plan and the warm pool act 
 WARM_EVERY_S = 1800              # D63 warm pool: at most one `fleet up` per lineage per 30 min
 WARM_USD_PER_LANE_H = 0.75       # its --max-usd: planned lanes x this x WARM_HOURS (g7.8xlarge spot ~$4.5/h / 6 lanes)
 WARM_HOURS = 4
+WARM_OD_RELEASE_EVERY_S = 600    # D64: the on-demand release (lineage end, a hold, a shrink) acts at most every 10 min
 STATUS_FRESH_S = 900             # fleet status.json older than this: the warm pool does nothing
 FINAL_RESERVE_USD = 150.0
 MIN_START_USD = 300.0
@@ -831,18 +832,39 @@ class World:
         """D63: the campaign's spot-reachable Isaac lanes today (`fleet plan`, read-only, from the live checkout)."""
         return _capacity_plan().fleet_reach(campaign, lanes, cwd=LIVE)
 
-    def warm_up(self, n: int, campaign: str, lanes: int, max_usd: int) -> str:
+    def warm_up(self, n: int, campaign: str, lanes: int, max_usd: int, od: dict | None = None) -> str:
         """D63 warm pool: `fleet up` of the lineage's campaign to its planned lanes, as a transient unit (spot only, the
-        fleet's own rules: own tag-owned boxes, shutoff-at, health gate; never a quota request)."""
+        fleet's own rules: own tag-owned boxes, shutoff-at, health gate; never a quota request). `od` (D64 on-demand
+        fill): {usd_h_cap, regions}: spot first, then on-demand G in those regions, the campaign's on-demand boxes at
+        most usd_h_cap $/h at list price."""
         unit = f"jh-warm-lineage-{n}"
         log = FLEET_DIR / "warm.log"
+        odargs = ["--on-demand-ok", "--od-max-usd-h", f"{float(od['usd_h_cap']):g}",
+                  *[x for reg in od.get("regions") or () for x in ("--od-region", reg)]] if od else []
         r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", f"--working-directory={LIVE}",
                      "-p", "CPUQuota=100%", "-p", "MemoryMax=1G", "-p", "Nice=10",
                      f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
                      f"--setenv=PATH={os.environ.get('PATH', '')}", f"--setenv=HOME={HOME}",
                      "--setenv=AWS_PROFILE=exowatt-sso", "--setenv=AWS_PAGER=", "--setenv=GIT_TERMINAL_PROMPT=0",
                      "timeout", "2400", "python3", "-m", "fleet", "up", "--campaign", campaign, "--lanes", str(lanes),
-                     "--hours", str(WARM_HOURS), "--max-usd", str(max_usd), "--approve"], 60)
+                     "--hours", str(WARM_HOURS), "--max-usd", str(max_usd), "--approve", *odargs], 60)
+        return f"started {unit}" if r.returncode == 0 else f"{unit} failed to start: {(r.stderr or r.stdout)[-300:]}"
+
+    def fleet_reach_od(self, campaign: str, lanes: int, cap: float, regions) -> tuple:
+        """D64: (spot lanes, {lanes_on_demand, usd_h_on_demand}, source) toward `lanes` (`fleet plan`, read-only)."""
+        return _capacity_plan().fleet_reach_od(campaign, lanes, cap, tuple(regions), cwd=LIVE)
+
+    def fleet_down_box(self, n: int, box_id: str) -> str:
+        """D64: stop one of the campaign's on-demand boxes (`fleet down --box`: the fleet's guard and its D18 rules; a
+        stopped box keeps its disk), as a transient unit."""
+        unit = f"jh-warm-release-{n}-{box_id}"
+        log = FLEET_DIR / "warm.log"
+        r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", f"--working-directory={LIVE}",
+                     "-p", "CPUQuota=100%", "-p", "MemoryMax=1G", "-p", "Nice=10",
+                     f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
+                     f"--setenv=PATH={os.environ.get('PATH', '')}", f"--setenv=HOME={HOME}",
+                     "--setenv=AWS_PROFILE=exowatt-sso", "--setenv=AWS_PAGER=", "--setenv=GIT_TERMINAL_PROMPT=0",
+                     "timeout", "1200", "python3", "-m", "fleet", "down", "--box", box_id], 60)
         return f"started {unit}" if r.returncode == 0 else f"{unit} failed to start: {(r.stderr or r.stdout)[-300:]}"
 
     def enable_archive_path(self, n: int) -> str:
@@ -1231,6 +1253,7 @@ class Driver:
             self.event(n, {"event": "stop", "reason": reason})
         self.event(n, {"event": "note", "side": "system", "actor": "lineages",
                        "summary": f"lineage {n} ended: {reason}; {'ADOPTED' if adopted else 'not adopted'}; ${spend:.2f}"})
+        self.release_on_demand(n, d, "lineage ended")   # D64: on-demand boxes go first (lineage 4+, idle ones)
         self.w.write(run / "ended.json", json.dumps(ended, indent=1) + "\n")
         if self.w.dry:
             self.virtual_ended[n] = ended
@@ -1993,13 +2016,20 @@ class Driver:
                 exam = json.loads((LIVE / f"pack/exams/lineage-{n}.json").read_text())
                 recipe = run / "seed-harness/skills/crystallizer/recipe.json"
                 mc = cp.max_cells_of(recipe if recipe.exists() else LIVE / "jane/skills/crystallizer/recipe.json")
-                need = cp.build(exam, candidates, None, mc)["lanes_needed"]
-                reach, src = self.w.fleet_reach(cp.CAMPAIGN, need)
+                pre = jload(LIVE / f"lineages/lineage-{n}/capacity-plan.json", {}) or {}
+                od = pre.get("on_demand") or None   # D64: the pre-registered on-demand fill (lineage 4+)
+                need = cp.build(exam, candidates, None, mc, od=od)
+                odr = None
+                if od:
+                    reach, odr, src = self.w.fleet_reach_od(cp.CAMPAIGN, need["lanes_target"],
+                                                            float(od.get("usd_h_cap_extra") or 0),
+                                                            od.get("regions") or cp.OD_REGIONS)
+                else:
+                    reach, src = self.w.fleet_reach(cp.CAMPAIGN, need["lanes_needed"])
                 if reach is None:   # fall back to what runs now (never more than the fleet showed)
                     st = jload(FLEET_DIR / "status.json", {}) or {}
                     reach, src = cp.live_lanes(st, cp.CAMPAIGN), f"{src}; live lanes from fleet status.json"
-                cap = cp.build(exam, candidates, reach, mc, now=self.w.now(), source=src)
-                pre = jload(LIVE / f"lineages/lineage-{n}/capacity-plan.json", {}) or {}
+                cap = cp.build(exam, candidates, reach, mc, now=self.w.now(), source=src, od=od, od_reach=odr)
                 over = {k: v for k, v in (pre.get("override") or {}).items() if k in CAP_EVENT_FIELDS}
                 if over:
                     cap.update(over, override=over)
@@ -2016,26 +2046,38 @@ class Driver:
         """D63 warm pool: while lineage n >= 4 runs (generations, drafting, between generations), keep its campaign at
         RUN/capacity.json planned_lanes: when the fleet's live ready lanes fall short, one `fleet up` (spot, the
         fleet's own rules) at most every 30 min. Holds (launches nothing) past the budget alert line (D57: total.json
-        `alert`), with a STOP armed, on a stale fleet status, with driver/warm-off or JH_WARM_POOL=0. Never raises."""
+        `alert`), with a STOP armed, on a stale fleet status, with driver/warm-off or JH_WARM_POOL=0. Never raises.
+        D64 on-demand fill (capacity.json `usd_h_cap_extra` > 0): the `fleet up` adds on-demand G in `od_regions` after
+        spot, within that $/h; on-demand boxes go first: past the alert line, with a STOP armed, or when the live lanes
+        exceed the plan, the campaign's idle on-demand boxes are stopped (release_on_demand)."""
         try:
             if n < SPEED_FROM or os.environ.get("JH_WARM_POOL", "1") == "0" or (DRIVER_DIR / "warm-off").exists():
                 return
             run = run_dir(n)
             plan = jload(run / "capacity.json", {}) or {}
             want, camp = int(plan.get("planned_lanes") or 0), str(plan.get("campaign") or "jh-l1")
-            if want <= 0 or (run / "STOP").exists():
+            od_cap = float(plan.get("usd_h_cap_extra") or 0)
+            if (run / "STOP").exists():
+                if od_cap > 0:
+                    self.release_on_demand(n, d, "a STOP is armed")
+                return
+            if want <= 0:
                 return
             st = jload(FLEET_DIR / "status.json", {}) or {}
             if self.w.now() - float(st.get("ts") or 0) > STATUS_FRESH_S:
                 return
             have = _capacity_plan().live_lanes(st, camp)
             w = d.setdefault("warm", {})
+            alert = bool((jload(SPEND_DIR / "total.json", {}) or {}).get("alert"))
+            if od_cap > 0 and (alert or have > want):
+                self.release_on_demand(n, d, "past the budget alert line" if alert else f"{have} live lanes over the "
+                                       f"plan's {want}", keep=None if alert else want)
             if have >= want:
                 if w.get("short"):
                     w.pop("short", None)
                     self.save_dj(n, d)
                 return
-            if (jload(SPEND_DIR / "total.json", {}) or {}).get("alert"):
+            if alert:
                 if not w.get("held"):
                     w["held"] = iso(self.w.now())
                     self.save_dj(n, d)
@@ -2045,16 +2087,62 @@ class Driver:
                 return
             if self.w.unit_active(f"jh-warm-lineage-{n}"):
                 return
-            max_usd = int(math.ceil(want * WARM_USD_PER_LANE_H * WARM_HOURS))
-            msg = self.w.warm_up(n, camp, want, max_usd)
+            max_usd = int(math.ceil((want * WARM_USD_PER_LANE_H + od_cap) * WARM_HOURS))
+            od = {"usd_h_cap": od_cap, "regions": list(plan.get("od_regions") or _capacity_plan().OD_REGIONS)} \
+                if od_cap > 0 else None
+            msg = self.w.warm_up(n, camp, want, max_usd, od) if od else self.w.warm_up(n, camp, want, max_usd)
             w.update(last_up=iso(self.w.now()), short=True, live=have, planned=want, result=msg)
             self.save_dj(n, d)
             self.event(n, {"event": "warm-pool", "side": "system", "actor": "lineages", "campaign": camp,
                            "lanes_live": have, "lanes_planned": want, "max_usd": max_usd,
-                           "summary": f"warm pool: {camp} {have} of {want} planned lanes live; fleet up ({msg})"})
+                           **({"usd_h_cap_extra": od_cap} if od else {}),
+                           "summary": f"warm pool: {camp} {have} of {want} planned lanes live; fleet up "
+                                      f"{'(spot, then on-demand <= $%g/h) ' % od_cap if od else ''}({msg})"})
             self.did(f"warm pool: lineage {n} {camp} {have} of {want} lanes live; fleet up to {want} ({msg})")
         except Exception as e:  # noqa: BLE001 - the warm pool never breaks the driver
             self.say(f"warm pool: lineage {n}: skipped ({e!r})")
+
+    def release_on_demand(self, n: int, d: dict, why: str, keep: int | None = None) -> list[str]:
+        """D64: on-demand boxes go first. Stop the lineage campaign's running on-demand boxes that run none of our lanes
+        (fresh fleet status), newest first; with `keep`, only while the live lanes stay >= keep. A box with lanes is
+        left for a later pass (its cells finish: a stopped episode is never requeued here). At most every 10 min.
+        Never raises; lineages < 4 and plans without the on-demand fill: nothing."""
+        out: list[str] = []
+        try:
+            if n < SPEED_FROM:
+                return out
+            plan = jload(run_dir(n) / "capacity.json", {}) or {}
+            if float(plan.get("usd_h_cap_extra") or 0) <= 0:
+                return out
+            w = d.setdefault("warm", {})
+            if w.get("last_release") and self.w.now() - parse_iso(w["last_release"]) < WARM_OD_RELEASE_EVERY_S:
+                return out
+            st = jload(FLEET_DIR / "status.json", {}) or {}
+            if self.w.now() - float(st.get("ts") or 0) > STATUS_FRESH_S:
+                return out
+            cp = _capacity_plan()
+            camp = str(plan.get("campaign") or "jh-l1")
+            live = cp.live_lanes(st, camp)
+            for b in cp.od_boxes(st, camp):
+                if int((b.get("capacity") or {}).get("lanes_ours") or 0) > 0:
+                    continue
+                lanes = int(b.get("lanes") or 0)
+                if keep is not None and live - lanes < keep:
+                    continue
+                msg = self.w.fleet_down_box(n, b["id"])
+                live -= lanes
+                out.append(b["id"])
+                self.event(n, {"event": "warm-pool", "side": "system", "actor": "lineages", "campaign": camp,
+                               "release": b["id"], "lifecycle": "on-demand", "lanes": lanes, "why": why,
+                               "summary": f"warm pool: on-demand box {b.get('name') or b['id']} released first ({why}; "
+                                          f"{msg})"})
+            if out:
+                w["last_release"] = iso(self.w.now())
+                self.save_dj(n, d)
+                self.did(f"warm pool: lineage {n}: {len(out)} on-demand box(es) released ({why})")
+        except Exception as e:  # noqa: BLE001 - never breaks the driver
+            self.say(f"warm pool: lineage {n}: on-demand release skipped ({e!r})")
+        return out
 
     def seed_matches_exam(self, n: int, d: dict, seed: dict) -> dict:
         """D56, at the start of a driver-seeded lineage: the frozen exam's `night.library` and the seed must agree (a
@@ -2361,7 +2449,8 @@ class Driver:
 
 
 CAP_EVENT_FIELDS = ("campaign", "planned_lanes", "lanes_needed", "lanes_per_night", "lanes_per_night_min",
-                    "nights_in_flight", "nights_max", "achievable_spot_lanes", "mujoco_lanes_needed")
+                    "nights_in_flight", "nights_max", "achievable_spot_lanes", "mujoco_lanes_needed",
+                    "lanes_target", "lanes_spot", "lanes_on_demand", "usd_h_cap_extra", "usd_h_on_demand")
 
 
 def _capacity_plan():

@@ -51,6 +51,26 @@ class Plan(unittest.TestCase):
         self.assertEqual(CP.pass_orders(EXAM2), (84, 0))
         self.assertEqual(CP.build(EXAM2, 3, None)["lanes_per_night"], 16)
 
+    def test_on_demand_fill_tops_spot_up_to_the_target(self):
+        od = {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}
+        p = CP.build(EXAM4, 3, 60, od=od, od_reach={"lanes_on_demand": 18, "usd_h_on_demand": 12.258})
+        self.assertEqual((p["lanes_target"], p["lanes_spot"], p["lanes_on_demand"], p["planned_lanes"]), (80, 60, 18, 78))
+        self.assertEqual((p["usd_h_cap_extra"], p["usd_h_on_demand"], p["od_regions"]), (15.0, 12.258,
+                                                                                         ["us-east-1", "us-east-2"]))
+        self.assertEqual((p["lanes_needed"], p["nights_max"]), (60, 6))
+        p = CP.build(EXAM4, 3, 76, od=od, od_reach={"lanes_on_demand": 18, "usd_h_on_demand": 12.258})
+        self.assertEqual((p["lanes_spot"], p["lanes_on_demand"], p["planned_lanes"]), (76, 4, 80))   # never past target
+        p = CP.build(EXAM4, 3, 42, od={**od, "usd_h_cap_extra": 0}, od_reach={"lanes_on_demand": 18})
+        self.assertEqual((p["lanes_on_demand"], p["planned_lanes"]), (0, 42))                       # no cap: spot only
+        self.assertNotIn("lanes_on_demand", CP.build(EXAM4, 3, 60))                                 # D63 plan unchanged
+
+    def test_od_boxes_newest_first(self):
+        st = {"boxes": [{"id": "a", "campaign": "jh-l1", "state": "running", "lifecycle": "on-demand", "launched_at": 1},
+                        {"id": "b", "campaign": "jh-l1", "state": "running", "lifecycle": "on-demand", "launched_at": 5},
+                        {"id": "c", "campaign": "jh-l1", "state": "running", "lifecycle": "spot", "launched_at": 9},
+                        {"id": "d", "campaign": "jh-l1", "state": "stopped", "lifecycle": "on-demand"}]}
+        self.assertEqual([b["id"] for b in CP.od_boxes(st, "jh-l1")], ["b", "a"])
+
     def test_live_lanes_counts_running_ready_boxes_of_the_campaign(self):
         st = {"boxes": [{"campaign": "jh-l1", "state": "running", "ready": True, "lanes": 6},
                         {"campaign": "jh-l1", "state": "stopped", "ready": False, "lanes": 6},
@@ -71,7 +91,12 @@ class Driver(TL.World_):
         (ex / "lineage-3.json").write_text(json.dumps(EXAM4))
         self.ups: list[tuple] = []
         self.w.fleet_reach = lambda camp, lanes: (54, "fake fleet plan")
-        self.w.warm_up = lambda n, camp, lanes, usd: self.ups.append((n, camp, lanes, usd)) or "started (fake)"
+        self.w.warm_up = lambda n, camp, lanes, usd, od=None: self.ups.append(
+            (n, camp, lanes, usd) + ((od,) if od else ())) or "started (fake)"
+        self.downs: list[tuple] = []
+        self.w.fleet_down_box = lambda n, box_id: self.downs.append((n, box_id)) or "started (fake)"
+        self.w.fleet_reach_od = lambda camp, lanes, cap, regions: (60, {"lanes_on_demand": 18, "usd_h_on_demand": 12.26},
+                                                                   "fake fleet plan (od)")
 
     def tearDown(self):
         self.p2.stop()
@@ -151,6 +176,78 @@ class Driver(TL.World_):
         (self.tmp / "driver/warm-off").write_text("")
         self.d.keep_warm(4, {})                                 # the operator's off switch
         self.assertEqual(self.ups, [])
+
+    def od_plan(self, lanes: int = 78) -> None:
+        (self.runs / "lineage-4").mkdir(parents=True, exist_ok=True)
+        (self.runs / "lineage-4/capacity.json").write_text(json.dumps(
+            {"campaign": "jh-l1", "planned_lanes": lanes, "usd_h_cap_extra": 15, "od_regions": ["us-east-1", "us-east-2"]}))
+
+    def od_status(self, spot: int, od: list[tuple[str, int]], age: float = 0) -> None:
+        """spot lanes on spot boxes; od = [(box id, our lanes running there)] on 6-lane on-demand boxes."""
+        self.fleet.mkdir(parents=True, exist_ok=True)
+        boxes = [{"id": f"s{i}", "campaign": "jh-l1", "state": "running", "ready": True, "lanes": 6, "lifecycle": "spot",
+                  "capacity": {"lanes_ours": 6}} for i in range(spot // 6)]
+        boxes += [{"id": b, "name": f"jh-{b}", "campaign": "jh-l1", "state": "running", "ready": True, "lanes": 6,
+                   "lifecycle": "on-demand", "launched_at": i, "capacity": {"lanes_ours": ours}}
+                  for i, (b, ours) in enumerate(od)]
+        (self.fleet / "status.json").write_text(json.dumps({"ts": self.w.now() - age, "boxes": boxes}))
+
+    def test_capacity_at_start_with_the_on_demand_fill(self):
+        (self.runs / "lineage-4").mkdir(parents=True)
+        (self.live / "lineages/lineage-4").mkdir(parents=True)
+        (self.live / "lineages/lineage-4/capacity-plan.json").write_text(json.dumps(
+            {"on_demand": {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}}))
+        d = {}
+        cap = self.d.capacity_at_start(4, d, 3)
+        self.assertEqual((cap["planned_lanes"], cap["lanes_spot"], cap["lanes_on_demand"], cap["usd_h_cap_extra"]),
+                         (78, 60, 18, 15.0))
+        self.assertEqual(d["capacity"]["lanes_on_demand"], 18)
+
+    def test_warm_pool_adds_on_demand_within_the_cap(self):
+        self.od_plan()
+        self.od_status(60, [])
+        self.d.keep_warm(4, {})
+        self.assertEqual(self.ups, [(4, "jh-l1", 78, int(-(-(78 * L.WARM_USD_PER_LANE_H + 15) * L.WARM_HOURS // 1)),
+                                     {"usd_h_cap": 15.0, "regions": ["us-east-1", "us-east-2"]})])
+        self.assertEqual(self.downs, [])
+
+    def test_on_demand_goes_first_on_a_shrink_a_hold_and_a_stop(self):
+        self.od_plan(66)
+        self.od_status(60, [("od1", 0), ("od2", 3), ("od3", 0)])              # 78 live, plan 66
+        d = {}
+        self.d.keep_warm(4, d)
+        self.assertEqual(self.downs, [(4, "od3"), (4, "od1")])                  # idle ones, newest first; od2 runs lanes
+        self.assertEqual(self.ups, [])
+        self.downs.clear()
+        self.d.keep_warm(4, d)
+        self.assertEqual(self.downs, [])                                        # at most every 10 min
+        self.od_plan(78)
+        self.w.t += L.WARM_OD_RELEASE_EVERY_S + 1
+        self.od_status(60, [("od1", 0), ("od2", 0)])
+        (self.tmp / "spend").mkdir(parents=True, exist_ok=True)
+        (self.tmp / "spend/total.json").write_text(json.dumps({"alert": True, "total": 8100}))
+        d = {}
+        self.d.keep_warm(4, d)                                                  # past the alert: every idle od box goes
+        self.assertEqual(sorted(self.downs), [(4, "od1"), (4, "od2")])
+        self.assertIn("held", d["warm"])
+        self.assertEqual(self.ups, [])
+        (self.tmp / "spend/total.json").write_text(json.dumps({"alert": False}))
+        self.downs.clear()
+        (self.runs / "lineage-4/STOP").write_text("x")
+        self.d.keep_warm(4, {})                                                 # a STOP armed: released, nothing up
+        self.assertEqual(sorted(self.downs), [(4, "od1"), (4, "od2")])
+        self.assertEqual(self.ups, [])
+
+    def test_lineage_end_releases_on_demand_and_spot_plans_never(self):
+        self.od_plan()
+        self.od_status(60, [("od1", 0)])
+        self.assertEqual(self.d.release_on_demand(4, {}, "lineage ended"), ["od1"])
+        self.plan4()                                                            # a D63 plan (no on-demand fill)
+        self.assertEqual(self.d.release_on_demand(4, {}, "lineage ended"), [])
+        (self.runs / "lineage-3").mkdir(parents=True, exist_ok=True)
+        (self.runs / "lineage-3/capacity.json").write_text(json.dumps({"campaign": "jh-l1", "planned_lanes": 48,
+                                                                      "usd_h_cap_extra": 15}))
+        self.assertEqual(self.d.release_on_demand(3, {}, "lineage ended"), [])
 
     def test_warm_pool_never_for_lineage_3(self):
         (self.runs / "lineage-3").mkdir(parents=True, exist_ok=True)

@@ -108,6 +108,11 @@ def build_parser() -> argparse.ArgumentParser:
                        help="restrict the ladder to these regions (repeatable, keeps order)")
         p.add_argument("--type", action="append", dest="types", help="restrict the type ladder (repeatable)")
         p.add_argument("--on-demand-ok", action="store_true", help="add on-demand rungs after spot")
+        p.add_argument("--od-max-usd-h", type=float, default=None,
+                       help="with --on-demand-ok: the campaign's on-demand boxes (running ones included) cost at most "
+                            "this $/h at list price; on-demand rungs cheapest per lane first (D64 on-demand fill)")
+        p.add_argument("--od-region", action="append", dest="od_regions", choices=config.LAUNCH_REGIONS,
+                       help="with --od-max-usd-h: on-demand only in these regions (repeatable)")
         p.add_argument("--spot-type", choices=["persistent", "one-time"], default="persistent",
                        help="persistent (stop on interruption; default) or one-time (terminate)")
         p.add_argument("--class", dest="box_class", choices=["gpu", "cpu"], default="gpu",
@@ -177,12 +182,14 @@ def main(argv=None) -> int:
         elif args.cmd == "plan":
             p = ops.build_plan(args.lanes, args.hours, args.campaign, args.region, args.types,
                                args.on_demand_ok, args.spot_type, cls=args.box_class,
-                               cpu_per_lane=args.cpu_per_lane)
+                               cpu_per_lane=args.cpu_per_lane, od_usd_h_cap=args.od_max_usd_h,
+                               od_regions=args.od_regions)
             print(json.dumps(p, indent=2)) if args.json else show_plan(p)
         elif args.cmd == "up":
             r = ops.cmd_up(args.campaign, args.lanes, args.hours, args.max_usd, args.approve, args.region,
                            args.types, args.spot_type, args.on_demand_ok, gate=not args.no_gate,
-                           cls=args.box_class, cpu_per_lane=args.cpu_per_lane)
+                           cls=args.box_class, cpu_per_lane=args.cpu_per_lane, od_usd_h_cap=args.od_max_usd_h,
+                           od_regions=args.od_regions)
             if args.json:
                 print(json.dumps(r, indent=2))
             else:

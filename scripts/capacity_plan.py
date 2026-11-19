@@ -20,6 +20,12 @@ The model (docs/findings/2026-11-19-generation-timing.md "Lane-starved vs normal
   + what `fleet plan` would start or launch, us-east-1 -> us-east-2 -> us-west-2; never a quota request);
 - nights_max = min(nights, planned_lanes // lanes_per_night_min): with fewer lanes than that, nights queue (whole,
   never starved), every night 0 first.
+
+On-demand fill (D64, lineage 4+; the plan's pre-registered `on_demand` block: {lanes_target, usd_h_cap_extra,
+regions}): the fleet aims at lanes_target (>= the nights' need; the lanes beyond it serve dev), spot first
+(lanes_spot), then on-demand G in `regions` only (lanes_on_demand), whose list price never exceeds usd_h_cap_extra $/h
+above the spot pool, within today's on-demand quota headroom (never a quota request); planned_lanes = lanes_spot +
+lanes_on_demand. Without the block: exactly the D63 plan.
 """
 from __future__ import annotations
 
@@ -39,6 +45,7 @@ MJ_CELL_MIN = 2.08
 PASS_TARGET_MIN = 60.0
 PASS_MAX_MIN = 90.0
 DEFAULT_MAX_CELLS = 84
+OD_REGIONS = ("us-east-1", "us-east-2")   # D64: on-demand fill only here (the devbox and the gateway tunnel's side)
 BASIS = ("lineage 3 gen 0 rehearsal shifts (runs/lineage-3/events.jsonl): Isaac 2,328 lane-min / 427 cells, MuJoCo "
          "337 / 162; full pass = max_cells orders x 2 libraries; target pass 60 min, starved above 90 min")
 
@@ -68,23 +75,42 @@ def pass_orders(exam: dict, max_cells: int = DEFAULT_MAX_CELLS) -> tuple[int, in
 
 
 def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_cells: int = DEFAULT_MAX_CELLS,
-          campaign: str = CAMPAIGN, now: float | None = None, source: str = "") -> dict:
+          campaign: str = CAMPAIGN, now: float | None = None, source: str = "", od: dict | None = None,
+          od_reach: dict | None = None) -> dict:
+    """`od` (D64): the pre-registered on-demand block {lanes_target, usd_h_cap_extra, regions}; `od_reach`: what
+    `fleet plan --on-demand-ok --od-max-usd-h` reached today {lanes_on_demand, usd_h_on_demand} (None: unknown)."""
     isaac, mj = pass_orders(exam, max_cells)
     per = max(1, math.ceil(2 * isaac * ISAAC_CELL_MIN / PASS_TARGET_MIN))
     per_min = max(1, math.ceil(2 * isaac * ISAAC_CELL_MIN / PASS_MAX_MIN))
     nights = max(1, int(candidates) * max(1, int(exam.get("nights") or 1)))
     need = nights * per
-    planned = need if achievable is None else max(0, min(need, int(achievable)))
+    extra: dict = {}
+    if od:
+        target = max(need, int(od.get("lanes_target") or need))
+        spot = target if achievable is None else max(0, min(target, int(achievable)))
+        cap = float(od.get("usd_h_cap_extra") or 0)
+        od_lanes = max(0, min(target - spot, int((od_reach or {}).get("lanes_on_demand") or 0))) if cap > 0 else 0
+        planned = spot + od_lanes
+        extra = {"lanes_target": target, "lanes_spot": spot, "lanes_on_demand": od_lanes, "usd_h_cap_extra": cap,
+                 "usd_h_on_demand": round(float((od_reach or {}).get("usd_h_on_demand") or 0), 3) if od_lanes else 0.0,
+                 "od_regions": list(od.get("regions") or OD_REGIONS)}
+    else:
+        planned = need if achievable is None else max(0, min(need, int(achievable)))
     nights_max = max(1, min(nights, planned // per_min))
     mj_per = math.ceil(2 * mj * MJ_CELL_MIN / PASS_TARGET_MIN) if mj else 0
     why = (f"{nights} nights in flight x {per} Isaac lanes a night (full pass {2 * isaac} Isaac cells x "
            f"{ISAAC_CELL_MIN} lane-min in {PASS_TARGET_MIN:.0f} min) = {need}; spot reachable today "
            f"{'unknown' if achievable is None else achievable}; nights_max {nights_max} (a night is starved below "
            f"{per_min} lanes)")
+    if od:
+        why += (f"; on-demand fill (D64): target {extra['lanes_target']}, spot {extra['lanes_spot']} + on-demand "
+                f"{extra['lanes_on_demand']} (${extra['usd_h_on_demand']}/h, cap ${extra['usd_h_cap_extra']:g}/h, "
+                f"{'/'.join(extra['od_regions'])})")
     return {"campaign": campaign, "planned_lanes": planned, "lanes_needed": need, "lanes_per_night": per,
             "lanes_per_night_min": per_min, "nights_in_flight": nights, "nights_max": nights_max,
             "achievable_spot_lanes": achievable, "pass_orders": {"isaac": isaac, "mujoco": mj, "max_cells": max_cells},
-            "mujoco_lanes_needed": nights * mj_per, "basis": BASIS, "set_by": "lineages (D63 capacity plan)",
+            "mujoco_lanes_needed": nights * mj_per, **extra, "basis": BASIS,
+            "set_by": "lineages (D63 capacity plan" + (" + D64 on-demand fill)" if od else ")"),
             "at": iso(now), "why": why, **({"achievable_source": source} if source else {})}
 
 
@@ -99,6 +125,32 @@ def fleet_reach(campaign: str, lanes: int, cwd: Path = REPO, timeout: int = 420)
         return int(d.get("lanes_existing") or 0) + int(d.get("lanes_planned") or 0), "fleet plan (spot)"
     except (subprocess.SubprocessError, ValueError, OSError) as e:
         return None, f"fleet plan failed: {e!r}"[:200]
+
+
+def fleet_reach_od(campaign: str, lanes: int, cap: float, regions=OD_REGIONS, cwd: Path = REPO,
+                   timeout: int = 420) -> tuple[int | None, dict | None, str]:
+    """D64: (spot-reachable lanes, {lanes_on_demand, usd_h_on_demand}, source) toward `lanes` with the on-demand fill:
+    one read-only `fleet plan --on-demand-ok --od-max-usd-h cap --od-region ...`; spot first, on-demand within the
+    cap. (None, None, why) when the plan cannot be read."""
+    try:
+        r = subprocess.run([sys.executable, "-m", "fleet", "plan", "--campaign", campaign, "--lanes", str(lanes),
+                            "--hours", "4", "--on-demand-ok", "--od-max-usd-h", f"{float(cap):g}",
+                            *[x for reg in regions for x in ("--od-region", reg)], "--json"],
+                           cwd=cwd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
+                           env={**os.environ, "AWS_PAGER": ""})
+        d = json.loads(r.stdout[r.stdout.index("{"):])
+        od = int(d.get("lanes_on_demand_planned") or 0) + int(d.get("lanes_on_demand_existing") or 0)
+        total = int(d.get("lanes_existing") or 0) + int(d.get("lanes_planned") or 0)
+        return total - od, {"lanes_on_demand": od, "usd_h_on_demand": float(d.get("od_usd_h") or 0)}, \
+            f"fleet plan (spot + on-demand <= ${float(cap):g}/h in {'/'.join(regions)})"
+    except (subprocess.SubprocessError, ValueError, OSError) as e:
+        return None, None, f"fleet plan failed: {e!r}"[:200]
+
+
+def od_boxes(status: dict, campaign: str) -> list[dict]:
+    """The campaign's running on-demand boxes (fleet status.json `lifecycle`), newest first."""
+    return sorted((b for b in status.get("boxes") or [] if b.get("campaign") == campaign and b.get("state") == "running"
+                   and b.get("lifecycle") == "on-demand"), key=lambda b: -float(b.get("launched_at") or 0))
 
 
 def live_lanes(status: dict, campaign: str) -> int:
@@ -125,9 +177,19 @@ def main(argv=None) -> int:
     exam_p = REPO / "pack" / "exams" / f"lineage-{a.n}.json"
     exam = json.loads(exam_p.read_text())
     mc = max_cells_of(REPO / "jane" / "skills" / "crystallizer" / "recipe.json")
-    need = build(exam, a.candidates, None, mc, a.campaign)["lanes_needed"]
-    reach, src = (None, "") if a.no_fleet else fleet_reach(a.campaign, need)
-    plan = build(exam, a.candidates, reach, mc, a.campaign, source=src)
+    od = (json.loads(p.read_text()).get("on_demand") if (p := REPO / f"lineages/lineage-{a.n}/capacity-plan.json").exists()
+          else None)
+    need = build(exam, a.candidates, None, mc, a.campaign, od=od)
+    target = need.get("lanes_target") or need["lanes_needed"]
+    odr = None
+    if a.no_fleet:
+        reach, src = None, ""
+    elif od:
+        reach, odr, src = fleet_reach_od(a.campaign, target, float(od.get("usd_h_cap_extra") or 0),
+                                         tuple(od.get("regions") or OD_REGIONS))
+    else:
+        reach, src = fleet_reach(a.campaign, target)
+    plan = build(exam, a.candidates, reach, mc, a.campaign, source=src, od=od, od_reach=odr)
     print(json.dumps(plan, indent=1) if a.json else "\n".join(f"{k}: {v}" for k, v in plan.items()))
     return 0
 
