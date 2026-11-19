@@ -2876,3 +2876,38 @@ the rare classes are thin. Worker vlm-distill, Feads robot-q79. Full design: [th
 
 **Digests.** L2 `d981cb36d72b70ac`, L3 `e25720155a3f6551`, L4 `a056237694eb71e0`: unchanged by this code (same dir,
 before and after). L4 with the key: see the worker's report (it moves with every change to `vlm/night.py`).
+
+## D68: a multi-scene train-only data set for lineage 4's learned skills (opt-in per model; Nov 19)
+
+**Context.** Every learned model of the stack was fit on frames of one P4a bench under one light: Jane's hand checker
+(the r1 L1 checker, frozen ImageNet ResNet-18 + a logistic head on 80 Jev positives), the look skill (D61: scene and
+lighting effective number 1 of 1) and the hand skill (D59: an archive of one room). First-time tasks run in other
+rooms, so these models meet scenes they never saw, which is the trap D60 measures ("vision encoders encode the scene,
+not the action"). The overseer ordered a multi-scene frame set for lineage 4, train-only, no scene above 50 %
+(worker ms-data, Feads robot-p31).
+
+**Decision (built; numbers in the findings note when the set lands).**
+- **`data/multiscene/`** records and builds the set on Isaac lanes (`jh-msdata`, g7.8xlarge spot, 6 servers a box):
+  the P4a train seeds of six conditions at train-block offsets 2..15 (offsets 0..1 are the lineages' own train cells,
+  16..19 the D41 reserve) under the lab dressing the lineage-4 exam pins, and every task whose `task.json` says
+  `"pool": "dropped"` when the plan is made and again when the set is built, on fresh seeds `880000 + 200 x (task -
+  400) + 20 x slot + offset` (block 880000-889999: no split, forbidden range, Vault block, first-time base, kit
+  validation seed or lab archive seed falls in it; a test proves it against every authored task). The scripted
+  routine runs with every branch on (the teacher); a box hook records the three cameras through the lineage's camera
+  model at Jane's logged size (256 px, JPEG q88), bench14 state + next-state actions (`floor/vlaio` episodes), and
+  simulator ground truth per frame: `where`, `placed`, `upright`, the routine's step, and `hand` (the lab's chaos-hand
+  body, authored into every kit and P4a stage and driven with `chaos.hand_go` into the work area 3 times an episode;
+  labelled by projecting the hand's sample points into the top camera with its depth image).
+- **Leak rules, re-run at every use:** only dropped tasks (never ready, pending, a task without a pool, or one an exam
+  names), the seed rules above, no path under `sealed/` or the Vault, work orders and step captions through the Veil.
+  A task that later turns ready is left out of every consumer (rows dropped, counted), never used.
+- **Opt-in per model; defaults unchanged.** The look skill: source `multiscene` in a candidate's `vlm/config.json`
+  (needs the exam's `vlm.data.multiscene_set`; `data.max_scene_share` <= 0.5 caps every room per question). The hand
+  skill: `vla/archive-ms.json` (the audited archive plus the set's teacher episodes), opted in by pinning its sha256 in
+  `vla.archive.manifest_sha256`. Jane's night: exam key `night.frames_extra` puts `stations/` ("frames from other lab
+  stations", floor words only) in the workspace and lets a GPU job read it read-only (`night/trainset.py` accepts
+  exactly this morning's station files).
+
+**Digests.** L2 `e449edc33639e6c2` and L3 `e25720155a3f6551` unchanged. L4 `a056237694eb71e0` -> `7f6cce6d59233df8`
+(vlm/key.py: the `multiscene` source, `max_scene_share` and `data.multiscene_set`; vlm/manifest.py: multi-scene
+cells; night/trainset.py: the `stations` area; all inert without the keys). Same dir, before and after.

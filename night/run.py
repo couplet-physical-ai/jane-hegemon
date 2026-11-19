@@ -383,8 +383,14 @@ def night_rule(rule: dict | None) -> dict | None:
     if not rule:
         return None
     bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library",
-                              "rehearsal_backend", "vlm_refresh"})
-    gpu = lib = vr = None
+                              "rehearsal_backend", "vlm_refresh", "frames_extra"})
+    gpu = lib = vr = fx = None
+    if "frames_extra" in rule:   # lineage 4+ (D68): frames from other lab stations in the workspace (night.framesextra)
+        from night import framesextra as FX
+        try:
+            fx = FX.check_key(rule["frames_extra"])
+        except ValueError as e:
+            raise ValueError(f"exam {e}") from e
     if "rehearsal_backend" in rule:   # lineage 4+ (mj-sense): validated here, read by the lane side only
         from stage import rehearsalroute as RR   # (stage/round.py); never in the returned rule, so no night surface
         try:                                     # can carry the backend's name
@@ -432,13 +438,20 @@ def night_rule(rule: dict | None) -> dict | None:
     return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {}),
             **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {}),
             **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {}),
-            **({"library": lib} if lib is not None else {}), **({"vlm_refresh": vr} if vr is not None else {})}
+            **({"library": lib} if lib is not None else {}), **({"vlm_refresh": vr} if vr is not None else {}),
+            **({"frames_extra": fx} if fx is not None else {})}
 
 
 def vlm_refresh(rule: dict | None) -> dict | None:
     """D67 (lineage 4+): the exam's `night.vlm_refresh` (normalised by vlm/night.py check_key), or None: no
     `refresh-look` tool, the night exactly as before."""
     return (rule or {}).get("vlm_refresh")
+
+
+def frames_extra(rule: dict | None) -> dict | None:
+    """D68 (lineage 4+): the exam's `night.frames_extra` (normalised by night.framesextra.check_key), or None: no
+    stations/ folder, the night is exactly as before."""
+    return (rule or {}).get("frames_extra")
 
 
 def night_tz(rule: dict | None) -> dict:
@@ -774,6 +787,10 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         look_ctx = LR.night_context(round_dir, library_in, harness_dir, exam_file(), vlm_refresh(rule), drv, log=log)
         if look_ctx is not None:
             brief += LR.readme(look_ctx["key"], look_ctx["ncfg"])
+    fx = frames_extra(rule)
+    if fx:   # D68: the stations/ paragraph (the folder itself is written below, before the morning snapshot)
+        from night import framesextra as FX
+        brief += FX.readme(fx)
     w.text("README.md", brief)
     w.text("bin/rehearse", CLIENT, mode=0o755)
     if lib_key:
@@ -785,6 +802,13 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             w.text("bin/refresh-look", LR.CLIENT, mode=0o755)
         exam_d = exam_file()
         snap = TS.snapshot(work / "shiftlogs", shifts["orders"], exam_d)   # LeakError: the night does not run
+    if fx:   # D68: frames from other lab stations (data/multiscene's checks re-run; LeakError: the night does not run)
+        fx_rec = FX.populate(w, fx, exam_d if exam_d is not None else exam_file())
+        (out_dir / "stations.json").write_text(json.dumps({k: v for k, v in fx_rec.items() if k != "files"}, indent=1))
+        if snap is not None:
+            snap["stations"] = FX.snapshot_entry(fx_rec)
+        ev.emit("night-stations", frames=fx_rec["frames"], stations=fx_rec["stations"], rooms=len(fx_rec["rooms"]))
+    if gpu:
         (out_dir / "train").mkdir(parents=True, exist_ok=True)
         (out_dir / "train" / "trainset.json").write_text(json.dumps(snap, indent=1))
     h = harness_texts(Path(harness_dir) if harness_dir else None)

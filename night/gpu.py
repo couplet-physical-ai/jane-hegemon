@@ -422,7 +422,8 @@ echo RT_OK
 """
 
 
-def sandbox_argv(rt: str, job_dir: str, name: str, run_s: int, devices: list[str], env: dict) -> list[str]:
+def sandbox_argv(rt: str, job_dir: str, name: str, run_s: int, devices: list[str], env: dict,
+                 stations: bool = False) -> list[str]:
     """The job's command on the box (run as ubuntu; sudo -> timeout -> bwrap -> setpriv jtrain -> python3 train.py).
     Binds: /usr (system), the runtime (py, cpython, lab), the bundle's shiftlogs + lib (read-only) and the job dir
     (read-write), the GPU device nodes. No network, no pid/ipc/uts sharing, nothing else of the box."""
@@ -446,6 +447,8 @@ def sandbox_argv(rt: str, job_dir: str, name: str, run_s: int, devices: list[str
           "--ro-bind", f"{rt}/lab", "/opt/lab",
           "--ro-bind", f"{w}/shiftlogs", "/work/shiftlogs", "--ro-bind", f"{w}/lib", "/work/lib",
           "--bind", f"{w}/jobs/{name}", f"/work/jobs/{name}"]
+    if stations:   # D68 (exam night.frames_extra): frames from other lab stations, read-only like the shift logs
+        a += ["--ro-bind", f"{w}/stations", "/work/stations"]
     for d in devices:
         a += ["--dev-bind", d, d]
     a += ["--clearenv"]
@@ -588,11 +591,13 @@ class BoxRunner:
                 raise RuntimeError(f"the bundle on the box does not match its manifest: {(out + err)[-300:]}")
             if self.encoder_dir is not None:   # D60: before the job runs; measurement only, fails open
                 res["diversity"] = self.diversity(slot, jd, rt, job)
-            argv = sandbox_argv(rt, jd, job, run_s, slot.devices, job_env(self.tz))
+            st = (Path(bundle) / "work" / "stations").is_dir()
+            argv = sandbox_argv(rt, jd, job, run_s, slot.devices, job_env(self.tz), stations=st)
             check_sandbox_argv(argv, jd, rt)
             inner = f"{shlex.join(argv)} > {jd}/log.txt 2>&1; echo $? > {jd}/rc; rm -f {pidf}"
             launch = (f"set -e; cd {jd}; sudo -n chown -R jtrain:jtrain work/jobs/{job}; "
-                      f"chmod -R a+rX work/shiftlogs work/lib; mkdir -p ~/.jane-hegemon/jobs; "
+                      f"chmod -R a+rX work/shiftlogs work/lib{' work/stations' if st else ''}; "
+                      f"mkdir -p ~/.jane-hegemon/jobs; "
                       f"nohup setsid bash -c {shlex.quote(inner)} > /dev/null 2>&1 < /dev/null & echo $! > {pidf}; "
                       f"echo LAUNCHED")
             rc, out, err = B.bash(box, launch, STEP_S["launch"])
@@ -881,7 +886,8 @@ class TrainService:
         bundle = jd / "bundle"
         # inputs: copies out of the workspace (never a run dir), then the train-only manifest
         try:
-            for rel in ("shiftlogs", "lib", f"jobs/{job.name}"):
+            areas = ("shiftlogs", "lib", f"jobs/{job.name}") + (("stations",) if (self.snap or {}).get("stations") else ())
+            for rel in areas:
                 dst = bundle / "work" / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 self.isolation.copy_in(f"{self.work_inside}/{rel}", dst)

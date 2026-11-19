@@ -49,6 +49,19 @@ SHARDS_ROOT = Path(os.environ.get("JH_VLA_SHARDS", "/data/jane-hegemon/vla/shard
 ARCHIVE = REPO / "vla" / "archive.json"
 
 
+def archive_for(sha: str | None) -> Path | None:
+    """The committed archive manifest (vla/archive.json, or a superset such as vla/archive-ms.json: the audited archive
+    plus the multi-scene set's teacher episodes, D68) whose sha256 is the one the exam key pins; None without a pin.
+    A pin that names no committed file falls back to vla/archive.json, which vla.manifest then refuses (sha mismatch)."""
+    if not sha:
+        return None
+    import hashlib  # noqa: PLC0415
+    for f in sorted((REPO / "vla").glob("archive*.json")):
+        if hashlib.sha256(f.read_bytes()).hexdigest() == sha:
+            return f
+    return ARCHIVE
+
+
 def log(msg: str) -> None:
     print(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} vla-job: {msg}", file=sys.stderr, flush=True)
 
@@ -172,7 +185,8 @@ def build_bundle(dest: Path, selection: dict, cfg: dict, key: dict, exam: dict, 
     data = w / "shiftlogs"
     shards = SHARDS_ROOT / f"archive-{key['archive']['manifest_sha256'][:8]}" if key.get("archive") else SHARDS_ROOT
     VM.stage_bundle(data, selection, shards, holdback=True)
-    man = VM.build_manifest(data, selection, exam, archive=ARCHIVE if key.get("archive") else None)
+    man = VM.build_manifest(data, selection, exam,
+                            archive=archive_for((key.get("archive") or {}).get("manifest_sha256")))
     VM.verify(data, man)
     lib = w / "lib"
     for rel in LIB_CODE:

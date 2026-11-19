@@ -54,7 +54,9 @@ QUESTIONS: dict[str, dict] = {
 }
 SETTLE_KINDS = ("monitor", "hand", "decide", "accept")   # crystal's question kinds the hook may put the skill in front of
 KIND_QUESTION = {"monitor": "monitor", "hand": "hand", "decide": "next", "accept": "go_on"}
-SOURCES = ("jev", "jane", "gt", "teacher")   # teacher: the offline relabel (vlm/label.py), kept where it agrees with gt
+SOURCES = ("jev", "jane", "gt", "teacher", "multiscene")   # teacher: the offline relabel (vlm/label.py), kept where it
+# agrees with gt; multiscene: ground truth of the multi-scene train-only set (data/multiscene, D68), only with the exam
+# key's data.multiscene_set
 BACKENDS = ("sagemaker-job", "sagemaker-serverless")
 
 # ------------------------------------------------------------------------------------------------ the exam key
@@ -64,7 +66,7 @@ KEY_DEFAULTS = {
     "per_gen": 1,
     "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "inline": ["monitor", "hand", "next", "go_on"],
               "background": ["where", "placed"], "background_every": 3},
-    "data": {"holdback_mod": 7, "min_examples": 200, "holdback_per_question": 600},
+    "data": {"holdback_mod": 7, "min_examples": 200, "holdback_per_question": 600, "multiscene_set": ""},
 }
 KEY_BOUNDS = {
     "train.max_usd_per_candidate": (0.5, 60.0, False), "train.max_minutes": (10, 240, True), "per_gen": (0, 1, True),
@@ -134,6 +136,9 @@ def check_key(key) -> dict:
             raise ValueError(f"vlm.serve.{f}: want distinct names from {list(QUESTIONS)}")
     if "label" in s["inline"]:
         raise ValueError("vlm.serve.inline: label is never inline (a generation, background only)")
+    ms = out["data"]["multiscene_set"]
+    if ms != "" and not _sha(ms):
+        raise ValueError('vlm.data.multiscene_set: want "" or the set\'s manifest sha256 (64 hex; data/multiscene)')
     if set(s["inline"]) & set(s["background"]):
         raise ValueError("vlm.serve: a question is inline or background, not both")
     b = key.get("base")
@@ -154,12 +159,13 @@ def exam_key(exam: dict) -> dict | None:
 CONFIG_DEFAULTS = {
     "settle": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
     "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0}, "questions": "all", "rebalance": "condition",
-             "max_share": 0.4, "max_per_cell": 40, "max_per_question": 3000},
+             "max_share": 0.4, "max_per_cell": 40, "max_per_question": 3000, "max_scene_share": 0.5},
     "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn_mlp", "epochs": 2, "lr": 0.0002,
               "batch": 16, "image_px": 256, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": False},
 }
 CONFIG_BOUNDS = {
     "settle.min_p": (0.5, 0.999, False), "data.max_share": (0.05, 1.0, False), "data.max_per_cell": (1, 1000, True),
+    "data.max_scene_share": (0.05, 0.5, False),     # D60 cap: no room above half the training rows (D68)
     "data.max_per_question": (10, 100000, True),
     "model.lora_r": (2, 128, True), "model.lora_alpha": (1, 256, True), "model.lora_dropout": (0.0, 0.5, False),
     "model.epochs": (1, 10, True), "model.lr": (1e-6, 1e-3, False), "model.batch": (1, 128, True),
@@ -197,6 +203,9 @@ def check_config(obj, key: dict | None) -> dict:
         _num(w, *SOURCE_WEIGHT, f"{CONFIG_FILE}: data.sources.{s}")
     if not any(float(w) > 0 for w in src.values()):
         raise ValueError(f"{CONFIG_FILE}: data.sources: at least one weight > 0")
+    if float(src.get("multiscene", 0) or 0) > 0 and key and not (key.get("data") or {}).get("multiscene_set"):
+        raise ValueError(f"{CONFIG_FILE}: data.sources.multiscene: this lineage offers no multi-scene set "
+                         "(exam vlm.data.multiscene_set)")
     qs = d["questions"]
     if qs != "all" and (not isinstance(qs, list) or not qs or any(q not in TRAINED for q in qs)):
         raise ValueError(f'{CONFIG_FILE}: data.questions: want "all" or a list of {list(TRAINED)}')

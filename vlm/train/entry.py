@@ -381,8 +381,9 @@ def score(model, proc, rows, frames, device, px: int, tuned: bool) -> list[list[
 
 
 def eval_tables(rows, probs, min_p: float) -> dict:
-    """{"questions": {q: table}, "by_condition": {q: {cond: {n, agreement}}}, "gt": {q: table}}."""
-    per, cond, gt = {}, {}, {}
+    """{"questions": {q: table}, "by_condition": {q: {cond: {n, agreement}}}, "gt": {q: table}}, plus "by_scene":
+    {q: {room: table}} when any held-back row comes from the multi-scene set (meta.scene; lineage cells = P4a)."""
+    per, cond, gt, scene = {}, {}, {}, {}
     for r, p in zip(rows, probs):
         ch = K.QUESTIONS[r["q"]]["choices"]
         i = max(range(len(ch)), key=lambda j: p[j])
@@ -393,14 +394,23 @@ def eval_tables(rows, probs, min_p: float) -> dict:
         cond.setdefault(r["q"], {}).setdefault(c, []).append(rec)
         if r.get("source") == "gt":
             gt.setdefault(r["q"], []).append(rec)
+        if r.get("source") in ("gt", "multiscene"):
+            m = r.get("meta") or {}
+            room = m.get("scene") if r.get("source") == "multiscene" else "P4a (lineage cells)"
+            if r.get("source") == "multiscene" and m.get("task") == "P4a":
+                room = "P4a (dressed, multi-scene)"
+            scene.setdefault(r["q"], {}).setdefault(room or "?", []).append(rec)
 
     def tab(q, recs):
         ch = K.QUESTIONS[q]["choices"]
         return M.table(recs, min_p, positive=ch[0] if len(ch) == 2 else None)
-    return {"questions": {q: tab(q, v) for q, v in sorted(per.items())},
-            "by_condition": {q: {c: {"n": len(v), "agreement": M.accuracy([x["truth"] for x in v], [x["pred"] for x in v])}
-                                 for c, v in sorted(d.items())} for q, d in sorted(cond.items())},
-            "gt": {q: tab(q, v) for q, v in sorted(gt.items())}}
+    out = {"questions": {q: tab(q, v) for q, v in sorted(per.items())},
+           "by_condition": {q: {c: {"n": len(v), "agreement": M.accuracy([x["truth"] for x in v], [x["pred"] for x in v])}
+                                for c, v in sorted(d.items())} for q, d in sorted(cond.items())},
+           "gt": {q: tab(q, v) for q, v in sorted(gt.items())}}
+    if any(r.get("source") == "multiscene" for r in rows):
+        out["by_scene"] = {q: {s: tab(q, v) for s, v in sorted(d.items())} for q, d in sorted(scene.items())}
+    return out
 
 
 def latency(model, proc, rows, dataset: Path, meta: dict, device: str, px: int) -> dict:

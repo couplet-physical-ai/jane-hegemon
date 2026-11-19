@@ -37,6 +37,14 @@ TODO: first-time tasks' train cells exist only after graduation; admit graduated
   (the ball has no orientation).
 Context: task = the work order text as Jev gets it (the supervisor's TASK_TEXT), stage = the row's `stage`, failure =
 a decide row's `failure`, check = an accept row's `check`.
+- `multiscene` (D68, only when the candidate weights it and the exam key pins `data.multiscene_set`): the ground truth
+  of the multi-scene train-only set (data/multiscene: dressed P4a train seeds and the dropped first-time tasks' rooms),
+  `hand`, `where`, `placed`, `upright` per frame triple, context task = the row's work order, stage = its step caption.
+  The set is re-checked on every build (files by sha256, pools re-read: rows of a task that left the dropped pool are
+  left out). Cells `ms/<task>/<condition>/s<seed>` (one episode), held back by the same scene rule, or by room
+  (`ms_holdout_scenes`, the leave-scene-out test). With any of them in the training part, every question's training
+  rows are cut so no room (the ledger's scene type; P4a = lab bench) holds more than `data.max_scene_share` (<= 0.5,
+  D60), after the per-question cap too.
 
 Stdlib only; the diversity's Vendi runs night/embed.py in a separate interpreter that has torch (JH_VLM_EMBED_PYTHON,
 default the jlib-cache venv), on at most 512 top frames, and is skipped with a reason when there is none.
@@ -81,7 +89,9 @@ REGION = {"air": "gripper", "dish": "source", "boat": "target", "boat_rim": "tar
           "floor": "unseen"}
 GT_DT_S = 0.15
 STILL_MM_S = 5.0
-SOURCE_ORDER = {"jev": 0, "jane": 1, "teacher": 2, "gt": 3}
+SOURCE_ORDER = {"jev": 0, "jane": 1, "teacher": 2, "gt": 3, "multiscene": 3}
+MS_QUESTIONS = ("hand", "where", "placed", "upright")
+P4A_SCENE = "lab bench"     # tasks/diversity-ledger.json scene_type of P4a
 FRAME = re.compile(r"^crystal_frames/[A-Za-z0-9_.-]+_(top|wrist_l|wrist_r)\.jpe?g$")
 EMBED_PYTHON = os.environ.get("JH_VLM_EMBED_PYTHON", "/data/jane-hegemon/jlib-cache/venv/bin/python")
 VENDI_MAX = 512
@@ -427,6 +437,73 @@ def cell_examples(cell: dict, skipped: Counter | None = None) -> list[dict]:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ the multi-scene set
+def multiscene_set(key: dict | None):
+    """The set dir the exam key pins (data.multiscene_set), or None."""
+    sha = ((key or {}).get("data") or {}).get("multiscene_set")
+    if not sha:
+        return None
+    from data.multiscene import build as MB  # noqa: PLC0415
+    return MB.find_set(sha)
+
+
+def multiscene_examples(key: dict | None, exam: dict, skipped: Counter | None = None) -> tuple[list[dict], dict, dict]:
+    """(examples, cell records by cell id, info) of the pinned multi-scene set; nothing when the key pins none."""
+    skipped = skipped if skipped is not None else Counter()
+    d = multiscene_set(key)
+    if d is None:
+        return [], {}, {}
+    from data.multiscene import build as MB  # noqa: PLC0415
+    from data.multiscene import leak as ML  # noqa: PLC0415
+    man, rows = MB.load_set(d)
+    rows, gone = ML.admitted_rows(rows, exam)
+    sha = MB.set_sha(d)
+    out, cells = [], {}
+    for r in rows:
+        cell = f"ms/{r['episode']}"
+        cells.setdefault(cell, {"cell": cell, "lineage": "multiscene", "split": "train", "seed": int(r["seed"]),
+                                "scenario": r["scenario"], "task": r["task"], "phase": "multiscene",
+                                "dir": str(d), "set": sha, "scene": r["scene"]})
+        frames = {c: str(d / rel) for c, rel in (r.get("frames") or {}).items() if c in K.CAMS}
+        if "top" not in frames:
+            skipped["multiscene: no top frame"] += 1
+            continue
+        for q in MS_QUESTIONS:
+            ans = (r.get("labels") or {}).get(q)
+            if ans is None:
+                continue
+            tgt = _onehot(ans, K.QUESTIONS[q]["choices"])
+            if tgt is None:
+                skipped[f"multiscene: answer {ans!r} for {q}"] += 1
+                continue
+            out.append({"id": _sha(f"{cell}\0{r['k']}\0{q}\0multiscene")[:16], "q": q,
+                        "choices": list(K.QUESTIONS[q]["choices"]), "target": tgt, "_frames": frames,
+                        "ctx": {"task": r["work_order"], "stage": str(r.get("stage") or ""), "failure": "", "check": ""},
+                        "source": "multiscene", "cell": cell, "_scenario": r["scenario"], "_seed": int(r["seed"]),
+                        "meta": {"task": r["task"], "condition": f"{r['task']}:{r['condition']}", "profile": "reg",
+                                 "lineage": "multiscene", "t_obs": r.get("t"), "scene": r["scene"],
+                                 "lighting": r["lighting"]}})
+    info = {"set": sha, "rows": len(rows), "left_out": gone, "examples": len(out), "cells": len(cells)}
+    return out, cells, info
+
+
+def scene_of(e: dict) -> str | None:
+    """An example's room (the ledger's scene type): its meta's, else P4a's (every lineage cell is the P4a bench)."""
+    m = e.get("meta") or {}
+    return m.get("scene") or (P4A_SCENE if m.get("task") == "P4a" else None)
+
+
+def cap_scenes(rows: list[dict], max_share: float, seed: int, dropped: Counter) -> list[dict]:
+    """Per question, no room above max_share of the rows (night.diversity.rebalance on scene_of; fixed draw)."""
+    out = []
+    for q in sorted({e["q"] for e in rows}):
+        part = sorted((e for e in rows if e["q"] == q), key=lambda e: e["id"])
+        keep = DV.rebalance(part, scene_of, float(max_share), rng=random.Random(int(_sha(f"{seed}\0scene\0{q}")[:8], 16)))
+        dropped["max_scene_share"] += len(part) - len(keep)
+        out += keep
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ teacher labels
 TEACHER_AGREE = ("strict", "occluded")
 
@@ -510,13 +587,16 @@ def teacher_examples(exs: list[dict], labels: list[dict], skipped: Counter | Non
 
 
 # ------------------------------------------------------------------------------------------------ selection
-def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict], seed: int = 0) -> dict:
+def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict], seed: int = 0,
+           ms_holdout_scenes=None) -> dict:
     """The candidate's data block over the examples -> {"train": [...], "holdback": [...], "dropped": {...}}.
     Sources with weight > 0 (weight = the source's), the config's questions, at most `max_per_cell` per (cell,
     question) (Jev, then Jane, then the teacher, then ground truth; a fixed draw within a source), whole scenes held
     back (`holdback_of` on the cell's scenario#seed with the key's `holdback_mod`; by cell id only for a cell without
     them, counted in holdback_fallback_cells), then the train part `rebalance`d per question by condition or task to
-    `max_share` (night.diversity.rebalance; the held-back part is never rebalanced: it is the eval). Deterministic."""
+    `max_share` (night.diversity.rebalance; the held-back part is never rebalanced: it is the eval). With multi-scene
+    examples in the training part, no room above `max_scene_share` per question (before and after the per-question
+    cap); `ms_holdout_scenes` holds multi-scene cells back by room instead of by the scene hash. Deterministic."""
     d = cfg["data"]
     srcw = {s: float(w) for s, w in d["sources"].items() if float(w) > 0}
     qs = set(K.questions_of(cfg))
@@ -539,7 +619,11 @@ def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict],
         for e in es[:cap]:
             kept.append(dict(e, weight=srcw[e["source"]]))
     hb, fallback = {}, 0
+    ms_out = set(ms_holdout_scenes or ())
     for e in kept:
+        if e["cell"] not in hb and e["source"] == "multiscene" and ms_out:
+            hb[e["cell"]] = scene_of(e) in ms_out
+            continue
         if e["cell"] not in hb:
             hb[e["cell"]] = holdback_of(e["cell"], mod, e.get("_scenario"), e.get("_seed"))
             if M.holdback_key(e["cell"], e.get("_scenario"), e.get("_seed")) == e["cell"]:
@@ -558,7 +642,12 @@ def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict],
         train = out
     # per-question caps (D61): the candidate's `max_per_question` on train, the exam's `holdback_per_question` on the
     # eval (an instrument: the same eval size for every candidate); answers first (Jev, Jane, teacher), then ground truth
+    ms_on = any(e["source"] == "multiscene" for e in train)
+    if ms_on:
+        train = cap_scenes(train, float(d.get("max_scene_share", 0.5)), seed, dropped)
     train = _cap_per_question(train, int(d["max_per_question"]), seed, "train", dropped)
+    if ms_on:
+        train = cap_scenes(train, float(d.get("max_scene_share", 0.5)), seed, dropped)
     hcap = int(((key or {}).get("data") or K.KEY_DEFAULTS["data"]).get("holdback_per_question")
                or K.KEY_DEFAULTS["data"]["holdback_per_question"])
     hold = _cap_per_question(hold, hcap, seed, "holdback", dropped)
@@ -670,7 +759,7 @@ def _write_atomic(p: Path, data: bytes) -> None:
 def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | None = None,
           lineages=DEFAULT_LINEAGES, exams_dir: Path = EXAMS_DIR, sealed_roots=SEALED_ROOTS, seed: int = 0,
           embed: bool = True, embed_python: str | None = None, ledger: dict | None = None, labels=None,
-          teacher_agree: str = "strict") -> dict:
+          teacher_agree: str = "strict", ms_holdout_scenes=None) -> dict:
     """Build the dataset dir at `dest` (must not exist or be empty): images content-addressed (the logged bytes,
     deduplicated), train.jsonl / holdback.jsonl sorted by id, manifest.json (vlm/manifest.py, every cell re-checked).
     `labels`: vlm/label.py's labels.jsonl; its kept rows become `teacher` examples (teacher_examples) and the file is
@@ -695,7 +784,11 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
         exs += tex
         lab = {"file": Path(labels).name, "sha256": TS.sha256_file(Path(labels)), "kept_rows": len(kept),
                "agree_rule": teacher_agree, "examples": len(tex), "framesets_used": len({e["_frames"]["top"] for e in tex})}
-    sel = select(cfg, key, exam, exs, seed)
+    ms_cells, ms_info = {}, {}
+    if float(cfg["data"]["sources"].get("multiscene", 0) or 0) > 0:
+        mex, ms_cells, ms_info = multiscene_examples(key, exam, skipped)
+        exs += mex
+    sel = select(cfg, key, exam, exs, seed, ms_holdout_scenes=ms_holdout_scenes)
     (dest / "images").mkdir(parents=True, exist_ok=True)
     by_path: dict = {}
     total = 0
@@ -728,13 +821,16 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
     div["train"]["visual"] = visual
     from night import divjob as DJ
     cell_recs = {c["cell"]: c for c in cells}
+    cell_recs.update(ms_cells)
     man = M.build_manifest(dest, rows["train"] + rows["holdback"], exam, cells=cell_recs,
-                           holdback_mod=sel["holdback_mod"])
+                           holdback_mod=sel["holdback_mod"], ms_holdout_scenes=ms_holdout_scenes)
     man.update(counts=_counts(sel), diversity=div, data_diversity=DJ.public(div["train"]),
                config_sha256=K.config_sha(cfg), dropped=sel["dropped"], refused=dict(sorted(refused.items())),
                skipped=dict(sorted(skipped.items())), holdback_fallback_cells=sel["holdback_fallback_cells"])
     if lab:
         man["labels"] = lab
+    if ms_info:
+        man["multiscene"] = ms_info
     text = json.dumps(man, indent=1, sort_keys=True) + "\n"
     _write_atomic(dest / "manifest.json", text.encode())
     M.verify(dest, man, exam)
@@ -776,6 +872,8 @@ def main(argv=None) -> int:
     b.add_argument("--labels", help="vlm/label.py labels.jsonl: its kept rows become `teacher` examples")
     b.add_argument("--teacher-agree", choices=TEACHER_AGREE, default="strict")
     b.add_argument("--problems", help="write every refused cell (cell, reason) here as JSONL")
+    b.add_argument("--ms-holdout-scenes", default="", help="comma list of rooms whose multi-scene cells are held back "
+                   "(the leave-scene-out test)")
     s = sub.add_parser("stats")
     s.add_argument("--dest", required=True)
     a = ap.parse_args(argv)
@@ -790,7 +888,8 @@ def main(argv=None) -> int:
     else:
         dest = Path(a.dest)
     res = build(dest, a.runs, cfg, exam, [x for x in a.lineages.split(",") if x], embed=not a.no_embed, labels=a.labels,
-                teacher_agree=a.teacher_agree)
+                teacher_agree=a.teacher_agree,
+                ms_holdout_scenes=[x for x in a.ms_holdout_scenes.split(",") if x] or None)
     if a.into:
         final = Path(a.into) / res["manifest_sha256"][:16]
         if final.exists():

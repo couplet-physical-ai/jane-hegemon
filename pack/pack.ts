@@ -1085,6 +1085,18 @@ export function rehearsalBackendFiles(exam: Pick<ExamFile, "night">): string[] {
   return exam.night?.rehearsal_backend !== undefined ? [join(REPO, "stage/rehearsalroute.py")] : [];
 }
 
+/** D68 (lineage 4+): the multi-scene train-only set's code (data/multiscene: its leak checks, set loader and seed
+ * rules) decides what a learned skill or Jane's night may see from it, so it is frozen with any key that offers the set:
+ * `night.frames_extra` (stations/ in the night workspace, night/framesextra.py with it) or `vlm.data.multiscene_set`.
+ * The hand skill's archive with the set's episodes is pinned by its own sha256 (vla.archive). Without them, unchanged. */
+export function multisceneFiles(exam: Pick<ExamFile, "night" | "vlm">): string[] {
+  const fx = exam.night?.frames_extra !== undefined;
+  const vlm = Boolean(((exam.vlm as { data?: { multiscene_set?: string } } | undefined)?.data ?? {}).multiscene_set);
+  if (!fx && !vlm) return [];
+  const set = ["data/__init__.py", "data/multiscene/__init__.py", "data/multiscene/leak.py", "data/multiscene/build.py"];
+  return [...(fx ? ["night/framesextra.py"] : []), ...set].map((p) => join(REPO, p));
+}
+
 /** D56: the dossier's line on the Rust library (only in a lineage whose exam has `night.library`). */
 export function rustLibraryDossierLine(k: Record<string, unknown>): string {
   return `- **Jane's library is Rust in this lineage** (exam night.library, D56: toolchain ${k.toolchain ?? "1.99.0"}, ` +
@@ -1586,6 +1598,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...libraryErrorFiles(examFile),
     // mj-sense: what decides that the night's rehearsals run on Isaac, with night.rehearsal_backend
     ...rehearsalBackendFiles(examFile),
+    // D68: the multi-scene set's checks, with night.frames_extra or vlm.data.multiscene_set
+    ...multisceneFiles(examFile),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions
