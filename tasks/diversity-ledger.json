@@ -1471,6 +1471,28 @@
    "lighting_label": "dim",
    "challenge_recovery": "reslide",
    "source": "tasks/T460/task.json"
+  },
+  {
+   "task": "T450",
+   "title": "Seat the meter in its dock",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "multimeter",
+     "colour": "orange boot, grey face",
+     "material": "rubber/plastic",
+     "state": "handheld meter in a rubber boot; hanging tilted on the dock's lip (v:jam)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "dim",
+   "challenge_recovery": "reseat",
+   "source": "tasks/T450/task.json"
   }
  ]
 }
