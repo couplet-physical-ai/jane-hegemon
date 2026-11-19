@@ -40,7 +40,7 @@ decision changes only by a new entry that supersedes it; old entries are never d
 | [D51](#d51-generations-worth-running-materially-different-candidates-big-enough-to-detect-nov-18) | Generations worth running: materially different candidates, big enough to detect (drafter rules, lint, dossier; lineage 3 gen 1 on) | accepted |
 | [D52](#d52-no-holds-ever-the-ready-pool-and-a-continuous-task-pipeline-nov-18) | No holds, ever: the ready pool and a continuous task pipeline | accepted |
 | [D53](#d53-candidates-may-train-small-models-nov-18) | Candidates may train small models (lineage 3: the night's CPU, within the harness domain; lineage 4: GPU night training, pre-registered) | accepted |
-| [D56](#d56-janes-library-in-rust-nights-evolve-rust-code-lineage-4-nov-18) | Jane's library in Rust: nights evolve Rust code (lineage 4; exam `night.library`, code gate build → clippy max → replay → rehearsal) | accepted |
+| [D56](#d56-janes-library-in-rust-nights-evolve-rust-code-lineage-4-nov-18) | Jane's library in Rust: nights evolve Rust code (lineage 4; exam `night.library`, code gate build → clippy max → cargo test → replay → rehearsal) | accepted |
 
 ## D1. Reuse the hegemon core as is; Jane is a pack
 
@@ -1764,7 +1764,7 @@ The sections below are the workers' parts.
   runtime whose store covers its Cargo.lock (`find_runtime`).
 - **Jane's sandbox.** The pinned toolchain is on PATH; her cargo home, target dir and zig caches live in a per-night
   build cache bound at `/cache`, outside `/work`, so they are never copied into the run dir. `bin/lab-check` runs
-  the gate's three checks on her own copy of the shift logs. The night README's `lib/` bullet, building
+  the gate's checks on her own copy of the shift logs. The night README's `lib/` bullet, building
   paragraph and ship paragraph are rewritten for a Rust library (`jlbuild.readme`). No `test_rK.py` exists: the
   gate stands in for it.
 - **The code gate** (`run_gate`, `CodeGate`) runs before every rehearsal (`night/spool.py` `code_gate`), in this
@@ -1782,8 +1782,11 @@ The sections below are the workers' parts.
      - **the lab's crates** (`lab_crates`: `jl-py`, the robot interface, and `jl-gpu`, the GPU runtime) must be
        byte-identical to the night's input library, at the same place and with no second crate taking the name;
      - `unsafe` is refused anywhere outside the lab's crates.
-  3. **the decision replay** (`night/jlreplay.py`): the library built for the devbox, loaded through its `rK.py`
-     exactly as the supervisor does, answers every logged question of the night's own train shift logs. The logs
+  3. **the workspace's tests** (added Nov 19, see "The gate after the smoke" below): `cargo test --workspace
+     --locked --offline --no-fail-fast`, capped at the recipe's `tests_max_s`.
+  4. **the decision replay** (`night/jlreplay.py`): the library built for the devbox, loaded through its `rK.py`
+     exactly as the supervisor does (one copy per work order, made with that order's task), answers every logged
+     question of the night's own train shift logs. The logs
      come from a copy taken before Jane starts, which she cannot edit; monitor rows are thinned evenly to 1,500
      questions, in log order. The rules:
      - every answer must be in the supervisor's shape;
@@ -1792,7 +1795,7 @@ The sections below are the workers' parts.
      - nothing may raise;
      - the decision hooks' p95 must be ≤ 50 ms. The checkers run on the robot's GPU, so here on the devbox's CPU
        they are only timed and reported.
-  4. then the existing rehearsal rules (D34 repeats and floor, D42 hard cap, D43 defer gate).
+  5. then the existing rehearsal rules (D34 repeats and floor, D42 hard cap, D43 defer gate).
 
   A night whose offered code fails a check ships nothing. Its `ship_reason` says, for example, "no completed
   rehearsal: the last library offered failed the code checks at clippy: the code does not pass the lab's code
@@ -2021,6 +2024,47 @@ What the night showed:
 - **Version.** `make()`'s version (`generic-rs-2+cpu`) is not the loader's name (`r1`), which the replay notes.
 - **Tests.** The gate runs no `cargo test`. Jane's last library left two `jl-skills` end-to-end tests failing (an
   error count changed; she said so in her report), and every gate passed.
+
+### The gate after the smoke (jl-gate, Nov 19)
+
+Both gaps the smoke found are closed. `night.library` is still in no exam, so nothing here moves a digest (the
+lineage 2/3/4 digests are the same before and after).
+
+- **The replay asks what the floor asks.** On the floor every shift's supervisor makes its own library with
+  `sup.task` = the shift's task (`floor/hook.py` builds on `CrystalSupervisor`, whose `task` is the cell's). The
+  replay now does the same: one copy per work order, made on the order's first question with the task from that
+  order's `order.json` (`procedure`, which `veil/logs.py` writes from the shift's task), let go after its last
+  question. The pass/fail rules are unchanged (shape, nothing raises, a second copy per order repeats the first 250
+  answers, decisions p95). A make() that raises for an order is a load failure naming the order and its procedure.
+  The pass summary now counts the answers given per question kind. On the smoke's logs, the seed now answers
+  **16 of 16** accept questions (0 of 16 before) and 22 of 22 decide questions. Keeping all 32 copies alive at once
+  ran out of the night's 1792M memory (the checkers' weights per copy), hence one copy alive at a time.
+- **`cargo test` gates rehearsal.** A stage after clippy, in the gate's sandbox and the night's memory slice, with
+  the build's own environment: `cargo test --workspace --locked --offline --no-run` (capped by the key's
+  `build_max_min`), then `cargo test --workspace --locked --offline --no-fail-fast -- --test-threads 2` capped at
+  the recipe's `tests_max_s` (default 120 s, bounded 30-600; over the cap is a failure). The tests are built and run
+  on the devbox (aarch64), natively: they test the Rust code, not the robot's module, so they need neither the x86
+  module nor a box. A failure tells Jane, in floor words, how many tests failed, in which test targets, and each
+  test's first error line. `build.json` records the stage (`gates.test`), and `ship_verify` requires it; a library
+  gated before the stage existed (the jl-seed seed) still installs on boxes. `lab-check` runs the same four checks.
+  - The test build uses the dev profile without debug info (`CARGO_PROFILE_DEV_DEBUG=0` in the build environment).
+    With debug info, a cold test build of jane-lib at 2 jobs was OOM-killed at 1792M; without it, it peaks at
+    1.34 GB anon (3:03 min).
+  - The warm cache now holds the test build (runtime version `jlrt-2`; staging links an older runtime's toolchain
+    and crates, then rebuilds the warm cache: 426 s on jane-lib, once).
+  - **Measured on jane-lib, warm cache, per-step scopes at 1792M:** the test stage adds 3.7 s to the seed's gate
+    (test build 3.2 s, run 0.5 s: 20 tests) and 23.2 s after Jane's night-1 edits to `jl-skills` (test build
+    22.7 s, run 0.55 s). Peak memory of the test stage: 0.63 GB anon (1.04 GB with page cache). The whole gate:
+    44.0 s on the seed (38.4 s before), with the replay at 10.9 s (8.1 s before, one copy per order).
+- **Re-run on the smoke's libraries** (`python -m night.smoke_jlseed --step gate`, offline, no LLM, no box; results
+  in `runs/smoke-jlseed/gate/`): the seed passes every check ("20 tests pass", accept 16/16). Jane's night-1
+  library is refused at the test stage: "3 test(s) failed (jl-skills tests/decide.rs, jl-skills tests/replay.rs):
+  decide_end_to_end_on_a_scripted_routine …, decisions_and_recovery_reports_match_the_python_build …,
+  replay_matches_the_python_build …". Three tests in the two end-to-end test targets the smoke named.
+- **The skill.** `jane/skills/crystallizer/rust/SKILL.md` step 5 now lists four checks, with the tests passing
+  within the README's time, and says the tests are part of the library: update the ones that pin behaviour you
+  changed on purpose and say so in the night report; never delete or skip one to get past the check. The night
+  README's building and ship paragraphs say the same (`jlbuild.readme`).
 
 ## D57: the budget is $10,000 (Felipe, Nov 18)
 

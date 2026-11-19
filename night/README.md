@@ -150,7 +150,7 @@ Without it the night is byte-identical (goldens: `tests/data/l2-golden.json`, `t
   - `/opt/rust` (ro);
   - `/cache` (rw), a copy of the warm target plus cargo home and zig caches, outside `/work`;
   - `PATH` / `CARGO_*` / `CLIPPY_CONF_DIR` / 2 build jobs;
-  - `bin/lab-check`, which runs the gate's three checks on her own logs.
+  - `bin/lab-check`, which runs the gate's four checks on her own logs.
 
   The README's `lib/` bullet, building paragraph and ship paragraph are the Rust ones (`jlbuild.readme`). A
   candidate's crystallizer SKILL.md must carry front matter `library: rust` (seed:
@@ -163,14 +163,20 @@ Without it the night is byte-identical (goldens: `tests/data/l2-golden.json`, `t
   2. `cargo zigbuild --release --target <target>.<glibc> -p <py_crate>` plus the ELF check;
   3. `cargo clippy --workspace --all-targets -- <max-1>` plus the source rules: no group allow, the lab's crates
      (`lab_crates`: jl-py, jl-gpu) identical to the night's input library, `unsafe` only in them;
-  4. `cargo build --release -p <py_crate>` (this machine's module) and `replay.py`: shape, a second copy repeats the
-     first 250 answers (within 1e-4), the decisions' p95 ≤ the key's bound (checkers are timed, not bound: the robot
-     runs them on its GPU).
+  4. `cargo test --workspace --locked --offline --no-run`, then `cargo test --workspace --locked --offline
+     --no-fail-fast -- --test-threads 2` capped at the recipe's `tests_max_s` (default 120 s, bounded 30-600): the
+     Rust counterpart of a Python night's `test_rK+1.py`. Built for this machine in the dev profile without debug info
+     (`CARGO_PROFILE_DEV_DEBUG=0`). A failure names the failed tests, their test targets and each one's first error
+     line; over the cap is a failure too;
+  5. `cargo build --release -p <py_crate>` (this machine's module) and `replay.py`: one library per work order, made
+     with that order's task (`order.json` `procedure`, the `sup.task` the floor's supervisor carries), shape, a second
+     copy repeats the first 250 answers (within 1e-4), the decisions' p95 ≤ the key's bound (checkers are timed, not
+     bound: the robot runs them on its GPU).
 
   A failure answers the request `refused` with `check` and the floor-language reason (scrubbed of Veil words), and
   does not count. A pass writes the artifact and `build.json` into the snapshot before its rehearsal.
 - **Ship.** `ship_check(need_test=False)` (no test_rK.py), then `ship_verify` (the manifest against the shipped
-  files), then the D34/D42/D43 rules as before. When nothing was rehearsed, `ship_reason` names the check that
+  files, its test stage passed), then the D34/D42/D43 rules as before. When nothing was rehearsed, `ship_reason` names the check that
   failed. `night.json` `code` holds every gate run (steps, wall times, artifact sha256), the runtime and the
   shipped module's manifest.
 - **Memory.** Under the lineage's memory slices (`JH_NIGHT_SLICE` / `JH_NIGHT_MEMORY_MAX`), a Rust night creates

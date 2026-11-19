@@ -269,7 +269,7 @@ python3 scripts/jlseed.py build --sha <jane-lib sha> --library generic-rs --box 
   `jane/skills/crystallizer/rust/`.
 
 The build runs `night.jlbuild stage` (the runtime) and `night.jlbuild gate --install`: x86_64 build, clippy at the
-lab's profile, the source rules, and the decision replay on train shift logs. That is the night's own code gate.
+lab's profile, the source rules, the workspace's tests (`cargo test`), and the decision replay on train shift logs. That is the night's own code gate.
 The box check installs the seed on the box exactly as a lane does (`stage.box.install_library`: sha256 there, then an
 import in the lanes' python). On that box it then replays the train logs through the x86_64 module and calls
 `make()`, `decide` and `take_errors()`. A fresh CPU box has no lanes python yet: run the check after a lane has used

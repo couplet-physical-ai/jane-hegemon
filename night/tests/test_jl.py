@@ -64,7 +64,7 @@ def fake_gate_result(lib: Path, tmp: Path, module: str = "jl_py", so: bytes = b"
     art = write(tmp / f"lib{module}-{os.urandom(3).hex()}.so", so)
     return {"ok": True, "failed": None, "text": "ok", "module": module, "artifact": str(art), "glibc_max": "2.28",
             "sources_sha256": JL.sources_sha(lib / "rust"), "steps": [{"step": s, "wall_s": 0.1, "ok": True}
-                                                                      for s in ("build", "clippy", "replay")],
+                                                                      for s in ("build", "clippy", "test", "replay")],
             "replay": {"summary": "all 3 logged questions answered in shape", "points": 3, "ms": {"p95": 1.0}}}
 
 
@@ -327,6 +327,256 @@ class Workspace(unittest.TestCase):
             self.assertFalse(hits(out))
         with self.assertRaises(ValueError):
             JL.readme("# Tonight\n", 1, KEY)
+
+
+GENERIC_LIKE = """TASKS = {"P4a": "sphere", "T7": "box"}
+ALIVE = [0, 0]   # copies alive now, most ever alive at once
+
+
+class Lib:
+    version = "r1"
+
+    def __init__(self, sup):
+        # like generic-rs (jl-py make_generic): the task id picks a task module at make(); none -> no task answers
+        ALIVE[0] += 1
+        ALIVE[1] = max(ALIVE)
+        self.task = sup.task
+        self.module = TASKS.get(sup.task)
+        self.n = 0
+
+    def monitor(self, frames, sensors, stage):
+        return None
+
+    def hold(self, frames, sensors, stage):
+        return None
+
+    def accept(self, wid, reason, sensors, frames, stage):
+        if self.module is None:
+            return None
+        self.n += 1
+        return {"go_on": True, "p": 0.9, "confident": True, "rule": f"{self.module}:{self.n}"}
+
+    def decide(self, task, verdict, att, history, sensors, frames, stage):
+        if self.module is None or task != self.task:
+            return None
+        return {"action": "RETRY_STAGE", "reflex": self.module, "confident": True}
+
+    def default_decide(self, task, verdict, att):
+        return {"action": "GIVE_UP"}
+
+    def __del__(self):
+        ALIVE[0] -= 1
+
+
+def make(sup):
+    if sup.task == "BAD":
+        raise ValueError("no such procedure")
+    return Lib(sup)
+"""
+
+
+def replay_logs(d: Path, procedures: dict) -> Path:
+    rows = []
+    for wo, proc in procedures.items():
+        write(d / wo / "order.json", json.dumps({"work_order": wo, "procedure": proc, "outcome": "done"}))
+        rows += [{"kind": "monitor", "work_order": wo, "stage": "approach", "time": "09:00:01"},
+                 {"kind": "accept", "work_order": wo, "id": "T1.recentre_iterate", "check": "centred", "stage": "place",
+                  "time": "09:00:02"},
+                 {"kind": "decide", "work_order": wo, "stage": "grasp", "failure": "missed", "history": [],
+                  "time": "09:00:03"}]
+    write(d / "calls.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
+    return d
+
+
+def run_replay(tmp: Path, procedures: dict) -> dict:
+    write(tmp / "lib" / "library" / "__init__.py", "")
+    write(tmp / "lib" / "library" / "r1.py", GENERIC_LIKE)
+    logs = replay_logs(tmp / "logs", procedures)
+    r = subprocess.run([sys.executable, str(REPO / "night" / "jlreplay.py"), "--lib", str(tmp / "lib"), "--logs",
+                        str(logs), "--out", str(tmp / "replay.json")], capture_output=True, text=True, timeout=120)
+    rep = json.loads((tmp / "replay.json").read_text())
+    rep["rc"] = r.returncode
+    return rep
+
+
+class Replay(unittest.TestCase):
+    """The replay asks what the floor asks: one library per work order, made with that order's task (order.json
+    "procedure", as floor.hook's supervisor carries it in sup.task)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-jlrp-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_generic_like_library_answers_accept_questions(self):
+        rep = run_replay(self.tmp, {"WO-1001": "P4a", "WO-1002": "T7", "WO-1003": "P4a"})
+        self.assertEqual(rep["rc"], 0, rep.get("summary"))
+        self.assertTrue(rep["ok"])
+        self.assertEqual(rep["by_kind"]["accept"], {"asked": 3, "answered": 3, "none": 0})
+        self.assertEqual(rep["by_kind"]["decide"], {"asked": 3, "answered": 3, "none": 0})
+        self.assertEqual(rep["tasks"], {"P4a": 6, "T7": 3})
+        self.assertIn("accept 3/3", rep["summary"])
+        self.assertEqual(rep["twice_checked"], 12)   # a second copy per order gives the same answers
+        self.assertFalse(hits(rep["summary"]))
+
+    def test_one_library_per_work_order(self):
+        rep = run_replay(self.tmp, {"WO-1001": "P4a", "WO-1002": "P4a"})
+        self.assertTrue(rep["ok"], rep.get("summary"))
+        # each order's library starts fresh (its own counter), as each shift's supervisor makes its own
+        self.assertEqual(rep["by_kind"]["accept"]["answered"], 2)
+
+    def test_an_order_s_copy_is_let_go_after_its_last_question(self):
+        import gc
+        from night import jlreplay as JR
+        write(self.tmp / "lib" / "library" / "__init__.py", "")
+        write(self.tmp / "lib" / "library" / "r1.py", GENERIC_LIKE)
+        logs = replay_logs(self.tmp / "logs", {f"WO-{1000 + i}": "P4a" for i in range(6)})
+        saved = {k: sys.modules.pop(k) for k in list(sys.modules) if k == "library" or k.startswith("library.")}
+        try:
+            rc = JR.main(["--lib", str(self.tmp / "lib"), "--logs", str(logs), "--out", str(self.tmp / "r.json")])
+            gc.collect()
+            alive = sys.modules["library.r1"].ALIVE
+        finally:
+            for k in [k for k in sys.modules if k == "library" or k.startswith("library.")]:
+                sys.modules.pop(k)
+            sys.modules.update(saved)
+            sys.path[:] = [x for x in sys.path if x != str(self.tmp / "lib")]
+        self.assertEqual(rc, 0)
+        self.assertEqual(alive, [0, 1])   # 12 copies made (6 orders, twice), never two at once
+
+    def test_an_unknown_procedure_gets_no_task_answers_and_still_passes(self):
+        rep = run_replay(self.tmp, {"WO-1001": "Z9"})
+        self.assertTrue(rep["ok"], rep.get("summary"))
+        self.assertEqual(rep["by_kind"]["accept"], {"asked": 1, "answered": 0, "none": 1})
+
+    def test_a_library_that_does_not_load_for_an_order_fails(self):
+        rep = run_replay(self.tmp, {"WO-1001": "P4a", "WO-1002": "BAD"})
+        self.assertEqual(rep["rc"], 1)
+        self.assertFalse(rep["ok"])
+        self.assertIn("does not load for WO-1002 (procedure BAD): ValueError: no such procedure", rep["summary"])
+
+
+CARGO_TEST_OUT = """
+running 3 tests
+test a_ok ... ok
+test decide_end_to_end_on_a_scripted_routine ... FAILED
+test ladders_match ... FAILED
+
+failures:
+
+---- decide_end_to_end_on_a_scripted_routine stdout ----
+Error: "orders.jsonl: errors {Bridge: 2}\\norders.jsonl: errors {Bridge: 1}"
+
+---- ladders_match stdout ----
+
+thread 'ladders_match' panicked at jl-skills/tests/decide.rs:40:5:
+assertion `left == right` failed
+  left: 1
+ right: 2
+
+failures:
+    decide_end_to_end_on_a_scripted_routine
+    ladders_match
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+"""
+CARGO_TEST_ERR = """    Finished `test` profile [optimized] target(s) in 0.21s
+     Running unittests src/lib.rs (/cache/target/debug/deps/jl_core-1)
+     Running tests/decide.rs (/cache/target/debug/deps/decide-2)
+error: test failed, to rerun pass `-p jl-skills --test decide`
+     Running tests/geometry.rs (/cache/target/debug/deps/geometry-3)
+   Doc-tests jl_core
+error: 1 target failed:
+    `-p jl-skills --test decide`
+"""
+
+
+class TestStage(unittest.TestCase):
+    """The gate's test stage (cargo test on the workspace): which tests failed, with their first lines, in floor words."""
+
+    def test_failures_named_with_their_first_lines(self):
+        tf = JL.test_failures(CARGO_TEST_OUT, CARGO_TEST_ERR)
+        self.assertEqual(tf["passed"], 5)
+        self.assertEqual(tf["targets"], ["jl-skills tests/decide.rs"])
+        self.assertEqual([n for n, _ in tf["failed"]], ["decide_end_to_end_on_a_scripted_routine", "ladders_match"])
+        text = JL.tests_text(tf, CARGO_TEST_ERR)
+        self.assertTrue(text.startswith("2 test(s) failed (jl-skills tests/decide.rs): "), text)
+        self.assertIn('decide_end_to_end_on_a_scripted_routine: Error: "orders.jsonl: errors {Bridge: 2} ...', text)
+        self.assertIn("ladders_match: thread 'ladders_match' panicked at jl-skills/tests/decide.rs:40:5: assertion",
+                      text)
+        full = f"{JL.GATE_WORDS['test']}: {text}"
+        self.assertEqual(JL.floor_text(full), full)
+        self.assertFalse(hits(full))
+
+    def test_a_run_that_fails_without_naming_a_test(self):
+        tf = JL.test_failures("", "error: test failed, to rerun pass `-p jl-py --lib`\n(signal: 11, SIGSEGV)\n")
+        self.assertEqual(tf["failed"], [])
+        self.assertIn("the test run failed", JL.tests_text(tf, "error: test failed, to rerun pass `-p jl-py --lib`"))
+
+    def test_cap_from_the_recipe(self):
+        self.assertEqual(JL.tests_cap({}), 120.0)
+        self.assertEqual(JL.tests_cap(None), 120.0)
+        self.assertEqual(JL.tests_cap({"tests_max_s": 200}), 200.0)
+        self.assertEqual(JL.tests_cap({"tests_max_s": 5}), 30.0)
+        self.assertEqual(JL.tests_cap({"tests_max_s": 10_000}), 600.0)
+        self.assertEqual(JL.tests_cap({"tests_max_s": "fast"}), 120.0)
+
+    def test_the_build_env_has_no_debug_info_for_tests(self):
+        self.assertEqual(JL.sandbox_env(KEY)["CARGO_PROFILE_DEV_DEBUG"], "0")
+
+    def test_ship_needs_the_test_stage_install_does_not(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-jlts-"))
+        try:
+            lib = make_rust_library(tmp / "lib", tmp=tmp)
+            m = json.loads((lib / JL.MANIFEST).read_text())
+            self.assertTrue(m["gates"]["test"]["ok"])
+            self.assertEqual(JL.ship_verify(lib, KEY), (True, "ok"))
+            del m["gates"]["test"]   # gated before the test stage existed (the jl-seed seed)
+            (lib / JL.MANIFEST).write_text(json.dumps(m))
+            JL.check_manifest(lib, KEY)
+            ok, why = JL.ship_verify(lib, KEY)
+            self.assertFalse(ok)
+            self.assertIn("test", why)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_lab_check_and_readme_name_the_tests(self):
+        s = JL.lab_check_script(KEY, 90)
+        self.assertIn("cargo test --workspace --locked --offline --no-fail-fast", s)
+        self.assertIn("timeout --kill-after=10 90 ", s)
+        self.assertIn("all four passed", s)
+        self.assertFalse(hits(s))
+        rule = night_rule(json.loads((REPO / "pack" / "exams" / "lineage-4.json").read_text())["night"])
+        text = readme(1, 12, {"night_max_min": 120, "max_rehearsals": 3, "max_cells": 84,
+                              "ship": {"wins_minus_losses_min": 0, "full_set_frac": 1.0}}, "23:00", 120, rule)
+        out = JL.readme(text, 1, KEY, 90)
+        self.assertIn("runs the workspace's own tests", out)
+        self.assertIn("in at most 90 s", out)
+        self.assertIn("rig runs the four code checks", out)
+        self.assertFalse(hits(out))
+
+    def test_an_older_runtime_lends_its_toolchain_but_not_its_warm_cache(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-jlrt-"))
+        try:
+            for name, ver in (("rust-old", "jlrt-1"),):
+                d = tmp / name
+                (d / "warm").mkdir(parents=True)
+                (d / "vendor").mkdir()
+                (d / "READY").write_text("x")
+                (d / "KEY.json").write_text(json.dumps({"key": KEY, "rt_version": ver, "lock_sha256": "L"}))
+            self.assertEqual(JL._same_build(tmp, KEY, "L"), (tmp / "rust-old", False))
+            self.assertEqual(JL._same_build(tmp, KEY, "other"), (None, False))
+            d = tmp / "rust-new"
+            shutil.copytree(tmp / "rust-old", d)
+            (d / "KEY.json").write_text(json.dumps({"key": KEY, "rt_version": JL.RT_VERSION, "lock_sha256": "L"}))
+            self.assertEqual(JL._same_build(tmp, KEY, "L"), (d, True))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class GateHook(unittest.TestCase):

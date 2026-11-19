@@ -3,7 +3,9 @@
     python3 jlreplay.py --lib /work/lib --logs /work/shiftlogs --out replay.json [--p95-ms 50] [--max-points 1500]
 
 Loads the library exactly as the robot's supervisor does (`library.rK.make(sup)`, the newest rK shim of `lib/`, which
-imports the built extension) and puts every logged question of the night's own shift logs (`calls.jsonl`: monitor,
+imports the built extension), one copy per work order as on the floor, where every shift's supervisor makes its own
+with `sup.task` = the order's procedure (the work order's `order.json` "procedure", the task the shift ran; a library
+may pick its task module by it), and puts every logged question of the night's own shift logs (`calls.jsonl`: monitor,
 hold, accept, decide; plus default_decide on every decide row) to it, with the frames logged for that question (the
 shift log's JPEGs), its sensors, caption, failure text and history. It passes when:
 
@@ -11,8 +13,8 @@ shift log's JPEGs), its sensors, caption, failure text and history. It passes wh
 - every answer has the supervisor's shape (monitor: probs over CONTINUE/PAUSE/ABORT_STAGE in [0, 1] summing to 1,
   hand in [0, 1], confident a bool; hold: hand + confident; accept: go_on bool, p in [0, 1], confident; decide: an
   action the routine knows, confident a bool; default_decide always an answer);
-- it is repeatable: a second copy of the library (make(sup) again), asked the first --again questions in the same
-  order, gives the same answers, numbers within 1e-4 (the library may keep state across calls, so the check replays
+- it is repeatable: a second copy of the library (make(sup) again, per work order), asked the first --again questions
+  in the same order, gives the same answers, numbers within 1e-4 (the library may keep state across calls, so the check replays
   the same sequence rather than asking one question twice);
 - the decision hooks' p95 per call (decide, default_decide, accept: the code paths) is at most --p95-ms. The checker
   hooks (monitor, hold) run a network that on the robot runs on its GPU; here they run on this machine's CPU, so their
@@ -47,6 +49,8 @@ def newest_shim(lib: Path) -> str | None:
 
 
 def load_frames(row: dict, logs: Path, cache: dict) -> dict:
+    if not row.get("log"):
+        return {}
     import numpy as np
     from PIL import Image
 
@@ -151,6 +155,44 @@ def order_task(logs: Path, wo: str, cache: dict) -> str:
     return cache[wo]
 
 
+def floor_sup(task: str) -> types.SimpleNamespace:
+    """The supervisor fields a library may read at make(sup), as one shift's supervisor has them: the order's task."""
+    return types.SimpleNamespace(ccfg={}, stask=None, bench=None, task=task, cfg={})
+
+
+class Copies:
+    """One library per work order, made on its first question with the order's task (floor.hook: a supervisor per
+    shift, `sup.task` = the shift's task), let go after its order's last question (as a shift's ends with its
+    process; a library may hold its checkers' weights, so only the orders in flight are kept). A make() that raises is
+    a load failure (LoadError)."""
+
+    def __init__(self, m, logs: Path, tcache: dict, rows: list):
+        self.m, self.logs, self.tcache, self.libs = m, logs, tcache, {}
+        self.last = {str(r.get("work_order") or ""): i for i, r in enumerate(rows)}
+
+    def done(self, i: int, wo: str) -> bool:
+        """After row i: True when it was its order's last question (the copy is let go; drop your references)."""
+        if self.last.get(wo) == i:
+            self.libs.pop(wo, None)
+            return True
+        return False
+
+    def get(self, wo: str):
+        if wo not in self.libs:
+            task = order_task(self.logs, wo, self.tcache)
+            try:
+                self.libs[wo] = self.m.make(floor_sup(task))
+            except BaseException as e:  # noqa: BLE001 - the library would not load on the robot either
+                raise LoadError(f"{type(e).__name__}: {e}", wo, task, traceback.format_exc()[-3000:]) from e
+        return self.libs[wo]
+
+
+class LoadError(Exception):
+    def __init__(self, what: str, wo: str, task: str, trace: str):
+        super().__init__(what)
+        self.what, self.wo, self.task, self.trace = what, wo, task, trace
+
+
 def call_args(row: dict, task: str, frames: dict):
     sensors = row.get("all_sensors") or row.get("sensors") or {}
     stage = row.get("stage") or ""
@@ -188,15 +230,16 @@ def main(argv=None) -> int:
     sys.path.insert(0, str(lib))
     try:
         m = importlib.import_module(f"library.{mod}")
-        sup = types.SimpleNamespace(ccfg={}, stask=None, bench=None, task="", cfg={})
-        L = m.make(sup)
     except BaseException as e:  # noqa: BLE001 - the library would not load on the robot either
         rep["summary"] = f"library.{mod} does not load: {type(e).__name__}: {e}"[:600]
         rep["trace"] = traceback.format_exc()[-3000:]
         return finish(1)
-    rep["version"] = getattr(L, "version", None)
-    if rep["version"] != mod:   # reported, not failed: the shift results then carry another name than the loader's
-        rep["notes"] = [f"make() gives version {rep['version']!r}, not {mod!r} (the loader's name)"]
+
+    def load_failed(e: LoadError) -> int:
+        rep["summary"] = (f"library.{mod} does not load for {e.wo or 'an order'} (procedure {e.task or '-'}): "
+                          f"{e.what}")[:600]
+        rep["trace"] = e.trace
+        return finish(1)
     rows = []
     try:
         with open(logs / "calls.jsonl") as f:
@@ -215,11 +258,22 @@ def main(argv=None) -> int:
         drop = set(mon) - set(mon[::step][:keep])
         rows = [r for i, r in enumerate(rows) if i not in drop]
     fcache, tcache, ms = {}, {}, {}
+    copies = Copies(m, logs, tcache, rows)
+    rep["tasks"] = {}   # procedure -> logged questions put to a copy made for it
     first = []   # (row index, kind, comparable answer) of the first --again rows, for the second copy
     for i, row in enumerate(rows):
         kind = row["kind"]
         wo = str(row.get("work_order") or "")
         task = order_task(logs, wo, tcache)
+        try:
+            L = copies.get(wo)
+        except LoadError as e:
+            return load_failed(e)
+        if "version" not in rep:
+            rep["version"] = getattr(L, "version", None)
+            if rep["version"] != mod:   # reported, not failed: the shift results then carry another name than the loader's
+                rep["notes"] = [f"make() gives version {rep['version']!r}, not {mod!r} (the loader's name)"]
+        rep["tasks"][task] = rep["tasks"].get(task, 0) + 1
         frames = load_frames(row, logs, fcache)
         args = call_args(row, task, frames)
         calls = [(kind, getattr(L, kind), args)]
@@ -258,15 +312,20 @@ def main(argv=None) -> int:
                     ch["compared"] += 1
                     ch["different"] += int(got != row.get("choice"))
         rep["points"] = i + 1
-    if first:   # repeatability: a second copy, the same questions in the same order
-        try:
-            L2 = m.make(types.SimpleNamespace(ccfg={}, stask=None, bench=None, task="", cfg={}))
-        except BaseException as e:  # noqa: BLE001
-            L2, rep["n_failures"] = None, rep["n_failures"] + 1
-            rep["failures"].append({"kind": "make", "what": f"a second copy does not load: {type(e).__name__}: {e}"[:300]})
+        if copies.done(i, wo):
+            L = calls = fn = ans = None
+    if first:   # repeatability: a second copy per order, the same questions in the same order
+        copies2 = Copies(m, logs, tcache, rows[:a.again])
         j = 0
-        for i, row in enumerate(rows[:a.again] if L2 is not None else []):
+        for i, row in enumerate(rows[:a.again]):
             wo = str(row.get("work_order") or "")
+            try:
+                L2 = copies2.get(wo)
+            except LoadError as e:
+                rep["n_failures"] += 1
+                rep["failures"].append({"kind": "make", "work_order": wo,
+                                        "what": f"a second copy does not load: {e.what}"[:300]})
+                break
             args = call_args(row, order_task(logs, wo, tcache), load_frames(row, logs, fcache))
             calls = [(row["kind"], getattr(L2, row["kind"]), args)]
             if row["kind"] == "decide":
@@ -291,6 +350,8 @@ def main(argv=None) -> int:
                                                 "caption": (row.get("stage") or "")[:80],
                                                 "failure_text": (row.get("failure") or row.get("check") or "")[:120],
                                                 "what": err})
+            if copies2.done(i, wo):
+                L2 = calls = fn = None
     allms = sorted(x for v in ms.values() for x in v)
 
     def pct(xs, q):
@@ -314,7 +375,9 @@ def main(argv=None) -> int:
                           f"{len(dec)} logged decisions (at most {a.p95_ms:g} ms)")
     else:
         dp = rep["ms"]["decision_p95"]
-        rep["summary"] = (f"all {n} logged questions answered in shape, decisions p95 "
+        given = ", ".join(f"{k} {v['answered']}/{v['asked']}" for k, v in rep["by_kind"].items() if k != "monitor")
+        rep["summary"] = (f"all {n} logged questions answered in shape ({given} with an answer, the rest no answer), "
+                          f"decisions p95 "
                           f"{'-' if dp is None else f'{dp:.2f}'} ms (checkers here on the CPU: p95 "
                           f"{rep['ms']['p95']:.1f} ms over all), {rep['twice_checked']} answers repeated by a second copy")
     return finish(0 if rep["ok"] else 1)

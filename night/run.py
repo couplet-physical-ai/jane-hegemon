@@ -740,7 +740,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     ends = ends_dt.strftime("%H:%M")
     brief = readme(k_in, len(orders), recipe, ends, cap_min, rule)
     if lib_key:   # D56: the lib/ bullet, the building paragraph and the ship paragraph for a Rust library
-        brief = JL.readme(brief, k_in, lib_key)
+        brief = JL.readme(brief, k_in, lib_key, JL.tests_cap(recipe))
     gpu = gpu_train(rule)
     snap = exam_d = None
     if gpu:   # D53 (lineage 4+): the GPU machine's paragraph, the `train` client, the morning's train-only snapshot
@@ -750,7 +750,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     w.text("README.md", brief)
     w.text("bin/rehearse", CLIENT, mode=0o755)
     if lib_key:
-        w.text("bin/lab-check", JL.lab_check_script(lib_key), mode=0o755)
+        w.text("bin/lab-check", JL.lab_check_script(lib_key, JL.tests_cap(recipe)), mode=0o755)
     if gpu:
         w.text("bin/train", GT.CLIENT, mode=0o755)
         w.text("bin/diversity.py", GT.DJ.jane_module())   # D60: effective_number, vendi, rebalance (README)
@@ -840,7 +840,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             # repeats count toward the night's rehearsal time: none runs past the night's cap plus the rehearsal wait
             svc.deadline = time.time() + 60 * cap_min + 90 + 60 * float(recipe_value(recipe, "rehearse_wait_max_min"))
     cgate = None
-    if lib_key:   # D56: the code gate before every rehearsal (build for the robot, clippy at maximum, the replay)
+    if lib_key:   # D56: the code gate before every rehearsal (build for the robot, clippy at maximum, tests, the replay)
         cgate = drv.get("code_gate")
         if cgate is None:
             gate_root = night_dir / "gate"
@@ -861,7 +861,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                 log(f"code gate: {json.dumps(e, default=str)[:300]}")
                 ev.emit("code-gate", round=k_in, **{k: v for k, v in e.items() if k not in ("what", "text")})
 
-            cgate = JL.CodeGate(key=lib_key, box_for=box_for, base=library_in, on_event=on_gate, log=log)
+            cgate = JL.CodeGate(key=lib_key, box_for=box_for, base=library_in, on_event=on_gate, log=log,
+                                tests_max_s=JL.tests_cap(recipe))
         svc.code_gate = cgate
     tsvc = None
     gpu_events: list = []
