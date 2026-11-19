@@ -1,0 +1,576 @@
+{
+ "id": "T430",
+ "title": "Stand the plant food jar in the crate",
+ "setting": "Garden-centre nursery yard, potting bench under a shade canopy: a galvanised sheet bench top on a timber frame with spilled soil along the back board; a tall square white jar of slow-release plant food with a green screw lid on the bench; two black seed trays of plugs, a stack of black pots; to the left on a weathered timber stand a black nursery crate whose near-left cell is free (bottles of liquid feed and a trowel in the others); a yellow pump sprayer, a green hose reel, rows of potted shrubs on gravel, a pallet of compost bags, a red wheelbarrow, a polytunnel behind.",
+ "lighting": "Bright: outdoors at midday, sun through the gaps between the shade-cloth panels in strips, open sky beyond the canopy's edge.",
+ "objects": [
+  "plant food jar: tall square white HDPE jar with a green screw lid, part used, 72 x 68 x 155 mm, 0.40 kg",
+  "crate cell: the free near-left cell of a black nursery crate on a stand, 40 mm front lip"
+ ],
+ "goal": "The plant food jar stands upright, green lid on top, in the free cell of the black crate, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the jar was knocked over and lies on its side on the bench, lid away from the robot: the robot has to notice it is lying down, stand it up (grasp it across near its lid end and tip it up on its bottom edge) and then put it in the crate standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T430.routine:Routine",
+ "gt": "tasks.T430.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Nursery yard, potting bench: the tall square jar of plant food (white, green lid, about 72 x 68 x 155 mm) is on the bench. Stand it upright, lid on top, in the free cell at the near left of the black crate on the stand to the left.",
+ "station_label": "Exowatt Miami garden centre, nursery yard potting bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "jar": {
+    "at": [
+     0.44,
+     0.05,
+     0.8575
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "jar": {
+      "at": [
+       0.5,
+       0.12,
+       0.8140000000000001
+      ],
+      "yaw_deg": 98,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "jar",
+   "size": [
+    0.072,
+    0.068,
+    0.155
+   ],
+   "mass": 0.4,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.48,
+    0.08
+   ],
+   "half": [
+    0.14,
+    0.105
+   ],
+   "surface_z": 0.78
+  },
+  "place": {
+   "center": [
+    0.42,
+    0.33
+   ],
+   "half": [
+    0.015,
+    0.015
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    0.33
+   ],
+   "half": [
+    0.07,
+    0.07
+   ],
+   "surface_z": 0.784
+  },
+  "reorient": {
+   "axis": "x",
+   "top_rgb": [
+    47,
+    122,
+    58
+   ]
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "jar_in_the_crate_cell",
+    "kind": "in_region",
+    "object": "jar",
+    "region": {
+     "center": [
+      0.42,
+      0.33,
+      0.8615
+     ],
+     "half": [
+      0.08,
+      0.06,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "jar_upright",
+    "kind": "upright",
+    "object": "jar",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "jar_at_rest",
+    "kind": "at_rest",
+    "object": "jar"
+   },
+   {
+    "name": "jar_released",
+    "kind": "released",
+    "object": "jar"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#e8e6df"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#8d9196",
+    "#7b8187"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#6b5236",
+    "#5c4630",
+    "#3b2a1e",
+    "#2a1d14"
+   ],
+   "roughness": 0.85,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#141516"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e9e7df",
+    "#2f7a3a",
+    "#256a30",
+    "#3f8a3a",
+    "#d9d6cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#2e6b3a",
+    "#3f7a30",
+    "#4a6b2a",
+    "#5a7a3a",
+    "#5aa04a",
+    "#2a5a2a",
+    "#4f7a2c"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e3b81f",
+    "#c0392b",
+    "#2c5d8f",
+    "#5a3b2a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#8a857a",
+    "#6f6a60",
+    "#a19b8e",
+    "#7a7468"
+   ],
+   "roughness": 0.9,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#2a3a2a",
+    "#e8ecea"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    -0.7,
+    -1.2,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.6,
+    1.3,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    1.2,
+    -2.6,
+    0.0
+   ],
+   "yaw_deg": 5
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "greenhouse",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "6ad1aaef00f3ebd1f31e0a766e87bd796d67a47bcb73a1716784619256e59e19",
+  "usd": "74031321a6e2a81907015cfa9b94f71091c24da1738d3c921b868829385fe67c",
+  "isaac": "146caf6811e437c21b690c475e33f6e79a7a2282543b9b2d993c3cbaef4b9f07",
+  "realism": "b26ce6a9c7ec8af33139c9b32a73d397e6f4e1ceb6b9ca2b4941f8b5dbdbeced",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T430/nominal/reg": 1.0,
+    "T430/nominal/hard": 1.0,
+    "T430/v:tipped/reg": 1.0,
+    "T430/v:tipped/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T430/nominal/reg": 1.0,
+    "T430/nominal/hard": 1.0,
+    "T430/v:tipped/reg": 0.0,
+    "T430/v:tipped/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "a94a7625ba70db29",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T430/20261119T0400Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T04:41Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pass",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 5,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T430/canary/20261119T0400Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.6599,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 3,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "inconclusive",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T430/canary/20261119T0400Z/task",
+    "at": "2026-11-19T04:12Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T430/canary/20261119T0400Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T430/canary/20261119T0400Z/control",
+      "at": "2026-11-19T04:12Z",
+      "reality_questions": 5,
+      "control_reality_questions": 5,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "inconclusive",
+      "usd": 2.6599,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0
+     }
+    ],
+    "outcome": "inconclusive"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T430/canary/20261119T0400Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.999,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 3,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 10,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T430/canary/20261119T0400Z/task",
+    "at": "2026-11-19T04:12Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T430/canary/20261119T0400Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T430/canary/20261119T0400Z/control-dressed",
+      "at": "2026-11-19T04:12Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.999,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033
+     }
+    ],
+    "outcome": "pass"
+   }
+  },
+  "passed": true,
+  "dropped": null
+ },
+ "pool": "ready"
+}

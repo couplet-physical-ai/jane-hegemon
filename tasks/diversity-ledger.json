@@ -875,6 +875,29 @@
    "lighting_label": "dim",
    "challenge_recovery": "unstack",
    "source": "tasks/T431/task.json"
+  },
+  {
+   "task": "T430",
+   "title": "Stand the plant food jar in the crate",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "jar",
+     "colour": "white, green lid",
+     "material": "plastic",
+     "state": "closed, full; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "outdoor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T430/task.json"
   }
  ]
 }
