@@ -1,0 +1,112 @@
+"""D80 (overseer, Nov 19): lineage 4's pre-registered end rule at gen 2 (scripts/lineages.py Driver.end_rule).
+
+    timeout 300 python3 -m unittest discover -s scripts/tests -p test_end_rule.py
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+TL = _load("test_lineages_for_end_rule", REPO / "scripts/tests/test_lineages.py")
+L = TL.L
+
+
+class EndRule(TL.World_):
+    def setUp(self):
+        super().setUp()
+        self.stops = []
+        orig = self.w.sh
+
+        def sh(cmd, timeout, cwd=None, env=None, mutating=True):
+            if cmd[:3] == ["systemctl", "--user", "stop"]:
+                self.stops.append(cmd[3])
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            return orig(cmd, timeout, cwd, env, mutating)
+        self.w.sh = sh
+        self.run4 = self.runs / "lineage-4"
+        (self.run4 / "gens" / "gen-2").mkdir(parents=True)
+        self.hyb = self.tmp / "libs" / "hybrid"
+        (self.hyb / "library").mkdir(parents=True)
+        (self.hyb / "library" / "build.json").write_text("{}")
+        rule = {"gen": 2, "soft_gates": ["first-time L2-on success"], "note": "D80",
+                "seeds": [{"library": str(self.hyb), "library_sha": "c501d0ad31204fbb", "lowerO": 0.112, "label": "hybrid-rs"}],
+                "harness_patch": {"skills/crystallizer/SKILL.md": "/x/SKILL.md"}}
+        (L.DRIVER_DIR).mkdir(parents=True, exist_ok=True)
+        (L.DRIVER_DIR / "end-rule-lineage-4.json").write_text(json.dumps(rule))
+
+    def cands(self, *effects):
+        cs = [{"id": f"g2-{i}", "label": f"c{i}", "lineage": 4, "gen": 2, "effect": {"status": "measured", **e}}
+              for i, e in enumerate(effects)]
+        (self.run4 / "components.json").write_text(json.dumps({"candidates": cs, "components": []}))
+        return cs
+
+    def verdict(self, winner=None):
+        (self.run4 / "gens" / "gen-2" / "record.json").write_text(json.dumps({"gen": 2, "winner": winner}))
+
+    def test_nothing_before_the_verdict(self):
+        self.cands({"lowerO": 0.1, "gates": ["first-time L2-on success"]})
+        self.assertIsNone(self.d.end_rule(4, {}, "jane-lineage-4"))
+        self.assertEqual(self.stops, [])
+
+    def test_promotion_continues(self):
+        self.cands({"lowerO": 0.1, "gates": []})
+        self.verdict("g2-0")
+        d = {}
+        self.assertIsNone(self.d.end_rule(4, d, "jane-lineage-4"))
+        self.assertIn("continues", d["end_rule"]["result"])
+        self.assertFalse(L.override_path(5).exists())
+
+    def test_not_met_continues(self):
+        self.cands({"lowerO": -0.01, "gates": ["first-time L2-on success"]},
+                   {"lowerO": 0.1, "gates": ["K non-inferiority", "first-time L2-on success"]})
+        self.verdict()
+        d = {}
+        self.assertIsNone(self.d.end_rule(4, d, "jane-lineage-4"))
+        self.assertIn("continues", d["end_rule"]["result"])
+        self.assertEqual(self.stops, [])
+
+    def test_fires_and_picks_the_higher_lower_bound(self):
+        self.cands({"lowerO": 0.09, "gates": ["first-time L2-on success"]})
+        self.verdict()
+        lib2 = self.tmp / "libs" / "g2night"
+        (lib2 / "library").mkdir(parents=True)
+        (lib2 / "library" / "x").write_text("y")
+        rd = self.run4 / "rounds" / "g2-0"
+        rd.mkdir(parents=True)
+        (rd / "round.json").write_text(json.dumps({"library_in": str(self.hyb), "library_outs": [str(lib2), str(lib2)],
+                                                   "nights": [{"shipped": True}, {"shipped": False}]}))
+        d = {}
+        out = self.d.end_rule(4, d, "jane-lineage-4")
+        self.assertIn("D80 end rule fired", out)
+        ov = json.loads(L.override_path(5).read_text())
+        self.assertEqual(ov["library"], str(self.hyb))          # hybrid +0.112 beats the candidate's +0.09
+        self.assertEqual(ov["requires_exam_key"], "night.library")
+        self.assertIn("harness_patch", ov)
+        self.assertTrue((self.run4 / "END-REQUEST").read_text().startswith("D80 end rule"))
+        self.assertEqual(self.stops, ["jane-lineage-4"])
+        self.assertIsNone(self.d.end_rule(4, d, "jane-lineage-4"))   # once
+        # a candidate with the higher lower bound wins, with its shipped night library
+        L.override_path(5).unlink()
+        self.cands({"lowerO": 0.13, "gates": ["first-time L2-on success"]})
+        self.assertIsNotNone(self.d.end_rule(4, {}, "jane-lineage-4"))
+        self.assertEqual(json.loads(L.override_path(5).read_text())["library"], str(lib2))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1116,6 +1116,9 @@ class Driver:
             self.task_diversity(n, d)
             self.components_ledger(n, d)
             self.keep_warm(n, d)
+            fired = self.end_rule(n, d, unit)
+            if fired:
+                return fired
             stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
             self.next = f"wait for {unit} to exit"
             return f"lineage {n}: running, gen {st.get('gen', '-')}{stop}"
@@ -1274,6 +1277,72 @@ class Driver:
             raise Wait(f"{what}: waiting for {', '.join(busy)}")
 
     # ---- the end of a lineage
+    def end_rule(self, n: int, d: dict, unit: str) -> str | None:
+        """D80 (overseer, Nov 19): a pre-registered end rule, driver/end-rule-lineage-<n>.json {gen, soft_gates,
+        seeds: [{library, library_sha, lowerO, label}], harness_patch, note}. At generation `gen`'s verdict
+        (gens/gen-<gen>/record.json): a promotion -> nothing (the lineage continues); else any candidate of that
+        generation with a significant objective gain (lowerO > 0) whose only failed gates are soft -> write lineage
+        n+1's seed override (the library with the highest lowerO among the rule's seeds and those candidates' measured
+        libraries), END-REQUEST, stop the unit (a next-generation draft in flight is voided, nothing scored); the next
+        tick ends lineage n and the boundary starts lineage n+1. Else nothing. Fires once."""
+        rp = DRIVER_DIR / f"end-rule-lineage-{n}.json"
+        rule = jload(rp)
+        if not rule or d.get("end_rule"):
+            return None
+        run = RUNS / f"lineage-{n}"
+        g = int(rule["gen"])
+        rec = jload(run / "gens" / f"gen-{g}" / "record.json")
+        if not rec:
+            return None
+        if rec.get("winner"):
+            d["end_rule"] = {"at": iso(self.w.now()), "result": f"gen {g} promoted {rec['winner']}: lineage {n} continues"}
+            self.save_dj(n, d)
+            self.did(f"D80 end rule: gen {g} promoted {rec['winner']}; lineage {n} continues")
+            return None
+        led = jload(run / "components.json", {}) or {}
+        soft = set(rule.get("soft_gates") or [])
+        hits = []
+        for c in led.get("candidates") or []:
+            e = c.get("effect") or {}
+            if int(c.get("lineage", -1)) != n or int(c.get("gen", -1)) != g or e.get("status") != "measured":
+                continue
+            gates = e.get("gates") or []
+            if (e.get("lowerO") or 0) > 0 and gates and set(gates) <= soft and not e.get("promoted"):
+                hits.append(c)
+        if not hits:
+            d["end_rule"] = {"at": iso(self.w.now()), "result": f"gen {g}: no significant candidate blocked only by "
+                             f"{sorted(soft)}: lineage {n} continues"}
+            self.save_dj(n, d)
+            self.did(f"D80 end rule: gen {g} did not meet it; lineage {n} continues")
+            return None
+        opts = [dict(x) for x in rule.get("seeds") or []]
+        for c in hits:
+            rj = jload(run / "rounds" / c["id"] / "round.json", {}) or {}
+            nights = rj.get("nights") or []
+            outs = rj.get("library_outs") or []
+            lib = next((outs[i] for i, nt in enumerate(nights) if (nt or {}).get("shipped") and i < len(outs)), None) \
+                or rj.get("library_in")
+            if lib and Path(lib).is_dir():
+                opts.append({"library": str(lib), "library_sha": files_sha_full(Path(lib))[:16],
+                             "lowerO": float(c["effect"]["lowerO"]), "label": f"{c['id']} \"{c.get('label')}\"'s library"})
+        best = sorted(opts, key=lambda x: -float(x.get("lowerO") or 0))[0]   # ties: the rule's own seed (listed first)
+        why = (f"D80 end rule (pre-registered {rule.get('note', '')}): lineage {n} gen {g}: "
+               + "; ".join(f"{c['id']} lowerO {c['effect']['lowerO']:+.3f} blocked only by {c['effect'].get('gates')}"
+                           for c in hits) + f" -> lineage {n + 1} seeded with {best['label']} (lowerO {best['lowerO']:+.3f})")
+        ov = {"library": best["library"], "library_sha": best["library_sha"], "requires_exam_key": RUST_KEY,
+              "label": f"{best['label']} (D80)", "desc": why[:900], "by": "hegemon (D80 end rule)"}
+        if rule.get("harness_patch"):
+            ov["harness_patch"] = rule["harness_patch"]
+        self.w.write(override_path(n + 1), json.dumps(ov, indent=1) + "\n")
+        self.w.write(run / "END-REQUEST", why + "\n")
+        d["end_rule"] = {"at": iso(self.w.now()), "result": "fired", "why": why, "seed": best}
+        self.save_dj(n, d)
+        r = self.w.sh(["systemctl", "--user", "stop", unit], 240)
+        self.event(n, {"event": "lineage-end-rule", "gen": g, "fired": True, "summary": why[:500]})
+        self.did(f"D80 end rule fired: {why[:300]} (unit stop rc {r.returncode})",
+                 f"lineage {n} ends at the next tick; lineage {n + 1} starts from the override")
+        return f"lineage {n}: D80 end rule fired at gen {g}; ending"
+
     def end(self, n: int, reason: str, budget_stop: bool = False) -> str:
         run = run_dir(n)
         st = jload(run / "state.json", {}) or {}

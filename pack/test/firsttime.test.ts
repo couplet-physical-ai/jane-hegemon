@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { _internal, buildExam, ftDevScenarios, janeGate, loadExamFile, partsFor, promotionFor } from "../pack.ts";
+import { _internal, buildExam, ftDevScenarios, ftL2OnGateFor, janeGate, loadExamFile, partsFor, promotionFor } from "../pack.ts";
 
 const L3 = join(import.meta.dirname, "..", "exams", "lineage-3.json");
 const L4 = join(import.meta.dirname, "..", "exams", "lineage-4.json");   // D49: hand-written, no first-time block yet
@@ -74,6 +74,24 @@ test("secondary gates: known gates see only known runs; first-time gets the L2-o
   // no parts: unchanged behaviour (strict on everything)
   const strip = (rs: typeof cand) => rs.map(({ part: _p, ...x }) => x);
   assert.ok(janeGate(strip(cand), strip(inc), { split: "dev", phase: "selection" }).some((x) => /strict/.test(x)));
+});
+
+test("D80: lineage 4's 0.05 drop on 16 cells means zero losses; the lineage-5 net-cells gate allows max(1, 0.05n)", () => {
+  const cells = (n: number, ones: number, halves = 0) => Array.from({ length: n }, (_, i) =>
+    run(`T90${Math.floor(i / 4)}/c${i % 4}/reg`, 0, 1, "first_time", { success_on: i < ones ? 1 : i < ones + halves ? 0.5 : 0, llm_calls_on: 1 }));
+  const champ16 = cells(16, 14), hybrid16 = cells(16, 12, 2);   // lineage 4 gen 1: 14/16 vs 13/16
+  const ftOnly = (r: string[]) => r.filter((x) => /L2-on/.test(x));
+  assert.equal(ftOnly(janeGate(hybrid16, champ16, { split: "dev", phase: "selection" })).length, 1);   // L4: fails
+  const g = ftL2OnGateFor({ gates: { first_time_l2on: { mode: "net-cells", tol: 0.05, min_cells: 1 } } });
+  assert.deepEqual(g, { mode: "net-cells", tol: 0.05, min_cells: 1 });
+  assert.deepEqual(ftOnly(janeGate(hybrid16, champ16, { split: "dev", phase: "selection" }, { ftL2On: g })), []);   // 1 <= 1
+  const champ32 = cells(32, 28), c32a = cells(32, 26, 1), c32b = cells(32, 26);
+  assert.deepEqual(ftOnly(janeGate(c32a, champ32, { split: "dev", phase: "selection" }, { ftL2On: g })), []);   // 1.5 <= 1.6
+  const r = ftOnly(janeGate(c32b, champ32, { split: "dev", phase: "selection" }, { ftL2On: g }));   // 2 > 1.6
+  assert.equal(r.length, 1);
+  assert.match(r[0], /first-time: L2-on success .*net 2\.0 cells lost of 32 paired cells > 1\.6 allowed/);
+  assert.equal(ftL2OnGateFor({}), undefined);
+  assert.throws(() => ftL2OnGateFor({ gates: { first_time_l2on: { mode: "drop" as "net-cells" } } }));
 });
 
 test("the dossier shows first-time as one aggregate F, never a task or scenario", async () => {

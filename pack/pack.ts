@@ -505,24 +505,40 @@ export function pairedMetric(cand: RunScore[], inc: RunScore[], metric: string):
 
 /** The pre-registered secondary gates (ADOPTION-RULE.md criteria 2 and 5; the same code in selection and final).
  * `opts.regression` (lineage 3+, D40): the regression gate, on dev and held-out. */
+/** D80 (lineage 5+, exam `gates.first_time_l2on`): the first-time Jev-on gate in net cells. Without it: the 0.05 drop. */
+export type FtL2OnGate = { mode: "net-cells"; tol: number; min_cells: number };
+
+export function ftL2OnGateFor(examFile: { gates?: { first_time_l2on?: Partial<FtL2OnGate> } }): FtL2OnGate | undefined {
+  const g = examFile.gates?.first_time_l2on;
+  if (!g) return undefined;
+  if (g.mode !== "net-cells") throw new Error(`exam gates.first_time_l2on.mode ${JSON.stringify(g.mode)}: want "net-cells"`);
+  return { mode: "net-cells", tol: Number(g.tol ?? 0.05), min_cells: Number(g.min_cells ?? 1) };
+}
+
 export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">,
-  opts: { regression?: RegressionGate } = {}): string[] {
+  opts: { regression?: RegressionGate; ftL2On?: FtL2OnGate } = {}): string[] {
   // D44: with parts, every existing secondary gate is on the known part; the first-time part has the L2-on drop and
   // the LLM-calls gates (prefixed "first-time:"), on dev. Without parts (no run carries `part`) nothing changes.
   if (cand.some((r) => r.part !== undefined) || inc.some((r) => r.part !== undefined)) {
     const known = (rs: RunScore[]) => rs.filter((r) => r.part !== "first_time");
     const ft = (rs: RunScore[]) => rs.filter((r) => r.part === "first_time");
     const reasons = knownGate(known(cand), known(inc), context, opts);
-    if (context.split !== "heldout") reasons.push(...l2OnGates(ft(cand), ft(inc)).map((r) => `first-time: ${r}`));
+    if (context.split !== "heldout") reasons.push(...l2OnGates(ft(cand), ft(inc), opts.ftL2On).map((r) => `first-time: ${r}`));
     return reasons;
   }
   return knownGate(cand, inc, context, opts);
 }
 
-function l2OnGates(cand: RunScore[], inc: RunScore[]): string[] {
+function l2OnGates(cand: RunScore[], inc: RunScore[], netCells?: FtL2OnGate): string[] {
   const reasons: string[] = [];
   const [oa, ob] = pairedMetric(cand, inc, "success_on");
-  if (oa.length && mean(oa) < mean(ob) - GATES.assistedDropTol) {
+  if (oa.length && netCells) {   // D80: net cells lost (each cell's value: its mean over the nights) vs max(min, tol x n)
+    const lost = oa.length * (mean(ob) - mean(oa));
+    const allowed = Math.max(netCells.min_cells, netCells.tol * oa.length);
+    if (lost > allowed + 1e-9) {
+      reasons.push(`L2-on success ${mean(oa).toFixed(3)} < ${mean(ob).toFixed(3)}: net ${lost.toFixed(1)} cells lost of ${oa.length} paired cells > ${allowed.toFixed(1)} allowed`);
+    }
+  } else if (oa.length && mean(oa) < mean(ob) - GATES.assistedDropTol) {
     reasons.push(`L2-on success ${mean(oa).toFixed(3)} < ${mean(ob).toFixed(3)} - ${GATES.assistedDropTol} (${oa.length} paired cells)`);
   }
   const [ca, cb] = pairedMetric(cand, inc, "llm_calls_on");
@@ -1845,6 +1861,7 @@ export default function janePack(): Pack {
   const exam = buildExam(examFile);
   const promotion = promotionFor(examFile, JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8")));
   const regression = regressionGateFor(examFile);
+  const ftL2On = ftL2OnGateFor(examFile as { gates?: { first_time_l2on?: Partial<FtL2OnGate> } });   // D80, lineage 5+
   const labDir = process.env.JH_LAB_DIR ?? `/data/jane-hegemon/lab/${examFile.lab_commit}`;
   const frozen = frozenFiles(examFile, labDir);
   const fake = process.env.JH_FAKE === "1";
@@ -2011,7 +2028,7 @@ export default function janePack(): Pack {
       console.error(`D78: generation ${rctx.generation} carries the required candidate "${draft.label}"`);
       return [draft];
     },
-    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
+    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression, ftL2On }),
     scriptedDraft,
   };
   return pack;
