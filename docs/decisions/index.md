@@ -2839,6 +2839,50 @@ solid block with its beams and boxed stock inside it, so the cameras see 2 m sla
 - **Budget.** This phase spends within the worker's $130 total cap (about $49 spent before it): one g7.8xlarge spot
   box (campaign `jh-kit2`) and four canary windows.
 
+**Result (Nov 19, 02:45Z): level 3 fails the pre-registered bar. It stays opt-in code for lineage 5 (D52) and
+enters no exam.** The design was measured once, as frozen at `kit3-e1305e8b`, on one box (01:53-02:14Z), and the four
+canary windows ran from 02:01 to 02:40Z.
+
+| task | champion L3 (L2) | holds L3 (L2) | task L3 | dressed P4a | undressed P4a | L2 window, for reference (task / dressed / undressed) |
+|---|---|---|---|---|---|---|
+| T420 stores cage | 0.50 (0.50) | 0 (0) | 2/6 | 4/6 | 5/6 | 5 / 2 / 5 |
+| T422 assembly hall | 0.50 (0.50) | 0 (0) | 4/6 | 4/6 | 4/6 | 6 / 3 / 4 |
+| T423 canteen | 0.50 (0.50) | 0 (0) | 6/6 | 1/6 | 3/6 | 6 / 3 / 6 |
+| T424 cold room | 0.50 (0.50) | 0 (0) | 3/6 | 1/6 | 4/6 | 6 / 3 / 5 |
+| **pooled** | 32/64 (32/64) | **0 (0)** | **15/24** | **10/24** | 16/24 | 23 / 11 / 20 |
+
+- **Bar 1 (canary) fails:** 15 task reality questions against 10 for the dressed control in the same four windows.
+- **Bar 2 (holds) passes:** no hold to the time limit at either level. The share of hand-monitor calls with P(hand)
+  ≥ 0.65 fell from 7 of 2116 to 1 of 2115.
+- **Bar 3 (visual only, unchanged) passes**, as checked before the first episode.
+- **Against the undressed control,** level 3 is 15 vs 16 (level 2: 23 vs 20). Champion success is the same on every
+  scenario (nominal 1.0, variant 0.0 in each task).
+- **How the answers were read.** Every answer was read under the D49 rules, recorded with `--review` in each window's
+  `reality-questions.json`, sealed under `sealed/ft-validate/<TID>/canary/<run>`.
+- **Truncated answers.** In all three arms, many answers came back cut off mid-sentence or empty after the re-ask. They
+  count neither way. The dressed controls of T423 and T424 lost the most: four of T423's six Q2 answers were cut off.
+  So those two windows' 1/6 is partly a count of answers that were never finished. That is the pre-registered rule,
+  and no window was re-drawn.
+
+**Reading (not deciding).**
+- The opened racks and labelled stock changed the task frames most in T420 and T422, and those tasks drew the fewest
+  doubts. T423 (the canteen) changed least, since its robot frames hold only the counter and the tile wall, and it
+  drew 6/6.
+- What Jane still names: very even light and flat shading (the render itself, lineage 5's lighting work); rows of
+  near-identical cartons and uniform shelves; plain primitive shapes on the task's own bench (a grey cylinder, a plain
+  counter).
+- The next level would have to break repetition, vary the stock and show the light falling off. The level-2
+  comparison windows are from other times, so the 23 → 15 drop is a hint, not a measurement.
+
+**Cost.** About $18 in this phase. One g7.8xlarge spot box (`jh-kit2-5`) cost $2.41 and was terminated at 02:22Z. The
+four canary windows cost $15.72. The worker's total is about $67 of its $130 cap.
+
+**State.**
+- On main, level 3 is inert: no task sets `dressing_level: 3`, and no exam carries `tasks_kit.dressing`.
+- The four dropped tasks are unchanged on main and stay dropped. Their level-3 builds and verdicts live only in the
+  scratch checkout `/data/jane-hegemon/wt/kit-l3-scratch` and the sealed runs: T420 `20261119T0153Z`, T422
+  `20261119T0201Z`, T423 `20261119T0205Z`, T424 `20261119T0210Z`.
+
 ## D67: the night refreshes the look skill's adapter from the day (lineage 4+, opt-in, exam key; Nov 19)
 
 **Context.** D61 trains a VLM candidate's adapter once, before its day, from every lineage's train cells. The overseer
