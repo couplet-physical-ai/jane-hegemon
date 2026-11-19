@@ -8,11 +8,13 @@
 Jobs (same base, recipe and per-question budget as vlm-l4's smoke 2, D61: config {} with data.questions = hand,
 where, placed, the questions the set labels and the lineage cells label too; the lineages' train cells + the offline
 teacher labels):
-- P: P4a only. The set's rows are all held back (every room), so the training rows are the lineage cells' alone.
-- A: P4a + the set's rooms of fold 2; held back: fold 1's rooms. B: the reverse. No room above 50 % per question.
+- P: P4a only. The set's rows are all held back (every room, the lab bench too), so the training rows are the lineage
+  cells' alone.
+- A: P4a + the set's lab bench (dressed P4a, a lab-bench station) and fold 2's rooms; held back: fold 1's rooms. B: the
+  reverse. No room above 50 % per question.
 Held back in every job: the lineage cells' held-back scenes (the exam's holdback_mod, at most 600 a question: the same
 rows in all three) and the held-back rooms' rows (at most 120 a room and question, a fixed draw: the same rows in P and
-in the fold that holds the room back). The lab bench (P4a's room, also one dropped task's) is never held back.
+in the fold that holds the room back). A and B never hold back the lab bench (P4a's room).
 """
 from __future__ import annotations
 
@@ -67,7 +69,9 @@ def config(job: str) -> dict:
 
 
 def holdout(job: str, f1: list[str], f2: list[str]) -> list[str]:
-    return {"P": sorted(f1 + f2), "A": f1, "B": f2}[job]
+    """P holds back every room of the set, the lab bench too (its dressed P4a and lab-bench station rows): P trains on
+    the lineage cells alone. A and B hold back one fold each and train on the other fold plus the set's lab bench."""
+    return {"P": sorted(f1 + f2 + [P4A_ROOM]), "A": f1, "B": f2}[job]
 
 
 def build(set_sha: str, job: str, out: Path) -> dict:
