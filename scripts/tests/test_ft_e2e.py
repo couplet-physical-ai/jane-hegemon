@@ -3,7 +3,8 @@ lineage-3 exam -> scripts/freeze.sh (the Vault's first-time draw + the known hel
 PATH and the real openssl; R and the tolerances into the exam, the rule's First-time section filled, the held-out
 packages removed) -> the hegemon core with fake lanes: gen 0 -> gen 1 (scripted drafter; selection on O with both
 parts) -> the final, which releases both held-out sets through the Vault (JH_FAKE_VAULT=1) and scores the
-first-time-held-out tasks. Checks the records, events, dossier and rule at every step.
+first-time-held-out tasks. Checks the records, events, dossier and rule at every step. FallbackBoundaryEndToEnd (D72):
+the 3 -> 4 boundary with 1 ready task + lineage 3's 2 sealed held-out tasks, the driver's graduate() and freeze.sh 4.
 
 Needs the hegemon core with rule.parts (HEGEMON_CORE_DIR or ~/src/hegemon; d1fe296+) and the pinned lab tree the
 exam digests (/data/jane-hegemon/lab/<commit>): skipped elsewhere (CI).
@@ -60,8 +61,9 @@ def unfreeze_lineage_3(src: Path, exam: dict | None = None) -> dict:
     return e
 
 
-@unittest.skipUnless(HAVE, "needs the hegemon core with rule.parts and the pinned lab tree")
-class FirstTimeEndToEnd(unittest.TestCase):
+class Sandbox(unittest.TestCase):
+    """A sandbox repo (this checkout's files, synthetic first-time tasks, lineage 3 unfrozen), a local origin, fake aws."""
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="jh-ft-e2e-"))
         t = self.tmp
@@ -104,6 +106,9 @@ class FirstTimeEndToEnd(unittest.TestCase):
         if not os.environ.get("JH_KEEP_E2E"):
             shutil.rmtree(self.tmp, ignore_errors=True)
 
+
+@unittest.skipUnless(HAVE, "needs the hegemon core with rule.parts and the pinned lab tree")
+class FirstTimeEndToEnd(Sandbox):
     def test_freeze_gens_final(self):
         # ---- freeze
         out = sh(["timeout", "900", "bash", "scripts/freeze.sh", "3"], self.src, self.env, timeout=960)
@@ -194,6 +199,87 @@ class FirstTimeEndToEnd(unittest.TestCase):
         print(f"\nE2E: digest {digest}; R {plan['R']} SE_K {plan['se_k']} SE_F {plan['se_f']} tol_K {plan['tol_k']} "
               f"tol_F {plan['tol_f']}; final adopt {fin['adopt']}; criteria "
               + ", ".join(f"{k} {'pass' if v['pass'] else 'FAIL'}" for k, v in fin["criteria"].items()))
+
+
+
+@unittest.skipUnless(HAVE, "needs the hegemon core with rule.parts and the pinned lab tree")
+class FallbackBoundaryEndToEnd(Sandbox):
+    """D72, the 3 -> 4 boundary offline ($0): lineage 3 frozen in a sandbox with 4 synthetic tasks (2 dev, 2 sealed);
+    it ends without a final; the driver's graduate() (fake world: one ready task, lineage 4's exam with the D72 key)
+    keeps the 2 carried tasks sealed; scripts/freeze.sh 4 (fake aws, real Vault, real core digest) holds them out and
+    records the 3-task plan. The carried tasks' ids never reach the repo, the exam, the rule or the freeze's output."""
+
+    def setUp(self):
+        super().setUp()
+        for d in (self.src / "tasks").glob("T[0-9][0-9][0-9]"):
+            shutil.rmtree(d)
+        self.tasks = ftfakes.make_tasks(self.src / "tasks", 4, first=301)     # lineage 3's batch: T301-T304
+        e = json.loads((self.src / "pack/exams/lineage-3.json").read_text())
+        e["first_time"] = ftfakes.ft_block(self.tasks)
+        (self.src / "pack/exams/lineage-3.json").write_text(json.dumps(e, indent=1) + "\n")
+        sh(["git", "add", "-A"], self.src, self.env)
+        sh(["git", "commit", "-q", "-m", "sandbox: lineage 3 with 4 fake first-time tasks"], self.src, self.env)
+        sh(["git", "push", "-q", "origin", "main"], self.src, self.env)
+
+    def test_fallback_boundary_freeze(self):
+        import importlib.util
+        from unittest import mock
+        out3 = sh(["timeout", "900", "bash", "scripts/freeze.sh", "3"], self.src, self.env, timeout=960)
+        self.assertIn("first-time plan, lineage 3: 2 dev task(s), 2 held-out (sealed)", out3)
+        e3 = json.loads((self.src / "pack/exams/lineage-3.json").read_text())
+        sealed = sorted(set(self.tasks) - set(e3["first_time"]["dev"]))
+        # lineage 4's fresh task (the ready pool) and lineage 4's exam with the D72 key
+        fresh = ftfakes.make_tasks(self.src / "tasks", 1, first=305)
+        e4 = json.loads((REPO / "pack/exams/lineage-4.json").read_text())
+        e4["first_time"] = {"draw": {"heldout_frac": 0.4, "min_heldout": 2, "min_tasks": 4,
+                                     "fallback": {"min_tasks": 3, "min_dev": 1, "sealed_carried": "heldout"}}}
+        spec = importlib.util.spec_from_file_location("lineages_e2e", self.src / "scripts/lineages.py")
+        L = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(L)
+        with mock.patch.multiple(L, RUNS=self.root / "runs", DRIVER_DIR=self.tmp / "driver"):
+            d = L.Driver(L.World(dry=False, out=lambda m: None))
+            d.ready_pool = lambda n, exam: dict(fresh)
+            d.commit_push = lambda msg, mutate: None
+            carried = []
+            d.w.vault_ft_carry = lambda m, stage: carried.append(m) or []
+            b: dict = {}
+            merged = d.graduate(3, 4, e3, e4, b)
+        self.assertEqual(carried, [])
+        self.assertEqual(sorted(merged["first_time"]["tasks"]), ["T305"])
+        self.assertEqual(merged["first_time"]["sealed_carry"], {"lineage": 3, "tasks": 2})
+        (self.src / "pack/exams/lineage-4.json").write_text(json.dumps(merged, indent=1) + "\n")
+        tpl = (self.src / "pack/ADOPTION-RULE.lineage-3.md").read_text()
+        (self.src / "pack/ADOPTION-RULE.lineage-4.md").write_text(
+            L.generated_rule(tpl, 3, 4, e3, merged, 100000, "the sandbox budget", "the sandbox seed"))
+        sh(["git", "add", "-A"], self.src, self.env)
+        sh(["git", "commit", "-q", "-m", "sandbox: the 3 -> 4 boundary (D72)"], self.src, self.env)
+        sh(["git", "push", "-q", "origin", "main"], self.src, self.env)
+        env4 = {**self.env, "JH_EXAM": str(self.src / "pack/exams/lineage-4.json")}
+        out4 = sh(["timeout", "900", "bash", "scripts/freeze.sh", "4"], self.src, env4, timeout=960)
+        self.assertIn("first-time plan, lineage 4: 1 dev task(s), 2 held-out (sealed)", out4)
+        self.assertIn("FALLBACK 3-task (D72): F dev rests on 1 task; generalization claims need held-out", out4)
+        b4 = json.loads((self.src / "pack/exams/lineage-4.json").read_text())["first_time"]
+        self.assertEqual(b4["dev"], ["T305"])
+        self.assertEqual((b4["split_draw"]["n"], b4["split_draw"]["heldout"], b4["split_draw"]["sealed_carried"]), (3, 2, 2))
+        p = b4["plan"]
+        self.assertEqual((p["fallback"], p["k_f"], p["k_f_heldout"]), ("3-task (D72)", 4, 8))
+        rule = (self.root / "runs/lineage-4/ADOPTION-RULE.md").read_text()
+        self.assertIn("**The 3-task (D72) fallback**", rule)
+        self.assertIn(f"tol_F {p['tol_f']}", rule)
+        self.assertNotIn("{{", rule)
+        d3 = sh(["git", "show", "origin/main:vault/digests/lineage-3.ft.json"], self.src, self.env)
+        self.assertIn("carried sealed (never scored)", d3)
+        tracked = sh(["git", "ls-files", "tasks"], self.src, self.env)
+        hist = sh(["git", "log", "--all", "--format=%B", "--name-only", "HEAD~3..HEAD"], self.src, self.env)
+        for t in sealed:
+            self.assertNotIn(f"tasks/{t}/", tracked)
+            self.assertNotIn(t, json.dumps(merged))
+            self.assertNotIn(t, json.dumps(b4))
+            self.assertNotIn(t, rule)
+            self.assertNotIn(t, out4)
+            self.assertNotIn(t, hist)
+        print(f"\nE2E D72: lineage 4 plan R {p['R']} SE_F {p['se_f']} tol_F {p['tol_f']} MDE80_F {p['mde80_f']}; "
+              f"held-out tol_F {p['tol_f_heldout']}; {out4.strip().splitlines()[-1]}")
 
 
 if __name__ == "__main__":
