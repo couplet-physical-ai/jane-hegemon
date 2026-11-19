@@ -1264,6 +1264,34 @@
    "lighting_label": "bright",
    "challenge_recovery": "reorient",
    "source": "tasks/T448/task.json"
+  },
+  {
+   "task": "T449",
+   "title": "Put the card reader back on its charger",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "card reader",
+     "colour": "charcoal",
+     "material": "rubber/plastic",
+     "state": "portable card reader in a case"
+    },
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "cardboard",
+     "state": "box of receipt rolls; on top (v:stacked)"
+    }
+   ],
+   "scene_type": "outdoor",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T449/task.json"
   }
  ]
 }
