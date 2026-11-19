@@ -92,10 +92,13 @@ class Probe(unittest.TestCase):
         self.assertEqual(res["flags"][0]["severity"], "note")
 
     def test_empty_answer_retried_then_fails(self):
-        ask, calls = fake_ask([""] * 30, self.verdicts(["none"] * 5))
+        ask, calls = fake_ask([""] * 5 * C.ATTEMPTS, self.verdicts(["none"] * 5))
         res = C.run_canary(frames_dir(), ask=ask)
         self.assertFalse(res["pass"])
-        self.assertEqual(len([s for s, _ in calls if s != C.CLASSIFIER_SYSTEM]), 30)   # 6 tries per question
+        self.assertEqual(len([s for s, _ in calls if s != C.CLASSIFIER_SYSTEM]), 5 * C.ATTEMPTS)   # 7 tries per question
+        self.assertEqual(res["summary"]["empty"], 5)
+        self.assertEqual(res["summary"]["lost_rate"], 1.0)
+        self.assertTrue(res["summary"]["degraded"])
 
     def test_unreadable_verdict_fails_closed(self):
         ask, _ = fake_ask(["Fine."] * 5, "I think they are all fine.")
@@ -118,6 +121,106 @@ class Probe(unittest.TestCase):
         self.assertEqual((ev["event"], ev["surface"], ev["candidate"]), ("veil-violation", "canary", "c1"))
         for k in ("ts", "gen", "examDigest"):
             self.assertIn(k, ev)
+
+
+def scripted_ask(replies, verdict_text):
+    """Jane's replies in call order (each a full messages response); the classifier gets verdict_text replies, which may
+    themselves be a list of responses for its re-asks."""
+    calls, jane = [], iter(replies)
+    clf = iter(verdict_text if isinstance(verdict_text, list) else [])
+
+    def ask(system, content):
+        calls.append(system)
+        if system == C.CLASSIFIER_SYSTEM:
+            r = next(clf, None) if isinstance(verdict_text, list) else None
+            return r or {"content": [{"type": "text", "text": verdict_text}], "stop_reason": "end_turn",
+                         "usage": {"input_tokens": 1000, "output_tokens": 100}}
+        return next(jane)
+    return ask, calls
+
+
+def reply(text, stop="end_turn", out=300, via=None, category=None):
+    r = {"content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": text}], "stop_reason": stop,
+         "usage": {"input_tokens": 3500 if out else 0, "output_tokens": out, "output_tokens_details": {"thinking_tokens": out // 2}}}
+    if via:
+        r["_via"] = via
+    if category:
+        r["stop_details"] = {"type": "refusal", "category": category}
+    return r
+
+
+OK = "A white bench with a dish; the wrist image is a little soft."
+
+
+class Lost(unittest.TestCase):
+    """D69: cut / empty / refused replies are asked again (bounded), every answer records why, the run sums it up."""
+
+    def verdicts(self, n=5):
+        return json.dumps({"verdicts": [{"i": i, "level": "none", "evidence": ""} for i in range(1, n + 1)]})
+
+    def test_cut_then_retry(self):
+        ask, calls = scripted_ask([reply("The bench has a dish and a", stop="max_tokens", out=32000), reply(OK)]
+                                  + [reply(OK)] * 4, self.verdicts())
+        res = C.run_canary(frames_dir(), ask=ask)
+        a = res["answers"][0]
+        self.assertEqual((a["answer"], a["cause"], a["attempts"], a["stop_reason"]), (OK, "ok", 2, "end_turn"))
+        self.assertEqual([t["cause"] for t in a["tries"]], ["cut", "ok"])
+        self.assertEqual(a["tries"][0]["output_tokens"], 32000)
+        self.assertEqual(res["summary"], {"answers": 5, "empty": 0, "cut": 0, "refused": 0, "retried": 1, "lost": 0,
+                                          "lost_rate": 0.0, "degraded": False})
+        self.assertTrue(res["pass"])
+
+    def test_gateway_mid_sentence_is_cut_bedrock_end_turn_is_not(self):
+        self.assertEqual(C.reply_cause(reply("I see a bench and a")), "cut")                     # gateway: masked refusal
+        self.assertEqual(C.reply_cause(reply("I see a bench and a", via="bedrock")), "ok")       # true stop_reason
+        self.assertEqual(C.reply_cause(reply("I see a bench and a", stop="refusal", via="bedrock")), "refused")
+        self.assertEqual(C.reply_cause(reply("", out=0)), "empty")
+        self.assertEqual(C.reply_cause(reply(OK)), "ok")
+
+    def test_empty_then_retry(self):
+        ask, calls = scripted_ask([reply("", out=0), reply("", out=250), reply(OK)] + [reply(OK)] * 4, self.verdicts())
+        res = C.run_canary(frames_dir(), ask=ask)
+        self.assertEqual(res["answers"][0]["attempts"], 3)
+        self.assertEqual(res["answers"][0]["cause"], "ok")
+        self.assertEqual(res["summary"]["retried"], 1)
+        self.assertEqual(res["summary"]["lost"], 0)
+
+    def test_persistent_refusal_is_lost_and_bounded(self):
+        refused = [reply("", stop="refusal", out=0, via="bedrock", category="cyber")] * C.ATTEMPTS
+        partial = [reply("The bench is", stop="refusal", out=80, via="bedrock", category="cyber")] \
+            + [reply("", stop="refusal", out=0, via="bedrock", category="cyber")] * (C.ATTEMPTS - 1)
+        ask, calls = scripted_ask(refused + partial + [reply(OK, via="bedrock")] * 3, self.verdicts())
+        res = C.run_canary(frames_dir(), ask=ask)
+        self.assertEqual(sum(s != C.CLASSIFIER_SYSTEM for s in calls), 2 * C.ATTEMPTS + 3)       # bounded
+        a1, a2 = res["answers"][:2]
+        self.assertEqual((a1["answer"], a1["cause"], a1["attempts"]), ("", "refused", C.ATTEMPTS))
+        self.assertEqual(a1["tries"][0]["refusal_category"], "cyber")
+        self.assertEqual((a2["answer"], a2["cause"]), ("The bench is", "refused"))              # the longest partial kept
+        self.assertEqual(res["summary"], {"answers": 5, "empty": 1, "cut": 1, "refused": 2, "retried": 2, "lost": 2,
+                                          "lost_rate": 0.4, "degraded": True})
+        self.assertFalse(res["pass"])                                                            # the empty one fails
+        self.assertIn({"i": 2, "source": "cut", "cause": "refused", "severity": "note"}, res["flags"])
+
+    def test_classifier_cut_is_asked_again(self):
+        cut = {"content": [{"type": "text", "text": '{"verdicts": [{"i": 1, "level": "none"'}], "stop_reason": "max_tokens",
+               "usage": {"input_tokens": 1000, "output_tokens": 32000}}
+        good = {"content": [{"type": "text", "text": self.verdicts()}], "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1000, "output_tokens": 100}}
+        ask, calls = scripted_ask([reply(OK)] * 5, [cut, good])
+        res = C.run_canary(frames_dir(), ask=ask)
+        self.assertTrue(res["pass"], res["flags"])
+        self.assertEqual((res["classifier"]["attempts"], res["classifier"]["readable"]), (2, True))
+        self.assertEqual(sum(s == C.CLASSIFIER_SYSTEM for s in calls), 2)
+
+    def test_classifier_unreadable_bounded(self):
+        ask, calls = scripted_ask([reply(OK)] * 5, "they all look fine")
+        res = C.run_canary(frames_dir(), ask=ask)
+        self.assertEqual(sum(s == C.CLASSIFIER_SYSTEM for s in calls), C.CLASSIFIER_ATTEMPTS)
+        self.assertFalse(res["pass"])
+
+    def test_summarize_old_records(self):
+        s = C.summarize([{"answer": ""}, {"answer": "Cut off in the mid"}, {"answer": OK}, {"answer": OK}])
+        self.assertEqual((s["empty"], s["cut"], s["lost"], s["lost_rate"], s["retried"]), (1, 1, 2, 0.5, 0))
 
 
 if __name__ == "__main__":
