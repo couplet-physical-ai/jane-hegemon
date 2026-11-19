@@ -8,8 +8,9 @@ Plain math (no numpy), so the unit tests run anywhere (tasks/kit/tests/test_slid
   face, so a push along u goes through the item's centre;
 - the snag detector: the item's yaw past `yaw_tol_deg` from its reference (the `to` region's `yaw_deg`, else its yaw
   when the slide began), or under `min_progress_m` of travel along u in two pushes in a row;
-- the turn back (the teacher's recovery, withheld in the mainline): the hand behind the item's rearmost corner, so the
-  push acts off the centre on the side that turns the item back.
+- the turn back (the teacher's recovery, withheld in the mainline): the flat finger face meets the item at the
+  rearmost point of the footprint within its span, on the side whose push turns the item back (the side of the yaw
+  error's sign); for a wide item that is its rearmost corner, for a long item along the push its long side.
 
 Yaws are radians of the item's major (longer) top-face axis, which a perceived cuboid gives modulo pi; a footprint
 within 15 % of square gives it modulo pi/2.
@@ -114,14 +115,62 @@ def rearmost_corner(c, u, major: float, minor: float, yaw: float):
     return best
 
 
-def turn_contact(c, u, major: float, minor: float, yaw: float, face: float, gap: float, inset: float = 0.01):
-    """The TCP's xy for a turn-back push: behind the rearmost corner (moved `inset` m toward the centre line, so the
-    corner meets the finger face, not its edge), the leading face `gap` m behind the corner. A push along u there acts
-    off the centre on the corner's side, which turns the item back toward square to the push."""
-    t, s = rearmost_corner(c, u, major, minor, yaw)
-    lat = s - math.copysign(min(inset, abs(s)), s)
+def rear_profile(c, u, major: float, minor: float, yaw: float, s: float) -> float | None:
+    """How far back along u (relative to the centre) the item's footprint reaches at lateral offset s (along v): the
+    smallest t of the rectangle's points on the line {t u + s v}; None when the line misses it."""
+    ea = (math.cos(yaw), math.sin(yaw))
+    eb = perp(ea)
     v = perp(u)
-    back = -t + face + gap
+    # the rectangle |p.ea| <= major/2, |p.eb| <= minor/2 with p = t u + s v: an interval in t (slab intersection)
+    lo, hi = -math.inf, math.inf
+    for e, h in ((ea, major / 2), (eb, minor / 2)):
+        a, b = dot(u, e), s * dot(v, e)
+        if abs(a) < 1e-12:
+            if abs(b) > h:
+                return None
+            continue
+        t1, t2 = (-h - b) / a, (h - b) / a
+        lo, hi = max(lo, min(t1, t2)), min(hi, max(t1, t2))
+    return lo if lo <= hi else None
+
+
+def turn_contact(c, u, major: float, minor: float, yaw: float, face: float, gap: float, err: float = 0.0,
+                 half_w: float = FINGER_HALF_Y, inset: float = 0.01, res: float = 0.002):
+    """The TCP's xy for a turn-back push along u. The flat finger face (half_w either side of the TCP) meets the item at
+    the rearmost point of its footprint within the face's span. A push there acts at that point's lateral offset s, so
+    it turns the item by -s (torque -s F): to turn back an item whose yaw error is err, the contact must be on the side
+    s of the same sign as err. Of the TCP lateral offsets whose contact is on that side and at least `inset` inside the
+    footprint's lateral extent, the one with the longest lever. For a wide item square-ish across the push this is its
+    rearmost corner; for a long item along the push it is on its long side, not its rear end (pushing the rear end
+    would turn it further). err = 0: the rearmost corner. -> (x, y) or None."""
+    v = perp(u)
+    ks = [(dot((k[0] - c[0], k[1] - c[1]), u), dot((k[0] - c[0], k[1] - c[1]), v)) for k in corners(c, major, minor, yaw)]
+    smin, smax = min(k[1] for k in ks), max(k[1] for k in ks)
+    n = max(2, int((smax - smin) / res) + 1)
+    grid = [smin + (smax - smin) * i / (n - 1) for i in range(n)]
+    prof = [(sg, rear_profile(c, u, major, minor, yaw, sg)) for sg in grid]
+    prof = [(sg, t) for sg, t in prof if t is not None]
+    if abs(err) < 1e-9:
+        t, s = rearmost_corner(c, u, major, minor, yaw)
+        lat = s - math.copysign(min(inset, abs(s)), s)
+        back = -t + face + gap
+        return c[0] - u[0] * back + v[0] * lat, c[1] - u[1] * back + v[1] * lat
+    sign = 1.0 if err > 0 else -1.0
+    best = None
+    for i in range(n):
+        lat = smin + (smax - smin) * i / (n - 1)
+        win = [(sg, t) for sg, t in prof if lat - half_w <= sg <= lat + half_w]
+        if not win:
+            continue
+        sc, tc = min(win, key=lambda q: q[1])
+        if sign * sc <= 0 or sc < smin + inset or sc > smax - inset:
+            continue
+        if best is None or sign * sc > sign * best[1]:
+            best = (lat, sc, tc)
+    if best is None:
+        return None
+    lat, sc, tc = best
+    back = -tc + face + gap
     return c[0] - u[0] * back + v[0] * lat, c[1] - u[1] * back + v[1] * lat
 
 

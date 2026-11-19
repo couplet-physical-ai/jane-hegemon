@@ -969,6 +969,14 @@ class PickPlace(Transfer):
             it = self._true(it, self.slide_u(it.center))
         return (it is not None and self.in_to(it)), it
 
+    def _contact(self, it: Cuboid, u, rel: float, face: float, corner: bool, err: float):
+        """The TCP's xy for the next push: on the line through the centre, or for a turn-back where the face's push
+        turns the item back (tasks/kit/slide.py turn_contact)."""
+        if not corner:
+            return SL.contact_xy(it.center[:2], u, it.major, it.minor, it.yaw, face, self.SLIDE_GAP)
+        hw = SL.FINGER_HALF_Y * abs(math.cos(rel)) + SL.FINGER_HALF_X * abs(math.sin(rel))
+        return SL.turn_contact(it.center[:2], u, it.major, it.minor, it.yaw, face, self.SLIDE_GAP, err=err, half_w=hw)
+
     def _push_pose(self, xy, u, rel: float, ch: float, z: float):
         return _pose(_rot_down(math.atan2(u[1], u[0]) + rel), np.array([xy[0], xy[1], z + ch + TIP_BELOW_TCP]))
 
@@ -977,7 +985,7 @@ class PickPlace(Transfer):
         ck.pop("dynamic", None)
         return ck
 
-    def slide_plan(self, it: Cuboid, u, ch: float, to: dict, *, corner: bool = False):
+    def slide_plan(self, it: Cuboid, u, ch: float, to: dict, *, corner: bool = False, err: float = 0.0):
         """Arm and hand yaw for a push along u: the contact pose behind the item (behind its rearmost corner for a
         turn-back), a point above it to come down from, and the push's end (the item's centre at the region's centre)
         all reachable. The arm on the side the line starts from first. -> dict or None."""
@@ -992,8 +1000,9 @@ class PickPlace(Transfer):
             q0 = np.asarray(self.home, float)
             for rel in self.SLIDE_RELS:
                 face = SL.face_offset(rel)
-                xy = (SL.turn_contact if corner else SL.contact_xy)(it.center[:2], u, it.major, it.minor, it.yaw, face,
-                                                                   self.SLIDE_GAP)
+                xy = self._contact(it, u, rel, face, corner, err)
+                if xy is None:
+                    continue
                 pose = self._push_pose(xy, u, rel, ch, zs)
                 qc = pl.ik(pose, q0, collision_kwargs=ck, restarts=3)
                 if qc is None:
@@ -1039,10 +1048,10 @@ class PickPlace(Transfer):
             self.ex.settle(1.0)
             t += 1.0
 
-    def _engage(self, it: Cuboid, cs: list[Cuboid], u, ch: float, to: dict, corner: bool = False):
+    def _engage(self, it: Cuboid, cs: list[Cuboid], u, ch: float, to: dict, corner: bool = False, err: float = 0.0):
         """Bring the closed hand down behind the item for a push along u. -> (plan, StepResult)."""
         self.obstacles = self.items_only([o for o in cs if o is not it and np.linalg.norm(o.center[:2] - it.center[:2]) > 0.02])
-        p = self.slide_plan(it, u, ch, to, corner=corner)
+        p = self.slide_plan(it, u, ch, to, corner=corner, err=err)
         if p is None:
             return None, StepResult(False, "the item cannot be pushed from here (no reachable push)")
         side = p["side"]
@@ -1077,14 +1086,15 @@ class PickPlace(Transfer):
         self.linear(side, p["pose"].translated(dx=float(u[0]) * b, dy=float(u[1]) * b), label="back off", ck=self._push_ck(side))
         return r
 
-    def _reaim(self, p: dict, it: Cuboid, u, ch: float, corner: bool = False) -> StepResult:
+    def _reaim(self, p: dict, it: Cuboid, u, ch: float, corner: bool = False, err: float = 0.0) -> StepResult:
         """Move the engaged hand to the next contact pose (the push line through the item's centre again, or its
         rearmost corner), staying at the push height behind the item: straight when the move is short, else back (2 cm
         behind both the hand and the new contact), across, and in. Up and over only when that has no straight path."""
         side, rel = p["side"], p["rel"]
         zs = float(it.center[2] - it.height)
-        xy = (SL.turn_contact if corner else SL.contact_xy)(it.center[:2], u, it.major, it.minor, it.yaw, p["face"],
-                                                           self.SLIDE_GAP)
+        xy = self._contact(it, u, rel, p["face"], corner, err)
+        if xy is None:
+            return StepResult(False, "no contact that turns the item back")
         pose = self._push_pose(xy, u, rel, ch, zs)
         cur = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
         ck = self._push_ck(side)
@@ -1284,9 +1294,9 @@ class PickPlace(Transfer):
         return self.turn_back(it, cs, p, ref, ch, to)
 
     def turn_back(self, it: Cuboid, cs: list[Cuboid], p: dict | None, ref: float, ch: float, to: dict) -> StepResult:
-        """Push at the item's rearmost corner (along the push line, so the push acts off its centre on that side) in
-        short pushes with a look between them, until its yaw is within half the tolerance of its reference or has
-        swung past it."""
+        """Push where the push turns the item back (its rearmost corner for a wide item, its long side for a long one:
+        tasks/kit/slide.py turn_contact) in short pushes with a look between them, until its yaw is within half the
+        tolerance of its reference or has swung past it."""
         sl = self.sl_cfg()
         tol = math.radians(float(sl.get("yaw_tol_deg", 12.0)))
         tstep = float(sl.get("turn_step_m", 0.03))
@@ -1299,11 +1309,11 @@ class PickPlace(Transfer):
                 break
             u = self.slide_u(it.center, to)
             if p is None:
-                p, r = self._engage(it, cs, u, ch, to, corner=True)
+                p, r = self._engage(it, cs, u, ch, to, corner=True, err=err)
                 if p is None:
                     return r
             else:
-                r = self._reaim(p, it, u, ch, corner=True)
+                r = self._reaim(p, it, u, ch, corner=True, err=err)
                 if not r.ok:
                     self._hand_out(p["side"], p["up"])
                     return StepResult(False, f"could not turn the item back: {r.reason}", info={"hand_out": True})

@@ -89,6 +89,44 @@ class PushLine(unittest.TestCase):
         self.assertAlmostEqual(t2, t)
         self.assertAlmostEqual(s2, -s)
 
+    def test_rear_profile(self):
+        # a 0.30 x 0.20 rectangle square to the push: its rear face at t = -0.10 across |s| <= 0.15, missed beyond
+        self.assertAlmostEqual(SL.rear_profile((0, 0), (1.0, 0.0), 0.30, 0.20, math.pi / 2, 0.0), -0.10)
+        self.assertAlmostEqual(SL.rear_profile((0, 0), (1.0, 0.0), 0.30, 0.20, math.pi / 2, 0.14), -0.10)
+        self.assertIsNone(SL.rear_profile((0, 0), (1.0, 0.0), 0.30, 0.20, math.pi / 2, 0.16))
+        # turned: the profile recedes toward the far corner
+        a = SL.rear_profile((0, 0), (1.0, 0.0), 0.24, 0.04, math.radians(30), 0.0)
+        b = SL.rear_profile((0, 0), (1.0, 0.0), 0.24, 0.04, math.radians(30), 0.04)
+        self.assertLess(a, b)
+
+    def turned_by(self, c, u, major, minor, yaw, err, xy):
+        """The sign of the turn a push along u at the contact the face of a TCP at xy makes (torque -s F)."""
+        v = SL.perp(u)
+        lat = SL.dot((xy[0] - c[0], xy[1] - c[1]), v)
+        prof = [(s / 1000.0, SL.rear_profile(c, u, major, minor, yaw, s / 1000.0)) for s in range(-200, 201)]
+        win = [(s, t) for s, t in prof if t is not None and lat - SL.FINGER_HALF_Y <= s <= lat + SL.FINGER_HALF_Y]
+        sc, tc = min(win, key=lambda q: q[1])
+        # the face's front is `face + gap` ahead of nothing: the contact is gap behind the profile's rearmost point
+        self.assertAlmostEqual(SL.dot((xy[0] - c[0], xy[1] - c[1]), u), tc - SL.FINGER_HALF_X - 0.015, places=2)
+        return -sc
+
+    def test_turn_back_contact_turns_the_item_back(self):
+        c, u = (0.40, 0.0), (1.0, 0.0)
+        d = math.radians
+        # a wide tote across the push, turned +30 (err +30): the face meets its rearmost corner on +y; the push turns it -
+        xy = SL.turn_contact(c, u, 0.30, 0.20, d(120), SL.FINGER_HALF_X, 0.015, err=d(30))
+        self.assertLess(self.turned_by(c, u, 0.30, 0.20, d(120), d(30), xy), 0)
+        # mirrored
+        xy = SL.turn_contact(c, u, 0.30, 0.20, d(60), SL.FINGER_HALF_X, 0.015, err=d(-30))
+        self.assertGreater(self.turned_by(c, u, 0.30, 0.20, d(60), d(-30), xy), 0)
+        # a long bar along the push, turned +30: its rear end is on -y (a push there turns it further, as the Isaac probe
+        # saw: 28 -> 58 deg); the contact must be on its long side, +y
+        xy = SL.turn_contact(c, u, 0.24, 0.04, d(30), SL.FINGER_HALF_X, 0.015, err=d(30))
+        self.assertLess(self.turned_by(c, u, 0.24, 0.04, d(30), d(30), xy), 0)
+        self.assertGreater(xy[1], 0.0)
+        xy = SL.turn_contact(c, u, 0.24, 0.04, d(-30), SL.FINGER_HALF_X, 0.015, err=d(-30))
+        self.assertGreater(self.turned_by(c, u, 0.24, 0.04, d(-30), d(-30), xy), 0)
+
     def test_in_box(self):
         self.assertTrue(SL.in_box((0.50, 0.01), (0.50, 0.0), (0.02, 0.02)))
         self.assertFalse(SL.in_box((0.53, 0.0), (0.50, 0.0), (0.02, 0.02)))
