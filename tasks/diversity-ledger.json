@@ -1361,6 +1361,28 @@
    "lighting_label": "dim",
    "challenge_recovery": "reslide",
    "source": "tasks/T457/task.json"
+  },
+  {
+   "task": "T459",
+   "title": "Slide the vial shipper back to the stop",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "corrugated cardboard",
+     "state": "shipper of sample vials, too wide to grip; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T459/task.json"
   }
  ]
 }
