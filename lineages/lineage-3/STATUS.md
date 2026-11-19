@@ -15,13 +15,13 @@ Started Nov 18, 11:46Z by the lineage driver (`scripts/lineages.py`) from checko
 <!-- lineages.py: first-time -->
 ## First-time score F (D44; updated every generation by the driver)
 
-- After gen 1: champion `g0-jane-harness-seed` F dev **0.507**; the seed's gen-0 F dev 0.507 (2 first-time-dev task(s) x R 6, 2 sealed for the final). Aggregate only: no task or scenario.
+- After gen 2: champion `g0-jane-harness-seed` F dev **0.507**; the seed's gen-0 F dev 0.507 (2 first-time-dev task(s) x R 6, 2 sealed for the final). Aggregate only: no task or scenario.
 - **Caveat: kit bug: challenge recovery impossible, nominal-only F (tasks/kit routine.run() cleared the decision before _allowed() read it; fixed from lineage 4 behind an exam key).** Read this lineage's F as nominal-only; never as a trend point against the next lineage's F.
 <!-- /lineages.py: first-time -->
 
 <!-- lineages.py: spend -->
 ## Spend and runway (all lineages; updated every generation by the driver)
 
-- spend (honest, scripts/spend.py as of 2026-11-19T00:15:39Z): $1,198.29 of $10,000; remaining $8,801.71; budget stop at $9,200 [ALERT-BURN45]
-- runway: 7.4 days at $45/h (6 h burn; fleet $19/h, LLM $21/h, VLM jobs $5/h) → hard stop ~Nov 26 4 AM ET; $8,000 alert in 6.3 days; BURN OVER $45/h (24 h burn $28/h; fleet run-rate now $20/h)
+- spend (honest, scripts/spend.py as of 2026-11-19T06:46:02Z): $1,552.53 of $10,000; remaining $8,447.47; budget stop at $9,200 [ALERT-BURN45]
+- runway: 5.6 days at $56/h (6 h burn; fleet $26/h, LLM $29/h, VLM jobs $1/h) → hard stop ~Nov 24 5 PM ET; $8,000 alert in 4.8 days; burn over $45/h (ALERT-BURN45) (24 h burn $36/h; fleet run-rate now $30/h)
 <!-- /lineages.py: spend -->
