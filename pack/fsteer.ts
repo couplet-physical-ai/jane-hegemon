@@ -60,5 +60,25 @@ export function firstTimeDossier(led: Ledger | undefined, lineage: number): stri
     "ships only when its rehearsal on the day's known train orders reaches the ship floor (wins - losses with re-runs), " +
     "and the procedure gate is neutral on those orders, so pair the generic change with a generic improvement that also " +
     "wins there (reach, centring, verify), and keep the night time plan inside the cap.");
+  if (lineage >= 4) lines.push("", ...LIBRARY_DESIGN_EVIDENCE);
   return lines;
 }
+
+/** D74's library-design comparison (C2, Nov 19): dev aggregates of lineage 3's gen-0 dev cells, four libraries paired by
+ * cell, L2 off. Lineage 4+ only (it seeds on r1-rs because of it). Aggregates only: no scenario, task or seed. */
+export const LIBRARY_DESIGN_EVIDENCE = [
+  "### Library design, measured (D74, Nov 19; lineage 3's gen-0 dev cells, four libraries paired by cell, L2 off)",
+  "",
+  "| library | K | F |",
+  "|---|---|---|",
+  "| the champion's design (procedure gate; recoveries keyed to its own procedure), Python | 0.881 | 0.514 |",
+  "| the same design in Rust (this lineage's seed) | 0.881 | 0.514 |",
+  "| a procedure-agnostic design (recoveries keyed to generic stages and reasons, every procedure answered), Rust | 0.798 | 0.764 |",
+  "",
+  "The procedure-agnostic design lifted F by 0.250 (95% 0.042 to 0.486) and lowered K by 0.083 (-0.167 to -0.012): it " +
+    "answers first-time procedures the champion's design leaves alone, and loses some of what the champion's own " +
+    "procedure-specific recoveries win on the known bench. A library that keeps the seed's answers for its own procedure " +
+    "and answers every other procedure the generic way should keep K and gain most of that F. That is a night-layer " +
+    "candidate (its crystallizer skill tells the night to write it, and to keep the known-bench answers byte-for-byte " +
+    "where they already win); its rationale cites these numbers as the MDE argument.",
+];

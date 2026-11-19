@@ -23,3 +23,12 @@ test("firstTimeDossier: measured ΔF per candidate, the requirement; [] without 
   assert.doesNotMatch(t, /"cut"|other lineage/);
   assert.match(t, /\*\*Requirement:\*\* at least one candidate a generation is an F candidate/);
 });
+
+test("D74 evidence: the library-design comparison reaches lineage 4+ dossiers only", async () => {
+  const { firstTimeDossier, LIBRARY_DESIGN_EVIDENCE } = await import("../fsteer.ts");
+  const led = { version: 1, rule: { category_min: 0.1, category_cells: 6, include_min: 0.6, coverage_min: 0.3 }, candidates: [], components: [] } as never;
+  assert.ok(!firstTimeDossier(led, 3).join("\n").includes("Library design, measured"));
+  const d = firstTimeDossier(led, 4).join("\n");
+  assert.ok(d.includes("Library design, measured") && d.includes("0.764") && d.includes("0.881"));
+  assert.ok(!/T\d{3}|\b9\d{5}\b|P4a\//.test(LIBRARY_DESIGN_EVIDENCE.join("\n")), "aggregates only");
+});
