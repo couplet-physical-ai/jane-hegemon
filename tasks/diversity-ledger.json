@@ -898,6 +898,28 @@
    "lighting_label": "bright",
    "challenge_recovery": "reorient",
    "source": "tasks/T430/task.json"
+  },
+  {
+   "task": "T427",
+   "title": "Slide the returns tote into its bay",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "tote",
+     "colour": "blue",
+     "material": "plastic",
+     "state": "lidded, closed; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T427/task.json"
   }
  ]
 }
