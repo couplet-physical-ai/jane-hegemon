@@ -965,6 +965,29 @@
    "lighting_label": "normal",
    "challenge_recovery": "reslide",
    "source": "tasks/T432/task.json"
+  },
+  {
+   "task": "T436",
+   "title": "Stand the coffee bag in the bean tray",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "bag",
+     "colour": "kraft, green top",
+     "material": "paper",
+     "state": "brick-packed coffee beans, sealed; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T436/task.json"
   }
  ]
 }

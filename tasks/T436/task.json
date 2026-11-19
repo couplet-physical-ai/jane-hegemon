@@ -1,0 +1,549 @@
+{
+ "id": "T436",
+ "title": "Stand the coffee bag in the bean tray",
+ "setting": "Bakery caf\u00e9 back of house, back counter: a brushed, scratched stainless top with a black ribbed rubber bar mat in front of the robot; a brick-packed bag of coffee beans (kraft paper, green folded top end, a roaster's label and a valve) on the mat; on the right a steel bean tray on a riser beside a black coffee grinder with a hopper of beans, a few spilled beans; a knock box, milk pitchers, a stack of cups, a covered tray of pastries, a folded cloth, an order printer with a ticket hanging out; white subway tile walls, wire shelves of flour sacks and pastry boxes, a sink and dish rack, a chalkboard of the day's bakes, a back door with a window, a red quarry tile floor.",
+ "lighting": "Ordinary: 3500 K troffers in the ceiling grid, two warm pendants over the counter, daylight from the back door's window.",
+ "objects": [
+  "coffee bag: 500 g brick-packed coffee beans, kraft paper with a green folded top end, 70 x 55 x 150 mm, 0.50 kg",
+  "bean tray: a steel tray on a riser to the right of the mat, beside the grinder"
+ ],
+ "goal": "The coffee bag stands upright, green top end up, in the bean tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the bag fell over on the mat and lies on its side, top end away from the robot: the robot has to notice it is lying down, stand it up (grasp it across near its top end and tip it up on its bottom edge) and then set it in the tray standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T436.routine:Routine",
+ "gt": "tasks.T436.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Back counter: the bag of coffee beans (kraft with a green top, about 70 x 55 x 150 mm) is on the bar mat. Stand it upright, green end up, in the bean tray beside the grinder to the right.",
+ "station_label": "Exowatt Miami bakery caf\u00e9, back counter",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "coffee_brick": {
+    "at": [
+     0.44,
+     -0.05,
+     0.858
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "coffee_brick": {
+      "at": [
+       0.5,
+       -0.1,
+       0.8180000000000001
+      ],
+      "yaw_deg": -20,
+      "rpy_deg": [
+       0,
+       90,
+       0
+      ],
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "coffee_brick",
+   "size": [
+    0.07,
+    0.055,
+    0.15
+   ],
+   "mass": 0.5,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    -0.07
+   ],
+   "half": [
+    0.12,
+    0.1
+   ],
+   "surface_z": 0.783
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.8300000000000001,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.09,
+    0.065
+   ],
+   "surface_z": 0.8300000000000001
+  },
+  "reorient": {
+   "axis": "y",
+   "top_rgb": [
+    47,
+    125,
+    74
+   ]
+  },
+  "grip_depth": 0.07,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "coffee_in_the_bean_tray",
+    "kind": "in_region",
+    "object": "coffee_brick",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.905
+     ],
+     "half": [
+      0.09,
+      0.065,
+      0.015
+     ]
+    }
+   },
+   {
+    "name": "coffee_upright",
+    "kind": "upright",
+    "object": "coffee_brick",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "coffee_at_rest",
+    "kind": "at_rest",
+    "object": "coffee_brick"
+   },
+   {
+    "name": "coffee_released",
+    "kind": "released",
+    "object": "coffee_brick"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.6,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.15,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#1b1c1e",
+    "#111213",
+    "#2a2b2e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4",
+    "#c9cdd0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#c3c8cc",
+    "#b5babe"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#a4825a",
+    "#8f7049",
+    "#6b4a2a",
+    "#c98d4a",
+    "#3b2a1e",
+    "#5a4630"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2f7d4a",
+    "#2c5d8f",
+    "#5b6167",
+    "#5a5d61"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e8e2d2",
+    "#e8eef0",
+    "#cfe3ee"
+   ],
+   "roughness": 0.6,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e8e5dc",
+    "#c9c6bd"
+   ],
+   "roughness": 0.3,
+   "clearcoat": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9d6f55"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.15,
+    -0.9,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.2,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.55,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 12
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "bakery",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "71daaeed4aad511bb68081f16fd6efc6c14e981cfd97bb81c4c518044d686768",
+  "usd": "e0275bafe55066dcea4e76b4a21f1f582d52093efa1471d2984f60ca0829b103",
+  "isaac": "47cc557d7abc6d0dca9a79bf62b8d9b232b1b8fa475bf825d56e7e13d3740ac3",
+  "realism": "129c13d1b0d994ad11dc0e06bdb3b8c41af8376f439b5c6a09489f521eb8e734",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T436/nominal/reg": 1.0,
+    "T436/nominal/hard": 1.0,
+    "T436/v:tipped/reg": 1.0,
+    "T436/v:tipped/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T436/nominal/reg": 1.0,
+    "T436/nominal/hard": 1.0,
+    "T436/v:tipped/reg": 0.0,
+    "T436/v:tipped/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "500d4d6a7cac39f1",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T436/20261119T0445Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T05:30Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T436/canary/20261119T0445Z/control",
+    "a_formal_clean": false,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.9114,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 6,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T436/canary/20261119T0445Z/task",
+    "at": "2026-11-19T04:58Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T436/canary/20261119T0445Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T436/canary/20261119T0445Z/control",
+      "at": "2026-11-19T04:58Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.9114,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T436/canary/20261119T0445Z/control-dressed",
+    "a_formal_clean": false,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.4899,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 10,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T436/canary/20261119T0445Z/task",
+    "at": "2026-11-19T04:58Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T436/canary/20261119T0445Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T436/canary/20261119T0445Z/control-dressed",
+      "at": "2026-11-19T04:58Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.4899,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}
