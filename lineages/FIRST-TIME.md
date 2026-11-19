@@ -42,14 +42,14 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 49 | 49.00 (49) | 4.11 (8) | 18.64 (34) | 9.32 (11) | 3.90 (4) | 3.64 (5) |
+| (a) every task ever authored | 51 | 51.00 (51) | 4.03 (8) | 18.83 (35) | 9.85 (12) | 3.87 (4) | 3.69 (5) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 5 | 5.00 (5) | 2.38 (3) | 5.74 (6) | 3.79 (4) | 1.96 (2) | 1.65 (2) |
 | (c) the ready pool | 4 | 4.00 (4) | 3.00 (3) | 4.00 (4) | 2.83 (3) | 2.00 (2) | 2.00 (2) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 6 | 6.00 (6) | 3.17 (4) | 5.30 (6) | 2.75 (3) | 3.46 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
 | batch: L4 batch 2 | 8 | 8.00 (8) | 3.77 (5) | 1.46 (2) | 8.00 (8) | 3.75 (4) | 1.94 (2) |
-| batch: L4 batch 3 | 16 | 16.00 (16) | 2.82 (3) | 15.10 (17) | 7.74 (9) | 3.20 (4) | 2.99 (3) |
+| batch: L4 batch 3 | 18 | 18.00 (18) | 2.77 (3) | 14.96 (18) | 8.22 (10) | 3.10 (4) | 2.97 (3) |
 
 **Weakest axis** over the tasks in exams: **recovery** (over every task authored: recovery; over the
 ready pool: lighting).
