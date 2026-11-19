@@ -113,7 +113,7 @@
    "title": "Transfer a parcel from the arriving tote to the outbound tote",
    "batch": "L3 batch",
    "lineage": 3,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place"
    ],
@@ -129,6 +129,40 @@
    "lighting_label": "normal",
    "challenge_recovery": "look_again",
    "source": "tasks/T302/task.json"
+  },
+  {
+   "task": "T303",
+   "title": "Kit three parts into their cutouts in the foam kitting tray",
+   "batch": "L3 batch",
+   "lineage": 3,
+   "status": "in-exam",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "bracket",
+     "colour": "silver",
+     "material": "metal",
+     "state": "rigid"
+    },
+    {
+     "class": "vial",
+     "colour": "clear",
+     "material": "glass",
+     "state": "capped"
+    },
+    {
+     "class": "spool",
+     "colour": "blue",
+     "material": "plastic",
+     "state": "wound"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "look_again",
+   "source": "tasks/T303/task.json"
   },
   {
    "task": "T305",
@@ -163,7 +197,7 @@
    "title": "Stack two small cartons on the corner of the outbound pallet, inside the tape marks",
    "batch": "L3 batch",
    "lineage": 3,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -635,7 +669,7 @@
    "title": "Stand the sealant carton upright in its bin",
    "batch": "L4 batch 2",
    "lineage": 4,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -884,7 +918,7 @@
    "title": "Stand the plant food jar in the crate",
    "batch": "L4 batch 3",
    "lineage": 4,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -1172,7 +1206,7 @@
    "title": "Slide the wine case back to the ledge",
    "batch": "L4 batch 3",
    "lineage": 4,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
