@@ -213,7 +213,8 @@ class Gate(unittest.TestCase):
                 "have": "cb81121", "ok": False}
         reps = iter([self.rep("gen-7", [host]), self.rep("gen-7-after-repair", [])])
         env = {k: v for k, v in os.environ.items() if k not in ("JH_LAB_COMMIT",)}
-        with mock.patch.dict(os.environ, env, clear=True), \
+        from stage import round as R
+        with mock.patch.object(R, "EXAM", R.EXAM), mock.patch.dict(os.environ, env, clear=True), \
                 mock.patch.object(C, "check", side_effect=lambda r, t, **k: next(reps)), \
                 mock.patch.object(C, "campaign_boxes", return_value=[]):
             self.assertTrue(self.gate(7)["ok"])
