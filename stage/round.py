@@ -315,6 +315,8 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
            "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None,
            "backend": EXAM.get("backend", "isaac"), **ctx()}
+    if EXAM.get("lab_commit"):   # the lineage exam's lab, never stage/exam.py's pack/exam.json default (Nov 19 fix)
+        job["lab_commit"] = str(EXAM["lab_commit"])
     from stage import rehearsalroute  # noqa: PLC0415
     routing = rehearsalroute.routing_for(EXAM, phase)
     if routing:   # lineage 3+ (D33): L2-off cells of gated conditions run on MuJoCo lanes (stage/routing.py); a rehearsal

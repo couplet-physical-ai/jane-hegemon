@@ -1218,3 +1218,37 @@ class Reap(unittest.TestCase):
         self.assertEqual(probed, ["i-9"])
         self.assertEqual(sorted(st["lanes"]), ["jh-a-001"])  # alive there: kept; dead: released; box gone: released
         self.assertEqual(cleaned, ["jh-b-001"])
+
+
+class LineageLabCommit(unittest.TestCase):
+    """Nov 19 apparatus fix: the boxes run the LINEAGE exam's `lab_commit` (lineage 4: cce64b7), never stage/exam.py's
+    pack/exam.json default (cb81121); lineages 2-3 pin cb81121 and are unchanged."""
+
+    EX = Path(__file__).resolve().parents[2] / "pack" / "exams"
+
+    def _job(self, exam: dict) -> dict:
+        from stage import round as R
+        from stage import exam as E
+        seen = {}
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(E, "compile_cells", return_value=[spec("nominal", 960000)]), \
+                mock.patch.object(lanes, "run_job", side_effect=lambda job: seen.setdefault("job", job) and []):
+            R.run_cells(Path("/tmp/jh-lab-run"), "g1-x", "dev-off", "dev", [], Path("/tmp/jh-lab-lib"), False, None, False,
+                        Path("/tmp/jh-lab-out"))
+        return seen["job"]
+
+    def test_job_carries_the_lineage_lab(self):
+        for n, want in ((2, "cb81121"), (3, "cb81121"), (4, "cce64b7")):
+            e = json.loads((self.EX / f"lineage-{n}.json").read_text())
+            self.assertEqual(self._job(e)["lab_commit"], want, n)
+
+    def test_box_exam_keys_read_the_lineage_exam(self):
+        from stage import box as B
+        with mock.patch.dict(os.environ, {"JH_EXAM": str(self.EX / "lineage-4.json")}):
+            self.assertEqual(B.library_key()["lang"], "rust")
+            self.assertIsNotNone(B.gpu_train_key())
+        with mock.patch.dict(os.environ, {"JH_EXAM": str(self.EX / "lineage-3.json")}):
+            self.assertIsNone(B.library_key())
+
+    def test_lineage_sh_exports_the_exam_lab(self):
+        sh = (Path(__file__).resolve().parents[2] / "scripts" / "lineage.sh").read_text()
+        self.assertIn('--setenv=JH_LAB_COMMIT="$LAB_COMMIT"', sh)

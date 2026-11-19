@@ -477,9 +477,21 @@ def install_library(box: Box, lib_dir: Path) -> str:
         return _install_library(box, lib_dir, prefix)
 
 
+def _lineage_exam() -> dict:
+    """The running lineage's exam (JH_EXAM, set by scripts/lineage.sh), else stage/exam.py's pack/exam.json. Nov 19:
+    exam.exam_json() alone reads pack/exam.json (lineage 1's), so the lineage-4 keys below were never seen on install."""
+    p = os.environ.get("JH_EXAM")
+    if p:
+        try:
+            return json.loads(Path(p).read_text())
+        except (OSError, ValueError):
+            pass
+    return exam.exam_json()
+
+
 def library_key() -> dict | None:
     """D56 (lineage 4+): the exam's `night.library` (normalised), or None (no key: the manifest is checked alone)."""
-    k = (exam.exam_json().get("night") or {}).get("library")
+    k = (_lineage_exam().get("night") or {}).get("library")
     if not k:
         return None
     from night import jlbuild as JL
@@ -506,7 +518,7 @@ def import_check_script(prefix: str, module: str) -> str:
 
 def gpu_train_key() -> dict | None:
     """D53 (lineage 4+): the exam's `night.gpu_train`, or None (lineages 1-3: libraries install exactly as before)."""
-    return (exam.exam_json().get("night") or {}).get("gpu_train") or None
+    return (_lineage_exam().get("night") or {}).get("gpu_train") or None
 
 
 def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:

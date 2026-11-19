@@ -40,6 +40,11 @@ ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REG
       # each night's own memory slice (Nov 18, overseer; night/sandbox.py memory_scope): every sandbox launch is a
       # transient scope with this MemoryMax inside the lineage's slice, so a night can only ever kill itself
       --setenv=JH_NIGHT_SLICE="$SLICE" --setenv=JH_NIGHT_MEMORY_MAX="${JH_NIGHT_MEMORY_MAX:-1792M}")
+# the lab commit the boxes run is THIS lineage's exam's `lab_commit` (Nov 19 apparatus fix: stage/exam.py, frozen, reads
+# lab_commit from pack/exam.json = lineage 1's cb81121, so lineage 4's boxes ran cb81121 although its exam pins cce64b7;
+# lab_commit() honours JH_LAB_COMMIT first). Lineages 1-3 pin cb81121: unchanged for them.
+LAB_COMMIT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("lab_commit") or "")' "$EXAM")
+if [ -n "$LAB_COMMIT" ]; then ENVS+=(--setenv=JH_LAB_COMMIT="$LAB_COMMIT"); fi
 # generation timing (Felipe, Nov 18; docs/concepts/observability.md "Generation timing"): lineage 4+ write the additive
 # timing events (stage-started/-finished, lane-launched, lanes-waiting, rehearsal-started, draft-started/-finished,
 # process-started). An env flag, never an exam key: lineages 1-3 keep their exam digests and their events byte for byte.
