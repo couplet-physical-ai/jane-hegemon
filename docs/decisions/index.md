@@ -3586,6 +3586,28 @@ than the MDE, so an interval-based non-inferiority bar would refuse an equal lib
 it is clearly worse, which follows the direction already set (lineage 4 on the Rust seed, D56) and D52. The seed is not
 a promotion: lineage 4's own candidates are measured against whatever it seeds on, under its own frozen rule.
 
+**Result (Nov 19, 08:05Z; `sealed/jlib-c2/report.json`, scored once with `stage.libeval score`).** 624 cells, 622
+valid (1 K cell invalid in r1-py and in generic-rs), 0 device mismatches, every Isaac checker on the GPU, median L1 p95
+7-10 ms; every arm eligible. Paired by cell, scenario-cluster bootstrap (42 K scenarios, 12 F scenarios):
+
+| arm | K | F | O = ½K + ½F |
+|---|---|---|---|
+| r1-py (the seed) | 0.881 | 0.514 | 0.697 |
+| r1-rs | 0.881 | 0.514 | 0.697 |
+| generic-py | 0.798 | 0.736 | 0.767 |
+| generic-rs | 0.798 | 0.764 | 0.781 |
+
+- Headline generic-rs − r1-py: ΔK −0.083 (95% −0.167, −0.012), ΔF +0.250 (+0.042, +0.486), ΔO +0.083.
+- Language (rs − py): within r1 ΔK 0.000, ΔF 0.000 (the port is behaviour-identical, C1 again); within generic
+  ΔK +0.012, ΔF +0.028. Design (generic − r1): ΔK −0.089, ΔF +0.236 (mean of both languages).
+- **By the rule: generic-rs is refused** (ΔK −0.083 < −0.03, rule 2), although its ΔO is positive. **r1-rs seeds
+  lineage 4** (ΔK 0.000, ΔF 0.000 against r1-py, rule 3). The rule was written before any outcome was read and is not
+  changed after it.
+- What it says for lineage 4: the generic, procedure-agnostic design is the strongest first-time lever measured so far
+  (F 0.51 → 0.76), at a K cost on the known bench. A library that keeps r1's known-bench behaviour and answers
+  everything else generically is the obvious candidate; it is lineage 4's to draft and measure (dev aggregates of this
+  comparison go to its dossier), not the seed's.
+
 ## D75: the base to stack on, the strongest partial win so far, leads the dossier (overseer, Nov 19)
 
 **Context.** Lineage 3 gen 2's combination `combo-open-groups-with-reach-counts` (l1/g1 never-worked geometry + l2/g2
