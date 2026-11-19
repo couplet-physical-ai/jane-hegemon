@@ -2646,12 +2646,16 @@ night's dev arm is its own realization (D27 averages them), so one pair can repl
   - A night-only candidate is measured only if a night ships. Given that, its other night kept `library_in` with
     p ≈ 0.86–0.93.
   - So with 3 candidates measured, ~2.7 pairs can be adopted per generation.
-- **What limits it is lanes.** Lineage 3 gen 0's two nights kept 12 Isaac lanes per night busy on average (2,887
-  lane-min in 120 min on 42 lanes; 43 % idle). The first rehearsal cell comes ~9 min into a night (lineage 2/3
-  median 11 min, gen 0 8 min). Six nights at once need ~72 Isaac lanes on average (~55 with MuJoCo rehearsals), so on
-  60 lanes a speculative pair gets only the opening window. On 78 lanes it gets ~0.5 pair per generation (120-min
-  night) to ~1.3 (75-min night with MuJoCo rehearsals); on 100 lanes, all ~2.7.
-- **Minutes saved.** ~8 min of dev on 60 lanes, ~7–18 min on 78, ~30–45 min on 100 (projection below).
+- **What limits it is lanes.**
+  - Lineage 3 gen 0's two nights kept 12 Isaac lanes per night busy on average (2,887 lane-min in 120 min on 42
+    lanes; 43 % idle), with 52 of 84 orders on Isaac.
+  - MuJoCo rehearsal parity failed ([parity](../findings/2026-11-19-mujoco-rehearsal-parity.md)), so lineage 4 most
+    likely rehearses all 84 orders on Isaac: ~19 lanes per night at that pace, ~114 for six nights. On 60–80 lanes
+    the rehearsals take every lane once they start.
+  - The first rehearsal cell comes ~9 min into a night (lineage 2/3 median 11 min, gen 0 8 min). That opening window
+    is what a speculative pair gets: lanes × 9 lane-min, ~0.4–0.5 of a library.
+- **Minutes saved.** ~8 min of dev per generation, at 60, 70 or 80 lanes. It grows only with idle night lanes: at ~100+
+  lanes, 30–45 min.
 - **Cost.** Lanes that would otherwise idle (the warm pool keeps the fleet up through the nights), plus the L2 calls
   of a discarded dev-on (≤ 42 cells, a few dollars).
 
@@ -2688,6 +2692,9 @@ night's dev arm is its own realization (D27 averages them), so one pair can repl
   `usd_h_on_demand`, and `planned_lanes` = spot + on-demand. `capacity_check.py` reads `planned_lanes` unchanged.
 - The driver's warm pool passes the cap to `fleet up`.
 - Today's plan reads 80 = 72 spot + 8 on-demand: 2 g7.8xlarge, $8.17/h.
+- `lanes_target` is a floor: the plan aims at max(the nights' need, `lanes_target`), and the $/h cap bounds the
+  on-demand part. If lineage 4 rehearses all 84 orders on Isaac, the need is 6 × 16 = 96 lanes and the cap decides:
+  ~78 lanes from today's 60-lane spot pool plus 3 on-demand g7.8xlarge ($12.78/h).
 
 **Release order.** On-demand boxes go first. Past the $8k alert line (D57), with a STOP armed, when the live lanes
 exceed the plan, and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of our lanes,
