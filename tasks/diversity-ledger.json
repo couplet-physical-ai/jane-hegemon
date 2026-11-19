@@ -1140,6 +1140,29 @@
    "lighting_label": "normal",
    "challenge_recovery": "unstack",
    "source": "tasks/T439/task.json"
+  },
+  {
+   "task": "T443",
+   "title": "Stand the VHF radio in its charger",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "reorient"
+   ],
+   "objects": [
+    {
+     "class": "radio",
+     "colour": "black, orange top",
+     "material": "rubberised plastic",
+     "state": "handheld VHF radio; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "outdoor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T443/task.json"
   }
  ]
 }

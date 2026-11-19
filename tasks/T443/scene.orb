@@ -1,0 +1,190 @@
+# T443 marina fuel dock, outdoors, the attendant's dock box in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a handheld VHF radio on the mat, its charging cradle on a block to the right;
+# in v:tipped the radio lies on its side.
+#
+#   python3 -m tasks.kit.build T443        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "marina" {
+  floor = [20, 20] m
+  color = "#8f8f88"
+}
+
+# Fuel dock attendant's station: a long fibreglass dock box with a teak work top and a black rubber mat in front of
+# the robot, a charging cradle on a block to the right, a logbook, a coil of dock line, fenders, a fuel nozzle holster,
+# a squeegee, a bucket.
+part "dock_box" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m color = "#9a7a52" }   # teak work top
+  collision "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m }
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, -0.64, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, -0.485, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, -0.33, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, -0.175, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, -0.02, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, 0.135, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, 0.29, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, 0.445, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.62, 0.004, 0.001] m at = [0.62, 0.6, 0.7802] m color = "#5a4630" }   # teak plank seam
+  visual "box" { size = [0.03, 0.02, 0.0005] m at = [0.4, -0.62, 0.7804] m rpy = [0, 0, 0] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.07, 0.02, 0.0005] m at = [0.45, -0.49, 0.7804] m rpy = [0, 0, 23] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.11, 0.02, 0.0005] m at = [0.5, -0.36, 0.7804] m rpy = [0, 0, 46] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.03, 0.02, 0.0005] m at = [0.55, -0.23, 0.7804] m rpy = [0, 0, 69] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.07, 0.02, 0.0005] m at = [0.6, -0.1, 0.7804] m rpy = [0, 0, 92] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.11, 0.02, 0.0005] m at = [0.65, 0.03, 0.7804] m rpy = [0, 0, 115] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.03, 0.02, 0.0005] m at = [0.4, 0.16, 0.7804] m rpy = [0, 0, 138] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.07, 0.02, 0.0005] m at = [0.45, 0.29, 0.7804] m rpy = [0, 0, 161] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.11, 0.02, 0.0005] m at = [0.5, 0.42, 0.7804] m rpy = [0, 0, 184] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.03, 0.02, 0.0005] m at = [0.55, 0.55, 0.7804] m rpy = [0, 0, 207] deg color = "#b8a07a" }   # salt bleaching
+  visual "box" { size = [0.6, 1.38, 0.75] m at = [0.62, 0.05, 0.375] m color = "#eef0ee" }   # white fibreglass dock box
+  collision "box" { size = [0.6, 1.38, 0.75] m at = [0.62, 0.05, 0.375] m }
+  visual "box" { size = [0.0008, 0.5, 0.12] m at = [0.3196, 0.05, 0.58] m color = "#2c5d8f" }   # 'FUEL DOCK' decal
+  visual "box" { size = [0.3, 0.26, 0.003] m at = [0.46, -0.05, 0.7815] m color = "#1b1c1e" }   # rubber mat
+  collision "box" { size = [0.3, 0.26, 0.003] m at = [0.46, -0.05, 0.7815] m }
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, -0.17, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, -0.148, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, -0.126, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, -0.104, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, -0.082, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, -0.06, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, -0.038, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, -0.016, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, 0.006, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, 0.028, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, 0.05, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.28, 0.002, 0.001] m at = [0.46, 0.072, 0.7832] m color = "#111213" }   # mat ribs
+  visual "box" { size = [0.2, 0.15, 0.046] m at = [0.42, -0.34, 0.803] m color = "#5a4630" }   # cradle block (teak offcut)
+  collision "box" { size = [0.2, 0.15, 0.046] m at = [0.42, -0.34, 0.803] m }
+  visual "box" { size = [0.205, 0.155, 0.004] m at = [0.42, -0.34, 0.828] m color = "#2a2b2e" }   # charging cradle floor
+  collision "box" { size = [0.205, 0.155, 0.004] m at = [0.42, -0.34, 0.828] m }
+  visual "box" { size = [0.205, 0.003, 0.012] m at = [0.42, -0.4175, 0.836] m color = "#2a2b2e" }   # cradle lip
+  visual "box" { size = [0.205, 0.003, 0.012] m at = [0.42, -0.2625, 0.836] m color = "#2a2b2e" }   # cradle lip
+  visual "box" { size = [0.03, 0.04, 0.003] m at = [0.49, -0.34, 0.8315] m color = "#c8a640" }   # charging contacts
+  visual "box" { size = [0.006, 0.006, 0.002] m at = [0.34, -0.28, 0.831] m color = "#2ecc71" }   # charger LED
+  visual "box" { size = [0.2, 0.28, 0.02] m at = [0.76, 0.12, 0.79] m rpy = [0, 0, -8] deg color = "#1f3f66" }   # fuel logbook
+  visual "box" { size = [0.18, 0.26, 0.002] m at = [0.76, 0.12, 0.801] m rpy = [0, 0, -8] deg color = "#f4f2ea" }   # log page
+  visual "cylinder" { radius = 0.12 m length = 0.06 m at = [0.78, 0.5, 0.81] m color = "#e8e5dc" }   # coil of dock line
+  visual "cylinder" { radius = 0.07 m length = 0.065 m at = [0.78, 0.5, 0.81] m color = "#9a7a52" }   # coil centre
+  visual "box" { size = [0.1, 0.08, 0.14] m at = [0.84, -0.3, 0.85] m color = "#c0392b" }   # fuel nozzle holster
+  visual "box" { size = [0.05, 0.3, 0.03] m at = [0.7, -0.52, 0.795] m rpy = [0, 0, 10] deg color = "#e3b81f" }   # squeegee
+  visual "cylinder" { radius = 0.13 m length = 0.28 m at = [0.5, 0.58, 0.92] m color = "#f2f2ee" }   # bucket
+}
+
+# Handheld marine VHF radio: black rubberised body with an orange top section, a stub antenna, a volume knob, a
+# display and keypad on its face, a belt clip, 70 x 55 x 150 mm, 0.30 kg.
+part "vhf_radio" {
+  mass = 0.3 kg  com = [0, 0, 0] m  inertia = [0.000638, 0.000685, 0.000198, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.07, 0.055, 0.12] m at = [0, 0, -0.015] m color = "#1b1c1e" }   # radio body, black rubberised
+  visual "box" { size = [0.0708, 0.0558, 0.03] m at = [0, 0, 0.06] m color = "#e0701f" }   # orange top section (float collar)
+  visual "cylinder" { radius = 0.006 m length = 0.003 m at = [0.0175, 0, 0.0765] m color = "#1b1c1e" }   # antenna stub
+  visual "cylinder" { radius = 0.008 m length = 0.003 m at = [-0.0175, 0, 0.0765] m color = "#3a3d40" }   # volume knob
+  visual "box" { size = [0.049, 0.0006, 0.033] m at = [0, -0.0278, 0.018] m color = "#7f9a8a" }   # display
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [-0.0175, -0.0278, -0.012] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [0.0025, -0.0278, -0.012] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [0.0225, -0.0278, -0.012] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [-0.0175, -0.0278, -0.026] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [0.0025, -0.0278, -0.026] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [0.0225, -0.0278, -0.026] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [-0.0175, -0.0278, -0.04] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [0.0025, -0.0278, -0.04] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.012, 0.0006, 0.008] m at = [0.0225, -0.0278, -0.04] m color = "#3a3d40" }   # keypad
+  visual "box" { size = [0.042, 0.0006, 0.015] m at = [0, -0.0278, -0.057] m color = "#2a2b2e" }   # speaker grille
+  visual "box" { size = [0.0006, 0.0275, 0.045] m at = [0.0353, 0, -0.0075] m color = "#2a2b2e" }   # belt clip
+  visual "box" { size = [0.035, 0.01375, 0.0006] m at = [0, 0.011, 0.0447] m color = "#f2f2ee" }   # 'CH 16' sticker
+  collision "box" { size = [0.07, 0.055, 0.15] m at = [0, 0, 0] m }
+}
+
+# Marina fuel dock around the station: grey composite decking on pilings, fuel pumps under a small canopy, boats tied
+# up alongside, fenders and cleats, open water, the far shore with trees and condos, open sky.
+part "marina" {
+  visual "box" { size = [6, 10, 0.002] m at = [1, 0, 0.001] m color = "#8f8f88" }   # composite decking
+  visual "box" { size = [0.14, 6, 0.001] m at = [-2, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-1.84, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-1.68, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-1.52, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-1.36, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-1.2, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-1.04, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-0.88, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-0.72, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-0.56, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-0.4, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-0.24, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [-0.08, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [0.08, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [0.24, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [0.4, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [0.56, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [0.72, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [0.88, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [1.04, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [1.2, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [1.36, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [1.52, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [1.68, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [1.84, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [2, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [2.16, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [2.32, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [2.48, 0, 0.0022] m color = "#7f7f78" }   # deck board
+  visual "box" { size = [0.14, 6, 0.001] m at = [2.64, 0, 0.0022] m color = "#9a9a92" }   # deck board
+  visual "cylinder" { radius = 0.15 m length = 2 m at = [4, -4, 0.6] m color = "#6b5236" }   # piling
+  visual "cylinder" { radius = 0.15 m length = 2 m at = [4, -2, 0.6] m color = "#6b5236" }   # piling
+  visual "cylinder" { radius = 0.15 m length = 2 m at = [4, 0, 0.6] m color = "#6b5236" }   # piling
+  visual "cylinder" { radius = 0.15 m length = 2 m at = [4, 2, 0.6] m color = "#6b5236" }   # piling
+  visual "cylinder" { radius = 0.15 m length = 2 m at = [4, 4, 0.6] m color = "#6b5236" }   # piling
+  visual "box" { size = [0.4, 0.6, 1.4] m at = [1.6, -2.4, 0.7] m color = "#d8dad6" }   # fuel pump
+  visual "box" { size = [0.05, 0.4, 0.25] m at = [1.38, -2.4, 1.05] m color = "#c0392b" }   # pump panel
+  visual "box" { size = [0.4, 0.6, 1.4] m at = [1.6, -1.2, 0.7] m color = "#d8dad6" }   # fuel pump
+  visual "box" { size = [0.05, 0.4, 0.25] m at = [1.38, -1.2, 1.05] m color = "#c0392b" }   # pump panel
+  visual "box" { size = [1.4, 3, 0.08] m at = [1.6, -1.8, 2.6] m color = "#2c5d8f" }   # pump canopy
+  visual "box" { size = [2.4, 7, 0.8] m at = [5.4, 0.5, 0] m color = "#f2f2ee" }   # cabin cruiser hull
+  visual "box" { size = [1.6, 3, 1.2] m at = [5.4, 1.2, 1] m color = "#eef0ee" }   # cabin
+  visual "box" { size = [0.02, 2.6, 0.5] m at = [4.58, 1.2, 1.2] m color = "#1e2a3a" }   # cabin windows
+  visual "cylinder" { radius = 0.11 m length = 0.55 m at = [4.1, -1.5, 0.3] m color = "#2c5d8f" }   # fender
+  visual "cylinder" { radius = 0.11 m length = 0.55 m at = [4.1, -0.1, 0.3] m color = "#2c5d8f" }   # fender
+  visual "cylinder" { radius = 0.11 m length = 0.55 m at = [4.1, 1.3, 0.3] m color = "#2c5d8f" }   # fender
+  visual "box" { size = [40, 40, 0.001] m at = [12, 0, -0.4] m color = "#2f5b6e" }   # open water
+  visual "box" { size = [3, 4, 6] m at = [30, -12, 3] m color = "#e8e5dc" }   # condos on the far shore
+  visual "cylinder" { radius = 1.5 m length = 4 m at = [28, -10, 2] m color = "#3f7a30" }   # shore trees
+  visual "box" { size = [3, 4, 8] m at = [30, -7, 3] m color = "#d8d4c8" }   # condos on the far shore
+  visual "cylinder" { radius = 1.5 m length = 4 m at = [28, -5, 2] m color = "#3f7a30" }   # shore trees
+  visual "box" { size = [3, 4, 10] m at = [30, -2, 3] m color = "#c9c6bd" }   # condos on the far shore
+  visual "cylinder" { radius = 1.5 m length = 4 m at = [28, 0, 2] m color = "#3f7a30" }   # shore trees
+  visual "box" { size = [3, 4, 6] m at = [30, 3, 3] m color = "#e8e5dc" }   # condos on the far shore
+  visual "cylinder" { radius = 1.5 m length = 4 m at = [28, 5, 2] m color = "#3f7a30" }   # shore trees
+  visual "box" { size = [3, 4, 8] m at = [30, 8, 3] m color = "#d8d4c8" }   # condos on the far shore
+  visual "cylinder" { radius = 1.5 m length = 4 m at = [28, 10, 2] m color = "#3f7a30" }   # shore trees
+  visual "box" { size = [3, 4, 10] m at = [30, 13, 3] m color = "#c9c6bd" }   # condos on the far shore
+  visual "cylinder" { radius = 1.5 m length = 4 m at = [28, 15, 2] m color = "#3f7a30" }   # shore trees
+}
+
+fn t443_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.dock_box, id = "dock_box", at = [0, 0, 0] m, body = "static"),
+    instance(part.marina, id = "marina", at = [0, 0, 0] m, body = "static"),
+    instance(part.vhf_radio, id = "vhf_radio", at = [0.44, -0.05, 0.858] m, body = "dynamic"),
+    label = "marina: fuel dock",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T443 marina"
+  value  = t443_scene()
+}
+
+# Outdoors at midday on the water: direct sun, open sky light, glare off the water.
+light "sun" { kind = "distant"  intensity = 21  cct = 5500  aim_rpy_deg = [12, -60, 150] }
+light "sky" { kind = "dome"  intensity = 0.5  cct = 7200 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
