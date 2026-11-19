@@ -1022,6 +1022,9 @@ def no_change_rows(rows: list[dict], scenarios: list[str], reps: int, tag: str, 
 
 
 def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
+    if not fake:   # overseer, Nov 19: exam conformance, once per generation (stage/conformance.py; lineage 4+); a
+        from stage import conformance as CF  # noqa: PLC0415 - mismatch raises: the round fails closed
+        CF.gate(run, int(os.environ["JH_GEN"]) if os.environ.get("JH_GEN", "").isdigit() else None, log=log, event=event)
     rd = run / "rounds" / cand_id
     rd.mkdir(parents=True, exist_ok=True)
     rj = rd / "round.json"

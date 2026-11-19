@@ -1122,6 +1122,11 @@ class Driver:
             return f"lineage {n}: helper unit active ({', '.join(helpers)}); its owner restarts the lineage"
         if (run / "END-REQUEST").exists():
             return self.end(n, "operator: " + (run / "END-REQUEST").read_text().strip())
+        if (run / "CONFORMANCE-FAILED").exists():   # stage/conformance.py: off-spec apparatus; never crash-restart into it
+            first = ((run / "CONFORMANCE-FAILED").read_text(errors="replace").strip().splitlines() or [""])[0]
+            self.next = (f"operator: fix the apparatus, record it in {run}/change-ledger.jsonl, delete "
+                         f"{run}/CONFORMANCE-FAILED (the driver then restarts it)")
+            return f"lineage {n}: HELD, exam conformance failed: {first[:200]}"
         if (run / "STOP").exists() and self.assume not in ("crash", "stop-lifted") and \
                 not (self.assume or "").startswith("stopped:"):
             txt = (run / "STOP").read_text().strip()
