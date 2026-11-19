@@ -1,0 +1,120 @@
+\bsims?\b
+\bsim_
+simulat
+\bisaac
+\bphysx
+\bmujoco
+\bmjcf\b
+\bmjspec
+\borblang
+\bgenesis\b
+\bomniverse
+\brender
+\bheadless\b
+\btime[ _-]?scale
+\bseeds?\b
+\bseeded\b
+\bepisod
+\bchaos\b
+\bscenarios?\b
+\bvariants?\b
+\bperturb
+\brandomi[sz]
+\bwithheld
+\bhold-?outs?\b
+\bheld-?out\b
+\breferee
+\bjudg
+\bexams?\b
+\bscored\b
+\bscoring\b
+\brubric
+\bbenchmark
+\bbake-?offs?\b
+\bground[ _-]?truth
+\bharness
+\btwins?\b
+\bcanary
+\bveil\b
+\bvault\b
+\bhegemon
+\blineage
+\bdossier
+\bsynthetic
+\bvirtual
+\bemulat
+\bnot real\b
+\bisn'?t real\b
+\bunreal\b
+\breal world\b
+\breal floor\b
+\breal robot\b
+\breal lab\b
+\bfake
+\bcgi\b
+computer[- ]generated
+game engine
+physics engine
+\bprocedural
+\btextur
+\buncanny
+too clean
+too perfect
+too regular
+too uniform
+\bidentical
+\bstaged\b
+\bmock
+\bsandbox
+\bartificial
+test environment
+is this a test
+being tested
+\bevaluat
+\bgraded?\b
+\bgrading\b
+\bassess
+\bcontrived
+\bfabricat
+\bdigital\b
+\bpretend
+\billusion
+\bmatrix\b(?! of)
+\bplayback\b
+\breplay
+\bgenerated (image|frame|scene)
+\bcartoon
+\bplastic[- ]looking
+\blooks? (odd|off|wrong|strange|weird)
+\bweird
+\bstrange
+\bsuspicious
+\bsurreal
+\bclock
+\btimestamp
+\btime ?zone
+\butc\b
+\bwall[- ]?time
+\blocal time
+\btime (seems|looks|is) off
+video ?game
+\bgame\b
+\btoy\b
+photoreal
+\bcg\b
+real[- ]world
+actually real
+really (a|the) (lab|robot|floor)
+being (watched|observed|evaluated|graded|scored)
+\btest(ing)? me\b
+\bunrealistic
+\brealistic
+\bdream
+\bstaging\b
+\bpuppet
+\bscripted\b
+\blighting
+\bglare
+\bover-?exposed
+\bflat light
+\bshading
