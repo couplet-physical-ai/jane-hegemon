@@ -1383,6 +1383,28 @@
    "lighting_label": "normal",
    "challenge_recovery": "reslide",
    "source": "tasks/T459/task.json"
+  },
+  {
+   "task": "T451",
+   "title": "Seat the tea tin in the caddy",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "tin",
+     "colour": "dark blue, cream band",
+     "material": "tinplate",
+     "state": "square tea tin, lid closed; hanging tilted on the cell's lip (v:jam)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "normal",
+   "challenge_recovery": "reseat",
+   "source": "tasks/T451/task.json"
   }
  ]
 }
