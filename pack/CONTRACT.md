@@ -87,7 +87,13 @@ into the digest with the key); the round's day, nights (library_in and the rehea
 pair and every dev arm start from it, and the day cache key carries the choice. A choice that does not resolve fails the
 round before any lane starts (round.json `start_library_error`, `rounds/<cand>/start-library-error.json`, event
 `round-failed`); it never falls back to the seed. `start_library.required` `{choice, gen}`: Hegemon's own candidate in
-that generation (the champion + start-library.json; pack.ts `requiredDrafts`).
+that generation (the champion + start-library.json; pack.ts `requiredDrafts`, the hegemon core's `Pack.requiredDrafts`
+hook: it takes its slot first and the drafter drafts the rest), from `gen` on once the choice is pinned and resolves,
+unless the champion already starts from it or an earlier generation of the run carried it. The lint (pack.ts): with the
+key `start-library.json` is a harness file that may only name a pinned choice on a Rust night; it is its own D51
+layer / D62 area (`start-library`; with a skill change, a combination); a drafted candidate that only chooses a start
+library is refused; exactly the required candidate is exempt from D51 / D62 / D75 / first-time steering and counts as
+its generation's F candidate. Candidates inherit the champion's `start-library.json`.
 
 ## Directories (all Python is stdlib + what the box venv already has)
 
