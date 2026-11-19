@@ -73,6 +73,38 @@ done and current not done; loss = the reverse.
 **Verdict.** PASS = criteria 1 and 2 both hold for H11 and criterion 4 finds no Veil break. Then H11 is pre-registered
 for lineage 4 as an exam key. Otherwise FAIL: the numbers are recorded here and nothing changes.
 
+## Pre-registered addendum: per-condition routing for lineage 4 (dev, guard, rehearsals)
+
+Added Nov 19 00:10Z on an overseer ruling relayed by Hegemon, **before any Isaac-MuJoCo comparison of this study was
+computed** (the MuJoCo first pass was 70 % done; only raw MuJoCo outcomes had been seen, never paired with Isaac).
+Not edited afterwards. For this deliverable it replaces the sentence "No other condition set is evaluated or proposed
+after the results" above: the per-condition rule below is fixed now, so it is not a post-hoc selection.
+
+**Today's split (lineage-4 exam = lineage 3's D33 `routing` key).** L2-off cells (dev-off, guard, rehearsals) of the 8
+Jane-stack-gated conditions run on MuJoCo; every L2-on cell (day, dev-on) and the other 13 conditions run on Isaac.
+Of those 13, 7 need RGB (v1:light_change, v1:camera_noise, v1:camera_dropout, v2:camera_dropouts, v2:light_flicker,
+v2:hand_block_path, v2:hand_steal_relocate) and stay on Isaac; 3 failed D24 (v1:nudge_ball, v1:cart_offset,
+v1:obstacle_mid_reach) and stay on Isaac. **Candidates: v1:pose_far, v2:pose_far, v2:cart_parked_badly** (D24 PASS,
+no RGB, still on Isaac).
+
+**Per-condition test** on this study's train-cell data (lineage 2 and 3 pooled; pairs and labels exactly as in
+criterion 2: each distinct Isaac row against the MuJoCo first-pass row of the same library and cell, both valid). A
+condition is **confirmed** when all four hold:
+- (a) at least 40 valid pairs;
+- (b) success agreement ≥ 0.90;
+- (c) |Isaac success rate − MuJoCo success rate| ≤ 0.10 over those pairs (D24's second clause: dev scores absolute
+  success);
+- (d) Cohen's κ ≥ 0.6 on the condition's paired first-pass win / loss / tie labels; if neither backend shows a single
+  win or loss in that condition (κ undefined), (d) holds only if every label agrees.
+
+**Use.** A candidate condition that is confirmed moves its L2-off cells (dev-off, guard, the night's rehearsals) to
+MuJoCo in the lineage-4 proposal, whatever the overall verdict above; one that is not stays on Isaac. L2-on cells never
+move. The 8 D33 conditions get the same test as a check of the live routing (reported, not re-decided here); the 3
+D24-FAIL conditions are reported only and never move. **First-time (F) cells** stay on the backend they have: they are
+kit tasks, not P4a, so the router keeps them on Isaac, and no parity data of this study covers them. **Saving** is
+reported as Isaac lane-minutes freed per generation: dev-off (3 candidates × 2 libraries) and guard, from lineage 3's
+recorded Isaac lane-seconds per condition and the lineage-4 exam's dev and guard cell counts.
+
 ## Results
 
 (Pending: the MuJoCo runs start after the commit that adds the section above.)
