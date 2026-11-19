@@ -118,6 +118,8 @@ All four runs scored all 82 cells valid, with no retry, no physics blow-up and n
   than real time after a NaN in the planner's Cartesian step (`planner.cartesian: cannot convert float NaN to
   integer`). It happens at 6 and at 8 lanes, and holds a lane for up to the episode timeout (1 h each). Lineage 4's
   train shifts and nights will hit it too.
+  Root cause and fix: [hand_block_path NaN](2026-11-19-hand-exit-blowup.md) (the chaos hand's exit teleport;
+  lab `cce64b7` for lineage 4).
 - Per condition, 14 of 82 cells were not unanimous across the four runs, at most 2 per condition. They were mostly
   the hard profile of nudge_ball, pose_far and obstacle_mid_reach, and hand_block_path reg: the same cells the
   lineage-2 noise floor names.
