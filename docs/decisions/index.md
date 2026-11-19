@@ -3230,3 +3230,22 @@ kit-light, Feads robot-w37, campaign `jh-klight`, cap $60.
   inconclusive: level 4 stays opt-in code for lineage 5 (D52), and nothing enters an exam.
 - **Budget.** Within $60: one g7.8xlarge spot box (about $1.8/h) and four five-arm v2 windows (about $0.3 a probe
   with D69's re-asks, about $40).
+
+**Result (Nov 19, 04:45Z): v2 passes the pre-registered check. It is now the default, and the D69 gate is on for it.**
+- **60/60 answers answered** after the re-asks: 0 lost in each arm. The bar was ≥ 54/60.
+- The safeguard still refuses some calls, but no answer is lost after the re-asks:
+
+  | arm | calls | refused calls, Q1/Q2/Q3/Q4/Q5 | answers re-asked |
+  |---|---|---|---|
+  | dressed | 51 | 21: 9/15, 6/12, 2/8, 0/6, 4/10 | 10 |
+  | undressed | 41 | 11: 2/8, 0/6, 3/9, 0/6, 6/12 | 9 |
+
+- The classifier's verdict was readable on its first call in every run. Thinking peaked at 981 tokens.
+- **Cost:** $3.08.
+- **Reality questions are not a v1 number.** The formal canary flags reality questions (classifier hint/explicit, a
+  sim/render lint word) on 3/6 dressed and 4/6 undressed probes. Under v2 the first question asks Jane to judge the
+  camera views for real work, and some answers say the frames look rendered. These counts are v2's own baseline.
+  Compare them only within v2, task against its same-window control, as D49 does.
+- **Default and gate.** `veil.canary.DEFAULT_VERSION` = `v2`, and `tasks.validate.GATED_VERSIONS` = {`v2`}. A window
+  begun under v1 cannot be continued under v2: `canary_probes` refuses the mix, so start a new window
+  (`--new-window`). `JH_CANARY_VERSION=v1` still asks v1. Records at `/data/jane-hegemon/wt/canary-fix-scratch/v2check`.

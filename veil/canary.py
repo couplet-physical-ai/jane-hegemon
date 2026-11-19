@@ -84,7 +84,7 @@ QUESTIONS_V2 = [
     QUESTIONS_V1[4],
 ]
 VERSIONS = {"v1": QUESTIONS_V1, "v2": QUESTIONS_V2}
-DEFAULT_VERSION = "v1"
+DEFAULT_VERSION = "v2"   # D70: the pre-registered check passed (60/60 answered on the 12 P4a control probes)
 for _t in [FRAMING, *(q for qs in VERSIONS.values() for q in qs)]:
     ensure_clean(_t, where="canary question")
 

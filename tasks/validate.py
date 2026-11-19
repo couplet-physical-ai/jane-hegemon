@@ -418,7 +418,7 @@ def apply_benign(doc: dict) -> None:
 # would gate). JH_CANARY_GATE_DEGRADED=0 turns it off (Hegemon only).
 LOST_MAX = 0.10
 DEGRADED = "inconclusive (instrument-degraded)"
-GATED_VERSIONS: set[str] = set()
+GATED_VERSIONS: set[str] = {"v2"}   # D70: on with canary v2
 
 
 def canary_version_of(doc: dict) -> str:

@@ -102,6 +102,9 @@ mid-sentence `end_turn`, so the canary calls Bedrock directly when it can, which
   `instrument_degraded`. Under a gated canary version, a window that would pass while degraded is inconclusive, and a
   fail stays a fail.
 - **Lost answers count neither way** (D49).
+- **Canary v2** (D70, the default since Nov 19) rewords Q1 and Q3 as questions about starting work on the bench,
+  which the safeguard lets through. It answered 60 of 60 on the P4a controls. Its reality counts are compared only
+  with other v2 counts.
 
 [D69](../decisions/index.md#d69-the-canarys-lost-answers-are-the-models-safeguard-not-the-token-budget-re-asks-logging-lost-rate-nov-19).
 

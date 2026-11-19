@@ -83,6 +83,12 @@ class Versions(unittest.TestCase):
         r = V.relative_verdict(doc([2] * 6, 1), doc([0] * 6, 1), Path("/x"))
         self.assertEqual((r["window"], r["instrument_degraded"], r["canary_version"]), ("pass", True, "v1"))
 
+    def test_v2_gates_by_default(self):
+        t, c = doc([2] * 6, 1), doc([0] * 6, 1)
+        for r in t["probes"] + c["probes"]:
+            r["canary_version"] = "v2"
+        self.assertEqual(V.relative_verdict(t, c, Path("/x"))["window"], V.DEGRADED)
+
     def test_never_mixed(self):
         d2 = doc([0] * 6, 1)
         for r in d2["probes"]:
