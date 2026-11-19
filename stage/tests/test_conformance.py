@@ -132,6 +132,7 @@ class Gate(unittest.TestCase):
         self.run_dir = self.tmp / "lineage-4"
         self.run_dir.mkdir()
         self.events = []
+        self.logs = []
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -139,16 +140,15 @@ class Gate(unittest.TestCase):
     def ev(self, run, e):
         self.events.append(e)
 
-    def fake(self, ok):
-        def check(run, tag, **_):
-            rep = {"ts": C.iso(), "tag": tag, "run": str(run), "ok": ok, "rows": [{"ok": ok}], "boxes": 1, "lanes_seen": 2,
-                   "lanes_window": "x", "warnings": [],
-                   "mismatches": [] if ok else [{"where": "b1", "key": "lineage lanes' lab", "want": "cce64b7",
-                                                 "have": {"cb81121": 2}, "ok": False}]}
-            (Path(run) / "conformance").mkdir(exist_ok=True)
-            (Path(run) / "conformance" / f"{tag}.json").write_text(json.dumps(rep))
-            return rep
-        return check
+    def rep(self, tag, mism):
+        return {"ts": C.iso(), "tag": tag, "run": str(self.run_dir), "ok": not mism, "rows": [{"ok": True}], "boxes": 1,
+                "lanes_seen": 2, "lanes_window": "x", "warnings": [], "mismatches": mism}
+
+    LIVE = {"where": "b1", "key": "READY.json lab_commit", "want": "cce64b7", "have": "cb81121", "ok": False}
+    HIST = {"where": "b1", "key": "lineage lanes' lab", "want": {"cce64b7": 2}, "have": {"cb81121": 2}, "ok": False}
+
+    def gate(self, gen):
+        return C.gate(self.run_dir, gen, log=self.logs.append, event=self.ev)
 
     def test_off_outside_lineage4_and_without_gen(self):
         self.assertIsNone(C.gate(self.tmp / "smoke-x", 1))
@@ -156,29 +156,78 @@ class Gate(unittest.TestCase):
         with mock.patch.dict(os.environ, {"JH_CONFORMANCE": "0"}):
             self.assertIsNone(C.gate(self.run_dir, 1))
 
-    def test_once_per_generation_and_fail_closed(self):
+    def test_once_per_generation(self):
         calls = []
-        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(C, "check", side_effect=lambda r, t, **k: (
-                calls.append(t), self.fake(True)(r, t))[1]):
-            os.environ.pop("JH_CONFORMANCE", None)
-            self.assertTrue(C.gate(self.run_dir, 2, log=lambda *_: None, event=self.ev)["ok"])
-            C.gate(self.run_dir, 2, log=lambda *_: None, event=self.ev)
+        with mock.patch.object(C, "check", side_effect=lambda r, t, **k: (calls.append(t), self.rep(t, []))[1]):
+            self.assertTrue(self.gate(2)["ok"])
+            self.gate(2)
         self.assertEqual(calls, ["gen-2"])
         self.assertEqual([e["ok"] for e in self.events], [True])
-        with mock.patch.object(C, "check", side_effect=self.fake(False)):
+
+    def test_repaired_live_mismatch_continues_and_records(self):
+        reps = iter([self.rep("gen-3", [self.LIVE, self.HIST]), self.rep("gen-3-after-repair", [self.HIST])])
+        boxes = [{"id": "i-1", "name": "b1"}]
+        with mock.patch.object(C, "check", side_effect=lambda r, t, **k: next(reps)), \
+                mock.patch.object(C, "campaign_boxes", return_value=boxes), \
+                mock.patch.object(C, "repair_box", return_value={"box": "b1", "prepared": True}) as rb, \
+                mock.patch.object(C, "drain_box") as db:
+            rep = self.gate(3)
+        self.assertTrue(rep["ok"])
+        rb.assert_called_once()
+        db.assert_not_called()
+        self.assertFalse((self.run_dir / C.FAILED).exists())
+        self.assertTrue((self.run_dir / "CONFORMANCE-REVIEW").exists())          # history: Hegemon reviews
+        led = [json.loads(x) for x in (self.run_dir / "change-ledger.jsonl").read_text().splitlines()]
+        self.assertEqual(led[-1]["kind"], "change-applied")
+        self.assertIn("HISTORY", led[-1]["summary"])
+        self.assertTrue(self.events[-1]["repaired"])
+        base = json.loads((self.run_dir / "conformance" / "baseline.json").read_text())
+        self.assertIn("auto-repair", base["why"])
+
+    def test_drain_then_hold_when_repair_fails(self):
+        reps = iter([self.rep("gen-4", [self.LIVE]), self.rep("a", [self.LIVE]), self.rep("b", [self.LIVE])])
+        with mock.patch.object(C, "check", side_effect=lambda r, t, **k: next(reps)), \
+                mock.patch.object(C, "campaign_boxes", return_value=[{"id": "i-1", "name": "b1"}]), \
+                mock.patch.object(C, "repair_box", return_value={"box": "b1", "error": "x"}), \
+                mock.patch.object(C, "drain_box", return_value="drained b1") as db:
             with self.assertRaises(RuntimeError):
-                C.gate(self.run_dir, 3, log=lambda *_: None, event=self.ev)
+                self.gate(4)
+        db.assert_called_once()
         self.assertTrue((self.run_dir / C.FAILED).exists())
-        self.assertIn("lineage lanes' lab", self.events[-1]["mismatches"][0])
-        with self.assertRaises(RuntimeError):   # every later round refuses until an operator clears it
-            C.gate(self.run_dir, 4, log=lambda *_: None)
+        self.assertTrue(self.events[-1]["held"])
+        led = [json.loads(x) for x in (self.run_dir / "change-ledger.jsonl").read_text().splitlines()]
+        self.assertEqual(led[-1]["kind"], "hold")
+        with self.assertRaises(RuntimeError):   # the hold stays until Hegemon clears it
+            self.gate(5)
+
+    def test_history_only_continues_without_repair(self):
+        with mock.patch.object(C, "check", side_effect=lambda r, t, **k: self.rep(t, [self.HIST])), \
+                mock.patch.object(C, "campaign_boxes", return_value=[]), \
+                mock.patch.object(C, "repair_box") as rb:
+            self.assertTrue(self.gate(6)["ok"])
+        rb.assert_not_called()
+        self.assertTrue((self.run_dir / "CONFORMANCE-REVIEW").exists())
+
+    def test_host_env_repair_applies_to_every_round(self):
+        host = {"where": "host", "key": "lab_commit (stage.exam.lab_commit, frozen)", "want": "cce64b7",
+                "have": "cb81121", "ok": False}
+        reps = iter([self.rep("gen-7", [host]), self.rep("gen-7-after-repair", [])])
+        env = {k: v for k, v in os.environ.items() if k not in ("JH_LAB_COMMIT",)}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(C, "check", side_effect=lambda r, t, **k: next(reps)), \
+                mock.patch.object(C, "campaign_boxes", return_value=[]):
+            self.assertTrue(self.gate(7)["ok"])
+            self.assertEqual(os.environ.get("JH_LAB_COMMIT"), "cce64b7")
+            os.environ.pop("JH_LAB_COMMIT")
+            self.gate(7)                           # a second round of the generation reads the file: env repaired too
+            self.assertEqual(os.environ.get("JH_LAB_COMMIT"), "cce64b7")
+        self.assertTrue((self.run_dir / "CONFORMANCE-REVIEW").exists())
 
     def test_checker_error_is_loud_not_fatal(self):
-        logs = []
         with mock.patch.object(C, "check", side_effect=ValueError("boom")):
-            rep = C.gate(self.run_dir, 5, log=logs.append, event=self.ev)
+            rep = self.gate(8)
         self.assertIsNone(rep["ok"])
-        self.assertIn("CHECK ERROR", logs[0])
+        self.assertIn("CHECK ERROR", self.logs[0])
         self.assertFalse((self.run_dir / C.FAILED).exists())
 
 

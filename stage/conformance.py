@@ -13,12 +13,17 @@ Two halves:
   lighting, camera model, kit restore/dressing and task.json sha, VLA recording), plus the dressing layer id computed
   in the box's own bundle.
 
-`gate()` (stage/round.py, at a generation's first round, lineage 4+ via JH_CONFORMANCE=1 from scripts/lineage.sh) runs
-it once per generation: runs/<lineage>/conformance/gen-<g>.json, one `exam-conformance` event, and on any mismatch
-runs/<lineage>/CONFORMANCE-FAILED + a RuntimeError (the round fails closed; scripts/lineages.py holds the lineage
-instead of crash-restarting it until an operator fixes the apparatus, records it in the change-ledger and deletes the
-file). An unreachable box is a warning, never a pass for that box. Lanes that ran before an operator's recorded
-correction are excluded by runs/<lineage>/conformance/baseline.json {"since": ISO, "why": ...}.
+`gate()` (stage/round.py `do_round`, lineage 4+, JH_CONFORMANCE=0 turns it off) runs it once per generation:
+runs/<lineage>/conformance/gen-<g>.json and one `exam-conformance` event. No holds (Felipe): a mismatch of the LIVE
+apparatus (host readers, the compile path, a box's lab / READY / running work / dressing layer) is repaired once (the
+process env; each offending box re-staged: off-lab processes and orphan servers killed by exact pid, lab prepared,
+bundle synced; a box that still fails is drained with `fleet down --box`) and re-probed. Conformant after that: the
+round goes on, the repair goes to change-ledger.jsonl, and off-spec HISTORY (lanes and nights that already ran) or a
+host env repair also to runs/<lineage>/CONFORMANCE-REVIEW for Hegemon's heartbeat check. Still failing: hold =
+CONFORMANCE-FAILED + `exam-conformance` {held: true} + a RuntimeError (the round fails closed; scripts/lineages.py
+holds instead of crash-restarting and puts it on LAST.md line 1); Hegemon's heartbeat check reads the file at once.
+An unreachable box is a warning, never a pass for that box. Lanes before a recorded correction are excluded by
+runs/<lineage>/conformance/baseline.json {"since": ISO, "why": ...}.
 
 CLI: python3 -m stage.conformance --run /data/jane-hegemon/runs/lineage-4 [--tag manual] [--no-boxes] -> exit 2 on a
 mismatch. Read-only everywhere except the run dir's conformance/ files (and CONFORMANCE-FAILED from gate()).
@@ -57,8 +62,13 @@ def lineage_of(run: Path) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def load_exam(path: str | os.PathLike | None = None) -> tuple[Path, dict]:
-    p = Path(path or os.environ.get("JH_EXAM") or REPO / "pack" / "exam.json")
+def load_exam(path: str | os.PathLike | None = None, run: Path | None = None) -> tuple[Path, dict]:
+    """The exam the lineage is measured on: `path`, else pack/exams/lineage-<n>.json of the run dir (never JH_EXAM
+    alone: a wrong JH_EXAM is one of the things checked), else JH_EXAM, else pack/exam.json."""
+    n = lineage_of(run) if run is not None else None
+    lin = REPO / "pack" / "exams" / f"lineage-{n}.json" if n is not None else None
+    p = Path(path) if path else (lin if lin is not None and lin.exists() else
+                                 Path(os.environ.get("JH_EXAM") or REPO / "pack" / "exam.json"))
     return p, json.loads(p.read_text())
 
 
@@ -143,7 +153,64 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
         lambda: SB.runtime_key(SB.RuntimeSources.from_settings(None))[1]["lab_commit"].startswith(exp["lab_commit"] or "~"))
     from veil import logs as VL  # noqa: PLC0415
     chk("veil.reflex_key (veil.logs)", exp["reflex_key"], VL.exam_reflex_key)
+    for name, want, fn in compiled_checks(exam, exp):
+        chk(name, want, fn)
     return out
+
+
+def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
+    """The round's own compile path (stage/round.py run_cells with the lanes stubbed: nothing launches) for one known
+    dev cell, one known train cell and one first-time dev cell: the job and the specs the boxes would receive."""
+    import tempfile  # noqa: PLC0415
+    from unittest import mock  # noqa: PLC0415
+    from stage import lanes as L  # noqa: PLC0415
+    from stage import round as R  # noqa: PLC0415
+    from stage import firsttime as FT  # noqa: PLC0415
+    lib = Path(os.environ.get("JH_BASE_LIBRARY") or "/data/jane-hegemon/libs/jl-seed-f21cf688-hybrid-rs")
+    task = exam.get("task", "P4a")
+    seeds = exam.get("seeds") or {}
+    known_dev = [{"scenario": f"{task}/nominal/reg", "rep": 0, "seed": int(seeds.get("dev_base", 960010))}]
+    known_train = [{"scenario": f"{task}/nominal/hard", "rep": 0, "seed": int(seeds.get("train_base", 940100))}]
+    ft = []
+    for tid, spec in sorted(((exam.get("first_time") or {}).get("tasks") or {}).items())[:1]:
+        sc = FT.task_scenarios(tid, spec)[0]
+        ft = [{"scenario": sc, "rep": 0, "seed": FT.seed_of("dev", spec, sc, 0)}]
+    jobs: dict = {}
+
+    def compile_job(name, phase, split, cells, l2_on):
+        def go():
+            if name not in jobs:
+                with tempfile.TemporaryDirectory() as td, \
+                        mock.patch.object(L, "run_job", side_effect=lambda job: jobs.setdefault(name, job) and []):
+                    R.run_cells(Path(td) / "run", "conformance", phase, split, cells, lib, l2_on, None, False,
+                                Path(td) / "out")
+            return jobs[name]
+        return go
+
+    dev = compile_job("dev", "dev-off", "dev", known_dev + ft, False)
+    day = compile_job("day", "day", "train", known_train, True)
+    allowed = set(exp["hooks_allowed"])
+    rec = exp["vla_record"]
+    rows = [
+        ("compiled job lab_commit", exp["lab_commit"], lambda: dev().get("lab_commit")),
+        ("compiled job blowup", exp["blowup"], lambda: dev().get("blowup")),
+        ("compiled job backend", exp["backend"], lambda: dev().get("backend")),
+        ("compiled hooks within the exam's", True,
+         lambda: all(set(c.get("hooks") or []) <= allowed for c in dev()["cells"] + day()["cells"])),
+        ("compiled P4a lab_dressing", exp["lab_dressing"],
+         lambda: next((c.get("lab_dressing") for c in dev()["cells"] if c.get("task") == task), None)),
+        ("compiled P4a lab_lighting", exp["lab_lighting"],
+         lambda: next((c.get("lab_lighting") for c in dev()["cells"] if c.get("task") == task), None)),
+        ("compiled train VLA recording", rec,
+         lambda: (lambda r: {"hz": r.get("hz"), "px": r.get("px")} if r else None)(
+             (day()["cells"][0].get("floor") or {}).get("vla_record"))),
+    ]
+    if ft:
+        def kit():
+            return next(((c.get("params") or {}).get("kit") or {} for c in dev()["cells"] if c.get("task") != task), {})
+        rows += [("compiled kit restore_branch", exp["kit_restore_branch"], lambda: bool(kit().get("restore_branch"))),
+                 ("compiled kit dressing", exp["kit_dressing"], lambda: kit().get("dressing"))]
+    return rows
 
 
 # --------------------------------------------------------------------------------------------- run artifacts
@@ -388,7 +455,7 @@ def baseline_since(run: Path) -> tuple[float, str]:
 
 def check(run: Path, tag: str, boxes: bool = True, exam_path: str | None = None) -> dict:
     run = Path(run)
-    ep, exam = load_exam(exam_path)
+    ep, exam = load_exam(exam_path, run)
     exp = expected(exam)
     rows = host_checks(ep, exam, run)
     want_src = None
@@ -434,6 +501,103 @@ def summary(rep: dict) -> str:
     return s
 
 
+# rows that describe the apparatus NOW (repairable) vs lanes and nights that already ran (history)
+STATE_KEYS = ("READY.json lab_commit", "lab tree REVISION", "running episodes' lab", "dressing layer id in the box bundle")
+
+
+def live_rows(rep: dict) -> list[dict]:
+    """Mismatches of the live apparatus: every host row (readers and the compile path) and the box state rows."""
+    return [m for m in rep.get("mismatches") or [] if m["where"] == "host" or m["key"] in STATE_KEYS]
+
+
+def history_rows(rep: dict) -> list[dict]:
+    return [m for m in rep.get("mismatches") or [] if m not in live_rows(rep)]
+
+
+KILL_PY = r"""
+import glob, json, os, signal, sys, time
+P = json.loads(sys.argv[1]); H = os.path.expanduser("~"); me = os.getpid(); kill = set()
+for d in glob.glob("/proc/[0-9]*"):
+    try:
+        pid = int(d.rsplit("/", 1)[1])
+        if pid <= 1 or pid == me:
+            continue
+        cwd = os.readlink(d + "/cwd"); cmd = open(d + "/cmdline", "rb").read().decode(errors="replace")
+        lab = cwd.split("/jh/lab/")[1].split("/")[0] if "/jh/lab/" in cwd else None
+        if lab and lab != P["lab"]:
+            kill.add(pid)
+        if "serve_eval.py" in cmd and "/_gen/" in cmd:
+            lane = cmd.split("/_gen/")[1].split("/")[0]
+            if glob.glob(H + "/jh/runs/*/" + lane + "/EXIT"):
+                kill.add(pid)
+    except Exception:
+        pass
+for pid in kill:
+    try: os.kill(pid, signal.SIGTERM)
+    except Exception: pass
+time.sleep(8)
+for pid in kill:
+    try: os.kill(pid, signal.SIGKILL)
+    except Exception: pass
+print("KILLED " + json.dumps(sorted(kill)))
+"""
+
+
+def repair_host(run: Path, exam_path: Path, exam: dict) -> list[str]:
+    """This process's environment back to the lineage exam (children inherit it): JH_EXAM, JH_LAB_COMMIT."""
+    acts = []
+    n = lineage_of(run)
+    lin = REPO / "pack" / "exams" / f"lineage-{n}.json" if n else Path(exam_path)
+    if Path(os.environ.get("JH_EXAM", "/nonexistent")).resolve() != lin.resolve() and lin.exists():
+        os.environ["JH_EXAM"] = str(lin)
+        acts.append(f"JH_EXAM={lin}")
+    if exam.get("lab_commit") and os.environ.get("JH_LAB_COMMIT") != str(exam["lab_commit"]):
+        os.environ["JH_LAB_COMMIT"] = str(exam["lab_commit"])
+        acts.append(f"JH_LAB_COMMIT={exam['lab_commit']}")
+    R = sys.modules.get("stage.round")
+    if R is not None and getattr(R, "EXAM", None) != exam:   # read at import: the module's copy too
+        R.EXAM = exam
+        acts.append("stage.round.EXAM reloaded")
+    return acts
+
+
+def repair_box(b: dict, lab: str, log=print) -> dict:
+    """Re-stage one box: kill (exact pids) every process running from another lab tree and every Isaac server whose
+    lane already exited, re-prepare the exam's lab (READY.json) and re-sync the bundle (JH_SRC_REF)."""
+    from stage import box as B  # noqa: PLC0415
+    bx = B.Box(id=b["id"], ip=b.get("ip") or b.get("public_ip") or b.get("private_ip") or "", name=b.get("name") or "",
+               region=b.get("region") or "")
+    out = {"box": bx.name, "id": bx.id}
+    try:
+        rc, o, _ = B.bash(bx, "timeout 60 python3 - " + json.dumps(json.dumps({"lab": lab})) + " <<'PYEOF'\n" + KILL_PY +
+                          "\nPYEOF\n", 90)
+        out["killed"] = next((json.loads(x[7:]) for x in o.splitlines() if x.startswith("KILLED ")), None)
+        rep = B.prepare(bx, lab)
+        out["prepared"] = bool(rep.get("ready"))
+        out["bundle"] = B.sync_src(bx)
+    except Exception as e:  # noqa: BLE001
+        out["error"] = f"{e!r}"[:300]
+    log(f"conformance repair {bx.name}: {json.dumps(out, default=str)[:300]}")
+    return out
+
+
+def drain_box(b: dict, log=print) -> str:
+    """The last resort for a box that will not re-stage: `fleet down --box` (the warm pool replaces the capacity)."""
+    import subprocess  # noqa: PLC0415
+    r = subprocess.run(["timeout", "900", "python3", "-m", "fleet", "down", "--box", b["id"]], cwd=str(REPO),
+                       capture_output=True, text=True, timeout=960, stdin=subprocess.DEVNULL)
+    msg = f"drained {b.get('name')} ({b['id']}): rc {r.returncode} {(r.stdout or r.stderr)[-200:]}"
+    log("conformance " + msg)
+    return msg
+
+
+def ledger(run: Path, kind: str, summary_txt: str, gen: int | None) -> None:
+    rec = {"schemaVersion": 1, "ts": iso(), "side": "system", "actor": "stage.conformance", "kind": kind,
+           "subject": "exam-conformance", "generation": gen, "summary": summary_txt[:4000]}
+    with open(run / "change-ledger.jsonl", "a") as f:
+        f.write(json.dumps(rec) + "\n")
+
+
 def enabled(run: Path) -> bool:
     """JH_CONFORMANCE=1 / =0 forces it; unset: on for lineage 4+ run dirs (smokes and fakes never)."""
     v = os.environ.get("JH_CONFORMANCE")
@@ -443,17 +607,76 @@ def enabled(run: Path) -> bool:
     return n is not None and n >= 4
 
 
+def remediate(run: Path, rep: dict, gen: int | None, log=print, event=None) -> dict:
+    """No holds (Felipe): a live mismatch is repaired once (host env; re-stage, else drain, each offending box) and
+    re-probed. Live apparatus conformant after it -> continue, with the repair and any off-spec HISTORY (lanes or nights
+    that already ran) in the change-ledger and runs/<lineage>/CONFORMANCE-REVIEW for Hegemon. Still failing -> hold:
+    CONFORMANCE-FAILED, an `exam-conformance` event with held=true (Hegemon's heartbeat check reads both)."""
+    ep, exam = load_exam(None, run)
+    acts: list = []
+    live = live_rows(rep)
+    if any(m["where"] == "host" for m in live):
+        acts += repair_host(run, ep, exam)
+    bad_boxes = sorted({m["where"] for m in live if m["where"] != "host"} |
+                       {w["where"] for w in rep.get("warnings") or [] if w["key"].startswith("orphan")})
+    boxes = {b.get("name"): b for b in campaign_boxes(run)}
+    lab = str(exam.get("lab_commit") or "")
+    fixed = []
+    for name in bad_boxes:
+        if name in boxes:
+            r = repair_box(boxes[name], lab, log)
+            acts.append(r)
+            fixed.append(name)
+    after = check(run, f"{rep['tag']}-after-repair") if acts else rep
+    still = live_rows(after)
+    drained = []
+    for name in sorted({m["where"] for m in still if m["where"] not in ("host",)}):
+        if name in boxes:
+            drained.append(drain_box(boxes[name], log))
+    if drained:
+        acts += drained
+        after = check(run, f"{rep['tag']}-after-drain")
+        still = live_rows(after)
+    hist = history_rows(rep)
+    note = (f"gen {gen}: {len(rep.get('mismatches') or [])} mismatches; repair: "
+            f"{json.dumps(acts, default=str)[:1500]}; live after: {len(still)} mismatches")
+    if hist:
+        note += "; HISTORY off-spec (already ran): " + "; ".join(
+            f"{m['where']}: {m['key']} {json.dumps(m['have'], default=str)[:120]}" for m in hist[:12])
+    if not still:
+        ledger(run, "change-applied" if acts else "validity-note", "exam conformance auto-repair: " + note, gen)
+        host_fix = any(isinstance(a, str) for a in acts)
+        if hist or host_fix:   # off-spec lanes already ran, or the unit's env was wrong: Hegemon reviews and fixes
+            with open(run / "CONFORMANCE-REVIEW", "a") as fr:
+                fr.write(iso() + " " + note + "\n")
+            b = run / "conformance" / "baseline.json"   # history recorded once: the next check starts after it
+            b.write_text(json.dumps({"since": iso(), "why": f"conformance auto-repair gen {gen} (ledger)"}, indent=1))
+        if event:
+            event(run, {"event": "exam-conformance", "gen": gen, "ok": True, "repaired": True, "history": len(hist),
+                        "actions": len(acts)})
+        log(f"EXAM CONFORMANCE gen {gen}: repaired, live apparatus conformant; history mismatches {len(hist)}")
+        return {**after, "ok": True, "repaired": True, "history": hist, "host_repair": [a for a in acts if isinstance(a, str)]}
+    (run / FAILED).write_text(summary(after) + "\n" + note + "\n")
+    ledger(run, "hold", "exam conformance HOLD (auto-repair failed): " + note, gen)
+    if event:
+        event(run, {"event": "exam-conformance", "gen": gen, "ok": False, "held": True,
+                    "mismatches": [f"{m['where']}: {m['key']}" for m in still][:20]})
+    log("EXAM CONFORMANCE HOLD gen %s: auto-repair failed:\n%s" % (gen, summary(after)))
+    return {**after, "ok": False, "held": True}
+
+
 def gate(run: Path, gen: int | None, log=print, event=None) -> dict | None:
-    """Once per generation (lineage 4+): the check, its event, and fail closed on a mismatch. A checker that cannot
-    run (its own bug) is logged and evented loudly and does not stop the round; a mismatch always does."""
+    """Once per generation (lineage 4+): the check, its event; a mismatch -> remediate (repair, re-probe); fail closed
+    only when the live apparatus still does not conform. A checker that cannot run (its own bug) is logged and evented
+    loudly and does not stop the round."""
     if gen is None or not enabled(run):
         return None
     run = Path(run)
     d = run / "conformance"
     d.mkdir(parents=True, exist_ok=True)
     if (run / FAILED).exists():
-        raise RuntimeError(f"exam conformance failed earlier ({(run / FAILED).read_text()[:400]}); an operator "
-                           f"fixes the apparatus, records it in change-ledger.jsonl and deletes {run / FAILED}")
+        raise RuntimeError(f"exam conformance HOLD ({(run / FAILED).read_text()[:400]}); Hegemon fixes the apparatus, "
+                           f"records it in change-ledger.jsonl and deletes {run / FAILED}")
     with open(d / f"gen-{gen}.lock", "a") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)              # the generation's other rounds wait for the first one's check
         f = d / f"gen-{gen}.json"
@@ -470,17 +693,28 @@ def gate(run: Path, gen: int | None, log=print, event=None) -> dict | None:
                     event(run, {"event": "exam-conformance", "gen": gen, "ok": None, "error": f"{e!r}"[:300]})
                 return rep
             log(summary(rep))
-            if event:
-                event(run, {"event": "exam-conformance", "gen": gen, "ok": rep["ok"], "checks": len(rep["rows"]),
-                            "boxes": rep["boxes"], "lanes": rep["lanes_seen"],
-                            "mismatches": [f"{m['where']}: {m['key']}" for m in rep["mismatches"]][:20]})
-            if not rep["ok"]:
-                (run / FAILED).write_text(summary(rep) + "\n")
+            if rep["ok"]:
+                f.write_text(json.dumps(rep, indent=1, default=str) + "\n")
+                if event:
+                    event(run, {"event": "exam-conformance", "gen": gen, "ok": True, "checks": len(rep["rows"]),
+                                "boxes": rep["boxes"], "lanes": rep["lanes_seen"]})
+            else:
+                try:
+                    rep = remediate(run, rep, gen, log=log, event=event)
+                except Exception as e:  # noqa: BLE001 - a repair that crashes is a hold, never a pass
+                    (run / FAILED).write_text(summary(rep) + f"\nrepair crashed: {e!r}\n")
+                    if event:
+                        event(run, {"event": "exam-conformance", "gen": gen, "ok": False, "held": True,
+                                    "error": f"repair: {e!r}"[:300]})
+                    rep = {**rep, "ok": False, "held": True}
+                f.write_text(json.dumps(rep, indent=1, default=str) + "\n")
+    if rep.get("ok") and rep.get("host_repair"):   # the first round repaired its env: this process needs it too
+        repair_host(run, *load_exam(None, run))
     if rep.get("ok") is None:
         return rep
     if not rep["ok"]:
-        raise RuntimeError("exam conformance MISMATCH (" + "; ".join(f"{m['where']}: {m['key']}"
-                                                                     for m in rep["mismatches"][:6]) + ")")
+        raise RuntimeError("exam conformance HOLD (" + "; ".join(f"{m['where']}: {m['key']}"
+                                                                  for m in (rep.get("mismatches") or [])[:6]) + ")")
     return rep
 
 

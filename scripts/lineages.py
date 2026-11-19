@@ -1016,6 +1016,11 @@ class Driver:
             lines.append(f"BLOCKED: {blocked}")
         if stalled:                      # line 1 unless the driver is BLOCKED (then line 2)
             lines.append(stalled)
+        for f in sorted(RUNS.glob("lineage-*/CONFORMANCE-FAILED")):   # stage/conformance.py: a hold after a failed repair
+            first = (f.read_text(errors="replace").strip().splitlines() or [""])[0]
+            lines.append(f"HELD: {f.parent.name} exam conformance failed after auto-repair ({first[:160]}); Hegemon fixes it")
+        for f in sorted(RUNS.glob("lineage-*/CONFORMANCE-REVIEW")):   # repaired and running: off-spec history to review
+            lines.append(f"REVIEW: {f.parent.name} exam conformance auto-repaired; history in {f}")
         if lines:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
