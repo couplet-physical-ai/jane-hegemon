@@ -182,6 +182,31 @@ class Ops(unittest.TestCase):
         self.assertTrue(ok)
         self.assertFalse(c["devices_agree"])
 
+    def test_lanes_export_the_pinned_checker_settings(self):
+        from stage import mjlanes
+        from stage.tests.test_lanes import spec
+        lane = {"name": "jh-abc-001", "run": "~/jh/runs/jh-abc/jh-abc-001", "port": 8901, "l2_on": False,
+                "specs": [spec("nominal", 960000)], "lab_commit": "cb81121", "expected_per_h": 6.0, "episode_timeout": 3600}
+        seen = []
+
+        def bash(bx, script, timeout=60):
+            seen.append(script)
+            return 0, "LAUNCHED=4242\n", ""
+
+        with mock.patch("stage.box.bash", side_effect=bash), mock.patch("stage.box.want_src", return_value="c0ffee"), \
+                mock.patch("stage.mjlanes.want_src", return_value="m0123abcd"):
+            self.assertEqual(LE.multi_lib(lanes.BoxOps)({"a": self.libs[0]}).launch(box(1, 4), dict(lane)), 4242)
+            mj = LE.multi_lib(mjlanes.MjBoxOps)({"a": self.libs[0]}, scene_sha256="4ef1" + "0" * 60)
+            self.assertEqual(mj.launch(box(2, 4), dict(lane)), 4242)
+        isaac, muj = seen
+        self.assertIn("PYTHONDONTWRITEBYTECODE=1; export JL_CHECKER_REUSE=exact\n", isaac)
+        self.assertIn("$HOME/jh/srcs/c0ffee", isaac)
+        self.assertIn("python -u -m learning.eval.batch", isaac)
+        self.assertIn("/bin/python; export JL_CHECKER_REUSE=exact\n", muj)
+        self.assertIn("-m sim.mujoco.batch", muj)
+        self.assertEqual(LE.log_class(["jane_lib hand checker on gpu X (12 MB)", "jane_lib gpu failed at run time: oom"]),
+                         "gpu>cpu")
+
     def test_mujoco_view_never_brings_boxes_up(self):
         fd = self.tmp / "fleet"
         fd.mkdir(parents=True)

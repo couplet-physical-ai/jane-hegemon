@@ -282,6 +282,15 @@ def lib_ok(rec: dict | None) -> bool:
 # again in each episode's log.
 CHECKER_RE = re.compile(r"hand checker on (gpu|cpu)\b")
 CHECKER_FAIL_RE = re.compile(r"hand checker does not load")
+CHECKER_FALLBACK_RE = re.compile(r"gpu failed at run time")
+# The settings every arm's lanes (and the box preflight) run with: the compiled checker's reuse policy pinned to its
+# exact default (C2, Hegemon); the device stays auto (the GPU when usable, as torch's CUDA for the Python arms).
+LANE_ENV = {"JL_CHECKER_REUSE": "exact"}
+
+
+def env_line(env: dict[str, str] | None = None) -> str:
+    env = LANE_ENV if env is None else env
+    return ("; export " + " ".join(f"{k}={v}" for k, v in sorted(env.items()))) if env else ""
 
 
 def is_compiled(lib: Path) -> bool:
@@ -296,13 +305,17 @@ def torch_class(torch_rec: dict | None) -> str:
 
 def log_class(lines) -> str:
     """The compiled library's checker device from its log lines: gpu | cpu | unloaded | unknown (nothing said)."""
-    found = None
+    found, fell = None, False
     for ln in lines or ():
         m = CHECKER_RE.search(ln)
         if m:
             found = m.group(1)
         elif CHECKER_FAIL_RE.search(ln):
             found = found or "unloaded"
+        if CHECKER_FALLBACK_RE.search(ln):
+            fell = True
+    if fell and found == "gpu":
+        return "gpu>cpu"   # started on the GPU, moved to the CPU during the episode
     return found or "unknown"
 
 
@@ -337,8 +350,27 @@ def multi_lib(base_cls):
             from stage import mjlanes  # noqa: PLC0415
             if isinstance(self, mjlanes.MjBoxOps):
                 src = job.get("mj_src_content") or mjlanes.want_src(self.scene_sha256)
-                return mjlanes.env_prelude(job["lab_commit"], src) + "\nPYBIN=\"$PY\""
-            return B.env_prelude(job["lab_commit"], job.get("src_content") or B.want_src()) + "\nPYBIN=python"
+                return mjlanes.env_prelude(job["lab_commit"], src) + env_line() + "\nPYBIN=\"$PY\""
+            return B.env_prelude(job["lab_commit"], job.get("src_content") or B.want_src()) + env_line() + "\nPYBIN=python"
+
+        def launch(self, b: dict, lane: dict) -> int:
+            """The base launch with LANE_ENV exported after the lane's environment prelude."""
+            from stage import box as B  # noqa: PLC0415
+            from stage import lanes  # noqa: PLC0415
+            from stage import mjlanes  # noqa: PLC0415
+            if isinstance(self, mjlanes.MjBoxOps):   # mj_lane sets its own env: wrap it (mjlanes.MjBoxOps.launch)
+                box = lanes.FleetView.box_obj(b)
+                src = lane.get("mj_src_content") or mjlanes.want_src(self.scene_sha256)
+                ml = mjlanes.mj_lane(lane, self.scene_sha256, src)
+                ml["env"] = ml["env"] + env_line()
+                rc, out, err = B.bash(box, lanes.launch_script(ml), 90)
+                pid = B._marked(out, "LAUNCHED")
+                if rc != 0 or not pid or not pid.isdigit():
+                    raise RuntimeError(f"launch {lane['name']} on {b['name']}: rc={rc} {(err or out)[-300:]}")
+                return int(pid)
+            src = lane.get("src_content") or B.want_src()
+            env = (lane.get("env") or B.env_prelude(lane["lab_commit"], src)) + env_line()
+            return super().launch(b, {**lane, "src_content": src, "env": env})
 
         def ensure_ready(self, b: dict, job: dict, probe: dict | None = None) -> bool:
             if not super().ensure_ready(b, job, probe):
