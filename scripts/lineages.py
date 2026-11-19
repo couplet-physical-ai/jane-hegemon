@@ -125,6 +125,21 @@ def spend_line(now: float) -> str:
     return f"- spend (honest, scripts/spend.py as of {at}): {money}"
 
 
+def runway_line(now: float) -> str | None:
+    """Days left at the current burn, next to the spend line (total.json `runway.line`, scripts/runway.py): `- runway:
+    8.4 days at $42/h (6 h burn; fleet $38/h, LLM $4/h) → hard stop ~Nov 27 3 PM ET; $8,000 alert in 6.9 days`.
+    None while spend.py writes no runway (additive: the spend line stands alone)."""
+    t = jload(SPEND_DIR / "total.json")
+    rw = t.get("runway") if isinstance(t, dict) else None
+    if not isinstance(rw, dict) or not isinstance(rw.get("line"), str):
+        return None
+    try:
+        stale = now - parse_iso(t.get("as_of")) > SPEND_STALE_S
+    except (TypeError, ValueError):
+        stale = True
+    return f"- runway: {rw['line']}" + (f" (STALE: as of {t.get('as_of')})" if stale else "")
+
+
 def archive_status() -> tuple[str | None, str]:
     """(a STALLED headline for LAST.md line 1 or None, the archive line), from scripts/archive.sh's files: STALLED
     (first auth failure time), STALLED-1H (the stall passed 1 h), INDEX.json `updated`, archive.log `sync done`."""
@@ -892,7 +907,8 @@ class Driver:
         if self.w.dry:
             stalled, arch = archive_status()
             self.w.out((f"BLOCKED: {blocked}\n" if blocked else "") + (f"{stalled}\n" if stalled else "")
-                       + f"STATE: {state}\nNEXT: {self.next or '—'}\n" + spend_line(t) + "\n" + arch)
+                       + f"STATE: {state}\nNEXT: {self.next or '—'}\n" + spend_line(t) + "\n"
+                       + (f"{runway_line(t)}\n" if runway_line(t) else "") + arch)
             return
         if blocked and not (DRIVER_DIR / "BLOCKED").exists():
             self.w.write(DRIVER_DIR / "BLOCKED", f"{iso(t)} {blocked}\n")
@@ -908,7 +924,7 @@ class Driver:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
                   f"- checked: {iso(t)}", f"- state: {state}", f"- last action: {last_action} ({last_at})",
-                  f"- next: {self.next or '—'}", spend_line(t), arch, "",
+                  f"- next: {self.next or '—'}", spend_line(t), *filter(None, [runway_line(t)]), arch, "",
                   "Pause the loop: `systemctl --user stop jane-lineages`. Docs: docs/operations/lineages.md."]
         self.w.write(DRIVER_DIR / "LAST.md", "\n".join(lines) + "\n")
         if self.action:
@@ -2097,7 +2113,8 @@ class Driver:
             return
         try:
             self.commit_push(f"lineage {n} gen {gen}: first-time score F (champion {_f(s.get('f_champion')) or '-'}, "
-                             f"seed gen 0 {_f(s.get('f_gen0')) or '-'})", lambda repo: self.write_ft_status(repo, n, s))
+                             f"seed gen 0 {_f(s.get('f_gen0')) or '-'})",
+                             lambda repo: self.write_ft_status(repo, n, s) + self.write_spend_status(repo, n))
         except Blocked as e:
             self.say(f"first-time status for lineage {n} gen {gen} not pushed yet: {e}")
             return
@@ -2204,6 +2221,26 @@ class Driver:
             ft.write_text(first_time_row(ft.read_text(), n, s))
             out.append(ftrel)
         return out
+
+    def write_spend_status(self, repo: Path | None, n: int) -> list[str]:
+        """The honest spend and the runway (LAST.md's two lines) as a block in lineage n's STATUS.md, refreshed with
+        the first-time block every generation. Nothing when spend.py has no total yet."""
+        rel = f"lineages/lineage-{n}/STATUS.md"
+        if repo is None:
+            return [rel]
+        t = self.w.now()
+        if not isinstance(jload(SPEND_DIR / "total.json"), dict):
+            return []
+        o, c = "<!-- lineages.py: spend -->", "<!-- /lineages.py: spend -->"
+        block = (f"{o}\n## Spend and runway (all lineages; updated every generation by the driver)\n\n"
+                 + spend_line(t) + "\n" + (f"{runway_line(t)}\n" if runway_line(t) else "") + f"{c}\n")
+        p = repo / rel
+        cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
+        cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \
+            cur.rstrip("\n") + "\n\n" + block
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(cur)
+        return [rel]
 
     def post_start(self, n: int, d: dict) -> None:
         """After a driver start: the archive boundary path unit and lineages/lineage-n/STATUS.md (retried until done)."""

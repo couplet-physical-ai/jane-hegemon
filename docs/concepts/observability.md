@@ -37,6 +37,7 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `candidate-rejected` | `candidate, reason` | core ledger (declared; the Jane pack emits it) |
 | `fleet-status` **new** | `source: controller\|inventory, boxes[], quotas[]` | `fleet/status.json` (controller) and a read-only AWS inventory, via the publisher |
 | `note` | `side, actor, summary` | core ledger `note` |
+| `spend-burn-alert` **new** (Nov 19) | `side: system, actor: spend-tracker, burn_usd_h, threshold_usd_h` (45), `window_h` (6), `fleet_usd_h, llm_usd_h, fleet_run_rate_usd_h, fleet_run_rate_by_campaign, days_to_stop, stop_eta, summary` (no `gen`, no `examDigest`) | `scripts/spend.py` → `scripts/runway.py`: once per crossing of $45/h by the 6 h burn of the honest total, in the running lineage's `events.jsonl` ([below](#spend-and-runway-nov-19)) |
 | `task-diversity` **new** (D60) | `ledgerSha, sets {all, in_exam, ready}, batches, weakest, target, sealedMerged, summary` ([below](#task-diversity-d60)) | `scripts/lineages.py` `task_diversity`, once per change of the task ledger's aggregates (`events.jsonl` of the running lineage) |
 
 Every event also carries a stable `id` (dedupe key: the same id twice is one event). `phase` is one
@@ -132,6 +133,26 @@ events and where each comes from, and the two must agree.
   event format and replayed through the same reducer. The console labels them `REPLAY` on every
   screen. Live mode shows only ingested events.
 
+
+## Spend and runway (Nov 19)
+
+The console's money line has two sources. The core's `spend.jsonl` (`core-spend`) and the fleet controller's
+`state.json` (`fleet-spend`) were there before; they undercount ([Spend](../operations/spend.md)). The honest total
+and its runway come from `scripts/spend.py`'s `/data/jane-hegemon/spend/total.json`:
+
+- **`spend-runway`** (publisher, `--spend-total`, default that file; sent whenever its `as_of` changes, so every 15
+  min; id `<source>:spend-runway:<as_of>`, `ts` = `as_of`; no `lineage`, no feed line). Fields, all from
+  `total.json` and its `runway` block: `asOf, totalUsd, budgetUsd, stopUsd` (9,200), `alertUsd` (8,000),
+  `burnUsdPerHour` (6 h slope), `burnHours` (the window it really spans), `burn24hUsdPerHour?`,
+  `fleetBurnUsdPerHour, llmBurnUsdPerHour, otherBurnUsdPerHour` (the 6 h slope's split), `fleetRunRateUsdPerHour?`
+  (`fleet/status.json` `usd_h_total`), `runwayHours?, alertHours?, stopEta?, alertEta?` (ms), `stopEtaEt?,
+  alertEtaEt?` (`Nov 26 8 AM ET`), `burnAlert` (bool: the $45/h alert is active), `burnAlertUsdPerHour` (45),
+  `line` (the runway sentence). Absent numbers are omitted, never 0.
+- **Snapshot.** The server keeps the newest `spend-runway` (by `ts`) as `stats.runway` with the same fields plus
+  `at`; the status line shows one muted line next to the totals sentence, `runway 7.5 d at $44/h`, and with the
+  alert active a neutral glyph and `burn over $45/h` in the same grey (never red or amber). No `spend-runway` yet:
+  no line.
+- **`spend-burn-alert`** (above) is a lineage event in `events.jsonl`; the console shows it as one neutral feed line.
 
 ## The `backend` field (D24)
 

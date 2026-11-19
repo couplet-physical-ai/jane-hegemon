@@ -20,6 +20,10 @@ reaches budget - JH_BUDGET_STOP_RESERVE_USD (8 % of the budget, $800: the genera
 $9,200, the same 92 % as D38's $4,600 of $5,000), RUN/STOP `budget: ...` for the active lineage (never over another STOP), BUDGET-STOP + a
 change-ledger note once; the lineage driver ends the lineage on it and starts no next one (docs/operations/spend.md).
 `spend.py remaining` prints budget - total (a number) for the lineage driver's --max-usd.
+Burn and runway (scripts/runway.py): total.json `runway` = the honest total's 6 h / 24 h slope from history.jsonl, the
+fleet run-rate (fleet/status.json usd_h_total), days to the $9,200 stop and the $8,000 alert (ET dates), and the burn
+alert: 6 h burn over $45/h -> ALERT-BURN45 + one `spend-burn-alert` event in the running lineage's events.jsonl, once
+per crossing, re-armed after 2 h below $40/h.
 
 Everything is cached under $JH_ROOT/spend/cache (CloudTrail per instance, spot price history per AZ/type, file
 scans by size+mtime) so a run is a handful of AWS calls. Read-only on AWS and on run dirs.
@@ -899,6 +903,7 @@ def summary_md(t: dict) -> str:
          f"{'; **over the budget stop** (lineage STOP written)' if t.get('budget_stop') else ''}"
          f" (budget stop at ${t.get('stop_at', STOP_AT):,.0f}). Burn now ~${t['burn_usd_per_h']:.2f}/h "
          f"({len(t['live']['running'])} boxes running, {len(t['live']['stopped'])} stopped).", "",
+         *([f"**Runway:** {t['runway']['line']}", ""] if (t.get("runway") or {}).get("line") else []),
          "## By category", "", "| category | USD |", "|---|---:|"]
     L += [f"| {k} | {v:,.2f} |" for k, v in t["by_category"].items()]
     for title, key in (("By lineage", "by_lineage"), ("By campaign", "by_campaign")):
@@ -1006,14 +1011,49 @@ def budget_stop(t: dict) -> str | None:
     return did
 
 
+def _runway_module():
+    """scripts/runway.py (burn, runway, the burn alert), loaded by path like the driver."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("jh_runway", Path(__file__).resolve().with_name("runway.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def runway(t: dict) -> dict | None:
+    """total.json `runway`: the 6 h / 24 h burn of the honest total, the fleet run-rate, days to the stop and the
+    alert line; and the burn alert (ALERT-BURN45 + one `spend-burn-alert` event; scripts/runway.py). Never raises."""
+    try:
+        rw = _runway_module()
+        r = rw.compute(t, OUT / "history.jsonl", FLEET / "status.json", t.get("stop_at", STOP_AT), ALERT_AT)
+        try:
+            lin = driver_lineage()
+        except Exception:  # noqa: BLE001 - no lineage: the alert file still fires, without the event
+            lin = None
+        r["burn_alert"] = rw.burn_alert(r, OUT, lin)
+        r["line"] = rw.line(r)
+        return r
+    except Exception as e:  # noqa: BLE001 - the total is written either way
+        print(f"warning: runway failed: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
 def write(t: dict) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    rw = runway(t)
+    if rw is not None:
+        t["runway"] = rw
     save_json(OUT / "total.json", t)
     with open(OUT / "history.jsonl", "a") as f:
         f.write(json.dumps({"as_of": t["as_of"], "total": t["total"], "remaining": t["remaining"],
                             "by_category": t["by_category"],
                             "by_lineage": {k: v["total"] for k, v in t["by_lineage"].items()},
-                            "burn_usd_per_h": t["burn_usd_per_h"]}) + "\n")
+                            "by_campaign": {k: v["total"] for k, v in t.get("by_campaign", {}).items()
+                                            if isinstance(v, dict) and "total" in v},
+                            "burn_usd_per_h": t["burn_usd_per_h"],
+                            **({"burn_6h_usd_h": (rw.get("burn_6h") or {}).get("usd_h"),
+                                "fleet_run_rate_usd_h": (rw.get("fleet_run_rate") or {}).get("usd_h")}
+                               if rw else {})}) + "\n")
     tmp = OUT / "SUMMARY.md.tmp"
     tmp.write_text(summary_md(t))
     os.replace(tmp, OUT / "SUMMARY.md")

@@ -86,6 +86,13 @@ $R; budget stop at $9,200 [ALERT-8000, BUDGET-STOP]`, read from `/data/jane-hege
 sees the money on its heartbeats. When `total.json` is over 1 h old the line reads `- spend: STALE since <as_of>`
 (spend.py needs the same AWS SSO as the archive) with the last numbers.
 
+The line after it is the **runway** (`total.json` `runway.line`, [Spend: burn and runway](spend.md#burn-and-runway)):
+`- runway: 8.4 days at $42/h (6 h burn; fleet $38/h, LLM $4/h) → hard stop ~Nov 27 3 PM ET; $8,000 alert in 6.9
+days (24 h burn …; fleet run-rate now …)`, with `(STALE: as of …)` when `total.json` is over 1 h old, and no line
+at all while `spend.py` writes no runway. Each lineage's `STATUS.md` carries both lines in a `Spend and runway`
+block, rewritten in the same commit as the first-time block every generation. `[ALERT-BURN45]` among the spend
+line's flags means the 6 h burn passed $45/h.
+
 The next line is the archive (`scripts/archive.sh` files in `/data/jane-hegemon/archive/`): `- archive: ok, last
 sync <time> (<reason>)` (the last `sync done` in `archive.log`, else `INDEX.json` `updated`); `- archive: auth
 failing since <time>` while `STALLED` exists; and once `STALLED-1H` exists, **line 1** of `LAST.md` (line 2 when the
@@ -158,7 +165,7 @@ pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main eve
 
 | file | written by | what |
 |---|---|---|
-| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the honest spend total and remaining, the archive's state; `BLOCKED: …` on line 1 when blocked, `STALLED: …` when the archive cannot authenticate for over 1 h. Hegemon reads it on its heartbeats |
+| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the honest spend total and remaining, the runway (days left at the 6 h burn), the archive's state; `BLOCKED: …` on line 1 when blocked, `STALLED: …` when the archive cannot authenticate for over 1 h. Hegemon reads it on its heartbeats |
 | `/data/jane-hegemon/driver/driver.log` | on change | one line per state change or action |
 | `/data/jane-hegemon/driver/BLOCKED` | a blocked tick | the first blocking reason (cleared on progress) |
 | `runs/lineage-N/driver.json` | the driver | invocation (id, arguments, log offset), `args`, `checkout`, `restarts[]`, `final_starts[]`, `boundary{…}` (lineage N → N+1 steps), `planned`/`start_argv`/`commit`/`examDigest`/`seed`/`budget` for lineages it started |
