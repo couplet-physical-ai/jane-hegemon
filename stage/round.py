@@ -309,8 +309,10 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
            "events_path": str(run / "events.jsonl"), "candidate": cand_id, "split": split, "max_attempts": 2,
            "library_pkg": str(lib_pkg), "harness_dir": str(cand_dir) if cand_dir else None,
            "backend": EXAM.get("backend", "isaac"), **ctx()}
-    if EXAM.get("routing"):   # lineage 3+ (D33): L2-off cells of gated conditions run on MuJoCo lanes (stage/routing.py)
-        job["routing"] = EXAM["routing"]
+    from stage import rehearsalroute  # noqa: PLC0415
+    routing = rehearsalroute.routing_for(EXAM, phase)
+    if routing:   # lineage 3+ (D33): L2-off cells of gated conditions run on MuJoCo lanes (stage/routing.py); a rehearsal
+        job["routing"] = routing   # under night.rehearsal_backend "isaac" (lineage 4+) has none: every cell on Isaac
     if phase == "rehearse":   # Jane's night feedback only; scored arms always run every cell (lanes.JobRun.tail_cutoff)
         job["tail_cutoff"] = {"after_s": REHEARSAL_TAIL_S}
     if timeout_s:   # a rehearsal repeat (lineage 3+): bounded by the night's deadline; unfinished cells end invalid
@@ -576,7 +578,7 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     if cache.exists():
         return json.loads(cache.read_text())
     tags = arm_tags(phase, cache_name, night)
-    groups = arm_backends(cells, l2_on)
+    groups = arm_backends(cells, l2_on, phase)
     for backend, cs in groups:
         event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(cs),
                     "cells": [f"{c['scenario']}#{c['rep']}" for c in cs], **tags})
@@ -612,19 +614,23 @@ def arm_tags(phase: str, cache_name: str | None, night: int | None) -> dict:
     return {"arm": cache_name or phase, **({"night": int(night)} if night is not None else {})}
 
 
-def arm_backends(cells: list[dict], l2_on: bool) -> list[tuple[str, list[dict]]]:
+def arm_backends(cells: list[dict], l2_on: bool, phase: str | None = None) -> list[tuple[str, list[dict]]]:
     """[(backend, cells)] for an arm's events. Without the exam's `routing` key (lineages 1-2): one group, the exam's
     backend, every cell, so the arm events are exactly as before. With it (lineage 3+, D33) one group per backend its
     cells route to (stage/routing.py, by the real scenario and L2), in first-seen order: the console keys an arm by phase
     AND backend (Ansible contract 2.4), and the shifts of a routed cell carry backend mujoco, so one arm-started naming
-    every cell "isaac" left half the isaac arm never run and the MuJoCo arm with no declared cells (dress-l3, Nov 17)."""
-    if not EXAM.get("routing"):
+    every cell "isaac" left half the isaac arm never run and the MuJoCo arm with no declared cells (dress-l3, Nov 17).
+    `phase`: a rehearsal under night.rehearsal_backend "isaac" (stage/rehearsalroute.py) has no routing, as its job."""
+    from stage import rehearsalroute  # noqa: PLC0415
+
+    rt = rehearsalroute.routing_for(EXAM, phase or "")
+    if not rt:
         return [(EXAM.get("backend", "isaac"), cells)]
     from stage import routing  # noqa: PLC0415
 
     groups: dict[str, list[dict]] = {}
     for c in cells:
-        b = routing.route_scenario(c.get("real_scenario") or c["scenario"], l2_on, EXAM["routing"])
+        b = routing.route_scenario(c.get("real_scenario") or c["scenario"], l2_on, rt)
         groups.setdefault(b, []).append(c)
     return list(groups.items()) or [(EXAM.get("backend", "isaac"), [])]
 

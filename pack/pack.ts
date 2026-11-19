@@ -1063,6 +1063,12 @@ export function libraryErrorFiles(exam: Pick<ExamFile, "night">): string[] {
   return (exam.night?.library as { lang?: string } | undefined)?.lang === "rust" ? [join(REPO, "floor/liberrors.py")] : [];
 }
 
+/** mj-sense (lineage 4+): stage/rehearsalroute.py decides the rehearsal backend in a lineage whose exam has
+ * night.rehearsal_backend; absent, the frozen list is unchanged. */
+export function rehearsalBackendFiles(exam: Pick<ExamFile, "night">): string[] {
+  return exam.night?.rehearsal_backend !== undefined ? [join(REPO, "stage/rehearsalroute.py")] : [];
+}
+
 /** D56: the dossier's line on the Rust library (only in a lineage whose exam has `night.library`). */
 export function rustLibraryDossierLine(k: Record<string, unknown>): string {
   return `- **Jane's library is Rust in this lineage** (exam night.library, D56: toolchain ${k.toolchain ?? "1.99.0"}, ` +
@@ -1546,6 +1552,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...vlmFiles(examFile),
     // D56: the day hook that puts the compiled library's error counter on every shift's record, with night.library
     ...libraryErrorFiles(examFile),
+    // mj-sense: what decides that the night's rehearsals run on Isaac, with night.rehearsal_backend
+    ...rehearsalBackendFiles(examFile),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions
