@@ -1,0 +1,549 @@
+{
+ "id": "T440",
+ "title": "Stand the glaze bottle in the drip tray",
+ "setting": "Community pottery studio, glazing bench: a clay-stained plywood bench with glaze buckets on its lower shelf and a smeared canvas mat in front of the robot; a white squeeze bottle of glaze with a red flip-top cap on the mat; on the right a dark drip tray with glaze drips on a wooden riser; glaze test tiles in a row, a jar of brushes, a banding wheel with a bisque bowl, a bucket of blue glaze, a yellow sponge, a sieve; potter's wheels with splash pans, timber shelving of greenware and bisque pots, a kiln under its vent hood, a wedging table, a sink, block walls with a sign-up board, a clay-dusted concrete floor.",
+ "lighting": "Ordinary: daylight through high windows on the left wall, 4000 K battens on the deck, a warm clamp lamp on the shelving.",
+ "objects": [
+  "glaze bottle: 16 oz rectangular white squeeze bottle of blue brush-on glaze with a red flip-top cap, part full, 70 x 55 x 150 mm, 0.60 kg",
+  "drip tray: a dark tray on a wooden riser to the right of the mat"
+ ],
+ "goal": "The glaze bottle stands upright, red cap on top, in the drip tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the bottle fell over on the mat and lies on its side, cap end away from the robot: the robot has to notice it is lying down, stand it up (grasp it across near its cap end and tip it up on its bottom edge) and then set it in the drip tray standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T440.routine:Routine",
+ "gt": "tasks.T440.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Glazing bench: the bottle of glaze (white with a red cap, about 70 x 55 x 150 mm) is on the canvas mat. Stand it upright, cap up, in the drip tray on the riser to the right.",
+ "station_label": "Exowatt Miami pottery studio, glazing bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "glaze_bottle": {
+    "at": [
+     0.44,
+     -0.05,
+     0.858
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "glaze_bottle": {
+      "at": [
+       0.5,
+       -0.1,
+       0.8180000000000001
+      ],
+      "yaw_deg": -20,
+      "rpy_deg": [
+       0,
+       90,
+       0
+      ],
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "glaze_bottle",
+   "size": [
+    0.07,
+    0.055,
+    0.15
+   ],
+   "mass": 0.6,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    -0.07
+   ],
+   "half": [
+    0.12,
+    0.1
+   ],
+   "surface_z": 0.783
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.8300000000000001,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.09,
+    0.065
+   ],
+   "surface_z": 0.8300000000000001
+  },
+  "reorient": {
+   "axis": "y",
+   "top_rgb": [
+    184,
+    50,
+    42
+   ]
+  },
+  "grip_depth": 0.07,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "glaze_in_the_drip_tray",
+    "kind": "in_region",
+    "object": "glaze_bottle",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.905
+     ],
+     "half": [
+      0.09,
+      0.065,
+      0.015
+     ]
+    }
+   },
+   {
+    "name": "glaze_upright",
+    "kind": "upright",
+    "object": "glaze_bottle",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "glaze_at_rest",
+    "kind": "at_rest",
+    "object": "glaze_bottle"
+   },
+   {
+    "name": "glaze_released",
+    "kind": "released",
+    "object": "glaze_bottle"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.6,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.15,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#2a2b2e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4",
+    "#c9cdd0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f2f2ee"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#c2ab86",
+    "#9a8466",
+    "#a88d66",
+    "#b6a48a",
+    "#c9a76b"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#d9cfb8",
+    "#a89780",
+    "#9c8f80",
+    "#7d6f63",
+    "#b6ab9c"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e8e5dc",
+    "#d8d4c8"
+   ],
+   "roughness": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8322a",
+    "#7a1f18",
+    "#2c5d8f",
+    "#2e6b3a",
+    "#c98d4a",
+    "#7a2c1e",
+    "#5b4a8c",
+    "#e3b81f"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#5b6167",
+    "#7b8187",
+    "#9fb3bd"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.5,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#9a958b"
+   ],
+   "roughness": 0.7,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.15,
+    -0.9,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.2,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.55,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 12
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "pottery",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "cd52a363c5cb93b0a394e402accb4e70b7d12f0caba97fa54d4ecc8ab0fe2a1d",
+  "usd": "92a6d7305eb300eeceb64408d4fc1751e82472d0ac29524a88a73589709cc6fb",
+  "isaac": "db7a8ad9b137e2c0f9b099485feaeec93ba1a775ebc66e6b127db8ba22a09058",
+  "realism": "f70299ad2d4217872ad2c49680dba2f586e8e7f023a344f4c7c5f5de9c27eb1f",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T440/nominal/reg": 1.0,
+    "T440/nominal/hard": 1.0,
+    "T440/v:tipped/reg": 1.0,
+    "T440/v:tipped/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T440/nominal/reg": 1.0,
+    "T440/nominal/hard": 1.0,
+    "T440/v:tipped/reg": 0.0,
+    "T440/v:tipped/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "98c3f0c69ffe6c91",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T440/20261119T0544Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T06:30Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T440/canary/20261119T0544Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.3413,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 13,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 7,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T440/canary/20261119T0544Z/task",
+    "at": "2026-11-19T05:57Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T440/canary/20261119T0544Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T440/canary/20261119T0544Z/control",
+      "at": "2026-11-19T05:57Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.3413,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T440/canary/20261119T0544Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.5672,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 13,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 10,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T440/canary/20261119T0544Z/task",
+    "at": "2026-11-19T05:57Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T440/canary/20261119T0544Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T440/canary/20261119T0544Z/control-dressed",
+      "at": "2026-11-19T05:57Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.5672,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}

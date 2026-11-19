@@ -1061,6 +1061,29 @@
    "lighting_label": "bright",
    "challenge_recovery": "reorient",
    "source": "tasks/T437/task.json"
+  },
+  {
+   "task": "T440",
+   "title": "Stand the glaze bottle in the drip tray",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "reorient"
+   ],
+   "objects": [
+    {
+     "class": "bottle",
+     "colour": "white, red cap",
+     "material": "plastic",
+     "state": "squeeze bottle of glaze, part full; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T440/task.json"
   }
  ]
 }
