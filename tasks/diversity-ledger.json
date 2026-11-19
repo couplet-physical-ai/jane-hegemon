@@ -1010,6 +1010,57 @@
    "lighting_label": "normal",
    "challenge_recovery": "reslide",
    "source": "tasks/T435/task.json"
+  },
+  {
+   "task": "T433",
+   "title": "Dock the label printer",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "label printer",
+     "colour": "dark grey, orange cover",
+     "material": "plastic",
+     "state": "handheld device"
+    },
+    {
+     "class": "carton",
+     "colour": "white, orange band",
+     "material": "cardboard",
+     "state": "taped shut, label rolls inside; on top (v:stacked)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "variable",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T433/task.json"
+  },
+  {
+   "task": "T437",
+   "title": "Stand the coolant bottle in its drip tray",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "bottle",
+     "colour": "white, blue cap",
+     "material": "plastic",
+     "state": "part full, capped; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "lab bench",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T437/task.json"
   }
  ]
 }
