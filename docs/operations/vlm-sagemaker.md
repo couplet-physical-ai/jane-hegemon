@@ -66,6 +66,47 @@ AWS clients as arguments (tests run on in-memory fakes and moto).
 `verl-sft-gemma-4-e2b-it-lora`, model package group `jh-vlm-models`, no `ResourceConfig`). It is built, preflighted
 and tested, never run live; with no pinned per-token price, preflight refuses it.
 
+### Image probe, Qwen3.5-4B (Nov 19): images YES
+
+`python -m vlm.sm.serverless_probe go <dataset> <out> --model qwen3-5-4b` (vlm-l4/probe). `--model qwen3-5-4b` =
+hub `huggingface-vlm-qwen3-5-4b` 1.15.1 (`InputModalities [Text, Image]`), recipe `verl-sft-qwen-3-dot-5-4b-lora`
+(template `..._payload_template_sm_jobs_v2.1.6.yaml`: verl 0.7 multi-turn SFT, `messages_key: messages`,
+`max_length` 4096, `global_batch_size` enum 64..1024), price **$0.50 / M tokens** (Pricing API usagetype
+`USE1-ServerlessTraining:FineTuning-SFT-LORA-huggingface-vlm-qwen3-5-4b`, now pinned, so preflight prices it:
+estimated tokens x epochs x price x 2). The gemma entry is unchanged.
+
+- **Row format that works** (JSONL, one object per line; verl's `MultiTurnSFTDataset`, image key `images`):
+  `{"messages": [{"role": "user", "content": "<image><image><image>\n" + vlm.key.prompt(q, ctx, cams)},
+  {"role": "assistant", "content": "<letter>"}], "images": [{"image": "data:image/jpeg;base64,<the stored JPEG>"}, ...]}`
+  (one `<image>` per image, in `cams` order; the dict form, not a bare string). Rows from TRAIN examples of dataset
+  `9525ba2cb2b1b4a4`: 64 train + 16 validation, 3 cameras each, uploaded content-addressed under
+  `s3://exowatt-jane-hegemon-archive/sagemaker/vlm/serverless-probe/` (`train-2fdd7da8….jsonl`,
+  `validation-9cb38f52….jsonl`).
+- **At least 64 train rows**: the smallest batch is 64 and verl drops the last partial batch, so 16 rows would be
+  zero steps (verl 0.7's `global_step // steps_per_epoch` would then divide by zero, from the source; not run), never
+  reading an image.
+- **Role**: its own `jh-vlm-serverless` (`python -m vlm.sm.role ensure --serverless`): our S3 prefixes + logs,
+  `sagemaker:DescribeHubContent` (on `*`: the service checks it on `SageMakerPublicHub/Model/<m>/null`, the first
+  submit was refused without it), `ListHubContents`, `CreateModelPackage`/describe/list in `jh-vlm-models` only. The
+  instance-job role `jh-vlm-sagemaker` is unchanged.
+- **Job** `jh-vlm-smoke-vlm-probe-qwen3-5-4b-t-73be898ac6` (1 epoch, LoRA r 8 / alpha 16, batch 64, lr 1e-4):
+  Completed. Created 00:09:51Z, 1 min waiting for capacity, 6 min image download, verl from 00:18:32Z, the one step
+  136.5 s on 8x A100-SXM4-80GB, done 00:23:13Z (**13.4 min wall**). `BillableTokenCount` **22,879** (train tokens,
+  images included; the 16 validation rows were not billed: fewer than one batch) = **$0.0114**.
+- **Evidence that the images were read**: CloudWatch `/aws/sagemaker/TrainingJobs`, the job's stream, step 1:
+  `data/train_seq_len_min:302 - max:436 - mean:357.484375 - median:359.0`, `perf/total_num_tokens:22879`. The
+  Qwen3.5 tokenizer (local qwen3.5-2b copy, same vocabulary) gives exactly these numbers when each 256x192 frame
+  becomes 70 image tokens (the processor's `min_pixels` 65536 upsizes it to 320x224; 32 px per merged token);
+  text-only would be 9,503 tokens (mean 148.5). The train loader logged `dataset len: 64`; no image error.
+- **Output**: `s3://exowatt-jane-hegemon-archive/sagemaker/vlm/jobs/jh-vlm-smoke-vlm-probe-qwen3-5-4b-t-73be898ac6/output/model/`
+  (`checkpoints/hf/` = the LoRA adapter, 32.5 MB `adapter_model.safetensors` + processor/tokenizer files;
+  `checkpoints/hf_merged/` = merged weights 10.35 GB; `global_step_1/` = FSDP shards; 30 GB in all, in the versioned
+  bucket). The service also registered model package `jh-vlm-models/1` (no endpoint, nothing deployed).
+- Notes for real runs: the step logged `train/num_valid_tokens:2560` (loss_mask_ratio 0.112, about 40 tokens per
+  row) for a one-letter answer, so the loss covers more than the letter (template tokens of the assistant turn): the
+  serverless lane trains plain SFT on the answer turn, not our soft-target letter loss. Image tokens count at 70
+  per frame, so a 3-camera row is ~360 tokens: 20 k rows x 3 epochs ~ 21.5 M tokens ~ $11.
+
 ## Smoke (Nov 18)
 
 `python -m vlm.sm.smoke --go --on-demand --attempt 1`: job `jh-vlm-smoke-vlm-sm-probe-t-b28240ac2d`, ml.g6.xlarge
