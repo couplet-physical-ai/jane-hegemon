@@ -3406,6 +3406,26 @@ Jane judged frames "rendered similarly with consistent lighting", so lighting re
   limit; lost rates per arm; what Jane names.
 - Records on main either way: T419's existing v2 re-judge (45f6f64) goes into its `validation` first.
 
+**Addendum result (Nov 19, 05:52Z): fail. T419 stays ready at level 2; level 4 is not used in lineage 4 (rule c).**
+- **Fit check:** ok, nominal and v:tipped (physics prims identical, lights identical, the carton within fit, no
+  violations).
+- **Checks 1, 2, 4, 5:** pass. Teacher 1.0 / 1.0 / 0.5 / 0.5 (level 2: 1.0 / 1.0 / 0.5 / 0.75). Champion 0.50 (nominal
+  1.0 / 1.0, tipped 0 / 0), the same as level 2 on the same seeds. Holds 0/16. Hand-monitor calls with P(hand) ≥ 0.65:
+  0/519 (level 2: 1/525). Run `sealed/ft-validate/T419/20261119T0508Z`.
+- **Canary v2, one window (05:25Z, `T419/canary/20261119T0508Z`):** the task 6/6 against the dressed P4a control 4/6,
+  so rules b and d fail. Against the undressed control it is 6/6 vs 4/6, also a fail. Lost answers: task 0 %, dressed
+  3.3 %, undressed 0 %, so the gate is not triggered. Read under D49 as for T429/T430.
+- **What Jane names:** every task probe says the frames look "unusually clean and uniform, almost rendered". Two say
+  "evenly rendered". The dressed control draws the same words on 4 probes.
+- **Reading (not deciding).** Level 2's v2 re-judge was 4/6 vs 3/6 in another window. A six-probe window moves by ±1-2
+  (D49), so this result does not show that level 4 is worse for T419. It does show that it is not better for T419, in
+  this window. In D71 the gain came from rows of stock cartons in view (T420, T424). T419 has no stock cartons: only the
+  sealant carton itself changed, plus the dome.
+- **Records:** `tasks/T419/task.json` `validation.level4_candidate`. The pool and `dressing_level: 2` are unchanged.
+  The level-3/4 layers stay in the scratch checkout `wt/t419-l4`.
+- **Cost:** about $6 of the $15 cap. The box (`jh-jh-t419-1`, i-0ff6c53688dd02fb5, spot, 04:48-05:28Z) cost about
+  $1.4 and was terminated and confirmed in AWS. The canary cost $4.51.
+
 ## D72: the 3-task first-time fallback: exactly 3 first-time tasks still make a block, the held-out side sealed (lineage 4+, exam key; pre-registered Nov 19)
 
 **Context.** At the 3 → 4 boundary lineage 3's first-time-dev tasks T302 and T306 graduate (D44), lineage 3's 2 sealed
