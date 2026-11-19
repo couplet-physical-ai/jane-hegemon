@@ -375,3 +375,11 @@ recipe's `night_max_min` (a student-domain knob in `[30, 240]`) and D42's hard d
      drafter and Jane plan for 75 min.
   4. **Measure, don't select.** Measure the effect on the lineage's own seed under the same exam digest, and never
      choose the cap by the score it produces.
+
+- **Quarantine the train cell `P4a/v2:hand_block_path/hard` seed 940680 (exam repair, lineage 5).** In lineage 4 it
+  gave 1 valid row in 10 (gen-0 day: physics blow-up; 5 rehearsal tail cut-offs; gen-1 days: the episode runs to its
+  ~39-min timeout, then the retry runs as long, and the lane's second cell, s940681, waits behind it). Each fresh day
+  ends ~40-80 min late and each rehearsal pass waits its 20-min tail cut-off on it, so Jane's nights lose that time.
+  Not changed in lineage 4 (mid-lineage, the retry can still yield a valid row: 1 in 10). Lineage 5: replace the seed in
+  the train block, or pack a cell with a history of timeouts alone on its lane and give it no retry, pre-registered
+  before gen 0.
