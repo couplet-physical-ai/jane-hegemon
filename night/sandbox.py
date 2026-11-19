@@ -523,7 +523,10 @@ class Sandbox:
                            ("group", f"root:x:0:\n{JANE}:x:{self.gid}:\nnogroup:x:65534:\n")):
             p = self.rt / name
             if not p.exists() or p.read_text() != text:
-                tmp = p.with_suffix(".tmp")
+                # a per-writer temp name: two nights of a round stage the same fresh runtime at once (lineage 4 gen 0,
+                # Nov 19: the shared `passwd.tmp` was renamed by one night under the other -> FileNotFoundError, a
+                # night lost); every writer writes the same bytes, and the last atomic replace wins
+                tmp = p.with_name(f"{name}.{os.getpid()}.{threading.get_ident()}.tmp")
                 tmp.write_text(text)
                 os.chmod(tmp, 0o644)
                 tmp.replace(p)
