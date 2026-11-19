@@ -81,4 +81,19 @@ export const LIBRARY_DESIGN_EVIDENCE = [
     "and answers every other procedure the generic way should keep K and gain most of that F. That is a night-layer " +
     "candidate (its crystallizer skill tells the night to write it, and to keep the known-bench answers byte-for-byte " +
     "where they already win); its rationale cites these numbers as the MDE argument.",
+  "",
+  "Where the procedure-agnostic design loses on the known bench (its K minus the champion design's, by condition category):",
+  "",
+  "| category | cells | champion design | procedure-agnostic | difference |",
+  "|---|---|---|---|---|",
+  "| person | 7 | 0.857 | 0.571 | -0.286 |",
+  "| object | 16 | 0.938 | 0.688 | -0.250 |",
+  "| moved/reach | 20 | 0.700 | 0.600 | -0.100 |",
+  "| nominal | 4 | 1.000 | 1.000 | 0.000 |",
+  "| camera/light | 20 | 1.000 | 1.000 | 0.000 |",
+  "| stall | 8 | 0.875 | 0.875 | 0.000 |",
+  "| nudge | 8 | 0.875 | 1.000 | +0.125 (one cell) |",
+  "",
+  "It loses where the champion's procedure-specific recoveries act (object and reach: no contact; person: dropped on " +
+    "the bench) and never wins more than one cell, so the known procedure is best left entirely to the champion's answers.",
 ];

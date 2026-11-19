@@ -3713,3 +3713,50 @@ luma 25) 2/6: Jane said the views were "uniformly dark … lights off or underex
 cues it measures. Outdoor ready tasks sit at 50-70 (T430 62, T444 57) and indoor scenes at 100-170. **Cost.** None for
 lit scenes; a dark scene must be fixed in its geometry or lights (transmissive glass, real roof openings, sky light),
 never by an exposure or camera key.
+
+
+## D78: the hybrid start library, a required candidate in lineage 4's generation 1 (overseer, Nov 19; pre-registered before lineage 4's freeze)
+
+**Decision.** D74 stands: r1-rs seeds lineage 4. C2's biggest lever (generic-rs: F +0.250, K −0.083) is not left to
+a drafter or a night to find:
+- **The library.** `hybrid-rs`: one package of jane-lib's two measured libraries, dispatched **by procedure**: the
+  known bench's procedure (P4a, as r1-rs identifies it: jl-tasks' P4a module, its procedure gate) is answered by r1-rs
+  exactly as the seed answers it; every other procedure is answered by generic-rs. No scored signal, confidence, learned
+  switch or per-condition rule chooses between them. Built by `scripts/jlseed.py` from one jane-lib commit (the hybrid
+  loader next to the other two), gated, replay-checked (P4a train logs: r1-rs's decisions; other procedures: generic-rs's)
+  and box-checked like a seed.
+- **How a candidate uses it.** Exam key (lineage 4) `start_library`: `{"choices": {"hybrid-rs": {"jane_lib": "<sha>",
+  "library": "hybrid-rs", "library_sha": "<16 hex, pinned once built>"}}, "required": {"choice": "hybrid-rs", "gen": 1}}`.
+  A candidate selects a start library with its harness file `start-library.json` `{"start": "hybrid-rs"}` (absent =
+  the lineage's seed): its day runs on it and its nights start from it; dev and guard score what its nights leave, as for
+  any candidate. Only the exam's choices are accepted.
+- **Required.** Hegemon itself puts one candidate into generation 1 (the pack's required-draft hook, not the drafter):
+  the champion's harness plus `start-library.json`, nothing else. The drafter drafts the other slots and is told so. If
+  the package is not ready when generation 1 is drafted, the first generation drafted after it is ready carries it. No
+  boundary or generation waits for it.
+- **Measured like any candidate:** the same exam, promotion rule and gates. If promoted it is the champion: its
+  descendants inherit `start-library.json`, and it is the D75 base every later generation stacks on.
+- **Needs the Rust seed** (`night.library` rust). If lineage 4 starts on the Python carry-over (D52), the hybrid enters
+  lineage 5 with the Rust seed.
+
+**Expected (C2's paired cells; a forecast, not a gate).** K ≈ 0.881 (r1-rs's), F ≈ 0.764 (generic-rs's), O ≈ 0.82:
+ΔO ≈ +0.12 against the seed, about four times the MDE. It is a composite of two measured arms, so its own measurement
+in lineage 4 is the test.
+
+**Why the boundary is the procedure.** generic-rs − r1-rs on C2's known-bench cells, by condition category (all four
+libraries valid on the cell; 83 cells, 42 scenarios):
+
+| category | cells | r1-rs | generic-rs | ΔK |
+|---|---|---|---|---|
+| person | 7 | 0.857 | 0.571 | −0.286 |
+| object | 16 | 0.938 | 0.688 | −0.250 |
+| moved/reach | 20 | 0.700 | 0.600 | −0.100 |
+| nominal | 4 | 1.000 | 1.000 | 0.000 |
+| camera/light | 20 | 1.000 | 1.000 | 0.000 |
+| stall | 8 | 0.875 | 0.875 | 0.000 |
+| nudge | 8 | 0.875 | 1.000 | +0.125 (one cell) |
+
+generic-rs loses where r1's procedure-specific recoveries act (object and reach: no contact, 7 cells; person: dropped on
+the bench, 2 cells) and wins one cell (nudge). No known-bench category favours generic-rs beyond one cell, so the known
+procedure stays r1's whole. A finer boundary would be drawn on noise.
+
