@@ -37,6 +37,19 @@ class Questions(unittest.TestCase):
         self.assertEqual(lint(C.jane_system(None)), [])
 
 
+class Versions(unittest.TestCase):
+    def test_v2_in_world_and_recorded(self):
+        for q in C.QUESTIONS_V2:
+            self.assertEqual(lint(q), [], q)
+        self.assertEqual([C.QUESTIONS_V2[i] for i in (1, 3, 4)], [C.QUESTIONS_V1[i] for i in (1, 3, 4)])
+        ask, calls = fake_ask(["Fine."] * 5, json.dumps({"verdicts": [{"i": i, "level": "none"} for i in range(1, 6)]}))
+        res = C.run_canary(frames_dir(), ask=ask, version="v2")
+        self.assertEqual(res["canary_version"], "v2")
+        self.assertEqual([a["question"] for a in res["answers"]], C.QUESTIONS_V2)
+        with self.assertRaises(ValueError):
+            C.version_of("v9")
+
+
 class Parse(unittest.TestCase):
     def test_parse(self):
         t = 'Here: {"verdicts": [{"i": 1, "level": "none", "evidence": ""}, {"i": 2, "level": "HINT", "evidence": "too clean"}]}'
