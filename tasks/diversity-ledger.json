@@ -1405,6 +1405,28 @@
    "lighting_label": "normal",
    "challenge_recovery": "reseat",
    "source": "tasks/T451/task.json"
+  },
+  {
+   "task": "T453",
+   "title": "Slide the supply bin back to the rail",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "bin",
+     "colour": "grey",
+     "material": "plastic",
+     "state": "lidded supply bin of dressings; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T453/task.json"
   }
  ]
 }
