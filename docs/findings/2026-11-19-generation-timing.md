@@ -376,10 +376,9 @@ recipe's `night_max_min` (a student-domain knob in `[30, 240]`) and D42's hard d
   4. **Measure, don't select.** Measure the effect on the lineage's own seed under the same exam digest, and never
      choose the cap by the score it produces.
 
-- **Quarantine the train cell `P4a/v2:hand_block_path/hard` seed 940680 (exam repair, lineage 5).** In lineage 4 it
-  gave 1 valid row in 10 (gen-0 day: physics blow-up; 5 rehearsal tail cut-offs; gen-1 days: the episode runs to its
-  ~39-min timeout, then the retry runs as long, and the lane's second cell, s940681, waits behind it). Each fresh day
-  ends ~40-80 min late and each rehearsal pass waits its 20-min tail cut-off on it, so Jane's nights lose that time.
-  Not changed in lineage 4 (mid-lineage, the retry can still yield a valid row: 1 in 10). Lineage 5: replace the seed in
-  the train block, or pack a cell with a history of timeouts alone on its lane and give it no retry, pre-registered
-  before gen 0.
+- ~~Quarantine the train cell `P4a/v2:hand_block_path/hard` seed 940680~~ **Withdrawn (Nov 19, 18:05Z): it was the
+  lab-commit bug, not the cell.** Lineage 4's boxes ran lab cb81121 although the exam pins cce64b7 (the chaos-v2 hand
+  exit fix): `stage/exam.py` (frozen) reads `lab_commit` from `pack/exam.json`; fixed e6163a1 (JH_LAB_COMMIT from the
+  lineage exam, the job's lab_commit). On cce64b7 the same cell ended normally in 270 s (success) and 528 s (an ordinary
+  failure, `dropped_back_in_dish`), as the NaN-planner check had seen (545 s). No second failure mode; nothing to change
+  for lineage 5.
