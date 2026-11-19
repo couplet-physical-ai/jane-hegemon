@@ -120,8 +120,11 @@ class Pools(unittest.TestCase):
         s = L.sources()
         for t, d in s["kit"].items():
             self.assertEqual(json.loads((Path(d) / "task.json").read_text())["pool"], "dropped", t)
-        for t in ("T301", "T302", "T305", "T306", "T418", "T419", "T421"):
+        for t in ("T301", "T302", "T305", "T306"):       # lineage 3's first-time tasks: no pool field, never a source
             self.assertNotIn(t, s["kit"])
+        for tj in sorted((REPO / "tasks").glob("T*/task.json")):   # whatever is not dropped right now is refused
+            if json.loads(tj.read_text()).get("pool") != "dropped":
+                self.assertNotIn(tj.parent.name, s["kit"])
 
     def test_sealed_root_refused(self):
         with self.assertRaises(L.LeakError):
