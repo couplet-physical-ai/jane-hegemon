@@ -1339,6 +1339,28 @@
    "lighting_label": "dim",
    "challenge_recovery": "reseat",
    "source": "tasks/T456/task.json"
+  },
+  {
+   "task": "T457",
+   "title": "Slide the cable tie carton back to the rail",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "brown kraft, black band",
+     "material": "cardboard",
+     "state": "shipper of cable ties, taped, too wide to grip; turned 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "source": "tasks/T457/task.json"
   }
  ]
 }
