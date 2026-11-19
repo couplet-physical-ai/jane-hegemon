@@ -8,7 +8,9 @@ hegemon core asks for (pack/pack.ts spawns this).
 Every round starts from the lineage's BASE library (lineage 1: Jane's r1), so all candidates and the seed have had
 exactly one night from the same library: what differs is the harness (how Jane escalated during the day and how it
 dreamed), which is what Hegemon climbs. A champion re-score or a final arm re-runs the cells with the library that
-candidate's own night produced (no second night).
+candidate's own night produced (no second night). D78 (exam key `start_library`, lineage 4+): a candidate whose harness
+carries start-library.json starts its day, nights and dev from the chosen package instead (stage/startlib.py, checked
+against the exam's pin, fail closed); without the key or the file, the round above, byte for byte.
 
 Rows (stage.lanes) are per cell: {scenario, seed, rep, valid, success, strict, llm_calls, l1_ms_p95, realtime_calls,
 usd, ...}. RunScore per (scenario, rep): score = L2-off success; metrics carry strict, success_on, llm_calls_on,
@@ -32,6 +34,7 @@ import time
 from pathlib import Path
 
 from stage import firsttime as FT
+from stage import startlib as SL
 
 REPO = Path(__file__).resolve().parents[1]
 EXAM = json.loads(Path(os.environ.get("JH_EXAM", str(REPO / "pack" / "exam.json"))).read_text())
@@ -554,16 +557,47 @@ def shared_cells(run: Path, key: str, cells: list[dict], runner, deadline: float
     return [have.get(cell_key(c)) or transient[cell_key(c)] for c in cells if cell_key(c) in have or cell_key(c) in transient]
 
 
-def day_key(cand_dir: Path, lib_pkg: Path, skills: dict | None = None) -> str:
+def day_key(cand_dir: Path, lib_pkg: Path, skills: dict | None = None, start: str | None = None) -> str:
     """What the day depends on: Jane's identity, her realtime skill, the escalation settings, the library (and, D59, the
-    learned skills' trained artifacts when the candidate has any: {name: sha256}; None/{} = the key every round had)."""
+    learned skills' trained artifacts when the candidate has any: {name: sha256}; None/{} = the key every round had;
+    D78, the start library the candidate chose: its name too, so a chosen start library never shares a day with the
+    seed library's; None = the key every round had)."""
     h = hashlib.sha256()
     for p in (REPO / "jane" / "AGENT.md", cand_dir / "skills/realtime/SKILL.md", cand_dir / "settings.json"):
         h.update(p.read_bytes() if p.exists() else b"(missing)")
     h.update(files_sha(lib_pkg).encode() if lib_pkg.exists() else lib_pkg.name.encode())
     for name, sha in sorted((skills or {}).items()):
         h.update(f"\0{name}:{sha}".encode())
+    if start:
+        h.update(f"\0start-library:{start}".encode())
     return h.hexdigest()[:12]
+
+
+def round_start_library(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, cand_dir: Path) -> tuple[str, Path] | None:
+    """D78: the start library the candidate's start-library.json chose (stage/startlib.py), as (choice, package), or None
+    (no file: the lineage's seed library; a lineage without the exam key never has one) and then nothing is written.
+    Fail closed: a choice that does not resolve is recorded (round.json start_library_error, rounds/<cand>/
+    start-library-error.json, a `round-failed` event) and the round errors before any lane or training job starts;
+    it never falls back to the seed library."""
+    try:
+        start = SL.start_library(EXAM, cand_dir, LIBS)
+    except SL.StartLibraryError as e:
+        why = str(e)
+        state["start_library_error"] = why
+        jdump(rj, state)
+        jdump(rd / "start-library-error.json", {"reason": why, "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        event(run, {"event": "round-failed", "candidate": cand_id, "stage": "start-library", "reason": why})
+        log(f"round {cand_id}: start library refused: {why}")
+        raise SystemExit(f"round {cand_id}: start library refused (D78, fail closed): {why}") from None
+    if start is None:
+        return None
+    choice, pkg = start
+    pin = SL.key_of(EXAM)["choices"][choice]["library_sha"]
+    state["start_library"] = {"choice": choice, "library": str(pkg), "library_sha": pin}
+    state.pop("start_library_error", None)
+    event(run, {"event": "start-library", "candidate": cand_id, "choice": choice, "library_sha": files_sha(pkg)})
+    log(f"round {cand_id}: start library {choice} ({pkg.name}, {pin})")
+    return start
 
 
 # Learned skills a candidate may train before its day (D59 hand skill / VLA; D61 judge / VLM; D62 combinations carry
@@ -991,6 +1025,9 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     rj = rd / "round.json"
     state = json.loads(rj.read_text()) if rj.exists() else {"cand": cand_id, "cand_dir": str(cand_dir), "phases": {}}
     lib_in = base_library() if not fake else _fake_base()
+    start = round_start_library(run, rd, rj, state, cand_id, cand_dir)   # D78; None: the seed library, as before
+    if start is not None:   # the day, the nights (library_in and their rehearsal baseline) and every dev arm start here
+        lib_in = start[1]
     state["library_in"] = str(lib_in)
     jdump(rj, state)
     skills = skill_phase(run, cand_id, cand_dir, fake)   # D59/D61/D62: {} for every round without a learned skill
@@ -1012,7 +1049,7 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     t0 = time.time()
     timing_event(run, "stage-started", "day", cand_id)
     day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake,
-              shared=f"day-{day_key(cand_dir, lib_in, {n: r['ckpt_sha256'] for n, r in skills.items() if r.get('ckpt_sha256')})}")
+              shared=f"day-{day_key(cand_dir, lib_in, {n: r['ckpt_sha256'] for n, r in skills.items() if r.get('ckpt_sha256')}, start[0] if start else None)}")
     timing_event(run, "stage-finished", "day", cand_id, wall_s=round(time.time() - t0, 1))
     state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
     jdump(rj, state)

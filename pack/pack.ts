@@ -77,6 +77,14 @@ interface ExamFile {
   vla?: VlaKey;
   /** lineage 4+ (D61): the look skill (a small VLM fine-tuned per candidate); vlm/key.py check_key has the schema. */
   vlm?: VlmKey;
+  /** lineage 4+ (D78): start libraries a candidate may choose (start-library.json); stage/startlib.py has the schema. */
+  start_library?: StartLibraryKey;
+}
+
+/** D78: exam `start_library` (stage/startlib.py check_key has the schema). library_sha "" = not yet built. */
+export interface StartLibraryKey {
+  choices: Record<string, { jane_lib: string; library: string; library_sha: string }>;
+  required?: { choice: string; gen: number };
 }
 
 /** D67: exam `night.vlm_refresh` (vlm/night.py check_key): the night may refresh a VLM candidate's adapter. */
@@ -297,6 +305,15 @@ export const gpuTrainOn = (exam: Pick<ExamFile, "night">): boolean => Boolean(ex
  * joins the exam digest in a lineage whose exam turns GPU training on; [] otherwise (lineages 1-3). */
 export function gpuTrainFiles(exam: Pick<ExamFile, "night">): string[] {
   return gpuTrainOn(exam) ? [join(REPO, "night/trainset.py")] : [];
+}
+
+/** D78: a candidate may choose its start library in a lineage whose exam has `start_library`. */
+export const startLibraryOn = (exam: Pick<ExamFile, "start_library">): boolean => Boolean(exam.start_library);
+
+/** D78: what decides which library a candidate's day, nights and dev start from (the choice's package, checked against
+ * the exam's pin, fail closed) joins the exam digest when the exam has `start_library`; [] otherwise (lineages 1-3). */
+export function startLibraryFiles(exam: Pick<ExamFile, "start_library">): string[] {
+  return startLibraryOn(exam) ? [join(REPO, "stage/startlib.py")] : [];
 }
 
 /** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
@@ -1625,6 +1642,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...rehearsalBackendFiles(examFile),
     // D68: the multi-scene set's checks, with night.frames_extra or vlm.data.multiscene_set
     ...multisceneFiles(examFile),
+    // D78: which library a candidate starts from (its start-library.json against the exam's pin), with start_library
+    ...startLibraryFiles(examFile),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions

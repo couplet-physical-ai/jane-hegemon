@@ -78,6 +78,17 @@ with `Path(__file__).resolve().parents[1] / "models" / ...` (the r1 convention).
 The seed library is physical-ai-lab `learning/novel/library/r1.py` (be72532c) + `models/hand_r1.json`,
 `models/monitor_r1.json`.
 
+**Start library (D78, lineage 4+, exam key `start_library`).** A candidate may choose the package its round starts from
+with the harness file `start-library.json` `{"start": "<choice>"}` (absent = the lineage's seed library). The exam's
+`start_library.choices` pin each choice: `{jane_lib, library, library_sha}`, package
+`/data/jane-hegemon/libs/jl-seed-<jane_lib[:8]>-<library>` (scripts/jlseed.py build), `library_sha` = the first 16 hex of
+its files sha (`""` = not yet built: refused at lint, never a round). `stage/startlib.py` resolves and checks it (frozen
+into the digest with the key); the round's day, nights (library_in and the rehearsal baseline), the D64 speculative dev
+pair and every dev arm start from it, and the day cache key carries the choice. A choice that does not resolve fails the
+round before any lane starts (round.json `start_library_error`, `rounds/<cand>/start-library-error.json`, event
+`round-failed`); it never falls back to the seed. `start_library.required` `{choice, gen}`: Hegemon's own candidate in
+that generation (the champion + start-library.json; pack.ts `requiredDrafts`).
+
 ## Directories (all Python is stdlib + what the box venv already has)
 
 | dir | owner | what |
