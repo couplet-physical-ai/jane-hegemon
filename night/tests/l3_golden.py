@@ -22,6 +22,7 @@ def rule(lineage: int = 3) -> dict:
     r.pop("gpu_train", None)
     r.pop("vlm_refresh", None)   # D67 rides on gpu_train (lineage 4 carries it since Nov 19)
     r.pop("frames_extra", None)   # D68 likewise (the stations/ folder needs the set on disk)
+    r.pop("library", None)   # D56: lineage 4's Rust nights (Nov 19); the golden is the Python night
     return r
 
 

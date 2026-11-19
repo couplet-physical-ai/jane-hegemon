@@ -26,6 +26,7 @@ REPO = Path(__file__).resolve().parents[2]
 # lineage 4 pre-registers the key (D59): "without" = its exam minus `vla`; the file's key is pinned in pack/test/vla.test.ts
 EXAMS = {n: {k: v for k, v in json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text()).items() if k != "vla"}
          for n in (2, 3, 4)}
+EXAMS[4]["night"].pop("library", None)   # D56: lineage 4 runs Rust nights (night.library, Nov 19); these tests use Python fixtures: the "without" baseline drops it
 L4_FILE = json.loads((REPO / "pack" / "exams" / "lineage-4.json").read_text())
 ENC = hashlib.sha256(b"encoder").hexdigest()
 CKPT = hashlib.sha256(b"weights").hexdigest()

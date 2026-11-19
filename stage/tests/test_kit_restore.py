@@ -13,6 +13,7 @@ from stage.exam import HOOK
 
 REPO = Path(__file__).resolve().parents[2]
 EXAMS = {n: json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text()) for n in (2, 3, 4)}
+EXAMS[4]["night"].pop("library", None)   # D56: lineage 4 runs Rust nights (night.library, Nov 19); these tests use Python fixtures: the "without" baseline drops it
 
 
 def specs() -> list[dict]:
