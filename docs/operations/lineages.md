@@ -347,6 +347,7 @@ first). None is an exam key, so no digest moves. Why each is measurement-neutral
 | `JH_REHEARSAL_FIRST` | `stage/lanes.py` | a scored arm leaves freed lanes to a waiting night rehearsal (≤ 90 s) |
 | `JH_TAIL_PACK` | `stage/lanes.py` | one cell per lane for a job's last 20 % |
 | `JH_TAIL_DUP` | `stage/lanes.py` | a scored L2-off Isaac arm's last running cells get a duplicate on another box, adopted only if the original's lane is lost |
+| `JH_DEV_SPECULATE` (D64) | `stage/round.py` `Speculation`, `stage/lanes.py` | one dev-off + dev-on pair per candidate on `library_in` while the nights run, at the lowest lane priority; the first night that ends with `library_in`'s files adopts it as its dev pair, otherwise it is discarded unread (`dev-speculate` events, `rounds/<cand>/spec/spec.json`) |
 
 **The capacity plan.**
 - **Where it comes from.** At the start of lineage N ≥ 4 the driver writes `runs/lineage-N/capacity.json` from
@@ -356,6 +357,12 @@ first). None is an exam key, so no digest moves. Why each is measurement-neutral
   them) × 5.45 lane-min / 60 min. `planned_lanes` = min(nights × that, what `fleet plan` reaches on spot today).
   `nights_max` = planned // the pool a full pass fits in within 90 min.
 - **Lineage 4 today:** 10 lanes a night, 60 needed, 60 reachable (48 running + 12), `nights_max` 6.
+- **On-demand fill (D64).** With an `on_demand` block in `lineages/lineage-N/capacity-plan.json` (lineage 4:
+  `{"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}`) the plan aims at
+  `lanes_target`: spot first (`lanes_spot`), then on-demand G in those regions (`lanes_on_demand`, list price
+  `usd_h_on_demand` ≤ `usd_h_cap_extra` $/h), within today's on-demand quota headroom. `planned_lanes` =
+  `lanes_spot` + `lanes_on_demand`, which `capacity_check.py` reads unchanged. Tokyo stays out (no lab AMI or
+  snapshot there, and every L2 call would cross the Pacific twice through the gateway tunnel).
 - **Read it yourself:** `python3 scripts/capacity_plan.py N` (read-only; `--no-fleet` skips AWS).
 - **Change it.** Edit `runs/lineage-N/capacity.json` at any time. The night cap reads it at every slot request, and
   the warm pool and `capacity_check.py` on their next pass.
@@ -364,7 +371,13 @@ first). None is an exam key, so no digest moves. Why each is measurement-neutral
 - **When it acts.** While lineage N ≥ 4 runs (generations, drafting, between generations) and the campaign's live
   ready lanes (fleet `status.json`) fall below `planned_lanes`.
 - **What it does.** It starts `jh-warm-lineage-N` (`fleet up --campaign … --lanes <planned> --hours 4 --max-usd
-  <planned × $0.75 × 4> --approve`; spot, the fleet's own rules), at most once per 30 min, and emits a `warm-pool`
-  event. Its log is `/data/jane-hegemon/fleet/warm.log`.
+  <(planned × $0.75 + usd_h_cap_extra) × 4> --approve`; spot, the fleet's own rules), at most once per 30 min, and
+  emits a `warm-pool` event. With the on-demand fill it adds `--on-demand-ok --od-max-usd-h <usd_h_cap_extra>
+  --od-region …`: spot first, then on-demand, cheapest per lane first, the campaign's on-demand boxes (running ones
+  included) never above the cap. Its log is `/data/jane-hegemon/fleet/warm.log`.
 - **When it holds.** Past the D57 alert line, with a STOP armed, when `status.json` is older than 15 min, with
   `driver/warm-off`, or with `JH_WARM_POOL=0` in the driver's environment.
+- **On-demand goes first (D64).** Past the alert line, with a STOP armed, when the live lanes exceed the plan (an
+  operator lowered it), and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of
+  our lanes, newest first (`fleet down --box`, unit `jh-warm-release-N-<id>`, at most every 10 min; a `warm-pool`
+  event with `release`). A box with our lanes is left for a later pass, so no episode is cut.

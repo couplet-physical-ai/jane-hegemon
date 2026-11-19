@@ -2478,3 +2478,151 @@ one: the existing stage, scripts and pack suites pass unchanged.
 - Duplicates spend idle lanes in the tails of scored arms. They are rare: ≤ 10 % of an arm, L2-off only, and never
   while a night waits.
 - `JH_REHEARSAL_FIRST` can delay a scored arm's start by up to 90 s per freed lane.
+
+**Follow-up.** [D64](#d64-speculative-dev-during-the-nights-on-demand-fill-lanes-per-box-lineage-4-nov-19) adds
+speculative dev during the nights, the on-demand fill to ~80 lanes, and the lanes-per-box measurement.
+
+## D64: speculative dev during the nights, on-demand fill, lanes per box (lineage 4+, Nov 19)
+
+**Context.** [D63](#d63-measurement-neutral-speed-levers-for-lineage-4-nov-19) left a lineage-4 generation at ~4.6 h
+against the overseer's 2.5 h target, with dev (~150 min, lane-bound) and the night (120 min) as the two big stages.
+This entry adds three more levers. Each moves only when or where work runs, never which cells, seeds, libraries,
+rules or rows are measured. Worker speed-l4b, Feads robot-l07. The overseer ruled on the options (Nov 19): keep 3
+candidates and the full dev cell count; on-demand fill yes, within today's quota; more dev on MuJoCo only for
+conditions mj-rehearse's parity confirms (their key, not this entry).
+
+### A. Speculative dev on the night's input library (`JH_DEV_SPECULATE`)
+
+**The idea.** A night that does not ship leaves `library_out` = `library_in`, byte for byte. Its dev pair (dev-off +
+dev-on) then scores `library_in` with the cells, seeds, harness and exam keys known at round start. So that pair can run
+while the nights do, on lanes the nights leave idle.
+
+**What runs.** `stage/round.py` `Speculation`: one pair per candidate, started with the nights, on `library_in`, as
+arms `spec-dev-off` / `spec-dev-on`. Only one pair, because every night starts from the same `library_in` and each
+night's dev arm is its own realization (D27 averages them), so one pair can replace one night's arms.
+- **Lowest lane priority** (`stage/lanes.py`, job key `speculative`). One cell per lane. Never dispatched while any
+  other job of its backend waits for a lane: a night's rehearsal (`rehearsal-waiting.json`) or any non-speculative arm
+  (under the flag every other job marks `fleet/lanes-waiting.json`, including an L2-on arm held by the fleet-wide L2
+  cap). No autoscale request, no tail duplicates.
+- **No preemption.** A started speculative cell runs to its end, so another job waits at most for that one cell.
+  Killing and requeueing it was rejected: long episodes would be killed more often than short ones, and episode
+  length goes with the outcome, so the surviving rows would be biased.
+- **Adoption.** The first night to finish with `files_sha(library_out)` = `files_sha(library_in)` adopts the pair
+  (`rounds/<cand>/spec/spec.json`). When that night's dev would start, the pair's promote file lifts it to an ordinary
+  arm and its caches move to the night's own names (`dev-off[-nK].json`, `dev-on[-nK].json`), where that night's
+  arms are read. Every other night runs its own pair as before.
+- **Discard.** When no night can use it (every night shipped, D28 ruled the candidate unmeasured, or the round
+  failed), the cancel file stops its lanes. Its caches are kept as `<arm>.discarded-<ts>.json` and never read (their
+  realtime spend still counts), and the wasted lane-minutes go to `spec.json` and a `dev-speculate` event.
+- **The date.** One input depends on wall time: an L2-on cell's Jane realtime prompt carries the box's real date
+  (`floor/realtime.py` `shift_clock`; boxes run UTC). The speculative dev-on is used only when its first start, its
+  last row and the adopting night's end fall on one UTC date, the date the replaced arm would start on. Otherwise
+  that night runs its own dev-on. Dev-off cells see no date (L2 off, no LLM call).
+- Every candidate speculates, not only those whose D28 ruling is known at round start. If D28 then screens the
+  candidate, the pair is discarded unread and no dev arm runs, as without the flag.
+
+**Neutrality.**
+- **Same inputs.** A dev arm is `compile_cells(cells, "dev", phase, l2_on, library_pkg, harness_dir=cand_dir)` plus
+  the exam's hooks and job keys (routing, blowup). The cells and seeds come from the frozen exam. The routing and Veil
+  come from the frozen exam. The harness is the candidate dir's `settings.json`, `skills/realtime/SKILL.md` and
+  `AGENT.md` (`stage/exam.py` `HARNESS_BOX_FILES`, exactly what `floor/realtime.py` reads). The library is
+  `library_in`. The night writes only its own workspace and `library_out`: it copies `library_in` into its sandbox
+  and writes neither the candidate dir nor `library_in`. Two nights already share one `library_in` today.
+- **No memory crosses into a shift.** Jane's realtime keeps no memory across shifts
+  (`stage/tests/test_ft_leaks.py`), and the night's report, notes and mined logs stay in the night dir, which no
+  shift reads.
+- **Measured on every lineage-2/3 round** (14 rounds; `/data/jane-hegemon/speed2/analysis/harness_neutral.py`):
+  - every dev and guard cell ran the same harness (`harness_sha8`) as the day's cells before the night;
+  - night 0's and night 1's dev arms differ only by library and lane placement (run dir, generated stage file, port).
+  - One lineage-2 round lacks 12 cells in one arm (not compared).
+- **Fake end-to-end** (lineage-4 exam copy, 2 generations × 2 candidates, scripted drafter; `smoke.sh` and
+  `compare.py` in `/data/jane-hegemon/scratch/speed-l4b-smoke`), flag off vs on, under four ship patterns: no night
+  ships, every night ships, only night 0 ships, only night 1 ships.
+  - In all four, the verdict logs are identical line for line.
+  - In all four, every dev arm's rows, every eval's RunScores, every D28 `no-change.json` and the champion, streak
+    and promotions in `state.json` are identical (33–44 files each).
+  - The pair was adopted, discarded (every night shipped), and discarded after adoption (D28 screened a night-only
+    candidate) as designed.
+
+**The saving.**
+- **When a pair can be adopted.**
+  - Lineage 2/3 nights shipped 7 of 28 (lineage 3: 1 of 8).
+  - Of 12 drafted candidates, 10 changed only the night and 2 the realtime harness.
+  - A realtime candidate is always measured, and has a night that kept `library_in` with p ≈ 0.94–0.98.
+  - A night-only candidate is measured only if a night ships. Given that, its other night kept `library_in` with
+    p ≈ 0.86–0.93.
+  - So with 3 candidates measured, ~2.7 pairs can be adopted per generation.
+- **What limits it is lanes.** Lineage 3 gen 0's two nights kept 12 Isaac lanes per night busy on average (2,887
+  lane-min in 120 min on 42 lanes; 43 % idle). The first rehearsal cell comes ~9 min into a night (lineage 2/3
+  median 11 min, gen 0 8 min). Six nights at once need ~72 Isaac lanes on average (~55 with MuJoCo rehearsals), so on
+  60 lanes a speculative pair gets only the opening window. On 78 lanes it gets ~0.5 pair per generation (120-min
+  night) to ~1.3 (75-min night with MuJoCo rehearsals); on 100 lanes, all ~2.7.
+- **Minutes saved.** ~8 min of dev on 60 lanes, ~7–18 min on 78, ~30–45 min on 100 (projection below).
+- **Cost.** Lanes that would otherwise idle (the warm pool keeps the fleet up through the nights), plus the L2 calls
+  of a discarded dev-on (≤ 42 cells, a few dollars).
+
+**Tests.** `stage/tests/test_speed_speculate.py` (13):
+- one cell per lane;
+- holds back for a waiting rehearsal, a waiting arm, or an L2-cap waiter;
+- stale and other-backend marks do not hold it back;
+- non-speculative jobs mark themselves only with the flag;
+- no autoscale request;
+- started cells run to their end;
+- the promote file makes it an ordinary arm;
+- the cancel file stops lanes and reads nothing;
+- rows identical with the flag on or off under every ship pattern;
+- D28-unmeasured discards an adopted pair, with the same ruling as flag off;
+- the UTC-date rule;
+- offer once and by files;
+- a restart never reruns a discarded pair.
+
+`JH_FAKE_NIGHT_SHIP` (`--fake` only) picks which stand-in nights ship.
+
+### C. On-demand fill (overseer ruling)
+
+**The rule.** The lineage-4 capacity plan aims at 80 Isaac lanes (`lineages/lineage-4/capacity-plan.json`
+`on_demand`):
+- spot first;
+- then on-demand G in us-east-1 and us-east-2 only, cheapest per lane first (g7.8xlarge $4.086/h for 6 lanes before
+  g7e.4xlarge $3.998/h for 4);
+- the campaign's on-demand boxes, running ones included, at most **$15/h** at list price;
+- within today's on-demand quota headroom (us-east-1 56 vCPU, us-east-2 64). Never a quota request.
+
+**Where it lives.**
+- `fleet plan` / `fleet up` take `--od-max-usd-h` and `--od-region`.
+- `scripts/capacity_plan.py` records `lanes_target`, `lanes_spot`, `lanes_on_demand`, `usd_h_cap_extra` and
+  `usd_h_on_demand`, and `planned_lanes` = spot + on-demand. `capacity_check.py` reads `planned_lanes` unchanged.
+- The driver's warm pool passes the cap to `fleet up`.
+- Today's plan reads 80 = 72 spot + 8 on-demand: 2 g7.8xlarge, $8.17/h.
+
+**Release order.** On-demand boxes go first. Past the $8k alert line (D57), with a STOP armed, when the live lanes
+exceed the plan, and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of our lanes,
+newest first:
+- `fleet down --box`, under the fleet's guard and D18;
+- at most every 10 min;
+- one `warm-pool` event with `release` per box.
+
+A box with our lanes waits for a later pass, so no episode is cut. The alert line and STOP still hold every launch,
+as in D63.
+
+**Tokyo (ap-northeast-1) stays out.**
+- L2 calls (Jev and Jane through the gateway) leave each lane box through the runner's reverse ssh tunnel to the
+  devbox in us-east-1, and from there go to the on-prem gateway. Frames originate on the box and travel the same way.
+- From the devbox: TCP connect to us-east-1 3 ms, us-east-2 13 ms, ap-northeast-1 147 ms (TLS 25 / 45 / 440 ms). An
+  L2-on cell on a Tokyo box would see ~150 ms more per LLM round trip, and L2-on timing is part of what is measured
+  (realtime latency, escalation timing).
+- Restricting Tokyo to L2-off cells and rehearsals would be neutral on latency. But the fleet has no lab AMI, lab
+  snapshot or subnet there (`fleet/config.py` `REGION_CFG`: audit only, spot quota 0). That is setup work for
+  ≤ 64 vCPU (16 lanes) that the us-east fill already covers.
+
+**Tests.**
+- `fleet/tests/test_ops.py`: the cap, the regions, cheapest per lane, running and stopped on-demand boxes counted,
+  the cap needs `--on-demand-ok`, uncapped plans unchanged.
+- `scripts/tests/test_capacity_plan.py` (+6): the plan fields; the driver's start; the warm pool passes the cap; idle
+  on-demand released first on a shrink, past the alert line and with a STOP; at the lineage's end; never for a D63
+  plan or lineage 3.
+
+### B. Isaac lanes per g7.8xlarge, 6 vs 8
+
+Pre-registered in [lanes per box](../findings/2026-11-19-lanes-per-box.md) before any episode ran. Results and the
+ruling below.

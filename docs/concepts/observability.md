@@ -334,10 +334,12 @@ lever's flag (lineage ≥ 4) or, for the driver's two, only for lineage ≥ 4. L
 | event | fields | source |
 |---|---|---|
 | `capacity-plan` | `campaign, planned_lanes, lanes_needed, lanes_per_night, lanes_per_night_min, nights_in_flight, nights_max, achievable_spot_lanes, mujoco_lanes_needed, summary`; `side: system`, `actor: lineages` | `scripts/lineages.py` at the lineage's start, with `runs/lineage-N/capacity.json` (`scripts/capacity_plan.py`) |
-| `warm-pool` | `campaign, lanes_live, lanes_planned, max_usd, summary` | `scripts/lineages.py` `keep_warm`: the driver started a `fleet up` to the plan (at most every 30 min) |
+| `warm-pool` | `campaign, lanes_live, lanes_planned, max_usd, usd_h_cap_extra?, summary`; or (D64) `release, lifecycle: on-demand, lanes, why` | `scripts/lineages.py` `keep_warm`: the driver started a `fleet up` to the plan (at most every 30 min), or released an idle on-demand box first (`release_on_demand`) |
 | `night-queued` / `night-slot` | `candidate, night`; queued: `nights_running, nights_max`; slot: `waited_s` | `stage/round.py` `night_slot` (`JH_NIGHT_SLOTS`): a night waited for one of `nights_max` slots / got one |
 | `dev-early` | `candidate, night, nights_left` | `stage/round.py` (`JH_DEV_PER_NIGHT`): night k's dev arms started while other nights of the round still ran |
 | `tail-dup` | `job, state` (`launched` \| `adopted` \| `dropped`), `cell_key, lane, box, why?` + the job's `candidate, split, phase, arm, night` | `stage/lanes.py` (`JH_TAIL_DUP`): a lost-lane duplicate. Only `adopted` ever affects a row, and then it is the requeued attempt today's rule would run. A duplicate never emits `shift-started` / `shift-scored` until it is adopted |
+| `dev-speculate` | `candidate, state, library_sha`: `started` (`cells_off, cells_on, d28_settled`), `adopted` (`night, arms`), `discarded` (`why, cells_done, cells_stopped, lane_min_done, lane_min_stopped, usd`), `date-mismatch` (`night, arm, days, cells_done, lane_min_done`) | `stage/round.py` `Speculation` (`JH_DEV_SPECULATE`, D64): the speculative dev pair's life. Its cells' `shift-*` events carry arm `spec-dev-off` / `spec-dev-on`; adopted ones become the night's `dev-off[-nK]` / `dev-on[-nK]` arms |
 
-The waiting rehearsals live in `fleet/rehearsal-waiting.json` (`JH_REHEARSAL_FIRST`), and the night slots in
-`runs/lineage-N/night-slots.json`. Neither is an event stream.
+The waiting rehearsals live in `fleet/rehearsal-waiting.json` (`JH_REHEARSAL_FIRST`), every waiting
+non-speculative job in `fleet/lanes-waiting.json` (`JH_DEV_SPECULATE`), and the night slots in
+`runs/lineage-N/night-slots.json`. None is an event stream.
