@@ -38,7 +38,7 @@ common values give k) and, in brackets, the number of distinct values. Computed 
 in `tasks/diversity-ledger.json` plus the sealed held-out supplement, never from a scored result; aggregate numbers only.
 Each task weighs 1 (`task` is therefore the task count); a task needing two verbs counts under both; `object` counts
 the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 11, lighting
-4, recovery 6.
+4, recovery 7.
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
@@ -50,6 +50,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
 | batch: L4 batch 2 | 8 | 8.00 (8) | 3.77 (5) | 1.46 (2) | 8.00 (8) | 3.75 (4) | 1.94 (2) |
 | batch: L4 batch 3 | 20 | 20.00 (20) | 2.79 (3) | 14.43 (19) | 6.79 (9) | 3.02 (4) | 2.99 (3) |
+| batch: L5 batch 4 | 0 | none yet | none yet | none yet | none yet | none yet | none yet |
 
 **Weakest axis** over the tasks in exams: **recovery** (over every task authored: recovery; over the
 ready pool: lighting).
