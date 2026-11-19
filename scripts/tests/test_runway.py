@@ -222,7 +222,7 @@ class SpendWrite(Tmp):
         tj = json.loads((self.out / "total.json").read_text())
         self.assertEqual(tj["runway"]["burn_6h"]["usd_h"], 46.0)
         self.assertTrue(tj["runway"]["burn_alert"]["active"])
-        self.assertIn("BURN OVER $45/h", tj["runway"]["line"])
+        self.assertIn("; burn over $45/h (ALERT-BURN45)", tj["runway"]["line"])
         self.assertIn("**Runway:** ", (self.out / "SUMMARY.md").read_text())
         last = json.loads(self.hist.read_text().splitlines()[-1])
         self.assertEqual((last["by_campaign"], last["burn_6h_usd_h"], last["fleet_run_rate_usd_h"]),

@@ -182,7 +182,7 @@ def line(r: dict) -> str:
         return f"no burn over the last 6 h (${b6['usd_h']:,.2f}/h; {split}){ctx}"
     alert = (f"${r['alert_at']:,.0f} alert passed" if r.get("hours_to_alert") == 0
              else f"${r['alert_at']:,.0f} alert in {_days(r.get('hours_to_alert'))}")
-    flag = f"; BURN OVER ${BURN_ALERT_USD_H:.0f}/h" if (r.get("burn_alert") or {}).get("active") else ""
+    flag = f"; burn over ${BURN_ALERT_USD_H:.0f}/h (ALERT-BURN45)" if (r.get("burn_alert") or {}).get("active") else ""
     return (f"{_days(r.get('hours_to_stop'))} at ${b6['usd_h']:,.0f}/h (6 h burn; {split}) → hard stop "
             f"~{r.get('stop_eta_et')}; {alert}{flag}{ctx}")
 
