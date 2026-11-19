@@ -313,6 +313,31 @@ so it is not used.
 - A generation of ~4 h on 70–80 lanes costs ~$90–110 of fleet.
 - The capacity plan aims at 80 (`lanes_target`). The warm pool keeps it there, and it releases on-demand boxes first.
 
+## Lineage 4 gen 0, measured (Nov 19, Hegemon)
+
+Source: `runs/lineage-4/timing.jsonl` (`generation-timing`, `stage-timing`), the round log. Seed round only, 2 Rust
+nights, 66-72 Isaac lanes (54 spot + 12-18 on-demand under the 70-lane floor).
+
+| stage | wall | note |
+|---|---|---|
+| day (fresh: L4's first day, all-Isaac) | 62 min | 108 shifts; later generations re-read the shared day cache, except a new start library (D78), which needs its own day |
+| lost to the staging race + restart | 21 min | night 1 died on `passwd.tmp` (fixed 7dff5ec); the round was re-run, the day from the cache |
+| nights (2 in parallel) | 112 / 117 min | both ran to within minutes of the 120-min cap; Rust code gate 45-60 s per library; rehearsals won 11-1 and 10-0 (82 paired) |
+| dev + gen 0's guard, both libraries | 80 min | dev L2-off 350 cells per library (68-80 min), L2-on 70 (52-59 min), guard 108 (48-50 min), all in parallel |
+| **generation** | **4 h 40 min** (3 h 17 min from the restart, day cached) | |
+
+- **The model holds.** Projected at 70 lanes: night 120 + dev 128 + guard 26 for 3 measured candidates. Measured for
+  one candidate with two libraries: 117 + 80 (dev and guard overlapped). Dev per library ~1,400 lane-min, as modelled.
+- **Speculative dev (D64) wasted its pair this time:** both nights shipped, so the 420 cells it ran on library_in
+  (1,580 lane-min) measured a library no night kept. It ran at the lowest priority on lanes the rehearsals left idle,
+  so its marginal cost was the box time already paid, not wall time. Keep it: it pays whenever a night keeps
+  library_in, which was most nights of lineages 2-3. Its discarded rows also gave a free operator diagnostic: the raw
+  seed library on the same dev cells, L2 off, 232/347 vs the two night libraries' 256 and 249 (first-time 88/168 vs 108
+  and 107): lineage 4's Rust nights lift the seed, mostly on first-time cells.
+- **Expected for gen 1+** (3 candidates, cached or shared day, nights in parallel): night ~117 + dev ~128 ≈ 4.1 h at 70
+  lanes, ~3.5 h when D28 screens one. Gen 1's three candidates all start from the hybrid library (D78), so they share
+  one new day (~60 min): ~5 h for gen 1.
+
 ## Proposals for lineage 5 (not measurement-neutral)
 
 **Overseer, Nov 19:** neither proposal happens. MuJoCo rehearsal parity failed
