@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T00:46:09Z",
+ "built_at": "2026-11-19T06:47:08Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,7 +11,7 @@
  "totals": {
   "candidates": 21,
   "components": 32,
-  "promising": 3,
+  "promising": 4,
   "untested": 2
  },
  "candidates": [
@@ -863,8 +863,70 @@
     "l3/g2/combo-open-groups-with-reach-counts/recipe"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "outOfTime": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.008,
+    "ciO": [
+     -0.001,
+     0.019
+    ],
+    "lowerO": 0,
+    "dK": 0.003,
+    "ciK": [
+     -0.013,
+     0.019
+    ],
+    "lowerK": -0.01,
+    "dF": 0.014,
+    "ciF": [
+     0,
+     0.028
+    ],
+    "lowerF": 0.007,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.025,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.063,
+      "n": 24
+     },
+     "object": {
+      "d": 0.01,
+      "n": 28
+     },
+     "person": {
+      "d": -0.031,
+      "n": 22
+     },
+     "stall": {
+      "d": 0.021,
+      "n": 14
+     }
+    },
+    "dCalls": -1.607,
+    "nCalls": 42
    },
    "kind": "combination",
    "includes": [
@@ -882,8 +944,66 @@
     "l3/g2/shift-end-stage-diagnosis/realtime-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.001,
+    "ciO": [
+     -0.009,
+     0.011
+    ],
+    "lowerO": -0.007,
+    "dK": -0.012,
+    "ciK": [
+     -0.026,
+     0.002
+    ],
+    "lowerK": -0.024,
+    "dF": 0.014,
+    "ciF": [
+     0,
+     0.028
+    ],
+    "lowerF": 0,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.042,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.021,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "person": {
+      "d": -0.021,
+      "n": 22
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -1.595,
+    "nCalls": 42
    },
    "kind": "new"
   },
@@ -897,8 +1017,66 @@
     "l3/g2/one-flat-library-for-every-procedure/recipe"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.005,
+    "ciO": [
+     -0.015,
+     0.004
+    ],
+    "lowerO": -0.013,
+    "dK": -0.003,
+    "ciK": [
+     -0.02,
+     0.013
+    ],
+    "lowerK": -0.016,
+    "dF": -0.007,
+    "ciF": [
+     -0.021,
+     0
+    ],
+    "lowerF": -0.014,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.033,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.063,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "person": {
+      "d": -0.01,
+      "n": 22
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.036,
+    "nCalls": 42
    },
    "kind": "new"
   }
@@ -1536,7 +1714,7 @@
    ],
    "tags": [],
    "bundle": [],
-   "promising": null,
+   "promising": "ΔF +0.014",
    "changed": {
     "added": 32,
     "removed": 2
