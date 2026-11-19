@@ -1665,7 +1665,57 @@ Tasks already judged at a level keep their verdict. Do not re-run them at anothe
 
 ## D56: Jane's library in Rust: nights evolve Rust code (lineage 4, Nov 18)
 
-*Overview (jl programme, Hegemon): to follow. The sections below are the workers' parts.*
+**Context.** Felipe directed that Jane's library (the robot's fast layer, L1) move from Python to Rust, with clippy at
+max, and that lineage 4 start on a Rust seed. The Python r1 library opens `decide()` with `if task != "P4a": return
+None`, so every first-time task falls to `default_decide`. That gate, more than the language, explains most of
+F ≈ 0.51. The frozen surfaces stay Python: the robot's supervisor, `learning/novel/crystal.py` and the referee. The
+library is therefore a compiled abi3 extension behind a one-line Python loader `library/rK.py` with `make(sup)`, and
+`crystal.py`'s Library API does not change. The devbox, where nights run, is aarch64; every lane box is x86_64. A
+night's library is cross-built for x86_64 and checked there at install.
+
+**Decision.** Jane's library is the cargo workspace of `Exowatt-Labs/jane-lib`:
+- `jl-core`: typed decision points, units and errors;
+- `jl-skills`: the generic, task-agnostic skills;
+- `jl-tasks`: task packages, and the only place a task name may appear;
+- `jl-r1`: the faithful port of r1;
+- the lab's crates `jl-gpu` (the checker on the GPU) and `jl-py` (the PyO3 shim). Jane never changes these two.
+
+From lineage 4 on, a night edits that Rust code and ships it only through the code gate: build for x86_64 → clippy
+at the lab's profile → the lab's source rules → the decision replay on the night's own train shift logs → the
+rehearsal and its ship rule (D34/D43). All of it is switched on by one exam key, `night.library`. Without the key a
+lineage is byte for byte what it was.
+
+The work, as the jl epic (robot-2qb) split it:
+
+| part | what | where |
+|---|---|---|
+| W1 | the workspace, `jl-core`, the abi3 shim, clippy at max, the cross build, CI | jane-lib (jl-scaffold) |
+| W2 | `r1-rs`, the faithful port, and its parity with r1 on recorded train logs (C1) | jane-lib (jl-scaffold) |
+| W3 | `generic-rs`, the generic library built from train data and general robotics only | jane-lib (jl-generic) |
+| W4 | the night: toolchain, vendored crates, warm cache, the code gate, the Rust crystallizer skill | below, "The night" |
+| W5 | C2, a one-shot 2×2 comparison (r1-py, generic-py, r1-rs, generic-rs) on lineage-3 gen-0 dev cells | jl-eval, never a builder |
+| W6 | the seed: jlseed, the driver's seed override, the key rule, a real-Jane smoke night | below, "The seed" |
+
+**How lineage 4 gets its seed (D52: nothing here holds a boundary).**
+- C2 and the second review pass pick the library.
+- `scripts/jlseed.py build` assembles it from one jane-lib commit, builds and gates it with the night's own code
+  gate, and checks it on one of our x86_64 boxes.
+- `jlseed.py override` writes `driver/seed-override-lineage-4.json`.
+- Only then does Hegemon add `night.library` to `pack/exams/lineage-4.json`.
+
+At the boundary the driver uses the override only if the exam carries the key and the library still has its
+recorded sha. If anything is missing, lineage 4 starts on the normal carry-over (the Python library, Python nights).
+One case blocks instead: the key without a valid Rust seed, because Rust nights on a Python library cannot run. The
+boundary blocks with the fix spelled out, and so does the reverse case.
+[Seeding a lineage on the Rust library](../operations/lineages.md#seeding-a-lineage-on-the-rust-library) has the
+details.
+
+**Ownership of the lint settings.** The lab owns the clippy settings, and they equal jane-lib's: the lab's profile
+`max-1` (`night/jlbuild.py CLIPPY_PROFILES`) and jane-lib's `clippy.toml` plus `[workspace.lints]` must agree
+setting for setting (`jlbuild.profile_drift`; jlseed refuses a commit that drifts). Changes to jane-lib's
+`clippy.toml` go through Hegemon.
+
+The sections below are the workers' parts.
 
 ### The night (W4, jl-night)
 
@@ -1674,7 +1724,8 @@ Tasks already judged at a level keep their verdict. Do not re-run them at anothe
 
 - **The key.** `night.library = {"lang": "rust", "toolchain": "1.99.0", "target": "x86_64-unknown-linux-gnu",
   "glibc": "2.28", "abi3": "py310", "py_crate": "jl-py", "clippy": "max-1", "replay_p95_ms": 50,
-  "build_max_min": 10}`. Every field except `lang` has that default, so `{"lang": "rust"}` is the same key.
+  "build_max_min": 10, "lab_crates": ["jl-gpu", "jl-py"]}`. Every field except `lang` has that default, so
+  `{"lang": "rust"}` is the same key.
   `night/jlbuild.py check_key` validates it, and `night/run.py night_rule` carries it.
 - **Toolchain** (`night/jlbuild.py stage_runtime`, CLI `python3 -m night.jlbuild stage --seed LIB`). The exam's
   toolchain (rustc, cargo, clippy, the x86_64 std), zig + cargo-zigbuild as the cross linker, and the seed's
@@ -1696,12 +1747,23 @@ Tasks already judged at a level keep their verdict. Do not re-run them at anothe
      newer than 2.28.
   2. **clippy at maximum**: the `max-1` profile on the command line (`-D warnings`, all/pedantic/nursery/cargo, the
      jl brief's restriction lints, `allow_attributes_without_reason`), so the workspace's own `[lints]` cannot
-     weaken it, plus the lab's `clippy.toml` (`CLIPPY_CONF_DIR`). A source scan refuses any `allow` of a whole
-     group.
+     weaken it, plus the lab's `clippy.toml` (`CLIPPY_CONF_DIR`). Only `multiple_crate_versions` and
+     `redundant_pub_crate` are allowed; the second contradicts rustc's `unreachable_pub`, which jane-lib denies.
+     Three source rules are enforced here too:
+     - a source scan refuses any `allow` of a whole group;
+     - **the lab's crates** (`lab_crates`: `jl-py`, the robot interface, and `jl-gpu`, the GPU runtime) must be
+       byte-identical to the night's input library, at the same place and with no second crate taking the name;
+     - `unsafe` is refused anywhere outside the lab's crates.
   3. **the decision replay** (`night/jlreplay.py`): the library built for the devbox, loaded through its `rK.py`
      exactly as the supervisor does, answers every logged question of the night's own train shift logs. The logs
-     come from a copy taken before Jane starts, which she cannot edit. Every answer must be in the supervisor's
-     shape, the same question asked twice must get the same answer, nothing may raise, and p95 ≤ 50 ms.
+     come from a copy taken before Jane starts, which she cannot edit; monitor rows are thinned evenly to 1,500
+     questions, in log order. The rules:
+     - every answer must be in the supervisor's shape;
+     - a second copy of the library, asked the first 250 questions in the same order, must give the same answers,
+       numbers within 1e-4 (a library may keep state, so asking one question twice is not a fair test);
+     - nothing may raise;
+     - the decision hooks' p95 must be ≤ 50 ms. The checkers run on the robot's GPU, so here on the devbox's CPU
+       they are only timed and reported.
   4. then the existing rehearsal rules (D34 repeats and floor, D42 hard cap, D43 defer gate).
 
   A night whose offered code fails a check ships nothing. Its `ship_reason` says, for example, "no completed
@@ -1745,6 +1807,31 @@ Tasks already judged at a level keep their verdict. Do not re-run them at anothe
   - versioned code units;
   - allow attributes.
 
+- **The library's error counter** (overseer ruling, Nov 18: library errors are counted, never hidden). jane-lib's
+  jl-py gains `take_errors() -> {kind: n}` (checker_error, checker_nonfinite, panic, bridge_error, decode_error, …,
+  counted since the last call). The ruling named `floor/escalation.py` as the place to read it, but that file is
+  frozen into the lineage-3 and lineage-4 exam digests (D32): any edit changes lineage 3's digest
+  (e25720155a3f6551 → eb84c24ce98f420b for a one-line comment). So the reading lives in a new module,
+  `floor/liberrors.py`:
+  - `LibErrorsFloorSupervisor` is `RepeatFloorSupervisor` plus `l1_errors` / `l1_errors_total` in
+    hook_results["crystal"]. A take_errors that raises or answers out of shape counts as `take_errors_failed`.
+  - `stage/round.py exam_hooks` swaps it in only under `night.library`; `stage/box.py` import-checks it per job.
+  - `pack.ts frozenFiles` freezes it only with the key.
+
+  The counts are carried to:
+  - the row (`build_row`) and the `shift-scored` event;
+  - Jane's shift logs: `order.json` `library_errors {total, by_kind}`, plus a totals line and a column in `index.md`
+    and a line in `digest.md`;
+  - the rehearsal table ("library errors per order … new 0.50 (1 over 2 orders: panic 1); current …"), the
+    rehearse answer, the events and `night.json` rehearsals;
+  - the drafter's dossier: a per-library table over the train (day) and dev arms, never guard or held-out
+    (`libraryErrorsDossier`).
+
+  A library without `take_errors` (Python r1) changes nothing, and tests prove it: identical hook output and
+  row, identical order.json, index.md and digest.md. The lineage 2/3/4 digests are unchanged; lineage 4's changes
+  when W6 adds the key (with the key and floor/liberrors.py frozen: 92b4ec0ff459c653 on a test copy of the exam
+  file; the exact value depends on W6's file).
+
 **Build time and memory: night builds stay on the devbox.** Measured on a stand-in workspace (pyo3 0.30 abi3,
 numpy, candle 0.11, 171 locked crates), toolchain 1.99, in a systemd scope with the night limits:
 
@@ -1767,6 +1854,26 @@ Memory decided the job count and the scope:
 
 The x86 CPU box is not needed for building. The import check runs on a box at install time, before any rehearsal
 cell.
+
+**On jane-lib itself.** jl-scaffold's workspace (jane-lib 1ec55d4: jl-core, jl-skills, jl-r1, jl-tasks/p4a, jl-py;
+the generic library, module `jane_lib`, version `generic-rs-1`) goes through the same machinery:
+- Staging took 376 s (170 vendored crates, warm cache 359 s at 2 jobs).
+- The gate after an edit to jl-skills passed in 34 s in a 1792 MB scope, peak 690 MB: build 8.4 s, clippy 1.9 s,
+  build here 8.9 s, replay 13.6 s. The replay covered 1,478 questions; the decisions' p95 was 0.10 ms, the CPU
+  checker's p95 54 ms, and 260 answers were repeated by a second copy.
+- The first gate in a fresh gate dir peaked at the scope's 1792 MB with no OOM: the copy of the warm cache is
+  reclaimable page cache.
+- An edit to `jl-py` was refused at clippy: "the lab's crates are not the library's to change: jl-py (jl-py/) was
+  changed".
+
+For **jl-gpu** (cudarc 0.19 with dynamic loading, cuBLAS and NVRTC, no nvcc at build time), a cold build of cudarc
+alone at 2 jobs in the 1792 MB scope took 7.9 s and 490 MB natively, 8.5 s and 474 MB cross-compiled for x86, and
+1.5 s of clippy. It changes neither the incremental gate nor the memory decision.
+
+Staging now refuses a seed whose Rust sources carry Veil words, because Jane's copy would have those lines redacted
+and would not build. jane-lib's `jl-skills/tests/geometry.rs` names `tests/data/…`, so the fixture dir must be
+renamed (sent to jl-scaffold through Hegemon). When only the replay tool changes, a new runtime hard-links the
+previous runtime's toolchain, crates and warm cache instead of rebuilding them (0.4 s).
 
 **Smoke (Nov 18, 20:08Z, `night/smoke_jl.py`, `runs/smoke-jl-night/smoke-report.json`).** Setup:
 - one real night: the real driver, BwrapIsolation, a night memory slice, the real code gate;
@@ -1800,6 +1907,92 @@ Results:
 The smoke found and fixed a real bug on the D53 path: `install_library`'s on-box `sha256sum` ran as
 `timeout N cd …`, which fails on every real box, so a lineage-4 library with checkpoints could never install. It
 now runs under `sh -c`.
+
+### The seed (W6, jl-seed)
+
+**What was built.**
+- **`scripts/jlseed.py`** turns one jane-lib commit and a library choice (`generic-rs` or `r1-rs`) into a lineage's
+  seed: `libs/jl-seed-<sha8>-<library>/` (`library/`, `models/` by sha256, `rust/`), a manifest
+  (`.json`) and the harness patch (`.harness/`, the Rust crystallizer skill). It gates the seed with the night's
+  own code gate (`night.jlbuild stage` + `gate --install`, replay on train shift logs) and checks it on one of our
+  x86_64 boxes: `install_library`, then the replay through the x86_64 module, then `make()`, `decide` and
+  `take_errors()`.
+  - `override` writes the driver's override file.
+  - It refuses, with the reason, a tree that fails the Veil runtime preparation or whose lint settings drift from
+    the lab's.
+- **The driver's seed override** (`driver/seed-override-lineage-N.json`) and the key rule (the exam's `night.library`
+  and the seed must agree, else BLOCKED). The harness patch reaches the core through `RUN/seed-harness` and
+  `JH_SEED_HARNESS`, so `jane/` on main is never edited while a lineage runs from it. Tests:
+  `scripts/tests/test_seed_override.py` and `test_jlseed.py`. They run in CI, together with `test_lineages.py`.
+  [Seeding a lineage on the Rust library](../operations/lineages.md#seeding-a-lineage-on-the-rust-library) has the
+  procedure.
+- **The lab's clippy settings** (Hegemon's ruling). jane-lib main failed the lab's `max-1` profile with 8
+  `arithmetic_side_effects` findings, all on jl-core's unit newtypes. The lab's `clippy.toml` lacked jane-lib's
+  allow-list, so every jane-lib seed was refused at the warm build.
+  - The profile now allows `jl_core::Metres`, `jl_core::Radians` and `jl_core::Seconds`, by their public path
+    only. Clippy 1.99 matches the printed type path: a bare name or `jl_core::units::Metres` matched nothing
+    (measured), so a same-named type elsewhere never inherits it.
+  - The profile's `clippy.toml` text is part of `runtime_key` and `find_runtime`, so a profile change restages
+    the runtime.
+  - `jlbuild.profile_drift` compares a workspace's `clippy.toml` and `[workspace.lints]` with the profile.
+
+**jane-lib changes needed (jl-scaffold; until then jlseed refuses jane-lib main, `jlseed.py check`):**
+1. rename `jl-skills/tests/data/` (the Veil words `/data/` in `tests/decide.rs` and `tests/geometry.rs`);
+2. `clippy.toml`: `arithmetic-side-effects-allowed = ["jl_core::Metres", "jl_core::Radians", "jl_core::Seconds"]`
+   exactly;
+3. `[workspace.lints.clippy]`: `allow_attributes_without_reason = "deny"`, which the lab denies.
+
+With those three (a local commit `0d8e6cb` on `f3fa660`, not pushed), jane-lib's own clippy (`-D warnings`, its
+`clippy.toml`) and the lab's profile both pass with 0 findings.
+
+**The seed, measured (Nov 18, `libs/jl-seed-0d8e6cb7-generic-rs`, sha `399318e9`, module `b27a31e36fc0`, 5.8 MB).**
+- **Build.** Staging the runtime took 314 s (vendored crates, warm cache at 2 jobs). The gate took 43 s: build
+  15.7 s, clippy 1.9 s, build here 12.7 s, replay 7.7 s. The replay covered 1,478 questions, all answered in
+  shape, with decisions p95 0.10 ms.
+- **Box check** on a c7i.8xlarge MuJoCo box. `IMPORT_OK x86_64 3.12.3 jane_lib.abi3.so ['r1']`. `make()` reports
+  version `generic-rs-2+cpu`, two decides gave typed answers, and `take_errors()` from the real jl-py returned
+  `{}`. The replay of 657 questions through the x86_64 module passed, with decisions p95 0.25 ms and the CPU
+  checker's p95 19.8 ms.
+
+**A night with real Jane on the seed** (`night/smoke_jlseed.py`, `runs/smoke-jlseed/smoke-report.json`).
+- **Setup.** The lineage-4 exam with `night.library` added (a temp copy). Lineage 3's train day shifts of the 16
+  scenarios that route to MuJoCo (32 orders, 1,343 call rows, 0 redactions). The night ran as it would in a
+  lineage: the real agent (Opus 5.5), the sandbox, the code gate and real rehearsals on MuJoCo lanes (campaign
+  `jh-jseed`).
+- **What Jane changed.** She edited the Rust substantially, crate by crate, and kept every change general:
+  - a new reach ladder in `ladder.rs`;
+  - in `library.rs`, `default_decide` now re-looks before it gives up, and one generic centring rule replaces
+    P4a's;
+  - a typed `CheckReason::OffAim` in `failures.rs`;
+  - in `recover.rs`, the sphere search tries the routine's own detector first;
+  - the sphere fit moved from `jl-r1` into `jl-skills/balls.rs` (one copy; `jl-r1` dropped nalgebra);
+  - version `r2`, and a loader `r2.py`.
+- **Gates and rehearsals.** All 3 gate runs passed (37-38 s each). All 3 rehearsals ran the 32 orders on both
+  libraries, every cell valid; each came out 0 wins, 0 losses (27 of 32 done each).
+- **Outcome: not shipped** (wins − losses 0 < 2). The night took 45 min of its 120; LLM $6.37 (77 messages, 0
+  errors), rehearsals $0.18. Jane's three rehearsed libraries were installed and imported on the x86_64 box by the
+  lanes. On her last one, `IMPORT_OK … ['r1', 'r2']`, `make()` reports `r2` and `take_errors()` returns `{}`.
+- **The ship path** (`--relax`, `runs/smoke-jlseed-ship`). A second night on the same seed and day under a smoke
+  rule (ship at wins − losses ≥ 0, no repeats, no defer gate, a 60 min night) **shipped r2**: 29 min, LLM $2.35.
+  - Jane's changes, all in `jl-skills`: `ladder.rs`, `library.rs`, `recover.rs`. Reach/no-IK got its own ladder
+    (other spot, look again, other arm), the approach/no-IK ladder got a fresh look, and a new `LookWider`
+    strategy widens the sphere search's region and size band.
+  - 3 of 3 gates passed (35-40 s each). The rehearsals came out 0 W / 0 L on 6, then 32, then 32 orders.
+  - The shipped library is `libs/rounds/smoke-jlseed-ship/smoke`, sha `29be718f`, module `ffd1ea47…`.
+  - `jlseed.py verify` on the x86_64 box gave `IMPORT_OK x86_64 3.12.3 jane_lib.abi3.so ['r1', 'r2']`. Loader
+    `r2` loaded, `take_errors()` returned `{}`, and the replay of 657 questions through the shipped x86_64 module
+    passed (decisions p95 0.24 ms).
+- **Cost** of W6: LLM $8.72; one c7i.8xlarge spot box, 95 min, about $1.23, terminated.
+
+What the night showed:
+- **Defer gate.** It was unmeasured in every rehearsal: MuJoCo rows carry no would-defer count
+  (`stage/lanes.py` `build_row`). A lineage-4 rehearsal whose orders all route to MuJoCo can never pass the defer
+  gate. Lineage 4's day shifts span all 42 scenarios, so its rehearsals include Isaac cells.
+- **Replay accept.** The replay's stand-in supervisor has `task = ""`, so generic-rs (which picks the task module by
+  `sup.task`) answered 0 of 16 accept questions in the replay. Jane worked around it with a task-free centring rule.
+- **Version.** `make()`'s version (`generic-rs-2+cpu`) is not the loader's name (`r1`), which the replay notes.
+- **Tests.** The gate runs no `cargo test`. Jane's last library left two `jl-skills` end-to-end tests failing (an
+  error count changed; she said so in her report), and every gate passed.
 
 ## D57: the budget is $10,000 (Felipe, Nov 18)
 
@@ -1855,8 +2048,11 @@ skill five times: every challenge went through `kit:look_again`.
   - The detector runs after the pole camera's look: a blob as high as one of the item's other two dimensions, whose
     top face is the remaining width x the standing height.
   - A coloured top end (cap, lid) tells which way is up.
-  - The teacher grasps across the width, lifts, turns the hand 90 degrees about the closing axis, sets the item down
-    standing and backs out sideways. Then the normal pick and place.
+  - The teacher grasps across the width near the top end and pivots the item up on its bottom edge, which stays on the
+    support, by turning the grasp pose 90 degrees about that edge in six straight moves. Then the normal pick and
+    place. A first version turned the item in the air and lost it to a turning slip in the pinch, about 35 degrees
+    in sim. With the pivot, the support edge and the pinch fix the item's pose, so the fingers never have to resist
+    a turning slip.
   - The mainline stops with "the item is lying on its side", withheld as `kit:reorient`. That id is listed only when
     the task configures `reorient`. It maps to REGRASP / REPLAN_TO_OBSERVED.
   - The referee is unchanged: the existing `upright` check scores the result.
@@ -1871,6 +2067,22 @@ skill five times: every challenge went through `kit:look_again`.
   - The mainline stops with "something is stacked on the item", withheld as `kit:unstack`. It is restored by
     REPLAN_TO_OBSERVED only.
 
+- **`kit:slide`, opt-in** (`routine_cfg.slide`, added Nov 19 by ft-tasks-4c for the verb push/slide; tasks/README.md):
+  - The item is pushed along its support into a `to` region and never grasped: the closed hand comes down behind it
+    on the line through its centre (the fingers' flat face leads), pushes 3 cm, backs off, looks with the pole camera
+    and re-aims so every push goes through the new centre, until the centre is in the region. The geometry is plain
+    math in `tasks/kit/slide.py`.
+  - The challenge `v:snag` is plain layout (the item 25-35 degrees off its required yaw, or a lip or rubber strip in
+    its path). The detector: the yaw past `yaw_tol_deg` (12), or under 5 mm of travel in two pushes in a row.
+  - The mainline stops ("the item sits turned off the line it has to slide along", "... turned while being pushed",
+    "... stopped moving while being pushed"), withheld as `kit:reslide`, listed only when a step slides and restored
+    by REPLAN_TO_OBSERVED or REGRASP. The teacher turns the item back square with short pushes at its rearmost
+    corner, or lifts a graspable item over a lip, then slides on.
+  - The kit's own ground truth gets `not_lifted`: the item's highest stage z over the episode, followed at 10 Hz by
+    the referee's monitor (`tasks.kit.register`, only for tasks with that check), at most 5 mm above its layout z.
+    That is the kit's ground truth, not `learning/eval/referee.py`.
+  - The restore key needs nothing new: `tasks_kit.restore_branch` already restores any branch through `cur_action`.
+
 **Proofs.** `tasks/kit/tests/test_reorient.py` covers both detectors on synthetic cuboids (lying vs standing vs a wrong
 height, the top-end cue; stacked vs alone vs a wrong height or footprint), the withheld list, and the restore truth table with the flag off, on, and on with no
 decision. It needs numpy and runs in the Orb venv; CI's plain image skips it. `stage/tests/test_kit_restore.py`
@@ -1879,8 +2091,9 @@ only `params.kit.restore_branch` is added. `test_l3_frozen`, `test_dressing` and
 2, 3 and 4 exam digests are unchanged, compared before and after in the same directory.
 
 **Reach (offline IK, lab models).** A level hand reaches a collision-free pose only with the TCP about 9-12 cm above
-the support. The forward approach (+x) works for both arms at x 0.45-0.55 m; for the left arm -y, for the right +y.
-Re-orient items therefore stand about 14 cm or taller.
+the support, so re-orient items stand about 15 cm or taller. The item must lie well out (x about 0.50-0.53 m) with its
+top end pointing away from the robot and toward the side of the arm that stands it up. Tall items also tilt in the
+pinch during a normal transport, so they go into open bins or onto flat tops, not into tight slots.
 
 **Pre-registered for lineage 4 (Hegemon, Nov 18).** `pack/exams/lineage-4.json` carries `tasks_kit.restore_branch: true`
 (lineage-4 digest 15183537bea64c9f → 58ee8e2fe08925a5, unfrozen; lineages 2 and 3 unchanged). Lineage 3 keeps the old
@@ -1925,3 +2138,507 @@ routine gave up, one whole attempt; never end-to-end control. Full design: [the 
 - **Diversity.** Effective number (Hill q=1) per axis (task, verb, object, scene/lighting, condition) and a Vendi
   score over clip embeddings before every job (the shared math of D60), logged with the checkpoint; the dominant
   scene is subsampled; κ-style nearest-neighbour checks by scene and by verb on held-back train clips.
+
+**Pre-registered for lineage 4 (vla-l4, Nov 18).** `pack/exams/lineage-4.json` carries the key `vla`: train
+`{max_usd_per_candidate: 15, max_gpu_min: 120, box_class: gpu, min_gpu_gb: 16}`, `per_gen: 1`, chunk
+`{horizon: 16, execute: 5, action_hz: 15}`, `decision_p95_ms: 50`, encoder `siglip-b16-distill-v1`
+`a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6` (vla/encoder.py: SigLIP-B/16 rev 7fd15f06 distilled
+3000 steps into a 4 x 192 ViT at 96 px on 77,634 train frames, + a 17,778-word SigLIP text table; 35 MB), record
+`{train_cells: true, hz: 15, px: 96}`, archive `dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a`
+(vla/archive.json: 1,058 kept, 63 of them held back for evaluation; 273 excluded: task P1 177, chaos v2 physics 92,
+restart_* 4). Lineage-4 digest 58ee8e2fe08925a5 → 794bac2c8dafe462 (unfrozen; the key adds floor/vla.py,
+floor/vlanet.py, floor/vlaio.py, vla/key.py and vla/manifest.py to the digest); lineages 2 and 3 unchanged
+(06318b6dad2a3c89 / e25720155a3f6551), compared in the same directory.
+
+## D60: data diversity measured as effective numbers: the task ledger and every GPU training job (Nov 18)
+
+**Context.** Felipe (via the overseer, Nov 18): apply Scale AI Labs' "Measuring Robot Data Diversity" (Nov 17, 20,000
+hours of teleoperation). It has three points:
+
+- Measure each axis (task, verb, object, environment: scene type and lighting) by its **effective number** (Hill
+  q=1 = exp of the Shannon entropy of the shares), not by raw counts.
+- Measure how different a set of clips looks by a **Vendi score** over embeddings (exp of the entropy of the
+  eigenvalues of K/n under a cosine kernel).
+- Vision-only encoders mostly encode the scene, not the action. Their nearest neighbours match the room type
+  (κ 0.51-0.64) far more than the verb (≤ 0.14). The VLA that also gets the verb in its language keeps actions apart.
+
+Two places in this repo need this. Hegemon authors first-time tasks every lineage, and batch 1 tested one skill (every
+challenge was `kit:look_again`). Jane now trains models at night (D53) on frames from one P4a bench.
+
+**Decision.** Both measured with one piece of math, [`night/diversity.py`](../concepts/diversity.md):
+`effective_number`, `vendi`, `rebalance` and `measure`. It is plain Python (numpy optional), Veil-clean, and shared
+by the task ledger, the night jobs and the VLA job (D59).
+
+1. **The task diversity ledger** (`tasks/diversity-ledger.json`, `python3 -m tasks.diversity`). It holds one entry per
+   task ever authored (P4a included), written from authoring metadata only:
+   - verbs from a controlled vocabulary;
+   - the objects acted on (class, colour, material, state);
+   - scene type and lighting label (normal / dim / bright / variable);
+   - the kit recovery its challenge calls for;
+   - status, lineage and batch.
+
+   Held-out tasks are entered only in a sealed supplement (`/data/jane-hegemon/sealed/diversity/heldout.json`,
+   0700). The computation merges both and publishes numbers only: the effective number per axis over (a) every
+   task, (b) the tasks that entered an exam, (c) the ready pool, and per batch. These numbers go into
+   `lineages/FIRST-TIME.md` (written by `report --write` and by the lineage driver when the aggregates change) and
+   into the `task-diversity` console event. A package without its ledger entry fails CI, and the contract makes the
+   entry part of the package's commit.
+
+   **The target** (a target, not a gate): over the tasks in exams, the effective number grows every lineage, by
+   verb +1, object +2, scene +1, lighting +0.5 and recovery +0.5, until an axis nears its vocabulary's size.
+   **The steering rule**: every batch names the weakest axis and authors toward it.
+
+   First numbers (Nov 18): over the 5 tasks in exams, verb 2.38, object 5.74, scene 3.79, lighting 1.96, recovery
+   1.65. The weakest axis is recovery: all 24 authored first-time tasks use look_again. The next batch therefore
+   targets recovery (kit:reorient and kit:unstack, D58).
+2. **Training-data diversity before every GPU training job** (lineage 4, exam `night.gpu_train`; `night/divjob.py`,
+   `night/embed.py`). It is measurement only and never a gate. Two numbers are taken:
+   - On the devbox, the effective number per axis of the job manifest's frames: task, condition and profile, plus
+     scene, lighting and verb from the ledger, and clips.
+   - On the GPU box, a Vendi score over embeddings by a pinned frozen encoder, run in the job's own sandbox before
+     the job. The encoder is DINOv2-small in plain torch. Its weights (`/data/jane-hegemon/models/encoders/dinov2-small/weights.npz`,
+     sha256 `355206ce…`, from `facebook/dinov2-small@ed25f3a3`) are an instrument asset: never retrained, and refused
+     on a sha mismatch. It matches the HF model to 3e-5.
+
+   Both numbers are logged in four places: the first line of the job's printout (plain words), `night.json` (the job
+   record and `gpu-train-finished`), `RUN/night/train/<id>/diversity.json`, and as `data_diversity` next to each
+   checkpoint in `models/checkpoints.json`. The lineage-4 night README tells Jane three things, all facts about her
+   own stack:
+   - that the variety is measured;
+   - that a model fit on one room learns the room, not the action (the r1 hand checker: frozen ImageNet features fit
+     on 80 positives from one lab, confidently wrong elsewhere);
+   - that `bin/diversity.py` has `rebalance`.
+
+   The VLA job calls `divjob.measure_cells` / `measure_manifest` and `night/embed.py` (D59).
+
+**Leak rule.** The numbers come from task specs (authoring metadata) and from the job's own train-only manifest and
+frames, never from a scored result. The ledger outputs aggregates only. No task id, title or label of a set that holds
+a sealed entry appears anywhere, and Jane's line and files carry numbers and fixed words only.
+
+**What does not change.** Lineages 2 and 3 are unchanged: their exam digests (`5e48e7ee850291a8` and
+`e25720155a3f6551`, same directory before and after), their night READMEs (the l3 golden) and their nights. Lineage
+4's digest is unchanged too (`58ee8e2fe08925a5`): `night/gpu.py` is not frozen into it, only `night/trainset.py` is.
+The encoder pre-step adds metered box time to each job: 2.6 s warm and about 25 s on a box's first job, measured on a
+g7.8xlarge on Nov 18 (campaign jh-div). `RESERVE_S` grows from 900 to 1100 s: the encoder upload is 120 s and the
+pre-step 170 s, worst case.
+
+**Real-box check (Nov 18, jh-div, g7.8xlarge).** `BoxRunner.run` ran with the pre-step on the smoke-models-l4 shift
+logs. Over 66 frames from 4 work orders of P4a/nominal/reg, the effective number was 1.0 on every label axis and 3.98
+on clips. The encoder embedded the 22 top-camera frames on cuda: Vendi 10.77 over the frames (raw cosine 2.69) and 2.77
+over the clips. The CPU run on the devbox gave the same numbers. The first, cold run timed out silently, so the
+pre-step timeout went from 75 to 150 s and a failure now logs the tail of its output.
+
+## D61: a small VLM as a learned Jane skill, one candidate per generation (lineage 4+, Nov 18)
+
+**Context.** Felipe (via the overseer, Nov 18): alongside the VLA track (D59), one candidate type may fine-tune a small
+vision-language model as a Jane skill for perception and judgement: is the item placed and upright, where is the item
+or a free spot, what went wrong in this failure frame, is a hand or obstacle in view, what does a label say. It is a
+crystallized replacement for expensive LLM calls (Jev, L2) and a generalizing judge for first-time tasks, ideally
+distilled from Jev's and Jane's realtime answers (L2 -> L1). Same rules as the VLA track: train split only,
+diversity-scored data (D60), checkpoints by sha256 and archived, inference within the 50 ms gate or async. Training
+on SageMaker, on demand, nothing always-on, after agent-core's `ml/serverless` pipeline.
+
+**Decision.** "The look skill": a typed judge, never a controller. Full design: [the look skill](../concepts/vlm-skill.md).
+
+- **Gate.** The lineage-4 exam key `vlm` (`train` {backend, instance, spot, max_usd_per_candidate, max_minutes};
+  `per_gen` 1; `serve` {where lane-gpu, decision_p95_ms 50, monitor sync|async}; the pinned `base` {hf id, revision,
+  weights sha256}; `data` {holdback_mod, min_examples}). Without the key, or with the key and no VLM candidate, specs
+  and behaviour are those of today (tests); with the key the hook, the network, the leak check and the key schema join
+  the exam digest. Domain `vlm-skill`, novelty layer `vlm` (one a generation, exempt from the JSON-knob rule).
+- **Candidate.** A harness candidate with `vlm/config.json` (judge kinds and threshold, data sources and weights, LoRA
+  knobs within fixed bounds); the base is the exam's.
+- **Questions.** One closed enum (`vlm/key.py QUESTIONS`, jl-core `LookQuestion`): monitor, hand, next, go_on, where,
+  placed, upright, obstacle, label; choices scored in one forward pass.
+- **Training.** The shared gen-level skill phase (with D59) before the candidate's day: a SageMaker managed training job
+  (default `sagemaker-job`: our LoRA script in the pinned Hugging Face PyTorch image on an on-demand or managed-spot
+  GPU instance, network isolation, the base as an input channel; `sagemaker-serverless` customization is wired for a
+  bigger base). Billed seconds x the instance's on-demand price at job end, `vlm_train` in the spend tracker, every job
+  tagged with its campaign. Adapters by sha256 in the models store and the archive bucket; a promoted config's adapter
+  is reused. **A failed or overrun job makes the candidate invalid** (D59's reason); a box that cannot load the model
+  makes the skill abstain in that cell.
+- **Data: train split only.** Jev's typed answers (src l2) and Jane's realtime decide answers (l2j) with their logged
+  frames, plus the lab's ground truth at each frame's time (the item's region and speed from `trace.json`) on train
+  cells of every lineage. Never dev, guard, held-out, first-time or sealed. Every file in a job's dataset is checked
+  (`vlm/manifest.py`, `night/trainset.py cell_problem`); held-back train cells are the offline eval.
+- **Model and recipe** (Felipe's recipe research, `/data/jane-hegemon/briefs/vlm-research.md`): Qwen3.5-2B
+  (Apache-2.0) as the student, 0.8B / 4B ablations; option log-likelihood in one prefill (lettered choices, no
+  generation); LoRA r16 on all language-model linears, vision frozen; frames at their logged 256 px. Evaluated on
+  held-back train cells against the **untuned base**: only the questions where the tuned model beats the base are
+  enabled; the base (adapter off) answers the rest.
+- **Use.** In front of Jev: an unsure L1 answer of a configured kind is asked of the look skill; at p >= `min_p` its
+  answer settles the question (no Jev call). **Inline** questions (`serve.inline`, default monitor, hand, next,
+  go_on; only where L1 was unsure) are timed into `l1_ms`, so the existing 50 ms p95 gate holds them; a question whose
+  measured lane-GPU p95 is over the gate moves to the L2 slot (replacing the Jev call, latency in robot time).
+  **Background** questions (`serve.background`, default where, placed) run every few monitor ticks and are cached;
+  libraries read the cache (`sup.look(q)`; Rust `RoutineRequest::AskLook`, jane-lib 0a2430e) in microseconds.
+- **Terms.** Training an internal robot-perception skill on Jev's and Claude's answers is fine; Anthropic's terms bar
+  building competing models, which this is not.
+- **Veil.** Jane sees "the look skill" and the enum's words; the `label` text is Veil-linted before it is logged; the
+  dataset never enters her night.
+
+## D62: combinations, not one-offs: the component ledger, one combination a generation, ablations (Nov 18)
+
+**Context.** Felipe (via the overseer, Nov 18): Hegemon must stop discarding partial wins. In lineages 1-3 no
+candidate was promoted, but some moved one part: a condition category, the known score by a hair, or (from lineage 3)
+the first-time score. Each was dropped with its candidate. What Felipe asked for:
+
+1. a component ledger with the measured effect of every mechanism ever tried;
+2. at least one combination candidate per generation when two or more promising components exist;
+3. ablations, to measure what one component of a combination was worth;
+4. the ledger in the drafter's dossier, aggregates only;
+5. combinations and ablations counted as novel under D51.
+
+**Decision.** Like D51 these are drafting rules and observability. Nothing is in the exam digest, so they apply from
+**lineage 3 gen 2**: the gen-1 verdict lands, the lineage restarts at this commit, and gen 2 is drafted under the
+rules. The code is `pack/components.ts`; `pack/pack.ts` wires it into the dossier and the lint.
+
+- **A component** is one harness file a candidate changed: realtime skill, crystallizer skill, settings, recipe, or
+  a learned skill's config (`vla/config.json`, D59; `vlm/config.json`, D61). The markdown sections it touched and a
+  `learned-model` tag are kept as details. Its id is stable: `l<lineage>/g<gen>/<candidate label>/<area>`. A
+  candidate that changed several files has **one** measured effect for all its components (its bundle). The ledger
+  says so; only an ablation separates them, and no per-component split is invented.
+- **Its effect** is the candidate's paired dev comparison against the champion of its own generation:
+  - ΔK and ΔF with the 90 % CI from the generation record (lineages without first-time tasks: the objective, which
+    is K);
+  - per condition category on known scenarios: the scenario-mean paired Δ and the paired cells. The categories are
+    person, nudge, moved/reach, camera/light, object, stall and nominal;
+  - Δ LLM calls per shift, from the paired dev-on cells;
+  - which nights shipped, the kinds of secondary gates it failed (never their text), and the verdict.
+
+  A round that was voided, screened (D28: its nights changed nothing) or invalid (a failed skill job) is listed as
+  not measured. A night-side component whose nights never shipped is flagged: its library effect is unmeasured.
+- **Not measured because of a night cutoff** (Hegemon, Nov 18). A D28 no-change round whose every night hit its wall
+  cap before any rehearsal finished never tested its mechanism: nothing could ship, so dev never ran. Its status is
+  `not-measured (night cutoff)`, never a zero effect. The evidence is round.json (no night with a completed
+  rehearsal) plus the night's `hard_cap` (rehearsals cut, or the night ran to its cap). The dossier lists these
+  components as **untested, not weak**, with their changed lines, so that a later candidate or a combination can carry
+  one with a night plan that fits the cap. The dossier's "Night time budget" (pack/timebudget.ts) gives the plan:
+  head-only training in about 10 min, and a rehearsal sized to the cap with the recipe's `ship.full_set_frac`.
+  Carrying it again is not a D51 near-duplicate.
+- **Lane-starved nights** (overseer ruling, Nov 18). When the lineage's change ledger has an apparatus `lane-capacity`
+  record for a generation, that generation's nights ran on fewer rehearsal lanes than planned. Lineage 3 gen 1 is the
+  case: 30 lanes after the 18:17Z idle sweep, against 42 for gen 0.
+  - A cut-off candidate of that generation is **"not measured, lane-starved"**. The dossier calls it "untested
+    (lane-starved nights), deserves a fair retry", never weak. The first case is `hand-checker-from-own-audit`
+    (`g1-fce9b31bf7a7df7c`): both of its nights hit the 120-minute cap with no completed rehearsal.
+  - Every other night of that generation that ran out of time carries the same label: the night driver's
+    `ship_reason` says "no completed rehearsal", or "covered N orders, M needed".
+  - Measured candidates keep their dev deltas as they are. Candidates and the same-generation champion's arms shared
+    one pool, so the comparisons stay valid. Each
+  delta lives inside its own lineage's exam; the ledger shows the lineage and the dossier tells the drafter never to
+  compare numbers across lineages.
+- **Promising** (the threshold): the candidate was measured and failed neither the regression gate nor the guard
+  gate, and one of these holds:
+  - a one-sided 90 % lower bound above 0 on ΔK, ΔF or the objective;
+  - a point-positive ΔK or ΔF;
+  - a condition category up by **≥ 0.10 on ≥ 6 paired cells**.
+
+  Other gate failures (LLM calls, L2-on, strict, latency) do not disqualify a component. They are shown, so a
+  combination can bring the fix with it.
+- **The store.** `lineages/components.json` (machine-readable: rule, totals, candidates with effects, components
+  without their text) and `lineages/COMPONENTS.md` (the human view). Both are built by `node pack/components.ts` from
+  the run dirs, read-only. The lineage driver (`scripts/lineages.py` `components_ledger`) rebuilds and pushes them
+  when a candidate, verdict or screen lands under runs/ (`components_key`); the pack also writes its own snapshot,
+  `runs/lineage-N/components.json`, at every dossier. The dossier never waits for a push: it builds the same ledger
+  itself.
+- **Dossier** (harness domain, lineage 3+): a section "Component ledger: combine partial wins". It holds the rule,
+  one row per component (lineage, gen, layer, verdict, ΔK, ΔF, the categories that moved by ±0.05 or more, Δ LLM
+  calls, nights shipped, promising), and the requirement when it applies. It also gives the **changed lines of every
+  stackable promising component**, newest lineage first, at most 3,500 characters each and 24,000 in total. Those
+  lines are student-domain text, already linted at draft time; even so, a line with a Veil word, a first-time task id,
+  a sealed token or a number in the reserved range is withheld and counted. No first-time per-task data, no guard or
+  held-out detail, no scenario id beyond those the dossier already shows; the core's `assertNoHeldout` and
+  `assertNoOpaque` still check the whole dossier.
+- **Lint** (`noveltyLint`, with a violation going back to the drafter's repair round):
+  - **A combination**: the candidate contains ≥ 2 earlier components from ≥ 2 candidates. A component is contained
+    when ≥ 60 % of its added lines, or JSON leaves, are in the candidate (lines the champion already has are not
+    counted), and ≥ 50 % of the candidate's added lines come from the components. A combination is novel: D51's
+    near-duplicate check against earlier candidates is skipped for it.
+  - **An ablation**: an earlier combination, or an earlier candidate that changed several files, minus exactly one
+    component; this generation's own combination minus one component (a paired ablation in the same draft); or, once
+    a combination is promoted, the champion minus one of its components. An ablation is novel too. A plain re-run of
+    one earlier candidate (exactly its components) is still a near-duplicate.
+  - **The requirement**: when the ledger has ≥ 2 promising components from ≥ 2 candidates that the champion does not
+    already contain, in files this lineage's candidates may change, the last of the generation's K candidates
+    (`--candidates`; default 3) is sent back unless the draft already has a combination. The message: "D62: this
+    generation needs one combination candidate: N promising components from M earlier candidates exist (ids and
+    why) ...".
+  - A combination or an ablation is exempt from D51's third-same-layer rule, because the promising components decide
+    where a stack lands. It still counts as its layer for the other candidates. D51's other rules stand: no
+    knob-only candidate, and the per-skill per-generation limit (a combination that changes a skill config counts
+    toward it; its layer is `combo`, from vla-l4's `layerOf`). A ledger that cannot be built fails open to D51 alone.
+- **The citation rule** is a drafting instruction (`pack/domains/harness/SKILL.md`, "Combine partial wins"), because
+  the lint sees files, not rationales. A combination's rationale names each component by its ledger id and cites its
+  measured deltas. The D51 MDE argument for it is built from those deltas and says why they should add rather than
+  overlap. An ablation names the combination and the component it drops.
+
+**Backfill (lineages 1-3, Nov 18 21:26Z).** 27 components from 18 candidates (22 night-side, 5 day-side; 9 candidates
+changed two files). 8 candidates were measured, 4 voided (lineage 1), 4 screened (D28), and 2 pending (lineage 3 gen
+1, verdict ~02:30Z); of the 4 screened, lineage 3's `hand-checker-from-own-audit` (2 components) is
+`not-measured (night cutoff)`. 3 components are promising, from 2 candidates, so lineage 3 gen 2 needs a
+combination:
+- `l1/g1/never-worked-groups-change-geometry/crystallizer-skill`: moved/reach +0.13 (30 cells). ΔK −0.024
+  [−0.056, 0.008].
+- `l2/g2/open-groups-tried-on-twin`: a bundle of its crystallizer skill and recipe. ΔK +0.003 [−0.021, 0.027]; it
+  failed the LLM-calls gate (+2.02 calls per shift).
+
+The lineage-3 gen-1 verdict joins the ledger before gen 2 is drafted.
+
+**What does not change.** The exam digests of lineages 2, 3 and 4 are the same before and after, measured in the same
+directory: lineage 2 `2343e20063d6dde4` (an absolute-path digest), lineage 3 `e25720155a3f6551` and lineage 4
+`58ee8e2fe08925a5`. The ledger reads runs/ and never writes to it (only the pack's own snapshot file). A combination
+is drafted, screened and scored like any other candidate.
+
+**Costs and limits.**
+- Matching is by changed lines. A combination that rewords its components is not recognised as one. It is then
+  judged by D51 alone, and the requirement still asks for a stack. The dossier gives the lines to copy for this
+  reason.
+- File-level components cannot separate two mechanisms written into one file by one candidate. An ablation can.
+- A point-positive ΔK is a weak signal on its own. The ledger shows the CI next to it.
+
+## D63: measurement-neutral speed levers for lineage 4+ (Nov 19)
+
+**Context.** Felipe wants generations faster (overseer target for lineage 4: 2.5 h end to end). The timing worker
+measured a drafted generation at 4.6 h median ([generation timing](../findings/2026-11-19-generation-timing.md)).
+This entry pre-registers the levers that change only *when* work starts or *where* it runs, never which cells, seeds,
+libraries, rules or rows are measured, and switches them on for lineage 4 and later. Worker speed-l4, Feads
+robot-ngr.
+
+**Evidence** (`runs/lineage-{1,2,3}/timing.jsonl` and `events.jsonl`, Nov 18):
+- A candidate's two nights ended a median **45 min apart** in lineage 2 (13–76, 10 candidates), and dev waited for
+  the later night. In lineage 3, under the D42 hard cap, they ended within 1 min (both ran to 120 min).
+- Gen 0's guard started after its dev and took **54 / 56 / 32 min** (lineages 1 / 2 / 3). Nothing in it waits on
+  the dev result: both arms are the seed's.
+- **Tails.** A simulated dispatch over the 31 Isaac dev and guard arms of lineages 2–3 gives one cell per lane in
+  the last fifth a **0.5–1 min** gain per arm. A lost lane hit a tail cell in 2 of 178 tail cells in lineage 2 (2
+  of 17 arms) and 0 of 157 in lineage 3. Long single episodes (up to 30 min) make the rest of the tail, and only a
+  rule that reads finish order could cut them.
+- **Lanes.** Lineage 3 gen 0's day waited 15 min for the fleet to come up. In gen 1 an idle sweep took 12 of 42
+  lanes for 3.5 h (18:17–21:44Z) and nothing brought them back: six nights shared 30 lanes, and 7 of 10 full
+  rehearsal passes were cut at the night cap.
+- **Nights and dev are lane-bound.** A normal-pace night used 886–1,442 Isaac lane-minutes (lineage 3 gen 0: 5.45
+  lane-min per Isaac rehearsal cell, 2.08 per MuJoCo cell). One candidate's two dev libraries take about 2,700 Isaac
+  lane-minutes (lineage 3 gen 0: 71 min on 42 lanes).
+
+**Decision.** Seven levers, each an env flag set by `scripts/lineage.sh` only when N ≥ 4, the way
+`JH_TIMING_EVENTS` is. A flag can be turned off by exporting it as `0` before a start. None of them is an exam key, so
+no exam digest moves (below). Why each one cannot bias a measured number (K, F, O, the guard, the CIs, the D28
+screen, the night's ship decision, or which candidate wins):
+
+| lever | switch | what it does | why it is neutral |
+|---|---|---|---|
+| per-night dev | `JH_DEV_PER_NIGHT` (`stage/round.py` `_nights_and_dev`) | night k's dev arms start when night k ends, but only when the D28 ruling is already known to be "measure" (`d28_settled`: gen 0, the candidate is the champion, a scored file differs, or this night's library is none of the champion's); otherwise dev waits for every night, as before | The arm calls (cells, seeds, library, L2, arm names) are the same as before; the test proves the rows are identical with the flag on or off. D28 decides from libraries and files, which cannot change during a round, so an early start never pre-empts a no-change ruling. |
+| gen 0 guard with dev | `JH_GUARD_WITH_DEV` (`pack/pack.ts` writes `rounds/<seed>/g0-guard.scenarios.json`, which is the core's own request: the exam's guard split and reps; `stage/round.py` runs the guard arms next to dev) | the core's later `g0-guard` call reads the arm cache. A sidecar `arms/g0-guard*.cells.json` re-runs the arm if the cells ever differ | Same cells, seeds, library and L2 off. The guard is computed whatever the dev shows (gen 0 always runs it), so the only change is that it starts earlier. |
+| rehearsals first | `JH_REHEARSAL_FIRST` (`stage/lanes.py`) | a night's rehearsal job that has no lane marks itself in `fleet/rehearsal-waiting.json`; a scored arm (dev, guard or held-out) leaves freed lanes to it, for at most 90 s while they stay free | A scored cell's result does not depend on when it starts, so only its start time moves. It stops the earlier levers (and other candidates' dev) from slowing a running night's rehearsals and so changing what that night ships. That protects a late night, such as a learned-skill candidate's after its training job, from being starved by other candidates' dev. |
+| tail packing | `JH_TAIL_PACK` | once a job's undispatched cells are ≤ 20 % of it, one cell per lane | Every episode gets a fresh simulator, so which lane runs a cell and with whom changes nothing. |
+| lost-lane duplicates | `JH_TAIL_DUP` | when a scored L2-off Isaac arm is all dispatched and ≤ 10 % still runs, each running cell gets **one** duplicate lane on another box, while no rehearsal waits. The duplicate is adopted **only when the original's lane is lost**, under the same rule that requeues a lost cell today. It is dropped the moment the original is scored, valid or not. A dropped duplicate's result is never pulled or read and emits no shift event; a restarted runner keeps it a duplicate (ledger `dup`) | **"First finished wins" is rejected**: episode length correlates with the outcome. Here the result that counts is always the one today's rules would count. The duplicate is the requeued attempt, started early, and whether it is used depends only on the original's lane being lost (a box loss), never on either run's outcome or finish time. |
+| warm pool | `scripts/lineages.py` `keep_warm` (N ≥ 4; off with `driver/warm-off` or `JH_WARM_POOL=0`) | while lineage N runs (generations, drafting, between them), if its campaign's live ready lanes fall below `capacity.json` `planned_lanes`, it runs one `fleet up` to the plan (spot, the fleet's own rules) at most every 30 min. It holds past the D57 alert line (`spend/total.json` `alert`), with a STOP armed, or on a fleet status older than 15 min | Boxes are not measured. |
+| capacity plan + night cap | `scripts/capacity_plan.py`; the driver writes `runs/lineage-N/capacity.json` at the start of N ≥ 4 and emits a `capacity-plan` event; `JH_NIGHT_SLOTS` (`stage/round.py` `night_slot`) | `planned_lanes` = min(need, spot reach today); `nights_max` = planned // the smallest pool a full pass fits in. More nights than that queue whole: every night 0 before any night 1, then in the order they asked | Fleet size is apparatus, as it always was (lineage 3 ran on 30–48 lanes). The queue order is fixed before any night runs and never reads a result. A queued night is the same night, started later, and its D42 deadline counts from its own start. |
+
+**Capacity for lineage 4** (`lineages/lineage-4/capacity-plan.json`; the driver measures the reach again at the
+start):
+- **Need per night.** A full pass is 84 orders on both libraries. The exam's routing sends 32 orders to MuJoCo and
+  52 to Isaac. 2 × 52 × 5.45 lane-min / 60 min = **10 Isaac lanes a night**. A night is starved below **7**, where
+  a full pass would take more than 90 min.
+- **Need for the lineage.** 6 nights → **60** lanes, plus 18 MuJoCo lanes (the CPU autoscaler's).
+- **Spot reach today** (`python3 -m fleet plan --campaign jh-l1 --lanes 66`): 48 running + 12 more = **60**. That is 2
+  stopped g7e.4xlarge in us-east-2 and 1 new in us-east-1; us-west-2 has no G spot headroom. No quota request.
+- So `planned_lanes` 60 and `nights_max` 6: no night queues. The cap bites only below 42 lanes (at 30 lanes, 4
+  nights run and 2 queue).
+- `capacity_check.py` reads the same `planned_lanes`.
+- The parent's estimate of 67 assumed every rehearsal cell on Isaac at 4 min. With the routing, 60 covers it.
+
+**Dropped.** "First finished wins" speculative tails (biased, above).
+
+**Proposals only, not implemented** (they change what Jane experiences; Hegemon decides): night rehearsals on MuJoCo
+(an exam key plus parity evidence; the worker mj-rehearse runs the parity check) and a 75-minute night cap. Both are
+in the [generation-timing findings](../findings/2026-11-19-generation-timing.md#proposals-for-lineage-5-not-measurement-neutral).
+
+**The 2.5 h target is not reached by these levers.**
+- **Draft and night.** A gen ≥ 1 with a cached day spends 4 min drafting and up to **120 min** in the night (the D42
+  cap; lineage 3's nights all ran to it).
+- **Dev is lane-bound.** 3 candidates × 2 libraries × ~250 Isaac cells (126 known L2-off, 42 L2-on, first-time and
+  graduated cells) × 6 lane-min (lineage 3 gen 0, measured) ≈ 9,000 lane-min. That is **~2.5 h on 60 lanes**, or
+  ~1.7 h when D28 screens one candidate. Lineage 3 gen 1, with 2 candidates on 48 lanes, had scored 619 of 1,008
+  Isaac dev cells after 130 min.
+- **With these levers** a lineage-4 generation (cached day, no passer) is about **4.6 h with 3 candidates measured,
+  3.8 h with 2**. The same exam on 48 lanes without them would take about 5.3 / 4.4 h, before any capacity incident.
+- **What 2.5 h needs.** The night at ≤ 75 min, and the dev lane-minutes per generation cut by about 2.5× (more lanes,
+  more MuJoCo routing, fewer dev cells or candidates). Every one of those is an exam, budget or search-breadth
+  decision. The per-stage budget is in the findings.
+
+**What does not change.** The exam digests, computed in the same worktree before (`828259c`) and after (`63a814f`):
+- lineage 2: `82d5c1c395db3d8e` (an absolute-path digest, this checkout);
+- lineage 3: `e25720155a3f6551`;
+- lineage 4: `adb963484b38b00e`.
+
+No exam file, frozen file, referee or rule changes. Lineage 3 runs without any of the flags: `lineage.sh` sets them
+only for N ≥ 4, and the driver's capacity plan and warm pool act only on N ≥ 4. Unset, every code path is the old
+one: the existing stage, scripts and pack suites pass unchanged.
+
+**Tests.**
+- `stage/tests/test_speed_lanes.py` (13): off by default; tail packing; the waiting mark; the 90 s yield; stale and
+  other-backend marks; day and rehearsal never yield; a duplicate dropped when the original finishes (one pull, no
+  shift event); a duplicate adopted only on a lost box; an invalid original keeps today's retry; no duplicate for
+  L2-on, rehearsal or mid-job arms or while a rehearsal waits; a restarted runner keeps a duplicate a duplicate.
+- `stage/tests/test_speed_round.py` (9): rows identical with the flags on or off; the guard in the round only with
+  the flag and the request; a mismatched early guard is re-run; dev starts when its night ends only when D28 is
+  settled; `d28_settled` agrees with `no_change`; night slots (cap, order, events, dead holder).
+- `pack/test/speed.test.ts`: gen 0 through the pack, with the flag and without.
+- `scripts/tests/test_capacity_plan.py` (10): the lineage-4 plan, the cap on a short fleet, the driver's start and
+  override, a failed plan never blocks, the warm pool's top-up, throttle, holds, and never for lineage 3.
+
+**Costs and limits.**
+- The warm pool keeps up to 60 lanes running while a lineage runs: about $27/h of spot, ~$650 a day. That is the
+  fleet the lineage needs anyway; the tick already never sweeps while the driver runs.
+- Duplicates spend idle lanes in the tails of scored arms. They are rare: ≤ 10 % of an arm, L2-off only, and never
+  while a night waits.
+- `JH_REHEARSAL_FIRST` can delay a scored arm's start by up to 90 s per freed lane.
+
+**Follow-up.** [D64](#d64-speculative-dev-during-the-nights-on-demand-fill-lanes-per-box-lineage-4-nov-19) adds
+speculative dev during the nights, the on-demand fill to ~80 lanes, and the lanes-per-box measurement.
+
+## D64: speculative dev during the nights, on-demand fill, lanes per box (lineage 4+, Nov 19)
+
+**Context.** [D63](#d63-measurement-neutral-speed-levers-for-lineage-4-nov-19) left a lineage-4 generation at ~4.6 h
+against the overseer's 2.5 h target, with dev (~150 min, lane-bound) and the night (120 min) as the two big stages.
+This entry adds three more levers. Each moves only when or where work runs, never which cells, seeds, libraries,
+rules or rows are measured. Worker speed-l4b, Feads robot-l07. The overseer ruled on the options (Nov 19): keep 3
+candidates and the full dev cell count; on-demand fill yes, within today's quota; more dev on MuJoCo only for
+conditions mj-rehearse's parity confirms (their key, not this entry).
+
+### A. Speculative dev on the night's input library (`JH_DEV_SPECULATE`)
+
+**The idea.** A night that does not ship leaves `library_out` = `library_in`, byte for byte. Its dev pair (dev-off +
+dev-on) then scores `library_in` with the cells, seeds, harness and exam keys known at round start. So that pair can run
+while the nights do, on lanes the nights leave idle.
+
+**What runs.** `stage/round.py` `Speculation`: one pair per candidate, started with the nights, on `library_in`, as
+arms `spec-dev-off` / `spec-dev-on`. Only one pair, because every night starts from the same `library_in` and each
+night's dev arm is its own realization (D27 averages them), so one pair can replace one night's arms.
+- **Lowest lane priority** (`stage/lanes.py`, job key `speculative`). One cell per lane. Never dispatched while any
+  other job of its backend waits for a lane: a night's rehearsal (`rehearsal-waiting.json`) or any non-speculative arm
+  (under the flag every other job marks `fleet/lanes-waiting.json`, including an L2-on arm held by the fleet-wide L2
+  cap). No autoscale request, no tail duplicates.
+- **No preemption.** A started speculative cell runs to its end, so another job waits at most for that one cell.
+  Killing and requeueing it was rejected: long episodes would be killed more often than short ones, and episode
+  length goes with the outcome, so the surviving rows would be biased.
+- **Adoption.** The first night to finish with `files_sha(library_out)` = `files_sha(library_in)` adopts the pair
+  (`rounds/<cand>/spec/spec.json`). When that night's dev would start, the pair's promote file lifts it to an ordinary
+  arm and its caches move to the night's own names (`dev-off[-nK].json`, `dev-on[-nK].json`), where that night's
+  arms are read. Every other night runs its own pair as before.
+- **Discard.** When no night can use it (every night shipped, D28 ruled the candidate unmeasured, or the round
+  failed), the cancel file stops its lanes. Its caches are kept as `<arm>.discarded-<ts>.json` and never read (their
+  realtime spend still counts), and the wasted lane-minutes go to `spec.json` and a `dev-speculate` event.
+- **The date.** One input depends on wall time: an L2-on cell's Jane realtime prompt carries the box's real date
+  (`floor/realtime.py` `shift_clock`; boxes run UTC). The speculative dev-on is used only when its first start, its
+  last row and the adopting night's end fall on one UTC date, the date the replaced arm would start on. Otherwise
+  that night runs its own dev-on. Dev-off cells see no date (L2 off, no LLM call).
+- Every candidate speculates, not only those whose D28 ruling is known at round start. If D28 then screens the
+  candidate, the pair is discarded unread and no dev arm runs, as without the flag.
+
+**Neutrality.**
+- **Same inputs.** A dev arm is `compile_cells(cells, "dev", phase, l2_on, library_pkg, harness_dir=cand_dir)` plus
+  the exam's hooks and job keys (routing, blowup). The cells and seeds come from the frozen exam. The routing and Veil
+  come from the frozen exam. The harness is the candidate dir's `settings.json`, `skills/realtime/SKILL.md` and
+  `AGENT.md` (`stage/exam.py` `HARNESS_BOX_FILES`, exactly what `floor/realtime.py` reads). The library is
+  `library_in`. The night writes only its own workspace and `library_out`: it copies `library_in` into its sandbox
+  and writes neither the candidate dir nor `library_in`. Two nights already share one `library_in` today.
+- **No memory crosses into a shift.** Jane's realtime keeps no memory across shifts
+  (`stage/tests/test_ft_leaks.py`), and the night's report, notes and mined logs stay in the night dir, which no
+  shift reads.
+- **Measured on every lineage-2/3 round** (14 rounds; `/data/jane-hegemon/speed2/analysis/harness_neutral.py`):
+  - every dev and guard cell ran the same harness (`harness_sha8`) as the day's cells before the night;
+  - night 0's and night 1's dev arms differ only by library and lane placement (run dir, generated stage file, port).
+  - One lineage-2 round lacks 12 cells in one arm (not compared).
+- **Fake end-to-end** (lineage-4 exam copy, 2 generations × 2 candidates, scripted drafter; `smoke.sh` and
+  `compare.py` in `/data/jane-hegemon/scratch/speed-l4b-smoke`), flag off vs on, under four ship patterns: no night
+  ships, every night ships, only night 0 ships, only night 1 ships.
+  - In all four, the verdict logs are identical line for line.
+  - In all four, every dev arm's rows, every eval's RunScores, every D28 `no-change.json` and the champion, streak
+    and promotions in `state.json` are identical (33–44 files each).
+  - The pair was adopted, discarded (every night shipped), and discarded after adoption (D28 screened a night-only
+    candidate) as designed.
+
+**The saving.**
+- **When a pair can be adopted.**
+  - Lineage 2/3 nights shipped 7 of 28 (lineage 3: 1 of 8).
+  - Of 12 drafted candidates, 10 changed only the night and 2 the realtime harness.
+  - A realtime candidate is always measured, and has a night that kept `library_in` with p ≈ 0.94–0.98.
+  - A night-only candidate is measured only if a night ships. Given that, its other night kept `library_in` with
+    p ≈ 0.86–0.93.
+  - So with 3 candidates measured, ~2.7 pairs can be adopted per generation.
+- **What limits it is lanes.** Lineage 3 gen 0's two nights kept 12 Isaac lanes per night busy on average (2,887
+  lane-min in 120 min on 42 lanes; 43 % idle). The first rehearsal cell comes ~9 min into a night (lineage 2/3
+  median 11 min, gen 0 8 min). Six nights at once need ~72 Isaac lanes on average (~55 with MuJoCo rehearsals), so on
+  60 lanes a speculative pair gets only the opening window. On 78 lanes it gets ~0.5 pair per generation (120-min
+  night) to ~1.3 (75-min night with MuJoCo rehearsals); on 100 lanes, all ~2.7.
+- **Minutes saved.** ~8 min of dev on 60 lanes, ~7–18 min on 78, ~30–45 min on 100 (projection below).
+- **Cost.** Lanes that would otherwise idle (the warm pool keeps the fleet up through the nights), plus the L2 calls
+  of a discarded dev-on (≤ 42 cells, a few dollars).
+
+**Tests.** `stage/tests/test_speed_speculate.py` (13):
+- one cell per lane;
+- holds back for a waiting rehearsal, a waiting arm, or an L2-cap waiter;
+- stale and other-backend marks do not hold it back;
+- non-speculative jobs mark themselves only with the flag;
+- no autoscale request;
+- started cells run to their end;
+- the promote file makes it an ordinary arm;
+- the cancel file stops lanes and reads nothing;
+- rows identical with the flag on or off under every ship pattern;
+- D28-unmeasured discards an adopted pair, with the same ruling as flag off;
+- the UTC-date rule;
+- offer once and by files;
+- a restart never reruns a discarded pair.
+
+`JH_FAKE_NIGHT_SHIP` (`--fake` only) picks which stand-in nights ship.
+
+### C. On-demand fill (overseer ruling)
+
+**The rule.** The lineage-4 capacity plan aims at 80 Isaac lanes (`lineages/lineage-4/capacity-plan.json`
+`on_demand`):
+- spot first;
+- then on-demand G in us-east-1 and us-east-2 only, cheapest per lane first (g7.8xlarge $4.086/h for 6 lanes before
+  g7e.4xlarge $3.998/h for 4);
+- the campaign's on-demand boxes, running ones included, at most **$15/h** at list price;
+- within today's on-demand quota headroom (us-east-1 56 vCPU, us-east-2 64). Never a quota request.
+
+**Where it lives.**
+- `fleet plan` / `fleet up` take `--od-max-usd-h` and `--od-region`.
+- `scripts/capacity_plan.py` records `lanes_target`, `lanes_spot`, `lanes_on_demand`, `usd_h_cap_extra` and
+  `usd_h_on_demand`, and `planned_lanes` = spot + on-demand. `capacity_check.py` reads `planned_lanes` unchanged.
+- The driver's warm pool passes the cap to `fleet up`.
+- Today's plan reads 80 = 72 spot + 8 on-demand: 2 g7.8xlarge, $8.17/h.
+
+**Release order.** On-demand boxes go first. Past the $8k alert line (D57), with a STOP armed, when the live lanes
+exceed the plan, and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of our lanes,
+newest first:
+- `fleet down --box`, under the fleet's guard and D18;
+- at most every 10 min;
+- one `warm-pool` event with `release` per box.
+
+A box with our lanes waits for a later pass, so no episode is cut. The alert line and STOP still hold every launch,
+as in D63.
+
+**Tokyo (ap-northeast-1) stays out.**
+- L2 calls (Jev and Jane through the gateway) leave each lane box through the runner's reverse ssh tunnel to the
+  devbox in us-east-1, and from there go to the on-prem gateway. Frames originate on the box and travel the same way.
+- From the devbox: TCP connect to us-east-1 3 ms, us-east-2 13 ms, ap-northeast-1 147 ms (TLS 25 / 45 / 440 ms). An
+  L2-on cell on a Tokyo box would see ~150 ms more per LLM round trip, and L2-on timing is part of what is measured
+  (realtime latency, escalation timing).
+- Restricting Tokyo to L2-off cells and rehearsals would be neutral on latency. But the fleet has no lab AMI, lab
+  snapshot or subnet there (`fleet/config.py` `REGION_CFG`: audit only, spot quota 0). That is setup work for
+  ≤ 64 vCPU (16 lanes) that the us-east fill already covers.
+
+**Tests.**
+- `fleet/tests/test_ops.py`: the cap, the regions, cheapest per lane, running and stopped on-demand boxes counted,
+  the cap needs `--on-demand-ok`, uncapped plans unchanged.
+- `scripts/tests/test_capacity_plan.py` (+6): the plan fields; the driver's start; the warm pool passes the cap; idle
+  on-demand released first on a shrink, past the alert line and with a STOP; at the lineage's end; never for a D63
+  plan or lineage 3.
+
+### B. Isaac lanes per g7.8xlarge, 6 vs 8
+
+Pre-registered in [lanes per box](../findings/2026-11-19-lanes-per-box.md) before any episode ran. Results and the
+ruling below.

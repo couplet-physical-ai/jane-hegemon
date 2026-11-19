@@ -297,7 +297,7 @@ class Budget(unittest.TestCase):
         self.assertEqual(s, 1800)                                    # the per-job cap
         self.assertEqual(b.grant(0, now, None)[0], None)             # no price, no job
         self.assertEqual(b.grant(None, now, None)[0], None)
-        self.assertLessEqual(b.grant(1.84, now, now + 1200)[0], 1200 - GT.RESERVE_S - 60)   # ends before the night
+        self.assertLessEqual(b.grant(1.84, now, now + GT.RESERVE_S + 300)[0], 300 - 60)   # ends before the night
         self.assertIsNone(b.grant(1.84, now, now + GT.RESERVE_S + 100)[0])
         self.assertEqual(b.grant(1.84, now, None, want_min=5)[0], 300)
         # worst case: every job uses its whole grant plus the whole reserve; the cap is never passed

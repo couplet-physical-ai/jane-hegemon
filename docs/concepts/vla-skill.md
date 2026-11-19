@@ -24,19 +24,24 @@ for a bounded time; then control returns to the routine, which looks again and g
 ## The exam key
 
 Pre-registered in `pack/exams/lineage-4.json` before the lineage starts (lineage 3's exam, domains and night are
-frozen; it cannot host this). Schema and bounds: `vla/key.py check_key`.
+frozen; it cannot host this). Schema and bounds: `vla/key.py check_key`. As registered (Nov 18):
 
 ```json
 "vla": {
-  "train": {"max_usd_per_candidate": 15, "max_gpu_min": 90, "box_class": "gpu", "min_gpu_gb": 16},
+  "train": {"max_usd_per_candidate": 15, "max_gpu_min": 120, "box_class": "gpu", "min_gpu_gb": 16},
   "per_gen": 1,
   "chunk": {"horizon": 16, "execute": 5, "action_hz": 15},
   "decision_p95_ms": 50,
-  "encoder": {"name": "siglip-b16-distill-v1", "sha256": "<frozen asset sha256>"},
+  "encoder": {"name": "siglip-b16-distill-v1",
+              "sha256": "a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6"},
   "record": {"train_cells": true, "hz": 15, "px": 96},
-  "archive": {"manifest_sha256": "<audited archive manifest sha256>"}
+  "archive": {"manifest_sha256": "dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a"}
 }
 ```
+
+`max_gpu_min` 120 (not 90): the job's box-side steps (upload of a ~4 GB bundle, checksum, pull) are metered inside the
+cap and reserved from it, leaving ~91 min for training; the default config trains in ~10 min on an unshared RTX PRO
+4500.
 
 | field | meaning |
 |---|---|
@@ -178,6 +183,13 @@ The model is not Jane, but everything around it that Jane can see is Veil-clean:
 every episode kept with its source, task, seed, seed block and the reason for every exclusion; it is audited once
 and frozen.
 
+**Audited Nov 18** (`vla/archive.json` sha256 `dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a`): of 1,331
+episodes, **1,058 kept** (995 train + 63 holdback, the bake-off's `val_p2` seeds, never trained on; 752,211 train rows),
+273 excluded (task P1: 177; chaos v2 physics class: 92; restart_*: 4); kept per subset: nominal 378, chaos-DR 285,
+lab day 140, DAgger 255. Shards (`vla/shards.py`): 1,058 files, 3.92 GB, 96 px, in
+`/data/jane-hegemon/vla/shards/archive-dad1ad44/` (`index.json`). The leak check is `vla/manifest.py`; the lineage
+sources, the selection and the diversity numbers are `vla/data.py`.
+
 ## Diversity (Scale AI Labs, "Measuring Robot Data Diversity")
 
 Vision-only encoders encode the scene, not the action; conditioning on the verb in language keeps actions
@@ -200,21 +212,98 @@ separable (π0.5's verb κ 0.76). So:
 
 | part | size |
 |---|---|
-| vision | the frozen distilled ViT (4 layers, width 192, 8 px patches, 96 px images), shared by 2-3 cameras + a camera embedding |
-| language | the frozen SigLIP text tower's token features of the instruction (<= 32 tokens), one linear projection |
-| state | 14 joint positions (2 x 6 joints + finger), each in 256 bins, as tokens |
+| vision | the frozen distilled ViT (4 layers, width 192, 8 px patches, 96 px images -> 12 x 12 tokens a camera), shared by 2-3 cameras + a camera embedding; `model.vision` "tune" fine-tunes it from the asset, "frozen" keeps it |
+| language | the asset's word table: the SigLIP text tower's pooled embedding (768-d) of each word of a generic vocabulary (17,778 words); lowercase, split on non-alphanumerics, <= 64 words, an unknown word -> a learned `<unk>`; one linear projection. A new work order is readable as long as its words are in the table; the verb reaches the model (test) |
+| state | 14 bench14 values (2 x (finger + 6 joints)), normalised with the training set's q01/q99, each in 256 bins, as tokens |
 | prefix transformer | 6 layers, width 256, GeGLU 1024 |
 | action expert | 6 layers, width 128, adaRMSNorm on the flow time; shared attention with the prefix |
-| output | 16 x 14 absolute joint targets, flow matching, 10 Euler steps |
-| trainable | ~10M parameters (the frozen encoder is not trained or paid for by a candidate) |
+| output | 16 x 14 joint targets, flow matching, 10 Euler steps; learned relative to the current state (`action_mode` delta), returned as absolute bench14 targets, never clipped |
+| trainable | 11.07M parameters at the defaults (vision 1.84M of them with `vision: tune`; the frozen encoder asset is not paid for by a candidate) |
 
 **Inference** runs in torch on the lane box's GPU, in the episode process, with the prefix cached across the flow
 steps. Not candle in the Rust library: the library answers a decision in microseconds and is rebuilt every night;
 the skill is a 10M-parameter GPU model run a few times a shift, trained in torch; a candle port would be a second
 implementation to keep bit-compatible for no latency gain on the GPU (the bake-off's servers were torch too).
 
+**The encoder asset** (`vla/encoder.py`, built once on Nov 18): sha256
+`a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6` (35 MB, `siglip-b16-distill-v1`): the student ViT
+distilled from `google/siglip-base-patch16-224` (revision `7fd15f06`) patch features at 192 px, 3,000 steps of 128 on
+77,634 train frames (71,640 from the 995 train archive episodes, never `holdback`; 5,994 lineage-3 crystal frames of
+252 train cells, each through `cell_problem`), val loss 0.838 (1 - cos + MSE), 3.7 min on the box; and the word table.
+
+**Smoke (Nov 18, archive shards only, the default config, P4a sampled x3):** 8,000 steps of 64 in 15.8 min on the
+RTX PRO 4500 (9.9 min when the GPU is not shared). On the 63 held-back archive episodes (449 chunks): mean |error| of
+the executed 5 rows 0.0133 rad (joints) / 0.85 mm (fingers), of all 16 rows 0.0347 rad / 1.05 mm, against 0.0152 rad
+/ 1.67 mm and 0.0475 rad / 2.31 mm for "hold the current pose". (Predicting absolute targets instead was worse than
+holding still on the executed rows, 0.039 rad: hence `action_mode` delta.) Chunk latency at batch 1, preprocessing
+included: 12.6 ms p50 as one CUDA graph (75 ms eager, 129 ms without the prefix cache); 38 ms p50 while another
+tenant held the GPU at 98 %. Nearest neighbours of held-back clips agree by verb (Cohen's kappa 0.98 for the frozen
+ViT, 0.90 for the model's prefix) and only weakly by lighting (0.25 / 0.42); the archive has one scene ("lab bench"),
+so scene vs verb is not testable on it: the lineage's dressed-lab recordings will be the first scene contrast.
+Checkpoint `/data/jane-hegemon/models/vla-smoke/71753a55...` (+ metrics, eval, config, log).
+
+## End-to-end smoke (Nov 18, train cells, `python3 -m vla.smoke`)
+
+A toy candidate on one lane box (`jh-jh-vla-1`, g7.8xlarge, RTX PRO 4500, shared by up to ten Isaac servers): Jane's
+harness plus a `vla/config.json` (scope recovery, goal regrasp, `max_s` 20, the archive sources only: the run had no
+recordings yet, model defaults), and a library `r2` = the base r1 whose `decide()` adds
+`{"skill": {"name": "vla", "goal": "regrasp"}}` to every retry or regrasp it decides. The same 16 train cells
+(lineage 4's train block; 8 picked by scenario, 8 whose lineage-3 day shift failed) ran with the plain r1 and no
+skill, L2 off (no LLM).
+
+**The gen-level job, for real** (`vla/job.py` through the D53 sandbox, `stage/round.py`'s path): 995 train episodes
+(758 archive + 237 corrections; 63 held back), a 3.92 GB bundle checked file by file by `vla/manifest.py` and by
+`sha256sum` on the box, the D60 pre-step (pinned DINOv2-small: Vendi 17.1 over 512 frames; effective numbers task
+6.9, verb 3.7, object 4.2, scene/lighting 3.2, condition 9.7), 8,000 steps in 586 s (13.7 steps/s), val loss 0.037;
+metered 10.8 GPU-min, $0.16 of the $15 cap; checkpoint `effa5b2c...` in the models store with `data_diversity`.
+
+**Offline eval of that checkpoint** (`vla/evaluate.py`, the 63 held-back train episodes, 449 chunks): executed 5 rows
+0.0121 rad / 0.86 mm against 0.0152 rad / 1.67 mm for holding the current pose; all 16 rows 0.0317 rad / 1.07 mm
+against 0.0475 / 2.31. Nearest-neighbour kappa: verb 0.98 (vision) / 0.97 (prefix), task 0.88 / 0.86, lighting
+0.25 / 0.30; scene not testable (one scene in the archive).
+
+| | hand skill (toy r2) | plain r1 |
+|---|---|---|
+| cells / valid / success | 16 / 16 / 11 | 16 / 16 / 10 |
+| cells where decide() asked for the skill | 7 (12 runs, the per-shift limit of 2) | - |
+| success on those 7 cells | 2 | 2 |
+| decide() latency, 19 calls | p50 0.01 ms, p95 2.2 ms | - |
+| fast-layer `l1_ms_p95`, median over cells | 9.2 ms | 9.9 ms |
+| chunk latency, 726 chunks (GPU shared) | p50 32 ms, p95 94 ms; the first chunk of each episode 0.64-0.73 s (load + CUDA graph capture) | - |
+| chunks executed | 726: 60-61 a run, each streamed over its 5 rows | - |
+| arm motion inside a run (trace.json) | 600 executor frames; left arm 10.6-23.5 rad of joint travel; the item moved 0-7.6 mm | - |
+| control back to the routine | 12 of 12 runs (the next attempt started) | - |
+| how runs ended | 12 of 12 at `max_s` (20 s); no run produced a "still" chunk | - |
+
+**What it shows.** The wiring is real end to end: candidate config, gen-level job, models store, skill spec, box
+install by sha256, `decide()`'s request on the wire, the hook running the policy in the recovery slot, the arms
+executing every chunk, control returning to the scripted routine, train-cell recordings (174-906 rows a cell) for
+the next job. The decision gate is the library's alone (microseconds). **What it does not show:** that the skill
+helps. Trained on whole archive episodes, it never decides it is done and spends its full 20 s moving without
+grasping the item (2 of 7 recovered with it, 2 of 7 without; n is tiny). That is the honest starting point for a
+candidate: a shorter `max_s`, goal-specific data (`recovered` episodes once the lineage records them), or `scope:
+attempt`. Chunk latency on a box shared with ten Isaac servers is ~2.5x the idle-GPU 12.6 ms; it is not on the
+decision path (robot time does not advance during inference in the sim; on hardware the arm holds).
+
 ## The archive
 
 Checkpoints by sha256 in the models store (`/data/jane-hegemon/models/<run>/vla/...`), the frozen encoder in
 `/data/jane-hegemon/models/vla-encoder/<sha256>`, the archive manifest in the repo (`vla/archive.json`), the
 shards by sha256 in `/data/jane-hegemon/vla/shards/`. `scripts/archive.sh` (prefix `models`) carries the store.
+
+## Shared with the other learned skills (D61 judge / VLM, D62 combinations)
+
+The hand skill was designed first, so its plumbing is the shared one. A second learned skill plugs in at these
+points (vlm-l4 for the VLM judge; combos for candidates that carry several):
+
+| piece | where | how a skill plugs in |
+|---|---|---|
+| exam key | `pack/exams/lineage-N.json` `<skill>` | its own key (schema in its own `<skill>/key.py`); `pack.ts SKILL_CONFIGS[<skill>] = "<skill>/config.json"` turns its config into a harness artifact when the key is on |
+| candidate artifact | `jane/<skill>/config.json` | a harness file (Veil lint); a candidate may change several skills' configs and harness files at once (a combination) |
+| training phase | `stage/round.py skill_phase` + `SKILL_JOBS` | one entry `<skill>: (exam key, artifact, job module)`; the module's `run_for_round(run, cand_id, cand_dir, exam, fake=False, event=None)` returns None (key off / no artifact) or a record written as `rounds/<id>/<skill>.json` ({"ok", "usd", "gpu_min", "ckpt_sha256", "why", ...}) or `<skill>-invalid.json`. All of a candidate's jobs run in parallel before its day, each within its own per-candidate cap; **any** failed job makes the candidate invalid (screened out, never scored). The shared day is keyed by every trained artifact's sha256 |
+| invalid screen | `pack.ts dropNoChange` | `rounds/<id>/<skill>-invalid.json` for any skill in `SKILL_CONFIGS` |
+| novelty (D51) | `pack.ts layerOf`, `noveltyProblems` | a change that touches only `<skill>/config.json` is layer `<skill>`; a skill config plus anything else is `combo`; a skill's JSON is never a "knob-only" change; at most the key's `per_gen` candidates per generation may change each skill's config (combinations included) |
+| decide wire | jl-core `Step::RunSkill { skill: Skill, goal, then }`, `Skill` = {`Vla`, `Vlm`, ...} | rendered as `{"action": <then>, "skill": {"name": "<skill>", ...}}`: a plain retry where the hook is absent |
+| hook | one supervisor subclass (`floor/vla.py`, a runner per skill name) | the hook keeps a `skill` field of the library's answer aside and hands it to that skill's runner; a skill that is a judge (no motion) answers in the decision itself |
+| models store | `/data/jane-hegemon/models/<run>/<skill>/<config sha256[:16]>/<sha256>` + `index.jsonl` + `checkpoints.json` | the frozen encoders under `/data/jane-hegemon/models/<skill>-encoder/<sha256>` |
+| spend | `scripts/spend.py` `SKILLS`, `<skill>_train` (and `<skill>_infer` when billed apart) | jobs on our boxes are itemised inside `gpu_boxes`; a job billed elsewhere sets `billing: "service"` in its record |

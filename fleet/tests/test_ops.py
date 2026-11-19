@@ -64,6 +64,37 @@ class QuotaPlanTest(FleetTest):
         p = plan.make_plan(18, 2, own, head, spot, ["us-west-2", "us-east-1"], ["g7.8xlarge"])
         self.assertNotIn("i-us-east-2", [i.get("id") for i in p["items"]])   # --region leaves the us-east-2 box stopped
 
+    def test_on_demand_fill_capped_per_hour_cheapest_per_lane_in_its_regions(self):
+        """D64: spot first; then on-demand only in us-east-1/us-east-2, cheapest per lane first, the campaign's on-demand
+        boxes (running ones included) within the $/h cap; never past the quota headroom."""
+        head = {("us-east-1", "G", "spot"): 32, ("us-east-1", "G", "on-demand"): 56,
+                ("us-east-2", "G", "on-demand"): 64, ("us-west-2", "G", "on-demand"): 64}
+        spot = {"us-east-1": {("us-east-1d", "g7.8xlarge"): 0.69}}
+        regs = ["us-east-1", "us-east-2", "us-west-2"]
+        p = plan.make_plan(36, 4, [], head, spot, regs, None, True, od_usd_h_cap=15.0, od_regions=["us-east-1", "us-east-2"])
+        acts = [(i["region"], i["type"], i["market"]) for i in p["items"] if i["action"] == "launch"]
+        self.assertEqual(acts[0], ("us-east-1", "g7.8xlarge", "spot"))
+        od = [a for a in acts if a[2] == "on-demand"]
+        self.assertEqual(od, [("us-east-1", "g7.8xlarge", "on-demand"), ("us-east-2", "g7.8xlarge", "on-demand"),
+                              ("us-east-2", "g7.8xlarge", "on-demand")])     # 3 x $4.086 = $12.26 <= $15; a 4th would not fit
+        self.assertEqual((p["lanes_on_demand_planned"], p["od_usd_h"]), (18, 12.258))
+        self.assertNotIn("us-west-2", {a[0] for a in od})
+        own = [{"id": "i-od", "state": "running", "region": "us-east-2", "type": "g7.8xlarge", "lifecycle": "on-demand",
+                "lanes": 6, "vcpu": 32}]                                  # one already running counts against the cap
+        p = plan.make_plan(36, 4, own, head, spot, regs, None, True, od_usd_h_cap=15.0, od_regions=["us-east-1", "us-east-2"])
+        self.assertEqual(sum(1 for i in p["items"] if i.get("market") == "on-demand"), 2)
+        p = plan.make_plan(36, 4, [], head, spot, regs, None, True)            # no cap: as before (region then type)
+        self.assertNotIn("od_usd_h", p)
+        self.assertEqual([(i["region"], i["type"]) for i in p["items"] if i.get("market") == "on-demand"][:2],
+                         [("us-east-1", "g7.8xlarge"), ("us-east-1", "g7e.4xlarge")])
+        stopped = [{"id": "i-sod", "state": "stopped", "region": "us-east-2", "type": "g7.8xlarge", "lifecycle": "on-demand",
+                    "vcpu": 32, "az": "us-east-2a"}]
+        p = plan.make_plan(6, 4, stopped, head, {}, regs, None, True, od_usd_h_cap=3.0)
+        self.assertEqual([(i["action"], i["market"]) for i in p["items"]],
+                         [("skip-start", "on-demand"), ("launch", "spot")])  # a restart over the cap is skipped too
+        with self.assertRaises(ops.Refused):
+            ops.build_plan(6, 1, od_usd_h_cap=15.0)                           # the cap needs --on-demand-ok
+
     def test_plan_counts_existing_running_lanes(self):
         own = [{"id": "i-own", "state": "running", "region": "us-east-2", "type": "g7e.4xlarge",
                 "lifecycle": "spot", "lanes": 4, "vcpu": 16}]

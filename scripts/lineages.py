@@ -31,6 +31,7 @@ import argparse
 import calendar
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -67,6 +68,13 @@ SPEND_DIR = Path(os.environ.get("JH_SPEND_DIR", str(ROOT / "spend")))   # script
 SPEND_STALE_S = 3600             # spend.py needs the same AWS SSO as the archive: an hour without a run is loud
 ARCHIVE_DIR = Path(os.environ.get("JH_ARCHIVE_DIR", str(ROOT / "archive")))   # scripts/archive.sh state
 BUDGET_STOP = "budget:"          # RUN/STOP text written by scripts/spend.py at the honest budget stop
+FLEET_DIR = Path(os.environ.get("FLEET_DIR", str(ROOT / "fleet")))   # the fleet controller's status.json
+SPEED_FROM = 4                   # D63: the capacity plan and the warm pool act on lineage 4 and later only
+WARM_EVERY_S = 1800              # D63 warm pool: at most one `fleet up` per lineage per 30 min
+WARM_USD_PER_LANE_H = 0.75       # its --max-usd: planned lanes x this x WARM_HOURS (g7.8xlarge spot ~$4.5/h / 6 lanes)
+WARM_HOURS = 4
+WARM_OD_RELEASE_EVERY_S = 600    # D64: the on-demand release (lineage end, a hold, a shrink) acts at most every 10 min
+STATUS_FRESH_S = 900             # fleet status.json older than this: the warm pool does nothing
 FINAL_RESERVE_USD = 150.0
 MIN_START_USD = 300.0
 POLL_S = 60
@@ -78,6 +86,9 @@ DEFAULTS = {"generations": 8, "candidates": 3, "bar": 0.95}
 LIVE_UNTRACKED_OK = {".pi/", "xclaim.pid"}
 VAULT_RECORD = re.compile(r"^vault/digests/lineage-\d+\.(json|log\.jsonl|ft\.json)$")   # .ft.json: the first-time release
 HARNESS_FILES = ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json", "skills/crystallizer/recipe.json"]
+# D59: a lineage-4+ champion may also carry the hand skill's config (exam `vla`). It is not written into jane/ at
+# adoption: the skill's model was trained under that lineage's exam, and the next exam decides on its own key.
+OPTIONAL_HARNESS_FILES = {"vla/config.json", "vlm/config.json"}   # + D61: the look skill's config, the same rule
 REAL_END = ("budget:", "plateau:", "bar ", "ran ")
 MARKER = re.compile(r"(?m)^(?:\S+ lineages: (?:start|restart|resume)\b.*|\S+ boundary-restart: restarted\b.*"
                     r"|started jane-lineage-\d+ -> .*)$")
@@ -113,6 +124,21 @@ def spend_line(now: float) -> str:
     if age is None or age > SPEND_STALE_S:
         return f"- spend: STALE since {at} (spend.py needs AWS SSO too); last honest total {money}"
     return f"- spend (honest, scripts/spend.py as of {at}): {money}"
+
+
+def runway_line(now: float) -> str | None:
+    """Days left at the current burn, next to the spend line (total.json `runway.line`, scripts/runway.py): `- runway:
+    8.4 days at $42/h (6 h burn; fleet $38/h, LLM $4/h) → hard stop ~Nov 27 3 PM ET; $8,000 alert in 6.9 days`.
+    None while spend.py writes no runway (additive: the spend line stands alone)."""
+    t = jload(SPEND_DIR / "total.json")
+    rw = t.get("runway") if isinstance(t, dict) else None
+    if not isinstance(rw, dict) or not isinstance(rw.get("line"), str):
+        return None
+    try:
+        stale = now - parse_iso(t.get("as_of")) > SPEND_STALE_S
+    except (TypeError, ValueError):
+        stale = True
+    return f"- runway: {rw['line']}" + (f" (STALE: as of {t.get('as_of')})" if stale else "")
 
 
 def archive_status() -> tuple[str | None, str]:
@@ -168,6 +194,67 @@ def harness_sha(files: dict) -> str:
     for k in sorted(files):
         h.update(k.encode() + b"\0" + files[k].encode() + b"\0")
     return h.hexdigest()[:8]
+
+
+# ------------------------------------------------------------------------------------------------ the seed (D35, D56)
+RUST_KEY = "night.library"   # D56: lineage 4+ nights evolve a Rust library (night/jlbuild.py)
+OVERRIDE_FIELDS = {"library", "library_sha", "harness_patch", "requires_exam_key", "label", "desc", "by"}
+OVERRIDE_REQUIRED = {"library", "library_sha", "requires_exam_key", "label", "desc", "by"}
+
+
+def override_path(n: int) -> Path:
+    """The operator's seed override of lineage n (docs/operations/lineages.md "Seeding a lineage on the Rust library")."""
+    return DRIVER_DIR / f"seed-override-lineage-{n}.json"
+
+
+def exam_has(exam: dict | None, dotted: str) -> bool:
+    """The exam carries the (dotted) key with a value (null and false count as absent)."""
+    cur = exam
+    for k in dotted.split("."):
+        if not isinstance(cur, dict) or k not in cur:
+            return False
+        cur = cur[k]
+    return cur is not None and cur is not False
+
+
+def files_sha_full(d: Path) -> str:
+    """files_sha's whole sha256 (an override may name the 8-character sha or more of it)."""
+    h = hashlib.sha256()
+    for p in sorted(x for x in d.rglob("*") if x.is_file() and "__pycache__" not in x.parts):
+        h.update(str(p.relative_to(d)).encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def is_rust_library(d: Path) -> bool:
+    """night/jlbuild.py is_rust_library: a library dir with a build manifest or a cargo workspace."""
+    return (Path(d) / "library" / "build.json").is_file() or (Path(d) / "rust" / "Cargo.toml").is_file()
+
+
+def is_rust_skill(text: str | None) -> bool:
+    """night/jlbuild.py is_rust_skill: the crystallizer SKILL.md for a Rust library (front matter `library: rust`)."""
+    text = text or ""
+    if not text.startswith("---\n"):
+        return False
+    end = text.find("\n---\n", 4)
+    return end > 0 and re.search(r"(?m)^library:\s*rust\s*$", text[4:end]) is not None
+
+
+def rust_library_problem(d: Path) -> str | None:
+    """None when d is a Rust library whose built module matches its manifest and passed every code check
+    (night/jlbuild.py check_manifest, from the checkout this driver runs from); else the problem."""
+    import sys   # noqa: PLC0415
+    repo = str(Path(__file__).resolve().parents[1])
+    if repo not in sys.path:
+        sys.path.insert(0, repo)
+    try:
+        from night import jlbuild  # noqa: PLC0415
+    except ImportError as e:   # fail closed: an override that cannot be checked is not used
+        return f"night/jlbuild.py does not import here ({e})"
+    try:
+        jlbuild.check_manifest(Path(d))
+    except (ValueError, OSError) as e:
+        return str(e)
+    return None
 
 
 def run_dir(n: int) -> Path:
@@ -382,6 +469,24 @@ def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
 FT_TID = re.compile(r"^T\d{3}$")
 FT_MIN_TASKS = 4
 FT_POOL_FROM_LINEAGE = 4   # D52: the ready pool feeds every boundary from 3 -> 4 on (lineage 3 was hand-integrated)
+
+
+def components_key(runs: Path | None = None) -> str:
+    """D62: what the component ledger depends on (pack/components.ts): every lineage's candidates, generation verdicts
+    and round markers, by path, size and mtime. A new candidate, verdict or screen changes it."""
+    runs = runs or RUNS
+    h = hashlib.sha256()
+    for lin in sorted(runs.glob("lineage-*")):
+        files = [*lin.glob("gens/gen-*/cands/*/candidate.json"), *lin.glob("gens/gen-*/record.json"),
+                 *lin.glob("rounds/*/no-change.json"), *lin.glob("rounds/*/instrument-void.json"),
+                 *lin.glob("rounds/*/*-invalid.json")]
+        for p in sorted(files):
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            h.update(f"{p.relative_to(runs)}\t{st.st_size}\t{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()[:16]
 
 
 def ft_drawn(exam: dict) -> bool:
@@ -723,6 +828,45 @@ class World:
             raise Blocked(f"vault ft-carry of lineage {m} failed (rc {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
         return [x for x in r.stdout.strip().rsplit(": ", 1)[-1].split(",") if FT_TID.match(x)]
 
+    def fleet_reach(self, campaign: str, lanes: int) -> tuple[int | None, str]:
+        """D63: the campaign's spot-reachable Isaac lanes today (`fleet plan`, read-only, from the live checkout)."""
+        return _capacity_plan().fleet_reach(campaign, lanes, cwd=LIVE)
+
+    def warm_up(self, n: int, campaign: str, lanes: int, max_usd: int, od: dict | None = None) -> str:
+        """D63 warm pool: `fleet up` of the lineage's campaign to its planned lanes, as a transient unit (spot only, the
+        fleet's own rules: own tag-owned boxes, shutoff-at, health gate; never a quota request). `od` (D64 on-demand
+        fill): {usd_h_cap, regions}: spot first, then on-demand G in those regions, the campaign's on-demand boxes at
+        most usd_h_cap $/h at list price."""
+        unit = f"jh-warm-lineage-{n}"
+        log = FLEET_DIR / "warm.log"
+        odargs = ["--on-demand-ok", "--od-max-usd-h", f"{float(od['usd_h_cap']):g}",
+                  *[x for reg in od.get("regions") or () for x in ("--od-region", reg)]] if od else []
+        r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", f"--working-directory={LIVE}",
+                     "-p", "CPUQuota=100%", "-p", "MemoryMax=1G", "-p", "Nice=10",
+                     f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
+                     f"--setenv=PATH={os.environ.get('PATH', '')}", f"--setenv=HOME={HOME}",
+                     "--setenv=AWS_PROFILE=exowatt-sso", "--setenv=AWS_PAGER=", "--setenv=GIT_TERMINAL_PROMPT=0",
+                     "timeout", "2400", "python3", "-m", "fleet", "up", "--campaign", campaign, "--lanes", str(lanes),
+                     "--hours", str(WARM_HOURS), "--max-usd", str(max_usd), "--approve", *odargs], 60)
+        return f"started {unit}" if r.returncode == 0 else f"{unit} failed to start: {(r.stderr or r.stdout)[-300:]}"
+
+    def fleet_reach_od(self, campaign: str, lanes: int, cap: float, regions) -> tuple:
+        """D64: (spot lanes, {lanes_on_demand, usd_h_on_demand}, source) toward `lanes` (`fleet plan`, read-only)."""
+        return _capacity_plan().fleet_reach_od(campaign, lanes, cap, tuple(regions), cwd=LIVE)
+
+    def fleet_down_box(self, n: int, box_id: str) -> str:
+        """D64: stop one of the campaign's on-demand boxes (`fleet down --box`: the fleet's guard and its D18 rules; a
+        stopped box keeps its disk), as a transient unit."""
+        unit = f"jh-warm-release-{n}-{box_id}"
+        log = FLEET_DIR / "warm.log"
+        r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", f"--working-directory={LIVE}",
+                     "-p", "CPUQuota=100%", "-p", "MemoryMax=1G", "-p", "Nice=10",
+                     f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
+                     f"--setenv=PATH={os.environ.get('PATH', '')}", f"--setenv=HOME={HOME}",
+                     "--setenv=AWS_PROFILE=exowatt-sso", "--setenv=AWS_PAGER=", "--setenv=GIT_TERMINAL_PROMPT=0",
+                     "timeout", "1200", "python3", "-m", "fleet", "down", "--box", box_id], 60)
+        return f"started {unit}" if r.returncode == 0 else f"{unit} failed to start: {(r.stderr or r.stdout)[-300:]}"
+
     def enable_archive_path(self, n: int) -> str:
         if not self.unit_exists("jh-archive-boundary@.path"):
             return "jh-archive-boundary@.path absent: skipped"
@@ -785,7 +929,8 @@ class Driver:
         if self.w.dry:
             stalled, arch = archive_status()
             self.w.out((f"BLOCKED: {blocked}\n" if blocked else "") + (f"{stalled}\n" if stalled else "")
-                       + f"STATE: {state}\nNEXT: {self.next or '—'}\n" + spend_line(t) + "\n" + arch)
+                       + f"STATE: {state}\nNEXT: {self.next or '—'}\n" + spend_line(t) + "\n"
+                       + (f"{runway_line(t)}\n" if runway_line(t) else "") + arch)
             return
         if blocked and not (DRIVER_DIR / "BLOCKED").exists():
             self.w.write(DRIVER_DIR / "BLOCKED", f"{iso(t)} {blocked}\n")
@@ -801,7 +946,7 @@ class Driver:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
                   f"- checked: {iso(t)}", f"- state: {state}", f"- last action: {last_action} ({last_at})",
-                  f"- next: {self.next or '—'}", spend_line(t), arch, "",
+                  f"- next: {self.next or '—'}", spend_line(t), *filter(None, [runway_line(t)]), arch, "",
                   "Pause the loop: `systemctl --user stop jane-lineages`. Docs: docs/operations/lineages.md."]
         self.w.write(DRIVER_DIR / "LAST.md", "\n".join(lines) + "\n")
         if self.action:
@@ -889,6 +1034,9 @@ class Driver:
                 self.unblock(run / "BLOCKED")
             self.post_start(n, d)
             self.ft_progress(n, d, st)
+            self.task_diversity(n, d)
+            self.components_ledger(n, d)
+            self.keep_warm(n, d)
             stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
             self.next = f"wait for {unit} to exit"
             return f"lineage {n}: running, gen {st.get('gen', '-')}{stop}"
@@ -1105,6 +1253,7 @@ class Driver:
             self.event(n, {"event": "stop", "reason": reason})
         self.event(n, {"event": "note", "side": "system", "actor": "lineages",
                        "summary": f"lineage {n} ended: {reason}; {'ADOPTED' if adopted else 'not adopted'}; ${spend:.2f}"})
+        self.release_on_demand(n, d, "lineage ended")   # D64: on-demand boxes go first (lineage 4+, idle ones)
         self.w.write(run / "ended.json", json.dumps(ended, indent=1) + "\n")
         if self.w.dry:
             self.virtual_ended[n] = ended
@@ -1251,7 +1400,7 @@ class Driver:
         champ = (jload(run_dir(m) / "state.json", {}) or {}).get("champion") or {}
         if ended.get("adopted") and not b.get("harness_commit"):
             files = champ.get("files") or {}
-            if set(files) != set(HARNESS_FILES):
+            if not set(HARNESS_FILES) <= set(files) <= set(HARNESS_FILES) | OPTIONAL_HARNESS_FILES:
                 self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
             sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
                                    "harness into jane/ (budget spent: no next lineage)",
@@ -1322,7 +1471,7 @@ class Driver:
         champ = st.get("champion") or {}
         if ended.get("adopted") and not b.get("harness_commit"):
             files = champ.get("files") or {}
-            if set(files) != set(HARNESS_FILES):
+            if not set(HARNESS_FILES) <= set(files) <= set(HARNESS_FILES) | OPTIONAL_HARNESS_FILES:
                 self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
             sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
                                    f"harness into jane/ (the seed of lineage {n})",
@@ -1576,10 +1725,98 @@ class Driver:
             self.did(f"boundary {m} -> {n}: lineage {n} without a first-time block ({have})", f"the boundary {m} -> {n}")
         return out
 
-    def seed(self, m: int, n: int, ended: dict, st: dict, b: dict) -> dict:
+    def exam_for_seed(self, m: int, n: int) -> dict:
+        """Lineage n's exam as the freeze will see it: the hand-written one on origin/main, else lineage m's (the
+        generated exam copies its keys)."""
+        txt = (self.show_main(f"pack/exams/lineage-{n}.json") or self.show_main(f"pack/exams/lineage-{m}.json")
+               or self.show_main("pack/exam.json"))
+        try:
+            e = json.loads(txt) if txt else {}
+        except ValueError:
+            e = {}
+        return e if isinstance(e, dict) else {}
+
+    def read_override(self, n: int, exam_n: dict) -> dict | None:
+        """driver/seed-override-lineage-n.json, checked: None when absent; else {file, file_sha256, use, reasons, doc}.
+        It is used only when lineage n's exam carries `requires_exam_key`, the library dir's sha is `library_sha`
+        (files_sha, 8+ characters), and for `night.library` the library is a built Rust library (manifest, gates) and
+        the harness patch carries the Rust crystallizer skill."""
+        p = override_path(n)
+        if not p.exists():
+            return None
+        raw = p.read_bytes()
+        out = {"file": str(p), "file_sha256": hashlib.sha256(raw).hexdigest()[:16], "use": False, "reasons": [],
+               "doc": {}}
+        why = out["reasons"]
+        try:
+            doc = json.loads(raw)
+        except ValueError as e:
+            why.append(f"not valid JSON ({e})")
+            return out
+        if not isinstance(doc, dict):
+            why.append("not a JSON object")
+            return out
+        out["doc"] = doc
+        miss, extra = sorted(OVERRIDE_REQUIRED - set(doc)), sorted(set(doc) - OVERRIDE_FIELDS)
+        if miss:
+            why.append(f"missing field(s) {', '.join(miss)}")
+        if extra:
+            why.append(f"unknown field(s) {', '.join(extra)}")
+        key = doc.get("requires_exam_key")
+        if not isinstance(key, str) or not key:
+            why.append("no requires_exam_key")
+        elif not exam_has(exam_n, key):
+            why.append(f"lineage {n}'s exam does not carry `{key}`")
+        lib = Path(str(doc.get("library") or ""))
+        want = str(doc.get("library_sha") or "").lower()
+        if not doc.get("library") or not lib.is_absolute() or not lib.is_dir():
+            why.append(f"library dir `{doc.get('library')}` is not an existing absolute dir")
+        else:
+            got = files_sha_full(lib)
+            if len(want) < 8 or not got.startswith(want):
+                why.append(f"library sha mismatch: `{lib}` is `{got[:8]}`, the override says `{want or '-'}`")
+            if key == RUST_KEY:
+                prob = rust_library_problem(lib)
+                if prob:
+                    why.append(f"library `{lib}` is not a checked Rust library: {prob}")
+        patch = doc.get("harness_patch") or {}
+        if not isinstance(patch, dict):
+            why.append("harness_patch is not an object")
+            patch = {}
+        for rel, src in sorted(patch.items()):
+            if rel not in HARNESS_FILES and rel not in OPTIONAL_HARNESS_FILES:
+                why.append(f"harness_patch names `{rel}`, not a harness file")
+            elif not isinstance(src, str) or not Path(src).is_absolute() or not Path(src).is_file() \
+                    or not Path(src).read_text(errors="replace").strip():
+                why.append(f"harness_patch `{rel}`: `{src}` is not a non-empty file (absolute path)")
+        if key == RUST_KEY:
+            sk = patch.get("skills/crystallizer/SKILL.md")
+            if not (isinstance(sk, str) and Path(sk).is_file() and is_rust_skill(Path(sk).read_text(errors="replace"))):
+                why.append("harness_patch carries no Rust crystallizer skill (skills/crystallizer/SKILL.md with front "
+                           "matter `library: rust`)")
+        out["use"] = not why
+        return out
+
+    def seed_block(self, m: int, n: int, why: str) -> None:
+        """A seed that disagrees with lineage n's exam: a `seed-blocked` event in lineage n's events (once per reason;
+        the driver retries hourly) and BLOCKED with the reason."""
+        p = run_dir(n) / "events.jsonl"
+        seen = p.read_text() if p.exists() else ""
+        if json.dumps(why) not in seen:
+            self.event(n, {"event": "seed-blocked", "side": "teacher", "actor": "lineages", "summary": why})
+        self.block(m, why)
+
+    def seed(self, m: int, n: int, ended: dict, st: dict, b: dict, exam_n: dict | None = None) -> dict:
         """runs/lineage-n/seed-library{,.json}: the adopted champion's first shipped night library, else lineage m's
-        seed library. Fixed before any number of lineage n."""
-        if b.get("seed") and (run_dir(n) / "seed-library").exists():
+        seed library; or the operator's override (driver/seed-override-lineage-n.json, D56) when it is valid for lineage
+        n's exam. A harness patch (the override's, or lineage m's carried when m was not adopted) goes into
+        runs/lineage-n/seed-harness/ (jane/ on main + the patch), the harness the core seeds from (JH_SEED_HARNESS).
+        Blocked when the exam's `night.library` and the seed disagree (Rust nights on a Python seed, or the reverse).
+        Fixed before any number of lineage n; decided again only when the override file or the exam's key changed."""
+        exam_n = self.exam_for_seed(m, n) if exam_n is None else exam_n
+        ov = self.read_override(n, exam_n)
+        basis = {"override": ov["file_sha256"] if ov else None, "rust_key": exam_has(exam_n, RUST_KEY)}
+        if b.get("seed") and (run_dir(n) / "seed-library").exists() and b["seed"].get("basis", basis) == basis:
             return b["seed"]
         rm = run_dir(m)
         champ, seedc = st.get("champion") or {}, st.get("seed") or {}
@@ -1605,26 +1842,87 @@ class Driver:
             why = f"lineage {m} was not adopted, so its seed library"
             harness = f"lineage {m}'s seed harness (jane/ on main)"
             label = (jload(run_dir(m) / "seed-library.json", {}) or {}).get("label") or "Jane r1 library + current harness"
+        # the harness patch: the override's, else (not adopted) the one lineage m itself ran with; adopted = the
+        # champion's harness, already in jane/ on main
+        patch: dict[str, str] = {}
+        patch_from = None
+        if ov and ov["use"]:
+            doc = ov["doc"]
+            pick, k = Path(doc["library"]), None
+            why = f"operator seed override `{ov['file']}` by {doc['by']}: {doc['desc']}"
+            label = str(doc["label"])
+            patch = {rel: Path(src).read_text() for rel, src in sorted((doc.get("harness_patch") or {}).items())}
+            patch_from = f"the override `{override_path(n).name}`"
+        elif not ended.get("adopted") and (rm / "seed-harness-patch").is_dir():
+            pd = rm / "seed-harness-patch"
+            patch = {p.relative_to(pd).as_posix(): p.read_text() for p in sorted(pd.rglob("*")) if p.is_file()}
+            patch_from = f"lineage {m}'s seed harness patch"
+        if ov:
+            self.say(f"seed override for lineage {n} ({ov['file']}): " +
+                     ("used" if ov["use"] else "IGNORED: " + "; ".join(ov["reasons"])))
         if not pick.is_dir():
             self.block(m, f"seed library {pick} is missing")
         sha = files_sha(pick)
-        desc = f"{harness}, library `{sha}` ({why}; from `{pick}`)"
         main_h = {f: self.show_main(f"jane/{f}") or "" for f in HARNESS_FILES}
+        eff_h = {**main_h, **{f: t for f, t in patch.items() if f in HARNESS_FILES}}
+        if patch:
+            harness = f"{harness} with {', '.join(sorted(patch))} from {patch_from}"
+        desc = f"{harness}, library `{sha}` ({why}; from `{pick}`)"
         want = champ.get("files") if ended.get("adopted") else seedc.get("files")
-        if want and not self.w.dry and harness_sha(want) != harness_sha(main_h) and \
+        if want and not self.w.dry and harness_sha(want) != harness_sha(eff_h) and \
                 not (ended.get("adopted") and b.get("harness_commit")):
-            diff = [f for f in HARNESS_FILES if (want or {}).get(f) != main_h.get(f)]
+            diff = [f for f in HARNESS_FILES if (want or {}).get(f) != eff_h.get(f)]
             desc += f"; note: jane/ on main differs from it in {', '.join(diff)} (changed on main since; the core seeds from jane/)"
+        # D56: Rust nights need a Rust seed (library and crystallizer skill), Python nights a Python one
+        rust_key, rust_lib = basis["rust_key"], is_rust_library(pick)
+        rust_skill = is_rust_skill(eff_h.get("skills/crystallizer/SKILL.md"))
+        ov_txt = (f"the seed override {ov['file']} is " + ("used" if ov["use"] else "ignored: " + "; ".join(ov["reasons"]))
+                  if ov else f"there is no seed override ({override_path(n)})")
+        if rust_key and not (rust_lib and rust_skill):
+            self.seed_block(m, n, f"lineage {n}'s exam carries `{RUST_KEY}` (Rust nights) but its seed is not Rust "
+                          f"(library `{pick}` {'is' if rust_lib else 'is not'} a Rust library, the crystallizer skill "
+                          f"{'is' if rust_skill else 'is not'} the Rust one); {ov_txt}. Hegemon: write a valid "
+                          f"{override_path(n)} (a jlseed-built library, its sha, the Rust skill as harness_patch, "
+                          f"requires_exam_key {RUST_KEY}) or take `{RUST_KEY}` out of pack/exams/lineage-{n}.json "
+                          "(docs/operations/lineages.md, 'Seeding a lineage on the Rust library')")
+        if not rust_key and (rust_lib or rust_skill):
+            self.seed_block(m, n, f"lineage {n}'s exam has no `{RUST_KEY}` (Python nights) but its seed is Rust (library "
+                          f"`{pick}` {'is' if rust_lib else 'is not'} a Rust library, the crystallizer skill "
+                          f"{'is' if rust_skill else 'is not'} the Rust one); {ov_txt}. Hegemon: keep `{RUST_KEY}` in "
+                          f"pack/exams/lineage-{n}.json, or write {override_path(n)} with a Python seed")
         seed = {"harness": champ.get("id") if ended.get("adopted") else seedc.get("id"), "library": str(pick),
                 "library_sha": sha, "night": k, "why": why, "desc": desc, "label": label, "from_lineage": m,
-                "adopted": bool(ended.get("adopted"))}
+                "adopted": bool(ended.get("adopted")), "path": "override" if ov and ov["use"] else "carry-over",
+                "basis": basis}
+        if ov:
+            seed["override"] = {"file": ov["file"], "file_sha256": ov["file_sha256"], "used": ov["use"],
+                                "reasons": ov["reasons"], "by": ov["doc"].get("by")}
         dst = run_dir(n) / "seed-library"
         self.w.copy_library(pick, dst)
         if not self.w.dry and files_sha(dst) != sha:
             self.block(m, f"copied seed library sha {files_sha(dst)} != {sha}")
+        hd, pd = run_dir(n) / "seed-harness", run_dir(n) / "seed-harness-patch"
+        for d in (hd, pd):
+            if d.exists() and not self.w.dry:
+                shutil.rmtree(d)
+        if patch:   # the full harness the core seeds from (jane/ on main + the patch) and the patch alone (carried on)
+            files = {f: main_h[f] for f in HARNESS_FILES}
+            files.update({f: t for f in sorted(OPTIONAL_HARNESS_FILES) if (t := self.show_main(f"jane/{f}"))})
+            files.update(patch)
+            for rel, text in files.items():
+                self.w.write(hd / rel, text)
+            for rel, text in patch.items():
+                self.w.write(pd / rel, text)
+            seed["harness_dir"] = str(hd)
+            seed["harness_files_sha"] = harness_sha(files)
+            seed["harness_patch"] = {rel: hashlib.sha256(t.encode()).hexdigest() for rel, t in patch.items()}
         self.w.write(run_dir(n) / "seed-library.json", json.dumps(seed, indent=1) + "\n")
         b["seed"] = seed
-        self.say(f"seed for lineage {n}: {desc}")
+        self.event(n, {"event": "seed-chosen", "side": "teacher", "actor": "lineages", "path": seed["path"],
+                       "library_sha": sha, "summary": desc,
+                       **({"override": seed["override"]} if ov else {}),
+                       **({"harness_patch": sorted(patch)} if patch else {})})
+        self.say(f"seed for lineage {n} ({seed['path']}): {desc}")
         return seed
 
     # ---- start a frozen lineage
@@ -1652,8 +1950,18 @@ class Driver:
             self.block(n, f"live checkout {LIVE} is dirty before the start: {(other + vault)[:8]}")
         lib = run / "seed-library"
         seed = d.get("seed") or jload(run / "seed-library.json", {}) or {}
+        if lib.exists() and seed:
+            seed = self.seed_matches_exam(n, d, seed)
         if lib.exists() and seed.get("library_sha") and files_sha(lib) != seed["library_sha"]:
             self.block(n, f"lineage {n} seed-library sha {files_sha(lib)} != recorded {seed['library_sha']}")
+        hd = run / "seed-harness"
+        if seed.get("harness_dir"):
+            got = harness_sha({p.relative_to(hd).as_posix(): p.read_text() for p in sorted(hd.rglob("*")) if p.is_file()}) \
+                if hd.is_dir() else "missing"
+            if got != seed.get("harness_files_sha"):
+                self.block(n, f"lineage {n} seed-harness {got} != recorded {seed.get('harness_files_sha')}")
+        elif hd.exists():
+            self.block(n, f"lineage {n} has a seed-harness/ its seed-library.json does not record")
         plan = d.get("planned") or {}
         if not plan.get("max_usd"):
             remaining, source = self.w.spend_remaining()
@@ -1671,6 +1979,7 @@ class Driver:
                   "start_argv": argv, "checkout": str(LIVE), "commit": commit, "examDigest": want,
                   "invocation": {"id": "", "log_offset": 0}})
         self.save_dj(n, d)
+        cap = self.capacity_at_start(n, d, int(plan.get("candidates", 3)))   # D63, lineage 4+: RUN/capacity.json
         r = self.w.lineage_sh(argv)   # the unit's first output comes long after systemd-run returns
         if r.returncode:
             self.block(n, f"lineage.sh {' '.join(argv)} failed: {(r.stderr or r.stdout)[-400:]}")
@@ -1681,9 +1990,195 @@ class Driver:
         self.event(n, {"event": "note", "side": "system", "actor": "lineages", "examDigest": want,
                        "summary": f"lineage {n} started by the lineage driver from {LIVE} @ {commit}: "
                                   f"lineage.sh {' '.join(argv)}; seed: {seed.get('desc', 'jane/ + base library')}"})
+        if cap:
+            self.event(n, {"event": "capacity-plan", "side": "system", "actor": "lineages", "examDigest": want,
+                           **{k: cap.get(k) for k in CAP_EVENT_FIELDS},
+                           "summary": f"capacity plan: {cap.get('planned_lanes')} Isaac lanes planned "
+                                      f"({cap.get('lanes_needed')} needed), at most {cap.get('nights_max')} nights at once"})
         self.did(f"lineage {n} started (exam {want}, lineage.sh {' '.join(argv)})", f"watch jane-lineage-{n}")
         self.post_start(n, d)
         return f"lineage {n}: started"
+
+    # ---- D63: the capacity plan at a lineage's start and the warm pool while it runs (lineage 4+ only)
+    def capacity_at_start(self, n: int, d: dict, candidates: int) -> dict | None:
+        """RUN/capacity.json from the plan (scripts/capacity_plan.py): what the nights need, what spot reaches today,
+        nights_max. An existing file (an operator's) is kept. The pre-registered lineages/lineage-N/capacity-plan.json
+        may pin fields (`override`). Never blocks the start: a failure starts the lineage without a plan."""
+        if n < SPEED_FROM:
+            return None
+        run = run_dir(n)
+        p = run / "capacity.json"
+        try:
+            if p.exists():
+                cap = jload(p, {}) or {}
+            else:
+                cp = _capacity_plan()
+                exam = json.loads((LIVE / f"pack/exams/lineage-{n}.json").read_text())
+                recipe = run / "seed-harness/skills/crystallizer/recipe.json"
+                mc = cp.max_cells_of(recipe if recipe.exists() else LIVE / "jane/skills/crystallizer/recipe.json")
+                pre = jload(LIVE / f"lineages/lineage-{n}/capacity-plan.json", {}) or {}
+                od = pre.get("on_demand") or None   # D64: the pre-registered on-demand fill (lineage 4+)
+                need = cp.build(exam, candidates, None, mc, od=od)
+                odr = None
+                if od:
+                    reach, odr, src = self.w.fleet_reach_od(cp.CAMPAIGN, need["lanes_target"],
+                                                            float(od.get("usd_h_cap_extra") or 0),
+                                                            od.get("regions") or cp.OD_REGIONS)
+                else:
+                    reach, src = self.w.fleet_reach(cp.CAMPAIGN, need["lanes_needed"])
+                if reach is None:   # fall back to what runs now (never more than the fleet showed)
+                    st = jload(FLEET_DIR / "status.json", {}) or {}
+                    reach, src = cp.live_lanes(st, cp.CAMPAIGN), f"{src}; live lanes from fleet status.json"
+                cap = cp.build(exam, candidates, reach, mc, now=self.w.now(), source=src, od=od, od_reach=odr)
+                over = {k: v for k, v in (pre.get("override") or {}).items() if k in CAP_EVENT_FIELDS}
+                if over:
+                    cap.update(over, override=over)
+                self.w.write(p, json.dumps(cap, indent=1) + "\n")
+            d["capacity"] = {k: cap.get(k) for k in CAP_EVENT_FIELDS}
+            self.save_dj(n, d)
+            self.say(f"lineage {n} capacity plan: {cap.get('planned_lanes')} lanes, nights_max {cap.get('nights_max')}")
+            return cap
+        except Exception as e:  # noqa: BLE001 - D63 never stops a start
+            self.say(f"lineage {n}: no capacity plan written ({e!r})")
+            return None
+
+    def keep_warm(self, n: int, d: dict) -> None:
+        """D63 warm pool: while lineage n >= 4 runs (generations, drafting, between generations), keep its campaign at
+        RUN/capacity.json planned_lanes: when the fleet's live ready lanes fall short, one `fleet up` (spot, the
+        fleet's own rules) at most every 30 min. Holds (launches nothing) past the budget alert line (D57: total.json
+        `alert`), with a STOP armed, on a stale fleet status, with driver/warm-off or JH_WARM_POOL=0. Never raises.
+        D64 on-demand fill (capacity.json `usd_h_cap_extra` > 0): the `fleet up` adds on-demand G in `od_regions` after
+        spot, within that $/h; on-demand boxes go first: past the alert line, with a STOP armed, or when the live lanes
+        exceed the plan, the campaign's idle on-demand boxes are stopped (release_on_demand)."""
+        try:
+            if n < SPEED_FROM or os.environ.get("JH_WARM_POOL", "1") == "0" or (DRIVER_DIR / "warm-off").exists():
+                return
+            run = run_dir(n)
+            plan = jload(run / "capacity.json", {}) or {}
+            want, camp = int(plan.get("planned_lanes") or 0), str(plan.get("campaign") or "jh-l1")
+            od_cap = float(plan.get("usd_h_cap_extra") or 0)
+            if (run / "STOP").exists():
+                if od_cap > 0:
+                    self.release_on_demand(n, d, "a STOP is armed")
+                return
+            if want <= 0:
+                return
+            st = jload(FLEET_DIR / "status.json", {}) or {}
+            if self.w.now() - float(st.get("ts") or 0) > STATUS_FRESH_S:
+                return
+            have = _capacity_plan().live_lanes(st, camp)
+            w = d.setdefault("warm", {})
+            alert = bool((jload(SPEND_DIR / "total.json", {}) or {}).get("alert"))
+            if od_cap > 0 and (alert or have > want):
+                self.release_on_demand(n, d, "past the budget alert line" if alert else f"{have} live lanes over the "
+                                       f"plan's {want}", keep=None if alert else want)
+            if have >= want:
+                if w.get("short"):
+                    w.pop("short", None)
+                    self.save_dj(n, d)
+                return
+            if alert:
+                if not w.get("held"):
+                    w["held"] = iso(self.w.now())
+                    self.save_dj(n, d)
+                    self.say(f"warm pool: lineage {n} {have} of {want} lanes; past the budget alert line, nothing launched")
+                return
+            if w.get("last_up") and self.w.now() - parse_iso(w["last_up"]) < WARM_EVERY_S:
+                return
+            if self.w.unit_active(f"jh-warm-lineage-{n}"):
+                return
+            max_usd = int(math.ceil((want * WARM_USD_PER_LANE_H + od_cap) * WARM_HOURS))
+            od = {"usd_h_cap": od_cap, "regions": list(plan.get("od_regions") or _capacity_plan().OD_REGIONS)} \
+                if od_cap > 0 else None
+            msg = self.w.warm_up(n, camp, want, max_usd, od) if od else self.w.warm_up(n, camp, want, max_usd)
+            w.update(last_up=iso(self.w.now()), short=True, live=have, planned=want, result=msg)
+            self.save_dj(n, d)
+            self.event(n, {"event": "warm-pool", "side": "system", "actor": "lineages", "campaign": camp,
+                           "lanes_live": have, "lanes_planned": want, "max_usd": max_usd,
+                           **({"usd_h_cap_extra": od_cap} if od else {}),
+                           "summary": f"warm pool: {camp} {have} of {want} planned lanes live; fleet up "
+                                      f"{'(spot, then on-demand <= $%g/h) ' % od_cap if od else ''}({msg})"})
+            self.did(f"warm pool: lineage {n} {camp} {have} of {want} lanes live; fleet up to {want} ({msg})")
+        except Exception as e:  # noqa: BLE001 - the warm pool never breaks the driver
+            self.say(f"warm pool: lineage {n}: skipped ({e!r})")
+
+    def release_on_demand(self, n: int, d: dict, why: str, keep: int | None = None) -> list[str]:
+        """D64: on-demand boxes go first. Stop the lineage campaign's running on-demand boxes that run none of our lanes
+        (fresh fleet status), newest first; with `keep`, only while the live lanes stay >= keep. A box with lanes is
+        left for a later pass (its cells finish: a stopped episode is never requeued here). At most every 10 min.
+        Never raises; lineages < 4 and plans without the on-demand fill: nothing."""
+        out: list[str] = []
+        try:
+            if n < SPEED_FROM:
+                return out
+            plan = jload(run_dir(n) / "capacity.json", {}) or {}
+            if float(plan.get("usd_h_cap_extra") or 0) <= 0:
+                return out
+            w = d.setdefault("warm", {})
+            if w.get("last_release") and self.w.now() - parse_iso(w["last_release"]) < WARM_OD_RELEASE_EVERY_S:
+                return out
+            st = jload(FLEET_DIR / "status.json", {}) or {}
+            if self.w.now() - float(st.get("ts") or 0) > STATUS_FRESH_S:
+                return out
+            cp = _capacity_plan()
+            camp = str(plan.get("campaign") or "jh-l1")
+            live = cp.live_lanes(st, camp)
+            for b in cp.od_boxes(st, camp, jload(FLEET_DIR / "state.json", {}) or {}):
+                if int((b.get("capacity") or {}).get("lanes_ours") or 0) > 0:
+                    continue
+                lanes = int(b.get("lanes") or 0)
+                if keep is not None and live - lanes < keep:
+                    continue
+                msg = self.w.fleet_down_box(n, b["id"])
+                live -= lanes
+                out.append(b["id"])
+                self.event(n, {"event": "warm-pool", "side": "system", "actor": "lineages", "campaign": camp,
+                               "release": b["id"], "lifecycle": "on-demand", "lanes": lanes, "why": why,
+                               "summary": f"warm pool: on-demand box {b.get('name') or b['id']} released first ({why}; "
+                                          f"{msg})"})
+            if out:
+                w["last_release"] = iso(self.w.now())
+                self.save_dj(n, d)
+                self.did(f"warm pool: lineage {n}: {len(out)} on-demand box(es) released ({why})")
+        except Exception as e:  # noqa: BLE001 - never breaks the driver
+            self.say(f"warm pool: lineage {n}: on-demand release skipped ({e!r})")
+        return out
+
+    def seed_matches_exam(self, n: int, d: dict, seed: dict) -> dict:
+        """D56, at the start of a driver-seeded lineage: the frozen exam's `night.library` and the seed must agree (a
+        Rust library with the Rust crystallizer skill, or neither). They can differ only when the exam or the override
+        changed between the seed step and the freeze: then the seed is decided again from the boundary record with the
+        frozen exam (seed() blocks when no valid seed exists), and the event says the rule's seed line is stale."""
+        exam = jload(LIVE / f"pack/exams/lineage-{n}.json")
+        if not isinstance(exam, dict):
+            return seed
+        run = run_dir(n)
+        key = exam_has(exam, RUST_KEY)
+        skill = (run / "seed-harness" / "skills/crystallizer/SKILL.md") if seed.get("harness_dir") else \
+            (LIVE / "jane/skills/crystallizer/SKILL.md")
+        rust_lib = is_rust_library(run / "seed-library")
+        rust_skill = is_rust_skill(skill.read_text(errors="replace") if skill.is_file() else "")
+        if (key and rust_lib and rust_skill) or (not key and not rust_lib and not rust_skill):
+            return seed
+        m = int(d.get("previous") or n - 1)
+        dm = self.dj(m)
+        b = dm.get("boundary")
+        if not isinstance(b, dict):
+            self.block(n, f"lineage {n}'s frozen exam {'carries' if key else 'has no'} `{RUST_KEY}` but its seed does "
+                          f"not match (Rust library {rust_lib}, Rust skill {rust_skill}) and there is no boundary record "
+                          f"of lineage {m} to decide the seed again from")
+        b.pop("seed", None)
+        ended = jload(run_dir(m) / "ended.json", {}) or {}
+        st = jload(run_dir(m) / "state.json", {}) or {}
+        new = self.seed(m, n, ended, st, b, exam_n=exam)   # Blocked when no valid seed exists
+        self.save_dj(m, dm)
+        d["seed"] = new
+        self.save_dj(n, d)
+        self.event(n, {"event": "note", "side": "teacher", "actor": "lineages",
+                       "summary": f"lineage {n}: seed decided again at the start (the frozen exam "
+                                  f"{'carries' if key else 'has no'} `{RUST_KEY}`): {new['desc'][:300]}; the rule's seed "
+                                  "line was written before and names the earlier seed"})
+        return new
 
     def ft_progress(self, n: int, d: dict, st: dict) -> None:
         """D44: F is a headline every generation. Once per finished generation (state.json gen), the lineage's row in
@@ -1706,12 +2201,90 @@ class Driver:
             return
         try:
             self.commit_push(f"lineage {n} gen {gen}: first-time score F (champion {_f(s.get('f_champion')) or '-'}, "
-                             f"seed gen 0 {_f(s.get('f_gen0')) or '-'})", lambda repo: self.write_ft_status(repo, n, s))
+                             f"seed gen 0 {_f(s.get('f_gen0')) or '-'})",
+                             lambda repo: self.write_ft_status(repo, n, s) + self.write_spend_status(repo, n))
         except Blocked as e:
             self.say(f"first-time status for lineage {n} gen {gen} not pushed yet: {e}")
             return
         d["ft_gen"] = gen
         self.save_dj(n, d)
+
+    def task_diversity(self, n: int, d: dict) -> None:
+        """D60: when the task ledger's aggregates change (tasks/diversity-ledger.json on origin/main, merged with the
+        sealed held-out supplement), one `task-diversity` event (aggregate effective numbers per axis, no task id or
+        label) into the running lineage's events.jsonl, and the "Task diversity" section of lineages/FIRST-TIME.md.
+        Measurement only; never fatal; a failed push is retried at the next tick."""
+        if self.w.dry:
+            return
+        try:
+            import sys
+            root = str(Path(__file__).resolve().parents[1])
+            if root not in sys.path:
+                sys.path.insert(0, root)
+            from tasks import diversity as TD
+            txt = self.show_main("tasks/diversity-ledger.json")
+            if not txt:
+                return
+            led = json.loads(txt)
+            rep = TD.report(led, TD.load_sealed())
+        except Exception as e:  # noqa: BLE001 - observability only
+            self.say(f"task diversity for lineage {n}: {type(e).__name__}: {e}")
+            return
+        if d.get("task_diversity_event") != rep["sha"]:
+            self.event(n, TD.event(rep))
+            d["task_diversity_event"] = rep["sha"]
+            self.save_dj(n, d)
+        if d.get("task_diversity_md") != rep["sha"]:
+            try:
+                self.commit_push(f"lineages/FIRST-TIME.md: task diversity (effective number per axis; ledger aggregates "
+                                 f"{rep['sha']}; D60)", lambda repo: self.write_task_diversity(repo, rep, led))
+            except Blocked as e:
+                self.say(f"task diversity section not pushed yet: {e}")
+                return
+            d["task_diversity_md"] = rep["sha"]
+            self.save_dj(n, d)
+
+    def components_ledger(self, n: int, d: dict) -> None:
+        """D62: the component ledger (every candidate's components with its measured effect; aggregates only) in
+        lineages/components.json and lineages/COMPONENTS.md, rebuilt when a candidate, a verdict or a screen lands
+        (components_key). Built by `node pack/components.ts` from the live checkout (the code the lineage runs; it
+        reads runs/ only) into the scratch checkout. Observability only, never fatal; a failed push is retried at the
+        next tick. The dossier computes the same ledger itself at every draft, so a late push never delays a draft."""
+        if self.w.dry or not (LIVE / "pack/components.ts").exists():
+            return
+        key = components_key()
+        if d.get("components_key") == key:
+            return
+        stamp = iso(self.w.now())
+        try:
+            self.commit_push(f"lineages/components.json + COMPONENTS.md: the component ledger, rebuilt (D62; runs {key})",
+                             lambda repo: self.write_components(repo, stamp))
+        except Blocked as e:
+            self.say(f"component ledger not pushed yet: {e}")
+            return
+        d["components_key"] = key
+        self.save_dj(n, d)
+
+    def write_components(self, repo: Path | None, stamp: str) -> list[str]:
+        rel = ["lineages/components.json", "lineages/COMPONENTS.md"]
+        if repo is None:
+            return rel
+        (repo / "lineages").mkdir(parents=True, exist_ok=True)
+        r = self.w.sh(["node", str(LIVE / "pack/components.ts"), "--runs", str(RUNS), "--at", stamp,
+                       "--json", str(repo / rel[0]), "--md", str(repo / rel[1])], 180, cwd=LIVE)
+        if r.returncode:
+            raise Blocked(f"node pack/components.ts failed: {(r.stderr or r.stdout).strip()[-300:]}")
+        return rel
+
+    @staticmethod
+    def write_task_diversity(repo: Path | None, rep: dict, led: dict) -> list[str]:
+        rel = "lineages/FIRST-TIME.md"
+        if repo is None or not (repo / rel).exists():
+            return [rel] if repo is None else []
+        from tasks import diversity as TD
+        p = repo / rel
+        p.write_text(TD.write_section(p.read_text(), TD.section(rep, led)))
+        return [rel]
 
     def write_ft_status(self, repo: Path | None, n: int, s: dict) -> list[str]:
         rel, ftrel = f"lineages/lineage-{n}/STATUS.md", "lineages/FIRST-TIME.md"
@@ -1736,6 +2309,26 @@ class Driver:
             ft.write_text(first_time_row(ft.read_text(), n, s))
             out.append(ftrel)
         return out
+
+    def write_spend_status(self, repo: Path | None, n: int) -> list[str]:
+        """The honest spend and the runway (LAST.md's two lines) as a block in lineage n's STATUS.md, refreshed with
+        the first-time block every generation. Nothing when spend.py has no total yet."""
+        rel = f"lineages/lineage-{n}/STATUS.md"
+        if repo is None:
+            return [rel]
+        t = self.w.now()
+        if not isinstance(jload(SPEND_DIR / "total.json"), dict):
+            return []
+        o, c = "<!-- lineages.py: spend -->", "<!-- /lineages.py: spend -->"
+        block = (f"{o}\n## Spend and runway (all lineages; updated every generation by the driver)\n\n"
+                 + spend_line(t) + "\n" + (f"{runway_line(t)}\n" if runway_line(t) else "") + f"{c}\n")
+        p = repo / rel
+        cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
+        cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \
+            cur.rstrip("\n") + "\n\n" + block
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(cur)
+        return [rel]
 
     def post_start(self, n: int, d: dict) -> None:
         """After a driver start: the archive boundary path unit and lineages/lineage-n/STATUS.md (retried until done)."""
@@ -1853,6 +2446,21 @@ class Driver:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text if not p.exists() else p.read_text().rstrip("\n") + "\n\n" + text)
         return [rel]
+
+
+CAP_EVENT_FIELDS = ("campaign", "planned_lanes", "lanes_needed", "lanes_per_night", "lanes_per_night_min",
+                    "nights_in_flight", "nights_max", "achievable_spot_lanes", "mujoco_lanes_needed",
+                    "lanes_target", "lanes_spot", "lanes_on_demand", "usd_h_cap_extra", "usd_h_on_demand")
+
+
+def _capacity_plan():
+    """scripts/capacity_plan.py (D63), loaded by path: the driver runs as a script and in tests by file path."""
+    import importlib.util  # noqa: PLC0415
+
+    spec_ = importlib.util.spec_from_file_location("jh_capacity_plan", Path(__file__).resolve().parent / "capacity_plan.py")
+    mod = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(mod)
+    return mod
 
 
 def final_summary(final: dict) -> str:

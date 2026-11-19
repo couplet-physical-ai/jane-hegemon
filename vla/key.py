@@ -192,3 +192,30 @@ def instruction(work_order: str, goal: str) -> str:
     phrase first for a sub-goal."""
     pre = GOAL_TEXT[goal]
     return f"{pre} {work_order}".strip() if pre else work_order
+
+
+def _cli(argv=None) -> int:
+    """`python3 -m vla.key check-config` with {"config": <text>, "key": <exam vla block or null>} on stdin: prints ok
+    (exit 0) or the problem (exit 1). The pack's lint calls it, so the schema lives in one place."""
+    import sys
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args != ["check-config"]:
+        print("usage: python3 -m vla.key check-config < {\"config\": text, \"key\": obj}", file=sys.stderr)
+        return 2
+    req = json.loads(sys.stdin.read() or "{}")
+    try:
+        key = check_key(req["key"]) if req.get("key") else None
+        try:
+            cfg = json.loads(req.get("config") or "")
+        except ValueError as e:
+            raise ValueError(f"{CONFIG_FILE}: invalid JSON ({e})") from e
+        check_config(cfg, key)
+    except ValueError as e:
+        print(str(e))
+        return 1
+    print("ok")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli())

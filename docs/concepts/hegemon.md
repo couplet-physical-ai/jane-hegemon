@@ -32,6 +32,16 @@ node ~/src/hegemon/core/cli.ts run --pack ./pack … --max-usd <cap>
 Two more limits follow from the ownership table: Hegemon never writes reflexes or judge models (it
 changes how Jane learns, not what Jane learned), and it never touches a GPU box it did not launch.
 
+## Standing duty: combine partial wins (Felipe, Nov 18 2026; D62, from lineage 3 gen 2)
+
+Every mechanism a candidate tried stays in the **component ledger** (`lineages/components.json`, `lineages/COMPONENTS.md`,
+rebuilt by the lineage driver after every verdict). Each component carries its measured effect: ΔK, ΔF, per category,
+LLM calls per shift, nights shipped. Partial wins are stacked, never dropped: when two or more promising components
+exist, one candidate per generation is a **combination** of them, and **ablations** measure what one component of a
+combination was worth. The drafter sees the ledger in its dossier (aggregates only) with the changed lines of the
+promising components, and the lint holds a generation to the rule. Details:
+[D62](../decisions/index.md#d62-combinations-not-one-offs-the-component-ledger-one-combination-a-generation-ablations-nov-18).
+
 ## Standing duty: first-time tasks (Felipe, Nov 18 2026; permanent, from lineage 3 on)
 
 Jane is scored on how well she does a task **the first time she ever sees it**, and that first-time score

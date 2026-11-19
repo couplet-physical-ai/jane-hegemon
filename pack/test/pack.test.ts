@@ -306,3 +306,32 @@ test("D40: the dossier shows the regression gate (champion record + each measure
   assert.match(text, /\| 1 \| ask earlier \(g1-a\) \| 2 \| 0 \| 2 \| FAIL \(lost in P4a\/nominal\/reg\) \|/);
   assert.doesNotMatch(text, /screened/);
 });
+
+test("D56: the harness domains read the lineage's seed harness only when JH_SEED_HARNESS is set (scripts/lineage.sh)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { join, dirname } = await import("node:path");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+  const { harnessRoot, REPO } = await import("../pack.ts");
+  assert.equal(harnessRoot({}), join(REPO, "jane"));
+  assert.equal(harnessRoot({ JH_SEED_HARNESS: "/x/runs/lineage-4/seed-harness" }), "/x/runs/lineage-4/seed-harness");
+  const packTs = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "..", "pack.ts")).href;
+  const roots = (env: Record<string, string>) => {
+    const { JH_SEED_HARNESS: _drop, ...base } = process.env;
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e",
+      `import p from ${JSON.stringify(packTs)}; console.log(JSON.stringify(p().domains.map((d) => [d.name, d.kind, d.root])));`],
+    { env: { ...base, JH_EXAM: join(REPO, "pack", "exams", "lineage-3.json"), ...env }, timeout: 60_000, encoding: "utf8" });
+    return JSON.parse(out.trim().split("\n").pop()!) as [string, string, string][];
+  };
+  const plain = roots({});
+  const seeded = roots({ JH_SEED_HARNESS: "/tmp/jh-seed-harness" });
+  for (const [name, kind, root] of plain) {
+    const other = seeded.find((d) => d[0] === name)!;
+    if (kind === "student") {
+      assert.equal(root, join(REPO, "jane"), name);
+      assert.equal(other[2], "/tmp/jh-seed-harness", name);
+    } else {
+      assert.equal(other[2], root, `${name}: instrument domains never move`);
+    }
+  }
+  assert.ok(plain.some((d) => d[0] === "harness"));
+});

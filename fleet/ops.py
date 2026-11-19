@@ -201,7 +201,8 @@ def class_types(cls: str, types=None) -> list[str]:
 
 
 def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=False,
-               spot_type="persistent", st=None, tagged=None, cls="gpu", cpu_per_lane=None) -> dict:
+               spot_type="persistent", st=None, tagged=None, cls="gpu", cpu_per_lane=None,
+               od_usd_h_cap=None, od_regions=None) -> dict:
     types = class_types(cls, types)
     if cpu_per_lane is not None and (cls != "cpu" or cpu_per_lane < 1):
         raise Refused("refused: --cpu-per-lane needs --class cpu and a value >= 1")
@@ -214,8 +215,12 @@ def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=F
     with ThreadPoolExecutor(max_workers=len(regions)) as ex:
         spot = dict(zip(regions, ex.map(lambda r: quota.spot_prices(r, types), regions)))
     own = [b for b in own_view(st, tagged or [], campaign) if config.box_class(b["type"]) == cls]
+    if od_usd_h_cap is not None and (cls != "gpu" or not allow_od):
+        raise Refused("refused: --od-max-usd-h needs --on-demand-ok and --class gpu")
     p = planner.make_plan(lanes, hours, own, head, spot, regions, types, allow_od, spot_type,
-                          guests=guest_spare(st) if cls == "gpu" else [], cpu_per_lane=cpu_per_lane)
+                          guests=guest_spare(st) if cls == "gpu" else [], cpu_per_lane=cpu_per_lane,
+                          **({"od_usd_h_cap": float(od_usd_h_cap), "od_regions": od_regions}
+                             if od_usd_h_cap is not None else {}))
     p["quota"] = qrows
     p["campaign"] = campaign
     p["ebs_usd_h_per_box"] = EBS_USD_H
@@ -366,7 +371,7 @@ def _start_one(item, hours_eff) -> str | None:
 
 
 def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, spot_type="persistent",
-           allow_od=False, gate=True, cls="gpu", cpu_per_lane=None) -> dict:
+           allow_od=False, gate=True, cls="gpu", cpu_per_lane=None, od_usd_h_cap=None, od_regions=None) -> dict:
     if not approve:
         raise Refused("refused: `up` launches GPU boxes; it needs --approve (Felipe's go for this run)")
     if max_usd is None or max_usd <= 0:
@@ -381,7 +386,8 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
     types = class_types(cls, types)
     check_account()
     st, rec = _sync()
-    p = build_plan(lanes, hours, campaign, regions, types, allow_od, spot_type, st, rec["tagged"], cls, cpu_per_lane)
+    p = build_plan(lanes, hours, campaign, regions, types, allow_od, spot_type, st, rec["tagged"], cls, cpu_per_lane,
+                   od_usd_h_cap, od_regions)
     acts = [i for i in p["items"] if i["action"] in ("start", "launch")]
     n_cpu = sum(1 for i in acts if config.is_cpu_type(i["type"]))
     est = p["est_usd"] + (len(acts) - n_cpu) * EBS_USD_H * hours + n_cpu * CPU_EBS_USD_H * hours

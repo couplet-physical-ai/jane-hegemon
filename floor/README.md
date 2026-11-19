@@ -11,6 +11,7 @@ touches nothing in the robot, the sim or their models (no limits, no clamps, any
 | `faults.py` | seeded L2 path faults (latency, outage, 429) and sensing faults (JPEG, blur, frozen frames, gripper noise and bias, effort noise). Stdlib at import |
 | `realtime.py` | Jane realtime: the gateway client (Opus 5.5, effort `high`), the veiled decision state, reply parsing, triggers, budget |
 | `escalation.py` | lineage 3+ (exam `"escalation_triggers": ["repeat_family"]`, D32/D36): `RepeatFloorSupervisor`, which also asks Jane when the same failure family repeats at attempt ≥ `escalation.repeat_family_after`, whether Jev answered or the fast layer settled the decision; 0/absent = `hook.py` exactly |
+| `liberrors.py` | lineage 4+ (exam `night.library`, D56): `LibErrorsFloorSupervisor` = `RepeatFloorSupervisor` + the compiled library's error counter: after_policy adds `l1_errors` {kind: n} and `l1_errors_total` to hook_results["crystal"] when the library has `take_errors()` (a failing or malformed counter counts as `take_errors_failed`); a library without it = `escalation.py` exactly. Frozen with the key |
 | `tests/` | offline unit tests with fakes (real `CrystalSupervisor` when physical-ai-lab imports, else a stub); `live_gateway.py` is the one live check (not in CI) |
 
 ## Episode spec

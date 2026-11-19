@@ -95,16 +95,21 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
     - `axis`: `"x"` or `"y"`, the item axis it was tipped about (`"x"` = it lies on its y dimension); default either.
     - `top_rgb`: the colour of the item's top end (a cap, a lid). The end band nearer it in chromaticity is the top;
       without it the routine cannot tell up from down.
-    - `stage`: `[[x, y], ...]` standing spots inside the pick region (default: where it lies). Also `clear`,
-      `grip_below_mid`, `lift_extra`, `approach_deg`.
+    - `grip_from_top` (default 35 mm), `grip_below_mid`, `steps` (default 6).
 
-    The teacher grasps it from above across its width, at the middle of its length, lifts it by half its length plus
-    4 cm, and turns the hand 90 degrees about the closing axis. It sets the item down standing, with the hand level and
-    approaching sideways (the arms reach that pose only with the TCP about 9-12 cm above the support, so items need a
-    standing height of about 14 cm or more). Then it opens, backs out sideways, parks, and the normal pick follows. In
-    the mainline the detector stops the attempt with "the item is lying on its side", withheld as `kit:reorient`
-    (listed only when `reorient` is configured). REGRASP or REPLAN_TO_OBSERVED restores it under the exam key
-    `tasks_kit.restore_branch`.
+    The teacher grasps the item from above, across its width, near its top end, and pivots it up on its bottom end's
+    lower edge, which stays on the support. The grasp pose is turned 90 degrees about that edge in `steps` straight
+    moves, so the item keeps its pose in the fingers the whole way. (Turning the item in the air needs the pinch to
+    resist a turning slip. It did not: in sim the item lagged the hand by about 35 degrees.) The item ends standing
+    where its bottom end lay, with the hand level and pointing along its former top-end direction. The open hand goes
+    straight up off its top, the arm parks, and the normal pick follows.
+
+    Reach (offline IK, lab models): the level end pose needs the item about 15 cm tall or more, lying well out (x about
+    0.50-0.53 m) with its top end pointing away from the robot and toward the side of the arm that stands it up, for
+    example the left arm at y about +0.10..+0.14 with the top end at +3..+27 degrees. Check every validation seed with
+    an offline plan before authoring. In the mainline the detector stops the attempt with "the item is lying on its
+    side", withheld as `kit:reorient` (listed only when `reorient` is configured). REGRASP or REPLAN_TO_OBSERVED
+    restores it under the exam key `tasks_kit.restore_branch`.
   - The challenge condition is plain layout: `layout.conditions["v:tipped"].items.<item>` with `rpy_deg` [90, 0, 0]
     (about x) or [0, 90, 0] (about y), and `at` z = the support + half the lying height.
   - `unstack` (opt-in, D58; the challenge `kit:unstack`): another item may sit on top of the item. The detector, run
@@ -116,8 +121,33 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
     stacked on the item", withheld as `kit:unstack` (listed only when configured). REPLAN_TO_OBSERVED restores it
     under `tasks_kit.restore_branch`. The condition is plain layout: the top item with `rel` set to the item and `at`
     z = the item's top + half its height.
+  - `slide` (opt-in; the verb push/slide; the challenge `kit:reslide`): the item is pushed along its support into a
+    region, never grasped (`target.grasp: false` marks one the hand cannot lift). Keys:
+    - `to`: `{center, half, surface_z (default the pick region's), yaw_deg (optional: the item's major axis must end
+      there, e.g. square in a slot or against a stop; the snag detector's reference), box_yaw_deg (the region's own
+      yaw, default yaw_deg)}`;
+    - `dir_deg` (optional: a fixed push direction; default from the item's centre toward `to`), `contact_h` (the
+      fingertips' height above the support, default 0.4 x the item's height), `step_m` (0.03), `max_steps` (12),
+      `yaw_tol_deg` (12), `turn_step_m` (0.02), `max_turn_pushes` (10), `lift_m` (0.04) and `over_m` (the item's depth
+      along the push + 3 cm) for the lift-over.
+
+    The routine looks with the pole camera over `pick` and `to` together, brings the closed hand down behind the item
+    on the line through its centre (the arm on the side the line starts from; the fingers' flat front or back face
+    leads, 1.5 cm behind the item), pushes `step_m`, backs off 1 cm and looks again, re-aims the hand so the next push
+    goes through the item's new centre, and stops when the centre is inside `to`. The geometry is in
+    `tasks/kit/slide.py` (plain math, tested in `tests/test_slide.py`). The snag detector (after every look): the
+    item's yaw more than `yaw_tol_deg` from `to.yaw_deg` (else from its yaw when the slide began), or less than 5 mm of
+    travel in two pushes in a row. The mainline then stops with "the item sits turned off the line it has to slide
+    along" / "the item turned while being pushed" / "the item stopped moving while being pushed", withheld as
+    `kit:reslide` (listed only when a step slides; restored by REPLAN_TO_OBSERVED or REGRASP under
+    `tasks_kit.restore_branch`). The teacher turns a turned item back with short pushes at its rearmost corner (the
+    push acts off the centre on that side) until it is square within half the tolerance, or lifts a stuck item that
+    it can grasp over what stops it (a lip), then goes on pushing. The challenge `v:snag` is plain layout: the item
+    25-35 degrees off `to.yaw_deg`, or a lip or rubber strip in its path. Score it with `in_region` + `at_rest` +
+    `not_lifted` (the last limited to the conditions where no lift-over is expected).
 - `gt_cfg.checks`: the ground-truth checks. Kinds: `in_region`, `upright`, `at_rest`, `released`, `left_start`,
-  `not_moved`, `joint`.
+  `not_moved`, `joint`, `not_lifted` (the item's highest stage z over the episode, followed at 10 Hz by the referee's
+  own monitor, at most `max_rise_m`, 5 mm, above its layout z: pushed, never carried).
 - `hero`: the camera for review renders.
 - `validation`: the five verdicts, the deciding numbers and the sealed run path. Nothing else goes here.
 
@@ -146,7 +176,7 @@ Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (
 
    There are no limits or clamps anywhere.
 5. **Routine and referee.** The routine runs on lab_autonomy's Transfer and perception. Its challenge branches
-   (look again, slide or move a front item aside, regrasp, reorient) are withheld in the mainline unless the
+   (look again, slide or move a front item aside, regrasp, reorient, unstack, reslide) are withheld in the mainline unless the
    supervisor's decision restores them. The referee scores from simulator state only.
 
    The restore works only when the spec carries `params.kit.restore_branch`. `stage/round.py` `exam_hooks` sets it

@@ -1,0 +1,1592 @@
+{
+ "version": 1,
+ "decision": "D62",
+ "built_at": "2026-11-19T00:46:09Z",
+ "rule": {
+  "category_min": 0.1,
+  "category_cells": 6,
+  "include_min": 0.6,
+  "coverage_min": 0.3
+ },
+ "totals": {
+  "candidates": 21,
+  "components": 32,
+  "promising": 3,
+  "untested": 2
+ },
+ "candidates": [
+  {
+   "id": "g1-15f4a18c78dcab6f",
+   "label": "mine-first-failure-per-order",
+   "lineage": 1,
+   "gen": 1,
+   "components": [
+    "l1/g1/mine-first-failure-per-order/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.048,
+    "ciO": [
+     -0.087,
+     -0.016
+    ],
+    "lowerO": -0.071,
+    "dK": -0.048,
+    "ciK": [
+     -0.087,
+     -0.016
+    ],
+    "lowerK": -0.071,
+    "gates": [
+     "strict",
+     "L2-on success"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 30
+     },
+     "moved/reach": {
+      "d": 0.033,
+      "n": 30
+     },
+     "nominal": {
+      "d": 0,
+      "n": 6
+     },
+     "nudge": {
+      "d": -0.25,
+      "n": 12
+     },
+     "object": {
+      "d": -0.042,
+      "n": 24
+     },
+     "person": {
+      "d": -0.25,
+      "n": 12
+     },
+     "stall": {
+      "d": 0,
+      "n": 12
+     }
+    },
+    "dCalls": -13.238,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-5e75b793f5513691",
+   "label": "night-budget-revise-cycle",
+   "lineage": 1,
+   "gen": 1,
+   "components": [
+    "l1/g1/night-budget-revise-cycle/crystallizer-skill",
+    "l1/g1/night-budget-revise-cycle/recipe"
+   ],
+   "effect": {
+    "status": "voided",
+    "note": "round voided for an instrument defect: never measured"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-f91e5e8d5fea9941",
+   "label": "never-worked-groups-change-geometry",
+   "lineage": 1,
+   "gen": 1,
+   "components": [
+    "l1/g1/never-worked-groups-change-geometry/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.024,
+    "ciO": [
+     -0.056,
+     0.008
+    ],
+    "lowerO": -0.048,
+    "dK": -0.024,
+    "ciK": [
+     -0.056,
+     0.008
+    ],
+    "lowerK": -0.048,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 30
+     },
+     "moved/reach": {
+      "d": 0.133,
+      "n": 30
+     },
+     "nominal": {
+      "d": 0,
+      "n": 6
+     },
+     "nudge": {
+      "d": -0.167,
+      "n": 12
+     },
+     "object": {
+      "d": -0.083,
+      "n": 24
+     },
+     "person": {
+      "d": -0.25,
+      "n": 12
+     },
+     "stall": {
+      "d": 0,
+      "n": 12
+     }
+    },
+    "dCalls": -13,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-7583172e69216cc8",
+   "label": "code-earns-its-place-per-group",
+   "lineage": 1,
+   "gen": 2,
+   "components": [
+    "l1/g2/code-earns-its-place-per-group/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "voided",
+    "note": "round voided for an instrument defect: never measured"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-8c959a7df816f257",
+   "label": "night-budget-revise-cycle",
+   "lineage": 1,
+   "gen": 2,
+   "components": [
+    "l1/g2/night-budget-revise-cycle/crystallizer-skill",
+    "l1/g2/night-budget-revise-cycle/recipe"
+   ],
+   "effect": {
+    "status": "voided",
+    "note": "round voided for an instrument defect: never measured"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-f00b30dcbd13e7cb",
+   "label": "escalate-confident-retries-to-jane",
+   "lineage": 1,
+   "gen": 2,
+   "components": [
+    "l1/g2/escalate-confident-retries-to-jane/settings",
+    "l1/g2/escalate-confident-retries-to-jane/realtime-skill"
+   ],
+   "effect": {
+    "status": "voided",
+    "note": "round voided for an instrument defect: never measured"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-03c3776a5b80167e",
+   "label": "mine-from-lost-orders",
+   "lineage": 2,
+   "gen": 1,
+   "components": [
+    "l2/g1/mine-from-lost-orders/crystallizer-skill",
+    "l2/g1/mine-from-lost-orders/recipe"
+   ],
+   "effect": {
+    "status": "screened",
+    "verdict": "screened out before evaluation",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     false,
+     true
+    ],
+    "note": "every night kept the champion's library (D28): never measured"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-20ee7525fe2beb33",
+   "label": "ship-by-change",
+   "lineage": 2,
+   "gen": 1,
+   "components": [
+    "l2/g1/ship-by-change/crystallizer-skill",
+    "l2/g1/ship-by-change/recipe"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.015,
+    "ciO": [
+     -0.042,
+     0.012
+    ],
+    "lowerO": -0.036,
+    "dK": -0.015,
+    "ciK": [
+     -0.042,
+     0.012
+    ],
+    "lowerK": -0.036,
+    "gates": [
+     "LLM calls"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.025,
+      "n": 40
+     },
+     "moved/reach": {
+      "d": -0.05,
+      "n": 40
+     },
+     "nominal": {
+      "d": 0,
+      "n": 8
+     },
+     "nudge": {
+      "d": 0,
+      "n": 16
+     },
+     "object": {
+      "d": -0.016,
+      "n": 32
+     },
+     "person": {
+      "d": 0.031,
+      "n": 16
+     },
+     "stall": {
+      "d": 0.031,
+      "n": 16
+     }
+    },
+    "dCalls": 5.667,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-bca32c3f376f5596",
+   "label": "ask-jane-on-confident-retry",
+   "lineage": 2,
+   "gen": 1,
+   "components": [
+    "l2/g1/ask-jane-on-confident-retry/settings",
+    "l2/g1/ask-jane-on-confident-retry/realtime-skill"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.012,
+    "ciO": [
+     -0.033,
+     0.009
+    ],
+    "lowerO": -0.03,
+    "dK": -0.012,
+    "ciK": [
+     -0.033,
+     0.009
+    ],
+    "lowerK": -0.03,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.013,
+      "n": 40
+     },
+     "moved/reach": {
+      "d": -0.062,
+      "n": 40
+     },
+     "nominal": {
+      "d": 0,
+      "n": 8
+     },
+     "nudge": {
+      "d": 0.094,
+      "n": 16
+     },
+     "object": {
+      "d": -0.016,
+      "n": 32
+     },
+     "person": {
+      "d": -0.062,
+      "n": 16
+     },
+     "stall": {
+      "d": 0,
+      "n": 16
+     }
+    },
+    "dCalls": 0.202,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-447dabc72e04ac72",
+   "label": "log-every-third-frame",
+   "lineage": 2,
+   "gen": 2,
+   "components": [
+    "l2/g2/log-every-third-frame/recipe"
+   ],
+   "effect": {
+    "status": "screened",
+    "verdict": "screened out before evaluation",
+    "nights": [
+     false,
+     false
+    ],
+    "note": "every night kept the champion's library (D28): never measured"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-ab61705916a09bf5",
+   "label": "rehearse-twice-the-orders",
+   "lineage": 2,
+   "gen": 2,
+   "components": [
+    "l2/g2/rehearse-twice-the-orders/recipe"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0,
+    "ciO": [
+     -0.024,
+     0.024
+    ],
+    "lowerO": -0.018,
+    "dK": 0,
+    "ciK": [
+     -0.024,
+     0.024
+    ],
+    "lowerK": -0.018,
+    "gates": [
+     "LLM calls"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 40
+     },
+     "moved/reach": {
+      "d": -0.037,
+      "n": 40
+     },
+     "nominal": {
+      "d": 0,
+      "n": 8
+     },
+     "nudge": {
+      "d": 0,
+      "n": 16
+     },
+     "object": {
+      "d": 0.016,
+      "n": 32
+     },
+     "person": {
+      "d": 0.031,
+      "n": 16
+     },
+     "stall": {
+      "d": 0.031,
+      "n": 16
+     }
+    },
+    "dCalls": 3.107,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-bf504e7ff78ef53b",
+   "label": "open-groups-tried-on-twin",
+   "lineage": 2,
+   "gen": 2,
+   "components": [
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/recipe"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.003,
+    "ciO": [
+     -0.021,
+     0.027
+    ],
+    "lowerO": -0.015,
+    "dK": 0.003,
+    "ciK": [
+     -0.021,
+     0.027
+    ],
+    "lowerK": -0.015,
+    "gates": [
+     "LLM calls"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 40
+     },
+     "moved/reach": {
+      "d": -0.012,
+      "n": 40
+     },
+     "nominal": {
+      "d": 0,
+      "n": 8
+     },
+     "nudge": {
+      "d": 0.031,
+      "n": 16
+     },
+     "object": {
+      "d": -0.016,
+      "n": 32
+     },
+     "person": {
+      "d": 0.031,
+      "n": 16
+     },
+     "stall": {
+      "d": 0.031,
+      "n": 16
+     }
+    },
+    "dCalls": 2.024,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g3-90cbed10a7a9f83c",
+   "label": "unsure-still-answers",
+   "lineage": 2,
+   "gen": 3,
+   "components": [
+    "l2/g3/unsure-still-answers/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "screened",
+    "verdict": "screened out before evaluation",
+    "nights": [
+     false,
+     false
+    ],
+    "note": "every night kept the champion's library (D28): never measured"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g3-af01515f23fa1f1b",
+   "label": "room-to-revise",
+   "lineage": 2,
+   "gen": 3,
+   "components": [
+    "l2/g3/room-to-revise/crystallizer-skill",
+    "l2/g3/room-to-revise/recipe"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.009,
+    "ciO": [
+     -0.033,
+     0.015
+    ],
+    "lowerO": -0.027,
+    "dK": -0.009,
+    "ciK": [
+     -0.033,
+     0.015
+    ],
+    "lowerK": -0.027,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.025,
+      "n": 40
+     },
+     "moved/reach": {
+      "d": -0.05,
+      "n": 40
+     },
+     "nominal": {
+      "d": 0,
+      "n": 8
+     },
+     "nudge": {
+      "d": -0.031,
+      "n": 16
+     },
+     "object": {
+      "d": -0.031,
+      "n": 32
+     },
+     "person": {
+      "d": 0.031,
+      "n": 16
+     },
+     "stall": {
+      "d": 0.031,
+      "n": 16
+     }
+    },
+    "dCalls": 0.155,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g3-cd9e7217b396e682",
+   "label": "leave-finished-orders-alone",
+   "lineage": 2,
+   "gen": 3,
+   "components": [
+    "l2/g3/leave-finished-orders-alone/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.024,
+    "ciO": [
+     -0.048,
+     0
+    ],
+    "lowerO": -0.045,
+    "dK": -0.024,
+    "ciK": [
+     -0.048,
+     0
+    ],
+    "lowerK": -0.045,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.012,
+      "n": 40
+     },
+     "moved/reach": {
+      "d": -0.012,
+      "n": 40
+     },
+     "nominal": {
+      "d": 0,
+      "n": 8
+     },
+     "nudge": {
+      "d": 0,
+      "n": 16
+     },
+     "object": {
+      "d": -0.031,
+      "n": 32
+     },
+     "person": {
+      "d": -0.094,
+      "n": 16
+     },
+     "stall": {
+      "d": -0.031,
+      "n": 16
+     }
+    },
+    "dCalls": 0.012,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-2a68389f70443459",
+   "label": "watch-the-objects-not-only-hands",
+   "lineage": 3,
+   "gen": 1,
+   "components": [
+    "l3/g1/watch-the-objects-not-only-hands/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     true
+    ],
+    "outOfTime": [
+     true,
+     false
+    ],
+    "laneStarved": true,
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.004,
+    "ciO": [
+     -0.012,
+     0.004
+    ],
+    "lowerO": -0.01,
+    "dK": -0.008,
+    "ciK": [
+     -0.024,
+     0.008
+    ],
+    "lowerK": -0.02,
+    "dF": 0,
+    "ciF": [
+     0,
+     0
+    ],
+    "lowerF": 0,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.033,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.017,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "person": {
+      "d": 0,
+      "n": 22
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -0.548,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-76f1183fae967cf6",
+   "label": "let-a-changing-routine-stand",
+   "lineage": 3,
+   "gen": 1,
+   "components": [
+    "l3/g1/let-a-changing-routine-stand/realtime-skill"
+   ],
+   "effect": {
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     true,
+     true
+    ],
+    "laneStarved": true,
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.005,
+    "ciO": [
+     -0.011,
+     0.001
+    ],
+    "lowerO": -0.01,
+    "dK": -0.01,
+    "ciK": [
+     -0.022,
+     0.002
+    ],
+    "lowerK": -0.02,
+    "dF": 0,
+    "ciF": [
+     0,
+     0
+    ],
+    "lowerF": 0,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.058,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "person": {
+      "d": -0.021,
+      "n": 22
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -1.512,
+    "nCalls": 42
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-fce9b31bf7a7df7c",
+   "label": "hand-checker-from-own-audit",
+   "lineage": 3,
+   "gen": 1,
+   "components": [
+    "l3/g1/hand-checker-from-own-audit/crystallizer-skill",
+    "l3/g1/hand-checker-from-own-audit/recipe"
+   ],
+   "effect": {
+    "status": "not-measured",
+    "verdict": "screened out before evaluation",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     true,
+     true
+    ],
+    "laneStarved": true,
+    "cause": "lane-starved nights",
+    "note": "lane-starved nights (its generation's nights ran on reduced lane capacity, an apparatus incident): all 2 nights hit the 120-min cap before any rehearsal finished, so nothing could ship and dev never ran (D28). Untested, not weak; it deserves a fair retry: a later candidate or a combination may carry it with a night plan that fits the cap (the dossier's Night time budget: head-only training in about 10 min, a rehearsal sized to the cap with the recipe's ship.full_set_frac)"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-82261acdd4eec330",
+   "label": "combo-open-groups-with-reach-counts",
+   "lineage": 3,
+   "gen": 2,
+   "components": [
+    "l3/g2/combo-open-groups-with-reach-counts/crystallizer-skill",
+    "l3/g2/combo-open-groups-with-reach-counts/recipe"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l1/g1/never-worked-groups-change-geometry/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/recipe"
+   ]
+  },
+  {
+   "id": "g2-8aa8a67925e6427c",
+   "label": "shift-end-stage-diagnosis",
+   "lineage": 3,
+   "gen": 2,
+   "components": [
+    "l3/g2/shift-end-stage-diagnosis/realtime-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-d335d5660abc9d3f",
+   "label": "one-flat-library-for-every-procedure",
+   "lineage": 3,
+   "gen": 2,
+   "components": [
+    "l3/g2/one-flat-library-for-every-procedure/crystallizer-skill",
+    "l3/g2/one-flat-library-for-every-procedure/recipe"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  }
+ ],
+ "components": [
+  {
+   "id": "l1/g1/mine-first-failure-per-order/crystallizer-skill",
+   "candidate": "g1-15f4a18c78dcab6f",
+   "label": "mine-first-failure-per-order",
+   "lineage": 1,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "Rules"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 36,
+    "removed": 17
+   }
+  },
+  {
+   "id": "l1/g1/night-budget-revise-cycle/crystallizer-skill",
+   "candidate": "g1-5e75b793f5513691",
+   "label": "night-budget-revise-cycle",
+   "lineage": 1,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "Rules"
+   ],
+   "tags": [],
+   "bundle": [
+    "l1/g1/night-budget-revise-cycle/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 32,
+    "removed": 16
+   }
+  },
+  {
+   "id": "l1/g1/night-budget-revise-cycle/recipe",
+   "candidate": "g1-5e75b793f5513691",
+   "label": "night-budget-revise-cycle",
+   "lineage": 1,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l1/g1/night-budget-revise-cycle/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 4,
+    "removed": 4
+   }
+  },
+  {
+   "id": "l1/g1/never-worked-groups-change-geometry/crystallizer-skill",
+   "candidate": "g1-f91e5e8d5fea9941",
+   "label": "never-worked-groups-change-geometry",
+   "lineage": 1,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked",
+    "Rules"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": "moved/reach +0.13",
+   "changed": {
+    "added": 46,
+    "removed": 17
+   }
+  },
+  {
+   "id": "l1/g2/code-earns-its-place-per-group/crystallizer-skill",
+   "candidate": "g2-7583172e69216cc8",
+   "label": "code-earns-its-place-per-group",
+   "lineage": 1,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 16,
+    "removed": 8
+   }
+  },
+  {
+   "id": "l1/g2/night-budget-revise-cycle/crystallizer-skill",
+   "candidate": "g2-8c959a7df816f257",
+   "label": "night-budget-revise-cycle",
+   "lineage": 1,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure"
+   ],
+   "tags": [],
+   "bundle": [
+    "l1/g2/night-budget-revise-cycle/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 11,
+    "removed": 4
+   }
+  },
+  {
+   "id": "l1/g2/night-budget-revise-cycle/recipe",
+   "candidate": "g2-8c959a7df816f257",
+   "label": "night-budget-revise-cycle",
+   "lineage": 1,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l1/g2/night-budget-revise-cycle/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l1/g2/escalate-confident-retries-to-jane/settings",
+   "candidate": "g2-f00b30dcbd13e7cb",
+   "label": "escalate-confident-retries-to-jane",
+   "lineage": 1,
+   "gen": 2,
+   "area": "settings",
+   "file": "settings.json",
+   "layer": "day",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l1/g2/escalate-confident-retries-to-jane/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l1/g2/escalate-confident-retries-to-jane/realtime-skill",
+   "candidate": "g2-f00b30dcbd13e7cb",
+   "label": "escalate-confident-retries-to-jane",
+   "lineage": 1,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "How to decide",
+    "Shift summary (shift end)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l1/g2/escalate-confident-retries-to-jane/settings"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 7,
+    "removed": 4
+   }
+  },
+  {
+   "id": "l2/g1/mine-from-lost-orders/crystallizer-skill",
+   "candidate": "g1-03c3776a5b80167e",
+   "label": "mine-from-lost-orders",
+   "lineage": 2,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: turning the day's decisions into skills",
+    "The procedure"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l2/g1/mine-from-lost-orders/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 39,
+    "removed": 23
+   }
+  },
+  {
+   "id": "l2/g1/mine-from-lost-orders/recipe",
+   "candidate": "g1-03c3776a5b80167e",
+   "label": "mine-from-lost-orders",
+   "lineage": 2,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l2/g1/mine-from-lost-orders/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l2/g1/ship-by-change/crystallizer-skill",
+   "candidate": "g1-20ee7525fe2beb33",
+   "label": "ship-by-change",
+   "lineage": 2,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure"
+   ],
+   "tags": [],
+   "bundle": [
+    "l2/g1/ship-by-change/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 28,
+    "removed": 10
+   }
+  },
+  {
+   "id": "l2/g1/ship-by-change/recipe",
+   "candidate": "g1-20ee7525fe2beb33",
+   "label": "ship-by-change",
+   "lineage": 2,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l2/g1/ship-by-change/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l2/g1/ask-jane-on-confident-retry/settings",
+   "candidate": "g1-bca32c3f376f5596",
+   "label": "ask-jane-on-confident-retry",
+   "lineage": 2,
+   "gen": 1,
+   "area": "settings",
+   "file": "settings.json",
+   "layer": "day",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l2/g1/ask-jane-on-confident-retry/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l2/g1/ask-jane-on-confident-retry/realtime-skill",
+   "candidate": "g1-bca32c3f376f5596",
+   "label": "ask-jane-on-confident-retry",
+   "lineage": 2,
+   "gen": 1,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "How to decide"
+   ],
+   "tags": [],
+   "bundle": [
+    "l2/g1/ask-jane-on-confident-retry/settings"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 12,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l2/g2/log-every-third-frame/recipe",
+   "candidate": "g2-447dabc72e04ac72",
+   "label": "log-every-third-frame",
+   "lineage": 2,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l2/g2/rehearse-twice-the-orders/recipe",
+   "candidate": "g2-ab61705916a09bf5",
+   "label": "rehearse-twice-the-orders",
+   "lineage": 2,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l2/g2/open-groups-tried-on-twin/crystallizer-skill",
+   "candidate": "g2-bf504e7ff78ef53b",
+   "label": "open-groups-tried-on-twin",
+   "lineage": 2,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure"
+   ],
+   "tags": [],
+   "bundle": [
+    "l2/g2/open-groups-tried-on-twin/recipe"
+   ],
+   "promising": "ΔK +0.003",
+   "changed": {
+    "added": 24,
+    "removed": 10
+   }
+  },
+  {
+   "id": "l2/g2/open-groups-tried-on-twin/recipe",
+   "candidate": "g2-bf504e7ff78ef53b",
+   "label": "open-groups-tried-on-twin",
+   "lineage": 2,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill"
+   ],
+   "promising": "ΔK +0.003",
+   "changed": {
+    "added": 1,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l2/g3/unsure-still-answers/crystallizer-skill",
+   "candidate": "g3-90cbed10a7a9f83c",
+   "label": "unsure-still-answers",
+   "lineage": 2,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 10,
+    "removed": 4
+   }
+  },
+  {
+   "id": "l2/g3/room-to-revise/crystallizer-skill",
+   "candidate": "g3-af01515f23fa1f1b",
+   "label": "room-to-revise",
+   "lineage": 2,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure"
+   ],
+   "tags": [],
+   "bundle": [
+    "l2/g3/room-to-revise/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 4,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l2/g3/room-to-revise/recipe",
+   "candidate": "g3-af01515f23fa1f1b",
+   "label": "room-to-revise",
+   "lineage": 2,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l2/g3/room-to-revise/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 4,
+    "removed": 4
+   }
+  },
+  {
+   "id": "l2/g3/leave-finished-orders-alone/crystallizer-skill",
+   "candidate": "g3-cd9e7217b396e682",
+   "label": "leave-finished-orders-alone",
+   "lineage": 2,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 17,
+    "removed": 7
+   }
+  },
+  {
+   "id": "l3/g1/watch-the-objects-not-only-hands/crystallizer-skill",
+   "candidate": "g1-2a68389f70443459",
+   "label": "watch-the-objects-not-only-hands",
+   "lineage": 3,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "Watching the objects, not only the hands"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 34,
+    "removed": 5
+   }
+  },
+  {
+   "id": "l3/g1/let-a-changing-routine-stand/realtime-skill",
+   "candidate": "g1-76f1183fae967cf6",
+   "label": "let-a-changing-routine-stand",
+   "lineage": 3,
+   "gen": 1,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "How to decide",
+    "When a failure came back and you are asked over an answer",
+    "Shift summary (shift end)"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 28,
+    "removed": 5
+   }
+  },
+  {
+   "id": "l3/g1/hand-checker-from-own-audit/crystallizer-skill",
+   "candidate": "g1-fce9b31bf7a7df7c",
+   "label": "hand-checker-from-own-audit",
+   "lineage": 3,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l3/g1/hand-checker-from-own-audit/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 36,
+    "removed": 7
+   }
+  },
+  {
+   "id": "l3/g1/hand-checker-from-own-audit/recipe",
+   "candidate": "g1-fce9b31bf7a7df7c",
+   "label": "hand-checker-from-own-audit",
+   "lineage": 3,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l3/g1/hand-checker-from-own-audit/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l3/g2/combo-open-groups-with-reach-counts/crystallizer-skill",
+   "candidate": "g2-82261acdd4eec330",
+   "label": "combo-open-groups-with-reach-counts",
+   "lineage": 3,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l3/g2/combo-open-groups-with-reach-counts/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 79,
+    "removed": 22
+   }
+  },
+  {
+   "id": "l3/g2/combo-open-groups-with-reach-counts/recipe",
+   "candidate": "g2-82261acdd4eec330",
+   "label": "combo-open-groups-with-reach-counts",
+   "lineage": 3,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g2/combo-open-groups-with-reach-counts/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l3/g2/shift-end-stage-diagnosis/realtime-skill",
+   "candidate": "g2-8aa8a67925e6427c",
+   "label": "shift-end-stage-diagnosis",
+   "lineage": 3,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 32,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l3/g2/one-flat-library-for-every-procedure/crystallizer-skill",
+   "candidate": "g2-d335d5660abc9d3f",
+   "label": "one-flat-library-for-every-procedure",
+   "lineage": 3,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "One library for every procedure",
+    "The procedure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l3/g2/one-flat-library-for-every-procedure/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 62,
+    "removed": 22
+   }
+  },
+  {
+   "id": "l3/g2/one-flat-library-for-every-procedure/recipe",
+   "candidate": "g2-d335d5660abc9d3f",
+   "label": "one-flat-library-for-every-procedure",
+   "lineage": 3,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g2/one-flat-library-for-every-procedure/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  }
+ ]
+}

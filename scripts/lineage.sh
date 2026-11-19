@@ -40,12 +40,31 @@ ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REG
       # each night's own memory slice (Nov 18, overseer; night/sandbox.py memory_scope): every sandbox launch is a
       # transient scope with this MemoryMax inside the lineage's slice, so a night can only ever kill itself
       --setenv=JH_NIGHT_SLICE="$SLICE" --setenv=JH_NIGHT_MEMORY_MAX="${JH_NIGHT_MEMORY_MAX:-1792M}")
+# generation timing (Felipe, Nov 18; docs/concepts/observability.md "Generation timing"): lineage 4+ write the additive
+# timing events (stage-started/-finished, lane-launched, lanes-waiting, rehearsal-started, draft-started/-finished,
+# process-started). An env flag, never an exam key: lineages 1-3 keep their exam digests and their events byte for byte.
+if [ "$N" -ge 4 ]; then ENVS+=(--setenv=JH_TIMING_EVENTS="${JH_TIMING_EVENTS:-1}"); fi
+# D63 speed levers (measurement-neutral: they move when arms and nights start, never which cells, seeds, libraries or
+# rules; docs/decisions D63): lineage 4+ only, one env flag each (export one =0 before a start to turn it off). Never an
+# exam key: lineages 1-3 keep their digests and their rounds byte for byte.
+# D64 (JH_DEV_SPECULATE): one speculative dev pair per candidate on library_in during the nights, lowest lane priority.
+if [ "$N" -ge 4 ]; then
+  for f in JH_DEV_PER_NIGHT JH_GUARD_WITH_DEV JH_NIGHT_SLOTS JH_REHEARSAL_FIRST JH_TAIL_PACK JH_TAIL_DUP JH_DEV_SPECULATE; do
+    ENVS+=(--setenv="$f=${!f:-1}")
+  done
+fi
 # a lineage the lineage driver seeded from the previous one (D35: scripts/lineages.py writes RUN/seed-library): every
 # round's base library. Absent (lineages 1 and 2): stage/round.py's default, r1 from the frozen lab tree.
 if [ -d "$RUN/seed-library" ]; then
   ENVS+=(--setenv=JH_BASE_LIBRARY="$RUN/seed-library")
   SEED_LABEL=$(timeout 10 python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("label",""))' "$RUN/seed-library.json" 2>/dev/null || true)
   [ -n "$SEED_LABEL" ] && ENVS+=(--setenv=JH_SEED_LABEL="$SEED_LABEL")
+fi
+# a seed harness (D56: the driver writes RUN/seed-harness = jane/ on main + an operator override's harness patch, e.g.
+# lineage 4's Rust crystallizer skill): the core's gen-0 seed reads the harness files from there instead of jane/
+# (pack/pack.ts, the student domains' root). Absent (lineages 1-3): jane/ as before.
+if [ -d "$RUN/seed-harness" ]; then
+  ENVS+=(--setenv=JH_SEED_HARNESS="$RUN/seed-harness")
 fi
 case $cmd in
   start)

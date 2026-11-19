@@ -84,7 +84,9 @@ SRCS = f"{HOME}/srcs"
 # cells load one gets a box only when it imported there at the box's current bundle (job_import_problem). So a broken
 # floor.escalation fails a lineage-3 job's pre-flight, never mid-shift, and never marks a box unready for a job
 # (lineage 2) that does not load it.
-JOB_MODS = ("floor.escalation",)
+# floor.vla (D59): the hand skill hook, only under the exam key `vla` (stage/vlaspec.py); floor.vlm (D61): the look
+# skill hook, only under the exam key `vlm` with a look skill (stage/vlmspec.py).
+JOB_MODS = ("floor.escalation", "floor.liberrors", "floor.vla", "floor.vlm")
 BUNDLE_MODS = ("veil.core", "floor.hook", *JOB_MODS)   # what a bundle sync re-imports (the lab tree did not change)
 
 
@@ -551,6 +553,46 @@ def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
     return prefix
 
 
+def install_skill(box: Box, skill: dict) -> list[str]:
+    """D59: a VLA candidate's hand skill (stage/vlaspec.py job_skill: the checkpoint and the frozen encoder) as
+    ~/jh/vla/<sha8>/<file>, each checked against its sha256 on the box (idempotent: a dir with .jh-complete is kept).
+    D61: the look skill's files (stage/vlmspec.py job_look) the same way under ~/jh/vlm/; an entry with `extract` (a
+    tarball: the base model, the adapter) is also unpacked into <sha8>/x/ (no links, no absolute or .. members) before
+    the dir counts as complete. Returns the box paths."""
+    out = []
+    for f in (skill or {}).get("files") or []:
+        sha, local, dest = f["sha256"], Path(f["local"]), f["box"]
+        rel = dest.split("/jh/", 1)[1] if "/jh/" in dest else None
+        if rel is None or len(sha) != 64 or Path(rel).name != local.name or Path(rel).parent.name != sha[:8]:
+            raise RuntimeError(f"install_skill: bad entry {f}")
+        d = f"{HOME}/{Path(rel).parent.as_posix()}"
+        with _install_lock(box, f"{Path(rel).parts[0]}-{sha[:8]}"):
+            rc, o, _ = ssh(box, f"test -f {d}/.jh-complete && echo have", 30)
+            if not (rc == 0 and "have" in o):
+                bash(box, f"mkdir -p {d}", 30)
+                rc = rsync(box, str(local), f"{d.replace('~/', '')}/{local.name}", 900)
+                if rc != 0:
+                    raise RuntimeError(f"install_skill {local.name} on {box.name}: rsync rc={rc}")
+                # `sh -c`: the remote command runs under `timeout` (fleet.health.ssh_argv), where a bare `cd` is no command
+                rc, o, err = ssh(box, "sh -c " + shlex.quote(f"cd {d} && sha256sum -c --quiet --strict - && echo SKILL_OK"),
+                                 120, stdin=f"{sha}  {local.name}\n")
+                if rc != 0 or "SKILL_OK" not in o:
+                    raise RuntimeError(f"install_skill {local.name} on {box.name}: does not match its sha256 "
+                                       f"({(o + err)[-200:]})")
+                if f.get("extract"):   # D61: unpack a tarball next to itself; refuse links and escaping names
+                    q = shlex.quote(local.name)
+                    rc, o, err = bash(box, f"cd {d} && if tar -tvf {q} | grep -Eq '^[lh]|^.{{0,}} (/|\\.\\./)|/\\.\\./'; "
+                                           f"then echo BADTAR; else rm -rf x && mkdir -p x && tar -xf {q} -C x "
+                                           f"--no-same-owner --no-same-permissions && chmod -R a+rX x && echo XOK; fi", 900)
+                    if rc != 0 or "XOK" not in o:
+                        raise RuntimeError(f"install_skill {local.name} on {box.name}: extract failed ({(o + err)[-200:]})")
+                rc, o, err = bash(box, f"echo {sha} > {d}/.jh-complete && echo ok", 30)
+                if rc != 0 or "ok" not in o:
+                    raise RuntimeError(f"install_skill {local.name} on {box.name}: {err[-200:]}")
+        out.append(dest)
+    return out
+
+
 def install_harness(box: Box, harness_dir: Path | None) -> str:
     """The candidate harness subset a lane needs (settings.json, skills/realtime/SKILL.md, AGENT.md) as
     ~/jh/harness/<sha8>/ (idempotent). Returns the box path."""
@@ -815,7 +857,7 @@ def box_ready(imports: dict, pydeps) -> bool:
       being written (`stage smoke --hook crystal` ran the plain crystal hook "before floor/ lands"), so a box had to be
       ready without it. Every exam cell has loaded floor.hook since; a broken one fails each lane's episodes (invalid,
       retried), not the pre-flight. Lineage 2's boxes are prepared under this rule, so it stays as it is;
-    - JOB_MODS (floor.escalation): judged per job, by job_import_problem."""
+    - JOB_MODS (floor.escalation, floor.liberrors): judged per job, by job_import_problem."""
     bad = [m for m, v in imports.items() if not str(v).startswith("ok") and m != "floor.hook" and m not in JOB_MODS]
     return not bad and pydeps != "?" and not str(pydeps).startswith("FAILED")
 

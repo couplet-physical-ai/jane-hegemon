@@ -25,6 +25,8 @@ nav:
       - Generations & parallelism: concepts/generations.md
       - Exam diagnostics & repair: concepts/exam-repair.md
       - "The hand skill (VLA, D59)": concepts/vla-skill.md
+      - "Data diversity (D60)": concepts/diversity.md
+      - "The look skill (VLM, D61)": concepts/vlm-skill.md
       - Observability: concepts/observability.md
       - Lessons carried from Ender: concepts/lessons.md
   - Infra:
@@ -34,6 +36,7 @@ nav:
       - Spend: operations/spend.md
       - Lineage driver: operations/lineages.md
       - Data archive: operations/data-archive.md
+      - "Look skill on SageMaker (D61)": operations/vlm-sagemaker.md
       - Library history: operations/library-history.md
       - Devbox guard: operations/devbox.md
   - Reference:
@@ -47,3 +50,6 @@ nav:
       - "Veil R3: camera model v2 (Nov 18)": findings/2026-11-18-veil-r3-camera-v2.md
       - "Veil R3: lab dressing (Nov 18)": findings/2026-11-18-veil-r3-lab-dressing.md
       - "Veil R3: lab lighting (Nov 18)": findings/2026-11-18-veil-r3-lab-lighting.md
+      - "Generation timing (Nov 19)": findings/2026-11-19-generation-timing.md
+      - "MuJoCo rehearsal parity (Nov 19)": findings/2026-11-19-mujoco-rehearsal-parity.md
+      - "Lanes per box, 6 vs 8 (Nov 19)": findings/2026-11-19-lanes-per-box.md

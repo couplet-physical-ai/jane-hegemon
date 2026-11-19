@@ -265,6 +265,58 @@ class StopAndRunning(World_):
         self.assertEqual(L.active_lineage(), ("active", 2))
 
 
+class ComponentsLedger(World_):
+    """D62: lineages/components.json + COMPONENTS.md are rebuilt (node pack/components.ts from the live checkout) when
+    a candidate, verdict or screen lands, once per change; never without the script; never fatal."""
+    FAKE = ('import { writeFileSync } from "node:fs";\n'
+            'const a = process.argv; const get = (k: string) => a[a.indexOf(k) + 1];\n'
+            'writeFileSync(get("--json"), JSON.stringify({ decision: "D62", at: get("--at"), runs: get("--runs") }) + "\\n");\n'
+            'writeFileSync(get("--md"), "# Component ledger (D62)\\n");\n')
+
+    def setUp(self):
+        super().setUp()
+        self.w.active.add("jane-lineage-2.service")
+        c = self.r2 / "gens/gen-1/cands/g1-x"
+        c.mkdir(parents=True)
+        (c / "candidate.json").write_text(json.dumps({"id": "g1-x", "label": "x"}))
+
+    def commits(self) -> int:
+        return int(subprocess.run(["git", "--git-dir", str(self.origin), "rev-list", "--count", "main"],
+                                  capture_output=True, text=True).stdout.strip() or 0)
+
+    def test_without_the_script_nothing_is_pushed(self):
+        before = self.commits()
+        self.d.tick()
+        self.assertIsNone(self.origin_file("lineages/components.json"))
+        self.assertEqual(self.commits(), before)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_rebuilt_once_per_change(self):
+        (self.live / "pack").mkdir(exist_ok=True)
+        (self.live / "pack/components.ts").write_text(self.FAKE)
+        self.d.tick()
+        led = json.loads(self.origin_file("lineages/components.json") or "{}")
+        self.assertEqual(led.get("decision"), "D62")
+        self.assertEqual(led.get("runs"), str(self.runs))
+        self.assertEqual(self.origin_file("lineages/COMPONENTS.md"), "# Component ledger (D62)\n")
+        self.assertEqual(self.driver_json(2)["components_key"], L.components_key(self.runs))
+        n = self.commits()
+        self.d.tick()                       # nothing new under runs/: no commit
+        self.assertEqual(self.commits(), n)
+        (self.r2 / "gens/gen-1/record.json").write_text(json.dumps({"gen": 1, "candidates": []}))
+        self.w.t += 60
+        self.d.tick()                       # a verdict landed: rebuilt
+        self.assertEqual(self.commits(), n + 1)
+        self.assertEqual(json.loads(self.origin_file("lineages/components.json"))["at"], L.iso(self.w.t))
+
+    def test_a_failing_build_is_not_fatal(self):
+        (self.live / "pack").mkdir(exist_ok=True)
+        (self.live / "pack/components.ts").write_text("throw new Error('boom');\n")
+        self.d.tick()
+        self.assertIn("lineage 2: running", self.last_md())
+        self.assertNotIn("components_key", self.driver_json(2))
+
+
 class Crashes(World_):
     def crash(self, msg="hegemon: stage.round round exited null"):
         self.w.active.discard("jane-lineage-2.service")

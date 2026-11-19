@@ -13,14 +13,17 @@
  * JH_FAKE=1 swaps the fleet, the night and the vault for deterministic stand-ins (offline smoke, $0).
  */
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
+import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
+import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
+import { type Classification, classify, combinationNeed, componentsDossier, type Ledger, ledgerFor, ledgerJson } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(PACK_DIR, "..");
@@ -70,6 +73,33 @@ interface ExamFile {
   graduated?: { tasks: Record<string, FirstTimeTask>; offsets?: Record<string, [number, number]> };
   /** lineage 3+ (D34, D42, D43, D46): the night rule; `gpu_train` (lineage 4+, D53): GPU training jobs from the night. */
   night?: { gpu_train?: GpuTrainKey; [k: string]: unknown };
+  /** lineage 4+ (D59): the hand skill (a small VLA trained per candidate); vla/key.py check_key has the schema. */
+  vla?: VlaKey;
+  /** lineage 4+ (D61): the look skill (a small VLM fine-tuned per candidate); vlm/key.py check_key has the schema. */
+  vlm?: VlmKey;
+}
+
+/** D61: exam `vlm` (vlm/key.py check_key has the schema, defaults and bounds). */
+export interface VlmKey {
+  train?: { backend?: "sagemaker-job" | "sagemaker-serverless"; instance?: string; spot?: boolean;
+    max_usd_per_candidate?: number; max_minutes?: number; region?: string };
+  per_gen?: number;
+  serve?: { where?: "lane-gpu"; decision_p95_ms?: number; inline?: string[]; background?: string[]; background_every?: number };
+  base: { name: string; hf: string; revision: string; sha256: string };
+  data?: { holdback_mod?: number; min_examples?: number };
+  [k: string]: unknown;
+}
+
+/** D59: exam `vla` (vla/key.py check_key has the schema, defaults and bounds). */
+export interface VlaKey {
+  train?: { max_usd_per_candidate?: number; max_gpu_min?: number; box_class?: "gpu"; min_gpu_gb?: number };
+  per_gen?: number;
+  chunk?: { horizon?: number; execute?: number; action_hz?: number };
+  decision_p95_ms?: number;
+  encoder: { name: string; sha256: string };
+  record?: { train_cells?: boolean; hz?: number; px?: number };
+  archive?: { manifest_sha256: string };
+  [k: string]: unknown;
 }
 
 /** D53: exam `night.gpu_train` (night/trainset.py check_key has the schema and bounds). */
@@ -181,6 +211,64 @@ export function labLightingFiles(exam: Pick<ExamFile, "veil">): string[] {
     readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
   const layer = walk(dir).filter((f) => !f.endsWith("/README.md") && !f.includes("__pycache__")).sort();
   return [join(REPO, "veil/lighting/__init__.py"), join(REPO, "veil/lighting/batch.py"), ...layer];
+}
+
+/** D59: the hand skill (a small VLA a candidate may train, vla/key.py) exists in a lineage whose exam has `vla`. */
+export const vlaOn = (exam: Pick<ExamFile, "vla">): boolean => Boolean(exam.vla);
+export const VLA_CONFIG = "vla/config.json";
+
+/** Learned skills a candidate may train before its day (D59 hand skill / VLA; D61 judge / VLM; D62 combinations carry
+ * several): skill name = the exam key that turns it on -> the candidate's config file (a harness file). Each has its
+ * own round marker rounds/<id>/<name>-invalid.json, novelty layer <name> and spend category <name>_train. */
+export const SKILL_CONFIGS: Record<string, string> = { vla: VLA_CONFIG, vlm: "vlm/config.json" };
+
+/** D61: the look skill (a small VLM a candidate may fine-tune, vlm/key.py) exists in a lineage whose exam has `vlm`. */
+export const vlmOn = (exam: Pick<ExamFile, "vlm">): boolean => Boolean(exam.vlm);
+export const VLM_CONFIG = "vlm/config.json";
+
+/** The learned skills this exam turns on (their keys present). */
+export function skillsOn(exam: object): string[] {
+  return Object.keys(SKILL_CONFIGS).filter((k) => Boolean((exam as Record<string, unknown>)[k]));
+}
+
+/** The harness domain's artifacts: the four harness files, plus the config of every learned skill the exam turns on. */
+export function harnessFiles(exam: object): string[] {
+  const extra = skillsOn(exam).map((k) => SKILL_CONFIGS[k]);
+  return extra.length ? [...HARNESS_FILES, ...extra] : HARNESS_FILES;
+}
+
+/** D59: what decides how the hand skill is invoked, executed and trained (the hook, the network, the episode format,
+ * the key schema and the train-only manifest check) joins the exam digest when the exam has `vla`; [] otherwise. */
+export function vlaFiles(exam: Pick<ExamFile, "vla">): string[] {
+  return vlaOn(exam)
+    ? ["floor/vla.py", "floor/vlanet.py", "floor/vlaio.py", "vla/key.py", "vla/manifest.py"].map((p) => join(REPO, p))
+    : [];
+}
+
+/** D61: what decides how the look skill is asked and what it answers (the hook, the network, the key schema with the
+ * question enum and the prompt, the train-only manifest check) joins the exam digest when the exam has `vlm`. */
+export function vlmFiles(exam: Pick<ExamFile, "vlm">): string[] {
+  return vlmOn(exam) ? ["floor/vlm.py", "floor/vlmnet.py", "vlm/key.py", "vlm/manifest.py"].map((p) => join(REPO, p)) : [];
+}
+
+/** D61: a candidate's vlm/config.json against the exam key (vlm/key.py check_config, the one schema): [] or the problem. */
+export function vlmConfigProblems(text: string, key: VlmKey | undefined): string[] {
+  const r = spawnSync(PY, ["-m", "vlm.key", "check-config"], {
+    cwd: REPO, input: JSON.stringify({ config: text, key: key ?? null }), encoding: "utf8", timeout: 60_000,
+  });
+  if (r.status === 0) return [];
+  const msg = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.trim().split("\n").filter((l) => l.trim()).pop();
+  return [msg ? (msg.startsWith(VLM_CONFIG) ? msg : `${VLM_CONFIG}: ${msg}`) : `${VLM_CONFIG}: the check did not run`];
+}
+
+/** D59: a candidate's vla/config.json against the exam key (vla/key.py check_config, the one schema): [] or the problem. */
+export function vlaConfigProblems(text: string, key: VlaKey | undefined): string[] {
+  const r = spawnSync(PY, ["-m", "vla.key", "check-config"], {
+    cwd: REPO, input: JSON.stringify({ config: text, key: key ?? null }), encoding: "utf8", timeout: 60_000,
+  });
+  if (r.status === 0) return [];
+  const msg = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.trim().split("\n").filter((l) => l.trim()).pop();
+  return [msg ? (msg.startsWith(VLA_CONFIG) ? msg : `${VLA_CONFIG}: ${msg}`) : `${VLA_CONFIG}: the check did not run`];
 }
 
 /** D53: the night may send training jobs to a GPU box (night/gpu.py) in a lineage whose exam has `night.gpu_train`. */
@@ -472,7 +560,10 @@ function walkNumbers(obj: unknown, path: string, out: [string, number][]): void 
 /** Content checks on a candidate: Veil vocabulary on every Jane-facing file, JSON shape and bounds, no sealed seeds. */
 /** D28: candidate ids minus those whose round wrote rounds/<id>/no-change.json (the screen's only filter). */
 export function dropNoChange(runDir: string, ids: string[]): string[] {
-  return ids.filter((id) => !existsSync(join(runDir, "rounds", id, "no-change.json")));
+  // D59: a candidate whose learned-skill training job failed or overran (rounds/<id>/<skill>-invalid.json) is invalid:
+  // it ran no day, night or dev and is never scored (the file exists only in a lineage whose exam has the skill key)
+  return ids.filter((id) => !existsSync(join(runDir, "rounds", id, "no-change.json")) &&
+    !Object.keys(SKILL_CONFIGS).some((k) => existsSync(join(runDir, "rounds", id, `${k}-invalid.json`))));
 }
 
 // ---------------------------------------------------------------- D51: generations worth running (Felipe, Nov 18)
@@ -518,9 +609,19 @@ export function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
-/** day (realtime skill / settings), night (crystallizer skill / recipe) or both, by the files a change touches. */
-export function layerOf(change: Set<string>): "day" | "night" | "both" | "none" {
+/** The learned skills (D59, D61) whose config a change touches. */
+export function skillsTouched(change: Set<string>): string[] {
   const files = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
+  return Object.entries(SKILL_CONFIGS).filter(([, f]) => files.has(f)).map(([k]) => k);
+}
+
+/** day (realtime skill / settings), night (crystallizer skill / recipe) or both, by the files a change touches; a
+ * learned skill's name (D59 "vla", D61 "vlm") when it touches only that skill's config; "combo" (D62) when it touches
+ * a skill's config and anything else (another skill's config or harness files). */
+export function layerOf(change: Set<string>): string {
+  const files = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
+  const sk = skillsTouched(change);
+  if (sk.length) return sk.length === 1 && files.size === 1 ? sk[0] : "combo";
   const day = DAY_FILES.some((f) => files.has(f));
   const night = NIGHT_FILES.some((f) => files.has(f));
   return day && night ? "both" : day ? "day" : night ? "night" : "none";
@@ -579,17 +680,32 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
 
 /** The drafting rules a harness candidate must meet (D51); [] when it does. `sameDraft`: the changes of this
  * generation's candidates already accepted. */
-export function noveltyProblems(files: Files, champion: Files, prior: PriorCandidate[], sameDraft: Set<string>[] = []): string[] {
+export function noveltyProblems(files: Files, champion: Files, prior: PriorCandidate[], sameDraft: Set<string>[] = [],
+  opts: { vlaPerGen?: number; perGen?: Record<string, number>; novel?: NovelExemption; untested?: Set<string>;
+    comboSlot?: boolean } = {}): string[] {
   const change = changeSet(files, champion);
   if (change.size === 0) return ["D51: the candidate changes nothing against the champion"];
   const problems: string[] = [];
   const touched = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
-  if ([...touched].every((f) => f.endsWith(".json"))) {
+  // D59/D61: a candidate that changes a learned skill's config trains a model; that JSON is not a knob change. Each
+  // skill: at most its exam per_gen candidates (combinations included, D62) per generation.
+  const sk = skillsTouched(change);
+  for (const k of sk) {
+    const perGen = opts.perGen?.[k] ?? (k === "vla" ? opts.vlaPerGen : undefined) ?? 1;
+    const already = sameDraft.filter((o) => skillsTouched(o).includes(k)).length;
+    if (already >= perGen) {
+      problems.push(`D59: at most ${perGen} candidate${perGen === 1 ? "" : "s"} per generation may change ${SKILL_CONFIGS[k]} ` +
+        "(it trains a model); this generation already has one: change something else instead");
+    }
+  }
+  if (!sk.length && [...touched].every((f) => f.endsWith(".json"))) {
     problems.push(`D51: a JSON-knob-only change (${[...touched].join(", ")}) is too small to be detectable: lineages 1-2 knob ` +
       "candidates never moved dev beyond noise. Change how Jane decides or learns (a skill), or add a learned model, " +
       "and move the knobs it needs with it");
   }
-  for (const p of prior) {
+  // D62: a combination of earlier components, or an ablation of a combination, shares lines with earlier candidates
+  // by design: it is novel (the component ledger says what it stacks)
+  for (const p of opts.novel?.exemptPrior ? [] : prior.filter((x) => !opts.untested?.has(x.id))) {
     const j = jaccard(change, changeSet(p.files, p.base ?? champion));
     if (j >= NEAR_DUPLICATE_JACCARD) {
       problems.push(`D51: near-duplicate of an earlier candidate "${p.label}" (${p.lineage} gen ${p.gen}, ${p.id}): ` +
@@ -598,11 +714,15 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
     }
   }
   sameDraft.forEach((other, i) => {
+    if (opts.novel?.exemptSameDraft.includes(i)) return;   // D62: this generation's combination and its ablation
     const j = jaccard(change, other);
     if (j >= NEAR_DUPLICATE_JACCARD) problems.push(`D51: near-duplicate of this generation's candidate #${i + 1} (${Math.round(j * 100)}% of the changed lines)`);
   });
   const layer = layerOf(change);
-  if (sameDraft.length >= 2 && layer !== "both" && sameDraft.every((o) => layerOf(o) === layer)) {
+  // D62: a combination's layer is its components'; it and an ablation are exempt from the third-same-layer rule (the
+  // promising components decide where a stack lands), and still count as their layer for the others. So is the slot that
+  // D62 asks to be the combination (opts.comboSlot): the components' layer decides it, not the balance rule
+  if (!opts.novel && !opts.comboSlot && sameDraft.length >= 2 && layer !== "both" && sameDraft.every((o) => layerOf(o) === layer)) {
     problems.push(`D51: this generation's other candidates are already all ${layer}-side; this one must change the ` +
       `${layer === "day" ? "night (crystallizer skill / recipe, or a learned model the night trains)" : "day (realtime skill + the settings that make Jane be asked)"} layer`);
   }
@@ -610,16 +730,108 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
 }
 
 const DRAFT_WINDOW_MS = 30 * 60 * 1000;
-let draftSeen: { at: number; champion: string; changes: Set<string>[] } = { at: 0, champion: "", changes: [] };
+let draftSeen: { at: number; champion: string; changes: Set<string>[]; kinds: (Classification | undefined)[]; comboMisses: number;
+  fCands: boolean[]; fMisses: number } =
+  { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
+
+/** D62 never fails a generation closed (L3 gen 2, Nov 19: the drafter's stacks were not recognized twice, then the
+ * balance rule refused the night-side slot and authoring failed closed): after this many refused attempts at the
+ * combination slot in one draft, the requirement is waived for that draft (recorded in the problems-free result's log). */
+export const COMBO_MISSES_MAX = 2;
+
+/** D62: what the D51 near-duplicate checks skip for a combination or an ablation (indices into this draft). */
+export interface NovelExemption { kind: "combination" | "ablation"; exemptPrior: boolean; exemptSameDraft: number[] }
+
+export function novelExemption(cls: Classification | undefined, sameDraft: (Classification | undefined)[]): NovelExemption | undefined {
+  if (!cls || cls.kind === "new") return undefined;
+  const exemptSameDraft: number[] = [];
+  sameDraft.forEach((o, i) => {
+    if (!o) return;
+    // an ablation and the combination it ablates, in either order (one component apart)
+    const sub = (a: string[], b: string[]) => b.length - a.length === 1 && a.length > 0 && a.every((x) => b.includes(x));
+    if (cls.of === `#${i + 1}` || sub(o.components, cls.components) || sub(cls.components, o.components)) exemptSameDraft.push(i);
+  });
+  return { kind: cls.kind, exemptPrior: true, exemptSameDraft };
+}
+
+/** D62: how many candidates this process drafts a generation (lineage.sh --candidates; core cli argv), default 3. */
+export function draftCount(argv: string[] = process.argv, env: NodeJS.ProcessEnv = process.env): number {
+  const fromEnv = Number(env.JH_CANDIDATES);
+  if (Number.isInteger(fromEnv) && fromEnv > 0) return fromEnv;
+  const i = argv.indexOf("--candidates");
+  const fromArgv = i >= 0 ? Number(argv[i + 1]) : Number.NaN;
+  return Number.isInteger(fromArgv) && fromArgv > 0 ? fromArgv : 3;
+}
 
 /** D51 lint for one drafted candidate; remembers the accepted ones of the current draft (one process drafts one
- * generation at a time; a draft older than 30 min or against another champion starts a new set). */
-export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now()): string[] {
+ * generation at a time; a draft older than 30 min or against another champion starts a new set).
+ * D62 (`opts.ledger`): a combination or ablation of earlier components is novel, and once all but one of this
+ * generation's `count` candidates are accepted without a combination, the last one must be a combination when the
+ * ledger has >= 2 promising components from >= 2 candidates. A ledger that cannot be built fails open (D51 only). */
+export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
+  opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number;
+    commit?: boolean; firstTime?: boolean } = {}): string[] {
   const champ = createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
-  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [] };
-  const problems = noveltyProblems(files, champion, prior(), draftSeen.changes);
-  if (problems.length === 0) draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, changeSet(files, champion)] };
+  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
+  let led: Ledger | undefined;
+  let cls: Classification | undefined;
+  try {
+    led = opts.ledger?.();
+    cls = led ? classify(files, champion, led.components, draftSeen.kinds) : undefined;
+  } catch {
+    led = undefined;
+    cls = undefined;
+  }
+  // D62: is this the slot that must be the combination (the last one, none accepted yet, a need exists)?
+  let need: ReturnType<typeof combinationNeed> = null;
+  const lastSlot = led && cls?.kind !== "combination" && !draftSeen.kinds.some((k) => k?.kind === "combination") &&
+    draftSeen.changes.length >= (opts.count ?? 3) - 1;
+  if (lastSlot && led) {
+    try {
+      need = combinationNeed(led, champion, opts.allowed);
+    } catch {
+      need = null;
+    }
+  }
+  const waived = need !== null && draftSeen.comboMisses >= COMBO_MISSES_MAX;
+  const problems = noveltyProblems(files, champion, prior(), draftSeen.changes,
+    { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds), comboSlot: need !== null,
+      // a candidate whose nights were cut off before any rehearsal finished was never measured: carrying it again is no
+      // near-duplicate (Hegemon, Nov 18)
+      untested: new Set((led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id)) });
+  // first-time steering (overseer, Nov 19): one F candidate a generation (lineages with first-time tasks); the last slot
+  // is sent back once none is, and the requirement is waived after F_MISSES_MAX refused attempts in a draft
+  const isF = fTarget(files, champion);
+  if (problems.length === 0 && opts.firstTime && !isF && !draftSeen.fCands.some(Boolean) &&
+    draftSeen.changes.length >= (opts.count ?? 3) - 1) {
+    if (draftSeen.fMisses < F_MISSES_MAX) {
+      problems.push(F_NEED_MESSAGE);
+      draftSeen.fMisses += 1;
+    } else {
+      console.error(`first-time steering waived for this draft after ${draftSeen.fMisses} refused attempts`);
+    }
+  }
+  if (problems.length === 0 && need && !waived) {
+    problems.push(need.message);
+    draftSeen.comboMisses += 1;
+  } else if (problems.length === 0 && need && waived) {
+    console.error(`D62: combination requirement waived for this draft after ${draftSeen.comboMisses} refused attempts ` +
+      "(the drafter's stacks were not recognized); the slot is accepted as a new candidate");
+  }
+  if (problems.length === 0 && opts.commit !== false) {
+    draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, changeSet(files, champion)], kinds: [...draftSeen.kinds, cls],
+      fCands: [...draftSeen.fCands, isF] };
+  }
   return problems;
+}
+
+/** The component ledger, or undefined when it cannot be built (the dossier fails open). */
+function ledgerOrNone(): Ledger | undefined {
+  try {
+    return ledgerFor();
+  } catch {
+    return undefined;
+  }
 }
 
 /** The champion round's library (round.json library_out, else library_in); null when there is none. */
@@ -797,6 +1009,60 @@ export function rustLibraryDossier(st: LibraryStructure): string[] {
   return lines;
 }
 
+/** D56: every round's library error counters (stage rows l1_errors, from floor.liberrors), aggregated per library over
+ * the train (day) and dev (dev-off/dev-on) arms only; [] when no row carries a count (libraries without take_errors). */
+export function libraryErrorsDossier(runDir: string): string[] {
+  const roundsDir = join(runDir, "rounds");
+  if (!existsSync(roundsDir)) return [];
+  type Agg = { shifts: number; total: number; withErrors: number; kinds: Record<string, number> };
+  const table = new Map<string, Agg>();
+  for (const id of readdirSync(roundsDir).sort()) {
+    const arms = join(roundsDir, id, "arms");
+    if (!existsSync(arms)) continue;
+    let libIn = "", libOut = "";
+    try {
+      const r = JSON.parse(readFileSync(join(roundsDir, id, "round.json"), "utf8")) as { library_in?: string; library_out?: string };
+      libIn = basename(r.library_in ?? "");
+      libOut = basename(r.library_out ?? r.library_in ?? "");
+    } catch { /* a round without round.json: labelled by its id */ }
+    for (const f of readdirSync(arms).sort()) {
+      const split = f === "day.json" ? "train" : /^dev-(off|on)(-n\d+)?\.json$/.test(f) ? "dev" : null;
+      if (!split) continue;
+      let rows: Array<Record<string, unknown>>;
+      try { rows = JSON.parse(readFileSync(join(arms, f), "utf8")); } catch { continue; }
+      if (!Array.isArray(rows)) continue;
+      const lib = (split === "train" ? libIn : libOut) || id;
+      const key = `${lib}\u0000${split}`;
+      for (const row of rows) {
+        const e = row.l1_errors;
+        if (!e || typeof e !== "object") continue;
+        const a = table.get(key) ?? { shifts: 0, total: 0, withErrors: 0, kinds: {} };
+        const t = Number(row.l1_errors_total ?? 0);
+        a.shifts += 1; a.total += t; a.withErrors += t > 0 ? 1 : 0;
+        for (const [k, v] of Object.entries(e as Record<string, number>)) a.kinds[k] = (a.kinds[k] ?? 0) + Number(v);
+        table.set(key, a);
+      }
+    }
+  }
+  if (table.size === 0) return [];
+  const lines = ["## The libraries' own error counters (D56: train and dev shifts only)", "",
+    "Calls the compiled library absorbed and counted instead of answering (take_errors: a checker that failed or gave " +
+      "a non-finite number, a panic caught at the boundary, a bridge or decode error). An error is not an answer: the " +
+      "routine's own behaviour ran instead. A library whose counter grows is degrading silently, whatever its score.", "",
+    "| library | split | shifts | with errors | errors | per shift | kinds |", "|---|---|---|---|---|---|---|"];
+  for (const [key, a] of table) {
+    const [lib, split] = key.split("\u0000");
+    const kinds = Object.entries(a.kinds).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(", ");
+    lines.push(`| ${lib} | ${split} | ${a.shifts} | ${a.withErrors} | ${a.total} | ${(a.total / a.shifts).toFixed(2)} | ${kinds || "-"} |`);
+  }
+  return lines;
+}
+
+/** D56: floor/liberrors.py (floor.escalation + the library's error counter) is the day hook under night.library. */
+export function libraryErrorFiles(exam: Pick<ExamFile, "night">): string[] {
+  return (exam.night?.library as { lang?: string } | undefined)?.lang === "rust" ? [join(REPO, "floor/liberrors.py")] : [];
+}
+
 /** D56: the dossier's line on the Rust library (only in a lineage whose exam has `night.library`). */
 export function rustLibraryDossierLine(k: Record<string, unknown>): string {
   return `- **Jane's library is Rust in this lineage** (exam night.library, D56: toolchain ${k.toolchain ?? "1.99.0"}, ` +
@@ -808,11 +1074,32 @@ export function rustLibraryDossierLine(k: Record<string, unknown>): string {
 }
 
 export function _resetNoveltyDraft(): void {
-  draftSeen = { at: 0, champion: "", changes: [] };
+  draftSeen = { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
+}
+
+/** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
+ * ledger that cannot be built leaves a one-line note, never a failed generation. */
+export function componentsSection(runDir: string, champion: Files, allowed: string[], runsRoot?: string): string[] {
+  let led: Ledger;
+  try {
+    led = ledgerFor(runsRoot, Date.now(), true);
+  } catch {
+    return ["", "## Component ledger (D62)", "", "Not available this generation (the ledger could not be built)."];
+  }
+  try {
+    writeFileSync(join(runDir, "components.json"), ledgerJson(led));
+  } catch {
+    // the snapshot is observability only
+  }
+  try {
+    return componentsDossier(led, champion, allowed);
+  } catch {
+    return ["", "## Component ledger (D62)", "", "Not available this generation (the section could not be written)."];
+  }
 }
 
 /** The dossier section: the MDE, the rules, and every earlier candidate (lineages 1 on: one seed harness line). */
-export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night">, prior: PriorCandidate[], champion: Files): string[] {
+export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night" | "vla" | "vlm">, prior: PriorCandidate[], champion: Files): string[] {
   const plan = (examFile.first_time as { plan?: { se_k?: number; se_f?: number } } | undefined)?.plan;
   const mdeK = plan?.se_k ? 2.8 * plan.se_k : 0.03;
   const mdeF = plan?.se_f ? 2.8 * plan.se_f : 0.06;
@@ -834,6 +1121,8 @@ export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night">,
       "layer, Jev and Jane.",
     ...(gpuTrainOn(examFile) ? [gpuTrainDossierLine(examFile.night?.gpu_train as GpuTrainKey)] : []),
     ...(examFile.night?.library ? [rustLibraryDossierLine(examFile.night.library as Record<string, unknown>)] : []),
+    ...(vlaOn(examFile) ? vlaDossierLines(examFile.vla as VlaKey) : []),
+    ...(vlmOn(examFile) ? vlmDossierLines(examFile.vlm as VlmKey) : []),
     "", "| earlier candidate | lineage, gen | layer | changed lines | verdict |", "|---|---|---|---|---|",
   ];
   for (const p of [...prior].sort((a, b) => a.lineage.localeCompare(b.lineage) || a.gen - b.gen)) {
@@ -842,6 +1131,73 @@ export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night">,
     lines.push(`| ${p.label} | ${p.lineage.replace("lineage-", "")}, ${p.gen} | ${layerOf(ch)} | ${ch.size} | ${v.replace(/\|/g, "/").slice(0, 80)} |`);
   }
   return lines;
+}
+
+/** D59: the dossier's lines on the hand skill (only in a lineage whose exam has `vla`): what it can do, its budget,
+ * the config, and the lab's honest prior (the Nov 14-16 VLA comparison). */
+export function vlaDossierLines(k: VlaKey): string[] {
+  const usd = k.train?.max_usd_per_candidate ?? 15, min = k.train?.max_gpu_min ?? 90, per = k.per_gen ?? 1;
+  const h = k.chunk?.horizon ?? 16, x = k.chunk?.execute ?? 5, hz = k.chunk?.action_hz ?? 15;
+  return [
+    `- **A hand skill (a small VLA) may be trained in this lineage** (exam vla, D59; at most ${per} such candidate a ` +
+      "generation, its own layer `vla` when it changes only `vla/config.json`; with other changes it is a combination, " +
+      `layer \`combo\`). Before its day shifts the round trains a ~10M-parameter microVLA-style model (frozen distilled SigLIP ` +
+      `image encoder + per-word SigLIP text vectors, prefix transformer, flow-matching action expert) on train-split data ` +
+      `only, on a GPU box, capped at $${usd} and ${min} GPU-min; if that job fails or overruns, the candidate is invalid ` +
+      "(never scored). A promoted config's model is reused by later candidates that keep it.",
+    `  - What it does: conditioned on the cameras, the joint state and the work order (verb included), it emits ${h} ` +
+      `joint-target rows at ${hz} Hz, the arm executes ${x}, then it replans; it runs for at most \`max_s\` of robot time, ` +
+      "then the routine's next attempt looks again and goes on. It is invoked on a recovery (scope `recovery`, in the " +
+      "retry after the back-off) or once after the routine gave up (scope `attempt`), by the config's `invoke` rule " +
+      "(`on`: give_up / repeat at `after_attempt`, `max_per_shift`, `goal`: work_order / regrasp / reorient / place) or " +
+      "by a library decision carrying `skill` (RunSkill). It abstains on cells without camera images. The decision " +
+      "latency gate (50 ms p95) is the library's; chunk latency is reported.",
+    "  - Data (`data.sources` weights): `teacher` (scripted teacher on train cells), `shifts` (the lineage's recorded " +
+      "train shifts and rehearsals), `recovered` (train shifts Jev or Jane rescued), `archive` (the Nov 15 recordings: " +
+      "8 lab tasks, one lab, P1 excluded), `corrections` (305 DAgger recordings); `tasks`: all | same; `rebalance: scene` " +
+      "with `max_share` subsamples the dominant scene (diversity is logged before every job). Model knobs: `cams`, " +
+      "`width`, `layers`, `expert_width`, `flow_steps`, `steps`, `batch`, `lr`, `ema`, `vision` (tune | frozen).",
+    "  - The honest prior: in the Nov 14-16 comparison four open VLAs trained end-to-end on the same lab data; only one " +
+      "learned anything (best checkpoint 19/90 on the suite; nominal 13.1 vs the scripted teacher's 86.9), and scripted " +
+      "+ Jev beat every VLA (197/296 paired disturbance cells vs 110 for the stripped routine). A VLA candidate is a bet on a " +
+      "narrow skill (a recovery, or a last attempt where the routine gives up), not on control; its rationale must say " +
+      "which failures it targets in the dev evidence and why the skill can plausibly reach the MDE.",
+  ];
+}
+
+/** D61: the dossier's lines on the look skill (only in a lineage whose exam has `vlm`): what it answers, how it is
+ * used, its budget, the config, and the honest prior. */
+export function vlmDossierLines(k: VlmKey): string[] {
+  const usd = k.train?.max_usd_per_candidate ?? 6, min = k.train?.max_minutes ?? 60, per = k.per_gen ?? 1;
+  const inline = (k.serve?.inline ?? ["monitor", "hand", "next", "go_on"]).join(", ");
+  const bg = (k.serve?.background ?? ["where", "placed"]).join(", ");
+  return [
+    `- **A look skill (a small vision-language model) may be fine-tuned in this lineage** (exam vlm, D61; at most ${per} ` +
+      "such candidate a generation, its own layer `vlm` when it changes only `vlm/config.json`; with other changes it is a " +
+      `combination, layer \`combo\`). Before its day shifts the round fine-tunes ${k.base?.hf ?? "the exam's base"} (LoRA) ` +
+      `on train-split data only, on demand on a managed GPU job, capped at $${usd} and ${min} min; if that job fails or ` +
+      "overruns, the candidate is invalid (never scored). A promoted config's adapter is reused by later candidates that keep it.",
+    "  - What it answers: typed questions about the robot's camera frames, one forward pass each, with a probability: " +
+      "`monitor` (CONTINUE / PAUSE / ABORT_STAGE), `hand` (a person's hand in the work area), `next` (the decision point's " +
+      "step), `go_on` (an inline check), `where` (the item: gripper / source / target / bench / unseen), `placed`, `upright`; " +
+      "`label` (reads text, untrained). Only the questions on which the tuned model beats the untuned base on held-back " +
+      "train shifts are switched on; the base answers the rest.",
+    `  - How it is used: in front of Jev, on the questions of \`settle.kinds\` where the library was unsure: at p >= ` +
+      `\`settle.min_p\` its answer settles the question (no Jev call); with L2 off (\`l2_off: replace_unsure\`) it replaces ` +
+      `the library's unsure answer. Inline questions (${inline}) are timed into the fast layer's latency (the 50 ms p95 ` +
+      `gate); background questions (${bg}) are cached every few monitor ticks, and a library reads them with ` +
+      "`self.sup.look(question)` (Python) or the routine bridge's Look request (Rust) in microseconds. It abstains on " +
+      "cells without camera images.",
+    "  - Data (`data.sources` weights): `jev` (Jev's typed answers with the frames they were asked on, train shifts of " +
+      "every lineage), `jane` (Jane's realtime decide answers), `gt` (the lab's ground truth of where the item is at " +
+      "each logged frame); `questions`, `max_per_cell`, `rebalance` (condition | task) with `max_share` (diversity is " +
+      "logged before every job). Model knobs: `lora_r`, `lora_alpha`, `lora_dropout`, `targets`, `epochs`, `lr`, " +
+      "`batch`, `image_px`, `cams`, `tune_connector`.",
+    "  - The honest prior: a small model distilled from a few thousand Jev answers on one bench copies Jev's mistakes " +
+      "and learns the room; fine-tuned failure detectors are known to drift toward 'success'. Its lever is fewer Jev " +
+      "calls (cost, latency) and steadier answers where the library is unsure, not a new capability; the rationale must " +
+      "name the unsure questions in the dev evidence it would settle and why that can reach the MDE.",
+  ];
 }
 
 /** D53: the dossier's line on the GPU machine (only in a lineage whose exam has `night.gpu_train`). */
@@ -857,8 +1213,19 @@ export function gpuTrainDossierLine(k: GpuTrainKey): string {
 /** `opts.repeatFamily` (exam `escalation_triggers: ["repeat_family"]`, D32): `repeat_family_after` may be 0 or 2-5;
  * otherwise it must be 0 (the lever does not exist in that lineage). `opts.gpuTrain` (exam `night.gpu_train`, D53):
  * recipe.json may carry `gpu_train: {max_jobs, job_max_min}`; otherwise it must not (no GPU jobs in that lineage). */
-export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean } = {}): string[] {
+export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; vlm?: VlmKey; champion?: Files } = {}): string[] {
   const problems: string[] = [];
+  // D61: the look skill's config exists only with the exam key and is checked by vlm/key.py
+  if (VLM_CONFIG in candidate) {
+    if (!opts.vlm) problems.push(`${VLM_CONFIG}: this lineage has no look skill (exam vlm)`);
+    else problems.push(...vlmConfigProblems(candidate[VLM_CONFIG] ?? "", opts.vlm));
+  }
+  // D59: the hand skill's config exists only with the exam key and is checked by vla/key.py
+  // (a candidate may change it together with other files: a combination candidate, D62; its layer is then "combo")
+  if (VLA_CONFIG in candidate) {
+    if (!opts.vla) problems.push(`${VLA_CONFIG}: this lineage has no hand skill (exam vla)`);
+    else problems.push(...vlaConfigProblems(candidate[VLA_CONFIG] ?? "", opts.vla));
+  }
   for (const [path, text] of Object.entries(candidate)) {
     problems.push(...veilHits(`jane/${path}`, text));
     for (const m of text.matchAll(/(?<![\w.])\d{6,}(?!\w|\.\d)/g)) {
@@ -937,6 +1304,26 @@ async function event(runDir: string, ev: Record<string, unknown>): Promise<void>
   await appendFile(join(runDir, "events.jsonl"), `${JSON.stringify(line)}\n`);
 }
 
+/** JH_TIMING_EVENTS=1 (scripts/lineage.sh sets it for lineage 4+): the additive generation-timing events
+ * (docs/concepts/observability.md "Generation timing"): `process-started` once per core process (a restart is a new
+ * pid), `draft-started` when the core asks for the dossier (right before it calls the drafter) and `draft-finished`
+ * when the drafted set reaches the screen. Unset (lineages 1-3): nothing. Never throws: timing is never the reason a
+ * lineage stops. */
+const timingOn = (): boolean => process.env.JH_TIMING_EVENTS === "1";
+let processAnnounced = false;
+async function timingEvent(runDir: string, ev: Record<string, unknown> | null): Promise<void> {
+  if (!timingOn()) return;
+  try {
+    if (!processAnnounced) {
+      processAnnounced = true;
+      await event(runDir, { event: "process-started", pid: process.pid, ...(ev?.gen !== undefined ? { gen: ev.gen } : {}) });
+    }
+    if (ev) await event(runDir, ev);
+  } catch {
+    // fail open
+  }
+}
+
 function candArgs(c: CandidateRef, runDir: string): string[] {
   return ["--run", runDir, "--cand-id", c.id, "--cand-dir", c.dir];
 }
@@ -946,7 +1333,7 @@ function candArgs(c: CandidateRef, runDir: string): string[] {
 /** The dev runs the champion `champId` was compared on in generation `gen` (the core's state.championRuns then): the
  * seed's gen-0 dev, else its re-evaluation g<K>-champ (K <= gen, the latest: a promotion is re-evaluated at the next
  * generation's start). */
-function championEvalsAt(runDir: string, gen: number, champId: string): RunScore[] | undefined {
+export function championEvalsAt(runDir: string, gen: number, champId: string): RunScore[] | undefined {
   const read = (f: string) => (existsSync(join(runDir, "evals", f)) ? (JSON.parse(readFileSync(join(runDir, "evals", f), "utf8")) as RunScore[]) : undefined);
   if (champId.startsWith("g0-")) return read("g0-dev.json");
   for (let k = gen; k >= 1; k -= 1) {
@@ -1062,6 +1449,8 @@ async function dossier(context: DossierContext, regression?: RegressionGate): Pr
     );
   }
   if (regression) lines.push("", ...regressionDossier(context.runDir, runs, regression));
+  const libErr = libraryErrorsDossier(context.runDir);
+  if (libErr.length) lines.push("", ...libErr);
   const roundPath = join(context.runDir, "rounds", context.champion.id, "round.json");
   if (existsSync(roundPath)) {
     const round = JSON.parse(await readFile(roundPath, "utf8")) as Record<string, unknown>;
@@ -1103,11 +1492,19 @@ function scriptedDraft(_domain: Domain, champion: Files, count: number, generati
 
 // ---------------------------------------------------------------- the pack
 
+/** Where the student domains (the harness) are read from: jane/, or the lineage's seed harness when the lineage driver
+ * wrote one (D56: RUN/seed-harness = jane/ on main + an operator override's harness patch, e.g. lineage 4's Rust
+ * crystallizer skill; scripts/lineage.sh sets JH_SEED_HARNESS only when that dir exists). The core reads it once, for
+ * the gen-0 seed; candidates live in the run dir. Student domains are not in the exam digest. */
+export function harnessRoot(env: NodeJS.ProcessEnv = process.env): string {
+  return env.JH_SEED_HARNESS ? resolve(env.JH_SEED_HARNESS) : JANE;
+}
+
 const STUDENT = (name: string, artifacts: string[], skill: string): Domain => ({
   name,
   kind: "student",
   skill: join(PACK_DIR, "domains", skill, "SKILL.md"),
-  root: JANE,
+  root: harnessRoot(),
   artifacts,
 });
 
@@ -1142,6 +1539,12 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...labLightingFiles(examFile),
     // D53: the train-only checks of the night's GPU training jobs, in a lineage whose exam turns them on
     ...gpuTrainFiles(examFile),
+    // D59: the hand skill's hook, network, episode format, key schema and train-only manifest check, with the key
+    ...vlaFiles(examFile),
+    // D61: the look skill's hook, network, key schema (question enum + prompt) and train-only manifest check, with the key
+    ...vlmFiles(examFile),
+    // D56: the day hook that puts the compiled library's error counter on every shift's record, with night.library
+    ...libraryErrorFiles(examFile),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions
@@ -1206,11 +1609,15 @@ export default function janePack(): Pack {
     name: "jane",
     dir: PACK_DIR,
     domains: [
-      STUDENT("harness", HARNESS_FILES, "harness"),
+      STUDENT("harness", harnessFiles(examFile), "harness"),
       STUDENT("realtime-skill", ["skills/realtime/SKILL.md"], "realtime-skill"),
       STUDENT("crystallizer-skill", ["skills/crystallizer/SKILL.md"], "crystallizer-skill"),
       STUDENT("harness-config", ["settings.json"], "harness-config"),
       STUDENT("crystallizer-recipe", ["skills/crystallizer/recipe.json"], "crystallizer-recipe"),
+      // D59: the hand skill's config, as its own student domain, only in a lineage whose exam has `vla`
+      ...(vlaOn(examFile) ? [STUDENT("vla-skill", [VLA_CONFIG], "vla-skill")] : []),
+      // D61: the look skill's config, as its own student domain, only in a lineage whose exam has `vlm`
+      ...(vlmOn(examFile) ? [STUDENT("vlm-skill", [VLM_CONFIG], "vlm-skill")] : []),
       INSTRUMENT("scenarios", join(REPO, "stage"), ["scenarios/prop-*.toml"], { additiveOnly: true }),
       INSTRUMENT("variants", join(REPO, "stage"), ["variants/reg.toml", "variants/hard.toml", "variants/prop-*.toml"]),
       INSTRUMENT("veil", join(REPO, "veil"), ["vocabulary.txt"]),
@@ -1233,7 +1640,14 @@ export default function janePack(): Pack {
       const isRoundDev = split === "dev" && (tag === "g0-dev" || tag === `${tag.split("-")[0]}-${candidate.id}-dev`);
       await digest();
       const gen = genOfTag(tag) ?? (existsSync(join(runDir, "state.json")) ? (JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { gen: number }).gen : 0);
+      await timingEvent(runDir, null);   // process-started (JH_TIMING_EVENTS=1 only), once per core process
       if (gen === 0) await lineageStarted(runDir, candidate);
+      // D63 (JH_GUARD_WITH_DEV=1, scripts/lineage.sh sets it for lineage 4+): gen 0's guard request, exactly the one the
+      // core makes after this dev arm (the exam's guard split and reps), so the seed's round runs the guard arms next to
+      // its dev arms; the core's guard call then reads them from the arm cache. Unset (lineages 1-3): nothing.
+      if (tag === "g0-dev" && process.env.JH_GUARD_WITH_DEV === "1") {
+        await writeFile(join(runDir, "rounds", candidate.id, "g0-guard.scenarios.json"), JSON.stringify({ scenarios: exam.guard, reps: exam.reps }));
+      }
       if (isRoundDev) await ensureRound(candidate, runDir, gen);
       const scenFile = join(runDir, "rounds", candidate.id, `${tag}.scenarios.json`);
       await writeFile(scenFile, JSON.stringify({ scenarios: req.scenarios, reps: req.reps }));
@@ -1251,6 +1665,7 @@ export default function janePack(): Pack {
       // the fleet at once. Advisory by contract; on failure the core evaluates every candidate anyway.
       const runDir = dirname(dirname(dirname(dirname(candidates[0]?.dir ?? champion.dir))));
       await digest();
+      await timingEvent(runDir, { event: "draft-finished", gen: generation, k: candidates.length });
       await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
       const results = await Promise.allSettled(candidates.map((c) => ensureRound(c, runDir, generation)));
       results.forEach((r, i) => {
@@ -1262,15 +1677,35 @@ export default function janePack(): Pack {
     },
 
     dossier: async (context: DossierContext) => {
+      if (context.runDir && timingOn()) {
+        await digest();
+        await timingEvent(context.runDir, { event: "draft-started", gen: context.generation });
+      }
       const text = await dossier(context, regression);
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
-        `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}`;
+        `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
+        `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
+        `${(context.runDir ? timeBudgetDossier(context.runDir) : []).map((l) => `\n${l}`).join("")}` +
+        `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}`;
     },
-    lint: (candidate: Files, champion?: Files, domain?: Domain) => [
-      ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile) }),
-      ...(noveltyOn() && champion && (!domain || domain.name === "harness") && !fake ? noveltyLint(candidate, champion) : []),
-    ],
+    lint: (candidate: Files, champion?: Files, domain?: Domain) => {
+      const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
+      const other = [
+        ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, champion }),
+        ...(harness && champion ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
+      ];
+      return [...other,
+        ...(harness && champion
+          ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
+            [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])),
+            // D62: the component ledger (combinations / ablations are novel; one combination a generation)
+            ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount(),
+            // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
+            // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
+            commit: other.length === 0, firstTime: ftFrozen(examFile) }) : []),
+      ];
+    },
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
     scriptedDraft,
   };

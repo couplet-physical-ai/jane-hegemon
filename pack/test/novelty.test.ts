@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { _resetNoveltyDraft, changeSet, libraryDossier, libraryStructure, examLineage, layerOf, noveltyDossier, noveltyLint, noveltyOn, noveltyProblems, priorCandidates } from "../pack.ts";
+import { _resetNoveltyDraft, changeSet, libraryDossier, libraryErrorFiles, libraryErrorsDossier, libraryStructure, examLineage, layerOf, noveltyDossier, noveltyLint, noveltyOn, noveltyProblems, priorCandidates } from "../pack.ts";
 
 const champ = {
   "skills/realtime/SKILL.md": "# realtime\nRead the frames.\nDecide.\n",
@@ -143,4 +143,26 @@ test("library structure: the L2-off semantics of an unsure hold are stated when 
   mkdirSync(join(plain, "library"));
   writeFileSync(join(plain, "library", "r1.py"), "class R1(Library):\n    def decide(self, task):\n        pass\n");
   assert.doesNotMatch(libraryDossier(libraryStructure(plain)).join("\n"), /marks it unsure/);
+});
+
+test("D56: the dossier's library error counters: train (day) and dev arms only, per library; none without a count", () => {
+  const d = mkdtempSync(join(tmpdir(), "jh-liberr-"));
+  const arms = join(d, "rounds", "g1-x", "arms");
+  mkdirSync(arms, { recursive: true });
+  writeFileSync(join(d, "rounds", "g1-x", "round.json"), JSON.stringify({ library_in: "/l/r1-aaaa", library_out: "/l/r2-bbbb" }));
+  const row = (t: number, k: Record<string, number>) => ({ valid: true, l1_errors: k, l1_errors_total: t });
+  writeFileSync(join(arms, "day.json"), JSON.stringify([row(2, { panic: 2 }), row(0, {})]));
+  writeFileSync(join(arms, "dev-off.json"), JSON.stringify([row(5, { checker_error: 4, panic: 1 })]));
+  writeFileSync(join(arms, "g1-guard.json"), JSON.stringify([row(99, { panic: 99 })]));
+  writeFileSync(join(arms, "rehearse-1-new.json"), JSON.stringify([row(7, { panic: 7 })]));
+  const text = libraryErrorsDossier(d).join("\n");
+  assert.match(text, /\| r1-aaaa \| train \| 2 \| 1 \| 2 \| 1\.00 \| panic 2 \|/);
+  assert.match(text, /\| r2-bbbb \| dev \| 1 \| 1 \| 5 \| 5\.00 \| checker_error 4, panic 1 \|/);
+  assert.doesNotMatch(text, /99|guard|rehearse/);
+  const plain = mkdtempSync(join(tmpdir(), "jh-liberr0-"));
+  mkdirSync(join(plain, "rounds", "g0", "arms"), { recursive: true });
+  writeFileSync(join(plain, "rounds", "g0", "arms", "day.json"), JSON.stringify([{ valid: true }]));
+  assert.deepEqual(libraryErrorsDossier(plain), []);
+  assert.deepEqual(libraryErrorFiles({ night: {} }), []);
+  assert.match(libraryErrorFiles({ night: { library: { lang: "rust" } } })[0], /floor\/liberrors\.py$/);
 });

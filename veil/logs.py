@@ -573,6 +573,10 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
         if jn:
             item["next_step"] = {"action": jn.get("action"), "by": WHO.get(str(jn.get("src", "l2")), "Jev"),
                                  "reflex": jn.get("reflex")}
+            if isinstance(jn.get("skill"), dict):   # D59 (floor.vla): the step carried the hand skill
+                item["next_step"]["skill"] = {"name": "hand", "goal": jn["skill"].get("goal")}
+        if isinstance(a.get("skill"), dict):   # D59: what the hand skill did (moves, times, how it ended)
+            item["hand_skill"] = {k: a["skill"].get(k) for k in ("goal", "chunks", "s", "ms_p50", "ms_p95", "end")}
         for k, k2 in (("vary", "parameter_change"), ("reflex_pre", "recovery_before_back_off"),
                       ("reflex_run", "recovery"), ("back_off", "back_off")):
             if a.get(k) is not None:
@@ -592,23 +596,60 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
     summary = fl.get("summary") or fl.get("shift_summary")
     if summary:
         order["shift_summary"] = summary
+    lib_err = library_errors(h)
+    if lib_err is not None:   # D56 (lineage 4+): the library's own error counter; absent before (order.json unchanged)
+        order["library_errors"] = lib_err
     w.json(f"{rel}/order.json", order)
     return {"wo": wo, "name": name, "cell": s.cell, "key": s.key, "outcome": out, "bench": bench,
             "date": order["date"], "start": order["start"], "end": order["end"], "attempts": len(atts),
-            "questions": dict(help_), "dir": str(s.dir)}
+            "questions": dict(help_), "dir": str(s.dir),
+            **({"library_errors": lib_err} if lib_err is not None else {})}
+
+
+def library_errors(h: dict) -> dict | None:
+    """{total, by_kind} from the hook's l1_errors (floor.liberrors, D56), or None when the shift has no count (every
+    library without take_errors). A kind name the Veil would not pass is counted as "other"."""
+    errs = h.get("l1_errors")
+    if not isinstance(errs, dict):
+        return None
+    by: Counter = Counter()
+    for k, v in errs.items():
+        if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+            by[str(k) if not hits(str(k)) and re.fullmatch(r"[a-z][a-z0-9_]{0,47}", str(k)) else "other"] += v
+    return {"total": int(sum(by.values())), "by_kind": dict(sorted(by.items()))}
+
+
+def _errors_line(orders: list[dict]) -> list[str]:
+    """index/digest: the library's error totals over the orders that carry a count (none carry one: no line)."""
+    counted = [o for o in orders if o.get("library_errors") is not None]
+    if not counted:
+        return []
+    by: Counter = Counter()
+    for o in counted:
+        by.update(o["library_errors"]["by_kind"])
+    tot = sum(by.values())
+    worst = sorted((o for o in counted if o["library_errors"]["total"]), key=lambda o: -o["library_errors"]["total"])
+    return [f"library errors (calls the library absorbed and counted instead of answering): {tot} over "
+            f"{len(counted)} orders" + (": " + ", ".join(f"{k} {v}" for k, v in sorted(by.items())) if tot else "")
+            + ("; most in " + ", ".join(f"{o['name']} {o['library_errors']['total']}" for o in worst[:3]) if worst else "")]
 
 
 def index(orders: list[dict], day: dt.date) -> str:
+    errs = any(o.get("library_errors") is not None for o in orders)   # D56: one more column, only with a count
     L = [f"# Shift logs, {day.isoformat()}", "",
          f"{len(orders)} work orders: " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(o['outcome'] for o in orders).items())),
-         "", "| work order | bench | start | end | outcome | attempts | questions (who answered) |", "|---|---|---|---|---|---|---|"]
+         *_errors_line(orders),
+         "", "| work order | bench | start | end | outcome | attempts | questions (who answered) |"
+         + (" library errors |" if errs else ""), "|---|---|---|---|---|---|---|" + ("---|" if errs else "")]
     for o in sorted(orders, key=lambda o: (o["start"] or "", o["bench"])):
         q = Counter()
         for kind, d in o["questions"].items():
             for by, n in d.items():
                 q[by] += n
+        le = o.get("library_errors")
         L.append(f"| {o['name']} | {o['bench']} | {o['start']} | {o['end']} | {o['outcome']} | {o['attempts']} | "
-                 + ", ".join(f"{k} {v}" for k, v in sorted(q.items())) + " |")
+                 + ", ".join(f"{k} {v}" for k, v in sorted(q.items())) + " |"
+                 + ((f" {le['total']} |" if le is not None else " - |") if errs else ""))
     return "\n".join(L) + "\n"
 
 
@@ -616,8 +657,8 @@ def digest(orders: list[dict], rows: list[dict], day: dt.date) -> str:
     """Decision points grouped by failure kind x answer x what happened on the next attempt (cf. learning.novel.mine)."""
     tot = Counter(o["outcome"] for o in orders)
     L = [f"# Shift-log digest, {day.isoformat()}", "",
-         f"work orders {len(orders)}: " + ", ".join(f"{k} {v}" for k, v in sorted(tot.items())), "",
-         "## Questions by kind and who answered", ""]
+         f"work orders {len(orders)}: " + ", ".join(f"{k} {v}" for k, v in sorted(tot.items())), *_errors_line(orders),
+         "", "## Questions by kind and who answered", ""]
     q = Counter((r.get("kind"), r.get("who")) for r in rows)
     L += [f"- {k}: {by} {n}" for (k, by), n in sorted(q.items(), key=lambda x: (str(x[0][0]), str(x[0][1])))]
     clusters: dict = defaultdict(lambda: defaultdict(Counter))

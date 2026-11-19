@@ -43,7 +43,9 @@ def _job_rows_table(rows: list[dict]) -> str:
     for r in rows:
         out.append(f"{r['scenario']:<34} s{r['seed']} valid={r['valid']} success={r['success']} strict={r['strict']} "
                    f"llm={r['llm_calls']} l1p95={r['l1_ms_p95']} wall={r['wall_s']} lane_s={r['lane_s']} "
-                   f"usd={r['usd']} box={r['box']} {r.get('invalid_reason') or ''}")
+                   f"usd={r['usd']} box={r['box']}"
+                   + (f" lib_errors={r['l1_errors_total']}" if "l1_errors_total" in r else "")
+                   + f" {r.get('invalid_reason') or ''}")
     return "\n".join(out)
 
 

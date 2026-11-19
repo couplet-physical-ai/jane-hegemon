@@ -824,6 +824,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         # lineage 3+: also on the console's feed (rehearsal-cutoff only arises under the hard cap, D42)
         if rule is not None and e.get("what") in ("rehearsal-finished", "rehearsal-cutoff"):
             ev.emit(e["what"], round=k_in, **{k: v for k, v in e.items() if k != "what"})
+        # JH_TIMING_EVENTS=1 (lineage 4+, docs/concepts/observability.md "Generation timing"): the starts too
+        elif os.environ.get("JH_TIMING_EVENTS") == "1" and e.get("what") in ("rehearsal-started", "rehearsal-repeats-started"):
+            ev.emit(e["what"], round=k_in, **{k: v for k, v in e.items() if k != "what"})
 
     svc = RehearsalService(spool=isolation.spool, orders=orders, rehearse_fn=rehearse_fn, baseline_pkg=library_in,
                            snap_root=snaps, copy_in=isolation.copy_in, max_rehearsals=max_reh, max_cells=max_cells,
@@ -858,7 +861,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                 log(f"code gate: {json.dumps(e, default=str)[:300]}")
                 ev.emit("code-gate", round=k_in, **{k: v for k, v in e.items() if k not in ("what", "text")})
 
-            cgate = JL.CodeGate(key=lib_key, box_for=box_for, on_event=on_gate, log=log)
+            cgate = JL.CodeGate(key=lib_key, box_for=box_for, base=library_in, on_event=on_gate, log=log)
         svc.code_gate = cgate
     tsvc = None
     gpu_events: list = []
@@ -1010,6 +1013,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                    "wall_s": round((r.t1 or time.time()) - r.t0, 1),
                    **({k: (r.score or {}).get(k) for k in REPEAT_KEYS} if rule else {}),
                    **({"defer": (r.score or {}).get("defer")} if defer_gate(rule) else {}),
+                   **({"l1_errors": r.score["l1_errors"]} if (r.score or {}).get("l1_errors") else {}),
                    **({"cutoff": r.status == "cutoff", **(r.cut or {})} if hard else {})} for r in svc.done]
     reh_dir.mkdir(parents=True, exist_ok=True)
     for r in svc.done:

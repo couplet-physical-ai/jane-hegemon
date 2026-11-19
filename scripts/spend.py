@@ -20,6 +20,10 @@ reaches budget - JH_BUDGET_STOP_RESERVE_USD (8 % of the budget, $800: the genera
 $9,200, the same 92 % as D38's $4,600 of $5,000), RUN/STOP `budget: ...` for the active lineage (never over another STOP), BUDGET-STOP + a
 change-ledger note once; the lineage driver ends the lineage on it and starts no next one (docs/operations/spend.md).
 `spend.py remaining` prints budget - total (a number) for the lineage driver's --max-usd.
+Burn and runway (scripts/runway.py): total.json `runway` = the honest total's 6 h / 24 h slope from history.jsonl, the
+fleet run-rate (fleet/status.json usd_h_total), days to the $9,200 stop and the $8,000 alert (ET dates), and the burn
+alert: 6 h burn over $45/h -> ALERT-BURN45 + one `spend-burn-alert` event in the running lineage's events.jsonl, once
+per crossing, re-armed after 2 h below $40/h.
 
 Everything is cached under $JH_ROOT/spend/cache (CloudTrail per instance, spot price history per AZ/type, file
 scans by size+mtime) so a run is a handful of AWS calls. Read-only on AWS and on run dirs.
@@ -83,7 +87,7 @@ JEV_RATE = tuple(float(x) for x in os.environ.get("JH_JEV_USD_PER_MTOK", "4,20")
 LINEAGE_CAMPAIGN = re.compile(r"^jh-l\d+$")   # lineage lane campaigns (JH_LANE_CAMPAIGNS default jh-l1)
 LANE_CAMPAIGN = (os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1").split(",") or ["jh-l1"])[0]
 OUTSIDE = "outside-lineages"
-CATS = ["gpu_boxes", "cpu_boxes", "ebs", "ipv4", "jane_nights", "jane_realtime", "jev", "drafter"]
+CATS = ["gpu_boxes", "cpu_boxes", "ebs", "ipv4", "jane_nights", "jane_realtime", "jev", "drafter", "vlm_train", "vlm_infer"]
 # Other places Jane/Jev LLM calls are logged (jev_calls.jsonl), attributed to a campaign by directory.
 LLM_DIRS = {"janegate": "janegate", "smoke": "smoke", "mjprobe": "jh-mjprobe", "findings": OUTSIDE,
             "sealed/ft-validate": "jh-ft"}   # first-time task validation (champion Jev calls); canaries below
@@ -559,7 +563,7 @@ def llm(acc, wins) -> dict:
         FileCache("files-phi")
     seen_sha: set[str] = set()
     det = {"nights": [], "jev_tokens": defaultdict(lambda: [0, 0, 0]), "jane_calls_log_usd": 0.0,
-           "realtime_rows": 0, "drafter": {}, "core": {}, "gpu_train": []}
+           "realtime_rows": 0, "drafter": {}, "core": {}, "gpu_train": [], "vla_train": []}
 
     def jev_dir(root: Path, lineage: str, campaign: str):
         for dp, _dn, fn in os.walk(root):
@@ -595,6 +599,9 @@ def llm(acc, wins) -> dict:
                 det["gpu_train"].append({"night": str(nd.relative_to(RUNS)), "lineage": lineage,
                                          "usd": round(float(nj["gpu_usd"]), 4), "min": nj.get("gpu_min"),
                                          "jobs": nj.get("gpu_jobs"), "checkpoints": nj.get("gpu_checkpoints")})
+        # D59/D61 (lineage 4+): the learned skills' gen-level training jobs (rounds/<id>/<skill>.json or -invalid.json)
+        for sk in SKILLS:
+            det.setdefault(f"{sk}_train", []).extend(scan_skill(run, lineage, sk))
         # realtime: the cells' rows (every arm, rehearsals included)
         for af in run.glob("rounds/*/arms/*.json"):
             r = arms_fc.get(af, scan_arms)
@@ -622,6 +629,9 @@ def llm(acc, wins) -> dict:
             c = load_json(cj, {})
             if isinstance(c, dict) and c.get("usd") is not None and "answers" in c:
                 acc(OUTSIDE, "jh-ft", "jane_realtime", float(c["usd"]))
+    # D61: the look skill's managed jobs (SageMaker training / eval, billed seconds x the instance price at job end) and
+    # its LLM labelling, from its own ledger: billed outside our boxes, so added to the total (vlm_train / vlm_infer)
+    det["vlm_jobs"] = vlm_ledger(acc)
     for fc in (jev_fc, arms_fc, night_fc, phi_fc):
         fc.save()
     det["jev_tokens"] = {k: {"input": v[0], "output": v[1], "calls": v[2]} for k, v in det["jev_tokens"].items()}
@@ -769,6 +779,8 @@ def compute(use_aws: bool = True) -> dict:
                 "jane_realtime_rows": det["realtime_rows"],
                 "jane_realtime_call_log_usd": round(det["jane_calls_log_usd"], 4)},
         "gpu_train": gpu_train_summary(det["gpu_train"]),
+        **{f"{sk}_train": skill_train_summary(det.get(f"{sk}_train") or []) for sk in SKILLS},
+        "vlm_jobs": det.get("vlm_jobs") or {},
         "cost_explorer": {k: v for k, v in ce.items() if k != "fetched_at"},
         "boxes": boxes,
         "aws": {"ok": aws.ok, "error": aws.err},
@@ -796,6 +808,78 @@ def gpu_train_summary(rows: list[dict]) -> dict:
             "nights": rows[-200:]}
 
 
+# Learned skills a candidate may train before its day (D59 vla, D61 vlm): category <skill>_train each (and <skill>_infer
+# when a skill's inference is billed apart from the boxes)
+SKILLS = ("vla", "vlm")
+
+
+def scan_skill(run: Path, lineage: str, skill: str = "vla") -> list[dict]:
+    """D59/D61: one row per training job of a learned skill in a run (ok, cached or invalid), as its job metered it
+    (rounds/<id>/<skill>.json or <skill>-invalid.json: usd, gpu_min)."""
+    rows = []
+    for p in sorted(set(run.glob(f"rounds/*/{skill}.json")) | set(run.glob(f"rounds/*/{skill}-invalid.json"))):
+        d = load_json(p, {}) or {}
+        if d.get("fake"):
+            continue
+        rows.append({"round": p.parent.name, "lineage": lineage, "usd": round(float(d.get("usd") or 0.0), 4),
+                     "min": float(d.get("gpu_min") or 0.0), "ok": bool(d.get("ok")), "cached": bool(d.get("cached")),
+                     "inside_boxes": d.get("billing", "boxes") == "boxes"})
+    return rows
+
+
+def skill_train_summary(rows: list[dict]) -> dict:
+    """D59/D61 (lineage 4+): a `<skill>_train` category: a learned skill's gen-level training jobs, as metered by its
+    job. Jobs on our own GPU boxes (`billing` "boxes", the default) are already in gpu_boxes: itemised, never added a
+    second time (as D53's night jobs); jobs billed elsewhere (e.g. a managed service: `billing` "service") are listed
+    with `outside_boxes_usd` (vlm-l4 adds them to the total where its job runs)."""
+    by = defaultdict(lambda: {"usd": 0.0, "min": 0.0, "jobs": 0, "invalid": 0, "cached": 0})
+    for r in rows:
+        b = by[r["lineage"]]
+        b["usd"] += r["usd"]
+        b["min"] += r["min"]
+        b["jobs"] += 0 if r["cached"] else 1
+        b["invalid"] += 0 if r["ok"] else 1
+        b["cached"] += 1 if r["cached"] else 0
+    return {"note": "jobs on our boxes are inside gpu_boxes (box time already counted); itemised, not added again",
+            "usd": round(sum(r["usd"] for r in rows), 4),
+            "outside_boxes_usd": round(sum(r["usd"] for r in rows if not r.get("inside_boxes", True)), 4),
+            "by_lineage": {k: {kk: round(vv, 4) if isinstance(vv, float) else vv for kk, vv in v.items()}
+                           for k, v in sorted(by.items())},
+            "jobs": rows[-200:]}
+
+
+VLM_LEDGER = ROOT / "vlm" / "jobs.jsonl"
+VLM_INFER_KINDS = ("infer", "endpoint", "async")
+
+
+def vlm_ledger(acc, path: Path | None = None) -> dict:
+    """D61: every managed job of the look skill, one row per job in /data/jane-hegemon/vlm/jobs.jsonl (written by
+    vlm/sm at job end: `job` (or `job_name`), `kind` train | eval | label | infer, `campaign`, `run`, `usd` = billed
+    seconds x the instance's on-demand price, or the labelling calls' own usd). A job may be recorded more than once
+    (submitted, then finished): the last row of a job counts, once. Lineage = the job's run when it is a lineage run.
+    SageMaker is not EC2: none of this is in gpu_boxes, so it is added (vlm_train; vlm_infer for inference)."""
+    rows = {}
+    for r in jsonl(path or VLM_LEDGER):
+        name = r.get("job") or r.get("job_name") or r.get("name")
+        if name and r.get("usd") is not None:
+            rows[name] = r
+    by = defaultdict(lambda: {"usd": 0.0, "jobs": 0})
+    for name, r in rows.items():
+        run = str(r.get("run") or "")
+        lineage = run if re.fullmatch(r"lineage-\d+", run) else OUTSIDE
+        kind = str(r.get("kind") or "train")
+        cat = "vlm_infer" if kind in VLM_INFER_KINDS else "vlm_train"
+        usd = float(r["usd"])
+        acc(lineage, r.get("campaign") or "jh-vlm", cat, usd)
+        b = by[f"{lineage}/{kind}"]
+        b["usd"] += usd
+        b["jobs"] += 1
+    return {"note": "SageMaker jobs and labelling calls (not EC2): added to the total; rounds/*/vlm.json itemise the "
+                    "per-candidate ones in vlm_train above", "jobs": len(rows),
+            "usd": round(sum(float(r["usd"]) for r in rows.values()), 4),
+            "by": {k: {"usd": round(v["usd"], 4), "jobs": v["jobs"]} for k, v in sorted(by.items())}}
+
+
 GAPS = [
     "Hegemon's own agent sessions (overseer, workers, reviewers on phi) are not counted: they bill to Felipe's "
     "gateway key with every other session and are not separable.",
@@ -819,6 +903,7 @@ def summary_md(t: dict) -> str:
          f"{'; **over the budget stop** (lineage STOP written)' if t.get('budget_stop') else ''}"
          f" (budget stop at ${t.get('stop_at', STOP_AT):,.0f}). Burn now ~${t['burn_usd_per_h']:.2f}/h "
          f"({len(t['live']['running'])} boxes running, {len(t['live']['stopped'])} stopped).", "",
+         *([f"**Runway:** {t['runway']['line']}", ""] if (t.get("runway") or {}).get("line") else []),
          "## By category", "", "| category | USD |", "|---|---:|"]
     L += [f"| {k} | {v:,.2f} |" for k, v in t["by_category"].items()]
     for title, key in (("By lineage", "by_lineage"), ("By campaign", "by_campaign")):
@@ -838,6 +923,13 @@ def summary_md(t: dict) -> str:
         L += ["", "## GPU training (night jobs, D53): inside gpu_boxes, not added again", "",
               "| lineage | nights | jobs | min | USD |", "|---|---:|---:|---:|---:|"]
         L += [f"| {k} | {v['nights']} | {v['jobs']} | {v['min']:,.1f} | {v['usd']:,.2f} |" for k, v in g["by_lineage"].items()]
+    for sk in SKILLS:
+        v = t.get(f"{sk}_train") or {}
+        if v.get("by_lineage"):
+            L += ["", f"## {sk}_train (learned skill training jobs, D59/D61): on our boxes inside gpu_boxes, not added again", "",
+                  "| lineage | jobs | invalid | cached | min | USD |", "|---|---:|---:|---:|---:|---:|"]
+            L += [f"| {k} | {x['jobs']} | {x['invalid']} | {x['cached']} | {x['min']:,.1f} | {x['usd']:,.2f} |"
+                  for k, x in v["by_lineage"].items()]
     if t["warnings"]:
         L += ["", "## Warnings", ""] + [f"- {w}" for w in t["warnings"]]
     L += ["", "## Known gaps", ""] + [f"- {g}" for g in t["gaps"]]
@@ -919,14 +1011,49 @@ def budget_stop(t: dict) -> str | None:
     return did
 
 
+def _runway_module():
+    """scripts/runway.py (burn, runway, the burn alert), loaded by path like the driver."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("jh_runway", Path(__file__).resolve().with_name("runway.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def runway(t: dict) -> dict | None:
+    """total.json `runway`: the 6 h / 24 h burn of the honest total, the fleet run-rate, days to the stop and the
+    alert line; and the burn alert (ALERT-BURN45 + one `spend-burn-alert` event; scripts/runway.py). Never raises."""
+    try:
+        rw = _runway_module()
+        r = rw.compute(t, OUT / "history.jsonl", FLEET / "status.json", t.get("stop_at", STOP_AT), ALERT_AT)
+        try:
+            lin = driver_lineage()
+        except Exception:  # noqa: BLE001 - no lineage: the alert file still fires, without the event
+            lin = None
+        r["burn_alert"] = rw.burn_alert(r, OUT, lin)
+        r["line"] = rw.line(r)
+        return r
+    except Exception as e:  # noqa: BLE001 - the total is written either way
+        print(f"warning: runway failed: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
 def write(t: dict) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    rw = runway(t)
+    if rw is not None:
+        t["runway"] = rw
     save_json(OUT / "total.json", t)
     with open(OUT / "history.jsonl", "a") as f:
         f.write(json.dumps({"as_of": t["as_of"], "total": t["total"], "remaining": t["remaining"],
                             "by_category": t["by_category"],
                             "by_lineage": {k: v["total"] for k, v in t["by_lineage"].items()},
-                            "burn_usd_per_h": t["burn_usd_per_h"]}) + "\n")
+                            "by_campaign": {k: v["total"] for k, v in t.get("by_campaign", {}).items()
+                                            if isinstance(v, dict) and "total" in v},
+                            "burn_usd_per_h": t["burn_usd_per_h"],
+                            **({"burn_6h_usd_h": (rw.get("burn_6h") or {}).get("usd_h"),
+                                "fleet_run_rate_usd_h": (rw.get("fleet_run_rate") or {}).get("usd_h")}
+                               if rw else {})}) + "\n")
     tmp = OUT / "SUMMARY.md.tmp"
     tmp.write_text(summary_md(t))
     os.replace(tmp, OUT / "SUMMARY.md")
@@ -1004,6 +1131,32 @@ def selftest() -> int:
     g = gpu_train_summary([{"lineage": "lineage-4", "usd": 0.25, "min": 8.0, "jobs": 2},
                            {"lineage": "lineage-4", "usd": 0.5, "min": 2.0, "jobs": 1}])
     assert g["by_lineage"]["lineage-4"] == {"usd": 0.75, "min": 10.0, "jobs": 3, "nights": 2}, g
+    # D59: the hand skill's training jobs are read from rounds/*/vla.json + vla-invalid.json, itemised (not added)
+    with tempfile.TemporaryDirectory() as td:
+        rd = Path(td) / "lineage-4" / "rounds"
+        for cid, d in (("g1-a", {"ok": True, "usd": 1.5, "gpu_min": 40.0}), ("g2-b", {"ok": True, "cached": True, "usd": 0.0}),
+                       ("g2-c", None), ("g3-f", {"ok": True, "fake": True, "usd": 9.0})):
+            (rd / cid).mkdir(parents=True)
+            if d is None:
+                (rd / cid / "vla-invalid.json").write_text(json.dumps({"ok": False, "usd": 0.25, "gpu_min": 6.0}))
+            else:
+                (rd / cid / "vla.json").write_text(json.dumps(d))
+        v = skill_train_summary(scan_skill(Path(td) / "lineage-4", "lineage-4", "vla"))
+        assert v["by_lineage"]["lineage-4"] == {"usd": 1.75, "min": 46.0, "jobs": 2, "invalid": 1, "cached": 1}, v
+        # D61: the look skill's ledger: last row per job counts once, kind -> category, lineage from the run
+        led = Path(td) / "jobs.jsonl"
+        led.write_text("\n".join(json.dumps(r) for r in (
+            {"job": "a", "kind": "train", "run": "lineage-4", "campaign": "jh-l4", "usd": None},
+            {"job": "a", "kind": "train", "run": "lineage-4", "campaign": "jh-l4", "usd": 0.5},
+            {"job_name": "b", "kind": "eval", "run": "smoke-vlm", "usd": 0.25},
+            {"job": "c", "kind": "label", "campaign": "jh-vlm", "usd": 2.0},
+            {"job": "d", "kind": "infer", "usd": 0.125}, {"note": "no job name", "usd": 9})) + "\n")
+        got = []
+        out = vlm_ledger(lambda *a: got.append(a), led)
+        assert sorted(got) == sorted([("lineage-4", "jh-l4", "vlm_train", 0.5), (OUTSIDE, "jh-vlm", "vlm_train", 0.25),
+                                      (OUTSIDE, "jh-vlm", "vlm_train", 2.0), (OUTSIDE, "jh-vlm", "vlm_infer", 0.125)]), got
+        assert out["jobs"] == 4 and out["usd"] == 2.875, out
+        assert vlm_ledger(lambda *a: None, Path(td) / "missing.jsonl")["jobs"] == 0
     print("selftest ok")
     return 0
 

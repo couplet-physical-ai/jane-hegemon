@@ -258,6 +258,35 @@ class LanesTest(unittest.TestCase):
         self.run_job(self.job([spec("nominal", 960000)]), fleet, ops)
         self.assertEqual({b for _, b, _, _ in ops.launched}, {"i-2"})
 
+    # ------------------------------------------------------------------ timing events (JH_TIMING_EVENTS, lineage 4+)
+    def _timing_run(self, flag):
+        lanes.CELLS_PER_LANE = 1
+        with mock.patch.dict(os.environ, {"JH_TIMING_EVENTS": "1"} if flag else {}, clear=False):
+            if not flag:
+                os.environ.pop("JH_TIMING_EVENTS", None)
+            rows = self.run_job(self.job([spec("nominal", 960000), spec("nominal", 960001)], arm="dev-off-n1", night=1),
+                                FakeFleet([box(1, 1)]), FakeOps(self.clock))
+        self.assertTrue(all(r["valid"] for r in rows))
+        return [e for e in self.events() if e["event"] in ("lane-launched", "lanes-waiting")]
+
+    def test_timing_events_off_by_default(self):
+        """Lineages 1-3 (no flag): not one timing event; the shift events are exactly as before."""
+        self.assertEqual(self._timing_run(False), [])
+
+    def test_timing_events_lane_launch_and_wait(self):
+        """One lane slot, two cells: launch, a wait (one lanes-waiting, not one per poll), a launch that says how long
+        the cells waited; every event carries the job's arm identity."""
+        ev = self._timing_run(True)
+        self.assertEqual([e["event"] for e in ev], ["lane-launched", "lanes-waiting", "lane-launched"])
+        self.assertEqual(ev[1]["reason"], "no free lane")
+        self.assertNotIn("waited_s", ev[0])
+        self.assertGreater(ev[2]["waited_s"], 0)
+        for e in ev:
+            self.assertEqual((e["candidate"], e["phase"], e["arm"], e["night"], e["backend"], e["job"]),
+                             ("c1", "dev-off", "dev-off-n1", 1, "isaac", "run1-c1-dev-off-abc"))
+        self.assertEqual(ev[0]["box"], "i-1")
+        self.assertEqual(ev[0]["cells"], 1)
+
     def test_reg_and_hard_of_one_seed_never_share_a_lane(self):
         lanes.CELLS_PER_LANE = 4
         fleet = FakeFleet([box(1, 1)])

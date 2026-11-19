@@ -29,6 +29,12 @@ without `make` would silently run as the empty library, learning/novel/crystal.p
   the mean over the cells valid in all arms), with percentile bootstrap 95 % CIs over scenarios (one resample shared
   by all contrasts). Aggregates only in the report.
 
+Hand-checker device (review finding M19): on every box the preflight records where each arm's hand checker runs (a
+Python library: torch's CUDA device when torch sees one, else the CPU; a compiled library: what it logs at make) and,
+with `--device-gate strict` (the default), gives a box no lane unless every arm's checker runs on the same device class.
+Each row then carries `checker_device` (a compiled library's from the episode's own log), and the report gives the
+devices and the L1 latency per arm and backend, and the cells whose arms ran on different device classes.
+
 The MuJoCo part of a routed job never brings boxes up here (stage.mjlanes.MjFleetView.want reads the shared autoscale
 file, whose campaign is a lineage's): the job uses only the boxes already running in `--campaign`.
 """
@@ -221,11 +227,26 @@ def verify(exam: dict, cells: list[dict], lib: Path, harness: Path | None, again
 
 # ------------------------------------------------------------------------------------------------ lanes
 LIBCHECK = r'''
-import importlib, json, sys, time, types
+import importlib, json, logging, sys, time, types
 res = {}
+recs = []
+class _H(logging.Handler):
+    def emit(self, rec):
+        recs.append("%s %s %s" % (rec.name, rec.levelname, rec.getMessage()[:300]))
+logging.getLogger().addHandler(_H())
+logging.getLogger().setLevel(logging.INFO)
+try:
+    import torch
+    tr = {"torch": torch.__version__, "cuda": bool(torch.cuda.is_available())}
+    if tr["cuda"]:
+        tr["name"] = torch.cuda.get_device_name(0)
+except Exception as e:
+    tr = {"error": repr(e)[:200]}
+res["_torch"] = tr
 for m in MODS:
     t = time.time()
     r = {}
+    del recs[:]
     try:
         mod = importlib.import_module(m)
         r["import"] = "ok %.2fs" % (time.time() - t)
@@ -241,6 +262,7 @@ for m in MODS:
         r["file"] = files[0]
     except Exception as e:
         r["import"] = "FAIL " + repr(e)[:400]
+    r["log"] = list(recs[-20:])
     res[m] = r
 res["_python"] = sys.version.split()[0]
 print("LIBCHECK=" + json.dumps(res))
@@ -252,15 +274,62 @@ def lib_ok(rec: dict | None) -> bool:
     return str(rec.get("import") or "").startswith("ok") and bool(rec.get("make"))
 
 
+# ------------------------------------------------------------------------------------------------ hand-checker device
+# Review finding M19 (overseer ruling): in every arm the hand checker runs on the same device class (gpu | cpu), and
+# the device is recorded per arm. A Python library's checker runs on torch's CUDA device when torch sees one (r1:
+# learning/novel/judges.py HandJudge; jl generic-py: jl_generic/checker.py), else the CPU. A compiled (Rust) library
+# says where its checker runs, once, in the `jane_lib` log at make ("hand checker on gpu ..." / "on cpu ..."), and
+# again in each episode's log.
+CHECKER_RE = re.compile(r"hand checker on (gpu|cpu)\b")
+CHECKER_FAIL_RE = re.compile(r"hand checker does not load")
+
+
+def is_compiled(lib: Path) -> bool:
+    d = Path(lib) / "library"
+    return (d / "build.json").is_file() or any(d.glob("*.so"))
+
+
+def torch_class(torch_rec: dict | None) -> str:
+    t = torch_rec or {}
+    return "unknown" if "error" in t or "cuda" not in t else ("gpu" if t["cuda"] else "cpu")
+
+
+def log_class(lines) -> str:
+    """The compiled library's checker device from its log lines: gpu | cpu | unloaded | unknown (nothing said)."""
+    found = None
+    for ln in lines or ():
+        m = CHECKER_RE.search(ln)
+        if m:
+            found = m.group(1)
+        elif CHECKER_FAIL_RE.search(ln):
+            found = found or "unloaded"
+    return found or "unknown"
+
+
+def box_devices(res: dict, mods: dict[str, str], compiled: dict[str, bool]) -> dict[str, str]:
+    """{arm: device class} on one box from its LIBCHECK result (mods: arm -> module)."""
+    tc = torch_class(res.get("_torch"))
+    return {a: (log_class((res.get(m) or {}).get("log")) if compiled[a] else tc) for a, m in mods.items()}
+
+
+def devices_agree(dev: dict[str, str]) -> bool:
+    vals = set(dev.values())
+    return len(vals) == 1 and vals <= {"gpu", "cpu"}
+
+
 def multi_lib(base_cls):
     """An ops class (stage.lanes.BoxOps or stage.mjlanes.MjBoxOps) that installs every arm's library on a box before
     the box gets a lane, and refuses a box where any of them does not import with `make` (checked once per box, in
     the lane's own environment)."""
 
     class MultiLibOps(base_cls):
-        def __init__(self, libs: list[Path], *a, **kw):
+        def __init__(self, libs, *a, device_gate: str = "strict", **kw):
             super().__init__(*a, **kw)
-            self.libs = [Path(x) for x in libs]
+            arms = libs if isinstance(libs, dict) else {f"lib{i}": p for i, p in enumerate(libs)}
+            self.arms = {a: Path(p) for a, p in arms.items()}
+            self.libs = list(self.arms.values())
+            self.compiled = {a: is_compiled(p) for a, p in self.arms.items()}
+            self.device_gate = device_gate
             self.checks: dict[str, dict] = {}
 
         def env_for(self, job: dict) -> str:
@@ -290,11 +359,16 @@ def multi_lib(base_cls):
             rc, out, err = B.bash(box, f"{self.env_for(job)}\ntimeout 300 \"$PYBIN\" - <<'PYEOF'\n{py}PYEOF\n", 360)
             res = json.loads(B._marked(out, "LIBCHECK") or "{}")
             ok = bool(res) and all(lib_ok(res.get(m)) for m in mods)
-            self.checks[b["id"]] = {"ok": ok, "box": b.get("name"), "res": res, "rc": rc,
-                                    "err": None if ok else (err or out)[-400:]}
+            dev = box_devices(res, dict(zip(self.arms, mods)), self.compiled) if res else {}
+            agree = devices_agree(dev) if dev else False
+            why = None if ok else (err or out)[-400:]
+            if ok and not agree and self.device_gate == "strict":
+                ok, why = False, f"hand-checker devices differ or unknown (M19): {dev}"
+            self.checks[b["id"]] = {"ok": ok, "box": b.get("name"), "res": res, "rc": rc, "devices": dev,
+                                    "devices_agree": agree, "err": why}
             log(f"{b.get('name')}: libraries {'ok' if ok else 'NOT OK'}: "
                 + ", ".join(f"{m.split('.')[0]}={(res.get(m) or {}).get('import', '?')[:40]}/make={(res.get(m) or {}).get('make')}"
-                            for m in mods))
+                            for m in mods) + f"; checker devices {dev}")
             return ok
 
     return MultiLibOps
@@ -372,7 +446,8 @@ def preflight(job: dict, fleet, ops, mj_fleet_=None, mj_ops=None, wait_s: float 
 
 
 def run(exam: dict, run_dir: Path, sealed: Path, cells: list[dict], arms: dict[str, Path], harness: Path | None,
-        campaign: str, validation: bool = False, preflight_only: bool = False, wait_s: float = 3600) -> dict:
+        campaign: str, validation: bool = False, preflight_only: bool = False, wait_s: float = 3600,
+        device_gate: str = "strict") -> dict:
     from stage import lanes, mjlanes  # noqa: PLC0415
 
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -381,13 +456,14 @@ def run(exam: dict, run_dir: Path, sealed: Path, cells: list[dict], arms: dict[s
     arm_specs = {a: compile_arm(exam, cells, lib, harness, validation) for a, lib in arms.items()}
     specs = interleave(arm_specs)
     job = job_for(exam, run_dir, sealed, specs, arms, harness)
-    libs = list(arms.values())
     fleet = lanes.FleetView(campaigns=campaign)
-    ops = multi_lib(lanes.BoxOps)(libs)
+    ops = multi_lib(lanes.BoxOps)(arms, device_gate=device_gate)
     mjf = mj_fleet(campaign)
-    mjo = multi_lib(mjlanes.MjBoxOps)(libs, scene_sha256=(exam.get("routing") or {}).get("scene_sha256") or "0" * 64)
-    meta = {"job": job["id"], "arms": {a: {"dir": str(p), "sha": X.files_sha(p), "module": X.library_module(p)}
-                                       for a, p in arms.items()},
+    mjo = multi_lib(mjlanes.MjBoxOps)(arms, device_gate=device_gate,
+                                      scene_sha256=(exam.get("routing") or {}).get("scene_sha256") or "0" * 64)
+    meta = {"job": job["id"], "arms": {a: {"dir": str(p), "sha": X.files_sha(p), "module": X.library_module(p),
+                                           "compiled": is_compiled(p)} for a, p in arms.items()},
+            "device_gate": device_gate,
             "cells_per_arm": len(cells), "cells": len(specs), "campaign": campaign, "validation": validation,
             "harness": str(harness) if harness else None, "harness_sha8": X.harness_sha8(harness),
             "exam": os.environ.get("JH_EXAM"), "src_ref": os.environ.get("JH_SRC_REF", "origin/main"),
@@ -402,16 +478,40 @@ def run(exam: dict, run_dir: Path, sealed: Path, cells: list[dict], arms: dict[s
     if preflight_only:
         return meta
     log(f"job {job['id']}: {len(specs)} cells ({len(arms)} arms x {len(cells)})")
-    rows = lanes.run_job(job, fleet=fleet, ops=ops, mujoco=(mjf, mjo))
+    try:
+        rows = lanes.run_job(job, fleet=fleet, ops=ops, mujoco=(mjf, mjo))
+    finally:
+        jdump(sealed / "libchecks.json", {"isaac": ops.checks, "mujoco": mjo.checks})
     for r in rows:
         r["arm"], r["cell_key"] = split_key(r["cell_key"])
         r["part"] = "first_time" if FT.tid_of(r.get("scenario") or "") and FT.tid_of(r["scenario"]) not in \
             FT.graduated_tids(exam) else "known"
+    annotate_devices(rows, sealed / "shifts", {a: is_compiled(p) for a, p in arms.items()},
+                     box_torch({**ops.checks, **mjo.checks}))
     jdump(sealed / "rows.json", rows)
     meta["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     meta["valid"] = {a: sum(1 for r in rows if r["arm"] == a and r.get("valid")) for a in arms}
     jdump(run_dir / "libeval.json", meta)
     return meta
+
+
+def box_torch(checks: dict) -> dict[str, str]:
+    """{box name: the device class a Python library's checker gets there} from the boxes' LIBCHECK results."""
+    return {c.get("box") or k: torch_class((c.get("res") or {}).get("_torch")) for k, c in checks.items()}
+
+
+def annotate_devices(rows: list[dict], shifts: Path, compiled: dict[str, bool], torch_by_box: dict[str, str]) -> None:
+    """row['checker_device'] per cell (M19): a compiled library's from the episode's own log, a Python library's from
+    the box's torch (the rule its checker follows)."""
+    for r in rows:
+        if compiled.get(r["arm"]):
+            p = Path(shifts) / arm_key(r["arm"], r["cell_key"]) / "episode.log"
+            try:
+                r["checker_device"] = log_class(p.read_text(errors="replace").splitlines())
+            except OSError:
+                r["checker_device"] = "no-log"
+        else:
+            r["checker_device"] = torch_by_box.get(r.get("box") or "", "unknown")
 
 
 # ------------------------------------------------------------------------------------------------ score
@@ -437,7 +537,19 @@ def arm_summary(rows: list[dict]) -> dict:
     lat = [float(r["l1_ms_p95"]) for r in rows if r.get("valid") and r.get("l1_ms_p95") is not None]
     out = {"cells": len(rows), "valid": sum(1 for r in rows if r.get("valid")), "llm_calls": sum(int(r.get("llm_calls") or 0)
            for r in rows), "realtime_calls": sum(int(r.get("realtime_calls") or 0) for r in rows),
-           "l1_ms_p95": {"cells": len(lat), "median": pctl(lat, 0.5), "p95": pctl(lat, 0.95), "max": max(lat) if lat else None}}
+           "l1_ms_p95": {"cells": len(lat), "median": pctl(lat, 0.5), "p95": pctl(lat, 0.95), "max": max(lat) if lat else None},
+           "checker_device": {}, "by_backend": {}}
+    for r in rows:
+        d = r.get("checker_device") or "unrecorded"
+        out["checker_device"][d] = out["checker_device"].get(d, 0) + 1
+    for be in sorted({r.get("backend") or "?" for r in rows}):
+        br = [r for r in rows if (r.get("backend") or "?") == be]
+        bl = [float(r["l1_ms_p95"]) for r in br if r.get("valid") and r.get("l1_ms_p95") is not None]
+        devs: dict = {}
+        for r in br:
+            devs[r.get("checker_device") or "unrecorded"] = devs.get(r.get("checker_device") or "unrecorded", 0) + 1
+        out["by_backend"][be] = {"cells": len(br), "valid": sum(1 for r in br if r.get("valid")), "devices": devs,
+                                 "l1_ms_p95_median": pctl(bl, 0.5), "l1_ms_p95_p95": pctl(bl, 0.95)}
     for part, key in (("known", "K"), ("first_time", "F")):
         pr = [r for r in rows if r.get("part") == part]
         out[key] = smean(pr)
@@ -507,6 +619,11 @@ def score(rows: list[dict], arms: list[str], contrasts: dict[str, dict[str, floa
     for part, key in (("known", "K"), ("first_time", "F")):
         out["contrasts"][key] = bootstrap(paired_table(rows, arms, part), contrasts, n_boot)
         out["paired_cells"][key] = sum(1 for (p, *_), d in valid.items() if p == part and all(d.get(a) for a in arms))
+    dev: dict = {}
+    for x in rows:
+        if x.get("arm") in arms:
+            dev.setdefault((x["scenario"], int(x["seed"])), {})[x["arm"]] = x.get("checker_device") or "unrecorded"
+    out["device_mismatch_cells"] = sum(1 for d in dev.values() if len(set(d.values())) > 1)   # M19
     return out
 
 
@@ -551,6 +668,9 @@ def main(argv=None) -> int:
     r.add_argument("--validation", action="store_true")
     r.add_argument("--preflight-only", action="store_true")
     r.add_argument("--wait-s", type=float, default=3600)
+    r.add_argument("--device-gate", choices=("strict", "record"), default="strict",
+                   help="strict (default): a box where the arms' hand checkers would run on different device classes "
+                        "(or a compiled library does not say where) gets no lane (M19); record: run and record only")
     s = sub.add_parser("score")
     s.add_argument("--sealed", required=True)
     s.add_argument("--arms", required=True, help="r1-py,r1-rs,generic-py,generic-rs (the 2x2 order) or any list")
@@ -582,7 +702,7 @@ def main(argv=None) -> int:
         return 0 if not rep["differ"] else 1
     os.environ["JH_SRC_REF"] = a.src_ref   # stage.box.want_src / stage.mjlanes.want_src build the bundle at this commit
     meta = run(exam, Path(a.run), Path(a.sealed), cells, parse_arms(a.arm), Path(a.harness) if a.harness else None,
-               a.campaign, a.validation, a.preflight_only, a.wait_s)
+               a.campaign, a.validation, a.preflight_only, a.wait_s, a.device_gate)
     print(json.dumps({k: v for k, v in meta.items() if k != "arms"}))
     return 0
 

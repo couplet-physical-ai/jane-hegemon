@@ -1,0 +1,170 @@
+# T421 battery lab, powder prep bench: a black epoxy bench in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a box of crucibles on a grey silicone mat, a lidded stainless crucible tray on
+# the right (stack the box on its lid); in v:tipped the box lies on its side, lid end away from the robot.
+#
+#   python3 -m tasks.kit.build T421        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "lab" {
+  floor = [8, 6] m
+  color = "#9a9c98"
+}
+
+# Cathode powder prep bench in the battery lab: black epoxy resin top (0.78), a grey silicone mat in front of the
+# robot, a lidded stainless crucible tray on the right (the stacking place), a balance with a draft shield, a desiccator, a
+# mortar and pestle, a hot plate, sample bags, a printed sample log.
+part "prep_bench" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m color = "#141516" }   # epoxy resin top
+  collision "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.62, 0.375] m color = "#d8dad6" }   # bench leg (white steel)
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.62, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.72, 0.375] m color = "#d8dad6" }   # bench leg (white steel)
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.72, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.62, 0.375] m color = "#d8dad6" }   # bench leg (white steel)
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.62, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.72, 0.375] m color = "#d8dad6" }   # bench leg (white steel)
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.72, 0.375] m }
+  visual "box" { size = [0.56, 1.3, 0.7] m at = [0.63, 0.05, 0.38] m color = "#d8dad6" }   # drawer cabinet
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, -0.45, 0.55] m color = "#c9cbc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, -0.45, 0.6] m color = "#9aa0a4" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, -0.12, 0.55] m color = "#c9cbc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, -0.12, 0.6] m color = "#9aa0a4" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, 0.21, 0.55] m color = "#c9cbc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, 0.21, 0.6] m color = "#9aa0a4" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, 0.54, 0.55] m color = "#c9cbc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, 0.54, 0.6] m color = "#9aa0a4" }   # drawer pull
+  visual "box" { size = [0.28, 0.24, 0.003] m at = [0.46, -0.05, 0.7815] m color = "#6c7176" }   # silicone mat
+  collision "box" { size = [0.28, 0.24, 0.003] m at = [0.46, -0.05, 0.7815] m }
+  visual "box" { size = [0.2, 0.15, 0.046] m at = [0.42, -0.34, 0.803] m color = "#a9adb0" }   # stainless crucible tray
+  collision "box" { size = [0.2, 0.15, 0.046] m at = [0.42, -0.34, 0.803] m }
+  visual "box" { size = [0.205, 0.155, 0.004] m at = [0.42, -0.34, 0.828] m color = "#c9cdd0" }   # tray lid
+  collision "box" { size = [0.205, 0.155, 0.004] m at = [0.42, -0.34, 0.828] m }
+  visual "box" { size = [0.03, 0.012, 0.008] m at = [0.42, -0.395, 0.834] m color = "#9aa0a4" }   # lid handle
+  visual "box" { size = [0.06, 0.03, 0.0006] m at = [0.48, -0.295, 0.8303] m color = "#f2f2ee" }
+  visual "box" { size = [0.06, 0.0054, 0.0004] m at = [0.48, -0.2827, 0.8308] m color = "#c0392b" }
+  visual "box" { size = [0.048, 0.0021, 0.0004] m at = [0.4764, -0.2875, 0.8308] m color = "#2a2a2a" }
+  visual "box" { size = [0.039, 0.00135, 0.0004] m at = [0.4764, -0.293, 0.8308] m color = "#2a2a2a" }
+  visual "box" { size = [0.0108, 0.00135, 0.0004] m at = [0.4998, -0.293, 0.8308] m color = "#2a2a2a" }
+  visual "box" { size = [0.03, 0.00135, 0.0004] m at = [0.4764, -0.2985, 0.8308] m color = "#2a2a2a" }
+  visual "box" { size = [0.0015, 0.0066, 0.0004] m at = [0.4773, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0066, 0.0004] m at = [0.4791, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0066, 0.0004] m at = [0.4809, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0066, 0.0004] m at = [0.4827, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0066, 0.0004] m at = [0.4845, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0066, 0.0004] m at = [0.4863, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0066, 0.0004] m at = [0.4881, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0066, 0.0004] m at = [0.4899, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0066, 0.0004] m at = [0.4917, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0066, 0.0004] m at = [0.4935, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0066, 0.0004] m at = [0.4953, -0.3058, 0.8308] m color = "#151515" }
+  visual "box" { size = [0.22, 0.3, 0.08] m at = [0.75, 0.3, 0.82] m color = "#e8e8e4" }   # balance body
+  visual "box" { size = [0.004, 0.24, 0.02] m at = [0.638, 0.3, 0.83] m color = "#11161a" }   # balance display
+  visual "box" { size = [0.004, 0.1, 0.008] m at = [0.637, 0.28, 0.83] m color = "#2ecc71" }   # balance digits
+  visual "box" { size = [0.18, 0.004, 0.22] m at = [0.76, 0.18, 0.97] m color = "#b8c4c8" }   # draft shield glass
+  visual "box" { size = [0.18, 0.004, 0.22] m at = [0.76, 0.42, 0.97] m color = "#b8c4c8" }   # draft shield glass
+  visual "box" { size = [0.18, 0.24, 0.004] m at = [0.76, 0.3, 1.08] m color = "#b8c4c8" }   # draft shield top
+  visual "cylinder" { radius = 0.11 m length = 0.22 m at = [0.76, -0.1, 0.89] m color = "#9fb1b6" }   # desiccator
+  visual "cylinder" { radius = 0.12 m length = 0.03 m at = [0.76, -0.1, 1.015] m color = "#9fb1b6" }   # desiccator lid
+  visual "cylinder" { radius = 0.02 m length = 0.05 m at = [0.76, -0.1, 1.05] m color = "#9fb1b6" }   # lid knob
+  visual "box" { size = [0.22, 0.22, 0.1] m at = [0.78, 0.6, 0.83] m color = "#d8dad6" }   # hot plate
+  visual "box" { size = [0.18, 0.18, 0.006] m at = [0.78, 0.6, 0.883] m color = "#1b1c1e" }   # hot plate ceramic top
+  visual "cylinder" { radius = 0.012 m length = 0.015 m at = [0.665, 0.57, 0.84] m rpy = [0, 90, 0] deg color = "#1b1c1e" }   # knob
+  visual "cylinder" { radius = 0.012 m length = 0.015 m at = [0.665, 0.63, 0.84] m rpy = [0, 90, 0] deg color = "#1b1c1e" }   # knob
+  visual "cylinder" { radius = 0.05 m length = 0.06 m at = [0.62, 0.1, 0.81] m color = "#9a9590" }   # mortar
+  visual "cylinder" { radius = 0.012 m length = 0.12 m at = [0.63, 0.11, 0.85] m rpy = [0, 35, 20] deg color = "#9a9590" }   # pestle
+  visual "box" { size = [0.1, 0.07, 0.006] m at = [0.6, 0.24, 0.783] m rpy = [0, 0, -10] deg color = "#e8eef0" }   # sample bag
+  visual "box" { size = [0.05, 0.03, 0.0006] m at = [0.6, 0.24, 0.7863] m rpy = [0, 0, -10] deg color = "#f2f2ee" }
+  visual "box" { size = [0.04, 0.0021, 0.0004] m at = [0.59835, 0.24791, 0.7868] m rpy = [0, 0, -10] deg color = "#2a2a2a" }
+  visual "box" { size = [0.0325, 0.00135, 0.0004] m at = [0.59692, 0.23978, 0.7868] m rpy = [0, 0, -10] deg color = "#2a2a2a" }
+  visual "box" { size = [0.009, 0.00135, 0.0004] m at = [0.61612, 0.2364, 0.7868] m rpy = [0, 0, -10] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.07, 0.006] m at = [0.62, 0.25, 0.789] m rpy = [0, 0, 0] deg color = "#e8eef0" }   # sample bag
+  visual "box" { size = [0.05, 0.03, 0.0006] m at = [0.62, 0.25, 0.7923] m color = "#f2f2ee" }
+  visual "box" { size = [0.04, 0.0021, 0.0004] m at = [0.617, 0.2575, 0.7928] m color = "#2a2a2a" }
+  visual "box" { size = [0.0325, 0.00135, 0.0004] m at = [0.617, 0.24925, 0.7928] m color = "#2a2a2a" }
+  visual "box" { size = [0.009, 0.00135, 0.0004] m at = [0.6365, 0.24925, 0.7928] m color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.07, 0.006] m at = [0.64, 0.26, 0.795] m rpy = [0, 0, 10] deg color = "#e8eef0" }   # sample bag
+  visual "box" { size = [0.05, 0.03, 0.0006] m at = [0.64, 0.26, 0.7983] m rpy = [0, 0, 10] deg color = "#f2f2ee" }
+  visual "box" { size = [0.04, 0.0021, 0.0004] m at = [0.63574, 0.26687, 0.7988] m rpy = [0, 0, 10] deg color = "#2a2a2a" }
+  visual "box" { size = [0.0325, 0.00135, 0.0004] m at = [0.63718, 0.25874, 0.7988] m rpy = [0, 0, 10] deg color = "#2a2a2a" }
+  visual "box" { size = [0.009, 0.00135, 0.0004] m at = [0.65638, 0.26213, 0.7988] m rpy = [0, 0, 10] deg color = "#2a2a2a" }
+  visual "box" { size = [0.21, 0.15, 0.003] m at = [0.56, -0.52, 0.7815] m rpy = [0, 0, -6] deg color = "#f4f2ea" }   # sample log
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.56, -0.47, 0.7833] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.56, -0.483, 0.7833] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.56, -0.496, 0.7833] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.56, -0.509, 0.7833] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.56, -0.522, 0.7833] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.56, -0.535, 0.7833] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.56, -0.548, 0.7833] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.56, -0.561, 0.7833] m rpy = [0, 0, -6] deg color = "#2a2a2a" }
+}
+
+# Box of alumina crucibles: white printed board with a green lid at the top, 70 x 55 x 150 mm, 0.35 kg.
+part "crucible_box" {
+  mass = 0.35 kg  com = [0, 0, 0] m  inertia = [0.000744, 0.000799, 0.000231, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.07, 0.055, 0.12] m at = [0, 0, -0.015] m color = "#ecebe5" }   # white printed board
+  visual "box" { size = [0.072, 0.057, 0.03] m at = [0, 0, 0.06] m color = "#2f7d4a" }   # green lid (top end)
+  visual "box" { size = [0.056, 0.0006, 0.0525] m at = [0, -0.0278, -0.015] m color = "#24508a" }   # print panel
+  visual "box" { size = [0.035, 0.0006, 0.009] m at = [0, -0.028, -0.0495] m color = "#151515" }   # barcode
+  visual "box" { size = [0.0006, 0.0385, 0.0525] m at = [0.0353, 0, -0.015] m color = "#24508a" }   # print panel
+  visual "box" { size = [0.0006, 0.0385, 0.0525] m at = [-0.0353, 0, -0.015] m color = "#c0392b" }   # hazard diamond panel
+  collision "box" { size = [0.07, 0.055, 0.15] m at = [0, 0, 0] m }
+}
+
+# Battery lab around the bench: a muffle furnace on a stand, a fume hood with its sash down, a
+# steel cabinet of chemicals, an eyewash station, a whiteboard of calcination schedules, a ceiling LED panel grid.
+part "materials_lab" {
+  visual "box" { size = [0.03, 6, 3] m at = [2, 0, 1.5] m color = "#dcdcd6" }   # painted block wall
+  visual "box" { size = [3.6, 0.03, 3] m at = [0.2, -2.95, 1.5] m color = "#dcdcd6" }   # side wall
+  visual "box" { size = [3.6, 0.03, 3] m at = [0.2, 2.95, 1.5] m color = "#dcdcd6" }   # side wall
+  visual "box" { size = [0.6, 0.6, 0.9] m at = [1.6, -1.6, 0.45] m color = "#5a5d61" }   # furnace stand
+  visual "box" { size = [0.55, 0.55, 0.6] m at = [1.6, -1.6, 1.2] m color = "#c9c4b8" }   # muffle furnace
+  visual "box" { size = [0.004, 0.25, 0.25] m at = [1.322, -1.6, 1.2] m color = "#3a3d40" }   # furnace door
+  visual "box" { size = [0.004, 0.12, 0.05] m at = [1.32, -1.45, 1.42] m color = "#12261a" }   # controller display
+  visual "box" { size = [0.8, 1.4, 2.3] m at = [1.6, 0.4, 1.15] m color = "#e6e6e2" }   # fume hood
+  visual "box" { size = [0.006, 1.2, 0.8] m at = [1.198, 0.4, 1.25] m color = "#9fb1b6" }   # hood sash glass
+  visual "box" { size = [0.5, 0.9, 1.8] m at = [1.65, 1.9, 0.9] m color = "#e3c31f" }   # flammables cabinet
+  visual "box" { size = [0.01, 1.4, 0.9] m at = [1.98, -0.6, 1.6] m color = "#f4f4f2" }   # whiteboard
+  visual "box" { size = [0.004, 0.9, 0.01] m at = [1.975, -0.6, 1.9] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.8, 0.01] m at = [1.975, -0.6, 1.8] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.7, 0.01] m at = [1.975, -0.6, 1.7] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.9, 0.01] m at = [1.975, -0.6, 1.6] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.8, 0.01] m at = [1.975, -0.6, 1.5] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.004, 0.7, 0.01] m at = [1.975, -0.6, 1.4] m color = "#2c5d8f" }   # schedule lines
+  visual "box" { size = [0.2, 0.3, 0.3] m at = [-0.4, 2.8, 1.3] m color = "#2e9e5b" }   # eyewash station
+  visual "box" { size = [4, 5, 0.002] m at = [0.5, 0, 0.001] m color = "#9a9c98" }   # epoxy floor
+}
+
+fn t421_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.prep_bench, id = "prep_bench", at = [0, 0, 0] m, body = "static"),
+    instance(part.materials_lab, id = "materials_lab", at = [0, 0, 0] m, body = "static"),
+    instance(part.crucible_box, id = "crucible_box", at = [0.44, -0.05, 0.858] m, body = "dynamic"),
+    label = "battery lab: powder prep bench",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T421 battery lab"
+  value  = t421_scene()
+}
+
+# Battery lab: a 4000 K LED panel over the bench at full output and a bright ring magnifier lamp on an arm right
+# over the mat (a hot spot on the work), the hood's own light, a second panel over the furnace.
+light "panel_bench" { kind = "rect"  at = [0.65, 0.05, 2.7] m  size = [0.6, 1.2] m  lumens = 4200  cct = 4000 }
+light "panel_furnace" { kind = "rect"  at = [1.4, -1.4, 2.7] m  size = [0.6, 0.6] m  lumens = 1800  cct = 4000 }
+light "magnifier_ring" { kind = "disk"  at = [0.5, 0, 1.2] m  radius = 0.06 m  lumens = 900  cct = 6000  cone_deg = 50  cone_softness = 0.25  aim_rpy_deg = [0, 15, 180] }
+light "hood_light" { kind = "rect"  at = [1.55, 0.4, 2.2] m  size = [0.5, 1.2] m  lumens = 900  cct = 5000 }
+light "ambient" { kind = "dome"  intensity = 0.03  cct = 4500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

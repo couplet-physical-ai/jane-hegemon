@@ -54,7 +54,8 @@ Their effect could not be told from noise. From now on:
   rationale why it can reach it: the mechanism, the dev evidence, and the expected ΔK (and ΔF).
 - **Enforced.** The lint returns these to you for repair: a JSON-knob-only change, a candidate that changes nothing,
   a candidate sharing half or more of its changed lines with an earlier candidate or with another candidate of this
-  generation, and a third candidate on the same layer as the other two.
+  generation (except a combination or an ablation: "Combine partial wins" below), and a third candidate on the same
+  layer as the other two.
 - **Bigger levers are in scope.** The night may train and use small learned models, from the day's train-split frames
   and logs only, on the night machine's CPU within its limits:
   - fine-tune the checker backbone instead of keeping it frozen;
@@ -73,6 +74,46 @@ Their effect could not be told from noise. From now on:
   `.npy`, `.onnx`, `.bin`) ship in the library, under the exam's size cap (200 MB), and run on the robot's GPU in the
   fast layer, still under the 50 ms p95 gate. Recipe knobs: `gpu_train.max_jobs` (0-8) and `gpu_train.job_max_min`
   (5-120); the exam's caps always win. In a lineage without the key, the recipe must not carry `gpu_train`.
+
+## Combine partial wins (Felipe, Nov 18; D62)
+
+No candidate has been promoted yet, but several moved one part: the known score, the first-time score, or one
+condition category (the person cells, the moved-station cells). Discarding those partial wins is waste. The dossier's
+**component ledger** keeps every mechanism an earlier candidate introduced, one component per harness file it changed
+(realtime skill, crystallizer skill, settings, recipe, and in a lineage that has one, a learned skill's config). Each
+component row shows its candidate's paired effect against the champion of its own generation: ΔK and ΔF with the 90 %
+CI, the per-category Δ on known scenarios, Δ LLM calls per shift, which nights shipped, the gates it failed, and
+whether it is **promising**. Promising means measured, no regression- or guard-gate failure, and a CI-positive or
+point-positive ΔK or ΔF, or a category up by 0.10 or more on 6 or more paired cells.
+- **One candidate per generation is a combination** whenever the ledger has two or more promising components from two
+  or more earlier candidates (the dossier says when). A combination stacks the best partial wins: for example a
+  checker that fixed the person cells, plus a day-side change that fixed the moved-station cells, plus a recovery that
+  helped F. Copy each component's changed lines from the dossier's "Promising components" section into the right file;
+  add only the glue they need to work together. At least half of the combination's added lines come from the
+  components. The lint returns a generation without a combination for repair.
+- **Pick components that add up, not overlap.** Prefer components that moved different categories or different
+  parts (K vs F), or different layers (day vs night, a learned skill with a night component). Avoid stacking a component
+  that failed a gate (for example LLM calls per shift) without the change that fixes that gate.
+- **Ablations.** To learn what one component of a combination is worth, draft the combination minus that one
+  component: in the same generation as the combination (a paired ablation), against an earlier combination, or as
+  the champion minus one of its components once a combination is promoted.
+- **Novel by rule.** A combination of earlier components, or an ablation, is novel under D51 even though it shares
+  lines with earlier candidates, and it is exempt from the third-same-layer rule. A plain re-run of one earlier
+  candidate is still a near-duplicate.
+- **The citation rule.** A combination's rationale names each component by its ledger id and cites its measured
+  deltas (ΔK, ΔF and the categories it moved, with the lineage they were measured in). The D51 MDE argument for a
+  combination is built from those deltas, and it says why they should add rather than overlap. An ablation's rationale
+  names the combination and the component it drops. Never compare a delta from one lineage with a score from another:
+  each was measured inside its own lineage's exam.
+- A candidate that changed several files has one measured effect for all its components (its bundle); only an
+  ablation separates them. A night-side component whose nights never shipped has an unmeasured library effect.
+- **Untested is not weak.** A component marked "not measured" (night cutoff, or lane-starved nights: an apparatus
+  incident left its generation fewer rehearsal lanes) was never measured: every night hit its wall cap before a
+  rehearsal finished, so nothing could ship and dev never ran. A lane-starved one deserves a fair retry. You may carry it again, alone or in a
+  combination; that is not a near-duplicate. Give it a night plan that fits the cap, per the dossier's "Night time
+  budget" (a head-only fine-tune of the small checker in about 10 min, not the backbone; one full-set rehearsal by
+  about 30 min, sized with the recipe's `ship.full_set_frac`; a `## Night time plan` in the crystallizer skill), and
+  say in the rationale why it now fits.
 
 ## Night memory: keep CPU training small (overseer, Nov 18)
 
@@ -98,6 +139,20 @@ lists the gates, the stacked versions and the swallowed errors, computed from th
   the library's (the repeat trigger, D36), the library's recovery is dropped. So a candidate that wants a different
   outcome must give the step something to do. On the first-time kit routine the label matters more: from lineage 4
   (D58) REPLAN / REGRASP restore the withheld branch on the next attempt.
+- **Reach the first-time cells (F is half the objective).** In lineage 3, gens 0-1, every measured candidate had
+  ΔF = 0.000 exactly, even where a night shipped: the champion library answers only its own procedure (a procedure gate
+  at the top of decide()), so first-time cells run with no library help. One candidate a generation must make the night
+  write generic, procedure-agnostic library paths (no procedure gate; centring, reach and verify keyed to stages and
+  reasons) and say so in at least two lines of the crystallizer skill; the lint sends the last slot back otherwise. A night
+  ships only on known train orders, where that gate is neutral, so pair it with a generic improvement that also wins
+  there. Cite the measured ΔF (the dossier's First-time section) in the rationale.
+- **Fit the night's cap (measured; the dossier's "Night time budget").** All of a generation's nights run at once and
+  share the rehearsal lanes, so a full-set rehearsal can take far longer than one night alone would. A night that has not
+  finished a qualifying rehearsal by the cap ships nothing, and a candidate whose nights ship nothing is not measured.
+  Every night-layer candidate states, in the crystallizer skill under `## Night time plan`, minutes per phase, the
+  rehearsal size and when it starts (training a small head, not a backbone, in about 10 min; one full-set rehearsal
+  started by about 30 min), and its rationale cites the measured numbers. `ship.full_set_frac` (0.25-1.0) and
+  `max_cells` in the recipe size the rehearsal; the ship rule still applies to what was rehearsed.
 - **Unsure holds cost time.** With L2 off, the supervisor applies the library's monitor and hold answer even when the
   library marks it unsure, because nobody else is asked. An unsure "hand in the work area" pauses the arm like a sure
   one: up to 8 s, re-armed every cycle. Where the library cannot tell, no answer (None) or no hand is often better than

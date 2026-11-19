@@ -86,6 +86,13 @@ $R; budget stop at $9,200 [ALERT-8000, BUDGET-STOP]`, read from `/data/jane-hege
 sees the money on its heartbeats. When `total.json` is over 1 h old the line reads `- spend: STALE since <as_of>`
 (spend.py needs the same AWS SSO as the archive) with the last numbers.
 
+The line after it is the **runway** (`total.json` `runway.line`, [Spend: burn and runway](spend.md#burn-and-runway)):
+`- runway: 8.4 days at $42/h (6 h burn; fleet $38/h, LLM $4/h) → hard stop ~Nov 27 3 PM ET; $8,000 alert in 6.9
+days (24 h burn …; fleet run-rate now …)`, with `(STALE: as of …)` when `total.json` is over 1 h old, and no line
+at all while `spend.py` writes no runway. Each lineage's `STATUS.md` carries both lines in a `Spend and runway`
+block, rewritten in the same commit as the first-time block every generation. `[ALERT-BURN45]` among the spend
+line's flags means the 6 h burn passed $45/h.
+
 The next line is the archive (`scripts/archive.sh` files in `/data/jane-hegemon/archive/`): `- archive: ok, last
 sync <time> (<reason>)` (the last `sync done` in `archive.log`, else `INDEX.json` `updated`); `- archive: auth
 failing since <time>` while `STALLED` exists; and once `STALLED-1H` exists, **line 1** of `LAST.md` (line 2 when the
@@ -158,7 +165,7 @@ pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main eve
 
 | file | written by | what |
 |---|---|---|
-| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the honest spend total and remaining, the archive's state; `BLOCKED: …` on line 1 when blocked, `STALLED: …` when the archive cannot authenticate for over 1 h. Hegemon reads it on its heartbeats |
+| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the honest spend total and remaining, the runway (days left at the 6 h burn), the archive's state; `BLOCKED: …` on line 1 when blocked, `STALLED: …` when the archive cannot authenticate for over 1 h. Hegemon reads it on its heartbeats |
 | `/data/jane-hegemon/driver/driver.log` | on change | one line per state change or action |
 | `/data/jane-hegemon/driver/BLOCKED` | a blocked tick | the first blocking reason (cleared on progress) |
 | `runs/lineage-N/driver.json` | the driver | invocation (id, arguments, log offset), `args`, `checkout`, `restarts[]`, `final_starts[]`, `boundary{…}` (lineage N → N+1 steps), `planned`/`start_argv`/`commit`/`examDigest`/`seed`/`budget` for lineages it started |
@@ -168,6 +175,8 @@ pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main eve
 | `runs/lineage-N/seed-library/`, `seed-library.json` | the boundary | the lineage's base library and why |
 | `runs/lineage-N/freeze.log` | the freeze unit | `freeze.sh` output and the driver's attempt markers |
 | `runs/BLOCKED-budget` | the boundary, or a budget-STOP end | the hard stop: the budget is spent |
+| `runs/lineage-N/capacity.json` | the driver at the start of N ≥ 4 (D63), or the operator | the capacity plan: `planned_lanes` (capacity_check, the warm pool), `nights_max` (the night cap) |
+| `/data/jane-hegemon/driver/warm-off` | the operator | pauses the D63 warm pool (no `fleet up`) |
 
 ## Operating it
 
@@ -234,3 +243,141 @@ still being finished on main and must not be frozen half-done. **A hold never st
 the driver notes the hold's reason and expiry once in lineage m's change ledger when it first meets it; the driver renames it `HOLD-boundary.expired-<time>` and runs the boundary
 without it, so the fleet never idles on a hold. It writes a `note` row to lineage m's change ledger
 ("hold expired, starting lineage m+1 without …", with the hold's reason), its NOTES.md and its events. Whatever missed the boundary goes into lineage m+2's exam.
+
+## Seeding a lineage on the Rust library
+
+From lineage 4 on, a lineage can start on Jane's Rust library ([D56](../decisions/index.md#d56-janes-library-in-rust-nights-evolve-rust-code-lineage-4-nov-18)).
+Two things must agree: the lineage's exam must carry `night.library` (Rust nights), and its seed must be a Rust
+library with the Rust crystallizer skill. The normal carry-over cannot provide that seed, because lineage N−1's seed
+library and `jane/` are Python. So an operator file provides it, and the driver checks it at the boundary.
+
+**1. Build the seed** (`scripts/jlseed.py`, from one jane-lib commit):
+
+```bash
+cd ~/src/jane-hegemon
+python3 scripts/jlseed.py check --sha <jane-lib sha>                    # Veil + lint-settings check alone
+python3 scripts/jlseed.py build --sha <jane-lib sha> --library generic-rs --box <one of our x86_64 boxes>
+```
+
+`build` writes three things under `/data/jane-hegemon/libs/`:
+- `jl-seed-<sha8>-<library>/`: `library/` (the loader `r1.py`, plus `bridge.py` for generic-rs, and the module
+  `jane_lib.abi3.so` with `build.json`, both written only by the code gate), `models/` (the checker, by sha256) and
+  `rust/` (the workspace, minus jane-lib's ops/tools/python/docs/scripts/models and its CI and agent files);
+- `jl-seed-<sha8>-<library>.json`, the manifest: the jane-lib sha and whether origin/main has it, the library, the
+  build id, the module's sha256, the checkpoints' sha256, the gate's steps and replay, and the box check;
+- `jl-seed-<sha8>-<library>.harness/`: the harness patch `skills/crystallizer/{SKILL.md, recipe.json}`, a copy of
+  `jane/skills/crystallizer/rust/`.
+
+The build runs `night.jlbuild stage` (the runtime) and `night.jlbuild gate --install`: x86_64 build, clippy at the
+lab's profile, the source rules, and the decision replay on train shift logs. That is the night's own code gate.
+The box check installs the seed on the box exactly as a lane does (`stage.box.install_library`: sha256 there, then an
+import in the lanes' python). On that box it then replays the train logs through the x86_64 module and calls
+`make()`, `decide` and `take_errors()`. A fresh CPU box has no lanes python yet: run the check after a lane has used
+the box, or with `verify --prepare`.
+
+`build` refuses a jane-lib commit, and says why, when:
+- the tree fails the Veil runtime preparation (a line Jane's copy would redact would not build, so staging refuses
+  it), for example jane-lib's `jl-skills/tests/data/` fixtures before their rename;
+- its lint settings (`clippy.toml`, `[workspace.lints]`) differ from the lab's clippy profile
+  (`night/jlbuild.py profile_drift`; the lab owns these settings and jane-lib must match them);
+- the gate fails;
+- the backbone is not the one the commit pins.
+
+**2. Write the override** (`driver/seed-override-lineage-N.json`):
+
+```bash
+python3 scripts/jlseed.py override --lineage 4 --seed /data/jane-hegemon/libs/jl-seed-<sha8>-generic-rs --by hegemon
+```
+
+```json
+{"library": "/data/jane-hegemon/libs/jl-seed-<sha8>-generic-rs", "library_sha": "<files_sha, 16 hex>",
+ "harness_patch": {"skills/crystallizer/SKILL.md": ".../jl-seed-<sha8>-generic-rs.harness/skills/crystallizer/SKILL.md",
+                   "skills/crystallizer/recipe.json": ".../recipe.json"},
+ "requires_exam_key": "night.library", "label": "...", "desc": "...", "by": "hegemon"}
+```
+
+The command refuses a seed whose manifest is not ok, whose box check did not pass, or that changed since the build.
+
+**3. Put the key in the exam, last:** add `"library": {"lang": "rust"}` to `night` in `pack/exams/lineage-N.json`
+and push it. Hegemon adds the key only once the seed is built, gated, checked on a box and named in a valid
+override. **Never hold a boundary for the Rust seed (D52, zero wait; overseer, Nov 18).** If the seed is not ready
+when lineage N−1 ends, the key stays out of lineage N's exam, lineage N starts on the normal carry-over, and the Rust
+seed enters at the next boundary (lineage N+1). `driver/HOLD-boundary` is never used for it. The exam digest changes when the key goes in: the key itself, plus `floor/liberrors.py` joining the frozen
+set.
+
+**What the driver does at the boundary** (`scripts/lineages.py seed()`). It records the path it took, as a
+`seed-chosen` event in lineage N's events with `path` set to `override` or `carry-over`. The seed's description goes
+into the rule (`{{SEED}}`), the STATUS and the freeze.
+- **Override used.** The file exists, lineage N's exam (the hand-written one on origin/main) carries
+  `requires_exam_key`, the library dir's `files_sha` starts with `library_sha`, the library is a checked Rust build
+  (`check_manifest`: module sha256, sources and passed gates) and the patch carries the Rust skill. Then:
+  - `RUN/seed-library` is a copy of the library;
+  - `RUN/seed-harness/` is `jane/` on main with the patch applied;
+  - `RUN/seed-harness-patch/` is the patch alone.
+
+  `scripts/lineage.sh` sets `JH_SEED_HARNESS` only when `RUN/seed-harness` exists. `pack/pack.ts` then reads the
+  harness domains from there, so the core's gen-0 seed is the Rust harness. `jane/` on main is never edited, which
+  keeps it safe for the lineage that is still running from it.
+- **Override ignored, normal carry-over (D52, never a hold).** No file, or the exam lacks the key, or the sha does not
+  match, or the library is not a checked Rust build. The reasons are logged in the driver log, `seed-library.json`
+  `override.reasons` and the event.
+- **BLOCKED.** The exam carries `night.library` but the seed is not Rust (no valid override). Rust nights on a Python
+  library cannot run, so the boundary writes `BLOCKED` with the reason and the fix, plus a `seed-blocked` event. It
+  retries hourly. The reverse also blocks: a Rust seed (a carried Rust library or skill) under an exam without the
+  key. The fix is one of two: write a valid override, or take the key out of the exam.
+- **At the start.** `start()` checks the frozen exam against the seed once more. If the key or the override changed
+  between the seed step and the freeze, the seed is decided again from the boundary record, and that is noted (the
+  rule's seed line then names the earlier seed). Otherwise the start blocks. The seed harness must still have its
+  recorded sha.
+- **Later lineages.** A lineage that was not adopted carries its `seed-harness-patch/` and its Rust seed library to
+  the next lineage, and that needs no new override. An adopted champion's harness (with the Rust skill) goes into
+  `jane/` as before.
+
+## Speed levers and the capacity plan (D63, lineage 4+)
+
+`scripts/lineage.sh` sets these env flags for lineage N ≥ 4 only (to turn one off for a start, export it as `0`
+first). None is an exam key, so no digest moves. Why each is measurement-neutral:
+[D63](../decisions/index.md).
+
+| flag | where | what |
+|---|---|---|
+| `JH_DEV_PER_NIGHT` | `stage/round.py` | night k's dev arms start when night k ends, if D28 is already settled (`d28_settled`) |
+| `JH_GUARD_WITH_DEV` | `pack/pack.ts`, `stage/round.py` | gen 0's guard arms run next to the seed's dev arms (the core's own request, cached for its guard call) |
+| `JH_NIGHT_SLOTS` | `stage/round.py` `night_slot` | at most `capacity.json` `nights_max` nights at once; every night 0 first; `night-queued` / `night-slot` events |
+| `JH_REHEARSAL_FIRST` | `stage/lanes.py` | a scored arm leaves freed lanes to a waiting night rehearsal (≤ 90 s) |
+| `JH_TAIL_PACK` | `stage/lanes.py` | one cell per lane for a job's last 20 % |
+| `JH_TAIL_DUP` | `stage/lanes.py` | a scored L2-off Isaac arm's last running cells get a duplicate on another box, adopted only if the original's lane is lost |
+| `JH_DEV_SPECULATE` (D64) | `stage/round.py` `Speculation`, `stage/lanes.py` | one dev-off + dev-on pair per candidate on `library_in` while the nights run, at the lowest lane priority; the first night that ends with `library_in`'s files adopts it as its dev pair, otherwise it is discarded unread (`dev-speculate` events, `rounds/<cand>/spec/spec.json`) |
+
+**The capacity plan.**
+- **Where it comes from.** At the start of lineage N ≥ 4 the driver writes `runs/lineage-N/capacity.json` from
+  `scripts/capacity_plan.py` and emits a `capacity-plan` event. An existing file (an operator's) is kept. Fields
+  under `override` in `lineages/lineage-N/capacity-plan.json` win.
+- **What it says.** Isaac lanes a night = a full pass (`max_cells` orders × 2 libraries, routed as the exam routes
+  them) × 5.45 lane-min / 60 min. `planned_lanes` = min(nights × that, what `fleet plan` reaches on spot today).
+  `nights_max` = planned // the pool a full pass fits in within 90 min.
+- **Lineage 4 today:** 10 lanes a night, 60 needed, 60 reachable (48 running + 12), `nights_max` 6.
+- **On-demand fill (D64).** With an `on_demand` block in `lineages/lineage-N/capacity-plan.json` (lineage 4:
+  `{"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}`) the plan aims at
+  `lanes_target`: spot first (`lanes_spot`), then on-demand G in those regions (`lanes_on_demand`, list price
+  `usd_h_on_demand` ≤ `usd_h_cap_extra` $/h), within today's on-demand quota headroom. `planned_lanes` =
+  `lanes_spot` + `lanes_on_demand`, which `capacity_check.py` reads unchanged. Tokyo stays out (no lab AMI or
+  snapshot there, and every L2 call would cross the Pacific twice through the gateway tunnel).
+- **Read it yourself:** `python3 scripts/capacity_plan.py N` (read-only; `--no-fleet` skips AWS).
+- **Change it.** Edit `runs/lineage-N/capacity.json` at any time. The night cap reads it at every slot request, and
+  the warm pool and `capacity_check.py` on their next pass.
+
+**The warm pool.**
+- **When it acts.** While lineage N ≥ 4 runs (generations, drafting, between generations) and the campaign's live
+  ready lanes (fleet `status.json`) fall below `planned_lanes`.
+- **What it does.** It starts `jh-warm-lineage-N` (`fleet up --campaign … --lanes <planned> --hours 4 --max-usd
+  <(planned × $0.75 + usd_h_cap_extra) × 4> --approve`; spot, the fleet's own rules), at most once per 30 min, and
+  emits a `warm-pool` event. With the on-demand fill it adds `--on-demand-ok --od-max-usd-h <usd_h_cap_extra>
+  --od-region …`: spot first, then on-demand, cheapest per lane first, the campaign's on-demand boxes (running ones
+  included) never above the cap. Its log is `/data/jane-hegemon/fleet/warm.log`.
+- **When it holds.** Past the D57 alert line, with a STOP armed, when `status.json` is older than 15 min, with
+  `driver/warm-off`, or with `JH_WARM_POOL=0` in the driver's environment.
+- **On-demand goes first (D64).** Past the alert line, with a STOP armed, when the live lanes exceed the plan (an
+  operator lowered it), and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of
+  our lanes, newest first (`fleet down --box`, unit `jh-warm-release-N-<id>`, at most every 10 min; a `warm-pool`
+  event with `release`). A box with our lanes is left for a later pass, so no episode is cut.

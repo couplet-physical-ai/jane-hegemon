@@ -165,3 +165,67 @@ class Section(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DriverEvent(unittest.TestCase):
+    """scripts/lineages.py Driver.task_diversity: one event per change of the aggregates, and the FIRST-TIME section."""
+
+    def driver(self, ledger_text: str | None, sealed: Path):
+        import importlib.util
+        import types
+        spec = importlib.util.spec_from_file_location("lineages_td", REPO / "scripts" / "lineages.py")
+        L = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(L)
+        d = L.Driver.__new__(L.Driver)
+        d.w = types.SimpleNamespace(dry=False)
+        d.events, d.saved, d.pushed, d.said = [], [], [], []
+        d.show_main = lambda path: ledger_text
+        d.event = lambda n, ev: d.events.append((n, ev))
+        d.save_dj = lambda n, dj: d.saved.append(dict(dj))
+        d.say = d.said.append
+        repo = Path(tempfile.mkdtemp(prefix="jh-td-"))
+        self.addCleanup(__import__("shutil").rmtree, repo, True)
+        (repo / "lineages").mkdir()
+        (repo / "lineages" / "FIRST-TIME.md").write_text("# First-time\n")
+
+        def commit_push(msg, mutate):
+            d.pushed.append((msg, mutate(repo)))
+        d.commit_push = commit_push
+        self._old = TD.SEALED
+        TD.SEALED = sealed
+        self.addCleanup(setattr, TD, "SEALED", self._old)
+        return d, repo
+
+    def test_once_per_change(self):
+        with tempfile.TemporaryDirectory() as t:
+            sealed = Path(t) / "heldout.json"
+            sealed.write_text(json.dumps({"tasks": [entry("T977", ["pour"], ["zzsecret"], "greenhouse", "bright",
+                                                          "unstack", status="in-exam", batch="L3 batch")]}))
+            led = TD.load()
+            drv, repo = self.driver(json.dumps(led), sealed)
+            dj: dict = {}
+            drv.task_diversity(3, dj)
+            drv.task_diversity(3, dj)                      # unchanged: nothing new
+            self.assertEqual(len(drv.events), 1)
+            n, ev = drv.events[0]
+            self.assertEqual((n, ev["event"]), (3, "task-diversity"))
+            self.assertTrue(ev["sealedMerged"])
+            self.assertNotIn("T977", json.dumps(ev))
+            self.assertNotIn("zzsecret", json.dumps(ev))
+            self.assertEqual(len(drv.pushed), 1)
+            md = (repo / "lineages" / "FIRST-TIME.md").read_text()
+            self.assertIn("## Task diversity (effective number per axis)", md)
+            self.assertNotIn("T977", md)
+            led["tasks"][0]["verbs"] = ["place", "stack"]   # the aggregates change: one more event
+            drv.show_main = lambda path: json.dumps(led)
+            drv.task_diversity(3, dj)
+            self.assertEqual(len(drv.events), 2)
+
+    def test_no_ledger_or_bad_ledger_is_quiet(self):
+        drv, _ = self.driver(None, Path("/nonexistent"))
+        drv.task_diversity(3, {})
+        self.assertEqual(drv.events, [])
+        drv.show_main = lambda path: "{not json"
+        drv.task_diversity(3, {})
+        self.assertEqual(drv.events, [])
+        self.assertTrue(drv.said)

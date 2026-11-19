@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -65,8 +67,24 @@ def event(run: Path, ev: dict) -> None:
         f.write(json.dumps(ev, default=str) + "\n")
 
 
+def timing_event(run: Path, kind: str, stage: str, cand_id: str, **fields) -> None:
+    """stage-started / stage-finished (JH_TIMING_EVENTS=1, set by scripts/lineage.sh for lineage 4+;
+    docs/concepts/observability.md "Generation timing"): the round's own phase boundaries, so the console's Timing view
+    needs no log parsing. Unset (lineages 1-3): nothing is written."""
+    if os.environ.get("JH_TIMING_EVENTS") != "1":
+        return
+    event(run, {"event": kind, "stage": stage, "candidate": cand_id, "pid": os.getpid(),
+                **{k: v for k, v in fields.items() if v is not None}})
+
+
 def sha8(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:8]
+
+
+def speed_on(name: str) -> bool:
+    """A D63 speed lever's env flag (JH_DEV_PER_NIGHT, JH_GUARD_WITH_DEV, JH_NIGHT_SLOTS): "1" = on. scripts/lineage.sh
+    sets them for lineage 4+ only; unset (lineages 1-3) = the round exactly as before."""
+    return os.environ.get(name) == "1"
 
 
 def files_sha(d: Path) -> str:
@@ -258,11 +276,18 @@ def _fake_rows(cells: list[dict], cand_sha: str, lib_sha: str, l2_on: bool, phas
 # ---------------------------------------------------------------------------------------------------- real world
 def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
               cand_dir: Path | None, fake: bool, out_dir: Path, timeout_s: float | None = None,
-              tags: dict | None = None) -> list[dict]:
+              tags: dict | None = None, skill: dict | None = None, look: dict | None = None,
+              job_extra: dict | None = None) -> list[dict]:
     cold_exposure_guard(split, cells)
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
         return _fake_rows(cells, cand_id, lib_sha, l2_on, phase)
+    if skill is None and EXAM.get("vla"):   # D59: a VLA candidate's trained skill on all its cells (day, rehearsals,
+        from stage import vlaspec  # noqa: PLC0415     dev, guard, re-scores, final); None for every other candidate
+        skill = vlaspec.skill_spec(run, cand_id, cand_dir, EXAM)
+    if look is None and EXAM.get("vlm"):   # D61: a VLM candidate's trained look skill on all its cells, as the hand skill
+        from stage import vlmspec  # noqa: PLC0415
+        look = vlmspec.skill_spec(run, cand_id, cand_dir, EXAM)
     from stage import exam as stage_exam  # noqa: PLC0415 - real path only
     from stage import lanes  # noqa: PLC0415
     release = run / "heldout" / "cells.json" if split == "heldout" else None
@@ -275,7 +300,7 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
         specs += ftexam.compile_ft_cells(cells=ft, split=split, phase=phase, l2_on=l2_on, library_pkg=lib_pkg,
                                          harness_dir=cand_dir, candidate=cand_id,
                                          release=run / "heldout" / ftexam.FT_RELEASE if split == "heldout" else None)
-    specs = exam_hooks(EXAM, specs)
+    specs = exam_hooks(EXAM, specs, skill=skill, look=look)
     # the id names THIS measurement: cells + library + where its shifts land. (Nov 17: without the library and out_dir,
     # two concurrent rehearsals of the same night got one id; the second adopted the first's lanes, so both arms read
     # each other's episodes and four cells were left "running" on no lane.)
@@ -293,6 +318,14 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if tags:   # the arm's name (+ night): lanes copy them onto every shift-started / shift-scored (arm_tags)
         job.update(tags)
     job.update(exam_job_keys(EXAM))
+    if skill:   # D59: a VLA candidate's hand skill, installed on every box of the job (stage/box.py install_skill)
+        from stage import vlaspec  # noqa: PLC0415
+        job["vla_skill"] = vlaspec.job_skill(skill)
+    if look:   # D61: a VLM candidate's look skill (base model + adapter), installed on every box of the job
+        from stage import vlmspec  # noqa: PLC0415
+        job["vlm_skill"] = vlmspec.job_look(look)
+    if job_extra:   # D64 (JH_DEV_SPECULATE): `speculative` {promote_file, cancel_file}; lane scheduling only, never a spec
+        job.update(job_extra)
     return lanes.run_job(job)
 
 
@@ -315,6 +348,12 @@ def exam_job_keys(exam: dict) -> dict:
 
 
 REPEAT_HOOK = "floor.escalation:make_hook"
+LIBERR_HOOK = "floor.liberrors:make_hook"   # D56: floor.escalation + the library's error counter (exam night.library)
+
+
+def exam_library_rust(exam: dict) -> bool:
+    """Exam `night.library` (lineage 4+, D56): Jane's library is compiled and counts its own errors (take_errors)."""
+    return bool(((exam.get("night") or {}).get("library") or {}).get("lang") == "rust")
 
 
 CAMERA_MODELS = ("usb-v1", "usb-v2")   # veil/camera.py (lineages 1-2, the hook's default), veil/camera2.py (D45)
@@ -379,7 +418,7 @@ def kit_restore(specs: list[dict]) -> list[dict]:
     return out
 
 
-def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
+def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: dict | None = None) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
     subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
     (lineage 3+, D45): every cell's floor.camera.model says so, and the hook is floor.escalation (the subclass that
@@ -387,8 +426,11 @@ def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
     lane runs veil.dressing.batch, which starts the server on the dressed stage); hooks and floor are untouched. Exam
     `veil.lab_lighting` (lineage 5+, D54, needs the dressing): every P4a cell also carries `lab_lighting` (its lane runs
     veil.lighting.batch). Exam `tasks_kit.restore_branch` (lineage 4+, D58): every first-time kit cell carries
-    `params.kit.restore_branch` (a decision restores the withheld branch). All absent: the specs are untouched
-    (lineages 1-3)."""
+    `params.kit.restore_branch` (a decision restores the withheld branch). Exam `night.library` (lineage 4+, D56): the
+    hook is floor.liberrors (floor.escalation + the library's error counter on the record). Exam `vla` (lineage 4+,
+    D59): last, stage/vlaspec.py (train cells record, a VLA candidate's `skill` on every cell, hook floor.vla). All
+    absent: the specs are untouched (lineages 1-3)."""
+    from stage import vlaspec  # noqa: PLC0415
     if exam_kit_restore(exam):
         specs = kit_restore(specs)
     dress = exam_lab_dressing(exam)
@@ -399,13 +441,24 @@ def exam_hooks(exam: dict, specs: list[dict]) -> list[dict]:
         specs = [{**s, "lab_lighting": light} if s.get("task") in DRESSED_TASKS else s for s in specs]
     cam = exam_camera_model(exam)
     repeat = "repeat_family" in (exam.get("escalation_triggers") or ())
-    if not repeat and cam in (None, "usb-v1"):
-        return specs
+    liberr = exam_library_rust(exam)
+    if not repeat and cam in (None, "usb-v1") and not liberr:
+        return _look(exam, vlaspec.apply(exam, specs, skill), look)
     from stage.exam import HOOK  # noqa: PLC0415
-    out = [{**s, "hooks": [REPEAT_HOOK if h == HOOK else h for h in s.get("hooks") or []]} for s in specs]
+    hook = LIBERR_HOOK if liberr else REPEAT_HOOK
+    out = [{**s, "hooks": [hook if h in (HOOK, REPEAT_HOOK) else h for h in s.get("hooks") or []]} for s in specs]
     if cam == "usb-v2":
         out = [{**s, "floor": {**(s.get("floor") or {}), "camera": {"model": cam}}} if "floor" in s else s for s in out]
-    return out
+    return _look(exam, vlaspec.apply(exam, out, skill), look)
+
+
+def _look(exam: dict, specs: list[dict], look: dict | None) -> list[dict]:
+    """D61: last, stage/vlmspec.py: a VLM candidate's look skill on every cell (hook floor.vlm). Without the exam key
+    `vlm` or a look skill: the specs as they are (the same list)."""
+    if look is None or not exam.get("vlm"):
+        return specs
+    from stage import vlmspec  # noqa: PLC0415
+    return vlmspec.apply(exam, specs, look)
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))
@@ -467,21 +520,57 @@ def shared_cells(run: Path, key: str, cells: list[dict], runner, deadline: float
     return [have.get(cell_key(c)) or transient[cell_key(c)] for c in cells if cell_key(c) in have or cell_key(c) in transient]
 
 
-def day_key(cand_dir: Path, lib_pkg: Path) -> str:
-    """What the day depends on: Jane's identity, her realtime skill, the escalation settings, the library."""
+def day_key(cand_dir: Path, lib_pkg: Path, skills: dict | None = None) -> str:
+    """What the day depends on: Jane's identity, her realtime skill, the escalation settings, the library (and, D59, the
+    learned skills' trained artifacts when the candidate has any: {name: sha256}; None/{} = the key every round had)."""
     h = hashlib.sha256()
     for p in (REPO / "jane" / "AGENT.md", cand_dir / "skills/realtime/SKILL.md", cand_dir / "settings.json"):
         h.update(p.read_bytes() if p.exists() else b"(missing)")
     h.update(files_sha(lib_pkg).encode() if lib_pkg.exists() else lib_pkg.name.encode())
+    for name, sha in sorted((skills or {}).items()):
+        h.update(f"\0{name}:{sha}".encode())
     return h.hexdigest()[:12]
+
+
+# Learned skills a candidate may train before its day (D59 hand skill / VLA; D61 judge / VLM; D62 combinations carry
+# several): name -> (the exam key that turns it on, the candidate artifact, the job module). A job module has
+# `run_for_round(run, cand_id, cand_dir, exam, fake=False, event=None) -> None | rec` (None: key off or no artifact;
+# rec {"ok", "usd", "gpu_min", "ckpt_sha256", "why", ...} written as rounds/<id>/<name>.json, or <name>-invalid.json).
+SKILL_JOBS = {"vla": ("vla", "vla/config.json", "vla.job"), "vlm": ("vlm", "vlm/config.json", "vlm.job")}
+
+
+def skill_phase(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
+    """The learned skills' training jobs of one candidate, before its day, in parallel (each within its own
+    per-candidate cap). -> {name: rec}; {} for every round without a skill key or a skill artifact (exactly as before)."""
+    todo = [(n, mod) for n, (k, art, mod) in SKILL_JOBS.items()
+            if EXAM.get(k) and cand_dir and (Path(cand_dir) / art).is_file()]
+    if not todo:
+        return {}
+    import importlib  # noqa: PLC0415
+
+    def one(name: str, mod: str):
+        return importlib.import_module(mod).run_for_round(run, cand_id, cand_dir, EXAM, fake=fake,
+                                                          event=lambda e: event(run, {"skill": name, **e}))
+    with cf.ThreadPoolExecutor(len(todo)) as ex:
+        futs = {n: ex.submit(one, n, mod) for n, mod in todo}
+        out = {}
+        for n, f in futs.items():
+            try:
+                rec = f.result()
+            except Exception as e:  # noqa: BLE001 - a job module that raised: the candidate is invalid, with the reason
+                rec = {"ok": False, "why": f"{type(e).__name__}: {e}"[:300], "usd": 0.0}
+            if rec is not None:
+                out[n] = rec
+    return out
 
 
 def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
         cand_dir: Path | None, fake: bool, cache_name: str | None = None, shared: str | None = None,
-        timeout_s: float | None = None, night: int | None = None, deadline: float | None = None) -> list[dict]:
+        timeout_s: float | None = None, night: int | None = None, deadline: float | None = None,
+        job_extra: dict | None = None) -> list[dict]:
     """`deadline` (epoch s; a hard-capped night's rehearsal, D42): the arm's lane job gets timeout_s = max(60, deadline -
     now) at the moment it starts (for a shared arm: once it holds the cache lock, which it waits for only until the
-    deadline). None: as before."""
+    deadline). None: as before. `job_extra` (D64, a speculative dev arm): extra lane-job keys (scheduling only)."""
     rd = run / "rounds" / cand_id
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
@@ -504,7 +593,8 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
             link.symlink_to(out)
     else:
         rows = run_cells(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / (cache_name or phase),
-                         timeout_s if timeout_s is not None else until(), tags)
+                         timeout_s if timeout_s is not None else until(), tags,
+                         **({"job_extra": job_extra} if job_extra else {}))
     jdump(cache, rows)
     for backend, rs in arm_rows_by_backend(groups, rows):
         event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(rs),
@@ -569,6 +659,89 @@ def n_nights() -> int:
     return max(1, int(EXAM.get("nights") or 1))
 
 
+SLOT_POLL_S = float(os.environ.get("JH_NIGHT_SLOT_POLL_S", "30"))
+
+
+def night_cap(run: Path) -> int | None:
+    """JH_NIGHT_SLOTS (D63, lineage 4+): the most nights that may run at once in this lineage, RUN/capacity.json
+    `nights_max` (the capacity plan: planned lanes // the smallest lane pool a night's full rehearsal pass fits in;
+    the driver writes it at the lineage's start, an operator may lower or raise it at any time). None = no cap."""
+    try:
+        n = int((json.loads((run / "capacity.json").read_text()) or {}).get("nights_max") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    return n if n >= 1 else None
+
+
+@contextlib.contextmanager
+def _slots(run: Path):
+    path = run / "night-slots.json"
+    with open(str(path) + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            s = json.loads(path.read_text())
+        except (OSError, ValueError):
+            s = {}
+        s.setdefault("running", {})
+        s.setdefault("queue", {})
+        yield s
+        tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+        tmp.write_text(json.dumps(s, indent=1, sort_keys=True) + "\n")
+        tmp.replace(path)
+
+
+def _pid_alive(pid) -> bool:
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+@contextlib.contextmanager
+def night_slot(run: Path, cand_id: str, k: int):
+    """JH_NIGHT_SLOTS (D63): at most night_cap(run) nights run at once; the rest queue, starved of nothing. The order
+    is fixed before any night runs and never depends on a result: every candidate's night 0 before any night 1, then
+    the order the nights asked. A queued night is the same night started later (its deadline counts from its own
+    start, D42). Without the flag or a cap: nothing (exactly as before)."""
+    if not speed_on("JH_NIGHT_SLOTS") or night_cap(run) is None:
+        yield
+        return
+    key, t0, waited = f"{cand_id}#{k}", time.time(), False
+    with _slots(run) as s:
+        s["queue"][key] = {"k": int(k), "ts": t0, "pid": os.getpid()}
+    try:
+        while True:
+            with _slots(run) as s:
+                for part in ("running", "queue"):
+                    for x in [x for x, v in s[part].items() if x != key and not _pid_alive(v.get("pid"))]:
+                        s[part].pop(x, None)
+                cap = night_cap(run) or 10 ** 6
+                first = min(s["queue"].items(), key=lambda kv: (int(kv[1].get("k") or 0), float(kv[1].get("ts") or 0),
+                                                                kv[0]))[0]
+                go = first == key and len(s["running"]) < cap
+                if go:
+                    s["queue"].pop(key, None)
+                    s["running"][key] = {"k": int(k), "ts": time.time(), "pid": os.getpid()}
+                running, cap_now = len(s["running"]), cap
+            if go:
+                break
+            if not waited:
+                waited = True
+                event(run, {"event": "night-queued", "candidate": cand_id, "night": int(k), "nights_running": running,
+                            "nights_max": cap_now})
+                log(f"night {cand_id} #{k}: queued ({running} of {cap_now} night slots busy)")
+            time.sleep(SLOT_POLL_S)
+        if waited:
+            event(run, {"event": "night-slot", "candidate": cand_id, "night": int(k),
+                        "waited_s": round(time.time() - t0, 1)})
+        yield
+    finally:
+        with _slots(run) as s:
+            s["running"].pop(key, None)
+            s["queue"].pop(key, None)
+
+
 def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, fake: bool, k: int = 0) -> dict:
     rd = run / "rounds" / cand_id
     nd = night_dir(run, cand_id, k)
@@ -586,11 +759,12 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
         if out_pkg.exists():
             shutil.rmtree(out_pkg)
         shutil.copytree(lib_in, out_pkg)
-        # the fake night "learns" a different amount per harness: a marker file changes the library sha
-        (out_pkg / "models" / "night.txt").write_text(f"{cand_id} {files_sha(cand_dir)} night {k}\n")
-        res = {"library_out": str(out_pkg), "shipped": True, "usd": 0.0, "wall_s": 0, "rehearsal": {"wins": 1, "losses": 0}}
+        ships = fake_night_ships(k)
+        if ships:   # the fake night "learns" a different amount per harness: a marker file changes the library sha
+            (out_pkg / "models" / "night.txt").write_text(f"{cand_id} {files_sha(cand_dir)} night {k}\n")
+        res = {"library_out": str(out_pkg), "shipped": ships, "usd": 0.0, "wall_s": 0, "rehearsal": {"wins": 1, "losses": 0}}
         event(run, {"event": "dream-finished", "candidate": cand_id, "round": 1, "library_sha": files_sha(out_pkg),
-                    "rehearsal_wins": 1, "rehearsal_losses": 0, "shipped": True, "usd": 0.0, "wall_s": 0, **nk})
+                    "rehearsal_wins": 1, "rehearsal_losses": 0, "shipped": ships, "usd": 0.0, "wall_s": 0, **nk})
     else:
         from night.run import run_night  # noqa: PLC0415
         tags: dict = {}   # a rehearsal's library snapshot -> its first pass's tag (its repeats' arm names follow it)
@@ -618,23 +792,34 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                 return {"new": a.result(), "old": b.result()}
 
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
-        night_preflight()
-        for attempt in (1, 2):
-            res = run_night(round_dir=nd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
-                            rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl", candidate=cand_id,
-                            night=k if n_nights() > 1 else None, rule=exam_night_rule(EXAM))
-            u = res.get("usage") or {}
-            if int(u.get("output") or 0) > 0 and int(u.get("messages") or 0) > 0:
-                break
-            # the night's model never answered (relay, key or endpoint): an apparatus failure, never a "no change" night
-            event(run, {"event": "night-failed", "candidate": cand_id, "attempt": attempt,
-                        "reason": f"no model output (messages {u.get('messages')}, output tokens {u.get('output')}, errors {u.get('errors')})"})
-            if attempt == 2:
-                raise RuntimeError(f"night {cand_id}: the model never answered twice: {u}")
-            log(f"night {cand_id}: no model output; preflight + one retry")
+        with night_slot(run, cand_id, k):   # D63 (JH_NIGHT_SLOTS, lineage 4+); without it: a no-op
             night_preflight()
+            for attempt in (1, 2):
+                res = run_night(round_dir=nd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
+                                rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl",
+                                candidate=cand_id, night=k if n_nights() > 1 else None, rule=exam_night_rule(EXAM))
+                u = res.get("usage") or {}
+                if int(u.get("output") or 0) > 0 and int(u.get("messages") or 0) > 0:
+                    break
+                # the night's model never answered (relay, key or endpoint): an apparatus failure, never a "no change"
+                event(run, {"event": "night-failed", "candidate": cand_id, "attempt": attempt,
+                            "reason": f"no model output (messages {u.get('messages')}, output tokens {u.get('output')}, errors {u.get('errors')})"})
+                if attempt == 2:
+                    raise RuntimeError(f"night {cand_id}: the model never answered twice: {u}")
+                log(f"night {cand_id}: no model output; preflight + one retry")
+                night_preflight()
     jdump(done, res)
     return res
+
+
+def fake_night_ships(k: int) -> bool:
+    """--fake only: does the stand-in night k ship? JH_FAKE_NIGHT_SHIP unset: every night ships (as before); else a
+    comma list of the night indices that ship ("" = none, "1" = only night 1), so a smoke can exercise the rounds whose
+    nights kept their library (D28, D64)."""
+    v = os.environ.get("JH_FAKE_NIGHT_SHIP")
+    if v is None:
+        return True
+    return int(k) in {int(x) for x in v.split(",") if x.strip()}
 
 
 def exam_night_rule(exam: dict) -> dict | None:
@@ -756,15 +941,39 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     lib_in = base_library() if not fake else _fake_base()
     state["library_in"] = str(lib_in)
     jdump(rj, state)
+    skills = skill_phase(run, cand_id, cand_dir, fake)   # D59/D61/D62: {} for every round without a learned skill
+    skill_usd = round(sum(float(r.get("usd") or 0) for r in skills.values()), 4)
+    if skills:
+        state["skills"] = {n: {k: r.get(k) for k in ("ok", "cached", "ckpt_sha256", "usd", "gpu_min", "box", "why")}
+                           for n, r in skills.items()}
+        jdump(rj, state)
+        bad = {n: r.get("why") for n, r in skills.items() if not r.get("ok")}
+        if bad:   # invalid: no day, night or dev; pack.ts screens it out (<skill>-invalid.json)
+            why = "; ".join(f"{n}: {w}" for n, w in sorted(bad.items()))
+            state.update(skills_invalid=why, overhead_usd=skill_usd, done=True)
+            jdump(rj, state)
+            log(f"round {cand_id}: invalid (learned skill not trained: {why})")
+            return state
+    t_round = time.time()
+    timing_event(run, "stage-started", "round", cand_id)
     log(f"round {cand_id}: day")
-    day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake, shared=f"day-{day_key(cand_dir, lib_in)}")
+    t0 = time.time()
+    timing_event(run, "stage-started", "day", cand_id)
+    day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake,
+              shared=f"day-{day_key(cand_dir, lib_in, {n: r['ckpt_sha256'] for n, r in skills.items() if r.get('ckpt_sha256')})}")
+    timing_event(run, "stage-finished", "day", cand_id, wall_s=round(time.time() - t0, 1))
     state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
     jdump(rj, state)
     nn = n_nights()
     log(f"round {cand_id}: night" + (f" x{nn} (independent, same day log)" if nn > 1 else ""))
+    if speed_on("JH_DEV_PER_NIGHT") or speed_on("JH_DEV_SPECULATE") or guard_prefetch(rd, cand_id):   # D63/D64, L4+
+        return _nights_and_dev(run, rd, rj, state, cand_id, cand_dir, lib_in, fake, nn, day, skill_usd, t_round)
+    t0 = time.time()
+    timing_event(run, "stage-started", "nights", cand_id, nights=nn)
     with cf.ThreadPoolExecutor(nn) as ex:
         futs = [ex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k) for k in range(nn)]
         nress = [f.result() for f in futs]
+    timing_event(run, "stage-finished", "nights", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
     libs = [Path(n["library_out"]) for n in nress]
     state["library_out"] = str(libs[0])
     state["library_outs"] = [str(x) for x in libs]
@@ -774,15 +983,18 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
     if nc:   # D28: the champion in every scored domain; no dev
         state["no_change"] = nc
-        state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress), 4)
+        state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + skill_usd, 4)
         state["done"] = True
         jdump(rj, state)
         log(f"round {cand_id}: done (no change: dev not run)")
+        timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1), outcome="no-change")
         return state
     log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else ""))
     scen = known_scenarios("dev")
     # lineage 3+ (D44): the first-time-dev cells (cold: never in a day shift, a night or a rehearsal) join the dev arms
     ft_off, ft_on = (FT.dev_off_cells(EXAM), FT.dev_on_cells(EXAM)) if FT.frozen(EXAM) else ([], [])
+    t0 = time.time()
+    timing_event(run, "stage-started", "dev", cand_id, nights=nn)
     with cf.ThreadPoolExecutor(2 * nn) as ex:
         offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]) + ft_off, lib, False,
                           cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
@@ -790,12 +1002,380 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
                          True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
         off_rows = [r for f in offs for r in f.result()]
         on_rows = [r for f in ons for r in f.result()]
+    timing_event(run, "stage-finished", "dev", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
     state["phases"]["dev-off"] = {"n": len(off_rows), "valid": sum(r["valid"] for r in off_rows)}
     state["phases"]["dev-on"] = {"n": len(on_rows), "valid": sum(r["valid"] for r in on_rows)}
-    state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress), 4)
+    state["overhead_usd"] = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + skill_usd, 4)
     state["done"] = True
     jdump(rj, state)
     log(f"round {cand_id}: done")
+    timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1), outcome="ok")
+    return state
+
+
+def d28_settled(run: Path, cand_id: str, cand_dir: Path, lib: Path) -> bool:
+    """D63: True when no_change() can only answer None (measure the candidate) whatever its OTHER nights ship, given
+    that one night produced `lib`: no champion to equal yet (gen 0), the candidate is the champion, a scored file
+    differs from the champion's, or this night's library is none of the champion's. The champion, its round and the
+    candidate's files cannot change during a round, so the D28 ruling at the end of the nights is already known."""
+    if (run / "rounds" / cand_id / "no-change.json").exists():
+        return False
+    sp = run / "state.json"
+    if not sp.exists():
+        return True
+    ch = json.loads(sp.read_text()).get("champion") or {}
+    if not ch.get("id") or ch["id"] == cand_id or not ch.get("dir"):
+        return True
+    crj = run / "rounds" / ch["id"] / "round.json"
+    if not crj.exists():
+        return True
+    cr = json.loads(crj.read_text())
+    ch_libs = [files_sha(Path(x)) for x in (cr.get("library_outs") or [cr.get("library_out")]) if x and Path(x).exists()]
+    if not ch_libs or not Path(lib).exists():
+        return True
+    if scored_files(cand_dir) != scored_files(Path(ch["dir"])):
+        return True
+    return files_sha(Path(lib)) not in ch_libs
+
+
+def guard_prefetch(rd: Path, cand_id: str) -> dict | None:
+    """JH_GUARD_WITH_DEV (D63, lineage 4+): gen 0's guard request, written by the pack (pack.ts) next to the seed's
+    round as rounds/<seed>/g0-guard.scenarios.json = exactly the request the core makes after the dev arm (the exam's
+    guard scenarios and reps). None without the flag, for any other candidate, or before the pack wrote it."""
+    if not speed_on("JH_GUARD_WITH_DEV") or not cand_id.startswith("g0-"):
+        return None
+    p = rd / "g0-guard.scenarios.json"
+    try:
+        spec = json.loads(p.read_text())
+        return {"scenarios": list(spec["scenarios"]), "reps": int(spec["reps"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def guard_cells(scenarios: list[str], reps: int) -> list[dict]:
+    """The guard arm's cells for a request (scenarios x reps; graduated tasks at the exam's guard reps)."""
+    cells = cells_for("guard", scenarios, list(range(reps)))
+    if any(FT.tid_of(s) for s in scenarios):   # graduated tasks: the exam's guard reps
+        cells = [c for s in scenarios for c in (FT.graduated_cells(EXAM, "guard", [s], lambda _s: reps) if FT.tid_of(s)
+                                                else cells_for("guard", [s], list(range(reps))))]
+    return cells
+
+
+def cells_sig(cells: list[dict]) -> list[str]:
+    return [f"{c['scenario']}#{int(c['rep'])}#{int(c['seed'])}" for c in cells]
+
+
+# ---------------------------------------------------------------------------------------------------- D64 speculative dev
+SPEC_OFF, SPEC_ON = "spec-dev-off", "spec-dev-on"
+SPEC_STOP_WAIT_S = float(os.environ.get("JH_SPEC_STOP_WAIT_S", "900"))
+
+
+def _iso() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _now() -> float:   # the speculation's clock (tests move it across midnight)
+    return time.time()
+
+
+def _utc_day(t: float) -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime(t))
+
+
+class Speculation:
+    """JH_DEV_SPECULATE (D64, lineage 4+; scripts/lineage.sh sets it for N >= 4). A night that does not ship leaves
+    library_out = library_in, so the dev pair (dev-off + dev-on) that scores it could have run while the nights ran: the
+    same cells, seeds, reps, library files, harness, exam keys, routing and phase. One such pair per candidate starts
+    with the nights, on library_in, as arms spec-dev-off / spec-dev-on, at the lowest lane priority (stage/lanes.py:
+    one cell per lane, never while any other job of its backend waits for a lane, never an autoscale request; a
+    started cell runs to its end).
+
+    The first night to finish with library_out's files_sha = library_in's adopts the pair, once (rounds/<cand>/spec/
+    spec.json); when that night's dev would start, the pair's promote file lifts it to an ordinary arm and its caches
+    are MOVED to the night's names (dev-off[-nK].json, dev-on[-nK].json): read where that night's own pair would be
+    read, and counted once in spend. Every other night runs its own pair, as before (each night's arm is its own
+    realization; D27 averages them). When no night can use it (every night shipped, D28 screened the candidate: its
+    nights all kept library_in and it equals the champion, or the round failed) its cancel file stops it (lanes
+    stopped, nothing read), its caches are kept as
+    `<arm>.discarded-<ts>.json` (their realtime spend still counts) and the wasted lane-minutes are recorded
+    (dev-speculate event, spec.json).
+
+    The one input that depends on wall time: an L2-on cell's Jane realtime prompt carries the box's real date
+    (floor/realtime.py shift_clock; boxes run UTC). The dev-on pair is used only when the first speculative start, its
+    last row and the adopting night's end fall on one UTC date, the date the arm it replaces would start on; otherwise
+    that night runs its own dev-on (dev-off cells see no date: L2 off, no LLM)."""
+
+    def __init__(self, run: Path, rd: Path, cand_id: str, cand_dir: Path, lib_in: Path, fake: bool,
+                 cells_off: list[dict], cells_on: list[dict], nn: int):
+        self.run, self.rd, self.cand_id, self.cand_dir, self.fake, self.nn = run, rd, cand_id, cand_dir, fake, nn
+        self.lib_in, self.cells_off, self.cells_on = lib_in, cells_off, cells_on
+        self.lib_sha = files_sha(lib_in)
+        self.d = rd / "spec"
+        self.state_p = self.d / "spec.json"
+        self.promote_p, self.cancel_p = self.d / "promote", self.d / "cancel"
+        st = self.read()
+        self.night: int | None = int(st["night"]) if st.get("state") == "assigned" else None
+        self.night_end = float(st.get("night_end_ts") or 0) or None
+        try:
+            self.t0: float | None = float((self.d / "t0").read_text())
+        except (OSError, ValueError):
+            self.t0 = None
+        self.closed = st.get("state") == "discarded" or (self.night is None and self.cancel_p.exists())
+        self.off = self.on = None
+
+    def read(self) -> dict:
+        try:
+            return json.loads(self.state_p.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    @staticmethod
+    def names(k: int) -> tuple[str, str]:
+        return ("dev-off", "dev-on") if k == 0 else (f"dev-off-n{k}", f"dev-on-n{k}")
+
+    def _ev(self, state: str, **kw) -> None:
+        event(self.run, {"event": "dev-speculate", "candidate": self.cand_id, "state": state,
+                         "library_sha": self.lib_sha, **kw})
+
+    @classmethod
+    def start(cls, run: Path, rd: Path, cand_id: str, cand_dir: Path, lib_in: Path, fake: bool, ex,
+              cells_off: list[dict], cells_on: list[dict], nn: int) -> Speculation | None:
+        if not speed_on("JH_DEV_SPECULATE"):
+            return None
+        sp = cls(run, rd, cand_id, cand_dir, lib_in, fake, cells_off, cells_on, nn)
+        if sp.closed:   # discarded by an earlier process of this round: never started again
+            sp._tidy()
+            return None
+        sp.d.mkdir(parents=True, exist_ok=True)
+        if sp.t0 is None:   # the first start of this round's pair (kept across restarts): the date check's start
+            sp.t0 = _now()
+            (sp.d / "t0").write_text(f"{sp.t0:.3f}\n")
+        extra = {"speculative": {"promote_file": str(sp.promote_p), "cancel_file": str(sp.cancel_p)}}
+        moved = sp.names(sp.night) if sp.night is not None else (None, None)
+        if not (moved[0] and (rd / "arms" / f"{moved[0]}.json").exists()):
+            sp.off = ex.submit(arm, run, cand_id, "dev-off", "dev", cells_off, lib_in, False, cand_dir, fake, SPEC_OFF,
+                               job_extra=extra)
+        if not (moved[1] and (rd / "arms" / f"{moved[1]}.json").exists()):
+            sp.on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_on, lib_in, True, cand_dir, fake, SPEC_ON,
+                              job_extra=extra)
+        if sp.night is None:
+            sp._ev("started", cells_off=len(cells_off), cells_on=len(cells_on),
+                   d28_settled=d28_settled(run, cand_id, cand_dir, lib_in))
+            log(f"round {cand_id}: speculative dev pair on library_in {sp.lib_sha} ({len(cells_off)} + {len(cells_on)} "
+                "cells, lowest lane priority)")
+        return sp
+
+    def offer(self, k: int, lib_out: Path) -> bool:
+        """Night k finished with lib_out: it adopts the pair when nothing has yet, its library is library_in's files and
+        its own dev arms have not run. -> adopted now."""
+        if self.closed or self.night is not None or not Path(lib_out).exists():
+            return False
+        if files_sha(Path(lib_out)) != self.lib_sha:
+            return False
+        if any((self.rd / "arms" / f"{n}.json").exists() for n in self.names(k)):
+            return False
+        self.night = int(k)
+        self.night_end = _now()
+        jdump(self.state_p, {"state": "assigned", "night": self.night, "library_sha": self.lib_sha, "ts": _iso(),
+                             "night_end_ts": self.night_end})
+        self._ev("adopted", night=int(k), arms=list(self.names(k)))
+        log(f"round {self.cand_id}: night {k} kept library_in {self.lib_sha}: the speculative dev pair is its dev pair")
+        return True
+
+    def adopt(self, ex, k: int, lib: Path) -> tuple:
+        """Night k's dev pair (futures of rows): the speculative arms, promoted to an ordinary priority now."""
+        self.d.mkdir(parents=True, exist_ok=True)
+        self.promote_p.touch()
+        n_off, n_on = self.names(k)
+        return (ex.submit(self._take, self.off, SPEC_OFF, n_off, "dev-off", self.cells_off, False, k, lib),
+                ex.submit(self._take, self.on, SPEC_ON, n_on, "dev-on", self.cells_on, True, k, lib))
+
+    def _take(self, fut, spec_name: str, night_name: str, phase: str, cells: list[dict], l2_on: bool, k: int,
+              lib: Path) -> list[dict]:
+        dst = self.rd / "arms" / f"{night_name}.json"
+        err = None
+        if fut is not None:
+            try:
+                fut.result()
+            except Exception as e:  # noqa: BLE001 - the night's own arm runs instead (below)
+                err = e
+        if dst.exists():   # moved by an earlier process of this round
+            return json.loads(dst.read_text())
+        src = self.rd / "arms" / f"{spec_name}.json"
+        rows = json.loads(src.read_text()) if err is None and src.exists() else None
+        why = None if err is None else repr(err)
+        if rows is not None and l2_on:   # the date in Jane's realtime prompt: one UTC date or the night's own arm
+            days = {_utc_day(t) for t in (self.t0 or 0, _now(), self.night_end or _now())}
+            if len(days) > 1:
+                why = f"its L2-on cells may have seen another date than the replaced arm ({', '.join(sorted(days))})"
+                self._ev("date-mismatch", night=int(k), arm=spec_name, days=sorted(days), cells_done=len(rows),
+                         lane_min_done=round(sum(float(r.get("lane_s") or 0) for r in rows) / 60, 1))
+                if src.exists():
+                    os.replace(src, src.with_name(f"{spec_name}.discarded-{int(time.time())}.json"))
+                rows = None
+        if rows is None or any(r.get("cutoff") for r in rows):   # never adopt a stopped arm: run the night's own
+            log(f"round {self.cand_id}: speculative {spec_name} unusable ({why}); night {k}'s own {night_name} runs")
+            return arm(self.run, self.cand_id, phase, "dev", cells, lib, l2_on, self.cand_dir, self.fake,
+                       None if k == 0 else night_name, night=nightk(k, self.nn))
+        os.replace(src, dst)
+        link, tgt = self.rd / "shifts" / night_name, self.rd / "shifts" / spec_name
+        if tgt.exists() and not link.exists() and not link.is_symlink():
+            link.symlink_to(spec_name)
+        return rows
+
+    def discard(self, why: str, force: bool = False) -> None:
+        """No night can use the pair: stop it (cancel file; the lane runner stops its lanes), keep its caches as
+        discarded (never read), record the wasted lane-minutes. `force`: also a pair a night adopted (D28 then ruled
+        the candidate unmeasured: no dev arm runs at all)."""
+        if self.closed or (self.night is not None and not force):
+            return
+        self.night = None
+        self.closed = True
+        self.d.mkdir(parents=True, exist_ok=True)
+        self.cancel_p.touch()
+        rows: list[dict] = []
+        for f in (self.off, self.on):
+            if f is None:
+                continue
+            try:
+                rows += f.result(timeout=SPEC_STOP_WAIT_S)
+            except Exception as e:  # noqa: BLE001 - recorded; nothing of it is ever read
+                log(f"round {self.cand_id}: speculative arm stop: {e!r}")
+        done = [r for r in rows if not r.get("cutoff")]
+        rec = {"state": "discarded", "why": why, "ts": _iso(), "library_sha": self.lib_sha, "cells_done": len(done),
+               "cells_stopped": len(rows) - len(done),
+               "lane_min_done": round(sum(float(r.get("lane_s") or 0) for r in done) / 60, 1),
+               "lane_min_stopped": round(self._stopped_lane_min(), 1),
+               "usd": round(sum(float(r.get("usd") or 0) for r in rows), 4)}
+        jdump(self.state_p, rec)
+        self._tidy()
+        self._ev("discarded", **{k: v for k, v in rec.items() if k not in ("state", "ts", "library_sha")})
+        log(f"round {self.cand_id}: speculative dev pair discarded ({why}): {rec['cells_done']} cells done, "
+            f"{rec['lane_min_done'] + rec['lane_min_stopped']:.0f} lane-min wasted")
+
+    def _tidy(self) -> None:
+        ts = int(time.time())
+        for n in (SPEC_OFF, SPEC_ON):
+            p = self.rd / "arms" / f"{n}.json"
+            if p.exists():
+                os.replace(p, p.with_name(f"{n}.discarded-{ts}.json"))
+
+    def _stopped_lane_min(self) -> float:
+        """Lane time of the cells the cancel stopped mid-episode (their closing shift-scored events)."""
+        tot = 0.0
+        try:
+            with open(self.run / "events.jsonl") as f:
+                for line in f:
+                    if '"spec-dev-' not in line or "speculative arm discarded" not in line:
+                        continue
+                    e = json.loads(line)
+                    if e.get("candidate") == self.cand_id and e.get("event") == "shift-scored":
+                        tot += float(e.get("wall_s") or 0) / 60
+        except (OSError, ValueError):
+            pass
+        return tot
+
+
+def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, cand_dir: Path, lib_in: Path, fake: bool,
+                    nn: int, day: list[dict], skill_usd: float, t_round: float) -> dict:
+    """D63 (lineage 4+): do_round's nights + dev with levers that only move WHEN arms start, never which cells, seeds,
+    libraries or rules: JH_DEV_PER_NIGHT starts night k's dev arms (the same arm calls as below) when night k ends, if
+    the D28 ruling is already known to be "measure" (d28_settled); otherwise they wait for every night, as before.
+    JH_GUARD_WITH_DEV runs gen 0's guard arms (the core's own request, guard_prefetch) next to the dev arms; the core's
+    later guard call reads them from the arm cache. D64 JH_DEV_SPECULATE (Speculation): one speculative dev pair on
+    library_in during the nights, at the lowest lane priority; the first night that ends with library_in unchanged
+    adopts it as its own dev pair, otherwise it is discarded unread."""
+    scen = known_scenarios("dev")
+    ft_off, ft_on = (FT.dev_off_cells(EXAM), FT.dev_on_cells(EXAM)) if FT.frozen(EXAM) else ([], [])
+    cells_off = dev_off_cells(scen, EXAM["reps"]) + ft_off
+    cells_on = cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on
+    early = speed_on("JH_DEV_PER_NIGHT")
+    greq = guard_prefetch(rd, cand_id)
+    t0 = t_dev = time.time()
+    timing_event(run, "stage-started", "nights", cand_id, nights=nn)
+    nress: list[dict | None] = [None] * nn
+    devf: dict[int, tuple] = {}
+    spec: Speculation | None = None
+
+    def dev_arms(ex, k: int, lib: Path) -> tuple:
+        nonlocal t_dev
+        if not devf:
+            t_dev = time.time()
+            timing_event(run, "stage-started", "dev", cand_id, nights=nn)
+        if spec is not None and spec.night == k:   # D64: the speculative pair is this night's dev pair
+            return spec.adopt(ex, k, lib)
+        off = ex.submit(arm, run, cand_id, "dev-off", "dev", cells_off, lib, False,
+                        cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn))
+        on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_on, lib,
+                       True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn))
+        return off, on
+
+    with cf.ThreadPoolExecutor(nn) as nex, cf.ThreadPoolExecutor(3 * nn + 4) as dex:
+        spec = Speculation.start(run, rd, cand_id, cand_dir, lib_in, fake, dex, cells_off, cells_on, nn)
+        try:
+            futs = {nex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k): k for k in range(nn)}
+            for f in cf.as_completed(futs):
+                k = futs[f]
+                nress[k] = f.result()
+                if spec is not None:   # D64: the first finished night that kept library_in takes the speculative pair
+                    spec.offer(k, Path(nress[k]["library_out"]))
+                if early and nn > 1 and d28_settled(run, cand_id, cand_dir, Path(nress[k]["library_out"])):
+                    devf[k] = dev_arms(dex, k, Path(nress[k]["library_out"]))
+                    if any(x is None for x in nress):
+                        event(run, {"event": "dev-early", "candidate": cand_id, "night": int(k),
+                                    "nights_left": sum(1 for x in nress if x is None)})
+                        log(f"round {cand_id}: night {k} done; its dev starts now (D28 already settled: measure)")
+            timing_event(run, "stage-finished", "nights", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
+            if spec is not None and spec.night is None:   # every night shipped: the pair measured a library nobody has
+                spec.discard("every night shipped a new library")
+            libs = [Path(n["library_out"]) for n in nress]
+            state["library_out"] = str(libs[0])
+            state["library_outs"] = [str(x) for x in libs]
+            state["night"] = {k: nress[0].get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")}
+            state["nights"] = [{k: n.get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")} for n in nress]
+            jdump(rj, state)
+            nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
+            overhead = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + skill_usd, 4)
+            if nc:   # D28: the champion in every scored domain; no dev (devf is empty: d28_settled said so)
+                if spec is not None and not spec.closed:
+                    spec.discard("D28: the candidate is not measured", force=True)
+                state.update(no_change=nc, overhead_usd=overhead, done=True)
+                jdump(rj, state)
+                log(f"round {cand_id}: done (no change: dev not run)")
+                timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1),
+                             outcome="no-change")
+                return state
+            log(f"round {cand_id}: dev L2 off + L2 on" + (f" for each of {nn} libraries" if nn > 1 else "")
+                + (" + gen 0's guard" if greq else ""))
+            for k, lib in enumerate(libs):
+                if k not in devf:
+                    devf[k] = dev_arms(dex, k, lib)
+            gfuts = []
+            if greq:   # gen 0's guard: the arm calls _do_eval makes for the core's g0-guard request, started now
+                gcells = guard_cells(greq["scenarios"], greq["reps"])
+                for k, lib in enumerate(libs):
+                    name = "g0-guard" if k == 0 else f"g0-guard-n{k}"
+                    jdump(rd / "arms" / f"{name}.cells.json", cells_sig(gcells))
+                    gfuts.append(dex.submit(arm, run, cand_id, "g0-guard", "guard", gcells, lib, False, cand_dir, fake, name,
+                                            night=nightk(k, nn)))
+            off_rows = [r for k in range(nn) for r in devf[k][0].result()]
+            on_rows = [r for k in range(nn) for r in devf[k][1].result()]
+            timing_event(run, "stage-finished", "dev", cand_id, nights=nn, wall_s=round(time.time() - t_dev, 1))
+            for g in gfuts:
+                try:
+                    g.result()
+                except Exception as e:  # noqa: BLE001 - the core's own guard call re-runs what is missing
+                    log(f"round {cand_id}: gen 0's early guard arm failed ({e!r}); the core's guard call runs it")
+        finally:
+            if spec is not None and spec.night is None and not spec.closed:   # a failure: never leave its lanes running
+                spec.discard("the round ended before a night could use it")
+    state["phases"]["dev-off"] = {"n": len(off_rows), "valid": sum(r["valid"] for r in off_rows)}
+    state["phases"]["dev-on"] = {"n": len(on_rows), "valid": sum(r["valid"] for r in on_rows)}
+    state["overhead_usd"] = overhead
+    state["done"] = True
+    jdump(rj, state)
+    log(f"round {cand_id}: done")
+    timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1), outcome="ok")
     return state
 
 
@@ -878,7 +1458,10 @@ def instrument_void(run: Path, rd: Path, cand_id: str, tag: str, rows: list[dict
 
 def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
     """RunScores of one arm; with a frozen first-time block (D44) every run carries `part` (known | first_time)."""
+    t0 = time.time()
+    timing_event(run, "stage-started", "eval", cand_id, split=split, tag=tag)
     rows = _do_eval(run, cand_id, cand_dir, split, tag, scen_file, fake)
+    timing_event(run, "stage-finished", "eval", cand_id, split=split, tag=tag, wall_s=round(time.time() - t0, 1))
     if FT.frozen(EXAM):
         rows = FT.tag_parts(EXAM, rows)
         if any(r.get("part") == "first_time" for r in rows):   # dev and held-out arms (the guard is known-only)
@@ -915,6 +1498,10 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
     if round_dev:
         if not state.get("done"):
             state = do_round(run, cand_id, cand_dir, fake)
+        if state.get("skills_invalid"):   # D59: a learned skill's training job failed: invalid, never scored
+            why = f"learned skill not trained: {state['skills_invalid']}"
+            event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": why})
+            return no_change_rows([], scenarios, reps, tag, {"reason": why}, float(state.get("overhead_usd") or 0))
         nn = len(state.get("library_outs") or [state.get("library_out")])
         libs = [Path(x) for x in (state.get("library_outs") or [state.get("library_out")]) if x]
         nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
@@ -938,10 +1525,16 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
                              True, cand_dir, fake, sfx(f"{tag}-on", k), night=nightk(k, len(libs))) for k, lib in enumerate(libs)]
             return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() for f in ons], tag))
     if split in ("guard", "heldout"):
-        cells = cells_for("guard", scenarios, list(range(reps))) if split == "guard" else heldout_cells(run, scenarios, fake)
-        if split == "guard" and any(FT.tid_of(s) for s in scenarios):   # graduated tasks: the exam's guard reps
-            cells = [c for s in scenarios for c in (FT.graduated_cells(EXAM, "guard", [s], lambda _s: reps) if FT.tid_of(s)
-                                                    else cells_for("guard", [s], list(range(reps))))]
+        cells = guard_cells(scenarios, reps) if split == "guard" else heldout_cells(run, scenarios, fake)
+        if split == "guard":   # D63: an arm gen 0's round ran early is used only for exactly these cells
+            for k in range(len(libs)):
+                sig = rd / "arms" / f"{sfx(tag, k)}.cells.json"
+                if sig.exists() and json.loads(sig.read_text()) != cells_sig(cells):
+                    stale = f".stale-{int(time.time())}"
+                    for p in (rd / "arms" / f"{sfx(tag, k)}.json", sig):
+                        if p.exists():
+                            p.rename(p.with_name(p.name + stale))
+                    log(f"{cand_id} {tag}: the early guard arm ran other cells; re-running it")
         real = {(c["scenario"], c["rep"]): c.get("real_scenario") or c["scenario"] for c in cells}
         with cf.ThreadPoolExecutor(len(libs)) as ex:
             futs = [ex.submit(arm, run, cand_id, tag, split, cells, lib, False, cand_dir, fake, sfx(tag, k),

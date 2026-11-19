@@ -37,6 +37,8 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `candidate-rejected` | `candidate, reason` | core ledger (declared; the Jane pack emits it) |
 | `fleet-status` **new** | `source: controller\|inventory, boxes[], quotas[]` | `fleet/status.json` (controller) and a read-only AWS inventory, via the publisher |
 | `note` | `side, actor, summary` | core ledger `note` |
+| `spend-burn-alert` **new** (Nov 19) | `side: system, actor: spend-tracker, burn_usd_h, threshold_usd_h` (45), `window_h` (6), `fleet_usd_h, llm_usd_h, fleet_run_rate_usd_h, fleet_run_rate_by_campaign, days_to_stop, stop_eta, summary` (no `gen`, no `examDigest`) | `scripts/spend.py` → `scripts/runway.py`: once per crossing of $45/h by the 6 h burn of the honest total, in the running lineage's `events.jsonl` ([below](#spend-and-runway-nov-19)) |
+| `task-diversity` **new** (D60) | `ledgerSha, sets {all, in_exam, ready}, batches, weakest, target, sealedMerged, summary` ([below](#task-diversity-d60)) | `scripts/lineages.py` `task_diversity`, once per change of the task ledger's aggregates (`events.jsonl` of the running lineage) |
 
 Every event also carries a stable `id` (dedupe key: the same id twice is one event). `phase` is one
 of `screen | day | dev-on | dev-off | guard | heldout` (the night is `dream-*`): **day** shifts are
@@ -132,6 +134,26 @@ events and where each comes from, and the two must agree.
   screen. Live mode shows only ingested events.
 
 
+## Spend and runway (Nov 19)
+
+The console's money line has two sources. The core's `spend.jsonl` (`core-spend`) and the fleet controller's
+`state.json` (`fleet-spend`) were there before; they undercount ([Spend](../operations/spend.md)). The honest total
+and its runway come from `scripts/spend.py`'s `/data/jane-hegemon/spend/total.json`:
+
+- **`spend-runway`** (publisher, `--spend-total`, default that file; sent whenever its `as_of` changes, so every 15
+  min; id `<source>:spend-runway:<as_of>`, `ts` = `as_of`; no `lineage`, no feed line). Fields, all from
+  `total.json` and its `runway` block: `asOf, totalUsd, budgetUsd, stopUsd` (9,200), `alertUsd` (8,000),
+  `burnUsdPerHour` (6 h slope), `burnHours` (the window it really spans), `burn24hUsdPerHour?`,
+  `fleetBurnUsdPerHour, llmBurnUsdPerHour, otherBurnUsdPerHour` (the 6 h slope's split), `fleetRunRateUsdPerHour?`
+  (`fleet/status.json` `usd_h_total`), `runwayHours?, alertHours?, stopEta?, alertEta?` (ms), `stopEtaEt?,
+  alertEtaEt?` (`Nov 26 8 AM ET`), `burnAlert` (bool: the $45/h alert is active), `burnAlertUsdPerHour` (45),
+  `line` (the runway sentence). Absent numbers are omitted, never 0.
+- **Snapshot.** The server keeps the newest `spend-runway` (by `ts`) as `stats.runway` with the same fields plus
+  `at`; the status line shows one muted line next to the totals sentence, `runway 7.5 d at $44/h`, and with the
+  alert active a neutral glyph and `burn over $45/h` in the same grey (never red or amber). No `spend-runway` yet:
+  no line.
+- **`spend-burn-alert`** (above) is a lineage event in `events.jsonl`; the console shows it as one neutral feed line.
+
 ## The `backend` field (D24)
 
 Every shift and arm event carries `backend`: `mujoco` or `isaac`. Cell ids that cross backends carry it too
@@ -176,3 +198,150 @@ known held-out's). The console builds the F curve from them.
 The lineage driver turns the same numbers into the trend table `lineages/FIRST-TIME.md` (F dev of the gen-0 seed and
 of the current champion every generation, F held-out at the final) and the STATUS block "First-time score F".
 
+## Task diversity (D60)
+
+The lineage driver emits a `task-diversity` event into the running lineage's `events.jsonl`. It does so once per
+change of the [task diversity ledger](diversity.md)'s aggregates (`ledgerSha` changes), including the held-out
+supplement merged in. **Numbers only**: no task id, title or label ever appears.
+
+```json
+{"event": "task-diversity", "side": "system", "actor": "lineages", "ledgerSha": "16 hex",
+ "sets": {
+   "all":     {"n": 25, "axes": {"task": 25.0, "verb": 3.19, "object": 14.32, "scene": 7.85, "lighting": 3.96, "recovery": 1.18},
+               "distinct": {"task": 25, "verb": 7, "object": 20, "scene": 9, "lighting": 4, "recovery": 2}},
+   "in_exam": {"n": 5,  "axes": {...}, "distinct": {...}},
+   "ready":   {"n": 1,  "axes": {...}, "distinct": {...}}},
+ "batches": {"known": {...}, "L3 batch": {...}, "L4 batch 1": {...}, "L4 batch 2": {"n": 0, ...}},
+ "weakest": {"in_exam": "recovery", "all": "recovery", "ready": "verb"},
+ "target": {"verb": 1.0, "object": 2.0, "scene": 1.0, "lighting": 0.5, "recovery": 0.5},
+ "sealedMerged": true,
+ "summary": "task diversity (effective number) over tasks in exams: verb 2.38, object 5.74, ...; weakest recovery"}
+```
+
+| field | meaning |
+|---|---|
+| `sets.<set>.axes.<axis>` | the effective number (Hill q=1 = exp of the Shannon entropy of the shares; k equally common values give k) |
+| `sets.<set>.distinct.<axis>` | distinct values on the axis |
+| `sets` | `all` = every task ever authored; `in_exam` = in-exam or graduated (held-out included); `ready` = the ready pool |
+| `batches` | the same per authoring batch, in `batch_order` |
+| `axes` | `task` (= n), `verb`, `object` (classes acted on), `scene`, `lighting`, `recovery` (kit recovery) |
+| `weakest` | the steering axis with the lowest effective number, per set; the next batch authors toward `weakest.in_exam` |
+| `target` | the per-lineage growth target over `in_exam` (a target, not a gate) |
+
+Suggested console view: one small-multiples row per axis with the `in_exam` effective number per lineage (from the
+latest event of each lineage) against the target line, the weakest axis marked by its text colour. The view stays
+still between events: a change of the ledger is the only thing that moves it.
+
+A GPU training job's training-data diversity (lineage 4) rides on the existing `gpu-train-finished` event (and the
+night's `gpu_train.jobs[]`) as `diversity: {by, n, effective {task, condition, profile, scene, lighting, verb, clip},
+distinct {...}, vendi {vendi_frames, vendi_frames_raw, vendi_clips, frames, clips, encoder, encoder_sha256,
+measured}}`.
+
+
+## Generation timing (Nov 18)
+
+Felipe: where does a generation's wall time go? Two sources feed the console's **Timing** page, one file per lineage
+each.
+
+### `<run>/timing.jsonl`: derived intervals (every lineage)
+
+`scripts/timing.py` derives stage intervals from what a run already records and appends them to `<run>/timing.jsonl`,
+the **only** file under `runs/` it writes (append-only; `events.jsonl` is never touched). The `jh-timing` user timer
+runs it every 5 min from its own detached checkout of origin/main (`/data/jane-hegemon/timing/repo`), so lineages 1-3
+are backfilled and the running lineage stays current. Re-running it with nothing new appends nothing. The Ansible
+publisher tails the file like `events.jsonl`.
+
+Each line is one record; `key` is stable across runs, `rev` grows when an interval changes (an open interval closing, a
+generation finishing). **The newest `rev` of a key wins**; `void: true` retires a key that is no longer derived. Lines
+carry no `id`: the publisher gives each line its own (`<run>:timing.jsonl:<byte offset>`), as for `events.jsonl`.
+
+| `event` | fields |
+|---|---|
+| `stage-timing` | `key, rev, ts` (when derived), `schema: 1`, `lineage, gen, stage, start, end` (ISO; `end: null` = still open), `wall_s`, `provenance` (`event` \| `log` \| `inferred`), `source` (what it was read from), `outcome`; optional `candidate, arm, backend, night, repeat, attempt, n, usd, reason, kind` and `parts` (below) |
+| `generation-timing` | `key` (`timing:<lineage>:gen-<n>`), `rev, ts, schema, lineage, gen, start, end, as_of, wall_s, outcome` (`ok` \| `open` \| `stopped`), `critical_candidate`, `segments[] {stage, start, end, wall_s}`, `by_stage {stage: s}`, `where {category: s}`, `provenance: derived`; with a capacity incident over it also `capacity[] {start, end, wall_s, provenance, campaign?, boxes_down?, lanes_down?, lanes_live?, lanes_planned?, min_lanes?}` (clipped to the generation) and `starved_s` / `starved_by_stage`: the critical-path work the incidents overlapped (lane-starved time; it overlaps the stages, never adds to them) |
+
+`stage` of a `stage-timing` record:
+
+| stage | interval | provenance |
+|---|---|---|
+| `draft` | one drafter attempt: dossier written / process start → the core's `draft gen` spend row. `outcome` `ok` \| `failed` (a crash, a filtered or dropped response), `usd` | log |
+| `rescore` | the champion's re-score arm `g<N>-champ-*` | event |
+| `day`, `dev`, `guard`, `final` | one arm (`arm-started` → `arm-complete`), per backend; `outcome` `ok` \| `interrupted` (open at a restart; the new process resumes its lane job, keeping the cells it pulled) \| `open` \| `stopped` (still open when its generation stopped: the lineage ended under it) | event |
+| `speculative` | a D64 speculative dev arm (`spec-dev-off` / `spec-dev-on`), which runs during the nights at the lowest lane priority | event |
+| `night` | one night attempt (`dream-started` → `dream-finished` \| `night-failed`); `outcome` `void` when a restart killed it (re-run whole) | event |
+| `rehearsal` | one rehearsal pass: its `rehearse-<tag>-new/old` arm pair (`repeat` i for `-r<i>`); `outcome` `cutoff` when the night's deadline stopped it | event |
+| `round` | a candidate's round: its first arm → `round <cand>: done` (round.log) or its last dev arm | event / log |
+| `restart` | the lineage process was down: the last thing the run wrote → the restart line (`lineages: restart`, `boundary-restart: restarted`, a second `gen N resumed`) | inferred |
+| `capacity` | a lane-capacity incident: `capacity-incident` started → ended (event), or, for a lineage with a plan (`capacity.json` `campaign`), the campaign's boxes stopped inside a generation → started again or replaced, from the fleet controller's `fleet/mutations.jsonl` (log; the start call, lanes come up minutes later); `boxes_down`, `lanes_down` (from `fleet/state.json`), `lanes_live`, `lanes_planned`, `min_lanes` when known. Lineage 3 gen 1: jh-l1-8 / -9 stopped by the idle sweep at 18:17 / 18:22Z, replaced 21:44Z | event / log |
+
+`parts` (seconds inside the interval): arms `{compute, server_start, box_wait, tail}`: compute = a shift of the arm
+running; server_start = a lane launched (round.log) whose first episode has not started; box_wait = cells with neither
+(no free lane: boxes, queue, L2-on cap); tail = after 90 % of the arm's cells were scored (overlaps the others). Nights
+(from Jane's own session file) `{wall_s, llm, llm_calls, tools, rehearsal_wait, overhead, agent_wall_s, cap_min,
+rehearsals}`: llm = model latency (request → reply); rehearsal_wait = tool calls that wait on the rig (`rehearse
+--wait`, `sleep N` / poll loops); overhead = wall − llm − tools.
+
+A generation's window: gen 0 = `lineage-started` → the core's `gen 0 seed:` line; gen N = gen N−1's end → its
+`record.json` `at`. `segments` is the **critical path**: at each moment the stage the generation waited on, by priority
+`restart`, `draft`, `lost` (a voided night), `rescore`, `guard`, then the critical candidate's (its round ends last)
+`dev`, `night`, `day`, its `speculative` arm as `dev` (only where nothing else of it runs: never inside its night),
+then any candidate's; nothing running = `verdict` after the last arm, else `idle` (≥ 60 s; a
+shorter sliver is `other`). `where` splits the critical path by cause: `llm` (drafter + Jane's night model time),
+`draft_failed`, `compute`, `server_start`, `box_wait`, `rehearsal_wait`, `night_tools`, `night_overhead`,
+`night_unsplit` (no session on disk yet), `arm_unsplit`, `restart`, `lost`, `idle`, `verdict`, `other`.
+
+Nothing is invented: a stage with no record has no interval, and every interval says where it came from.
+
+### Timing events in `events.jsonl` (lineage 4+, `JH_TIMING_EVENTS=1`)
+
+`scripts/lineage.sh` sets `JH_TIMING_EVENTS=1` for lineage ≥ 4. It is an environment flag, never an exam key, so
+lineages 2 and 3 keep their exam digests (`f1ab97fb75aa681f` from a worktree / `e25720155a3f6551`) and their event
+streams byte for byte. All additive; `timing.py` reads them when present.
+
+| event | fields | source |
+|---|---|---|
+| `process-started` | `pid` (+ `gen` when known) | `pack/pack.ts`, once per core process: a restart is a new pid |
+| `draft-started` / `draft-finished` | `gen` (+ `k`) | `pack/pack.ts`: the dossier hook (right before the drafter call) / the screen (the drafted set) |
+| `stage-started` / `stage-finished` | `stage` (`round` \| `day` \| `nights` \| `dev` \| `eval`), `candidate, pid`, finished: `wall_s` (+ `nights, split, tag, outcome`) | `stage/round.py` `timing_event` |
+| `lane-launched` | `job, lane, box, box_name, cells, l2_on, waited_s?` + the job's `candidate, split, phase, arm, night, backend` | `stage/lanes.py`: launch → the lane's first `shift-started` = simulator start |
+| `lanes-waiting` | `job, cells, reason` (`no free lane` \| `L2-on cap` \| `rehearsal first`, D63) + the job's identity | `stage/lanes.py`: once per wait; the next `lane-launched` carries `waited_s` |
+| `rehearsal-started` / `rehearsal-repeats-started` | `candidate, night?, round, n, id, orders, sha` | `night/run.py` (the rehearsal service; `-finished` / `-cutoff` exist since lineage 3) |
+
+## Capacity incidents (Nov 18)
+
+`scripts/capacity_check.py` (user timer `jh-capacity.timer`, every 10 min, from a detached worktree of origin/main at
+/data/jane-hegemon/capacity/repo) compares a running lineage's live lanes with its plan and appends to that lineage's
+`events.jsonl` only on a transition:
+
+```json
+{"ts": "...", "lineage": "lineage-3", "gen": 2, "examDigest": "...", "event": "capacity-incident", "side": "system",
+ "actor": "capacity", "state": "started" | "ended", "campaign": "jh-l1", "lanes_live": 30, "lanes_planned": 48,
+ "nights_running": 6, "boxes_down": ["jh-jh-l1-8", ...], "since": "<started ts, on ended>", "min_lanes": 30,
+ "summary": "jh-l1: 30 of 48 planned lanes live (6 night(s) running)"}
+```
+
+- The plan is `runs/lineage-N/capacity.json` `{"campaign", "planned_lanes", ...}`. For lineage 3 the operator wrote
+  it. From lineage 4 on, the lineage driver writes it at the start from `scripts/capacity_plan.py` (D63; see below).
+  No file, no check.
+- Live lanes are the lanes of the campaign's running, ready boxes (`fleet status --json`). A night counts as running
+  while its `rounds/<id>/night/` has no `night.json` and was written in the last 15 min.
+- Why: on Nov 18 an idle sweep in a restart gap left lineage 3 gen 1's six nights on 30 of 42 lanes, and five full
+  rehearsals were cut at the cap without any record. The Timing page shows incidents on the generation's time line.
+
+## Speed levers (D63, lineage 4+)
+
+[D63](../decisions/index.md) adds these events. All are additive. They appear only when `scripts/lineage.sh` set the
+lever's flag (lineage ≥ 4) or, for the driver's two, only for lineage ≥ 4. Lineages 1-3 write none of them.
+
+| event | fields | source |
+|---|---|---|
+| `capacity-plan` | `campaign, planned_lanes, lanes_needed, lanes_per_night, lanes_per_night_min, nights_in_flight, nights_max, achievable_spot_lanes, mujoco_lanes_needed, summary`; `side: system`, `actor: lineages` | `scripts/lineages.py` at the lineage's start, with `runs/lineage-N/capacity.json` (`scripts/capacity_plan.py`) |
+| `warm-pool` | `campaign, lanes_live, lanes_planned, max_usd, usd_h_cap_extra?, summary`; or (D64) `release, lifecycle: on-demand, lanes, why` | `scripts/lineages.py` `keep_warm`: the driver started a `fleet up` to the plan (at most every 30 min), or released an idle on-demand box first (`release_on_demand`) |
+| `night-queued` / `night-slot` | `candidate, night`; queued: `nights_running, nights_max`; slot: `waited_s` | `stage/round.py` `night_slot` (`JH_NIGHT_SLOTS`): a night waited for one of `nights_max` slots / got one |
+| `dev-early` | `candidate, night, nights_left` | `stage/round.py` (`JH_DEV_PER_NIGHT`): night k's dev arms started while other nights of the round still ran |
+| `tail-dup` | `job, state` (`launched` \| `adopted` \| `dropped`), `cell_key, lane, box, why?` + the job's `candidate, split, phase, arm, night` | `stage/lanes.py` (`JH_TAIL_DUP`): a lost-lane duplicate. Only `adopted` ever affects a row, and then it is the requeued attempt today's rule would run. A duplicate never emits `shift-started` / `shift-scored` until it is adopted |
+| `dev-speculate` | `candidate, state, library_sha`: `started` (`cells_off, cells_on, d28_settled`), `adopted` (`night, arms`), `discarded` (`why, cells_done, cells_stopped, lane_min_done, lane_min_stopped, usd`), `date-mismatch` (`night, arm, days, cells_done, lane_min_done`) | `stage/round.py` `Speculation` (`JH_DEV_SPECULATE`, D64): the speculative dev pair's life. Its cells' `shift-*` events carry arm `spec-dev-off` / `spec-dev-on`; adopted ones become the night's `dev-off[-nK]` / `dev-on[-nK]` arms |
+
+The waiting rehearsals live in `fleet/rehearsal-waiting.json` (`JH_REHEARSAL_FIRST`), every waiting
+non-speculative job in `fleet/lanes-waiting.json` (`JH_DEV_SPECULATE`), and the night slots in
+`runs/lineage-N/night-slots.json`. None is an event stream.

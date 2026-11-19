@@ -89,9 +89,11 @@ class Key(unittest.TestCase):
         self.assertEqual(k["target"], "x86_64-unknown-linux-gnu")
         self.assertEqual(k["clippy"], "max-1")
         self.assertEqual(k["replay_p95_ms"], 50.0)
+        self.assertEqual(k["lab_crates"], ["jl-gpu", "jl-py"])
         for bad in ({"lang": "python"}, {"toolchain": "stable"}, {"target": "aarch64-unknown-linux-gnu"},
                     {"glibc": "2"}, {"abi3": "py2"}, {"clippy": "lenient"}, {"replay_p95_ms": 51},
-                    {"build_max_min": 0}, {"bogus": 1}, {"replay_p95_ms": True}, []):
+                    {"build_max_min": 0}, {"bogus": 1}, {"replay_p95_ms": True}, {"lab_crates": "jl-py"},
+                    {"lab_crates": ["Bad Name"]}, []):
             with self.assertRaises(ValueError, msg=bad):
                 JL.check_key(bad)
 
@@ -175,8 +177,23 @@ class Layout(unittest.TestCase):
         (rt / "READY").write_text("x")
         self.assertIsNone(JL.find_runtime(KEY, self.lib, root))       # pyo3 not vendored
         (rt / "vendor" / "pyo3-0.30.1").mkdir()
+        self.assertIsNone(JL.find_runtime(KEY, self.lib, root))       # no clippy settings file
+        write(rt / "clippy" / "clippy.toml", "too-many-arguments-threshold = 8\n")
+        self.assertIsNone(JL.find_runtime(KEY, self.lib, root))       # staged with another profile text
+        write(rt / "clippy" / "clippy.toml", JL.CLIPPY_PROFILES[KEY["clippy"]]["clippy_toml"])
         self.assertEqual(JL.find_runtime(KEY, self.lib, root), rt)
         self.assertIsNone(JL.find_runtime({**KEY, "glibc": "2.31"}, self.lib, root))
+
+    def test_runtime_key_follows_the_clippy_profile_text(self):
+        lock = b"lock"
+        k1 = JL.runtime_key(KEY, lock)
+        saved = JL.CLIPPY_PROFILES[KEY["clippy"]]["clippy_toml"]
+        try:
+            JL.CLIPPY_PROFILES[KEY["clippy"]]["clippy_toml"] = saved + "# changed\n"
+            self.assertNotEqual(JL.runtime_key(KEY, lock), k1)
+        finally:
+            JL.CLIPPY_PROFILES[KEY["clippy"]]["clippy_toml"] = saved
+        self.assertEqual(JL.runtime_key(KEY, lock), k1)
 
 
 class GatePieces(unittest.TestCase):
@@ -190,6 +207,40 @@ class GatePieces(unittest.TestCase):
             self.assertEqual(len(got), 2)
             self.assertIn("a/src/lib.rs:1: switches off clippy::pedantic", got)
             self.assertIn("a/src/lib.rs:4: switches off warnings", got)
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_stage_refuses_a_seed_jane_would_see_redacted(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-jlseed-"))
+        try:
+            write(tmp / "rust" / "Cargo.lock", "")
+            write(tmp / "rust" / "t" / "tests" / "g.rs", 'let p = "tests/data/cases.json";\n')
+            with self.assertRaisesRegex(RuntimeError, "would be redacted"):
+                JL.stage_runtime(JL.check_key({"lang": "rust"}), tmp, tmp / "rt")
+            self.assertFalse((tmp / "rt").exists())
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_lab_crates_read_only_and_unsafe_only_there(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-jllab-"))
+        try:
+            for root in (tmp / "base", tmp / "now"):
+                write(root / "Cargo.toml", "[workspace]\n")
+                write(root / "jl-gpu" / "Cargo.toml", '[package]\nname = "jl-gpu"\nversion = "0.1.0"\n')
+                write(root / "jl-gpu" / "src" / "lib.rs", "// SAFETY: documented\nunsafe fn k() {}\n")
+                write(root / "jl-skills" / "Cargo.toml", '[package]\nname = "jl-skills"\n')
+                write(root / "jl-skills" / "src" / "lib.rs", '#![forbid(unsafe_code)]\n// unsafe in a comment\n'
+                                                           'const S: &str = "unsafe";\n')
+            lab = ["jl-gpu", "jl-py"]
+            self.assertEqual(JL.lab_crate_changes(tmp / "now", tmp / "base", lab), [])
+            self.assertEqual(JL.unsafe_outside(tmp / "now", lab), [])
+            write(tmp / "now" / "jl-skills" / "src" / "lib.rs", "fn f() { unsafe { g() } }\n")
+            self.assertEqual(JL.unsafe_outside(tmp / "now", lab), ["jl-skills/src/lib.rs:1"])
+            write(tmp / "now" / "jl-gpu" / "src" / "lib.rs", "unsafe fn k() { faster() }\n")
+            self.assertIn("jl-gpu (jl-gpu/) was changed", JL.lab_crate_changes(tmp / "now", tmp / "base", lab)[0])
+            shutil.copytree(tmp / "base" / "jl-gpu", tmp / "now" / "jl-gpu", dirs_exist_ok=True)
+            write(tmp / "now" / "my-gpu" / "Cargo.toml", '[package]\nname = "jl-gpu"\n')
+            self.assertIn("moved or was duplicated", JL.lab_crate_changes(tmp / "now", tmp / "base", lab)[0])
         finally:
             shutil.rmtree(tmp)
 
@@ -588,3 +639,72 @@ class RealGate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+JANE_LIB_LINTS = """[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "deny"
+unused_must_use = "deny"
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+""" + "".join(f'{x.split("::", 1)[1]} = "deny"\n' for x in JL._MAX1_LINTS
+              if x.startswith("clippy::") and x not in ("clippy::all", "clippy::pedantic", "clippy::nursery",
+                                                        "clippy::cargo")) + \
+    'multiple_crate_versions = "allow"\nredundant_pub_crate = "allow"\n'
+
+
+class ProfileDrift(unittest.TestCase):
+    """D56: the lab's clippy profile and a library workspace's own lint settings agree (jane-lib's CI and the lab gate
+    pass and fail the same code); jlseed refuses a jane-lib commit that drifts."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-jldrift-"))
+        write(self.tmp / "Cargo.toml", "[workspace]\nmembers = []\n\n" + JANE_LIB_LINTS)
+        write(self.tmp / "clippy.toml", "# jane-lib's own (same settings, another order)\n"
+              "allow-indexing-slicing-in-tests = false\nallow-expect-in-tests = false\nallow-unwrap-in-tests = false\n"
+              "cognitive-complexity-threshold = 30\ntoo-many-arguments-threshold = 8\n"
+              'arithmetic-side-effects-allowed = ["jl_core::Seconds", "jl_core::Metres", "jl_core::Radians"]\n')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_in_step(self):
+        self.assertEqual(JL.profile_drift(self.tmp), [])
+
+    def test_the_arithmetic_allow_list_is_by_public_path_only(self):
+        lab = JL._toml_settings(JL.CLIPPY_PROFILES["max-1"]["clippy_toml"])
+        self.assertEqual(sorted(lab["arithmetic-side-effects-allowed"]),
+                         ["jl_core::Metres", "jl_core::Radians", "jl_core::Seconds"])
+
+    def test_a_different_allow_list_or_threshold_drifts(self):
+        t = (self.tmp / "clippy.toml").read_text()
+        write(self.tmp / "clippy.toml", t.replace('"jl_core::Metres"', '"Metres", "jl_core::Metres"'))
+        got = JL.profile_drift(self.tmp)
+        self.assertEqual(len(got), 1)
+        self.assertIn("arithmetic-side-effects-allowed", got[0])
+        write(self.tmp / "clippy.toml", t.replace("too-many-arguments-threshold = 8", "too-many-arguments-threshold = 9"))
+        self.assertEqual(len(JL.profile_drift(self.tmp)), 1)
+        (self.tmp / "clippy.toml").unlink()
+        self.assertGreaterEqual(len(JL.profile_drift(self.tmp)), 6)
+
+    def test_lint_levels_drift(self):
+        c = (self.tmp / "Cargo.toml").read_text()
+        write(self.tmp / "Cargo.toml", c.replace('allow_attributes_without_reason = "deny"\n', ""))
+        self.assertEqual(JL.profile_drift(self.tmp),
+                         ["lint clippy::allow_attributes_without_reason: the lab deny, the workspace does not set it"])
+        write(self.tmp / "Cargo.toml", c.replace('float_cmp = "deny"', 'float_cmp = "allow"'))
+        self.assertEqual(JL.profile_drift(self.tmp), ["lint clippy::float_cmp: the lab deny, the workspace allow"])
+        write(self.tmp / "Cargo.toml", c + 'missing_docs_in_private_items = "deny"\n')
+        self.assertEqual(JL.profile_drift(self.tmp), ["lint clippy::missing_docs_in_private_items: the lab does not set "
+                                                      "it, the workspace deny"])
+
+    @unittest.skipUnless(os.environ.get("JH_JANE_LIB_CHECK"), "set JH_JANE_LIB_CHECK=<a jane-lib checkout> to check it")
+    def test_a_real_jane_lib_checkout_is_in_step(self):
+        self.assertEqual(JL.profile_drift(Path(os.environ["JH_JANE_LIB_CHECK"])), [])

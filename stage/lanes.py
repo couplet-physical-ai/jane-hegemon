@@ -23,6 +23,17 @@ fleet's status / idle-sweep count it as our live work and measure its throughput
   starts on the box, shift-scored {..., success, strict, llm_calls, l1_ms_p95, usd, valid} when it is pulled.
 - Resumable: re-running the same job id reuses pulled results, re-adopts its lanes still in flight (ledger), and
   runs only what is missing.
+- Speed levers (D63, lineage 4+; env flags scripts/lineage.sh sets for N >= 4, unset = exactly the old behaviour):
+  JH_REHEARSAL_FIRST=1 a scored arm (dev / guard / held-out) leaves freed lanes to a night's rehearsal that is waiting
+  for one (fleet/rehearsal-waiting.json; at most 90 s per freed lane); JH_TAIL_PACK=1 one cell per lane once a job's
+  undispatched cells are <= 20 % of it; JH_TAIL_DUP=1 a scored L2-off Isaac arm's last running cells get a duplicate
+  lane on another box that is used ONLY when the original's lane is lost (the attempt today's rule would start anyway,
+  started early), never by finish order; a duplicate's own result is never read otherwise. JH_DEV_SPECULATE=1 (D64)
+  a job with the key `speculative` (stage/round.py's speculative dev arm) runs at the lowest priority: one cell per
+  lane, never while any other job of its backend waits for a lane (every non-speculative job marks itself in
+  fleet/lanes-waiting.json), never an autoscale request, no tail duplicates; a started cell always runs to its end
+  (no preemption: a killed-and-requeued cell would favour short episodes); its promote file makes it an ordinary
+  arm, its cancel file ends it (lanes stopped, nothing read).
 
 Rows: {scenario, seed, rep, cell_key, valid, success (success_referee), strict (success_referee_strict), llm_calls
 (Jev L2 questions + Jane realtime calls: floor's hook_results.crystal.llm_calls), jev_calls, l1_ms_p95, realtime_calls, wall_s (episode), lane_s (claim to
@@ -64,6 +75,11 @@ STALL_S = int(os.environ.get("JH_STALL_S", "600"))   # an episode log silent thi
 LOST_AFTER_S = 300
 MAX_LOST = 3
 STATUS_MAX_AGE_S = 600
+SCORED_SPLITS = ("dev", "guard", "heldout")
+REHEARSAL_WAIT_FRESH_S = 2 * POLL_S + 30   # a waiting rehearsal re-marks itself every poll
+YIELD_MAX_S = 90                           # a scored arm yields freed lanes at most this long (never starves)
+TAIL_PACK_FRAC = 0.2
+TAIL_DUP_FRAC = 0.1
 CAPACITY_FRESH_S = fconfig.CAPACITY_FRESH_S
 REBALANCE_WINDOW_S = fconfig.STARVED_WINDOW_S
 TUNNEL_PORT = 18443
@@ -172,9 +188,11 @@ class Ledger:
         led, _ = self.snapshot()
         return sum(1 for e in led.get("lanes", {}).values() if e.get("box") == box_id)
 
-    def reserve(self, job_id: str, name: str, box_id: str, l2_on: bool, capacity: int, cells: list[str]) -> int | None:
+    def reserve(self, job_id: str, name: str, box_id: str, l2_on: bool, capacity: int, cells: list[str],
+                dup: bool = False) -> int | None:
         """Atomically reserve one lane on box_id; None when the box is full or (l2_on) the fleet-wide L2-on cap is hit.
-        Returns the lane's port."""
+        Returns the lane's port. `dup` (JH_TAIL_DUP, lineage 4+): a tail duplicate's lane, marked so that a restarted
+        runner never adopts it as a normal lane."""
         with self.both() as (led, l2):
             on_box = [e for e in led["lanes"].values() if e.get("box") == box_id]
             if len(on_box) >= capacity:
@@ -192,6 +210,8 @@ class Ledger:
                 return None
             ent = {"job": job_id, "box": box_id, "l2_on": bool(l2_on), "port": port, "ts": int(time.time()),
                    "runner": runner_id(), "cells": list(cells)}
+            if dup:
+                ent["dup"] = True
             led["lanes"][name] = ent
             if l2_on:
                 l2["lanes"][name] = {"job": job_id, "box": box_id, "ts": ent["ts"], "runner": ent["runner"]}
@@ -223,6 +243,12 @@ class Ledger:
 
     def l2_count(self) -> int:
         return len(self.snapshot()[1].get("lanes", {}))
+
+    def undup(self, name: str) -> None:
+        """A tail duplicate adopted as its cell's lane (JH_TAIL_DUP): from now on a normal lane of its job."""
+        with self.both() as (led, _):
+            if name in led["lanes"]:
+                led["lanes"][name].pop("dup", None)
 
     def claim_rebalance(self, box_id: str, now: float) -> bool:
         """One rebalance action per starved box per window, whichever runner sees it first."""
@@ -576,6 +602,16 @@ class BoxOps:
                 else:
                     B.install_harness(box, Path(src) if src else None)
                 self._installed.add(key)
+            if job.get("vla_skill"):   # D59: a VLA candidate's hand skill (checkpoint + encoder, sha256-checked)
+                key = (b["id"], "vla", json.dumps(job["vla_skill"], sort_keys=True))
+                if key not in self._installed:
+                    B.install_skill(box, job["vla_skill"])
+                    self._installed.add(key)
+            if job.get("vlm_skill"):   # D61: a VLM candidate's look skill (base model + adapter, sha256-checked, unpacked)
+                key = (b["id"], "vlm", json.dumps(job["vlm_skill"], sort_keys=True))
+                if key not in self._installed:
+                    B.install_skill(box, job["vlm_skill"])
+                    self._installed.add(key)
         return True
 
     def _import_bad(self, box: B.Box, job: dict, why: str) -> None:
@@ -870,6 +906,10 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         # L2 on, which always runs on Isaac
         **({"l1_answers": int(crystal.get("l1_answers") or 0), "l1_unsure": int(crystal.get("l1_unsure") or 0)}
            if "l1_unsure" in crystal and valid and res.get("backend") != "mujoco" else {}),
+        # D56 (lineage 4+, floor.liberrors): the library's own error counter for this shift ({kind: n} + total), only
+        # when the hook read one (a library without take_errors, lineages 1-3: absent, the row unchanged)
+        **({"l1_errors": dict(crystal["l1_errors"]), "l1_errors_total": int(crystal.get("l1_errors_total") or 0)}
+           if isinstance(crystal.get("l1_errors"), dict) else {}),
     }
 
 
@@ -884,6 +924,47 @@ def append_event(path: str | os.PathLike | None, ev: dict) -> None:
         f.write(line)
         f.flush()
         fcntl.flock(f, fcntl.LOCK_UN)
+
+
+def timing_on() -> bool:
+    """JH_TIMING_EVENTS=1 (scripts/lineage.sh sets it for lineage 4+): the additive generation-timing events
+    (docs/concepts/observability.md "Generation timing"). Unset (lineages 1-3): not one byte more in events.jsonl."""
+    return os.environ.get("JH_TIMING_EVENTS") == "1"
+
+
+def speed_on(name: str) -> bool:
+    """A D63 speed lever's env flag (JH_REHEARSAL_FIRST, JH_TAIL_PACK, JH_TAIL_DUP): "1" = on. scripts/lineage.sh sets
+    them for lineage 4+ only; unset (lineages 1-3, smoke runs) = the old dispatch, byte for byte."""
+    return os.environ.get(name) == "1"
+
+
+def waiting_path() -> Path:
+    """JH_REHEARSAL_FIRST: {"jobs": {job id: {ts, cells, backend}}}, the night rehearsal jobs that have queued cells
+    and no free lane, fleet-wide (every runner process shares fleet_dir())."""
+    return fleet_dir() / "rehearsal-waiting.json"
+
+
+def rehearsals_waiting(backend: str, now: float, exclude: str = "") -> list[str]:
+    """Job ids of rehearsals of this backend that marked themselves waiting within REHEARSAL_WAIT_FRESH_S."""
+    w = read_json(waiting_path(), {}) or {}
+    return sorted(k for k, v in (w.get("jobs") or {}).items()
+                  if k != exclude and (v.get("backend") or "isaac") == backend
+                  and now - float(v.get("ts") or 0) <= REHEARSAL_WAIT_FRESH_S)
+
+
+def lanes_waiting_path() -> Path:
+    """JH_DEV_SPECULATE: {"jobs": {job id: {ts, cells, backend, l2_on}}}, every NON-speculative job (rehearsal, day, dev,
+    guard, held-out) that has queued cells and no free lane, fleet-wide. A speculative arm never dispatches while any
+    entry of its backend is fresh: it only takes lanes nothing else wants."""
+    return fleet_dir() / "lanes-waiting.json"
+
+
+def jobs_waiting(backend: str, now: float, exclude: str = "") -> list[str]:
+    """Job ids of non-speculative jobs of this backend that marked themselves waiting within REHEARSAL_WAIT_FRESH_S."""
+    w = read_json(lanes_waiting_path(), {}) or {}
+    return sorted(k for k, v in (w.get("jobs") or {}).items()
+                  if k != exclude and (v.get("backend") or "isaac") == backend
+                  and now - float(v.get("ts") or 0) <= REHEARSAL_WAIT_FRESH_S)
 
 
 # ------------------------------------------------------------------------------------------------ the job
@@ -921,6 +1002,11 @@ class JobRun:
         self.bad_box: dict[str, float] = {}
         self.seq = 0
         self.l2_full_logged = False
+        self.waiting_since: float | None = None   # timing: cells queued with no free lane (one lanes-waiting per wait)
+        self.dups: dict[str, dict] = {}           # JH_TAIL_DUP: duplicate lanes not (yet) adopted: name -> lane record
+        self.yield_since: float | None = None     # JH_REHEARSAL_FIRST: free lanes left to a waiting rehearsal since
+        self.marked_waiting = False               # JH_REHEARSAL_FIRST: this rehearsal job is in waiting_path()
+        self.marked_lanes_waiting = False         # JH_DEV_SPECULATE: this (non-speculative) job is in lanes_waiting_path()
 
     # persistence -----------------------------------------------------------------------------------------------
     def save(self) -> None:
@@ -958,6 +1044,11 @@ class JobRun:
     def adopt(self) -> None:
         for name, e in self.ledger.adopt(self.id).items():
             keys = [k for k in e.get("cells") or [] if k in self.cells and self.cells[k]["status"] != "done"]
+            if e.get("dup"):   # a tail duplicate (JH_TAIL_DUP): stays a duplicate, never a lane of its cell
+                self.dups[name] = {"name": name, "box": e["box"], "port": e.get("port"), "l2_on": e.get("l2_on"),
+                                   "run": f"~/jh/runs/{self.slug}/{name}", "cells": list(e.get("cells") or []),
+                                   "ts": e.get("ts") or self.now(), "box_name": e["box"]}
+                continue
             self.lanes[name] = {"name": name, "box": e["box"], "port": e.get("port"), "l2_on": e.get("l2_on"),
                                 "run": f"~/jh/runs/{self.slug}/{name}", "cells": keys, "handled": set(),
                                 "ts": e.get("ts") or self.now(), "box_name": e["box"]}
@@ -982,12 +1073,16 @@ class JobRun:
             if self.now() > deadline:
                 self.give_up("job timeout")
                 break
+            if self._cancelled():   # JH_DEV_SPECULATE: a speculative arm whose night shipped (never read)
+                self.give_up("speculative arm discarded")
+                break
             boxes = {b["id"]: b for b in self.fleet.boxes()}
             self.poll(boxes)
             if self.tail_cutoff():
                 break
             self.act_rebalance(boxes)
             self.dispatch(boxes)
+            self.tail_dups(boxes)
             self.save()
             if self.done():
                 break
@@ -1065,6 +1160,8 @@ class JobRun:
     def finish(self) -> None:
         self.save()
         boxes = {ln["box"] for ln in self.lanes.values()} | {z["box"] for z in self.zombies.values()}
+        self.close_dups("job done")
+        self._mark_waiting(0)
         self.close_lanes()
         if self.job.get("l2_on"):
             for b in {r.get("box_id") for r in self.rows.values() if r.get("box_id")} | boxes:
@@ -1199,9 +1296,11 @@ class JobRun:
         if c["lost"] >= MAX_LOST:
             self._final_invalid(k, f"lost {c['lost']} times ({why})")
             return
-        c.update(status="todo", lane=None)
         if box_id not in c["avoid"]:
             c["avoid"].append(box_id)
+        if self._adopt_dup(k, box_id, why):   # JH_TAIL_DUP: the cell's next attempt is already running elsewhere
+            return
+        c.update(status="todo", lane=None)
 
     def _final_invalid(self, k: str, why: str) -> None:
         self.rows[k] = build_row(self.specs[k], None, {"invalid_reason": why, "attempts": self.cells[k]["attempts"]},
@@ -1222,7 +1321,8 @@ class JobRun:
         row["backend"] = self.job.get("backend") or "isaac"
         self._event("shift-scored", k, {"box": b["id"], "box_name": b.get("name"), "lane": lane}
                     | {x: row[x] for x in ("valid", "success", "strict", "llm_calls", "l1_ms_p95", "usd", "wall_s")}
-                    | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")},
+                    | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")}
+                    | {x: row[x] for x in ("l1_errors_total", "l1_errors") if x in row},   # D56, only with a count
                     attempt=c["attempts"])
         c["started"] = False
         if row["valid"] or c["attempts"] >= self.job["max_attempts"] or row["invalid_reason"] == BLOWUP_INVALID:
@@ -1273,6 +1373,13 @@ class JobRun:
         self.requeue_orphans()
         todo = [k for k in self.order if self.cells[k]["status"] == "todo"]
         if not todo:
+            self.yield_since = None
+            self._mark_waiting(0)
+            return
+        spec = self._speculative()
+        if spec and self._others_waiting():   # JH_DEV_SPECULATE: lowest priority, below every other job
+            self.yield_since = None
+            self._timing_wait(len(todo), "speculative: another job waits")
             return
         led, _ = self.ledger.snapshot()
         held: dict[str, int] = {}
@@ -1297,12 +1404,21 @@ class JobRun:
                 avail[bid] = free
         total = sum(avail.values())
         if total <= 0:
+            self.yield_since = None
+            self._mark_waiting(len(todo))
+            self._timing_wait(len(todo), "no free lane")
             want = getattr(self.fleet, "want", None)   # a fleet view that can bring boxes up (stage/mjlanes.py)
-            if want is not None:
+            if want is not None and not spec:          # a speculative arm never brings a box up
                 with contextlib.suppress(Exception):
                     want(len(todo))
             return
+        if self._yield_to_rehearsals(len(todo)):
+            return
         per = max(1, min(CELLS_PER_LANE, math.ceil(len(todo) / total)))
+        if speed_on("JH_TAIL_PACK") and len(todo) <= max(1, int(TAIL_PACK_FRAC * len(self.order))):
+            per = 1   # D63: the arm's last cells one per lane, so no straggler waits behind another episode
+        if spec:
+            per = 1   # JH_DEV_SPECULATE: a lane frees after the one cell it runs (a waiting job never waits for two)
         while todo and any(v > 0 for v in avail.values()):
             progressed = False
             for bid in sorted(avail, key=lambda x: (-avail[x], x)):
@@ -1324,9 +1440,11 @@ class JobRun:
                     continue
                 r = self._launch(boxes[bid], pick, int(boxes[bid].get("lanes_fit") or 0))
                 if r == "l2cap":
+                    self._timing_wait(len(todo), "L2-on cap")
                     if not self.l2_full_logged:
                         log(f"{self.id}: fleet-wide L2-on cap ({self.ledger.cap_now()}) reached; waiting")
                         self.l2_full_logged = True
+                    self._mark_lanes_waiting(len(todo))   # JH_DEV_SPECULATE: a speculative arm leaves L2-on slots too
                     return
                 if r != "ok":
                     avail[bid] = 0
@@ -1337,6 +1455,230 @@ class JobRun:
                 progressed = True
             if not progressed:
                 break
+        self._mark_waiting(len(todo))
+
+    # D63 speed levers (lineage 4+) -------------------------------------------------------------------------------
+    def _is_scored_arm(self) -> bool:
+        return self.job.get("split") in SCORED_SPLITS and self.job.get("phase") != "rehearse"
+
+    def _speculative(self) -> bool:
+        """JH_DEV_SPECULATE (lineage 4+): a speculative dev arm (job key `speculative`: {promote_file, cancel_file}, set by
+        stage/round.py) still at the lowest priority. Once its promote file exists (a night that did not ship adopted
+        it as its dev arm) it is an ordinary scored arm."""
+        sp = self.job.get("speculative")
+        if not sp:
+            return False
+        pf = sp.get("promote_file") if isinstance(sp, dict) else None
+        return not (pf and Path(pf).exists())
+
+    def _cancelled(self) -> bool:
+        sp = self.job.get("speculative")
+        cf_ = sp.get("cancel_file") if isinstance(sp, dict) else None
+        return bool(cf_) and Path(cf_).exists()
+
+    def _others_waiting(self) -> bool:
+        """Any other job of this backend waiting for a lane: a night's rehearsal (rehearsal-waiting.json) or any
+        non-speculative arm (lanes-waiting.json)."""
+        be = self.job.get("backend") or "isaac"
+        return bool(rehearsals_waiting(be, self.now(), exclude=self.id) or jobs_waiting(be, self.now(), exclude=self.id))
+
+    def _mark_lanes_waiting(self, n_left: int) -> None:
+        """JH_DEV_SPECULATE: every non-speculative job is in lanes_waiting_path() while it has cells and no lane."""
+        if not speed_on("JH_DEV_SPECULATE") or self._speculative():
+            return
+        if n_left <= 0 and not self.marked_lanes_waiting:
+            return
+        with contextlib.suppress(Exception), locked_json(lanes_waiting_path(), {"jobs": {}}) as w:
+            jobs = w["jobs"]
+            for k in [k for k, v in jobs.items() if self.now() - float(v.get("ts") or 0) > 3600]:
+                jobs.pop(k, None)
+            if n_left > 0:
+                jobs[self.id] = {"ts": self.now(), "cells": int(n_left), "backend": self.job.get("backend") or "isaac",
+                                 "l2_on": bool(self.job.get("l2_on"))}
+            else:
+                jobs.pop(self.id, None)
+        self.marked_lanes_waiting = n_left > 0
+
+    def _mark_waiting(self, n_left: int) -> None:
+        """JH_REHEARSAL_FIRST, a night's rehearsal job: in waiting_path() while it has cells and no lane for them.
+        JH_DEV_SPECULATE: every non-speculative job also in lanes_waiting_path()."""
+        self._mark_lanes_waiting(n_left)
+        if not (speed_on("JH_REHEARSAL_FIRST") and self.job.get("phase") == "rehearse"):
+            return
+        if n_left <= 0 and not self.marked_waiting:
+            return
+        with contextlib.suppress(Exception), locked_json(waiting_path(), {"jobs": {}}) as w:
+            jobs = w["jobs"]
+            for k in [k for k, v in jobs.items() if self.now() - float(v.get("ts") or 0) > 3600]:
+                jobs.pop(k, None)
+            if n_left > 0:
+                jobs[self.id] = {"ts": self.now(), "cells": int(n_left), "backend": self.job.get("backend") or "isaac"}
+            else:
+                jobs.pop(self.id, None)
+        self.marked_waiting = n_left > 0
+
+    def _yield_to_rehearsals(self, n_todo: int) -> bool:
+        """JH_REHEARSAL_FIRST, a scored arm with free lanes in sight: leave them to a night's rehearsal that is waiting
+        for a lane (it polls every POLL_S and takes them), for at most YIELD_MAX_S while they stay free (a rehearsal
+        that cannot use them never starves the arm). A cell's result does not depend on when it runs: this moves only
+        when a scored cell starts, never which cells run or how."""
+        if not (speed_on("JH_REHEARSAL_FIRST") and self._is_scored_arm()):
+            return False
+        if not rehearsals_waiting(self.job.get("backend") or "isaac", self.now(), exclude=self.id):
+            self.yield_since = None
+            return False
+        if self.yield_since is None:
+            self.yield_since = self.now()
+            self._timing_wait(n_todo, "rehearsal first")
+        return self.now() - self.yield_since <= YIELD_MAX_S
+
+    def _dup_eligible(self) -> bool:
+        """JH_TAIL_DUP applies to scored L2-off Isaac arms (no Jev calls, no L2-on slot) without a cutoff or timeout."""
+        return (speed_on("JH_TAIL_DUP") and self._is_scored_arm() and not self.job.get("l2_on") and not self._speculative()
+                and (self.job.get("backend") or "isaac") == "isaac" and not self.job.get("tail_cutoff")
+                and not self.job.get("timeout_s"))
+
+    def _dup_event(self, state: str, k: str, d: dict, why: str = "") -> None:
+        ev = {"ts": iso(), "event": "tail-dup", "job": self.id, "state": state, "cell_key": k, "lane": d["name"],
+              "box": d["box"]}
+        ev.update({f: self.job[f] for f in ("candidate", "split", "phase", "arm", "night") if self.job.get(f) is not None})
+        if os.environ.get("JH_GEN", "").isdigit():
+            ev["gen"] = int(os.environ["JH_GEN"])
+        if os.environ.get("JH_EXAM_DIGEST"):
+            ev["examDigest"] = os.environ["JH_EXAM_DIGEST"]
+        if why:
+            ev["why"] = why
+        append_event(self.job.get("events_path"), ev)
+
+    def tail_dups(self, boxes: dict) -> None:
+        """JH_TAIL_DUP (D63): once every cell is dispatched and <= 10 % of the job is still running, each running cell
+        gets ONE duplicate lane on another box with a free lane (none while a night's rehearsal waits for a lane). The
+        duplicate is the cell's next attempt started early: it is adopted only when the original's lane is lost (the
+        rule that requeues a lost cell today), and dropped the moment the original is scored, valid or not. Nothing
+        ever reads a duplicate's result unless it was adopted, so finish order decides nothing."""
+        if not self._dup_eligible():
+            return
+        self._poll_dups(boxes)
+        if any(c["status"] == "todo" for c in self.cells.values()):
+            return
+        running = [k for k in self.order if self.cells[k]["status"] == "running"]
+        if not running or len(running) > max(1, math.ceil(TAIL_DUP_FRAC * len(self.order))):
+            return
+        if rehearsals_waiting("isaac", self.now()):
+            return
+        have = {k for d in self.dups.values() for k in d["cells"]}
+        led, _ = self.ledger.snapshot()
+        held: dict[str, int] = {}
+        for e in led.get("lanes", {}).values():
+            held[e.get("box")] = held.get(e.get("box"), 0) + 1
+        for k in running:
+            ln = self.lanes.get(self.cells[k]["lane"] or "")
+            if k in have or ln is None or self.cells[k]["lost"] + 1 >= MAX_LOST:
+                continue
+            for bid in sorted(boxes, key=lambda x: (-(int(boxes[x].get("lanes_fit") or 0) - held.get(x, 0)), x)):
+                b = boxes[bid]
+                if bid == ln["box"] or b.get("starved") or self.bad_box.get(bid, 0) > self.now():
+                    continue
+                if int(b.get("lanes_fit") or 0) - max(held.get(bid, 0), int(b.get("lanes_ours") or 0)) <= 0:
+                    continue
+                try:
+                    if not self.ops.ensure_ready(b, self.job):
+                        continue
+                except Exception:  # noqa: BLE001 - not usable now; the original runs on regardless
+                    continue
+                if self._launch_dup(b, k):
+                    held[bid] = held.get(bid, 0) + 1
+                    break
+
+    def _launch_dup(self, b: dict, k: str) -> bool:
+        self.seq += 1
+        name = f"{self.slug}-{self.seq:03d}"
+        port = self.ledger.reserve(self.id, name, b["id"], False, int(b.get("lanes_fit") or 0), [k], dup=True)
+        if port is None:
+            self.seq -= 1
+            return False
+        lane = {"name": name, "run": f"~/jh/runs/{self.slug}/{name}", "port": port, "l2_on": False,
+                "specs": [self.specs[k]], "lab_commit": self.job["lab_commit"], "src_content": self.job.get("src_content"),
+                "expected_per_h": 3600.0 / float(self.job.get("expected_episode_s") or EXPECTED_EPISODE_S),
+                "episode_timeout": int(self.job["episode_timeout"])}
+        try:
+            self.ops.launch(b, lane)
+        except Exception as e:  # noqa: BLE001
+            log(f"{self.id}: duplicate {name} on {b.get('name')} failed: {e!r}")
+            self.ledger.release(name)
+            self.bad_box[b["id"]] = self.now() + 300
+            return False
+        d = {"name": name, "box": b["id"], "port": port, "l2_on": False, "run": lane["run"], "cells": [k],
+             "ts": self.now(), "box_name": b.get("name")}
+        self.dups[name] = d
+        log(f"{self.id}: tail duplicate {name} on {b.get('name')} for {k} (used only if its lane is lost)")
+        self._dup_event("launched", k, d)
+        return True
+
+    def _poll_dups(self, boxes: dict) -> None:
+        """Drop the duplicates whose cell no longer runs on another lane (scored, final or adopted elsewhere), and free
+        the ledger slot of one whose script exited (its run dir stays on the box until it is dropped or adopted)."""
+        live: dict[str, list[str]] = {}
+        for name, d in list(self.dups.items()):
+            k = d["cells"][0] if d["cells"] else None
+            c = self.cells.get(k) if k else None
+            if c is None or c["status"] != "running" or c["lane"] == name:
+                self._drop_dup(name, "original scored" if c is not None and c["status"] == "done" else "not needed")
+                continue
+            if (boxes.get(d["box"]) or self._box_any(d["box"])) is None:
+                self.ledger.release(name)
+                self.dups.pop(name, None)
+                self._dup_event("dropped", k, d, "its box left the fleet")
+                continue
+            if not d.get("exited"):
+                live.setdefault(d["box"], []).append(name)
+        for box_id, names in live.items():   # one probe per box
+            b = boxes.get(box_id) or self._box_any(box_id)
+            res = None
+            with contextlib.suppress(Exception):
+                res = self.ops.probe(b, {n: {"run": self.dups[n]["run"],
+                                            "cells": {k: ep_rel(self.specs[k]) for k in self.dups[n]["cells"]}}
+                                        for n in names})
+            for n in names:
+                lr = ((res or {}).get("lanes") or {}).get(n)
+                if lr is not None and not lr.get("alive"):
+                    self.dups[n]["exited"] = True
+                    self.ledger.release(n)
+
+    def _drop_dup(self, name: str, why: str) -> None:
+        d = self.dups.pop(name, None)
+        if d is None:
+            return
+        b = self._box_dict(d["box"]) or self._box_any(d["box"])
+        if b:
+            with contextlib.suppress(Exception):
+                self.ops.stop(b, {name: d["run"]})
+                self.ops.cleanup(b, name)
+        self.ledger.release(name)
+        self._dup_event("dropped", d["cells"][0] if d["cells"] else "", d, why)
+
+    def close_dups(self, why: str) -> None:
+        for name in list(self.dups):
+            self._drop_dup(name, why)
+
+    def _adopt_dup(self, k: str, box_id: str, why: str) -> bool:
+        """The original lane of k was lost: its duplicate (on another box) becomes the cell's lane, exactly as the
+        requeued attempt would have. -> True when adopted."""
+        d = next((x for x in self.dups.values() if k in x["cells"] and x["box"] != box_id), None)
+        if d is None:
+            return False
+        self.dups.pop(d["name"], None)
+        if d.get("exited"):   # finished (or died) after its slot was freed: re-hold it until its result is pulled
+            self.ledger.reserve(self.id, d["name"], d["box"], False, 10 ** 6, [k])
+        else:
+            self.ledger.undup(d["name"])
+        self.lanes[d["name"]] = {"name": d["name"], "box": d["box"], "port": d.get("port"), "l2_on": False,
+                                 "run": d["run"], "cells": [k], "handled": set(), "ts": d["ts"],
+                                 "box_name": d.get("box_name")}
+        self.cells[k].update(status="running", lane=d["name"])
+        log(f"{self.id}: {k}: lane lost ({why}); its tail duplicate {d['name']} is now its lane")
+        self._dup_event("adopted", k, d, why)
+        return True
 
     def _launch(self, b: dict, keys: list[str], capacity: int) -> str:
         self.seq += 1
@@ -1363,7 +1705,36 @@ class JobRun:
         for k in keys:
             self.cells[k].update(status="running", lane=name)
         log(f"{self.id}: lane {name} on {b.get('name')} :{port} {'L2-on' if l2 else 'L2-off'}: {', '.join(keys)}")
+        self._timing("lane-launched", {"lane": name, "box": b["id"], "box_name": b.get("name"), "cells": len(keys),
+                                       "l2_on": l2, **({"waited_s": round(self.now() - self.waiting_since, 1)}
+                                                       if self.waiting_since is not None else {})})
+        self.waiting_since = None
         return "ok"
+
+    # timing (JH_TIMING_EVENTS=1, lineage 4+) -------------------------------------------------------------------
+    def _timing(self, kind: str, extra: dict) -> None:
+        """lane-launched / lanes-waiting: the job's identity (gen, examDigest, candidate, split, phase, arm, night,
+        backend, job) plus `extra`. The lane launch is what turns cells-waiting into server-start time: the lane's
+        first shift-started follows once its simulator is up."""
+        if not timing_on():
+            return
+        ev = {"ts": iso(), "event": kind, "job": self.id}
+        for f, env in (("gen", "JH_GEN"), ("examDigest", "JH_EXAM_DIGEST"), ("lineage", None)):
+            v = self.job.get(f)
+            if v is None and env and os.environ.get(env):
+                v = int(os.environ[env]) if f == "gen" and os.environ[env].isdigit() else os.environ[env]
+            if v is not None:
+                ev[f] = v
+        ev.update({f: self.job[f] for f in ("candidate", "split", "phase", "arm", "night") if self.job.get(f) is not None})
+        ev["backend"] = self.job.get("backend") or "isaac"
+        ev.update(extra)
+        append_event(self.job.get("events_path"), ev)
+
+    def _timing_wait(self, n: int, why: str) -> None:
+        """One lanes-waiting per wait (cells queued, no lane to put them on); the next lane-launched ends it."""
+        if self.waiting_since is None:
+            self.waiting_since = self.now()
+            self._timing("lanes-waiting", {"cells": n, "reason": why})
 
     # events ----------------------------------------------------------------------------------------------------
     def _event(self, kind: str, k: str, extra: dict, attempt: int, ts: float | None = None) -> None:

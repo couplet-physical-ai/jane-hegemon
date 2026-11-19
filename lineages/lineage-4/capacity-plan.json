@@ -1,0 +1,33 @@
+{
+ "_doc": "Lineage 4's pre-registered capacity plan (D63, worker speed-l4, Nov 19 00:00Z). scripts/lineages.py writes runs/lineage-4/capacity.json from scripts/capacity_plan.py when it starts lineage 4 (spot reach measured again then); fields under `override` here win over the computed ones (empty: none). capacity_check.py logs incidents against planned_lanes; the driver's warm pool keeps the fleet there; stage/round.py runs at most nights_max nights at once (JH_NIGHT_SLOTS). D64 (worker speed-l4b, overseer ruling Nov 19): `on_demand` = the on-demand fill: the warm pool aims at lanes_target, spot first, then on-demand G in us-east-1/us-east-2 only (the devbox and gateway-tunnel side; ap-northeast-1 stays out: no lab AMI or snapshot there and +~145 ms on every L2 call through the tunnel), list price at most usd_h_cap_extra $/h above the spot pool, within today's on-demand quota (never a quota request); on-demand boxes are released first (lineage end, budget alert, STOP, plan shrink).",
+ "plan_as_of": {
+  "campaign": "jh-l1",
+  "planned_lanes": 60,
+  "lanes_needed": 60,
+  "lanes_per_night": 10,
+  "lanes_per_night_min": 7,
+  "nights_in_flight": 6,
+  "nights_max": 6,
+  "achievable_spot_lanes": 60,
+  "pass_orders": {
+   "isaac": 52,
+   "mujoco": 32,
+   "max_cells": 84
+  },
+  "mujoco_lanes_needed": 18,
+  "basis": "lineage 3 gen 0 rehearsal shifts (runs/lineage-3/events.jsonl): Isaac 2,328 lane-min / 427 cells, MuJoCo 337 / 162; full pass = max_cells orders x 2 libraries; target pass 60 min, starved above 90 min",
+  "set_by": "lineages (D63 capacity plan)",
+  "at": "2026-11-18T23:32:14Z",
+  "why": "6 nights in flight x 10 Isaac lanes a night (full pass 104 Isaac cells x 5.45 lane-min in 60 min) = 60; spot reachable today 60; nights_max 6 (a night is starved below 7 lanes)",
+  "achievable_source": "fleet plan (spot)"
+ },
+ "on_demand": {
+  "lanes_target": 80,
+  "usd_h_cap_extra": 15,
+  "regions": [
+   "us-east-1",
+   "us-east-2"
+  ]
+ },
+ "override": {}
+}

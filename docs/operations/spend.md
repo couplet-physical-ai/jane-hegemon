@@ -54,6 +54,8 @@ figure and lineage 2 (mid gen 1) at about 3.5×.
 | `jane_realtime` | Cell rows `usd_realtime` in every `rounds/*/arms/*.json` (dev, guard, day and rehearsal arms). | As the floor's realtime client priced it (gateway cost header, else Opus list). |
 | `jev` | `jev_calls.jsonl` token `usage` of every Jev call (`src` `l2`), across `runs/`, `janegate/`, `smoke/`, `mjprobe/`; identical copies count once (by content hash). | **Assumed** $4 / $20 per M input/output tokens (the gateway's Opus 5.5 list). Jev is TypeSafe System One (`api.typesafe.ai/v1/systemone`, `learning/vla/jev/client.py`); TypeSafe publishes no per-token rate, so the tracker uses a deliberately high one. Override with `JH_JEV_USD_PER_MTOK=in,out`. |
 | `drafter` | The core's `spend.jsonl` `drafter` rows: Bedrock tokens at list (`core/spend.ts`), content-filtered re-sends included (`core/drafter.ts` records every request). | Bedrock Opus 5.5 list. |
+| `vla_train`, `vlm_train` (itemised; `<skill>_train`) | D59/D61, lineage 4+: the learned skills' gen-level training jobs, `rounds/*/<skill>.json` and `<skill>-invalid.json` `usd` / `gpu_min` (vla/job.py: box time from acquisition to clean-up at the box's $/h). Itemised per lineage (jobs, invalid, cached): jobs on our own GPU boxes are already in `gpu_boxes`, so **never added to the total a second time** (as D53's night jobs); a job billed elsewhere sets `billing: "service"` and is listed as `outside_boxes_usd`. | The box's fleet `usd_h` (the whole box's price: conservative). |
+| `vlm_train`, `vlm_infer` (added) | D61: the look skill's managed jobs, from its own ledger `/data/jane-hegemon/vlm/jobs.jsonl` (one row per SageMaker training / eval job, written by `vlm/sm` at job end, and per labelling batch; the last row of a job counts once). SageMaker is not EC2, so these are **added to the total**: `vlm_train` (training, eval, labelling), `vlm_infer` (managed inference, if ever used; inference on our lane boxes is in `gpu_boxes`). Lineage = the job's run when it is a lineage run, else outside-lineages; campaign = the job's tag (`jh-vlm` for smokes). | `BillableTimeInSeconds` x the instance's on-demand training price (Pricing API, pinned in `vlm/sm/config.py`) at job end, not Cost Explorer; labelling: the calls' own usage x list price. |
 
 ### Attribution
 
@@ -93,11 +95,46 @@ All under `/data/jane-hegemon/spend/`:
 | file | what |
 |---|---|
 | `total.json` | `total`, `budget` (10000), `remaining`, `alert` (at `alert_threshold`, 8000), `budget_stop`, `stop_at` (9200), `stop_reserve`, `as_of`; `by_category`, `by_lineage`, `by_campaign` (each with every category and `total`); `burn_usd_per_h` (boxes running and stopped right now); `core` and `core_vs_tracker` (the core's own per-lineage figure next to ours); `boxes[]` (per instance: intervals, run hours, compute/EBS/IPv4 USD, price and end sources); `llm` detail (nights, Jev tokens, assumed rate); `cost_explorer`; `warnings`; `gaps`. |
-| `history.jsonl` | One line per run: `as_of`, `total`, `remaining`, `by_category`, `by_lineage`, `burn_usd_per_h`. |
+| `history.jsonl` | One line per run: `as_of`, `total`, `remaining`, `by_category`, `by_lineage`, `burn_usd_per_h`; from Nov 19 also `by_campaign` (totals), `burn_6h_usd_h` and `fleet_run_rate_usd_h`. The burn is the slope of these rows ([Burn and runway](#burn-and-runway)). |
+| `total.json` `runway` | `burn_6h` / `burn_24h` (`hours`, `from`, `to`, `usd`, `usd_h`, `fleet_usd_h`, `llm_usd_h`, `other_usd_h`, `by_category_usd_h`, `by_campaign_usd_h`), `fleet_run_rate` (`usd_h`, `as_of`, `by_campaign`), `hours_to_stop` / `days_to_stop`, `stop_eta` (UTC) and `stop_eta_et`, `hours_to_alert` / `days_to_alert`, `alert_eta` / `alert_eta_et`, `over_stop`, `burn_alert` (`armed`, `active`, `fired_at`, `fired_burn`, `below_since`), `line` (the runway sentence LAST.md and STATUS print). |
+| `ALERT-BURN45` | Present while the burn alert is active: the 6 h burn passed $45/h. JSON: `ts`, `burn_usd_h`, `threshold_usd_h`, `total`, `days_to_stop`, `stop_eta(_et)`, `contributors` (fleet / LLM / VLM-jobs $/h from the 6 h slope, the 6 h slope by category and by campaign, the fleet run-rate by campaign), `lineage`, `summary`. Removed when the alert re-arms. |
+| `burn-alert.json`, `burn-alerts.jsonl` | The alert's state, and one line per firing and per re-arm. |
 | `SUMMARY.md` | The same as tables, for people. |
 | `BUDGET-STOP` | Written once, the first time the total reaches the budget stop ($9,200): timestamp, total and what happened to the active lineage's STOP. |
 | `ALERT-8000` | Written once, the first time the total reaches the alert line, $8,000 (timestamp and total; the file is named for the line, so the $5,000 budget's would have been `ALERT-4000`). The same run appends a change-ledger row (`side: teacher`, `actor: spend-tracker`, `kind: note`, `subject: budget`) to the active lineage's `change-ledger.jsonl`. |
 | `cache/` | CloudTrail per instance (frozen an hour after termination), spot price history per AZ and type, describe state, per-file scan results keyed by size and mtime. Deleting it forces a full rebuild (about 30 s). |
+
+### Burn and runway
+
+`scripts/runway.py`, called by every `spend.py` run before it writes `total.json` (so every 15 min). It changes
+nothing but its own files and one event line.
+
+- **Burn** is the honest total's slope over a trailing window: `(total now − total of the last history row at or
+  before now − W) / the hours between them`, for **W = 6 h** (the headline number) and **24 h** (context). A window
+  needs history over at least half its length, else it is `null` and the line says so. The same slope per
+  category gives the split: **fleet** = `gpu_boxes + cpu_boxes + ebs + ipv4`, **LLM** = `jane_nights + jane_realtime
+  + jev + drafter`, **VLM jobs** = `vlm_train + vlm_infer` (SageMaker and labelling calls).
+  Night LLM cost lands when a night writes its `night.json`, so the 6 h number moves in steps; that is the spend.
+- **Fleet run-rate** is a different number and is shown next to it: what the fleet controller says its running boxes
+  accrue right now (`fleet/status.json` `usd_h_total`, the figure `python3 -m fleet status` prints), with $/h by
+  campaign. It is an instant, not a slope, and has no LLM in it.
+- **Runway** = `(9,200 − honest total) / 6 h burn` hours to the hard stop, and `(8,000 − total) / 6 h burn` to the
+  alert line, with the projected times in ET (rounded to the hour; Felipe reads ET). Over the stop, or with no burn,
+  there is no runway number and the line says why.
+- **Burn alert.** When the 6 h burn passes **$45/h** (`JH_BURN_ALERT_USD_H`): `ALERT-BURN45` (above) and one
+  `spend-burn-alert` line in the running lineage's `events.jsonl` (the driver's active lineage; none → the file
+  only), so Hegemon sees it in `LAST.md`'s flags and the console's feed. It fires **once per crossing** and re-arms
+  only after the 6 h burn has stayed **below $40/h for 2 h** (`JH_BURN_REARM_USD_H`); a reading at or over $40/h
+  restarts that clock. No STOP, no hold, no other side effect: what to do about the burn is Hegemon's call.
+
+Where it shows: `LAST.md` (the line after the spend line), each lineage's `STATUS.md` (a `Spend and runway` block
+refreshed with the first-time block every generation), `SUMMARY.md` (`**Runway:**`) and the Ansible console's status
+line (`runway 7.5 d at $44/h`, carried by the publisher's `spend-runway` event; [Observability](../concepts/observability.md#spend-and-runway-nov-19)).
+
+```text
+- runway: 7.5 days at $44/h (6 h burn; fleet $19/h, LLM $20/h, VLM jobs $5/h) → hard stop ~Nov 26 8 AM ET; $8,000
+  alert in 6.4 days (24 h burn $28/h; fleet run-rate now $21/h)
+```
 
 ### Commands
 

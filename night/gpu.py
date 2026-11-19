@@ -41,7 +41,7 @@ from veil.logs import hits
 
 MODELS_ROOT = Path(os.environ.get("JH_MODELS_ROOT", "/data/jane-hegemon/models"))
 CKPT_SUFFIXES = (".pt", ".pth", ".npz", ".npy", ".onnx", ".bin")   # what veil.reading.copy_library carries over
-RESERVE_S = 1000         # worst-case box time around a job: the box-side steps' own timeouts (STEP_S) + ssh margins (D60: +100 for the diversity pre-step)
+RESERVE_S = 1100         # worst-case box time around a job: the box-side steps' own timeouts (STEP_S) + ssh margins (D60: +200 for the diversity pre-step)
 MIN_RUN_S = 60           # a grant shorter than this is no grant
 OUT_MAX_MB = 200
 LOG_MAX = 200_000
@@ -665,10 +665,10 @@ class BoxRunner:
                          str(DIV_MAX_FRAMES), "--pin", EMB.WEIGHTS_SHA256]
             check_sandbox_argv(argv, jd, rt)
             rc, out, err = B.bash(box, f"cd {jd} && chmod -R a+rX work/shiftlogs work/lib && "
-                                       f"{shlex.join(argv)} 2>&1 | grep '^DIVERSITY ' | tail -n 1", STEP_S["diversity"])
-            line = next((x for x in out.splitlines() if x.startswith("DIVERSITY ")), None)
+                                       f"{shlex.join(argv)} 2>&1 | tail -n 20", STEP_S["diversity"])
+            line = next((x for x in reversed(out.splitlines()) if x.startswith("DIVERSITY ")), None)
             if line is None:
-                return {"error": f"no result (rc {rc}) {err[-200:]}"}
+                return {"error": f"no result (rc {rc}): {(out + err)[-300:]}"}
             return json.loads(line[len("DIVERSITY "):])
         except Exception as e:  # noqa: BLE001 - measurement only: the job runs anyway
             return {"error": f"{type(e).__name__}: {e}"[:300]}
@@ -678,8 +678,9 @@ class BoxRunner:
 # margin (15 s) they stay within RESERVE_S, so a job's metered box time is never above run_s + RESERVE_S
 # (D60 added the diversity pre-step: "enc" uploads the pinned encoder once per box, "diversity" runs it)
 STEP_S = {"ensure": 120, "lab": 60, "prep": 15, "upload": 90, "verify": 30, "launch": 30, "poll_over": 60,
-          "inspect": 30, "pull": 90, "cleanup": 45, "enc": 120, "diversity": 90}
-DIV_RUN_S = 75           # the pre-step's own timeout inside the sandbox (< STEP_S["diversity"])
+          "inspect": 30, "pull": 90, "cleanup": 45, "enc": 120, "diversity": 170}
+DIV_RUN_S = 150          # the pre-step's own timeout inside the sandbox (< STEP_S["diversity"]); a cold box's first
+                         # torch import + CUDA init can take a minute (and warms the job's own)
 DIV_MAX_FRAMES = 512
 
 

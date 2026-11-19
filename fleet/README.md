@@ -47,6 +47,9 @@ python -m fleet quota [--json]           # per region × G/P/STD × on-demand/sp
 python -m fleet plan --lanes N --hours H [--campaign X] [--region R]… [--type T]… [--on-demand-ok] [--spot-type one-time]
                      [--class gpu|cpu] [--cpu-per-lane N]
                                          # read-only: restart own stopped boxes first, then the spot ladder
+                                         # --on-demand-ok --od-max-usd-h C [--od-region R]… (D64 on-demand fill):
+                                         # on-demand only in those regions, cheapest per lane first, the campaign's
+                                         # on-demand boxes (running ones included) at most C $/h at list price
                                          # g7.8xlarge → g7e.4xlarge over AZs (cheapest spot AZ first), us-east-1 → us-east-2 → us-west-2
                                          # --class cpu: c7i.8xlarge → c7a.8xlarge → c7i.16xlarge → c7a.16xlarge on Standard quota
 python -m fleet up --campaign X --lanes N --hours H --max-usd D --approve [plan flags] [--no-gate]

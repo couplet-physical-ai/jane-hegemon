@@ -5,7 +5,8 @@
   "known",
   "L3 batch",
   "L4 batch 1",
-  "L4 batch 2"
+  "L4 batch 2",
+  "L4 batch 3"
  ],
  "vocabulary": {
   "verbs": {
@@ -47,13 +48,15 @@
    "regrasp": "kit:regrasp: retry the grasp after a failed or slipped pick",
    "reorient": "kit:reorient: stand a tipped item up before the normal pick (D58)",
    "unstack": "take an item off another before the task can go on",
+   "reslide": "kit:reslide: a pushed item turned off its line or stopped: turn it back square (push at its rear corner) or lift it over what stops it, then slide on",
    "none": "no challenge recovery (nominal only)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
    "L3 batch": "first-time batch for lineage 3 (ft-tasks, Nov 18)",
    "L4 batch 1": "first-time batch 1 for lineage 4 (ft-tasks-l4, Nov 18)",
-   "L4 batch 2": "first-time batch 2 for lineage 4 (ft-tasks-4b, from Nov 18 20:00Z)"
+   "L4 batch 2": "first-time batch 2 for lineage 4 (ft-tasks-4b, from Nov 18 20:00Z)",
+   "L4 batch 3": "first-time batch 3 for lineage 4+ (ft-tasks-4c, from Nov 19 00:20Z; kit:slide)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -623,6 +626,205 @@
    "lighting_label": "variable",
    "challenge_recovery": "look_again",
    "source": "tasks/T418/task.json"
+  },
+  {
+   "task": "T419",
+   "title": "Stand the sealant carton upright in its bin",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T419/task.json"
+  },
+  {
+   "task": "T420",
+   "title": "Retrieve the boxed contactor into the kitting tote",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "brown",
+     "material": "cardboard",
+     "state": "closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "stacked on top (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T420/task.json"
+  },
+  {
+   "task": "T424",
+   "title": "Stand the vial box upright in the in-test tray",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "variable",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T424/task.json"
+  },
+  {
+   "task": "T421",
+   "title": "Stack the crucible box on the crucible tray",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "lab bench",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T421/task.json"
+  },
+  {
+   "task": "T423",
+   "title": "Stand the granola bar box upright in the restock basket",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "dark green",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T423/task.json"
+  },
+  {
+   "task": "T422",
+   "title": "Seat the parts box in its kit tray pocket",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "black",
+     "material": "plastic",
+     "state": "lidded, full"
+    },
+    {
+     "class": "box",
+     "colour": "silver",
+     "material": "aluminium",
+     "state": "closed, stacked on top (v:stacked)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "variable",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T422/task.json"
+  },
+  {
+   "task": "T426",
+   "title": "Stand the returned fuse box upright in the restock crate",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white",
+     "material": "cardboard",
+     "state": "upright; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "variable",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T426/task.json"
+  },
+  {
+   "task": "T425",
+   "title": "Sort the earplug refill boxes into their bins",
+   "batch": "L4 batch 2",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "sort"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, yellow lid",
+     "material": "cardboard",
+     "state": "closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue lid",
+     "material": "cardboard",
+     "state": "closed; stacked on top (v:stacked)"
+    }
+   ],
+   "scene_type": "utility room",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "source": "tasks/T425/task.json"
   }
  ]
 }

@@ -1,0 +1,647 @@
+{
+ "id": "T425",
+ "title": "Sort the earplug refill boxes into their bins",
+ "setting": "Site maintenance building, PPE station by the locker room: a blue-grey steel PPE cabinet with its doors folded back, its pull-out work shelf with a black ribbed rubber mat in front of the robot, two earplug refill boxes on it (one with a yellow lid, one with a blue lid), a grey steel bin with a yellow FOAM label on the left and one with a blue CORDED label on the right, a blue nitrile glove box and a clipboard sign-out sheet; upper shelves of PPE stock behind (hard hats, coiled lanyards, spray cans, bags of glove packs, bottles of lens cleaner); a row of blue-grey lockers with name cards, a dark green steel bench, hard hats and hi-vis vests on hooks, a first aid cabinet, an eyewash station, a notice board and a red fire door around it.",
+ "lighting": "4000 K LED battens over the lockers and the cabinet: ordinary working light, a little stronger behind the cabinet, with shadows from the upper shelves on the back of the work shelf.",
+ "objects": [
+  "earplug refill box, foam: white printed board with a yellow lid, 100 x 70 x 65 mm, 0.22 kg",
+  "earplug refill box, corded: white printed board with a blue lid, 100 x 70 x 65 mm, 0.22 kg",
+  "bins: grey steel, 200 x 180 mm, 60 mm sides; left FOAM (yellow label), right CORDED (blue label)"
+ ],
+ "goal": "The yellow-lid box is in the FOAM bin (left) and the blue-lid box is in the CORDED bin (right), both flat, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:stacked",
+   "what": "the blue-lid box was left sitting on top of the yellow-lid one: the robot has to notice the stack, lift the blue box off and set it on the shelf, then sort both boxes into their bins."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T425.routine:Routine",
+ "gt": "tasks.T425.gt:score",
+ "horizon_s": 300.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the PPE station in the maintenance building today: two earplug refill boxes came in (about 100 x 70 x 65 mm). Sort them by lid colour: the yellow-lid foam box into the FOAM bin on the left, the blue-lid corded box into the CORDED bin on the right.",
+ "station_label": "Exowatt Austin maintenance building, PPE station",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "plugs_yellow": {
+    "at": [
+     0.45,
+     0.07,
+     0.8165
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "plugs_blue": {
+    "at": [
+     0.47,
+     -0.08,
+     0.8165
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   }
+  },
+  "conditions": {
+   "v:stacked": {
+    "items": {
+     "plugs_yellow": {
+      "at": [
+       0.46,
+       0.0,
+       0.8165
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.008
+      ],
+      "jitter_yaw_deg": 10
+     },
+     "plugs_blue": {
+      "rel": "plugs_yellow",
+      "at": [
+       0.0,
+       0.0,
+       0.8825
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.005
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "plugs_yellow",
+     "size": [
+      0.1,
+      0.07,
+      0.065
+     ],
+     "mass": 0.22,
+     "mu": 0.5,
+     "faces": [
+      2
+     ],
+     "colour": "yellow"
+    },
+    "say": "the yellow-lid box into the FOAM bin",
+    "pick": {
+     "center": [
+      0.47,
+      -0.02
+     ],
+     "half": [
+      0.12,
+      0.16
+     ],
+     "surface_z": 0.784
+    },
+    "place": {
+     "center": [
+      0.42,
+      0.33
+     ],
+     "half": [
+      0.02,
+      0.02
+     ],
+     "surface_z": 0.786,
+     "drop_clear": 0.008
+    },
+    "place_check": {
+     "center": [
+      0.42,
+      0.33
+     ],
+     "half": [
+      0.085,
+      0.075
+     ],
+     "surface_z": 0.786
+    }
+   },
+   {
+    "target": {
+     "name": "plugs_blue",
+     "size": [
+      0.1,
+      0.07,
+      0.065
+     ],
+     "mass": 0.22,
+     "mu": 0.5,
+     "faces": [
+      2
+     ],
+     "colour": "blue"
+    },
+    "say": "the blue-lid box into the CORDED bin",
+    "pick": {
+     "center": [
+      0.47,
+      -0.02
+     ],
+     "half": [
+      0.12,
+      0.16
+     ],
+     "surface_z": 0.784
+    },
+    "place": {
+     "center": [
+      0.42,
+      -0.33
+     ],
+     "half": [
+      0.02,
+      0.02
+     ],
+     "surface_z": 0.786,
+     "drop_clear": 0.008
+    },
+    "place_check": {
+     "center": [
+      0.42,
+      -0.33
+     ],
+     "half": [
+      0.085,
+      0.075
+     ],
+     "surface_z": 0.786
+    }
+   }
+  ],
+  "colours": {
+   "yellow": [
+    227,
+    195,
+    31
+   ],
+   "blue": [
+    44,
+    93,
+    143
+   ]
+  },
+  "item_sizes": {
+   "plugs_yellow": [
+    0.1,
+    0.07,
+    0.065
+   ],
+   "plugs_blue": [
+    0.1,
+    0.07,
+    0.065
+   ]
+  },
+  "aside": {
+   "center": [
+    0.48,
+    -0.115
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.008
+  },
+  "unstack": {
+   "items": [
+    "plugs_blue"
+   ]
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "plugs_blue"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "yellow_box_in_the_foam_bin",
+    "kind": "in_region",
+    "object": "plugs_yellow",
+    "region": {
+     "center": [
+      0.42,
+      0.33,
+      0.8185
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "blue_box_in_the_corded_bin",
+    "kind": "in_region",
+    "object": "plugs_blue",
+    "region": {
+     "center": [
+      0.42,
+      -0.33,
+      0.8185
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "yellow_box_flat",
+    "kind": "upright",
+    "object": "plugs_yellow",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "blue_box_flat",
+    "kind": "upright",
+    "object": "plugs_blue",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "yellow_box_at_rest",
+    "kind": "at_rest",
+    "object": "plugs_yellow"
+   },
+   {
+    "name": "blue_box_at_rest",
+    "kind": "at_rest",
+    "object": "plugs_blue"
+   },
+   {
+    "name": "yellow_box_released",
+    "kind": "released",
+    "object": "plugs_yellow"
+   },
+   {
+    "name": "blue_box_released",
+    "kind": "released",
+    "object": "plugs_blue"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.0,
+   0.84
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#3a3f45",
+    "#2b2f33",
+    "#4a5560",
+    "#4a5d70",
+    "#2b3742",
+    "#2e4a3a",
+    "#7a2e2a"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#1d1f21",
+    "#26282b"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#8f969c"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#ecebe5",
+    "#e3c31f",
+    "#2c5d8f",
+    "#2e6b3a",
+    "#c0392b"
+   ],
+   "roughness": 0.65,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d9762b",
+    "#c7d42a"
+   ],
+   "roughness": 0.6,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#cfccc2",
+    "#b7b4aa"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#6f6d68"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    2.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 2,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2
+ },
+ "scene_sha256": {
+  "mjcf": "8cb1354541869187ff901c3c2ebcb9014ff9e578b1f61fc975599d77125fc3cf",
+  "usd": "c9dbe81f5fabff1bf59bb72a2e14c8bbfe4e43680ae337895d905fde503079bc",
+  "isaac": "6e588d9af544705bab538b858498ab4eeec52d2905e1e9b6b9deb684539a798d",
+  "realism": "23d074d3f1856ae300810e695f763e85d17e48aabaa6ae93b0c1f16ea1bd2df1",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T425/nominal/reg": 1.0,
+    "T425/nominal/hard": 1.0,
+    "T425/v:stacked/reg": 1.0,
+    "T425/v:stacked/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "champion": {
+   "pass": true,
+   "task_mean": 0.5,
+   "window": [
+    0.1,
+    0.9
+   ],
+   "per_scenario": {
+    "T425/nominal/reg": 1.0,
+    "T425/nominal/hard": 1.0,
+    "T425/v:stacked/reg": 0.0,
+    "T425/v:stacked/hard": 0.0
+   },
+   "n_valid": 16,
+   "n": 16,
+   "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+   "kit_restore_branch": true
+  },
+  "kit_sha": "581d74670751c5ea",
+  "kit_restore_branch": true,
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T425/20261118T2336Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-19T00:24Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T425/canary/20261118T2336Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.2365,
+    "verdict": true,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T425/canary/20261118T2336Z/task",
+    "at": "2026-11-18T23:51Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T425/canary/20261118T2336Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T425/canary/20261118T2336Z/control",
+      "at": "2026-11-18T23:51Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.2365
+     }
+    ],
+    "outcome": "pass"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 1,
+    "control_questioning": [
+     "camera_noise-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T425/canary/20261118T2336Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.0419,
+    "verdict": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T425/canary/20261118T2336Z/task",
+    "at": "2026-11-18T23:51Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T425/canary/20261118T2336Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T425/canary/20261118T2336Z/control-dressed",
+      "at": "2026-11-18T23:51Z",
+      "reality_questions": 5,
+      "control_reality_questions": 1,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.0419
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}

@@ -1,0 +1,388 @@
+# The look skill: a small VLM as a learned Jane skill (lineage 4+, D61)
+
+Status: **design v1** (Nov 18, 2026, worker `vlm-l4`, Feads `robot-5gx`). Gated by the lineage-4 exam key `vlm`;
+without the key nothing on this page exists for a lineage (lineages 1-3 are byte-identical, and so is lineage 4
+without the key or without a VLM candidate). Decision: [D61](../decisions/index.md). Sister skill: the hand skill
+([D59](vla-skill.md)); the two share the gen-level job phase, the models store, the spend scheme and the decide wire.
+
+## What it is, and what it is not
+
+Felipe's directive (Nov 18): one candidate per generation may fine-tune a small vision-language model (VLM) as a
+Jane skill for **perception and judgement**, alongside the VLA track. It answers typed questions about the robot's
+camera frames:
+
+- is the item placed (and upright);
+- where is the item (in the gripper, at its source, at its target, loose on the bench, out of view);
+- what went wrong in this failure frame (the next step a supervisor would take);
+- is a person's hand, or an obstacle, in view;
+- what a label says (unfamiliar scenes).
+
+It is a **crystallized replacement for expensive LLM calls**: the fast layer (L1, the library) answers in
+milliseconds but only where it was taught; Jev (L2) answers anything but costs 0.1-2 s and money per question. The
+look skill sits between them: a small model distilled from Jev's and Jane's realtime answers (L2 -> L1) and from the
+lab's ground truth on train cells, so it generalizes where the library's hand-written judges do not (first-time
+tasks are the target). It never moves the robot.
+
+Jane sees it as **"the look skill"** (`skill: look`). Nothing she reads names a model, data, training or the lab.
+
+## The exam key
+
+Pre-registered in `pack/exams/lineage-4.json` before the lineage starts (d907b91, Nov 18). Schema and bounds:
+`vlm/key.py check_key`.
+
+```json
+"vlm": {
+  "train": {"backend": "sagemaker-job", "instance": "ml.g5.xlarge", "spot": false,
+            "max_usd_per_candidate": 6, "max_minutes": 90, "region": "us-east-1"},
+  "per_gen": 1,
+  "serve": {"where": "lane-gpu", "decision_p95_ms": 50, "inline": ["monitor", "hand", "next", "go_on"],
+            "background": ["where", "placed"], "background_every": 3},
+  "base": {"name": "qwen3.5-2b", "hf": "Qwen/Qwen3.5-2B", "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+           "sha256": "bff7c59a847820d3c47315836107c11251eb6a328d6935258a9c0ad0e4694183"},
+  "data": {"holdback_mod": 7, "min_examples": 200, "holdback_per_question": 600}
+}
+```
+
+`ml.g5.xlarge` (A10G 24 GB, $1.408/h on demand), not the cheaper `ml.g6.xlarge`: on Nov 18 g6.xlarge had no
+capacity in us-east-1, spot or on demand (two probes waited 13+ min and never started); g5.xlarge started in about
+2 minutes every time.
+
+| field | meaning |
+|---|---|
+| `train.backend` | `sagemaker-job`: a SageMaker managed training job on demand (our script in the pinned Hugging Face PyTorch image, `instance`, managed spot when `spot`; billed per second, nothing left running). `sagemaker-serverless`: SageMaker serverless model customization (`ServerlessJobConfig`, a SageMaker Hub VLM, SFT + LoRA, token-metered, as agent-core's `ml/serverless`). Both are on-demand; the first is the default (below). |
+| `train.spot` | managed spot (cheaper, but a job may wait for capacity: on Nov 18 ml.g6.xlarge spot sat 13 min in "insufficient capacity" and never started). Default false: a lineage cannot afford a candidate made invalid by a capacity wait, and an on-demand 30 min job costs about $0.56 |
+| `train.max_usd_per_candidate`, `max_minutes` | the job's own cap: `MaxRuntimeInSeconds` (and `MaxWaitTimeInSeconds` for spot) are set from it, so AWS stops the job; the job script also budgets its steps to finish inside it |
+| `per_gen` | new VLM candidates per generation (a candidate whose `vlm/config.json` differs from the champion's) |
+| `serve` | where it runs (`lane-gpu`: in the episode process on the lane box's GPU), the latency gate, which questions run **inline** (in the decision path, timed into `l1_ms`: the existing 50 ms p95 gate covers them) and which run in the **background** (every `background_every`-th monitor tick, cached; read by libraries in microseconds). Set from the smoke's latency measurement before the freeze (below) |
+| `base` | the pinned base model: Hugging Face id + commit + the sha256 of the weights tarball in the models store; a candidate never chooses the base (an instrument change, between lineages) |
+| `data` | the held-back train scenes (sha256(`scenario#seed`) mod `holdback_mod` == 0: every replay of a scene in one split) for the offline eval, and the minimum training set |
+
+**The base and the recipe** follow Felipe's recipe research (`/data/jane-hegemon/briefs/vlm-research.md`, Nov 18):
+**Qwen3.5-2B** (Apache-2.0, natively multimodal, 2.27B parameters) as the student, Qwen3.5-0.8B as the speed
+ablation, Qwen3.5-4B as the quality ablation. Typed questions are answered by **option log-likelihood in one
+prefill** (the choices are lettered; the probability is the softmax over the letters' logits at the answer position;
+no generation). LoRA r16 on every language-model linear layer, the vision tower frozen, 2-3 epochs. Frames are the
+logged, Veil-camera-degraded frames Jev saw, at their logged size (256 px long side, about 48 visual tokens each for
+Qwen3.5's 32 px per token); serving shrinks a live frame exactly as the logger does. (The research's fixed 512 px
+would need new recordings: no labelled 512 px frames exist yet.) Questions the adapter was not taught (`label`,
+`obstacle`) and questions it did not win are answered by the base model with the adapter switched off, so the
+adapter cannot make them forget; v1 therefore needs no general-VQA rehearsal mix.
+
+**Why `sagemaker-job` is the default, not serverless model customization.** SageMaker's serverless customization
+(checked Nov 18 in the SageMaker public hub) fine-tunes VLMs only from Qwen3.5-4B / Gemma 4 E2B up (not the 0.8-2B
+students), is billed by token with no instance price, and its image training is unverified (a 16-row probe is the
+check). The managed training job runs our own script (the same script runs on our GPU boxes) on an on-demand or
+managed-spot GPU instance, and its cost is exact at job end: `BillableTimeInSeconds x` the instance's on-demand
+price. The serverless path stays wired (`vlm/sm/submit.py` builds and preflights its request; tests) for the 4B
+ablation. SageMaker Serverless *Inference* is CPU-only (<= 6 GB): not usable for serving.
+
+The key's files (the hook `floor/vlm.py`, the network `floor/vlmnet.py`, the leak check `vlm/manifest.py`, the key
+schema `vlm/key.py`) join the exam digest (`pack/pack.ts frozenFiles`) when the key is on.
+
+## The questions (a typed enum on the wire)
+
+One enum, `vlm/key.py QUESTIONS`, mirrored by jl-core `LookQuestion` (a small PR to jane-lib, the generic skills'
+owner). Every answer is a choice from a closed set plus its probability; the model scores the choices in one forward
+pass (no free text), except `label`.
+
+| question | choices | taught from (train cells only) |
+|---|---|---|
+| `monitor` | CONTINUE, PAUSE, ABORT_STAGE | Jev's monitor answers (`MONITOR_Q.action`, its probabilities as soft labels) |
+| `hand` | yes, no | Jev's `hand` (monitor, decide, hold); the hand chaos windows where the trace has them |
+| `next` | RETRY_STAGE, REGRASP, REPLAN_TO_OBSERVED, WAIT_CLEAR, GIVE_UP | Jev's and Jane's decide answers (`DECIDE_Q.next`); Jane's when she overrode Jev |
+| `go_on` | GO_ON, STOP | Jev's accept answers (door open / door close / ball) |
+| `where` | gripper, source, target, bench, unseen | ground truth: the item's region in `trace.json` at the frame's time (`air`, `dish`, `boat`/`boat_rim`, `bench`) |
+| `placed` | yes, no | ground truth: the item rests in its target region (region and speed at the frame's time) |
+| `upright` | yes, no | ground truth where the task's item has an orientation (kit tasks with a re-orient challenge); none for P4a's ball |
+| `obstacle` | yes, no | not taught in v1 (no ground-truth labels yet): the skill abstains |
+| `label` | short text | not taught: the base model's own reading, Veil-linted; never used as a judge, only on a library's request |
+
+## The candidate and its artifact
+
+A VLM candidate is a harness candidate that adds or changes one file, `vlm/config.json` (in Jane's harness: the
+Veil lint applies). The student domain `vlm-skill` (`pack/domains/vlm-skill/SKILL.md`) documents it for the drafter.
+
+```json
+{
+  "settle": {"kinds": ["monitor", "hand", "decide", "accept"], "min_p": 0.85, "l2_off": "replace_unsure"},
+  "data": {"sources": {"jev": 1.0, "jane": 1.0, "gt": 0.5, "teacher": 1.0}, "questions": "all", "rebalance": "condition",
+           "max_share": 0.4},
+  "model": {"lora_r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "targets": "attn_mlp", "epochs": 2, "lr": 0.0002,
+            "batch": 16, "image_px": 256, "cams": ["top", "wrist_l", "wrist_r"], "tune_connector": false}
+}
+```
+
+- **judge**: where the hook puts the skill in front of Jev (below): the question kinds, the probability it must
+  reach to settle a question, and what it does with L2 off (`replace_unsure`: a confident answer replaces the
+  library's unsure one; `off`: only with L2 on).
+- **data**: train-only sources and their weights, the questions taught, and `rebalance` (subsample the dominant value
+  of an axis to `max_share`, D60).
+- **model**: LoRA knobs within fixed bounds (`vlm/key.py CONFIG_BOUNDS`); the base is the exam's.
+
+**Novelty (D51).** Its own layer, `vlm`: `layerOf` returns `vlm` when the change touches `vlm/config.json`; the
+JSON-only rule does not apply (a learned model, not a knob); at most `per_gen` a generation; it never counts as the
+generation's second day-side or night-side candidate, and a VLM candidate changes nothing else. The dossier says what
+the skill can do, its budget and the honest prior (below).
+
+## The gen-level training job (shared with the hand skill)
+
+`stage/round.py` runs one **skill phase** before a candidate's day: for each learned skill whose exam key is on and
+whose config the candidate carries (`vla/config.json`, `vlm/config.json`), its job module's `run_for_round` (the same
+contract: `None` = not this skill; `rounds/<id>/<skill>.json` ok; `rounds/<id>/<skill>-invalid.json` = screened out).
+The day is keyed by every skill's checkpoint sha (`day_key`). For the look skill (`vlm/job.py`):
+
+1. **cache**: keyed by the sha256 of the normalised `vlm/config.json` and the base's sha256. A promoted VLM
+   candidate's config reuses its adapter: no job, no spend.
+2. **data**: `vlm/data.py` builds the distillation set from the lineage's own train cells and the earlier lineages'
+   train cells (below) and its manifest (`vlm/manifest.py`: every cell through `night/trainset.py cell_problem`,
+   every file by sha256; anything else is a `LeakError` and the job is refused). Held-back train scenes (hash of
+   `scenario#seed` mod `holdback_mod`: rehearsals replay a day's scenes, so every replay lands in one split) never
+   enter training; they are the offline eval.
+3. **diversity** (D60, measurement and the config's rebalance): effective number per axis (task, condition,
+   profile, scene, lighting, question, source, cell) with `night/diversity.py`, and Vendi over the frames with the
+   pinned DINOv2-small (`night/embed.py`) on the devbox's CPU slice (<= 512 frames). Logged in `vlm.json` and
+   `checkpoints.json`.
+4. **train**: the dataset (JSONL + JPEGs, a tarball by sha256) and the code go to the run's S3 prefix
+   (`s3://exowatt-jane-hegemon-archive/sagemaker/vlm/<run>/<cand>/`); `vlm/sm/submit.py` creates the training job
+   (role `jh-vlm-sagemaker`, the pinned image by digest, network isolation on: the base comes in as an input channel
+   from the models store's S3 copy, never from the internet), `vlm/sm/submit.py wait` polls it to its end.
+5. **evaluate**: the job itself scores the held-back train frames at its end (`evaluate.json`), for the tuned model
+   **and the untuned base** (zero-shot, the same prompt): per question balanced accuracy against the label's argmax
+   (Jev's answer or ground truth), AUROC (yes/no questions), ECE, coverage at 95 % precision, the share at p >= min_p
+   and its agreement, per condition and on ground-truth rows separately (FailBench: tuned failure detectors overfit
+   and drift; the base is the bar). **Only the questions where the tuned model beats the base are enabled**
+   (`enabled` in `vlm.json`); the hook judges those, the base answers the rest. Leave-one-scene-out needs a second
+   scene (today every train cell is the P4a lab), so v1 reports per condition.
+6. **register**: `vlm/sm/finalize.py` downloads the adapter, checks its sha256 against the job's own record, stores it
+   by sha in `/data/jane-hegemon/models/<run>/vlm/<config sha16>/<sha256>` (read-only, `index.jsonl`, `checkpoints.json`)
+   and copies it to the archive bucket (`models/` prefix, the same key); `rounds/<id>/vlm.json` records the job, the
+   manifest, diversity, eval, cost.
+7. **meter**: `BillableTimeInSeconds x` the on-demand price of the instance, read at job end (`vlm/sm/config.py
+   PRICES`, checked against the AWS Pricing API when reachable), into the round's `overhead_usd`, the `vlm-train`
+   event and `scripts/spend.py`'s `vlm_train` category. Every job is tagged `jh:campaign` (the lineage's, or `jh-vlm`
+   for smokes), `jh:run`, `jh:candidate`, `exowatt:project=jane-hegemon`.
+
+**If the job fails or overruns, the candidate is invalid** (`rounds/<id>/vlm-invalid.json`, screened out like a D28
+no-change round: no day, no night, no dev, never a score). Same reason as D59: without its adapter a VLM candidate is
+the champion plus an unused file; measuring it would re-measure the champion at full price and could promote a skill
+that never ran. An invalid candidate costs only its job. A failed **load at run time** (a lane box that cannot load the
+model) is different: the skill abstains in that cell (counted, `look_abstain`), the decision stays the library's, so
+a broken box can only hurt the candidate, never help it.
+
+## How it is used at run time
+
+**In front of Jev (the judge).** `floor/vlm.py` `LookSupervisor` (the shared hook chain: `floor.escalation` ->
+`floor.vla` -> `floor.vlm`, each exactly its parent without its spec key) wraps crystal's L1 calls (`_timed`). When
+the library's answer to a question of a `settle.kinds` kind is unsure (crystal's own test: what L2 on would hand to
+Jev, the D43 tally), the hook asks the look skill the same question on the same frames. An answer at
+`p >= settle.min_p` replaces the library's answer, marked confident (src stays L1; the call record carries
+`look: {q, choice, p, ms}`), so Jev is not asked. Below `min_p` the library's answer stands and Jev is asked as
+before (L2 on), or the library's unsure answer applies (L2 off). With `l2_off: replace_unsure` this also works with
+L2 off, where it changes what the robot does; with `off` only Jev calls are saved.
+
+**On a library's request (the wire).** A library may ask a question itself. Python libraries call
+`self.sup.look(question, fresh=False)` -> `{"choice", "p", "probs", "age_s"}` or `None` (no skill in this cell, or
+it abstained): the latest cached answer (background questions), or with `fresh=True` an inline ask on the frames of
+the library call in progress. The Rust library asks through the routine bridge (jane-lib PR #9, 0a2430e):
+`RoutineRequest::AskLook(AskLook { question: LookQuestion, fresh })` (wire op `ask_look`; `look` is the routine's own
+re-perception request) -> `RoutineReply::LookAnswer(LookAnswer { question, answer: Option<LookChoice>, p, age_s })`,
+with `LookQuestion` and `LookChoice` closed enums of exactly `vlm/key.py`'s words (a choice outside its question's set
+is a wire error) and `jl_skills::look::ask` as the one-line helper; `python/bridge.py` answers it from `sup.look`.
+A fresh call runs inside the library's timed call, so its latency is the library's (the 50 ms gate). Without the skill
+hook the answer is `None` (`answer: null`): a library that asks never breaks a lineage without it.
+
+**Latency: what runs inline and what runs in the background.** The research estimates a 2B prefill at 15-45 ms on
+the lane GPU (RTX PRO 4500); our frames are a quarter of its 512 px pixels. The rule:
+
+- **Inline** (`serve.inline`, default `monitor`, `hand`, `next`, `go_on`): the judge calls in front of Jev. They run
+  only where the library was unsure (a minority of questions) and are timed into `l1_ms`, so the existing gate (the
+  median over cells of `l1_ms_p95` <= 50 ms, `scoring.json`) holds them to it. A question goes inline only if its
+  measured p95 on the lane GPU (3 frames, 256 px, warm) is under `decision_p95_ms`; otherwise it moves to the L2 slot
+  (L2 on only: it replaces the Jev call, its latency charged in robot time like Jev's).
+- **Background** (`serve.background`, default `where`, `placed`): asked every `background_every`-th monitor tick
+  after the tick's own answer, cached with the frame time; the latency is reported (`look_ms_bg_p50/p95`), not in
+  `l1_ms`, because nothing waits for it.
+- **Library reads** (`sup.look(q)`): the cached answer (choice, p, age); a dict read, microseconds, inside the gate.
+  A library that wants a fresh inline answer may ask for it (`fresh=True`); that call is timed into `l1_ms` like any
+  of its own work.
+- `label`: background only, base model, on a library's request; never inline.
+
+The row adds `look_calls`, `look_settled` (questions it settled without Jev), `look_abstain`, `look_ms_p50/p95` and
+`look_ms_bg_p95`. The smoke's measured numbers set the key's lists before the freeze.
+
+**MuJoCo cells** have no camera images (D33, D43): the skill abstains there, as the hand checker does.
+
+## The Veil
+
+The model is not Jane, but its outputs reach Jane's logs, so:
+
+- Jane sees `skill: look` and the question and choice words of the enum above (the supervisor's own action words
+  and plain yes/no), never a model, base, adapter, dataset, training or lab word; the `label` question's text answer
+  goes through `veil.core.lint` before it is logged or returned, and a hit is dropped (`look_filtered`).
+- The model's prompts are internal (they never reach Jane), but they are written from the Jev question texts, which
+  are already Veil-clean; `vlm/key.py` lints them in a test anyway.
+- `vlm/config.json` is a Jane harness file: CI's Veil lint and the pack lint apply.
+- The training set never enters Jane's night workspace.
+
+## The data (train split only)
+
+| source (config name) | what | where |
+|---|---|---|
+| `jev` | Jev's typed answers with the frames they were asked on (`jev_calls.jsonl` rows src `l2` with `log` -> `crystal_frames/`) | train cells of every lineage: `runs/lineage-*/shared/day-*`, `runs/lineage-*/rounds/*/shifts/day*`, night rehearsals of train orders |
+| `jane` | Jane's realtime decide answers (src `l2j`), with the frames of that decision point | same |
+| `gt` | the lab's ground truth on train cells at each logged frame's time (`trace.json`: the item's region and speed -> `where`, `placed`; the hand events `chaos_tick` hand .. hand_done -> `hand`: yes 0.5 s inside a window, no 1 s away from every window, the edges unlabelled, only in cells with hand events), also on frames of L1 answers (logged every 6th) | same |
+| `teacher` | an offline Opus relabel of train frame-sets, kept only where it agrees with the ground truth (below) | frames already in a built set |
+
+**Never**: dev, guard, held-out or first-time cells (their seeds, tokens and task ids, `night/trainset.py
+cell_problem`), anything under `/data/jane-hegemon/sealed`, the Vault, the night's own workspace. L1 answers are
+never labels (the student's own answers), only their frames with ground truth.
+
+`vlm/data.py` builds the set (`python3 -m vlm.data build --into DIR`, `stats --dest DIR`); `vlm/manifest.py` checks
+it. A cell counts only on its spec: real path (links resolved) without a split word, not under the sealed dirs or
+the Vault, spec split train and phase day or rehearse, `cell_problem` clear for the exam **and** for the cell's own
+lineage's exam, not P1 and not a first-time task. Ground truth: the `trace.json` entry nearest the frame's time
+(|dt| <= 0.15 s); regions `air` -> gripper, `dish` -> source, `boat` / `boat_rim` -> target, `bench` -> bench,
+`floor` -> unseen; placed = in the boat and still (< 5 mm/s). The labels follow geometry, so a ball the gripper
+lowers into the boat is already `target`.
+
+**The set as built (Nov 18, default config, lineages 1-3):** 4,410 train cells. The scan refused 4,663 dev and
+399 guard shift cells by path, 639 lineage-1 cells by `cell_problem` (their seeds are outside lineage 4's per-cell
+train blocks), and 186 voided, superseded or unfinished cells. That gives 53,480 train and 8,796 held-back examples
+(553 whole cells), 92,754 frames, 1.07 GB. Ground truth is 99.5 % of it: 26,603 `where` and 26,603 `placed`
+examples. Jev and Jane together give only 274 train examples: `hand` 126, `monitor` 97 and `next` 51 (17 Jev, 34
+Jane). There are no `go_on` examples, because no Jev accept rows were logged in train cells. Train cells hold 188
+Jev / Jane rows with frames in all; most Jev calls ran in dev cells, and those never count. Every cell is the P4a
+bench, so the scene and lighting axes are at 1.0, while conditions are 19.8 of 21. The Vendi score over 512 top
+frames is 41.
+
+**Honest holdback.** Rehearsals replay the day's (scenario, seed) many times, so holding back by cell path put the
+same initial scene in both splits (all 84 held-back scenes also had train cells). `vlm/manifest.py` now holds back
+whole scenes: `int(sha256(f"{scenario}#{seed}")[:8], 16) % holdback_mod == 0` (the cell id only for a cell without
+them, counted). The manifest records `holdback_by: "scenario#seed"` and `verify` refuses a scene in both splits;
+manifests without `holdback_by` keep the old cell rule. The train cells hold only 84 distinct scenes (18 held back
+at mod 7), so the offline eval is small.
+
+**Teacher relabel (`teacher`, `vlm/label.py`).** Jev and Jane answers are too few to teach `monitor`, `hand` and
+`next`. Opus 5.5 (the realtime model, through `floor.realtime.Gateway`, effort `low`: 8 of 10 probes agreed with the
+ground truth at low, 7 of 10 at medium, for less money) labels frame-sets that are already in a built set: one call
+per frame-set, the three stored 256 px JPEGs as they are, a system prompt written from Jev's MONITOR_Q / DECIDE_Q
+texts, strict JSON out (monitor probabilities, hand p, where, placed, and next at decision points), validated
+against the enum (a malformed reply is asked again once, then skipped). The selection is stratified by condition
+(hand / steal / block x2, moved things x1.5), 40 % decision-point frames, the rest even over the ground truth's
+`where`, spread over cells, deterministic. A label is kept only when its `where` and `placed` match the ground truth
+of the same frames (`--teacher-agree occluded` also keeps a frame-set where the teacher sees a hand and calls the
+ball hidden). `vlm.data build --labels FILE` turns kept labels into `teacher` examples of the frame's own cell, so
+they land in its split; the manifest lists the file by sha256.
+
+As run on Nov 18: 3,658 frame-sets (3,000 stratified + 658 decide-row frames for `next`), $29.84 (+ $0.18 probes),
+about $0.008 a call, no malformed reply. Agreement was 61 %: 89 % when the ground truth says `source`, 85 % `gripper`,
+but 11 % `target` and `bench` (at 256 px the teacher calls a ball in the boat `source` or `gripper`). The strict rule
+drops the frames with a hand in them, because the hand hides the ball. Set v2 (`9525ba2c`, strict): 10,227 train /
+2,285 held-back examples, teacher 1,802 monitor + 1,802 hand + 375 next in train. Its minority classes stay small
+(hand yes 13, PAUSE 13, WAIT_CLEAR 8). The `occluded` variant (`88893689`) has about 100 of each.
+
+## Diversity (D60)
+
+The look skill's data is one lab and one task family today (P4a, plus the first-time tasks' train cells once they
+graduate). Before every job: effective number per axis (task, condition, profile, scene, lighting, question, source)
+and Vendi over the frames (pinned DINOv2-small), logged with the adapter; `rebalance` caps the dominant condition (by
+default `nominal`, which holds most frames). The offline eval reports agreement per condition, so a skill that only
+learned the nominal room shows it.
+
+## Terms
+
+The labels are Jev's (TypeSafe System One) and Jane's (Claude Opus via Bedrock) answers. Training a small internal
+robot-perception skill on them is fine: Anthropic's terms bar using outputs to build competing models, which this is
+not (research brief, Nov 18).
+
+## The honest prior
+
+Jev itself agrees with ground truth well but not perfectly (its `hand` on train cells is noisy around the
+hand-block windows), and a 2B model distilled from a few thousand teacher and Jev answers on one bench will copy their
+mistakes and learn the room. The bet is narrow: settle the easy unsure questions (most of them are nominal monitor ticks the library
+was not sure of) faster and cheaper than Jev, and give first-time tasks a judge that has seen more than one routine's
+frames. The offline eval on held-back train frames is reported before any day runs, and the selection gates (LLM
+calls, the 50 ms gate, dev) decide.
+
+## The model as built (worker `model`, measured Nov 18)
+
+**Bases** (`vlm/base.py fetch`: the Hub snapshot at a pinned commit, only what loading needs, every safetensors file
+checked against the Hub's LFS sha256, packed as one deterministic tar with one directory `<name>/`; the same command
+on the devbox and on the GPU box gave the same sha256). Stored read-only in `/data/jane-hegemon/models/vlm-base/`
+(`bases.json`) and at `s3://exowatt-jane-hegemon-archive/sagemaker/vlm/assets/bases/<sha256>.tar`. Apache-2.0.
+
+| name | Hugging Face id @ revision | tarball sha256 | bytes |
+|---|---|---|---|
+| `qwen3.5-2b` | `Qwen/Qwen3.5-2B` @ `15852e8c16360a2fea060d615a32b45270f8a8fc` | `bff7c59a847820d3c47315836107c11251eb6a328d6935258a9c0ad0e4694183` | 4,571,228,160 |
+| `qwen3.5-0.8b` | `Qwen/Qwen3.5-0.8B` @ `2fc06364715b967f1860aea9cf38778875588b17` | `9cf1e3478021e482643f26d5cac02f6b1f4da0f3c559770782abeda65f7f5965` | 1,769,932,800 |
+
+**The readout** (`floor/vlmnet.py`, shared by training and serving). The images (in `cams` order), then
+`vlm.key.prompt(q, ctx, cams)` in one user turn, the chat template with the assistant turn opened and thinking off;
+the answer is one letter (`A`..`H` are single tokens), p = softmax over the question's letters at the last position,
+one prefill, no generation (`label` only: the base model, at most 16 new tokens, Veil-linted, about 4 s, background).
+Frames are the logged ones (256 x 192, JPEG q88); `prep` makes a live frame identical (the logger's resize and JPEG
+round trip, tested pixel-exact), and the processor never upscales them: 48 visual tokens a frame, 154 tokens for one
+camera, 266 for three. Questions the adapter was not taught (`obstacle`, `label`, anything not in its `look.json`)
+are answered with the adapter disabled.
+
+**Training** (`vlm/train/entry.py`, the same script on SageMaker and on the box). LoRA r16 / alpha 32 / dropout 0.05
+on the language model only (`targets` attn: the full- and linear-attention projections; attn_mlp: also the MLPs),
+vision tower frozen, merger trainable only with `tune_connector`; soft-target cross-entropy over the question's
+letters at the answer position times the row weight; AdamW, cosine with 3 % warmup, seed 61, bf16 weights with fp32
+adapters. Outputs: `adapter/` (+ `look.json`: questions, cams, px, config and base sha), `adapter.sha256`
+(sha256sum lines, the form `vlm/sm/finalize.py` verifies), `metrics.json`, `evaluate.json` (tuned and base tables per
+question: n, agreement, balanced accuracy, AUROC for yes/no questions, ECE over 10 bins, coverage at 95 % precision,
+share and agreement at p >= `min_p`; per condition; ground-truth rows apart; `enabled`; GPU latency).
+
+**SageMaker validation** (`jh-vlm-smoke-vlm-model-val2-t-98c9926cbe`, ml.g5.xlarge on demand: ml.g6.xlarge had no
+capacity, spot or on demand, for 15+ min): the pinned DLC (torch 2.11, transformers 5.13.1) with network isolation
+ran the entry end to end on the 0.8B base and a 250-row set: channels unpacked, 32 steps in 124 s, 7.4 GB peak, the
+adapter verified by `vlm.sm.finalize`; 375 billed seconds, $0.15. The image ships `tilelang`, which breaks
+flash-linear-attention's import there; the entry hides it (fla's Triton kernels are used). Wheels vendored in the code
+tarball: peft 0.21.3, accelerate 1.16.0, fla-core / flash-linear-attention 0.6.0, einops 0.8.1.
+
+**Recipe measurements** (GPU box, set `104cfbec`, at most 3,000 training rows a question = 6,274 rows, 2 epochs, 786
+steps, about 20 min each; held back at most 600 a question; balanced accuracy tuned / untuned base, coverage at 95 %
+precision):
+
+| run | placed | where | next (n = 9) | trainable | peak |
+|---|---|---|---|---|---|
+| 2B, attn | 0.972 / 0.691, cov 1.00 | 0.730 / 0.197, cov 0.77 | 0.33 | 7.4 M | 12.5 GB |
+| 2B, attn, `tune_connector` | 0.935, cov 0.96 | 0.575, cov 0.48 | 0.33 | 32.6 M | 12.7 GB |
+| 2B, attn_mlp | 0.961, cov 1.00 | 0.788, cov 0.79 | 0.50 | 16.8 M | 14.7 GB |
+| 0.8B, attn | 0.950 / 0.500, cov 1.00 | 0.700 / 0.200, cov 0.70 | 0.33 | 5.5 M | 7.7 GB |
+
+A trainable merger lost on both ground-truth questions at the same budget, so `tune_connector` stays false. All
+linear layers (`attn_mlp`) won on `where` (+5.8 points) and lost 1.1 on `placed`. The held-back `hand` (17 rows, all
+"no"), `monitor` (14) and `next` (9) rows are too few to call; the untuned 2B answers "yes" to `hand` on every frame.
+
+**Latency on the lane GPU** (RTX PRO 4500, idle, warm, 200 calls, synchronised; LoRA loaded, frames prepared from a
+640 x 480 array, `vlm/bench.py`). The eager prefill was launch-bound (about 1,500 kernel launches for about 10 ms of GPU
+work), so serving replays the decoder and the vision tower from CUDA graphs; graph vs eager on 300 held-back rows:
+99.7 % the same choice, |dp| p99 0.031, no answer crossed p = 0.85.
+
+| p50 / p95 ms, 256 px | 1 camera, 1 question | 1 camera, 2 | 3 cameras, 1 | 3 cameras, 2 |
+|---|---|---|---|---|
+| 2B, CUDA graphs | 26.5 / 26.7 | 35.6 / 35.8 | **36.9 / 37.2** | 58.3 / 58.7 |
+| 2B, eager | 58.6 / 59.1 | 62.0 / 62.3 | 63.5 / 64.0 | 74.6 / 75.0 |
+| 0.8B, CUDA graphs | 20.3 / 20.5 | 25.6 / 25.8 | 26.7 / 27.1 | 39.8 / 40.2 |
+
+At 512 px (for the record) the 2B with three cameras takes 76.8 / 77.5 ms. The 2B serves one question on three frames
+inside the 50 ms gate on an idle GPU, with about 4.3 GB of GPU memory; two questions at once do not fit, and a lane box
+running Isaac next to it will be slower. vLLM was not tried (it pins its own torch, and the Isaac venv is never
+changed).
+
+## The archive
+
+Adapters by sha256 in the models store (`/data/jane-hegemon/models/<run>/vlm/...`) and the archive bucket (`models/`);
+the pinned base tarball in `/data/jane-hegemon/models/vlm-base/<sha256>` and
+`s3://exowatt-jane-hegemon-archive/sagemaker/vlm/assets/bases/<sha256>.tar`; datasets by sha256 under the run's
+`sagemaker/vlm/` prefix; every job's record (request, describe at end, billed seconds, price, eval) in `vlm.json` and
+`/data/jane-hegemon/vlm/jobs.jsonl`.
+
+## Night distillation (v2, not built)
+
+Ideally Jane's night (L3) refreshes the adapter from the day's new Jev and Jane answers (L2 -> L1). The D53 night
+jobs could do it on our GPU boxes (the sandbox has no network, so not through SageMaker): the base and the candidate's
+adapter read-only in the night's library dir, the new adapter shipped in `models/checkpoints.json`, the hook loading
+the library's adapter when present. v1 trains once per candidate, before its day.

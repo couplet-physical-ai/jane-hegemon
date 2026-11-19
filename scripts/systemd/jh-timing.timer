@@ -1,0 +1,11 @@
+# Every 5 min; Persistent=true catches up a run missed while the devbox was down.
+[Unit]
+Description=jane-hegemon generation timing every 5 min
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target
