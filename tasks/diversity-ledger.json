@@ -1069,8 +1069,8 @@
    "lineage": 4,
    "status": "dropped",
    "verbs": [
-    "place",
-    "reorient"
+    "reorient/stand-up",
+    "place"
    ],
    "objects": [
     {
@@ -1148,8 +1148,8 @@
    "lineage": 4,
    "status": "dropped",
    "verbs": [
-    "place",
-    "reorient"
+    "reorient/stand-up",
+    "place"
    ],
    "objects": [
     {
