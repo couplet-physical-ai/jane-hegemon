@@ -1,0 +1,2580 @@
+{
+ "doc": "kit realism level-5 assets: every committed file, its sha256, source and licence (tasks/kit/realism/assets5/prep.py)",
+ "files": [
+  {
+   "file": "hdri/hospital_room_2_1k.hdr",
+   "sha256": "59034189601de322b5788c720ad09ebcb4fa4bae94f1a6e9e8a3839a966eeff3",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/hospital_room_2_1k.hdr",
+   "source_sha256": "59034189601de322b5788c720ad09ebcb4fa4bae94f1a6e9e8a3839a966eeff3",
+   "page": "https://polyhaven.com/a/hospital_room_2",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "clinic / hospital room, white walls, ceiling panels and window light",
+   "mean_rgb": [
+    0.658261,
+    0.707697,
+    0.714263
+   ],
+   "mean_luminance": 0.697661
+  },
+  {
+   "file": "hdri/hospital_room_1k.hdr",
+   "sha256": "badc2a55bb50f43523c46cb1ea59e499a6b756578a1d2287a1eb9b272504af36",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/hospital_room_1k.hdr",
+   "source_sha256": "badc2a55bb50f43523c46cb1ea59e499a6b756578a1d2287a1eb9b272504af36",
+   "page": "https://polyhaven.com/a/hospital_room",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "hospital ward room, tiled floor, fluorescent ceiling light",
+   "mean_rgb": [
+    0.47872,
+    0.459636,
+    0.349563
+   ],
+   "mean_luminance": 0.455746
+  },
+  {
+   "file": "hdri/university_workshop_1k.hdr",
+   "sha256": "a125ada38fc602025326f29b68df09531bb16f899f1973b03d9ac5ac98142548",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/university_workshop_1k.hdr",
+   "source_sha256": "a125ada38fc602025326f29b68df09531bb16f899f1973b03d9ac5ac98142548",
+   "page": "https://polyhaven.com/a/university_workshop",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "university lab workshop, benches, racks, fluorescent battens",
+   "mean_rgb": [
+    0.873631,
+    0.845106,
+    0.695731
+   ],
+   "mean_luminance": 0.840385
+  },
+  {
+   "file": "hdri/storeroom_1k.hdr",
+   "sha256": "10371d801304c02341d183aff70c34d65d0e00a6ff24580edb1ce52fd94e70fe",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/storeroom_1k.hdr",
+   "source_sha256": "10371d801304c02341d183aff70c34d65d0e00a6ff24580edb1ce52fd94e70fe",
+   "page": "https://polyhaven.com/a/storeroom",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "storeroom with shelving and boxed stock, ceiling battens",
+   "mean_rgb": [
+    0.525235,
+    0.516086,
+    0.302387
+   ],
+   "mean_luminance": 0.502602
+  },
+  {
+   "file": "hdri/autoshop_01_1k.hdr",
+   "sha256": "234578c4ab8efd6611c17f0ba8b2ed6554045a175f6b9f5b716f4c9740a05903",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/autoshop_01_1k.hdr",
+   "source_sha256": "234578c4ab8efd6611c17f0ba8b2ed6554045a175f6b9f5b716f4c9740a05903",
+   "page": "https://polyhaven.com/a/autoshop_01",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "vehicle repair shop, roller doors, high-bays and racks",
+   "mean_rgb": [
+    0.53937,
+    0.593624,
+    0.564535
+   ],
+   "mean_luminance": 0.57999
+  },
+  {
+   "file": "hdri/artist_workshop_1k.hdr",
+   "sha256": "f6da9025acadb1149c973fe2bef53d55f4e7144285a87ec1a357520fbcad4767",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/artist_workshop_1k.hdr",
+   "source_sha256": "f6da9025acadb1149c973fe2bef53d55f4e7144285a87ec1a357520fbcad4767",
+   "page": "https://polyhaven.com/a/artist_workshop",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "hdri",
+   "what": "artist's studio workshop, high windows, benches",
+   "mean_rgb": [
+    0.380034,
+    0.392411,
+    0.411262
+   ],
+   "mean_luminance": 0.39114
+  },
+  {
+   "file": "models/multi_cleaner_bottle/diff.jpg",
+   "sha256": "96d78ab9b1918bc2ad304e8bbf477f920b923a10671082ad936eab41bba6c1dd",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/multi_cleaner_bottle/multi_cleaner_bottle_diff_1k.jpg",
+   "source_sha256": "fcdc4f5f56c3ccc20b76bd9128a7e19a92f421bfb2b1c9c650ce949e930eff4f",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "multi_cleaner_bottle",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/multi_cleaner_bottle/rough.jpg",
+   "sha256": "76e1fa65f78e8550ef6077d0d73ef5e7143e2af0d3d3f79fdd9e09665c9118f9",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/multi_cleaner_bottle/multi_cleaner_bottle_arm_1k.jpg",
+   "source_sha256": "be84cdd1da74c3d0bbde63cfd3b44d1b739c12b2abbc9694d13d3219c53b6882",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "multi_cleaner_bottle",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/multi_cleaner_bottle/normal.jpg",
+   "sha256": "32de737b046867af4fa3e55c7c03100cc7c7fdbdcbf25e11e69b3588e1974356",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/multi_cleaner_bottle/multi_cleaner_bottle_nor_gl_1k.jpg",
+   "source_sha256": "19d183f10e95b74bc0ef906ba219e47ef32f2f33ef64b0d429e2bca643e48254",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "multi_cleaner_bottle",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/multi_cleaner_bottle/detail.jpg",
+   "sha256": "71ca2cecdea9b349fe766c05eb44363fd53d389fc08f5c0a683ed793597e4a62",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/multi_cleaner_bottle/multi_cleaner_bottle_diff_1k.jpg",
+   "source_sha256": "fcdc4f5f56c3ccc20b76bd9128a7e19a92f421bfb2b1c9c650ce949e930eff4f",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "multi_cleaner_bottle",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/multi_cleaner_bottle.usdc",
+   "sha256": "7e331b775078f3d1736904ea380de6880fb41d73547669aa09c6d85c5d575501",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/multi_cleaner_bottle/multi_cleaner_bottle_1k.gltf",
+   "source_sha256": "b04f60e415ef73c86a86520c3fcc49a54966a9db11408b305b87ba03364b7edf",
+   "source_bin_sha256": {
+    "multi_cleaner_bottle.bin": "2163efdc37de9a825cede4b579563db12e5c6b0ef2fc8afab063a4540e98eceb"
+   },
+   "page": "https://polyhaven.com/a/multi_cleaner_bottle",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "multi_cleaner_bottle",
+   "class": "bottle",
+   "albedo_mean_rgb": [
+    0.29142,
+    0.29659,
+    0.27054
+   ],
+   "size_m": [
+    0.0885,
+    0.0898,
+    0.2286
+   ],
+   "tris": 6792,
+   "points": 4003,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/all_purpose_cleaner/diff.jpg",
+   "sha256": "07080bb6e20f14c279588919dcc68dfa767cb9b5e600649103204f94b7c492c9",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/all_purpose_cleaner/all_purpose_cleaner_diff_1k.jpg",
+   "source_sha256": "6b65e99cc43028a69de9f0825f44f0584f7e0bb7126e9cbfe74fc28dbf4c452c",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "all_purpose_cleaner",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/all_purpose_cleaner/rough.jpg",
+   "sha256": "0896cfe91542dcc681c10effc431fdb961387d75846e827f88f6ad5e3a8db6e7",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/all_purpose_cleaner/all_purpose_cleaner_arm_1k.jpg",
+   "source_sha256": "dfa102c5c0a5124e3079275f9c87c039d27e7543383b61b1f686693b0fd4cc55",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "all_purpose_cleaner",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/all_purpose_cleaner/normal.jpg",
+   "sha256": "9c5c0bd18babf0dd896addb18387c43df3f01610fe68b3c1d384eb1953abe709",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/all_purpose_cleaner/all_purpose_cleaner_nor_gl_1k.jpg",
+   "source_sha256": "d7a1d07a94b2ddf987c614c690e649d1848549578b1be7d06083aab9e4380221",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "all_purpose_cleaner",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/all_purpose_cleaner/detail.jpg",
+   "sha256": "48cf5d71afadab4d665dacf6f6c7fe5645b581aa639554bea1d8d62c0270036a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/all_purpose_cleaner/all_purpose_cleaner_diff_1k.jpg",
+   "source_sha256": "6b65e99cc43028a69de9f0825f44f0584f7e0bb7126e9cbfe74fc28dbf4c452c",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "all_purpose_cleaner",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/all_purpose_cleaner.usdc",
+   "sha256": "d0f27f772c9dc27e9df21ecde7fa51b78383a40b6906a44b2442888f016d212b",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/all_purpose_cleaner/all_purpose_cleaner_1k.gltf",
+   "source_sha256": "935c5a4ea198cb5d2731a211e483c27fc21fe213f8f7f1421521e7d6cc012535",
+   "source_bin_sha256": {
+    "all_purpose_cleaner.bin": "d6778f2b88314bce956824f419a31a3333b988ddf6a0360b5045a06c6c20c3a2"
+   },
+   "page": "https://polyhaven.com/a/all_purpose_cleaner",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "all_purpose_cleaner",
+   "class": "bottle",
+   "albedo_mean_rgb": [
+    0.74237,
+    0.12956,
+    0.40625
+   ],
+   "size_m": [
+    0.1568,
+    0.1174,
+    0.3197
+   ],
+   "tris": 4624,
+   "points": 2796,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/bleach_bottle/diff.jpg",
+   "sha256": "2caf633a763c524c63bf7c539169c0dcce41d0a48dba97d7c98f99a844fd81d6",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bleach_bottle/bleach_bottle_01_diff_1k.jpg",
+   "source_sha256": "340329a562c3b5a1d5441577cb9ecbb4e1bbbd3e5221439681a392db566b08a1",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "bleach_bottle",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/bleach_bottle/rough.jpg",
+   "sha256": "49e3e30f27b17cc6764ace7d357197e03cd51f304aaf3da27dc1dbe815d74546",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bleach_bottle/bleach_bottle_01_arm_1k.jpg",
+   "source_sha256": "7aec58d92d982aaeb8a23b6ebc3486aa959641badf848eaf2893c271ec767112",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "bleach_bottle",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/bleach_bottle/normal.jpg",
+   "sha256": "8c1f6288bc495ef1814df8c675d6d3a6ab01bd2adb26fdfec8113e2ffaa7bf3a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bleach_bottle/bleach_bottle_01_nor_gl_1k.jpg",
+   "source_sha256": "cc16f4c13f17c7f511e36a614a91b2e932cdf85263788bba9ea58d2a94e049bf",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "bleach_bottle",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/bleach_bottle/detail.jpg",
+   "sha256": "dba4518f373760d19ce951cff813201490688073d3cca2a3f6da5d8703d52fcd",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bleach_bottle/bleach_bottle_01_diff_1k.jpg",
+   "source_sha256": "340329a562c3b5a1d5441577cb9ecbb4e1bbbd3e5221439681a392db566b08a1",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "bleach_bottle",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/bleach_bottle.usdc",
+   "sha256": "82cd213f3d98947ca253d91d9a4396ffb243e168859a24bf23e902eef1f586e8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/bleach_bottle/bleach_bottle_1k.gltf",
+   "source_sha256": "0a0dc6e370afd86f5fc1b2c3fded4edf8e4b0fc8ab1947e0454752fb3e62c80f",
+   "source_bin_sha256": {
+    "bleach_bottle.bin": "2b223425b640f6da3924698a5b94ed4ad31e7fef08fa9cfa0004a096b0b5727e"
+   },
+   "page": "https://polyhaven.com/a/bleach_bottle",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "bleach_bottle",
+   "class": "bottle",
+   "albedo_mean_rgb": [
+    0.09131,
+    0.04231,
+    0.09758
+   ],
+   "size_m": [
+    0.0884,
+    0.0612,
+    0.2937
+   ],
+   "tris": 4052,
+   "points": 2563,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/drain_cleaner/diff.jpg",
+   "sha256": "ce2121bc633448488d50858e062876f6f4971cce8ee2448dea9e76fb71cef7ae",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/drain_cleaner/drain_cleaner_diff_1k.jpg",
+   "source_sha256": "e58f5b85d8feb7ff8285ad2837668dd2cca5e0f632084c0b74a6063e289174d9",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "drain_cleaner",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/drain_cleaner/rough.jpg",
+   "sha256": "981da8a45614d6808d5196052b7c82f599d219f196dd6ee9f22d402771439504",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/drain_cleaner/drain_cleaner_arm_1k.jpg",
+   "source_sha256": "1952e8400e09765343ba0949bec870a649b49cc60da2b01d316909b02846d99a",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "drain_cleaner",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/drain_cleaner/normal.jpg",
+   "sha256": "e067f9869a3ec6081493abc552bc330111338afd99be169a35bced6b74f1c39d",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/drain_cleaner/drain_cleaner_nor_gl_1k.jpg",
+   "source_sha256": "6f6ac88c6f06ff20d2738eacc45d4de5ddcd804957767f2a76e348a963f8f9d6",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "drain_cleaner",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/drain_cleaner/detail.jpg",
+   "sha256": "e78157d2536c1af5fd4002219c51b12d4be0703ead90c82a3ac309b5a651f817",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/drain_cleaner/drain_cleaner_diff_1k.jpg",
+   "source_sha256": "e58f5b85d8feb7ff8285ad2837668dd2cca5e0f632084c0b74a6063e289174d9",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "drain_cleaner",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/drain_cleaner.usdc",
+   "sha256": "8591dedb4205f7f006d4926f27053b138a10a17a4fef010933694f702cf19458",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/drain_cleaner/drain_cleaner_1k.gltf",
+   "source_sha256": "56e4619970f548bd63382bfe13152be86696e2c0243d7607248fc757b088ce87",
+   "source_bin_sha256": {
+    "drain_cleaner.bin": "c081c5391edcc472aaadc51cc27e94774dd03f2ef77963c4f61d8195c6a1e6ae"
+   },
+   "page": "https://polyhaven.com/a/drain_cleaner",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "drain_cleaner",
+   "class": "bottle",
+   "albedo_mean_rgb": [
+    0.36911,
+    0.24423,
+    0.04428
+   ],
+   "size_m": [
+    0.1654,
+    0.0563,
+    0.1786
+   ],
+   "tris": 4338,
+   "points": 2990,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/plastic_bottle_gallon/diff.jpg",
+   "sha256": "21288cfc5914fb2b4c846e713b681fea73ed8fa200173cf4a28fb0b9569d1150",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_bottle_gallon/plastic_bottle_gallon_diff_1k.jpg",
+   "source_sha256": "b763c4dd071baf9aa319eb3a94e8045614fa7f52404fda9e61c660164f8444f2",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "plastic_bottle_gallon",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/plastic_bottle_gallon/rough.jpg",
+   "sha256": "618f4add9eed81092d8bbd36f42034c17df7bd0c9ba57cf182f1f1ceaa8b015e",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_bottle_gallon/plastic_bottle_gallon_arm_1k.jpg",
+   "source_sha256": "9586b0b81719f6a97213f59682822331e77dbf5291b29869413ee526b18403d4",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "plastic_bottle_gallon",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/plastic_bottle_gallon/normal.jpg",
+   "sha256": "fa7b065f96b86c8c22a503295ff2767781b7741dded6db20f6ffc2298b9102b5",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_bottle_gallon/plastic_bottle_gallon_nor_gl_1k.jpg",
+   "source_sha256": "8cefc29b47a68200fa9c8b4330a6c76a9c21153d0e5e95ef45a4c45793d110a6",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "plastic_bottle_gallon",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/plastic_bottle_gallon/detail.jpg",
+   "sha256": "03c793bd99a097f09bcacc6942ac24839e4252941aa14cc89e4644888273667a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_bottle_gallon/plastic_bottle_gallon_diff_1k.jpg",
+   "source_sha256": "b763c4dd071baf9aa319eb3a94e8045614fa7f52404fda9e61c660164f8444f2",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "plastic_bottle_gallon",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/plastic_bottle_gallon.usdc",
+   "sha256": "058a518d890c1804d2079e9e348e1e08465af703e1ec4e5dc98e26851e388cf6",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/plastic_bottle_gallon/plastic_bottle_gallon_1k.gltf",
+   "source_sha256": "1be99f87a6cb9e32917920a5ba4446e6ae83ef69433275b2eda95e8f887108a3",
+   "source_bin_sha256": {
+    "plastic_bottle_gallon.bin": "b1b6177d5f54389102442aeaef488364a685d0c2320aa8911abce9b7c97a15a8"
+   },
+   "page": "https://polyhaven.com/a/plastic_bottle_gallon",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "plastic_bottle_gallon",
+   "class": "bottle",
+   "albedo_mean_rgb": [
+    0.53467,
+    0.4869,
+    0.31865
+   ],
+   "size_m": [
+    0.1663,
+    0.1264,
+    0.2745
+   ],
+   "tris": 13728,
+   "points": 7227,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/lubricant_spray/diff.jpg",
+   "sha256": "aa488e31c16349bca93af30856423100eeb37b1ab19c5a99bf870350f30a30e4",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lubricant_spray/lubricant_spray_diff_1k.jpg",
+   "source_sha256": "6783dc7ee3babf43736025410bbcf26d458469cb652d3338d31972fa2a5efe7e",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "lubricant_spray",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/lubricant_spray/rough.jpg",
+   "sha256": "06decb3fb35384a8417435bc6f26908e352de0ad69da7db09cc01bd598f44c70",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lubricant_spray/lubricant_spray_arm_1k.jpg",
+   "source_sha256": "22466e3a977fd1b9ab39cdd676e09897f8a71328358a386ae08d21b6405b70e9",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "lubricant_spray",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/lubricant_spray/normal.jpg",
+   "sha256": "2e34a414e800e9a6703ec69a8dd2ec83990844b1d2552f02d3c951564567036d",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lubricant_spray/lubricant_spray_nor_gl_1k.jpg",
+   "source_sha256": "1235e7e9479bfcb74f4faa7e02938cc39c7eeb6d02a5814fc4b6d453d512b9b9",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "lubricant_spray",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/lubricant_spray/detail.jpg",
+   "sha256": "016f8b734bc34b95094872716fc7f5c46a95a5cdd6d528db84c56cdd5c2c8030",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/lubricant_spray/lubricant_spray_diff_1k.jpg",
+   "source_sha256": "6783dc7ee3babf43736025410bbcf26d458469cb652d3338d31972fa2a5efe7e",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "lubricant_spray",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/lubricant_spray.usdc",
+   "sha256": "c349cddf11db5018a728502d1dbd83d656885fc6faaeb5b5bc8e5db8fbd37a6f",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lubricant_spray/lubricant_spray_1k.gltf",
+   "source_sha256": "2baacfe5ffad714ba6ec66516d909c29616b965c5369c0d7ad41bce7c9d4086a",
+   "source_bin_sha256": {
+    "lubricant_spray.bin": "91d550f003a88db773f6a1496e1d41d971276d974ef5dedea8420360411fe7a0"
+   },
+   "page": "https://polyhaven.com/a/lubricant_spray",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "lubricant_spray",
+   "class": "spray",
+   "albedo_mean_rgb": [
+    0.41551,
+    0.30444,
+    0.40684
+   ],
+   "size_m": [
+    0.067,
+    0.0646,
+    0.1649
+   ],
+   "tris": 5476,
+   "points": 3712,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/leather_cleaner_can/diff.jpg",
+   "sha256": "5b2458110b4d00bdad36d387f2c6d85d07f776b00fe364bb03789a7aec28ea9d",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/leather_cleaner_can/leather_cleaner_can_diff_1k.jpg",
+   "source_sha256": "5ed5a1a0b57b5b7e82bc98ede71cb9e3fea9b7f235e2fa45fb05d545692631b4",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "leather_cleaner_can",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/leather_cleaner_can/rough.jpg",
+   "sha256": "a94b4b5193b3cce4bf94aabf62f874bbfdf8ee2d29e6893f34bc0d3701b81312",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/leather_cleaner_can/leather_cleaner_can_arm_1k.jpg",
+   "source_sha256": "f6817ff63924f218a22d15f48553f5239a38237bd4df8a31d08f4dc647feff88",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "leather_cleaner_can",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/leather_cleaner_can/normal.jpg",
+   "sha256": "693803e48dc8c6552cece5952870087ca2da2f22333feec8304c57a5ebb877f8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/leather_cleaner_can/leather_cleaner_can_nor_gl_1k.jpg",
+   "source_sha256": "3b0e83976d9122899d3c5e950eb9f42ad7d71d6b13f9c5e9f7eea39c627b352a",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "leather_cleaner_can",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/leather_cleaner_can/detail.jpg",
+   "sha256": "079832771126fcc550611042a2d182a77d806712c5a2d2678bfb078edef5caa9",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/leather_cleaner_can/leather_cleaner_can_diff_1k.jpg",
+   "source_sha256": "5ed5a1a0b57b5b7e82bc98ede71cb9e3fea9b7f235e2fa45fb05d545692631b4",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "leather_cleaner_can",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/leather_cleaner_can.usdc",
+   "sha256": "2cc3fa35d64de7e4a2ab434397de545c56b2728a6ee4ed50c7ba26d3984788e8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/leather_cleaner_can/leather_cleaner_can_1k.gltf",
+   "source_sha256": "e49c4fd994ef37ba702147a2cc3e9e02ddf14ae386920ac2d97b75d97ee85dcc",
+   "source_bin_sha256": {
+    "leather_cleaner_can.bin": "55852021c7752283c313ec17e9cbfb79c907e9c052ad04ee4a8832d904869fad"
+   },
+   "page": "https://polyhaven.com/a/leather_cleaner_can",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "leather_cleaner_can",
+   "class": "spray",
+   "albedo_mean_rgb": [
+    0.15533,
+    0.15584,
+    0.173
+   ],
+   "size_m": [
+    0.0704,
+    0.0704,
+    0.1697
+   ],
+   "tris": 2296,
+   "points": 1472,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/cleaner_tin_01/diff.jpg",
+   "sha256": "b738ddaea17f271b13ad295adf0f588c654250e9c95f8849ac5adf693b268b7b",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cleaner_tin_01/cleaner_tin_01_diff_1k.jpg",
+   "source_sha256": "28693b8eef4dd9e484f55dc633468672bc3da5ef82b16e38c3af03aee1023cf1",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "cleaner_tin_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/cleaner_tin_01/rough.jpg",
+   "sha256": "fb3e9a512b4a04ac61969610ccc05a45735e23e43edc531dc9123af6be54749d",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cleaner_tin_01/cleaner_tin_01_arm_1k.jpg",
+   "source_sha256": "ce14d3610f2e9e0d764ed6cbe061e18775f233f316aae86df8c76709d9f703b3",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "cleaner_tin_01",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/cleaner_tin_01/normal.jpg",
+   "sha256": "7879159e970c0f16d9c9111f56215c74e087ed562621508cfc24cc3a7d1564c4",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cleaner_tin_01/cleaner_tin_01_nor_gl_1k.jpg",
+   "source_sha256": "00841c686198783034837d1bd401062a5c4c3d70aa28a89bfc22b6169ccd3272",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "cleaner_tin_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/cleaner_tin_01/detail.jpg",
+   "sha256": "230e83c26435051d008202f9d03daa28d5abb7c3b4295dcf6c76a8b5fc3e1d97",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cleaner_tin_01/cleaner_tin_01_diff_1k.jpg",
+   "source_sha256": "28693b8eef4dd9e484f55dc633468672bc3da5ef82b16e38c3af03aee1023cf1",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "cleaner_tin_01",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/cleaner_tin_01.usdc",
+   "sha256": "f31778641788b2c5d79401a8f2acbd9fb0566abb115e5f086599df2df1d1ff74",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cleaner_tin_01/cleaner_tin_01_1k.gltf",
+   "source_sha256": "24064564dd79dbac92941244924bbb2f6001ce932eb5aa844de2b402e6d4e569",
+   "source_bin_sha256": {
+    "cleaner_tin_01.bin": "cc55e144e9cc07a8be0b5869ca72949b8c545f4d2dccc6bdc4c7fcdb5b4cc7c5"
+   },
+   "page": "https://polyhaven.com/a/cleaner_tin_01",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "cleaner_tin_01",
+   "class": "tin",
+   "albedo_mean_rgb": [
+    0.4629,
+    0.14817,
+    0.136
+   ],
+   "size_m": [
+    0.0876,
+    0.0875,
+    0.1304
+   ],
+   "tris": 3560,
+   "points": 1894,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/oil_tin/diff.jpg",
+   "sha256": "6a3dee6ea41f59c1c8ae26959c117eae879bdc3440045b3fe2232013d8c35ae1",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/oil_tin/oil_tin_diff_1k.jpg",
+   "source_sha256": "6ceb66c99081fb1b5528176b2ee57423b951b0a7c9f4624c85f144715e9b6fb5",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "oil_tin",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/oil_tin/rough.jpg",
+   "sha256": "1050756ff8fe346124b8abcc7e3d5403e22db1776b608846da978c6f7d6b8a71",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/oil_tin/oil_tin_arm_1k.jpg",
+   "source_sha256": "d1877a3a060addbbe0a1390c2ccbff1f5f3fa7358115f88c3bd9bdf48782066b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "oil_tin",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/oil_tin/normal.jpg",
+   "sha256": "81bba20af9706d61bc17b3094b82239066071253efd74080a872049cb88549da",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/oil_tin/oil_tin_nor_gl_1k.jpg",
+   "source_sha256": "6002933496c5f9cab97f24daa6a1b743f8b052f98ae45135fc052bbdd35b0d19",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "oil_tin",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/oil_tin/detail.jpg",
+   "sha256": "34b8450483f4a808849a9c188528118c2052a5bb1d81f9124807f8de2a522787",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/oil_tin/oil_tin_diff_1k.jpg",
+   "source_sha256": "6ceb66c99081fb1b5528176b2ee57423b951b0a7c9f4624c85f144715e9b6fb5",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "oil_tin",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/oil_tin.usdc",
+   "sha256": "f8f62895414747203b3a3e95e4a2cb564f80dfd12d3b28923af839fc9be34875",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/oil_tin/oil_tin_1k.gltf",
+   "source_sha256": "abf6f4bae28bfdc8834e428b2d422b95b52aa532e38ee835d98e37bdaee7e69a",
+   "source_bin_sha256": {
+    "oil_tin.bin": "451a4e86538771566c7f049fbcd5662952d53b2960c3a312542adcd012b95082"
+   },
+   "page": "https://polyhaven.com/a/oil_tin",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "oil_tin",
+   "class": "tin",
+   "albedo_mean_rgb": [
+    0.04866,
+    0.04286,
+    0.03643
+   ],
+   "size_m": [
+    0.1147,
+    0.1535,
+    0.2054
+   ],
+   "tris": 2834,
+   "points": 1771,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/retro_multimeter/diff.jpg",
+   "sha256": "2c0cd5b7d6fa51aac01a66ed4f94533b8a71b6df62ae669bf0656ff192c3ced8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/retro_multimeter/retro_multimeter_diff_1k.jpg",
+   "source_sha256": "46baf6d9026f3cc79cfe6105c20101ec4436f728ced143f1647931b6d68a2e3b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "retro_multimeter",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/retro_multimeter/rough.jpg",
+   "sha256": "2587e22964d7d64d0bb33a63f9158650b351248ef7a08a967551dc70f9ffe5a5",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/retro_multimeter/retro_multimeter_arm_1k.jpg",
+   "source_sha256": "3fbf956cfc9830fb866535ad8c50a6923ffb848b06707c5d957bbb8d73385c46",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "retro_multimeter",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/retro_multimeter/normal.jpg",
+   "sha256": "31bb4627bec4907ab25b71a81d333248fb4446327b621af2b142ad621fe1d0ab",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/retro_multimeter/retro_multimeter_nor_gl_1k.jpg",
+   "source_sha256": "d30fd3007cb35e62a0a5171d148df0dba3bee688e96c76d4ffbc314761fac183",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "retro_multimeter",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/retro_multimeter/detail.jpg",
+   "sha256": "c9572fd3d8c1bdc10ce60b4b2feb9aa39bdf802c7ec48ecd8663e5d641b2ae70",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/retro_multimeter/retro_multimeter_diff_1k.jpg",
+   "source_sha256": "46baf6d9026f3cc79cfe6105c20101ec4436f728ced143f1647931b6d68a2e3b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "retro_multimeter",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/retro_multimeter.usdc",
+   "sha256": "a65bbd87e136d8bc8c6da9acb4047f92b226054a5fcc15f83ee88b4ea9c8a806",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/retro_multimeter/retro_multimeter_1k.gltf",
+   "source_sha256": "47b51486a9fc1b5dab3449b3541e6bcbc3ae866e72372fcd8b67f3f45e803a97",
+   "source_bin_sha256": {
+    "retro_multimeter.bin": "c2d626778b59eaa5293f7c666433a5b0224cdb2dc38d005a056f95b2ab24b2e8"
+   },
+   "page": "https://polyhaven.com/a/retro_multimeter",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "retro_multimeter",
+   "class": "device",
+   "albedo_mean_rgb": [
+    0.18224,
+    0.1596,
+    0.15936
+   ],
+   "size_m": [
+    0.216,
+    0.2026,
+    0.2786
+   ],
+   "tris": 8946,
+   "points": 6861,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/cassette_player/diff.jpg",
+   "sha256": "81876849526f1c460ff34108490011b1028a573176e7f6abb443509bba9cd142",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cassette_player/cassette_player_body_diff_1k.jpg",
+   "source_sha256": "2ba804ff09613f4e4fda13e0c5fa0aba6bb0d771febe093c60623f53149c4061",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "cassette_player",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/cassette_player/rough.jpg",
+   "sha256": "142797db9da57fe3933934bfa4a668e151169ddd62aa37db1132d80d0caf8740",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cassette_player/cassette_player_body_arm_1k.jpg",
+   "source_sha256": "2bfc0ee4521354c8bb8ea6a132dec90d6e4ff2425c7a6ac71d6ecfe24ac6a941",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "cassette_player",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/cassette_player/normal.jpg",
+   "sha256": "ecc2477b0e7289320ed81fab1a6597f86f53f2c8d477bd143748b669e33fc248",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cassette_player/cassette_player_body_nor_gl_1k.jpg",
+   "source_sha256": "1fad4388095f157a57f47b02788f24e75bd7eef236ffb3c8d07632e073079d63",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "cassette_player",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/cassette_player/detail.jpg",
+   "sha256": "4928189a4fd798d4a86d5ebd0db92521be235a95f997bfaccca4974e6ba4f9c8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cassette_player/cassette_player_body_diff_1k.jpg",
+   "source_sha256": "2ba804ff09613f4e4fda13e0c5fa0aba6bb0d771febe093c60623f53149c4061",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "cassette_player",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/cassette_player.usdc",
+   "sha256": "717a45e20d408f056617c5a29e9cf91f67a8f1e1035ee5aad2cb77a11c019d54",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cassette_player/cassette_player_1k.gltf",
+   "source_sha256": "3501d41d15249c78d0dec2adf6518b3bdfe691ca24b16d0f0c1f0f0ca57824e8",
+   "source_bin_sha256": {
+    "cassette_player.bin": "5ebf8d2361d54fa9640b50c28f38a516135a39e0030e513a8cd3fd3096b335f8"
+   },
+   "page": "https://polyhaven.com/a/cassette_player",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "cassette_player",
+   "class": "device",
+   "albedo_mean_rgb": [
+    0.10296,
+    0.10258,
+    0.10009
+   ],
+   "size_m": [
+    0.1295,
+    0.0489,
+    0.2368
+   ],
+   "tris": 3474,
+   "points": 2649,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/portable_cassette_player/diff.jpg",
+   "sha256": "1ee059a700741973b517b48d355cb3de84a9f2ee78bc5d7a11055c61618673ac",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_cassette_player/portable_cassette_player_diff_1k.jpg",
+   "source_sha256": "bea3b6d37788842c414e49cb618d84d5aa3da08853170ecc6e79b9b70707c8ee",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "portable_cassette_player",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/portable_cassette_player/rough.jpg",
+   "sha256": "e938f913a9f4b34f80a513fca6c684834b921c9b1c1a6b36d8b5f8efff0ed9a7",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_cassette_player/portable_cassette_player_arm_1k.jpg",
+   "source_sha256": "ebbb6ec6f5b5c75b87b1b72160d35a9b94d27d6b44e8be8c5cf7460ad1361f3d",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "portable_cassette_player",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/portable_cassette_player/normal.jpg",
+   "sha256": "f979d6efa60cc1f6cb920d6252f825ba4a28c14c9f011ab19df2003ec94b3a71",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_cassette_player/portable_cassette_player_nor_gl_1k.jpg",
+   "source_sha256": "0c2ded713627055753d65d2344abfb7284cd7963f77f5b6f0924997edaba84cd",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "portable_cassette_player",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/portable_cassette_player/detail.jpg",
+   "sha256": "87be452f1292b563616cde8e238dce2798d1ba991432f697731c2385100d0bac",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_cassette_player/portable_cassette_player_diff_1k.jpg",
+   "source_sha256": "bea3b6d37788842c414e49cb618d84d5aa3da08853170ecc6e79b9b70707c8ee",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "portable_cassette_player",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/portable_cassette_player.usdc",
+   "sha256": "709a5a5a0e0f12334124bf8a6464ec5dbb00c4418adbc22d8c3f95828ae262b0",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/portable_cassette_player/portable_cassette_player_1k.gltf",
+   "source_sha256": "7ef3e7b815429601a462fef9cca46639bfc90c0768bc61e0f7a6814ed27ef1e5",
+   "source_bin_sha256": {
+    "portable_cassette_player.bin": "c56e64a87077f7969202acad96de59e9a2423579ab1f0acc5de64bd3daade716"
+   },
+   "page": "https://polyhaven.com/a/portable_cassette_player",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "portable_cassette_player",
+   "class": "device",
+   "albedo_mean_rgb": [
+    0.12255,
+    0.14504,
+    0.14028
+   ],
+   "size_m": [
+    0.1723,
+    0.0397,
+    0.1303
+   ],
+   "tris": 13283,
+   "points": 13426,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/vintage_microwave/diff.jpg",
+   "sha256": "29ec0de9d5b580d58059eda19d2692a5d3eaec04b2c659c6e1f5fc01eda2f502",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microwave/vintage_microwave_diff_1k.jpg",
+   "source_sha256": "09a23468f70a41b16a3ae97b53940ff4178f5466a6e3a4ad4dfea416ed6691de",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "vintage_microwave",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/vintage_microwave/rough.jpg",
+   "sha256": "4a9d3d3c93cb94cb4cf6d69b1f4a7111c6be564ff2aa8e131990ef916148db20",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microwave/vintage_microwave_arm_1k.jpg",
+   "source_sha256": "740abbcdda87c94e5bc2f40e3c9e8f7798e4ca6ca44ecd70f20c2c5b503f1ee0",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "vintage_microwave",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/vintage_microwave/normal.jpg",
+   "sha256": "41d9fddf2d7dd9dfa600bc274cd1e2d154b66de4b15cf2294ddd5aaecb13983b",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microwave/vintage_microwave_nor_gl_1k.jpg",
+   "source_sha256": "9fd35346f2a6afa85d07c0904a3a8337dababb7347ee3c207e9243303e437b8c",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "vintage_microwave",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/vintage_microwave/detail.jpg",
+   "sha256": "7b8f603670feefe66cb59349662908cf08fdc419b9e324adce2805594dca15c0",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_microwave/vintage_microwave_diff_1k.jpg",
+   "source_sha256": "09a23468f70a41b16a3ae97b53940ff4178f5466a6e3a4ad4dfea416ed6691de",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "vintage_microwave",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/vintage_microwave.usdc",
+   "sha256": "def41faf68e719466b2f5cef2f62d79ab4486fdd8145f120f57159628df0f0a3",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_microwave/vintage_microwave_1k.gltf",
+   "source_sha256": "d44f101ca3826e4ae4976bc4de96f31f15ea00f95775e41dc1eaf54aa598c8e0",
+   "source_bin_sha256": {
+    "vintage_microwave.bin": "f09ab1eb99ca23e7a3496ead7372de9281018c11ae5b2e9eb50f1d06f2bfe4a3"
+   },
+   "page": "https://polyhaven.com/a/vintage_microwave",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "vintage_microwave",
+   "class": "device",
+   "albedo_mean_rgb": [
+    0.14714,
+    0.11622,
+    0.09149
+   ],
+   "size_m": [
+    1.0737,
+    0.7456,
+    0.5258
+   ],
+   "tris": 8050,
+   "points": 5829,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/CashRegister_01/diff.jpg",
+   "sha256": "c3a2cc5b0d345e962d53ba9bf8fddf666e71003c133e76123144f2e0da06e416",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CashRegister_01/CashRegister_01_diff_1k.jpg",
+   "source_sha256": "0f048e68054f480d773a6d997a5a853610fde80ecb5bae1c3994ed434c02ce84",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "CashRegister_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/CashRegister_01/rough.jpg",
+   "sha256": "5a3dc26de47deaf376fa241fbc2a94fb6e2ee1be575e80a756a19eb55f88d6ab",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CashRegister_01/CashRegister_01_arm_1k.jpg",
+   "source_sha256": "b2d66b5fcb70ebba6803265936302889fe9d952dca904fb4a8dcd8d884af6d53",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "CashRegister_01",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/CashRegister_01/normal.jpg",
+   "sha256": "8ab95ef6810b54eb7271424836657610b714ae43be36fc55698c9c171f80f49a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CashRegister_01/CashRegister_01_nor_gl_1k.jpg",
+   "source_sha256": "80e75c35d47e2eb4910932866e66e921d38cd8fc88753eaca4b70f86252c8638",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "CashRegister_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/CashRegister_01/detail.jpg",
+   "sha256": "c0bfc1008ae37348f0b5bd86594df99f159f0dca0ce5116b9adb7087dadfd436",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/CashRegister_01/CashRegister_01_diff_1k.jpg",
+   "source_sha256": "0f048e68054f480d773a6d997a5a853610fde80ecb5bae1c3994ed434c02ce84",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "CashRegister_01",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/CashRegister_01.usdc",
+   "sha256": "7ba7d40dd775ab282a27bba167f7d53149d3f2ac7662e225891d697704659b90",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/CashRegister_01/CashRegister_01_1k.gltf",
+   "source_sha256": "323992ca49ac5527e62029ec8e554d2bd74b618784209b5abdf2abf50b941559",
+   "source_bin_sha256": {
+    "CashRegister_01.bin": "51cfd1329ae1700faaf4d1ce6116f73e795b6a31af7e86fbbb1047b57aa0fe3f"
+   },
+   "page": "https://polyhaven.com/a/CashRegister_01",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "CashRegister_01",
+   "class": "device",
+   "albedo_mean_rgb": [
+    0.42901,
+    0.38716,
+    0.35033
+   ],
+   "size_m": [
+    0.6005,
+    0.6242,
+    0.6214
+   ],
+   "tris": 9921,
+   "points": 9264,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/industrial_microscope/diff.jpg",
+   "sha256": "14d3fb70ef93a554843dd3beb05dc7ed35cadc37a0de7ec4bcdbb2567b456938",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_microscope/industrial_microscope_diff_1k.jpg",
+   "source_sha256": "a870e4533ae2f24c217c0744097436e7914946ffbda88ee054d0ee5c03054973",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "industrial_microscope",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/industrial_microscope/rough.jpg",
+   "sha256": "78c2b476d18b5be9140ced329afe4bf2721c6e26676552bbe6c1dc403628a4f9",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_microscope/industrial_microscope_arm_1k.jpg",
+   "source_sha256": "01f0df732a82c90f552be5ba08ab7a58fdb62d63b2989fa7333f23e75322949e",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "industrial_microscope",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/industrial_microscope/normal.jpg",
+   "sha256": "44b79228b412bdebcab0494a40517644faa9f2b1d25ac47c60e25d85aaf96865",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_microscope/industrial_microscope_nor_gl_1k.jpg",
+   "source_sha256": "ae31cce984a953bef60919c56bbc0b159cafeab96145f264937b6188e5b987ec",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "industrial_microscope",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/industrial_microscope/detail.jpg",
+   "sha256": "9e558d39396cd345f861d0606c14e6e016ce4b8726952578bee7f4307c671d38",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_microscope/industrial_microscope_diff_1k.jpg",
+   "source_sha256": "a870e4533ae2f24c217c0744097436e7914946ffbda88ee054d0ee5c03054973",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "industrial_microscope",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/industrial_microscope.usdc",
+   "sha256": "cdb6fed98e690f00381c218c672103b0c71bede942044210c827c62a8104b279",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_microscope/industrial_microscope_1k.gltf",
+   "source_sha256": "91151cd484cf8f991c822f53a48487b8fa0a228cd7ccf63fbba625e1d70abb2a",
+   "source_bin_sha256": {
+    "industrial_microscope.bin": "a99e95a04673b96f7d6eb8cd68e204a76abde77c7dad3bcaea79e55219aeea40"
+   },
+   "page": "https://polyhaven.com/a/industrial_microscope",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "industrial_microscope",
+   "class": "device",
+   "albedo_mean_rgb": [
+    0.13625,
+    0.147,
+    0.14046
+   ],
+   "size_m": [
+    0.2145,
+    0.4981,
+    0.4617
+   ],
+   "tris": 16598,
+   "points": 15713,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/metal_toolbox/diff.jpg",
+   "sha256": "33efecc82f2b5c225844efd035f17b432fd083884bd87fe9d693d89fd6329f30",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_toolbox/metal_toolbox_diff_1k.jpg",
+   "source_sha256": "21e1d21880e49db3fde0457d53b78a70db61234a201da9f0181dd0880b110473",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "metal_toolbox",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/metal_toolbox/rough.jpg",
+   "sha256": "ebc9e47c2856e2a563be3c0d4f4bae823093740fbe425208636907a3859f55d5",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_toolbox/metal_toolbox_arm_1k.jpg",
+   "source_sha256": "97676b2324b105b710904b20bfdeb32bfce3c6b4ccaaf215827b37961fc22763",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "metal_toolbox",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/metal_toolbox/normal.jpg",
+   "sha256": "fd824d15581e1a55966ad0e72614f93ec533a068d8379b7607e45305e2a2e31c",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_toolbox/metal_toolbox_nor_gl_1k.jpg",
+   "source_sha256": "7ba19a233bcfff9c3d95b62c3a992c8e19cb2d6355c98d6e12bdc756a8af44cf",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "metal_toolbox",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/metal_toolbox/detail.jpg",
+   "sha256": "d6675e4def630320d2629dc3d1bcb68d598da18bb16ffc17d5e7d81e6cf801dc",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_toolbox/metal_toolbox_diff_1k.jpg",
+   "source_sha256": "21e1d21880e49db3fde0457d53b78a70db61234a201da9f0181dd0880b110473",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "metal_toolbox",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/metal_toolbox.usdc",
+   "sha256": "662de4e190610e4dfa393769b182f2ac0793e390c976679c0db9a6b137a2d734",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_toolbox/metal_toolbox_1k.gltf",
+   "source_sha256": "9b8d240f1e41e83119771a063e4f4b4bb9ddfefd47f9f5baeda998107aa135c5",
+   "source_bin_sha256": {
+    "metal_toolbox.bin": "fe5551028e5b398c78c86911abf549010f83831c30b01593ca3eb3d8ba7ceae7"
+   },
+   "page": "https://polyhaven.com/a/metal_toolbox",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "metal_toolbox",
+   "class": "case",
+   "albedo_mean_rgb": [
+    0.15821,
+    0.16844,
+    0.128
+   ],
+   "size_m": [
+    0.4,
+    0.2705,
+    0.3047
+   ],
+   "tris": 14228,
+   "points": 11985,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/ammo_box/diff.jpg",
+   "sha256": "41020a3e7f6fc326a65895779d08b4e57777a76d0f17f3803b8a8162432a3253",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ammo_box/ammo_box_diff_1k.jpg",
+   "source_sha256": "6a21a1ca96526f97bd05b52808986152d3266a056d1dbe90204bf191697f0f56",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "ammo_box",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/ammo_box/rough.jpg",
+   "sha256": "3450a90649d41cd32f56a314c0ab9b7535474c7c831a6f3900ec9fbea0d7f1d1",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ammo_box/ammo_box_arm_1k.jpg",
+   "source_sha256": "fc4ce56bc139d7482ea6e59e5410a19f58af07631d02840a6f0bbf08a1b33189",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "ammo_box",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/ammo_box/normal.jpg",
+   "sha256": "57b21143110b4b9a69c8092a336b027a0e201f9a3ba37463df981b4c34fc859f",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ammo_box/ammo_box_nor_gl_1k.jpg",
+   "source_sha256": "5fc921d93f97646944b4bacae9e8eed1325091103766a8e6477c54bf199e5579",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "ammo_box",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/ammo_box/detail.jpg",
+   "sha256": "ce197e61e1b75b6d9d1b02d0bf0968abebfe85f276967cc5fb7eb0a6ff0ee925",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ammo_box/ammo_box_diff_1k.jpg",
+   "source_sha256": "6a21a1ca96526f97bd05b52808986152d3266a056d1dbe90204bf191697f0f56",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "ammo_box",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/ammo_box.usdc",
+   "sha256": "e3ccb8022bc79c503bb8661fbbd4c13bf34d85da12c5dc3da340d006495eb627",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ammo_box/ammo_box_1k.gltf",
+   "source_sha256": "05dd0a1f2a09d170c1274e7d28d001177920d5c325de6c7460f10d4f314b5638",
+   "source_bin_sha256": {
+    "ammo_box.bin": "7f7211c643fe5fc4e7ec033e644e4fdea18188e15bc55a27972b72e6ff7e1d03"
+   },
+   "page": "https://polyhaven.com/a/ammo_box",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "ammo_box",
+   "class": "case",
+   "albedo_mean_rgb": [
+    0.0525,
+    0.02043,
+    0.00463
+   ],
+   "size_m": [
+    0.0866,
+    0.2579,
+    0.1775
+   ],
+   "tris": 4382,
+   "points": 3978,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/seeding_tray_01/diff.jpg",
+   "sha256": "cee0c5286e1f28d2264aa80046f2b043f8317d8f996d6610305663a8d5d2565c",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/seeding_tray_01/seeding_tray_01_diff_1k.jpg",
+   "source_sha256": "2241196859ec2c70efbf993fd2d5a6456b5df1635d7479288abd80c96a82ce3b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "seeding_tray_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/seeding_tray_01/rough.jpg",
+   "sha256": "844ddd13c48e74b36249673b8d4b5498ce61a12fff349d8ef909f85b70090f3a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/seeding_tray_01/seeding_tray_01_arm_1k.jpg",
+   "source_sha256": "fdd026768fa96151f0fd38e689d1ac73785a96170fa073b0941e4273d28ffcf6",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "seeding_tray_01",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/seeding_tray_01/normal.jpg",
+   "sha256": "f476c5fa8fe2d65f9597359a75e802970f77675bf552eac0dcc3d2153d330464",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/seeding_tray_01/seeding_tray_01_nor_gl_1k.jpg",
+   "source_sha256": "e5f4e74a2ee0f2a8f16f66121777f2e4d52229503d8bf44dc3b457d295c73401",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "seeding_tray_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/seeding_tray_01/detail.jpg",
+   "sha256": "052f49018d1c555d3331cdccd0a265f15382b7ed6935f44f2f19c01e8620d9be",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/seeding_tray_01/seeding_tray_01_diff_1k.jpg",
+   "source_sha256": "2241196859ec2c70efbf993fd2d5a6456b5df1635d7479288abd80c96a82ce3b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "seeding_tray_01",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/seeding_tray_01.usdc",
+   "sha256": "7f7cc715f065d17bdf30d477faf8241b2f4fc39536a598ea6bfe4d1525cca940",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/seeding_tray_01/seeding_tray_01_1k.gltf",
+   "source_sha256": "fee95dd272e869ef7f005f296124f42413682307683e16087b2ddd4162fce52d",
+   "source_bin_sha256": {
+    "seeding_tray_01.bin": "7de298c9c9f2e0c4f59088223a98a4f370b2e1ea3ffd62ab4e09769eba3dc644"
+   },
+   "page": "https://polyhaven.com/a/seeding_tray_01",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "seeding_tray_01",
+   "class": "bin",
+   "albedo_mean_rgb": [
+    0.02199,
+    0.02199,
+    0.02199
+   ],
+   "size_m": [
+    0.2202,
+    0.2202,
+    0.0608
+   ],
+   "tris": 8334,
+   "points": 5818,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/industrial_pastic_container/diff.jpg",
+   "sha256": "597343acf3b853618cae744c99f3986e15487f2167bb7729c324bb927ec8f648",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pastic_container/industrial_pastic_container_diff_1k.jpg",
+   "source_sha256": "dd4711467c6976f521983c56116dbcfa68f6ae8bdf02352212fa1468f73b81bc",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "industrial_pastic_container",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/industrial_pastic_container/rough.jpg",
+   "sha256": "a4ffc1ce6cffe917af6c24795fa0b38da3f8d2f8b637267086aa06bce6f7ed9f",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pastic_container/industrial_pastic_container_arm_1k.jpg",
+   "source_sha256": "41e9b8f374013fc5e552f48de06e3dbdb86cfd3e0ee24576c499e6b4689c363c",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "industrial_pastic_container",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/industrial_pastic_container/normal.jpg",
+   "sha256": "1631425dc3967b84cc33ca3ddefe3c6ff17dcd46f63b018f50c5e95c7200d191",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pastic_container/industrial_pastic_container_nor_gl_1k.jpg",
+   "source_sha256": "608ccf9fd66eed1cf4c41f30e104e3fc535513e4c67b4912a16d9c6903c72a84",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "industrial_pastic_container",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/industrial_pastic_container/detail.jpg",
+   "sha256": "6fec56d1d784c8da981c870d5de53611c981d6ca9e4f1ca02a3209fb6ec6b9fb",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pastic_container/industrial_pastic_container_diff_1k.jpg",
+   "source_sha256": "dd4711467c6976f521983c56116dbcfa68f6ae8bdf02352212fa1468f73b81bc",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "industrial_pastic_container",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/industrial_pastic_container.usdc",
+   "sha256": "ee83c07092f8d81b5d0ec22be82680135a7adfb8cac8609a8e4a9f7ced0464fd",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_pastic_container/industrial_pastic_container_1k.gltf",
+   "source_sha256": "4f7946b6e2063cfa469cc923d5e4ec304d3127aa33ce2b003981265af81d0d5b",
+   "source_bin_sha256": {
+    "industrial_pastic_container.bin": "4ee471df26a3a386536109ee5a0c68300eced2706c0f667963a7a54ecb9343fd"
+   },
+   "page": "https://polyhaven.com/a/industrial_pastic_container",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "industrial_pastic_container",
+   "class": "bin",
+   "albedo_mean_rgb": [
+    0.01751,
+    0.04309,
+    0.3893
+   ],
+   "size_m": [
+    0.4572,
+    0.6315,
+    0.4188
+   ],
+   "tris": 7118,
+   "points": 10231,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/jug_01/diff.jpg",
+   "sha256": "e47662e8c82f6039958fd779ccd2d57cda3b8c4a78d642480e70eff49286b03e",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jug_01/jug_01_diff_1k.jpg",
+   "source_sha256": "c716b455f46c1fa06745383f4237bb587a196c919e0af8b19fe207db192b74e4",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "jug_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/jug_01/rough.jpg",
+   "sha256": "9327a10eba9831a9daada941c9256fd614026e1065f31f719b2c194ecb454b35",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jug_01/jug_01_arm_1k.jpg",
+   "source_sha256": "ca3559de912341bf0661ea89d2b33c8b804344124e1f0ba65f1d34cd2859f947",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "jug_01",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/jug_01/normal.jpg",
+   "sha256": "b0213307ae6d0a36f3150857a31616fe43ea1abfd745aeccca4aec24e2a791fc",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jug_01/jug_01_nor_gl_1k.jpg",
+   "source_sha256": "f06aef6c2cbb434beee5323ce28b30c9f03bbc72bc1bfe291f6a2db926e027d7",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "jug_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/jug_01/detail.jpg",
+   "sha256": "6c686f8e85767fa4e1d1e7bb7b87e46956118a162ae19f242e8db42681bb9272",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jug_01/jug_01_diff_1k.jpg",
+   "source_sha256": "c716b455f46c1fa06745383f4237bb587a196c919e0af8b19fe207db192b74e4",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "jug_01",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/jug_01.usdc",
+   "sha256": "d8da06b11f829207adb5794646d874ae704b0e2642657f4525f32176088695f9",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/jug_01/jug_01_1k.gltf",
+   "source_sha256": "87dc40eb3e45b0185699f18cf5988b81fe5b1a01f0cf76c1daa93774878d7e44",
+   "source_bin_sha256": {
+    "jug_01.bin": "2dd3772547ae41cc7beeaa5f002e741cfe2c014ed4717731c5076810154bedb9"
+   },
+   "page": "https://polyhaven.com/a/jug_01",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "jug_01",
+   "class": "jug",
+   "albedo_mean_rgb": [
+    0.91048,
+    0.91033,
+    0.79912
+   ],
+   "size_m": [
+    0.2753,
+    0.1675,
+    0.2113
+   ],
+   "tris": 5770,
+   "points": 3202,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/metal_jug/diff.jpg",
+   "sha256": "e456c680bfee9eb97fa6c9cf07181034ffdc5df5739a18d99e1d8a79bbe79af1",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_jug/metal_jug_diff_1k.jpg",
+   "source_sha256": "66586743bdb15719955bc2b71740cc3fb07da96936e25b18afb14a92809c8c31",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "metal_jug",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/metal_jug/rough.jpg",
+   "sha256": "b65c1080aec91c3b395e391815e57ea2d27c722ee7ffc8c30b8e4e58035e2ced",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_jug/metal_jug_arm_1k.jpg",
+   "source_sha256": "d3e085f6292bed3ec645fbffd7de4e2667035a6fd184a4272ace795df77f712f",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "metal_jug",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/metal_jug/normal.jpg",
+   "sha256": "2beeaa2219292b90a8454985c97eb39c1dcf44b081f999616b54dcb66543e200",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_jug/metal_jug_nor_gl_1k.jpg",
+   "source_sha256": "cbcf2f03640e7671542ce98ddb7ad71c322098da0ba2ccecffb0af3de65691c6",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "metal_jug",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/metal_jug/detail.jpg",
+   "sha256": "2e2a0977372fafce715f0f9440e677f66f26e656b926aa109b733c2f117a22b8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_jug/metal_jug_diff_1k.jpg",
+   "source_sha256": "66586743bdb15719955bc2b71740cc3fb07da96936e25b18afb14a92809c8c31",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "metal_jug",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/metal_jug.usdc",
+   "sha256": "0f8018467d54da5a5a0fe7b593b49a8f11451db32e75ec43236f690b32a19f08",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_jug/metal_jug_1k.gltf",
+   "source_sha256": "951357b6ec89a0d2b87674930eb832ae33d4b9c95781c8855f330bf7b2947759",
+   "source_bin_sha256": {
+    "metal_jug.bin": "ebc6f19187f81cacfd6546cf486474e49bf60548a72bb96cef039545f9016db9"
+   },
+   "page": "https://polyhaven.com/a/metal_jug",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "metal_jug",
+   "class": "jug",
+   "albedo_mean_rgb": [
+    0.33537,
+    0.35033,
+    0.30113
+   ],
+   "size_m": [
+    0.1968,
+    0.1955,
+    0.2875
+   ],
+   "tris": 6040,
+   "points": 3383,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/modified_thermos/diff.jpg",
+   "sha256": "22a1b42673d390a8c27b90d059ac0978ada1d2a16ae0971cd42edb3bf8630558",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modified_thermos/modified_thermos_diff_1k.jpg",
+   "source_sha256": "44cf935614f803569640fdde97d5ac41fcb5242050cfc4174ef6c28a13453587",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "modified_thermos",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/modified_thermos/rough.jpg",
+   "sha256": "9e56666c7126683a34db83b810929aa2e640b67dd0dad9e2a6dc350dde36eaba",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modified_thermos/modified_thermos_arm_1k.jpg",
+   "source_sha256": "939bdf625e6e84b41773d1f175e026aed8646b09061589e8845fd90c8fda8e85",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "modified_thermos",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/modified_thermos/normal.jpg",
+   "sha256": "eee75b6d4af3636f38d65a2277e73b564a4a6e8e63e0b04d0e6b4f656249b83a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modified_thermos/modified_thermos_nor_gl_1k.jpg",
+   "source_sha256": "0ce69972468eab1a65c099aabe4737da4442d0e561c5e799c11c3bbdc3d303b5",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "modified_thermos",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/modified_thermos/detail.jpg",
+   "sha256": "f14d8ab9994c0dc61bdbc9ad2a923cb3d858c3936b755a1602d04d5e0bf1df4c",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modified_thermos/modified_thermos_diff_1k.jpg",
+   "source_sha256": "44cf935614f803569640fdde97d5ac41fcb5242050cfc4174ef6c28a13453587",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "modified_thermos",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/modified_thermos.usdc",
+   "sha256": "3c75242c886bfa166ef6c0231ef84279ffecaf78e894713360623e4a238b5b27",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modified_thermos/modified_thermos_1k.gltf",
+   "source_sha256": "12f50ac41f809140d856a50d3abd993e9d621db64bd5722fb1aed3c5e99e8d8a",
+   "source_bin_sha256": {
+    "modified_thermos.bin": "d631b9593c6a0e150c833b834048fbfc1e61aafeb7ccccb0244f640736d66c5a"
+   },
+   "page": "https://polyhaven.com/a/modified_thermos",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "modified_thermos",
+   "class": "jug",
+   "albedo_mean_rgb": [
+    0.27489,
+    0.3248,
+    0.29588
+   ],
+   "size_m": [
+    0.1427,
+    0.1011,
+    0.3062
+   ],
+   "tris": 11576,
+   "points": 9408,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/plastic_thermos/diff.jpg",
+   "sha256": "6d0d6015cb9850bc97b51a214e9871716aebf4ec79dc1b60a3b6ed55cfe4910f",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_thermos/plastic_thermos_diff_1k.jpg",
+   "source_sha256": "14cd6b03824ee4f4ec774aa6101d1eb3f75800c68de5e2e2304b4bb7a4447077",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "plastic_thermos",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/plastic_thermos/rough.jpg",
+   "sha256": "5c02bf3490e022e64351f3187b53e012bf15b7f6a9b1425d1356b39280720eec",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_thermos/plastic_thermos_arm_1k.jpg",
+   "source_sha256": "4438bf3575a4904706a6b0ff3c697d4ae079318dcf4d2b09884292c8f8c65bd1",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "plastic_thermos",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/plastic_thermos/normal.jpg",
+   "sha256": "7b79db41a03a6b21ef2907bfc69a2c13aa0f10a420ed1c19923f928b84ae3601",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_thermos/plastic_thermos_nor_gl_1k.jpg",
+   "source_sha256": "2d1e7525c7bc34fb2a10c8e8bbb1fc5ff2a89331bb82bae39b22ef6bdc9d0476",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "plastic_thermos",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/plastic_thermos/detail.jpg",
+   "sha256": "5596515e5b08790b10fa8fa4e8988f4e100f3af0948d6751b340b34a6cd3004a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_thermos/plastic_thermos_diff_1k.jpg",
+   "source_sha256": "14cd6b03824ee4f4ec774aa6101d1eb3f75800c68de5e2e2304b4bb7a4447077",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "plastic_thermos",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/plastic_thermos.usdc",
+   "sha256": "58d92c9c089f2569b163db26c4d42ce05cf1dac2a2b46881cc55555b2ddace8a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/plastic_thermos/plastic_thermos_1k.gltf",
+   "source_sha256": "0b97530ae3e0ba3f5eddabd065fe554fe2634a5b97357c6b1e0f72774c5983d1",
+   "source_bin_sha256": {
+    "plastic_thermos.bin": "cdb4d18e004137c581be388cbeb1d72a7f54bdb68e62162e4f872551db1a23e7"
+   },
+   "page": "https://polyhaven.com/a/plastic_thermos",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "plastic_thermos",
+   "class": "jug",
+   "albedo_mean_rgb": [
+    0.23579,
+    0.2052,
+    0.12992
+   ],
+   "size_m": [
+    0.1406,
+    0.1093,
+    0.3204
+   ],
+   "tris": 5514,
+   "points": 4293,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/vintage_electric_kettle/diff.jpg",
+   "sha256": "76c7a8aed675acbd78562ee5edc2c037f689a70bafca4acbcaf03a0f9bab6cc1",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_electric_kettle/vintage_electric_kettle_diff_1k.jpg",
+   "source_sha256": "eee3052a610f24055f7b25749cfaf64016a5621afcff931fe513ab62c0a829f3",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "vintage_electric_kettle",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/vintage_electric_kettle/rough.jpg",
+   "sha256": "d42898e781d00543738660dafe1b7b8e99fac651488b7edbc0e1b90c630ab9be",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_electric_kettle/vintage_electric_kettle_arm_1k.jpg",
+   "source_sha256": "ff683e24348d6319edf7bd5a14659a846d3008ae614bf966d4db23fc156b5e0c",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "vintage_electric_kettle",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/vintage_electric_kettle/normal.jpg",
+   "sha256": "08b3cb70079c843e1bd5092172281f18a9207cb7431a0985308bf312978a7bba",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_electric_kettle/vintage_electric_kettle_nor_gl_1k.jpg",
+   "source_sha256": "7723e22b77b73c6cc20d2593849d56cc64ee5c8e54bacf3bf8b2f4dd4f2ffaf0",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "vintage_electric_kettle",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/vintage_electric_kettle/detail.jpg",
+   "sha256": "70c6d62ae770dedcb82266accc6d8345d9c87f2526b3e18500119999d37c906c",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_electric_kettle/vintage_electric_kettle_diff_1k.jpg",
+   "source_sha256": "eee3052a610f24055f7b25749cfaf64016a5621afcff931fe513ab62c0a829f3",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "vintage_electric_kettle",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/vintage_electric_kettle.usdc",
+   "sha256": "4f64a5485d645f313b63cb39940f48d68d44438308ae65d9a76237b1eabeddc6",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_electric_kettle/vintage_electric_kettle_1k.gltf",
+   "source_sha256": "c03d2ef0e9f46eb06a1ccef6ff78d7baf83e76808e31d7016505e3ee0a416859",
+   "source_bin_sha256": {
+    "vintage_electric_kettle.bin": "6be39ebc1893feaef3aa05bec6d2bf069af65fec0c1500422aaedf14357dab59"
+   },
+   "page": "https://polyhaven.com/a/vintage_electric_kettle",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "vintage_electric_kettle",
+   "class": "jug",
+   "albedo_mean_rgb": [
+    0.19311,
+    0.15887,
+    0.1274
+   ],
+   "size_m": [
+    0.3209,
+    0.2486,
+    0.3047
+   ],
+   "tris": 14650,
+   "points": 10130,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/screwdriver/diff.jpg",
+   "sha256": "c61f0d635bd7a98ec80a5d662f49460d8ccae9dc089ab016bfe64942df2788f8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/screwdriver/screwdriver_diff_1k.jpg",
+   "source_sha256": "5d1fe3c88eedc61a1fdbd2abc8c77a857a5e804c79e2012bdce63988580fec08",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "screwdriver",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/screwdriver/rough.jpg",
+   "sha256": "601e8a19d560679d4a5931799a3c11efe9007b2e50637fc31b37329933771b6b",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/screwdriver/screwdriver_arm_1k.jpg",
+   "source_sha256": "ca96a9dfd79841b960fddc9a3d865d44693daa5919fb87e672c8887283219581",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "screwdriver",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/screwdriver/normal.jpg",
+   "sha256": "b7cfe426ad76a8091ed2efb9f76a5df6715817710ac32585d9571e75f75d2ac0",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/screwdriver/screwdriver_nor_gl_1k.jpg",
+   "source_sha256": "0f880fdcb0b8f94d5b2ed1e86914af0034632fc252a5f1f6c48ecacf86ab068b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "screwdriver",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/screwdriver/detail.jpg",
+   "sha256": "1c44996e6c4132b1d1c7dd8339fa6485204b510039690e7c2fa20f365d72b429",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/screwdriver/screwdriver_diff_1k.jpg",
+   "source_sha256": "5d1fe3c88eedc61a1fdbd2abc8c77a857a5e804c79e2012bdce63988580fec08",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "screwdriver",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/screwdriver.usdc",
+   "sha256": "b6366dcc864b58abc664b1e804f4197442724b1c310d49643dd4214d3662d047",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/screwdriver/screwdriver_1k.gltf",
+   "source_sha256": "4b58921f68f3f158d5f46c185a3fcabe6a5e0f1c92375dfdaaf4b4296f716ba1",
+   "source_bin_sha256": {
+    "screwdriver.bin": "30a2d52eaac3d07050f0ff71fd2a47b1db208dbc4383913ecc7a006050435ccd"
+   },
+   "page": "https://polyhaven.com/a/screwdriver",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "screwdriver",
+   "class": "hand_tool",
+   "albedo_mean_rgb": [
+    0.55953,
+    0.18906,
+    0.16049
+   ],
+   "size_m": [
+    0.0271,
+    0.0267,
+    0.209
+   ],
+   "tris": 3412,
+   "points": 1878,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/adjustable_wrench/diff.jpg",
+   "sha256": "5352bdea741b4b5dc3bf3e5d71cb88546f16e82dcbd6beaa92b8861836d0f4a4",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/adjustable_wrench/adjustable_wrench_diff_1k.jpg",
+   "source_sha256": "d4725eb3c741e337c28c0ed57712ecdfb5f3ee34f130907e34cea0b8e7809595",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "adjustable_wrench",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/adjustable_wrench/rough.jpg",
+   "sha256": "3d6fd990e901df4d50256549b743e686ef497d057577da9645ed327207898a3c",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/adjustable_wrench/adjustable_wrench_arm_1k.jpg",
+   "source_sha256": "0fe9de7c2fce586621364cc02549d524e31b99831d93b330a51175b42e4a276a",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "adjustable_wrench",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/adjustable_wrench/normal.jpg",
+   "sha256": "01d417a1673382d2d374b6ce6bcd1e14ee40fea1a3a0e1bc4720c633ef9b46f2",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/adjustable_wrench/adjustable_wrench_nor_gl_1k.jpg",
+   "source_sha256": "68eb00858eefe4d80a75640c81dc4b202a3b946fd5800d7d2ea3cad29d8e0120",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "adjustable_wrench",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/adjustable_wrench/detail.jpg",
+   "sha256": "f1e5f0c31e2a2666def178af3790d8f0c435fe126415742775fecd1bda7865cd",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/adjustable_wrench/adjustable_wrench_diff_1k.jpg",
+   "source_sha256": "d4725eb3c741e337c28c0ed57712ecdfb5f3ee34f130907e34cea0b8e7809595",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "adjustable_wrench",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/adjustable_wrench.usdc",
+   "sha256": "d735f74179cc1c38fc88c19b5258471a855232642c1d6a1865ab77cabb36e6d2",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/adjustable_wrench/adjustable_wrench_1k.gltf",
+   "source_sha256": "1fc7df249bd4aa5f8cad48eb0b23381bad305b17a3095d06758d76ac1605fea1",
+   "source_bin_sha256": {
+    "adjustable_wrench.bin": "6a61050c0eb32f4139c49168fe403f04d255e9ca9255bc293e4cd4f503bd5883"
+   },
+   "page": "https://polyhaven.com/a/adjustable_wrench",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "adjustable_wrench",
+   "class": "hand_tool",
+   "albedo_mean_rgb": [
+    0.18217,
+    0.16107,
+    0.14647
+   ],
+   "size_m": [
+    0.0683,
+    0.0306,
+    0.2541
+   ],
+   "tris": 5390,
+   "points": 4913,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/pliers/diff.jpg",
+   "sha256": "1bd6e263131d0060dc6727b393dece002550b9e2b74797273d444ee6caad5500",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pliers/pliers_diff_1k.jpg",
+   "source_sha256": "57d3be6ebd943ef734b9073180f8bce5f30cb34e49e3bdcdd5a2eec231acc3a4",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "pliers",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/pliers/rough.jpg",
+   "sha256": "79ef7a5c25297caf88d590d2255736668c8ec453d715e2dcd53f9cc8cecf7e83",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pliers/pliers_arm_1k.jpg",
+   "source_sha256": "9b2727ee86ad98c170b6637618d45a347edc34001dbff493403c39b74b6212b6",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "pliers",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/pliers/normal.jpg",
+   "sha256": "93265ee2ae3543cf3d6951f92df8d3472190d936f6cd835e589a4283733a3b66",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pliers/pliers_nor_gl_1k.jpg",
+   "source_sha256": "603a2b5b3b8731ea650378b966d858752d2ecf4b07f0a3446e81fe40b77fa644",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "pliers",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/pliers/detail.jpg",
+   "sha256": "7fa2f79d7179b1870d47288635151d29db8fc84bae2105fe268ee8950781c1ab",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pliers/pliers_diff_1k.jpg",
+   "source_sha256": "57d3be6ebd943ef734b9073180f8bce5f30cb34e49e3bdcdd5a2eec231acc3a4",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "pliers",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/pliers.usdc",
+   "sha256": "4ee83fc6fdc186b7dad5ca988231757bd2eadad7b76f3544e5a2abd6be81649b",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/pliers/pliers_1k.gltf",
+   "source_sha256": "7d347749569fc43cb256db9b077ba4eae16586c927b3ac8c3af119561a00bc34",
+   "source_bin_sha256": {
+    "pliers.bin": "df719ce479fb60a35d2424ef678b2c3a47f15d7c5968928da737614df7395ce8"
+   },
+   "page": "https://polyhaven.com/a/pliers",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "pliers",
+   "class": "hand_tool",
+   "albedo_mean_rgb": [
+    0.57123,
+    0.24271,
+    0.10729
+   ],
+   "size_m": [
+    0.0553,
+    0.018,
+    0.1798
+   ],
+   "tris": 4540,
+   "points": 3722,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/combination_wrench/diff.jpg",
+   "sha256": "7ad419532bb82c716287a0c30da4adcfc0e61715964825b6aabedbeab34fa0ef",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/combination_wrench/combination_wrench_diff_1k.jpg",
+   "source_sha256": "5cbfc5a8603d95cd310e299042d7e7a458e287dd6ca74a53228ff70c22d96071",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "combination_wrench",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/combination_wrench/rough.jpg",
+   "sha256": "7a24c0c5367413329b9b3067150930f87cab7bc4f4f4dc29323d1c222a9ec788",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/combination_wrench/combination_wrench_arm_1k.jpg",
+   "source_sha256": "ab406ce49461fa36e197ded4fa7950ab5947237f7f6c17ed289271b51e493403",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "combination_wrench",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/combination_wrench/normal.jpg",
+   "sha256": "4cdc22aa937522c479ba1a8984f5d537b2c618796afa953111668dcf3f4dba89",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/combination_wrench/combination_wrench_nor_gl_1k.jpg",
+   "source_sha256": "08bcbb3b7ff3690c55b5368341843b43b2e8f7a1276315f38e1d7ec37107d8dd",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "combination_wrench",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/combination_wrench/detail.jpg",
+   "sha256": "8a9159515d3dffa926e1845e5091468a1adcd509b02b334e4cb56b5ce7fc2aa3",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/combination_wrench/combination_wrench_diff_1k.jpg",
+   "source_sha256": "5cbfc5a8603d95cd310e299042d7e7a458e287dd6ca74a53228ff70c22d96071",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "combination_wrench",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/combination_wrench.usdc",
+   "sha256": "9f21d1446922c20f9878cf35307cf8f7c92ec9ca74e2c6d286770e9830661d9b",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/combination_wrench/combination_wrench_1k.gltf",
+   "source_sha256": "9a04c36b03f25550495c32e36522b603b23b30ad4eb5f55c1bb20cfc41d64444",
+   "source_bin_sha256": {
+    "combination_wrench.bin": "799674a7f462991b17badd71e32d51fe92b3f8d88156ad38663c1da8d441e8c3"
+   },
+   "page": "https://polyhaven.com/a/combination_wrench",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "combination_wrench",
+   "class": "hand_tool",
+   "albedo_mean_rgb": [
+    0.2635,
+    0.272,
+    0.28438
+   ],
+   "size_m": [
+    0.0566,
+    0.337,
+    0.0215
+   ],
+   "tris": 1986,
+   "points": 1680,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/measuring_tape_01/diff.jpg",
+   "sha256": "1a6e4c856af07f2df6dac972aef93483ebdc2bc98cfaca97b7e2cdc19dfdd5af",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/measuring_tape_01/measuring_tape_01_diff_1k.jpg",
+   "source_sha256": "7b66c2a9a5e794336d1456dd9de684ea94bf80a0f8b821c36a0fc2cdf0804052",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "measuring_tape_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/measuring_tape_01/rough.jpg",
+   "sha256": "b0905ac2ec3c08a70804fee5f7f879602b2bf856256d5bfc3135c51022b7f20e",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/measuring_tape_01/measuring_tape_01_arm_1k.jpg",
+   "source_sha256": "721fa78a93d9727250123b16a8389ed815801f923bc07e6eb2e5568c5aa5f9d0",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "measuring_tape_01",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/measuring_tape_01/normal.jpg",
+   "sha256": "9fef804466497acb44333681d81c78a6a762a15abc8ead1c4b9567200828676d",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/measuring_tape_01/measuring_tape_01_nor_gl_1k.jpg",
+   "source_sha256": "956bf080bb51987c2d3929e9b68fdea4e36f47c9fbf0b7dfe08260d5410f6c27",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "measuring_tape_01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/measuring_tape_01/detail.jpg",
+   "sha256": "b6eec7827c0ab0029ed51f1d37aa86e53240faeda01ef5fb279f67d39187b27a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/measuring_tape_01/measuring_tape_01_diff_1k.jpg",
+   "source_sha256": "7b66c2a9a5e794336d1456dd9de684ea94bf80a0f8b821c36a0fc2cdf0804052",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "measuring_tape_01",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/measuring_tape_01.usdc",
+   "sha256": "088faeaa435a2cea7c1722d4a7084f2e5d56cf229fd88e277f7cce928abe31fa",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/measuring_tape_01/measuring_tape_01_1k.gltf",
+   "source_sha256": "f4d36918fcbe3de138fbf7a0c5cc1ab2c7c049db6a5e7ee24673d78d3d9ed74d",
+   "source_bin_sha256": {
+    "measuring_tape_01.bin": "9255ba5bde1df6dcbfd7103577809c4af44525fed7d2b41d17ff83ead712dfc6"
+   },
+   "page": "https://polyhaven.com/a/measuring_tape_01",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "measuring_tape_01",
+   "class": "tape_measure",
+   "albedo_mean_rgb": [
+    0.12709,
+    0.09923,
+    0.04461
+   ],
+   "size_m": [
+    0.0406,
+    0.1694,
+    0.0734
+   ],
+   "tris": 2868,
+   "points": 2421,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/vintage_stapler/diff.jpg",
+   "sha256": "4db9f2af72fcaa8af611113d55c0122b7f9ff5b05c395801e4e0e8f8b040972c",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_stapler/vintage_stapler_diff_1k.jpg",
+   "source_sha256": "37bbfabfef6ee261dfcb63c99334af0389976ee3b58d80d279c4a430397ae020",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "vintage_stapler",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/vintage_stapler/rough.jpg",
+   "sha256": "2a812a5ee4a2676918508233c4bf51c953b68f8550d39e30d041c9fb7f4b776b",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_stapler/vintage_stapler_arm_1k.jpg",
+   "source_sha256": "53592697b5c9088cf77d3fcb723dc7feebf5bb2889d2c33f1865ccd02be45774",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "vintage_stapler",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/vintage_stapler/normal.jpg",
+   "sha256": "06c0501ba9f33f78972b814337a3284c1cd277865df941b90292b425331befa4",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_stapler/vintage_stapler_nor_gl_1k.jpg",
+   "source_sha256": "b286c6a02bc757919962a7eaef4e6851df53844d3fcc31aed71c4d7a85c29b43",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "vintage_stapler",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/vintage_stapler/detail.jpg",
+   "sha256": "a59ed10d01913ce696f8e2a627b5de50d3b2c12e92cf3d4e0d794cc8bce1860c",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_stapler/vintage_stapler_diff_1k.jpg",
+   "source_sha256": "37bbfabfef6ee261dfcb63c99334af0389976ee3b58d80d279c4a430397ae020",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "vintage_stapler",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/vintage_stapler.usdc",
+   "sha256": "323891bb9df06f99b6afecaf2911b601cf93ddc1c6ddcc2bc88a292c51c412c9",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_stapler/vintage_stapler_1k.gltf",
+   "source_sha256": "0cd8f8200e4b9756cd7873a12567252c8fae9e74284b1a610b7cba760be39f2e",
+   "source_bin_sha256": {
+    "vintage_stapler.bin": "7ffa9b1cc3722dd4de8cd754851884c3897f4e281ebe55defc7fc7d3223b27bf"
+   },
+   "page": "https://polyhaven.com/a/vintage_stapler",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "vintage_stapler",
+   "class": "stapler",
+   "albedo_mean_rgb": [
+    0.17839,
+    0.30823,
+    0.29319
+   ],
+   "size_m": [
+    0.2085,
+    0.0474,
+    0.0953
+   ],
+   "tris": 4370,
+   "points": 4157,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/small_plastic_torch/diff.jpg",
+   "sha256": "0e44346b789a5f8fb988cd73d7b06fb4ae75e78122c44841377d8523aac45f40",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/small_plastic_torch/small_plastic_torch_diff_1k.jpg",
+   "source_sha256": "0cc7621743eeb123334fff4eb3f6f5da10bcc2c294f1ba216c7f078194228f09",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "small_plastic_torch",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/small_plastic_torch/rough.jpg",
+   "sha256": "38c82a61cd067e4a7a8522859ac598f210e2f9f8f3c05de0ce3ac243fc50671a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/small_plastic_torch/small_plastic_torch_arm_1k.jpg",
+   "source_sha256": "7411194cfd7c08d3e4eb1fed6cc2499a3d4f775bbe4e480f3831defb126e624c",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "small_plastic_torch",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/small_plastic_torch/normal.jpg",
+   "sha256": "8dca4c1093f631e06c3a2bc541f8e27b1fdced4f38be33cf261c1a1469ce6dbb",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/small_plastic_torch/small_plastic_torch_nor_gl_1k.jpg",
+   "source_sha256": "975374f3ca98229de1af55a964e175ec15ef8d7ea8cd5cbb6fb829bc6802dce8",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "small_plastic_torch",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/small_plastic_torch/detail.jpg",
+   "sha256": "a7a6be15d51ff9c56f14d0f0e7ac5be1cc3003af5d68f278b276dd19fab86f16",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/small_plastic_torch/small_plastic_torch_diff_1k.jpg",
+   "source_sha256": "0cc7621743eeb123334fff4eb3f6f5da10bcc2c294f1ba216c7f078194228f09",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "small_plastic_torch",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/small_plastic_torch.usdc",
+   "sha256": "033efb599ae739c67c55d8e8d86af3d880a82263835b0d773b2cc8ef90ff9778",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/small_plastic_torch/small_plastic_torch_1k.gltf",
+   "source_sha256": "f6fe489ca6af4b083895f856e745f6d1519858c8254cac6d46a94e8d430a0871",
+   "source_bin_sha256": {
+    "small_plastic_torch.bin": "f07f94c3a225a6e588d5de5e12a3d8d629e4d17858094f20b39a19b6f12d8c21"
+   },
+   "page": "https://polyhaven.com/a/small_plastic_torch",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "small_plastic_torch",
+   "class": "torch",
+   "albedo_mean_rgb": [
+    0.42785,
+    0.30884,
+    0.06258
+   ],
+   "size_m": [
+    0.0998,
+    0.2275,
+    0.0551
+   ],
+   "tris": 13156,
+   "points": 8181,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/pastic_torch_6v/diff.jpg",
+   "sha256": "9e336745e158cb9b04b150685b7ee53c7c2e07439bfe724c5fec03718f9dd285",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pastic_torch_6v/pastic_torch_6v_diff_1k.jpg",
+   "source_sha256": "9b4285be725182aa89e530f1a9ba8bc0724cbe33762c181e7438acf5710686f3",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "pastic_torch_6v",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/pastic_torch_6v/rough.jpg",
+   "sha256": "15290b7100f1f171fb33e36efc4ea97a25f4c6693ffb81160143adeede3c2f31",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pastic_torch_6v/pastic_torch_6v_arm_1k.jpg",
+   "source_sha256": "50dba864eb927824e53935f92dc52431d59ee4cc6e01e84e1f1d3bbac2023b0a",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "pastic_torch_6v",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/pastic_torch_6v/normal.jpg",
+   "sha256": "a16811d562842968422153807f02b5f9c2086a695d1e736628e6b6e71e902a6d",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pastic_torch_6v/pastic_torch_6v_nor_gl_1k.jpg",
+   "source_sha256": "b56304f9e16cb3ffb1f7a79fcd95fd34ce235ebc25a316e147716f02f8fdb96f",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "pastic_torch_6v",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/pastic_torch_6v/detail.jpg",
+   "sha256": "efc5df17f1260ffd1c4c2d86fe5a480b4fd6276efc085ef9b10f5ae8556c9ea3",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pastic_torch_6v/pastic_torch_6v_diff_1k.jpg",
+   "source_sha256": "9b4285be725182aa89e530f1a9ba8bc0724cbe33762c181e7438acf5710686f3",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "pastic_torch_6v",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/pastic_torch_6v.usdc",
+   "sha256": "a4d90ad59c4cd0e72f934e4dce506edb126f4ddb8d297f65b7ce38dd84702bf5",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/pastic_torch_6v/pastic_torch_6v_1k.gltf",
+   "source_sha256": "4af5e21a283db252ee9a8c7b21e2a95049b890920368b85317edb0dc739e1ce6",
+   "source_bin_sha256": {
+    "pastic_torch_6v.bin": "4a70945de436359d6bf4e6a0f16760c1f0260490d4f477559e024eb3e1beace5"
+   },
+   "page": "https://polyhaven.com/a/pastic_torch_6v",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "pastic_torch_6v",
+   "class": "torch",
+   "albedo_mean_rgb": [
+    0.57432,
+    0.40802,
+    0.14303
+   ],
+   "size_m": [
+    0.1369,
+    0.2242,
+    0.1417
+   ],
+   "tris": 4131,
+   "points": 3153,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/signal_flashlight/diff.jpg",
+   "sha256": "4259c3d85e86491ad84e06abccd4c7081b11235f5c0bf753c51c71fc207ddbd1",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/signal_flashlight/signal_flashlight_diff_1k.jpg",
+   "source_sha256": "8e35ddfae0bfd1756659a6604e83084eb53bec7348f75aff2654662aadc9cd43",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "signal_flashlight",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/signal_flashlight/rough.jpg",
+   "sha256": "79224a13d3a5ec70e2fc0ffece9837abc844e6460249e99dc6c989de38433f6d",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/signal_flashlight/signal_flashlight_arm_1k.jpg",
+   "source_sha256": "e0a3da5fae991af93c9c72e4f483fec8af2e9ad703b213a96e047c9e1962fd13",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "signal_flashlight",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/signal_flashlight/normal.jpg",
+   "sha256": "362b5599e78947e5f01156fda7b4507eb2455d75d0200563e0cf7077a5afd729",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/signal_flashlight/signal_flashlight_nor_gl_1k.jpg",
+   "source_sha256": "373572b579af8500954cc187b075592c4473e774efb64b75fbb013c8382cdc1b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "signal_flashlight",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/signal_flashlight/detail.jpg",
+   "sha256": "e751ced9bf0829cd8560a8c6c5d03a96245fac377c0d41a7056d09fc5599666e",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/signal_flashlight/signal_flashlight_diff_1k.jpg",
+   "source_sha256": "8e35ddfae0bfd1756659a6604e83084eb53bec7348f75aff2654662aadc9cd43",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "signal_flashlight",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/signal_flashlight.usdc",
+   "sha256": "bd820f8fa3d04760663b2fff660fa9501ee03140d0cc5f6eec66feb2da1810bf",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/signal_flashlight/signal_flashlight_1k.gltf",
+   "source_sha256": "c2b4b978659d4dcd9d45ccf15bd8d32ea2d4363b999ab6897ee550918cc405d2",
+   "source_bin_sha256": {
+    "signal_flashlight.bin": "cff3da15d7f0e33457a481e8f0bf76b87a130c4b59c24c0744f8352cca3b86d3"
+   },
+   "page": "https://polyhaven.com/a/signal_flashlight",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "signal_flashlight",
+   "class": "torch",
+   "albedo_mean_rgb": [
+    0.08576,
+    0.09066,
+    0.07243
+   ],
+   "size_m": [
+    0.071,
+    0.0445,
+    0.1499
+   ],
+   "tris": 9396,
+   "points": 5936,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/croissant/diff.jpg",
+   "sha256": "3a6c7f15b6f4b56857c0e583bc7b7b0d17cb38da7c8f7aba13b6193137a09f45",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/croissant/croissant_diff_1k.jpg",
+   "source_sha256": "0eb9b98058f96f3c4f08f78c0a0b3cd6951edd24f9ca8347ff167e2d740d9405",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "croissant",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/croissant/rough.jpg",
+   "sha256": "ad8af3f45a36706c52eca7baa52a83dbea4fad68241fe809f13fb84593421913",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/croissant/croissant_arm_1k.jpg",
+   "source_sha256": "5184d5ac5874484b541b1f6249d400db83da129e7c72fe497f91d1dea2bd8708",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "croissant",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/croissant/normal.jpg",
+   "sha256": "c2761a4e0101c24e2461740abeb0e39629120272fc5459cc635b610b794924c8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/croissant/croissant_nor_gl_1k.jpg",
+   "source_sha256": "9706598c6aa7ec3f2311f3ab20eba3a2c2ea7dd1099a27ec269c19c8bd0411cf",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "croissant",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/croissant/detail.jpg",
+   "sha256": "1b102e753852dbb8c94dccf15a0df1813facd817529a6a56f3346fae79d8e486",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/croissant/croissant_diff_1k.jpg",
+   "source_sha256": "0eb9b98058f96f3c4f08f78c0a0b3cd6951edd24f9ca8347ff167e2d740d9405",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "croissant",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/croissant.usdc",
+   "sha256": "109af9273544cc45e8403ceaa46e326040323ba9f154a3a7d49f4a49166991c8",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/croissant/croissant_1k.gltf",
+   "source_sha256": "b6e1eb36f776e6b79500c51b57c0e29cd17598c2d8a20d0ec0513955a6cc3a2f",
+   "source_bin_sha256": {
+    "croissant.bin": "d770a5ab7e3bcf3572343d74c7941e87eda87349fe414dd4ab206fa5e1e1524a"
+   },
+   "page": "https://polyhaven.com/a/croissant",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "croissant",
+   "class": "pastry",
+   "albedo_mean_rgb": [
+    0.41255,
+    0.16768,
+    0.04176
+   ],
+   "size_m": [
+    0.2,
+    0.0755,
+    0.062
+   ],
+   "tris": 1990,
+   "points": 1031,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/cement_bag/diff.jpg",
+   "sha256": "4b72f0b010815d1e91dd642357b0aad0fe7c9c4044ada5c873679bc304361648",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cement_bag/cement_bag_diff_1k.jpg",
+   "source_sha256": "0f1a45ba37e569b744325976b0a4514bc9e0b073bc12f1adb4d3232f6e90ed3e",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "cement_bag",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/cement_bag/rough.jpg",
+   "sha256": "56b2497475ff535ea07e2616e1bb8c3db710de07216ad8d2cd6dde12843d446a",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cement_bag/cement_bag_arm_1k.jpg",
+   "source_sha256": "ab39330e5c00b8d8c3febc58076717394d261daea50faba1c9fa90d8c51f06a4",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "cement_bag",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/cement_bag/normal.jpg",
+   "sha256": "3899c98091f8b00e8be6940eca2c24654b94d272fbedf234be1d2197a44472f4",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cement_bag/cement_bag_nor_gl_1k.jpg",
+   "source_sha256": "4f9b5ff34b029b47744dca27b864d35c167472792073a2141a5f69fc4cb39ddd",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "cement_bag",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/cement_bag/detail.jpg",
+   "sha256": "57bafa10e7a47a129cfc736419a1c8b1c3b0cc25d07fccc30cef5f1229a6180e",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cement_bag/cement_bag_diff_1k.jpg",
+   "source_sha256": "0f1a45ba37e569b744325976b0a4514bc9e0b073bc12f1adb4d3232f6e90ed3e",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "cement_bag",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/cement_bag.usdc",
+   "sha256": "1091edb1a99fc6f0a9461ad54ce4f1378d1235999c6a8682d9d37de667650361",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cement_bag/cement_bag_1k.gltf",
+   "source_sha256": "60749af5830f8df1bc1388b177763b1ab09b9f40de3577d21a8c88659f6562a7",
+   "source_bin_sha256": {
+    "cement_bag.bin": "6f5bb09b0a706d330b208c5a820b23b03d1ddf535fea8c459de398b55bb9e3b0"
+   },
+   "page": "https://polyhaven.com/a/cement_bag",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "cement_bag",
+   "class": "sack",
+   "albedo_mean_rgb": [
+    0.57231,
+    0.24615,
+    0.15264
+   ],
+   "size_m": [
+    0.4625,
+    0.6996,
+    0.1799
+   ],
+   "tris": 844,
+   "points": 538,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/medical_tape/diff.jpg",
+   "sha256": "207ea2691cae13dbc4fcb0be01193d6d60124b2e6244464475f516ffec1cadc1",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/medical_tape/medical_tape_diff_1k.jpg",
+   "source_sha256": "a418d5f1a4be304f1263e332fabd4d4b6b7fadcedead45908110023e96bea15b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "medical_tape",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/medical_tape/rough.jpg",
+   "sha256": "01982b380bacafe89f4261c3a9e67946480cb7f5333a60d9e49c01c2d29c077f",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/medical_tape/medical_tape_arm_1k.jpg",
+   "source_sha256": "4fee094b9a8c8e3ac1ece6e137b51b08abb4968e263391aea4d088998c163457",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "medical_tape",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/medical_tape/normal.jpg",
+   "sha256": "369d5d8f93537ba53881aa9497c394ac86e236b138beef539f4b67bac0bcf592",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/medical_tape/medical_tape_nor_gl_1k.jpg",
+   "source_sha256": "dd76d3059eb93f02eda108d043c025779c6fc3982c487b4d8bc334384faddbc6",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "medical_tape",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/medical_tape/detail.jpg",
+   "sha256": "5aaeac0b602f83f6ab60e093f22b3f1c8873be82fddb97c9badfee5f2c1f3995",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/medical_tape/medical_tape_diff_1k.jpg",
+   "source_sha256": "a418d5f1a4be304f1263e332fabd4d4b6b7fadcedead45908110023e96bea15b",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "medical_tape",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/medical_tape.usdc",
+   "sha256": "1c98f812d2d1a4f8d55e6806e84c751c9f2dd2197bc571d4efadc7d243dc64e3",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/medical_tape/medical_tape_1k.gltf",
+   "source_sha256": "1f7aca83d6e4846bfd1f09e1f8b5803a87f5b97787cd70b3c1b2a6faa529d0ed",
+   "source_bin_sha256": {
+    "medical_tape.bin": "bb26e8744d2d8428e45c507d379f15f441a1a30505747a15335a70c4d5db79b8"
+   },
+   "page": "https://polyhaven.com/a/medical_tape",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "medical_tape",
+   "class": "tape_roll",
+   "albedo_mean_rgb": [
+    0.68824,
+    0.68895,
+    0.66704
+   ],
+   "size_m": [
+    0.0453,
+    0.0452,
+    0.025
+   ],
+   "tris": 1408,
+   "points": 868,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  },
+  {
+   "file": "models/stationery_supplies/diff.jpg",
+   "sha256": "4b695e000bc07f8ec5941424cf7d3db0f5d6ee300afd7583f32b9f14667bddd0",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stationery_supplies/stationery_supplies_diff_1k.jpg",
+   "source_sha256": "a70e92052b2da3457a6059aec0fa83bc01bf0d376be814661cee0b49e4abb9ad",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_diff",
+   "model": "stationery_supplies",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/stationery_supplies/rough.jpg",
+   "sha256": "8e1adb80b68a4e687abcc960d714066e3bdb0f6722ae5cca4efb296125d69b1b",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stationery_supplies/stationery_supplies_arm_1k.jpg",
+   "source_sha256": "b7b00e07f043d9928aa4b6dc6a3feede9c870e6e810ae75b54692171cfba6052",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_rough",
+   "model": "stationery_supplies",
+   "derived": "512 px (ARM G)"
+  },
+  {
+   "file": "models/stationery_supplies/normal.jpg",
+   "sha256": "9a6b6426c7efee494f085a7a0ba68c0f86165b654bd0e2c157b474590b92f8da",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stationery_supplies/stationery_supplies_nor_gl_1k.jpg",
+   "source_sha256": "23c332f95ca9cafc24f51a1ad54ca81548d3ab60559401e793fdec00cbe7952c",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_normal",
+   "model": "stationery_supplies",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/stationery_supplies/detail.jpg",
+   "sha256": "97b10df44fe944f7a70f56809feee7385133a372e4f7d7d038bd6ffabd928e10",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/stationery_supplies/stationery_supplies_diff_1k.jpg",
+   "source_sha256": "a70e92052b2da3457a6059aec0fa83bc01bf0d376be814661cee0b49e4abb9ad",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model_detail",
+   "model": "stationery_supplies",
+   "derived": "512 px luminance detail (L / mean x 0.5, 0.06-0.58)"
+  },
+  {
+   "file": "models/stationery_supplies.usdc",
+   "sha256": "02970ec42483e310dde764e0bc94a873d6d70254d2d99ee0f732b5e7eab166b3",
+   "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/stationery_supplies/stationery_supplies_1k.gltf",
+   "source_sha256": "9f5ef7799af1193e5d794cc02eb6add2d2eb7e80bc1974930fae76b3cd7ce9a9",
+   "source_bin_sha256": {
+    "stationery_supplies.bin": "475d839c3569551710607cfc71416aa50a3715cd02d56da8c86271982feacb6e"
+   },
+   "page": "https://polyhaven.com/a/stationery_supplies",
+   "licence": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+   "kind": "model",
+   "model": "stationery_supplies",
+   "class": "pen_cup",
+   "albedo_mean_rgb": [
+    0.40255,
+    0.35944,
+    0.31898
+   ],
+   "size_m": [
+    0.3019,
+    0.0837,
+    0.1643
+   ],
+   "tris": 4412,
+   "points": 3202,
+   "derived": "triangles merged, Z up, centred, normalised to the unit cube; OmniPBR on its maps"
+  }
+ ]
+}

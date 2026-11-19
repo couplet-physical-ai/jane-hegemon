@@ -162,11 +162,16 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
         if realism3_sha(task_dir) != sha.get("realism3"):
             raise ValueError(f"{t['id']}: isaac/realism3.usda does not match task.json scene_sha256.realism3 "
                              f"(rebuild: python3 -m tasks.kit.realism.level3 {t['id']})")
-    if int(t.get("dressing_level") or 1) >= 4:   # level 4: the light and carton-mesh layer as pinned
+    if int(t.get("dressing_level") or 1) == 4:   # level 4: the light and carton-mesh layer as pinned
         from .realism.level4 import realism4_sha   # noqa: PLC0415
         if realism4_sha(task_dir) != sha.get("realism4"):
             raise ValueError(f"{t['id']}: isaac/realism4.usda does not match task.json scene_sha256.realism4 "
                              f"(rebuild: python3 -m tasks.kit.realism.level4 {t['id']})")
+    if int(t.get("dressing_level") or 1) >= 5:   # D79: level 5 (level 4 + real item meshes) as pinned
+        from .realism.level5 import realism5_sha   # noqa: PLC0415
+        if realism5_sha(task_dir) != sha.get("realism5"):
+            raise ValueError(f"{t['id']}: isaac/realism5.usda does not match task.json scene_sha256.realism5 "
+                             f"(rebuild: python3 -m tasks.kit.realism.level5 {t['id']})")
     kit = {"tid": t["id"], "condition": condition, "profile": profile, "seed": seed, "scene_sha256": sha,
            "layout": layout(t, condition, seed), "task_json_sha256": file_sha(task_dir / "task.json")}
     return {"task": t["id"], "policy": "scripted", "seed": seed, "holdout_index": None, "dev": True,

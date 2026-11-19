@@ -64,7 +64,8 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     """The stage's sublayer lines: the setting layer; at dressing level 2 (D55) the task's realism layer over it; at
     level 3 (D66) also the task's realism3 layer over that, and at level 4 also its realism4 layer over that, only when
     the episode's kit params carry the key the task was built with (`dressing`, the exam key tasks_kit.dressing: level
-    3's `realism.l3_key`, level 4's `realism.l4_key`): otherwise refused, never run at another level."""
+    3's `realism.l3_key`, level 4's `realism.l4_key`, level 5's `realism.l5_key`, whose realism5 layer stands in for
+    realism4): otherwise refused, never run at another level."""
     line = f"        @{Path(setting).resolve()}@"
     lvl = int(task.get("dressing_level") or 1)
     if lvl < 2:
@@ -75,7 +76,7 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     out = f"        @{realism.resolve()}@,\n" + line
     if lvl < 3:
         return out
-    want = (task.get("realism") or {}).get("l3_key" if lvl == 3 else "l4_key")
+    want = (task.get("realism") or {}).get("l3_key" if lvl == 3 else "l4_key" if lvl == 4 else "l5_key")
     got = (kit or {}).get("dressing")
     if not want or got != want:
         raise ValueError(f"{task['id']}: dressing_level {lvl} runs only under the exam key tasks_kit.dressing {want!r} "
@@ -86,6 +87,11 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     out = f"        @{realism3.resolve()}@,\n" + out
     if lvl < 4:
         return out
+    if lvl >= 5:   # D79: level 5 contains level 4 (its light and cartons), over the level-3 layer
+        realism5 = Path(setting).parent / "realism5.usda"
+        if not realism5.exists():
+            raise ValueError(f"{task['id']}: dressing_level 5 needs {realism5} (python3 -m tasks.kit.realism.level5 {task['id']})")
+        return f"        @{realism5.resolve()}@,\n" + out
     realism4 = Path(setting).parent / "realism4.usda"
     if not realism4.exists():
         raise ValueError(f"{task['id']}: dressing_level 4 needs {realism4} (python3 -m tasks.kit.realism.level4 {task['id']})")

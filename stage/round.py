@@ -428,16 +428,16 @@ def kit_restore(specs: list[dict]) -> list[dict]:
 
 def exam_kit_dressing(exam: dict) -> str | None:
     """The exam's `tasks_kit.dressing` (D66): the first-time kit's dressing key, level 3's `kit3-<sha8>`
-    (tasks/kit/realism/level3.py key()) or level 4's `kit4-<sha8>` (level4.py key()), or None when absent (level-3 and
-    level-4 tasks then refuse to run). A value that is not the key of one of this checkout's generators fails closed."""
+    (tasks/kit/realism/level3.py key()), level 4's `kit4-<sha8>` (level4.py key()) or level 5's `kit5-<sha8>` (D79,
+    level5.py key()), or None when absent (level-3, -4 and -5 tasks then refuse to run). A value that is not the key of one of this checkout's generators fails closed."""
     k = (exam.get("tasks_kit") or {}).get("dressing")
     if k is None:
         return None
-    from tasks.kit.realism import level3, level4  # noqa: PLC0415
+    from tasks.kit.realism import level3, level4, level5  # noqa: PLC0415
 
-    if k not in (level3.key(), level4.key()):
-        raise ValueError(f"exam tasks_kit.dressing {k!r} is not this checkout's level-3 key {level3.key()!r} "
-                         f"or level-4 key {level4.key()!r}")
+    if k not in (level3.key(), level4.key(), level5.key()):
+        raise ValueError(f"exam tasks_kit.dressing {k!r} is not this checkout's level-3 key {level3.key()!r}, "
+                         f"level-4 key {level4.key()!r} or level-5 key {level5.key()!r}")
     return k
 
 

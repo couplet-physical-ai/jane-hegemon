@@ -31,6 +31,14 @@ At dressing level 4 (tasks.kit.realism.level4) the level-4 stage (under the task
 - fit (fit4): every carton mesh lies centred in the box it replaced (the item's body box, a stock box), each axis
   within max(5 mm, 5 %), Z up (its top face's points at its top), never outside a task item's collider;
 - neighbours: no two stock cartons within 3 cm of each other have the same geometry and material.
+At dressing level 5 (D79, tasks.kit.realism.level5) the level-5 stage is compared with level 1 as at level 4 (level 5
+contains level 4), and on top:
+- a collider-free mesh may also change its visibility (the replaced visuals, level 3's labels on them), and render-only
+  `l5_*` prims (Xform, Mesh, Material, Shader; no physics schema or attribute) may be added beside a replaced visual
+  under /World/Setting or /World/Props (narrow3, props4 at level 5);
+- fit (fit5): every placed mesh lies centred in the box of the visual it replaced, in that visual's own frame, each axis
+  within max(5 mm, 5 %), the replaced visual invisible, never outside a task item's collider; no two placed meshes within
+  3 cm of each other with the same prototype and turn.
 Exit 0 only when every task is ok. Needs pxr (re-executes under ORB_PYTHON like the builder).
 """
 from __future__ import annotations
@@ -125,7 +133,15 @@ L3_GEOM = ("points", "normals", "faceVertexCounts", "faceVertexIndices", "primva
 LABELS3 = "/World/Dressing/Labels3"
 
 
-def narrow3(cmp: dict, plain_path: str, dressed_path: str) -> dict:
+L5_ADDED_TYPES = ("Xform", "Mesh", "Material", "Shader", "GeomSubset", "Scope")
+
+
+def _l5_added(path: str) -> bool:
+    """A level-5 prim (D79): at or under an `l5_*` prim beside a replaced visual of the setting or a task item."""
+    return (path.startswith("/World/Setting/") or path.startswith("/World/Props/")) and "/l5_" in path
+
+
+def narrow3(cmp: dict, plain_path: str, dressed_path: str, lvl: int = 3) -> dict:
     """The D48 compare's problems minus what level 3 may do (module doc). -> the compare with `problems` narrowed and
     `allowed3` counts."""
     from pxr import Usd
@@ -141,8 +157,9 @@ def narrow3(cmp: dict, plain_path: str, dressed_path: str) -> dict:
         if "changed_prims" in pr:
             rest = []
             for ch in [c for c in _all_changed(sa, sb)]:
+                geom = L3_GEOM + (("visibility",) if lvl >= 5 else ())
                 if ch["prim"] in ok_mesh and ch["schemas_same"] and ch["type"][0] == ch["type"][1] \
-                        and all(k in L3_GEOM for k in ch["props"]):
+                        and all(k in geom for k in ch["props"]):
                     n_geom += 1
                     continue
                 rest.append(ch)
@@ -154,8 +171,9 @@ def narrow3(cmp: dict, plain_path: str, dressed_path: str) -> dict:
                 y = sb[path]
                 phys = [s for s in y["schemas"] if any(t in s.lower() for t in PHYS_TOKENS)]
                 attrs = [k for k in y["props"] if any(k.lower().startswith(t) or k.lower().startswith("rel:" + t) for t in PHYS_TOKENS)]
-                bad = (not path.startswith("/World/Dressing") or phys or attrs or "Light" in y["type"]
-                       or y["type"] == "Camera" or y["type"].startswith("Physics"))
+                bad = (not (path.startswith("/World/Dressing") or (lvl >= 5 and _l5_added(path)))
+                       or phys or attrs or "Light" in y["type"] or y["type"] == "Camera" or y["type"].startswith("Physics")
+                       or (lvl >= 5 and _l5_added(path) and y["type"] not in L5_ADDED_TYPES))
                 if not bad:
                     continue
                 if y["type"] == "GeomSubset" and not phys and not attrs and path.rsplit("/", 1)[0] in ok_mesh:
@@ -250,12 +268,15 @@ def labels3(stage_path: str, task: dict) -> dict:
     return {"labels": n, "violations": bad[:20], "n_violations": len(bad)}
 
 
-def props4(a_path: str, b_path: str) -> list[str]:
+def props4(a_path: str, b_path: str, lvl: int = 4) -> list[str]:
     """Level 4: prims under /World/Props that differ in anything but a collider-free mesh's render geometry and
-    binding (empty = ok)."""
+    binding (empty = ok). Level 5 (D79) also: a collider-free mesh's visibility, and render-only `l5_*` prims added
+    beside it (no physics schema or attribute)."""
     from pxr import Usd, UsdPhysics
 
-    allowed = set(L3_GEOM) | {"primvars:st:indices"}
+    from veil.dressing.check import PHYS_TOKENS
+
+    allowed = set(L3_GEOM) | {"primvars:st:indices"} | ({"visibility"} if lvl >= 5 else set())
 
     def sig(st):
         out = {}
@@ -270,11 +291,84 @@ def props4(a_path: str, b_path: str) -> list[str]:
                 if free and r.GetName() == "material:binding":
                     continue
                 props["rel:" + r.GetName()] = repr([str(x) for x in r.GetTargets()])
+            if lvl >= 5 and _l5_added(str(p.GetPath())):
+                phys = [s for s in p.GetAppliedSchemas() if any(t in s.lower() for t in PHYS_TOKENS)]
+                attrs = [a.GetName() for a in p.GetAttributes() if any(a.GetName().lower().startswith(t) for t in PHYS_TOKENS)]
+                if not phys and not attrs and p.GetTypeName() in L5_ADDED_TYPES:
+                    continue
             out[str(p.GetPath())] = (p.GetTypeName(), tuple(p.GetAppliedSchemas()), tuple(sorted(props.items())))
         return out
 
     a, b = sig(Usd.Stage.Open(a_path)), sig(Usd.Stage.Open(b_path))
     return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
+def fit5(plain_path: str, dressed_path: str) -> dict:
+    """Level 5 (D79): every placed mesh against the visual it replaced, in that visual's own frame: centred, each axis
+    within max(5 mm, 5 %) of its box (sizes in metres), Z up (the frame's own Z), the replaced visual invisible, inside a
+    task item's collider; no two placed meshes within 3 cm of each other with the same prototype and turn."""
+    import numpy as np
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    from .level5 import FIT_TOL_FRAC, FIT_TOL_M, NEIGHBOUR_GAP
+
+    a, b = Usd.Stage.Open(plain_path), Usd.Stage.Open(dressed_path)
+    xa, xb = UsdGeom.XformCache(), UsdGeom.XformCache()
+    bad, rows, placed = [], [], []
+    for q in b.Traverse():
+        cd = q.GetCustomDataByKey("exowatt:kit5")
+        if not cd or not _l5_added(str(q.GetPath())):
+            continue
+        v0 = a.GetPrimAtPath(q.GetParent().GetPath().AppendChild(cd["replaces"]))
+        v1 = b.GetPrimAtPath(q.GetParent().GetPath().AppendChild(cd["replaces"]))
+        g = b.GetPrimAtPath(q.GetPath().AppendChild("geom"))
+        why = []
+        if not v0 or not g:
+            bad.append({"prim": str(q.GetPath()), "why": "no replaced visual or no mesh"})
+            continue
+        if UsdGeom.Imageable(v1).ComputeVisibility() != UsdGeom.Tokens.invisible:
+            why.append("replaced visual still visible")
+        P0 = np.asarray(v0.GetAttribute("points").Get(), float)
+        lo0, hi0 = P0.min(0), P0.max(0)
+        Mv = np.asarray(xa.GetLocalToWorldTransform(v0), float)
+        sv = np.linalg.norm(Mv[:3, :3], axis=1)
+        P = np.asarray(g.GetAttribute("points").Get(), float)
+        Mg = np.asarray(xb.GetLocalToWorldTransform(g), float)
+        W = np.c_[P, np.ones(len(P))] @ Mg
+        L = (W @ np.linalg.inv(Mv))[:, :3]
+        lo, hi = L.min(0), L.max(0)
+        size, size0 = (hi - lo) * sv, (hi0 - lo0) * sv
+        tol = np.maximum(FIT_TOL_M, FIT_TOL_FRAC * size0)
+        if (np.abs(size - size0) > tol).any():
+            why.append(f"size {np.round(size, 4).tolist()} vs {np.round(size0, 4).tolist()}")
+        if (np.abs(((lo + hi) / 2 - (lo0 + hi0) / 2) * sv) > tol / 2).any():
+            why.append("not centred")
+        par = q.GetParent()
+        if str(par.GetPath()).startswith("/World/Props/"):
+            for c in par.GetChildren():
+                if not c.HasAPI(UsdPhysics.CollisionAPI):
+                    continue
+                Mc = np.asarray(xb.GetLocalToWorldTransform(c), float)
+                Lc = (W @ np.linalg.inv(Mc))[:, :3]
+                if (np.abs(Lc) > 0.5 + 1e-3).any():
+                    why.append("outside the item's collider")
+        wlo, whi = W[:, :3].min(0), W[:, :3].max(0)
+        placed.append((str(q.GetPath()), wlo, whi, (cd["model"], int(cd["turn"]))))
+        rows.append({"prim": str(q.GetPath()), "model": cd["model"], "size": np.round(size, 4).tolist(),
+                     "box": np.round(size0, 4).tolist()})
+        if why:
+            bad.append({"prim": str(q.GetPath()), "why": why})
+    same, pairs = [], 0
+    for i in range(len(placed)):
+        for j in range(i + 1, len(placed)):
+            if (np.maximum(placed[i][1], placed[j][1]) - np.minimum(placed[i][2], placed[j][2]) <= NEIGHBOUR_GAP).all():
+                pairs += 1
+                if placed[i][3] == placed[j][3]:
+                    same.append([placed[i][0], placed[j][0]])
+    if same:
+        bad.append({"identical_neighbours": same[:10], "n": len(same)})
+    return {"meshes": len(rows), "neighbour_pairs": pairs, "violations": bad[:20], "n_violations": len(bad),
+            "rows": rows[:8]}
 
 
 L4_DOME = {"inputs:texture:file", "inputs:texture:format", "inputs:intensity", "inputs:color", "inputs:colorTemperature",
@@ -406,16 +500,18 @@ def check_task(tdir: Path, lab: Path, work: Path) -> dict:
         p1 = write_stage({**task, "dressing_level": 1}, tdir, kit, work / "l1", lab)
         extra = {}
         if lvl >= 3:
-            from .level4 import task_key
+            from .level5 import task_key
             kit3 = {**kit, "dressing": task_key(task)}
             p2 = write_stage(task, tdir, kit3, work / f"l{lvl}", lab)
-            cmp = narrow3(compare(str(p1), str(p2)), str(p1), str(p2))
+            cmp = narrow3(compare(str(p1), str(p2)), str(p1), str(p2), lvl)
             ko = keepout(str(p2), task, skip=LABELS3)
             l3 = labels3(str(p2), task)
             ko = {**ko, "labels3": l3, "n_violations": ko["n_violations"] + l3.get("n_violations", 0)}
-            pdiff = props_identical(str(p1), str(p2)) if lvl == 3 else props4(str(p1), str(p2))
+            pdiff = props_identical(str(p1), str(p2)) if lvl == 3 else props4(str(p1), str(p2), lvl)
             if lvl >= 4:
                 extra = {"lights4": lights4(str(p1), str(p2)), "render4": render4(str(p2), lab), "fit4": fit4(str(p1), str(p2))}
+            if lvl >= 5:
+                extra["fit5"] = fit5(str(p1), str(p2))
         else:
             p2 = write_stage({**task, "dressing_level": 2}, tdir, kit, work / "l2", lab)
             cmp = compare(str(p1), str(p2))
@@ -425,6 +521,8 @@ def check_task(tdir: Path, lab: Path, work: Path) -> dict:
         good = cmp["ok"] and not ko["n_violations"] and not pdiff and lsame
         if lvl >= 4:
             good = good and not extra["render4"] and not extra["fit4"]["n_violations"]
+        if lvl >= 5:
+            good = good and not extra["fit5"]["n_violations"]
         ok &= good
         out["conditions"][c] = {"ok": good, "compare": {k: cmp[k] for k in ("ok", "plain_prims", "dressed_prims", "added_prims",
                                                                             "rebound_visuals", "colliders", "physics_prims",
