@@ -629,14 +629,114 @@ function excerpt(c: Component, budget: number): { text: string; withheld: number
   return { text, withheld };
 }
 
+// ---------------------------------------------------------------- the base to stack on (overseer, Nov 19)
+
+/** The strongest partial win so far (overseer, Nov 19: "the combo's components and its shipped night are the strongest
+ * partial win in the ledger; present it as the base to stack on"): among measured candidates of any kind (a combination
+ * too) that were not promoted, failed no secondary gate (regression, guard, LLM calls, ...), shipped at least one night,
+ * and moved the objective up without moving K or F down (point estimates: ΔO > 0, ΔK >= 0, ΔF >= 0 where measured), the
+ * newest lineage's, then the highest ΔO lower bound, then the highest ΔO. null when none qualifies: no section, no lint
+ * change. Within a lineage the numbers compare; across lineages the newest lineage's own candidates come first. */
+export function stackBase(led: Ledger): LedgerCandidate | null {
+  const ok = led.candidates.filter((c) => {
+    const e = c.effect;
+    return e.status === "measured" && !e.promoted && !e.regressionFailed && !e.guardFailed && !(e.gates ?? []).length &&
+      (e.nights ?? []).some(Boolean) && typeof e.dO === "number" && e.dO > 0 && (e.dK ?? 0) >= 0 && (e.dF ?? 0) >= 0;
+  });
+  ok.sort((a, b) => b.lineage - a.lineage || (b.effect.lowerO ?? -1) - (a.effect.lowerO ?? -1) ||
+    (b.effect.dO ?? 0) - (a.effect.dO ?? 0) || b.gen - a.gen || a.id.localeCompare(b.id));
+  return ok[0] ?? null;
+}
+
+/** The base's changed lines as change signatures (`file:+line` / `file:-line`, changeSet's form), for the D51 lint: two
+ * candidates that both stack the base share those lines by design (pack.ts noveltyProblems compares what each adds on
+ * top). Empty when there is no base or its files are not among the prior candidates. */
+export function stackBaseLines(led: Ledger | undefined, prior: PriorCandidate[], champion: Files): Set<string> {
+  const b = led ? stackBase(led) : null;
+  const p = b ? prior.find((x) => x.id === b.id) : undefined;
+  return p ? changeSet(p.files, p.base ?? champion) : new Set();
+}
+
+/** The dossier section for the base (overseer, Nov 19), or [] without one: what it is, its measured effect, how this
+ * generation builds on it, and its changed lines. */
+export function stackBaseDossier(led: Ledger, champion: Files, allowed?: string[], baseFiles?: Files): string[] {
+  const b = stackBase(led);
+  if (!b) return [];
+  const e = b.effect;
+  const comps = led.components.filter((c) => c.candidate === b.id && (!allowed || allowed.includes(c.file)));
+  if (!comps.length) return [];
+  const f3 = (x?: number) => (typeof x === "number" ? `${x >= 0 ? "+" : ""}${x.toFixed(3)}` : "-");
+  const ci = (x?: [number, number]) => (x ? ` (CI90 ${f3(x[0])}, ${f3(x[1])})` : "");
+  const what = b.kind === "combination" && b.includes?.length ? `a combination of ${b.includes.join(" + ")}` :
+    b.kind === "ablation" ? "an ablation" : "a new mechanism";
+  const unt = [...new Set(untested(led, champion, allowed).map((c) => c.id.split("/").slice(0, 3).join("/")))];
+  const lines = [
+    "", "## The base to stack on: the strongest partial win so far (overseer, Nov 19)", "",
+    `**${b.id} "${b.label}"** (lineage ${b.lineage}, gen ${b.gen}; ${what}). Its paired dev effect against the champion ` +
+      `of its generation: ΔO ${f3(e.dO)}${ci(e.ciO)}, ΔK ${f3(e.dK)}${ci(e.ciK)}, ΔF ${f3(e.dF)}${ci(e.ciF)}; nights ` +
+      `shipped ${(e.nights ?? []).filter(Boolean).length}/${(e.nights ?? []).length}; no gate failed. It is the strongest ` +
+      "measured partial win in the ledger: it moved both scores up, and only the promotion bar (a lower bound above 0) " +
+      "stopped it. It is not in the champion.",
+    "",
+    "**This generation builds on it.** Every candidate that is not an ablation starts from the base: copy all of its " +
+      "changed lines below into the same files (glue may adapt them to the new change), then stack one more mechanism " +
+      "on top, so a win accumulates instead of starting over. Spread the stacks:",
+    "- one candidate stacks a generic, procedure-agnostic change aimed at the first-time score (the \"First-time score\" " +
+      "section), where this lineage scores first-time tasks;",
+    unt.length
+      ? `- one candidate stacks the fair retry of the untested ${unt.join(", ")} (\"Untested components\" below), with a ` +
+        "night plan that fits the cap;"
+      : "- one candidate stacks another promising component from the ledger below;",
+    "- the third stacks a further promising component, or both of the above together, or ablates one of the base's " +
+      "components to measure what it is worth.",
+    `Each rationale names the base (${b.id}) and says what it adds on top and why that should add rather than overlap; ` +
+      "its MDE argument starts from the base's measured deltas. The base's own lines are shared by design: the " +
+      "near-duplicate check compares what each candidate adds on top of them. A candidate that leaves the base out says " +
+      "why (an ablation, or evidence that the base hurts what it changes).",
+    "If this lineage's crystallizer skill is not the one the base was written for (a Rust library, D56), carry the " +
+      "base's procedure (what the night measures, groups and tries) into this skill's own sections, not its text verbatim.",
+    "",
+  ];
+  if (baseFiles) {
+    // the base's changed files in full, so a candidate can start from them (a diff without context cannot be copied
+    // back in place); a line an earlier candidate's text may not carry to the drafter is shown as withheld
+    lines.push("Its changed files in full (start from these instead of the champion's):", "");
+    for (const c of comps) {
+      const text = baseFiles[c.file];
+      if (typeof text !== "string") continue;
+      let withheld = 0;
+      const body = text.split("\n").map((l) => {
+        if (safeLine(c.file, l)) return l;
+        withheld += 1;
+        return "[line withheld]";
+      }).join("\n");
+      lines.push(`#### ${c.file} (the base's)${withheld ? ` (${withheld} line(s) withheld)` : ""}`, "",
+        "````", body.trimEnd(), "````", "");
+    }
+    return lines;
+  }
+  let total = 0;
+  for (const c of comps) {
+    const ex = excerpt(c, EXCERPT_TOTAL - total);
+    total += ex.text.length;
+    const sections = c.sections.filter((h) => safeLine(c.file, h)).slice(0, 6);
+    lines.push(`#### ${c.id}`, "", `File \`${c.file}\`${sections.length ? `, sections: ${sections.join("; ")}` : ""}.` +
+      `${ex.withheld ? ` (${ex.withheld} line(s) withheld: words or numbers that never reach Jane's files.)` : ""}`,
+      "", "```diff", ex.text.trimEnd(), "```", "");
+  }
+  return lines;
+}
+
 /** The dossier section (D62): the ledger, the rule, the requirement when it applies, and the promising components'
- * changed lines. Aggregates only. */
-export function componentsDossier(led: Ledger, champion: Files, allowed?: string[]): string[] {
+ * changed lines. Aggregates only. The base to stack on (overseer, Nov 19) leads it when there is one. */
+export function componentsDossier(led: Ledger, champion: Files, allowed?: string[], baseFiles?: Files): string[] {
   const comps = led.components;
   if (!comps.length) return [];
+  const base = stackBaseDossier(led, champion, allowed, baseFiles);
   const promising = comps.filter((c) => c.promising);
   const need = combinationNeed(led, champion, allowed);
   const lines = [
+    ...base,
     "", "## Component ledger: combine partial wins (D62, Felipe, Nov 18)", "",
     "Every mechanism an earlier candidate introduced is a component, one per harness file it changed (realtime skill, " +
       "crystallizer skill, settings, recipe, hand-skill config). Each effect is that candidate's paired dev delta against " +

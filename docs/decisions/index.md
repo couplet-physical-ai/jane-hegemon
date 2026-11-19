@@ -3565,3 +3565,23 @@ Write ΔK, ΔF for a contrast's estimates and ΔO = ½ΔK + ½ΔF, its 95% inter
 than the MDE, so an interval-based non-inferiority bar would refuse an equal library by noise. The default is Rust unless
 it is clearly worse, which follows the direction already set (lineage 4 on the Rust seed, D56) and D52. The seed is not
 a promotion: lineage 4's own candidates are measured against whatever it seeds on, under its own frozen rule.
+
+## D75: the base to stack on, the strongest partial win so far, leads the dossier (overseer, Nov 19)
+
+**Context.** Lineage 3 gen 2's combination `combo-open-groups-with-reach-counts` (l1/g1 never-worked geometry + l2/g2
+open groups) was the closest any candidate has come: ΔO +0.008 (CI90 −0.001, +0.019), ΔK +0.003, ΔF +0.014, one night
+shipped, no gate failed; only the promotion bar stopped it. The D62 ledger never showed it as something to build on
+(a combination's own lines are not a component), and gen 3's first draft measured three new pieces against the seed
+champion separately. The overseer: present it as the base to stack on (the combination + a generic F change + the
+hand-checker retry), and let lineage 4's drafter start from it too if lineage 3 plateaus.
+
+**Decision.** `pack/components.ts stackBase`: among measured, unpromoted candidates of any kind with no failed gate, at
+least one shipped night, ΔO > 0 and neither ΔK nor ΔF below 0 (point estimates), the newest lineage's, then the highest
+ΔO lower bound, then ΔO. The dossier's D62 section opens with "The base to stack on": its effect, the instruction (every
+non-ablation candidate starts from the base's files, shown in full, and stacks one more mechanism: one a generic F
+change, one the fair retry of the untested component, the third free or an ablation), and a note for a Rust crystallizer
+skill (carry the procedure, not the text). The D51 near-duplicate checks compare what each candidate adds on top of the
+base's lines (`baseLines`), so stacks on one base are not near-duplicates of each other; a candidate that is only the
+base is refused. Without a qualifying base nothing changes. Dossier and lint only: no exam digest moves (L2/L3/L4
+unchanged). Tests: `pack/test/stackbase.test.ts`. Applied to lineage 3 by redrafting gen 3 (drafted 06:51Z before the
+ruling, no cell of it scored); lineage 4 inherits it through the cross-lineage ledger.

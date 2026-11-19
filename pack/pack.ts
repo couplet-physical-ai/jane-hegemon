@@ -23,7 +23,7 @@ import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
-import { type Classification, classify, combinationNeed, componentsDossier, type Ledger, ledgerFor, ledgerJson } from "./components.ts";
+import { type Classification, classify, combinationNeed, componentsDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(PACK_DIR, "..");
@@ -698,10 +698,18 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
  * generation's candidates already accepted. */
 export function noveltyProblems(files: Files, champion: Files, prior: PriorCandidate[], sameDraft: Set<string>[] = [],
   opts: { vlaPerGen?: number; perGen?: Record<string, number>; novel?: NovelExemption; untested?: Set<string>;
-    comboSlot?: boolean } = {}): string[] {
+    comboSlot?: boolean; baseLines?: Set<string> } = {}): string[] {
   const change = changeSet(files, champion);
   if (change.size === 0) return ["D51: the candidate changes nothing against the champion"];
   const problems: string[] = [];
+  // the base to stack on (overseer, Nov 19): its lines are shared by design; the near-duplicate checks compare what each
+  // candidate adds on top of them. Without a base (opts.baseLines empty or absent) every set is unchanged
+  const base = opts.baseLines?.size ? opts.baseLines : undefined;
+  const own = (x: Set<string>) => (base ? new Set([...x].filter((l) => !base.has(l))) : x);
+  const mine = own(change);
+  if (base && mine.size === 0) {
+    return ["D51: the candidate is only the base's lines (the base is measured already): stack one more mechanism on it"];
+  }
   const touched = new Set([...change].map((x) => x.slice(0, x.indexOf(":"))));
   // D59/D61: a candidate that changes a learned skill's config trains a model; that JSON is not a knob change. Each
   // skill: at most its exam per_gen candidates (combinations included, D62) per generation.
@@ -722,7 +730,7 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
   // D62: a combination of earlier components, or an ablation of a combination, shares lines with earlier candidates
   // by design: it is novel (the component ledger says what it stacks)
   for (const p of opts.novel?.exemptPrior ? [] : prior.filter((x) => !opts.untested?.has(x.id))) {
-    const j = jaccard(change, changeSet(p.files, p.base ?? champion));
+    const j = jaccard(mine, own(changeSet(p.files, p.base ?? champion)));
     if (j >= NEAR_DUPLICATE_JACCARD) {
       problems.push(`D51: near-duplicate of an earlier candidate "${p.label}" (${p.lineage} gen ${p.gen}, ${p.id}): ` +
         `${Math.round(j * 100)}% of the changed lines are the same. Draft a different mechanism`);
@@ -731,7 +739,7 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
   }
   sameDraft.forEach((other, i) => {
     if (opts.novel?.exemptSameDraft.includes(i)) return;   // D62: this generation's combination and its ablation
-    const j = jaccard(change, other);
+    const j = jaccard(mine, own(other));
     if (j >= NEAR_DUPLICATE_JACCARD) problems.push(`D51: near-duplicate of this generation's candidate #${i + 1} (${Math.round(j * 100)}% of the changed lines)`);
   });
   const layer = layerOf(change);
@@ -810,8 +818,15 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
     }
   }
   const waived = need !== null && draftSeen.comboMisses >= COMBO_MISSES_MAX;
-  const problems = noveltyProblems(files, champion, prior(), draftSeen.changes,
-    { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds), comboSlot: need !== null,
+  const pri = prior();
+  let baseLines: Set<string> | undefined;
+  try {
+    baseLines = stackBaseLines(led, pri, champion);   // the base to stack on (overseer, Nov 19); fails open to none
+  } catch {
+    baseLines = undefined;
+  }
+  const problems = noveltyProblems(files, champion, pri, draftSeen.changes,
+    { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds), comboSlot: need !== null, baseLines,
       // a candidate whose nights were cut off before any rehearsal finished was never measured: carrying it again is no
       // near-duplicate (Hegemon, Nov 18)
       untested: new Set((led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id)) });
@@ -1126,8 +1141,15 @@ export function componentsSection(runDir: string, champion: Files, allowed: stri
   } catch {
     // the snapshot is observability only
   }
+  let baseFiles: Files | undefined;
+  try {   // the base to stack on (overseer, Nov 19): its files in full; fails open to its changed lines only
+    const b = stackBase(led);
+    baseFiles = b ? priorCandidates(runsRoot).find((p) => p.id === b.id)?.files : undefined;
+  } catch {
+    baseFiles = undefined;
+  }
   try {
-    return componentsDossier(led, champion, allowed);
+    return componentsDossier(led, champion, allowed, baseFiles);
   } catch {
     return ["", "## Component ledger (D62)", "", "Not available this generation (the section could not be written)."];
   }
