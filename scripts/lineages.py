@@ -694,6 +694,13 @@ def ft_carried_block(exam_m: dict, carried: dict[str, dict]) -> dict | None:
             **({"draw": ft["draw"]} if ft.get("draw") else {}), **({"power": power} if power else {})}
 
 
+def ft_settings(ft: dict) -> dict:
+    """A first_time block's lineage-independent settings (D81): dev_on_reps, draw, power without the pinned SEs."""
+    power = {k: v for k, v in (ft.get("power") or {}).items() if k not in ("se_k", "se_k_heldout")}
+    return {**({"dev_on_reps": ft["dev_on_reps"]} if "dev_on_reps" in ft else {}),
+            **({"draw": ft["draw"]} if ft.get("draw") else {}), **({"power": power} if power else {})}
+
+
 def ft_draw_cfg(exam_n: dict, exam_m: dict) -> dict:
     """The first-time draw settings lineage n's freeze will use: lineage n's own `first_time.draw` (the hand-written
     exam), else lineage m's (carried forward, as ft_carried_block does), else none (the D44 defaults)."""
@@ -738,7 +745,11 @@ def merge_graduation(exam_n: dict, grad: dict, carried: dict[str, dict], exam_m:
     e["graduated"] = {**(e.get("graduated") or {}), "tasks": {**((e.get("graduated") or {}).get("tasks") or {}),
                                                              **grad["graduated"]["tasks"]}}
     if ft_drawn(e):   # a copy of m's drawn block (a generated exam) is never m+1's: m's tasks graduated, its draw is m's
-        e.pop("first_time", None)
+        # D81: its settings carry (dev_on_reps, e.g. D80's [0, 1]; draw; power without the pinned SEs), as
+        # ft_carried_block does, so a generated lineage keeps them when nothing is carried (the pool alone)
+        e["first_time"] = ft_settings(e.pop("first_time"))
+        if not e["first_time"]:
+            e.pop("first_time")
     if carried:
         own = {k: v for k, v in (e.get("first_time") or {}).items() if k not in FT_DRAWN_KEYS}
         if own.get("tasks"):
