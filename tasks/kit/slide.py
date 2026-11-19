@@ -18,9 +18,11 @@ from __future__ import annotations
 
 import math
 
-# The closed gripper's footprint in the hand frame (x = the hand's forward axis, y = the closing axis), at the
-# fingertips: the collision hulls left/right_finger_c0/c1 of the lab's OpenYAM model closed (finger_q = 0) span hand x
-# +-0.0245 m and y +-0.0336 m. The face that leads a push is the one at hand +x (front, 67 mm wide) or -x (back).
+# The closed gripper's footprint in the hand frame (x = the hand's forward axis, y = the closing axis): the collision
+# hulls left/right_finger_c0 of the lab's OpenYAM model closed (finger_q = 0) form one flat vertical face at hand
+# x = +0.0245 m, 67 mm wide (y +-0.0336 m), from the fingertips 7.8 cm up. That front face leads every push. The back
+# of the fingers is slanted (at the tips it is at hand x = +0.006, higher up at -0.0245), so a push led by it meets the
+# item high up, with the upper blade only (Isaac probe, Nov 19: 1 cm of travel per 4.5 cm of hand travel).
 FINGER_HALF_X = 0.0245
 FINGER_HALF_Y = 0.0336
 

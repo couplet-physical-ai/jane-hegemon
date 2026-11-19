@@ -210,6 +210,12 @@ class Routine(unittest.TestCase):
         self.assertAlmostEqual(t.yaw, 0.4)
         self.assertAlmostEqual(t.height, 0.121)
         self.assertIsNone(r._true(None))
+        # the pushing hand hides the trailing part of the top face: the centre comes from the leading edge along u
+        hid = R.Cuboid(np.array([0.43, 0.0, 0.9]), 0.30, 0.14, 0.121, math.pi / 2, 600)   # 14 of its 20 cm seen along x
+        t = r._true(hid, (1.0, 0.0))
+        self.assertAlmostEqual(float(t.center[0]), 0.40)   # leading edge 0.50, minus half its true depth
+        self.assertAlmostEqual(float(t.center[1]), 0.0)
+        self.assertAlmostEqual(float(r._true(t, (1.0, 0.0)).center[0]), 0.40)   # anchored once, never twice
 
 
 @unittest.skipUnless(HAVE, "numpy not installed (CI plain image)")

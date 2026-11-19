@@ -64,7 +64,10 @@ def chat_url(base: str) -> str:
     return b if b.endswith(CHAT_PATH) else b + CHAT_PATH
 LAB_EXCLUDE = ("renders", "orb", "droid", "demo/runs", "demo/videos", "demo/episodes", "demo/results/loop", "scan/raw",
                "learning/eval/runs", "learning/eval/_gen", "learning/data/_gen")
-SRC_PATHS = ("floor", "veil", "jane/AGENT.md", "jane/skills/realtime", "jane/settings.json")
+SRC_PATHS = ("floor", "veil", "jane/AGENT.md", "jane/skills/realtime", "jane/settings.json",
+             # D61: floor/vlmnet.py's prompt / letters (stdlib only). Without it a lane's look skill never loads
+             # ("'NoneType' object has no attribute 'LETTERS'", found by the D67 smoke, Nov 19)
+             "vlm/__init__.py", "vlm/key.py")
 # The first-time task kit's code (tasks/kit: registration, stage writer, routine, referee) is in every bundle; a task's
 # package (tasks/<TID>) only when the runner's exam allows it (bundle_task_dirs: stage.firsttime.bundle_tids).
 KIT_PATHS = ("tasks/__init__.py", "tasks/kit")
@@ -553,13 +556,46 @@ def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
     return prefix
 
 
+VLM_WHEELS = Path(os.environ.get("JH_VLM_WHEELS", "/data/jane-hegemon/vlm/wheels"))
+VLM_DEPS = ("peft", "accelerate", "fla", "einops")   # floor/vlmnet.py's runtime; the Isaac venv has torch + transformers
+
+
+def install_vlm_deps(box: Box) -> str:
+    """D61/D67: the look skill's runtime (peft, accelerate, fla, einops: pure-Python wheels vendored in VLM_WHEELS) in
+    ~/jh/pydeps, on every lane's PYTHONPATH (lane.sh). The Isaac venv has none of them, so without this floor/vlm.py
+    load_look fails on a lane and the skill is off for the whole arm. Idempotent (a marker names the wheel set);
+    --no-deps: never touches torch / transformers. Returns "have" | "installed" | "" (no wheels here: unchanged)."""
+    wheels = sorted(p.name for p in VLM_WHEELS.glob("*.whl")) if VLM_WHEELS.is_dir() else []
+    if not wheels:
+        return ""
+    tag = hashlib.sha256("\n".join(wheels).encode()).hexdigest()[:12]
+    mark = f"{HOME}/pydeps/.jh-vlm-{tag}"
+    with _install_lock(box, f"vlmdeps-{tag}"):
+        rc, o, _ = ssh(box, f"test -f {mark} && echo have", 30)
+        if rc == 0 and "have" in o:
+            return "have"
+        bash(box, f"mkdir -p {HOME}/vlmwheels {HOME}/pydeps", 30)
+        rc = rsync(box, f"{VLM_WHEELS}/", "jh/vlmwheels/", 900)
+        if rc != 0:
+            raise RuntimeError(f"install_vlm_deps on {box.name}: rsync rc={rc}")
+        files = " ".join(shlex.quote(f"{HOME}/vlmwheels/{w}") for w in wheels)
+        rc, o, err = bash(box, "source ~/isaaclab3/env.sh >/dev/null 2>&1; timeout 600 uv pip install -q --python "
+                               f"\"$(which python)\" --target {HOME}/pydeps --no-deps {files} && touch {mark} && echo VLMDEPS_OK",
+                          700)
+        if rc != 0 or "VLMDEPS_OK" not in o:
+            raise RuntimeError(f"install_vlm_deps on {box.name}: {(o + err)[-300:]}")
+        return "installed"
+
+
 def install_skill(box: Box, skill: dict) -> list[str]:
     """D59: a VLA candidate's hand skill (stage/vlaspec.py job_skill: the checkpoint and the frozen encoder) as
     ~/jh/vla/<sha8>/<file>, each checked against its sha256 on the box (idempotent: a dir with .jh-complete is kept).
     D61: the look skill's files (stage/vlmspec.py job_look) the same way under ~/jh/vlm/; an entry with `extract` (a
     tarball: the base model, the adapter) is also unpacked into <sha8>/x/ (no links, no absolute or .. members) before
-    the dir counts as complete. Returns the box paths."""
+    the dir counts as complete; a look skill also gets its runtime wheels (install_vlm_deps). Returns the box paths."""
     out = []
+    if any("/jh/vlm/" in str(f.get("box") or "") for f in (skill or {}).get("files") or []):
+        install_vlm_deps(box)
     for f in (skill or {}).get("files") or []:
         sha, local, dest = f["sha256"], Path(f["local"]), f["box"]
         rel = dest.split("/jh/", 1)[1] if "/jh/" in dest else None

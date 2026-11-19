@@ -128,13 +128,14 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
       yaw, default yaw_deg)}`;
     - `dir_deg` (optional: a fixed push direction; default from the item's centre toward `to`), `contact_h` (the
       fingertips' height above the support, default 0.4 x the item's height), `step_m` (0.03), `max_steps` (12),
-      `yaw_tol_deg` (12), `turn_step_m` (0.02), `max_turn_pushes` (10), `lift_m` (0.04) and `over_m` (the item's depth
-      along the push + 3 cm) for the lift-over.
+      `yaw_tol_deg` (12), `turn_step_m` (0.03), `max_turn_pushes` (10), `lift_m` (0.04) and `over_m` (the item's depth
+      along the push + 5 cm) for the lift-over.
 
     The routine looks with the pole camera over `pick` and `to` together, brings the closed hand down behind the item
-    on the line through its centre (the arm on the side the line starts from; the fingers' flat front or back face
-    leads, 1.5 cm behind the item), pushes `step_m`, backs off 1 cm and looks again, re-aims the hand so the next push
-    goes through the item's new centre, and stops when the centre is inside `to`. The geometry is in
+    on the line through its centre (the arm on the side the line starts from; the closed fingers' flat front face
+    leads, 1.5 cm behind the item), pushes `step_m` (plus what the last push lost to the arm's give), lets the arm
+    settle, backs off 1 cm and looks again, re-aims the hand at the push height behind the item so the next push goes
+    through the item's new centre, and stops when the centre is inside `to`. The geometry is in
     `tasks/kit/slide.py` (plain math, tested in `tests/test_slide.py`). The snag detector (after every look): the
     item's yaw more than `yaw_tol_deg` from `to.yaw_deg` (else from its yaw when the slide began), or less than 5 mm of
     travel in two pushes in a row. The mainline then stops with "the item sits turned off the line it has to slide

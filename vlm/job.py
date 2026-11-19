@@ -149,8 +149,11 @@ def run_for_round(run: Path, cand_id: str, cand_dir: Path | None, exam: dict, fa
         if p.exists():
             return json.loads(p.read_text())
     ev = event or (lambda e: None)
-    try:
-        cfg = K.check_config(json.loads(text), key)
+    try:   # D67: the `night` block (vlm/night.py) is the night's, never part of the trained config or its cache key
+        from vlm import night as VN
+        rest, blk = VN.split_config(json.loads(text))
+        VN.check_config(blk, VN.exam_key(exam))
+        cfg = K.check_config(rest, key)
     except ValueError as e:
         return invalid(rd, f"config: {e}")
     cfg_sha = K.config_sha(cfg, key["base"]["sha256"])

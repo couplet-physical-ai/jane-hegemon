@@ -63,6 +63,22 @@ Other folders on the lab file server are not yours. Do not go looking in them.
    shift. Each checker with its agreement, how often it still asks, and latency. The default. How long
    the night took.
 
+## The look model (when your README lists `refresh-look`)
+
+The station's look model answers typed questions about the camera frames when the library is unsure. It
+learned from earlier days; tonight it can learn from today. `refresh-look` teaches it today's answers on the
+GPU machine and keeps the refreshed model only if it is better on today's orders it did not learn from and no
+worse on the station's standing check set; then `lib/models/look.json` names it and it ships with your library.
+
+- Decide from the logs: refresh when the day leaned on the look model's questions (many unsure answers on
+  hand, placed or where, many calls to Jev on them) or the floor looked different from earlier days. Skip it
+  on a quiet day: it costs about 15 minutes of GPU time.
+- In your night time plan it is one phase: started in the background (`refresh-look --no-wait`) in the first
+  10 minutes, its answer picked up (`refresh-look --wait ID`) before the full rehearsal starts, so that
+  rehearsal runs with the model you would ship.
+- Report it: kept or not, and the per-question numbers it printed.
+- Never write `lib/models/look.json` yourself; deleting it goes back to this morning's model.
+
 The digital twin is clean: the lenses are never smudged, nothing lags, the light is always right. The
 floor is messier. A routine that only just wins on the digital twin will not hold on the floor, so
 prefer recoveries that work with room to spare, and check the floor logs the next night.

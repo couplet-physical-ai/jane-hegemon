@@ -383,14 +383,28 @@ def night_rule(rule: dict | None) -> dict | None:
     if not rule:
         return None
     bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library",
-                              "rehearsal_backend"})
-    gpu = lib = None
+                              "rehearsal_backend", "vlm_refresh", "frames_extra"})
+    gpu = lib = vr = fx = None
+    if "frames_extra" in rule:   # lineage 4+ (D68): frames from other lab stations in the workspace (night.framesextra)
+        from night import framesextra as FX
+        try:
+            fx = FX.check_key(rule["frames_extra"])
+        except ValueError as e:
+            raise ValueError(f"exam {e}") from e
     if "rehearsal_backend" in rule:   # lineage 4+ (mj-sense): validated here, read by the lane side only
         from stage import rehearsalroute as RR   # (stage/round.py); never in the returned rule, so no night surface
         try:                                     # can carry the backend's name
             RR.check(rule)
         except ValueError as e:
             raise ValueError(f"exam night: {e}") from e
+    if "vlm_refresh" in rule:   # lineage 4+ (D67): the look model's night refresh (night.lookrefresh, vlm/night.py)
+        from vlm import night as VN
+        try:
+            vr = VN.check_key(rule["vlm_refresh"])
+        except ValueError as e:
+            raise ValueError(f"exam night: {e}") from e
+        if "gpu_train" not in rule:
+            raise ValueError("exam night: vlm_refresh needs gpu_train (the refresh runs inside the night's GPU budget)")
     if "library" in rule:   # lineage 4+ (D56): Jane's library is Rust (night.jlbuild: toolchain, code gate, layout)
         from night import jlbuild as JL
         try:
@@ -424,7 +438,20 @@ def night_rule(rule: dict | None) -> dict | None:
     return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {}),
             **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {}),
             **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {}),
-            **({"library": lib} if lib is not None else {})}
+            **({"library": lib} if lib is not None else {}), **({"vlm_refresh": vr} if vr is not None else {}),
+            **({"frames_extra": fx} if fx is not None else {})}
+
+
+def vlm_refresh(rule: dict | None) -> dict | None:
+    """D67 (lineage 4+): the exam's `night.vlm_refresh` (normalised by vlm/night.py check_key), or None: no
+    `refresh-look` tool, the night exactly as before."""
+    return (rule or {}).get("vlm_refresh")
+
+
+def frames_extra(rule: dict | None) -> dict | None:
+    """D68 (lineage 4+): the exam's `night.frames_extra` (normalised by night.framesextra.check_key), or None: no
+    stations/ folder, the night is exactly as before."""
+    return (rule or {}).get("frames_extra")
 
 
 def night_tz(rule: dict | None) -> dict:
@@ -754,6 +781,16 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         from night import gpu as GT
         from night import trainset as TS
         brief += GT.readme(gpu, recipe, k_in)
+    look_ctx = None
+    if gpu and vlm_refresh(rule):   # D67: a VLM candidate whose vlm/config.json turns the look model's refresh on
+        from night import lookrefresh as LR
+        look_ctx = LR.night_context(round_dir, library_in, harness_dir, exam_file(), vlm_refresh(rule), drv, log=log)
+        if look_ctx is not None:
+            brief += LR.readme(look_ctx["key"], look_ctx["ncfg"])
+    fx = frames_extra(rule)
+    if fx:   # D68: the stations/ paragraph (the folder itself is written below, before the morning snapshot)
+        from night import framesextra as FX
+        brief += FX.readme(fx)
     w.text("README.md", brief)
     w.text("bin/rehearse", CLIENT, mode=0o755)
     if lib_key:
@@ -761,8 +798,17 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if gpu:
         w.text("bin/train", GT.CLIENT, mode=0o755)
         w.text("bin/diversity.py", GT.DJ.jane_module())   # D60: effective_number, vendi, rebalance (README)
+        if look_ctx is not None:
+            w.text("bin/refresh-look", LR.CLIENT, mode=0o755)
         exam_d = exam_file()
         snap = TS.snapshot(work / "shiftlogs", shifts["orders"], exam_d)   # LeakError: the night does not run
+    if fx:   # D68: frames from other lab stations (data/multiscene's checks re-run; LeakError: the night does not run)
+        fx_rec = FX.populate(w, fx, exam_d if exam_d is not None else exam_file())
+        (out_dir / "stations.json").write_text(json.dumps({k: v for k, v in fx_rec.items() if k != "files"}, indent=1))
+        if snap is not None:
+            snap["stations"] = FX.snapshot_entry(fx_rec)
+        ev.emit("night-stations", frames=fx_rec["frames"], stations=fx_rec["stations"], rooms=len(fx_rec["rooms"]))
+    if gpu:
         (out_dir / "train").mkdir(parents=True, exist_ok=True)
         (out_dir / "train" / "trainset.json").write_text(json.dumps(snap, indent=1))
     h = harness_texts(Path(harness_dir) if harness_dir else None)
@@ -896,6 +942,24 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                                                         root=Path(drv.get("models_root") or GT.MODELS_ROOT)),
                                deadline=night_end if night_end is not None else t_start + 60 * cap_min,
                                on_event=on_gpu, work_inside=isolation.work_inside)
+    lsvc = None
+    if look_ctx is not None and tsvc is not None:   # D67: the `look` spool; one refresh a night, in the GPU budget
+        lspool = isolation.spool / "look"
+        (lspool / "req").mkdir(parents=True, exist_ok=True)
+        isolation.own(lspool / "req")
+
+        def on_look(e):
+            gpu_events.append({"t": round(time.time() - t_start, 1), **e})
+            log(f"look: {json.dumps(e, default=str)[:300]}")
+            if e.get("what") in ("look-refresh-started", "look-refresh-finished", "look-refresh-refused"):
+                ev.emit(e["what"], round=k_in, **{k: v for k, v in e.items() if k != "what"})
+
+        lsvc = LR.LookRefresh(spool=lspool, key=look_ctx["key"], ncfg=look_ctx["ncfg"], look=look_ctx["look"],
+                              root_sha256=look_ctx["root_sha256"], run=look_ctx["run"], day_dirs=list(shift_dirs),
+                              exam=exam_d, job_set=look_ctx["job_set"], tsvc=tsvc, isolation=isolation,
+                              stage_root=night_dir / "look", out_dir=out_dir / "look", candidate=look_ctx["candidate"],
+                              night=f"n{night or 0}", on_event=on_look, cells_run=look_ctx.get("cells_run"),
+                              runner=drv.get("look_runner"))
 
     # ---- Jane
     stream = out_dir / "phi.jsonl"
@@ -919,6 +983,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                 svc.poll()
                 if tsvc is not None:
                     tsvc.poll()
+                if lsvc is not None:
+                    lsvc.poll()
                 if time.time() > deadline:
                     killed = True
                     isolation.stop(proc)
@@ -927,11 +993,16 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             svc.poll()
             if tsvc is not None:
                 tsvc.poll()
+            if lsvc is not None:
+                lsvc.poll()
             agent_rc = proc.returncode if proc.returncode is not None else proc.wait(timeout=60)
     agent_wall = time.time() - t_agent
     if tsvc is not None:   # D53: no new job after Jane stops; a running one ends (box time included) by the deadline
         tsvc.close()
         tsvc.wait_until(tsvc.deadline + 120)
+    if lsvc is not None:   # D67: no new refresh after Jane stops; a running one ends (box time included) by the deadline
+        lsvc.close()
+        lsvc.wait_until(tsvc.deadline + 120)
     threads_alive = None
     if night_end is not None:
         # D42: a rehearsal still running ends at the night's deadline (its lane jobs stop there, cut cells end invalid,
@@ -984,6 +1055,12 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         mb = GT.tree_bytes(last.snapshot) / 1e6
         if mb > float(gpu["max_library_mb"]):
             ok, why = False, f"library {mb:.0f} MB over the {float(gpu['max_library_mb']):g} MB cap"
+    if ok and vlm_refresh(rule):   # D67: a library that names a look model ships only if the night's refresh made it
+        from night import lookrefresh as LR
+        pwhy = LR.pointer_problem(look_ctx["run"] if look_ctx else Path(drv.get("lineage_run") or round_dir.parents[1]),
+                                  last.snapshot)
+        if pwhy:
+            ok, why = False, pwhy
     tests = None
     if ok and not lib_key:
         tests = isolation.run_tests(last.snapshot, f"test_r{k_new}.py", f"r{k_new}",
@@ -1064,6 +1141,14 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         res["usd"] = round(res["usd"] + gs["usd"], 4)
         extra.update(gpu_usd=gs["usd"], gpu_min=gs["min"], gpu_jobs=gs["jobs_run"],
                      gpu_checkpoints=len(shipped_ckpts or {}))
+    if lsvc is not None:   # D67: the refresh (its box dollars are already in the GPU budget's), and what shipped
+        ls = lsvc.summary()
+        res["look_refresh"] = {**ls, "current": look_ctx["look"]["adapter_sha256"], "how": look_ctx["how"],
+                               "shipped_pointer": LR.pointer_of(library_out)}
+        last_r = (ls["refreshes"] or [{}])[-1]
+        extra.update(look_refreshes=len(ls["refreshes"]), look_usd=ls["usd"],
+                     look_kept=bool(((last_r.get("decision") or {}).get("ship"))),
+                     look_shipped=res["look_refresh"]["shipped_pointer"] is not None)
     if lib_key:   # D56: every code gate run (which check failed, in the floor's words; step times), the shipped module
         cs = cgate.summary() if hasattr(cgate, "summary") else {"runs": list(getattr(cgate, "runs", []))}
         man = JL.read_manifest(library_out) if ok else None

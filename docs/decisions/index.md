@@ -2646,12 +2646,16 @@ night's dev arm is its own realization (D27 averages them), so one pair can repl
   - A night-only candidate is measured only if a night ships. Given that, its other night kept `library_in` with
     p ≈ 0.86–0.93.
   - So with 3 candidates measured, ~2.7 pairs can be adopted per generation.
-- **What limits it is lanes.** Lineage 3 gen 0's two nights kept 12 Isaac lanes per night busy on average (2,887
-  lane-min in 120 min on 42 lanes; 43 % idle). The first rehearsal cell comes ~9 min into a night (lineage 2/3
-  median 11 min, gen 0 8 min). Six nights at once need ~72 Isaac lanes on average (~55 with MuJoCo rehearsals), so on
-  60 lanes a speculative pair gets only the opening window. On 78 lanes it gets ~0.5 pair per generation (120-min
-  night) to ~1.3 (75-min night with MuJoCo rehearsals); on 100 lanes, all ~2.7.
-- **Minutes saved.** ~8 min of dev on 60 lanes, ~7–18 min on 78, ~30–45 min on 100 (projection below).
+- **What limits it is lanes.**
+  - Lineage 3 gen 0's two nights kept 12 Isaac lanes per night busy on average (2,887 lane-min in 120 min on 42
+    lanes; 43 % idle), with 52 of 84 orders on Isaac.
+  - MuJoCo rehearsal parity failed ([parity](../findings/2026-11-19-mujoco-rehearsal-parity.md)), so lineage 4 most
+    likely rehearses all 84 orders on Isaac: ~19 lanes per night at that pace, ~114 for six nights. On 60–80 lanes
+    the rehearsals take every lane once they start.
+  - The first rehearsal cell comes ~9 min into a night (lineage 2/3 median 11 min, gen 0 8 min). That opening window
+    is what a speculative pair gets: lanes × 9 lane-min, ~0.4–0.5 of a library.
+- **Minutes saved.** ~8 min of dev per generation, at 60, 70 or 80 lanes. It grows only with idle night lanes: at ~100+
+  lanes, 30–45 min.
 - **Cost.** Lanes that would otherwise idle (the warm pool keeps the fleet up through the nights), plus the L2 calls
   of a discarded dev-on (≤ 42 cells, a few dollars).
 
@@ -2688,6 +2692,21 @@ night's dev arm is its own realization (D27 averages them), so one pair can repl
   `usd_h_on_demand`, and `planned_lanes` = spot + on-demand. `capacity_check.py` reads `planned_lanes` unchanged.
 - The driver's warm pool passes the cap to `fleet up`.
 - Today's plan reads 80 = 72 spot + 8 on-demand: 2 g7.8xlarge, $8.17/h.
+- `lanes_target` is a floor: the plan aims at max(the nights' need, `lanes_target`), and the $/h cap bounds the
+  on-demand part. If lineage 4 rehearses all 84 orders on Isaac, the need is 6 × 16 = 96 lanes and the cap decides:
+  ~78 lanes from today's 60-lane spot pool plus 3 on-demand g7.8xlarge ($12.78/h).
+
+**The cached baseline counts once** (approved Nov 19, after D65). A rehearsal pass compares the new library with the
+lineage's base library on the same orders. The base side is one shared cache per lineage (`stage/round.py`
+`shared_cells`, `run/shared/rehearse-base-<sha>.json`, keyed by cell), and every round starts from that base library.
+So the base cells run once, in gen 0's first passes, and every later night reads them.
+- `scripts/capacity_plan.py` now sizes a night's pass as the new library's orders only (`baseline_cached`, default on;
+  off = D63's count).
+- Lineage 4 under D65 (84 Isaac orders): 8 lanes a night, starved below 6, so 48 for six nights. Six nights run at
+  once at 60 lanes, and still at 36. D63's count said 16 and 11 (96, and 5 nights at 60).
+- Gen 0 has one candidate, so its one-off baseline fits inside the pool sized for six nights.
+- Neutral: it changes only `nights_max` and `planned_lanes`, never a cell. The warm pool still aims at 80
+  (`lanes_target`), so dev keeps its lanes.
 
 **Release order.** On-demand boxes go first. Past the $8k alert line (D57), with a STOP armed, when the live lanes
 exceed the plan, and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of our lanes,
@@ -2819,3 +2838,76 @@ solid block with its beams and boxed stock inside it, so the cameras see 2 m sla
   exam; batch 3 onwards may opt in). Fail: level 3 stays opt-in code for lineage 5 (D52), nothing enters an exam.
 - **Budget.** This phase spends within the worker's $130 total cap (about $49 spent before it): one g7.8xlarge spot
   box (campaign `jh-kit2`) and four canary windows.
+
+## D67: the night refreshes the look skill's adapter from the day (lineage 4+, opt-in, exam key; Nov 19)
+
+**Context.** D61 trains a VLM candidate's adapter once, before its day, from every lineage's train cells. The overseer
+ordered a night-side refresh for lineage 4 so Jane can move the look skill's answers from L2 to L1 as she does the
+library's. The vlm-l4 finding applies: a lineage's train cells hold only about 190 Jev/Jane answers with frames, and
+the rare classes are thin. Worker vlm-distill, Feads robot-q79. Full design: [the look skill, "Night distillation
+(v2)"](../concepts/vlm-skill.md).
+
+**Decision.**
+- **Exam key** `night.vlm_refresh: {"max_min": 10, "max_usd": 0.5}` (bounds 1-30 min, $0.05-5; it needs `vlm` and
+  `night.gpu_train`). With it `vlm/night.py` joins the exam digest: what the night may train on, the ship rule, and
+  which adapter a library's cells run with. Hegemon adds the key to `pack/exams/lineage-4.json` (or not) at the lineage
+  boundary; this worker does not edit the exam.
+- **Opt-in.** A `night` block in the candidate's `vlm/config.json` (`on`, default false; `epochs`, `lr`, `batch`,
+  `replay`, `max_rows`, `max_min`, `sources`), checked by `vlm/night.py` (the pack lint refuses it without the key) and
+  stripped before `vlm/key.py` (frozen with `vlm`) sees the config, so the trained config and its cache key do not
+  change. Without the key, or without `night.on`, a lineage-4 night is byte-for-byte what it was.
+- **Data: the day's train cells only.** The lab's labels on the day's logged frames (`where`, `placed`, `hand`), Jev
+  and Jane answers only where they agree with a label (then with the label), the other answers as given; the day's
+  held-back scenes (the job's `holdback_mod`) checked, never trained on; replay rows from the candidate's own job set;
+  the frozen `vlm/manifest.py` checks on everything before it leaves the driver. A lineage-3 day yields about 1,160-
+  1,420 training rows, 95 % of them labels.
+- **Training on the lane GPU,** not SageMaker: a LoRA continuation of the current adapter (`vlm/nightjob.py`, the
+  same `vlm/train/entry.py` code), inside the night's GPU budget (D53) and the key's caps, once a night, Jane's choice
+  (`refresh-look`). 10.6 GB peak at micro-batch 4; a day's set trains in about 3 min of an idle GPU.
+- **Ship rule (pre-registered).** The refreshed adapter replaces the current one only if, on the day's held-back
+  slice, it beats it on at least one question by the `enabled` rule and loses none by that rule reversed, and on the
+  candidate's fixed held-back set (300 rows a question of its job's held-back set) no question falls by more than
+  max(1 point, one answer of its smallest class) in balanced accuracy or 2 points in coverage at 95 % precision.
+- **Ship path (D34).** A kept adapter is stored by sha256 and named in the library (`lib/models/look.json`); the
+  night's rehearsals of that library run with it, and the library ships with it or not by the usual rule. A library may
+  name only an adapter a refresh of this run kept (night ship check; `stage/round.py` refuses anything else).
+- **Time plan.** The crystallizer skills (Python and Rust) describe the tool and its place in the night; a candidate
+  that turns it on must budget it in its `## Night time plan` (pack lint); the dossier's time budget names it.
+
+**Digests.** L2 `d981cb36d72b70ac`, L3 `e25720155a3f6551`, L4 `a056237694eb71e0`: unchanged by this code (same dir,
+before and after). L4 with the key: see the worker's report (it moves with every change to `vlm/night.py`).
+
+## D68: a multi-scene train-only data set for lineage 4's learned skills (opt-in per model; Nov 19)
+
+**Context.** Every learned model of the stack was fit on frames of one P4a bench under one light: Jane's hand checker
+(the r1 L1 checker, frozen ImageNet ResNet-18 + a logistic head on 80 Jev positives), the look skill (D61: scene and
+lighting effective number 1 of 1) and the hand skill (D59: an archive of one room). First-time tasks run in other
+rooms, so these models meet scenes they never saw, which is the trap D60 measures ("vision encoders encode the scene,
+not the action"). The overseer ordered a multi-scene frame set for lineage 4, train-only, no scene above 50 %
+(worker ms-data, Feads robot-p31).
+
+**Decision (built; numbers in the findings note when the set lands).**
+- **`data/multiscene/`** records and builds the set on Isaac lanes (`jh-msdata`, g7.8xlarge spot, 6 servers a box):
+  the P4a train seeds of six conditions at train-block offsets 2..15 (offsets 0..1 are the lineages' own train cells,
+  16..19 the D41 reserve) under the lab dressing the lineage-4 exam pins, and every task whose `task.json` says
+  `"pool": "dropped"` when the plan is made and again when the set is built, on fresh seeds `880000 + 200 x (task -
+  400) + 20 x slot + offset` (block 880000-889999: no split, forbidden range, Vault block, first-time base, kit
+  validation seed or lab archive seed falls in it; a test proves it against every authored task). The scripted
+  routine runs with every branch on (the teacher); a box hook records the three cameras through the lineage's camera
+  model at Jane's logged size (256 px, JPEG q88), bench14 state + next-state actions (`floor/vlaio` episodes), and
+  simulator ground truth per frame: `where`, `placed`, `upright`, the routine's step, and `hand` (the lab's chaos-hand
+  body, authored into every kit and P4a stage and driven with `chaos.hand_go` into the work area 3 times an episode;
+  labelled by projecting the hand's sample points into the top camera with its depth image).
+- **Leak rules, re-run at every use:** only dropped tasks (never ready, pending, a task without a pool, or one an exam
+  names), the seed rules above, no path under `sealed/` or the Vault, work orders and step captions through the Veil.
+  A task that later turns ready is left out of every consumer (rows dropped, counted), never used.
+- **Opt-in per model; defaults unchanged.** The look skill: source `multiscene` in a candidate's `vlm/config.json`
+  (needs the exam's `vlm.data.multiscene_set`; `data.max_scene_share` <= 0.5 caps every room per question). The hand
+  skill: `vla/archive-ms.json` (the audited archive plus the set's teacher episodes), opted in by pinning its sha256 in
+  `vla.archive.manifest_sha256`. Jane's night: exam key `night.frames_extra` puts `stations/` ("frames from other lab
+  stations", floor words only) in the workspace and lets a GPU job read it read-only (`night/trainset.py` accepts
+  exactly this morning's station files).
+
+**Digests.** L2 `e449edc33639e6c2` and L3 `e25720155a3f6551` unchanged. L4 `a056237694eb71e0` -> `7f6cce6d59233df8`
+(vlm/key.py: the `multiscene` source, `max_scene_share` and `data.multiscene_set`; vlm/manifest.py: multi-scene
+cells; night/trainset.py: the `stations` area; all inert without the keys). Same dir, before and after.

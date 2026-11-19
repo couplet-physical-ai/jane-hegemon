@@ -288,6 +288,9 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if look is None and EXAM.get("vlm"):   # D61: a VLM candidate's trained look skill on all its cells, as the hand skill
         from stage import vlmspec  # noqa: PLC0415
         look = vlmspec.skill_spec(run, cand_id, cand_dir, EXAM)
+        if look is not None and (EXAM.get("night") or {}).get("vlm_refresh"):   # D67: the look model the library names
+            from vlm import night as VN  # noqa: PLC0415    (a night's kept refresh), verified; else the trained one
+            look = VN.library_look(run, lib_pkg, look, EXAM)
     from stage import exam as stage_exam  # noqa: PLC0415 - real path only
     from stage import lanes  # noqa: PLC0415
     release = run / "heldout" / "cells.json" if split == "heldout" else None

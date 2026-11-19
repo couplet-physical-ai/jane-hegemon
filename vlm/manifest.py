@@ -40,11 +40,16 @@ FILE = re.compile(r"^(?:train\.jsonl|holdback\.jsonl|images/[0-9a-f]{64}\.jpg)$"
 IMAGE = re.compile(r"^images/([0-9a-f]{64})\.jpg$")
 CELL = re.compile(r"^lineage-\d+/(?:shared/(?:day|rehearse)-[^/]+|rounds/[^/]+/shifts/(?:day[^/]*|rehearse-[^/]+))"
                   r"/[^/]+$")
+# a multi-scene set episode (D68, data/multiscene): ms/<task>/<condition>/s<seed>
+MS_CELL = re.compile(r"^ms/(P4a|T\d{3})/[A-Za-z0-9_:.-]+/s\d+$")
 SEALED_ROOTS = ("/data/jane-hegemon/sealed", "/data/jane-hegemon/vault")
 FORBIDDEN_TASKS = ("P1",)
 CHECKS = ["night.trainset.cell_problem (the exam)", "train shift dir, no split word", "not sealed / Vault",
           "not P1, not a first-time task",
           "whole scenes held back (sha256(scenario#seed) % holdback_mod; no scene in both splits)"]
+MS_CHECKS = ["multi-scene cells: data.multiscene.leak.row_problem now (P4a: a train cell at offsets 2..15; T<nnn>: a task "
+             "in the dropped pool now, on a seed of 880000-889999 outside every split / Vault / first-time range)",
+             "multi-scene held back by room when ms_holdout_scenes is set"]
 
 
 HOLDBACK_BY = "scenario#seed"
@@ -66,7 +71,9 @@ def holdback_of(cell: str, mod: int, scenario=None, seed=None) -> bool:
     return int(hashlib.sha256(k.encode()).hexdigest()[:8], 16) % int(mod) == 0
 
 
-def _cell_holdback(name: str, rec: dict, mod, by: str | None) -> bool:
+def _cell_holdback(name: str, rec: dict, mod, by: str | None, ms_scenes=None) -> bool:
+    if ms_scenes and MS_CELL.match(name):
+        return rec.get("scene") in set(ms_scenes)
     if by == HOLDBACK_BY:
         return holdback_of(name, mod, rec.get("scenario"), rec.get("seed"))
     return holdback_of(name, mod)                  # manifests from before the scene rule: by cell id
@@ -95,7 +102,24 @@ def cell_path_problem(cell: str, real_dir: str | None = None) -> str | None:
     return None
 
 
+def _ms_cell_problem(cell: str, rec: dict, exam: dict) -> str | None:
+    """A multi-scene set cell (D68): the set's own leak rules, re-read now (pools, seeds, sealed roots)."""
+    from data.multiscene import leak as ML  # noqa: PLC0415
+    if rec.get("split") != "train":
+        return f"{cell}: split {rec.get('split')!r}"
+    d = rec.get("dir")
+    if d and ML._under(d):
+        return f"{cell}: under a sealed root"
+    task = str(rec.get("scenario")).split("/")[0]
+    if cell.split("/")[1] != task or not cell.endswith(f"/s{int(rec.get('seed'))}"):
+        return f"{cell}: not its record's {rec.get('scenario')} s{rec.get('seed')}"
+    why = ML.row_problem(task, str(rec.get("scenario")), int(rec.get("seed")), exam, ML.sources()["kit"])
+    return f"{cell}: {why}" if why else None
+
+
 def _cell_problem(cell: str, rec: dict, exam: dict) -> str | None:
+    if isinstance(cell, str) and MS_CELL.match(cell):
+        return _ms_cell_problem(cell, rec, exam)
     why = cell_path_problem(cell, rec.get("dir"))
     if why:
         return why
@@ -179,7 +203,8 @@ def _files(dataset: Path) -> dict:
     return dict(sorted(files.items()))
 
 
-def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None, by: str | None = None) -> None:
+def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None, by: str | None = None,
+                  ms_scenes=None) -> None:
     seen = set()
     for split, rows in split_rows.items():
         for i, e in enumerate(rows):
@@ -193,7 +218,7 @@ def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None, b
                 raise LeakError(f"{where}: cell {e.get('cell')!r} is not a checked train cell")
             if bool(c.get("holdback")) != (split == "holdback"):
                 raise LeakError(f"{where}: cell {e['cell']} is {'held back' if c.get('holdback') else 'a train cell'}")
-            if mod and _cell_holdback(e["cell"], c, mod, by) != bool(c.get("holdback")):
+            if mod and _cell_holdback(e["cell"], c, mod, by, ms_scenes) != bool(c.get("holdback")):
                 raise LeakError(f"{where}: cell {e['cell']} breaks the holdback rule (mod {mod})")
             for rel in e["images"].values():
                 if rel not in files:
@@ -207,7 +232,7 @@ def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None, b
 
 
 def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict | None = None,
-                   holdback_mod: int | None = None, runs_root=RUNS_ROOT) -> dict:
+                   holdback_mod: int | None = None, runs_root=RUNS_ROOT, ms_holdout_scenes=None) -> dict:
     """Check a written dataset dir and its examples -> the manifest ({"schema", "files": {rel: {sha256, bytes}},
     "cells": {cell: {lineage, split, seed, task, scenario, phase, holdback, n, check}}, "holdback_mod", "checks"}),
     or LeakError. `examples` must be exactly the dir's train.jsonl + holdback.jsonl rows; `cells` = vlm/data.py scan
@@ -229,14 +254,20 @@ def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict | 
         out_cells[name] = {"lineage": rec.get("lineage") or name.split("/", 1)[0], "split": "train",
                            "seed": int(rec["seed"]), "scenario": rec["scenario"],
                            "task": str(rec["scenario"]).split("/")[0], "phase": rec.get("phase"),
-                           "holdback": (holdback_of(name, holdback_mod, rec.get("scenario"), rec.get("seed"))
+                           "holdback": (_cell_holdback(name, rec, holdback_mod, HOLDBACK_BY, ms_holdout_scenes)
                                         if holdback_mod else name in held), "n": n,
                            "check": "ok"}
+        if MS_CELL.match(name):
+            out_cells[name].update(scene=rec.get("scene"), set=rec.get("set"))
     by = HOLDBACK_BY if holdback_mod else None
-    _check_splits(split_rows, out_cells, files, holdback_mod, by)
+    ms = sorted(ms_holdout_scenes or ())
+    _check_splits(split_rows, out_cells, files, holdback_mod, by, ms)
     fallback = sum(1 for n, c in out_cells.items() if holdback_key(n, c["scenario"], c["seed"]) == n)
-    return {"schema": SCHEMA, "files": files, "cells": out_cells, "holdback_mod": holdback_mod,
-            "holdback_by": by, "holdback_fallback": fallback, "checks": CHECKS, "train_only": True}
+    out = {"schema": SCHEMA, "files": files, "cells": out_cells, "holdback_mod": holdback_mod,
+           "holdback_by": by, "holdback_fallback": fallback, "checks": CHECKS, "train_only": True}
+    if any(MS_CELL.match(n) for n in out_cells):
+        out.update(checks=CHECKS + MS_CHECKS, ms_holdout_scenes=ms)
+    return out
 
 
 def verify(dataset_dir, manifest: dict, exam: dict) -> None:
@@ -262,7 +293,7 @@ def verify(dataset_dir, manifest: dict, exam: dict) -> None:
         if why:
             raise LeakError(why)
     _check_splits({s: _read_split(dataset, s) for s in SPLITS}, cells, got, manifest.get("holdback_mod"),
-                  manifest.get("holdback_by"))
+                  manifest.get("holdback_by"), manifest.get("ms_holdout_scenes"))
 
 
 def sha256sums(manifest: dict) -> str:

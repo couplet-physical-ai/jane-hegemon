@@ -57,6 +57,22 @@ setting.
 **If it passes:** a lineage-4+ switch for Isaac lanes per g7.8xlarge (8), with the warm pool and capacity plan updated,
 a decision note and tests. **If it fails:** recorded here; lineage 4 keeps 6.
 
+## Deviation (recorded Nov 19 02:20Z, before run 2 started; no run-2 episode had run)
+
+In run 1, both boxes (A at 6 lanes, B at 8) were stuck on the same lane: `P4a-v2_hand_block_path-hard-s940680`, then
+`-s940681` queued behind it on the same lane. On A the episode reached sim time 104 s after ~19 min of wall time (~11×
+slower than real time), with a NaN planner error (`planner.cartesian: cannot convert float NaN to integer`) before it.
+Under the lane's limits (`--episode-timeout` 3600 s, lane timeout 9,600 s) the pair could hold its lane until ~04:00Z
+in both runs, and again in run 2, which would push past the boxes' shutoff and this worker's budget.
+
+So:
+- both cells are dropped from all four runs, the same way at 6 and at 8 lanes: run 1's two lanes are stopped by their
+  recorded pids, and run 2 runs the other 82 cells;
+- the comparison is on those 82 cells;
+- the two cells are reported as an apparatus finding (a lineage-4 train cell that runs ~11× slower than real time in
+  both settings), not as a lane failure at either setting;
+- every criterion and definition above is unchanged.
+
 ## Results
 
 (pending)

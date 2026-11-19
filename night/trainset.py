@@ -281,6 +281,9 @@ def build_manifest(bundle: Path, snap: dict, exam: dict, job: str, max_lib_mb: f
     if [x for x in top if x != "work"]:
         raise LeakError(f"bundle carries {[x for x in top if x != 'work']}")
     allowed = {"shiftlogs", "lib", "jobs"}
+    stations = (snap.get("stations") or {}).get("files")   # D68 (exam night.frames_extra): this morning's station files
+    if stations is not None:
+        allowed.add("stations")
     if work.is_dir() and set(os.listdir(work)) - allowed:
         raise LeakError(f"bundle work/ carries {sorted(set(os.listdir(work)) - allowed)}")
     if (work / "jobs").is_dir() and sorted(os.listdir(work / "jobs")) != [job]:
@@ -298,7 +301,7 @@ def build_manifest(bundle: Path, snap: dict, exam: dict, job: str, max_lib_mb: f
                 raise LeakError(f"{r}: not one of this morning's work orders",
                                 jane=f"not sent: {r} was not in this morning's shift logs")
     frames = set(snap.get("frames") or [])
-    entries, sizes = [], {"shiftlogs": 0, "lib": 0, "jobs": 0}
+    entries, sizes = [], {"shiftlogs": 0, "lib": 0, "jobs": 0, **({"stations": 0} if stations is not None else {})}
     for p in _walk(work):
         rel = str(p.relative_to(work))
         area = rel.split("/", 1)[0]
@@ -327,9 +330,15 @@ def build_manifest(bundle: Path, snap: dict, exam: dict, job: str, max_lib_mb: f
             ent["kind"] = "frame" if is_image(p) else "log"
             if p.name == "calls.jsonl":
                 _check_calls(p, orders)
+        elif area == "stations":
+            srel = rel.split("/", 1)[1]
+            if stations.get(srel) != sha:
+                raise LeakError(f"{rel}: not one of this morning's station files",
+                                jane=f"not sent: {rel} is not one of this morning's station files")
+            ent["kind"] = "station-frame" if is_image(p) else "station-log"
         else:
             if is_image(p):
-                if sha not in frames:
+                if sha not in frames and sha not in set((stations or {}).values()):
                     raise LeakError(f"{rel}: a picture that is not one of this morning's frames",
                                     jane=f"not sent: {rel} is a picture that is not one of this morning's frames "
                                          "(read pictures from shiftlogs/ in the job)")
@@ -352,7 +361,8 @@ def build_manifest(bundle: Path, snap: dict, exam: dict, job: str, max_lib_mb: f
     return {"schema": "jane-hegemon.gpu-train.manifest/v1", "job": job, "files": entries,
             "cells": [{"scenario": s, "seed": sd, "split": "train"} for s, sd in cells],
             "counts": {k: sum(1 for e in entries if e["kind"] == k) for k in
-                       ("frame", "log", "lib", "code", "frame-copy", "log-copy")},
+                       ("frame", "log", "lib", "code", "frame-copy", "log-copy")
+                       + (("station-frame", "station-log") if stations is not None else ())},
             "bytes": sizes, "train_only": True,
             "checks": ["stage.exam.SPLITS train", "stage.exam.FORBIDDEN", "vault held-out block",
                        "first-time tasks", "morning snapshot sha256", "calls.jsonl work orders",

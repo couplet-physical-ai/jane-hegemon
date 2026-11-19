@@ -72,12 +72,15 @@ interface ExamFile {
   /** lineage 4+ (D44): the previous lineage's first-time tasks, now known (train / dev / guard, their own offsets). */
   graduated?: { tasks: Record<string, FirstTimeTask>; offsets?: Record<string, [number, number]> };
   /** lineage 3+ (D34, D42, D43, D46): the night rule; `gpu_train` (lineage 4+, D53): GPU training jobs from the night. */
-  night?: { gpu_train?: GpuTrainKey; [k: string]: unknown };
+  night?: { gpu_train?: GpuTrainKey; vlm_refresh?: VlmRefreshKey; [k: string]: unknown };
   /** lineage 4+ (D59): the hand skill (a small VLA trained per candidate); vla/key.py check_key has the schema. */
   vla?: VlaKey;
   /** lineage 4+ (D61): the look skill (a small VLM fine-tuned per candidate); vlm/key.py check_key has the schema. */
   vlm?: VlmKey;
 }
+
+/** D67: exam `night.vlm_refresh` (vlm/night.py check_key): the night may refresh a VLM candidate's adapter. */
+export interface VlmRefreshKey { max_min?: number; max_usd?: number }
 
 /** D61: exam `vlm` (vlm/key.py check_key has the schema, defaults and bounds). */
 export interface VlmKey {
@@ -251,10 +254,23 @@ export function vlmFiles(exam: Pick<ExamFile, "vlm">): string[] {
   return vlmOn(exam) ? ["floor/vlm.py", "floor/vlmnet.py", "vlm/key.py", "vlm/manifest.py"].map((p) => join(REPO, p)) : [];
 }
 
-/** D61: a candidate's vlm/config.json against the exam key (vlm/key.py check_config, the one schema): [] or the problem. */
-export function vlmConfigProblems(text: string, key: VlmKey | undefined): string[] {
-  const r = spawnSync(PY, ["-m", "vlm.key", "check-config"], {
-    cwd: REPO, input: JSON.stringify({ config: text, key: key ?? null }), encoding: "utf8", timeout: 60_000,
+/** D67: the night may refresh a VLM candidate's adapter (night/lookrefresh.py) in a lineage whose exam has
+ * `night.vlm_refresh`. */
+export const vlmRefreshOn = (exam: Pick<ExamFile, "night">): boolean => Boolean(exam.night?.vlm_refresh);
+
+/** D67: what the night may train the look skill on (the day's train cells, the frozen manifest checks), when a refreshed
+ * adapter replaces the current one, and which adapter a library's cells run with joins the exam digest when the exam
+ * has `night.vlm_refresh`; [] otherwise (every lineage before the key). */
+export function vlmRefreshFiles(exam: Pick<ExamFile, "night">): string[] {
+  return vlmRefreshOn(exam) ? [join(REPO, "vlm/night.py")] : [];
+}
+
+/** D61: a candidate's vlm/config.json against the exam key (vlm/key.py check_config, the one schema; D67: its `night`
+ * block by vlm/night.py, refused without `night.vlm_refresh`): [] or the problem. */
+export function vlmConfigProblems(text: string, key: VlmKey | undefined, refresh?: VlmRefreshKey): string[] {
+  const r = spawnSync(PY, ["-m", "vlm.night", "check-config"], {
+    cwd: REPO, input: JSON.stringify({ config: text, key: key ?? null, refresh: refresh ?? null }), encoding: "utf8",
+    timeout: 60_000,
   });
   if (r.status === 0) return [];
   const msg = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.trim().split("\n").filter((l) => l.trim()).pop();
@@ -1069,6 +1085,18 @@ export function rehearsalBackendFiles(exam: Pick<ExamFile, "night">): string[] {
   return exam.night?.rehearsal_backend !== undefined ? [join(REPO, "stage/rehearsalroute.py")] : [];
 }
 
+/** D68 (lineage 4+): the multi-scene train-only set's code (data/multiscene: its leak checks, set loader and seed
+ * rules) decides what a learned skill or Jane's night may see from it, so it is frozen with any key that offers the set:
+ * `night.frames_extra` (stations/ in the night workspace, night/framesextra.py with it) or `vlm.data.multiscene_set`.
+ * The hand skill's archive with the set's episodes is pinned by its own sha256 (vla.archive). Without them, unchanged. */
+export function multisceneFiles(exam: Pick<ExamFile, "night" | "vlm">): string[] {
+  const fx = exam.night?.frames_extra !== undefined;
+  const vlm = Boolean(((exam.vlm as { data?: { multiscene_set?: string } } | undefined)?.data ?? {}).multiscene_set);
+  if (!fx && !vlm) return [];
+  const set = ["data/__init__.py", "data/multiscene/__init__.py", "data/multiscene/leak.py", "data/multiscene/build.py"];
+  return [...(fx ? ["night/framesextra.py"] : []), ...set].map((p) => join(REPO, p));
+}
+
 /** D56: the dossier's line on the Rust library (only in a lineage whose exam has `night.library`). */
 export function rustLibraryDossierLine(k: Record<string, unknown>): string {
   return `- **Jane's library is Rust in this lineage** (exam night.library, D56: toolchain ${k.toolchain ?? "1.99.0"}, ` +
@@ -1130,6 +1158,7 @@ export function noveltyDossier(examFile: Pick<ExamFile, "first_time" | "night" |
     ...(examFile.night?.library ? [rustLibraryDossierLine(examFile.night.library as Record<string, unknown>)] : []),
     ...(vlaOn(examFile) ? vlaDossierLines(examFile.vla as VlaKey) : []),
     ...(vlmOn(examFile) ? vlmDossierLines(examFile.vlm as VlmKey) : []),
+    ...(vlmOn(examFile) && vlmRefreshOn(examFile) ? [vlmRefreshDossierLine(examFile.night?.vlm_refresh as VlmRefreshKey)] : []),
     "", "| earlier candidate | lineage, gen | layer | changed lines | verdict |", "|---|---|---|---|---|",
   ];
   for (const p of [...prior].sort((a, b) => a.lineage.localeCompare(b.lineage) || a.gen - b.gen)) {
@@ -1207,6 +1236,19 @@ export function vlmDossierLines(k: VlmKey): string[] {
   ];
 }
 
+/** D67: the dossier's line on the look model's night refresh (only with `vlm` and `night.vlm_refresh`). */
+export function vlmRefreshDossierLine(k: VlmRefreshKey): string {
+  return `  - **The night may refresh the adapter** (exam night.vlm_refresh, D67): a VLM candidate's \`vlm/config.json\` ` +
+    "`night` block (`on` true; `epochs` 1-3, `lr`, `batch`, `replay` 0-3 x the day's rows from its own training set, " +
+    "`max_rows`, `max_min`, `sources` jev/jane/gt) gives Jane `refresh-look`: a LoRA continuation of the current adapter " +
+    `on the day's train shifts (the lab's labels, and Jev/Jane answers only where they agree with them) on a lane GPU, ` +
+    `at most ${k.max_min ?? 10} min of training and $${k.max_usd ?? 0.5} of box time, inside the night's GPU budget. ` +
+    "The refreshed adapter replaces the current one only if it beats it on the day's held-back scenes (the `enabled` " +
+    "rule, per question) and does not regress on the candidate's fixed held-back set; it then ships with the library " +
+    "(same night, same rehearsal). Default off; Jane decides whether to run it, and the crystallizer's `## Night time " +
+    "plan` must budget it (about 15 min, started early).";
+}
+
 /** D53: the dossier's line on the GPU machine (only in a lineage whose exam has `night.gpu_train`). */
 export function gpuTrainDossierLine(k: GpuTrainKey): string {
   const jobMin = Math.min(k.max_job_min ?? 30, k.max_min);
@@ -1220,12 +1262,12 @@ export function gpuTrainDossierLine(k: GpuTrainKey): string {
 /** `opts.repeatFamily` (exam `escalation_triggers: ["repeat_family"]`, D32): `repeat_family_after` may be 0 or 2-5;
  * otherwise it must be 0 (the lever does not exist in that lineage). `opts.gpuTrain` (exam `night.gpu_train`, D53):
  * recipe.json may carry `gpu_train: {max_jobs, job_max_min}`; otherwise it must not (no GPU jobs in that lineage). */
-export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; vlm?: VlmKey; champion?: Files } = {}): string[] {
+export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; vlm?: VlmKey; vlmRefresh?: VlmRefreshKey; champion?: Files } = {}): string[] {
   const problems: string[] = [];
   // D61: the look skill's config exists only with the exam key and is checked by vlm/key.py
   if (VLM_CONFIG in candidate) {
     if (!opts.vlm) problems.push(`${VLM_CONFIG}: this lineage has no look skill (exam vlm)`);
-    else problems.push(...vlmConfigProblems(candidate[VLM_CONFIG] ?? "", opts.vlm));
+    else problems.push(...vlmConfigProblems(candidate[VLM_CONFIG] ?? "", opts.vlm, opts.vlmRefresh));
   }
   // D59: the hand skill's config exists only with the exam key and is checked by vla/key.py
   // (a candidate may change it together with other files: a combination candidate, D62; its layer is then "combo")
@@ -1550,10 +1592,14 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...vlaFiles(examFile),
     // D61: the look skill's hook, network, key schema (question enum + prompt) and train-only manifest check, with the key
     ...vlmFiles(examFile),
+    // D67: the look model's night refresh (its set, its ship rule, the adapter a library names), with night.vlm_refresh
+    ...vlmRefreshFiles(examFile),
     // D56: the day hook that puts the compiled library's error counter on every shift's record, with night.library
     ...libraryErrorFiles(examFile),
     // mj-sense: what decides that the night's rehearsals run on Isaac, with night.rehearsal_backend
     ...rehearsalBackendFiles(examFile),
+    // D68: the multi-scene set's checks, with night.frames_extra or vlm.data.multiscene_set
+    ...multisceneFiles(examFile),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions
@@ -1695,13 +1741,14 @@ export default function janePack(): Pack {
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
-        `${(context.runDir ? timeBudgetDossier(context.runDir) : []).map((l) => `\n${l}`).join("")}` +
+        `${(context.runDir ? timeBudgetDossier(context.runDir, 120, vlmOn(examFile) && vlmRefreshOn(examFile)
+          ? (examFile.night?.vlm_refresh?.max_min ?? 10) : undefined) : []).map((l) => `\n${l}`).join("")}` +
         `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
       const other = [
-        ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, champion }),
+        ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, vlmRefresh: examFile.night?.vlm_refresh, champion }),
         ...(harness && champion ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
       ];
       return [...other,
