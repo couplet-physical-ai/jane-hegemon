@@ -1493,6 +1493,28 @@
    "lighting_label": "dim",
    "challenge_recovery": "reseat",
    "source": "tasks/T450/task.json"
+  },
+  {
+   "task": "T458",
+   "title": "Seat the sample carton in the in-test slot",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "carton of test coupons; hanging tilted on the slot's lip (v:jam)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reseat",
+   "source": "tasks/T458/task.json"
   }
  ]
 }
