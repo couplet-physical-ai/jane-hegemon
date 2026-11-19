@@ -108,5 +108,23 @@ class EndRule(TL.World_):
         self.assertEqual(json.loads(L.override_path(5).read_text())["library"], str(lib2))
 
 
+class Verdicts(TL.World_):
+    def test_classes(self):
+        run = self.runs / "lineage-4"
+        for g, winner in ((1, None), (2, "g2-a"), (3, None)):
+            (run / "gens" / f"gen-{g}").mkdir(parents=True)
+            (run / "gens" / f"gen-{g}" / "record.json").write_text(json.dumps({"gen": g, "winner": winner, "at": "x",
+                "candidates": [{"id": f"g{g}-a", "label": "a", "passed": winner is not None,
+                                "compare": {"objective": {"delta": 0.1, "lower": 0.09 if g < 3 else -0.01}}}]}))
+        (run / "components.json").write_text(json.dumps({"candidates": [
+            {"id": "g1-a", "effect": {"dO": 0.123, "lowerO": 0.112, "ciO": [0.109, 0.137], "dK": 0.007, "dF": 0.24,
+                                      "gates": ["first-time L2-on success"]}},
+            {"id": "g3-a", "effect": {"dO": 0.01, "lowerO": -0.01, "gates": ["first-time L2-on success"]}}]}))
+        rows = L.verdict_rows(run)
+        self.assertEqual([r["class"] for r in rows], ["significant, gate-blocked", "promoted", "retained"])
+        self.assertIn("ΔO +0.123 (CI90 +0.109..+0.137)", rows[0]["line"])
+        self.assertEqual(rows[0]["candidates"][0]["class"], "significant, gate-blocked")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -211,6 +211,53 @@ OVERRIDE_FIELDS = {"library", "library_sha", "harness_patch", "requires_exam_key
 OVERRIDE_REQUIRED = {"library", "library_sha", "requires_exam_key", "label", "desc", "by"}
 
 
+VERDICT_SOFT_GATES = ("first-time L2-on success",)   # pack/components.ts BASE_SOFT_GATES (D75 addendum, D80)
+
+
+def verdict_rows(run: Path) -> list[dict]:
+    """[{gen, decided, decision, class, line, candidates}] from gens/gen-*/record.json and components.json (effects)."""
+    led = jload(run / "components.json", {}) or {}
+    eff = {c.get("id"): c for c in led.get("candidates") or []}
+    out = []
+    gens = sorted((int(p.name.split("-")[1]), p) for p in (run / "gens").glob("gen-*")
+                  if p.is_dir() and p.name.split("-")[1].isdigit()) if (run / "gens").is_dir() else []
+    f3 = lambda x: f"{x:+.3f}" if isinstance(x, (int, float)) else "-"  # noqa: E731
+    for g, p in gens:
+        rec = jload(p / "record.json")
+        if not rec or not rec.get("at"):
+            continue
+        cands = []
+        for c in rec.get("candidates") or []:
+            e = (eff.get(c.get("id")) or {}).get("effect") or {}
+            obj = (c.get("compare") or {}).get("objective") or {}
+            gates = e.get("gates") or []
+            lower = e.get("lowerO", obj.get("lower"))
+            sig_blocked = (not c.get("passed")) and isinstance(lower, (int, float)) and lower > 0 and bool(gates) and \
+                all(x in VERDICT_SOFT_GATES for x in gates)
+            cands.append({"id": c.get("id"), "label": c.get("label"), "passed": bool(c.get("passed")),
+                          "class": "promoted" if rec.get("winner") == c.get("id") else
+                          "significant, gate-blocked" if sig_blocked else "not promoted",
+                          "dO": e.get("dO", obj.get("delta")), "ciO": e.get("ciO", obj.get("ci90")), "lowerO": lower,
+                          "dK": e.get("dK"), "dF": e.get("dF"), "gates": gates})
+        decision = "promoted" if rec.get("winner") else "retained"
+        blocked = [x for x in cands if x["class"] == "significant, gate-blocked"]
+        klass = "promoted" if rec.get("winner") else ("significant, gate-blocked" if blocked else "retained")
+        if rec.get("winner"):
+            w = next((x for x in cands if x["id"] == rec["winner"]), {})
+            line = f"gen {g}: **promoted** {w.get('id')} \"{w.get('label')}\" (ΔO {f3(w.get('dO'))}, ΔF {f3(w.get('dF'))})"
+        elif blocked:
+            best = max(blocked, key=lambda x: x["lowerO"])
+            ci = best.get("ciO") or [None, None]
+            line = (f"gen {g}: **significant, gate-blocked** (champion retained by the rule): {len(blocked)} candidate(s) "
+                    f"with ΔO lower bound > 0 stopped only by {', '.join(VERDICT_SOFT_GATES)}; best {best['id']} "
+                    f"\"{best['label']}\" ΔO {f3(best['dO'])} (CI90 {f3(ci[0])}..{f3(ci[1])}), ΔK {f3(best['dK'])}, "
+                    f"ΔF {f3(best['dF'])}")
+        else:
+            line = f"gen {g}: champion retained" + (f" (best ΔO {f3(max((x['dO'] for x in cands if isinstance(x['dO'], (int, float))), default=None))})" if cands else "")
+        out.append({"gen": g, "decided": True, "decision": decision, "class": klass, "line": line, "candidates": cands})
+    return out
+
+
 def override_path(n: int) -> Path:
     """The operator's seed override of lineage n (docs/operations/lineages.md "Seeding a lineage on the Rust library")."""
     return DRIVER_DIR / f"seed-override-lineage-{n}.json"
@@ -1113,6 +1160,7 @@ class Driver:
                 self.unblock(run / "BLOCKED")
             self.post_start(n, d)
             self.ft_progress(n, d, st)
+            self.verdicts(n, d, st)
             self.task_diversity(n, d)
             self.components_ledger(n, d)
             self.keep_warm(n, d)
@@ -2441,6 +2489,48 @@ class Driver:
             return
         d["ft_gen"] = gen
         self.save_dj(n, d)
+
+    def verdicts(self, n: int, d: dict, st: dict) -> None:
+        """Overseer, Nov 19: every finished generation's verdict as a class, in STATUS.md ("Generations" block) and one
+        `generation-verdict` event (the console): promoted; "significant, gate-blocked" (a candidate whose objective
+        lower bound is above 0 and whose only failed gates are soft, VERDICT_SOFT_GATES: retained by the rule, but the
+        gain is real); retained. Never fatal; a failed push is retried at the next tick."""
+        if self.w.dry:
+            return
+        rows = verdict_rows(run_dir(n))
+        done = [r for r in rows if r["decided"]]
+        if not done or d.get("verdict_gen") == done[-1]["gen"]:
+            return
+        for r in done:
+            if r["gen"] > int(d.get("verdict_event_gen", -1)):
+                self.event(n, {"event": "generation-verdict", "side": "teacher", "actor": "lineages", "gen": r["gen"],
+                               "decision": r["decision"], "class": r["class"], "candidates": r["candidates"],
+                               "summary": r["line"]})
+                d["verdict_event_gen"] = r["gen"]
+        self.save_dj(n, d)
+        try:
+            self.commit_push(f"lineage {n} gen {done[-1]['gen']}: verdicts ({done[-1]['class']})",
+                             lambda repo: self.write_verdict_status(repo, n, done))
+        except Blocked as e:
+            self.say(f"verdict status for lineage {n} not pushed yet: {e}")
+            return
+        d["verdict_gen"] = done[-1]["gen"]
+        self.save_dj(n, d)
+
+    def write_verdict_status(self, repo: Path | None, n: int, rows: list[dict]) -> list[str]:
+        rel = f"lineages/lineage-{n}/STATUS.md"
+        if repo is None:
+            return [rel]
+        o, c = "<!-- lineages.py: verdicts -->", "<!-- /lineages.py: verdicts -->"
+        block = (f"{o}\n## Generations (updated every generation by the driver)\n\n"
+                 + "".join(f"- {r['line']}\n" for r in rows) + f"{c}\n")
+        p = repo / rel
+        cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
+        cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \
+            cur.rstrip("\n") + "\n\n" + block
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(cur)
+        return [rel]
 
     def task_diversity(self, n: int, d: dict) -> None:
         """D60: when the task ledger's aggregates change (tasks/diversity-ledger.json on origin/main, merged with the
