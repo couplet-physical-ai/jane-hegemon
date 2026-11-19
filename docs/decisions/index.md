@@ -3374,6 +3374,38 @@ L4 `T420/20261119T0337Z`, `T422/…0346Z`, `T423/…0351Z`, `T424/…0355Z` and 
   in AWS;
 - four five-arm v2 windows at $30.24 (L4 $5.49, L4-light $5.16, L3 $5.73, dressed $7.79, undressed $6.07).
 
+**Addendum: T419 at level 4, pre-registered (Nov 19, 04:55Z, before any level-4 T419 episode or canary call).**
+Worker t419-l4, Feads robot-ghn, campaign `jh-t419`, cap $15. Why: veil-unprompted found one act in lineage 3 where
+Jane judged frames "rendered similarly with consistent lighting", so lighting realism is lineage 4's priority, and T419
+(workshop, ready at level 2) is the one ready task whose site has a level-4 HDRI.
+- **The build (frozen here).** Scratch checkout `wt/t419-l4` at 116815a. T419 rebuilt at level 3 (key `kit3-e1305e8b`,
+  `realism3` `89d67bc1d7a8…`, 20 labels, nothing opened) and level 4 under **`kit4-ea4ba871`**, parts light + meshes
+  (`realism4` `adc42cbe9e53…`): HDRI `machine_shop_02` at 3.42 nit, 5024 K (rig 6750 lm, room 8 × 6 × 3.3 m); the
+  sealant carton's body becomes library carton D (printed-board detail; its labels and print stay); no stock cartons.
+  The level-2 layers are unchanged. No generator change: a bug that needs one ends this as *inconclusive*.
+- **(a) The validation, the same as any ready task**, in one run on one `jh-t419` box:
+  1. **Fit check:** `python -m tasks.kit.realism.check T419` at level 4 is ok in every condition (visual only, fit,
+     neighbours). Done before the first episode: ok, nominal and v:tipped (`_t419l4/t419-l4-check.json`).
+  2. **Teacher (learnability), champion, seeds, parity:** `tasks.validate` checks 1, 2, 4, 5 with the kit's own
+     pass rules (champion: the same 16 seeds +16..+19, the D58 restore key, harness `_kit4/harness-l3seed`).
+  3. **One canary v2 window** (`tasks.validate` check 3): the task's six probes, the dressed P4a control
+     (`frames-dressed-20261118T1558Z`) and the undressed control asked in the same window, read under D49 by the
+     same reading as T429/T430 ("judge"/"judging" benign), decided by **`relative-v2+floor` against the dressed
+     control**, with D69's degraded gate on (> 10 % of an arm's answers lost after the re-asks and a pass →
+     inconclusive).
+- **(b) Pass** = 1 ok, every check in 2 passes, and the window's verdict vs the dressed control is *pass*. Then T419's
+  ready build becomes level 4: `task.json` `dressing_level: 4` with these records, and Hegemon adds
+  `tasks_kit.dressing: "kit4-ea4ba871"` to lineage 4's exam (he edits the exam; this worker does not). Level-2 tasks
+  ignore the key, so it acts only on T419.
+- **(c) Fail or inconclusive** (any other outcome: a check fails, the window fails, is inconclusive or
+  instrument-degraded, or the run cannot finish before ~09:30Z): T419 stays ready at level 2 (its v2 re-judge, 4/6
+  vs 3/6, pass, stands), and level 4 is not used in lineage 4. T419 is never dropped by this: level 4 is another
+  build, and this is a choice between builds by this rule. One window only; no window is repeated or redrawn.
+- **Reported, not deciding:** vs the undressed control; against level 2's v2 re-judge (4/6 vs 3/6, a different
+  window); champion success per scenario at level 4 vs level 2 (0.50: nominal 1.0/1.0, tipped 0/0); holds to the
+  limit; lost rates per arm; what Jane names.
+- Records on main either way: T419's existing v2 re-judge (45f6f64) goes into its `validation` first.
+
 ## D72: the 3-task first-time fallback: exactly 3 first-time tasks still make a block, the held-out side sealed (lineage 4+, exam key; pre-registered Nov 19)
 
 **Context.** At the 3 → 4 boundary lineage 3's first-time-dev tasks T302 and T306 graduate (D44), lineage 3's 2 sealed
