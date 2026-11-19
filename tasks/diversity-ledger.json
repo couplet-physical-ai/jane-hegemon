@@ -1427,6 +1427,28 @@
    "lighting_label": "normal",
    "challenge_recovery": "reslide",
    "source": "tasks/T453/task.json"
+  },
+  {
+   "task": "T454",
+   "title": "Seat the label tin in its slot",
+   "batch": "L5 batch 4",
+   "lineage": 5,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "tin",
+     "colour": "sage green, cream label",
+     "material": "tinplate",
+     "state": "flat tin of plant labels, slip lid; hanging tilted on the slot's lip (v:jam)"
+    }
+   ],
+   "scene_type": "greenhouse",
+   "lighting_label": "bright",
+   "challenge_recovery": "reseat",
+   "source": "tasks/T454/task.json"
   }
  ]
 }
