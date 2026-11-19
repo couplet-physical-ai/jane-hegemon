@@ -274,21 +274,54 @@ class SpecRound(unittest.TestCase):
                     self.assertEqual(sp["cells_done"], len(off["arms"]["dev-off.json"]) + len(off["arms"]["dev-on.json"]))
                 self.assertFalse(any(p.name.startswith("dev-off") and "spec" in p.name for p in (on["rd"] / "arms").iterdir()))
 
-    def test_no_speculation_when_d28_is_not_settled(self):
-        """The candidate equals the champion in every scored file and library_in is the champion's library: a night
-        that keeps it makes the candidate unmeasured (D28), one that ships has another library. Nothing starts."""
-        os.environ.update(JH_DEV_SPECULATE="1", JH_FAKE_NIGHT_SHIP="")
-        run = self.tmp / "lineage-d28"
-        champ = self.cand("champ")
-        R.do_round(run, "g0-champ", champ, True)
-        (run / "state.json").write_text(json.dumps({"champion": {"id": "g0-champ", "dir": str(champ)}}))
-        cand = self.cand("same")
-        st = R.do_round(run, "g1-same", cand, True)
-        self.assertTrue(st.get("no_change"))
-        ev = [json.loads(x) for x in (run / "events.jsonl").read_text().splitlines()]
-        self.assertEqual([e["state"] for e in ev if e["event"] == "dev-speculate" and e["candidate"] == "g1-same"],
-                         ["skipped"])
-        self.assertFalse(list((run / "rounds" / "g1-same" / "arms").glob("spec-*")))
+    def test_d28_unmeasured_discards_an_adopted_pair(self):
+        """The candidate equals the champion in every scored file and its nights kept the champion's library: D28 rules
+        it unmeasured (no dev arm at all). The pair a night adopted is discarded unread; flag on or off, the same ruling."""
+        res = {}
+        for flag in ("0", "1"):
+            os.environ.update(JH_DEV_SPECULATE=flag, JH_FAKE_NIGHT_SHIP="")
+            run = self.tmp / f"lineage-d28-{flag}"
+            champ = self.cand(f"champ-{flag}")
+            R.do_round(run, "g0-champ", champ, True)
+            (run / "state.json").write_text(json.dumps({"champion": {"id": "g0-champ", "dir": str(champ)}}))
+            cand = self.cand(f"same-{flag}")
+            res[flag] = R.do_round(run, "g1-same", cand, True)
+            ev = [json.loads(x) for x in (run / "events.jsonl").read_text().splitlines()]
+            states = [e["state"] for e in ev if e["event"] == "dev-speculate" and e["candidate"] == "g1-same"]
+            arms = sorted(p.name for p in (run / "rounds" / "g1-same" / "arms").iterdir())
+            if flag == "1":
+                self.assertEqual(states, ["started", "adopted", "discarded"])
+                self.assertEqual(json.loads((run / "rounds/g1-same/spec/spec.json").read_text())["state"], "discarded")
+                self.assertEqual([a for a in arms if not a.startswith("day")], sorted(
+                    a for a in arms if ".discarded-" in a))
+            else:
+                self.assertEqual(states, [])
+                self.assertEqual([a for a in arms if not a.startswith("day")], [])
+        def ruling(st):
+            nc = st["no_change"]
+            return json.loads(json.dumps(nc).replace("lineage-d28-0", "X").replace("lineage-d28-1", "X")
+                              .replace("champ-0", "C").replace("champ-1", "C").replace("same-0", "S").replace("same-1", "S"))
+        self.assertTrue(res["1"].get("no_change"))
+        self.assertEqual({k: v for k, v in ruling(res["0"]).items() if k != "ts"},
+                         {k: v for k, v in ruling(res["1"]).items() if k != "ts"})
+
+    def test_dev_on_rows_only_on_one_utc_date(self):
+        """Jane's realtime prompt carries the box's UTC date: a speculative dev-on whose cells may have run on another
+        date than the night's end is not used (the night runs its own dev-on); dev-off (no LLM, no date) still is.
+        Every row equals the flag-off round's either way."""
+        os.environ["JH_FAKE_NIGHT_SHIP"] = ""
+        off = self.round_and_dev(self.tmp / "lineage-date-off", "g0-seed", self.cand("c-date-off"))
+        os.environ.update(JH_DEV_SPECULATE="1", JH_DEV_PER_NIGHT="1")
+        clock = iter([1795046000.0] + [1795046000.0 + 86400] * 1000)   # t0 on Nov 18; everything after on Nov 19
+        with mock.patch.object(R, "_now", lambda: next(clock)):
+            on = self.round_and_dev(self.tmp / "lineage-date-on", "g0-seed", self.cand("c-date-on"))
+        states = [e["state"] for e in on["events"] if e["event"] == "dev-speculate"]
+        self.assertEqual(states, ["started", "adopted", "date-mismatch"])
+        self.assertEqual(sorted(p.name.split(".")[0] for p in (on["rd"] / "arms").glob("spec-*.discarded-*.json")),
+                         ["spec-dev-on"])
+        for name in ("dev-off.json", "dev-off-n1.json", "dev-on.json", "dev-on-n1.json"):
+            self.assertEqual(self.strip(off["arms"][name]), self.strip(on["arms"][name]), name)
+        self.assertEqual(self.strip(off["dev"]), self.strip(on["dev"]))
 
     def test_offer_once_and_by_files(self):
         run = self.tmp / "lineage-o"

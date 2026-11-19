@@ -1074,23 +1074,36 @@ def _iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+def _now() -> float:   # the speculation's clock (tests move it across midnight)
+    return time.time()
+
+
+def _utc_day(t: float) -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime(t))
+
+
 class Speculation:
     """JH_DEV_SPECULATE (D64, lineage 4+; scripts/lineage.sh sets it for N >= 4). A night that does not ship leaves
     library_out = library_in, so the dev pair (dev-off + dev-on) that scores it could have run while the nights ran: the
     same cells, seeds, reps, library files, harness, exam keys, routing and phase. One such pair per candidate starts
     with the nights, on library_in, as arms spec-dev-off / spec-dev-on, at the lowest lane priority (stage/lanes.py:
     one cell per lane, never while any other job of its backend waits for a lane, never an autoscale request; a
-    started cell runs to its end). Only when the D28 ruling is already "measure" for library_in (d28_settled):
-    otherwise a night that keeps library_in would make the candidate unmeasured.
+    started cell runs to its end).
 
     The first night to finish with library_out's files_sha = library_in's adopts the pair, once (rounds/<cand>/spec/
     spec.json); when that night's dev would start, the pair's promote file lifts it to an ordinary arm and its caches
     are MOVED to the night's names (dev-off[-nK].json, dev-on[-nK].json): read where that night's own pair would be
     read, and counted once in spend. Every other night runs its own pair, as before (each night's arm is its own
-    realization; D27 averages them). When no night can use it (every night shipped, D28 screened the candidate, or the
-    round failed) its cancel file stops it (lanes stopped, nothing read), its caches are kept as
+    realization; D27 averages them). When no night can use it (every night shipped, D28 screened the candidate: its
+    nights all kept library_in and it equals the champion, or the round failed) its cancel file stops it (lanes
+    stopped, nothing read), its caches are kept as
     `<arm>.discarded-<ts>.json` (their realtime spend still counts) and the wasted lane-minutes are recorded
-    (dev-speculate event, spec.json)."""
+    (dev-speculate event, spec.json).
+
+    The one input that depends on wall time: an L2-on cell's Jane realtime prompt carries the box's real date
+    (floor/realtime.py shift_clock; boxes run UTC). The dev-on pair is used only when the first speculative start, its
+    last row and the adopting night's end fall on one UTC date, the date the arm it replaces would start on; otherwise
+    that night runs its own dev-on (dev-off cells see no date: L2 off, no LLM)."""
 
     def __init__(self, run: Path, rd: Path, cand_id: str, cand_dir: Path, lib_in: Path, fake: bool,
                  cells_off: list[dict], cells_on: list[dict], nn: int):
@@ -1102,6 +1115,11 @@ class Speculation:
         self.promote_p, self.cancel_p = self.d / "promote", self.d / "cancel"
         st = self.read()
         self.night: int | None = int(st["night"]) if st.get("state") == "assigned" else None
+        self.night_end = float(st.get("night_end_ts") or 0) or None
+        try:
+            self.t0: float | None = float((self.d / "t0").read_text())
+        except (OSError, ValueError):
+            self.t0 = None
         self.closed = st.get("state") == "discarded" or (self.night is None and self.cancel_p.exists())
         self.off = self.on = None
 
@@ -1128,11 +1146,10 @@ class Speculation:
         if sp.closed:   # discarded by an earlier process of this round: never started again
             sp._tidy()
             return None
-        if sp.night is None and not d28_settled(run, cand_id, cand_dir, lib_in):
-            sp._ev("skipped", why="D28 not settled for library_in: a night that keeps it leaves the candidate unmeasured")
-            log(f"round {cand_id}: no speculative dev (D28 not settled for library_in)")
-            return None
         sp.d.mkdir(parents=True, exist_ok=True)
+        if sp.t0 is None:   # the first start of this round's pair (kept across restarts): the date check's start
+            sp.t0 = _now()
+            (sp.d / "t0").write_text(f"{sp.t0:.3f}\n")
         extra = {"speculative": {"promote_file": str(sp.promote_p), "cancel_file": str(sp.cancel_p)}}
         moved = sp.names(sp.night) if sp.night is not None else (None, None)
         if not (moved[0] and (rd / "arms" / f"{moved[0]}.json").exists()):
@@ -1142,7 +1159,8 @@ class Speculation:
             sp.on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_on, lib_in, True, cand_dir, fake, SPEC_ON,
                               job_extra=extra)
         if sp.night is None:
-            sp._ev("started", cells_off=len(cells_off), cells_on=len(cells_on))
+            sp._ev("started", cells_off=len(cells_off), cells_on=len(cells_on),
+                   d28_settled=d28_settled(run, cand_id, cand_dir, lib_in))
             log(f"round {cand_id}: speculative dev pair on library_in {sp.lib_sha} ({len(cells_off)} + {len(cells_on)} "
                 "cells, lowest lane priority)")
         return sp
@@ -1157,7 +1175,9 @@ class Speculation:
         if any((self.rd / "arms" / f"{n}.json").exists() for n in self.names(k)):
             return False
         self.night = int(k)
-        jdump(self.state_p, {"state": "assigned", "night": self.night, "library_sha": self.lib_sha, "ts": _iso()})
+        self.night_end = _now()
+        jdump(self.state_p, {"state": "assigned", "night": self.night, "library_sha": self.lib_sha, "ts": _iso(),
+                             "night_end_ts": self.night_end})
         self._ev("adopted", night=int(k), arms=list(self.names(k)))
         log(f"round {self.cand_id}: night {k} kept library_in {self.lib_sha}: the speculative dev pair is its dev pair")
         return True
@@ -1183,8 +1203,18 @@ class Speculation:
             return json.loads(dst.read_text())
         src = self.rd / "arms" / f"{spec_name}.json"
         rows = json.loads(src.read_text()) if err is None and src.exists() else None
+        why = None if err is None else repr(err)
+        if rows is not None and l2_on:   # the date in Jane's realtime prompt: one UTC date or the night's own arm
+            days = {_utc_day(t) for t in (self.t0 or 0, _now(), self.night_end or _now())}
+            if len(days) > 1:
+                why = f"its L2-on cells may have seen another date than the replaced arm ({', '.join(sorted(days))})"
+                self._ev("date-mismatch", night=int(k), arm=spec_name, days=sorted(days), cells_done=len(rows),
+                         lane_min_done=round(sum(float(r.get("lane_s") or 0) for r in rows) / 60, 1))
+                if src.exists():
+                    os.replace(src, src.with_name(f"{spec_name}.discarded-{int(time.time())}.json"))
+                rows = None
         if rows is None or any(r.get("cutoff") for r in rows):   # never adopt a stopped arm: run the night's own
-            log(f"round {self.cand_id}: speculative {spec_name} unusable ({err!r}); night {k}'s own {night_name} runs")
+            log(f"round {self.cand_id}: speculative {spec_name} unusable ({why}); night {k}'s own {night_name} runs")
             return arm(self.run, self.cand_id, phase, "dev", cells, lib, l2_on, self.cand_dir, self.fake,
                        None if k == 0 else night_name, night=nightk(k, self.nn))
         os.replace(src, dst)
@@ -1193,11 +1223,13 @@ class Speculation:
             link.symlink_to(spec_name)
         return rows
 
-    def discard(self, why: str) -> None:
+    def discard(self, why: str, force: bool = False) -> None:
         """No night can use the pair: stop it (cancel file; the lane runner stops its lanes), keep its caches as
-        discarded (never read), record the wasted lane-minutes."""
-        if self.closed or self.night is not None:
+        discarded (never read), record the wasted lane-minutes. `force`: also a pair a night adopted (D28 then ruled
+        the candidate unmeasured: no dev arm runs at all)."""
+        if self.closed or (self.night is not None and not force):
             return
+        self.night = None
         self.closed = True
         self.d.mkdir(parents=True, exist_ok=True)
         self.cancel_p.touch()
@@ -1306,7 +1338,7 @@ def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, ca
             overhead = round(sum(r.get("usd") or 0 for r in day) + sum(float(n.get("usd") or 0) for n in nress) + skill_usd, 4)
             if nc:   # D28: the champion in every scored domain; no dev (devf is empty: d28_settled said so)
                 if spec is not None and not spec.closed:
-                    spec.discard("D28: the candidate is not measured")
+                    spec.discard("D28: the candidate is not measured", force=True)
                 state.update(no_change=nc, overhead_usd=overhead, done=True)
                 jdump(rj, state)
                 log(f"round {cand_id}: done (no change: dev not run)")
