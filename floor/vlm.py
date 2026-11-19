@@ -19,8 +19,18 @@ compiled by stage/vlmspec.py from the candidate's trained skill):
 - **Library reads.** `sup.look(question, fresh=False)` -> {"choice", "p", "probs", "age_s"} or None: the cached answer
   (a dict read), or with fresh=True a synchronous ask on the frames of the call in progress (inside the library's own
   timed call). `label` answers are Veil-linted (a hit is dropped).
-- **Abstains** (the decision stays the library's; counted): no frames (MuJoCo cells), a load error, a question not
-  enabled. Fail open, never fail the shift.
+- **Abstains** (the decision stays the library's; counted): no frames (MuJoCo cells), a question not enabled, a frame
+  or question the skill cannot answer (ValueError: no top camera). Never fail the shift.
+- **Unavailable** (D76): the skill did not load (`load_error`) or a call failed for any other reason (`unavailable`:
+  no server, a dropped connection, a CUDA error, out of GPU memory). The decision then stays the library's for that
+  call, and the shift's record says so; stage/lanes.py makes such a cell invalid (apparatus) and retries it, so a VLM
+  candidate is never scored on cells that ran without its skill.
+- **One look server per box** (D76, spec `floor.vlm.server` {"socket"}, set by stage/vlmspec.py): the episode asks
+  the box's look server (floor/lookserve.py: one copy of the model for every lane) instead of loading its own copy;
+  it connects when the shift starts (`loaded` true/false in the record, before any decision). Without `server` the
+  model is loaded in this process at the first question, as before.
+
+Fail open for the robot, closed for the measurement.
 
 Jane sees "look" as the plan (the decide answer's reflex `look`) and nothing else. hook_results["crystal"]["vlm"]
 carries the accounting. Imports without numpy or torch (CI's floor tests): the model comes from floor.vlmnet, lazily.
@@ -61,6 +71,13 @@ def load_look(base: str, adapter: str, adapter_sha256: str, device: str = "cuda"
     return vlmnet.load(base, adapter, device=device, px=px)
 
 
+def connect_look(server: dict, adapter: str, adapter_sha256: str, px: int = 256):
+    """D76: the cell's look skill through the box's look server (floor/lookserve.py), cached per process; tests replace
+    this function. Raises floor.lookserve.LookUnavailable when no server answers."""
+    from . import lookserve  # noqa: PLC0415 - stdlib only at import
+    return lookserve.connect(server, adapter, adapter_sha256, px)
+
+
 def _lint_ok(text: str) -> bool:
     try:
         from veil.core import lint  # noqa: PLC0415
@@ -90,6 +107,7 @@ class LookSupervisor(V.VlaSupervisor):
         self.look_cache: dict = {}
         self._look = None
         self._look_err = None
+        self._unavail = None       # the first call that failed for a reason other than its input (D76)
         self._n_mon = 0
         self._frames_now = None    # the frames of the library call in progress (for sup.look(fresh=True))
 
@@ -106,7 +124,10 @@ class LookSupervisor(V.VlaSupervisor):
         else:
             try:
                 px = int(((sp.get("config") or {}).get("model") or {}).get("image_px") or 256)   # as it was trained
-                self._look = _LOOKS[key] = load_look(sp["base"], sp["adapter"], sp.get("adapter_sha256", ""), px=px)
+                if sp.get("server"):    # D76: the box's look server (one model copy for every lane)
+                    self._look = _LOOKS[key] = connect_look(sp["server"], sp["adapter"], sp.get("adapter_sha256", ""), px)
+                else:
+                    self._look = _LOOKS[key] = load_look(sp["base"], sp["adapter"], sp.get("adapter_sha256", ""), px=px)
             except Exception as e:  # noqa: BLE001 - abstain for the shift, counted
                 self._look_err = _LOAD_ERR[key] = f"{type(e).__name__}: {e}"[:300]
                 log.warning("look skill load failed: %s", self._look_err)
@@ -140,11 +161,14 @@ class LookSupervisor(V.VlaSupervisor):
             self.lstats["abstain"] += 1
             return None
         cams = [c for c in self.lcfg["cams"] if c in frames] or sorted(frames)[:1]
+        kw = {"prio": 1} if bg and getattr(m, "remote", False) else {}   # the server answers inline asks first
         t0 = time.perf_counter()
         try:
-            out = m.ask_many(qs, {c: frames[c] for c in cams}, cams=cams)
+            out = m.ask_many(qs, {c: frames[c] for c in cams}, cams=cams, **kw)
         except Exception as e:  # noqa: BLE001 - abstain, counted
             self.lstats["errors"] += 1
+            if not isinstance(e, ValueError) and self._unavail is None:   # not its input: the skill was not there
+                self._unavail = f"{type(e).__name__}: {e}"[:300]
             log.warning("look skill ask failed: %r", e)
             return None
         ms = 1e3 * (time.perf_counter() - t0)
@@ -154,6 +178,11 @@ class LookSupervisor(V.VlaSupervisor):
         return out
 
     # ------------------------------------------------------------------ in front of Jev (inline)
+    def on_start(self, ctx, bench, stask) -> None:
+        super().on_start(ctx, bench, stask)
+        if self.lspec is not None and self.lspec.get("server"):   # D76: connect before any decision (logged)
+            self._model()
+
     def _timed(self, fn, *a, **k):
         if self.lspec is None:
             return super()._timed(fn, *a, **k)
@@ -262,6 +291,8 @@ class LookSupervisor(V.VlaSupervisor):
             return {**self.look_cache[question], "age_s": 0.0}
         except Exception as e:  # noqa: BLE001 - a library read never raises
             self.lstats["errors"] += 1
+            if not isinstance(e, ValueError) and self._unavail is None:   # D76: e.g. the server gone mid-shift
+                self._unavail = f"{type(e).__name__}: {e}"[:300]
             log.warning("look read: %r", e)
             return None
 
@@ -284,6 +315,9 @@ class LookSupervisor(V.VlaSupervisor):
                       "look_ms_p50": H.pct(self.look_ms, 50), "look_ms_p95": H.pct(self.look_ms, 95),
                       "look_ms_bg_p50": H.pct(self.look_ms_bg, 50), "look_ms_bg_p95": H.pct(self.look_ms_bg, 95),
                       "look_ms": [round(x, 2) for x in self.look_ms[:400]], "load_error": self._look_err,
+                      "unavailable": self._unavail, "loaded": None if self._look is None and self._look_err is None
+                      else self._look is not None, "via": "server" if self.lspec.get("server") else "process",
+                      "server_pid": getattr(self._look, "server_pid", None),
                       "adapter": (self.lspec.get("adapter_sha256") or "")[:12], "enabled": sorted(self.lcfg["enabled"])}
         return out
 

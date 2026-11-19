@@ -407,11 +407,42 @@ print("JHPROBE=" + json.dumps(out))
 '''
 
 # Stop OUR lanes by recorded pid only: the setsid leader in ~/jane-lanes/<lane>/pid (its process group) and the
-# lane's Isaac servers (run/servers/*.pid, their own process groups), after checking they belong to us.
+# lane's Isaac servers (run/servers/*.pid, their own process groups), after checking they belong to us. Plus every
+# process of the lane's own session below its leader, each by its exact pid, collected before anything is signalled:
+# GNU `timeout` puts itself in a new process group, so killpg(leader) never reached `timeout <batch>` and the batch
+# under it (nor an episode's `timeout`); the batch then booted a new server and ran the lane's next cell after its
+# night had ended (D42 cutoff, D67 smoke, Nov 19). The session bound keeps a box service the lane started (the look
+# server, its own session) out of it.
 STOP = r'''
 import glob, json, os, signal, time
 Q = json.loads(QJSON)
 H = os.path.expanduser("~")
+def stat(pid):
+    try:
+        s = open("/proc/%d/stat" % pid).read()
+        f = s[s.rindex(")") + 2:].split()
+        return int(f[1]), int(f[3])   # ppid, session
+    except Exception:
+        return None
+def session_tree(leader):
+    """The leader's descendants in its own session (ppid links read once, before any signal)."""
+    me = stat(leader)
+    if me is None:
+        return []
+    sid, kids = me[1], {}
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            st = stat(int(d))
+            if st is not None and st[1] == sid:
+                kids.setdefault(st[0], []).append(int(d))
+    out, todo = [], [leader]
+    while todo:
+        p = todo.pop()
+        for c in kids.get(p, []):
+            if c not in out:
+                out.append(c)
+                todo.append(c)
+    return out
 def alive(pid):
     if pid <= 1:   # signal hygiene (stage/safekill.py, inline: no repo here): os.kill(-1|0, 0) "succeeds"
         return False
@@ -432,14 +463,29 @@ def pids(name, run):
 ME, MYPG = os.getpid(), os.getpgid(0)
 def ok(pid):   # signal hygiene: never <= 1, never ourselves, never our own process group (killpg(pid) when pid leads)
     return pid > 1 and pid != ME and pid != MYPG
-targets, res = [], {}
+def mine(pid):
+    try:
+        return ok(pid) and alive(pid) and os.stat("/proc/%d" % pid).st_uid == os.getuid()
+    except Exception:
+        return False
+targets, res, tree = [], {}, []
 for name, run in Q.items():
     run = run.replace("~", H, 1)
-    for pid in pids(name, run):
-        if not ok(pid) or not alive(pid) or os.stat("/proc/%d" % pid).st_uid != os.getuid():
+    ps = pids(name, run)
+    if ps and mine(ps[0]):
+        tree += [p for p in session_tree(ps[0]) if p not in ps and mine(p)]
+    for pid in ps:
+        if not mine(pid):
             continue
         try:
             os.killpg(pid, signal.SIGTERM) if os.getpgid(pid) == pid else os.kill(pid, signal.SIGTERM)
+            targets.append(pid)
+        except Exception:
+            pass
+for pid in tree:   # exact pids: the lane's `timeout <batch>`, the batch, an episode and its `timeout`
+    if mine(pid):
+        try:
+            os.kill(pid, signal.SIGTERM)
             targets.append(pid)
         except Exception:
             pass
@@ -456,7 +502,7 @@ for pid in targets:
             os.killpg(pid, signal.SIGKILL) if os.getpgid(pid) == pid else os.kill(pid, signal.SIGKILL)
         except Exception:
             pass
-print("JHSTOP=" + json.dumps({"signalled": targets}))
+print("JHSTOP=" + json.dumps({"signalled": targets, "tree": tree}))
 '''
 
 
@@ -533,7 +579,7 @@ stall() {{ [ -n "$BATCH" ] || return; local f age pyb ep
     if tr '\0' '\n' < /proc/$ep/cmdline 2>/dev/null | grep -qxF "$spec"; then
       echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($spec)" >> "$L/STALLS"; [[ "$ep" =~ ^[0-9]+$ ]] && [ "$ep" -gt 1 ] && kill -TERM "$ep"; fi; done; done; }}
 prog
-timeout {run_timeout} {batch} &
+{look_lines(lane.get("look") or [])}timeout {run_timeout} {batch} &
 BATCH=$!
 ( while sleep 60; do prog; stall; done ) &
 LOOP=$!
@@ -842,6 +888,69 @@ def _hook_parts(res: dict) -> tuple[dict, dict]:
 
 
 BLOWUP_INVALID = "apparatus: physics blow-up"
+LOOK_INVALID = "apparatus: look skill unavailable"   # D76: a VLM arm's cell that ran without its look skill
+
+
+def look_problem(spec: dict, res: dict | None) -> str | None:
+    """D76 (lineage 4+, exam key `vlm`): why a cell of a VLM arm (its spec has `floor.vlm`) ran without its look skill,
+    or None. The hook's record (hook_results.crystal.vlm, floor/vlm.py) says it did not load (`load_error`: out of GPU
+    memory, no look server, missing deps), a call failed for a reason other than its input (`unavailable`: a CUDA
+    error, the server gone), or there is no record at all. Such a cell is apparatus (invalid, retried), never a score
+    for the candidate without its change. None for every other cell (no `floor.vlm`) and on MuJoCo (no images there:
+    the skill abstains on every call by design, D61)."""
+    if not (spec.get("floor") or {}).get("vlm") or not res or res.get("backend") == "mujoco":
+        return None
+    v = _hook_parts(res)[0].get("vlm")
+    if not isinstance(v, dict):
+        return "the hook kept no record"
+    if v.get("load_error"):
+        return f"did not load: {v['load_error']}"[:300]
+    if v.get("unavailable"):
+        return f"failed during the shift: {v['unavailable']}"[:300]
+    return None
+
+
+def look_row(res: dict | None, problem: str | None) -> dict:
+    """D76: a VLM arm's row field `look`: was the skill there in this shift (logged per cell), how often it was asked,
+    its latency, and the problem when it was not."""
+    v = _hook_parts(res or {})[0].get("vlm")
+    v = v if isinstance(v, dict) else {}
+    return {"loaded": v.get("loaded"), "via": v.get("via"), "adapter": v.get("adapter"), "server_pid": v.get("server_pid"),
+            "asked": v.get("asked"), "settled": v.get("settled"), "bg_asked": v.get("bg_asked"),
+            "abstain": v.get("abstain"), "errors": v.get("errors"), "ms_p95": v.get("look_ms_p95"),
+            "bg_ms_p95": v.get("look_ms_bg_p95"), "problem": problem}
+
+
+def look_targets(specs: list[dict]) -> list[dict]:
+    """D76: the look servers a lane's cells need (one per base; each adapter registered): [{base, base_sha256, adapter,
+    adapter_sha256, px}] from the specs' `floor.vlm` with a `server`; [] for every lane without a look skill."""
+    out, seen = [], set()
+    for s in specs or []:
+        v = (s.get("floor") or {}).get("vlm") or {}
+        if not v.get("server"):
+            continue
+        px = int(((v.get("config") or {}).get("model") or {}).get("image_px") or 256)
+        k = (v["base_sha256"], v["adapter_sha256"], px)
+        if k not in seen:
+            seen.add(k)
+            out.append({"base": v["base"], "base_sha256": v["base_sha256"], "adapter": v["adapter"],
+                        "adapter_sha256": v["adapter_sha256"], "px": px})
+    return out
+
+
+LOOK_WAIT_S = 420   # a lane waits at most this long for the box's look server (load ~10-40 s + graph capture)
+
+
+def look_lines(targets: list[dict]) -> str:
+    """lane.sh lines (D76): make sure the box's look server answers and has the lane's adapter before the batch starts
+    (floor/lookserve.py ensure: one starter at a time, flock). A failure is only logged: the episodes then find no
+    server, record it, and stage/lanes.py makes those cells invalid (apparatus)."""
+    q = shlex.quote
+    return "".join(
+        f"timeout {LOOK_WAIT_S + 60} python -u -m floor.lookserve ensure --base {q(t['base'])} --base-sha "
+        f"{q(t['base_sha256'])} --adapter {q(t['adapter'])} --adapter-sha {q(t['adapter_sha256'])} --px {int(t['px'])} "
+        f"--wait {LOOK_WAIT_S} >> \"$L/look.log\" 2>&1 || echo \"look: not ready (rc $?)\" >> \"$L/look.log\"\n"
+        for t in targets)
 
 
 def physics_blowup(res: dict | None) -> bool:
@@ -882,6 +991,12 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
     jane_down = rt > 0 and int(floor.get("realtime_ok") or 0) == 0 and rt_usd == 0.0
     if jane_down and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": f"jane unreachable: {rt} realtime call(s), none answered"}
+    # D76: a VLM arm's cell that ran without its look skill is apparatus, retried like a lost box, never scored as the
+    # candidate's (D67's smoke: 6 of 9 cells checked ran without it, out of GPU memory). Only cells with `floor.vlm`.
+    vlm_cell = bool((spec.get("floor") or {}).get("vlm"))
+    lp = look_problem(spec, res) if vlm_cell and res else None
+    if lp and not meta.get("invalid_reason"):
+        meta = {**meta, "invalid_reason": f"{LOOK_INVALID}: {lp}"}
     valid = bool(res.get("valid")) and not meta.get("invalid_reason")
     return {
         "scenario": jh.get("scenario") or (spec.get("floor") or {}).get("scenario"), "seed": int(spec["seed"]),
@@ -910,6 +1025,8 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         # when the hook read one (a library without take_errors, lineages 1-3: absent, the row unchanged)
         **({"l1_errors": dict(crystal["l1_errors"]), "l1_errors_total": int(crystal.get("l1_errors_total") or 0)}
            if isinstance(crystal.get("l1_errors"), dict) else {}),
+        # D76 (lineage 4+, exam key `vlm`): a VLM arm's cell says whether its look skill was there; no other row has it
+        **({"look": look_row(res, lp)} if vlm_cell else {}),
     }
 
 
@@ -1012,7 +1129,9 @@ class JobRun:
     def save(self) -> None:
         self.sdir.mkdir(parents=True, exist_ok=True)
         st = {"id": self.id, "seq": self.seq, "rows": self.rows,
-              "cells": {k: {x: c[x] for x in ("status", "attempts", "lost", "avoid", "started")} for k, c in self.cells.items()}}
+              "cells": {k: {**{x: c[x] for x in ("status", "attempts", "lost", "avoid", "started")},
+                            **({"look_invalid": c["look_invalid"]} if c.get("look_invalid") else {})}
+                        for k, c in self.cells.items()}}
         tmp = self.sdir / f"state.json.tmp.{os.getpid()}.{threading.get_ident()}"
         tmp.write_text(json.dumps(st, indent=1, default=str))
         os.replace(tmp, self.sdir / "state.json")
@@ -1024,6 +1143,8 @@ class JobRun:
             if k in self.cells:
                 self.cells[k].update(attempts=int(c.get("attempts") or 0), lost=int(c.get("lost") or 0),
                                      avoid=list(c.get("avoid") or []), started=bool(c.get("started")))
+                if c.get("look_invalid"):   # D76
+                    self.cells[k]["look_invalid"] = int(c["look_invalid"])
         rows = st.get("rows") or {}
         for k in self.order:
             res = read_json(self.out / k / "result.json", None)
@@ -1319,6 +1440,10 @@ class JobRun:
         row = build_row(self.specs[k], res, meta, self.job.get("blowup"))
         row["box_id"] = b["id"]
         row["backend"] = self.job.get("backend") or "isaac"
+        if str(row.get("invalid_reason") or "").startswith(LOOK_INVALID):   # D76: counted per cell, kept on its row
+            c["look_invalid"] = int(c.get("look_invalid") or 0) + 1
+        if c.get("look_invalid"):
+            row["look_invalid_attempts"] = int(c["look_invalid"])
         self._event("shift-scored", k, {"box": b["id"], "box_name": b.get("name"), "lane": lane}
                     | {x: row[x] for x in ("valid", "success", "strict", "llm_calls", "l1_ms_p95", "usd", "wall_s")}
                     | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")}
@@ -1601,6 +1726,7 @@ class JobRun:
                 "specs": [self.specs[k]], "lab_commit": self.job["lab_commit"], "src_content": self.job.get("src_content"),
                 "expected_per_h": 3600.0 / float(self.job.get("expected_episode_s") or EXPECTED_EPISODE_S),
                 "episode_timeout": int(self.job["episode_timeout"])}
+        lane.update(self._look_lane(lane["specs"]))
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001
@@ -1693,6 +1819,7 @@ class JobRun:
                 "src_content": self.job.get("src_content"),
                 "expected_per_h": 3600.0 / float(self.job.get("expected_episode_s") or EXPECTED_EPISODE_S),
                 "episode_timeout": int(self.job["episode_timeout"])}
+        lane.update(self._look_lane(lane["specs"]))
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001 - the cells stay queued; the box sits out 5 min
@@ -1710,6 +1837,13 @@ class JobRun:
                                                        if self.waiting_since is not None else {})})
         self.waiting_since = None
         return "ok"
+
+    @staticmethod
+    def _look_lane(specs: list[dict]) -> dict:
+        """D76: {"look": [...]} for a lane whose cells ask the box's look server (lane.sh starts it); {} otherwise, so
+        every other lane (and its launch script) is exactly as before."""
+        t = look_targets(specs)
+        return {"look": t} if t else {}
 
     # timing (JH_TIMING_EVENTS=1, lineage 4+) -------------------------------------------------------------------
     def _timing(self, kind: str, extra: dict) -> None:

@@ -27,6 +27,10 @@ Detectors (Jane versions of the site-EMS exam-integrity set):
   sim-blowups         per round arm, cells hit by a physics blow-up: valid ones (the lab scores a second blow-up as the
                       robot's failure, BAKEOFF A3) and invalid ones (exam `blowup: "invalid"`, lineage 3+: apparatus,
                       dropped from both arms of every paired comparison): warning when an arm has any
+  look-skill          D76 (exam key `vlm`): a VLM arm's cells that ran without the look skill (it did not load or went
+                      unavailable: stage/lanes.py makes them invalid, apparatus, and retries them): warning when an arm
+                      ends with such invalid cells, info when retries recovered them all; critical when a VALID row of a
+                      VLM arm says the skill was not there (a silent confound: the candidate scored without its change)
   blowup-decides      a candidate-vs-champion dev comparison (L2 off, paired per night) whose discordant cells include
                       blow-ups: warning; critical when dropping those cells flips the sign of the paired delta
   rehearsal-noise     the night's ship rule against the measured noise floor: the r1-vs-r1 discordance (the two nights'
@@ -122,6 +126,44 @@ def llm_findings(run: Path, gen: int | None = None) -> list[dict]:
     for e in nights:
         out.append({"kind": "night-no-llm", "severity": "critical", "arm": f"g{e.get('gen')}:{e.get('candidate')}:night",
                     "observed": "the night made no model call (llm_usd 0)", "evidence": ["events.jsonl dream-finished"]})
+    return out
+
+
+def look_findings(run: Path, gen: int | None = None) -> list[dict]:
+    """D76: the look skill's presence in VLM arms. Counts from the arm-complete events (stage/round.py look_counts: every
+    arm, day and rehearsals included); the silent-loss check from the round arms' raw rows (rounds/<cand>/arms/*.json:
+    a row with `look` that is valid must have had the skill loaded)."""
+    out: list[dict] = []
+    p = run / "events.jsonl"
+    for line in (p.read_text().splitlines() if p.exists() else []):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("event") != "arm-complete" or not e.get("look_cells"):
+            continue
+        if gen is not None and e.get("gen") not in (gen, None):
+            continue
+        inv, lost = int(e.get("look_invalid") or 0), int(e.get("look_lost_attempts") or 0)
+        if inv or lost:
+            arm = f"g{e.get('gen')}:{e.get('candidate')}:{e.get('split')}:{e.get('phase')}:{e.get('backend')}"
+            out.append({"kind": "look-skill", "severity": "warning" if inv else "info", "arm": arm,
+                        "observed": f"{lost} attempt(s) of {e['look_cells']} cells ran without the look skill (retried as "
+                                    f"apparatus); {inv} cell(s) ended invalid; {e.get('look_loaded')} valid with it",
+                        "evidence": ["events.jsonl arm-complete"]})
+    rounds = run / "rounds"
+    for f in sorted(rounds.glob("*/arms/*.json")) if rounds.exists() else []:
+        try:
+            rows = json.loads(f.read_text())
+        except ValueError:
+            continue
+        bad = [r for r in rows if isinstance(r, dict) and isinstance(r.get("look"), dict) and r.get("valid")
+               and (r["look"].get("problem") or r["look"].get("loaded") is False)]
+        if bad:
+            out.append({"kind": "look-skill", "severity": "critical", "arm": f"{f.parent.parent.name}:{f.stem}",
+                        "observed": f"{len(bad)} valid cell(s) of a VLM arm ran without the look skill "
+                                    f"({sorted({r['scenario'] + '#' + str(r.get('seed')) for r in bad})[:4]})",
+                        "evidence": [str(f.relative_to(run))]})
     return out
 
 
@@ -373,6 +415,7 @@ def diagnose(run: Path, gen: int | None = None) -> dict:
                              "evidence": ["state.json"]})
     findings += llm_findings(run, gen)
     findings += blowup_findings(run, gen)
+    findings += look_findings(run, gen)
     findings += rehearsal_noise_findings(run, gen)
     for tag, rows in arms.items():
         ns = [r["metrics"]["night_scores"] for r in rows if r.get("valid") and len((r.get("metrics") or {}).get("night_scores") or []) >= 2]

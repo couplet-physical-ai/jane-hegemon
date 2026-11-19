@@ -7,7 +7,8 @@
 No `vlm` key in the exam, or no look skill: `apply` returns the specs untouched (the same list). With both, every
 spec (the day runs with the skill installed, and so do rehearsals, dev, guard, re-scores and the final) gets
 `floor.vlm` {base (the extracted base dir on the box), base_sha256, adapter, adapter_sha256, config (normalised),
-serve (the exam's), enabled (the questions the tuned model won on held-back train shifts)} and the hook
+serve (the exam's), enabled (the questions the tuned model won on held-back train shifts), server (D76: the box's look
+server for this base, floor/lookserve.py; the lane starts it, stage/lanes.py look_targets)} and the hook
 floor.vlm:make_hook (in place of stage.exam.HOOK, floor.escalation's, floor.liberrors' or floor.vla's: floor.vlm is
 their subclass). Box paths: ~/jh/vlm/<sha8>/<file>; both files are tarballs (the base snapshot; the stored adapter, a deterministic tar
 of adapter/, named by its sha256 without a suffix: vlm/sm/finalize.py) and are unpacked next to themselves, into
@@ -48,7 +49,9 @@ def apply(exam: dict, specs: list[dict], look: dict | None = None) -> list[dict]
         return specs
     block = {"base": box_extracted(look["base_sha256"]), "base_sha256": look["base_sha256"],
              "adapter": box_extracted(look["adapter_sha256"]), "adapter_sha256": look["adapter_sha256"],
-             "config": look["config"], "serve": dict(key["serve"]), "enabled": list(look.get("enabled") or [])}
+             "config": look["config"], "serve": dict(key["serve"]), "enabled": list(look.get("enabled") or []),
+             # D76: every episode asks the box's one look server (one model copy for the box's lanes), never its own
+             "server": {"base_sha256": look["base_sha256"]}}
     out = []
     for s in specs:
         if "floor" not in s:

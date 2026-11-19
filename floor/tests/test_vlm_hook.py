@@ -263,3 +263,81 @@ class Background(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoteLook(FakeLook):
+    """floor.lookserve.LookClient stand-in (remote = True: background asks carry prio 1)."""
+
+    remote = True
+    server_pid = 777
+
+    def __init__(self, *a, raise_=None, **k):
+        super().__init__(*a, **k)
+        self.raise_ = raise_
+        self.prios: list = []
+
+    def ask_many(self, qs, frames, cams=None, prio=0):
+        self.prios.append(prio)
+        if self.raise_ is not None:
+            raise self.raise_
+        return super().ask_many(qs, frames, cams)
+
+
+class Server(Base):
+    """D76: the box's look server. The episode connects when the shift starts (loaded true/false in its record, before
+    any decision); a failure for any reason other than its input is recorded as `unavailable` (stage/lanes.py makes
+    that cell invalid); an input problem (no top camera) stays an ordinary abstain."""
+
+    def spec(self, **kw):
+        return {**look_spec(**kw), "server": {"base_sha256": "1" * 64}}
+
+    def test_connects_at_shift_start_and_logs_it(self):
+        look = RemoteLook({"next": NEXT, "where": WHERE})
+        with mock.patch.object(M, "connect_look", return_value=look) as cl, \
+                mock.patch.object(M, "load_look", side_effect=AssertionError("no per-process copy with a server")):
+            h, ctx, ex = self.build(floor={"vlm": self.spec()}, lib=UnsureLib(action="RETRY_STAGE"))
+            cl.assert_called_once_with({"base_sha256": "1" * 64}, "/a", "2" * 64, 256)
+            act = self.give_up(h, ex)
+        self.assertEqual(act["action"], "REGRASP")
+        res = h.after_policy(ctx, ex, None)["vlm"]
+        self.assertEqual((res["loaded"], res["via"], res["server_pid"], res["unavailable"], res["load_error"]),
+                         (True, "server", 777, None, None))
+        self.assertEqual(look.prios, [0])                                  # inline: first in the server's queue
+
+    def test_no_server_is_a_load_error_before_any_decision(self):
+        with mock.patch.object(M, "connect_look", side_effect=RuntimeError("no look server at /x: refused")):
+            h, ctx, ex = self.build(floor={"vlm": self.spec()}, lib=UnsureLib(action="RETRY_STAGE"))
+            res = h.after_policy(ctx, ex, None)["vlm"]
+        self.assertEqual(res["loaded"], False)
+        self.assertIn("no look server", res["load_error"])
+        self.assertEqual(self.give_up(h, ex)["action"], "RETRY_STAGE")    # the robot goes on with the library
+
+    def test_failed_call_is_unavailable_input_problem_is_not(self):
+        look = RemoteLook({}, raise_=RuntimeError("look: ConnectionError: closed"))
+        h, ctx, ex = self.build(floor={"vlm": self.spec()}, lib=UnsureLib(action="RETRY_STAGE"), look=look)
+        self.assertEqual(self.give_up(h, ex)["action"], "RETRY_STAGE")
+        res = h.after_policy(ctx, ex, None)["vlm"]
+        self.assertIn("ConnectionError", res["unavailable"])
+        self.assertEqual(res["errors"], 1)
+        M._LOOKS.clear()
+        look2 = RemoteLook({}, raise_=ValueError("look: the top camera is required"))
+        h2, ctx2, ex2 = self.build(floor={"vlm": self.spec()}, lib=UnsureLib(action="RETRY_STAGE"), look=look2)
+        self.give_up(h2, ex2)
+        res2 = h2.after_policy(ctx2, ex2, None)["vlm"]
+        self.assertEqual((res2["errors"], res2["unavailable"]), (1, None))
+
+    def test_background_asks_go_after_inline(self):
+        look = RemoteLook({"where": WHERE, "placed": ("yes", 0.9, {"yes": 0.9, "no": 0.1})})
+        lib = FakeLib(action="RETRY_STAGE", run=False)
+        lib.monitor = lambda frames, sensors, stage: {"probs": {"CONTINUE": 1.0, "PAUSE": 0.0, "ABORT_STAGE": 0.0},
+                                                      "hand": 0.0, "confident": True}
+        h, ctx, ex = self.build(floor={"vlm": self.spec()}, lib=lib, look=look)
+        h._timed(h.lib.monitor, FRAMES, {}, "carry")
+        h._timed(h.lib.monitor, FRAMES, {}, "carry")
+        self.assertEqual(look.prios, [1])
+
+    def test_in_process_without_a_server_loads_lazily_as_before(self):
+        with mock.patch.object(M, "connect_look", side_effect=AssertionError("no server in the spec")):
+            h, ctx, ex = self.build(floor={"vlm": look_spec()}, lib=UnsureLib(), look=FakeLook({"next": NEXT}))
+            res = h.after_policy(ctx, ex, None)["vlm"]
+        self.assertEqual((res["loaded"], res["via"]), (None, "process"))  # nothing asked yet: never loaded

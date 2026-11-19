@@ -249,9 +249,12 @@ export function vlaFiles(exam: Pick<ExamFile, "vla">): string[] {
 }
 
 /** D61: what decides how the look skill is asked and what it answers (the hook, the network, the key schema with the
- * question enum and the prompt, the train-only manifest check) joins the exam digest when the exam has `vlm`. */
+ * question enum and the prompt, the train-only manifest check) joins the exam digest when the exam has `vlm`. D76: and
+ * the box's look server every episode asks (floor/lookserve.py: the frames it is sent, the adapter it answers with). */
 export function vlmFiles(exam: Pick<ExamFile, "vlm">): string[] {
-  return vlmOn(exam) ? ["floor/vlm.py", "floor/vlmnet.py", "vlm/key.py", "vlm/manifest.py"].map((p) => join(REPO, p)) : [];
+  return vlmOn(exam)
+    ? ["floor/vlm.py", "floor/vlmnet.py", "floor/lookserve.py", "vlm/key.py", "vlm/manifest.py"].map((p) => join(REPO, p))
+    : [];
 }
 
 /** D67: the night may refresh a VLM candidate's adapter (night/lookrefresh.py) in a lineage whose exam has

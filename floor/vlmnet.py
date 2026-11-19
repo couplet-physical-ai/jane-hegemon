@@ -207,9 +207,11 @@ class Look:
             return cs, [prep(frames[cs[0]], self.px)]
         return cs, list(_pool().map(lambda c: prep(frames[c], self.px), cs))   # PIL releases the GIL
 
-    def _run(self, items, tuned: bool):
+    def _run(self, items, tuned: bool, batch=None):
+        """The forward pass of one group (under the GPU lock). `batch`: encode(items) already built by the caller
+        (ask_many builds it before taking the lock: the processor is CPU work, D76)."""
         import torch
-        batch = encode(self.proc, items, self.px).to(self.device)
+        batch = (batch if batch is not None else encode(self.proc, items, self.px)).to(self.device)
         gv = getattr(vision_model(self.model).forward, "__self__", None)
         if isinstance(gv, GraphedVision) and len(items) > 1:
             gv.repeat = len(items)          # every item carries the same frames (ask_many)
@@ -228,12 +230,15 @@ class Look:
                 raise ValueError(f"look: {q!r} is not a choice question")
         cs, ims = self._frames(frames, cams)
         res: list = [None] * len(qs)
+        groups = []     # the processor's CPU work (tokens, image patches) before the GPU lock: another caller's GPU
+        for tuned in (True, False):     # work overlaps it (one look server serves every lane of a box, D76)
+            idx = [i for i, (q, _) in enumerate(qs) if (q in self.questions) == tuned]
+            if idx:
+                items = [(qs[i][0], qs[i][1], cs, ims) for i in idx]
+                groups.append((tuned, idx, items, encode(self.proc, items, self.px)))
         with self._lock:
-            for tuned in (True, False):
-                idx = [i for i, (q, _) in enumerate(qs) if (q in self.questions) == tuned]
-                if not idx:
-                    continue
-                logits = self._run([(qs[i][0], qs[i][1], cs, ims) for i in idx], tuned)
+            for tuned, idx, items, batch in groups:
+                logits = self._run(items, tuned, batch)
                 for i, lg in zip(idx, logits):
                     res[i] = {**answer(qs[i][0], lg), "tuned": tuned and self.has_adapter}
             if str(self.device).startswith("cuda"):
@@ -282,9 +287,19 @@ def _lora_disabled(model) -> bool:
     return True
 
 
+def _active_adapter(model) -> str | None:
+    """The peft model's active adapter name (one look server holds several adapters, floor/lookserve.py: a graph
+    captured with one adapter's LoRA weights must never replay for another). None without peft or with several."""
+    try:
+        a = getattr(model, "active_adapter", None)
+    except Exception:  # noqa: BLE001 - peft raises when several adapters are active at once
+        return None
+    return a if isinstance(a, str) else None
+
+
 class GraphedDecoder:
     """Serving only: the language model's decoder stack (all layers + the final norm) replayed from CUDA graphs, one
-    per (batch, padded length, adapter on/off, mask kind). The eager prefill of a 0.8-2B model here is bound by CPU
+    per (batch, padded length, adapter on/off and which adapter, mask kind). The eager prefill of a 0.8-2B model here is bound by CPU
     kernel launches (~1,500 a call: ~10 ms of GPU work took ~40 ms); a graph replays them in one launch. Inputs are
     right-padded with masked zeros to the bucket; every layer is causal, so positions < L (the answer position
     included) do not depend on the padding. The vision tower, the rotary/mask set-up and the readout stay eager. Anything else (training,
@@ -333,8 +348,9 @@ class GraphedDecoder:
         am = F.pad(attention_mask, (0, pad))
         pos = F.pad(position_ids, (0, pad))
         text_pos, causal, linear, cos, sin = self._masks(h, am, pos)
-        key = (B, Lb, _lora_disabled(self.root), causal is None, linear is None, text_pos is None,
-               None if causal is None else (tuple(causal.shape), causal.dtype))
+        off = _lora_disabled(self.root)
+        key = (B, Lb, off, None if off else _active_adapter(self.root), causal is None, linear is None,
+               text_pos is None, None if causal is None else (tuple(causal.shape), causal.dtype))
         g = self.graphs.get(key)
         if g is None:
             if len(self.graphs) >= self.max_graphs:
@@ -378,9 +394,10 @@ class GraphedVision:
     set-up stay eager; cu_seqlens is kept on the CPU, so the per-image attention split needs no device sync (and can be
     captured). Anything else (training, output recording) goes to the original forward."""
 
-    def __init__(self, vm, pool, max_graphs: int = 16):
+    def __init__(self, vm, pool, max_graphs: int = 16, root=None):
         import sys as _sys
         self.vm, self.orig, self.pool, self.max_graphs = vm, vm.forward, pool, max_graphs
+        self.root = root        # the peft model: an adapter that tunes the merger (tune_connector) wraps it per adapter
         self.mod = _sys.modules[type(vm).__module__]
         self.graphs: dict = {}
         self.replays = 0
@@ -426,6 +443,11 @@ class GraphedVision:
     def _run(self, hidden_states, grid_thw, kw):
         import torch
         key = tuple(int(x) for x in grid_thw.flatten().tolist())
+        if self.root is not None and type(self.vm.merger).__name__ == "ModulesToSaveWrapper":
+            # a merger copy per adapter (tune_connector): a graph captured with one copy never replays for another,
+            # nor for the base (adapter disabled); one look server holds several adapters (floor/lookserve.py)
+            off = _lora_disabled(self.root)
+            key = (*key, off, None if off else _active_adapter(self.root))
         h, cos, sin = self._prefix(hidden_states, grid_thw)
         g = self.graphs.get(key)
         if g is None:
@@ -510,7 +532,7 @@ def load(base_dir, adapter_path=None, device: str = "cuda", sha256: str | None =
         if graphs:
             gd = GraphedDecoder(model, language_model(model))
             if os.environ.get("JH_VLM_GRAPH_VISION", "1") != "0":
-                GraphedVision(vision_model(model), gd.pool)
+                GraphedVision(vision_model(model), gd.pool, root=model)
         look = Look(model, load_processor(base), meta, device, sha, px)
         _CACHE[key] = look
         return look

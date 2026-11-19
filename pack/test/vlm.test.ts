@@ -18,7 +18,7 @@ const KEY = { base: { name: "qwen3.5-2b", hf: "Qwen/Qwen3.5-2B", revision: "b".r
 const withKey = (n: number) => ({ ...exam(n), vlm: KEY });
 const noKey = (n: number) => { const { vlm: _v, ...e } = exam(n); return e; };
 const CHAMP = Object.fromEntries(HARNESS_FILES.map((f) => [f, `${f} line one\n${f} line two\n`]));
-const VLM_FILES = ["floor/vlm.py", "floor/vlmnet.py", "vlm/key.py", "vlm/manifest.py"].map((p) => join(REPO, p));
+const VLM_FILES = ["floor/vlm.py", "floor/vlmnet.py", "floor/lookserve.py", "vlm/key.py", "vlm/manifest.py"].map((p) => join(REPO, p));
 
 test("D61: no key, no change: lineages 2-4 freeze, list and lint exactly what they did", () => {
   for (const n of [2, 3, 4]) {

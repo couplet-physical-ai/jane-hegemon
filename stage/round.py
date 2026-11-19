@@ -633,8 +633,22 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     for backend, rs in arm_rows_by_backend(groups, rows):
         event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(rs),
                     "valid": sum(1 for r in rs if r.get("valid")), "success": sum(1 for r in rs if r.get("valid") and r.get("success")),
-                    "wall_s": round(time.time() - t0, 1), **tags})
+                    "wall_s": round(time.time() - t0, 1), **tags, **look_counts(rs)})
     return rows
+
+
+def look_counts(rows: list[dict]) -> dict:
+    """D76 (lineage 4+, exam key `vlm`): a VLM arm's look-skill accounting for its arm-complete event (the dossier and
+    STATUS read it): cells with the skill, valid cells where it was loaded, cells that ended invalid because it was not
+    there (apparatus: stage/lanes.py LOOK_INVALID), and every attempt that ran without it (retried or final). {} for an
+    arm without the skill: its events are exactly as before."""
+    look = [r for r in rows if isinstance(r.get("look"), dict)]
+    if not look:
+        return {}
+    from stage import lanes  # noqa: PLC0415
+    return {"look_cells": len(look), "look_loaded": sum(1 for r in look if r.get("valid") and r["look"].get("loaded")),
+            "look_invalid": sum(1 for r in look if str(r.get("invalid_reason") or "").startswith(lanes.LOOK_INVALID)),
+            "look_lost_attempts": sum(int(r.get("look_invalid_attempts") or 0) for r in look)}
 
 
 def arm_tags(phase: str, cache_name: str | None, night: int | None) -> dict:
