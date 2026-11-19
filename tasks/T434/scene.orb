@@ -1,0 +1,211 @@
+# T434 cell-culture lab bench in front of the bimanual OpenYAM bench (../../orb/anvil-openyam, never re-authored); a
+# small sharps container on the absorbent mat, its station plate on a riser to the right; in v:tipped it lies on its side.
+#
+#   python3 -m tasks.kit.build T434        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "lab" {
+  floor = [9, 7] m
+  color = "#a8aba6"
+}
+
+# Cell-culture lab bench: grey phenolic resin top (0.78), a blue-grey absorbent mat in front of the robot, a
+# sharps station on the right (a steel plate on a riser where the container lives), a pipette stand with pipettes, a
+# tube rack of capped tubes, a vortex mixer, a waste beaker, a printed sample log, a biohazard bag holder.
+part "culture_bench" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m color = "#5d6266" }   # phenolic resin top
+  collision "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.765] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.62, 0.375] m color = "#d8dad6" }   # bench leg (white steel)
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, -0.62, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.72, 0.375] m color = "#d8dad6" }   # bench leg (white steel)
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.34, 0.72, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.62, 0.375] m color = "#d8dad6" }   # bench leg (white steel)
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, -0.62, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.72, 0.375] m color = "#d8dad6" }   # bench leg (white steel)
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.9, 0.72, 0.375] m }
+  visual "box" { size = [0.56, 1.3, 0.7] m at = [0.63, 0.05, 0.38] m color = "#d8dad6" }   # drawer cabinet
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, -0.45, 0.55] m color = "#c9cbc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, -0.45, 0.6] m color = "#9aa0a4" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, -0.12, 0.55] m color = "#c9cbc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, -0.12, 0.6] m color = "#9aa0a4" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, 0.21, 0.55] m color = "#c9cbc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, 0.21, 0.6] m color = "#9aa0a4" }   # drawer pull
+  visual "box" { size = [0.004, 0.25, 0.16] m at = [0.348, 0.54, 0.55] m color = "#c9cbc7" }   # drawer front
+  visual "box" { size = [0.006, 0.1, 0.012] m at = [0.344, 0.54, 0.6] m color = "#9aa0a4" }   # drawer pull
+  visual "box" { size = [0.3, 0.26, 0.003] m at = [0.46, -0.05, 0.7815] m color = "#7d8f9c" }   # absorbent mat
+  collision "box" { size = [0.3, 0.26, 0.003] m at = [0.46, -0.05, 0.7815] m }
+  visual "box" { size = [0.28, 0.0015, 0.0005] m at = [0.46, -0.16, 0.7832] m color = "#6c7d8a" }   # mat quilting
+  visual "box" { size = [0.28, 0.0015, 0.0005] m at = [0.46, -0.116, 0.7832] m color = "#6c7d8a" }   # mat quilting
+  visual "box" { size = [0.28, 0.0015, 0.0005] m at = [0.46, -0.072, 0.7832] m color = "#6c7d8a" }   # mat quilting
+  visual "box" { size = [0.28, 0.0015, 0.0005] m at = [0.46, -0.028, 0.7832] m color = "#6c7d8a" }   # mat quilting
+  visual "box" { size = [0.28, 0.0015, 0.0005] m at = [0.46, 0.016, 0.7832] m color = "#6c7d8a" }   # mat quilting
+  visual "box" { size = [0.28, 0.0015, 0.0005] m at = [0.46, 0.06, 0.7832] m color = "#6c7d8a" }   # mat quilting
+  visual "box" { size = [0.02, 0.02, 0.0008] m at = [0.54, 0.04, 0.7834] m color = "#c9a76b" }   # mat stain
+  visual "box" { size = [0.2, 0.15, 0.046] m at = [0.42, -0.34, 0.803] m color = "#a9adb0" }   # station riser
+  collision "box" { size = [0.2, 0.15, 0.046] m at = [0.42, -0.34, 0.803] m }
+  visual "box" { size = [0.205, 0.155, 0.004] m at = [0.42, -0.34, 0.828] m color = "#c9cdd0" }   # station plate
+  collision "box" { size = [0.205, 0.155, 0.004] m at = [0.42, -0.34, 0.828] m }
+  visual "box" { size = [0.006, 0.12, 0.16] m at = [0.52, -0.34, 0.91] m color = "#c9cdd0" }   # station back bracket
+  visual "box" { size = [0.0006, 0.09, 0.07] m at = [0.5165, -0.34, 0.93] m color = "#d4a514" }   # sharps sign
+  visual "box" { size = [0.0004, 0.07, 0.006] m at = [0.5162, -0.34, 0.95] m color = "#151515" }   # sign text
+  visual "box" { size = [0.0004, 0.05, 0.006] m at = [0.5162, -0.34, 0.936] m color = "#151515" }   # sign text
+  visual "box" { size = [0.0004, 0.03, 0.006] m at = [0.5162, -0.34, 0.922] m color = "#151515" }   # sign text
+  visual "box" { size = [0.12, 0.08, 0.02] m at = [0.76, 0.3, 0.79] m color = "#e8e8e4" }   # pipette stand base
+  visual "box" { size = [0.02, 0.08, 0.3] m at = [0.8, 0.3, 0.95] m color = "#e8e8e4" }   # pipette stand post
+  visual "cylinder" { radius = 0.012 m length = 0.24 m at = [0.775, 0.27, 0.94] m rpy = [0, -8, 0] deg color = "#c0392b" }   # pipette
+  visual "cylinder" { radius = 0.012 m length = 0.24 m at = [0.775, 0.3, 0.94] m rpy = [0, -8, 0] deg color = "#e3b81f" }   # pipette
+  visual "cylinder" { radius = 0.012 m length = 0.24 m at = [0.775, 0.33, 0.94] m rpy = [0, -8, 0] deg color = "#2c5d8f" }   # pipette
+  visual "box" { size = [0.16, 0.08, 0.05] m at = [0.7, 0.08, 0.805] m color = "#2c5d8f" }   # tube rack
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.64, 0.055, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.64, 0.055, 0.894] m color = "#c0392b" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.64, 0.079, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.64, 0.079, 0.894] m color = "#2e6b3a" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.64, 0.103, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.64, 0.103, 0.894] m color = "#e3b81f" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.664, 0.055, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.664, 0.055, 0.894] m color = "#2e6b3a" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.664, 0.079, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.664, 0.079, 0.894] m color = "#e3b81f" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.664, 0.103, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.664, 0.103, 0.894] m color = "#c0392b" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.688, 0.055, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.688, 0.055, 0.894] m color = "#e3b81f" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.688, 0.079, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.688, 0.079, 0.894] m color = "#c0392b" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.688, 0.103, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.688, 0.103, 0.894] m color = "#2e6b3a" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.712, 0.055, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.712, 0.055, 0.894] m color = "#c0392b" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.712, 0.079, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.712, 0.079, 0.894] m color = "#2e6b3a" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.712, 0.103, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.712, 0.103, 0.894] m color = "#e3b81f" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.736, 0.055, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.736, 0.055, 0.894] m color = "#2e6b3a" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.736, 0.079, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.736, 0.079, 0.894] m color = "#e3b81f" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.736, 0.103, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.736, 0.103, 0.894] m color = "#c0392b" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.76, 0.055, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.76, 0.055, 0.894] m color = "#e3b81f" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.76, 0.079, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.76, 0.079, 0.894] m color = "#c0392b" }   # tube cap
+  visual "cylinder" { radius = 0.006 m length = 0.08 m at = [0.76, 0.103, 0.85] m color = "#e8eef0" }   # tube
+  visual "cylinder" { radius = 0.0065 m length = 0.012 m at = [0.76, 0.103, 0.894] m color = "#2e6b3a" }   # tube cap
+  visual "box" { size = [0.12, 0.12, 0.07] m at = [0.74, -0.12, 0.815] m color = "#d8dad6" }   # vortex mixer
+  visual "cylinder" { radius = 0.03 m length = 0.01 m at = [0.74, -0.12, 0.855] m color = "#1b1c1e" }   # vortex cup
+  visual "cylinder" { radius = 0.05 m length = 0.12 m at = [0.8, -0.4, 0.84] m color = "#e8eef0" }   # waste beaker
+  visual "box" { size = [0.15, 0.21, 0.004] m at = [0.66, 0.5, 0.782] m rpy = [0, 0, 6] deg color = "#f4f2ea" }   # sample log
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.66, 0.42, 0.7842] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.66, 0.44, 0.7842] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.66, 0.46, 0.7842] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.66, 0.48, 0.7842] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.66, 0.5, 0.7842] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.66, 0.52, 0.7842] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.66, 0.54, 0.7842] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.12, 0.0015, 0.0004] m at = [0.66, 0.56, 0.7842] m rpy = [0, 0, 6] deg color = "#2a2a2a" }
+  visual "box" { size = [0.22, 0.22, 0.3] m at = [0.85, 0.62, 0.93] m color = "#c0392b" }   # biohazard bag holder
+  visual "box" { size = [0.34, 0.055, 0.035] m at = [0.92, -0.1, 0.7975] m rpy = [0, 0, 90] deg color = "#1b1c1e" }   # power strip
+  visual "box" { size = [0.025, 0.012, 0.004] m at = [0.92, 0.05, 0.8165] m rpy = [0, 0, 90] deg color = "#c0392b" }   # switch
+  visual "box" { size = [0.016, 0.022, 0.0008] m at = [0.92, -0.235, 0.8154] m rpy = [0, 0, 90] deg color = "#2a2b2e" }   # socket
+  visual "box" { size = [0.03, 0.03, 0.03] m at = [0.92, -0.235, 0.83] m rpy = [0, 0, 90] deg color = "#202124" }   # plug
+  visual "cylinder" { radius = 0.0035 m length = 0.36555 m at = [1.06, -0.1175, 0.784] m rpy = [0, 90, 40.00626] deg color = "#111213" }   # lead
+  visual "box" { size = [0.016, 0.022, 0.0008] m at = [0.92, -0.185, 0.8154] m rpy = [0, 0, 90] deg color = "#2a2b2e" }   # socket
+  visual "box" { size = [0.016, 0.022, 0.0008] m at = [0.92, -0.135, 0.8154] m rpy = [0, 0, 90] deg color = "#2a2b2e" }   # socket
+  visual "box" { size = [0.03, 0.03, 0.03] m at = [0.92, -0.135, 0.83] m rpy = [0, 0, 90] deg color = "#202124" }   # plug
+  visual "cylinder" { radius = 0.0035 m length = 0.31085 m at = [1.06, -0.0675, 0.788] m rpy = [0, 90, 25.74071] deg color = "#111213" }   # lead
+  visual "box" { size = [0.016, 0.022, 0.0008] m at = [0.92, -0.085, 0.8154] m rpy = [0, 0, 90] deg color = "#2a2b2e" }   # socket
+  visual "box" { size = [0.016, 0.022, 0.0008] m at = [0.92, -0.035, 0.8154] m rpy = [0, 0, 90] deg color = "#2a2b2e" }   # socket
+  visual "box" { size = [0.016, 0.022, 0.0008] m at = [0.92, 0.015, 0.8154] m rpy = [0, 0, 90] deg color = "#2a2b2e" }   # socket
+}
+
+# Small sharps container: yellow polypropylene body with a purple lid and aperture, a biohazard label, part full,
+# 70 x 55 x 150 mm, 0.30 kg.
+part "sharps_bin" {
+  mass = 0.3 kg  com = [0, 0, 0] m  inertia = [0.000638, 0.000685, 0.000198, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.07, 0.055, 0.12] m at = [0, 0, -0.015] m color = "#d4a514" }   # container body (yellow PP)
+  visual "box" { size = [0.0708, 0.0558, 0.03] m at = [0, 0, 0.06] m color = "#5b3a8c" }   # purple lid
+  visual "box" { size = [0.035, 0.012, 0.0008] m at = [0, 0, 0.0754] m color = "#2e1d48" }   # lid aperture
+  visual "box" { size = [0.014, 0.0008, 0.018] m at = [0, -0.028, 0.06] m color = "#3f2766" }   # lid latch
+  visual "box" { size = [0.0706, 0.002, 0.003] m at = [0, -0.0175, -0.045] m color = "#cfa31a" }   # body ribs
+  visual "box" { size = [0.0706, 0.002, 0.003] m at = [0, -0.0005, -0.045] m color = "#cfa31a" }   # body ribs
+  visual "box" { size = [0.0706, 0.002, 0.003] m at = [0, 0.0165, -0.045] m color = "#cfa31a" }   # body ribs
+  visual "box" { size = [0.0574, 0.0006, 0.051] m at = [0, -0.0278, -0.015] m color = "#f2f2ee" }   # label
+  visual "box" { size = [0.021, 0.0008, 0.021] m at = [0, -0.028, -0.006] m color = "#b8322a" }   # biohazard symbol
+  visual "box" { size = [0.042, 0.0004, 0.003] m at = [0, -0.0282, -0.03] m color = "#151515" }   # label text
+  visual "box" { size = [0.0336, 0.0004, 0.003] m at = [0, -0.0282, -0.037] m color = "#151515" }   # label text
+  visual "box" { size = [0.0252, 0.0004, 0.003] m at = [0, -0.0282, -0.044] m color = "#151515" }   # label text
+  visual "box" { size = [0.056, 0.0006, 0.004] m at = [0, 0.0278, -0.0075] m color = "#151515" }   # fill line
+  collision "box" { size = [0.07, 0.055, 0.15] m at = [0, 0, 0] m }
+}
+
+# Cell-culture lab around the bench: a biosafety cabinet, a CO2 incubator stack, a lab fridge, a sink with an
+# eyewash, wall shelving of media bottles and boxes, a hazard board, epoxy-painted walls, a sheet vinyl floor.
+part "lab" {
+  visual "box" { size = [0.03, 7, 3] m at = [2.2, 0, 1.5] m color = "#c9c6bd" }   # painted wall
+  visual "box" { size = [3.8, 0.03, 3] m at = [0.3, -3.45, 1.5] m color = "#e4e2dc" }   # side wall
+  visual "box" { size = [3.8, 0.03, 3] m at = [0.3, 3.45, 1.5] m color = "#e4e2dc" }   # side wall
+  visual "box" { size = [0.8, 1.3, 1.6] m at = [1.75, -1.6, 1.4] m color = "#d8dad6" }   # biosafety cabinet
+  visual "box" { size = [0.01, 1.2, 0.6] m at = [1.348, -1.6, 1.25] m color = "#9fb3bd" }   # cabinet sash glass
+  visual "box" { size = [0.7, 0.7, 1.8] m at = [1.8, 1.4, 0.9] m color = "#c9cbc7" }   # incubator stack
+  visual "box" { size = [0.004, 0.6, 0.8] m at = [1.448, 1.4, 0.5] m color = "#b9bbb7" }   # incubator door
+  visual "box" { size = [0.004, 0.08, 0.04] m at = [1.446, 1.6, 0.85] m color = "#11161a" }   # incubator display
+  visual "box" { size = [0.004, 0.6, 0.8] m at = [1.448, 1.4, 1.4] m color = "#b9bbb7" }   # incubator door
+  visual "box" { size = [0.004, 0.08, 0.04] m at = [1.446, 1.6, 1.75] m color = "#11161a" }   # incubator display
+  visual "box" { size = [0.7, 0.7, 1.9] m at = [-0.5, -2.6, 0.95] m color = "#e8e8e4" }   # lab fridge
+  visual "box" { size = [0.6, 0.5, 0.9] m at = [-0.6, 2.6, 0.45] m color = "#d8dad6" }   # sink unit
+  visual "box" { size = [0.08, 0.08, 0.2] m at = [-0.6, 2.4, 1] m color = "#2ecc71" }   # eyewash
+  visual "box" { size = [0.3, 1.6, 0.02] m at = [2.05, 0, 1.2] m color = "#c9cdd0" }   # wall shelf
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, -0.7, 1.29] m color = "#e8eef0" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, -0.5, 1.29] m color = "#d9762b" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, -0.3, 1.29] m color = "#e8eef0" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, -0.1, 1.29] m color = "#c0392b" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, 0.1, 1.29] m color = "#e8eef0" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, 0.3, 1.29] m color = "#d9762b" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, 0.5, 1.29] m color = "#e8eef0" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, 0.7, 1.29] m color = "#c0392b" }   # media bottle
+  visual "box" { size = [0.3, 1.6, 0.02] m at = [2.05, 0, 1.6] m color = "#c9cdd0" }   # wall shelf
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, -0.7, 1.69] m color = "#e8eef0" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, -0.5, 1.69] m color = "#d9762b" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, -0.3, 1.69] m color = "#e8eef0" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, -0.1, 1.69] m color = "#c0392b" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, 0.1, 1.69] m color = "#e8eef0" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, 0.3, 1.69] m color = "#d9762b" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, 0.5, 1.69] m color = "#e8eef0" }   # media bottle
+  visual "cylinder" { radius = 0.04 m length = 0.16 m at = [2.05, 0.7, 1.69] m color = "#c0392b" }   # media bottle
+  visual "box" { size = [0.02, 0.6, 0.45] m at = [2.18, 0.9, 1] m color = "#f2f2ee" }   # hazard board
+  visual "box" { size = [6, 7, 0.002] m at = [0.4, 0, 0.001] m color = "#a8aba6" }   # sheet vinyl floor
+}
+
+fn t434_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.culture_bench, id = "culture_bench", at = [0, 0, 0] m, body = "static"),
+    instance(part.lab, id = "lab", at = [0, 0, 0] m, body = "static"),
+    instance(part.sharps_bin, id = "sharps_bin", at = [0.44, -0.05, 0.858] m, body = "dynamic"),
+    label = "cell-culture lab: bench",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T434 cell-culture lab"
+  value  = t434_scene()
+}
+
+# Lab lighting: bright 5000 K lensed troffers in a tile grid, the biosafety cabinet's own light, no daylight.
+light "troffer_bench" { kind = "rect"  at = [0.6, 0, 2.75] m  size = [0.6, 1.2] m  lumens = 2600  cct = 5000 }
+light "troffer_aisle" { kind = "rect"  at = [-0.4, 0, 2.75] m  size = [0.6, 1.2] m  lumens = 1800  cct = 5000 }
+light "cabinet_light" { kind = "rect"  at = [1.7, -1.6, 2.3] m  size = [0.3, 1] m  lumens = 700  cct = 5500 }
+light "ambient" { kind = "dome"  intensity = 0.02  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

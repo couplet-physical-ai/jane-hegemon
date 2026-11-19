@@ -920,6 +920,29 @@
    "lighting_label": "dim",
    "challenge_recovery": "reslide",
    "source": "tasks/T427/task.json"
+  },
+  {
+   "task": "T434",
+   "title": "Stand the sharps container on its station",
+   "batch": "L4 batch 3",
+   "lineage": 4,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "sharps container",
+     "colour": "yellow, red lid",
+     "material": "plastic",
+     "state": "closed, part full; tipped on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "lab bench",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "source": "tasks/T434/task.json"
   }
  ]
 }
