@@ -3,10 +3,10 @@ asserted by serve_lab), connect, list the props, settle 2 s, read every robot ca
 scene, save the camera frames. The kit's feasibility check (tasks/README.md) and a debugging aid.
 
     python -m tasks.kit.probe --task-dir ~/jh/srcs/<c>/tasks/T301 --condition nominal --seed 960016 --out DIR --port 8890 \
-        [--level 1|2] [--review]
+        [--level 1|2|3] [--review]
 
 --level writes the stage at that dressing level whatever task.json says (a design aid: level 1 and 2 of the same seed
-on one box, D55); --review adds review cameras (task.json `hero` and three views of the room around the bench).
+on one box, D55; level 3 runs under the task's own recorded level-3 key, D65); --review adds review cameras (task.json `hero` and three views of the room around the bench).
 """
 from __future__ import annotations
 
@@ -45,9 +45,12 @@ def main(argv=None) -> int:
     spec = base_episode(td, a.condition, a.profile, a.seed)
     if a.level is not None:
         task = {**task, "dressing_level": a.level}
+    kit = spec["params"]["kit"]
+    if int(task.get("dressing_level") or 1) >= 3:
+        kit = {**kit, "dressing": (task.get("realism") or {}).get("l3_key")}
     from .dressing import ensure   # noqa: PLC0415
     ensure(td)
-    stage = write_stage(task, td, spec["params"]["kit"], out / "gen", T.REPO)
+    stage = write_stage(task, td, kit, out / "gen", T.REPO)
     rep = {"stage": str(stage)}
     srv = B.Server(a.port, out, out / "servers")
     t0 = time.time()

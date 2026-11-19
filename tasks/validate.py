@@ -67,7 +67,16 @@ def teacher_specs(td: Path, t: dict) -> list[dict]:
     for c in cells(t):
         _, cond, prof = c["scenario"].split("/")
         out.append(K.base_episode(td, cond, prof, c["seed"]))
-    return out
+    return dressed(t, out)
+
+
+def dressed(t: dict, specs: list[dict]) -> list[dict]:
+    """D65: a dressing-level-3 task is validated under the level-3 key it was built with (task.json realism.l3_key),
+    the value the exam's tasks_kit.dressing must carry for it to run; other tasks' specs untouched."""
+    if int(t.get("dressing_level") or 1) < 3:
+        return specs
+    from stage.round import kit_dressing   # noqa: PLC0415
+    return kit_dressing(specs, (t.get("realism") or {}).get("l3_key"))
 
 
 def restore_branch(t: dict) -> bool:
@@ -88,7 +97,7 @@ def champion_specs(td: Path, t: dict) -> list[dict]:
     if restore_branch(t):
         from stage.round import kit_restore
         specs = kit_restore(specs)
-    return specs
+    return dressed(t, specs)
 
 
 # ------------------------------------------------------------------------------------------------ the box

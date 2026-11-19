@@ -418,6 +418,30 @@ def kit_restore(specs: list[dict]) -> list[dict]:
     return out
 
 
+def exam_kit_dressing(exam: dict) -> str | None:
+    """The exam's `tasks_kit.dressing` (D65): the first-time kit's dressing level-3 key `kit3-<sha8>`
+    (tasks/kit/realism/level3.py key()), or None when absent (level-3 tasks then refuse to run). A value that is not
+    the key of this checkout's level-3 generator fails closed."""
+    k = (exam.get("tasks_kit") or {}).get("dressing")
+    if k is None:
+        return None
+    from tasks.kit.realism.level3 import key  # noqa: PLC0415
+
+    if k != key():
+        raise ValueError(f"exam tasks_kit.dressing {k!r} is not this checkout's level-3 key {key()!r}")
+    return k
+
+
+def kit_dressing(specs: list[dict], k: str) -> list[dict]:
+    """Every first-time kit spec (params.kit) carries `params.kit.dressing: <key>`; other specs untouched. A level-1
+    or level-2 task ignores it (tasks/kit/stage.py sublayers)."""
+    out = []
+    for s in specs:
+        kit = (s.get("params") or {}).get("kit")
+        out.append({**s, "params": {**s["params"], "kit": {**kit, "dressing": k}}} if isinstance(kit, dict) else s)
+    return out
+
+
 def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: dict | None = None) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
     subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
@@ -426,13 +450,17 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     lane runs veil.dressing.batch, which starts the server on the dressed stage); hooks and floor are untouched. Exam
     `veil.lab_lighting` (lineage 5+, D54, needs the dressing): every P4a cell also carries `lab_lighting` (its lane runs
     veil.lighting.batch). Exam `tasks_kit.restore_branch` (lineage 4+, D58): every first-time kit cell carries
-    `params.kit.restore_branch` (a decision restores the withheld branch). Exam `night.library` (lineage 4+, D56): the
+    `params.kit.restore_branch` (a decision restores the withheld branch). Exam `tasks_kit.dressing` (D65): every
+    first-time kit cell carries `params.kit.dressing` (the level-3 key; level-3 tasks run only under it). Exam `night.library` (lineage 4+, D56): the
     hook is floor.liberrors (floor.escalation + the library's error counter on the record). Exam `vla` (lineage 4+,
     D59): last, stage/vlaspec.py (train cells record, a VLA candidate's `skill` on every cell, hook floor.vla). All
     absent: the specs are untouched (lineages 1-3)."""
     from stage import vlaspec  # noqa: PLC0415
     if exam_kit_restore(exam):
         specs = kit_restore(specs)
+    kd = exam_kit_dressing(exam)
+    if kd:   # D65: the kit's dressing level-3 key on every first-time kit cell
+        specs = kit_dressing(specs, kd)
     dress = exam_lab_dressing(exam)
     if dress:
         specs = [{**s, "lab_dressing": dress} if s.get("task") in DRESSED_TASKS else s for s in specs]
