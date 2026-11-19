@@ -81,6 +81,28 @@ class EndRule(TL.World_):
         self.assertIn("continues", d["end_rule"]["result"])
         self.assertEqual(self.stops, [])
 
+    def test_restart_on_continue_voids_only_a_draft(self):
+        rp = L.DRIVER_DIR / "end-rule-lineage-4.json"
+        rule = json.loads(rp.read_text())
+        rp.write_text(json.dumps({**rule, "restart_on_continue": True}))
+        self.cands({"lowerO": -0.01, "gates": ["first-time L2-on success"]})
+        self.verdict()
+        g3 = self.run4 / "gens" / "gen-3"
+        g3.mkdir(parents=True)
+        (g3 / "dossier.md").write_text("x")
+        d = {}
+        out = self.d.end_rule(4, d, "jane-lineage-4")
+        self.assertIn("restarted for the live pack", out)
+        self.assertEqual(self.stops, ["jane-lineage-4"])
+        self.assertFalse(g3.exists())
+        self.assertEqual(len(list((self.run4 / "gens").glob("gen-3.void-pack-*"))), 1)
+        self.assertIn("operator-rerun", (self.run4 / "change-ledger.jsonl").read_text())
+        # rounds already started: no restart
+        self.stops.clear()
+        (self.run4 / "rounds" / "g3-abc").mkdir(parents=True)
+        self.assertIsNone(self.d.end_rule(4, {}, "jane-lineage-4"))
+        self.assertEqual(self.stops, [])
+
     def test_fires_and_picks_the_higher_lower_bound(self):
         self.cands({"lowerO": 0.09, "gates": ["first-time L2-on success"]})
         self.verdict()

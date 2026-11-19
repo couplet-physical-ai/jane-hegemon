@@ -23,7 +23,7 @@ import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
-import { type Classification, classify, combinationNeed, componentsDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
+import { type Classification, classify, combinationNeed, componentsDossier, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(PACK_DIR, "..");
@@ -1345,6 +1345,15 @@ export function _resetNoveltyDraft(): void {
   requiredPending = requiredSeen = null;
 }
 
+/** lineages/diagnosis.md (overseer, Nov 19): read at dossier time, so a new diagnosis needs no restart. */
+export function readDiagnosis(path = join(REPO, "lineages", "diagnosis.md")): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return null;
+  }
+}
+
 /** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
  * ledger that cannot be built leaves a one-line note, never a failed generation. */
 export function componentsSection(runDir: string, champion: Files, allowed: string[], runsRoot?: string): string[] {
@@ -1986,6 +1995,7 @@ export default function janePack(): Pack {
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
+        `${diagnosisDossier(readDiagnosis()).map((l) => `\n${l}`).join("")}` +
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
         `${(context.runDir ? timeBudgetDossier(context.runDir, 120, vlmOn(examFile) && vlmRefreshOn(examFile)
           ? (examFile.night?.vlm_refresh?.max_min ?? 10) : undefined) : []).map((l) => `\n${l}`).join("")}` +

@@ -750,6 +750,24 @@ export function stackBaseDossier(led: Ledger, champion: Files, allowed?: string[
   return lines;
 }
 
+/** Lab diagnoses (overseer, Nov 19): Hegemon's read of the logs behind a measured effect, written to
+ * lineages/diagnosis.md on the live checkout and read at dossier time. Aggregate mechanisms only: a line that names a
+ * task id, a held-out token or a seed, or carries a Veil word, is withheld. [] without the file. */
+export function diagnosisDossier(text: string | null | undefined): string[] {
+  const body = (text ?? "").replace(/^<!--[\s\S]*?-->\s*/, "").trim();
+  if (!body) return [];
+  let withheld = 0;
+  const kept = body.split("\n").map((l) => {
+    if (safeLine("skills/realtime/SKILL.md", l)) return l;
+    withheld += 1;
+    return "[line withheld]";
+  });
+  return ["", "## Lab diagnoses: what the logs behind the measured effects show (Hegemon, aggregate)", "",
+    "Read from shift and episode logs after a verdict, never a score. Each names a mechanism and what a candidate " +
+      "can change about it; a candidate that takes one up says so in its rationale.", "", ...kept,
+    ...(withheld ? ["", `(${withheld} line(s) withheld: words or numbers that never reach the drafter.)`] : []), ""];
+}
+
 /** The dossier section (D62): the ledger, the rule, the requirement when it applies, and the promising components'
  * changed lines. Aggregates only. The base to stack on (overseer, Nov 19) leads it when there is one. */
 export function componentsDossier(led: Ledger, champion: Files, allowed?: string[], baseFiles?: Files): string[] {

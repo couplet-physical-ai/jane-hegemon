@@ -1346,7 +1346,7 @@ class Driver:
             d["end_rule"] = {"at": iso(self.w.now()), "result": f"gen {g} promoted {rec['winner']}: lineage {n} continues"}
             self.save_dj(n, d)
             self.did(f"D80 end rule: gen {g} promoted {rec['winner']}; lineage {n} continues")
-            return None
+            return self.restart_for_pack(n, g, d, unit, rule)
         led = jload(run / "components.json", {}) or {}
         soft = set(rule.get("soft_gates") or [])
         hits = []
@@ -1362,7 +1362,7 @@ class Driver:
                              f"{sorted(soft)}: lineage {n} continues"}
             self.save_dj(n, d)
             self.did(f"D80 end rule: gen {g} did not meet it; lineage {n} continues")
-            return None
+            return self.restart_for_pack(n, g, d, unit, rule)
         opts = [dict(x) for x in rule.get("seeds") or []]
         for c in hits:
             rj = jload(run / "rounds" / c["id"] / "round.json", {}) or {}
@@ -1390,6 +1390,37 @@ class Driver:
         self.did(f"D80 end rule fired: {why[:300]} (unit stop rc {r.returncode})",
                  f"lineage {n} ends at the next tick; lineage {n + 1} starts from the override")
         return f"lineage {n}: D80 end rule fired at gen {g}; ending"
+
+    def restart_for_pack(self, n: int, g: int, d: dict, unit: str, rule: dict) -> str | None:
+        """The end rule's `restart_on_continue` (Nov 19): when the lineage continues past generation g, restart its unit
+        once so generation g+1 drafts with the live checkout's current pack code (the lineage loaded it at its start).
+        Only while g+1 has not started a round: its draft so far (dossier, drafted candidates) moves aside unscored, and
+        the next tick restarts the lineage as after a crash (the core resumes from its state). Never fatal."""
+        if not rule.get("restart_on_continue"):
+            return None
+        run = RUNS / f"lineage-{n}"
+        nxt = run / "gens" / f"gen-{g + 1}"
+        if list((run / "rounds").glob(f"g{g + 1}-*")) if (run / "rounds").is_dir() else []:
+            d["end_rule"]["restart"] = "skipped: generation rounds already started"
+            self.save_dj(n, d)
+            self.did(f"end rule restart skipped: gen {g + 1} rounds already started (it keeps the pack it has)")
+            return None
+        r = self.w.sh(["systemctl", "--user", "stop", unit], 240)
+        moved = ""
+        if nxt.exists():
+            dst = nxt.with_name(f"{nxt.name}.void-pack-{time.strftime('%H%MZ', time.gmtime(self.w.now()))}")
+            nxt.rename(dst)
+            moved = f"; {nxt.name} (draft only, nothing scored) moved to {dst.name}"
+        why = (f"restart for the live pack at generation {g + 1} (end rule restart_on_continue: new dossier code "
+               f"since the lineage started){moved}")
+        self.w.append(run / "change-ledger.jsonl", json.dumps({
+            "schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "operator-rerun",
+            "subject": f"gen-{g + 1} draft", "generation": g + 1, "summary": why}) + "\n")
+        d["end_rule"]["restart"] = iso(self.w.now())
+        self.save_dj(n, d)
+        self.event(n, {"event": "note", "side": "system", "actor": "lineages", "summary": why})
+        self.did(f"{why} (unit stop rc {r.returncode})", f"the next tick restarts lineage {n}")
+        return f"lineage {n}: restarted for the live pack at gen {g + 1}"
 
     def end(self, n: int, reason: str, budget_stop: bool = False) -> str:
         run = run_dir(n)

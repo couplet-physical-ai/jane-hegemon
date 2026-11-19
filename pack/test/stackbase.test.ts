@@ -84,3 +84,14 @@ test("stackBase (Nov 19): a significant win stopped only by the first-time Jev-o
   assert.match(d, /only the first-time L2-on success gate stopped it/);
   assert.match(d, /\{"start":"hybrid-rs"\}/);
 });
+
+test("lab diagnoses (Nov 19): shown with ids, seeds and Veil words withheld; none without the file", async () => {
+  const { diagnosisDossier } = await import("../components.ts");
+  assert.deepEqual(diagnosisDossier(null), []);
+  assert.deepEqual(diagnosisDossier("<!-- header only -->\n"), []);
+  const d = diagnosisDossier("<!-- how to write -->\n### A mechanism\nThe stand-in is planted from a widened look.\nT430 was here.\nseed 960040\n").join("\n");
+  assert.match(d, /## Lab diagnoses/);
+  assert.match(d, /The stand-in is planted from a widened look\./);
+  assert.ok(!d.includes("T430") && !d.includes("960040") && !d.includes("how to write"));
+  assert.match(d, /2 line\(s\) withheld/);
+});
