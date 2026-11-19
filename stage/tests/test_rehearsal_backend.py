@@ -182,14 +182,20 @@ class Capacity(unittest.TestCase):
         self.assertEqual(cp.pass_orders(exam(4)), (52, 32))              # today (D63's plan)
         self.assertEqual(cp.pass_orders(with_key(4)), (84, 0))
         self.assertEqual(cp.pass_orders(no_routing(4)), (84, 0))
-        p0 = cp.build(exam(4), achievable=60)
+        # D63's count (both libraries of a pass; baseline_cached=False)
+        p0 = cp.build(exam(4), achievable=60, baseline_cached=False)
         self.assertEqual((p0["lanes_per_night"], p0["lanes_per_night_min"], p0["nights_max"]), (10, 7, 6))
         for lanes, nmax in ((60, 5), (70, 6), (80, 6)):
-            p = cp.build(with_key(4), achievable=lanes)
+            p = cp.build(with_key(4), achievable=lanes, baseline_cached=False)
             self.assertEqual((p["lanes_per_night"], p["lanes_per_night_min"]), (16, 11))
             self.assertEqual(p["lanes_needed"], 96)
             self.assertEqual(p["nights_max"], nmax, lanes)
             self.assertEqual(p["mujoco_lanes_needed"], 0)
+        # D64 (the default): the shared baseline counts once, so a pass is the new library's 84 Isaac orders
+        for lanes in (60, 70, 80):
+            p = cp.build(with_key(4), achievable=lanes)
+            self.assertEqual((p["lanes_per_night"], p["lanes_per_night_min"], p["lanes_needed"], p["nights_max"]),
+                             (8, 6, 48, 6))
 
 
 if __name__ == "__main__":
