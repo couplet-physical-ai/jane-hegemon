@@ -604,7 +604,7 @@
    "title": "Put the two returned cases into their cradles",
    "batch": "L4 batch 1",
    "lineage": 4,
-   "status": "ready",
+   "status": "dropped",
    "verbs": [
     "place"
    ],
@@ -706,7 +706,7 @@
    "title": "Stack the crucible box on the crucible tray",
    "batch": "L4 batch 2",
    "lineage": 4,
-   "status": "ready",
+   "status": "dropped",
    "verbs": [
     "reorient/stand-up",
     "stack"
