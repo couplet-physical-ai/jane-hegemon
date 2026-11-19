@@ -673,9 +673,22 @@ def select(cfg: dict, key: dict | None, exam: dict | None, examples: list[dict],
             "dropped": dict(sorted(dropped.items())), "holdback_mod": mod, "holdback_fallback_cells": fallback}
 
 
+def _largest_remainder(sizes: dict, total: int) -> dict:
+    n = sum(sizes.values())
+    if n <= total:
+        return dict(sizes)
+    exact = {k: total * v / n for k, v in sizes.items()}
+    out = {k: int(x) for k, x in exact.items()}
+    for k in sorted(sizes, key=lambda k: (-(exact[k] - out[k]), str(k)))[:total - sum(out.values())]:
+        out[k] += 1
+    return out
+
+
 def _cap_per_question_by_scene(rows: list[dict], cap: int, seed: int, dropped: Counter) -> list[dict]:
-    """D68: at most `cap` per question, each room keeping its share (largest remainder), and within a room answers
-    first (Jev, Jane, the teacher), then ground truth, in a fixed draw. A cut never raises a room's share."""
+    """D68: at most `cap` per question, each room keeping its share (largest remainder). Within a room: first what the
+    room alone would keep under the per-question cap (answers first: Jev, Jane, the teacher, then ground truth, in a
+    fixed draw), then, when its quota is smaller, the same source mix scaled down (so a room's ground truth is not cut
+    to nothing by the answers ahead of it). A cut never raises a room's share."""
     out = []
     for q in sorted({e["q"] for e in rows}):
         part = [e for e in rows if e["q"] == q]
@@ -690,8 +703,17 @@ def _cap_per_question_by_scene(rows: list[dict], cap: int, seed: int, dropped: C
         for r in sorted(by, key=lambda r: (-(exact[r] - quota[r]), r))[:cap - sum(quota.values())]:
             quota[r] += 1
         for r, es in sorted(by.items()):
-            es = sorted(es, key=lambda e: (SOURCE_ORDER[e["source"]], _sha(f"{seed}\0cap\0{e['id']}")))
-            out += es[:quota[r]]
+            es = sorted(es, key=lambda e: (SOURCE_ORDER[e["source"]], _sha(f"{seed}\0cap\0{e['id']}")))[:cap]
+            if quota[r] < len(es):
+                per = _largest_remainder(Counter(e["source"] for e in es), quota[r])
+                taken: Counter = Counter()
+                keep = []
+                for e in es:
+                    if taken[e["source"]] < per[e["source"]]:
+                        taken[e["source"]] += 1
+                        keep.append(e)
+                es = keep
+            out += es
         dropped["max per question (train)"] += len(part) - cap
     return out
 

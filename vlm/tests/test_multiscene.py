@@ -89,6 +89,25 @@ class Select(unittest.TestCase):
         self.assertNotIn("max_scene_share", s0["dropped"])
 
 
+class SourceMix(unittest.TestCase):
+    def test_a_halved_room_keeps_its_ground_truth(self):
+        exs, i = [], 0
+        for src, n in (("jev", 10), ("teacher", 50), ("gt", 40)):
+            for _ in range(n):
+                i += 1
+                exs.append(ex(i, "hand", src, f"lineage-3/shared/day-1/c{i}", "P4a", None, 940100 + i))
+        for c in range(100):
+            i += 1
+            exs.append(ex(i, "hand", "multiscene", f"ms/T401/nominal/s{880000 + c}", "T401", "workshop", 880000 + c))
+        cfg = K.check_config({"data": {"sources": {"jev": 1.0, "teacher": 1.0, "gt": 0.5, "multiscene": 0.5},
+                                       "rebalance": "none", "max_per_question": 100}}, key_with("e" * 64))
+        key = dict(key_with("e" * 64), data={**key_with("e" * 64)["data"], "holdback_mod": 10 ** 6})
+        sel = D.select(cfg, key, L4, exs)
+        lab = Counter(e["source"] for e in sel["train"] if D.scene_of(e) == "lab bench")
+        self.assertEqual(sum(lab.values()), 50)
+        self.assertEqual(lab, Counter({"teacher": 25, "gt": 20, "jev": 5}))
+
+
 class FromSet(unittest.TestCase):
     def setUp(self):
         from data.multiscene import build as MB
