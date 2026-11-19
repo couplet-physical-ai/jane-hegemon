@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T07:02:43Z",
+ "built_at": "2026-11-19T09:41:25Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -1091,6 +1091,7 @@
    ],
    "effect": {
     "status": "pending",
+    "laneStarved": true,
     "note": "no verdict yet"
    },
    "kind": "combination",
@@ -1110,8 +1111,13 @@
     "l3/g3/base-plus-generic-stage-library/recipe"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "screened",
+    "nights": [
+     false,
+     false
+    ],
+    "laneStarved": true,
+    "note": "every night kept the champion's library (D28): never measured"
    },
    "kind": "combination",
    "includes": [
@@ -1132,6 +1138,7 @@
    ],
    "effect": {
     "status": "pending",
+    "laneStarved": true,
     "note": "no verdict yet"
    },
    "kind": "combination",
