@@ -58,6 +58,61 @@ SERVERLESS = {
     "max_runtime_s": 86400,
 }
 
+# The serverless lane's own execution role (like agent-core's exo-ml-serverless-role): the service resolves the hub
+# model and registers the result in the package group, so it needs hub read + CreateModelPackage on jh-vlm-models, which
+# the instance-job role jh-vlm-sagemaker does not have (vlm/sm/role.py serverless_policy).
+SERVERLESS_ROLE_NAME = "jh-vlm-serverless"
+SERVERLESS_ROLE_ARN = f"arn:aws:iam::{ACCOUNT}:role/{SERVERLESS_ROLE_NAME}"
+
+# Serverless models by short name (`--model`). "gemma-4-e2b" is the original entry (SERVERLESS, unchanged). Qwen3.5-4B
+# (probe, Nov 18): hub 1.15.1 InputModalities [Text, Image]; SFT LoRA recipe = verl 0.7 multi-turn SFT on 8 GPUs
+# (template ..._sm_jobs_v2.1.6.yaml: messages_key messages, image_key images (verl default), <image> placeholders,
+# global_batch_size enum 64..1024, drop_last: fewer than 64 train rows = zero steps). Price: Pricing API usagetype
+# USE1-ServerlessTraining:FineTuning-SFT-LORA-huggingface-vlm-qwen3-5-4b = $0.50 per 1M tokens (read 2026-11-18).
+SERVERLESS_MODELS: dict[str, dict] = {
+    "gemma-4-e2b": SERVERLESS,
+    "qwen3-5-4b": {
+        "hub": "SageMakerPublicHub",
+        "model": "huggingface-vlm-qwen3-5-4b",
+        "hub_version": "1.15.1",
+        "recipe": "verl-sft-qwen-3-dot-5-4b-lora",
+        "recipe_template": "s3://jumpstart-cache-prod-us-east-1/recipes/"
+                           "verl-sft-qwen-3-dot-5-4b-lora_payload_template_sm_jobs_v2.1.6.yaml",
+        "technique": "SFT",
+        "peft": "LORA",
+        "package_group": "jh-vlm-models",
+        "max_runtime_s": 86400,
+        "role_arn": SERVERLESS_ROLE_ARN,
+        "hp_enums": {"lora_rank": (8, 16, 32, 64, 128), "lora_alpha": (16, 32, 64, 128, 256),
+                     "global_batch_size": (64, 128, 256, 512, 1024)},
+        "min_train_rows": 64,
+    },
+}
+# $ per token by hub model name (the BaseModelArn carries it: .../Model/<name>/<version>). Source above.
+SERVERLESS_TOKEN_PRICES_BY_MODEL: dict[str, float] = {"huggingface-vlm-qwen3-5-4b": 0.50 / 1e6}
+SERVERLESS_PRICES_SOURCE = ("AWS Pricing API AmazonSageMaker USE1-ServerlessTraining:FineTuning-SFT-LORA-<model>, "
+                            "read 2026-11-18")
+
+
+def serverless_model(name: str | None) -> dict:
+    """The SERVERLESS_MODELS entry (None = the original SERVERLESS); ConfigError for an unknown name."""
+    if name is None:
+        return SERVERLESS
+    if name not in SERVERLESS_MODELS:
+        raise ConfigError(f"serverless model {name!r}: want one of {sorted(SERVERLESS_MODELS)}")
+    return SERVERLESS_MODELS[name]
+
+
+def serverless_token_price(base_model_arn: str) -> float | None:
+    """$ per billable token for a serverless BaseModelArn: SERVERLESS_TOKEN_PRICES by ARN, else by the hub model name
+    in the ARN; None = unknown (fail closed)."""
+    arn = base_model_arn or ""
+    if arn in SERVERLESS_TOKEN_PRICES:
+        return SERVERLESS_TOKEN_PRICES[arn]
+    m = re.search(r"/Model/([^/]+)(?:/|$)", arn)
+    return SERVERLESS_TOKEN_PRICES_BY_MODEL.get(m.group(1)) if m else None
+
+
 CAMPAIGN_SMOKE = "jh-vlm"
 PROJECT = "jane-hegemon"
 OWNER = "farce"

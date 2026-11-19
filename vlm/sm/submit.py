@@ -308,16 +308,22 @@ def recipe_from_hub(describe: dict, recipe_name: str = C.SERVERLESS["recipe"]) -
 
 
 def serverless_request(*, name: str, run: str, candidate: str, campaign: str, recipe: dict, train_uri: str,
-                       validation_uri: str, config: dict, role_arn: str = C.ROLE_ARN, bucket: str = C.BUCKET) -> dict:
+                       validation_uri: str, config: dict, role_arn: str | None = None, bucket: str = C.BUCKET,
+                       model: str | None = None, extra_hp: dict | None = None) -> dict:
     """The CreateTrainingJob request for `sagemaker-serverless` (ServerlessJobConfig FineTuning SFT/LoRA on a hub VLM),
-    like agent-core's `_sagemaker_request`: no ResourceConfig, no image, a model package group for the result."""
+    like agent-core's `_sagemaker_request`: no ResourceConfig, no image, a model package group for the result.
+    `model`: a C.SERVERLESS_MODELS name (None = C.SERVERLESS); its role and hyperparameter enums apply. `extra_hp`:
+    further recipe override params (e.g. dataset_max_len), sent as strings."""
+    sm = C.serverless_model(model)
+    role_arn = role_arn or sm.get("role_arn", C.ROLE_ARN)
+    en = sm.get("hp_enums", SERVERLESS_HP_ENUMS)
     m = config["model"]
     hp = {"learning_rate": float(m["lr"]), "max_epochs": int(m["epochs"]),
-          "lora_rank": _snap(int(m["lora_r"]), SERVERLESS_HP_ENUMS["lora_rank"]),
-          "lora_alpha": _snap(int(m["lora_alpha"]), SERVERLESS_HP_ENUMS["lora_alpha"]),
-          "global_batch_size": _snap(int(m["batch"]), SERVERLESS_HP_ENUMS["global_batch_size"])}
-    sjc = {"JobType": "FineTuning", "BaseModelArn": recipe["arn"], "CustomizationTechnique": C.SERVERLESS["technique"],
-           "Peft": C.SERVERLESS["peft"]}
+          "lora_rank": _snap(int(m["lora_r"]), en["lora_rank"]),
+          "lora_alpha": _snap(int(m["lora_alpha"]), en["lora_alpha"]),
+          "global_batch_size": _snap(int(m["batch"]), en["global_batch_size"]), **(extra_hp or {})}
+    sjc = {"JobType": "FineTuning", "BaseModelArn": recipe["arn"], "CustomizationTechnique": sm["technique"],
+           "Peft": sm["peft"]}
     if recipe.get("sequence_length"):
         sjc["SequenceLength"] = recipe["sequence_length"]
     return {
@@ -325,10 +331,10 @@ def serverless_request(*, name: str, run: str, candidate: str, campaign: str, re
         "RoleArn": role_arn,
         "InputDataConfig": [_channel("train", train_uri), _channel("validation", validation_uri)],
         "OutputDataConfig": {"S3OutputPath": C.s3_uri(f"{C.PREFIX}jobs/", bucket)},
-        "StoppingCondition": {"MaxRuntimeInSeconds": C.SERVERLESS["max_runtime_s"]},
+        "StoppingCondition": {"MaxRuntimeInSeconds": sm["max_runtime_s"]},
         "ServerlessJobConfig": sjc,
         "ModelPackageConfig": {"ModelPackageGroupArn":
-                               f"arn:aws:sagemaker:{C.REGION}:{C.ACCOUNT}:model-package-group/{C.SERVERLESS['package_group']}"},
+                               f"arn:aws:sagemaker:{C.REGION}:{C.ACCOUNT}:model-package-group/{sm['package_group']}"},
         "HyperParameters": {k: str(v) for k, v in hp.items()},
         "Tags": C.tags(campaign, run, candidate, {"jh:mode": "train", "jh:backend": "sagemaker-serverless"}),
     }
@@ -360,19 +366,35 @@ def plan_job(*, run: str, candidate: str, campaign: str, code: dict, base: dict,
 
 
 def plan_serverless(*, run: str, candidate: str, campaign: str, recipe: dict, train: dict, validation: dict,
-                    config: dict, key: dict, attempt: int = 0) -> dict:
-    """A `sagemaker-serverless` plan (built, preflighted and tested; not run live). Token-metered: with no pinned
-    per-token price the worst case is unknown, so preflight refuses it (fail closed) until a price is pinned."""
-    digest = C.job_digest(json.dumps(config, sort_keys=True), recipe["arn"], train["sha256"], validation["sha256"],
-                          "serverless", attempt)
+                    config: dict, key: dict, attempt: int = 0, model: str | None = None,
+                    est_tokens: int | None = None, max_usd: float | None = None,
+                    extra_hp: dict | None = None) -> dict:
+    """A `sagemaker-serverless` plan. Token-metered: the worst case is `est_tokens` (the caller's upper estimate of
+    tokens per epoch, images included) x epochs x the pinned per-token price x SERVERLESS_SAFETY; with no price or no
+    estimate it is unknown and preflight refuses (fail closed). `model`: a C.SERVERLESS_MODELS name (None = the
+    original C.SERVERLESS, whose digest and name are unchanged)."""
+    parts = [json.dumps(config, sort_keys=True), recipe["arn"], train["sha256"], validation["sha256"], "serverless",
+             attempt]
+    if model is not None or extra_hp:
+        parts += [model, json.dumps(extra_hp or {}, sort_keys=True)]
+    digest = C.job_digest(*parts)
     name = C.job_name(run, candidate, digest, "train")
     req = serverless_request(name=name, run=run, candidate=candidate, campaign=campaign, recipe=recipe,
-                             train_uri=train["uri"], validation_uri=validation["uri"], config=config)
-    return {"backend": "sagemaker-serverless", "name": name, "request": req,
-            "max_usd": float(key["train"]["max_usd_per_candidate"]),
-            "price": {"usd_h": None, "per_token": C.SERVERLESS_TOKEN_PRICES.get(recipe["arn"])},
+                             train_uri=train["uri"], validation_uri=validation["uri"], config=config, model=model,
+                             extra_hp=extra_hp)
+    plan = {"backend": "sagemaker-serverless", "name": name, "request": req,
+            "max_usd": float(key["train"]["max_usd_per_candidate"] if max_usd is None else max_usd),
+            "price": {"usd_h": None, "per_token": C.serverless_token_price(recipe["arn"])},
             "expect": {"train": train["sha256"], "validation": validation["sha256"]}, "run": run,
             "candidate": candidate, "campaign": campaign, "mode": "train"}
+    if model is not None:
+        plan["serverless_model"] = model
+    if est_tokens is not None:
+        plan["est_tokens"] = int(est_tokens)
+    return plan
+
+
+SERVERLESS_SAFETY = 2.0     # the token estimate is ours, the count is the service's: budget twice the estimate
 
 
 # ------------------------------------------------------------------------------------------------ preflight
@@ -427,6 +449,12 @@ def job_exists(sm, name: str) -> dict | None:
 
 def worst_case_usd(plan: dict) -> float | None:
     req = plan["request"]
+    if plan["backend"] == "sagemaker-serverless":
+        per, est = (plan.get("price") or {}).get("per_token"), plan.get("est_tokens")
+        if not per or not est:
+            return None
+        epochs = int(req.get("HyperParameters", {}).get("max_epochs", "1"))
+        return est * max(1, epochs) * float(per) * SERVERLESS_SAFETY
     usd_h = (plan.get("price") or {}).get("usd_h")
     if plan["backend"] != "sagemaker-job" or not usd_h:
         return None
@@ -498,7 +526,7 @@ def preflight(plan: dict, cl) -> list[str]:
             probs.append("network isolation is off")
     else:
         def hub():
-            m = C.SERVERLESS
+            m = C.serverless_model(plan.get("serverless_model"))
             d = cl.sagemaker.describe_hub_content(HubName=m["hub"], HubContentType="Model", HubContentName=m["model"])
             r = recipe_from_hub(d, m["recipe"])
             if r["arn"] != req["ServerlessJobConfig"]["BaseModelArn"]:
@@ -509,8 +537,10 @@ def preflight(plan: dict, cl) -> list[str]:
     if usd is None:
         probs.append(f"price unknown for {plan['backend']} (fail closed: no price, no job)")
     elif plan.get("max_usd") is None or usd > float(plan["max_usd"]) + 1e-9:
-        probs.append(f"worst case ${usd:.2f} (MaxRuntimeInSeconds x ${plan['price']['usd_h']}/h) exceeds the cap "
-                     f"${plan.get('max_usd')}")
+        how = (f"{plan.get('est_tokens')} tokens x epochs x ${plan['price'].get('per_token')}/token x {SERVERLESS_SAFETY}"
+               if plan["backend"] == "sagemaker-serverless" else
+               f"MaxRuntimeInSeconds x ${plan['price']['usd_h']}/h")
+        probs.append(f"worst case ${usd:.2f} ({how}) exceeds the cap ${plan.get('max_usd')}")
 
     def unused():
         if job_exists(cl.sagemaker, req["TrainingJobName"]) is not None:
@@ -602,7 +632,7 @@ def meter(describe: dict, price_usd_h: float | None = None) -> dict:
         tok = describe.get("BillableTokenCount")
         if tok is None:
             tok = (describe.get("TrainingMetrics") or {}).get("BillableTokenCount")
-        per = C.SERVERLESS_TOKEN_PRICES.get(cfg.get("BaseModelArn", ""))
+        per = C.serverless_token_price(cfg.get("BaseModelArn", ""))
         return {"metered": "tokens", "billable_tokens": None if tok is None else int(tok),
                 "usd": None if per is None or tok is None else int(tok) * per, "instance": None, "price_usd_h": None}
     rc = describe.get("ResourceConfig", {})
