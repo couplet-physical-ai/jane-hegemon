@@ -72,6 +72,7 @@ def walls_and_ceiling(G: Geo, L: Looks, an: dict, site: dict) -> dict:
     wc = _lin(_hex(site.get("wall_color", "#d8d4c8")))
     wmat = L.surface(site["wall"], wc, 0.85)
     base = L.surface("rubber", _lin(_hex("#3a3b3d")), 0.6)
+    n0 = len(G.boxes)
     for side in ("+x", "-x", "+y", "-y"):
         if _covered(an, side, rect) >= 0.6:
             continue
@@ -89,6 +90,7 @@ def walls_and_ceiling(G: Geo, L: Looks, an: dict, site: dict) -> dict:
             yi = y - (0.006 if side == "+y" else -0.006)
             G.box(f"cove{side}", (x1 - x0, 0.012, 0.10), ((x0 + x1) / 2, yi, 0.052), base, r=0.002, group="Walls", check=False)
             out["walls"][side] = {"prim": None, "side": side, "face": y, "lo": x0, "hi": x1, "z0": 0.0, "z1": H}
+    del G.boxes[n0:]   # the room's own shell: wall-mounted and wall-standing items go against it, not 0.1 m off it
     if site.get("ceiling"):
         cc = _lin(_hex(site.get("ceiling_color", "#e9e8e2")))
         cmat = L.surface(site["ceiling"], cc, 0.9)

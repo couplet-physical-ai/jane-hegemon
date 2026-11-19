@@ -102,7 +102,7 @@ class Geo:
         from pxr import Gf, Sdf, UsdGeom, UsdShade
 
         self.n += 1
-        path = f"{DRESS}/{group}/{name}_{self.n:04d}"
+        path = f"{DRESS}/{group}/{prim_name(name)}_{self.n:04d}"
         m = UsdGeom.Mesh.Define(self.st, path)
         m.CreatePointsAttr([Gf.Vec3f(*map(float, p)) for p in pts])
         m.CreateFaceVertexCountsAttr(list(cnt))
@@ -127,7 +127,7 @@ class Geo:
         from pxr import UsdShade
 
         self.n += 1
-        path = f"{DRESS}/{group}/{name}_{self.n:04d}"
+        path = f"{DRESS}/{group}/{prim_name(name)}_{self.n:04d}"
         g = typ.Define(self.st, path)
         if material is not None:
             UsdShade.MaterialBindingAPI.Apply(g.GetPrim()).Bind(material)
@@ -212,6 +212,13 @@ class Geo:
             self.refused.append(name)
             return None
         return self.mesh(name, P, [4], [0, 1, 2, 3], [nv] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], material, group)
+
+
+def prim_name(name: str) -> str:
+    """A valid USD prim name: a wall side's sign spelled out ('wall+x' -> 'wall_px', 'cove-y' -> 'cove_ny'), any other
+    character outside [A-Za-z0-9_] -> '_'. Names that were already valid are unchanged (so are the layers built
+    from them)."""
+    return "".join(c if (c.isascii() and (c.isalnum() or c == "_")) else {"+": "_p", "-": "_n"}.get(c, "_") for c in name)
 
 
 class Looks:
