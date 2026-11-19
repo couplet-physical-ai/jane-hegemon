@@ -6,7 +6,8 @@
   "L3 batch",
   "L4 batch 1",
   "L4 batch 2",
-  "L4 batch 3"
+  "L4 batch 3",
+  "L5 batch 4"
  ],
  "vocabulary": {
   "verbs": {
@@ -49,6 +50,7 @@
    "reorient": "kit:reorient: stand a tipped item up before the normal pick (D58)",
    "unstack": "take an item off another before the task can go on",
    "reslide": "kit:reslide: a pushed item turned off its line or stopped: turn it back square (push at its rear corner) or lift it over what stops it, then slide on",
+   "reseat": "kit:reseat: an item hanging tilted on a dock's lip or off its seat: lift it off, square it to the dock and seat it again",
    "none": "no challenge recovery (nominal only)"
   },
   "batch": {
@@ -56,7 +58,8 @@
    "L3 batch": "first-time batch for lineage 3 (ft-tasks, Nov 18)",
    "L4 batch 1": "first-time batch 1 for lineage 4 (ft-tasks-l4, Nov 18)",
    "L4 batch 2": "first-time batch 2 for lineage 4 (ft-tasks-4b, from Nov 18 20:00Z)",
-   "L4 batch 3": "first-time batch 3 for lineage 4+ (ft-tasks-4c, from Nov 19 00:20Z; kit:slide)"
+   "L4 batch 3": "first-time batch 3 for lineage 4+ (ft-tasks-4c, from Nov 19 00:20Z; kit:slide)",
+   "L5 batch 4": "first-time batch 4 for lineage 5 (ft-tasks-5, from Nov 19 09:25Z; kit:insert, dressing level 5)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },

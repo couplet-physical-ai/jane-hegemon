@@ -26,9 +26,12 @@ top camera (an item-sized blob inside the place region). Its challenge handling,
 - reslide (opt-in, routine_cfg "slide": the item is pushed along its support to a `to` region, no grasp): the item
   turned off its line, or stopped moving -> push at its rearmost corner to turn it back, or lift it over what stops it
   when it can be grasped; then the slide goes on.
+- reseat (opt-in, routine_cfg "insert": the item is seated in a fitted dock, charger or tray pocket, the `place` region,
+  with a tolerance check): the item hangs tilted on the dock's lip, or sits in it turned or off its seat -> lift it out,
+  square it to the dock's pose (the release turned by the yaw it was seen at) and seat it again.
 `withhold(report)` (the Jev supervisor's mainline, tasks.kit.register) switches them off; a decision after a failed
 attempt (`on_decision`) turns the matching one back on for the next attempt: REPLAN_TO_OBSERVED -> look again,
-REGRASP or REPLAN_TO_OBSERVED -> regrasp, reorient, reslide; REPLAN_TO_OBSERVED -> unstack. That restore needs the episode's `kit.restore_branch` (set by
+REGRASP or REPLAN_TO_OBSERVED -> regrasp, reorient, reslide, reseat; REPLAN_TO_OBSERVED -> unstack. That restore needs the episode's `kit.restore_branch` (set by
 stage/round.py exam_hooks under the exam key `tasks_kit.restore_branch`, lineage 4+): without it the decision is
 consumed before the attempt and the branch stays withheld (lineage 3's behaviour, kept byte-for-byte).
 No limits anywhere: nothing clamps a joint, a speed or the workspace.
@@ -122,7 +125,8 @@ class PickPlace(Transfer):
         """The mainline: the routine's challenge handling withheld (the supervisor's decision may restore it)."""
         self.mainline, self.report_fn = True, report
         return (["kit:look_again", "kit:regrasp"] + (["kit:reorient"] if self.ro_cfg() is not None else [])
-                + (["kit:unstack"] if self.us_cfg() is not None else []) + (["kit:reslide"] if self.any_slide() else []))
+                + (["kit:unstack"] if self.us_cfg() is not None else []) + (["kit:reslide"] if self.any_slide() else [])
+                + (["kit:reseat"] if self.in_cfg() is not None else []))
 
     def on_decision(self, act: dict, verdict: dict) -> dict:
         self.next_action = (act or {}).get("action")
@@ -135,7 +139,7 @@ class PickPlace(Transfer):
             return True
         want = {"look_again": ("REPLAN_TO_OBSERVED",), "regrasp": ("REGRASP", "REPLAN_TO_OBSERVED"),
                 "reorient": ("REGRASP", "REPLAN_TO_OBSERVED"), "unstack": ("REPLAN_TO_OBSERVED",),
-                "reslide": ("REPLAN_TO_OBSERVED", "REGRASP")}[branch]
+                "reslide": ("REPLAN_TO_OBSERVED", "REGRASP"), "reseat": ("REPLAN_TO_OBSERVED", "REGRASP")}[branch]
         if self.next_action in want:
             return True
         if (self.kit or {}).get("restore_branch") and getattr(self, "cur_action", None) in want:
@@ -1469,13 +1473,176 @@ class PickPlace(Transfer):
 
     def verify_place(self) -> tuple[bool, Cuboid | None]:
         """Is the item in its place? The pole camera over the place region (or over `place_check`: the same spot seen
-        from a lower support, e.g. the floor of a cutout the item sits down in)."""
+        from a lower support, e.g. the floor of a cutout the item sits down in). With routine_cfg `insert`: seated
+        within its tolerance (seat_check)."""
         self._no_colour = True   # the placed item is known: its shape, not its colour under the place's light
         try:
             cs, it = self.look("place_check" if "place_check" in self.cur else "place")
         finally:
             self._no_colour = False
+        if self.in_cfg() is not None:
+            ok, why = self.seat_check(it)
+            self.note("seat_check", ok=ok, why=why, item=None if it is None else it.as_dict())
+            return ok, it
         return it is not None, it
+
+    # ------------------------------------------------------------------ seat an item in a fitted dock (routine_cfg insert)
+    def in_cfg(self) -> dict | None:
+        """routine_cfg `insert` (opt-in; a step's own `insert` in a task with `steps`): its dict ({} or true = defaults),
+        None when absent, null or false. Keys: `yaw_deg` (the dock's long axis in the stage frame, default the place
+        region's item_yaw_deg[0] or 0), `seat_tol_m` (0.006: the item's top within this of its seated height),
+        `pos_tol_m` (0.015: its centre within this of the dock's centre), `yaw_tol_deg` (8), `lift_m` (0.06 over the
+        lip before the squared re-seat)."""
+        v = self.cur.get("insert") if "steps" in self.rc else self.rc.get("insert")
+        if v is None or v is False:
+            return None
+        return v if isinstance(v, dict) else {}
+
+    def dock_yaw(self) -> float:
+        """The dock's long axis in world (rad)."""
+        ic = self.in_cfg() or {}
+        pl = self.cur.get("place") or self.rc["place"]
+        y = ic.get("yaw_deg", (pl.get("item_yaw_deg") or [0.0])[0])
+        return math.radians(float(y)) + self._stage_yaw()
+
+    def seat_check(self, it: Cuboid | None) -> tuple[bool, str]:
+        """The tolerance check (the pole camera over the dock, `place_check`): the item seen standing on its seat face at
+        its seated height (within seat_tol_m), centred in the dock (pos_tol_m) and square to it (yaw_tol_deg, the item's
+        long axis on the dock's, either way round). -> (seated, why not)."""
+        if it is None:
+            return False, "the item is not seen in the dock"
+        ic = self.in_cfg() or {}
+        s = self.size
+        hk = min(self.cur["target"].get("faces", (0, 1, 2)), key=lambda k: abs(it.height - float(s[k])))
+        dz = abs(it.height - float(s[hk]))
+        if dz > float(ic.get("seat_tol_m", 0.006)):
+            return False, f"its top is {1e3 * dz:.0f} mm off its seated height"
+        reg = self.region("place_check" if "place_check" in self.cur else "place")
+        d = float(np.linalg.norm(np.asarray(it.center[:2], float) - np.asarray(reg["c"], float)))
+        if d > float(ic.get("pos_tol_m", 0.015)):
+            return False, f"it sits {1e3 * d:.0f} mm off the dock's centre"
+        yaw = it.yaw if it.major >= it.minor else it.yaw + math.pi / 2
+        dy = abs((yaw - self.dock_yaw() + math.pi / 2) % math.pi - math.pi / 2)
+        if math.degrees(dy) > float(ic.get("yaw_tol_deg", 8.0)):
+            return False, f"it is turned {math.degrees(dy):.0f} degrees to the dock"
+        return True, ""
+
+    def jammed(self, cs: list[Cuboid]) -> dict | None:
+        """Something in the dock that is not seated: the item hanging tilted on the lip (a blob over the dock higher than
+        the seated item by more than seat_tol_m, at most by 60 % of its long side, its seen top no bigger than the item's
+        footprint + 4 cm and at least a third of it), or the item seen on its seat face but off the tolerance. -> {cuboid
+        (the item's known footprint at the seen top, centre and yaw), seen, why} or None."""
+        ic = self.in_cfg() or {}
+        if not cs:
+            return None
+        s = self.size
+        tol = float(ic.get("seat_tol_m", 0.006))
+        hk = list(self.cur["target"].get("faces", (0, 1, 2)))[0]
+        h = float(s[hk])
+        L, W = sorted([float(s[j]) for j in range(3) if j != hk], reverse=True)
+        q = self.HM_RES
+        best = None
+        for c in self.items_only(cs):
+            if c.major > L + 0.04 or c.minor > W + 0.04 or (c.major + q) * (c.minor + q) < L * W / 3:
+                continue
+            dz = c.height - h
+            if tol < dz <= 0.6 * L:
+                why = f"it hangs on the dock's lip, its top {1e3 * dz:.0f} mm above its seat"
+            elif abs(dz) <= tol:
+                ok, why = self.seat_check(c)
+                if ok:
+                    continue
+            else:
+                continue
+            if best is None or c.cells > best[1].cells:
+                best = (why, c)
+        if best is None:
+            return None
+        why, c = best
+        top = Cuboid(np.asarray(c.center, float), L, W, h, c.yaw, c.cells, region=c.region, extra={**c.extra, "jam": True})
+        return {"cuboid": top, "seen": c, "why": why}
+
+    def dock_look(self) -> tuple[list[Cuboid], Cuboid | None]:
+        self._no_colour = True
+        try:
+            return self.look("place_check" if "place_check" in self.cur else "place")
+        finally:
+            self._no_colour = False
+
+    def reseat(self, jam: dict, cs: list[Cuboid]) -> StepResult:
+        """The teacher's recovery (withheld in the mainline): lift the item off the lip (a top-down grasp across its width
+        at its seen top), square it to the dock (the release turned by the yaw it was held at, place item_yaw_deg) and
+        seat it again; the tolerance check follows in run_insert."""
+        it = jam["cuboid"]
+        self.obstacles = self.items_only([o for o in cs if o is not jam["seen"]
+                                          and np.linalg.norm(o.center[:2] - it.center[:2]) > 0.06])
+        side, gp = self.choose_arm(it)
+        if side is None:
+            side, gp = self.choose_arm(it, True)
+        self.note("reseat", item=it.as_dict(), why=jam["why"], side=side)
+        if side is None:
+            return StepResult(False, "the item on the dock's lip cannot be lifted and re-seated (no grasp and release)")
+        self.caption("the item is not seated: lift it, square it to the dock, seat it again", cam=f"wrist_{side[0]}")
+        r = self.pick_item_step(side, it, gp)
+        if not r.ok:
+            self.park()
+            return r
+        r = self.place_item_step(side, it)
+        if not r.ok:
+            self.ex.gripper(side, self.open_q(it), max_time=0.8)
+            self.held = None
+        self.park()
+        return r if r.ok else StepResult(False, f"re-seat failed: {r.reason}")
+
+    def run_insert(self, action) -> dict:
+        """One insert step: look at the dock; seated -> done; something hanging on its lip or off its seat -> reseat
+        (withheld in the mainline: the robot reports it and stops); an empty dock -> the normal pick and place into it
+        (place item_yaw_deg squares it), then look again. The teacher acts up to `retries` times; the mainline once."""
+        retries = 1 if self.mainline else int(self.cfg.get("retries", 2))
+        verdict = {"success": False, "reason": "", "attempts": 0}
+        acts = 0
+        for _ in range(2 * retries + 2):
+            cs, it = self.dock_look()
+            ok, why_not = self.seat_check(it)
+            self.note("dock_look", seated=ok, why=why_not, item=None if it is None else it.as_dict())
+            if ok:
+                verdict = {**verdict, "success": True, "reason": "", "attempts": max(acts, 1)}
+                self.placed[self.cur["target"]["name"]] = it
+                break
+            jam = self.jammed(cs)
+            if jam is not None:
+                why = f"the item is not seated in the dock: {jam['why']}"
+                if not self._allowed("reseat", why):
+                    verdict["reason"] = why
+                    break
+                if acts >= retries:
+                    verdict["reason"] = why
+                    break
+                acts += 1
+                verdict["attempts"] = acts
+                r = self.reseat(jam, cs)
+                if not r.ok:
+                    verdict["reason"] = r.reason
+                continue
+            if acts >= retries:
+                verdict["reason"] = verdict["reason"] or "the item is not seated in the dock"
+                break
+            acts += 1
+            verdict["attempts"] = acts
+            self._inserting = True
+            try:
+                v = self.run_step(action)
+            finally:
+                self._inserting = False
+            action = None
+            if v.get("arm"):
+                verdict["arm"] = v["arm"]
+            if not v.get("success"):
+                verdict["reason"] = v.get("reason") or ""
+                if v.get("reason") != "placement not verified (pole camera)" and self.held is None and \
+                        self.withheld_fired and self.withheld_fired[-1]["reason"] == v.get("reason"):
+                    break   # a withheld branch stopped the pick (the mainline): nothing more to do
+        return verdict
 
     def place_occupant(self) -> tuple[Cuboid | None, int | None]:
         """Something else in the current step's place (another step's item left there): (blob, its step) or (None,
@@ -1557,6 +1724,8 @@ class PickPlace(Transfer):
         """One item: find it, grasp it, carry it, set it down in its place, check (the current step's regions)."""
         if self.sl_cfg() is not None:   # opt-in: push the item along its support, no grasp
             return self.run_slide(action)
+        if self.in_cfg() is not None and not getattr(self, "_inserting", False):   # opt-in: seat it in a fitted dock
+            return self.run_insert(action)
         retries = 1 if self.mainline else int(self.cfg.get("retries", 2))
         wide = float(self.rc.get("wide_m", 0.06))
         verdict = {"success": False, "reason": "", "attempts": 0}
@@ -1702,6 +1871,8 @@ class PickPlace(Transfer):
                 self.placed[self.cur["target"]["name"]] = got
                 break
             verdict["reason"] = "placement not verified (pole camera)"
+            if getattr(self, "_inserting", False):   # insert: the dock look decides what happens next (run_insert)
+                break
             if attempt < retries and self._allowed("regrasp", verdict["reason"]):
                 continue
             break

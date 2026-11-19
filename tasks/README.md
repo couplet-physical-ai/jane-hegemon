@@ -150,6 +150,20 @@ Orb build outputs (`build/`, `.orb/`, `orb.state.json`) are git-ignored.
     it can grasp over what stops it (a lip), then goes on pushing. The challenge `v:snag` is plain layout: the item
     25-35 degrees off `to.yaw_deg`, or a lip or rubber strip in its path. Score it with `in_region` + `at_rest` +
     `not_lifted` (the last limited to the conditions where no lift-over is expected).
+  - `insert` (opt-in; the verb insert; the challenge `kit:reseat`, D79's worker ft-tasks-5): the item is seated in a
+    fitted dock, charger or tray pocket (the `place` region, with `item_yaw_deg` the dock's axis so the release squares
+    it; `place_check` = the pocket's inside, its walls left out). Keys: `yaw_deg` (the dock's axis), `seat_tol_m`
+    (0.006: the item's top within this of its seated height), `pos_tol_m` (0.015: its centre from the dock's),
+    `yaw_tol_deg` (8). The routine looks at the dock first, acts, then looks again (the act-and-look loop of `slide`):
+    seated within the tolerance -> done; empty -> the normal pick and place into it; something hanging on the lip (a
+    blob over the pocket higher than the seated item by more than `seat_tol_m`, at most 60 % of its long side, with the
+    item's footprint) or the item off its seat (turned or off centre) -> the mainline stops with "the item is not seated
+    in the dock: ...", withheld as `kit:reseat` (listed only when configured; restored by REPLAN_TO_OBSERVED or REGRASP
+    under `tasks_kit.restore_branch`). The teacher lifts it off the lip (a top-down grasp across its width at its seen
+    top), squares it to the dock (the release turned by the yaw it was held at) and seats it again, up to `retries`
+    times. The challenge `v:jam` is plain layout: the item over the pocket at the lip's height, turned 25-30 degrees
+    (so its footprint cannot drop in) and tilted a few degrees. Score it with a tight `in_region` (the seated centre) +
+    `upright` (a few degrees) + `at_rest` + `released`.
 - `gt_cfg.checks`: the ground-truth checks. Kinds: `in_region`, `upright`, `at_rest`, `released`, `left_start`,
   `not_moved`, `joint`, `not_lifted` (the item's highest stage z over the episode, followed at 10 Hz by the referee's
   own monitor, at most `max_rise_m`, 5 mm, above its layout z: pushed, never carried).
@@ -181,7 +195,7 @@ Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (
 
    There are no limits or clamps anywhere.
 5. **Routine and referee.** The routine runs on lab_autonomy's Transfer and perception. Its challenge branches
-   (look again, slide or move a front item aside, regrasp, reorient, unstack, reslide) are withheld in the mainline unless the
+   (look again, slide or move a front item aside, regrasp, reorient, unstack, reslide, reseat) are withheld in the mainline unless the
    supervisor's decision restores them. The referee scores from simulator state only.
 
    The restore works only when the spec carries `params.kit.restore_branch`. `stage/round.py` `exam_hooks` sets it
