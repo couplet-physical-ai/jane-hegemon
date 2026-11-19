@@ -15,12 +15,12 @@ Started Nov 19, 11:27Z by the lineage driver (`scripts/lineages.py`) from checko
 <!-- lineages.py: first-time -->
 ## First-time score F (D44; updated every generation by the driver)
 
-- After gen 0: champion `g0-jane-harness-seed` F dev **0.469**; the seed's gen-0 F dev 0.469 (4 first-time-dev task(s) x R 6, 2 sealed for the final). Aggregate only: no task or scenario.
+- After gen 1: champion `g0-jane-harness-seed` F dev **0.469**; the seed's gen-0 F dev 0.469 (4 first-time-dev task(s) x R 6, 2 sealed for the final). Aggregate only: no task or scenario.
 <!-- /lineages.py: first-time -->
 
 <!-- lineages.py: spend -->
 ## Spend and runway (all lineages; updated every generation by the driver)
 
-- spend (honest, scripts/spend.py as of 2026-11-19T16:00:48Z): $1,967.62 of $10,000; remaining $8,032.38; budget stop at $9,200 [ALERT-BURN45]
-- runway: 7.5 days at $40/h (6 h burn; fleet $21/h, LLM $19/h) → hard stop ~Nov 26 10 PM ET; $8,000 alert in 6.2 days; burn over $45/h (ALERT-BURN45) (24 h burn $46/h; fleet run-rate now $21/h)
+- spend (honest, scripts/spend.py as of 2026-11-19T22:01:15Z): $2,151.84 of $10,000; remaining $7,848.16; budget stop at $9,200
+- runway: 9.6 days at $31/h (6 h burn; fleet $22/h, LLM $9/h) → hard stop ~Nov 29 7 AM ET; $8,000 alert in 7.9 days (24 h burn $45/h; fleet run-rate now $28/h)
 <!-- /lineages.py: spend -->
