@@ -50,6 +50,48 @@ class Key(unittest.TestCase):
         self.assertEqual(rec["library"], "hybrid-rs")
         self.assertTrue(rec["library_sha"] == "" or SL.HEX16.match(rec["library_sha"]))
 
+    def test_lineage_5_carries_the_d82_key(self):
+        """D82: lineage 5 lists hybrid-rs as lineage 4 pinned it and hybrid-rs-2 (the same library name, another jane-lib
+        commit: another package), and requires hybrid-rs-2 in generation 1."""
+        k = SL.key_of(exam_file(5))
+        self.assertEqual(set(k), {"choices", "required"})
+        self.assertEqual(list(k["choices"]), ["hybrid-rs", "hybrid-rs-2"])
+        self.assertEqual(k["choices"]["hybrid-rs"], SL.key_of(exam_file(4))["choices"]["hybrid-rs"])
+        self.assertEqual(k["required"], {"choice": "hybrid-rs-2", "gen": 1})
+        rec = k["choices"]["hybrid-rs-2"]
+        self.assertEqual(rec, {"jane_lib": "083a1035264f06fa9f5040da2a3f04e11d58181d", "library": "hybrid-rs",
+                               "library_sha": "f881c6c47fa3d3c6"})
+        dirs = {c: SL.package_dir(r, Path("/libs")).name for c, r in k["choices"].items()}
+        self.assertEqual(dirs, {"hybrid-rs": "jl-seed-f21cf688-hybrid-rs", "hybrid-rs-2": "jl-seed-083a1035-hybrid-rs"})
+        self.assertTrue(SL.rust_night(exam_file(5)))
+
+    def test_two_choices_of_one_library_resolve_to_their_own_packages(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-sl2-"))
+        try:
+            a = make_pkg(tmp, JL, body="# hybrid, first\n")
+            b = make_pkg(tmp, "083a1035264f06fa9f5040da2a3f04e11d58181d", body="# hybrid, fixed\n")
+            sa, sb = SL.files_sha_full(a)[:16], SL.files_sha_full(b)[:16]
+            e = {"night": {"library": RUST}, "start_library": {
+                "choices": {"hybrid-rs": {"jane_lib": JL, "library": "hybrid-rs", "library_sha": sa},
+                            "hybrid-rs-2": {"jane_lib": "083a1035264f06fa9f5040da2a3f04e11d58181d",
+                                            "library": "hybrid-rs", "library_sha": sb}},
+                "required": {"choice": "hybrid-rs-2", "gen": 1}}}
+            self.assertEqual(SL.resolve_choice(e, "hybrid-rs", tmp), a)
+            self.assertEqual(SL.resolve_choice(e, "hybrid-rs-2", tmp), b)
+            cand = tmp / "cand"
+            cand.mkdir()
+            (cand / SL.FILE).write_text('{"start": "hybrid-rs-2"}\n')
+            self.assertEqual(SL.start_library(e, cand, tmp), ("hybrid-rs-2", b))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    @unittest.skipUnless((Path("/data/jane-hegemon/libs") / "jl-seed-083a1035-hybrid-rs").is_dir(),
+                         "the built packages are on the devbox")
+    def test_lineage_5_choices_resolve_on_the_devbox(self):
+        libs = Path("/data/jane-hegemon/libs")
+        for c in ("hybrid-rs", "hybrid-rs-2"):
+            self.assertTrue(SL.resolve_choice(exam_file(5), c, libs).is_dir(), c)
+
     def test_lineages_2_3_have_none(self):
         for n in (2, 3):
             self.assertIsNone(SL.key_of(exam_file(n)), f"lineage {n}")

@@ -4034,3 +4034,85 @@ for the active lineage).
 **Lineage 6 outlook.** A generated lineage-6 exam takes dev +6..+11 of 963000 and guard +0..+3 of 965000 (no new patch);
 lineage 7 dev +0..+5 of 964000, lineage 8 dev +6..+11 of 964000; dev runs out at lineage 9 and guard at lineage 10 (a new
 boundary patch then). Graduated tasks move through their own pages inside the old ranges.
+
+## D82: the hybrid's look-again stand-in fixed (jane-lib 083a1035), `hybrid-rs-2` pre-registered as lineage 5's required gen-1 start library (Hegemon, Nov 19; written before lineage 5's freeze)
+
+**The bug** (diagnosis `/data/jane-hegemon/diag/t430-tipped-l2on.md`). The generic library (generic-rs, the hybrid's
+answer to every procedure but P4a) answered a failure the routine had explained in its own words ("the item is lying on
+its side": `Cause::Unknown`, stage from the caption) confidently with settle, then look_again. Its look-again recovery
+(box routines) looked over the pick region widened by 13 cm and, finding no target of the routine's own there,
+**always** planted the blob closest to the item master's size as the pick hint; the relaxed size match bounded the
+footprint only from above, so a 76 × 8 mm, 114 mm tall wall-like blob beside the crate passed against the 72 × 68 ×
+155 mm jar. The bridge returns the hint as the item when the routine's own look finds no target, so the routine's
+lying-item check (it runs only on a missing target) never ran: it planned on the blob, failed with no IK, regrasped onto
+it again. Lineage 4's hybrid rounds (gen 1-2 so far): T430 and T419 `v:tipped` L2 off 0/216 (gen 1: 72/72 T430 cells
+planned on the same wrong blob), L2 on 9/36 (the cells where Jane answered REGRASP). The champion (r1-rs) has no answer
+there, so Jev is asked at once and answers REGRASP (T430: 4/4). Not a P4a issue: the hybrid answers P4a with r1-rs, which never runs this code.
+
+**The fix** (jane-lib PR #11, squash-merged as `083a1035264f06fa9f5040da2a3f04e11d58181d`; generic, procedure-agnostic,
+both the Rust and the Python build; `generic-rs-3` / `generic-py-3`):
+1. `recover::stand_in_allowed`: a look (look_again, wrist_look) plants a size-matched stand-in only after a **not-seen
+   or partly-seen** failure. After any other failure, `Unknown` included, only the routine's own target from the widened
+   look becomes the hint; with none, any earlier hint is **cleared** and the routine looks again itself (its own checks
+   on a missing target run). The routine's own target is still taken after any failure (T444 `v:snag` recovers that
+   way: 105/126 in lineage 4).
+2. The relaxed match (`geometry::size_distance`) also bounds each top-face extent from **below**: at least
+   `SIZE_FACE_MIN_FRAC` = 0.5 of the master's on that face (a wall, rim or board seen edge-on is a sliver, not the item;
+   half keeps a partly-occluded face, which the routine reports as partly seen, and a ±30 % height already admits a
+   squashed or tilted view).
+3. A stand-in's centre must lie in the routine's own **unwidened** pick region grown by `geometry::footprint_reach` =
+   half the master's largest top-face extent over its allowed faces (36 mm for the jar). The margin is the item's own
+   size: an item of the master's size centred there still reaches into the pick region, so the routine's own look over
+   the region could have seen part of it; anything farther out is not "the item the routine missed in its region" and
+   is left to the routine's own matcher (which the widened look still asks). It scales with the item, needs no tuned
+   constant, and is 36 mm here against the widened look's 130 mm.
+Decisions (action, reflex, confidence) are unchanged; only the recovery code. Not changed: an `Unknown` cause's `Try`
+plan stays Confident (see "Not done" below). Tests: an unknown failure with the thin blob and the lying jar in view →
+settle, then look_again with no hint; a not-seen failure with a same-size jar → hint as before, a later unknown failure
+clears it; the face and region bounds; the routine's own target after both kinds of failure; recovery-cases.json
+regenerated from the Python build (one changed expectation: an existing slipped-out look_again with no target and a
+same-size item in view → no stand-in). Roadrunner CI green (fmt, clippy max, workspace tests, shim, replay, python/tests).
+
+**The package** `hybrid-rs-2` = `/data/jane-hegemon/libs/jl-seed-083a1035-hybrid-rs` (`scripts/jlseed.py build --sha
+083a1035 --library hybrid-rs`, record `jl-seed-083a1035-hybrid-rs.json`): library_sha **f881c6c47fa3d3c6**, build
+`hybrid-rs-083a1035-8a83c90d15aa`. Code gate: x86_64 build (glibc ≤ 2.28), clippy clean, 31 tests, replay of lineage 3's
+train shift logs: 1478 questions answered in shape (decide 57/63, default_decide 63/63, accept 37/37), decision p95
+0.03 ms (≤ 50 ms), 260 repeated answers equal; box check on jh-jh-l1-13 (x86_64, 657 questions, decision p95 0.034 ms).
+**P4a unchanged:** every one of the 1478 logged questions (all P4a: monitor 1173, hold 142, decide 63, default_decide 63,
+accept 37) put to both packages on the same box gives the identical answer (old c501d0ad vs new f881c6c4, build `r1-rs`
+for both).
+
+**Verification** (Isaac fleet, jh-l1 boxes, both packages interleaved per cell in one lane job per group
+(`stage.libeval` interleave + multi-library box check), the speculative lowest lane priority, ≤ 4 lanes, lineage 4's exam,
+lab and bundle; lineage 4 g1 hybrid candidate's harness; NON-SCORING seeds only: first-time cells at the D41 offsets
++16/+17, P4a on train seeds 940100-940999; runner `/data/jane-hegemon/verify-standin/run_verify.py`, rows and
+per-episode evidence in `/data/jane-hegemon/verify-standin/run1/report.json`):
+
+In flight at this commit (the lanes yield to lineage 4's waiting rehearsals and hold at most 4 lanes; the full table
+follows in this note when the 36 episodes are in). So far, 10 episodes ($0.23):
+
+| group (cells) | old hybrid c501d0ad | new hybrid-rs-2 f881c6c4 |
+|---|---|---|
+| T430 `v:tipped` reg, L2 off (+16, +17) | 0/2, both planned on the thin blob, no stand-up | **2/2**, `reorient_plan` in both, no plan on a thin blob |
+| T430 `v:tipped` hard, L2 off (+16) | 0/1 (thin blob) | pending |
+| T430 `v:tipped` reg, L2 on (+16, +17) | 0/2 | **2/2** |
+| P4a `v2:missing_object` reg, L2 off (train) | 1/1 | pending |
+
+**Pre-registration (lineage 5, before its freeze).** `pack/exams/lineage-5.json` `start_library`: choices `hybrid-rs`
+(D78's package exactly as lineage 4 pinned it: jane-lib f21cf688, c501d0ad31204fbb) and `hybrid-rs-2` (jane-lib
+083a1035, library `hybrid-rs`, f881c6c47fa3d3c6); `required = {"choice": "hybrid-rs-2", "gen": 1}`: D78's mechanism,
+Hegemon's own gen-1 candidate = the champion's files + `start-library.json {"start": "hybrid-rs-2"}`, nothing else
+(label `hybrid-start-library-2`, its own rationale and dossier sentence in `pack/pack.ts`). Its `_doc` item (5)
+replaces D81's "no start_library". Both choices resolve (`python3 -m stage.startlib resolve`); tests in
+`stage/tests/test_startlib.py` and `pack/test/startlib.test.ts`. No code change was needed for a second choice of the
+same library name (the package dir is `jl-seed-<jane_lib[:8]>-<library>`). Lineage 4's exam is unchanged: `cli.ts
+domains` prints exam 594a3a34a67794f0 before and after.
+
+**For Hegemon to decide.** (a) Under D80 lineage 5's seed library is hybrid-rs or a lineage-4 gen-2 candidate's
+measured library, whichever has the higher ΔO lower bound. With hybrid-rs as the seed, the required candidate is
+exactly seed + fix. With a night-evolved library as the seed, `hybrid-rs-2` starts from the hybrid's fixed code without
+that library's night changes: either keep it (it is measured like any candidate) or build the fix onto that library
+instead and re-pin. (b) Not done (the secondary idea): `Unknown` Try → Unsure. Offline on lineage 4's hybrid rounds the
+L1-confident unknown failures are T419/T430 `v:tipped` (the bug above) and T444 `v:snag` place failures, which L1
+recovers alone (89/108 L2 off, 16/18 L2 on); Unsure would hand those to Jev as well. With the stand-in fixed, tipped
+recovers in L1 (settle → look again → the routine's own stand-up), so it is not needed and not measured here.

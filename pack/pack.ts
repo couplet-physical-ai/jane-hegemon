@@ -983,8 +983,25 @@ export const HYBRID_RATIONALE =
   "whole. Expected: K about 0.881, F about 0.764, objective about 0.82: about +0.12 over the current library, about " +
   "four times the smallest detectable effect. A composite of two measured designs: this measurement is its test.";
 
-const requiredLabel = (choice: string): string => (choice === "hybrid-rs" ? "hybrid-start-library" : `start-library-${choice}`);
+/** D82: the fixed hybrid (lineage 5's required start library). Aggregates only; the lint checks the Veil's words. */
+export const HYBRID2_RATIONALE =
+  "Start library choice (D82), put in by the operator, not drafted: the champion's files unchanged plus " +
+  "start-library.json {\"start\": \"hybrid-rs-2\"}. The hybrid start library of D78 (the known procedure answered by " +
+  "exactly the current code, every other procedure the procedure-agnostic way, chosen by procedure only) with one " +
+  "generic fix in its procedure-agnostic part. Its look-again recovery used to put the blob closest to the item's " +
+  "size in place of the item after any failure; when the routine had explained the failure itself, that blob " +
+  "(a thin wall beside the place) answered for the routine's own look, the routine's own recovery for that " +
+  "situation never ran, and every candidate of the generation that carried the first hybrid lost the same " +
+  "first-time cells to it. Now such a stand-in is used only after a not-seen or partly-seen failure, and it must be " +
+  "at least half the item's footprint on each side and lie in the routine's own pick region; otherwise the routine " +
+  "looks again itself. The known procedure's answers are unchanged (every logged question answered identically). " +
+  "Checked on reserved cells that never score: where the first hybrid planned on the wrong blob, the fixed one let " +
+  "the routine stand the item up and finish.";
+
+const requiredLabel = (choice: string): string => (choice === "hybrid-rs" ? "hybrid-start-library" :
+  choice === "hybrid-rs-2" ? "hybrid-start-library-2" : `start-library-${choice}`);
 const requiredRationale = (choice: string): string => (choice === "hybrid-rs" ? HYBRID_RATIONALE :
+  choice === "hybrid-rs-2" ? HYBRID2_RATIONALE :
   `Start library choice (D78), put in by the operator, not drafted: the champion's files unchanged plus start-library.json {"start": "${choice}"}.`);
 
 /** D78: is the choice's package ready (stage/startlib.py resolve: pinned, present, files equal to the pin, a Rust
@@ -1055,7 +1072,10 @@ export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, c
         `\`${START_LIBRARY}\` \`{"start": "${choice}"}\`, nothing else: its day and its nights start from that library ` +
         "instead of the current one. " + (choice === "hybrid-rs" ? "That library answers the known procedure exactly as the " +
         "current library does and every other procedure the procedure-agnostic way (the design measured in the " +
-        "first-time section: F 0.764 against 0.514), chosen by procedure only. " : "") +
+        "first-time section: F 0.764 against 0.514), chosen by procedure only. " : choice === "hybrid-rs-2" ? "That " +
+        "library is the hybrid one (the known procedure answered exactly as now, every other procedure the " +
+        "procedure-agnostic way) with one generic fix: its look-again recovery no longer puts a size-matched stand-in " +
+        "in place of the item after a failure the routine explained itself. " : "") +
         `It counts as this generation's first-time (F) candidate and takes one of the ${count} slots: draft the other ` +
         `${Math.max(0, count - 1)}, each a different mechanism from it and from each other. Do not draft another candidate ` +
         "that only chooses a start library.",

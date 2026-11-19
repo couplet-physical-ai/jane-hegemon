@@ -62,7 +62,7 @@ import { tmpdir } from "node:os";
 import { areaOf, fileDiffs } from "../components.ts";
 import { F_NEED_MESSAGE } from "../fsteer.ts";
 import {
-  _resetNoveltyDraft, carriedChoices, changeSet, HYBRID_RATIONALE, layerOf, lintCandidate, noveltyLint, requiredStartLibrary,
+  _resetNoveltyDraft, carriedChoices, changeSet, HYBRID2_RATIONALE, HYBRID_RATIONALE, layerOf, lintCandidate, noveltyLint, requiredStartLibrary,
   START_LIBRARY, startChoice, startLibraryDossier, veilHits,
 } from "../pack.ts";
 
@@ -233,5 +233,38 @@ test("D78 pack object (subprocess, L4 exam pinned on a fake package): requiredDr
     assert.match(r.lintUnknown.join(" "), /not one of/);
   } finally {
     rmSync(t, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------- D82: lineage 5's required start library
+test("D82: lineage 5 lists hybrid-rs as lineage 4 pinned it and requires hybrid-rs-2 (the stand-in fix) in gen 1", () => {
+  const k = exam(5).start_library;
+  assert.deepEqual(Object.keys(k).sort(), ["choices", "required"]);
+  assert.deepEqual(Object.keys(k.choices), ["hybrid-rs", "hybrid-rs-2"]);
+  assert.deepEqual(k.choices["hybrid-rs"], exam(4).start_library.choices["hybrid-rs"]);
+  assert.deepEqual(k.choices["hybrid-rs-2"], { jane_lib: "083a1035264f06fa9f5040da2a3f04e11d58181d", library: "hybrid-rs",
+    library_sha: "f881c6c47fa3d3c6" });
+  assert.deepEqual(k.required, { choice: "hybrid-rs-2", gen: 1 });
+  assert.ok(frozenFiles(exam(5), "/lab").includes(STARTLIB));
+  const empty = runWith({});
+  try {
+    const r = requiredStartLibrary(exam(5), 1, CHAMP, empty, ready);
+    assert.equal(r.draft?.label, "hybrid-start-library-2");
+    assert.equal(r.draft?.rationale, HYBRID2_RATIONALE);
+    assert.deepEqual(r.draft?.files, { ...CHAMP, [START_LIBRARY]: `${JSON.stringify({ start: "hybrid-rs-2" })}\n` });
+    assert.equal(requiredStartLibrary(exam(5), 1, { ...CHAMP, [START_LIBRARY]: '{"start": "hybrid-rs-2"}\n' }, empty, ready).draft, null);
+    const f = { [START_LIBRARY]: '{"start": "hybrid-rs-2"}\n' };
+    assert.deepEqual(lintCandidate(f, { startLibrary: exam(5).start_library, rustNight: true }), []);
+    assert.deepEqual(lintCandidate({ [START_LIBRARY]: HYB }, { startLibrary: exam(5).start_library, rustNight: true }), []);
+    const lines = startLibraryDossier(exam(5), CHAMP, r.draft, 3);
+    for (const t of [HYBRID2_RATIONALE, ...lines]) {
+      assert.deepEqual(veilHits("jane/x.md", t), [], t);
+      assert.ok(!/\bT\d{3}\b|(?<![\w.])9\d{5}(?!\w)/.test(t), t);
+      assert.ok(!/STANDIN_MEASURED/.test(t), "the measured numbers are filled in");
+    }
+    assert.match(lines.join("\n"), /One slot of this generation is already taken: the hybrid-rs-2 start library/);
+    assert.match(lines.join("\n"), /one generic fix/);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
   }
 });

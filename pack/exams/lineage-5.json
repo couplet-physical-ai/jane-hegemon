@@ -1,5 +1,5 @@
 {
- "_doc": "Lineage-5 exam (hand-written by Hegemon, Nov 19, pre-registered in D80 and D81 while lineage 4 runs): lineage 4's pre-boundary exam (c13e0f2: same task, conditions, profiles, reps, instrument, nights, Rust night library, VLA/VLM keys, lab cce64b7, veil dressing, regression gate, escalation triggers) with (1) D81 fresh seeds: lineages 2-4 used dev offsets +0..+15 of 960000-960999 (+16..+19 are D41's), so dev moves to the new page 963000 (dev_base 963000, owned dev +0..+5; stage/exam.py SPLIT_PAGES comes with lineages/lineage-5/boundary.patch, applied by scripts/lineages.py at the 4 -> 5 boundary before this exam is frozen) and guard takes the last free offsets +12..+15 of 961000 (guard_base 961012); (2) D80 gates.first_time_l2on net-cells (tol 0.05, min_cells 1: the first-time Jev-on gate fails only when the net cells lost exceed max(1, 0.05 n)); (3) D80 first_time.dev_on_reps [0, 1] (two Jev-on reps per first-time cell) with lineage 4's draw settings (D72 fallback kept); the boundary adds the ready pool (T456-T459, built and judged at kit level 4) and the tasks it carries/graduates; (4) D79/D80 tasks_kit.dressing kit4-ea4ba871 (level-1/2 tasks ignore the key; a level-3 or level-5 task would be refused); (5) no start_library (D78 done: under D80 the seed library IS the hybrid or the winning candidate's library, driver/seed-override-lineage-5.json). heldout_tokens_file is filled by scripts/freeze.sh (the Vault's fresh draw).",
+ "_doc": "Lineage-5 exam (hand-written by Hegemon, Nov 19, pre-registered in D80 and D81 while lineage 4 runs): lineage 4's pre-boundary exam (c13e0f2: same task, conditions, profiles, reps, instrument, nights, Rust night library, VLA/VLM keys, lab cce64b7, veil dressing, regression gate, escalation triggers) with (1) D81 fresh seeds: lineages 2-4 used dev offsets +0..+15 of 960000-960999 (+16..+19 are D41's), so dev moves to the new page 963000 (dev_base 963000, owned dev +0..+5; stage/exam.py SPLIT_PAGES comes with lineages/lineage-5/boundary.patch, applied by scripts/lineages.py at the 4 -> 5 boundary before this exam is frozen) and guard takes the last free offsets +12..+15 of 961000 (guard_base 961012); (2) D80 gates.first_time_l2on net-cells (tol 0.05, min_cells 1: the first-time Jev-on gate fails only when the net cells lost exceed max(1, 0.05 n)); (3) D80 first_time.dev_on_reps [0, 1] (two Jev-on reps per first-time cell) with lineage 4's draw settings (D72 fallback kept); the boundary adds the ready pool (T456-T459, built and judged at kit level 4) and the tasks it carries/graduates; (4) D79/D80 tasks_kit.dressing kit4-ea4ba871 (level-1/2 tasks ignore the key; a level-3 or level-5 task would be refused); (5) D82 start_library (pre-registered before this exam is frozen): the choices hybrid-rs (D78's package exactly as lineage 4 pinned it) and hybrid-rs-2 (the same hybrid with the generic look-again stand-in fix, jane-lib 083a1035, package jl-seed-083a1035-hybrid-rs), and required = hybrid-rs-2 in generation 1 (D78's mechanism: Hegemon's own candidate = the champion's files + start-library.json, nothing else). Under D80 the seed library is still the hybrid or the winning candidate's library (driver/seed-override-lineage-5.json). heldout_tokens_file is filled by scripts/freeze.sh (the Vault's fresh draw).",
  "task": "P4a",
  "backend": "isaac",
  "conditions": [
@@ -221,5 +221,23 @@
    0,
    1
   ]
+ },
+ "start_library": {
+  "choices": {
+   "hybrid-rs": {
+    "jane_lib": "f21cf6887b51d583c7eb7e328bf4ecc3528ced0e",
+    "library": "hybrid-rs",
+    "library_sha": "c501d0ad31204fbb"
+   },
+   "hybrid-rs-2": {
+    "jane_lib": "083a1035264f06fa9f5040da2a3f04e11d58181d",
+    "library": "hybrid-rs",
+    "library_sha": "f881c6c47fa3d3c6"
+   }
+  },
+  "required": {
+   "choice": "hybrid-rs-2",
+   "gen": 1
+  }
  }
 }
