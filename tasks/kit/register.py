@@ -11,6 +11,8 @@ Called by `python -m tasks.kit.batch` (the lane's batch, from the spec's `batch_
   episode's Isaac stage (tasks.kit.stage) and `apply_params` records the layout as set up.
 - learning.eval.tasks.gt_checks: a kit task's checks come from its own score (gt["checks"]); every other task unchanged.
 - lab_autonomy.phase.station_cams("ft:<TID>"): the referee's hero camera from task.json `hero`.
+- a task with not_lifted checks (tasks.kit.gt): its GT monitor also follows those objects' highest stage z over the
+  episode (RoutineGT's 10 Hz sample) and hands it to the score; every other task gets RoutineGT unchanged.
 - the Jev supervisor (learning.vla.jev.supervisor; floor's FloorSupervisor is a subclass): a kit task is a retry task
   (decision points after a failed attempt), its withholding is the routine's own `withhold` (the mainline: the
   routine's challenge handling withheld), and the decision taken (RETRY_STAGE / REGRASP / REPLAN_TO_OBSERVED / ...) is
@@ -53,6 +55,15 @@ def make_spec_class():
             cls = _import(self.meta["routine"])
             return cls(bench, self.meta, stage_path=T.REPO / (stage or self.stage), seed=int(seed), task_dir=Path(self.task_dir))
 
+        def gt_monitor(self, bench, cfg, stask=None, policy: str = "scripted"):
+            mon = super().gt_monitor(bench, cfg, stask, policy)
+            from .gt import tracked   # noqa: PLC0415
+
+            names = tracked(self.meta)
+            if not names or stask is None:
+                return mon
+            return _track_class(T)(self, bench, stask, policy, names)
+
         def default_setup(self, bench, task, rng) -> dict:
             raise ValueError(f"{self.name}: kit episodes always carry params (tasks.kit.base_episode)")
 
@@ -87,6 +98,40 @@ def make_spec_class():
                     "layout": kit["layout"], "setup_drift_mm": drift}
 
     return KitTask
+
+
+def _track_class(T):
+    """RoutineGT plus the highest stage z of named objects over the episode (tasks.kit.gt not_lifted). It reads the
+    simulator only and writes nothing the routine reads: the numbers go to the routine object's `_gt_track`, which
+    only its score() passes on to the referee."""
+    cls = _DONE.get("track")
+    if cls is not None:
+        return cls
+
+    class TrackGT(T.RoutineGT):
+        def __init__(self, spec, bench, stask, policy, names):
+            super().__init__(spec, bench, stask, policy)
+            self._names = list(names)
+            self._zmax: dict = {}
+            stask._gt_track = self._zmax
+
+        def sample(self, t: float, station_objects=()) -> dict:
+            e = super().sample(t, station_objects)
+            import numpy as np   # noqa: PLC0415
+
+            for n in self._names:
+                try:
+                    p = np.asarray(self.bench.world[n].pose.position, float)
+                    z = float((self.S_W @ np.array([*p, 1.0]))[2])
+                except Exception as ex_:  # noqa: BLE001 - recorded by RoutineGT; the score falls back to z now
+                    self._err("track", ex_)
+                    continue
+                if z > self._zmax.get(n, float("-inf")):
+                    self._zmax[n] = z
+            return e
+
+    _DONE["track"] = TrackGT
+    return TrackGT
 
 
 def _gt_checks_patch(T, kit_names: set) -> None:

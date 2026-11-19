@@ -2067,6 +2067,22 @@ skill five times: every challenge went through `kit:look_again`.
   - The mainline stops with "something is stacked on the item", withheld as `kit:unstack`. It is restored by
     REPLAN_TO_OBSERVED only.
 
+- **`kit:slide`, opt-in** (`routine_cfg.slide`, added Nov 19 by ft-tasks-4c for the verb push/slide; tasks/README.md):
+  - The item is pushed along its support into a `to` region and never grasped: the closed hand comes down behind it
+    on the line through its centre (the fingers' flat face leads), pushes 3 cm, backs off, looks with the pole camera
+    and re-aims so every push goes through the new centre, until the centre is in the region. The geometry is plain
+    math in `tasks/kit/slide.py`.
+  - The challenge `v:snag` is plain layout (the item 25-35 degrees off its required yaw, or a lip or rubber strip in
+    its path). The detector: the yaw past `yaw_tol_deg` (12), or under 5 mm of travel in two pushes in a row.
+  - The mainline stops ("the item sits turned off the line it has to slide along", "... turned while being pushed",
+    "... stopped moving while being pushed"), withheld as `kit:reslide`, listed only when a step slides and restored
+    by REPLAN_TO_OBSERVED or REGRASP. The teacher turns the item back square with short pushes at its rearmost
+    corner, or lifts a graspable item over a lip, then slides on.
+  - The kit's own ground truth gets `not_lifted`: the item's highest stage z over the episode, followed at 10 Hz by
+    the referee's monitor (`tasks.kit.register`, only for tasks with that check), at most 5 mm above its layout z.
+    That is the kit's ground truth, not `learning/eval/referee.py`.
+  - The restore key needs nothing new: `tasks_kit.restore_branch` already restores any branch through `cur_action`.
+
 **Proofs.** `tasks/kit/tests/test_reorient.py` covers both detectors on synthetic cuboids (lying vs standing vs a wrong
 height, the top-end cue; stacked vs alone vs a wrong height or footprint), the withheld list, and the restore truth table with the flag off, on, and on with no
 decision. It needs numpy and runs in the Orb venv; CI's plain image skips it. `stage/tests/test_kit_restore.py`

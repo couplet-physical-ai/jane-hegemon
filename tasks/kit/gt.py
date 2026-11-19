@@ -18,7 +18,10 @@ Kinds (all in the task's stage frame: Z up, metres):
 - left_start: the object is more than min_m (5 cm) from where the layout put it;
 - not_moved: within tol_m (3 cm) of it;
 - (any kind) conditions: [..] limits a check to those conditions (an object absent in the others);
-- joint: a named joint of an articulated prop within [min, max] (doors), read from the server's machine list.
+- joint: a named joint of an articulated prop within [min, max] (doors), read from the server's machine list;
+- not_lifted: the object was never lifted: its highest point over the episode (the origin's stage z, sampled at 10 Hz by
+  the referee's own monitor, tasks.kit.register; without a monitor, its z now) at most max_rise_m (5 mm) above where
+  the layout put it (a slide: pushed along its support, never carried).
 success = every check True. score() returns {"success", "checks": [[name, bool], ...] (judge's order = the task's
 subtask order), "objects": {name: [x, y, z, qw, qx, qy, qz]}}; never read by any policy.
 """
@@ -74,7 +77,13 @@ def _released(bench, p_world, opening_min: float) -> bool:
     return bool(far or opened)
 
 
-def score(bench, meta: dict, kit: dict | None = None) -> dict:
+def tracked(meta: dict) -> list[str]:
+    """The objects whose height the referee's monitor follows over the episode (the not_lifted checks')."""
+    return sorted({c["object"] for c in (meta.get("gt_cfg") or {}).get("checks") or [] if c.get("kind") == "not_lifted"})
+
+
+def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None) -> dict:
+    """`track` = {object: highest stage z over the episode} from the referee's monitor (not_lifted checks only)."""
     from openyam_bench.geometry import Pose
 
     S_W = Pose.from_list(bench.description.stage_from_world).matrix
@@ -114,6 +123,10 @@ def score(bench, meta: dict, kit: dict | None = None) -> dict:
                 ok = float(np.linalg.norm(T[:3, 3] - ref)) <= float(c.get("tol_m", 0.03))
             elif kind == "joint":
                 ok = _joint_ok(bench, c)
+            elif kind == "not_lifted":
+                ref = np.asarray(((kit or {}).get("layout", {}).get("items", {}).get(obj) or {}).get("at") or c["at"], float)
+                zmax = max(float(T[2, 3]), float((track or {}).get(obj, -math.inf)))
+                ok = zmax - float(ref[2]) <= float(c.get("max_rise_m", 0.005))
             else:
                 raise ValueError(f"unknown check kind {kind!r}")
         except Exception as e:  # noqa: BLE001 - an unreadable check fails (recorded)
