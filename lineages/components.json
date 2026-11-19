@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T06:58:40Z",
+ "built_at": "2026-11-19T07:02:43Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 21,
-  "components": 32,
+  "candidates": 24,
+  "components": 39,
   "promising": 4,
   "untested": 2
  },
@@ -1079,6 +1079,68 @@
     "nCalls": 42
    },
    "kind": "new"
+  },
+  {
+   "id": "g3-0bcf012720d4cad3",
+   "label": "base-plus-own-eye-hand-checker",
+   "lineage": 3,
+   "gen": 3,
+   "components": [
+    "l3/g3/base-plus-own-eye-hand-checker/crystallizer-skill",
+    "l3/g3/base-plus-own-eye-hand-checker/recipe"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l1/g1/never-worked-groups-change-geometry/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/recipe"
+   ]
+  },
+  {
+   "id": "g3-19b1d9eb9d8a1ea6",
+   "label": "base-plus-generic-stage-library",
+   "lineage": 3,
+   "gen": 3,
+   "components": [
+    "l3/g3/base-plus-generic-stage-library/crystallizer-skill",
+    "l3/g3/base-plus-generic-stage-library/recipe"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l1/g1/never-worked-groups-change-geometry/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/recipe"
+   ]
+  },
+  {
+   "id": "g3-ed3643d223ec3cad",
+   "label": "combo-base-with-shift-end-diagnosis",
+   "lineage": 3,
+   "gen": 3,
+   "components": [
+    "l3/g3/combo-base-with-shift-end-diagnosis/crystallizer-skill",
+    "l3/g3/combo-base-with-shift-end-diagnosis/recipe",
+    "l3/g3/combo-base-with-shift-end-diagnosis/realtime-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l1/g1/never-worked-groups-change-geometry/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill",
+    "l2/g2/open-groups-tried-on-twin/recipe",
+    "l3/g2/shift-end-stage-diagnosis/realtime-skill"
+   ]
   }
  ],
  "components": [
@@ -1764,6 +1826,169 @@
    "changed": {
     "added": 3,
     "removed": 3
+   }
+  },
+  {
+   "id": "l3/g3/base-plus-own-eye-hand-checker/crystallizer-skill",
+   "candidate": "g3-0bcf012720d4cad3",
+   "label": "base-plus-own-eye-hand-checker",
+   "lineage": 3,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked",
+    "Night time plan",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l3/g3/base-plus-own-eye-hand-checker/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 108,
+    "removed": 22
+   }
+  },
+  {
+   "id": "l3/g3/base-plus-own-eye-hand-checker/recipe",
+   "candidate": "g3-0bcf012720d4cad3",
+   "label": "base-plus-own-eye-hand-checker",
+   "lineage": 3,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g3/base-plus-own-eye-hand-checker/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l3/g3/base-plus-generic-stage-library/crystallizer-skill",
+   "candidate": "g3-19b1d9eb9d8a1ea6",
+   "label": "base-plus-generic-stage-library",
+   "lineage": 3,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "One library for every procedure",
+    "When nothing worked",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l3/g3/base-plus-generic-stage-library/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 122,
+    "removed": 23
+   }
+  },
+  {
+   "id": "l3/g3/base-plus-generic-stage-library/recipe",
+   "candidate": "g3-19b1d9eb9d8a1ea6",
+   "label": "base-plus-generic-stage-library",
+   "lineage": 3,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g3/base-plus-generic-stage-library/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l3/g3/combo-base-with-shift-end-diagnosis/crystallizer-skill",
+   "candidate": "g3-ed3643d223ec3cad",
+   "label": "combo-base-with-shift-end-diagnosis",
+   "lineage": 3,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l3/g3/combo-base-with-shift-end-diagnosis/recipe",
+    "l3/g3/combo-base-with-shift-end-diagnosis/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 88,
+    "removed": 22
+   }
+  },
+  {
+   "id": "l3/g3/combo-base-with-shift-end-diagnosis/recipe",
+   "candidate": "g3-ed3643d223ec3cad",
+   "label": "combo-base-with-shift-end-diagnosis",
+   "lineage": 3,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l3/g3/combo-base-with-shift-end-diagnosis/crystallizer-skill",
+    "l3/g3/combo-base-with-shift-end-diagnosis/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l3/g3/combo-base-with-shift-end-diagnosis/realtime-skill",
+   "candidate": "g3-ed3643d223ec3cad",
+   "label": "combo-base-with-shift-end-diagnosis",
+   "lineage": 3,
+   "gen": 3,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l3/g3/combo-base-with-shift-end-diagnosis/crystallizer-skill",
+    "l3/g3/combo-base-with-shift-end-diagnosis/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 32,
+    "removed": 2
    }
   }
  ]
