@@ -139,6 +139,13 @@ lists the gates, the stacked versions and the swallowed errors, computed from th
   the library's (the repeat trigger, D36), the library's recovery is dropped. So a candidate that wants a different
   outcome must give the step something to do. On the first-time kit routine the label matters more: from lineage 4
   (D58) REPLAN / REGRASP restore the withheld branch on the next attempt.
+- **Reach the first-time cells (F is half the objective).** In lineage 3, gens 0-1, every measured candidate had
+  ΔF = 0.000 exactly, even where a night shipped: the champion library answers only its own procedure (a procedure gate
+  at the top of decide()), so first-time cells run with no library help. One candidate a generation must make the night
+  write generic, procedure-agnostic library paths (no procedure gate; centring, reach and verify keyed to stages and
+  reasons) and say so in at least two lines of the crystallizer skill; the lint sends the last slot back otherwise. A night
+  ships only on known train orders, where that gate is neutral, so pair it with a generic improvement that also wins
+  there. Cite the measured ΔF (the dossier's First-time section) in the rationale.
 - **Fit the night's cap (measured; the dossier's "Night time budget").** All of a generation's nights run at once and
   share the rehearsal lanes, so a full-set rehearsal can take far longer than one night alone would. A night that has not
   finished a qualifying rehearsal by the cap ships nothing, and a candidate whose nights ship nothing is not measured.

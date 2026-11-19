@@ -220,6 +220,28 @@ test("D51 + D62 lint: a combination and an ablation are novel; one combination a
   const t6 = t5 + 2 * 60 * 60 * 1000;
   assert.deepEqual(noveltyLint(n1, champ, prior, t6, { ...opts, commit: false }), []);
   assert.deepEqual(noveltyLint(n1, champ, prior, t6 + 1, opts), []);
+  // first-time steering (overseer, Nov 19): with first-time tasks, the last slot must be an F candidate (generic,
+  // procedure-agnostic night change) when none is in yet; waived after 2 refusals; a ledger-free lint still steers
+  _resetNoveltyDraft();
+  const t7 = t6 + 2 * 60 * 60 * 1000;
+  const fopts = { count: 3, firstTime: true };
+  assert.deepEqual(noveltyLint(n1, champ, prior, t7, fopts), []);
+  assert.deepEqual(noveltyLint(d1, champ, prior, t7 + 1, fopts), []);
+  assert.match(noveltyLint(n2, champ, prior, t7 + 2, fopts).join(), /First-time steering/);
+  const fcand = night("## One library for every procedure\nMake the library answer for any procedure, not only the one it was written for.\nKey centring and reach to generic stages, whatever the procedure is called.\nRehearse it with a reach fix that also wins on the day's orders.\n");
+  assert.deepEqual(noveltyLint(fcand, champ, prior, t7 + 3, fopts), []);
+  _resetNoveltyDraft();
+  const t8 = t7 + 2 * 60 * 60 * 1000;
+  assert.deepEqual(noveltyLint(fcand, champ, prior, t8, fopts), [], "an F candidate first: no requirement later");
+  assert.deepEqual(noveltyLint(d1, champ, prior, t8 + 1, fopts), []);
+  assert.deepEqual(noveltyLint(n2, champ, prior, t8 + 2, fopts), []);
+  _resetNoveltyDraft();
+  const t9 = t8 + 2 * 60 * 60 * 1000;
+  assert.deepEqual(noveltyLint(n1, champ, prior, t9, fopts), []);
+  assert.deepEqual(noveltyLint(d1, champ, prior, t9 + 1, fopts), []);
+  assert.match(noveltyLint(n2, champ, prior, t9 + 2, fopts).join(), /First-time/);
+  assert.match(noveltyLint(n2, champ, prior, t9 + 3, fopts).join(), /First-time/);
+  assert.deepEqual(noveltyLint(n2, champ, prior, t9 + 4, fopts), [], "waived after 2 refusals");
   // a ledger that throws fails open (D51 only)
   _resetNoveltyDraft();
   assert.deepEqual(noveltyLint(n1, champ, prior, t4 + 3 * 60 * 60 * 1000, { ledger: () => { throw new Error("x"); }, count: 3 }), []);

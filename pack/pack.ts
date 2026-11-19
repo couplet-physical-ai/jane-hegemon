@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
+import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Classification, classify, combinationNeed, componentsDossier, type Ledger, ledgerFor, ledgerJson } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -729,8 +730,9 @@ export function noveltyProblems(files: Files, champion: Files, prior: PriorCandi
 }
 
 const DRAFT_WINDOW_MS = 30 * 60 * 1000;
-let draftSeen: { at: number; champion: string; changes: Set<string>[]; kinds: (Classification | undefined)[]; comboMisses: number } =
-  { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0 };
+let draftSeen: { at: number; champion: string; changes: Set<string>[]; kinds: (Classification | undefined)[]; comboMisses: number;
+  fCands: boolean[]; fMisses: number } =
+  { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
 
 /** D62 never fails a generation closed (L3 gen 2, Nov 19: the drafter's stacks were not recognized twice, then the
  * balance rule refused the night-side slot and authoring failed closed): after this many refused attempts at the
@@ -768,9 +770,9 @@ export function draftCount(argv: string[] = process.argv, env: NodeJS.ProcessEnv
  * ledger has >= 2 promising components from >= 2 candidates. A ledger that cannot be built fails open (D51 only). */
 export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
   opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number;
-    commit?: boolean } = {}): string[] {
+    commit?: boolean; firstTime?: boolean } = {}): string[] {
   const champ = createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
-  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0 };
+  if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
   let led: Ledger | undefined;
   let cls: Classification | undefined;
   try {
@@ -797,6 +799,18 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
       // a candidate whose nights were cut off before any rehearsal finished was never measured: carrying it again is no
       // near-duplicate (Hegemon, Nov 18)
       untested: new Set((led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id)) });
+  // first-time steering (overseer, Nov 19): one F candidate a generation (lineages with first-time tasks); the last slot
+  // is sent back once none is, and the requirement is waived after F_MISSES_MAX refused attempts in a draft
+  const isF = fTarget(files, champion);
+  if (problems.length === 0 && opts.firstTime && !isF && !draftSeen.fCands.some(Boolean) &&
+    draftSeen.changes.length >= (opts.count ?? 3) - 1) {
+    if (draftSeen.fMisses < F_MISSES_MAX) {
+      problems.push(F_NEED_MESSAGE);
+      draftSeen.fMisses += 1;
+    } else {
+      console.error(`first-time steering waived for this draft after ${draftSeen.fMisses} refused attempts`);
+    }
+  }
   if (problems.length === 0 && need && !waived) {
     problems.push(need.message);
     draftSeen.comboMisses += 1;
@@ -805,9 +819,19 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
       "(the drafter's stacks were not recognized); the slot is accepted as a new candidate");
   }
   if (problems.length === 0 && opts.commit !== false) {
-    draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, changeSet(files, champion)], kinds: [...draftSeen.kinds, cls] };
+    draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, changeSet(files, champion)], kinds: [...draftSeen.kinds, cls],
+      fCands: [...draftSeen.fCands, isF] };
   }
   return problems;
+}
+
+/** The component ledger, or undefined when it cannot be built (the dossier fails open). */
+function ledgerOrNone(): Ledger | undefined {
+  try {
+    return ledgerFor();
+  } catch {
+    return undefined;
+  }
 }
 
 /** The champion round's library (round.json library_out, else library_in); null when there is none. */
@@ -1050,7 +1074,7 @@ export function rustLibraryDossierLine(k: Record<string, unknown>): string {
 }
 
 export function _resetNoveltyDraft(): void {
-  draftSeen = { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0 };
+  draftSeen = { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
 }
 
 /** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
@@ -1662,7 +1686,8 @@ export default function janePack(): Pack {
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
-        `${(context.runDir ? timeBudgetDossier(context.runDir) : []).map((l) => `\n${l}`).join("")}`;
+        `${(context.runDir ? timeBudgetDossier(context.runDir) : []).map((l) => `\n${l}`).join("")}` +
+        `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
@@ -1678,7 +1703,7 @@ export default function janePack(): Pack {
             ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount(),
             // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
             // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
-            commit: other.length === 0 }) : []),
+            commit: other.length === 0, firstTime: ftFrozen(examFile) }) : []),
       ];
     },
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression }),
