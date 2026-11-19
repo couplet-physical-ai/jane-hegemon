@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T11:29:00Z",
+ "built_at": "2026-11-19T16:28:11Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 24,
-  "components": 39,
+  "candidates": 27,
+  "components": 47,
   "promising": 4,
   "untested": 2
  },
@@ -1216,6 +1216,53 @@
     "l2/g2/open-groups-tried-on-twin/recipe",
     "l3/g2/shift-end-stage-diagnosis/realtime-skill"
    ]
+  },
+  {
+   "id": "g1-3bf233ca68e47039",
+   "label": "base-hybrid-floor-diagnosis-to-generic-half",
+   "lineage": 4,
+   "gen": 1,
+   "components": [
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-541bb9b9c2523d11",
+   "label": "hybrid-start-library",
+   "lineage": 4,
+   "gen": 1,
+   "components": [
+    "l4/g1/hybrid-start-library/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-62c096bd8e563ee7",
+   "label": "base-hybrid-hand-audit-on-gpu",
+   "lineage": 4,
+   "gen": 1,
+   "components": [
+    "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/recipe",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -2064,6 +2111,198 @@
    "changed": {
     "added": 32,
     "removed": 2
+   }
+  },
+  {
+   "id": "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+   "candidate": "g1-3bf233ca68e47039",
+   "label": "base-hybrid-floor-diagnosis-to-generic-half",
+   "lineage": 4,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "What you may read",
+    "How the library is built",
+    "The procedure",
+    "When nothing worked",
+    "Night time plan",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 86,
+    "removed": 35
+   }
+  },
+  {
+   "id": "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
+   "candidate": "g1-3bf233ca68e47039",
+   "label": "base-hybrid-floor-diagnosis-to-generic-half",
+   "lineage": 4,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
+   "candidate": "g1-3bf233ca68e47039",
+   "label": "base-hybrid-floor-diagnosis-to-generic-half",
+   "lineage": 4,
+   "gen": 1,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 32,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/start-library",
+   "candidate": "g1-3bf233ca68e47039",
+   "label": "base-hybrid-floor-diagnosis-to-generic-half",
+   "lineage": 4,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l4/g1/hybrid-start-library/start-library",
+   "candidate": "g1-541bb9b9c2523d11",
+   "label": "hybrid-start-library",
+   "lineage": 4,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill",
+   "candidate": "g1-62c096bd8e563ee7",
+   "label": "base-hybrid-hand-audit-on-gpu",
+   "lineage": 4,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "When nothing worked",
+    "Night time plan",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l4/g1/base-hybrid-hand-audit-on-gpu/recipe",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 128,
+    "removed": 33
+   }
+  },
+  {
+   "id": "l4/g1/base-hybrid-hand-audit-on-gpu/recipe",
+   "candidate": "g1-62c096bd8e563ee7",
+   "label": "base-hybrid-hand-audit-on-gpu",
+   "lineage": 4,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 5,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l4/g1/base-hybrid-hand-audit-on-gpu/start-library",
+   "candidate": "g1-62c096bd8e563ee7",
+   "label": "base-hybrid-hand-audit-on-gpu",
+   "lineage": 4,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
    }
   }
  ]
