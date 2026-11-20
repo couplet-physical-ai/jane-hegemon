@@ -1630,6 +1630,39 @@
     "reorient"
    ],
    "source": "tasks/T463/task.json"
+  },
+  {
+   "task": "T464",
+   "title": "Stand the cable gland box in the kit tray",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange lid end",
+     "material": "printed board",
+     "state": "tall box of cable glands; lying on its side (v:tipped)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, grey band",
+     "material": "printed board",
+     "state": "box of locknuts, closed; stacked on the gland box (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient",
+    "unstack"
+   ],
+   "source": "tasks/T464/task.json"
   }
  ]
 }
