@@ -1,0 +1,170 @@
+# T480 library back room, returns processing bench in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored); T429's room as it passed: a returns tray of DVD cases at the front of the bench goes back
+# against the black steel bookend, pushed, never lifted; in v:snag it was set down turned.
+#
+#   python3 -m tasks.kit.build T480        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "library" {
+  floor = [9, 7] m
+  color = "#c9c6bd"
+}
+
+# Returns processing bench: a grey laminate top on steel legs, a steel bookend at the back with processed books
+# behind it, an RFID pad and a scanner, a stack of date-due slips, a returns bin, a book truck behind.
+part "returns_bench" {
+  mu_static = 0.35  mu_dynamic = 0.3  restitution = 0.05
+  visual "box" { size = [0.62, 1.5, 0.03] m at = [0.56, 0, 0.765] m color = "#8f9294" }   # grey laminate top
+  collision "box" { size = [0.62, 1.5, 0.03] m at = [0.56, 0, 0.765] m }
+  visual "box" { size = [0.63, 1.51, 0.006] m at = [0.56, 0, 0.747] m color = "#5b6167" }   # edge band
+  visual "box" { size = [0.04, 0.04, 0.75] m at = [0.29, -0.72, 0.375] m color = "#3d4247" }   # steel leg
+  collision "box" { size = [0.04, 0.04, 0.75] m at = [0.29, -0.72, 0.375] m }
+  visual "box" { size = [0.04, 0.04, 0.75] m at = [0.29, 0.72, 0.375] m color = "#3d4247" }   # steel leg
+  collision "box" { size = [0.04, 0.04, 0.75] m at = [0.29, 0.72, 0.375] m }
+  visual "box" { size = [0.04, 0.04, 0.75] m at = [0.83, -0.72, 0.375] m color = "#3d4247" }   # steel leg
+  collision "box" { size = [0.04, 0.04, 0.75] m at = [0.83, -0.72, 0.375] m }
+  visual "box" { size = [0.04, 0.04, 0.75] m at = [0.83, 0.72, 0.375] m color = "#3d4247" }   # steel leg
+  collision "box" { size = [0.04, 0.04, 0.75] m at = [0.83, 0.72, 0.375] m }
+  visual "box" { size = [0.004, 0.2, 0.16] m at = [0.642, 0, 0.86] m color = "#1b1c1e" }   # bookend
+  collision "box" { size = [0.004, 0.2, 0.16] m at = [0.642, 0, 0.86] m }
+  visual "box" { size = [0.1, 0.2, 0.002] m at = [0.692, 0, 0.781] m color = "#1b1c1e" }   # bookend foot
+  visual "box" { size = [0.16, 0.03, 0.24] m at = [0.73, 0.235, 0.9] m rpy = [-3, 0, 0] deg color = "#7a2c1e" }   # shelved book
+  visual "box" { size = [0.0008, 0.018, 0.03] m at = [0.6496, 0.235, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.022, 0.21] m at = [0.73, 0.207, 0.885] m rpy = [-1, 0, 0] deg color = "#2c5d8f" }   # shelved book
+  visual "box" { size = [0.0008, 0.0132, 0.03] m at = [0.6496, 0.207, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.04, 0.26] m at = [0.73, 0.174, 0.91] m rpy = [1, 0, 0] deg color = "#1b1c1e" }   # shelved book
+  visual "box" { size = [0.0008, 0.024, 0.03] m at = [0.6496, 0.174, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.018, 0.19] m at = [0.73, 0.143, 0.875] m rpy = [3, 0, 0] deg color = "#2e6b3a" }   # shelved book
+  visual "box" { size = [0.0008, 0.0108, 0.03] m at = [0.6496, 0.143, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.035, 0.23] m at = [0.73, 0.1145, 0.895] m rpy = [-3, 0, 0] deg color = "#c0392b" }   # shelved book
+  visual "box" { size = [0.0008, 0.021, 0.03] m at = [0.6496, 0.1145, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.025, 0.25] m at = [0.73, 0.0825, 0.905] m rpy = [-1, 0, 0] deg color = "#3e3a5c" }   # shelved book
+  visual "box" { size = [0.0008, 0.015, 0.03] m at = [0.6496, 0.0825, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.03, 0.2] m at = [0.73, 0.053, 0.88] m rpy = [1, 0, 0] deg color = "#5a5d61" }   # shelved book
+  visual "box" { size = [0.0008, 0.018, 0.03] m at = [0.6496, 0.053, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.028, 0.22] m at = [0.73, 0.022, 0.89] m rpy = [3, 0, 0] deg color = "#7a2c1e" }   # shelved book
+  visual "box" { size = [0.0008, 0.0168, 0.03] m at = [0.6496, 0.022, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.02, 0.18] m at = [0.73, -0.004, 0.87] m rpy = [-3, 0, 0] deg color = "#2e6b3a" }   # shelved book
+  visual "box" { size = [0.0008, 0.012, 0.03] m at = [0.6496, -0.004, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.036, 0.25] m at = [0.73, -0.034, 0.905] m rpy = [-1, 0, 0] deg color = "#2c5d8f" }   # shelved book
+  visual "box" { size = [0.0008, 0.0216, 0.03] m at = [0.6496, -0.034, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.024, 0.21] m at = [0.73, -0.066, 0.885] m rpy = [1, 0, 0] deg color = "#5a3b2a" }   # shelved book
+  visual "box" { size = [0.0008, 0.0144, 0.03] m at = [0.6496, -0.066, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.03, 0.23] m at = [0.73, -0.095, 0.895] m rpy = [3, 0, 0] deg color = "#1b1c1e" }   # shelved book
+  visual "box" { size = [0.0008, 0.018, 0.03] m at = [0.6496, -0.095, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.022, 0.2] m at = [0.73, -0.123, 0.88] m rpy = [-3, 0, 0] deg color = "#c0392b" }   # shelved book
+  visual "box" { size = [0.0008, 0.0132, 0.03] m at = [0.6496, -0.123, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.034, 0.24] m at = [0.73, -0.153, 0.9] m rpy = [-1, 0, 0] deg color = "#3e3a5c" }   # shelved book
+  visual "box" { size = [0.0008, 0.0204, 0.03] m at = [0.6496, -0.153, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.16, 0.026, 0.19] m at = [0.73, -0.185, 0.875] m rpy = [1, 0, 0] deg color = "#5a5d61" }   # shelved book
+  visual "box" { size = [0.0008, 0.0156, 0.03] m at = [0.6496, -0.185, 0.82] m color = "#f2f2ee" }   # spine label
+  visual "box" { size = [0.22, 0.3, 0.012] m at = [0.4, 0.48, 0.786] m color = "#2a2b2e" }   # RFID pad
+  visual "box" { size = [0.16, 0.24, 0.0006] m at = [0.4, 0.48, 0.7923] m color = "#3a3d40" }   # pad face
+  visual "box" { size = [0.09, 0.07, 0.035] m at = [0.66, 0.42, 0.7975] m color = "#1b1c1e" }   # scanner stand
+  visual "box" { size = [0.04, 0.035, 0.13] m at = [0.66, 0.42, 0.87] m rpy = [0, 15, 0] deg color = "#2a2b2e" }   # scanner
+  visual "box" { size = [0.13, 0.09, 0.02] m at = [0.7, 0.6, 0.79] m rpy = [0, 0, -9] deg color = "#f4f2ea" }   # date-due slips
+  visual "box" { size = [0.3, 0.4, 0.3] m at = [0.62, -0.58, 0.93] m color = "#2c5d8f" }   # returns bin
+  visual "box" { size = [0.004, 0.36, 0.08] m at = [0.468, -0.58, 1] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0006, 0.28, 0.008] m at = [0.4664, -0.58, 1.025] m color = "#151515" }
+  visual "box" { size = [0.0006, 0.22, 0.008] m at = [0.4664, -0.58, 1.005] m color = "#151515" }
+  visual "box" { size = [0.0006, 0.16, 0.008] m at = [0.4664, -0.58, 0.985] m color = "#151515" }
+  visual "box" { size = [0.2, 0.03, 0.22] m at = [0.6, -0.48, 1.1] m rpy = [0, 12, 0] deg color = "#7a2c1e" }   # book in the bin
+  visual "box" { size = [0.2, 0.03, 0.22] m at = [0.6, -0.53, 1.1] m rpy = [0, 12, 0] deg color = "#2e6b3a" }   # book in the bin
+  visual "box" { size = [0.2, 0.03, 0.22] m at = [0.6, -0.58, 1.1] m rpy = [0, 12, 0] deg color = "#2c5d8f" }   # book in the bin
+  visual "box" { size = [0.2, 0.03, 0.22] m at = [0.6, -0.63, 1.1] m rpy = [0, 12, 0] deg color = "#1b1c1e" }   # book in the bin
+}
+
+# Returns crate of DVDs: a grey plastic crate with hand holes holding a stack of six DVD cases with a returns slip on top,
+# 170 x 240 x 100 mm, 1.3 kg, too wide to grip.
+part "returns_tray" {
+  mass = 1.3 kg  com = [0, 0, 0] m  inertia = [0.007323, 0.004214, 0.009371, 0, 0, 0] kg*m2
+  mu_static = 0.35  mu_dynamic = 0.3  restitution = 0.05
+  visual "box" { size = [0.17, 0.24, 0.004] m at = [0.0, 0.0, -0.048] m color = "#5d6266" }   # crate floor
+  visual "box" { size = [0.17, 0.005, 0.1] m at = [0.0, -0.1175, 0.0] m color = "#5d6266" }   # crate wall
+  visual "box" { size = [0.17, 0.005, 0.1] m at = [0.0, 0.1175, 0.0] m color = "#5d6266" }   # crate wall
+  visual "box" { size = [0.005, 0.24, 0.1] m at = [0.0825, 0.0, 0.0] m color = "#5d6266" }   # crate wall
+  visual "box" { size = [0.005, 0.24, 0.1] m at = [-0.0825, 0.0, 0.0] m color = "#5d6266" }   # crate wall
+  visual "box" { size = [0.0006, 0.04, 0.025] m at = [-0.0853, -0.07, 0.02] m color = "#2a2d30" }   # hand hole
+  visual "box" { size = [0.0006, 0.04, 0.025] m at = [-0.0853, 0.07, 0.02] m color = "#2a2d30" }   # hand hole
+  visual "box" { size = [0.0006, 0.07, 0.03] m at = [-0.0853, 0.0, -0.02] m color = "#f2f2ee" }   # crate label
+  visual "box" { size = [0.15, 0.21, 0.0148] m at = [0.003, 0.004, -0.0382] m color = "#1b1c1e" }   # DVD case
+  visual "box" { size = [0.0006, 0.21, 0.01] m at = [-0.0723, 0.004, -0.0382] m color = "#f2f2ee" }   # spine insert
+  visual "box" { size = [0.15, 0.21, 0.0148] m at = [-0.003, 0.004, -0.0227] m color = "#2c5d8f" }   # DVD case
+  visual "box" { size = [0.0006, 0.21, 0.01] m at = [-0.0783, 0.004, -0.0227] m color = "#e8e6df" }   # spine insert
+  visual "box" { size = [0.15, 0.21, 0.0148] m at = [0.003, -0.004, -0.0072] m color = "#1b1c1e" }   # DVD case
+  visual "box" { size = [0.0006, 0.21, 0.01] m at = [-0.0723, -0.004, -0.0072] m color = "#f2f2ee" }   # spine insert
+  visual "box" { size = [0.15, 0.21, 0.0148] m at = [-0.003, -0.004, 0.0083] m color = "#7a2c1e" }   # DVD case
+  visual "box" { size = [0.0006, 0.21, 0.01] m at = [-0.0783, -0.004, 0.0083] m color = "#e8e6df" }   # spine insert
+  visual "box" { size = [0.15, 0.21, 0.0148] m at = [0.003, 0.004, 0.0238] m color = "#1b1c1e" }   # DVD case
+  visual "box" { size = [0.0006, 0.21, 0.01] m at = [-0.0723, 0.004, 0.0238] m color = "#f2f2ee" }   # spine insert
+  visual "box" { size = [0.15, 0.21, 0.0148] m at = [-0.003, 0.004, 0.0392] m color = "#2e5e45" }   # DVD case
+  visual "box" { size = [0.0006, 0.21, 0.01] m at = [-0.0783, 0.004, 0.0392] m color = "#e8e6df" }   # spine insert
+  visual "box" { size = [0.11, 0.15, 0.0008] m at = [-0.003, 0.0, 0.0474] m color = "#e9edf2" }   # cover sleeve
+  visual "box" { size = [0.05, 0.06, 0.0008] m at = [-0.02, -0.04, 0.0479] m color = "#f4f2ea" }   # returns slip
+  visual "box" { size = [0.04, 0.003, 0.0004] m at = [-0.02, -0.033, 0.0483] m color = "#2a2a2a" }
+  visual "box" { size = [0.0328, 0.003, 0.0004] m at = [-0.02, -0.04, 0.0483] m color = "#2a2a2a" }
+  visual "box" { size = [0.0256, 0.003, 0.0004] m at = [-0.02, -0.047, 0.0483] m color = "#2a2a2a" }
+  collision "box" { size = [0.17, 0.24, 0.1] m at = [0, 0, 0] m }
+}
+
+# Library back room: steel shelving of books along the walls, a book truck with returns, a mending table,
+# a book drop chute with a bin on wheels, block walls with notices, a tile floor.
+part "back_room" {
+  visual "box" { size = [0.03, 7, 2.75] m at = [2.2, 0, 1.375] m color = "#dcd8cc" }   # block wall
+  visual "box" { size = [3.8, 0.03, 2.75] m at = [0.3, -3.45, 1.375] m color = "#dcd8cc" }   # side wall
+  visual "box" { size = [3.8, 0.03, 2.75] m at = [0.3, 3.45, 1.375] m color = "#dcd8cc" }   # side wall
+  visual "box" { size = [0.5, 1, 1.1] m at = [1.5, 0.6, 0.55] m color = "#5b6167" }   # book truck
+  visual "box" { size = [0.2, 0.03, 0.22] m at = [1.5, 0.2, 0.47] m rpy = [0, 0, -6] deg color = "#7a2c1e" }   # book on the truck
+  visual "box" { size = [0.2, 0.04, 0.2] m at = [1.5, 0.29, 0.47] m rpy = [0, 0, 0] deg color = "#2c5d8f" }   # book on the truck
+  visual "box" { size = [0.2, 0.05, 0.18] m at = [1.5, 0.38, 0.47] m rpy = [0, 0, 6] deg color = "#2e6b3a" }   # book on the truck
+  visual "box" { size = [0.2, 0.03, 0.16] m at = [1.5, 0.47, 0.47] m rpy = [0, 0, -6] deg color = "#1b1c1e" }   # book on the truck
+  visual "box" { size = [0.2, 0.04, 0.22] m at = [1.5, 0.56, 0.47] m rpy = [0, 0, 0] deg color = "#5a3b2a" }   # book on the truck
+  visual "box" { size = [0.2, 0.05, 0.2] m at = [1.5, 0.65, 0.47] m rpy = [0, 0, 6] deg color = "#7a2c1e" }   # book on the truck
+  visual "box" { size = [0.2, 0.03, 0.18] m at = [1.5, 0.74, 0.47] m rpy = [0, 0, -6] deg color = "#2c5d8f" }   # book on the truck
+  visual "box" { size = [0.2, 0.04, 0.16] m at = [1.5, 0.83, 0.47] m rpy = [0, 0, 0] deg color = "#2e6b3a" }   # book on the truck
+  visual "box" { size = [0.2, 0.05, 0.22] m at = [1.5, 0.92, 0.47] m rpy = [0, 0, 6] deg color = "#1b1c1e" }   # book on the truck
+  visual "box" { size = [0.2, 0.03, 0.22] m at = [1.5, 0.2, 0.87] m rpy = [0, 0, -6] deg color = "#7a2c1e" }   # book on the truck
+  visual "box" { size = [0.2, 0.04, 0.2] m at = [1.5, 0.29, 0.87] m rpy = [0, 0, 0] deg color = "#2c5d8f" }   # book on the truck
+  visual "box" { size = [0.2, 0.05, 0.18] m at = [1.5, 0.38, 0.87] m rpy = [0, 0, 6] deg color = "#2e6b3a" }   # book on the truck
+  visual "box" { size = [0.2, 0.03, 0.16] m at = [1.5, 0.47, 0.87] m rpy = [0, 0, -6] deg color = "#1b1c1e" }   # book on the truck
+  visual "box" { size = [0.2, 0.04, 0.22] m at = [1.5, 0.56, 0.87] m rpy = [0, 0, 0] deg color = "#5a3b2a" }   # book on the truck
+  visual "box" { size = [0.2, 0.05, 0.2] m at = [1.5, 0.65, 0.87] m rpy = [0, 0, 6] deg color = "#7a2c1e" }   # book on the truck
+  visual "box" { size = [0.2, 0.03, 0.18] m at = [1.5, 0.74, 0.87] m rpy = [0, 0, -6] deg color = "#2c5d8f" }   # book on the truck
+  visual "box" { size = [0.2, 0.04, 0.16] m at = [1.5, 0.83, 0.87] m rpy = [0, 0, 0] deg color = "#2e6b3a" }   # book on the truck
+  visual "box" { size = [0.2, 0.05, 0.22] m at = [1.5, 0.92, 0.87] m rpy = [0, 0, 6] deg color = "#1b1c1e" }   # book on the truck
+  visual "box" { size = [0.8, 0.5, 1.2] m at = [1.6, -1.4, 0.6] m color = "#5b6167" }   # book drop bin
+  visual "box" { size = [0.3, 0.5, 0.6] m at = [2, -1.4, 1.5] m color = "#7b8187" }   # drop chute
+  visual "box" { size = [5, 7, 0.002] m at = [0.5, 0, 0.001] m color = "#c9c6bd" }   # tile floor
+}
+
+fn t480_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.returns_bench, id = "returns_bench", at = [0, 0, 0] m, body = "static"),
+    instance(part.back_room, id = "back_room", at = [0, 0, 0] m, body = "static"),
+    instance(part.returns_tray, id = "returns_tray", at = [0.4, 0.0, 0.83] m, body = "dynamic"),
+    label = "library back room: returns bench",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T480 library back room"
+  value  = t480_scene()
+}
+
+# Library back room: 4000 K troffers in a tile grid, one over the bench, one over the truck; window light from a
+# clerestory on the side wall.
+light "troffer_bench" { kind = "rect"  at = [0.55, 0, 2.7] m  size = [0.6, 1.2] m  lumens = 3000  cct = 4000 }
+light "troffer_truck" { kind = "rect"  at = [1.5, 0.8, 2.7] m  size = [0.6, 1.2] m  lumens = 2400  cct = 4000 }
+light "clerestory" { kind = "rect"  at = [0.6, 3.4, 2.4] m  size = [1.6, 0.3] m  lumens = 1200  cct = 6000 }
+light "ambient" { kind = "dome"  intensity = 0.03  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

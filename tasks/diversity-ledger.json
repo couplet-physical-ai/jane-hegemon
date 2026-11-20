@@ -2151,6 +2151,31 @@
     "unstack"
    ],
    "source": "tasks/T476/task.json"
+  },
+  {
+   "task": "T480",
+   "title": "Push the DVD returns crate back to the bookend",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "crate",
+     "colour": "grey, DVD cases inside",
+     "material": "plastic",
+     "state": "returns crate full of DVD cases, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T480/task.json"
   }
  ]
 }
