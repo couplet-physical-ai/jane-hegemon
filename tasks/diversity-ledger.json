@@ -2626,6 +2626,38 @@
     "reorient"
    ],
    "source": "tasks/T496/task.json"
+  },
+  {
+   "task": "T499",
+   "title": "Seat the SFP box in the spares tray",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of SFP transceivers, closed; hanging tilted on the pocket's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "box of cable labels, closed; stacked on the SFP box (v:stacked)"
+    }
+   ],
+   "scene_type": "plant room",
+   "lighting_label": "dim",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T499/task.json"
   }
  ]
 }

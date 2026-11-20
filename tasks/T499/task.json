@@ -1,0 +1,511 @@
+{
+ "id": "T499",
+ "title": "Seat the SFP box in the spares tray",
+ "setting": "Network equipment room at night, wire staging rack: the robot works on the rack's top shelf (chrome wire shelving with a dark grey anti-static mat, a blue label holder strip with printed location labels along its front), a white printed box of SFP transceivers with a blue band on the shelf, a grey spares tray with a fitted pocket and a pocket label on the shelf's right end, an empty stand to the left, two lower shelves of boxed network spares, a reel of cable, a bundle of patch cords and a work sheet on the shelf's far half; a row of black 42U racks of servers, switches and patch panels with green and amber status lights, a yellow cable ladder tray overhead, steel shelving of boxed switches, grey UPS cabinets and a raised access floor of grey tiles around it.",
+ "lighting": "Night: the room's ceiling panels are off; one LED panel over the staging rack at low output, the racks' status lights, a dim strip over the cold aisle and the exit sign's red glow. Dim, with the racks in deep shadow.",
+ "objects": [
+  "optic box: white printed board box of SFP optical transceivers with a blue band, a product label and an end label, 115 x 72 x 55 mm, 0.45 kg",
+  "(v:stacked) label box: white carton of cable labels with a green band, 80 x 60 x 35 mm, 0.15 kg, sitting on top of the SFP box",
+  "spares tray pocket: grey fitted pocket on the shelf's right end, 137 x 94 mm inside and 20 mm deep"
+ ],
+ "goal": "The SFP box is seated flat in the spares tray's pocket, square to it, at rest, released; anything else stays on the shelf.",
+ "challenges": [
+  {
+   "condition": "v:jam",
+   "what": "the SFP box was dropped onto the tray crooked: it hangs tilted on the pocket's lip, turned about 30 degrees, not seated. The robot has to notice it is not seated, lift it off the lip, square it to the pocket and seat it again."
+  },
+  {
+   "condition": "v:stacked",
+   "what": "a box of cable labels was put down on top of the SFP box: the robot has to notice the stack, lift the label box off and set it down on the shelf, then seat the SFP box."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:jam",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:jam": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T499.routine:Routine",
+ "gt": "tasks.T499.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Network room, staging rack: the box of SFP transceivers for the core switch (white with a blue band, about 115 x 72 x 55 mm) is on the top shelf. Seat it flat and square in the pocket of the grey spares tray on the right end of the shelf. Anything else on the shelf stays on the shelf.",
+ "station_label": "Exowatt Austin network equipment room, staging rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "optic_box": {
+    "at": [
+     0.46,
+     0.0,
+     0.8135
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "label_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:jam": {
+    "items": {
+     "optic_box": {
+      "at": [
+       0.42,
+       -0.34,
+       0.8435
+      ],
+      "yaw_deg": -30,
+      "rpy_deg": [
+       0,
+       8,
+       0
+      ],
+      "jitter_xy": [
+       0.004,
+       0.004
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   },
+   "v:stacked": {
+    "items": {
+     "label_box": {
+      "absent": false,
+      "rel": "optic_box",
+      "at": [
+       0.0,
+       0.0,
+       0.8595
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "optic_box",
+   "size": [
+    0.115,
+    0.072,
+    0.055
+   ],
+   "mass": 0.45,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    0.0
+   ],
+   "half": [
+    0.11,
+    0.1
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.004,
+    0.004
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.0575,
+    0.036
+   ],
+   "surface_z": 0.79
+  },
+  "insert": {
+   "yaw_deg": 0,
+   "seat_tol_m": 0.012,
+   "pos_tol_m": 0.015,
+   "yaw_tol_deg": 8,
+   "look_widen_m": 0.05
+  },
+  "aside": {
+   "center": [
+    0.5,
+    0.15
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  },
+  "unstack": {
+   "items": [
+    "label_box"
+   ]
+  },
+  "item_sizes": {
+   "label_box": [
+    0.08,
+    0.06,
+    0.035
+   ]
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "label_box"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "optic_box_seated",
+    "kind": "in_region",
+    "object": "optic_box",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.8175
+     ],
+     "half": [
+      0.013,
+      0.013,
+      0.004
+     ]
+    }
+   },
+   {
+    "name": "optic_box_flat",
+    "kind": "upright",
+    "object": "optic_box",
+    "max_tilt_deg": 4
+   },
+   {
+    "name": "optic_box_at_rest",
+    "kind": "at_rest",
+    "object": "optic_box"
+   },
+   {
+    "name": "optic_box_released",
+    "kind": "released",
+    "object": "optic_box"
+   },
+   {
+    "name": "label_box_on_the_deck",
+    "kind": "in_region",
+    "object": "label_box",
+    "region": {
+     "center": [
+      0.56,
+      -0.02,
+      0.8035
+     ],
+     "half": [
+      0.24,
+      0.46,
+      0.03
+     ]
+    },
+    "conditions": [
+     "v:stacked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#16181b",
+    "#0f1012",
+    "#2b2e32",
+    "#1c1e21",
+    "#24272b",
+    "#1f2226",
+    "#2a2d31",
+    "#3a3d42"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c3c7cb",
+    "#9aa0a6",
+    "#7d838a",
+    "#c9cbcc",
+    "#d4d6d8"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#d9b81f",
+    "#2f5fae",
+    "#2f6fd0",
+    "#e3c31f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b7b9b5"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8d9093",
+    "#6a6e72",
+    "#55595d"
+   ],
+   "roughness": 0.55,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#e8e6df",
+    "#f0efe9",
+    "#e2e0d8",
+    "#d9d6cc"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2b3036"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#3fd16b",
+    "#e8a21f",
+    "#3b7be0"
+   ],
+   "roughness": 0.2,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d9681f",
+    "#3fbf5f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#3d4247"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_FuseBox_01",
+   "at": [
+    1.0,
+    -2.92,
+    1.3
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "office:SM_MonitorPC",
+   "at": [
+    0.2,
+    2.55,
+    0.755
+   ],
+   "yaw_deg": -90,
+   "scale": 0.6
+  },
+  {
+   "asset": "office:SM_KeyboardPC",
+   "at": [
+    0.05,
+    2.5,
+    0.755
+   ],
+   "yaw_deg": -90
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    -0.25,
+    2.3,
+    0.0
+   ],
+   "yaw_deg": 60
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 7,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "653ac6880cdbc0b192aa52ca77a4c7273bb8c9b19b93a22f44802a6206d1e04d",
+  "usd": "9d8fc5f547553bcc4de0cf94fc47447cbb82f385d9db15a0477012971324ff97",
+  "isaac": "4c1d68939e2d8ff63c41d4947acf07d9276153a205b9d05f03f2361f47bb2bd9",
+  "realism": "a31b5705670f9e2f94de3187343276aa9676e38c5554b3b7a21894181291d3a9",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "2a5fe54abb8550c5ca0fffdc8144eb8a5bf6c9c7a51f2d73e1ddf28f31cada41",
+  "realism4": "7b83f7d0f2beddc376304907915263e0a974a74308b90182adb00c6d14d02a7b"
+ },
+ "validation": {
+  "passed": false,
+  "dropped": "not canaried: its room (R1, network equipment room) failed its probe (T496 instrument-degraded x2); v1 (item sfp_box) failed the teacher check (nominal 0/4: the box seen split, the lift's IK failed, it hung on the pocket lip), the renamed v2 (optic_box) was not re-validated"
+ },
+ "pool": "dropped"
+}
