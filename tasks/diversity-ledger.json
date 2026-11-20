@@ -2213,7 +2213,7 @@
    "title": "Seat the heatsink in the kitting tray",
    "batch": "L7 batch 6",
    "lineage": 7,
-   "status": "ready",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],

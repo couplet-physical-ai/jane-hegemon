@@ -620,8 +620,8 @@
     "outcome": "pass"
    }
   },
-  "passed": true,
-  "dropped": null
+  "passed": false,
+  "dropped": "superseded: room level is L4 (box-hero A/B T479/T490); a level choice, not a failure (the task passed its own canary W1 4/6 vs 4/6 at level 2)"
  },
- "pool": "ready"
+ "pool": "dropped"
 }
