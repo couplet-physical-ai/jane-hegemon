@@ -9,7 +9,8 @@
   "L4 batch 3",
   "L5 batch 4",
   "L6 batch 5",
-  "L7 batch 6"
+  "L7 batch 6",
+  "L7 batch 7"
  ],
  "vocabulary": {
   "verbs": {
@@ -64,7 +65,8 @@
    "L5 batch 4": "first-time batch 4 for lineage 5 (ft-tasks-5, from Nov 19 09:25Z; kit:insert, dressing level 5)",
    "L6 batch 5": "first-time batch 5 for lineage 6 (ft-tasks-6, from Nov 20 08:06Z; D83 reference gate; two challenges per task, unstack + sort; dim stores cage and variable cold room at level 4)",
    "L7 batch 6": "first-time batch 6 for lineage 7 (ft-tasks-7, from Nov 20 13:03Z; room-first: rooms canary-validated at dressing level 4 before tasks, at most 2 tasks per room; D83 reference gate)",
-   "D87 trial 1": "D87 trial 1 arms (simready-prep, Nov 20): a variant of a committed task with one visual changed, asked only by D87's canary windows; never a pool entry"
+   "D87 trial 1": "D87 trial 1 arms (simready-prep, Nov 20): a variant of a committed task with one visual changed, asked only by D87's canary windows; never a pool entry",
+   "L7 batch 7": "first-time batch 7 for lineage 7 (ft-tasks-8, from Nov 20 16:50Z; room-first: 3 new rooms probed at dressing level 4 with box-mesh heroes, marginal rooms re-probed, at most 2 tasks per new room and 1 per marginal room or the cage; D83 reference gate; D86 admission on the pooled count of two canary windows)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -2565,6 +2567,38 @@
     "reseat"
    ],
    "source": "tasks/T591/task.json"
+  },
+  {
+   "task": "T498",
+   "title": "Sort the two archive card boxes",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "sort",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "archive box",
+     "colour": "white, yellow lid",
+     "material": "printed board",
+     "state": "box of index cards, closed"
+    },
+    {
+     "class": "archive box",
+     "colour": "white, blue lid",
+     "material": "printed board",
+     "state": "box of index cards, closed; stacked on the other (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T498/task.json"
   }
  ]
 }
