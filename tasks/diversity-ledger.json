@@ -1841,6 +1841,38 @@
     "reorient"
    ],
    "source": "tasks/T467/task.json"
+  },
+  {
+   "task": "T471",
+   "title": "Dock the temperature logger",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "data logger",
+     "colour": "white-grey, dark display",
+     "material": "plastic",
+     "state": "temperature data logger; hanging tilted on the dock's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "pack of sample labels, closed; stacked on the logger (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "variable",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T471/task.json"
   }
  ]
 }
