@@ -2314,6 +2314,37 @@
     "unstack"
    ],
    "source": "tasks/T488/task.json"
+  },
+  {
+   "task": "T489",
+   "title": "Put the returned parcel in the outbound tote",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "parcel",
+     "colour": "kraft brown, red band",
+     "material": "corrugated cardboard",
+     "state": "returned parcel, closed, in the arriving tote"
+    },
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "box of thermal label rolls, closed; stacked on the parcel (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T489/task.json"
   }
  ]
 }
