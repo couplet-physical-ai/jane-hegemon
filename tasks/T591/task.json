@@ -34,8 +34,8 @@
   "v:jam": "isaac"
  },
  "orb": "scene.orb",
- "routine": "tasks.T490.routine:Routine",
- "gt": "tasks.T490.gt:score",
+ "routine": "tasks.T591.routine:Routine",
+ "gt": "tasks.T591.gt:score",
  "horizon_s": 240.0,
  "episode_timeout_s": 2400,
  "work_order": "Covering the Miami assembly floor today, kitting table 4: the boxed cooling fan for the next controller kit (white box with a blue band, about 72 x 72 x 30 mm) is in the blue parts bin. Seat it flat and square in the big square cutout of the black foam tray.",

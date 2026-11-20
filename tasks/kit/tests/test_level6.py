@@ -190,10 +190,21 @@ class TrialArmsTest(unittest.TestCase):
         ta, tb = json.loads((a / "task.json").read_text()), json.loads((b / "task.json").read_text())
         self.assertEqual((tb["variant_of"], tb["trial"]["arm"]), ("T490", "B"))
         self.assertNotIn("pool", tb)
-        drop = ("id", "variant_of", "trial", "validation", "pool")
+        drop = ("id", "variant_of", "trial", "validation", "pool", "routine", "gt")
         self.assertEqual({k: v for k, v in ta.items() if k not in drop}, {k: v for k, v in tb.items() if k not in drop})
+        for k in ("routine", "gt"):
+            self.assertEqual(tb[k], ta[k].replace("tasks.T490.", "tasks.T591."))
         for rel in ("isaac/setting.usda", "isaac/realism.usda", "isaac/realism3.usda", "isaac/realism4.usda", "scene.orb"):
             self.assertEqual((a / rel).read_bytes(), (b / rel).read_bytes(), rel)
+
+    def test_arms_import_their_own_package(self):
+        # the box bundle carries only the arm's package (stage.firsttime.bundle_tids): never point at T490's modules
+        for tid in ("T590", "T591"):
+            t = json.loads((ROOT / tid / "task.json").read_text())
+            for k in ("routine", "gt"):
+                self.assertTrue(t[k].startswith(f"tasks.{tid}."), (tid, k, t[k]))
+                mod, attr = t[k].split(":")
+                self.assertTrue((ROOT / tid / (mod.rsplit(".", 1)[1] + ".py")).exists())
 
     def test_arms_draw_the_base_tasks_layout(self):
         t490, t590, t591 = (K.load(ROOT / x) for x in ("T490", "T590", "T591"))
