@@ -31,3 +31,15 @@ Started Nov 19, 11:27Z by the lineage driver (`scripts/lineages.py`) from checko
 - gen 1: **significant, gate-blocked** (champion retained by the rule): 2 candidate(s) with ΔO lower bound > 0 stopped only by first-time L2-on success; best g1-541bb9b9c2523d11 "hybrid-start-library" ΔO +0.123 (CI90 +0.109..+0.137), ΔK +0.007, ΔF +0.240
 - gen 2: **significant, gate-blocked** (champion retained by the rule): 2 candidate(s) with ΔO lower bound > 0 stopped only by first-time L2-on success; best g2-c101fe8c118f9f73 "generic-half-recoveries-checked-across-procedures" ΔO +0.112 (CI90 +0.100..+0.124), ΔK -0.010, ΔF +0.234
 <!-- /lineages.py: verdicts -->
+
+## Ended — Nov 20, 03:59Z: not adopted
+
+<!-- lineages.py: lineage-4 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out not scored (no final); dev: seed gen 0 0.469, final champion 0.469 (4 dev / 2 held-out task(s), R 6). F held-out by lineage: none yet; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Stop**: `operator: D80 end rule (pre-registered D80 cdb59dd, written 2026-11-19T22:18Z before lineage 4 gen 2 was drafted or scored): lineage 4 gen 2: g2-0154ea22bf7c6cc0 lowerO +0.103 blocked only by ['first-time L2-on success']; g2-c101fe8c118f9f73 lowerO +0.103 blocked only by ['first-time L2-on success'] -> lineage 5 seeded with hybrid-rs (jane-lib f21cf68; lineage 4 gen 1 g1-541bb9b9c2523d11 ΔO +0.123, lower +0.112) (lowerO +0.112)` after gen 2.
+- **Promotions**: none.
+- **Final**: not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed.
+- **Spend** (core ledger): $321.54.
+- **Next**: lineage 5, frozen and started by the driver.
