@@ -83,12 +83,12 @@ case $cmd in
   start)
     mkdir -p "$RUN"
     [ -f "$RUN/ADOPTION-RULE.md" ] || { echo "refusing: $RUN/ADOPTION-RULE.md must be pre-registered before gen 0" >&2; exit 2; }
-    # devbox no-starve rule: the orchestrator (its own unit, 8 GB) and Jane's sandboxed nights share the slice's caps
-    # (4 cores, 20 GB; the devbox has 16 cores / 61 GB); each night runs in its own scope (3 GB, Nov 20: a Rust night
-    # OOMed at 1.75 GB) inside it, so 6 nights (nights_max) + the orchestrator fit.
+    # devbox no-starve rule (Felipe): a lineage uses at most 4 cores / 8 GB of the devbox. The orchestrator and Jane's
+    # sandboxed nights share the slice's caps; each night runs in its own scope (3 GB, Nov 20: a Rust night OOMed at
+    # 1.75 GB) inside it, and at most 2 nights run at once (stage/round.py DEVBOX_NIGHTS_MAX; the rest queue).
     # OOMPolicy=continue: a process the kernel kills for memory fails that process only; systemd's default (stop)
     # ended the whole lineage on it (Nov 18 18:59Z)
-    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=20G
+    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=8G
     timeout 30 systemd-run --user --unit="$UNIT" --collect --slice="$SLICE" --working-directory="$REPO" "${ENVS[@]}" \
       -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
@@ -103,7 +103,7 @@ case $cmd in
   stop)
     echo "${1:-stopped by Hegemon}" > "$RUN/STOP"; echo "wrote $RUN/STOP" ;;
   final)
-    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=20G
+    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=8G
     timeout 30 systemd-run --user --unit="$UNIT-final" --collect --slice="$SLICE" --working-directory="$REPO" "${ENVS[@]}" \
       -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/final.log" --property=StandardError=append:"$RUN/final.log" \

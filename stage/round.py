@@ -752,14 +752,28 @@ def n_nights() -> int:
 SLOT_POLL_S = float(os.environ.get("JH_NIGHT_SLOT_POLL_S", "30"))
 
 
+# Felipe's devbox rule (overseer, Nov 20): a lineage uses at most ~4 cores / 8 GB of the devbox, so his interactive work
+# never starves. Nights run on the devbox in their own 3 GB scopes (night/sandbox.py NIGHT_MEMORY_FLOOR) inside the
+# lineage's 8 GB slice: at most 2 nights at once there (2 x 3 GB + the orchestrator); the rest queue (night_slot).
+DEVBOX_NIGHTS_MAX = int(os.environ.get("JH_DEVBOX_NIGHTS_MAX") or 2)
+
+
+def devbox_nights() -> bool:
+    """Nights run in the lineage's devbox slice (scripts/lineage.sh sets JH_NIGHT_SLICE)."""
+    return bool(os.environ.get("JH_NIGHT_SLICE"))
+
+
 def night_cap(run: Path) -> int | None:
     """JH_NIGHT_SLOTS (D63, lineage 4+): the most nights that may run at once in this lineage, RUN/capacity.json
     `nights_max` (the capacity plan: planned lanes // the smallest lane pool a night's full rehearsal pass fits in;
-    the driver writes it at the lineage's start, an operator may lower or raise it at any time). None = no cap."""
+    the driver writes it at the lineage's start, an operator may lower or raise it at any time), never above
+    DEVBOX_NIGHTS_MAX while nights run on the devbox. None = no cap."""
     try:
         n = int((json.loads((run / "capacity.json").read_text()) or {}).get("nights_max") or 0)
     except (OSError, ValueError, TypeError, AttributeError):
-        return None
+        n = 0
+    if devbox_nights():
+        return min(n, DEVBOX_NIGHTS_MAX) if n >= 1 else DEVBOX_NIGHTS_MAX
     return n if n >= 1 else None
 
 
@@ -794,7 +808,7 @@ def night_slot(run: Path, cand_id: str, k: int):
     is fixed before any night runs and never depends on a result: every candidate's night 0 before any night 1, then
     the order the nights asked. A queued night is the same night started later (its deadline counts from its own
     start, D42). Without the flag or a cap: nothing (exactly as before)."""
-    if not speed_on("JH_NIGHT_SLOTS") or night_cap(run) is None:
+    if not (speed_on("JH_NIGHT_SLOTS") or devbox_nights()) or night_cap(run) is None:   # the devbox cap always applies
         yield
         return
     key, t0, waited = f"{cand_id}#{k}", time.time(), False

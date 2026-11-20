@@ -223,6 +223,23 @@ class SpeedRound(unittest.TestCase):
         self.assertFalse((run / "night-slots.json").exists())
         self.assertIsNone(R.night_cap(self.tmp / "nowhere"))
 
+    def test_devbox_cap_two_nights(self):
+        """Felipe's devbox rule (Nov 20): with nights in the devbox slice, at most DEVBOX_NIGHTS_MAX (2) at once,
+        whatever the capacity plan says, flag or not."""
+        from unittest import mock
+        run = self.tmp / "lineage-dv"
+        run.mkdir()
+        (run / "capacity.json").write_text(json.dumps({"nights_max": 6}))
+        with mock.patch.dict(os.environ, {"JH_NIGHT_SLICE": "jh-lineage-6.slice"}):
+            os.environ.pop("JH_NIGHT_SLOTS", None)
+            self.assertEqual(R.night_cap(run), 2)
+            self.assertEqual(R.night_cap(self.tmp / "nowhere"), 2)
+            (run / "capacity.json").write_text(json.dumps({"nights_max": 1}))
+            self.assertEqual(R.night_cap(run), 1)
+        self.assertEqual(R.night_cap(run), 1)
+        (run / "capacity.json").write_text(json.dumps({"nights_max": 6}))
+        self.assertEqual(R.night_cap(run), 6)    # off the devbox: the plan's cap
+
     def test_dead_holder_frees_its_slot(self):
         os.environ["JH_NIGHT_SLOTS"] = "1"
         run = self.tmp / "lineage-p"
