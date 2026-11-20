@@ -837,6 +837,20 @@ FT_CAVEAT_READ = {3: "Read this lineage's F as nominal-only; never as a trend po
                      "a trend point against another lineage's F."}
 
 
+def pre_capacity_plan(n: int) -> tuple[dict, str | None, str | None]:
+    """The pre-registered capacity plan for lineage n (D63/D64): lineages/lineage-n/capacity-plan.json, else the latest
+    earlier lineage's (>= SPEED_FROM; Nov 20: lineage 5 had none and lost lineage 4's 70-lane floor), as
+    (plan, path relative to the live checkout, sha256[:16]); ({}, None, None) when there is none."""
+    for k in range(n, SPEED_FROM - 1, -1):
+        f = LIVE / f"lineages/lineage-{k}/capacity-plan.json"
+        if f.exists():
+            try:
+                return json.loads(f.read_text()), str(f.relative_to(LIVE)), hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+            except (OSError, ValueError):
+                return {}, None, None
+    return {}, None, None
+
+
 def ft_caveat(run: Path) -> str | None:
     m = re.search(r"lineage-(\d+)$", str(run))
     return FT_CAVEATS.get(int(m.group(1))) if m else None
@@ -1342,6 +1356,7 @@ class Driver:
             self.verdicts(n, d, st)
             self.task_diversity(n, d)
             self.components_ledger(n, d)
+            self.capacity_refresh(n, d)
             self.keep_warm(n, d)
             fired = self.end_rule(n, d, unit) or self.pack_restart(n, d, unit)
             if fired:
@@ -2622,27 +2637,7 @@ class Driver:
             if p.exists():
                 cap = jload(p, {}) or {}
             else:
-                cp = _capacity_plan()
-                exam = json.loads((LIVE / f"pack/exams/lineage-{n}.json").read_text())
-                recipe = run / "seed-harness/skills/crystallizer/recipe.json"
-                mc = cp.max_cells_of(recipe if recipe.exists() else LIVE / "jane/skills/crystallizer/recipe.json")
-                pre = jload(LIVE / f"lineages/lineage-{n}/capacity-plan.json", {}) or {}
-                od = pre.get("on_demand") or None   # D64: the pre-registered on-demand fill (lineage 4+)
-                need = cp.build(exam, candidates, None, mc, od=od)
-                odr = None
-                if od:
-                    reach, odr, src = self.w.fleet_reach_od(cp.CAMPAIGN, need["lanes_target"],
-                                                            float(od.get("usd_h_cap_extra") or 0),
-                                                            od.get("regions") or cp.OD_REGIONS)
-                else:
-                    reach, src = self.w.fleet_reach(cp.CAMPAIGN, need["lanes_needed"])
-                if reach is None:   # fall back to what runs now (never more than the fleet showed)
-                    st = jload(FLEET_DIR / "status.json", {}) or {}
-                    reach, src = cp.live_lanes(st, cp.CAMPAIGN), f"{src}; live lanes from fleet status.json"
-                cap = cp.build(exam, candidates, reach, mc, now=self.w.now(), source=src, od=od, od_reach=odr)
-                over = {k: v for k, v in (pre.get("override") or {}).items() if k in CAP_EVENT_FIELDS}
-                if over:
-                    cap.update(over, override=over)
+                cap = self.build_capacity(n, candidates)
                 self.w.write(p, json.dumps(cap, indent=1) + "\n")
             d["capacity"] = {k: cap.get(k) for k in CAP_EVENT_FIELDS}
             self.save_dj(n, d)
@@ -2651,6 +2646,71 @@ class Driver:
         except Exception as e:  # noqa: BLE001 - D63 never stops a start
             self.say(f"lineage {n}: no capacity plan written ({e!r})")
             return None
+
+    def build_capacity(self, n: int, candidates: int) -> dict:
+        """RUN/capacity.json's content (D63/D64): the plan from scripts/capacity_plan.py with the pre-registered plan
+        (pre_capacity_plan: lineage n's own, else the latest earlier lineage's), its sha recorded as `plan_sha`."""
+        run = run_dir(n)
+        cp = _capacity_plan()
+        exam = json.loads((LIVE / f"pack/exams/lineage-{n}.json").read_text())
+        recipe = run / "seed-harness/skills/crystallizer/recipe.json"
+        mc = cp.max_cells_of(recipe if recipe.exists() else LIVE / "jane/skills/crystallizer/recipe.json")
+        pre, pre_from, pre_sha = pre_capacity_plan(n)
+        od = pre.get("on_demand") or None   # D64: the pre-registered on-demand fill (lineage 4+)
+        need = cp.build(exam, candidates, None, mc, od=od)
+        odr = None
+        if od:
+            reach, odr, src = self.w.fleet_reach_od(cp.CAMPAIGN, need["lanes_target"],
+                                                    float(od.get("usd_h_cap_extra") or 0),
+                                                    od.get("regions") or cp.OD_REGIONS)
+        else:
+            reach, src = self.w.fleet_reach(cp.CAMPAIGN, need["lanes_needed"])
+        if reach is None:   # fall back to what runs now (never more than the fleet showed)
+            st = jload(FLEET_DIR / "status.json", {}) or {}
+            reach, src = cp.live_lanes(st, cp.CAMPAIGN), f"{src}; live lanes from fleet status.json"
+        cap = cp.build(exam, candidates, reach, mc, now=self.w.now(), source=src, od=od, od_reach=odr)
+        over = {k: v for k, v in (pre.get("override") or {}).items() if k in CAP_EVENT_FIELDS}
+        if over:
+            cap.update(over, override=over)
+        if pre_sha:
+            cap.update(plan_sha=pre_sha, plan_from=pre_from)
+        return cap
+
+    def capacity_refresh(self, n: int, d: dict) -> None:
+        """Nov 20 (overseer: lineage 5 ran 60 lanes, not lineage 4's 70-lane floor): lineages/lineage-5/capacity-plan.json
+        was never written, so lineage 5 planned spot-only 48. While lineage n runs, when its OWN pre-registered plan's sha
+        differs from RUN/capacity.json's `plan_sha`, re-plan once (the old file kept as capacity.json.prev-<HHMMZ>), so
+        a plan landed mid-lineage takes effect at the next warm-pool pass. Never raises."""
+        try:
+            if n < SPEED_FROM:
+                return
+            own = LIVE / f"lineages/lineage-{n}/capacity-plan.json"
+            if not own.exists():
+                return
+            run = run_dir(n)
+            p = run / "capacity.json"
+            cur = jload(p, {}) or {}
+            sha = hashlib.sha256(own.read_bytes()).hexdigest()[:16]
+            if cur.get("plan_sha") == sha:
+                return
+            args = {**DEFAULTS, **(d.get("args") or {})}
+            cap = self.build_capacity(n, int(args.get("candidates") or 3))
+            if p.exists():
+                self.w.write(p.with_name(f"capacity.json.prev-{time.strftime('%H%MZ', time.gmtime(self.w.now()))}"),
+                             p.read_text())
+            self.w.write(p, json.dumps(cap, indent=1) + "\n")
+            d["capacity"] = {k: cap.get(k) for k in CAP_EVENT_FIELDS}
+            d.setdefault("warm", {}).pop("last_up", None)   # the new plan's first top-up is not held by the 30-min window
+            self.save_dj(n, d)
+            summary = (f"capacity re-planned from {own.relative_to(LIVE)} ({sha}): {cur.get('planned_lanes')} -> "
+                       f"{cap.get('planned_lanes')} lanes ({cap.get('why', '')[-160:]})")
+            self.w.append(run / "change-ledger.jsonl", json.dumps({
+                "schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "apparatus-fix",
+                "subject": "capacity plan", "summary": summary}) + "\n")
+            self.event(n, {"event": "note", "side": "system", "actor": "lineages", "summary": summary})
+            self.did(f"lineage {n}: {summary}")
+        except Exception as e:  # noqa: BLE001 - the warm pool keeps the old plan
+            self.say(f"lineage {n}: capacity re-plan skipped ({e!r})")
 
     def keep_warm(self, n: int, d: dict) -> None:
         """D63 warm pool: while lineage n >= 4 runs (generations, drafting, between generations), keep its campaign at

@@ -232,6 +232,39 @@ class Driver(TL.World_):
                          (78, 60, 18, 15.0))
         self.assertEqual(d["capacity"]["lanes_on_demand"], 18)
 
+    def test_a_lineage_without_its_own_plan_inherits_the_last_one(self):
+        """Nov 20: lineage 5 had no capacity-plan.json and lost lineage 4's on-demand floor."""
+        (self.live / "pack/exams/lineage-5.json").write_text(json.dumps(EXAM4))
+        (self.runs / "lineage-5").mkdir(parents=True)
+        (self.live / "lineages/lineage-4").mkdir(parents=True)
+        (self.live / "lineages/lineage-4/capacity-plan.json").write_text(json.dumps(
+            {"on_demand": {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1"], "lanes_floor": 70}}))
+        cap = self.d.capacity_at_start(5, {}, 3)
+        self.assertEqual((cap["usd_h_cap_extra"], cap["od_floor"]), (15.0, 70))
+        self.assertEqual(cap["plan_from"], "lineages/lineage-4/capacity-plan.json")
+        self.assertEqual(L.pre_capacity_plan(3), ({}, None, None))
+
+    def test_capacity_refresh_replans_a_running_lineage_once(self):
+        (self.live / "pack/exams/lineage-5.json").write_text(json.dumps(EXAM4))
+        (self.runs / "lineage-5").mkdir(parents=True)
+        (self.runs / "lineage-5/capacity.json").write_text(json.dumps({"campaign": "jh-l1", "planned_lanes": 48}))
+        d = {"warm": {"last_up": "2026-11-20T12:00:00Z"}}
+        self.d.capacity_refresh(5, d)                          # no plan of its own: kept
+        self.assertEqual(json.loads((self.runs / "lineage-5/capacity.json").read_text())["planned_lanes"], 48)
+        (self.live / "lineages/lineage-5").mkdir(parents=True)
+        (self.live / "lineages/lineage-5/capacity-plan.json").write_text(json.dumps(
+            {"on_demand": {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1"], "lanes_floor": 70}}))
+        self.d.capacity_refresh(5, d)
+        cap = json.loads((self.runs / "lineage-5/capacity.json").read_text())
+        self.assertEqual((cap["planned_lanes"], cap["od_floor"]), (70, 70))
+        self.assertTrue(cap["plan_sha"])
+        self.assertEqual(len(list((self.runs / "lineage-5").glob("capacity.json.prev-*"))), 1)
+        self.assertNotIn("last_up", d["warm"])
+        self.assertIn("capacity plan", (self.runs / "lineage-5/change-ledger.jsonl").read_text())
+        before = (self.runs / "lineage-5/capacity.json").read_text()
+        self.d.capacity_refresh(5, d)                          # same sha: once
+        self.assertEqual((self.runs / "lineage-5/capacity.json").read_text(), before)
+
     def test_warm_pool_adds_on_demand_within_the_cap(self):
         self.od_plan()
         self.od_status(60, [])
