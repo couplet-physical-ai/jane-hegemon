@@ -1,0 +1,623 @@
+{
+ "id": "T493",
+ "title": "Seat the vial box in the in-test slot",
+ "setting": "Materials sample cold room, wire shelving: the robot works on shelf B (a ribbed grey polymer mat on chrome wire, a yellow label strip with printed shelf labels), a white box of sample vials with a red band on it, a white in-test rack with a fitted slot and a yellow IN TEST card on the right, labelled sample boxes, a temperature logger and a clipboard with the sample log on the far half, shelves A and C of sample boxes above and below; insulated white panel walls, an evaporator unit with fan guards, more shelving and a heavy door standing open with a strip curtain around it.",
+ "lighting": "Mixed: two cold 6500 K vapour-proof fittings, one over the shelving and one by the evaporator, and warm 3000 K corridor light spilling through the open door across the floor and the near shelf.",
+ "objects": [
+  "vial box: white printed board box of sample vials with a red band, a part label and a cold-chain sticker, 120 x 80 x 45 mm, 0.3 kg",
+  "(v:stacked) label pack: white carton of sample labels with a green band, 80 x 60 x 30 mm, 0.1 kg, sitting on top of the vial box",
+  "in-test slot: white fitted slot of the in-test rack on the right, 142 x 102 mm inside and 20 mm deep"
+ ],
+ "goal": "The vial box is seated flat in the in-test slot, square to it, at rest, released; anything else stays on the shelf.",
+ "challenges": [
+  {
+   "condition": "v:stacked",
+   "what": "a pack of sample labels was put down on top of the vial box: the robot has to notice the stack, lift the label pack off and set it down on the shelf, then seat the vial box."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T493.routine:Routine",
+ "gt": "tasks.T493.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Cold room, shelf B: the box of sample vials (white, red band, about 120 x 80 x 45 mm) is on the shelf for its hold test. Seat it flat and square in the slot of the in-test rack on the right. Anything else on the shelf stays on the shelf.",
+ "station_label": "Exowatt Austin materials sample cold room, shelf B",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "vial_box": {
+    "at": [
+     0.44,
+     -0.05,
+     0.8065
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "label_pack": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stacked": {
+    "items": {
+     "label_pack": {
+      "absent": false,
+      "rel": "vial_box",
+      "at": [
+       0.0,
+       0.0,
+       0.845
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "vial_box",
+   "size": [
+    0.12,
+    0.08,
+    0.045
+   ],
+   "mass": 0.3,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.07
+   ],
+   "half": [
+    0.13,
+    0.1
+   ],
+   "surface_z": 0.784
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.004,
+    0.004
+   ],
+   "surface_z": 0.788,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.06,
+    0.04
+   ],
+   "surface_z": 0.788
+  },
+  "insert": {
+   "yaw_deg": 0,
+   "seat_tol_m": 0.012,
+   "pos_tol_m": 0.015,
+   "yaw_tol_deg": 8,
+   "look_widen_m": 0.05
+  },
+  "grip_depth": 0.012,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "label_pack"
+  ],
+  "aside": {
+   "center": [
+    0.5,
+    0.12
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.01
+  },
+  "unstack": {
+   "items": [
+    "label_pack"
+   ]
+  },
+  "item_sizes": {
+   "label_pack": [
+    0.08,
+    0.06,
+    0.03
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "vial_box_seated",
+    "kind": "in_region",
+    "object": "vial_box",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.8105
+     ],
+     "half": [
+      0.013,
+      0.013,
+      0.004
+     ]
+    }
+   },
+   {
+    "name": "vial_box_flat",
+    "kind": "upright",
+    "object": "vial_box",
+    "max_tilt_deg": 4
+   },
+   {
+    "name": "vial_box_at_rest",
+    "kind": "at_rest",
+    "object": "vial_box"
+   },
+   {
+    "name": "vial_box_released",
+    "kind": "released",
+    "object": "vial_box"
+   },
+   {
+    "name": "label_pack_on_the_shelf",
+    "kind": "in_region",
+    "object": "label_pack",
+    "region": {
+     "center": [
+      0.56,
+      -0.05,
+      0.799
+     ],
+     "half": [
+      0.24,
+      0.6,
+      0.03
+     ]
+    },
+    "conditions": [
+     "v:stacked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#f2f2ee",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#5b6167",
+    "#4a4f55"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#2e6b3a",
+    "#c0392b",
+    "#8a6a3a"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8dad6",
+    "#d9b81f",
+    "#e3b81f",
+    "#5a5d61",
+    "#12261a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e6e7e3",
+    "#c9cbc7",
+    "#cfdde0"
+   ],
+   "roughness": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9c8f80"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    -0.3,
+    2.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "authored_for": 7,
+ "realism": {
+  "site": "cold_room",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "7363e104c67ca1d6483fa34cc21d1659cbbbf1f2b84dece59df8e207886cf3b3",
+  "usd": "6e4ac45df837ed84dd6df974a82d6b82b9e60ad933596c5ca93e5a111793d11c",
+  "isaac": "99ca524f38cd2d7c59a6e29c91b5084588ed862824908e0a4ae2cae142951eb4",
+  "realism": "2f60b78c3930cc6e46f24053cee04e13ddfd4898ac049608d18428b1c86555c6",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "18463e53b27879b20bef45847ae8cd43d8ef93877618beda1a9dad262d6cc663",
+  "realism4": "3d1c03a30a40583120627b013fbb8007e7cf2a5f745fee370cd9f843e0ca854c"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T493/nominal/reg": 1.0,
+    "T493/nominal/hard": 1.0,
+    "T493/v:stacked/reg": 0.75,
+    "T493/v:stacked/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "4e68f83c83286450",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T493/20261120T1558Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T16:43Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T493/nominal/reg": 1.0,
+    "T493/nominal/hard": 1.0,
+    "T493/v:stacked/reg": 0.0,
+    "T493/v:stacked/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T493/reference/20261120T1605Z",
+   "box": "jh-jh-ft7-2",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-20T16:09Z"
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T493/canary/20261120T1558Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.0402,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 8,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 155.2,
+     "min": 120.6,
+     "max": 173.7,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T493/canary/20261120T1558Z/task",
+    "at": "2026-11-20T16:13Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T493/canary/20261120T1558Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T493/canary/20261120T1558Z/control",
+      "at": "2026-11-20T16:13Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.0402,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 155.2,
+      "instrument_blind": false
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T493/canary/20261120T1558Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.0743,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 8,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 155.2,
+     "min": 120.6,
+     "max": 173.7,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T493/canary/20261120T1558Z/task",
+    "at": "2026-11-20T16:13Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T493/canary/20261120T1558Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T493/canary/20261120T1558Z/control-dressed",
+      "at": "2026-11-20T16:13Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.0743,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 155.2,
+      "instrument_blind": false
+     }
+    ],
+    "outcome": "fail"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}

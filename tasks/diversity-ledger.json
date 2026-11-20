@@ -2426,6 +2426,37 @@
     "unstack"
    ],
    "source": "tasks/T491/task.json"
+  },
+  {
+   "task": "T493",
+   "title": "Seat the vial box in the in-test slot",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "vial box",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "box of sample vials, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "pack of sample labels; stacked on the vial box (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T493/task.json"
   }
  ]
 }

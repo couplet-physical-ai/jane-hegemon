@@ -1,0 +1,281 @@
+# T493 materials sample cold room: shelf B of a wire shelving unit in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); T458's room as it passed (no clamp lamp): a box of sample vials on
+# the shelf, the in-test rack's fitted slot on the right; in v:stacked a pack of sample labels sits on it.
+#
+#   python3 -m tasks.kit.build T493        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "coldroom" {
+  floor = [8, 6] m
+  color = "#9c8f80"
+}
+
+# Wire shelving in the materials sample cold room: the robot works on shelf B (0.78, a ribbed grey polymer mat on
+# chrome wire), a tray for boxes in test on the right, labelled sample boxes and a thermometer logger on the far half,
+# shelves A and C above and below.
+part "sample_shelf" {
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.48, 1.2, 0.004] m at = [0.56, -0.05, 0.782] m color = "#5b6167" }   # ribbed polymer shelf mat
+  collision "box" { size = [0.48, 1.2, 0.004] m at = [0.56, -0.05, 0.782] m }
+  visual "box" { size = [0.19, 0.15, 0.004] m at = [0.42, -0.34, 0.786] m color = "#d8dad6" }   # in-test rack base
+  collision "box" { size = [0.19, 0.15, 0.004] m at = [0.42, -0.34, 0.786] m }
+  visual "box" { size = [0.158, 0.008, 0.02] m at = [0.42, -0.395, 0.798] m color = "#d8dad6" }   # in-test slot wall
+  collision "box" { size = [0.158, 0.008, 0.02] m at = [0.42, -0.395, 0.798] m }
+  visual "box" { size = [0.158, 0.008, 0.02] m at = [0.42, -0.285, 0.798] m color = "#d8dad6" }   # in-test slot wall
+  collision "box" { size = [0.158, 0.008, 0.02] m at = [0.42, -0.285, 0.798] m }
+  visual "box" { size = [0.008, 0.102, 0.02] m at = [0.345, -0.34, 0.798] m color = "#d8dad6" }   # in-test slot wall
+  collision "box" { size = [0.008, 0.102, 0.02] m at = [0.345, -0.34, 0.798] m }
+  visual "box" { size = [0.008, 0.102, 0.02] m at = [0.495, -0.34, 0.798] m color = "#d8dad6" }   # in-test slot wall
+  collision "box" { size = [0.008, 0.102, 0.02] m at = [0.495, -0.34, 0.798] m }
+  visual "box" { size = [0.0008, 0.08, 0.016] m at = [0.3406, -0.34, 0.798] m color = "#e3b81f" }   # IN TEST card (yellow)
+  visual "box" { size = [0.0004, 0.06, 0.003] m at = [0.3402, -0.34, 0.801] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.003] m at = [0.3402, -0.34, 0.795] m color = "#151515" }
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.62, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.545, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.47, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.395, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.32, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.245, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.17, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.095, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, -0.02, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, 0.055, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, 0.13, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, 0.205, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, 0.28, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, 0.355, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, 0.43, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 0.002, 0.0006] m at = [0.56, 0.505, 0.7843] m color = "#4a4f55" }   # mat ribs
+  visual "box" { size = [0.48, 1.2, 0.02] m at = [0.56, -0.05, 0.77] m color = "#b9bec2" }   # wire shelf
+  collision "box" { size = [0.48, 1.2, 0.02] m at = [0.56, -0.05, 0.77] m }
+  visual "box" { size = [0.025, 0.025, 1.7] m at = [0.33, -0.64, 0.85] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 1.7] m at = [0.33, -0.64, 0.85] m }
+  visual "box" { size = [0.025, 0.025, 1.7] m at = [0.33, 0.54, 0.85] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 1.7] m at = [0.33, 0.54, 0.85] m }
+  visual "box" { size = [0.025, 0.025, 1.7] m at = [0.79, -0.64, 0.85] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 1.7] m at = [0.79, -0.64, 0.85] m }
+  visual "box" { size = [0.025, 0.025, 1.7] m at = [0.79, 0.54, 0.85] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 1.7] m at = [0.79, 0.54, 0.85] m }
+  visual "box" { size = [0.48, 1.2, 0.02] m at = [0.56, -0.05, 0.3] m color = "#b9bec2" }   # shelf
+  collision "box" { size = [0.48, 1.2, 0.02] m at = [0.56, -0.05, 0.3] m }
+  visual "box" { size = [0.2, 1.2, 0.02] m at = [0.69, -0.05, 1.3] m color = "#b9bec2" }   # shelf
+  collision "box" { size = [0.2, 1.2, 0.02] m at = [0.69, -0.05, 1.3] m }
+  visual "box" { size = [0.3, 0.18, 0.16] m at = [0.56, -0.5, 0.4] m color = "#e8e6df" }   # sample boxes on shelf C
+  visual "box" { size = [0.16, 0.18, 0.14] m at = [0.7, -0.5, 1.38] m color = "#e8e6df" }   # sample boxes on shelf A
+  visual "box" { size = [0.3, 0.18, 0.16] m at = [0.56, -0.28, 0.4] m color = "#2c5d8f" }   # sample boxes on shelf C
+  visual "box" { size = [0.16, 0.18, 0.14] m at = [0.7, -0.28, 1.38] m color = "#e8e6df" }   # sample boxes on shelf A
+  visual "box" { size = [0.3, 0.18, 0.16] m at = [0.56, -0.06, 0.4] m color = "#e8e6df" }   # sample boxes on shelf C
+  visual "box" { size = [0.16, 0.18, 0.14] m at = [0.7, -0.06, 1.38] m color = "#c0392b" }   # sample boxes on shelf A
+  visual "box" { size = [0.3, 0.18, 0.16] m at = [0.56, 0.16, 0.4] m color = "#e8e6df" }   # sample boxes on shelf C
+  visual "box" { size = [0.16, 0.18, 0.14] m at = [0.7, 0.16, 1.38] m color = "#e8e6df" }   # sample boxes on shelf A
+  visual "box" { size = [0.3, 0.18, 0.16] m at = [0.56, 0.38, 0.4] m color = "#2e6b3a" }   # sample boxes on shelf C
+  visual "box" { size = [0.16, 0.18, 0.14] m at = [0.7, 0.38, 1.38] m color = "#2c5d8f" }   # sample boxes on shelf A
+  visual "box" { size = [0.012, 1.2, 0.03] m at = [0.316, -0.05, 0.775] m color = "#d9b81f" }   # label strip
+  visual "box" { size = [0.0008, 0.12, 0.022] m at = [0.3097, -0.5, 0.775] m color = "#f2f2ee" }   # shelf label
+  visual "box" { size = [0.0004, 0.09, 0.0025] m at = [0.3093, -0.505, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.07, 0.0025] m at = [0.3093, -0.505, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.05, 0.0025] m at = [0.3093, -0.505, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.12, 0.022] m at = [0.3097, -0.2, 0.775] m color = "#f2f2ee" }   # shelf label
+  visual "box" { size = [0.0004, 0.09, 0.0025] m at = [0.3093, -0.205, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.07, 0.0025] m at = [0.3093, -0.205, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.05, 0.0025] m at = [0.3093, -0.205, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.12, 0.022] m at = [0.3097, 0.1, 0.775] m color = "#f2f2ee" }   # shelf label
+  visual "box" { size = [0.0004, 0.09, 0.0025] m at = [0.3093, 0.095, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.07, 0.0025] m at = [0.3093, 0.095, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.05, 0.0025] m at = [0.3093, 0.095, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.12, 0.022] m at = [0.3097, 0.4, 0.775] m color = "#f2f2ee" }   # shelf label
+  visual "box" { size = [0.0004, 0.09, 0.0025] m at = [0.3093, 0.395, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.07, 0.0025] m at = [0.3093, 0.395, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.05, 0.0025] m at = [0.3093, 0.395, 0.768] m color = "#151515" }
+  visual "box" { size = [0.12, 0.09, 0.08] m at = [0.72, 0.15, 0.824] m color = "#e8e6df" }   # sample box
+  visual "box" { size = [0.07, 0.04, 0.0006] m at = [0.72, 0.15, 0.8643] m color = "#f2f2ee" }
+  visual "box" { size = [0.07, 0.0072, 0.0004] m at = [0.72, 0.1664, 0.8648] m color = "#2c5d8f" }
+  visual "box" { size = [0.056, 0.0028, 0.0004] m at = [0.7158, 0.16, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0455, 0.0018, 0.0004] m at = [0.7158, 0.15267, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0126, 0.0018, 0.0004] m at = [0.7431, 0.15267, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.035, 0.0018, 0.0004] m at = [0.7158, 0.14533, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.71685, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.71895, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72105, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.72315, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72525, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72735, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.72945, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73155, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73365, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.73575, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73785, 0.1356, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.12, 0.09, 0.08] m at = [0.72, 0.26, 0.824] m color = "#e8e6df" }   # sample box
+  visual "box" { size = [0.07, 0.04, 0.0006] m at = [0.72, 0.26, 0.8643] m color = "#f2f2ee" }
+  visual "box" { size = [0.07, 0.0072, 0.0004] m at = [0.72, 0.2764, 0.8648] m color = "#2c5d8f" }
+  visual "box" { size = [0.056, 0.0028, 0.0004] m at = [0.7158, 0.27, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0455, 0.0018, 0.0004] m at = [0.7158, 0.26267, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0126, 0.0018, 0.0004] m at = [0.7431, 0.26267, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.035, 0.0018, 0.0004] m at = [0.7158, 0.25533, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.71685, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.71895, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72105, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.72315, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72525, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72735, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.72945, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73155, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73365, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.73575, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73785, 0.2456, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.12, 0.09, 0.08] m at = [0.72, 0.37, 0.824] m color = "#2c5d8f" }   # sample box
+  visual "box" { size = [0.07, 0.04, 0.0006] m at = [0.72, 0.37, 0.8643] m color = "#f2f2ee" }
+  visual "box" { size = [0.07, 0.0072, 0.0004] m at = [0.72, 0.3864, 0.8648] m color = "#2c5d8f" }
+  visual "box" { size = [0.056, 0.0028, 0.0004] m at = [0.7158, 0.38, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0455, 0.0018, 0.0004] m at = [0.7158, 0.37267, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0126, 0.0018, 0.0004] m at = [0.7431, 0.37267, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.035, 0.0018, 0.0004] m at = [0.7158, 0.36533, 0.8648] m color = "#2a2a2a" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.71685, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.71895, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72105, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.72315, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72525, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.72735, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.72945, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73155, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73365, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0088, 0.0004] m at = [0.73575, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0088, 0.0004] m at = [0.73785, 0.3556, 0.8648] m color = "#151515" }
+  visual "box" { size = [0.06, 0.03, 0.1] m at = [0.76, -0.25, 0.834] m color = "#f2f2ee" }   # temperature logger
+  visual "box" { size = [0.004, 0.02, 0.012] m at = [0.729, -0.25, 0.86] m color = "#12261a" }   # logger display
+  visual "box" { size = [0.23, 0.16, 0.004] m at = [0.66, -0.52, 0.786] m rpy = [0, 0, -5] deg color = "#8a6a3a" }   # clipboard (sample log)
+  visual "box" { size = [0.21, 0.14, 0.001] m at = [0.66, -0.52, 0.7885] m rpy = [0, 0, -5] deg color = "#f4f2ea" }   # log sheet
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.66, -0.47, 0.7892] m rpy = [0, 0, -5] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.66, -0.482, 0.7892] m rpy = [0, 0, -5] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.66, -0.494, 0.7892] m rpy = [0, 0, -5] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.66, -0.506, 0.7892] m rpy = [0, 0, -5] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.66, -0.518, 0.7892] m rpy = [0, 0, -5] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.66, -0.53, 0.7892] m rpy = [0, 0, -5] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.66, -0.542, 0.7892] m rpy = [0, 0, -5] deg color = "#2a2a2a" }
+  visual "box" { size = [0.16, 0.0015, 0.0004] m at = [0.66, -0.554, 0.7892] m rpy = [0, 0, -5] deg color = "#2a2a2a" }
+}
+
+# Box of sample vials: white printed board with a red band, a part label and a cold-chain sticker, 120 x 80 x 45 mm,
+# 0.3 kg.
+part "vial_box" {
+  mass = 0.3 kg  com = [0, 0, 0] m  inertia = [0.000211, 0.000411, 0.000520, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.12, 0.08, 0.045] m at = [0.0, 0.0, 0.0] m color = "#eceae4" }   # carton board
+  visual "box" { size = [0.1208, 0.02, 0.0458] m at = [0.0, 0.0, 0.0] m color = "#b8322a" }   # printed band
+  visual "box" { size = [0.066, 0.048, 0.0006] m at = [0.006, 0.0, 0.0228] m color = "#f2f2ee" }   # part label
+  visual "box" { size = [0.0504, 0.003, 0.0004] m at = [0.006, 0.007, 0.0233] m color = "#2a2a2a" }
+  visual "box" { size = [0.0413, 0.003, 0.0004] m at = [0.006, 0.0, 0.0233] m color = "#2a2a2a" }
+  visual "box" { size = [0.0323, 0.003, 0.0004] m at = [0.006, -0.007, 0.0233] m color = "#2a2a2a" }
+  visual "box" { size = [0.0006, 0.056, 0.018] m at = [0.0603, 0.0, 0.0] m color = "#f2f2ee" }   # end label
+  collision "box" { size = [0.12, 0.08, 0.045] m at = [0, 0, 0] m }
+}
+
+# Materials sample cold room around the shelving: insulated white panel walls, an evaporator unit with its fan
+# guard high on the back wall, a heavy door with a strip curtain standing open, more wire shelving of sample boxes, a
+# floor drain.
+part "cold_room" {
+  visual "box" { size = [0.03, 6, 2.6] m at = [2, 0, 1.3] m color = "#e6e7e3" }   # insulated panel wall
+  visual "box" { size = [3.6, 0.03, 2.6] m at = [0.2, -2.95, 1.3] m color = "#e6e7e3" }   # side panel wall
+  visual "box" { size = [3.6, 0.03, 2.6] m at = [0.2, 2.95, 1.3] m color = "#e6e7e3" }   # side panel wall
+  visual "box" { size = [0.004, 0.003, 2.6] m at = [1.984, -2.4, 1.3] m color = "#c9cbc7" }   # panel joint
+  visual "box" { size = [0.004, 0.003, 2.6] m at = [1.984, -1.2, 1.3] m color = "#c9cbc7" }   # panel joint
+  visual "box" { size = [0.004, 0.003, 2.6] m at = [1.984, 0, 1.3] m color = "#c9cbc7" }   # panel joint
+  visual "box" { size = [0.004, 0.003, 2.6] m at = [1.984, 1.2, 1.3] m color = "#c9cbc7" }   # panel joint
+  visual "box" { size = [0.004, 0.003, 2.6] m at = [1.984, 2.4, 1.3] m color = "#c9cbc7" }   # panel joint
+  visual "box" { size = [0.5, 1.2, 0.45] m at = [1.7, 0.2, 2.2] m color = "#d8dad6" }   # evaporator unit
+  visual "cylinder" { radius = 0.18 m length = 0.02 m at = [1.44, 0, 2.2] m rpy = [0, 90, 0] deg color = "#5a5d61" }   # fan guard
+  visual "cylinder" { radius = 0.18 m length = 0.02 m at = [1.44, 0.45, 2.2] m rpy = [0, 90, 0] deg color = "#5a5d61" }   # fan guard
+  visual "box" { size = [0.5, 1.2, 1.8] m at = [1.6, -1.6, 0.9] m color = "#b9bec2" }   # wire shelving
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -2.05, 0.25] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.75, 0.25] m color = "#2c5d8f" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.45, 0.25] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.15, 0.25] m color = "#2e6b3a" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -2.05, 0.67] m color = "#2c5d8f" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.75, 0.67] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.45, 0.67] m color = "#2e6b3a" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.15, 0.67] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -2.05, 1.09] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.75, 1.09] m color = "#2e6b3a" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.45, 1.09] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.15, 1.09] m color = "#2c5d8f" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -2.05, 1.51] m color = "#2e6b3a" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.75, 1.51] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.45, 1.51] m color = "#2c5d8f" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, -1.15, 1.51] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.5, 1.2, 1.8] m at = [1.6, 1.4, 0.9] m color = "#b9bec2" }   # wire shelving
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 0.95, 0.25] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.25, 0.25] m color = "#2c5d8f" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.55, 0.25] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.85, 0.25] m color = "#2e6b3a" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 0.95, 0.67] m color = "#2c5d8f" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.25, 0.67] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.55, 0.67] m color = "#2e6b3a" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.85, 0.67] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 0.95, 1.09] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.25, 1.09] m color = "#2e6b3a" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.55, 1.09] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.85, 1.09] m color = "#2c5d8f" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 0.95, 1.51] m color = "#2e6b3a" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.25, 1.51] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.55, 1.51] m color = "#2c5d8f" }   # sample boxes
+  visual "box" { size = [0.3, 0.22, 0.16] m at = [1.6, 1.85, 1.51] m color = "#e8e6df" }   # sample boxes
+  visual "box" { size = [0.12, 1, 2.1] m at = [-0.6, 2.9, 1.05] m color = "#e6e7e3" }   # cold room door (open)
+  visual "box" { size = [0.01, 0.12, 2] m at = [-0.2, 2.92, 1] m color = "#cfdde0" }   # strip curtain
+  visual "box" { size = [0.01, 0.12, 2] m at = [-0.07, 2.92, 1] m color = "#cfdde0" }   # strip curtain
+  visual "box" { size = [0.01, 0.12, 2] m at = [0.06, 2.92, 1] m color = "#cfdde0" }   # strip curtain
+  visual "box" { size = [0.01, 0.12, 2] m at = [0.19, 2.92, 1] m color = "#cfdde0" }   # strip curtain
+  visual "box" { size = [0.01, 0.12, 2] m at = [0.32, 2.92, 1] m color = "#cfdde0" }   # strip curtain
+  visual "box" { size = [0.01, 0.12, 2] m at = [0.45, 2.92, 1] m color = "#cfdde0" }   # strip curtain
+  visual "box" { size = [0.01, 0.12, 2] m at = [0.58, 2.92, 1] m color = "#cfdde0" }   # strip curtain
+  visual "box" { size = [0.01, 0.12, 2] m at = [0.71, 2.92, 1] m color = "#cfdde0" }   # strip curtain
+  visual "box" { size = [4, 5, 0.002] m at = [0.5, 0, 0.001] m color = "#9c8f80" }   # quarry tile floor
+  visual "cylinder" { radius = 0.08 m length = 0.004 m at = [0.2, -1, 0.003] m color = "#5a5d61" }   # floor drain
+}
+
+# Pack of sample labels: white printed board with a green band, 80 x 60 x 30 mm, 0.1 kg (only in v:stacked: put down
+# on top of the vial box).
+part "label_pack" {
+  mass = 0.1 kg  com = [0, 0, 0] m  inertia = [0.000037, 0.000061, 0.000083, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.08, 0.06, 0.03] m at = [0.0, 0.0, 0.0] m color = "#eceae4" }   # carton board
+  visual "box" { size = [0.0808, 0.015, 0.0308] m at = [0.0, 0.0, 0.0] m color = "#2e6b3a" }   # printed band
+  visual "box" { size = [0.044, 0.036, 0.0006] m at = [0.004, 0.0, 0.0153] m color = "#f2f2ee" }   # part label
+  visual "box" { size = [0.0336, 0.003, 0.0004] m at = [0.004, 0.007, 0.0158] m color = "#2a2a2a" }
+  visual "box" { size = [0.0276, 0.003, 0.0004] m at = [0.004, 0.0, 0.0158] m color = "#2a2a2a" }
+  visual "box" { size = [0.0215, 0.003, 0.0004] m at = [0.004, -0.007, 0.0158] m color = "#2a2a2a" }
+  visual "box" { size = [0.0006, 0.042, 0.012] m at = [0.0403, 0.0, 0.0] m color = "#f2f2ee" }   # end label
+  collision "box" { size = [0.08, 0.06, 0.03] m at = [0, 0, 0] m }
+}
+
+fn t493_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.sample_shelf, id = "sample_shelf", at = [0, 0, 0] m, body = "static"),
+    instance(part.cold_room, id = "cold_room", at = [0, 0, 0] m, body = "static"),
+    instance(part.vial_box, id = "vial_box", at = [0.44, -0.05, 0.8065] m, body = "dynamic"),
+    instance(part.label_pack, id = "label_pack", at = [0.5, 0.12, 0.799] m, body = "dynamic"),
+    label = "sample cold room: shelf B",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T493 sample cold room"
+  value  = t493_scene()
+}
+
+# Cold room: two cold 6500 K vapour-proof fittings (one over the shelving, one by the evaporator), and warm 3000 K light
+# spilling through the open door from the corridor across the floor and the near shelf: mixed sources, cold over warm.
+light "vapour_shelf" { kind = "rect"  at = [0.65, -0.05, 2.5] m  size = [0.15, 1.2] m  lumens = 1600  cct = 6500 }
+light "vapour_evap" { kind = "rect"  at = [1.4, 1.2, 2.5] m  size = [0.15, 1.2] m  lumens = 900  cct = 6500 }
+light "door_spill" { kind = "rect"  at = [-0.5, 2.85, 1.2] m  size = [0.9, 1.8] m  lumens = 1800  cct = 3000  aim_rpy_deg = [90, 0, 0] }
+light "ambient" { kind = "dome"  intensity = 0.03  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
