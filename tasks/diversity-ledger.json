@@ -3012,6 +3012,31 @@
     "unstack"
    ],
    "source": "tasks/T512/task.json"
+  },
+  {
+   "task": "T508",
+   "title": "Push the cartridge carton onto the taped spot",
+   "batch": "L7 batch 8",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "corrugated cardboard",
+     "state": "carton of deionised water cartridges, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "plant room",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T508/task.json"
   }
  ]
 }
