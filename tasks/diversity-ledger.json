@@ -2064,6 +2064,37 @@
     "unstack"
    ],
    "source": "tasks/T478/task.json"
+  },
+  {
+   "task": "T477",
+   "title": "Put the returned scanner case in the outbound tote",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "case",
+     "colour": "black, grey latches",
+     "material": "hard plastic",
+     "state": "returned scanner in its closed hard case, in the arriving tote"
+    },
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "box of thermal label rolls, closed; stacked on the case (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T477/task.json"
   }
  ]
 }
