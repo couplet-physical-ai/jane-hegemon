@@ -135,7 +135,7 @@
    "title": "Kit three parts into their cutouts in the foam kitting tray",
    "batch": "L3 batch",
    "lineage": 3,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -220,6 +220,28 @@
    "lighting_label": "bright",
    "challenge_recovery": "look_again",
    "source": "tasks/T306/task.json"
+  },
+  {
+   "task": "T308",
+   "title": "Put a specimen cup in the first free position of the specimen carrier",
+   "batch": "L3 batch",
+   "lineage": 3,
+   "status": "in-exam",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "cup",
+     "colour": "white",
+     "material": "plastic",
+     "state": "lidded, full"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "bright",
+   "challenge_recovery": "look_again",
+   "source": "git 154498e:tasks/T308/task.json (sealed into the Vault at lineage 3)"
   },
   {
    "task": "T401",
@@ -669,7 +691,7 @@
    "title": "Stand the sealant carton upright in its bin",
    "batch": "L4 batch 2",
    "lineage": 4,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -868,7 +890,7 @@
    "title": "Slide the returned books to the bookend",
    "batch": "L4 batch 3",
    "lineage": 4,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -918,7 +940,7 @@
    "title": "Stand the plant food jar in the crate",
    "batch": "L4 batch 3",
    "lineage": 4,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -1206,7 +1228,7 @@
    "title": "Slide the wine case back to the ledge",
    "batch": "L4 batch 3",
    "lineage": 4,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "push/slide"
    ],
@@ -1401,7 +1423,7 @@
    "title": "Slide the vial shipper back to the stop",
    "batch": "L5 batch 4",
    "lineage": 5,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -1533,7 +1555,7 @@
    "title": "Seat the sample carton in the in-test slot",
    "batch": "L5 batch 4",
    "lineage": 5,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
