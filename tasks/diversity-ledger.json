@@ -39,7 +39,8 @@
    "greenhouse": "a greenhouse, nursery or other planted space",
    "utility room": "a laundry, cleaning or locker room",
    "home": "a room in a home (living room, bedroom, home kitchen)",
-   "outdoor": "outdoors (yard, site, dock apron)"
+   "outdoor": "outdoors (yard, site, dock apron)",
+   "plant room": "a server, telecom, battery-charging or other equipment / plant room"
   },
   "lighting_label": {
    "normal": "even, ordinary working light",
@@ -2599,6 +2600,32 @@
     "unstack"
    ],
    "source": "tasks/T498/task.json"
+  },
+  {
+   "task": "T496",
+   "title": "Stand the patch-cord box in the install tray",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, orange end, blue label",
+     "material": "printed board",
+     "state": "tall box of fibre patch cords, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "plant room",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T496/task.json"
   }
  ]
 }
