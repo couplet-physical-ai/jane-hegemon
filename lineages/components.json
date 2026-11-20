@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-20T14:47:17Z",
+ "built_at": "2026-11-20T14:57:23Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 33,
-  "components": 64,
+  "candidates": 36,
+  "components": 74,
   "promising": 20,
   "untested": 2
  },
@@ -1975,6 +1975,74 @@
     "nCalls": 70
    },
    "kind": "new"
+  },
+  {
+   "id": "g2-637d1cac228920c7",
+   "label": "base-plus-open-reach-groups-floor-notes",
+   "lineage": 5,
+   "gen": 2,
+   "components": [
+    "l5/g2/base-plus-open-reach-groups-floor-notes/crystallizer-skill",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/recipe",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/realtime-skill",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/hybrid-start-library/start-library",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g2-699836192f13ab45",
+   "label": "base-plus-generic-recoveries-that-ship",
+   "lineage": 5,
+   "gen": 2,
+   "components": [
+    "l5/g2/base-plus-generic-recoveries-that-ship/crystallizer-skill",
+    "l5/g2/base-plus-generic-recoveries-that-ship/recipe",
+    "l5/g2/base-plus-generic-recoveries-that-ship/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/hybrid-start-library/start-library",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
+    "l5/g1/combo-name-the-item-and-floor-notes/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g2-f148c6c44b662833",
+   "label": "base-plus-own-label-hand-head-cpu",
+   "lineage": 5,
+   "gen": 2,
+   "components": [
+    "l5/g2/base-plus-own-label-hand-head-cpu/crystallizer-skill",
+    "l5/g2/base-plus-own-label-hand-head-cpu/recipe",
+    "l5/g2/base-plus-own-label-hand-head-cpu/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/hybrid-start-library/start-library",
+    "l3/g1/hand-checker-from-own-audit/crystallizer-skill",
+    "l3/g1/hand-checker-from-own-audit/recipe",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill"
+   ]
   }
  ],
  "components": [
@@ -3416,6 +3484,244 @@
    "tags": [],
    "bundle": [],
    "promising": "ΔK +0.001",
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-open-reach-groups-floor-notes/crystallizer-skill",
+   "candidate": "g2-637d1cac228920c7",
+   "label": "base-plus-open-reach-groups-floor-notes",
+   "lineage": 5,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "What you may read",
+    "How the library is built",
+    "The procedure",
+    "When nothing worked",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l5/g2/base-plus-open-reach-groups-floor-notes/recipe",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/realtime-skill",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 69,
+    "removed": 31
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-open-reach-groups-floor-notes/recipe",
+   "candidate": "g2-637d1cac228920c7",
+   "label": "base-plus-open-reach-groups-floor-notes",
+   "lineage": 5,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l5/g2/base-plus-open-reach-groups-floor-notes/crystallizer-skill",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/realtime-skill",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-open-reach-groups-floor-notes/realtime-skill",
+   "candidate": "g2-637d1cac228920c7",
+   "label": "base-plus-open-reach-groups-floor-notes",
+   "lineage": 5,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l5/g2/base-plus-open-reach-groups-floor-notes/crystallizer-skill",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/recipe",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 32,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-open-reach-groups-floor-notes/start-library",
+   "candidate": "g2-637d1cac228920c7",
+   "label": "base-plus-open-reach-groups-floor-notes",
+   "lineage": 5,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l5/g2/base-plus-open-reach-groups-floor-notes/crystallizer-skill",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/recipe",
+    "l5/g2/base-plus-open-reach-groups-floor-notes/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-generic-recoveries-that-ship/crystallizer-skill",
+   "candidate": "g2-699836192f13ab45",
+   "label": "base-plus-generic-recoveries-that-ship",
+   "lineage": 5,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "The generic half: every answer changes something",
+    "Check a generic skill on a procedure it was not written from",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l5/g2/base-plus-generic-recoveries-that-ship/recipe",
+    "l5/g2/base-plus-generic-recoveries-that-ship/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 72,
+    "removed": 27
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-generic-recoveries-that-ship/recipe",
+   "candidate": "g2-699836192f13ab45",
+   "label": "base-plus-generic-recoveries-that-ship",
+   "lineage": 5,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l5/g2/base-plus-generic-recoveries-that-ship/crystallizer-skill",
+    "l5/g2/base-plus-generic-recoveries-that-ship/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-generic-recoveries-that-ship/start-library",
+   "candidate": "g2-699836192f13ab45",
+   "label": "base-plus-generic-recoveries-that-ship",
+   "lineage": 5,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l5/g2/base-plus-generic-recoveries-that-ship/crystallizer-skill",
+    "l5/g2/base-plus-generic-recoveries-that-ship/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-own-label-hand-head-cpu/crystallizer-skill",
+   "candidate": "g2-f148c6c44b662833",
+   "label": "base-plus-own-label-hand-head-cpu",
+   "lineage": 5,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l5/g2/base-plus-own-label-hand-head-cpu/recipe",
+    "l5/g2/base-plus-own-label-hand-head-cpu/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 59,
+    "removed": 19
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-own-label-hand-head-cpu/recipe",
+   "candidate": "g2-f148c6c44b662833",
+   "label": "base-plus-own-label-hand-head-cpu",
+   "lineage": 5,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l5/g2/base-plus-own-label-hand-head-cpu/crystallizer-skill",
+    "l5/g2/base-plus-own-label-hand-head-cpu/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l5/g2/base-plus-own-label-hand-head-cpu/start-library",
+   "candidate": "g2-f148c6c44b662833",
+   "label": "base-plus-own-label-hand-head-cpu",
+   "lineage": 5,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l5/g2/base-plus-own-label-hand-head-cpu/crystallizer-skill",
+    "l5/g2/base-plus-own-label-hand-head-cpu/recipe"
+   ],
+   "promising": null,
    "changed": {
     "added": 1,
     "removed": 0
