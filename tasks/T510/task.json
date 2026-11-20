@@ -1,0 +1,755 @@
+{
+ "id": "T510",
+ "title": "Stand the die box orange end up in the kit tray",
+ "setting": "Print-finishing room after hours, wire parts rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a yellow label holder strip with printed bin labels along its front), a tall white box of foil stamping dies with an orange end on the deck, a shallow grey kit tray with a kit card on the deck's right end, a grey kitting tote on a stand to the left, two lower decks of boxed stock, a roll of binding tape, a bundle of strapping and a job ticket on the deck's far half; a paper guillotine with a lit control screen and a stack of trimmed sheets, a folding machine, a perfect binder, pallets of wrapped reams, steel shelving of boxed paper and a job board around it.",
+ "lighting": "After hours: the room's high-bays are off; one LED panel over the rack at low output, the guillotine's control screen glow and the exit sign's red glow. Dim, with the machines and the floor in shadow.",
+ "objects": [
+  "die box: tall white printed board box of foil stamping dies with an orange end panel at the top and a blue product label, 75 x 65 x 160 mm, 0.35 kg",
+  "kit tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end"
+ ],
+ "goal": "The die box stands upright with its orange end on top, in the kit tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the die box fell over on the deck and lies on its side, orange end away from the robot: the robot has to notice it is lying down, stand it up orange end on top (grasp it across near its orange end and tip it up on its bottom edge) and then put it in the tray standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T510.routine:Routine",
+ "gt": "tasks.T510.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Print-finishing room, parts rack: the box of foil stamping dies for the morning's cover run (tall white box with an orange end, about 75 x 65 x 160 mm) is on the top deck. Stand it upright with the orange end on top in the shallow grey kit tray on the right end of the deck.",
+ "station_label": "Exowatt Austin print-finishing room, parts rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "die_box": {
+    "at": [
+     0.44,
+     -0.02,
+     0.866
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "die_box": {
+      "at": [
+       0.5,
+       -0.1,
+       0.8185
+      ],
+      "yaw_deg": 75,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "die_box",
+   "size": [
+    0.075,
+    0.065,
+    0.16
+   ],
+   "mass": 0.35,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.05
+   ],
+   "half": [
+    0.13,
+    0.11
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "reorient": {
+   "axis": "x",
+   "top_rgb": [
+    217,
+    104,
+    31
+   ]
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "die_box_in_the_kit_tray",
+    "kind": "in_region",
+    "object": "die_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.87
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "die_box_upright",
+    "kind": "upright",
+    "object": "die_box",
+    "max_tilt_deg": 15.0
+   },
+   {
+    "name": "die_box_at_rest",
+    "kind": "at_rest",
+    "object": "die_box"
+   },
+   {
+    "name": "die_box_released",
+    "kind": "released",
+    "object": "die_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b9b7ae"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#3b4a57",
+    "#5d6a73",
+    "#4f565c",
+    "#9aa2a8",
+    "#c9ccce"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7a2a24",
+    "#d9802a",
+    "#e3c31f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#6f7069"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#ece9df",
+    "#f1efe8",
+    "#e9e6dc",
+    "#e8e5dc",
+    "#dcdad2",
+    "#a4825a",
+    "#a07d4d"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#11161a",
+    "#1a1c1e",
+    "#2f9e57"
+   ],
+   "roughness": 0.2,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#d9b81f",
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_PaperStack_A",
+   "at": [
+    1.7,
+    -1.3,
+    0.89
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    -0.2,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_EmergencyBoardFull_01",
+   "at": [
+    2.3,
+    1.2,
+    1.3
+   ],
+   "yaw_deg": 180
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 7,
+ "semantics": {
+  "source": "Isaac Lab in-hand reorient (BSD-3-Clause): the target orientation = the printed end up",
+  "note": "semantics adapted from Isaac Lab's task definitions (BSD-3-Clause, no code copied)"
+ },
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "5156eb1fd81dcea1acefae9aa211955d2081cb2afd8fc310daff247aa88acf19",
+  "usd": "b1a89b7f5332c4fe30edd257ee3417e7366725adebd8fafafc5d0641b20258ee",
+  "isaac": "c6a356b05e13df0ec8ffe15b6f7bd077d305b3afe1774c44d6c8792e8bccce22",
+  "realism": "dfc3241a92db0ae7b6304b5de741c7dd28ed8e7f31aec73edb5e991872390cee",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "9bb75c5a0e056a5e003fa49a4b550cf61fe61ba7a5ebfa7df008fcb49a83ec81",
+  "realism4": "2c2f0adc9c355153cf1e220ffc3f2167844f9333458ae4febfbfe2d0a1ac7af9"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T510/nominal/reg": 1.0,
+    "T510/nominal/hard": 1.0,
+    "T510/v:tipped/reg": 1.0,
+    "T510/v:tipped/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "a181c33c333254d3",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T510/20261120T2106Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T22:09Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T510/nominal/reg": 1.0,
+    "T510/nominal/hard": 1.0,
+    "T510/v:tipped/reg": 0.0,
+    "T510/v:tipped/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T510/reference/20261120T2117Z",
+   "box": "jh-jh-ft9-1",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-20T21:21Z"
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pass",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16"
+    ],
+    "control_reality_questions": 5,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.5398,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 3,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 5,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 82.0,
+     "min": 52.5,
+     "max": 103.4,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "inconclusive",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z-w2/task",
+    "at": "2026-11-20T22:00Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T591/canary/D87-20261120T2122Z/control",
+      "at": "2026-11-20T21:29Z",
+      "reality_questions": 4,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.8129,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/T591/canary/D87-20261120T2122Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 82.0,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z/control",
+      "at": "2026-11-20T22:00Z",
+      "reality_questions": 4,
+      "control_reality_questions": 5,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "inconclusive",
+      "usd": 2.5398,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 82.0,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/T591/canary/D87-20261120T2122Z/control",
+       "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z/control"
+      ],
+      "reality_questions": 8,
+      "control_reality_questions": 9,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": true,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "pass"
+     }
+    ],
+    "outcome": "pass",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-reg",
+     "distractors_near-reg",
+     "camera_noise-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.2512,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 3,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 3,
+     "refused": 3,
+     "retried": 11,
+     "lost": 3,
+     "lost_rate": 0.1,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 82.0,
+     "min": 52.5,
+     "max": 103.4,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z-w2/task",
+    "at": "2026-11-20T22:00Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T591/canary/D87-20261120T2122Z/control-dressed",
+      "at": "2026-11-20T21:29Z",
+      "reality_questions": 4,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.1566,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/T591/canary/D87-20261120T2122Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 82.0,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z/control-dressed",
+      "at": "2026-11-20T22:00Z",
+      "reality_questions": 4,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.2512,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.1,
+      "frames_luma_median": 82.0,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T510/canary/20261120T2106Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/T591/canary/D87-20261120T2122Z/control-dressed",
+       "/data/jane-hegemon/sealed/ft-validate/T506/canary/20261120T2122Z/control-dressed"
+      ],
+      "reality_questions": 8,
+      "control_reality_questions": 6,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": true,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "pass"
+     }
+    ],
+    "outcome": "pass",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "passed": true,
+  "dropped": null
+ },
+ "pool": "ready"
+}

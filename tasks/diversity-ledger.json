@@ -2954,6 +2954,32 @@
     "unstack"
    ],
    "source": "tasks/T509/task.json"
+  },
+  {
+   "task": "T510",
+   "title": "Stand the die box orange end up in the kit tray",
+   "batch": "L7 batch 8",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, orange end, blue label",
+     "material": "printed board",
+     "state": "tall box of foil stamping dies, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T510/task.json"
   }
  ]
 }
