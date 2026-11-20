@@ -1,0 +1,405 @@
+{
+ "id": "T467",
+ "title": "Stand the tip box in the in-test tray",
+ "setting": "Materials sample cold room, wire shelving: the robot works on shelf B (a ribbed grey polymer mat on chrome wire, a yellow label strip with printed shelf labels), a tall white box of pipette tips with a green lid end on it, a white in-test tray with a yellow IN TEST card on the right, labelled sample boxes, a temperature logger and a clipboard with the sample log on the far half, a clamp lamp on the shelf's left post, shelves A and C of sample boxes above and below; insulated white panel walls, an evaporator unit with fan guards, more shelving and a heavy door standing open with a strip curtain around it.",
+ "lighting": "Low and uneven, after hours: the cold 6500 K vapour-proof fittings over the shelving and by the evaporator on their low setting, dim warm 3000 K corridor light through the open door, and a warm 2700 K clamp lamp on shelf B's left post throwing a warm pool over the left half of the shelf; the right half sits in the cold fitting's low light alone, so the light shifts from warm to cold across the work.",
+ "objects": [
+  "tip box: white plastic rack box of pipette tips with a green hinged lid end at the top and a printed label, 75 x 65 x 160 mm, 0.3 kg",
+  "in-test tray: white, 200 x 180 mm, 50 mm rim"
+ ],
+ "goal": "The tip box stands upright, lid end on top, in the in-test tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the box fell over on the shelf and lies on its side, green lid end away from the robot and to the right: the robot has to notice it is lying down, stand it up (grasp it across near its lid end and tip it up on its bottom edge) and then put it in the tray standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T467.routine:Routine",
+ "gt": "tasks.T467.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Cold room, shelf B: the box of pipette tips for this week's tests (tall white box with a green lid end, about 75 x 65 x 160 mm) is on the shelf. Stand it upright, lid end on top, in the in-test tray on the right.",
+ "station_label": "Exowatt Austin materials sample cold room, shelf B",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "tip_box": {
+    "at": [
+     0.44,
+     -0.05,
+     0.864
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "tip_box": {
+      "at": [
+       0.5,
+       -0.1,
+       0.8165
+      ],
+      "yaw_deg": 75,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "tip_box",
+   "size": [
+    0.075,
+    0.065,
+    0.16
+   ],
+   "mass": 0.3,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.07
+   ],
+   "half": [
+    0.13,
+    0.1
+   ],
+   "surface_z": 0.784
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.788,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.788
+  },
+  "reorient": {
+   "axis": "x",
+   "top_rgb": [
+    46,
+    139,
+    87
+   ]
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "tip_box_in_the_tray",
+    "kind": "in_region",
+    "object": "tip_box",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.868
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "tip_box_upright",
+    "kind": "upright",
+    "object": "tip_box",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "tip_box_at_rest",
+    "kind": "at_rest",
+    "object": "tip_box"
+   },
+   {
+    "name": "tip_box_released",
+    "kind": "released",
+    "object": "tip_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#f0f0ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#2e8b57"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#3d4247"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#5b6167",
+    "#4a4f55"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#2e6b3a",
+    "#c0392b",
+    "#8a6a3a"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8dad6",
+    "#d9b81f",
+    "#e3b81f",
+    "#5a5d61",
+    "#12261a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e6e7e3",
+    "#c9cbc7",
+    "#cfdde0"
+   ],
+   "roughness": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9c8f80"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    -0.3,
+    2.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "realism": {
+  "site": "cold_room",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "authored_for": 6,
+ "scene_sha256": {
+  "mjcf": "3b014c8fda556743919e345f567a8147b8bad9b226c5a7779fcf712066854a5d",
+  "usd": "bfc6191f5fd611a6459dd6f71e524a4667c51b3f3befba1eb86e33d602a4a175",
+  "isaac": "8a2c2eb3c25b0d442a5f188bba20b8b82eec49f04acef9a7479e5edd9e5f387e",
+  "realism": "83f654750047a54e31df875fbba2c25060c96de75aae089457605addd28c71ab",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "f60b17c7eb767d8b637284c3d87d546608739753a75b53780d464e8370003912",
+  "realism4": "346a45a57e88aad15fae09b043afdfffe49f11daa97fe158bd3a27b6b6e45b16"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T467/nominal/reg": 1.0,
+    "T467/nominal/hard": 1.0,
+    "T467/v:tipped/reg": 0.75,
+    "T467/v:tipped/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "856f971bd21c079e",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T467/20261120T1140Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T12:01Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 7,
+   "mean": 0.4375,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T467/nominal/reg": 1.0,
+    "T467/nominal/hard": 0.75,
+    "T467/v:tipped/reg": 0.0,
+    "T467/v:tipped/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T467/reference/20261120T1147Z",
+   "box": "jh-jh-ft6-1",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-20T12:01Z"
+  },
+  "passed": false,
+  "dropped": "phantom-hand screen on the frozen reference run: hard 586/1131 = 51.8 % of hand calls at P(hand) >= 0.65 (reg 0.0 %); the contract drops scenes over about 20 %. Same in the bright room with green and navy lid ends (56.7 %, 60.0 %): the hard profile's wrist view filled by the tall white tip box near the pads reads as a gloved hand; the stores cage's tall items (T463, T464) screen at 0 %."
+ },
+ "pool": "dropped"
+}
