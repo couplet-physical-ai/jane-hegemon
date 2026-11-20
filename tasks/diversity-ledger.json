@@ -1647,20 +1647,13 @@
      "colour": "white, orange lid end",
      "material": "printed board",
      "state": "tall box of cable glands; lying on its side (v:tipped)"
-    },
-    {
-     "class": "carton",
-     "colour": "white, grey band",
-     "material": "printed board",
-     "state": "box of locknuts, closed; stacked on the gland box (v:stacked)"
     }
    ],
    "scene_type": "warehouse",
    "lighting_label": "dim",
    "challenge_recovery": "reorient",
    "challenge_recoveries": [
-    "reorient",
-    "unstack"
+    "reorient"
    ],
    "source": "tasks/T464/task.json"
   },
@@ -1790,6 +1783,38 @@
     "unstack"
    ],
    "source": "tasks/T468/task.json"
+  },
+  {
+   "task": "T469",
+   "title": "Kit the clamp meter with its test leads on top",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "ready",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "boxed clamp meter, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, black band",
+     "material": "printed board",
+     "state": "box of test leads, closed; stacked on the meter box (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T469/task.json"
   }
  ]
 }
