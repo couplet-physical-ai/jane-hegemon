@@ -2000,6 +2000,37 @@
     "unstack"
    ],
    "source": "tasks/T474/task.json"
+  },
+  {
+   "task": "T475",
+   "title": "Sort the two breaker boxes",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "ready",
+   "verbs": [
+    "sort"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red lid",
+     "material": "printed board",
+     "state": "lidded box of miniature breakers on hold, closed, tall"
+    },
+    {
+     "class": "box",
+     "colour": "white, green lid",
+     "material": "printed board",
+     "state": "flat lidded box of handle ties, closed; stacked on the tall one (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T475/task.json"
   }
  ]
 }
