@@ -43,7 +43,7 @@
   0
  ],
  "lab_commit": "cce64b7",
- "heldout_tokens_file": "",
+ "heldout_tokens_file": "vault/digests/lineage-5.tokens.json",
  "seed_scheme": {
   "kind": "per-cell",
   "stride": 20,
@@ -208,10 +208,10 @@
  },
  "first_time": {
   "tasks": {
-   "T456": {
+   "T308": {
     "conditions": [
      "nominal",
-     "v:jam"
+     "v:occupied"
     ],
     "profiles": [
      "reg",
@@ -219,10 +219,10 @@
     ],
     "backend": {
      "nominal": "isaac",
-     "v:jam": "isaac"
+     "v:occupied": "isaac"
     }
    },
-   "T457": {
+   "T429": {
     "conditions": [
      "nominal",
      "v:snag"
@@ -263,34 +263,6 @@
      "nominal": "isaac",
      "v:snag": "isaac"
     }
-   },
-   "T308": {
-    "conditions": [
-     "nominal",
-     "v:occupied"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:occupied": "isaac"
-    }
-   },
-   "T429": {
-    "conditions": [
-     "nominal",
-     "v:snag"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:snag": "isaac"
-    }
    }
   },
   "dev_on_reps": [
@@ -306,7 +278,49 @@
     "min_dev": 1,
     "sealed_carried": "heldout"
    }
-  }
+  },
+  "dev": [
+   "T308",
+   "T429",
+   "T458",
+   "T459"
+  ],
+  "reps": 8,
+  "heldout_reps": 8,
+  "plan": {
+   "R": 8,
+   "heldout_reps": 8,
+   "k_f": 16,
+   "k_f_heldout": 8,
+   "sd": 0.215,
+   "ft_dev_cells_per_library": 160,
+   "known_dev_cells_per_library": 420,
+   "cost_frac": 0.381,
+   "budget_frac": 0.4,
+   "over_budget": false,
+   "se_k": 0.0094,
+   "se_f": 0.019,
+   "se_o": 0.0106,
+   "tol_k": 0.024,
+   "tol_f": 0.0486,
+   "se_k_heldout": 0.0115,
+   "se_f_heldout": 0.0269,
+   "tol_k_heldout": 0.0294,
+   "tol_f_heldout": 0.0688,
+   "mde80_f": 0.0403,
+   "mde80_o": 0.0225,
+   "z_ni": 2.56,
+   "formula": "tol = z_ni x SE; SE_F = sd / sqrt(R k_F); SE_O = 0.5 sqrt(SE_K^2 + SE_F^2)"
+  },
+  "split_draw": {
+   "n": 6,
+   "heldout": 2,
+   "dev": 4,
+   "seed_sha256": "27886ab98b94f4026be2956589ffa3043ad02833a2f29ed9fc0e77f70e891465",
+   "vault": "e2ae9c24d27e379b/08344cb02b10df1a",
+   "method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout); the seed is sealed, published at the final's release"
+  },
+  "heldout_tokens_file": "vault/digests/lineage-5.ft-tokens.json"
  },
  "start_library": {
   "choices": {
