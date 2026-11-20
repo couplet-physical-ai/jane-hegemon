@@ -7,7 +7,8 @@
   "L4 batch 1",
   "L4 batch 2",
   "L4 batch 3",
-  "L5 batch 4"
+  "L5 batch 4",
+  "L6 batch 5"
  ],
  "vocabulary": {
   "verbs": {
@@ -59,7 +60,8 @@
    "L4 batch 1": "first-time batch 1 for lineage 4 (ft-tasks-l4, Nov 18)",
    "L4 batch 2": "first-time batch 2 for lineage 4 (ft-tasks-4b, from Nov 18 20:00Z)",
    "L4 batch 3": "first-time batch 3 for lineage 4+ (ft-tasks-4c, from Nov 19 00:20Z; kit:slide)",
-   "L5 batch 4": "first-time batch 4 for lineage 5 (ft-tasks-5, from Nov 19 09:25Z; kit:insert, dressing level 5)"
+   "L5 batch 4": "first-time batch 4 for lineage 5 (ft-tasks-5, from Nov 19 09:25Z; kit:insert, dressing level 5)",
+   "L6 batch 5": "first-time batch 5 for lineage 6 (ft-tasks-6, from Nov 20 08:06Z; D83 reference gate; two challenges per task, unstack + sort; dim stores cage and variable cold room at level 4)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -1571,6 +1573,37 @@
    "lighting_label": "normal",
    "challenge_recovery": "reseat",
    "source": "tasks/T458/task.json"
+  },
+  {
+   "task": "T462",
+   "title": "Sort the two parts boxes",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "ready",
+   "verbs": [
+    "sort"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, yellow lid",
+     "material": "printed board",
+     "state": "lidded parts box, closed"
+    },
+    {
+     "class": "box",
+     "colour": "white, blue lid",
+     "material": "printed board",
+     "state": "lidded parts box, closed; stacked on the yellow one (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T462/task.json"
   }
  ]
 }
