@@ -10,7 +10,8 @@
   "L5 batch 4",
   "L6 batch 5",
   "L7 batch 6",
-  "L7 batch 7"
+  "L7 batch 7",
+  "L7 batch 8"
  ],
  "vocabulary": {
   "verbs": {
@@ -67,7 +68,8 @@
    "L6 batch 5": "first-time batch 5 for lineage 6 (ft-tasks-6, from Nov 20 08:06Z; D83 reference gate; two challenges per task, unstack + sort; dim stores cage and variable cold room at level 4)",
    "L7 batch 6": "first-time batch 6 for lineage 7 (ft-tasks-7, from Nov 20 13:03Z; room-first: rooms canary-validated at dressing level 4 before tasks, at most 2 tasks per room; D83 reference gate)",
    "D87 trial 1": "D87 trial 1 arms (simready-prep, Nov 20): a variant of a committed task with one visual changed, asked only by D87's canary windows; never a pool entry",
-   "L7 batch 7": "first-time batch 7 for lineage 7 (ft-tasks-8, from Nov 20 16:50Z; room-first: 3 new rooms probed at dressing level 4 with box-mesh heroes, marginal rooms re-probed, at most 2 tasks per new room and 1 per marginal room or the cage; D83 reference gate; D86 admission on the pooled count of two canary windows)"
+   "L7 batch 7": "first-time batch 7 for lineage 7 (ft-tasks-8, from Nov 20 16:50Z; room-first: 3 new rooms probed at dressing level 4 with box-mesh heroes, marginal rooms re-probed, at most 2 tasks per new room and 1 per marginal room or the cage; D83 reference gate; D86 admission on the pooled count of two canary windows)",
+   "L7 batch 8": "first-time batch 8 for lineage 7 (ft-tasks-9, from Nov 20 20:50Z; task semantics led by Isaac Lab (BSD-3: stack, Factory insertion, reorient) and RLBench (ideas only: slide to target, stack, take off), written in our own kit terms; room-first at dressing level 4 with box-mesh heroes: passed rooms re-used within their caps, 2 new rooms probed; D83 reference gate; D86 admission on the pooled count of two canary windows)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -234,7 +236,7 @@
    "title": "Put a specimen cup in the first free position of the specimen carrier",
    "batch": "L3 batch",
    "lineage": 3,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place"
    ],
@@ -898,7 +900,7 @@
    "title": "Slide the returned books to the bookend",
    "batch": "L4 batch 3",
    "lineage": 4,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "push/slide"
    ],
@@ -1387,7 +1389,7 @@
    "title": "Seat the contactor box in the kit tray",
    "batch": "L5 batch 4",
    "lineage": 5,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -1409,7 +1411,7 @@
    "title": "Slide the cable tie carton back to the rail",
    "batch": "L5 batch 4",
    "lineage": 5,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -1431,7 +1433,7 @@
    "title": "Slide the vial shipper back to the stop",
    "batch": "L5 batch 4",
    "lineage": 5,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "push/slide"
    ],
@@ -1563,7 +1565,7 @@
    "title": "Seat the sample carton in the in-test slot",
    "batch": "L5 batch 4",
    "lineage": 5,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -1642,7 +1644,7 @@
    "title": "Stand the cable gland box in the kit tray",
    "batch": "L6 batch 5",
    "lineage": 6,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -1668,7 +1670,7 @@
    "title": "Put the battery pack on its charger",
    "batch": "L6 batch 5",
    "lineage": 6,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -1795,7 +1797,7 @@
    "title": "Kit the clamp meter with its test leads on top",
    "batch": "L6 batch 5",
    "lineage": 6,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "place",
     "stack"
@@ -1980,7 +1982,7 @@
    "title": "Seat the fuse tin in the drawer insert",
    "batch": "L6 batch 5",
    "lineage": 6,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -2043,7 +2045,7 @@
    "title": "Stand the paint can on the pallet corner",
    "batch": "L7 batch 6",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "place"
    ],
@@ -2267,7 +2269,7 @@
    "title": "Push the tool case back to the stop",
    "batch": "L7 batch 6",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -2355,7 +2357,7 @@
    "title": "Seat the boxed fan in the kitting tray",
    "batch": "L7 batch 6",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -2380,7 +2382,7 @@
    "title": "Push the cold-pack shipper back to the stop",
    "batch": "L7 batch 6",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -2405,7 +2407,7 @@
    "title": "Seat the boxed relay in the kitting tray",
    "batch": "L7 batch 6",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
