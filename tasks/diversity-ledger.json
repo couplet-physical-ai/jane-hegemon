@@ -2824,6 +2824,38 @@
     "reorient"
    ],
    "source": "tasks/T504/task.json"
+  },
+  {
+   "task": "T505",
+   "title": "Sort the two boxes of cell parts",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "sort",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, yellow lid",
+     "material": "printed board",
+     "state": "box of cell vent caps, closed"
+    },
+    {
+     "class": "kit box",
+     "colour": "white, blue lid",
+     "material": "printed board",
+     "state": "box of cracked cell covers, closed; stacked on the other (v:stacked)"
+    }
+   ],
+   "scene_type": "plant room",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T505/task.json"
   }
  ]
 }
