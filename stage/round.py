@@ -1195,9 +1195,13 @@ class Speculation:
     (dev-speculate event, spec.json).
 
     The one input that depends on wall time: an L2-on cell's Jane realtime prompt carries the box's real date
-    (floor/realtime.py shift_clock; boxes run UTC). The dev-on pair is used only when the first speculative start, its
-    last row and the adopting night's end fall on one UTC date, the date the arm it replaces would start on; otherwise
-    that night runs its own dev-on (dev-off cells see no date: L2 off, no LLM)."""
+    (floor/realtime.py shift_clock; boxes run UTC). Until Nov 20 the dev-on pair was used only when its first start, its
+    last row and the adopting night's end fell on one UTC date, else that night re-ran its own dev-on. That gate was
+    stricter than any other arm's: the night's own dev-on (the arm it replaces), every other dev arm and the champion's
+    paired arms cross midnight or run on other dates ungated. Lineage 4 gen 2 re-ran two speculative dev-on arms for it.
+    Since Nov 20 (overseer: an apparatus fix, the D64 note) the pair is keyed on the round: a speculative arm of this
+    round's candidate on library_in is used whatever UTC dates it spans; the dates are recorded (spec.json
+    dev_on_days, the round log)."""
 
     def __init__(self, run: Path, rd: Path, cand_id: str, cand_dir: Path, lib_in: Path, fake: bool,
                  cells_off: list[dict], cells_on: list[dict], nn: int):
@@ -1298,15 +1302,13 @@ class Speculation:
         src = self.rd / "arms" / f"{spec_name}.json"
         rows = json.loads(src.read_text()) if err is None and src.exists() else None
         why = None if err is None else repr(err)
-        if rows is not None and l2_on:   # the date in Jane's realtime prompt: one UTC date or the night's own arm
-            days = {_utc_day(t) for t in (self.t0 or 0, _now(), self.night_end or _now())}
-            if len(days) > 1:
-                why = f"its L2-on cells may have seen another date than the replaced arm ({', '.join(sorted(days))})"
-                self._ev("date-mismatch", night=int(k), arm=spec_name, days=sorted(days), cells_done=len(rows),
-                         lane_min_done=round(sum(float(r.get("lane_s") or 0) for r in rows) / 60, 1))
-                if src.exists():
-                    os.replace(src, src.with_name(f"{spec_name}.discarded-{int(time.time())}.json"))
-                rows = None
+        if rows is not None and l2_on:   # Nov 20 (overseer): keyed on the round, not the wall-clock date (see class doc)
+            days = sorted({_utc_day(t) for t in (self.t0 or 0, _now(), self.night_end or _now())})
+            if len(days) > 1:   # recorded, never a reason to discard: the arm it replaces has no date gate either
+                st = self.read()
+                jdump(self.state_p, {**st, "dev_on_days": days, "round": self.cand_id})
+                log(f"round {self.cand_id}: speculative {spec_name} spans UTC dates {', '.join(days)}: used (same round; "
+                    "the box date in Jane's prompt is not gated for any arm)")
         if rows is None or any(r.get("cutoff") for r in rows):   # never adopt a stopped arm: run the night's own
             log(f"round {self.cand_id}: speculative {spec_name} unusable ({why}); night {k}'s own {night_name} runs")
             return arm(self.run, self.cand_id, phase, "dev", cells, lib, l2_on, self.cand_dir, self.fake,

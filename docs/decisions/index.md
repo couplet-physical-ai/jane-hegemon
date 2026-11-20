@@ -2612,9 +2612,14 @@ night's dev arm is its own realization (D27 averages them), so one pair can repl
   failed), the cancel file stops its lanes. Its caches are kept as `<arm>.discarded-<ts>.json` and never read (their
   realtime spend still counts), and the wasted lane-minutes go to `spec.json` and a `dev-speculate` event.
 - **The date.** One input depends on wall time: an L2-on cell's Jane realtime prompt carries the box's real date
-  (`floor/realtime.py` `shift_clock`; boxes run UTC). The speculative dev-on is used only when its first start, its
-  last row and the adopting night's end fall on one UTC date, the date the replaced arm would start on. Otherwise
-  that night runs its own dev-on. Dev-off cells see no date (L2 off, no LLM call).
+  (`floor/realtime.py` `shift_clock`; boxes run UTC). Until Nov 20 the speculative dev-on was used only when its first
+  start, its last row and the adopting night's end fell on one UTC date. **Nov 20 (overseer, an apparatus fix):** that
+  gate was stricter than any other arm's (the night's own dev-on it replaces, every other dev arm and the champion's
+  paired arms cross midnight or run on other dates ungated), and in lineage 4 gen 2 it re-ran two valid speculative
+  dev-on arms after a UTC midnight. The pair is now keyed on the round: a speculative arm of the round's candidate on
+  `library_in` is used whatever dates it spans, and the dates are recorded (`spec.json` `dev_on_days`, the round
+  log). `stage/round.py` only; no frozen file, no exam key, every digest unchanged; applies to rounds started after
+  the fix. Dev-off cells see no date (L2 off, no LLM).
 - Every candidate speculates, not only those whose D28 ruling is known at round start. If D28 then screens the
   candidate, the pair is discarded unread and no dev arm runs, as without the flag.
 

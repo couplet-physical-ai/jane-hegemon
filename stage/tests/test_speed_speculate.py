@@ -305,10 +305,10 @@ class SpecRound(unittest.TestCase):
         self.assertEqual({k: v for k, v in ruling(res["0"]).items() if k != "ts"},
                          {k: v for k, v in ruling(res["1"]).items() if k != "ts"})
 
-    def test_dev_on_rows_only_on_one_utc_date(self):
-        """Jane's realtime prompt carries the box's UTC date: a speculative dev-on whose cells may have run on another
-        date than the night's end is not used (the night runs its own dev-on); dev-off (no LLM, no date) still is.
-        Every row equals the flag-off round's either way."""
+    def test_dev_on_keyed_on_the_round_not_the_utc_date(self):
+        """Nov 20 (overseer): a speculative dev-on whose cells span a UTC midnight is still used (keyed on the round, as
+        the arm it replaces, which has no date gate); the dates are recorded in spec.json. Every row equals the
+        flag-off round's."""
         os.environ["JH_FAKE_NIGHT_SHIP"] = ""
         off = self.round_and_dev(self.tmp / "lineage-date-off", "g0-seed", self.cand("c-date-off"))
         os.environ.update(JH_DEV_SPECULATE="1", JH_DEV_PER_NIGHT="1")
@@ -316,9 +316,10 @@ class SpecRound(unittest.TestCase):
         with mock.patch.object(R, "_now", lambda: next(clock)):
             on = self.round_and_dev(self.tmp / "lineage-date-on", "g0-seed", self.cand("c-date-on"))
         states = [e["state"] for e in on["events"] if e["event"] == "dev-speculate"]
-        self.assertEqual(states, ["started", "adopted", "date-mismatch"])
-        self.assertEqual(sorted(p.name.split(".")[0] for p in (on["rd"] / "arms").glob("spec-*.discarded-*.json")),
-                         ["spec-dev-on"])
+        self.assertEqual(states, ["started", "adopted"])
+        self.assertEqual(list((on["rd"] / "arms").glob("spec-*.discarded-*.json")), [])
+        spec = json.loads((on["rd"] / "spec" / "spec.json").read_text())
+        self.assertEqual(len(spec["dev_on_days"]), 2)
         for name in ("dev-off.json", "dev-off-n1.json", "dev-on.json", "dev-on-n1.json"):
             self.assertEqual(self.strip(off["arms"][name]), self.strip(on["arms"][name]), name)
         self.assertEqual(self.strip(off["dev"]), self.strip(on["dev"]))

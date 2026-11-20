@@ -382,3 +382,16 @@ recipe's `night_max_min` (a student-domain knob in `[30, 240]`) and D42's hard d
   lineage exam, the job's lab_commit). On cce64b7 the same cell ended normally in 270 s (success) and 528 s (an ordinary
   failure, `dropped_back_in_dish`), as the NaN-planner check had seen (545 s). No second failure mode; nothing to change
   for lineage 5.
+
+- **Fixed (Nov 20, 02:40Z, overseer): the speculative dev-on's UTC-date gate.** D64 used a speculative dev-on only when
+  its first start, its last row and the adopting night's end fell on one UTC date, because Jane's realtime prompt
+  carries the box's date. In lineage 4 gen 2 the generation straddled 00:00Z, and two speculative dev-on arms whose
+  cells were all valid were discarded and re-run: g2-c101fe8c (00:19Z, 70 cells, 349.5 lane-min) and g2-0154ea22
+  (01:55Z, 70 cells, 345.4 lane-min), about 695 lane-min in all, roughly 1 h of the generation's critical path at the
+  L2-on cap (44 lanes) and ~$8 of fleet. The gate was stricter than any other arm's: the night's own dev-on it replaces,
+  every other dev arm and the champion's paired arms cross midnight or run on other dates ungated. Now the pair is
+  keyed on the round (`stage/round.py` `Speculation._take`): used whatever dates it spans, the dates recorded in
+  `spec.json` `dev_on_days`. No frozen file and no exam key changed, so lineage 4's digest is unchanged. It applies
+  to rounds started after the fix (gen 3 on), and lineage 5 inherits it with no pre-registration. Pinning the prompt's
+  date to the round's start date would remove the date as a nuisance for every arm, but it is a frozen-file change
+  (`floor/realtime.py`, `floor/hook.py`). It is not needed for this fix and is not pre-registered.
