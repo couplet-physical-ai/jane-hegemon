@@ -2766,6 +2766,38 @@
     "reslide"
    ],
    "source": "tasks/T497/task.json"
+  },
+  {
+   "task": "T502",
+   "title": "Sort the breaker boxes, standing the tall one up",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "sort",
+    "reorient/stand-up"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, red end",
+     "material": "printed board",
+     "state": "tall box of a breaker, closed; lying on its side (v:tipped)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green lid",
+     "material": "printed board",
+     "state": "flat box of handle ties, closed"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T502/task.json"
   }
  ]
 }
