@@ -1,0 +1,693 @@
+{
+ "id": "T488",
+ "title": "Sort the film case and the label box onto their pallet marks",
+ "setting": "Loading dock: an outbound wooden pallet on a pallet positioner (lift table, deck at 0.76 m) in front of the bench with yellow tape marking two positions at the near corner, a two-shelf steel staging cart to the bench's left with a brown case of stretch film and a white box of pallet labels on it, the open roll-up dock door, a dock leveller and a wrapped pallet behind.",
+ "lighting": "Daylight through the open dock door plus one dock LED fixture: hard shadows. In the glare condition a low sun shines straight in through the door, toward the pole camera.",
+ "objects": [
+  "film case: brown kraft corrugated carton of stretch-film rolls with a green band, 140 x 70 x 90 mm, 0.55 kg",
+  "label box: white printed board box of pallet labels with an orange band, 140 x 70 x 45 mm, 0.3 kg (in v:stacked on top of the film case)"
+ ],
+ "goal": "The film case is inside the first tape mark (the one nearer the bench's left) and the label box inside the second, each upright, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:stacked",
+   "what": "the label box was put down on top of the film case on the cart: the robot has to notice the stack, lift the label box off and set it down on the cart, then put the film case on the first mark and the label box on the second."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T488.routine:Routine",
+ "gt": "tasks.T488.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami warehouse today, outbound dock 2: the stretch-film case (brown carton, green band) and the box of pallet labels (white, orange band) on the staging cart go with this pallet. Film case on the first yellow tape mark at the pallet's near corner, label box on the second mark next to it.",
+ "station_label": "Exowatt Miami warehouse, outbound dock 2",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "film_case": {
+    "at": [
+     0.4,
+     0.28,
+     0.825
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.015,
+     0.012
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "label_box": {
+    "at": [
+     0.4,
+     0.46,
+     0.8025
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.015,
+     0.012
+    ],
+    "jitter_yaw_deg": 12
+   }
+  },
+  "conditions": {
+   "v:stacked": {
+    "items": {
+     "film_case": {
+      "at": [
+       0.4,
+       0.33,
+       0.825
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 8
+     },
+     "label_box": {
+      "rel": "film_case",
+      "at": [
+       0.0,
+       0.0,
+       0.8935
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.004
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "film_case",
+     "size": [
+      0.14,
+      0.07,
+      0.09
+     ],
+     "mass": 0.55,
+     "mu": 0.55
+    },
+    "say": "the film case onto the first mark",
+    "pick": {
+     "center": [
+      0.42,
+      0.37
+     ],
+     "half": [
+      0.17,
+      0.2
+     ],
+     "surface_z": 0.78
+    },
+    "place": {
+     "center": [
+      0.44,
+      0.03
+     ],
+     "half": [
+      0.02,
+      0.02
+     ],
+     "surface_z": 0.76,
+     "drop_clear": 0.01
+    },
+    "place_check": {
+     "center": [
+      0.44,
+      0.03
+     ],
+     "half": [
+      0.07,
+      0.035
+     ],
+     "surface_z": 0.76
+    }
+   },
+   {
+    "target": {
+     "name": "label_box",
+     "size": [
+      0.14,
+      0.07,
+      0.045
+     ],
+     "mass": 0.3,
+     "mu": 0.5
+    },
+    "say": "the label box onto the second mark",
+    "pick": {
+     "center": [
+      0.42,
+      0.37
+     ],
+     "half": [
+      0.17,
+      0.2
+     ],
+     "surface_z": 0.78
+    },
+    "place": {
+     "center": [
+      0.44,
+      -0.07
+     ],
+     "half": [
+      0.02,
+      0.012
+     ],
+     "surface_z": 0.76,
+     "drop_clear": 0.01
+    },
+    "place_check": {
+     "center": [
+      0.44,
+      -0.07
+     ],
+     "half": [
+      0.07,
+      0.035
+     ],
+     "surface_z": 0.76
+    }
+   }
+  ],
+  "item_sizes": {
+   "film_case": [
+    0.14,
+    0.07,
+    0.09
+   ],
+   "label_box": [
+    0.14,
+    0.07,
+    0.045
+   ]
+  },
+  "aside": {
+   "center": [
+    0.3,
+    0.47
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.78,
+   "drop_clear": 0.01
+  },
+  "unstack": {
+   "items": [
+    "label_box"
+   ]
+  },
+  "grip_depth": 0.035,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [
+   "label_box"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "film_case_on_mark_1",
+    "kind": "in_region",
+    "object": "film_case",
+    "region": {
+     "center": [
+      0.43,
+      0.03,
+      0.805
+     ],
+     "half": [
+      0.075,
+      0.05,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "label_box_on_mark_2",
+    "kind": "in_region",
+    "object": "label_box",
+    "region": {
+     "center": [
+      0.43,
+      -0.07,
+      0.7825
+     ],
+     "half": [
+      0.075,
+      0.045,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "film_case_upright",
+    "kind": "upright",
+    "object": "film_case",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "label_box_upright",
+    "kind": "upright",
+    "object": "label_box",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "film_case_at_rest",
+    "kind": "at_rest",
+    "object": "film_case"
+   },
+   {
+    "name": "label_box_at_rest",
+    "kind": "at_rest",
+    "object": "label_box"
+   },
+   {
+    "name": "film_case_released",
+    "kind": "released",
+    "object": "film_case"
+   },
+   {
+    "name": "label_box_released",
+    "kind": "released",
+    "object": "label_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.5,
+   1.2,
+   1.6
+  ],
+  "target": [
+   0.42,
+   0.2,
+   0.85
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c4a26f",
+    "#bf9d69",
+    "#c6a471",
+    "#c1a06c",
+    "#9c7b52",
+    "#8a6a44"
+   ],
+   "roughness": 0.9,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#8d939a",
+    "#6f757c",
+    "#55595e"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#3a5f8c",
+    "#2f4f75"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    1.9,
+    1.4,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    1.0499999999999998,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    1.0499999999999998,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    1.75,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    1.75,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    1.0499999999999998,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    1.0499999999999998,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    1.75,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    1.9,
+    2.65,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    2.3,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    2.3,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    3.0,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    3.0,
+    0.211
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    2.3,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    2.15,
+    2.3,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.65,
+    3.0,
+    0.711
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.9,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.9,
+    1.61,
+    0.211
+   ],
+   "yaw_deg": 92
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.9,
+    1.6,
+    0.422
+   ],
+   "yaw_deg": 94
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.9,
+    1.61,
+    0.633
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.7,
+    -1.7,
+    0
+   ],
+   "yaw_deg": 5
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.7,
+    -1.7,
+    0.435
+   ],
+   "yaw_deg": -3
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.05,
+    -1.75,
+    0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    2.45,
+    2.1,
+    0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "wh:SM_FuseBox_01",
+   "at": [
+    2.55,
+    -2.6,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_EmergencyBoardFull_01",
+   "at": [
+    2.77,
+    1.9,
+    1.5
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.25,
+    -1.6,
+    0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.3,
+    -1.62,
+    0.149
+   ],
+   "yaw_deg": 14
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "authored_for": 7,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "38e80c1f37df420b630b9566a8b0301488c884034ce496ffe28bb69db5f44bb6",
+  "usd": "eab7eedca90ed9a76ac68fc94b6edbefa653e419d16eb9425c6acb06ff5da896",
+  "isaac": "c4fd501ba53170f1057b1d6ba5454a9c9cb6cef16db1bbe099f4d9b1c7d13ee5",
+  "realism": "db5335d963394c3dc006d2023508a114f68afe50c97f3952884f0c63c5599b11",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "84019bd7e1496cb9d56dc6d2c436eb3504d5309f2d11c513fcd6e492cf187e44",
+  "realism4": "5669229a20de470a18e8718d5b4e36e0857df299da231e215f46a68f3b3d4205"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T488/nominal/reg": 1.0,
+    "T488/nominal/hard": 1.0,
+    "T488/v:stacked/reg": 1.0,
+    "T488/v:stacked/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "cf8cd8f2d1bbcc9e",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T488/20261120T1531Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T15:46Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T488/nominal/reg": 1.0,
+    "T488/nominal/hard": 1.0,
+    "T488/v:stacked/reg": 0.0,
+    "T488/v:stacked/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T488/reference/20261120T1540Z",
+   "box": "jh-jh-ft7-2",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-20T15:46Z"
+  },
+  "passed": false,
+  "dropped": "not validated further: its room (the loading dock at level 4) failed its second canary window (T478: W1 3/6 vs 3/6 pass, W2 6/6 vs 3/6 fail), and room-first authoring puts tasks only in passing rooms; box checks passed (teacher 1.0 all, reference 0.50, phantom ok)"
+ },
+ "pool": "dropped"
+}

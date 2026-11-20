@@ -2282,6 +2282,38 @@
     "reslide"
    ],
    "source": "tasks/T483/task.json"
+  },
+  {
+   "task": "T488",
+   "title": "Sort the film case and the label box onto their pallet marks",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "sort",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "kraft brown, green band",
+     "material": "corrugated cardboard",
+     "state": "case of stretch-film rolls, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, orange band",
+     "material": "printed board",
+     "state": "box of pallet labels, closed; stacked on the film case (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T488/task.json"
   }
  ]
 }
