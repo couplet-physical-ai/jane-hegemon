@@ -1,0 +1,13 @@
+{
+ "_doc": "Lineage 5's pre-registered capacity plan (Nov 20, overseer): lineage 4's D64 on-demand fill and 70-lane floor carried over unchanged. It was missing at lineage 5's start, which planned spot-only 48 lanes (it ran 60). scripts/lineages.py capacity_refresh re-plans a running lineage when this file's sha differs from RUN/capacity.json plan_sha; a lineage with no file of its own inherits the latest earlier lineage's (pre_capacity_plan). Semantics as in lineages/lineage-4/capacity-plan.json: spot first toward planned_lanes; on-demand G in us-east-1/us-east-2 only while spot cannot keep lanes_floor 70, list price at most usd_h_cap_extra $/h above the spot pool; on-demand boxes released first.",
+ "on_demand": {
+  "lanes_target": 80,
+  "usd_h_cap_extra": 15,
+  "regions": [
+   "us-east-1",
+   "us-east-2"
+  ],
+  "lanes_floor": 70
+ },
+ "override": {}
+}
