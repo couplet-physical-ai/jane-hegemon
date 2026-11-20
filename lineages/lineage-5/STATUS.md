@@ -34,3 +34,9 @@ condition has room. It is **not** the lineage-7 goal (F >= 0.90 on a fair, novel
 mostly move on K and that headroom. From lineage 6, F is reported next to F_ref, the frozen reference library's score on
 the same batch, and new tasks enter only if the reference scores <= 0.60 on them (D83). Lineage 5's F_ref is measured
 once, out of band.
+
+<!-- lineages.py: verdicts -->
+## Generations (updated every generation by the driver)
+
+- gen 1: champion retained (best ΔO +0.001)
+<!-- /lineages.py: verdicts -->
