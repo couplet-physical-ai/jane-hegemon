@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-20T20:57:36Z",
+ "built_at": "2026-11-20T21:02:54Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
