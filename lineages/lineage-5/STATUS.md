@@ -50,3 +50,15 @@ with batch 5 (the stores cage) as its first-time pool. If gen 2 promotes a candi
 - gen 1: champion retained (best ΔO +0.001)
 - gen 2: champion retained (best ΔO -0.004)
 <!-- /lineages.py: verdicts -->
+
+## Ended — Nov 20, 20:59Z: not adopted
+
+<!-- lineages.py: lineage-5 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out not scored (no final); dev: seed gen 0 0.922, final champion 0.922 (4 dev / 2 held-out task(s), R 8). F_ref (D83 frozen reference, same dev cells) 0.500: F − F_ref +0.422. **Caveat: near-saturated F: an easy batch for the seed (3 of 4 tasks at 0.97-1.00 for the seed, only one task's jam condition has room); F >= 0.90 here is not the lineage-7 goal (a fair, novel batch: D83).** F held-out by lineage: none yet; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Stop**: `operator: D84 end rule (pre-registered D84 b90a9e5, written 2026-11-20T15:25Z before any lineage 5 gen-2 dev or guard cell was scored (gen 2 drafted 14:57Z; day shifts only)): lineage 5 gen 2 retained the champion -> lineage 5 ends at this verdict; lineage 6 starts at once on lineage 5 champion g0-jane-harness-seed "seed" + its night-0 library `2a51ad466a9a189e` (D84)` after gen 2.
+- **Promotions**: none.
+- **Final**: not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed.
+- **Spend** (core ledger): $301.24.
+- **Next**: lineage 6, frozen and started by the driver.
