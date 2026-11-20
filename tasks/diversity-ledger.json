@@ -1905,6 +1905,37 @@
     "unstack"
    ],
    "source": "tasks/T470/task.json"
+  },
+  {
+   "task": "T472",
+   "title": "Sort the two sample cartons",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "dropped",
+   "verbs": [
+    "sort"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red lid",
+     "material": "printed board",
+     "state": "lidded sample carton on hold, closed"
+    },
+    {
+     "class": "box",
+     "colour": "white, blue lid",
+     "material": "printed board",
+     "state": "lidded sample carton released, closed; stacked on the red one (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "variable",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T472/task.json"
   }
  ]
 }
