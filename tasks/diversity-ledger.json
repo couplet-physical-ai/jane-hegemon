@@ -2709,6 +2709,38 @@
     "reorient"
    ],
    "source": "tasks/T503/task.json"
+  },
+  {
+   "task": "T500",
+   "title": "Kit the bearing with its seals on top",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "boxed pillow-block bearing, closed"
+    },
+    {
+     "class": "kit box",
+     "colour": "white, black band",
+     "material": "printed board",
+     "state": "box of shaft seals, closed; left on the bearing box (v:stacked)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T500/task.json"
   }
  ]
 }
