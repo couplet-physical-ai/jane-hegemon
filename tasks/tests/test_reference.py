@@ -57,7 +57,13 @@ class Base(unittest.TestCase):
         self.ref = make_ref(self.tmp)
         (self.tmp / "repo" / "tasks").mkdir(parents=True)
         shutil.copytree(REPO / "tasks" / SRC_TASK, self.tmp / "repo" / "tasks" / SRC_TASK)
-        self.patches = [mock.patch.object(R, "REPO", self.tmp / "repo"), mock.patch.object(V, "REPO", self.tmp / "repo"),
+        # a stand-in champion library: V.CHAMP_LIB (/data/jane-hegemon/libs/base-r1) only exists on the lab hosts,
+        # not in CI; check 2's specs only take its module name (crystal.library, which the tests let differ)
+        champ_lib = self.tmp / "libs" / "base-r1"
+        (champ_lib / "library").mkdir(parents=True)
+        (champ_lib / "library" / "__init__.py").write_text("")
+        (champ_lib / "library" / "r1.py").write_text("def make(cfg):\n    return None\n")
+        self.patches = [mock.patch.object(V, "CHAMP_LIB", champ_lib),mock.patch.object(R, "REPO", self.tmp / "repo"), mock.patch.object(V, "REPO", self.tmp / "repo"),
                         mock.patch.object(V, "SEALED", self.tmp / "sealed"), mock.patch.object(R, "ROOT", self.tmp),
                         mock.patch.dict(os.environ, {"JH_REFERENCE": str(self.ref)})]
         for p in self.patches:
