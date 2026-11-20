@@ -1,0 +1,356 @@
+{
+ "id": "T591",
+ "title": "Seat the boxed fan in the kitting tray",
+ "variant_of": "T490",
+ "trial": {
+  "decision": "D87",
+  "trial": 1,
+  "arm": "B",
+  "doc": "D87 trial 1, arm B: T490 as committed (task.json but id, variant_of, trial and its validation/pool; setting, level-2, -3 and -4 layers byte-identical copies, the same pins and keys; layout jitter drawn as T490's). A separate package so the trial's windows never touch T490's own record or its READY pool entry. A canary trial arm: never a pool entry; only D87's windows ask it."
+ },
+ "setting": "Kitting table on an assembly floor: grey laminate table across the bench's front with a pegboard upright, a blue parts bin front centre-right holding a boxed 70 mm cooling fan (white box, blue band), and a black foam kitting tray to the bench's right with three labelled cutouts; an articulated LED task lamp clamped to the table over the tray.",
+ "lighting": "A bright cool-white LED task lamp clamped to the table, its head 36 cm over the tray (hot spot and glare on the tray), the shop's ceiling panels far above, little fill.",
+ "objects": [
+  "fan box: white printed board box of a 70 mm cooling fan with a blue band and a part label, 72 x 72 x 30 mm, 0.1 kg",
+  "foam kitting tray: big square cutout 88 x 88 mm and 15 mm deep (the fan box's), two smaller cutouts empty"
+ ],
+ "goal": "The boxed fan is seated flat in the big square cutout of the foam tray, square to it, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:jam",
+   "what": "the fan box was dropped onto the tray crooked: it hangs tilted on the big cutout's lip, turned about 30 degrees, not seated. The robot has to notice it is not seated, lift it off the lip, square it to the cutout and seat it again."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:jam"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:jam": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T490.routine:Routine",
+ "gt": "tasks.T490.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami assembly floor today, kitting table 4: the boxed cooling fan for the next controller kit (white box with a blue band, about 72 x 72 x 30 mm) is in the blue parts bin. Seat it flat and square in the big square cutout of the black foam tray.",
+ "station_label": "Exowatt Miami assembly floor, kitting table 4",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "fan_box": {
+    "at": [
+     0.47,
+     -0.06,
+     0.79
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 20
+   }
+  },
+  "conditions": {
+   "v:jam": {
+    "items": {
+     "fan_box": {
+      "at": [
+       0.42,
+       -0.33,
+       0.821
+      ],
+      "yaw_deg": 30,
+      "rpy_deg": [
+       0,
+       8,
+       0
+      ],
+      "jitter_xy": [
+       0.004,
+       0.004
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "fan_box",
+   "size": [
+    0.072,
+    0.072,
+    0.03
+   ],
+   "mass": 0.1,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.44,
+    -0.07
+   ],
+   "half": [
+    0.13,
+    0.09
+   ],
+   "surface_z": 0.775
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.33
+   ],
+   "half": [
+    0.004,
+    0.004
+   ],
+   "surface_z": 0.785,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.33
+   ],
+   "half": [
+    0.036,
+    0.036
+   ],
+   "surface_z": 0.785
+  },
+  "insert": {
+   "yaw_deg": 0,
+   "seat_tol_m": 0.012,
+   "pos_tol_m": 0.015,
+   "yaw_tol_deg": 8,
+   "look_widen_m": 0.05
+  },
+  "grip_depth": 0.012,
+  "retries": 2,
+  "wide_m": 0.05,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [],
+  "edge_m": 0.008
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "fan_box_seated",
+    "kind": "in_region",
+    "object": "fan_box",
+    "region": {
+     "center": [
+      0.42,
+      -0.33,
+      0.8
+     ],
+     "half": [
+      0.013,
+      0.013,
+      0.004
+     ]
+    }
+   },
+   {
+    "name": "fan_box_flat",
+    "kind": "upright",
+    "object": "fan_box",
+    "max_tilt_deg": 4
+   },
+   {
+    "name": "fan_box_at_rest",
+    "kind": "at_rest",
+    "object": "fan_box"
+   },
+   {
+    "name": "fan_box_released",
+    "kind": "released",
+    "object": "fan_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.4,
+   -1.2,
+   1.6
+  ],
+  "target": [
+   0.38,
+   -0.2,
+   0.8
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#2a64a8",
+    "#22558f"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#5b5f63"
+   ],
+   "roughness": 0.95,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#a3a097"
+   ],
+   "roughness": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8b9096",
+    "#9aa0a6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.35,
+    -0.6,
+    0.92
+   ],
+   "yaw_deg": 96
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.36,
+    -0.58,
+    1.069
+   ],
+   "yaw_deg": 88
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.45,
+    0.05,
+    0.92
+   ],
+   "yaw_deg": -4
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    0.95,
+    1.0,
+    0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0.282
+   ],
+   "yaw_deg": 3
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    0.9,
+    -1.0,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.3,
+    1.2,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_FileCabinet_01",
+   "at": [
+    2.0,
+    -1.6,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.3,
+    0.47,
+    0.76
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "authored_for": 7,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "ab4dd2304579bd0a6dbee5a2f2d3ec4155eea7a9209ddcc0ce8562b7b04f3224",
+  "usd": "7749297012b3c5fe724495713d89c26ca1ac04046e8e5c2542f7ff650a57e0f1",
+  "isaac": "37a2283a509872e66770416f76e3aa1b625b48a1eb7b79afc9f4f320380c686d",
+  "realism": "55f0ee0f5a91801eea37292e1eaa909e1f5a6889d63cacea104728b282bea68a",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "84f71dbeb6a3b3501816c605a2bf0a5205ba3d91593dfc977bf4e8c5f599129e",
+  "realism4": "16c3e52d1626e26cef0f23278ede8d44fb647799d806743f3d1507c951869cd2"
+ }
+}

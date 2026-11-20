@@ -80,7 +80,9 @@ def layout(task: dict, condition: str, seed: int) -> dict:
     lay = task.get("layout") or {}
     cond = (lay.get("conditions") or {}).get(condition) or {}
     items = _merge(lay.get("items") or {}, cond.get("items") or {})
-    rng = random.Random(f"{task['id']}|{int(seed)}")       # str seeds hash deterministically (sha512), every Python
+    # str seeds hash deterministically (sha512), every Python; a trial arm (`variant_of`, D87) draws its base task's
+    # jitter, so its episode at a seed is the base task's but for what the arm changes
+    rng = random.Random(f"{task.get('variant_of') or task['id']}|{int(seed)}")
     out = {}
     # items placed relative to another item ("rel": a parcel inside a tote) come after the items they ride on
     order = sorted(items, key=lambda n: (1 if items[n].get("rel") else 0, n))

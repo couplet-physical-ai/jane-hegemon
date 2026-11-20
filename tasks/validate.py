@@ -923,9 +923,12 @@ def set_pool(t: dict) -> dict:
     """D52's ready pool (top-level task.json "pool"): "ready" when every check passed against the lab the next lineage
     sees (lineage 4: the dressed P4a control decides), "dropped" with a reason, "pending" when validation.pending names
     what is still missing (Hegemon 19:35Z: handed-over packages), no field while merely inconclusive. Only "ready" is
-    read by the boundary driver (scripts/lineages.py)."""
+    read by the boundary driver (scripts/lineages.py). A trial arm (task.json `trial`, D87) is never a pool entry: no
+    field, whatever its verdicts."""
     v = t.get("validation") or {}
-    if v.get("passed") is True and (v.get("canary") or {}).get("vs_dressed"):
+    if t.get("trial"):
+        t.pop("pool", None)
+    elif v.get("passed") is True and (v.get("canary") or {}).get("vs_dressed"):
         t["pool"] = "ready"
     elif v.get("dropped"):
         t["pool"] = "dropped"

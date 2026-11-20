@@ -4479,3 +4479,12 @@ visual.
   - Exam digests: L5 `b64bf9ff633646a3`, L3 and L4 unchanged. L2's legacy digest uses absolute paths, and no frozen
     file changed.
   - Tests: kit 122 (+18 test_level6; the same 3 environment errors as at 55d9ed3), stage 347 and tasks 70 pass.
+- **Arm B: T591**, so the trial never writes T490's own record or READY pool entry. `tasks.validate` re-judges a
+  task's pool on every window, so re-asking T490 in place could flip it. T591 is T490 as committed: task.json
+  identical but id, `variant_of`, `trial` (arm B) and its record; setting, level-2, -3 and -4 layers byte-identical.
+  Both arms draw T490's layout jitter (`tasks.kit.layout` seeds a `variant_of` task by its base id; no existing task
+  has the field). At every seed:
+  - T591's episode stage is T490's, id-normalised, on 80/80 cells;
+  - T590's is T490's but the level-6 layer.
+  `tasks.validate.set_pool` never gives a `trial` task a pool. Proofs re-run after this: 760 existing stage texts
+  byte-identical, L5 exam `b64bf9ff633646a3`.

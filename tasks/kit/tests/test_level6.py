@@ -184,6 +184,33 @@ class PinTest(unittest.TestCase):
             self.assertEqual((a / rel).read_bytes(), (b / rel).read_bytes(), rel)
 
 
+class TrialArmsTest(unittest.TestCase):
+    def test_t591_is_t490_byte_for_byte(self):
+        a, b = ROOT / "T490", ROOT / "T591"
+        ta, tb = json.loads((a / "task.json").read_text()), json.loads((b / "task.json").read_text())
+        self.assertEqual((tb["variant_of"], tb["trial"]["arm"]), ("T490", "B"))
+        self.assertNotIn("pool", tb)
+        drop = ("id", "variant_of", "trial", "validation", "pool")
+        self.assertEqual({k: v for k, v in ta.items() if k not in drop}, {k: v for k, v in tb.items() if k not in drop})
+        for rel in ("isaac/setting.usda", "isaac/realism.usda", "isaac/realism3.usda", "isaac/realism4.usda", "scene.orb"):
+            self.assertEqual((a / rel).read_bytes(), (b / rel).read_bytes(), rel)
+
+    def test_arms_draw_the_base_tasks_layout(self):
+        t490, t590, t591 = (K.load(ROOT / x) for x in ("T490", "T590", "T591"))
+        for c in t490["conditions"]:
+            for seed in (960016, 960037, 960079):
+                self.assertEqual(K.layout(t490, c, seed), K.layout(t590, c, seed))
+                self.assertEqual(K.layout(t490, c, seed), K.layout(t591, c, seed))
+        self.assertNotEqual(K.layout(t490, "nominal", 960016), K.layout({**t490, "id": "T592"}, "nominal", 960016))
+
+    def test_a_trial_arm_never_gets_a_pool(self):
+        from tasks.validate import set_pool
+        v = {"passed": True, "canary": {"vs_dressed": {"outcome": "pass"}}}
+        self.assertEqual(set_pool({"id": "T999", "validation": v})["pool"], "ready")
+        self.assertNotIn("pool", set_pool({"id": "T590", "trial": {"arm": "S"}, "validation": v, "pool": "ready"}))
+        self.assertNotIn("pool", set_pool({"id": "T591", "trial": {"arm": "B"}, "validation": {"dropped": "x"}}))
+
+
 class VisualOnlyTest(unittest.TestCase):
     def _need(self):
         try:

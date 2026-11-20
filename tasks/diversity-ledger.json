@@ -2540,6 +2540,31 @@
     "reseat"
    ],
    "source": "tasks/T590/task.json"
+  },
+  {
+   "task": "T591",
+   "title": "Seat the boxed fan in the kitting tray (D87 trial 1, arm B)",
+   "batch": "D87 trial 1",
+   "lineage": 7,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "kit case",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "boxed 70 mm cooling fan, closed; hanging tilted on the cutout's lip (v:jam)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat"
+   ],
+   "source": "tasks/T591/task.json"
   }
  ]
 }

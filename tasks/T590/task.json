@@ -6,7 +6,7 @@
   "decision": "D87",
   "trial": 1,
   "arm": "S",
-  "doc": "D87 trial 1, arm S: T490 as committed (same scene, conditions, profiles, layout, lighting, dressing, cameras, work order, routine and referee; its level-2 and level-3 layers and setting layer byte-identical copies) with the hero's visuals replaced by one authored NVIDIA SimReady prop at dressing level 6 (tasks/kit/realism/level6.py). A canary trial arm: never a pool entry, never READY; only D87's windows ask it."
+  "doc": "D87 trial 1, arm S: T490 as committed (same scene, conditions, profiles, layout, lighting, dressing, cameras, work order, routine and referee; its level-2 and level-3 layers and setting layer byte-identical copies) with the hero's visuals replaced by one authored NVIDIA SimReady prop at dressing level 6 (tasks/kit/realism/level6.py). Layout jitter drawn as T490's (variant_of), so each seed's episode is T490's but the hero's look; arm B is T591. A canary trial arm: never a pool entry, never READY; only D87's windows ask it."
  },
  "setting": "Kitting table on an assembly floor: grey laminate table across the bench's front with a pegboard upright, a blue parts bin front centre-right holding a boxed 70 mm cooling fan (white box, blue band), and a black foam kitting tray to the bench's right with three labelled cutouts; an articulated LED task lamp clamped to the table over the tray.",
  "lighting": "A bright cool-white LED task lamp clamped to the table, its head 36 cm over the tray (hot spot and glare on the tray), the shop's ceiling panels far above, little fill.",
