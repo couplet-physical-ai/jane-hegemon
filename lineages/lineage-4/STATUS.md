@@ -29,4 +29,5 @@ Started Nov 19, 11:27Z by the lineage driver (`scripts/lineages.py`) from checko
 ## Generations (updated every generation by the driver)
 
 - gen 1: **significant, gate-blocked** (champion retained by the rule): 2 candidate(s) with ΔO lower bound > 0 stopped only by first-time L2-on success; best g1-541bb9b9c2523d11 "hybrid-start-library" ΔO +0.123 (CI90 +0.109..+0.137), ΔK +0.007, ΔF +0.240
+- gen 2: **significant, gate-blocked** (champion retained by the rule): 2 candidate(s) with ΔO lower bound > 0 stopped only by first-time L2-on success; best g2-c101fe8c118f9f73 "generic-half-recoveries-checked-across-procedures" ΔO +0.112 (CI90 +0.100..+0.124), ΔK -0.010, ΔF +0.234
 <!-- /lineages.py: verdicts -->
