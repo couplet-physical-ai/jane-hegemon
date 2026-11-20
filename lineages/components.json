@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-20T14:57:23Z",
+ "built_at": "2026-11-20T20:57:36Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -1988,8 +1988,73 @@
     "l5/g2/base-plus-open-reach-groups-floor-notes/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.012,
+    "ciO": [
+     -0.019,
+     -0.004
+    ],
+    "lowerO": -0.018,
+    "dK": -0.027,
+    "ciK": [
+     -0.038,
+     -0.017
+    ],
+    "lowerK": -0.036,
+    "dF": 0.004,
+    "ciF": [
+     -0.008,
+     0.016
+    ],
+    "lowerF": -0.004,
+    "gates": [
+     "K non-inferiority"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.008,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0.042,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.065,
+      "n": 168
+     },
+     "person": {
+      "d": -0.021,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.042,
+      "n": 14
+     }
+    },
+    "dCalls": 0,
+    "nCalls": 70
    },
    "kind": "combination",
    "includes": [
@@ -2011,8 +2076,70 @@
     "l5/g2/base-plus-generic-recoveries-that-ship/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.004,
+    "ciO": [
+     -0.01,
+     0.002
+    ],
+    "lowerO": -0.008,
+    "dK": -0.012,
+    "ciK": [
+     -0.021,
+     -0.002
+    ],
+    "lowerK": -0.019,
+    "dF": 0.004,
+    "ciF": [
+     0,
+     0.012
+    ],
+    "lowerF": 0,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.033,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.187,
+      "n": 24
+     },
+     "object": {
+      "d": 0.052,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0.006,
+      "n": 168
+     },
+     "person": {
+      "d": 0.042,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.125,
+      "n": 14
+     }
+    },
+    "dCalls": 0.036,
+    "nCalls": 70
    },
    "kind": "combination",
    "includes": [
@@ -2033,8 +2160,77 @@
     "l5/g2/base-plus-own-label-hand-head-cpu/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "outOfTime": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.011,
+    "ciO": [
+     -0.017,
+     -0.004
+    ],
+    "lowerO": -0.016,
+    "dK": -0.021,
+    "ciK": [
+     -0.031,
+     -0.012
+    ],
+    "lowerK": -0.029,
+    "dF": 0,
+    "ciF": [
+     -0.008,
+     0.008
+    ],
+    "lowerF": -0.008,
+    "gates": [
+     "K non-inferiority"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.008,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 24
+     },
+     "object": {
+      "d": 0.063,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.06,
+      "n": 168
+     },
+     "person": {
+      "d": 0.042,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.125,
+      "n": 14
+     }
+    },
+    "dCalls": 0.036,
+    "nCalls": 70
    },
    "kind": "combination",
    "includes": [
