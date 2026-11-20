@@ -25,5 +25,16 @@
   "secret_id": "jane-hegemon/vault/lineage-4-ft",
   "drawn_at": "2026-11-19T11:26:57.154864Z",
   "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
-  "releases": []
+  "releases": [
+    {
+      "ts": "2026-11-20T03:59:36.085959Z",
+      "carried": [
+        "T308",
+        "T429"
+      ],
+      "to": "/data/jane-hegemon/driver/carry-lineage-4/tasks",
+      "split_seed": 14165528790421614249,
+      "kind": "carried (never scored)"
+    }
+  ]
 }
