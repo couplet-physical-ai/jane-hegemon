@@ -76,14 +76,14 @@ ledger changes; D60). Each cell: the **effective number** (Hill q=1 = exp of the
 common values give k) and, in brackets, the number of distinct values. Computed from the task specs' authoring metadata
 in `tasks/diversity-ledger.json` plus the sealed held-out supplement, never from a scored result; aggregate numbers only.
 Each task weighs 1 (`task` is therefore the task count); a task needing two verbs counts under both; `object` counts
-the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 11, lighting
+the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 12, lighting
 4, recovery 7.
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 98 | 95.27 (96) | 4.91 (8) | 20.94 (53) | 8.07 (11) | 3.90 (4) | 5.04 (6) |
+| (a) every task ever authored | 101 | 98.27 (99) | 4.92 (8) | 21.77 (55) | 8.48 (12) | 3.90 (4) | 5.04 (6) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 13 | 10.50 (11) | 4.15 (5) | 7.64 (9) | 5.08 (6) | 1.99 (2) | 3.97 (5) |
-| (c) the ready pool | 14 | 14.00 (14) | 5.35 (6) | 5.79 (8) | 1.93 (3) | 2.14 (3) | 3.80 (4) |
+| (c) the ready pool | 15 | 15.00 (15) | 5.35 (6) | 6.51 (9) | 2.15 (3) | 2.37 (3) | 3.70 (4) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
@@ -92,6 +92,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 | batch: L5 batch 4 | 9 | 9.00 (9) | 1.99 (2) | 3.16 (4) | 4.33 (5) | 2.62 (3) | 1.99 (2) |
 | batch: L6 batch 5 | 15 | 15.00 (15) | 4.69 (5) | 4.49 (6) | 2.00 (2) | 2.00 (2) | 2.87 (3) |
 | batch: L7 batch 6 | 17 | 17.00 (17) | 3.93 (5) | 9.94 (15) | 4.34 (5) | 2.38 (3) | 3.16 (4) |
+| batch: L7 batch 7 | 3 | 3.00 (3) | 3.79 (4) | 2.83 (3) | 1.89 (2) | 1.89 (2) | 3.00 (3) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: scene).
