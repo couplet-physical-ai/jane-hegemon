@@ -170,7 +170,15 @@ class TheCheck(Base):
         t = json.loads((td / "task.json").read_text())
         lib, har = R.staged(self.ref, self.tmp / "stage")
         mine = R.specs_for(td, t, lib, har)
-        champ = V.champion_specs(td, t)
+        # check 2's champion, a stand-in under tmp (the real CHAMP_LIB / CHAMP_HARNESS are host paths, absent in CI)
+        champ_lib, champ_har = self.tmp / "champ-lib", self.tmp / "champ-harness"
+        shutil.copytree(self.ref / "library", champ_lib)
+        shutil.copytree(self.ref / "harness", champ_har)
+        unlock(champ_lib)
+        unlock(champ_har)
+        (champ_lib / "library" / "r1.py").write_text("def make(cfg):\n    return 'champion'\n")
+        with mock.patch.object(V, "CHAMP_LIB", champ_lib), mock.patch.object(V, "CHAMP_HARNESS", champ_har):
+            champ = V.champion_specs(td, t)
         self.assertEqual(len(mine), len(champ))
         for a, b in zip(mine, champ):
             diff = {k for k in set(a) | set(b) if json.dumps(a.get(k), sort_keys=True) != json.dumps(b.get(k), sort_keys=True)}
