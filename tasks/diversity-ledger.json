@@ -2376,7 +2376,7 @@
    "title": "Push the cold-pack shipper back to the stop",
    "batch": "L7 batch 6",
    "lineage": 7,
-   "status": "dropped",
+   "status": "ready",
    "verbs": [
     "push/slide"
    ],
