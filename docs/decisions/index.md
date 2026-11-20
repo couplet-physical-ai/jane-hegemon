@@ -4544,3 +4544,23 @@ The decision rule (S passes D86 and T_S ≤ T_B + 2) is unchanged.
 - The frames for both arms' windows are those reference runs (`sealed/ft-validate/_simready/frames.json`). The
   runbook is `sealed/ft-validate/_simready/RUNBOOK.md`.
 - **Spend:** box ≈ $2.0 (51 min), no canary calls. The box was terminated and its spot request cancelled.
+
+### D87 addendum 2: parity result and a phase residual (Nov 20, 20:05Z, before any trial canary call)
+
+**Smoke** (validation seeds, both arms on the same lab commit and kit run):
+
+| Arm | Teacher nominal | Teacher v:jam | Reference |
+|---|---|---|---|
+| S (thermal detector) | 7/8 (fails s960016) | 2/8 | 7/16 |
+| B (T490's box) | 8/8 | 6/8 | 8/16 |
+
+**Gate:** S passes the parity gate (nominal within 1 cell).
+
+**Frames:** the canary's middle frames (veil.canary pick_frames) show the same arm phase in 5 of 6 probes, including
+both v:jam probes. The exception is nominal-reg-16 (s960016, S's failed episode): S shows the item set down with the
+arm withdrawn, B shows the arm placing.
+
+**Sensitivity check, pre-registered.** The primary decision is unchanged. The verdict is also recomputed with
+nominal-reg-16 removed from both arms in both windows (10 + 10 probes per arm; T ≤ C + 2 and T_S ≤ T_B + 2 unchanged;
+floor C ≥ 9). If that flips pass ↔ fail, the trial is "not decisive (phase residual)", and Detector_Smoke_Fire_A01
+runs as the next pair under the same rules.
