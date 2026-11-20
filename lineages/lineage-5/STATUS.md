@@ -24,3 +24,11 @@ Started Nov 20, 04:03Z by the lineage driver (`scripts/lineages.py`) from checko
 - spend (honest, scripts/spend.py as of 2026-11-20T07:46:16Z): $2,423.16 of $10,000; remaining $7,576.84; budget stop at $9,200
 - runway: 12.2 days at $23/h (6 h burn; fleet $16/h, LLM $7/h) → hard stop ~Dec 2 9 AM ET; $8,000 alert in 10.1 days (24 h burn $33/h; fleet run-rate now $13/h)
 <!-- /lineages.py: spend -->
+
+## Note (Hegemon, Nov 20, 08:20Z): first-time score near-saturated
+
+Gen 0's F dev 0.922 is on an easy batch for the seed: three of the four dev tasks score 0.97-1.00, and only one task's jam
+condition has room. It is **not** the lineage-7 goal (F >= 0.90 on a fair, novel batch). Lineage 5's generations will
+mostly move on K and that headroom. From lineage 6, F is reported next to F_ref, the frozen reference library's score on
+the same batch, and new tasks enter only if the reference scores <= 0.60 on them (D83). Lineage 5's F_ref is measured
+once, out of band.
