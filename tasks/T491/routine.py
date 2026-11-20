@@ -1,0 +1,8 @@
+"""T491 kitting table: the kit's pick-and-place routine (tasks/kit/routine.py): the relay box is picked from the parts bin
+and set down in the tray's rectangular cutout (T303's bracket step). The challenge (v:stacked) is the kit's unstack branch
+(withheld in the mainline): a fan box sits on the relay box; the teacher sets it down on the table first."""
+from tasks.kit.routine import PickPlace
+
+
+class Routine(PickPlace):
+    pass
