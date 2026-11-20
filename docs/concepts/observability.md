@@ -27,6 +27,7 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `stop` | `reason` | core loop |
 | `final` | `criteria, adopt`; with first-time tasks (D44) `criteria.dev_parts`, `criteria.heldout_parts`, `arms.*.parts`, `comparisons {dev, heldout}` | core `final.json` |
 | `first-time` **new** (D44) | `candidate, split, arm, F, K, O, ft_scenarios, ft_cells, ft_valid` (+ `gen`) | `stage/round.py` `ft_event`, one per scored arm (`events.jsonl`) |
+| `first-time-reference` **new** (D83) | `side: system, actor: lineages, f_ref, f_champion, f_gen0, cells, valid, reference` (`ref-r1rs-2c7c6cb5`), `summary` ([below](#f_ref-the-frozen-reference-d83)) | `scripts/lineages.py` `ft_ref_event`, once per F_ref result (`/data/jane-hegemon/reference/results/lineage-N.json`) into lineage N's `events.jsonl`; lineage 6+ (lineage 5 once) |
 | `exam-diagnostic` | `findings[{kind, severity, cell?, observed, evidence[]}]` | none in the core: pack detectors |
 | `proposal-drafted` | `domain, proposal id, evidence` | core ledger (teacher side) |
 | `change-applied` / `change-reverted` | `change id, examDigestBefore/After` | core ledger (teacher side) |
@@ -176,6 +177,26 @@ additive fields (no other field changes; `stage/round.py` `arm_tags`, copied ont
 
 Events without `arm` (lineage 2's run, which uses an older checkout, and every earlier run) mean what they always
 meant: the console keys arms by `(phase, arm or phase, backend)`, so they fall back to the old `(phase, backend)` key.
+
+## F_ref: the frozen reference (D83)
+
+F is scored on each lineage's own first-time batch, so it moves with the batch. From lineage 6 (lineage 5 once, out of
+band) the frozen reference library (`/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5`: r1-rs 2c7c6cb5 + lineage 4's seed
+harness, L2 off) is scored on the same first-time dev cells (`stage.firsttime.dev_off_cells`: same cells, seeds, R) by
+`stage/refarm.py`, arm `ref-ft-dev-off`, at the lowest lane priority. **F_ref** is the same statistic as F (the scenario
+mean of valid L2-off cells, `scripts/lineages.py ft_f`). F − F_ref is the cross-lineage-comparable number: it reads
+"how far the champion is above a fixed library on this batch".
+
+- **Where it lives.** The result is `/data/jane-hegemon/reference/results/lineage-N.json` {lineage, arm, f_ref, cells,
+  valid, success, per_scenario {scenario: {n, valid, success, mean}}, per_task, R, tasks, library_sha, harness_sha,
+  manifest_sha256, lab_commit, src_ref, exam_cells_sha, at, wall_s, usd}. The arm's lane events (`arm-started`,
+  `shift-*` with `candidate: reference, arm: ref-ft-dev-off`) and its own `reference-arm-{spawned,started,finished,
+  stopped}` records go to `/data/jane-hegemon/reference/runs/lineage-N/events.jsonl`, **never** to the lineage's
+  `events.jsonl`: the core, the gate, the dossier and the drafter never see it (no exam key, nothing under `evals/`).
+- **What the console gets.** One `first-time-reference` event per result in the lineage's `events.jsonl` (the driver
+  writes it when it reads the file): `f_ref`, `f_champion` (F of the current champion), `f_gen0` (the seed at gen 0),
+  `cells`, `valid`. Like every first-time field it carries no task or scenario id. `lineages/lineage-N/STATUS.md` (the
+  First-time block) and `lineages/FIRST-TIME.md` (column `F_ref dev`) show it next to F.
 
 ## First-time fields (D44)
 

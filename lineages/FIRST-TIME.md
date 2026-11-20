@@ -8,14 +8,32 @@ F = scenario-mean referee success with L2 off over a lineage's first-time scenar
 Each lineage's first-time tasks are new, so F is a different set of tasks every lineage; the trend measures how well
 Jane meets the unknown, not one task set.
 
-| lineage | first-time tasks (dev / held-out) | F dev, gen 0 (seed) | F dev, final champion | F held-out, final | target line | note |
-|---|---|---|---|---|---|---|
-| 1-2 | none (first-time tasks start in lineage 3) | | | | | |
-| 3 | 2 / 2 (R 6) | 0.507 (nominal-only F: kit bug) | 0.507 (gen 3, `g0-jane-harness-seed`) (nominal-only F: kit bug) |  | ≥ +0.10 over gen 0 | **kit bug: challenge recovery impossible, nominal-only F (tasks/kit routine.run() cleared the decision before _allowed() read it; fixed from lineage 4 behind an exam key)**. first batch, Nov 18 |
-| 4 | 4 / 2 (R 6) | 0.469 | 0.469 (gen 2, `g0-jane-harness-seed`) |  | ≥ +0.10 over lineage 3 | lab dressing on (D48 override) |
-| 5 | 4 / 2 (R 8) | 0.922 | 0.922 (gen 0, `g0-jane-harness-seed`) |  |  | driver-written (scripts/lineages.py) |
-| 6 | | | | | | |
-| 7 | | | | | **≥ 0.90** | |
+| lineage | first-time tasks (dev / held-out) | F dev, gen 0 (seed) | F dev, final champion | F_ref dev (D83 frozen reference) | F held-out, final | target line | note |
+|---|---|---|---|---|---|---|---|
+| 1-2 | none (first-time tasks start in lineage 3) |  |  |  |  |  |  |
+| 3 | 2 / 2 (R 6) | 0.507 (nominal-only F: kit bug) | 0.507 (gen 3, `g0-jane-harness-seed`) (nominal-only F: kit bug) | ≈0.514 (retro, approximate: C2's r1-py = r1-rs arm on lineage 3's gen-0 dev cells, 72/72 valid; see below) |  | ≥ +0.10 over gen 0 | **kit bug: challenge recovery impossible, nominal-only F (tasks/kit routine.run() cleared the decision before _allowed() read it; fixed from lineage 4 behind an exam key)**. first batch, Nov 18 |
+| 4 | 4 / 2 (R 6) | 0.469 | 0.469 (gen 2, `g0-jane-harness-seed`) | ≈0.469 (retro, approximate: the raw r1-rs seed's discarded speculative dev-off arm at gen 0, 96/96 valid; see below) |  | ≥ +0.10 over lineage 3 | lab dressing on (D48 override) |
+| 5 | 4 / 2 (R 8) | 0.922 | 0.922 (gen 0, `g0-jane-harness-seed`) |  |  |  | driver-written (scripts/lineages.py) |
+| 6 |  |  |  |  |  |  |  |
+| 7 |  |  |  |  |  | **≥ 0.90** |  |
+
+**F_ref (D83): the fixed yardstick.** F is scored on each lineage's own batch, so it moves with the batch. F_ref is
+the frozen reference library (`/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5`: r1-rs `2c7c6cb5` + lineage 4's seed
+harness, L2 off) on the same first-time dev cells, the same statistic as F (scenario mean of valid L2-off cells). Read
+**F − F_ref** across lineages, never F alone. Lineage 6 on: scored at gen 0 by `stage/refarm.py` (lowest lane
+priority), shown by the driver; lineage 5: once, out of band. Lineages 3 and 4 are retro anchors, computed read-only
+from earlier runs with ft_f semantics, **approximate**:
+- **Lineage 3, ≈0.514** (`sealed/jlib-c2/rows.json`, C2, Nov 19): arms r1-py (`ca293f89`) and r1-rs (`dd6db089`, the
+  C2 build of jane-lib 5079e1d8, not the jlseed build `2c7c6cb5`; C1: behaviour-identical, both F 0.514 on all 72 cells)
+  on lineage 3's gen-0 first-time dev cells (T302, T306; 12 scenarios × R 6): T302 0.361, T306 0.667. Caveats: run under
+  lineage 3's exam, so **the kit bug is in it** (challenge recovery impossible: a nominal-only F, like lineage 3's own F
+  0.507), no kit dressing, the lineage-3 seed harness dir (box files identical: sha8 `caa356dc`), lineage 3's lab.
+- **Lineage 4, ≈0.469** (`runs/lineage-4/rounds/g0-jane-harness-seed/arms/spec-dev-off.discarded-1795099683.json`):
+  the D64 speculative dev-off arm on the raw seed library (`library_in` = `jhlib_2c7c6cb5`, the reference library
+  itself), discarded unread by the round; its 96 first-time rows (T303, T419, T430, T444; 16 scenarios × R 6, all
+  valid): T303 0.375, T419 0.500, T430 0.500, T444 0.500. Caveats: lab `cb81121` (not lineage 5's `cce64b7`), lineage 4's
+  hooks and no kit4 dressing, the harness dir `runs/lineage-4/seed` (box files identical to the reference harness:
+  sha8 `caa356dc`). Equal to lineage 4's own gen-0 F 0.469: the seed **was** the reference.
 
 ## Task pipeline yield (Hegemon; one row per authoring batch, updated as each batch reports)
 

@@ -4186,3 +4186,46 @@ are fresh seeds, so F_ref is unbiased by the admission draw.
 
 **Not changed.** Lineage 5's exam, rule and digest b64bf9ff633646a3. Lineage 5's F is near ceiling, so its generations
 mostly move on K and on the jam headroom. That is recorded as a caveat on its F (STATUS, FIRST-TIME.md, the console).
+
+**Implementation (Nov 20, worker ft-ref, Feads robot-57d; commits 8273d8c, 7782bc5, 4fa1059 and the docs after them).**
+- **The reference.** `/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5/` = `library/` (a copy of
+  `libs/jl-seed-5079e1d8-r1-rs`, files_sha_full `2c7c6cb521d2bab9…`, module `jhlib_2c7c6cb5.library.r1`), `harness/` (a
+  copy of `runs/lineage-4/seed-harness`, `1d0d6f6dfab480eb…`, box files sha8 `caa356dc` = lineage 4's and 5's seed
+  harness on a box), `library-build-record.json` (the jlseed record) and `manifest.json` (sha256 of all 79 files, the
+  two shas, sources; manifest sha256 `b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93`), `chmod -R a-w`.
+  Archived to **`s3://exowatt-jane-hegemon-archive/reference/ref-r1rs-2c7c6cb5/`** (one-shot upload, 80 objects, then
+  restored to scratch and verified against the pinned shas); `scripts/archive.sh` syncs the `reference/` prefix
+  (`/data/jane-hegemon/reference`: the reference, `results/`, the arm's `runs/`) from now on. `python3 -m
+  tasks.reference verify` re-checks every file; every check and every arm verifies it first and refuses on a mismatch.
+- **Rule 1 (`tasks/reference.py`).** `python3 -m tasks.reference check <TID> --box <our box> [--lanes 4] [--port0
+  8860]` compiles the task's validation cells with `tasks.validate.champion_specs` (check 2's code path: stage/ftexam.py
+  validation=True, L2 off, the D58 restore key, the task's kit dressing) with the reference's library and harness
+  (a byte-identical writable staging copy under `/data/jane-hegemon/stage/reference/`) and runs one kit batch on the box
+  (Isaac). Record: task.json `validation.reference` {reference, library_sha, harness_sha, manifest_sha256, cells (valid),
+  n, success, mean, bar 0.60, min_cells 16, pass (cells >= 16 and mean <= 0.60), per_scenario, sealed_run, box, lanes,
+  at}. "Authored for lineage >= 6" = task.json `authored_for` (int), else the diversity ledger's `lineage`, else the id's
+  hundreds digit (T6xx). For those tasks `tasks.validate.write_validation` requires `reference` instead of `champion`
+  in `passed` (so in `pool: "ready"`); check 3's probe frames fall back to the newest reference run's episodes.
+  `--fake` (tests) never admits. `tasks/tests/test_reference.py` checks every `pool: ready` task on main.
+- **The join (`scripts/lineages.py` `ready_pool`, `d83_admits`, tested equal to `tasks.reference.admits`).** A ready
+  task authored for lineage >= 6 without a passing, real record is left out of `first_time.tasks` and stays `ready`;
+  the refusal is written once per boundary and set to driver.log, a `POOL:` line in LAST.md (`driver/pool-refused.json`),
+  lineage m's change ledger and a note event.
+- **Rule 2 (`stage/refarm.py`, arm `ref-ft-dev-off`, candidate `reference`).** The cells are `FT.dev_off_cells(EXAM)`;
+  each spec is compiled as `stage/round.py run_cells` compiles a dev-off arm (ftexam + `exam_hooks` + the exam's job
+  keys and lab commit; checked: lineage 5's 128 specs equal its gen-0 dev-off specs but for library and harness). The
+  lane job is D64-speculative and never promoted (one cell per lane, never while any other job of its backend waits,
+  no autoscale request) and capped at 16 lanes in a lineage (8 for a one-off). Its lane events and
+  `reference-arm-*` records go to `/data/jane-hegemon/reference/runs/lineage-N/events.jsonl`; the result to
+  `/data/jane-hegemon/reference/results/lineage-N.json`. **When:** `scripts/lineage.sh` sets `JH_REFERENCE_ARM` for
+  N >= 6, and `stage/round.py` spawns the arm detached (own session, 48 h timeout) right after **gen 0's round command
+  returns**: every gen-0 seed arm is then finished, so the arm cannot take a lane from gen 0 (and at the lowest
+  priority it never takes one from gen 1 either); the round returns at once, so the verdict waits for nothing. The
+  driver (`ft_ref`, `ft_summary`, `ft_progress`, `ft_ref_event`, `first_time_row`, the ended summary) shows F_ref and
+  F − F_ref in STATUS and in a new FIRST-TIME.md column (existing rows kept) and writes one `first-time-reference` event.
+- **Lineage 5, once:** spawned 08:20Z (pid 1928619, 128 cells, <= 8 lanes, lowest priority; box bundle = lineage 5's
+  JH_SRC_REF `5ad02e62`, lab `cce64b7`). Result: pending at this writing; see `reference/results/lineage-5.json` and
+  the FIRST-TIME.md row once it lands.
+- **Retro anchors** (lineages/FIRST-TIME.md, approximate): lineage 3 ≈0.514 (C2 r1-py = r1-rs, 72/72 cells, with
+  lineage 3's kit bug, no dressing); lineage 4 ≈0.469 (the discarded speculative dev-off arm on the raw seed =
+  the reference library, 96/96 cells, lab cb81121, no kit4 dressing).
