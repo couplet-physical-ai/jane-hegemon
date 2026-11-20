@@ -48,4 +48,5 @@ with batch 5 (the stores cage) as its first-time pool. If gen 2 promotes a candi
 ## Generations (updated every generation by the driver)
 
 - gen 1: champion retained (best ΔO +0.001)
+- gen 2: champion retained (best ΔO -0.004)
 <!-- /lineages.py: verdicts -->
