@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-19T22:21:51Z",
+ "built_at": "2026-11-20T03:57:27Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,7 +11,7 @@
  "totals": {
   "candidates": 30,
   "components": 56,
-  "promising": 12,
+  "promising": 15,
   "untested": 2
  },
  "candidates": [
@@ -1484,8 +1484,77 @@
     "l4/g2/hand-checker-from-shift-notes-fits-the-cap/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     true,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.112,
+    "ciO": [
+     0.101,
+     0.123
+    ],
+    "lowerO": 0.103,
+    "dK": -0.004,
+    "ciK": [
+     -0.019,
+     0.01
+    ],
+    "lowerK": -0.015,
+    "dF": 0.229,
+    "ciF": [
+     0.208,
+     0.245
+    ],
+    "lowerF": 0.214,
+    "gates": [
+     "first-time L2-on success"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.025,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.033,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0.021,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.021,
+      "n": 72
+     },
+     "person": {
+      "d": 0.027,
+      "n": 21
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -0.132,
+    "nCalls": 53
    },
    "kind": "combination",
    "includes": [
@@ -1508,8 +1577,73 @@
     "l4/g2/generic-half-recoveries-checked-across-procedures/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.112,
+    "ciO": [
+     0.1,
+     0.124
+    ],
+    "lowerO": 0.103,
+    "dK": -0.01,
+    "ciK": [
+     -0.024,
+     0.003
+    ],
+    "lowerK": -0.021,
+    "dF": 0.234,
+    "ciF": [
+     0.214,
+     0.255
+    ],
+    "lowerF": 0.219,
+    "gates": [
+     "first-time L2-on success"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.033,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.017,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.083,
+      "n": 24
+     },
+     "object": {
+      "d": 0.01,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.007,
+      "n": 72
+     },
+     "person": {
+      "d": 0.031,
+      "n": 21
+     },
+     "stall": {
+      "d": -0.125,
+      "n": 14
+     }
+    },
+    "dCalls": -0.075,
+    "nCalls": 53
    },
    "kind": "new"
   },
@@ -1523,8 +1657,77 @@
     "l4/g2/keep-the-library-recovery-when-asked-over-it/realtime-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.053,
+    "ciO": [
+     -0.063,
+     -0.043
+    ],
+    "lowerO": -0.061,
+    "dK": -0.018,
+    "ciK": [
+     -0.029,
+     -0.005
+    ],
+    "lowerK": -0.027,
+    "dF": -0.089,
+    "ciF": [
+     -0.104,
+     -0.073
+    ],
+    "lowerF": -0.099,
+    "gates": [
+     "K non-inferiority",
+     "F non-inferiority",
+     "regression",
+     "first-time L2-on success",
+     "first-time LLM calls"
+    ],
+    "regressionFailed": true,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.025,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.017,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0.007,
+      "n": 72
+     },
+     "person": {
+      "d": 0.052,
+      "n": 21
+     },
+     "stall": {
+      "d": -0.25,
+      "n": 14
+     }
+    },
+    "dCalls": 0.368,
+    "nCalls": 53
    },
    "kind": "new"
   }
@@ -2692,7 +2895,7 @@
     "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
     "l4/g2/generic-half-recoveries-checked-across-procedures/start-library"
    ],
-   "promising": null,
+   "promising": "ΔF CI-positive",
    "changed": {
     "added": 89,
     "removed": 16
@@ -2713,7 +2916,7 @@
     "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
     "l4/g2/generic-half-recoveries-checked-across-procedures/start-library"
    ],
-   "promising": null,
+   "promising": "ΔF CI-positive",
    "changed": {
     "added": 2,
     "removed": 2
@@ -2734,7 +2937,7 @@
     "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
     "l4/g2/generic-half-recoveries-checked-across-procedures/recipe"
    ],
-   "promising": null,
+   "promising": "ΔF CI-positive",
    "changed": {
     "added": 1,
     "removed": 0
