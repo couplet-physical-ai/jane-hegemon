@@ -2858,6 +2858,38 @@
     "unstack"
    ],
    "source": "tasks/T505/task.json"
+  },
+  {
+   "task": "T506",
+   "title": "Stack the file-tab box on the card box in the re-file tray",
+   "batch": "L7 batch 8",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "box of index cards, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, grey band",
+     "material": "printed board",
+     "state": "box of file tabs, closed; stacked on the card box (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T506/task.json"
   }
  ]
 }
