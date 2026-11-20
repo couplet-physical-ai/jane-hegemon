@@ -3069,6 +3069,31 @@
     "unstack"
    ],
    "source": "tasks/T513/task.json"
+  },
+  {
+   "task": "T511",
+   "title": "Push the ream carton onto the taped spot",
+   "batch": "L7 batch 8",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "corrugated cardboard",
+     "state": "carton of copier paper reams, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T511/task.json"
   }
  ]
 }
