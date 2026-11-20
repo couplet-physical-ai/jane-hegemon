@@ -50,14 +50,18 @@ def sh(cmd, cwd, env, timeout=600):
 
 def unfreeze_lineage_3(src: Path, exam: dict | None = None) -> dict:
     """Lineage 3 was frozen on Nov 18 (51ef3eb): these tests freeze it again in a sandbox, so the sandbox gets the exam
-    as it was before the freeze (no drawn first-time block, no held-out tokens file) and no lineage-3 Vault digests."""
+    as it was before the freeze (no drawn first-time block, no held-out tokens file) and no Vault digests of lineage 3
+    or any later lineage. The real checkout's later digests (lineage 4 from Nov 19, lineage 5 from Nov 20) made the
+    sandbox's `freeze.sh 4` verify the real lineage's blob against the fake S3 instead of sealing its own (Nov 20)."""
     ex = src / "pack/exams/lineage-3.json"
     e = json.loads(ex.read_text()) if exam is None else json.loads(json.dumps(exam))
     e.pop("first_time", None)
     e["heldout_tokens_file"] = ""
     ex.write_text(json.dumps(e, indent=1) + "\n")
-    for f in (src / "vault/digests").glob("lineage-3.*"):
-        f.unlink()
+    for f in (src / "vault/digests").glob("lineage-*"):
+        m = re.match(r"lineage-(\d+)\.", f.name)
+        if m and int(m.group(1)) >= 3:
+            f.unlink()
     return e
 
 
