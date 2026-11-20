@@ -8,7 +8,8 @@
   "L4 batch 2",
   "L4 batch 3",
   "L5 batch 4",
-  "L6 batch 5"
+  "L6 batch 5",
+  "L7 batch 6"
  ],
  "vocabulary": {
   "verbs": {
@@ -61,7 +62,8 @@
    "L4 batch 2": "first-time batch 2 for lineage 4 (ft-tasks-4b, from Nov 18 20:00Z)",
    "L4 batch 3": "first-time batch 3 for lineage 4+ (ft-tasks-4c, from Nov 19 00:20Z; kit:slide)",
    "L5 batch 4": "first-time batch 4 for lineage 5 (ft-tasks-5, from Nov 19 09:25Z; kit:insert, dressing level 5)",
-   "L6 batch 5": "first-time batch 5 for lineage 6 (ft-tasks-6, from Nov 20 08:06Z; D83 reference gate; two challenges per task, unstack + sort; dim stores cage and variable cold room at level 4)"
+   "L6 batch 5": "first-time batch 5 for lineage 6 (ft-tasks-6, from Nov 20 08:06Z; D83 reference gate; two challenges per task, unstack + sort; dim stores cage and variable cold room at level 4)",
+   "L7 batch 6": "first-time batch 6 for lineage 7 (ft-tasks-7, from Nov 20 13:03Z; room-first: rooms canary-validated at dressing level 4 before tasks, at most 2 tasks per room; D83 reference gate)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -2031,6 +2033,37 @@
     "unstack"
    ],
    "source": "tasks/T475/task.json"
+  },
+  {
+   "task": "T478",
+   "title": "Stand the paint can on the pallet corner",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "can",
+     "colour": "yellow, black cap",
+     "material": "steel",
+     "state": "square can of line-marking paint, capped, standing"
+    },
+    {
+     "class": "carton",
+     "colour": "white, orange band",
+     "material": "printed board",
+     "state": "box of pallet labels, closed; stacked on the can (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T478/task.json"
   }
  ]
 }
