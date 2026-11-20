@@ -1,0 +1,251 @@
+{
+ "doc": "tasks.kit.dressing: the dressing models' files, fetched on the box into the asset mirror; not committed",
+ "base": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets",
+ "files": [
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/MI_Props.mdl",
+   "sha256": "ffba10ac60b5f5d959d4f9a738b09e0ed68ec2537292163e64f9faa58aa473a4",
+   "size": 2222
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/OmniUe4Base.mdl",
+   "sha256": "5ca22bdae198012f2fa285de0c1b6c7041c8c539c76671a19e471f021b99370d",
+   "size": 8281
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/OmniUe4Function.mdl",
+   "sha256": "9217e09bfd17109af755e4a1910c8c6fa7fca3f859b9081ff28e75167795bd85",
+   "size": 46073
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Extinguisher_ao_r_m.png",
+   "sha256": "c30773991a82bc577c4077efcbc7e01585bb122e7c05e1460a1d15fe7ff53116",
+   "size": 2145498
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Extinguisher_bc.png",
+   "sha256": "cf4c84127d7baef5ca53136119cdb2f2eaf1ceed0f2010e8a17468cf14580ffe",
+   "size": 402601
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_Extinguisher_n.png",
+   "sha256": "6411e2819b5848c948bd80d8bd9cefb0a8d37d27a752f1e7f116b391a1c88354",
+   "size": 6131765
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_ToiletProps_ao_r_m.png",
+   "sha256": "f0535e74e816b4f8f59ab1b6021a1ece2cc0750534f30f5a7c31d38dd87ff72d",
+   "size": 1326782
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_ToiletProps_bc.png",
+   "sha256": "d5394bbc544424399648f19c8fcb8f2939289776bdbc494102e909bc88739fe5",
+   "size": 1871875
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Materials/Textures/T_ToiletProps_n.png",
+   "sha256": "dda15c190bfbe091e696933c47319b41c03d5a2e5945190559e0fbf51c27829b",
+   "size": 733684
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Props/SM_Extinguisher.usd",
+   "sha256": "dccdb0f2bdfbfa8050b5b6ff28dc2fc3ec78ad200966e8b5769a686dd0e0af5c",
+   "size": 67260
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Office/Props/SM_TrashCan.usd",
+   "sha256": "62d6fbdefcf36fc1ed36baeffb4e2fe2f6aafcf586eb5f1b1789cf902249ff2a",
+   "size": 13507
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/MI_CeilingA_06b.mdl",
+   "sha256": "bbc1398090cf0b78248f22b0ba5f6ec3ad4ba398e7b92f01d85d456be14a18ad",
+   "size": 2772
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/MI_FrameA_01.mdl",
+   "sha256": "510828f6dab0648d6ac85c7c99b955d57ee37bc09e89960750ad1256fe6b17e2",
+   "size": 2769
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/MI_LampCeilingA.mdl",
+   "sha256": "14af0a60278973bbbf7dc28fb0838f4e29c7743320b21ce9c6927755160ba78d",
+   "size": 2605
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/M_TrafficCone.mdl",
+   "sha256": "c3c12088b08ff07ca8ecc4f11a4e8f4ea0c2c66441ea887b3dc83392d86517aa",
+   "size": 2458
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/OmniUe4Base.mdl",
+   "sha256": "5ca22bdae198012f2fa285de0c1b6c7041c8c539c76671a19e471f021b99370d",
+   "size": 8281
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/OmniUe4Function.mdl",
+   "sha256": "9217e09bfd17109af755e4a1910c8c6fa7fca3f859b9081ff28e75167795bd85",
+   "size": 46073
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxB_D.png",
+   "sha256": "039176806e9b39b29b5943f0a1a34ec4603b661d99fb21406f95223a67db5739",
+   "size": 5948159
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxB_N.png",
+   "sha256": "f2cc72e0fecaf0aedeeb6f21ff6127756d6067909407b6950051ac6066a50855",
+   "size": 4694495
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxB_ORM.png",
+   "sha256": "67265d99e50c78b6c2bbf4b166041ae993321cd5d9fb3e726acfe58e46c04457",
+   "size": 3130282
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxD_D.png",
+   "sha256": "58ab06b1de8d1321c1d6d0321bd03184b6059ddca46f5887a4f3b7e6d7e1ce1a",
+   "size": 5662826
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxD_N.png",
+   "sha256": "62f719d666197fde5a243ec5997a29520921169666c70a2a00935685b2ab33ba",
+   "size": 4823660
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CardBoxD_ORM.png",
+   "sha256": "6273e3b4224381321457ab25f7141c19582274706b1571ee8e3ecba6a5138043",
+   "size": 2243369
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CratePlastic_A_D.png",
+   "sha256": "ad0c6737fd98cfab06c8edd197fbe4b64d83d83bf175c668d0414b344619689f",
+   "size": 686316
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CratePlastic_A_M.png",
+   "sha256": "72c15ed1b62c05e650084cff48c82aca569ec863304dab85fe5415e16714684a",
+   "size": 2031342
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CratePlastic_A_N.png",
+   "sha256": "1b99427ef6bed9cfc9ed0bdac16f70dc43cb51c8724dd8e7760c2c5ef174f39b",
+   "size": 1712991
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_CratePlastic_A_ORM.png",
+   "sha256": "ac0d0b4c9b2ade6ed5e2e860c2e8ca2a824764a68770f6bb9b22197b1c2dec18",
+   "size": 4469535
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_PaletteA_01_D.png",
+   "sha256": "d3f6edbe67b9f2842bfac346446fe871fda282729bfdc535386d68b68e120e67",
+   "size": 5782145
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_PaletteA_01_M.png",
+   "sha256": "8fac0c633f6aef6c6747457dde6e1ee62cc9780436b733dfd9382f8212cff3da",
+   "size": 198488
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_PaletteA_01_N.png",
+   "sha256": "4fb925f395a3703157fa8ab006226eeeafacc69f70c73259635ada8fefedf810",
+   "size": 825178
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_PaletteA_01_ORM.png",
+   "sha256": "29c5d1b99d5c34855194ef1b168ed288c6a2a99f3843cc883d02d9e8bad0c45e",
+   "size": 4816979
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_RackSetA_02_D.png",
+   "sha256": "ac8d3aaf89967aada64051949d8f65d807b2b6a291c8a9da44a20c418f7ebb79",
+   "size": 2903175
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_RackSetA_02_M.png",
+   "sha256": "26ee9fdd339f75581d4c9592a4b6a1a0a37ca940f5c7b6583da15cf9bc13a2d5",
+   "size": 1634780
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_RackSetA_02_N.png",
+   "sha256": "56ecabb55967fc519a99761e60a58e8eeb0b69986ad56ce5e36b4c0e4278f938",
+   "size": 1591448
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_RackSetA_02_ORM.png",
+   "sha256": "85630c73ef3042ee76006454c644af0e28ca9e8c651cac237bef5f2f2b9bb704",
+   "size": 5233272
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_RackSetA_03_D.png",
+   "sha256": "23a61da3c66dfb4914f959034e542faa753366f99c7c88ad41711253268379eb",
+   "size": 695475
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_RackSetA_03_M.png",
+   "sha256": "f06d7b61981bb941fe262a3ea12b98be288b532eeccf8752209a8608695e640c",
+   "size": 296163
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_RackSetA_03_N.png",
+   "sha256": "5ce48f0e024af650651785cfcb443f32e21f57434e12ee6b71e106acd2748040",
+   "size": 1066548
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_RackSetA_03_ORM.png",
+   "sha256": "a1a584c8e03ffc7a6afbae37a38f9bd338fe5ab00acbd5c877a4620312b39bd9",
+   "size": 1149915
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_WallDetails_D.png",
+   "sha256": "ab1ef0bc07324394ebff7f4b7f879fa0242261d36cca9c875ab1bb3bbc8910bb",
+   "size": 2065567
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_WallDetails_N.png",
+   "sha256": "761d7839e980e077cff4a146b724b7a4bbd59785bcca8e778297114c4c371622",
+   "size": 1172052
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Materials/Textures/T_WallDetails_ORM.png",
+   "sha256": "0b7aa6be8f9999711df544cd16c4d8ec3dcfcd1a4e4ca32aef4d77a697c1d22e",
+   "size": 3568422
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxB_01.usd",
+   "sha256": "073f40f88fbf137b4d630d12b1eb0ac349ede208c31f03fe35f704b348d5f67f",
+   "size": 5574
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_CardBoxD_01.usd",
+   "sha256": "42e1935179cf83d1f67b9a62dcabd3eb2ddbb5ee89cc8557372b8cb31be45ac7",
+   "size": 5586
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_CratePlastic_A_01.usd",
+   "sha256": "a38e7cbecf566cb89f7c64e3f8e0d42ed1767cc0daee15c2d147a91b16676d28",
+   "size": 56741
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_FuseBox_01.usd",
+   "sha256": "1c24e37ea42cea2a53f733386f09f21c66dd79a00f0531a88daf4ee4a6be0efd",
+   "size": 45132
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_PaletteA_01.usd",
+   "sha256": "61eced17e8b34c22913a9da9755d288de8327366d8f2bc7cb3d5c41f462d1cff",
+   "size": 52579
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/SM_RackFrame_03.usd",
+   "sha256": "c4c9ea1ad1a8e0d5fa59e66be21c20c931aa718358a014a3dad90862aeccee97",
+   "size": 19359
+  },
+  {
+   "path": "Isaac/6.1/Isaac/Environments/Simple_Warehouse/Props/S_TrafficCone.usd",
+   "sha256": "04852c10559fe45a354198499cf66f531ad32fc8d4bf900026675b7c89ef0f29",
+   "size": 50397
+  }
+ ]
+}
