@@ -4564,3 +4564,11 @@ arm withdrawn, B shows the arm placing.
 nominal-reg-16 removed from both arms in both windows (10 + 10 probes per arm; T ≤ C + 2 and T_S ≤ T_B + 2 unchanged;
 floor C ≥ 9). If that flips pass ↔ fail, the trial is "not decisive (phase residual)", and Detector_Smoke_Fire_A01
 runs as the next pair under the same rules.
+- **Correction to the trial-1 record above (simready-prep).** "The six probe episodes' first top frames show the
+  same arm phase" describes the opening frames, but the canary asks on each camera's middle frame. On those, the
+  phase matches in 5 of 6 probes (addendum 2).
+- **How the sensitivity recount works** (`sealed/ft-validate/_simready/trial1.py decide`):
+  - nominal-reg-16 is dropped from both task arms;
+  - the dressed control's first probe is dropped in each window, so every arm has 10 + 10;
+  - (d) becomes T < 10 unless C > 7;
+  - (a) and (c) are taken from the full windows.
