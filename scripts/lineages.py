@@ -832,9 +832,15 @@ FT_CAVEAT_SHORT = {3: "nominal-only F: kit bug"}
 FT_CAVEATS[5] = ("near-saturated F: an easy batch for the seed (3 of 4 tasks at 0.97-1.00 for the seed, only one task's "
                  "jam condition has room); F >= 0.90 here is not the lineage-7 goal (a fair, novel batch: D83)")
 FT_CAVEAT_SHORT[5] = "near-saturated F: easy batch"
+# Nov 20 (Hegemon, at the 5->6 boundary): lineage 6's batch is room-concentrated and box-hero-only
+FT_CAVEATS[6] = ("room-concentrated batch: 7 of 11 dev tasks (and 4 of 8 held-out) in one room, the electrical stores "
+                 "cage at night; every hero is a box mesh (the object axis is capped at boxes: procedural non-carton "
+                 "heroes fail the dressed canary, D87 tests authored props)")
+FT_CAVEAT_SHORT[6] = "cage-heavy, box heroes only"
 FT_CAVEAT_READ = {3: "Read this lineage's F as nominal-only; never as a trend point against the next lineage's F.",
                   5: "Its generations move mostly on K and the one task with room; read F against F_ref (D83), never as "
-                     "a trend point against another lineage's F."}
+                     "a trend point against another lineage's F.",
+                  6: "Read F against F_ref (D83) and per room; a gain concentrated in the cage is a narrow gain."}
 
 
 def pre_capacity_plan(n: int) -> tuple[dict, str | None, str | None]:
