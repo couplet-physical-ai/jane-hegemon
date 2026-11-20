@@ -2257,6 +2257,31 @@
     "reslide"
    ],
    "source": "tasks/T481/task.json"
+  },
+  {
+   "task": "T483",
+   "title": "Push the tool case back to the stop",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "tool case",
+     "colour": "orange, black latches",
+     "material": "hard plastic",
+     "state": "closed case of crimping dies, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T483/task.json"
   }
  ]
 }
