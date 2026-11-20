@@ -39,12 +39,15 @@ TEX = 512
 CC_BY = ("CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal "
          "code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.")
 
-# name -> (class, asset dir under BASE, usd file, what it is). D87 trial 1: one prop, chosen before any canary call by
-# least aspect distortion against the hero's box among eligible props of the item's class (sealed inventory).
+# name -> (class, asset dir under BASE, usd file, what it is). D87 trial 1 (addendum): one prop, chosen before any canary
+# call among licensed props the kit's routine perceives as the item (an offline screen of tasks/kit/routine.py's cuboid
+# match on the fitted mesh), by least aspect distortion against the hero's box; the open-ring Fan_Shroud_B01 (the first
+# pick) failed that screen and the smoke's teacher run (0/16). The sealed inventory has the screen.
 MODELS = {
-    "fan_shroud_b01": ("fan", "Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01",
-                       "sm_coolingSystem_fan_shroud_b01_01.usd",
-                       "cooling-system fan shroud: square moulded frame, round fan opening, motor-mount struts and hub"),
+    "detector_thermal_fire_a01": ("device", "Isaac/6.1/Isaac/SimReady/Hospital/Security/Detector_Thermal_Fire_A01",
+                                  "sm_detector_thermal_fire_a01_01.usd",
+                                  "fixed-temperature heat detector: round white moulded housing on its base, sensor "
+                                  "dome and vents"),
 }
 
 

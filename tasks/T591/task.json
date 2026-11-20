@@ -352,5 +352,62 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "84f71dbeb6a3b3501816c605a2bf0a5205ba3d91593dfc977bf4e8c5f599129e",
   "realism4": "16c3e52d1626e26cef0f23278ede8d44fb647799d806743f3d1507c951869cd2"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T591/nominal/reg": 1.0,
+    "T591/nominal/hard": 1.0,
+    "T591/v:jam/reg": 0.75,
+    "T591/v:jam/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "4c32a43e2ea9eaa6",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T591/20261120T1933Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T19:42Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T591/nominal/reg": 1.0,
+    "T591/nominal/hard": 1.0,
+    "T591/v:jam/reg": 0.0,
+    "T591/v:jam/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T591/reference/20261120T1938Z",
+   "box": "jh-jh-simready-1",
+   "lanes": 4,
+   "decision": "D83",
+   "at": "2026-11-20T19:42Z"
+  }
  }
 }

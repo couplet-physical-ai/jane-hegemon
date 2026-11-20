@@ -2521,7 +2521,7 @@
   },
   {
    "task": "T590",
-   "title": "Seat the cooling fan in the kitting tray (D87 trial 1, arm S)",
+   "title": "Seat the boxed fan in the kitting tray (D87 trial 1, arm S: authored device hero)",
    "batch": "D87 trial 1",
    "lineage": 7,
    "status": "pending",
@@ -2530,10 +2530,10 @@
    ],
    "objects": [
     {
-     "class": "fan",
-     "colour": "black, grey hub",
-     "material": "plastic",
-     "state": "T490's boxed-fan item shown as an authored cooling-fan housing (SimReady fan shroud B01, dressing level 6); hanging tilted on the cutout's lip (v:jam)"
+     "class": "device",
+     "colour": "white",
+     "material": "moulded plastic",
+     "state": "T490's boxed-fan item shown as an authored SimReady heat detector (Detector_Thermal_Fire_A01, dressing level 6); hanging tilted on the cutout's lip (v:jam)"
     }
    ],
    "scene_type": "factory floor",

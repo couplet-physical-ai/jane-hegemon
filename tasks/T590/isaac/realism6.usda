@@ -1,6 +1,6 @@
 #usda 1.0
 (
-    doc = "T590 kit realism level 6 (tasks.kit.realism.level6, D87, key kit6-43dfc3d9): level 4's light and cartons, and an authored prop as the hero; render only"
+    doc = "T590 kit realism level 6 (tasks.kit.realism.level6, D87, key kit6-1f59463a): level 4's light and cartons, and an authored prop as the hero; render only"
 )
 
 over "World"
@@ -111,13 +111,13 @@ over "World"
                     dictionary exowatt = {
                         dictionary kit6 = {
                             string[] hidden = ["visual_0", "visual_1", "visual_2", "visual_3", "visual_4", "visual_5", "visual_6"]
-                            string model = "fan_shroud_b01"
+                            string model = "detector_thermal_fire_a01"
                             string replaces = "visual_0"
                             int turn = 0
                         }
                     }
                 }
-                prepend references = @../../kit/realism/assets6/models/fan_shroud_b01.usdc@
+                prepend references = @../../kit/realism/assets6/models/detector_thermal_fire_a01.usdc@
             )
             {
                 matrix4d xformOp:transform = ( (0.07199999690055847, 0, 0, 0), (0, 0.07199999690055847, 0, 0), (0, 0, 0.029999999329447746, 0), (0, 0, 0, 1) )

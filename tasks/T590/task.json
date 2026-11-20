@@ -1,12 +1,12 @@
 {
  "id": "T590",
- "title": "Seat the cooling fan in the kitting tray (D87 trial 1, arm S)",
+ "title": "Seat the boxed fan in the kitting tray (D87 trial 1, arm S: authored device hero)",
  "variant_of": "T490",
  "trial": {
   "decision": "D87",
   "trial": 1,
   "arm": "S",
-  "doc": "D87 trial 1, arm S: T490 as committed (same scene, conditions, profiles, layout, lighting, dressing, cameras, work order, routine and referee; its level-2 and level-3 layers and setting layer byte-identical copies) with the hero's visuals replaced by one authored NVIDIA SimReady prop at dressing level 6 (tasks/kit/realism/level6.py). Layout jitter drawn as T490's (variant_of), so each seed's episode is T490's but the hero's look; arm B is T591. A canary trial arm: never a pool entry, never READY; only D87's windows ask it."
+  "doc": "D87 trial 1, arm S: T490 as committed (same scene, conditions, profiles, layout, lighting, dressing, cameras, work order, routine and referee; its level-2 and level-3 layers and setting layer byte-identical copies) with the hero's visuals replaced by one authored NVIDIA SimReady prop at dressing level 6 (tasks/kit/realism/level6.py): Detector_Thermal_Fire_A01 (D87 addendum: perceivable by the routine, least distortion). Layout jitter drawn as T490's (variant_of), so each seed's episode is T490's but the hero's look; arm B is T591. A canary trial arm: never a pool entry, never READY; only D87's windows ask it."
  },
  "setting": "Kitting table on an assembly floor: grey laminate table across the bench's front with a pegboard upright, a blue parts bin front centre-right holding a boxed 70 mm cooling fan (white box, blue band), and a black foam kitting tray to the bench's right with three labelled cutouts; an articulated LED task lamp clamped to the table over the tray.",
  "lighting": "A bright cool-white LED task lamp clamped to the table, its head 36 cm over the tray (hot spot and glare on the tray), the shop's ceiling panels far above, little fill.",
@@ -338,7 +338,10 @@
   "site": "workshop",
   "iteration": 2,
   "l3_key": "kit3-e1305e8b",
-  "l6_key": "kit6-43dfc3d9"
+  "l6_key": "kit6-1f59463a",
+  "l6_items": {
+   "fan_box": "detector_thermal_fire_a01"
+  }
  },
  "scene_sha256": {
   "mjcf": "ab4dd2304579bd0a6dbee5a2f2d3ec4155eea7a9209ddcc0ce8562b7b04f3224",
@@ -347,6 +350,63 @@
   "realism": "55f0ee0f5a91801eea37292e1eaa909e1f5a6889d63cacea104728b282bea68a",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "84f71dbeb6a3b3501816c605a2bf0a5205ba3d91593dfc977bf4e8c5f599129e",
-  "realism6": "cda88c70fb3ee06fe539ff53f59e389f538c31030d2fecd8dfadd3168fd7a612"
+  "realism6": "6935723357234da22cdd4b645f69ac33f4e81d520dabc8ccb07876fc598ffa22"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": false,
+   "nominal_reg": 0.75,
+   "per_scenario": {
+    "T590/nominal/reg": 0.75,
+    "T590/nominal/hard": 1.0,
+    "T590/v:jam/reg": 0.0,
+    "T590/v:jam/hard": 0.5
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "c5207a4b4dff8d1a",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T590/20261120T1942Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T19:52Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 7,
+   "mean": 0.4375,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T590/nominal/reg": 0.75,
+    "T590/nominal/hard": 1.0,
+    "T590/v:jam/reg": 0.0,
+    "T590/v:jam/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T590/reference/20261120T1947Z",
+   "box": "jh-jh-simready-1",
+   "lanes": 4,
+   "decision": "D83",
+   "at": "2026-11-20T19:52Z"
+  }
  }
 }

@@ -19,15 +19,16 @@ What level 6 does, the same for every task that opts in:
    realism4.usda (the carton choices and tints hash the task id); `variant_diff` proves it on the layer.
 2. **The hero.** The task's hero item (task.json `realism.l6_items`, default the routine's target
    `routine_cfg.target.name`) shows an authored NVIDIA prop (assets6: SimReady props, CC BY 4.0, one prototype file
-   each, normalised to the unit cube, Z up, with their own PBR materials) of the item's class (CLASSES on the item's
-   object text) instead of its own visuals:
+   each, normalised to the unit cube, Z up, with their own PBR materials) instead of its own visuals: the model
+   `realism.l6_items` names for it (a dict item -> model; D87's addendum: a plausible item the routine perceives,
+   chosen by least distortion), else one of the item's class (CLASSES on the item's object text):
    - every collider-free visual mesh of the item is made invisible: its body (level4.item_body: the biggest box
      visual inside its one cube collider that fills at least half of it) and the print, bands and labels on it, which
      belong to a box, not to the prop;
    - the prototype is referenced beside the body, under the item's prim (so it moves with the rigid body), its
      transform mapping the unit cube onto exactly the body's own box (level5.fit_matrix: centred, Z up, turned about Z
      in quarter turns);
-   - the prototype and turn are the least distorted of the class's models over the four turns (level5.distortion: the
+   - the prototype (the named one, else the class's) and turn are the least distorted over the four turns (level5.distortion: the
      spread of the per-axis log size ratios; ties by model name, then the smaller turn); one more than MAX_DISTORT from
      the box is never used, and an item with no usable model fails the build.
    - the prop keeps its own materials: no tint, no colour of the item's (the routine's colour cues are not used by a
@@ -130,7 +131,7 @@ def choose(cls_models: list, size) -> tuple | None:
 def hero_names(task: dict) -> list[str]:
     r = (task.get("realism") or {}).get("l6_items")
     if r:
-        return list(r)
+        return list(r)   # a list of items, or a dict item -> model (its keys)
     t = ((task.get("routine_cfg") or {}).get("target") or {}).get("name")
     return [t] if t else []
 
@@ -139,22 +140,31 @@ def hero_plan(st, task: dict) -> list[dict]:
     """Module doc 2's choices, on the stage before level 4 (level 4 turns a printed-board body into a carton, after
     which it is no longer a plain box): [{name, prop, body, class, row, turn, distortion, size, fit}]."""
     lib = models()
+    byname = {r["model"]: r for rows in lib.values() for r in rows}
+    named = (task.get("realism") or {}).get("l6_items")
+    named = named if isinstance(named, dict) else {}
     objs = L4._parse_objects(task)
     plan = []
     for name in hero_names(task):
         prop = st.GetPrimAtPath(f"/World/Props/{name}")
         if not prop:
             raise SystemExit(f"{task['id']}: level-6 hero {name!r} is not a task item (/World/Props/{name})")
-        text = L4.item_text(prop, objs) or ""
-        cls = classify(name.replace("_", " ") + " " + text)
-        if not cls or cls not in lib:
-            raise SystemExit(f"{task['id']}: level-6 hero {name!r}: no assets6 model for its class ({cls!r})")
+        if named.get(name):
+            if named[name] not in byname:
+                raise SystemExit(f"{task['id']}: level-6 hero {name!r}: no assets6 model {named[name]!r}")
+            cls, cands = byname[named[name]]["class"], [byname[named[name]]]
+        else:
+            text = L4.item_text(prop, objs) or ""
+            cls = classify(name.replace("_", " ") + " " + text)
+            if not cls or cls not in lib:
+                raise SystemExit(f"{task['id']}: level-6 hero {name!r}: no assets6 model for its class ({cls!r})")
+            cands = lib[cls]
         body = L4.item_body(prop)
         if body is None:
             raise SystemExit(f"{task['id']}: level-6 hero {name!r} has no single-cube body")
         bx = L5._local_box(body)
         size = bx[1] * L5._scale_of(body)
-        ch = choose(lib[cls], size)
+        ch = choose(cands, size)
         if ch is None:
             raise SystemExit(f"{task['id']}: level-6 hero {name!r}: every {cls} model is more than MAX_DISTORT from its box")
         row, turn, dist = ch

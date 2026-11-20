@@ -7,6 +7,6 @@ material, centred and normalised to the unit cube (fitted non-uniformly to a tas
 the material tiling baked into the texture coordinates, materials re-expressed as OmniPBR, maps reduced to
 512 px. Physics data not used.
 
-- `fan_shroud_b01`: NVIDIA SimReady "sm_coolingSystem_fan_shroud_b01_01" (cooling-system fan shroud: square moulded frame, round fan opening, motor-mount struts and hub),
-  https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/sm_coolingSystem_fan_shroud_b01_01.usd
-  licence: https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/LICENSE.txt (sha256 9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411)
+- `detector_thermal_fire_a01`: NVIDIA SimReady "sm_detector_thermal_fire_a01_01" (fixed-temperature heat detector: round white moulded housing on its base, sensor dome and vents),
+  https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Hospital/Security/Detector_Thermal_Fire_A01/sm_detector_thermal_fire_a01_01.usd
+  licence: https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Hospital/Security/Detector_Thermal_Fire_A01/LICENSE.txt (sha256 9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411)

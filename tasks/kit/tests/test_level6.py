@@ -142,15 +142,18 @@ class ChoiceTest(unittest.TestCase):
         self.assertAlmostEqual(d, 0.0)
         self.assertIsNone(L6.choose(rows, [1.0, 0.01, 0.01]))
         lib = L6.models()
-        r, t, d = L6.choose(lib["fan"], [0.072, 0.072, 0.03])
-        self.assertEqual(r["model"], "fan_shroud_b01")
-        self.assertLessEqual(d, L6.MAX_DISTORT)
+        r, t, d = L6.choose(lib["device"], [0.072, 0.072, 0.03])
+        self.assertEqual(r["model"], "detector_thermal_fire_a01")
+        self.assertLessEqual(d, 0.05)
         self.assertAlmostEqual(d, min(L5.distortion([0.072, 0.072, 0.03], r["size_m"], tt) for tt in L6.TURNS))
 
     def test_hero_names(self):
         self.assertEqual(L6.hero_names({"routine_cfg": {"target": {"name": "fan_box"}}}), ["fan_box"])
         self.assertEqual(L6.hero_names({"realism": {"l6_items": ["x", "y"]}, "routine_cfg": {"target": {"name": "z"}}}),
                          ["x", "y"])
+        self.assertEqual(L6.hero_names({"realism": {"l6_items": {"x": "m"}}}), ["x"])
+        t = json.loads((ROOT / "T590" / "task.json").read_text())
+        self.assertEqual(t["realism"]["l6_items"], {"fan_box": "detector_thermal_fire_a01"})   # D87 addendum
 
     def test_variant_base(self):
         self.assertEqual(L6._base({"id": "T590", "variant_of": "T490"})["id"], "T490")
@@ -250,7 +253,7 @@ class VisualOnlyTest(unittest.TestCase):
             self.assertEqual(rep["key"], L6.key())
             self.assertEqual(rep["sha256"], L6.realism6_sha(ROOT / "T590"))
             self.assertEqual(rep["level4_as"], "T490")
-            self.assertEqual([h["model"] for h in rep["hero"]["items"]], ["fan_shroud_b01"])
+            self.assertEqual([h["model"] for h in rep["hero"]["items"]], ["detector_thermal_fire_a01"])
             r = check_task(td, LAB, Path(d) / "work")
         self.assertTrue(r["ok"], json.dumps(r, default=str)[:2000])
         self.assertEqual(r["level"], 6)
