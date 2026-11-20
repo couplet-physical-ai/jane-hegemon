@@ -2798,6 +2798,32 @@
     "reorient"
    ],
    "source": "tasks/T502/task.json"
+  },
+  {
+   "task": "T504",
+   "title": "Stand the hydrometer box in the kit tray",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, orange end, blue label",
+     "material": "printed board",
+     "state": "tall box of battery hydrometers, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "plant room",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T504/task.json"
   }
  ]
 }
