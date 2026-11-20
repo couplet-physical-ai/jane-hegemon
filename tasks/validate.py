@@ -960,8 +960,31 @@ def set_pool(t: dict) -> dict:
     return t
 
 
+def control_health(src: Path) -> dict:
+    """D86 addendum 2 (Nov 20): a control run's lost rates, read BEFORE any task window is asked against it: ask the
+    shared control first, check it here, then ask the task arms within 30 min (a degraded control voids every window
+    that shares it, and those task calls are wasted)."""
+    out = {"dir": str(src), "ok": True}
+    for arm in ("control", "control-dressed"):
+        f = src / arm / "reality-questions.json"
+        if not f.is_file():
+            out[arm] = None
+            continue
+        lost = lost_of(json.loads(f.read_text()))
+        out[arm] = {"lost_rate": lost["lost_rate"], "degraded": lost["degraded"]}
+        out["ok"] = out["ok"] and not lost["degraded"]
+    if out.get("control") is None:
+        out["ok"] = False
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     global CHAMP_HARNESS
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["--control-health"]:   # python3 -m tasks.validate --control-health <window dir>; rc 1 = do not share
+        h = control_health(Path(argv[1]))
+        print(json.dumps(h))
+        return 0 if h["ok"] else 1
     ap = argparse.ArgumentParser(prog="python3 -m tasks.validate", description=__doc__.split("\n\n")[0])
     ap.add_argument("tid")
     ap.add_argument("--box", default=os.environ.get("BX_ID"))

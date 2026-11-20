@@ -4607,3 +4607,33 @@ does not flip: decisive, no next pair.
    the contract's never-probe list.
 
 Neither fix changes a recorded verdict. Both refuse earlier what the window rules already treated as unusable.
+
+### D87 trial 1: result, and what follows (Hegemon, Nov 21 00:05Z)
+
+**Result.** ft-tasks-9 ran trial1.py as pre-registered, with blind review. **FAIL, decisive.**
+
+| Count | Pooled (12 + 12) | W1 (S / B / C) | W2 (S / B / C) | Sensitivity (10 + 10, nominal-reg-16 dropped) |
+|---|---|---|---|---|
+| T_S (detector) | 12 of 12 | 6 | 6 | 10 |
+| T_B (box) | 8 | 3 | 5 | 6 |
+| C (dressed control) | 7 | 4 | 3 | 5 |
+
+- **S fails D86:** 12 > C + 2, and every probe doubts while C ≤ 8. It also fails T_S ≤ T_B + 2.
+- **B passes its own D86 check:** 8 against 7.
+- **Sensitivity:** the recount without nominal-reg-16 is also a fail, so the verdict does not flip and no second prop
+  pair runs.
+
+**What follows (rulings):**
+1. **The object axis stays capped at box meshes.**
+   - Three kinds of non-box hero have now failed the dressed canary: procedural shapes (batches 3-6), photographed
+     scans (D79) and NVIDIA's authored PBR props (D87).
+   - No further hero-swap trial is run unless a new hypothesis is pre-registered first, one that changes the
+     render/realism gap at its source rather than the prop.
+   - Yield rows record "object: capped (D79/D87)" and stop counting it as a missed target.
+2. **Retired rooms:**
+   - The battery charging room is retired: 1 pass in 3 tasks (T504 ready; T505, T508 failed pooled).
+   - The pharmacy back store ("dispensary of small white cartons") is added to the never-probe list (T512, 12 against 6).
+3. **A shared control is checked before task windows are asked against it** (C3 lost 13 % again):
+   - Ask the shared control run first.
+   - `python3 -m tasks.validate --control-health <window dir>` (rc 1 = degraded, do not share).
+   - Then ask the task arms within 30 min. `--control-from` still refuses a degraded source.

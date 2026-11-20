@@ -133,6 +133,16 @@ class SharedControl(unittest.TestCase):
         (root / "r1-w2" / "window.txt").write_text("2026-11-21T01:40Z\n")
         self.assertEqual(V.window_dirs_at(root), "2026-11-21T01:40Z")
 
+    def test_control_health_before_task_windows(self):
+        self.assertTrue(V.control_health(self.src)["ok"])
+        d = json.loads((self.src / "control" / "reality-questions.json").read_text())
+        d["probes"] = [{"probe": f"p{i}", "lost": {"answers": 5, "lost": 1 if i < 4 else 0}} for i in range(6)]
+        (self.src / "control" / "reality-questions.json").write_text(json.dumps(d))
+        h = V.control_health(self.src)
+        self.assertFalse(h["ok"])
+        self.assertTrue(h["control"]["degraded"])
+        self.assertEqual(V.main(["--control-health", str(self.src)]), 1)
+
     def test_refusals(self):
         for at, sha, ver in (("2026-11-21T01:31Z", "abc", "v2"), ("2026-11-21T01:10Z", "zzz", "v2"),
                              ("2026-11-21T01:10Z", "abc", "v1")):
