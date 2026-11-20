@@ -2980,6 +2980,38 @@
     "reorient"
    ],
    "source": "tasks/T510/task.json"
+  },
+  {
+   "task": "T512",
+   "title": "Stack the syringe box on the dressing box in the delivery tray",
+   "batch": "L7 batch 8",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of wound dressings, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, orange band",
+     "material": "printed board",
+     "state": "box of oral syringes, closed; stacked on the dressing box (v:stacked)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T512/task.json"
   }
  ]
 }
