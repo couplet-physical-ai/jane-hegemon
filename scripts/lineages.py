@@ -1343,7 +1343,7 @@ class Driver:
             self.task_diversity(n, d)
             self.components_ledger(n, d)
             self.keep_warm(n, d)
-            fired = self.end_rule(n, d, unit)
+            fired = self.end_rule(n, d, unit) or self.pack_restart(n, d, unit)
             if fired:
                 return fired
             stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
@@ -1570,7 +1570,27 @@ class Driver:
                  f"lineage {n} ends at the next tick; lineage {n + 1} starts from the override")
         return f"lineage {n}: D80 end rule fired at gen {g}; ending"
 
-    def restart_for_pack(self, n: int, g: int, d: dict, unit: str, rule: dict) -> str | None:
+    def pack_restart(self, n: int, d: dict, unit: str) -> str | None:
+        """A one-shot operator request, driver/pack-restart-lineage-<n>.json {gen, why} (Nov 20: D62 declared
+        combinations): at generation `gen`'s verdict (gens/gen-<gen>/record.json), restart lineage n once so generation
+        gen+1 drafts with the live checkout's pack and core (the lineage loaded both at its start), exactly as the end
+        rule's restart_on_continue does: only while gen+1 has no round, its draft so far moves aside unscored. Never
+        fatal; never repeated (driver.json `pack_restart`)."""
+        rp = DRIVER_DIR / f"pack-restart-lineage-{n}.json"
+        req = jload(rp)
+        if not req or d.get("pack_restart"):
+            return None
+        try:
+            g = int(req["gen"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not (RUNS / f"lineage-{n}" / "gens" / f"gen-{g}" / "record.json").exists():
+            return None
+        d["pack_restart"] = {"at": iso(self.w.now()), "gen": g, "why": str(req.get("why") or "")[:300]}
+        self.save_dj(n, d)
+        return self.restart_for_pack(n, g, d, unit, {"restart_on_continue": True}, key="pack_restart")
+
+    def restart_for_pack(self, n: int, g: int, d: dict, unit: str, rule: dict, key: str = "end_rule") -> str | None:
         """The end rule's `restart_on_continue` (Nov 19): when the lineage continues past generation g, restart its unit
         once so generation g+1 drafts with the live checkout's current pack code (the lineage loaded it at its start).
         Only while g+1 has not started a round: its draft so far (dossier, drafted candidates) moves aside unscored, and
@@ -1580,7 +1600,7 @@ class Driver:
         run = RUNS / f"lineage-{n}"
         nxt = run / "gens" / f"gen-{g + 1}"
         if list((run / "rounds").glob(f"g{g + 1}-*")) if (run / "rounds").is_dir() else []:
-            d["end_rule"]["restart"] = "skipped: generation rounds already started"
+            d[key]["restart"] = "skipped: generation rounds already started"
             self.save_dj(n, d)
             self.did(f"end rule restart skipped: gen {g + 1} rounds already started (it keeps the pack it has)")
             return None
@@ -1595,7 +1615,7 @@ class Driver:
         self.w.append(run / "change-ledger.jsonl", json.dumps({
             "schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "operator-rerun",
             "subject": f"gen-{g + 1} draft", "generation": g + 1, "summary": why}) + "\n")
-        d["end_rule"]["restart"] = iso(self.w.now())
+        d[key]["restart"] = iso(self.w.now())
         self.save_dj(n, d)
         self.event(n, {"event": "note", "side": "system", "actor": "lineages", "summary": why})
         self.did(f"{why} (unit stop rc {r.returncode})", f"the next tick restarts lineage {n}")

@@ -103,6 +103,33 @@ class EndRule(TL.World_):
         self.assertIsNone(self.d.end_rule(4, {}, "jane-lineage-4"))
         self.assertEqual(self.stops, [])
 
+    def test_pack_restart_request_once_at_the_verdict(self):
+        """Nov 20 (D62 declared combinations): driver/pack-restart-lineage-<n>.json restarts the lineage once at gen's
+        verdict so the next generation drafts with the live pack and core; nothing before the verdict, never twice."""
+        (L.DRIVER_DIR / "end-rule-lineage-4.json").unlink()
+        (L.DRIVER_DIR / "pack-restart-lineage-4.json").write_text(json.dumps({"gen": 2, "why": "D62 combines"}))
+        d = {}
+        self.assertIsNone(self.d.pack_restart(4, d, "jane-lineage-4"))      # no verdict yet
+        self.verdict()
+        g3 = self.run4 / "gens" / "gen-3"
+        g3.mkdir(parents=True)
+        (g3 / "dossier.md").write_text("x")
+        out = self.d.pack_restart(4, d, "jane-lineage-4")
+        self.assertIn("restarted for the live pack", out)
+        self.assertEqual(self.stops, ["jane-lineage-4"])
+        self.assertFalse(g3.exists())
+        self.assertEqual(d["pack_restart"]["gen"], 2)
+        self.assertIn("restart", d["pack_restart"])
+        self.stops.clear()
+        self.assertIsNone(self.d.pack_restart(4, d, "jane-lineage-4"))      # once
+        self.assertEqual(self.stops, [])
+        # rounds already started: recorded, no restart
+        d2 = {}
+        (self.run4 / "rounds" / "g3-abc").mkdir(parents=True)
+        self.assertIsNone(self.d.pack_restart(4, d2, "jane-lineage-4"))
+        self.assertIn("skipped", d2["pack_restart"]["restart"])
+        self.assertEqual(self.stops, [])
+
     def test_fires_and_picks_the_higher_lower_bound(self):
         self.cands({"lowerO": 0.09, "gates": ["first-time L2-on success"]})
         self.verdict()

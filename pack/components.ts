@@ -404,6 +404,8 @@ export interface Classification {
   of?: string;
   /** share of its added lines that come from earlier components */
   coverage: number;
+  /** D62 addendum (Nov 20): recognised from the candidate's declared `combines`, not from verbatim lines */
+  declared?: string[];
 }
 
 export interface LedgerCandidate {
@@ -438,7 +440,8 @@ export function buildLedger(prior: PriorCandidate[], runsRoot: string): Ledger {
     const base = p.base ?? {};
     // what it was: classified against the components of every earlier candidate, with its own lineage's seed as base
     const earlier = led.components.filter((c) => c.lineage < lin || (c.lineage === lin && c.gen < p.gen));
-    const cls = classify(p.files, base, earlier);
+    const dec = p.combines?.length ? declaredCombination(p.combines, p.files, base, earlier) : undefined;
+    const cls = dec?.cls ?? classify(p.files, base, earlier);
     const comps: Component[] = [];
     for (const d of fileDiffs(p.files, base)) {
       let id = `l${lin}/g${p.gen}/${slug(p.label)}/${areaOf(d.file)}`;
@@ -544,6 +547,56 @@ export function _resetLedgerCache(): void {
   cache = null;
 }
 
+/** D62 addendum (overseer, Nov 20): a combination recognised by reference, not by verbatim lines (the line matcher of
+ * `classify` waived the requirement twice, in lineage 3 gen 2 and lineage 5 gen 1, because drafters reword). The
+ * candidate's manifest field `combines` names earlier candidates: a candidate id (g1-541bb9b9c2523d11), a component id
+ * (l4/g1/<label>/<area>) or a candidate's component prefix (l4/g1/<label>). It is a combination when it names >= 2
+ * distinct earlier candidates and, for each, the draft adds at least one meaningful line to (or changes a key of) at
+ * least one file that a named component of it changed. -> the classification, or the problems to send back for repair
+ * (nothing at all for an empty or absent declaration). */
+export function declaredCombination(combines: unknown, files: Files, champion: Files, comps: Component[]):
+  { cls?: Classification; problems: string[]; candidates: string[] } {
+  if (combines === undefined || combines === null || (Array.isArray(combines) && combines.length === 0)) return { problems: [], candidates: [] };
+  if (!Array.isArray(combines) || combines.some((x) => typeof x !== "string" || !x.trim()))
+    return { problems: ["combines must be a list of earlier candidate ids or component ids (strings)"], candidates: [] };
+  const refs = [...new Set((combines as string[]).map((x) => x.trim()))];
+  const changed = new Map(fileDiffs(files, champion).filter((d) => d.adds.length > 0).map((d) => [d.file, d] as const));
+  const problems: string[] = [];
+  const named = new Map<string, Component[]>();   // candidate id -> its named components
+  for (const ref of refs) {
+    const hit = comps.filter((c) => c.candidate === ref || c.id === ref || c.id.startsWith(`${ref}/`));
+    if (hit.length === 0) {
+      problems.push(`combines names "${ref}", which is no earlier candidate or component (use a candidate id or a component ` +
+        "id from the dossier's component ledger)");
+      continue;
+    }
+    for (const c of hit) named.set(c.candidate, [...(named.get(c.candidate) ?? []).filter((o) => o.id !== c.id), c]);
+  }
+  const touched: string[] = [];
+  const verified: string[] = [];
+  for (const [cand, cs] of named) {
+    const t = cs.filter((c) => changed.has(c.file));
+    if (t.length === 0) {
+      const fl = [...new Set(cs.map((c) => c.file))].join(", ");
+      problems.push(`combines names ${cs[0].label} (${cand}), but this draft changes none of the files its named ` +
+        `components changed (${fl}): carry its mechanism into one of them, or leave it out of combines`);
+      continue;
+    }
+    verified.push(cand);
+    touched.push(...t.map((c) => c.id));
+  }
+  if (problems.length === 0 && verified.length < 2)
+    problems.push(`combines names ${verified.length} earlier candidate(s); a combination stacks components of at least two`);
+  if (problems.length > 0) return { problems, candidates: verified };
+  let coverage = 0;
+  try {
+    coverage = classify(files, champion, comps).coverage;
+  } catch {
+    coverage = 0;
+  }
+  return { cls: { kind: "combination", components: [...new Set(touched)], coverage, declared: refs }, problems: [], candidates: verified };
+}
+
 /** Promising components that are not in the champion already and touch a file this lineage's candidates may change. */
 export function stackable(led: Ledger, champion: Files, allowed?: string[]): Component[] {
   const champ = entriesOf(champion);
@@ -564,9 +617,10 @@ export function combinationNeed(led: Ledger, champion: Files, allowed?: string[]
     components: st,
     message: `D62: this generation needs one combination candidate: ${st.length} promising components from ` +
       `${new Set(st.map((c) => c.candidate)).size} earlier candidates exist (${list}${st.length > 8 ? "; ..." : ""}). ` +
-      "Stack two or more of them from different candidates: copy each one's changed lines from the dossier's " +
-      "\"Promising components\" section into one candidate (glue lines may be added; at least 30% of its added lines " +
-      "must come from the components), and cite each component's measured deltas in the rationale",
+      "Stack two or more of them from different candidates in one candidate and DECLARE it: set the candidate's " +
+      "`combines` field to the ids you stack (candidate ids or the component ids above), and for each one change at " +
+      "least one of the files its components changed (rewording and merging their lines is fine). Cite each " +
+      "component's measured deltas in the rationale",
   };
 }
 
@@ -792,9 +846,10 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
       `${promising.length} promising; ${comps.filter((c) => c.effect.status === "not-measured").length} untested ` +
       "(night cutoff: never measured, which is not a zero effect).",
     "",
-    "- **A combination** stacks two or more earlier components from different candidates (copy their changed lines " +
-      "below; glue lines may be added, at least 30% of its added lines come from the components). It is novel under " +
-      "D51 even though it shares lines with earlier candidates. Its rationale names each component (by its id here) " +
+    "- **A combination** stacks two or more earlier components from different candidates. Declare it in the " +
+      "candidate's `combines` field (the component ids here, or their candidate ids); for each one, change at least one " +
+      "of the files its components changed (their lines may be reworded and merged; copying them verbatim also works). " +
+      "It is novel under D51 even though it shares lines with earlier candidates. Its rationale names each component (by its id here) " +
       "and cites its measured deltas; the D51 MDE argument for it is built from those deltas, and says why they should " +
       "add (different categories or layers) rather than overlap.",
     "- **An ablation** drops one component from a combination (from an earlier one, from one in this generation, or " +

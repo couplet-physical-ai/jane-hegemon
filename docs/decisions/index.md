@@ -2477,6 +2477,29 @@ is drafted, screened and scored like any other candidate.
 - File-level components cannot separate two mechanisms written into one file by one candidate. An ablation can.
 - A point-positive ΔK is a weak signal on its own. The ledger shows the CI next to it.
 
+### Addendum (overseer, Nov 20, 08:45Z): combinations declared by reference
+
+The combination check matched verbatim lines only (`classify`: at least 30 % of the added lines copied from earlier
+components). Drafters reword and merge, so the requirement was waived twice (lineage 3 gen 2; lineage 5 gen 1, where
+both drafted "combo-…" candidates were rationale-declared stacks the matcher did not see). D62 was not enforced. Fixed
+forward in the drafting lint only (no scoring rule, no exam key, every digest unchanged):
+
+- **Declaration.** hegemon core 8d70284 (PR #17, `Pack.draftFields`) lets a pack ask for manifest fields. The harness
+  domain asks for `combines`: the earlier candidates a candidate stacks, as candidate ids (`g1-541bb9b9c2523d11`),
+  component ids (`l4/g1/<label>/<area>`) or a candidate's component prefix (`l4/g1/<label>`). The core keeps it in
+  candidate.json and passes it to the lint.
+- **Check** (`declaredCombination`, pack/components.ts). Every name resolves to an earlier candidate or component. At
+  least two distinct candidates are named. For each, the draft adds a meaningful line to, or changes a key of, at least
+  one file that a named component changed. When a D62 need exists, at least two of the named candidates have promising
+  components. A valid declaration classifies the draft as a combination; a verbatim ablation stays an ablation.
+- **Repair, never fail closed.** A bad declaration goes back to the drafter with the exact problem. It counts as a
+  refused combination attempt, and after `COMBO_MISSES_MAX` (2) it is ignored for that draft, as before.
+- **Ledger.** A prior candidate's declared `combines` is honoured when the ledger is built. Its lines are no new
+  components; its effect is the evidence for the stack. The verbatim match still works as a fallback.
+- **When.** From lineage 5 gen 2. The driver restarts lineage 5 once at gen 1's verdict, before gen 2 has a round
+  (`driver/pack-restart-lineage-5.json`, `Driver.pack_restart`, as D80's restart_on_continue), so gen 2 drafts with
+  the new core and pack. Gen 1's two "combo" candidates stay classified as before (new).
+
 ## D63: measurement-neutral speed levers for lineage 4+ (Nov 19)
 
 **Context.** Felipe wants generations faster (overseer target for lineage 4: 2.5 h end to end). The timing worker

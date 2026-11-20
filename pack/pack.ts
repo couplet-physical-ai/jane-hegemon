@@ -23,7 +23,7 @@ import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
-import { type Classification, classify, combinationNeed, componentsDossier, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
+import { type Classification, classify, combinationNeed, componentsDossier, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(PACK_DIR, "..");
@@ -717,6 +717,8 @@ export interface PriorCandidate {
   /** The harness it was drafted against (its lineage's seed/; promotions there change later bases only slightly). */
   base?: Files;
   verdict?: string; delta?: number;
+  /** D62 addendum (Nov 20): the earlier candidates / components it declared it stacks (candidate.json `combines`) */
+  combines?: string[];
 }
 
 function readTree(dir: string, root = dir): Files {
@@ -752,8 +754,10 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
       for (const id of readdirSync(cands)) {
         const dir = join(cands, id);
         try {
-          const meta = JSON.parse(readFileSync(join(dir, "candidate.json"), "utf8")) as { label?: string };
-          out.push({ id, label: String(meta.label ?? id), lineage: lin, gen: Number(g.slice(4)), files: readTree(dir), base, ...mem.get(id) });
+          const meta = JSON.parse(readFileSync(join(dir, "candidate.json"), "utf8")) as { label?: string; combines?: unknown };
+          const combines = Array.isArray(meta.combines) && meta.combines.every((x) => typeof x === "string") ? meta.combines as string[] : undefined;
+          out.push({ id, label: String(meta.label ?? id), lineage: lin, gen: Number(g.slice(4)), files: readTree(dir), base, ...mem.get(id),
+            ...(combines?.length ? { combines } : {}) });
         } catch {
           // a half-written candidate dir: not a prior candidate
         }
@@ -836,6 +840,12 @@ let draftSeen: { at: number; champion: string; changes: Set<string>[]; kinds: (C
  * combination slot in one draft, the requirement is waived for that draft (recorded in the problems-free result's log). */
 export const COMBO_MISSES_MAX = 2;
 
+/** The drafter's line for the `combines` manifest field (D62 addendum, Nov 20). */
+export const COMBINES_FIELD_DOC = "only for a combination (D62): a JSON list of the earlier candidates whose mechanisms it " +
+  "stacks, as candidate ids (e.g. g1-541bb9b9c2523d11) or component ids from the dossier's component ledger " +
+  "(l<lineage>/g<gen>/<label>/<area>), at least two candidates. For each one, change at least one of the files its " +
+  "components changed; rewording and merging their lines is fine. Leave the field out for a new mechanism.";
+
 /** D62: what the D51 near-duplicate checks skip for a combination or an ablation (indices into this draft). */
 export interface NovelExemption { kind: "combination" | "ablation"; exemptPrior: boolean; exemptSameDraft: number[] }
 
@@ -867,7 +877,7 @@ export function draftCount(argv: string[] = process.argv, env: NodeJS.ProcessEnv
  * ledger has >= 2 promising components from >= 2 candidates. A ledger that cannot be built fails open (D51 only). */
 export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
   opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number;
-    commit?: boolean; firstTime?: boolean; required?: boolean } = {}): string[] {
+    commit?: boolean; firstTime?: boolean; required?: boolean; declared?: unknown } = {}): string[] {
   const champ = championDigest(champion);
   if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) {
     draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
@@ -882,6 +892,25 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   } catch {
     led = undefined;
     cls = undefined;
+  }
+  // D62 addendum (overseer, Nov 20): a combination declared by reference (the manifest's `combines`), checked against
+  // the ledger (named candidates exist; the draft changes a file each one's components changed). A verbatim ablation
+  // stays an ablation; a bad declaration goes back for repair, waived like the combination slot after COMBO_MISSES_MAX
+  let declProblems: string[] = [];
+  if (opts.declared !== undefined && led && !opts.required) {
+    try {
+      const dec = declaredCombination(opts.declared, files, champion, led.components);
+      if (dec.cls) {
+        const need0 = combinationNeed(led, champion, opts.allowed);
+        const prom = need0 ? new Set(need0.components.map((c) => c.candidate)) : undefined;
+        const n = prom ? dec.candidates.filter((c) => prom.has(c)).length : 2;
+        if (n < 2) declProblems = [`combines names ${dec.candidates.length} earlier candidate(s), ${n} of them with promising ` +
+          "components: a D62 combination stacks promising components of at least two candidates (the dossier's list)"];
+        else if (cls?.kind !== "ablation") cls = dec.cls;
+      } else declProblems = dec.problems;
+    } catch {
+      declProblems = [];   // fails open: the verbatim classification stands
+    }
   }
   // D78: the operator's required candidate (pack requiredDrafts; the lint exempts exactly it, matched by takeRequired):
   // no D51 / D62 / D75 / first-time refusal applies to it; it joins this draft's set as the generation's F candidate,
@@ -929,6 +958,15 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
       draftSeen.fMisses += 1;
     } else {
       console.error(`first-time steering waived for this draft after ${draftSeen.fMisses} refused attempts`);
+    }
+  }
+  if (declProblems.length > 0) {
+    if (draftSeen.comboMisses < COMBO_MISSES_MAX) {
+      problems.push(...declProblems.map((x) => `D62: ${x}`));
+      draftSeen.comboMisses += 1;
+    } else {
+      console.error(`D62: the combines declaration is ignored for this draft after ${draftSeen.comboMisses} refused attempts ` +
+        `(${declProblems.join("; ")})`);
     }
   }
   if (problems.length === 0 && need && !waived) {
@@ -2024,7 +2062,7 @@ export default function janePack(): Pack {
           requiredStartLibrary(examFile, context.generation, context.champion.files, context.runDir).draft, draftCount()) : [])
           .map((l) => `\n${l}`).join("")}`;
     },
-    lint: (candidate: Files, champion?: Files, domain?: Domain) => {
+    lint: (candidate: Files, champion?: Files, domain?: Domain, meta?: { label?: string; rationale?: string; fields?: Record<string, unknown> }) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
       const other = [
         ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, vlmRefresh: examFile.night?.vlm_refresh, champion,
@@ -2041,9 +2079,15 @@ export default function janePack(): Pack {
             ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount(),
             // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
             // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
-            commit: other.length === 0, firstTime: ftFrozen(examFile), ...(required ? { required: true } : {}) }) : []),
+            commit: other.length === 0, firstTime: ftFrozen(examFile), ...(required ? { required: true } : {}),
+            // D62 addendum (Nov 20): the manifest's declared combination (core Pack.draftFields)
+            ...(meta?.fields && meta.fields.combines !== undefined ? { declared: meta.fields.combines } : {}) }) : []),
       ];
     },
+    // D62 addendum (overseer, Nov 20; hegemon core 8d70284 Pack.draftFields): a harness candidate declares the earlier
+    // candidates it stacks, so the lint recognises a combination by reference instead of by verbatim lines
+    draftFields: (domain: Domain): Record<string, string> => (noveltyOn() && domain?.name === "harness" && !fake ? {
+      combines: COMBINES_FIELD_DOC } : {}),
     // D78 (hegemon core Pack.requiredDrafts): the operator's own candidate in a generation, before the drafter's
     requiredDrafts: (rctx: { generation: number; domain: Domain; champion: Files; runDir: string }): DraftedCandidate[] => {
       if (!startLibraryOn(examFile) || rctx.domain?.name !== "harness") return [];

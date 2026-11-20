@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { buildLedger, categoryOf, classify, combinationNeed, componentsDossier, fileDiffs, gateKind, ledgerJson, ledgerMarkdown, promisingWhy } from "../components.ts";
+import { buildLedger, categoryOf, classify, combinationNeed, componentsDossier, declaredCombination, fileDiffs, gateKind, ledgerJson, ledgerMarkdown, promisingWhy } from "../components.ts";
 import { _resetNoveltyDraft, COMBO_MISSES_MAX, componentsSection, draftCount, layerOf, changeSet, noveltyLint, noveltyProblems, priorCandidates } from "../pack.ts";
 
 const champ = {
@@ -348,4 +348,70 @@ test("lane-starved nights (change-ledger lane-capacity): the cut-off candidate i
   assert.match(text, /\| l3\/g1\/checker-first\/crystallizer-skill \| 3, 1 \| night \| not measured, lane-starved: untested \(lane-starved nights\), deserves a fair retry/);
   assert.match(text, /1 of 2 nights ran out of time \(lane-starved: the night outcome says nothing about the idea; the dev delta vs the same-generation champion stands\)/);
   assert.match(cd?.effect.note ?? "", /^lane-starved nights .*deserves a fair retry/);
+});
+
+test("D62 addendum (Nov 20): a combination declared by reference (combines) is recognised however it is worded", () => {
+  const root = fixture();
+  const led = buildLedger(priorCandidates(root), root);
+  const prior = () => priorCandidates(root);
+  const opts = { ledger: () => led, count: 3 };
+  const A = "g1-aaaaaaaa", B = "g1-bbbbbbbb", C = "g1-cccccccc";
+  // A's night mechanism and B's day mechanism, both reworded: the line matcher sees a new candidate
+  const reworded = {
+    ...night("## Your own hand checker\nLabel the logged pole frames yourself, then fit the checker.\nFine-tune only the last block of the backbone tonight.\nTest the checker per order before you rehearse.\n"),
+    "skills/realtime/SKILL.md": `${champ["skills/realtime/SKILL.md"]}If one failure keeps repeating, let the routine's change stand.\nBefore answering, ask which step changes something real.\n`,
+  };
+  assert.equal(classify(reworded, champ, led.components).kind, "new");
+  const d = declaredCombination([A, B], reworded, champ, led.components);
+  assert.equal(d.cls?.kind, "combination");
+  assert.deepEqual(d.problems, []);
+  assert.deepEqual(d.cls?.declared, [A, B]);
+  assert.ok(d.cls?.components.includes("l3/g1/hand-checker-from-own-audit/crystallizer-skill"));
+  assert.ok(d.cls?.components.includes("l3/g1/let-a-changing-routine-stand/realtime-skill"));
+  // component ids and a candidate's component prefix work too
+  assert.equal(declaredCombination(["l3/g1/hand-checker-from-own-audit/crystallizer-skill", "l3/g1/let-a-changing-routine-stand"],
+    reworded, champ, led.components).cls?.kind, "combination");
+  // absent or [] is no declaration; malformed, unknown, untouched or a single candidate go back for repair
+  assert.deepEqual(declaredCombination(undefined, reworded, champ, led.components), { problems: [], candidates: [] });
+  assert.deepEqual(declaredCombination([], reworded, champ, led.components), { problems: [], candidates: [] });
+  assert.match(declaredCombination("g1-aaaaaaaa", reworded, champ, led.components).problems.join(), /must be a list/);
+  assert.match(declaredCombination([A, "g9-nope"], reworded, champ, led.components).problems.join(), /"g9-nope", which is no earlier candidate/);
+  const nightOnly = { "skills/crystallizer/SKILL.md": reworded["skills/crystallizer/SKILL.md"] };
+  const m = declaredCombination([A, B], nightOnly, champ, led.components).problems.join();
+  assert.match(m, /let-a-changing-routine-stand \(g1-bbbbbbbb\), but this draft changes none of the files .*skills\/realtime\/SKILL.md/);
+  assert.match(declaredCombination([A], reworded, champ, led.components).problems.join(), /a combination stacks components of at least two/);
+
+  // the lint: the reworded stack in the combination slot is accepted when declared, sent back with the D62 need when not
+  _resetNoveltyDraft();
+  const t = 70_000_000;
+  const n1 = night("## Mining\nGroup the lost orders by the failing stage first.\nWrite one recovery per group tonight.\nRehearse the groups before the whole set.\n");
+  const d1 = { "skills/realtime/SKILL.md": `${champ["skills/realtime/SKILL.md"]}Count the bins before you pick.\nSay the count in the shift summary.\nAsk again after a dropped ball.\n`, "settings.json": candB["settings.json"] };
+  assert.deepEqual(noveltyLint(n1, champ, prior, t, opts), []);
+  assert.deepEqual(noveltyLint(d1, champ, prior, t + 1, opts), []);
+  assert.match(noveltyLint(reworded, champ, prior, t + 2, opts).join(), /D62: this generation needs one combination candidate/);
+  assert.deepEqual(noveltyLint(reworded, champ, prior, t + 3, { ...opts, declared: [A, B] }), []);
+  // a declaration that names a candidate without promising components (C failed a regression gate) when a need exists
+  _resetNoveltyDraft();
+  const t2 = t + 60 * 60 * 1000;
+  const withC = { ...reworded, "skills/crystallizer/SKILL.md": `${reworded["skills/crystallizer/SKILL.md"]}Watch where the objects moved and re-plan to them.\n` };
+  const mc = noveltyLint(withC, champ, prior, t2, { ...opts, declared: [C, A] }).join();
+  assert.match(mc, /D62: combines names 2 earlier candidate\(s\), 1 of them with promising components/);
+  // a bad declaration counts as a refused combination attempt and is ignored after COMBO_MISSES_MAX (never fails closed)
+  _resetNoveltyDraft();
+  const t3 = t2 + 60 * 60 * 1000;
+  const fresh = night("## Ship rule\nShip only the groups whose own rehearsal won.\nKeep the rest for the next night.\nSay which in the report.\n");
+  assert.match(noveltyLint(fresh, champ, prior, t3, { ...opts, declared: [A, B] }).join(), /D62: combines names .*changes none of the files/);
+  assert.match(noveltyLint(fresh, champ, prior, t3 + 1, { ...opts, declared: [A, B] }).join(), /D62/);
+  assert.deepEqual(noveltyLint(fresh, champ, prior, t3 + 2, { ...opts, declared: [A, B] }), [], `ignored after ${COMBO_MISSES_MAX} refusals`);
+
+  // the ledger honours a prior candidate's declared combines (candidate.json), so its lines are not new components
+  const run = join(root, "lineage-3");
+  const dd = join(run, "gens", "gen-2", "cands", "g2-dddddddd");
+  put(dd, { ...champ, ...reworded });
+  writeFileSync(join(dd, "candidate.json"), JSON.stringify({ id: "g2-dddddddd", label: "stack-a-and-b", rationale: "x", combines: [A, B] }));
+  const led2 = buildLedger(priorCandidates(root), root);
+  const row = led2.candidates.find((c) => c.id === "g2-dddddddd");
+  assert.equal(row?.kind, "combination");
+  assert.ok(row?.includes?.includes("l3/g1/hand-checker-from-own-audit/crystallizer-skill"));
+  assert.ok(led2.components.filter((c) => c.candidate === "g2-dddddddd").every((c) => c.promising === null && c.adds.length === 0));
 });

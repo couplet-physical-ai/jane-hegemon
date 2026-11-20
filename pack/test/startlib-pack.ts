@@ -26,6 +26,9 @@ const combo = {
 };
 const lintCombo = pack.lint!(combo, champion, harness);
 const lintUnknown = pack.lint!({ [START_LIBRARY]: '{"start": "other-rs"}\n' }, champion, harness);
+// the lint takes the drafted candidate's meta (core Pack.draftFields): an undeclared meta changes nothing (a fresh draft)
+_resetNoveltyDraft();
+const lintComboMeta = pack.lint!(combo, champion, harness, { label: "x", rationale: "y", fields: {} } as never);
 console.log(JSON.stringify({
   harnessArtifacts: harness.artifacts,
   required: g1.map((d) => ({ label: d.label, rationale: d.rationale, changed: changed(d.files) })),
@@ -34,4 +37,8 @@ console.log(JSON.stringify({
     .requiredDrafts({ generation: 1, domain: realtime, champion, runDir }).length,
   requiredChampionHasIt: req(2, { ...champion, [START_LIBRARY]: `${JSON.stringify({ start: "hybrid-rs" })}\n` }).length,
   lintRequired, lintCopy, lintCombo, lintUnknown,
+  // D62 addendum (Nov 20): the harness domain asks for the `combines` manifest field; other domains ask for none
+  draftFields: (pack as unknown as { draftFields: (d: unknown) => Record<string, string> }).draftFields(harness),
+  draftFieldsOther: (pack as unknown as { draftFields: (d: unknown) => Record<string, string> }).draftFields(realtime),
+  lintComboMeta,
 }));
