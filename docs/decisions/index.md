@@ -4083,20 +4083,27 @@ accept 37) put to both packages on the same box gives the identical answer (old 
 for both).
 
 **Verification** (Isaac fleet, jh-l1 boxes, both packages interleaved per cell in one lane job per group
-(`stage.libeval` interleave + multi-library box check), the speculative lowest lane priority, ≤ 4 lanes, lineage 4's exam,
-lab and bundle; lineage 4 g1 hybrid candidate's harness; NON-SCORING seeds only: first-time cells at the D41 offsets
-+16/+17, P4a on train seeds 940100-940999; runner `/data/jane-hegemon/verify-standin/run_verify.py`, rows and
-per-episode evidence in `/data/jane-hegemon/verify-standin/run1/report.json`):
+(`stage.libeval` interleave + multi-library box check), ≤ 4 lanes, freed lanes left to lineage 4's waiting rehearsals
+as its own scored arms do (90 s), lineage 4's exam, lab and bundle, the lineage-4 g1 hybrid candidate's harness;
+NON-SCORING seeds only: first-time cells at the D41 offsets +16/+17, P4a on train seeds 940100-940999; runner
+`/data/jane-hegemon/verify-standin/run_verify.py`, rows and per-episode evidence in
+`/data/jane-hegemon/verify-standin/run1/report.json`):
 
-In flight at this commit (the lanes yield to lineage 4's waiting rehearsals and hold at most 4 lanes; the full table
-follows in this note when the 36 episodes are in). So far, 10 episodes ($0.23):
+All 36 episodes valid, $0.82 (old = hybrid-rs c501d0ad, new = hybrid-rs-2 f881c6c4; success / episodes):
 
-| group (cells) | old hybrid c501d0ad | new hybrid-rs-2 f881c6c4 |
-|---|---|---|
-| T430 `v:tipped` reg, L2 off (+16, +17) | 0/2, both planned on the thin blob, no stand-up | **2/2**, `reorient_plan` in both, no plan on a thin blob |
-| T430 `v:tipped` hard, L2 off (+16) | 0/1 (thin blob) | pending |
-| T430 `v:tipped` reg, L2 on (+16, +17) | 0/2 | **2/2** |
-| P4a `v2:missing_object` reg, L2 off (train) | 1/1 | pending |
+| cells | old | new | what ran |
+|---|---|---|---|
+| T430 `v:tipped` reg + hard, L2 off (+16, +17) | 0/4 | **4/4** | old: settle → look_again planted the 76 × 8 mm blob (8 plans on it), no IK, regrasp onto it; new: settle → look_again with no hint (`found` false, no `how`) → the routine's own look → `reorient_plan` → stood up, 4/4 |
+| T430 `v:tipped` reg + hard, L2 on (+16, +17) | 1/4 | **4/4** | Jane is asked at attempt 2 (repeat trigger) in every cell; old: Jane REPLAN_TO_OBSERVED 3/4 → L1's look_again onto the blob → fail, REGRASP 1/4 → success; new: Jane REGRASP 4/4 → stand-up (Jane's REPLAN_TO_OBSERVED runs L1's look_again, the path the L2-off rows measure) |
+| T419 `v:tipped` reg + hard, L2 off (+16) | 0/2 | **2/2** | the same bug and fix on the other tipped task |
+| T430 nominal reg + hard, L2 off (+16) | 2/2 | 2/2 | no decide calls |
+| T444 `v:snag` reg + hard, L2 off (+16) | 2/2 | 2/2 | identical decisions; look_again takes the routine's own target (`how` routine) after the unknown place failure, as before |
+| T303 `v:taken` reg + hard, L2 off (+16) | 1/2 | 2/2 | the same clear_spot first in all four; old reg then failed not-seen (stand-in looked for, none found): episode variance after an identical decision, not the fix |
+| P4a `v2:missing_object` reg + hard, L2 off (train 940780, 940800) | 2/2 | 2/2 | the round-1 port in both; no decide calls |
+
+Stand-up (`reorient_plan`) ran in 10/10 new tipped episodes (1/10 old, the Jane-REGRASP cell); no new episode planned on
+a thin blob (14 such plans in 7 old episodes). L1 p95 per episode ≤ 11.4 ms in both. Side finding, old and new alike:
+T444 hard's check_place recovery fails in the bridge (`wrist_look: KeyError('place')`, counted), then look_again recovers.
 
 **Pre-registration (lineage 5, before its freeze).** `pack/exams/lineage-5.json` `start_library`: choices `hybrid-rs`
 (D78's package exactly as lineage 4 pinned it: jane-lib f21cf688, c501d0ad31204fbb) and `hybrid-rs-2` (jane-lib
