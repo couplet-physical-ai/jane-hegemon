@@ -1968,6 +1968,38 @@
     "unstack"
    ],
    "source": "tasks/T473/task.json"
+  },
+  {
+   "task": "T474",
+   "title": "Seat the fuse tin in the drawer insert",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "tin",
+     "colour": "brushed steel, red label",
+     "material": "steel",
+     "state": "tin of cartridge fuses, press lid closed; hanging tilted on the insert's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of fuse labels, closed; stacked on the tin (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T474/task.json"
   }
  ]
 }
