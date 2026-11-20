@@ -65,7 +65,8 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     level 3 (D66) also the task's realism3 layer over that, and at level 4 also its realism4 layer over that, only when
     the episode's kit params carry the key the task was built with (`dressing`, the exam key tasks_kit.dressing: level
     3's `realism.l3_key`, level 4's `realism.l4_key`, level 5's `realism.l5_key`, whose realism5 layer stands in for
-    realism4): otherwise refused, never run at another level."""
+    realism4, level 6's `realism.l6_key`, whose realism6 layer does the same): otherwise refused, never run at another
+    level."""
     line = f"        @{Path(setting).resolve()}@"
     lvl = int(task.get("dressing_level") or 1)
     if lvl < 2:
@@ -76,7 +77,8 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     out = f"        @{realism.resolve()}@,\n" + line
     if lvl < 3:
         return out
-    want = (task.get("realism") or {}).get("l3_key" if lvl == 3 else "l4_key" if lvl == 4 else "l5_key")
+    want = (task.get("realism") or {}).get("l3_key" if lvl == 3 else "l4_key" if lvl == 4 else "l5_key" if lvl == 5
+                                           else "l6_key")
     got = (kit or {}).get("dressing")
     if not want or got != want:
         raise ValueError(f"{task['id']}: dressing_level {lvl} runs only under the exam key tasks_kit.dressing {want!r} "
@@ -87,6 +89,11 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     out = f"        @{realism3.resolve()}@,\n" + out
     if lvl < 4:
         return out
+    if lvl >= 6:   # D87: level 6 contains level 4 (its light and cartons) and the authored hero, over the level-3 layer
+        realism6 = Path(setting).parent / "realism6.usda"
+        if not realism6.exists():
+            raise ValueError(f"{task['id']}: dressing_level 6 needs {realism6} (python3 -m tasks.kit.realism.level6 {task['id']})")
+        return f"        @{realism6.resolve()}@,\n" + out
     if lvl >= 5:   # D79: level 5 contains level 4 (its light and cartons), over the level-3 layer
         realism5 = Path(setting).parent / "realism5.usda"
         if not realism5.exists():

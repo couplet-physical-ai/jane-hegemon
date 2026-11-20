@@ -63,7 +63,8 @@
    "L4 batch 3": "first-time batch 3 for lineage 4+ (ft-tasks-4c, from Nov 19 00:20Z; kit:slide)",
    "L5 batch 4": "first-time batch 4 for lineage 5 (ft-tasks-5, from Nov 19 09:25Z; kit:insert, dressing level 5)",
    "L6 batch 5": "first-time batch 5 for lineage 6 (ft-tasks-6, from Nov 20 08:06Z; D83 reference gate; two challenges per task, unstack + sort; dim stores cage and variable cold room at level 4)",
-   "L7 batch 6": "first-time batch 6 for lineage 7 (ft-tasks-7, from Nov 20 13:03Z; room-first: rooms canary-validated at dressing level 4 before tasks, at most 2 tasks per room; D83 reference gate)"
+   "L7 batch 6": "first-time batch 6 for lineage 7 (ft-tasks-7, from Nov 20 13:03Z; room-first: rooms canary-validated at dressing level 4 before tasks, at most 2 tasks per room; D83 reference gate)",
+   "D87 trial 1": "D87 trial 1 arms (simready-prep, Nov 20): a variant of a committed task with one visual changed, asked only by D87's canary windows; never a pool entry"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -2514,6 +2515,31 @@
     "unstack"
    ],
    "source": "tasks/T495/task.json"
+  },
+  {
+   "task": "T590",
+   "title": "Seat the cooling fan in the kitting tray (D87 trial 1, arm S)",
+   "batch": "D87 trial 1",
+   "lineage": 7,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "fan",
+     "colour": "black, grey hub",
+     "material": "plastic",
+     "state": "T490's boxed-fan item shown as an authored cooling-fan housing (SimReady fan shroud B01, dressing level 6); hanging tilted on the cutout's lip (v:jam)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat"
+   ],
+   "source": "tasks/T590/task.json"
   }
  ]
 }

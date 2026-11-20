@@ -4441,3 +4441,41 @@ visual.
   visual-only and byte-identical. No canary calls.
 - **Then the next authoring worker (ft-tasks-9, after ft-tasks-8)** runs trial 1's windows and authors trial-2 tasks
   inside its batch.
+
+**Trial 1 record: the S arm, built (simready-prep, Feads robot-acs, Nov 20; before any trial canary call).**
+- **Prop (chosen before any canary call, by the rule in the sealed inventory: the item's class first, then least
+  aspect distortion against the hero's 72 x 72 x 30 mm box):** NVIDIA SimReady **Fan_Shroud_B01**
+  (`sm_coolingSystem_fan_shroud_b01_01`, a cooling-system fan shroud: square moulded frame, round fan opening, struts,
+  hub; dirty black plastic, rubber, metal bolts), distortion 0.755 at turn 0, the least of the eligible fan-class props
+  (Air_Mover_Shop_Fan_A01 1.075; the other fans exceed log 3).
+  - URL: `https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/sm_coolingSystem_fan_shroud_b01_01.usd`
+  - source sha256 `5231b34028239eab7ae06f623852bdb283b73d4dbfa2d9fbfa1439ce835d113d`; the committed render-only
+    prototype `tasks/kit/realism/assets6/models/fan_shroud_b01.usdc` sha256 `70b387bdf3a849f4…`.
+  - Licence: **CC BY 4.0**, the asset directory's own `LICENSE.txt` (sha256 `9ba9550ad48438d0…`, the full legal code;
+    every SimReady asset dir carries it). Attribution and changes are in `assets6/NOTICE.md`; each manifest row records
+    the licence. Internal research use only, never redistributed.
+- **Inventory** (`sealed/ft-validate/_simready/inventory.md`): 29 SimReady fans, small appliances and devices measured
+  (URL, size, PBR maps, licence), 8 shortlisted. Excluded for a fitted swap: `/Isaac/Environments/*/Props` (the
+  environment supplement makes them "Limited Use Content … without modifications"); `Isaac/6.1/NVIDIA/Assets`,
+  top-level ArchVis / DigitalTwin and `simready_content/common_assets` (no per-asset terms stated).
+- **Level 6** (`tasks/kit/realism/level6.py`, opt-in `"dressing_level": 6`, key **`kit6-43dfc3d9`**, a new value of
+  `tasks_kit.dressing`): level 4's light and cartons (for a `variant_of` task, under its base task's id), plus the
+  hero: every collider-free visual of the item hidden (body, band, labels: a box's print), the prototype referenced
+  under the item fitted to the body's box (level 5's fit). Colliders, masses, physics materials and work regions
+  untouched.
+- **The arm: T590** (task ids must match `T\d{3}`; `variant_of: T490`, `trial: D87/1/S`, no `pool` field, ledger
+  status pending, batch "D87 trial 1"). Same task.json as T490 but id, title, level and pins; setting, level-2 and
+  level-3 layers byte-identical copies; `realism6.usda` `cda88c70…`. Its layer equals T490's `realism4.usda` spec for
+  spec outside `/World/Props/fan_box` (`level6.variant_diff`). Layout jitter is seeded by the task id, so T590's item
+  jitter differs from T490's at the same seed (a per-seed draw, not the scene).
+- **Proofs.**
+  - Visual only: `python -m tasks.kit.realism.check T590` ok on both conditions (fit6: 0.072 x 0.072 x 0.030 m, centred,
+    inside the collider, all 7 item visuals hidden).
+  - Unchanged without the key:
+    - levels 3/4/5 keys the same (`kit3-e1305e8b`, `kit4-ea4ba871`, `kit5-fe58c1db`);
+    - all 76 committed level-2/3/4 layers (and their maps) rebuild byte-identical;
+    - 760 episode stage texts (every task but T590 × condition × profile × offsets +3, +16) byte-identical at 55d9ed3
+      and after.
+  - Exam digests: L5 `b64bf9ff633646a3`, L3 and L4 unchanged. L2's legacy digest uses absolute paths, and no frozen
+    file changed.
+  - Tests: kit 122 (+18 test_level6; the same 3 environment errors as at 55d9ed3), stage 347 and tasks 70 pass.

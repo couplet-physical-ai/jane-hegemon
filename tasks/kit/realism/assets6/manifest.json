@@ -1,0 +1,165 @@
+{
+ "doc": "kit realism level-6 assets: every committed file, its sha256, source and licence (tasks/kit/realism/assets6/prep.py)",
+ "files": [
+  {
+   "file": "models/fan_shroud_b01/m0_diff.jpg",
+   "sha256": "c4c4af8359cc3d39541cfe7b3d9b985e08a6a0c9d1a43a56c038cfd78a80aa89",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_metal_glossy_a01_tile_alb.png",
+   "source_sha256": "bbb6a7fd1d0627aa44115b96a93c293d11b8eb164b5e0cbd767813644e47e65b",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_diff",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__metal__glossy_a01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/fan_shroud_b01/m0_rough.jpg",
+   "sha256": "280ce5745a31a47c5f378de9be39ef6a787d8aafc60749dbf0a03e189a85d843",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_metal_glossy_a01_tile_orm.png",
+   "source_sha256": "6d9b0891ee9d4a8dca391cfe5f0f0800d40754465d0b0ca25b95352565457e8d",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_rough",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__metal__glossy_a01",
+   "derived": "512 px (ORM G)"
+  },
+  {
+   "file": "models/fan_shroud_b01/m0_metal.jpg",
+   "sha256": "ce72b57029c4bf80498fb75743b11292aee2e261be5ae9f2bcf44f48a8b823d3",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_metal_glossy_a01_tile_orm.png",
+   "source_sha256": "6d9b0891ee9d4a8dca391cfe5f0f0800d40754465d0b0ca25b95352565457e8d",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_metal",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__metal__glossy_a01",
+   "derived": "512 px (ORM B)"
+  },
+  {
+   "file": "models/fan_shroud_b01/m0_normal.jpg",
+   "sha256": "1632a5c7ad82c9f115b1d9950b84cf03fdea55270b94af3fcb6b618bc713b673",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_metal_glossy_a01_tile_nor.png",
+   "source_sha256": "f26a7354c9fcdd1b921aba49bd71c0d529cc68d404386d787ea3cd1872fbdb0e",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_normal",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__metal__glossy_a01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/fan_shroud_b01/m1_diff.jpg",
+   "sha256": "5ca39f0ef5c53d9631f5dbe32809661b6a5120d95abcda9228ed12c0f36858e1",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_plastic_dirty_c01_tile_alb.png",
+   "source_sha256": "5518ecda1f4728ec636473b54ab5d433847cfe1cf967d41d78da1177c234e475",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_diff",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__plastic__blackDirty_c01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/fan_shroud_b01/m1_metal.jpg",
+   "sha256": "abfe0c2325b3fe7ceecee748c3fb9d1d515f20a0e3a016164a4a2bca673bbbb1",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_plastic_dirty_c01_tile_orm.png",
+   "source_sha256": "0905513319bead755cf5080957a680883145500215185a2ba693050d7bcbee61",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_metal",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__plastic__blackDirty_c01",
+   "derived": "512 px (ORM B)"
+  },
+  {
+   "file": "models/fan_shroud_b01/m1_normal.jpg",
+   "sha256": "c1759bd26ce7f63dc45d8eaf2aacfc7006960b192d6e42ca200ce3d15ff2c46f",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_plastic_dirty_c01_tile_nor.png",
+   "source_sha256": "10ccd9eec68beeec67b69db782450f140ec02004775b5e293c45195a3c93fc5c",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_normal",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__plastic__blackDirty_c01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/fan_shroud_b01/m2_diff.jpg",
+   "sha256": "8a7a7c6f13f9f50e822575db8a72eb050ef254506f700f4511d4cfa25bb21d1d",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_rubber_dirty_black_a01_tile_alb.png",
+   "source_sha256": "0ae390cc93de613680f64cce8acdf32d63d81bbcff6e1b38d4f640ba6e720619",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_diff",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__rubber__dirty_black_a01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/fan_shroud_b01/m2_rough.jpg",
+   "sha256": "6c3114e35cf4473114307c21e3432d7791f3a3fcf1f949cdb1d1d49cd5b581a4",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_rubber_dirty_black_a01_tile_orm.png",
+   "source_sha256": "373661e2d86dcbea84a5d92da01a6fdd3108ef6e078e9bd59202f2449951d00b",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_rough",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__rubber__dirty_black_a01",
+   "derived": "512 px (ORM G)"
+  },
+  {
+   "file": "models/fan_shroud_b01/m2_metal.jpg",
+   "sha256": "abfe0c2325b3fe7ceecee748c3fb9d1d515f20a0e3a016164a4a2bca673bbbb1",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_rubber_dirty_black_a01_tile_orm.png",
+   "source_sha256": "373661e2d86dcbea84a5d92da01a6fdd3108ef6e078e9bd59202f2449951d00b",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_metal",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__rubber__dirty_black_a01",
+   "derived": "512 px (ORM B)"
+  },
+  {
+   "file": "models/fan_shroud_b01/m2_normal.jpg",
+   "sha256": "fce82fdfca65b084f05c37438bb30844bd82dd921d14d2e7f019487e256ae6a2",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/Textures/t_rubber_dirty_black_a01_tile_nor.png",
+   "source_sha256": "23a60d87a30d2ad58c65803a5de9df86841a672891658e9561031c42eebd862e",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model_normal",
+   "model": "fan_shroud_b01",
+   "material": "m_opaque__rubber__dirty_black_a01",
+   "derived": "512 px"
+  },
+  {
+   "file": "models/fan_shroud_b01.usdc",
+   "sha256": "70b387bdf3a849f4eb3dd5a0c9f693458f4e0ad4b12a6334bc4adafeceb9b26b",
+   "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/sm_coolingSystem_fan_shroud_b01_01.usd",
+   "source_sha256": "5231b34028239eab7ae06f623852bdb283b73d4dbfa2d9fbfa1439ce835d113d",
+   "source_layers_sha256": {
+    "payloads/base.usda": "4960c8184f8b01feaf65063e3b9e6ee362e9feafb4ea5ccbc7591277cc52849f",
+    "payloads/geometries.usd": "6154d51b3d7e17755467f9d5e19a5be2e3c774ba280757279deb5884c33f0210",
+    "payloads/instances.usda": "5d0723a1e8c963784d8e9a1c8bda8e785a8426bc1f238cf112acb98a81cb5ad6",
+    "payloads/materials.usda": "8624d6bd60f81eb5799d5988c732bde2c804aea31310b5cc8f79f777bf9bbbdd",
+    "payloads/robot.usda": "71e322f04f8f686698b07c816198a627565c1a8f713e7a9526b1206ba6106568",
+    "sm_coolingSystem_fan_shroud_b01_01.usd": "5231b34028239eab7ae06f623852bdb283b73d4dbfa2d9fbfa1439ce835d113d"
+   },
+   "licence_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/LICENSE.txt",
+   "licence_sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "model",
+   "model": "fan_shroud_b01",
+   "class": "fan",
+   "what": "cooling-system fan shroud: square moulded frame, round fan opening, motor-mount struts and hub",
+   "size_m": [
+    0.2042,
+    0.2181,
+    0.0427
+   ],
+   "tris": 147958,
+   "materials": 3,
+   "derived": "render meshes merged per material, centred, normalised to the unit cube, Z up; tiling baked into st; OmniPBR on the asset's own maps; no physics"
+  },
+  {
+   "file": "NOTICE.md",
+   "sha256": "42b8527602114afae989ccf44b1f08e0907f821c94a3534a4c3d1a4c620f0938",
+   "source_url": [
+    "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Industrial/Machines/Automotive/Engine_Components/Fan_Shroud_B01/LICENSE.txt"
+   ],
+   "licence": "CC BY 4.0 (Creative Commons Attribution 4.0 International; the asset directory's own LICENSE.txt, full legal code): NVIDIA SimReady asset, Isaac Sim 6.1 content. Internal research use only, never redistributed.",
+   "kind": "notice",
+   "derived": "attribution and changes (CC BY 4.0 section 3(a))"
+  }
+ ]
+}

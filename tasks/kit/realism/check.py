@@ -39,6 +39,11 @@ contains level 4), and on top:
 - fit (fit5): every placed mesh lies centred in the box of the visual it replaced, in that visual's own frame, each axis
   within max(5 mm, 5 %), the replaced visual invisible, never outside a task item's collider; no two placed meshes within
   3 cm of each other with the same prototype and turn.
+At dressing level 6 (D87, tasks.kit.realism.level6) the level-6 stage is compared with level 1 as at level 5, with
+render-only `l6_*` prims allowed under a task item where level 5 allows `l5_*` ones, and on top:
+- fit (fit6): every hero prop lies centred in the box of the body visual it replaced, in that visual's own frame, each
+  axis within max(5 mm, 5 %) over all its meshes, inside the item's collider, and every collider-free visual of the
+  item (body, print, bands, labels) is invisible.
 Exit 0 only when every task is ok. Needs pxr (re-executes under ORB_PYTHON like the builder).
 """
 from __future__ import annotations
@@ -141,6 +146,16 @@ def _l5_added(path: str) -> bool:
     return (path.startswith("/World/Setting/") or path.startswith("/World/Props/")) and "/l5_" in path
 
 
+def _l6_added(path: str) -> bool:
+    """A level-6 prim (D87): at or under an `l6_*` prim beside a task item's replaced body."""
+    return path.startswith("/World/Props/") and "/l6_" in path
+
+
+def _added_ok(path: str, lvl: int) -> bool:
+    """A render-only prim the level may add beside a replaced visual (levels 5 and 6)."""
+    return (lvl >= 5 and _l5_added(path)) or (lvl >= 6 and _l6_added(path))
+
+
 def narrow3(cmp: dict, plain_path: str, dressed_path: str, lvl: int = 3) -> dict:
     """The D48 compare's problems minus what level 3 may do (module doc). -> the compare with `problems` narrowed and
     `allowed3` counts."""
@@ -171,9 +186,9 @@ def narrow3(cmp: dict, plain_path: str, dressed_path: str, lvl: int = 3) -> dict
                 y = sb[path]
                 phys = [s for s in y["schemas"] if any(t in s.lower() for t in PHYS_TOKENS)]
                 attrs = [k for k in y["props"] if any(k.lower().startswith(t) or k.lower().startswith("rel:" + t) for t in PHYS_TOKENS)]
-                bad = (not (path.startswith("/World/Dressing") or (lvl >= 5 and _l5_added(path)))
+                bad = (not (path.startswith("/World/Dressing") or _added_ok(path, lvl))
                        or phys or attrs or "Light" in y["type"] or y["type"] == "Camera" or y["type"].startswith("Physics")
-                       or (lvl >= 5 and _l5_added(path) and y["type"] not in L5_ADDED_TYPES))
+                       or (_added_ok(path, lvl) and y["type"] not in L5_ADDED_TYPES))
                 if not bad:
                     continue
                 if y["type"] == "GeomSubset" and not phys and not attrs and path.rsplit("/", 1)[0] in ok_mesh:
@@ -291,7 +306,7 @@ def props4(a_path: str, b_path: str, lvl: int = 4) -> list[str]:
                 if free and r.GetName() == "material:binding":
                     continue
                 props["rel:" + r.GetName()] = repr([str(x) for x in r.GetTargets()])
-            if lvl >= 5 and _l5_added(str(p.GetPath())):
+            if _added_ok(str(p.GetPath()), lvl):
                 phys = [s for s in p.GetAppliedSchemas() if any(t in s.lower() for t in PHYS_TOKENS)]
                 attrs = [a.GetName() for a in p.GetAttributes() if any(a.GetName().lower().startswith(t) for t in PHYS_TOKENS)]
                 if not phys and not attrs and p.GetTypeName() in L5_ADDED_TYPES:
@@ -369,6 +384,63 @@ def fit5(plain_path: str, dressed_path: str) -> dict:
         bad.append({"identical_neighbours": same[:10], "n": len(same)})
     return {"meshes": len(rows), "neighbour_pairs": pairs, "violations": bad[:20], "n_violations": len(bad),
             "rows": rows[:8]}
+
+
+def fit6(plain_path: str, dressed_path: str) -> dict:
+    """Level 6 (D87): every hero prop against the body visual it replaced, in that visual's own frame: centred, each axis
+    within max(5 mm, 5 %) of its box over all the prop's meshes, inside the item's collider; the body and every other
+    collider-free visual of the item invisible."""
+    import numpy as np
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    from .level6 import CD_KEY, FIT_TOL_FRAC, FIT_TOL_M
+
+    a, b = Usd.Stage.Open(plain_path), Usd.Stage.Open(dressed_path)
+    xa, xb = UsdGeom.XformCache(), UsdGeom.XformCache()
+    bad, rows = [], []
+    for q in b.Traverse():
+        cd = q.GetCustomDataByKey(CD_KEY)
+        if not cd or not _l6_added(str(q.GetPath())):
+            continue
+        par = q.GetParent()
+        v0 = a.GetPrimAtPath(par.GetPath().AppendChild(cd["replaces"]))
+        meshes = [g for g in Usd.PrimRange(q) if g.GetTypeName() == "Mesh"]
+        if not v0 or not meshes:
+            bad.append({"prim": str(q.GetPath()), "why": "no replaced visual or no mesh"})
+            continue
+        why = []
+        for v in par.GetChildren():
+            if v.GetTypeName() == "Mesh" and not v.HasAPI(UsdPhysics.CollisionAPI) \
+                    and UsdGeom.Imageable(v).ComputeVisibility() != UsdGeom.Tokens.invisible:
+                why.append(f"item visual {v.GetName()} still visible")
+        P0 = np.asarray(v0.GetAttribute("points").Get(), float)
+        lo0, hi0 = P0.min(0), P0.max(0)
+        Mv = np.asarray(xa.GetLocalToWorldTransform(v0), float)
+        sv = np.linalg.norm(Mv[:3, :3], axis=1)
+        W = np.vstack([np.c_[np.asarray(g.GetAttribute("points").Get(), float), np.ones(len(g.GetAttribute("points").Get()))]
+                       @ np.asarray(xb.GetLocalToWorldTransform(g), float) for g in meshes])
+        L = (W @ np.linalg.inv(Mv))[:, :3]
+        lo, hi = L.min(0), L.max(0)
+        size, size0 = (hi - lo) * sv, (hi0 - lo0) * sv
+        tol = np.maximum(FIT_TOL_M, FIT_TOL_FRAC * size0)
+        if (np.abs(size - size0) > tol).any():
+            why.append(f"size {np.round(size, 4).tolist()} vs {np.round(size0, 4).tolist()}")
+        if (np.abs(((lo + hi) / 2 - (lo0 + hi0) / 2) * sv) > tol / 2).any():
+            why.append("not centred")
+        cols = [c for c in par.GetChildren() if c.HasAPI(UsdPhysics.CollisionAPI)]
+        if not cols:
+            why.append("no collider on the item")
+        for c in cols:
+            Mc = np.asarray(xb.GetLocalToWorldTransform(c), float)
+            if (np.abs((W @ np.linalg.inv(Mc))[:, :3]) > 0.5 + 1e-3).any():
+                why.append("outside the item's collider")
+        rows.append({"prim": str(q.GetPath()), "model": cd["model"], "turn": cd["turn"], "meshes": len(meshes),
+                     "size": np.round(size, 4).tolist(), "box": np.round(size0, 4).tolist()})
+        if why:
+            bad.append({"prim": str(q.GetPath()), "why": why})
+    if not rows:
+        bad.append({"why": "no level-6 hero on the stage"})
+    return {"heroes": len(rows), "violations": bad[:20], "n_violations": len(bad), "rows": rows[:8]}
 
 
 L4_DOME = {"inputs:texture:file", "inputs:texture:format", "inputs:intensity", "inputs:color", "inputs:colorTemperature",
@@ -500,7 +572,7 @@ def check_task(tdir: Path, lab: Path, work: Path) -> dict:
         p1 = write_stage({**task, "dressing_level": 1}, tdir, kit, work / "l1", lab)
         extra = {}
         if lvl >= 3:
-            from .level5 import task_key
+            from .level6 import task_key
             kit3 = {**kit, "dressing": task_key(task)}
             p2 = write_stage(task, tdir, kit3, work / f"l{lvl}", lab)
             cmp = narrow3(compare(str(p1), str(p2)), str(p1), str(p2), lvl)
@@ -512,6 +584,8 @@ def check_task(tdir: Path, lab: Path, work: Path) -> dict:
                 extra = {"lights4": lights4(str(p1), str(p2)), "render4": render4(str(p2), lab), "fit4": fit4(str(p1), str(p2))}
             if lvl >= 5:
                 extra["fit5"] = fit5(str(p1), str(p2))
+            if lvl >= 6:
+                extra["fit6"] = fit6(str(p1), str(p2))
         else:
             p2 = write_stage({**task, "dressing_level": 2}, tdir, kit, work / "l2", lab)
             cmp = compare(str(p1), str(p2))
@@ -523,6 +597,8 @@ def check_task(tdir: Path, lab: Path, work: Path) -> dict:
             good = good and not extra["render4"] and not extra["fit4"]["n_violations"]
         if lvl >= 5:
             good = good and not extra["fit5"]["n_violations"]
+        if lvl >= 6:
+            good = good and not extra["fit6"]["n_violations"]
         ok &= good
         out["conditions"][c] = {"ok": good, "compare": {k: cmp[k] for k in ("ok", "plain_prims", "dressed_prims", "added_prims",
                                                                             "rebound_visuals", "colliders", "physics_prims",
