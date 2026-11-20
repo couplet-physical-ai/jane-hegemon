@@ -1936,6 +1936,38 @@
     "unstack"
    ],
    "source": "tasks/T472/task.json"
+  },
+  {
+   "task": "T473",
+   "title": "Seat the coupon tin in the conditioning rack",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "tin",
+     "colour": "brushed steel, paper label",
+     "material": "steel",
+     "state": "tin of test coupons, press lid closed; hanging tilted on the cell's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, orange band",
+     "material": "printed board",
+     "state": "box of coupon bags, closed; stacked on the tin (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "variable",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T473/task.json"
   }
  ]
 }
