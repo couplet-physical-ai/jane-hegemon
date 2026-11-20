@@ -2922,6 +2922,38 @@
     "unstack"
    ],
    "source": "tasks/T507/task.json"
+  },
+  {
+   "task": "T509",
+   "title": "Stack the desiccant box on the bottle box in the in-test tray",
+   "batch": "L7 batch 8",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, teal lid",
+     "material": "printed board",
+     "state": "lidded box of sample bottles, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, yellow band",
+     "material": "printed board",
+     "state": "box of desiccant packs, closed; stacked on the bottle box (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T509/task.json"
   }
  ]
 }
