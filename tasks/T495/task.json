@@ -1,0 +1,480 @@
+{
+ "id": "T495",
+ "title": "Put the box of flap discs in its bin",
+ "setting": "Fabrication shop, parts cart at the robot: a two-tier black utility cart (ribbed HDPE top tray with a lip, an amber meter case and wire on the lower shelf, a push handle at the back) with a white box of flap discs with a green band on its top tray; on a worn black steel stand to its left two blue shelf bins with printed labels (the near one for the flap discs, the far one holding red and yellow tubes of thread sealant), a small bench supply and a power strip with plugged leads; yellow floor tape marks the cart's spot; a red tool chest, a drill press, a steel rack of bins and bar stock, a welding screen, a parts washer, conduit and a breaker panel around it.",
+ "lighting": "5000 K LED high-bays over the cart, the rack and the aisle with darker gaps between, a cool LED task light on an arm.",
+ "objects": [
+  "disc box: white printed board box of flap discs with a green band and a part label, 120 x 80 x 45 mm, 0.5 kg",
+  "(v:stacked) tape box: white printed board box of PTFE tape rolls with an orange band, 120 x 80 x 30 mm, 0.12 kg, sitting on top of the disc box",
+  "disc bin: blue shelf bin, 190 x 180 mm inside, 70 mm sides, 35 mm front lip"
+ ],
+ "goal": "The box of flap discs lies flat in the near blue bin on the stand, at rest, released; anything else stays on the cart.",
+ "challenges": [
+  {
+   "condition": "v:stacked",
+   "what": "a box of PTFE tape was put down on top of the disc box: the robot has to notice the stack, lift the tape box off and set it down on the cart's tray, then put the disc box in the bin."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T495.routine:Routine",
+ "gt": "tasks.T495.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami fab shop today, parts cart 2: the box of flap discs (white with a green band, about 120 x 80 x 45 mm) on the cart's top tray goes in the near blue bin on the stand to the left, lying flat. Anything else stays on the cart.",
+ "station_label": "Exowatt Miami fabrication shop, parts cart",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "disc_box": {
+    "at": [
+     0.44,
+     0.05,
+     0.8025
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "tape_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stacked": {
+    "items": {
+     "tape_box": {
+      "absent": false,
+      "rel": "disc_box",
+      "at": [
+       0.0,
+       0.0,
+       0.841
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.004,
+       0.004
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "disc_box",
+   "size": [
+    0.12,
+    0.08,
+    0.045
+   ],
+   "mass": 0.5,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.48,
+    0.08
+   ],
+   "half": [
+    0.14,
+    0.105
+   ],
+   "surface_z": 0.78
+  },
+  "place": {
+   "center": [
+    0.42,
+    0.33
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    0.33
+   ],
+   "half": [
+    0.085,
+    0.08
+   ],
+   "surface_z": 0.784
+  },
+  "aside": {
+   "center": [
+    0.45,
+    -0.18
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.78,
+   "drop_clear": 0.008
+  },
+  "unstack": {
+   "items": [
+    "tape_box"
+   ]
+  },
+  "item_sizes": {
+   "tape_box": [
+    0.12,
+    0.08,
+    0.03
+   ]
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.12,
+  "look_height": 0.3,
+  "movable": [
+   "tape_box"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "disc_box_in_its_bin",
+    "kind": "in_region",
+    "object": "disc_box",
+    "region": {
+     "center": [
+      0.42,
+      0.33,
+      0.8065
+     ],
+     "half": [
+      0.095,
+      0.09,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "disc_box_flat",
+    "kind": "upright",
+    "object": "disc_box",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "disc_box_at_rest",
+    "kind": "at_rest",
+    "object": "disc_box"
+   },
+   {
+    "name": "disc_box_released",
+    "kind": "released",
+    "object": "disc_box"
+   },
+   {
+    "name": "tape_box_on_the_cart",
+    "kind": "in_region",
+    "object": "tape_box",
+    "region": {
+     "center": [
+      0.55,
+      -0.06,
+      0.795
+     ],
+     "half": [
+      0.24,
+      0.26,
+      0.04
+     ]
+    },
+    "conditions": [
+     "v:stacked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#2f3236"
+   ],
+   "roughness": 0.55,
+   "metallic": 0.35,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#111213",
+    "#202124",
+    "#2a2b2e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#9aa0a4",
+    "#c9cdd0"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#c8a640",
+    "#b5651d"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#4a4f55",
+    "#5a5d61",
+    "#7a7d82"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#24508a",
+    "#2c5d8f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e0a21f",
+    "#a52a22",
+    "#c0392b",
+    "#e3c31f",
+    "#3e5f4f",
+    "#2e6b3a"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#2b2f33",
+    "#0f1113",
+    "#12261a",
+    "#3a3d40",
+    "#8a8f94"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c9c8c1",
+    "#7a2c1e"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7b7872"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    0.35,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_FuseBox_01",
+   "at": [
+    1.97,
+    -0.9,
+    1.2
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    -0.6,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "authored_for": 7,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "25c837eebcd1b30a547dc8c3a943e3a7164c56b32cf1f7bd41372e4281b08673",
+  "usd": "f648ce289cf62508ada0c1623722e3e51fee1257514806bc6b01624bce70ab97",
+  "isaac": "a12d74cae671a483ebfb6d3fc8b0449d034fbe253c384b6a0aa3cbe4a22a8dc7",
+  "realism": "f2f072eaed075111d150380b869f6a0fffbf8fce5e26af8362cc22408e78a5fe",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "1f5b990feb1e4783c880ba954e72cbc65898c8ac471dc98fc16adf7a7fc59fd9",
+  "realism4": "a88aa9582d8c1df770afa22ca88d9f239d27ac68c46bd4c3656211b976d62f16"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T495/nominal/reg": 1.0,
+    "T495/nominal/hard": 1.0,
+    "T495/v:stacked/reg": 1.0,
+    "T495/v:stacked/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "7cda4494771b4efb",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T495/20261120T1616Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T16:27Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T495/nominal/reg": 1.0,
+    "T495/nominal/hard": 1.0,
+    "T495/v:stacked/reg": 0.0,
+    "T495/v:stacked/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T495/reference/20261120T1623Z",
+   "box": "jh-jh-ft7-1",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-20T16:27Z"
+  },
+  "passed": false,
+  "dropped": "not canaried: its room (the fabrication shop parts cart at level 4) failed its probe window (T494: 6/6 vs dressed 3/6); box checks passed (teacher 1.0 all, reference 0.50, phantom 0 %)"
+ },
+ "pool": "dropped"
+}
