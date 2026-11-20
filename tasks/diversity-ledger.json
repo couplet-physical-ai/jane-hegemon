@@ -2370,6 +2370,31 @@
     "reseat"
    ],
    "source": "tasks/T490/task.json"
+  },
+  {
+   "task": "T482",
+   "title": "Push the cold-pack shipper back to the stop",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "corrugated cardboard",
+     "state": "shipper of dry-ice cold packs, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T482/task.json"
   }
  ]
 }
