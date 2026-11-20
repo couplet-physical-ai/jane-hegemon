@@ -4573,6 +4573,26 @@ runs as the next pair under the same rules.
   - (d) becomes T < 10 unless C > 7;
   - (a) and (c) are taken from the full windows.
 
+### D87 trial 1 result (ft-tasks-9, Nov 20, 21:36Z; rule applied as written, nothing re-decided)
+
+**Verdict: FAIL. The object-axis cap stays (box-mesh heroes only).** S (T590, Detector_Thermal_Fire_A01, kit6-1f59463a)
+fails D86 and T_S > T_B + 2. The pre-registered sensitivity check (nominal-reg-16 dropped) also fails, so the verdict
+does not flip: decisive, no next pair.
+
+| window | T_S (S, T590) | T_B (B, T591) | C (dressed) | C (undressed) |
+|---|---|---|---|---|
+| W1 D87-20261120T2048Z | 6/6 | 3/6 | 4/6 | 5/6 |
+| W2 D87-20261120T2122Z | 6/6 | 5/6 | 3/6 | 4/6 |
+| pooled (12 + 12) | **12** | 8 | 7 | 9 |
+| sensitivity (10 + 10) | 10 | 6 | 5 | |
+
+- S: 12 > C + 2 = 9 and 12 > T_B + 2 = 10; (d) fails (T = 12 with C ≤ 8). Sensitivity: 10 > 7 and 10 > 8; fails.
+- B's own D86 verdict (context only): pooled 8 vs 7, pass.
+- Blind review (arms hidden, D49), seeds 8701/8702; no probe singled out its scene. No window degraded (lost ≤ 2/30).
+- Spend: canary calls $12.78 (8 arm-windows). T590 and T591 never enter a pool.
+- Records: tasks/T590, T591 task.json (validation.canary); sealed: sealed/ft-validate/_simready/decision.json,
+  review/w1, review/w2.
+
 ### D86 addendum: two apparatus fixes, and server rooms excluded (Nov 20, 21:00Z, from ft-tasks-8's report)
 
 1. **A degraded control run is never shared.** One shared control run lost 13 % of its dressed answers (over D69's
