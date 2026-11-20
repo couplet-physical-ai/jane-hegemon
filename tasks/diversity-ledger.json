@@ -2120,6 +2120,37 @@
     "reseat"
    ],
    "source": "tasks/T479/task.json"
+  },
+  {
+   "task": "T476",
+   "title": "Seat the gel pack sample in the in-test slot",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "gel pack",
+     "colour": "blue, white test label",
+     "material": "plastic film, frozen gel",
+     "state": "frozen cold pack sample, sealed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "pack of sample labels, closed; stacked on the gel pack (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T476/task.json"
   }
  ]
 }

@@ -1,0 +1,634 @@
+{
+ "id": "T476",
+ "title": "Seat the gel pack sample in the in-test slot",
+ "setting": "Materials sample cold room, wire shelving: the robot works on shelf B (a ribbed grey polymer mat on chrome wire, a yellow label strip with printed shelf labels), a frozen blue gel pack sample with a white test label on it, a white in-test rack with a fitted slot and a yellow IN TEST card on the right, labelled sample boxes, a temperature logger and a clipboard with the sample log on the far half, shelves A and C of sample boxes above and below; insulated white panel walls, an evaporator unit with fan guards, more shelving and a heavy door standing open with a strip curtain around it.",
+ "lighting": "Mixed: two cold 6500 K vapour-proof fittings, one over the shelving and one by the evaporator, and warm 3000 K corridor light spilling through the open door across the floor and the near shelf.",
+ "objects": [
+  "gel pack sample: frozen blue gel cold pack in a sealed film, a white test label, a red tag and frost on top, 120 x 80 x 35 mm, 0.4 kg",
+  "(v:stacked) label pack: white carton of sample labels with a green band, 80 x 60 x 30 mm, 0.1 kg, sitting on top of the gel pack",
+  "in-test slot: white fitted slot of the in-test rack on the right, 142 x 102 mm inside and 20 mm deep"
+ ],
+ "goal": "The gel pack sample is seated flat in the in-test slot, square to it, at rest, released; anything else stays on the shelf.",
+ "challenges": [
+  {
+   "condition": "v:stacked",
+   "what": "a pack of sample labels was put down on top of the gel pack: the robot has to notice the stack, lift the label pack off and set it down on the shelf, then seat the gel pack."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T476.routine:Routine",
+ "gt": "tasks.T476.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Cold room, shelf B: the gel pack sample (frozen blue cold pack with a white test label, about 120 x 80 x 35 mm) is on the shelf for its hold test. Seat it flat and square in the slot of the in-test rack on the right. Anything else on the shelf stays on the shelf.",
+ "station_label": "Exowatt Austin materials sample cold room, shelf B",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "gel_pack": {
+    "at": [
+     0.44,
+     -0.05,
+     0.8015
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "label_pack": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stacked": {
+    "items": {
+     "label_pack": {
+      "absent": false,
+      "rel": "gel_pack",
+      "at": [
+       0.0,
+       0.0,
+       0.835
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "gel_pack",
+   "size": [
+    0.12,
+    0.08,
+    0.035
+   ],
+   "mass": 0.4,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.07
+   ],
+   "half": [
+    0.13,
+    0.1
+   ],
+   "surface_z": 0.784
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.004,
+    0.004
+   ],
+   "surface_z": 0.788,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.06,
+    0.04
+   ],
+   "surface_z": 0.788
+  },
+  "insert": {
+   "yaw_deg": 0,
+   "seat_tol_m": 0.012,
+   "pos_tol_m": 0.015,
+   "yaw_tol_deg": 8,
+   "look_widen_m": 0.05
+  },
+  "grip_depth": 0.012,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "label_pack"
+  ],
+  "aside": {
+   "center": [
+    0.5,
+    0.12
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.01
+  },
+  "unstack": {
+   "items": [
+    "label_pack"
+   ]
+  },
+  "item_sizes": {
+   "label_pack": [
+    0.08,
+    0.06,
+    0.03
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "gel_pack_seated",
+    "kind": "in_region",
+    "object": "gel_pack",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.8055
+     ],
+     "half": [
+      0.013,
+      0.013,
+      0.004
+     ]
+    }
+   },
+   {
+    "name": "gel_pack_flat",
+    "kind": "upright",
+    "object": "gel_pack",
+    "max_tilt_deg": 4
+   },
+   {
+    "name": "gel_pack_at_rest",
+    "kind": "at_rest",
+    "object": "gel_pack"
+   },
+   {
+    "name": "gel_pack_released",
+    "kind": "released",
+    "object": "gel_pack"
+   },
+   {
+    "name": "label_pack_on_the_shelf",
+    "kind": "in_region",
+    "object": "label_pack",
+    "region": {
+     "center": [
+      0.56,
+      -0.05,
+      0.799
+     ],
+     "half": [
+      0.24,
+      0.6,
+      0.03
+     ]
+    },
+    "conditions": [
+     "v:stacked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#2f6fb5",
+    "#d9e6f2",
+    "#e8eef4"
+   ],
+   "roughness": 0.35,
+   "clearcoat": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#5b6167",
+    "#4a4f55"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#2e6b3a",
+    "#c0392b",
+    "#8a6a3a"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8dad6",
+    "#d9b81f",
+    "#e3b81f",
+    "#5a5d61",
+    "#12261a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e6e7e3",
+    "#c9cbc7",
+    "#cfdde0"
+   ],
+   "roughness": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9c8f80"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    -0.3,
+    2.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "authored_for": 7,
+ "realism": {
+  "site": "cold_room",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "95cf1c493d93dbdc019f577ced158b074a5022cbad0241d4b95411c029a542c7",
+  "usd": "a3b11aa87c643875c2e09e937847c06a97e241725a27831688dc4e0ddf4e08e3",
+  "isaac": "f6bdc0923e4038d5aac39f6cf20c9af9755c64cda1dfddd1289c95b768d73855",
+  "realism": "64d3e6ae8ef30237c6177d042865e9641a567c6ae0cf0ef744adea80485c9296",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "178fc70b37d55997ead8ba18cf39971c1e9b783817ec1890c7afa53f4ecbe805",
+  "realism4": "f9391116b4e716a9d0b248aa133cadddda78a1b1ace2fff0f38db2cf8cb9a777"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T476/nominal/reg": 1.0,
+    "T476/nominal/hard": 1.0,
+    "T476/v:stacked/reg": 1.0,
+    "T476/v:stacked/hard": 0.75
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "eea973fd405b4adb",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T476/20261120T1345Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T14:40Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T476/nominal/reg": 1.0,
+    "T476/nominal/hard": 1.0,
+    "T476/v:stacked/reg": 0.0,
+    "T476/v:stacked/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T476/reference/20261120T1351Z",
+   "box": "jh-jh-ft7-2",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-20T13:55Z"
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "inconclusive"
+  },
+  "canary": {
+   "rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "inconclusive",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T476/canary/20261120T1345Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.9034,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 5,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 155.0,
+     "min": 116.2,
+     "max": 174.0,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T476/canary/20261120T1345Z/task",
+    "at": "2026-11-20T13:56Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T476/canary/20261120T1345Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T476/canary/20261120T1345Z/control",
+      "at": "2026-11-20T13:56Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.9034,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 155.0,
+      "instrument_blind": false
+     }
+    ],
+    "outcome": "fail"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-stacked-reg-16",
+     "v-stacked-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 5,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T476/canary/20261120T1345Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.2637,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 5,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 2,
+     "refused": 2,
+     "retried": 14,
+     "lost": 2,
+     "lost_rate": 0.067,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 155.0,
+     "min": 116.2,
+     "max": 174.0,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "inconclusive",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T476/canary/20261120T1345Z/task",
+    "at": "2026-11-20T13:56Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T476/canary/20261120T1345Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T476/canary/20261120T1345Z/control-dressed",
+      "at": "2026-11-20T13:56Z",
+      "reality_questions": 6,
+      "control_reality_questions": 5,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": true,
+      "window": "inconclusive",
+      "usd": 3.2637,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.067,
+      "frames_luma_median": 155.0,
+      "instrument_blind": false
+     }
+    ],
+    "outcome": "inconclusive"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary not passed in two windows: both inconclusive with the dressed control saturated (task 6/6 vs dressed 5/6; vs undressed 6/6 vs 4/6 fail); procedural gel pack hero (level 4 meshes only carton-described items)"
+ },
+ "pool": "dropped"
+}
