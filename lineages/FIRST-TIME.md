@@ -61,16 +61,16 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 65 | 62.29 (63) | 4.59 (8) | 18.97 (39) | 9.37 (11) | 3.82 (4) | 4.61 (6) |
+| (a) every task ever authored | 66 | 63.28 (64) | 4.56 (8) | 19.01 (39) | 9.33 (11) | 3.82 (4) | 4.62 (6) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 13 | 10.50 (11) | 4.15 (5) | 7.64 (9) | 5.08 (6) | 1.99 (2) | 3.97 (5) |
-| (c) the ready pool | 3 | 3.00 (3) | 3.00 (3) | 1.89 (2) | 1.00 (1) | 1.00 (1) | 3.00 (3) |
+| (c) the ready pool | 4 | 4.00 (4) | 5.00 (5) | 2.83 (3) | 1.00 (1) | 1.00 (1) | 4.00 (4) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
 | batch: L4 batch 2 | 8 | 8.00 (8) | 3.77 (5) | 1.46 (2) | 8.00 (8) | 3.75 (4) | 1.94 (2) |
 | batch: L4 batch 3 | 20 | 20.00 (20) | 2.79 (3) | 14.43 (19) | 6.79 (9) | 3.02 (4) | 2.99 (3) |
 | batch: L5 batch 4 | 9 | 9.00 (9) | 1.99 (2) | 3.16 (4) | 4.33 (5) | 2.62 (3) | 1.99 (2) |
-| batch: L6 batch 5 | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
+| batch: L6 batch 5 | 2 | 2.00 (2) | 3.00 (3) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 2.00 (2) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: scene).
