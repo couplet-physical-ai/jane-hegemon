@@ -235,6 +235,8 @@ class FallbackBoundaryEndToEnd(Sandbox):
         # lineage 4's fresh task (the ready pool) and lineage 4's exam with the D72 key
         fresh = ftfakes.make_tasks(self.src / "tasks", 1, first=305)
         e4 = json.loads((REPO / "pack/exams/lineage-4.json").read_text())
+        e4.pop("graduated", None)   # the real lineage 4's graduated tasks (T302, T306) are not the sandbox's: the fake
+        #                             T301-T304 share their ids, so a sealed fake drawn as T302 matched the real block
         e4["first_time"] = {"draw": {"heldout_frac": 0.4, "min_heldout": 2, "min_tasks": 4,
                                      "fallback": {"min_tasks": 3, "min_dev": 1, "sealed_carried": "heldout"}}}
         spec = importlib.util.spec_from_file_location("lineages_e2e", self.src / "scripts/lineages.py")
