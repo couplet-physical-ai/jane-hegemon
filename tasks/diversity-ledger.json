@@ -1604,6 +1604,32 @@
     "unstack"
    ],
    "source": "tasks/T462/task.json"
+  },
+  {
+   "task": "T463",
+   "title": "Stand the cleaner bottle in the kitting tote",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "bottle",
+     "colour": "white, red cap, yellow label",
+     "material": "HDPE plastic",
+     "state": "square bottle of contact cleaner, capped; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T463/task.json"
   }
  ]
 }
