@@ -2741,6 +2741,31 @@
     "unstack"
    ],
    "source": "tasks/T500/task.json"
+  },
+  {
+   "task": "T497",
+   "title": "Push the filter carton back to the stop",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "corrugated board",
+     "state": "carton of air filters, closed, too wide to grip; turned (v:snag)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T497/task.json"
   }
  ]
 }

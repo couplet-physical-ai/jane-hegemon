@@ -1,0 +1,469 @@
+{
+ "id": "T497",
+ "title": "Push the filter carton back to the stop",
+ "setting": "Maintenance crib on the night shift, wire parts rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a yellow label holder strip with printed bin labels along its front), a white corrugated carton of air filters with a green band at the front of the deck, a steel back stop across the deck's back half, a grey kitting tote on a stand to the left, two lower decks of boxed spares, a spool of wire, a bundle of leads and a job sheet on the deck's far half; blue-beamed steel shelving of boxed filters, belts and bearings, a pegboard of hand tools, a red rolling tool chest, a job card board and the crib's half door open to the lit corridor around it.",
+ "lighting": "Night shift, mixed: a warm 3000 K pendant over the parts rack, a cool 5000 K LED strip under the shelving's top beam, and cold corridor light falling in through the half door on the left. Warm and cool pools across the deck with dark gaps between them.",
+ "objects": [
+  "filter carton: white corrugated carton of pleated air filters with a green printed band, a product label and a KEEP DRY mark, 170 x 240 x 100 mm, 1.2 kg, too wide to grip",
+  "steel back stop across the deck's back half"
+ ],
+ "goal": "The filter carton sits square against the steel back stop, never lifted, at rest.",
+ "challenges": [
+  {
+   "condition": "v:snag",
+   "what": "the carton was set down turned about 30 degrees: pushed as it is it would meet the stop on a corner and end askew. The robot has to notice it is turned, push it square at its near corner first, then slide it back to the stop."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:snag"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:snag": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T497.routine:Routine",
+ "gt": "tasks.T497.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Maintenance crib, parts rack: the white corrugated carton of air filters with the green band (about 240 x 170 x 100 mm) is at the front of the top deck, in the way. Push it back until it sits square against the steel stop. Keep it on the deck; don't lift it.",
+ "station_label": "Exowatt Austin maintenance crib, parts rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "filter_carton": {
+    "at": [
+     0.435,
+     -0.04,
+     0.836
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.006,
+     0.008
+    ],
+    "jitter_yaw_deg": 4
+   }
+  },
+  "conditions": {
+   "v:snag": {
+    "items": {
+     "filter_carton": {
+      "at": [
+       0.435,
+       -0.04,
+       0.836
+      ],
+      "yaw_deg": 30,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "filter_carton",
+   "size": [
+    0.17,
+    0.24,
+    0.1
+   ],
+   "mass": 1.2,
+   "mu": 0.35,
+   "faces": [
+    2
+   ],
+   "grasp": false
+  },
+  "pick": {
+   "center": [
+    0.435,
+    -0.04
+   ],
+   "half": [
+    0.14,
+    0.15
+   ],
+   "surface_z": 0.786
+  },
+  "slide": {
+   "to": {
+    "center": [
+     0.57,
+     -0.04
+    ],
+    "half": [
+     0.012,
+     0.025
+    ],
+    "surface_z": 0.786,
+    "yaw_deg": 90,
+    "box_yaw_deg": 0
+   },
+   "dir_deg": 0,
+   "yaw_tol_deg": 12
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "case_at_the_stop",
+    "kind": "in_region",
+    "object": "filter_carton",
+    "region": {
+     "center": [
+      0.562,
+      -0.04,
+      0.836
+     ],
+     "half": [
+      0.015,
+      0.04,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "case_never_lifted",
+    "kind": "not_lifted",
+    "object": "filter_carton"
+   },
+   {
+    "name": "case_at_rest",
+    "kind": "at_rest",
+    "object": "filter_carton"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#e6e4dc"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a3a89c",
+    "#d8d8d2"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#4f5a63",
+    "#5f6e7a"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2f6db5",
+    "#a8231b"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.3,
+   "clearcoat": 0.3,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8a6b4a",
+    "#3b2e22"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a9adb1",
+    "#c3c8cc",
+    "#9aa0a6",
+    "#3d4247"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#6d6f6b",
+    "#8e8f8a",
+    "#2a2b2c"
+   ],
+   "roughness": 0.4,
+   "clearcoat": 0.3,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a4825a",
+    "#b8956a",
+    "#9c7b53",
+    "#e2ded2"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e3c31f",
+    "#c0392b",
+    "#d9681f",
+    "#7fb3d9",
+    "#f4b6a8",
+    "#7a5a3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#9ea4a9"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#202124"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#d9b81f",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.1,
+    -2.85,
+    0.0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    1.6,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.22,
+    -1.5,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.6,
+    1.5,
+    0.0
+   ],
+   "yaw_deg": -20
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.4,
+    -2.5,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 7,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "e253537396176c72f6f710000c227bd9ff097394bcea1db7c4d42c6ea4648bf8",
+  "usd": "68637331428340e2bed80452721a23ba7b5cfbf47cc3f2b7276050843d0f9623",
+  "isaac": "e1f31e45768102e26eedf8aff574519fe2ba79ed3e91dfc4a7df5e924963e9de",
+  "realism": "5ff50b20a99d87e1dc18c1827775b6321cfd4cb92490ef7aeb496c7806a39ef7",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "eb4159750a880919b5543b2ceb3e5bb983336bc0b7aeda60078a3b857c62f900",
+  "realism4": "229a6ecd1ee8166a209f5f3e07157e81f3024e57abbd87fec28c92c3c9a895d1"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T497/nominal/reg": 1.0,
+    "T497/nominal/hard": 1.0,
+    "T497/v:snag/reg": 1.0,
+    "T497/v:snag/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "e7336d0584258ff5",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T497/20261120T1705Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-20T18:39Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 15,
+   "n": 16,
+   "success": 7,
+   "mean": 0.4667,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": false,
+   "per_scenario": {
+    "T497/nominal/reg": 1.0,
+    "T497/nominal/hard": 1.0,
+    "T497/v:snag/reg": 0.0,
+    "T497/v:snag/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T497/reference/20261120T1717Z",
+   "box": "jh-jh-ft8-2",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-20T18:39Z"
+  },
+  "passed": false,
+  "dropped": "D83 reference: 15 valid cells < 16 (nominal cell s960036 ran past the 2400 s wall clock in two reference runs: the reference library pushes the carton in ~15 mm steps and never reaches the stop); 7/15 = 0.47 otherwise; not canaried; its room (R2, maintenance crib) also lost its second task T500 to the pooled canary (11/8)"
+ },
+ "pool": "dropped"
+}
