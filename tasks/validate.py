@@ -652,6 +652,10 @@ def shared_control(src: Path, at: str, agent_sha: str, version: str) -> tuple[di
             raise SystemExit(f"--control-from {src}: {arm} asked under another harness")
         if canary_version_of(d) != version:
             raise SystemExit(f"--control-from {src}: {arm} canary {canary_version_of(d)}, not {version}")
+        lost = lost_of(d)
+        if lost["degraded"] and gate_degraded(version):   # D86 addendum: a degraded control is never shared
+            raise SystemExit(f"--control-from {src}: {arm} is instrument-degraded ({lost['lost_rate']:.0%} of its answers "
+                             f"lost, > {LOST_MAX:.0%}, D69): every window sharing it would be unusable; ask a fresh control")
         docs.append(d)
     if docs[0] is None:
         raise SystemExit(f"--control-from {src}: no control run")
@@ -749,6 +753,23 @@ def combine_windows(prev: dict | None, rel: dict, pooled: bool = False) -> dict:
     else:
         outcome = wins[-1]["window"] if wins[-1]["window"] in (DEGRADED, BLIND) else "inconclusive"
     return {"windows": wins, "outcome": outcome}
+
+
+def window_dirs_at(canary_root: Path) -> str:
+    """The latest canary window ASKED on disk under a task's canary root (window.txt, else its first answer's time):
+    windows still awaiting review are not in task.json yet but count for the 30-min gap (D86 addendum)."""
+    out = []
+    for w in canary_root.glob("*"):
+        if not w.is_dir():
+            continue
+        st = w / "window.txt"
+        if st.is_file():
+            out.append(st.read_text().strip())
+            continue
+        ts = [f.stat().st_mtime for f in (w / "task").glob("*/canary*.json")]
+        if ts:
+            out.append(time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(min(ts))))
+    return max(out, default="")
 
 
 def last_window_at(canary: dict | None) -> str:
@@ -1028,7 +1049,8 @@ def main(argv: list[str] | None = None) -> int:
     if 3 in checks:
         cbase = Path(a.canary_dir) if a.canary_dir else SEALED / t["id"] / "canary" / run.name
         if a.new_window and not a.canary_dir:   # the floor's re-run: a later window, a fresh control
-            last = last_window_at((json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary"))
+            last = max(last_window_at((json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary")),
+                       window_dirs_at(cbase.parent))
             if last and time.time() - calendar.timegm(time.strptime(last, "%Y-%m-%dT%H:%MZ")) < WINDOW_GAP_S:
                 raise SystemExit(f"the last canary window was at {last}: wait {WINDOW_GAP_S // 60} min between windows")
             k = 2

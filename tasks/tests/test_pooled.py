@@ -111,6 +111,28 @@ class SharedControl(unittest.TestCase):
         c, dd = V.shared_control(self.src, "2026-11-21T01:25Z", "abc", "v2")
         self.assertTrue(c["reviewed"] and dd["reviewed"])
 
+    def test_degraded_control_is_never_shared(self):
+        d = json.loads((self.src / "control-dressed" / "reality-questions.json").read_text())
+        d["probes"] = [{"probe": f"p{i}", "canary_version": "v2",
+                        "lost": {"answers": 5, "lost": 1 if i < 4 else 0}} for i in range(6)]   # 4/30 = 13 %
+        (self.src / "control-dressed" / "reality-questions.json").write_text(json.dumps(d))
+        with self.assertRaises(SystemExit) as e:
+            V.shared_control(self.src, "2026-11-21T01:10Z", "abc", "v2")
+        self.assertIn("degraded", str(e.exception))
+
+    def test_gap_counts_unrecorded_windows_on_disk(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "r1").mkdir()
+        (root / "r1" / "window.txt").write_text("2026-11-21T01:00Z\n")
+        (root / "r1-w2" / "task" / "p").mkdir(parents=True)
+        f = root / "r1-w2" / "task" / "p" / "canary.json"
+        f.write_text("{}")
+        import os
+        os.utime(f, (1763690400, 1763690400))   # 2025-11-21T02:00Z
+        self.assertEqual(V.window_dirs_at(root), "2026-11-21T01:00Z")
+        (root / "r1-w2" / "window.txt").write_text("2026-11-21T01:40Z\n")
+        self.assertEqual(V.window_dirs_at(root), "2026-11-21T01:40Z")
+
     def test_refusals(self):
         for at, sha, ver in (("2026-11-21T01:31Z", "abc", "v2"), ("2026-11-21T01:10Z", "zzz", "v2"),
                              ("2026-11-21T01:10Z", "abc", "v1")):

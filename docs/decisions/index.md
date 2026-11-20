@@ -4572,3 +4572,18 @@ runs as the next pair under the same rules.
   - the dressed control's first probe is dropped in each window, so every arm has 10 + 10;
   - (d) becomes T < 10 unless C > 7;
   - (a) and (c) are taken from the full windows.
+
+### D86 addendum: two apparatus fixes, and server rooms excluded (Nov 20, 21:00Z, from ft-tasks-8's report)
+
+1. **A degraded control run is never shared.** One shared control run lost 13 % of its dressed answers (over D69's
+   10 %). That made every task window that shared it unusable at once, five windows, each of which then needed a
+   third window. `shared_control` now refuses a source whose control or dressed-control arm is instrument-degraded
+   (gated canary versions).
+2. **The 30-min gap counts windows on disk.** `--new-window` measured the gap only from windows recorded in
+   task.json. A window asked but not yet reviewed was invisible, and once the gap passed at 28 min. The gap is now
+   measured from the latest window asked under the task's canary root (window.txt, else its first answer's time).
+3. **Server and telecom rooms are never probed.** The canary model refuses on server-rack frames: 43-50 % of answers
+   were lost in both windows of T496. That is an instrument limit (D69), not a verdict about realism. These rooms join
+   the contract's never-probe list.
+
+Neither fix changes a recorded verdict. Both refuse earlier what the window rules already treated as unusable.
