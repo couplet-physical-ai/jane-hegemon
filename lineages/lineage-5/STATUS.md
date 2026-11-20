@@ -15,7 +15,7 @@ Started Nov 20, 04:03Z by the lineage driver (`scripts/lineages.py`) from checko
 <!-- lineages.py: first-time -->
 ## First-time score F (D44; updated every generation by the driver)
 
-- After gen 1: champion `g0-jane-harness-seed` F dev **0.922**; the seed's gen-0 F dev 0.922 (4 first-time-dev task(s) x R 8, 2 sealed for the final). Aggregate only: no task or scenario.
+- After gen 2: champion `g0-jane-harness-seed` F dev **0.922**; the seed's gen-0 F dev 0.922 (4 first-time-dev task(s) x R 8, 2 sealed for the final). Aggregate only: no task or scenario.
 - **F_ref 0.500** (D83: the frozen reference r1-rs 2c7c6cb5 + lineage 4's seed harness, L2 off, on the same first-time dev cells; 128/128 valid): F − F_ref +0.422 (champion), +0.422 (seed gen 0). The yardstick for cross-lineage claims; never read by the core, the gate, the dossier or the drafter.
 - **Caveat: near-saturated F: an easy batch for the seed (3 of 4 tasks at 0.97-1.00 for the seed, only one task's jam condition has room); F >= 0.90 here is not the lineage-7 goal (a fair, novel batch: D83).** Its generations move mostly on K and the one task with room; read F against F_ref (D83), never as a trend point against another lineage's F.
 <!-- /lineages.py: first-time -->
@@ -23,8 +23,8 @@ Started Nov 20, 04:03Z by the lineage driver (`scripts/lineages.py`) from checko
 <!-- lineages.py: spend -->
 ## Spend and runway (all lineages; updated every generation by the driver)
 
-- spend (honest, scripts/spend.py as of 2026-11-20T14:46:07Z): $2,733.80 of $10,000; remaining $7,266.20; budget stop at $9,200 [ALERT-BURN45]
-- runway: 5.6 days at $48/h (6 h burn; fleet $18/h, LLM $30/h) → hard stop ~Nov 25 11 PM ET; $8,000 alert in 4.5 days; burn over $45/h (ALERT-BURN45) (24 h burn $33/h; fleet run-rate now $20/h)
+- spend (honest, scripts/spend.py as of 2026-11-20T20:46:11Z): $3,044.16 of $10,000; remaining $6,955.84; budget stop at $9,200 [ALERT-BURN45]
+- runway: 5.0 days at $52/h (6 h burn; fleet $21/h, LLM $31/h) → hard stop ~Nov 25 3 PM ET; $8,000 alert in 4.0 days; burn over $45/h (ALERT-BURN45) (24 h burn $38/h; fleet run-rate now $18/h)
 <!-- /lineages.py: spend -->
 
 ## Note (Hegemon, Nov 20, 08:20Z): first-time score near-saturated

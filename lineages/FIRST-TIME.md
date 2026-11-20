@@ -13,7 +13,7 @@ Jane meets the unknown, not one task set.
 | 1-2 | none (first-time tasks start in lineage 3) |  |  |  |  |  |  |
 | 3 | 2 / 2 (R 6) | 0.507 (nominal-only F: kit bug) | 0.507 (gen 3, `g0-jane-harness-seed`) (nominal-only F: kit bug) | ≈0.514 (retro, approximate: C2's r1-py = r1-rs arm on lineage 3's gen-0 dev cells, 72/72 valid; see below) |  | ≥ +0.10 over gen 0 | **kit bug: challenge recovery impossible, nominal-only F (tasks/kit routine.run() cleared the decision before _allowed() read it; fixed from lineage 4 behind an exam key)**. first batch, Nov 18 |
 | 4 | 4 / 2 (R 6) | 0.469 | 0.469 (gen 2, `g0-jane-harness-seed`) | ≈0.469 (retro, approximate: the raw r1-rs seed's discarded speculative dev-off arm at gen 0, 96/96 valid; see below) |  | ≥ +0.10 over lineage 3 | lab dressing on (D48 override) |
-| 5 | 4 / 2 (R 8) | 0.922 (near-saturated F: easy batch) | 0.922 (gen 1, `g0-jane-harness-seed`) (near-saturated F: easy batch) | 0.500 (128/128 cells; F − F_ref +0.422 champion, +0.422 seed) |  |  | **near-saturated F: an easy batch for the seed (3 of 4 tasks at 0.97-1.00 for the seed, only one task's jam condition has room); F >= 0.90 here is not the lineage-7 goal (a fair, novel batch: D83)**. driver-written (scripts/lineages.py) |
+| 5 | 4 / 2 (R 8) | 0.922 (near-saturated F: easy batch) | 0.922 (gen 2, `g0-jane-harness-seed`) (near-saturated F: easy batch) | 0.500 (128/128 cells; F − F_ref +0.422 champion, +0.422 seed) |  |  | **near-saturated F: an easy batch for the seed (3 of 4 tasks at 0.97-1.00 for the seed, only one task's jam condition has room); F >= 0.90 here is not the lineage-7 goal (a fair, novel batch: D83)**. driver-written (scripts/lineages.py) |
 | 6 |  |  |  |  |  |  |  |
 | 7 |  |  |  |  |  | **≥ 0.90** |  |
 
