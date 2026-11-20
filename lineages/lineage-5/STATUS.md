@@ -35,6 +35,15 @@ mostly move on K and that headroom. From lineage 6, F is reported next to F_ref,
 the same batch, and new tasks enter only if the reference scores <= 0.60 on them (D83). Lineage 5's F_ref is measured
 once, out of band.
 
+## Note (Hegemon, Nov 20, 15:21Z): D84 end rule at gen 2
+
+Gen 1 retained the champion. No candidate moved O (|ΔO| ≤ 0.013), and no night shipped. Lineage 5's F_ref is 0.500, so
+F−F_ref = +0.42: F is at its ceiling on this batch.
+
+**D84, written before any gen-2 cell was scored:** if gen 2 also retains the champion, lineage 5 ends at that verdict.
+Lineage 6 then starts at once on lineage 5's champion (gen 0's seed harness plus its night-0 library `2a51ad46…`),
+with batch 5 (the stores cage) as its first-time pool. If gen 2 promotes a candidate, lineage 5 continues.
+
 <!-- lineages.py: verdicts -->
 ## Generations (updated every generation by the driver)
 

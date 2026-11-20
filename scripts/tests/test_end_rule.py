@@ -157,6 +157,91 @@ class EndRule(TL.World_):
         self.assertEqual(json.loads(L.override_path(5).read_text())["library"], str(lib2))
 
 
+class RetainedEndRule(TL.World_):
+    """D84 (overseer, Nov 20): lineage 5 ends at gen 2's verdict when gen 2 retains the champion; lineage 6 starts on
+    the champion (its harness + its first shipped night library)."""
+
+    def setUp(self):
+        super().setUp()
+        self.stops = []
+        orig = self.w.sh
+
+        def sh(cmd, timeout, cwd=None, env=None, mutating=True):
+            if cmd[:3] == ["systemctl", "--user", "stop"]:
+                self.stops.append(cmd[3])
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            return orig(cmd, timeout, cwd, env, mutating)
+        self.w.sh = sh
+        self.run5 = self.runs / "lineage-5"
+        (self.run5 / "gens" / "gen-2").mkdir(parents=True)
+        libs = self.tmp / "libs"
+        self.lib_in, self.n0, self.n1 = libs / "seed", libs / "g0", libs / "g0.n1"
+        for i, lib in enumerate((self.lib_in, self.n0, self.n1)):
+            (lib / "library").mkdir(parents=True)
+            (lib / "library" / "build.json").write_text(json.dumps({"v": i}))
+        rd = self.run5 / "rounds" / "g0-jane-harness-seed"
+        rd.mkdir(parents=True)
+        (rd / "round.json").write_text(json.dumps({"library_in": str(self.lib_in),
+                                                   "library_outs": [str(self.n0), str(self.n1)]}))
+        self.files = {"skills/realtime/SKILL.md": "rt\n", "skills/crystallizer/SKILL.md": "---\nlibrary: rust\n---\nc\n",
+                      "skills/crystallizer/recipe.json": "{}", "settings.json": "{}"}
+        (self.run5 / "state.json").write_text(json.dumps({"gen": 2, "champion": {
+            "id": "g0-jane-harness-seed", "label": "seed", "files": self.files}}))
+        L.DRIVER_DIR.mkdir(parents=True, exist_ok=True)
+        (L.DRIVER_DIR / "end-rule-lineage-5.json").write_text(json.dumps(
+            {"gen": 2, "mode": "retained", "note": "D84", "restart_on_continue": False}))
+
+    def verdict(self, winner=None):
+        (self.run5 / "gens" / "gen-2" / "record.json").write_text(json.dumps({"gen": 2, "winner": winner}))
+
+    def test_nothing_before_the_verdict(self):
+        self.assertIsNone(self.d.end_rule(5, {}, "jane-lineage-5"))
+        self.assertEqual(self.stops, [])
+
+    def test_a_promotion_continues(self):
+        self.verdict("g2-x")
+        d = {}
+        self.assertIsNone(self.d.end_rule(5, d, "jane-lineage-5"))
+        self.assertIn("continues", d["end_rule"]["result"])
+        self.assertFalse(L.override_path(6).exists())
+        self.assertEqual(self.stops, [])
+
+    def test_retained_ends_and_seeds_the_next_lineage_on_the_champion(self):
+        self.verdict(None)
+        d = {}
+        out = self.d.end_rule(5, d, "jane-lineage-5")
+        self.assertIn("D84 end rule fired at gen 2", out)
+        self.assertEqual(self.stops, ["jane-lineage-5"])
+        self.assertTrue((self.run5 / "END-REQUEST").exists())
+        ov = json.loads(L.override_path(6).read_text())
+        self.assertEqual(ov["library"], str(self.n0))                       # the first night that shipped
+        self.assertEqual(ov["library_sha"], L.files_sha_full(self.n0)[:16])
+        self.assertEqual(ov["requires_exam_key"], L.RUST_KEY)
+        self.assertEqual(set(ov), L.OVERRIDE_FIELDS)
+        for rel, src in ov["harness_patch"].items():
+            self.assertEqual(Path(src).read_text(), self.files[rel])
+        self.assertEqual(d["end_rule"]["result"], "fired")
+        self.assertIn("D84", (self.run5 / "change-ledger.jsonl").read_text())
+        self.assertIsNone(self.d.end_rule(5, d, "jane-lineage-5"))          # fires once
+        self.assertEqual(self.stops, ["jane-lineage-5"])
+
+    def test_no_night_shipped_takes_the_round_input_library(self):
+        rd = self.run5 / "rounds" / "g0-jane-harness-seed"
+        (rd / "round.json").write_text(json.dumps({"library_in": str(self.lib_in), "library_outs": [str(self.lib_in)]}))
+        self.verdict(None)
+        self.d.end_rule(5, {}, "jane-lineage-5")
+        self.assertEqual(json.loads(L.override_path(6).read_text())["library"], str(self.lib_in))
+
+    def test_no_library_does_not_fire(self):
+        (self.run5 / "rounds" / "g0-jane-harness-seed" / "round.json").write_text(json.dumps({"library_in": "/nope"}))
+        self.verdict(None)
+        d = {}
+        self.assertIsNone(self.d.end_rule(5, d, "jane-lineage-5"))
+        self.assertIn("not fired", d["end_rule"]["result"])
+        self.assertEqual(self.stops, [])
+        self.assertFalse(L.override_path(6).exists())
+
+
 class Verdicts(TL.World_):
     def test_classes(self):
         run = self.runs / "lineage-4"

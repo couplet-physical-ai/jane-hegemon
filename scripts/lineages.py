@@ -1541,6 +1541,8 @@ class Driver:
             self.save_dj(n, d)
             self.did(f"D80 end rule: gen {g} promoted {rec['winner']}; lineage {n} continues")
             return self.restart_for_pack(n, g, d, unit, rule)
+        if rule.get("mode") == "retained":   # D84: no promotion at gen g ends the lineage
+            return self.end_rule_retained(n, g, d, unit, rule)
         led = jload(run / "components.json", {}) or {}
         soft = set(rule.get("soft_gates") or [])
         hits = []
@@ -1584,6 +1586,59 @@ class Driver:
         self.did(f"D80 end rule fired: {why[:300]} (unit stop rc {r.returncode})",
                  f"lineage {n} ends at the next tick; lineage {n + 1} starts from the override")
         return f"lineage {n}: D80 end rule fired at gen {g}; ending"
+
+    def end_rule_retained(self, n: int, g: int, d: dict, unit: str, rule: dict) -> str | None:
+        """D84 (overseer, Nov 20; written before lineage 5 gen 2 was scored): an end rule with `"mode": "retained"`.
+        Generation g retained the champion (record.json has no winner; a promotion was handled before this), so lineage
+        n ends at this verdict and lineage n+1 starts at once on lineage n's CHAMPION: its harness (state.json
+        champion files, written to driver/champion-harness-lineage-<n>/) and the library of its round's first night
+        that shipped a new library (seed()'s adopted-path rule), else the library its round started from. Written as
+        lineage n+1's seed override, then END-REQUEST and the unit stop, exactly as D80. Fires once. When the champion
+        has no library on disk the rule does not fire (recorded; the lineage continues)."""
+        run = RUNS / f"lineage-{n}"
+        st = jload(run / "state.json", {}) or {}
+        champ = st.get("champion") or {}
+        rnd = jload(run / "rounds" / str(champ.get("id", "?")) / "round.json", {}) or {}
+        lib_in = Path(rnd.get("library_in") or "/nonexistent")
+        in_sha = files_sha(lib_in) if lib_in.is_dir() else None
+        pick, k = (lib_in if lib_in.is_dir() else None), None
+        for i, q in enumerate(rnd.get("library_outs") or [rnd.get("library_out")]):
+            if q and Path(q).is_dir() and files_sha(Path(q)) != in_sha:
+                pick, k = Path(q), i
+                break
+        files = {f: t for f, t in (champ.get("files") or {}).items() if f in HARNESS_FILES and isinstance(t, str)}
+        if pick is None or not files:
+            d["end_rule"] = {"at": iso(self.w.now()), "result": f"D84 not fired: champion {champ.get('id')} has "
+                             f"{'no library on disk' if pick is None else 'no harness files'}; lineage {n} continues"}
+            self.save_dj(n, d)
+            self.did(d["end_rule"]["result"])
+            return None
+        hdir = DRIVER_DIR / f"champion-harness-lineage-{n}"
+        patch = {}
+        for rel, text in sorted(files.items()):
+            self.w.write(hdir / rel, text)
+            patch[rel] = str(hdir / rel)
+        sha = files_sha_full(pick)[:16]
+        night = f"night-{k} library" if k is not None else "round's input library (no night shipped)"
+        label = f"lineage {n} champion {champ.get('id')} \"{champ.get('label', '')}\" + its {night} `{sha}` (D84)"
+        why = (f"D84 end rule (pre-registered {rule.get('note', '')}): lineage {n} gen {g} retained the champion -> "
+               f"lineage {n} ends at this verdict; lineage {n + 1} starts at once on {label}")
+        ov = {"library": str(pick), "library_sha": sha,
+              "requires_exam_key": RUST_KEY if is_rust_library(pick) else "digest_paths",
+              "label": label, "desc": why[:900], "by": "hegemon (D84 end rule)", "harness_patch": patch}
+        self.w.write(override_path(n + 1), json.dumps(ov, indent=1) + "\n")
+        self.w.write(run / "END-REQUEST", why + "\n")
+        d["end_rule"] = {"at": iso(self.w.now()), "result": "fired", "why": why,
+                         "seed": {"library": str(pick), "library_sha": sha, "night": k, "champion": champ.get("id")}}
+        self.save_dj(n, d)
+        r = self.w.sh(["systemctl", "--user", "stop", unit], 240)
+        self.w.append(run / "change-ledger.jsonl", json.dumps({
+            "schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "note",
+            "subject": f"lineage {n} end rule (D84)", "generation": g, "summary": why[:600]}) + "\n")
+        self.event(n, {"event": "lineage-end-rule", "gen": g, "fired": True, "summary": why[:500]})
+        self.did(f"D84 end rule fired: {why[:300]} (unit stop rc {r.returncode})",
+                 f"lineage {n} ends at the next tick; lineage {n + 1} starts from the override")
+        return f"lineage {n}: D84 end rule fired at gen {g}; ending"
 
     def pack_restart(self, n: int, d: dict, unit: str) -> str | None:
         """A one-shot operator request, driver/pack-restart-lineage-<n>.json {gen, why} (Nov 20: D62 declared

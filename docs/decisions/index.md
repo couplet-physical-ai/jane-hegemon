@@ -4252,3 +4252,46 @@ mostly move on K and on the jam headroom. That is recorded as a caveat on its F 
 - **Retro anchors** (lineages/FIRST-TIME.md, approximate): lineage 3 ≈0.514 (C2 r1-py = r1-rs, 72/72 cells, with
   lineage 3's kit bug, no dressing); lineage 4 ≈0.469 (the discarded speculative dev-off arm on the raw seed =
   the reference library, 96/96 cells, lab cb81121, no kit4 dressing).
+
+## D84: lineage 5 ends at gen 2 if gen 2 retains the champion (overseer, Nov 20; written 15:21Z, before any gen-2 dev or guard cell is scored)
+
+**The rule.** If lineage 5's generation 2 also retains the champion, lineage 5 ends at that verdict (a streak of 2,
+not the plateau's 3). Lineage 6 then starts at once on lineage 5's **champion**, with batch 5 as its first-time pool.
+- **Batch 5:** T461-T464, T469, T474, T475, plus whatever the ready pool holds at the boundary, e.g. T478 and any
+  ft-tasks-7 task that passes in time, joining as D52 and D83 admit them.
+- **The champion:** its harness (state.json `champion.files`) plus the library of its round's first night that
+  shipped. That is gen 0's seed round, night 0, library `2a51ad46…`, the rule seed() uses for an adopted champion.
+  It is not lineage 5's raw seed library, which the not-adopted path would carry.
+- **If gen 2 promotes a candidate:** lineage 5 continues normally under its pre-registered rule.
+- **Not changed:** the single-scene caveat of batch 5 stays recorded, in lineage 6's STATUS at the boundary and in
+  lineages/FIRST-TIME.md.
+
+**Why.**
+- Lineage 5's F is at its ceiling. F−F_ref = +0.42: the champion has 0.922 and the frozen reference 0.500 (D83).
+  Only T458's jam condition has headroom.
+- Gen 1 moved nothing: every |ΔO| ≤ 0.013, with no promotion and no shipped night. A third generation on this batch
+  can buy only small K moves.
+- Lineage 6 has a harder first-time batch: the reference median is 0.50 across 7 ready tasks.
+- Lineage length is a scheduling rule, not a scoring rule. Like D80, it is fixed before the data it acts on: at
+  15:21Z gen 2 had been drafted (14:57Z) but no dev or guard cell had been scored.
+
+**Mechanism.**
+- `scripts/lineages.py` `Driver.end_rule` reads `driver/end-rule-lineage-5.json` = `{gen: 2, mode: "retained",
+  restart_on_continue: false, note}`.
+- At gen 2's verdict (gens/gen-2/record.json):
+  - With a winner, it records "continues" and does nothing else.
+  - With no winner, `end_rule_retained` writes:
+    - the champion's harness files to `driver/champion-harness-lineage-5/`;
+    - lineage 6's seed override (the champion's first shipped night library and its sha; `requires_exam_key`
+      `night.library`, since the library is Rust; that harness as `harness_patch`);
+    - `END-REQUEST`;
+    - a change-ledger note and a `lineage-end-rule` event.
+  - It then stops the unit. The next tick ends lineage 5, not adopted, and the boundary freezes and starts lineage 6
+    from the override, as at D80's 4 → 5.
+  - If the champion has no library or harness on disk, the rule records "not fired" and lineage 5 continues.
+- The rule fires once.
+- **Checks:**
+  - tests: `scripts/tests/test_end_rule.py` RetainedEndRule;
+  - on lineage 5's real state, the override it writes passes `read_override` for lineage 6;
+  - a dry-run boundary (`lineages.py tick --dry-run --assume stopped:…`) freezes lineage 6 with the 8 ready tasks
+    and no block.
