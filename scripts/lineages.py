@@ -777,6 +777,13 @@ FT_CAVEATS = {
        "_allowed() read it; fixed from lineage 4 behind an exam key)",
 }
 FT_CAVEAT_SHORT = {3: "nominal-only F: kit bug"}
+# Nov 20 (overseer): lineage 5's F is near ceiling on its own batch, not the L7 goal (D83: F_ref is the yardstick)
+FT_CAVEATS[5] = ("near-saturated F: an easy batch for the seed (3 of 4 tasks at 0.97-1.00 for the seed, only one task's "
+                 "jam condition has room); F >= 0.90 here is not the lineage-7 goal (a fair, novel batch: D83)")
+FT_CAVEAT_SHORT[5] = "near-saturated F: easy batch"
+FT_CAVEAT_READ = {3: "Read this lineage's F as nominal-only; never as a trend point against the next lineage's F.",
+                  5: "Its generations move mostly on K and the one task with room; read F against F_ref (D83), never as "
+                     "a trend point against another lineage's F."}
 
 
 def ft_caveat(run: Path) -> str | None:
@@ -825,7 +832,7 @@ def first_time_row(text: str, n: int, s: dict) -> str:
             while len(old) < 7:
                 old.append("")
             note = old[6] if old[6] and not old[6].startswith("pending") else "driver-written (scripts/lineages.py)"
-            if s.get("caveat") and "kit bug" not in note.lower():
+            if s.get("caveat") and s["caveat"][:24].lower() not in note.lower():
                 note = f"**{s['caveat']}**. {note}"
             if s.get("fallback") and "D72" not in note:
                 note = f"**{s['fallback']} fallback: {s.get('fallback_note', '')}**. {note}"
@@ -2773,8 +2780,7 @@ class Driver:
                  f"- After gen {s.get('gen')}: champion `{s.get('champion')}` F dev **{_f(s.get('f_champion')) or '-'}**; "
                  f"the seed's gen-0 F dev {_f(s.get('f_gen0')) or '-'} ({s.get('dev_tasks')} first-time-dev task(s) x R "
                  f"{s.get('R')}, {s.get('heldout_tasks')} sealed for the final). Aggregate only: no task or scenario.\n"
-                 + (f"- **Caveat: {s['caveat']}.** Read this lineage's F as nominal-only; never as a trend point against "
-                    f"the next lineage's F.\n" if s.get("caveat") else "")
+                 + (f"- **Caveat: {s['caveat']}.** {FT_CAVEAT_READ.get(n, FT_CAVEAT_READ[3])}\n" if s.get("caveat") else "")
                  + (f"- **{s['fallback']} fallback: {s.get('fallback_note', '')}.** This lineage's first-time block "
                     f"was formed from {s.get('dev_tasks', 0) + s.get('heldout_tasks', 0)} tasks, one short of 4 (D72); "
                     f"tol_F {s.get('tol_f')}, 80 %-power MDE of F {s.get('mde80_f')} (wider than a 4-task batch).\n"

@@ -4144,3 +4144,45 @@ night-evolved seed. A night-evolved seed's own changes are then measured against
 re-pin after reading which seed won would be a rule changed after its result. The secondary change (an unknown cause's
 Try marked unsure) stays out: with the fix the generic procedure recovers the out-of-pose case in the fast layer, and
 unsure would send the fast layer's working snag recoveries to Jev.
+
+## D83: a fixed difficulty yardstick for first-time tasks: the frozen reference library (overseer, Nov 20; written 08:15Z, before any lineage-6 task is authored or scored)
+
+**Why.** F is scored on each lineage's own first-time batch, so it says as much about the batch as about Jane:
+lineage 5's seed scored F 0.922 on dev, but three of its four tasks are at 0.97-1.00 for the seed (only one task, under
+its jam condition, has room). Felipe's goal (F >= 0.90 by lineage 7) means a fair, novel batch, not an easy one. Two
+rules give F a fixed yardstick. Neither one touches a scoring rule, an exam digest or any candidate.
+
+**The reference (frozen forever).**
+- Library: the r1-rs seed `jl-seed-5079e1d8-r1-rs`, library_sha `2c7c6cb521d2bab9` (lineage 4's seed; jane-lib
+  5079e1d8; r1-rs = r1-py on every logged question, C1).
+- Harness: lineage 4's seed harness (`runs/lineage-4/seed-harness`: jane/ at lineage 4's start, the r1-rs package's
+  crystallizer skill and recipe, the D73 seed text).
+- Copied once to `/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5/` (library + harness + a sha256 manifest, read-only)
+  and archived. It never changes. If it ever cannot run (a lab or runtime change), that is an apparatus defect, fixed so
+  that it runs exactly as before. It is never replaced by a newer library.
+- It always runs with **L2 off** (no Jane realtime, no LLM), on Isaac, with the task's own kit dressing, and never
+  dreams, so it never learns from anything.
+
+**Rule 1, admission (every task authored from batch 6 on, i.e. entering lineage 6 or later).** The ready pool
+(task.json `pool: "ready"`, D52) admits a task only if the reference's mean success over the task's validation cells
+is **at most 0.60**. The validation cells are the D41 offsets +16..+19 of each of its condition × profile blocks
+(>= 16 cells), with the existing five checks otherwise unchanged. This replaces check 2 (the current champion in
+[0.10, 0.90]) for these tasks: selection is against the frozen reference, never the current champion, so it favours
+no candidate. The scripted-routine learnability check (check 1) remains the floor, so a task that the reference fails
+completely may still enter (the task is solvable). The record goes in task.json `validation.reference` {library_sha,
+harness_sha, cells, success, mean, bar 0.60, pass}, with run dirs under sealed/ft-validate/<TID>/reference/. The
+boundary's ready-pool join refuses a batch-6+ task without a passing record.
+
+**Rule 2, reporting (every lineage from 6 on, and lineage 5 once, out of band).** The reference is scored on the
+lineage's first-time **dev cells**: the same cells, seeds and R as F, L2 off. The result is reported as **F_ref**
+next to the champion's F in STATUS, lineages/FIRST-TIME.md and a `first-time-reference` event (the console). These
+are fresh seeds, so F_ref is unbiased by the admission draw.
+- **The yardstick:** F − F_ref on the same batch. Cross-lineage claims about first-time skill use it, not raw F.
+- **What F_ref never does:** it is never read by the core, the gate, the dossier or the drafter. It is measurement only.
+- **Lineage 5's F_ref:** run once on its dev batch at the lowest lane priority. It changes nothing in lineage 5.
+- **Retro anchors** (approximate, recorded with their caveats):
+  - lineage 3: r1-py (= r1-rs) in C2;
+  - lineage 4: the raw r1-rs seed's discarded speculative dev-off arm at gen 0 (lab cb81121).
+
+**Not changed.** Lineage 5's exam, rule and digest b64bf9ff633646a3. Lineage 5's F is near ceiling, so its generations
+mostly move on K and on the jam headroom. That is recorded as a caveat on its F (STATUS, FIRST-TIME.md, the console).
