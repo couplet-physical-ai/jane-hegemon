@@ -552,6 +552,248 @@
  },
  "first_time": {
   "tasks": {
+   "T461": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T462": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T463": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T464": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T469": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T474": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T475": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T478": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T482": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T483": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T490": {
+    "conditions": [
+     "nominal",
+     "v:jam"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac"
+    }
+   },
+   "T491": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T498": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T501": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T502": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T503": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T504": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
    "T456": {
     "conditions": [
      "nominal",
