@@ -2207,6 +2207,31 @@
     "unstack"
    ],
    "source": "tasks/T486/task.json"
+  },
+  {
+   "task": "T487",
+   "title": "Seat the heatsink in the kitting tray",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "heatsink",
+     "colour": "silver aluminium",
+     "material": "aluminium",
+     "state": "70 mm square heatsink; hanging tilted on the cutout's lip (v:jam)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat"
+   ],
+   "source": "tasks/T487/task.json"
   }
  ]
 }
