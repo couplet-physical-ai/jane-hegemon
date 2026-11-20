@@ -3037,6 +3037,38 @@
     "reslide"
    ],
    "source": "tasks/T508/task.json"
+  },
+  {
+   "task": "T513",
+   "title": "Seat the ampoule box in the dispensing drawer insert",
+   "batch": "L7 batch 8",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, teal lid",
+     "material": "printed board",
+     "state": "box of saline ampoules, closed; hanging tilted on the insert's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of dispensing labels, closed; stacked on the ampoule box (v:stacked)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "dim",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T513/task.json"
   }
  ]
 }
