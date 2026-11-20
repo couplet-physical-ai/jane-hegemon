@@ -4384,3 +4384,60 @@ usable windows.
 dressed windows, the pooled rule agrees with the first-deciding-window outcome on 18. Two disagree:
 - T478 (dock, READY): 9 vs 6 over two windows would fail under the pooled rule; it stays READY under its own rule.
 - T420 (dropped): 7 vs 6 would pass.
+
+## D87: two trials from the open-task-suite scan, pre-registered (overseer, Nov 20 18:00Z; before any trial asset is built or asked)
+
+Source: /data/jane-hegemon/briefs/open-task-suites.md (Felipe's scan). No suite is a drop-in. Two trials.
+
+### Trial 1: authored NVIDIA SimReady / Isaac Sim props as non-box hero objects
+
+**Question.** Does an authored PBR prop pass the dressed canary as a non-box hero, in a room where box heroes pass and
+procedural heroes fail? If yes, the object-axis cap (box-mesh heroes only) lifts.
+
+**Why it is not a rerun of D79.** D79's meshes were photographed scans (Poly Haven), fitted to the primitive's box.
+This trial uses NVIDIA's authored warehouse and industrial USD props (the Isaac Sim 6.1 content tree the kit already
+dresses rooms from, `tasks/kit/build.py` ASSET_ROOTS, plus SimReady packs), with their own materials, as the item's
+visual.
+
+**Design (fixed now).**
+- **Room:** the kitting table on the assembly floor at dressing level 4. It is the only room with a clean prior hero
+  A/B (T479 procedural fan 5 vs 3, fail; T490 boxed fan 3 vs 4, pass). The cage is not used: its night light hides
+  procedural shapes, so it cannot tell heroes apart.
+- **Arms**, the same scene and condition set as T490 (lighting, dressing and camera unchanged); only the hero's visual
+  differs:
+  - **B:** T490's boxed fan, as committed. It is re-asked in this trial's windows so the comparison is concurrent.
+  - **S:** the same item with its body visual replaced by one authored NVIDIA prop of the item's class, fitted to
+    the item's box.
+    - Collider, mass, physics material and work regions unchanged.
+    - Visual-only, proven on the composed stage like D79's check.
+    - The prop is chosen before any canary call and recorded with its URL, sha256 and licence.
+- **Measurement:** each arm gets two usable windows, admitted by D86 (pooled over 12 + 12, its own control runs, shared
+  between the arms within 30 min). The review is blind to arm (D49). Lint is the D85 rule.
+- **Decision rule:**
+  - **Pass:** S's pooled verdict passes D86 (T_S ≤ C + 2, floor C ≥ 10 inconclusive) **and** T_S ≤ T_B + 2 over the
+    same windows. The object-axis cap then lifts for that prop source. New non-box heroes from it enter only as new
+    tasks, each through the full contract, the D83 reference bar and D86, under a new keyed value of
+    `tasks_kit.dressing`. A new key never changes an existing task, exam or digest.
+  - **Fail:** S fails D86, or T_S > T_B + 2. The cap stays and the result goes into the contract.
+  - **Inconclusive** (C ≥ 10): one fresh pair, then stop.
+- **Licence:** each asset's terms are checked before use (NVIDIA Isaac Sim / Omniverse content licence, SimReady
+  per-asset terms). Internal research use only, never redistributed. The manifest records the licence for each file.
+- **Budget:** ≤ $30 of canary calls for the trial.
+
+### Trial 2: task semantics from Isaac Lab and RLBench
+
+- **Isaac Lab (BSD-3-Clause):** Factory insertion (peg-in-hole, gear mesh, nut thread), stack and reorient. Their
+  success predicates and variant ideas may be adapted into our kit (tasks/kit gt.py / routine.py) as new task
+  designs. BSD-3 code may be reused with its notice kept. Its assets follow their own terms.
+- **RLBench (custom Imperial College licence):** ideas only, slide-to-target, insert, unstack. No code copied; our
+  predicates are written fresh.
+- **RoboCasa365 and ARNOLD:** ideas and scene reference only.
+- **Every resulting task** goes through the full first-time contract, D83 (reference ≤ 0.60) and D86 pooled admission.
+  A design that cannot be built on kit4 without a kit change waits for a keyed kit change, proven byte-identical for
+  existing tasks.
+
+**Vehicle.**
+- **Prep now** (worker simready-prep): licence inventory, the S arm's opt-in keyed visual swap built and proven
+  visual-only and byte-identical. No canary calls.
+- **Then the next authoring worker (ft-tasks-9, after ft-tasks-8)** runs trial 1's windows and authors trial-2 tasks
+  inside its batch.
