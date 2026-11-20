@@ -8,7 +8,8 @@
    (+16..+19 of each scenario's block, D41): success >= 0.5 on nominal/reg and > 0 on every scenario.
 2. not everyone passes / fails: the current champion (lineage 2's r1 seed harness, with the widened AGENT.md lineage 3
    runs, + its library, the Jane stack with L2 off) on the same seeds, compiled by stage/ftexam.py (validation=True) with the lineage-3 exam's hooks: task-mean
-   success in [0.10, 0.90].
+   success in [0.10, 0.90]. D83: for a task authored for lineage >= 6, `python3 -m tasks.reference check` (the frozen
+   reference, mean <= 0.60) replaces this check in `passed`.
 3. Veil / canary: the work order and station label (and the routine's own words) pass the Veil lint; the camera
    canary (veil.canary, Jane's real model) passes on frames of this task as Jane's cameras show them.
 4. seed check: the task's planned scoring cells (offsets +0..+9, the largest R) are on its own blocks, in the frozen
@@ -87,11 +88,15 @@ def restore_branch(t: dict) -> bool:
     return int(t["id"][1]) >= 4
 
 
-def champion_specs(td: Path, t: dict) -> list[dict]:
+def champion_specs(td: Path, t: dict, lib: Path | None = None, harness: Path | None = None,
+                   candidate: str = "champion") -> list[dict]:
+    """Check 2's specs (L2 off, validation cells); tasks.reference (D83) passes the frozen reference's library and
+    harness instead of the champion's."""
     from stage import ftexam
     from stage.exam import HOOK
-    specs = ftexam.compile_ft_cells(cells(t), "dev", "validate", False, library_pkg=CHAMP_LIB, harness_dir=CHAMP_HARNESS,
-                                    candidate="champion", validation=True, tasks_root=td.parent)
+    specs = ftexam.compile_ft_cells(cells(t), "dev", "validate", False, library_pkg=lib or CHAMP_LIB,
+                                    harness_dir=harness or CHAMP_HARNESS, candidate=candidate, validation=True,
+                                    tasks_root=td.parent)
     exam = json.loads(L3_EXAM.read_text())
     if "repeat_family" in (exam.get("escalation_triggers") or ()):   # stage.round.exam_hooks, the lineage-3 key
         specs = [{**s, "hooks": ["floor.escalation:make_hook" if h == HOOK else h for h in s["hooks"]]} for s in specs]
@@ -657,10 +662,17 @@ def task_probes(t: dict, run: Path, n: int = N_PROBES) -> list[tuple[str, Path]]
                 if len(out) >= n:
                     return out
                 seed = K.seed_for(t, c, p, off)
-                hits = sorted((run / "champion" / "out").glob(f"*/*/*/s{seed}/crystal_frames"))
+                hits = [h for d in frame_dirs(t, run) for h in sorted(d.glob(f"*/*/*/s{seed}/crystal_frames"))]
                 if hits:
                     out.append((f"{c.replace(':', '-')}-{p}-{off}", hits[0]))
     return out
+
+
+def frame_dirs(t: dict, run: Path) -> list[Path]:
+    """Where a task's probe frames come from: the champion run's episodes, then (D83: tasks authored for lineage >= 6
+    may skip check 2) the newest tasks.reference run's (the same Jane-stack view, L2 off, only the library differs)."""
+    refs = sorted((SEALED / t["id"] / "reference").glob("*/reference/out"), reverse=True)
+    return [run / "champion" / "out", *refs]
 
 
 def task_probes_v0(t: dict, run: Path) -> list[tuple[str, Path]]:
@@ -721,7 +733,9 @@ def kit_sha(td: Path) -> str:
     return h.hexdigest()[:16]
 
 
-def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None) -> dict:
+def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None, sealed: bool = True) -> dict:
+    """Merge `verdicts` into task.json `validation`, decide `passed` / `dropped` / `pending` and the pool. sealed=False
+    (tasks.reference): the record keeps its own run dir and `sealed_run` stays the main validation run's."""
     p = td / "task.json"
     t = json.loads(p.read_text())
     v = dict(t.get("validation") or {})
@@ -733,16 +747,20 @@ def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None
         v["kit_sha"] = kit
     if "champion" in verdicts:   # D58: the champion ran with (true) or without the restore key
         v["kit_restore_branch"] = bool(verdicts["champion"].get("kit_restore_branch"))
-    v["sealed_run"] = str(run)
+    if sealed:
+        v["sealed_run"] = str(run)
     v["seeds"] = "validation offsets +16..+19 of each scenario block (D41)"
-    names = ("learnability", "champion", "veil_canary", "seed_check", "parity")
-    if all(n in v for n in names):
-        v["passed"] = all(bool(v[n].get("pass")) for n in names)
-        v["dropped"] = None if v["passed"] else "; ".join(f"{n} failed" for n in names if not v[n].get("pass"))
+    from tasks import reference as REF   # noqa: PLC0415  (D83: batch 6 on, the reference replaces check 2)
+    second = "reference" if REF.needs_reference(t, REF.load_ledger(REPO)) else "champion"
+    names = ("learnability", second, "veil_canary", "seed_check", "parity")
+    if all(n in v and not v[n].get("fake") for n in names):   # a --fake stand-in (tasks.reference) decides nothing
+        ok = {n: bool(v[n].get("pass")) for n in names}
+        v["passed"] = all(ok.values())
+        v["dropped"] = None if v["passed"] else "; ".join(f"{n} failed" for n in names if not ok[n])
         v.pop("pending", None)
         outcome = (v.get("canary") or {}).get("outcome")
         if not v["passed"] and outcome in ("inconclusive", DEGRADED, BLIND, "unreviewed", "no dressed-control verdict") and \
-                all(bool(v[n].get("pass")) for n in names if n != "veil_canary"):
+                all(ok[n] for n in names if n != "veil_canary"):
             v["dropped"] = None   # not a fail: the floor's re-run (or the review) is still to come
             v["pending"] = {"inconclusive": "canary window inconclusive (dressed control saturated, >= 5/6): re-run once "
                                             "in a later window",

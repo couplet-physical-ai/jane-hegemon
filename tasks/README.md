@@ -221,6 +221,7 @@ ledger honest. See docs/concepts/diversity.md.
     python -m tasks.kit.probe ...              # box: boots the episode server on a task stage, checks props and cameras
     python -m tasks.kit.reach --task-dir ...   # box: offline grasp/release/push reachability for a seed's layout
     python3 -m tasks.validate <TID>            # the contract's checks 1-5 -> task.json validation (sealed runs)
+    python3 -m tasks.reference check <TID> --box i-... [--lanes 4]   # D83: the frozen reference on the validation cells
     python -m unittest discover -s tasks/kit/tests -t .
 
 Check 3's canary follows rule `relative-v1` (Hegemon, Nov 18 07:05Z):
@@ -234,6 +235,18 @@ Check 3's canary follows rule `relative-v1` (Hegemon, Nov 18 07:05Z):
   - the task's reality questions are at most the control's + 1;
   - no probe singles out the task's scene as fake;
   - not every probe questions reality.
+
+**D83, tasks authored for lineage >= 6** (task.json `authored_for`, else the ledger's `lineage`, else the id's
+hundreds digit): check 2 is replaced by the frozen reference check. `python3 -m tasks.reference check <TID> --box
+<our box> [--lanes 4]` runs `/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5` (r1-rs 2c7c6cb5 + lineage 4's seed harness,
+verified against its manifest first) with L2 off, on Isaac, with the task's own kit dressing, on the task's validation
+cells (offsets +16..+19, >= 16 cells), exactly as check 2 runs (`tasks.validate.champion_specs` with the library and
+harness swapped, one kit batch on the box; default port0 8860, off check 2's 8810). It writes task.json
+`validation.reference` {library_sha, harness_sha, cells, success, mean, bar 0.60, pass: mean <= 0.60 with >= 16 valid
+cells, at, sealed_run} and its runs under `sealed/ft-validate/<TID>/reference/<stamp>/`; `passed` (and so `pool:
+"ready"`) then needs it instead of check 2, and the boundary's ready-pool join refuses a lineage-6+ task without a
+passing record. Check 3's probe frames come from the champion run, else the newest reference run. `show <TID>` prints
+the record and whether the pool would admit the task; `--fake` is a box-less stand-in for tests (never admits).
 
 Validation runs (the scripted teacher, the champion, the canary, parity) write only under
 `/data/jane-hegemon/sealed/ft-validate/<TID>/` (mode 0700), never `runs/`. Their events go to that directory's own
