@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-20T08:06:53Z",
+ "built_at": "2026-11-20T14:47:17Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,7 +11,7 @@
  "totals": {
   "candidates": 33,
   "components": 64,
-  "promising": 15,
+  "promising": 20,
   "untested": 2
  },
  "candidates": [
@@ -1743,8 +1743,74 @@
     "l5/g1/combo-name-the-item-and-floor-notes/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.003,
+    "ciO": [
+     -0.009,
+     0.003
+    ],
+    "lowerO": -0.008,
+    "dK": -0.01,
+    "ciK": [
+     -0.019,
+     0
+    ],
+    "lowerK": -0.018,
+    "dF": 0.004,
+    "ciF": [
+     0,
+     0.012
+    ],
+    "lowerF": 0,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.008,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.021,
+      "n": 24
+     },
+     "object": {
+      "d": -0.031,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0,
+      "n": 168
+     },
+     "person": {
+      "d": 0,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.042,
+      "n": 14
+     }
+    },
+    "dCalls": 0.143,
+    "nCalls": 70
    },
    "kind": "new"
   },
@@ -1759,8 +1825,74 @@
     "l5/g1/combo-hand-checker-geometry-generic-half/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.013,
+    "ciO": [
+     -0.022,
+     -0.004
+    ],
+    "lowerO": -0.02,
+    "dK": -0.018,
+    "ciK": [
+     -0.029,
+     -0.007
+    ],
+    "lowerK": -0.026,
+    "dF": -0.008,
+    "ciF": [
+     -0.023,
+     0.008
+    ],
+    "lowerF": -0.02,
+    "gates": [
+     "K non-inferiority",
+     "regression"
+    ],
+    "regressionFailed": true,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.017,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": -0.073,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0.006,
+      "n": 168
+     },
+     "person": {
+      "d": 0.021,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.146,
+      "n": 14
+     }
+    },
+    "dCalls": 0.314,
+    "nCalls": 70
    },
    "kind": "new"
   },
@@ -1773,8 +1905,74 @@
     "l5/g1/hybrid-start-library-2/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.001,
+    "ciO": [
+     -0.006,
+     0.007
+    ],
+    "lowerO": -0.004,
+    "dK": 0.001,
+    "ciK": [
+     -0.008,
+     0.011
+    ],
+    "lowerK": -0.006,
+    "dF": 0,
+    "ciF": [
+     -0.008,
+     0.008
+    ],
+    "lowerF": -0.008,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.025,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0.042,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.006,
+      "n": 168
+     },
+     "person": {
+      "d": 0,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.063,
+      "n": 14
+     }
+    },
+    "dCalls": 0.014,
+    "nCalls": 70
    },
    "kind": "new"
   }
@@ -3058,7 +3256,7 @@
     "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill",
     "l5/g1/combo-name-the-item-and-floor-notes/start-library"
    ],
-   "promising": null,
+   "promising": "ΔF +0.004",
    "changed": {
     "added": 70,
     "removed": 31
@@ -3080,7 +3278,7 @@
     "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill",
     "l5/g1/combo-name-the-item-and-floor-notes/start-library"
    ],
-   "promising": null,
+   "promising": "ΔF +0.004",
    "changed": {
     "added": 2,
     "removed": 2
@@ -3107,7 +3305,7 @@
     "l5/g1/combo-name-the-item-and-floor-notes/recipe",
     "l5/g1/combo-name-the-item-and-floor-notes/start-library"
    ],
-   "promising": null,
+   "promising": "ΔF +0.004",
    "changed": {
     "added": 44,
     "removed": 3
@@ -3129,7 +3327,7 @@
     "l5/g1/combo-name-the-item-and-floor-notes/recipe",
     "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill"
    ],
-   "promising": null,
+   "promising": "ΔF +0.004",
    "changed": {
     "added": 1,
     "removed": 0
@@ -3217,7 +3415,7 @@
    "sections": [],
    "tags": [],
    "bundle": [],
-   "promising": null,
+   "promising": "ΔK +0.001",
    "changed": {
     "added": 1,
     "removed": 0
