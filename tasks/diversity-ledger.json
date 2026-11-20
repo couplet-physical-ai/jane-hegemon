@@ -2658,6 +2658,31 @@
     "unstack"
    ],
    "source": "tasks/T499/task.json"
+  },
+  {
+   "task": "T501",
+   "title": "Push the archive carton back to the stop",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "archive box",
+     "colour": "white",
+     "material": "corrugated board",
+     "state": "archive carton of case files, closed, too wide to grip; turned (v:snag)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T501/task.json"
   }
  ]
 }
