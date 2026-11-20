@@ -2095,6 +2095,31 @@
     "unstack"
    ],
    "source": "tasks/T477/task.json"
+  },
+  {
+   "task": "T479",
+   "title": "Seat the cooling fan in the kitting tray",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "fan",
+     "colour": "black, grey hub",
+     "material": "plastic",
+     "state": "70 mm cooling fan with leads; hanging tilted on the cutout's lip (v:jam)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat"
+   ],
+   "source": "tasks/T479/task.json"
   }
  ]
 }
