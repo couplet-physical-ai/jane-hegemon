@@ -69,6 +69,8 @@ SPEND_STALE_S = 3600             # spend.py needs the same AWS SSO as the archiv
 ARCHIVE_DIR = Path(os.environ.get("JH_ARCHIVE_DIR", str(ROOT / "archive")))   # scripts/archive.sh state
 BUDGET_STOP = "budget:"          # RUN/STOP text written by scripts/spend.py at the honest budget stop
 FLEET_DIR = Path(os.environ.get("FLEET_DIR", str(ROOT / "fleet")))   # the fleet controller's status.json
+# D83: F_ref, the frozen reference's first-time dev score per lineage (stage/refarm.py writes it; only this driver reads it)
+REF_RESULTS = Path(os.environ.get("JH_REFERENCE_RESULTS", str(ROOT / "reference" / "results")))
 SPEED_FROM = 4                   # D63: the capacity plan and the warm pool act on lineage 4 and later only
 WARM_EVERY_S = 1800              # D63 warm pool: at most one `fleet up` per lineage per 30 min
 WARM_USD_PER_LANE_H = 0.75       # its --max-usd: planned lanes x this x WARM_HOURS (g7.8xlarge spot ~$4.5/h / 6 lanes)
@@ -622,6 +624,55 @@ def exam_task_ids(exam: dict) -> set[str]:
             | set((exam.get("first_time_carry") or {}).get("tasks") or {}))
 
 
+# D83 (overseer, Nov 20): a task authored for lineage >= 6 enters the ready pool's join only with a passing record of the
+# frozen reference (task.json validation.reference, written by `python3 -m tasks.reference check`). The same rule as
+# tasks/reference.py `admits` (tested equal), inline so the boundary never depends on that import.
+D83_FROM_LINEAGE = 6
+D83_LIBRARY_SHA, D83_HARNESS_SHA, D83_BAR, D83_MIN_CELLS = "2c7c6cb521d2bab9", "1d0d6f6dfab480eb", 0.60, 16
+
+
+def task_authored_for(tj: dict, ledger: dict | None) -> int | None:
+    """task.json `authored_for`, else the diversity ledger's `lineage`, else the id's hundreds digit (T6xx -> 6)."""
+    v = tj.get("authored_for")
+    if isinstance(v, int) and not isinstance(v, bool):
+        return v
+    tid = str(tj.get("id") or "")
+    for e in (ledger or {}).get("tasks") or []:
+        if isinstance(e, dict) and e.get("task") == tid:
+            try:
+                return int(e.get("lineage"))
+            except (TypeError, ValueError):
+                break
+    return int(tid[1]) if FT_TID.match(tid) else None
+
+
+def d83_admits(tj: dict, ledger: dict | None) -> tuple[bool, str]:
+    """(admitted, why not): a task authored for lineage >= 6 needs a passing, real (not --fake) D83 reference record."""
+    n = task_authored_for(tj, ledger)
+    if n is None or n < D83_FROM_LINEAGE:
+        return True, ""
+    rec = (tj.get("validation") or {}).get("reference")
+    if not isinstance(rec, dict):
+        return False, "no validation.reference record (python3 -m tasks.reference check <TID>)"
+    if rec.get("fake"):
+        return False, "the record is a --fake stand-in"
+    if rec.get("library_sha") != D83_LIBRARY_SHA or rec.get("harness_sha") != D83_HARNESS_SHA:
+        return False, f"the record is not the D83 reference's ({rec.get('library_sha')}/{rec.get('harness_sha')})"
+    try:
+        cells, mean, bar = int(rec.get("cells")), float(rec.get("mean")), float(rec.get("bar"))
+    except (TypeError, ValueError):
+        return False, "the record has no cells/mean/bar"
+    if bar != D83_BAR:
+        return False, f"bar {bar} != {D83_BAR}"
+    if cells < D83_MIN_CELLS:
+        return False, f"{cells} valid cells < {D83_MIN_CELLS}"
+    if mean > D83_BAR:
+        return False, f"reference mean {mean:.3f} > {D83_BAR} (too easy for the frozen reference)"
+    if rec.get("pass") is not True:
+        return False, "the record says pass false"
+    return True, ""
+
+
 def graduation_plan(m: int, exam_m: dict, run_m: Path) -> dict | None:
     """Lineage m's first-time tasks at the m -> m+1 boundary (D44); None unless m's exam had a drawn first_time block.
 
@@ -806,38 +857,98 @@ def ft_summary(run: Path, exam: dict) -> dict | None:
     plan = ft.get("plan") or {}
     fb = ({"fallback": plan["fallback"], "fallback_note": plan.get("note", ""), "tol_f": plan.get("tol_f"),
            "mde80_f": plan.get("mde80_f")} if plan.get("fallback") else {})
+    m = re.search(r"lineage-(\d+)$", str(run))
+    ref = ft_ref(int(m.group(1))) if m else None
+    rf = ({"f_ref": ref["f_ref"], "f_ref_cells": ref.get("cells"), "f_ref_valid": ref.get("valid"),
+           "f_ref_at": ref.get("at")} if ref else {})
     return {"dev_tasks": len(ft.get("dev") or []), "heldout_tasks": int(d.get("heldout") or 0), "R": ft.get("reps"),
             "f_gen0": ft_f(g0), "f_champion": ft_f(st.get("championRuns") or []), "gen": st.get("gen"),
             "champion": (st.get("champion") or {}).get("id"),
             "f_heldout": part("champ-heldout"), "f_heldout_seed": part("seed-heldout"),
-            **({"caveat": ft_caveat(run)} if ft_caveat(run) else {}), **fb}
+            **({"caveat": ft_caveat(run)} if ft_caveat(run) else {}), **fb, **rf}
+
+
+def ft_ref(n: int) -> dict | None:
+    """D83: lineage n's F_ref record (REF_RESULTS/lineage-n.json, stage/refarm.py: the frozen reference on the
+    lineage's first-time dev cells, L2 off), or None (absent, unreadable, a --fake stand-in). Never raises."""
+    try:
+        r = jload(REF_RESULTS / f"lineage-{int(n)}.json")
+        if isinstance(r, dict) and isinstance(r.get("f_ref"), (int, float)) and not r.get("fake"):
+            return r
+    except Exception:  # noqa: BLE001 - reporting only
+        pass
+    return None
+
+
+def _d(x, ref) -> str:
+    """'+0.123' (x - ref), '' when either is missing."""
+    return "" if x is None or ref is None else f"{float(x) - float(ref):+.3f}"
 
 
 def _f(x) -> str:
     return "" if x is None else f"{float(x):.3f}"
 
 
+FT_REF_HEAD = "F_ref dev (D83 frozen reference)"
+
+
+def ft_table_with_ref(text: str) -> str:
+    """D83: the lineage table of lineages/FIRST-TIME.md with an `F_ref dev` column right after `F dev, final champion`
+    (every existing row keeps its content; the new cell is empty). A table that has it already is returned as is."""
+    lines = text.splitlines()
+    head = next((i for i, ln in enumerate(lines) if re.match(r"^\|\s*lineage\s*\|", ln)), None)
+    if head is None or "F_ref" in lines[head]:
+        return text
+    cols = [c.strip() for c in lines[head].strip().strip("|").split("|")]
+    at = next((k + 1 for k, c in enumerate(cols) if c.startswith("F dev, final champion")), 4)
+    i = head
+    while i < len(lines) and lines[i].startswith("|"):
+        c = [x.strip() for x in lines[i].strip().strip("|").split("|")]
+        while len(c) < len(cols):
+            c.append("")
+        c.insert(at, FT_REF_HEAD if i == head else ("---" if i == head + 1 else ""))
+        lines[i] = "| " + " | ".join(c) + " |" if i != head + 1 else "|" + "|".join(c) + "|"
+        i += 1
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
+def ft_cols(text: str) -> list[str]:
+    head = next((ln for ln in text.splitlines() if re.match(r"^\|\s*lineage\s*\|", ln)), "")
+    return [c.strip() for c in head.strip().strip("|").split("|")] if head else []
+
+
 def first_time_row(text: str, n: int, s: dict) -> str:
-    """lineages/FIRST-TIME.md with lineage n's row filled (tasks, F dev gen 0, F dev champion, F held-out; the target
-    column is kept). A missing row is added before the table ends."""
+    """lineages/FIRST-TIME.md with lineage n's row filled (tasks, F dev gen 0, F dev champion, F_ref dev (D83), F
+    held-out; the target column is kept, and an F_ref cell is kept when this summary has none, e.g. a hand-written
+    retro anchor). A missing row is added before the table ends."""
+    text = ft_table_with_ref(text)
     tag = f" ({FT_CAVEAT_SHORT.get(n, 'caveat')})" if s.get("caveat") else ""
-    cells = [str(n), f"{s['dev_tasks']} / {s['heldout_tasks']} (R {s['R']})",
-             (_f(s.get("f_gen0")) + tag if s.get("f_gen0") is not None else ""),
-             (f"{_f(s['f_champion'])} (gen {s.get('gen')}, `{s.get('champion')}`){tag}" if s.get("f_champion") is not None else ""),
-             (f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))}){tag}" if s.get("f_heldout") is not None else "")]
+    fref = (f"{_f(s['f_ref'])} ({s.get('f_ref_valid')}/{s.get('f_ref_cells')} cells; F − F_ref "
+            f"{_d(s.get('f_champion'), s['f_ref']) or '-'} champion, {_d(s.get('f_gen0'), s['f_ref']) or '-'} seed)"
+            if s.get("f_ref") is not None else None)
     lines = text.splitlines()
     for i, ln in enumerate(lines):
         if re.match(rf"^\|\s*{n}\s*\|", ln):
             old = [c.strip() for c in ln.strip().strip("|").split("|")]
-            while len(old) < 7:
+            while len(old) < 8:
                 old.append("")
-            note = old[6] if old[6] and not old[6].startswith("pending") else "driver-written (scripts/lineages.py)"
+            cells = [str(n), f"{s['dev_tasks']} / {s['heldout_tasks']} (R {s['R']})",
+                     (_f(s.get("f_gen0")) + tag if s.get("f_gen0") is not None else ""),
+                     (f"{_f(s['f_champion'])} (gen {s.get('gen')}, `{s.get('champion')}`){tag}" if s.get("f_champion") is not None else ""),
+                     fref if fref is not None else old[4],
+                     (f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))}){tag}" if s.get("f_heldout") is not None else "")]
+            note = old[7] if old[7] and not old[7].startswith("pending") else "driver-written (scripts/lineages.py)"
             if s.get("caveat") and s["caveat"][:24].lower() not in note.lower():
                 note = f"**{s['caveat']}**. {note}"
             if s.get("fallback") and "D72" not in note:
                 note = f"**{s['fallback']} fallback: {s.get('fallback_note', '')}**. {note}"
-            lines[i] = "| " + " | ".join(cells + [old[5], note]) + " |"
+            lines[i] = "| " + " | ".join(cells + [old[6], note]) + " |"
             return "\n".join(lines) + "\n"
+    cells = [str(n), f"{s['dev_tasks']} / {s['heldout_tasks']} (R {s['R']})",
+             (_f(s.get("f_gen0")) + tag if s.get("f_gen0") is not None else ""),
+             (f"{_f(s['f_champion'])} (gen {s.get('gen')}, `{s.get('champion')}`){tag}" if s.get("f_champion") is not None else ""),
+             fref or "",
+             (f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))}){tag}" if s.get("f_heldout") is not None else "")]
     # the end of the lineage table (the first table, headed "| lineage |"), never a later table in the file
     head = next((i for i, ln in enumerate(lines) if re.match(r"^\|\s*lineage\s*\|", ln)), None)
     if head is None:
@@ -853,11 +964,12 @@ def first_time_row(text: str, n: int, s: dict) -> str:
 def trend_line(text: str) -> str:
     """'F held-out by lineage: 3 0.412, 4 0.530; target 0.90 by lineage 7 (+0.10 per lineage)' from FIRST-TIME.md."""
     pts = []
+    k = next((i for i, c in enumerate(ft_cols(text)) if c.startswith("F held-out")), 4)
     for ln in text.splitlines():
         c = [x.strip() for x in ln.strip().strip("|").split("|")]
-        if len(c) >= 5 and c[0].isdigit() and c[4]:
+        if len(c) > k and c[0].isdigit() and c[k]:
             n = int(c[0])
-            pts.append(f"{c[0]} {c[4].split(' ')[0]}" + (f" ({FT_CAVEAT_SHORT[n]})" if n in FT_CAVEAT_SHORT else ""))
+            pts.append(f"{c[0]} {c[k].split(' ')[0]}" + (f" ({FT_CAVEAT_SHORT[n]})" if n in FT_CAVEAT_SHORT else ""))
     return ("F held-out by lineage: " + (", ".join(pts) if pts else "none yet")
             + "; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)")
 
@@ -1131,6 +1243,10 @@ class Driver:
             lines.append(f"HELD: {f.parent.name} exam conformance failed after auto-repair ({first[:160]}); Hegemon fixes it")
         for f in sorted(RUNS.glob("lineage-*/CONFORMANCE-REVIEW")):   # repaired and running: off-spec history to review
             lines.append(f"REVIEW: {f.parent.name} exam conformance auto-repaired; history in {f}")
+        pr = jload(DRIVER_DIR / "pool-refused.json")   # D83: ready tasks the last boundary's join refused
+        if isinstance(pr, dict) and pr.get("tasks"):
+            lines.append(f"POOL: the {pr.get('boundary')} join refused {', '.join(sorted(pr['tasks']))} (D83: no passing "
+                         f"reference record; they stay in the pool) at {pr.get('at')}")
         if lines:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
@@ -2059,6 +2175,11 @@ class Driver:
             used |= exam_task_ids(json.loads(self.show_main(f"pack/exams/lineage-{k}.json") or "{}"))
         used |= exam_task_ids(exam_n)
         out: dict[str, dict] = {}
+        self.pool_refused: dict[str, str] = {}
+        try:
+            ledger = json.loads(self.show_main("tasks/diversity-ledger.json") or "{}")
+        except ValueError:
+            ledger = {}
         for path in r.stdout.split():
             tid = path.rstrip("/").split("/")[-1]
             if not FT_TID.match(tid) or tid in used:
@@ -2068,11 +2189,44 @@ class Driver:
             except ValueError:
                 continue
             if isinstance(tj, dict) and tj.get("pool") == "ready":
+                ok, why = d83_admits(tj, ledger if isinstance(ledger, dict) else {})
+                if not ok:   # D83: refused at the join; it stays `ready` in the pool for a later boundary
+                    self.pool_refused[tid] = why
+                    continue
                 try:
                     out[tid] = _task_spec(tj)
                 except (KeyError, TypeError):
                     continue
         return dict(sorted(out.items()))
+
+    def log_pool_refused(self, m: int, n: int, b: dict) -> None:
+        """D83: the ready tasks the join refused (authored for lineage >= 6 without a passing reference record), once per
+        boundary and set: driver.log, LAST.md (driver/pool-refused.json), lineage m's ledger and an event. They stay in
+        the pool (task.json unchanged). Never fatal."""
+        refused = dict(sorted((getattr(self, "pool_refused", None) or {}).items()))
+        try:
+            if not refused:
+                if not self.w.dry and (DRIVER_DIR / "pool-refused.json").exists():
+                    self.w.remove(DRIVER_DIR / "pool-refused.json")
+                return
+            if b.get("pool_refused") == refused:
+                return
+            summary = (f"the {m} -> {n} boundary's ready-pool join refused {len(refused)} task(s) authored for lineage "
+                       f">= {D83_FROM_LINEAGE} without a passing D83 reference record (they stay in the pool): "
+                       + "; ".join(f"{t}: {w}" for t, w in refused.items()))
+            self.say(summary)
+            t = iso(self.w.now())
+            self.w.append(DRIVER_DIR / "driver.log", f"{t} D83 pool join refused: {summary}\n")
+            self.w.write(DRIVER_DIR / "pool-refused.json",
+                         json.dumps({"boundary": f"{m} -> {n}", "at": t, "tasks": refused}, indent=1) + "\n")
+            rm = run_dir(m)
+            row = {"schemaVersion": 1, "ts": t, "side": "teacher", "actor": "lineages", "kind": "note",
+                   "subject": "first-time", "summary": summary}
+            self.w.append(rm / "change-ledger.jsonl", json.dumps(row) + "\n")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+            b["pool_refused"] = refused
+        except Exception as e:  # noqa: BLE001 - logging only; the refusal itself already happened
+            self.say(f"pool refusal log failed: {type(e).__name__}: {e}")
 
     def ft_enough(self, m: int, n: int, merged: dict, *, carried: dict, b: dict) -> dict:
         """D52 (Felipe, Nov 18: no holds, ever): the boundary takes the whole ready pool into lineage n's first-time
@@ -2081,6 +2235,7 @@ class Driver:
         its tasks (the carried ones still sealed from every model, the pool ones never shown to Jane) move to
         `first_time_carry` and join lineage n+1's batch. Logged in lineage m's ledger, as an event and in LAST.md."""
         pool = self.ready_pool(n, merged)
+        self.log_pool_refused(m, n, b)
         if pool:
             own = merged.get("first_time") or {}
             merged = {**merged, "first_time": {**own, "tasks": {**pool, **(own.get("tasks") or {})}}}
@@ -2634,14 +2789,16 @@ class Driver:
             d["ft_caveat_event"] = iso(self.w.now())
             self.save_dj(n, d)
         gen = st.get("gen")
-        if gen is None or d.get("ft_gen") == gen or self.w.dry:
+        ref_at = (ft_ref(n) or {}).get("at")   # D83: F_ref arriving mid-generation refreshes the rows too
+        if gen is None or (d.get("ft_gen") == gen and d.get("ft_ref_at") == ref_at) or self.w.dry:
             return
         exam_txt = self.show_main(f"pack/exams/lineage-{n}.json")
         s = ft_summary(run_dir(n), json.loads(exam_txt)) if exam_txt else None
         if not s:   # no first-time block (lineages 1-2): remember the generation, look again at the next one
-            d["ft_gen"] = gen
+            d["ft_gen"], d["ft_ref_at"] = gen, ref_at
             self.save_dj(n, d)
             return
+        self.ft_ref_event(n, d, s)
         try:
             self.commit_push(f"lineage {n} gen {gen}: first-time score F (champion {_f(s.get('f_champion')) or '-'}, "
                              f"seed gen 0 {_f(s.get('f_gen0')) or '-'})",
@@ -2649,8 +2806,25 @@ class Driver:
         except Blocked as e:
             self.say(f"first-time status for lineage {n} gen {gen} not pushed yet: {e}")
             return
-        d["ft_gen"] = gen
+        d["ft_gen"], d["ft_ref_at"] = gen, s.get("f_ref_at", ref_at)
         self.save_dj(n, d)
+
+    def ft_ref_event(self, n: int, d: dict, s: dict) -> None:
+        """D83: one `first-time-reference` event per F_ref record {f_ref, f_champion, f_gen0, cells, valid} into lineage
+        n's events.jsonl (the console). Measurement only; never fatal."""
+        try:
+            if s.get("f_ref") is None or d.get("ft_ref_event") == s.get("f_ref_at"):
+                return
+            r4 = lambda x: None if x is None else round(float(x), 4)  # noqa: E731
+            self.event(n, {"event": "first-time-reference", "side": "system", "actor": "lineages", "f_ref": r4(s["f_ref"]),
+                           "f_champion": r4(s.get("f_champion")), "f_gen0": r4(s.get("f_gen0")),
+                           "cells": s.get("f_ref_cells"), "valid": s.get("f_ref_valid"), "reference": "ref-r1rs-2c7c6cb5",
+                           "summary": f"F_ref {r4(s['f_ref'])} (the frozen D83 reference, L2 off, on this lineage's "
+                                      f"first-time dev cells) next to F {r4(s.get('f_champion'))}"})
+            d["ft_ref_event"] = s.get("f_ref_at")
+            self.save_dj(n, d)
+        except Exception as e:  # noqa: BLE001 - reporting only
+            self.say(f"first-time-reference event for lineage {n}: {type(e).__name__}: {e}")
 
     def verdicts(self, n: int, d: dict, st: dict) -> None:
         """Overseer, Nov 19: every finished generation's verdict as a class, in STATUS.md ("Generations" block) and one
@@ -2780,6 +2954,11 @@ class Driver:
                  f"- After gen {s.get('gen')}: champion `{s.get('champion')}` F dev **{_f(s.get('f_champion')) or '-'}**; "
                  f"the seed's gen-0 F dev {_f(s.get('f_gen0')) or '-'} ({s.get('dev_tasks')} first-time-dev task(s) x R "
                  f"{s.get('R')}, {s.get('heldout_tasks')} sealed for the final). Aggregate only: no task or scenario.\n"
+                 + (f"- **F_ref {_f(s['f_ref'])}** (D83: the frozen reference r1-rs 2c7c6cb5 + lineage 4's seed harness, L2 "
+                    f"off, on the same first-time dev cells; {s.get('f_ref_valid')}/{s.get('f_ref_cells')} valid): F − F_ref "
+                    f"{_d(s.get('f_champion'), s['f_ref']) or '-'} (champion), {_d(s.get('f_gen0'), s['f_ref']) or '-'} (seed "
+                    f"gen 0). The yardstick for cross-lineage claims; never read by the core, the gate, the dossier or the "
+                    f"drafter.\n" if s.get("f_ref") is not None else "")
                  + (f"- **Caveat: {s['caveat']}.** {FT_CAVEAT_READ.get(n, FT_CAVEAT_READ[3])}\n" if s.get("caveat") else "")
                  + (f"- **{s['fallback']} fallback: {s.get('fallback_note', '')}.** This lineage's first-time block "
                     f"was formed from {s.get('dev_tasks', 0) + s.get('heldout_tasks', 0)} tasks, one short of 4 (D72); "
@@ -2875,6 +3054,8 @@ class Driver:
             ftline = (f"- **First-time score F** (tasks Jane never saw before; L2 off): held-out {ho}; dev: seed gen 0 "
                       f"{_f(fts.get('f_gen0')) or '-'}, final champion {_f(fts.get('f_champion')) or '-'} "
                       f"({fts.get('dev_tasks')} dev / {fts.get('heldout_tasks')} held-out task(s), R {fts.get('R')}). "
+                      + (f"F_ref (D83 frozen reference, same dev cells) {_f(fts['f_ref'])}: F − F_ref "
+                         f"{_d(fts.get('f_champion'), fts['f_ref']) or '-'}. " if fts.get("f_ref") is not None else "")
                       + (f"**Caveat: {fts['caveat']}.** " if fts.get("caveat") else "")
                       + f"{trend_line(table) if table else ''}\n")
         text = (f"\n## Ended — {human(self.w.now())}: {'ADOPTED' if ended.get('adopted') else 'not adopted'}\n\n{mark}\n"

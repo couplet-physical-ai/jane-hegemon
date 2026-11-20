@@ -136,10 +136,11 @@ context/deck|$ROOT/deck||
 context/deck-shots|$ROOT/deck-shots||
 vault/digests|$REPO/vault/digests||
 library-history/library.git|$ROOT/library.git||
+reference|$ROOT/reference||
 EOF
   for d in "$ROOT"/*/; do
     n=$(basename "$d")
-    case " runs libs models smoke mj mjprobe janegate findings analysis fleet stage stage-logs briefs ingest deck deck-shots library.git $CODE_DIRS $SEALED_DIRS" in
+    case " runs libs models smoke mj mjprobe janegate findings analysis fleet stage stage-logs briefs ingest deck deck-shots library.git reference $CODE_DIRS $SEALED_DIRS" in
       *" $n "*) continue ;;
     esac
     case $n in wt-*|*.tmp|tmp-*) continue ;; esac            # worker worktrees / scratch

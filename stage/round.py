@@ -1773,6 +1773,12 @@ def main(argv=None) -> int:
     run = Path(a.run).resolve()
     if a.cmd == "round":
         st = do_round(run, a.cand_id, Path(a.cand_dir), a.fake)
+        if st.get("done"):   # D83 (lineage 6+, JH_REFERENCE_ARM): F_ref's arm, detached, right after gen 0's round
+            try:
+                from stage import refarm  # noqa: PLC0415
+                refarm.maybe_spawn(run, os.environ.get("JH_GEN"), a.fake)
+            except Exception as e:  # noqa: BLE001 - measurement only: never fails a round
+                log(f"reference arm not started: {type(e).__name__}: {e}")
         print(json.dumps({"done": st.get("done"), "library_out": st.get("library_out")}))
         return 0
     rows = do_eval(run, a.cand_id, Path(a.cand_dir), a.split, a.tag, Path(a.scenarios), a.fake)

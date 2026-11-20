@@ -58,6 +58,14 @@ if [ "$N" -ge 4 ]; then
     ENVS+=(--setenv="$f=${!f:-1}")
   done
 fi
+# D83 (lineage 6+): F_ref's reporting arm. stage/round.py, right after gen 0's round, spawns stage/refarm.py (detached,
+# lowest lane priority, at most JH_REFERENCE_ARM_LANES lanes) on the first-time dev cells with this frozen reference
+# (L2 off); the result goes to /data/jane-hegemon/reference/results/lineage-N.json, which only the driver reads (F_ref
+# next to F). Never an exam key; lineages 1-5 unchanged. Export JH_REFERENCE_ARM= (empty) before a start to turn it off.
+if [ "$N" -ge 6 ]; then
+  ENVS+=(--setenv=JH_REFERENCE_ARM="${JH_REFERENCE_ARM-/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5}")
+  ENVS+=(--setenv=JH_REFERENCE_ARM_LANES="${JH_REFERENCE_ARM_LANES:-16}")
+fi
 # a lineage the lineage driver seeded from the previous one (D35: scripts/lineages.py writes RUN/seed-library): every
 # round's base library. Absent (lineages 1 and 2): stage/round.py's default, r1 from the frozen lab tree.
 if [ -d "$RUN/seed-library" ]; then

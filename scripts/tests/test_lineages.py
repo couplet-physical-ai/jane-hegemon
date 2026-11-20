@@ -150,7 +150,7 @@ class World_(unittest.TestCase):
         self.base = lib(self.libs / "base-r1", ["r1"])
         self.patch = mock.patch.multiple(L, RUNS=self.runs, DRIVER_DIR=t / "driver", LIVE=self.live,
                                          SCRATCH=t / "scratch", REMOTE=str(self.origin), LIBS=self.libs,
-                                         SPEND_DIR=t / "spend", ARCHIVE_DIR=t / "archive")
+                                         SPEND_DIR=t / "spend", ARCHIVE_DIR=t / "archive", REF_RESULTS=t / "refresults")
         self.patch.start()
         self.env = mock.patch.dict(os.environ, GIT)
         self.env.start()

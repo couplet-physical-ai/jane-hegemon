@@ -36,6 +36,7 @@ and the lifecycle only changes storage class.
 | `notes/hegemon/` | `~/src/jane-hegemon/.pi/notes/` | Hegemon's agent notes |
 | `context/ingest/`, `context/deck/`, `context/deck-shots/` | the same dirs under `/data/jane-hegemon/` | ingested context, the deck and its screenshots |
 | `library-history/library.git/`, `library-history/library-index.json` | `/data/jane-hegemon/library.git`, `/data/jane-hegemon/library-index.json` | the git history of Jane's night libraries and its console index ([Library history](library-history.md)) |
+| `reference/` | `/data/jane-hegemon/reference/` | D83: the frozen reference `ref-r1rs-2c7c6cb5/` (library + harness + sha256 manifest, read-only, never changes; first uploaded one-shot Nov 20 and restore-verified against its pinned shas), F_ref results per lineage (`results/lineage-N.json`) and the reference arm's runs (`runs/lineage-N/`: shifts, rows, events) |
 | `vault/digests/` | `~/src/jane-hegemon/vault/digests/` | Vault manifests: per-lineage digest, token list, Vault command log |
 | `vault-sealed/` | `s3://exowatt-ml-models-340752802981/jane-hegemon/vault/` (server-side copy) | sealed held-out ciphertext + the used-seeds ledger, SSE-KMS |
 | `vault-sealed/ft-validate/` | `/data/jane-hegemon/sealed/ft-validate/` (D44: first-time validation runs, sealed exposure data, dir 0700) | every validation run of a first-time task (scripted teacher, champion, canary, parity), SSE-KMS under the Vault's key, deny-read like the rest of `vault-sealed/`; never under a normal prefix |
