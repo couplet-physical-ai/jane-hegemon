@@ -413,3 +413,18 @@ recipe's `night_max_min` (a student-domain knob in `[30, 240]`) and D42's hard d
     - The rule uses the post-repeat result, the night's own ship test.
   - **The other option, rejected:** preemptible speculation, where a real cell kills a started speculative cell. D64 rejected it because the survivors are biased toward short episodes, and it would not save lane time anyway, only move it off the critical path.
   - **What is actually wasted:** idle warm lanes are paid for by the 70-lane floor whether or not they run cells. The real cost of a discarded pair is the dev-on realtime spend ($6-8 per gen 0) and at most one cell's wait for a job that arrives while a speculative cell runs.
+
+- **The second dev pass when both nights keep `library_in` is a replicate, not a duplicate (Nov 20, ~11:45Z, overseer
+  question; nothing changed).** Both passes run the same cells, the same seeds and the same library and harness. The
+  episodes are still not deterministic (Isaac physics, the camera faults, Jane's L2-on answers). In lineage 4 gen 1,
+  where all six nights kept `library_in`, the two passes disagreed on 4.3-5.7 % of the 350 L2-off cells and on
+  5.7-11.4 % of the 70 L2-on cells per candidate.
+  - **What D27 does with them.** It scores every cell as the mean of the two passes (0, 0.5 or 1) on both arms, to cut
+    per-cell variance.
+  - **What scoring one pass and reusing it would change:**
+    - The candidate's cells become 0/1 while the champion's stay averaged.
+    - The regression gate counts cell-nights, so it would count one loss twice.
+    - The net-cells first-time gate counts half cells.
+  - **Verdict.** Not measurement-neutral, and a scoring change mid-lineage. Kept.
+  - **Cost.** About one dev pair per non-shipping candidate (~580 cells, ~1 h of a 70-lane fleet, ~$6-8 of L2-on
+    realtime).
