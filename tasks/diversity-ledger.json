@@ -2232,6 +2232,31 @@
     "reseat"
    ],
    "source": "tasks/T487/task.json"
+  },
+  {
+   "task": "T481",
+   "title": "Push the picnic hamper back to the ledge",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "hamper",
+     "colour": "wicker brown, leather straps",
+     "material": "wicker",
+     "state": "lidded picnic hamper, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "outdoor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T481/task.json"
   }
  ]
 }
