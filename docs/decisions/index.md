@@ -4512,3 +4512,35 @@ anisotropic squash in z.
   trial reports "no perceivable authored prop" and stops.
 
 The decision rule (S passes D86 and T_S ≤ T_B + 2) is unchanged.
+
+**Trial 1 record, after the addendum (simready-prep, Nov 20, 20:05Z; no canary call yet).**
+- **Arm S prop:** NVIDIA SimReady **Detector_Thermal_Fire_A01** (`sm_detector_thermal_fire_a01_01`, a white moulded
+  heat detector), keeping its own materials. Distortion 0.025 at turn 0.
+  - URL: `https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1/Isaac/SimReady/Hospital/Security/Detector_Thermal_Fire_A01/sm_detector_thermal_fire_a01_01.usd`
+  - Source sha256 `361d1ae012f25aeda085d935c423dfc0e54f42a4670d79308ce7707f131eea7e`.
+  - Prototype `tasks/kit/realism/assets6/models/detector_thermal_fire_a01.usdc`, sha256 `e25c5e026814f152…`.
+  - Licence: CC BY 4.0, the asset's own `LICENSE.txt`, sha256 `9ba9550ad48438d0…`.
+  - `assets6/NOTICE.md` holds the attribution and the changes made.
+  - The shroud is removed from assets6.
+- **Level 6:** `realism.l6_items` may now name the model per item (`{"fan_box": "detector_thermal_fire_a01"}` in
+  T590), so the class rule does not apply. The key is now **`kit6-1f59463a`** and T590's `realism6.usda` is
+  `69357233…`.
+  - `check.py` passes on both conditions (fit6: 72 × 72 × 30 mm, centred, inside the collider, all 7 item visuals
+    hidden).
+  - T590's layer still equals T490's `realism4.usda` outside `/World/Props/fan_box`.
+- **Admissibility gate: passed.** Smoke box `jh-simready` (one g7e.4xlarge spot), validation seeds +16..+19:
+
+  | arm | teacher: nominal reg / hard | teacher: v:jam reg / hard | reference ref-r1rs (L2 off) |
+  |---|---|---|---|
+  | S (T590) | 3/4, 4/4 (**7/8**) | 0/4, 2/4 | 7/16 |
+  | B (T591) | 4/4, 4/4 (**8/8**) | 3/4, 3/4 | 8/16 (T490: 8/16) |
+  | shroud (excluded) | 0/8 | 0/8 | 0/16 |
+
+  - S's nominal score is within 1 cell of B's.
+  - The six probe episodes' first top frames show the same arm phase in both arms: reaching into the bin in the
+    four nominal probes, parked with the item on the tray lip in the two v:jam ones.
+  - S's reseat branch fails more often (v:jam 2/8 vs 6/8). This does not touch the canary's opening frames. It would
+    matter for a real task with this hero.
+- The frames for both arms' windows are those reference runs (`sealed/ft-validate/_simready/frames.json`). The
+  runbook is `sealed/ft-validate/_simready/RUNBOOK.md`.
+- **Spend:** box ≈ $2.0 (51 min), no canary calls. The box was terminated and its spot request cancelled.
