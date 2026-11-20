@@ -353,6 +353,64 @@ class SpecRound(unittest.TestCase):
         sp.discard("test")
         self.assertIsNone(R.Speculation.start(run, rd, "c", self.cand(), lib, True, None, [], [], 2))
 
+    def test_stops_once_every_night_shows_its_ship_margin(self):
+        """Nov 20 (overseer): the pair stops, discarded unread, once every night's latest finished rehearsal passes
+        its ship test (wins - losses >= floor, defer gate not failed); a night that then keeps library_in is not
+        offered it (it runs its own pair). Events before the watcher started, other candidates and a failing
+        latest rehearsal never stop it."""
+        run = self.tmp / "lineage-m"
+        rd = run / "rounds" / "c"
+        (rd / "arms").mkdir(parents=True)
+        lib = R._fake_base()
+        evp = run / "events.jsonl"
+
+        def ev(**kw):
+            with open(evp, "a") as f:
+                f.write(json.dumps({"ts": "x", "event": "rehearsal-finished", "ship_floor": 2, **kw}) + "\n")
+        ev(candidate="c", night=0, n=1, wins=9, losses=0)        # an earlier process of this round: ignored
+        ev(candidate="c", night=1, n=1, wins=9, losses=0)
+        sp = R.Speculation(run, rd, "c", self.cand(), lib, True, [], [], 2)
+        sp.watch_from_now()
+        self.assertFalse(sp.check_margins())
+        ev(candidate="other", night=0, n=1, wins=9, losses=0)
+        ev(candidate="c", night=0, n=1, wins=3, losses=0)
+        self.assertFalse(sp.check_margins())                     # one night only
+        ev(candidate="c", night=1, n=1, wins=3, losses=2)        # margin 1 < 2
+        self.assertFalse(sp.check_margins())
+        ev(candidate="c", night=1, n=2, wins=7, losses=2, defer={"ok": False})   # defer gate failed
+        self.assertFalse(sp.check_margins())
+        ev(candidate="c", night=0, n=2, wins=2, losses=1)        # night 0's latest now fails
+        ev(candidate="c", night=1, n=3, wins=7, losses=2, defer={"ok": True})
+        self.assertFalse(sp.check_margins())
+        ev(candidate="c", night=0, n=3, wins=4, losses=1)
+        self.assertTrue(sp.check_margins())
+        self.assertTrue(sp.closed)
+        st = json.loads((rd / "spec" / "spec.json").read_text())
+        self.assertEqual(st["state"], "discarded")
+        self.assertIn("night 0 4-1, night 1 7-2", st["why"])
+        self.assertFalse(sp.offer(0, lib))                       # a night keeping library_in runs its own pair
+        evs = [json.loads(x) for x in evp.read_text().splitlines()]
+        self.assertEqual([e["state"] for e in evs if e.get("event") == "dev-speculate"], ["early-stop", "discarded"])
+
+    def test_an_adopted_pair_is_never_stopped_by_margins(self):
+        run = self.tmp / "lineage-a"
+        rd = run / "rounds" / "c"
+        (rd / "arms").mkdir(parents=True)
+        run.mkdir(exist_ok=True)
+        (run / "events.jsonl").write_text("")
+        lib = R._fake_base()
+        sp = R.Speculation(run, rd, "c", self.cand(), lib, True, [], [], 2)
+        sp.watch_from_now()
+        same = self.tmp / "same-lib-a"
+        shutil.copytree(lib, same)
+        self.assertTrue(sp.offer(1, same))
+        with open(run / "events.jsonl", "a") as f:
+            for k in (0, 1):
+                f.write(json.dumps({"event": "rehearsal-finished", "candidate": "c", "night": k, "wins": 9, "losses": 0,
+                                    "ship_floor": 2}) + "\n")
+        self.assertFalse(sp.check_margins())
+        self.assertEqual(sp.night, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,6 +30,7 @@ import os
 import random
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -1162,6 +1163,7 @@ def cells_sig(cells: list[dict]) -> list[str]:
 # ---------------------------------------------------------------------------------------------------- D64 speculative dev
 SPEC_OFF, SPEC_ON = "spec-dev-off", "spec-dev-on"
 SPEC_STOP_WAIT_S = float(os.environ.get("JH_SPEC_STOP_WAIT_S", "900"))
+SPEC_WATCH_S = float(os.environ.get("JH_SPEC_WATCH_S", "30"))   # Nov 20: how often the pair reads the nights' rehearsals
 
 
 def _iso() -> str:
@@ -1220,6 +1222,9 @@ class Speculation:
             self.t0 = None
         self.closed = st.get("state") == "discarded" or (self.night is None and self.cancel_p.exists())
         self.off = self.on = None
+        self._lock = threading.RLock()   # offer / discard / the margin watcher
+        self._ev_off: int | None = None  # the watcher's read offset in events.jsonl (None: not started)
+        self._margins: dict[int, dict] = {}
 
     def read(self) -> dict:
         try:
@@ -1261,11 +1266,79 @@ class Speculation:
                    d28_settled=d28_settled(run, cand_id, cand_dir, lib_in))
             log(f"round {cand_id}: speculative dev pair on library_in {sp.lib_sha} ({len(cells_off)} + {len(cells_on)} "
                 "cells, lowest lane priority)")
+        if sp.night is None and os.environ.get("JH_SPEC_MARGIN_STOP", "1") != "0":   # Nov 20: stop once every night
+            sp.watch_from_now()                                                       # shows its ship margin
+            threading.Thread(target=sp._watch, name=f"spec-watch-{cand_id}", daemon=True).start()
         return sp
+
+    # ------------------------------------------------------------ Nov 20: stop early when every night will ship
+    def watch_from_now(self) -> None:
+        """Start reading the nights' rehearsal results from the current end of events.jsonl (earlier lines belong to
+        an earlier process of this round, whose nights may be re-run)."""
+        try:
+            self._ev_off = (self.run / "events.jsonl").stat().st_size
+        except OSError:
+            self._ev_off = 0
+
+    def check_margins(self) -> bool:
+        """Overseer, Nov 20 (measurement-neutral, no exam key): the pair is useful only if some night ends with
+        library_in unchanged. Once EVERY night's latest finished rehearsal already passes that night's own ship test
+        (wins - losses >= its ship floor, D34, and the D43 defer gate not failed), each night is about to ship a new
+        library, so the pair is stopped and discarded unread. A night that then keeps library_in after all runs its
+        own dev pair, as without speculation. -> True when it stopped the pair."""
+        if self.closed or self.night is not None or self._ev_off is None:
+            return False
+        p = self.run / "events.jsonl"
+        try:
+            with open(p, "rb") as f:
+                f.seek(self._ev_off)
+                chunk = f.read()
+        except OSError:
+            return False
+        end = chunk.rfind(b"\n")
+        if end < 0:
+            return False
+        self._ev_off += end + 1
+        tag = f'"candidate": "{self.cand_id}"'.encode()
+        for raw in chunk[:end].split(b"\n"):
+            if b'"rehearsal-finished"' not in raw or tag not in raw:
+                continue
+            try:
+                e = json.loads(raw)
+            except ValueError:
+                continue
+            if e.get("event") != "rehearsal-finished" or e.get("candidate") != self.cand_id or e.get("night") is None:
+                continue
+            floor = int(e.get("ship_floor") or (EXAM.get("night") or {}).get("ship_floor") or 2)
+            margin = int(e.get("wins") or 0) - int(e.get("losses") or 0)
+            ok = margin >= floor and (e.get("defer") or {}).get("ok", True) is not False
+            self._margins[int(e["night"])] = {"n": e.get("n"), "wins": e.get("wins"), "losses": e.get("losses"),
+                                              "floor": floor, "ship": bool(ok)}
+        if len(self._margins) < self.nn or not all(m["ship"] for m in self._margins.values()):
+            return False
+        if self.closed or self.night is not None:
+            return False
+        self._ev("early-stop", margins={str(k): v for k, v in sorted(self._margins.items())})
+        self.discard("every night's latest rehearsal already passes its ship test (wins - losses >= floor): "
+                     + ", ".join(f"night {k} {v['wins']}-{v['losses']}" for k, v in sorted(self._margins.items())))
+        return self.closed and self.night is None
+
+    def _watch(self) -> None:
+        while not self.closed and self.night is None:
+            time.sleep(SPEC_WATCH_S)
+            try:
+                self.check_margins()
+            except Exception as e:  # noqa: BLE001 - an optimisation only; the pair then runs as before
+                log(f"round {self.cand_id}: speculative margin watch: {e!r}")
+                return
 
     def offer(self, k: int, lib_out: Path) -> bool:
         """Night k finished with lib_out: it adopts the pair when nothing has yet, its library is library_in's files and
         its own dev arms have not run. -> adopted now."""
+        with self._lock:
+            return self._offer(k, lib_out)
+
+    def _offer(self, k: int, lib_out: Path) -> bool:
         if self.closed or self.night is not None or not Path(lib_out).exists():
             return False
         if files_sha(Path(lib_out)) != self.lib_sha:
@@ -1323,12 +1396,13 @@ class Speculation:
         """No night can use the pair: stop it (cancel file; the lane runner stops its lanes), keep its caches as
         discarded (never read), record the wasted lane-minutes. `force`: also a pair a night adopted (D28 then ruled
         the candidate unmeasured: no dev arm runs at all)."""
-        if self.closed or (self.night is not None and not force):
-            return
-        self.night = None
-        self.closed = True
-        self.d.mkdir(parents=True, exist_ok=True)
-        self.cancel_p.touch()
+        with self._lock:   # the state flip only: the lanes' stop below may take minutes and never blocks an offer
+            if self.closed or (self.night is not None and not force):
+                return
+            self.night = None
+            self.closed = True
+            self.d.mkdir(parents=True, exist_ok=True)
+            self.cancel_p.touch()
         rows: list[dict] = []
         for f in (self.off, self.on):
             if f is None:

@@ -395,3 +395,21 @@ recipe's `night_max_min` (a student-domain knob in `[30, 240]`) and D42's hard d
   to rounds started after the fix (gen 3 on), and lineage 5 inherits it with no pre-registration. Pinning the prompt's
   date to the round's start date would remove the date as a nuisance for every arm, but it is a frozen-file change
   (`floor/realtime.py`, `floor/hook.py`). It is not needed for this fix and is not pre-registered.
+
+- **Speculative dev: early stop when every night will ship (Nov 20, ~06:50Z, overseer).** With Rust nights a seed's
+  nights ship: both did in lineage 4 gen 0 and lineage 5 gen 0, and the speculative pairs were discarded (420 cells,
+  1,580 lane-min, $8.31 of realtime; 400 cells, 1,718 lane-min, $6.20), as was g2-eb3ca5b2's in lineage 4 gen 2 (36
+  cells, $1.06). The pair now stops once every night's latest finished rehearsal already passes that night's own ship
+  test (D64 "Early stop", `stage/round.py` `Speculation.check_margins`). It is measurement-neutral, needs no exam key,
+  and applies to rounds started after it landed.
+  - **Backtest on lineages 4-5 (8 speculating rounds):**
+    - No false stop: in all five rounds whose pair a night adopted, the rule never fired.
+    - In lineage 5 gen 0 it would have fired at 05:10Z, after 219 of the 400 cells: 181 cells and ~460 lane-min saved, about 45 %.
+    - In lineage 4 gen 0 the pair had finished all 431 cells (12:54-13:59Z) before the first rehearsal result (14:22Z), so nothing is saved.
+    - g2-eb3ca5b2's 36 cells also ran before its first rehearsal.
+  - **The limit:** the waste accrues in the first hour of a night, before any rehearsal has an answer.
+  - **Two signals, compared:**
+    - A first-pass margin (before the D34 repeats) would fire about 10 min earlier (242 cells saved in lineage 5 gen 0) but predicts shipping worse: per night it fired on 8 nights and 2 did not ship, against 1 of 12 for the post-repeat result.
+    - The rule uses the post-repeat result, the night's own ship test.
+  - **The other option, rejected:** preemptible speculation, where a real cell kills a started speculative cell. D64 rejected it because the survivors are biased toward short episodes, and it would not save lane time anyway, only move it off the critical path.
+  - **What is actually wasted:** idle warm lanes are paid for by the 70-lane floor whether or not they run cells. The real cost of a discarded pair is the dev-on realtime spend ($6-8 per gen 0) and at most one cell's wait for a job that arrives while a speculative cell runs.

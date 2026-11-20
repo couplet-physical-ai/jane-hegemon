@@ -2620,6 +2620,14 @@ night's dev arm is its own realization (D27 averages them), so one pair can repl
   `library_in` is used whatever dates it spans, and the dates are recorded (`spec.json` `dev_on_days`, the round
   log). `stage/round.py` only; no frozen file, no exam key, every digest unchanged; applies to rounds started after
   the fix. Dev-off cells see no date (L2 off, no LLM).
+- **Early stop (Nov 20, overseer; measurement-neutral, no exam key).** With Rust nights both seed nights shipped in
+  lineage 4 and lineage 5 gen 0, and their pairs (420 and 400 cells) were discarded. The pair now also stops (cancel
+  file, discarded unread, `dev-speculate` `early-stop` then `discarded`) once EVERY night's latest finished rehearsal
+  already passes that night's own ship test (wins - losses >= its ship floor, D34; the D43 defer gate not failed),
+  read from `events.jsonl` every 30 s (`Speculation.check_margins`; `JH_SPEC_MARGIN_STOP=0` turns it off). A night
+  that then keeps `library_in` after all runs its own dev pair, as without speculation. Preemption (the other option)
+  was rejected again: killing started cells biases the survivors toward short episodes (above), and it would only move
+  the lane time off the critical path, not save it.
 - Every candidate speculates, not only those whose D28 ruling is known at round start. If D28 then screens the
   candidate, the pair is discarded unread and no dev arm runs, as without the flag.
 
