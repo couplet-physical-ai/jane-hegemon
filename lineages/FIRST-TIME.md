@@ -81,7 +81,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 96 | 93.27 (94) | 4.91 (8) | 20.56 (53) | 8.06 (11) | 3.91 (4) | 5.01 (6) |
+| (a) every task ever authored | 98 | 95.27 (96) | 4.91 (8) | 20.94 (53) | 8.07 (11) | 3.90 (4) | 5.04 (6) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 13 | 10.50 (11) | 4.15 (5) | 7.64 (9) | 5.08 (6) | 1.99 (2) | 3.97 (5) |
 | (c) the ready pool | 14 | 14.00 (14) | 5.35 (6) | 5.79 (8) | 1.93 (3) | 2.14 (3) | 3.80 (4) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
