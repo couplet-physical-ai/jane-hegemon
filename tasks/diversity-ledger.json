@@ -2457,6 +2457,32 @@
     "unstack"
    ],
    "source": "tasks/T493/task.json"
+  },
+  {
+   "task": "T494",
+   "title": "Stand the marking paint carton upright in its bin",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "aerosol carton",
+     "colour": "white, yellow panel, red end flap",
+     "material": "printed board",
+     "state": "carton of two aerosol cans of marking paint, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T494/task.json"
   }
  ]
 }
