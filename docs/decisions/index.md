@@ -4123,3 +4123,11 @@ instead and re-pin. (b) Not done (the secondary idea): `Unknown` Try → Unsure.
 L1-confident unknown failures are T419/T430 `v:tipped` (the bug above) and T444 `v:snag` place failures, which L1
 recovers alone (89/108 L2 off, 16/18 L2 on); Unsure would hand those to Jev as well. With the stand-in fixed, tipped
 recovers in L1 (settle → look again → the routine's own stand-up), so it is not needed and not measured here.
+
+**Hegemon's ruling (Nov 20, 01:05Z, before lineage 4 gen 2's verdict and lineage 5's freeze).** hybrid-rs-2 is measured
+as is, whatever lineage 5's seed library is (D80: hybrid-rs or a gen-2 candidate's night-evolved library): the required
+candidate is the champion + start-library.json `{"start": "hybrid-rs-2"}`, nothing else, and is not rebuilt onto a
+night-evolved seed. A night-evolved seed's own changes are then measured against the fix by the paired comparison; a
+re-pin after reading which seed won would be a rule changed after its result. The secondary change (an unknown cause's
+Try marked unsure) stays out: with the fix the generic procedure recovers the out-of-pose case in the fast layer, and
+unsure would send the fast layer's working snag recoveries to Jev.
