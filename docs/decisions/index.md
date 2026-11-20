@@ -4488,3 +4488,27 @@ visual.
   - T590's is T490's but the level-6 layer.
   `tasks.validate.set_pool` never gives a `trial` task a pool. Proofs re-run after this: 760 existing stage texts
   byte-identical, L5 exam `b64bf9ff633646a3`.
+
+### D87 addendum: choosing the trial-1 prop (Nov 20, 19:35Z, before any trial canary call)
+
+simready-prep's smoke test found a problem: the first pick, Fan_Shroud_B01 (an open ring), scores 0/16 on T490's
+scripted teacher, where B scores 1.0. The routine's depth heightmap breaks the ring into slivers, so the robot never
+picks it. The arms' probe frames would then differ in arm behaviour, not only in the hero's look: a confound.
+
+**Screen.** An offline screen of the routine's cuboid match over all 29 licensed candidates correctly predicted the
+shroud's failure. Only one fan-class prop is perceivable, Air_Mover_Shop_Fan_A01, and it would need a 2.8×
+anisotropic squash in z.
+
+**Rule, amended before data:**
+- **Candidates:** the S arm's prop is the licensed authored prop that the routine perceives as the item, with the least
+  aspect distortion against the item's box. It must be plausible as a kitting-table item.
+- **Class:** "of the item's class" is dropped. The canary sees frames only, so the work order text plays no part.
+- **Distortion:** a heavily squashed prop would confound "authored" with "distorted", so the least-distortion prop is
+  chosen.
+- **Choice:** Detector_Thermal_Fire_A01 (distortion 0.025), with its own authored materials.
+- **Fallbacks:** Detector_Smoke_Fire_A01, then Multimeter_C01.
+- **Admissibility gate (new):** before any canary call, the S arm's scripted teacher must match B's nominal score
+  within 1 cell on the smoke seeds. Its probe frames must show the same arm phase as B's. If no candidate passes, the
+  trial reports "no perceivable authored prop" and stops.
+
+The decision rule (S passes D86 and T_S ≤ T_B + 2) is unchanged.
