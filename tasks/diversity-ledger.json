@@ -2345,6 +2345,31 @@
     "unstack"
    ],
    "source": "tasks/T489/task.json"
+  },
+  {
+   "task": "T490",
+   "title": "Seat the boxed fan in the kitting tray",
+   "batch": "L7 batch 6",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "kit case",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "boxed 70 mm cooling fan, closed; hanging tilted on the cutout's lip (v:jam)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat"
+   ],
+   "source": "tasks/T490/task.json"
   }
  ]
 }
