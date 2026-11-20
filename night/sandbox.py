@@ -381,13 +381,29 @@ exec /usr/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --inh-caps=-a
 
 
 # ---------------------------------------------------------------------------------------------------- the command
+# Nov 20 (lineage 6 gen 0, a night OOM-killed at 396 s inside its 1792M scope during Jane's own cargo build; lineage 4
+# lost both nights of one candidate the same way): a Rust night's cold test build peaks ~1.3 GB anon at 2 jobs (jlbuild),
+# plus Jane's agent and page cache: 1792M is too tight. The floor applies to lineages started with a smaller
+# JH_NIGHT_MEMORY_MAX (their unit env is fixed at start), from their next round process on.
+NIGHT_MEMORY_FLOOR = "3G"
+
+
+def night_memory_max() -> str | None:
+    """JH_NIGHT_MEMORY_MAX, raised to NIGHT_MEMORY_FLOOR when smaller; None when unset (tests, smokes)."""
+    mm = os.environ.get("JH_NIGHT_MEMORY_MAX")
+    if not mm:
+        return None
+    gb, floor = memory_gb(mm), memory_gb(NIGHT_MEMORY_FLOOR)
+    return NIGHT_MEMORY_FLOOR if gb is not None and floor is not None and gb < floor else mm
+
+
 def memory_scope(slice_: str | None = None) -> list[str]:
     """Each night's own memory slice (Nov 18, overseer, from lineage 3 gen 2): with JH_NIGHT_MEMORY_MAX and
     JH_NIGHT_SLICE set (scripts/lineage.sh), every sandbox launch runs in its own transient scope with that MemoryMax,
     inside the lineage's slice (whose MemoryMax / CPUQuota are the old unit caps). A night that outgrows its share is
     killed inside its own scope, never another candidate's night, and the lineage unit lives on. Unset (tests, smokes,
     lineages started before it): the argv is exactly as before."""
-    mm, sl = os.environ.get("JH_NIGHT_MEMORY_MAX"), os.environ.get("JH_NIGHT_SLICE")
+    mm, sl = night_memory_max(), os.environ.get("JH_NIGHT_SLICE")
     if not mm or not sl:
         return []
     return ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--slice={slice_ or sl}", "-p", f"MemoryMax={mm}",
@@ -398,7 +414,7 @@ def night_slice(nid: str) -> str | None:
     """D56 (a Rust night): one memory slice for the whole night, a child of the lineage's slice with the night's
     MemoryMax, so Jane's sandbox and the code gate's sandboxes share ONE night's memory (4 nights x the cap + the
     orchestrator stays within the lineage slice). None when the memory env is unset (tests, smokes): nothing changes."""
-    mm, sl = os.environ.get("JH_NIGHT_MEMORY_MAX"), os.environ.get("JH_NIGHT_SLICE")
+    mm, sl = night_memory_max(), os.environ.get("JH_NIGHT_SLICE")
     if not mm or not sl or not sl.endswith(".slice") or not re.fullmatch(r"[0-9a-f]{4,16}", nid):
         return None
     name = f"{sl[:-len('.slice')]}-n{nid}.slice"

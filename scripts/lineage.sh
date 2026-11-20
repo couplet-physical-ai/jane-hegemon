@@ -39,7 +39,7 @@ ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REG
       --setenv=JH_SRC_REF="${JH_SRC_REF:-$(git -C "$REPO" rev-parse HEAD)}"
       # each night's own memory slice (Nov 18, overseer; night/sandbox.py memory_scope): every sandbox launch is a
       # transient scope with this MemoryMax inside the lineage's slice, so a night can only ever kill itself
-      --setenv=JH_NIGHT_SLICE="$SLICE" --setenv=JH_NIGHT_MEMORY_MAX="${JH_NIGHT_MEMORY_MAX:-1792M}")
+      --setenv=JH_NIGHT_SLICE="$SLICE" --setenv=JH_NIGHT_MEMORY_MAX="${JH_NIGHT_MEMORY_MAX:-3G}")
 # the lab commit the boxes run is THIS lineage's exam's `lab_commit` (Nov 19 apparatus fix: stage/exam.py, frozen, reads
 # lab_commit from pack/exam.json = lineage 1's cb81121, so lineage 4's boxes ran cb81121 although its exam pins cce64b7;
 # lab_commit() honours JH_LAB_COMMIT first). Lineages 1-3 pin cb81121: unchanged for them.
@@ -83,11 +83,12 @@ case $cmd in
   start)
     mkdir -p "$RUN"
     [ -f "$RUN/ADOPTION-RULE.md" ] || { echo "refusing: $RUN/ADOPTION-RULE.md must be pre-registered before gen 0" >&2; exit 2; }
-    # devbox no-starve rule: the orchestrator, round drivers and Jane's sandboxed nights share 4 cores / 8 GB: the
-    # slice carries the caps; each night runs in its own scope (1.75 GB) inside it, so 4 nights + the orchestrator fit.
+    # devbox no-starve rule: the orchestrator (its own unit, 8 GB) and Jane's sandboxed nights share the slice's caps
+    # (4 cores, 20 GB; the devbox has 16 cores / 61 GB); each night runs in its own scope (3 GB, Nov 20: a Rust night
+    # OOMed at 1.75 GB) inside it, so 6 nights (nights_max) + the orchestrator fit.
     # OOMPolicy=continue: a process the kernel kills for memory fails that process only; systemd's default (stop)
     # ended the whole lineage on it (Nov 18 18:59Z)
-    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=8G
+    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=20G
     timeout 30 systemd-run --user --unit="$UNIT" --collect --slice="$SLICE" --working-directory="$REPO" "${ENVS[@]}" \
       -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
@@ -102,7 +103,7 @@ case $cmd in
   stop)
     echo "${1:-stopped by Hegemon}" > "$RUN/STOP"; echo "wrote $RUN/STOP" ;;
   final)
-    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=8G
+    timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=20G
     timeout 30 systemd-run --user --unit="$UNIT-final" --collect --slice="$SLICE" --working-directory="$REPO" "${ENVS[@]}" \
       -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/final.log" --property=StandardError=append:"$RUN/final.log" \

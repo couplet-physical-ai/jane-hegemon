@@ -44,13 +44,15 @@ class SandboxCommand(unittest.TestCase):
             self.assertEqual(self.sb().argv(["true"])[:3], ["sudo", "-n", "--"])
             self.assertNotIn("Memory:", NR.readme(1, 84, {}, "03:00", 120, {"rerun_discordant": 2, "ship_floor": 2}))
             os.environ.update({"JH_NIGHT_MEMORY_MAX": "1792M", "JH_NIGHT_SLICE": "jh-lineage-3.slice"})
-            a = self.sb().argv(["true"], timeout_s=60)
+            a = self.sb().argv(["true"], timeout_s=60)   # Nov 20: a lineage started with 1792M gets the 3G floor
             self.assertEqual(a[:9], ["systemd-run", "--user", "--scope", "--quiet", "--collect",
-                                     "--slice=jh-lineage-3.slice", "-p", "MemoryMax=1792M", "--"])
+                                     "--slice=jh-lineage-3.slice", "-p", "MemoryMax=3G", "--"])
             self.assertEqual(a[9:12], ["sudo", "-n", "--"])
             t = NR.readme(1, 84, {}, "03:00", 120, {"rerun_discordant": 2, "ship_floor": 2})
-            self.assertIn("shares 1.75 GB", t)
-            self.assertIn("1.5 GB at most", t)
+            self.assertIn("shares 3 GB", t)
+            self.assertIn("2.75 GB at most", t)
+            os.environ["JH_NIGHT_MEMORY_MAX"] = "4G"   # above the floor: kept
+            self.assertIn("MemoryMax=4G", self.sb().argv(["true"], timeout_s=60))
             para = t[t.index("Memory:"):t.index("is stopped.") + len("is stopped.")]
             self.assertEqual(lint(para), [])
 
