@@ -2683,6 +2683,32 @@
     "reslide"
    ],
    "source": "tasks/T501/task.json"
+  },
+  {
+   "task": "T503",
+   "title": "Stand the vial box in the in-test tray",
+   "batch": "L7 batch 7",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, orange end, blue labels",
+     "material": "printed board",
+     "state": "tall box of sample vials, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T503/task.json"
   }
  ]
 }
