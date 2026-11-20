@@ -1663,6 +1663,38 @@
     "unstack"
    ],
    "source": "tasks/T464/task.json"
+  },
+  {
+   "task": "T461",
+   "title": "Put the battery pack on its charger",
+   "batch": "L6 batch 5",
+   "lineage": 6,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "battery",
+     "colour": "black, orange latch end",
+     "material": "plastic",
+     "state": "power tool battery pack; hanging tilted on the charger cradle's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "box of crimp lugs, closed; stacked on the pack (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T461/task.json"
   }
  ]
 }
