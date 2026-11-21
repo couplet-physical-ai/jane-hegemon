@@ -3962,6 +3962,31 @@
     "reorient"
    ],
    "source": "tasks/T542/task.json"
+  },
+  {
+   "task": "T546",
+   "title": "Push the cone carton onto the taped spot",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, purple band",
+     "material": "corrugated cardboard",
+     "state": "carton of kiln cones, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T546/task.json"
   }
  ]
 }

@@ -1,0 +1,470 @@
+{
+ "id": "T546",
+ "title": "Push the cone carton onto the taped spot",
+ "setting": "Ceramics studio glaze-and-clay store after hours, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a white corrugated carton of kiln cones with a purple band at the front of the deck, a taped yellow target on the deck's back half, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of masking tape, a bundle of bag ties and a firing sheet on the deck's far half; pallets of paper sacks of silica and kaolin, steel shelving of boxed glaze materials, a pallet of cartons of stoneware clay, an electric kiln under a vent hood, a wedging bench with a canvas top, a sack trolley and a firing log board around it.",
+ "lighting": "After hours: of the store's three blue-white 6500 K fluorescent tube battens only the one over the rack is on, at low output, and the green exit sign. Dim and cool, with the sacks, the kiln and the walls in shadow.",
+ "objects": [
+  "cone carton: white corrugated carton of kiln cones with a purple printed band, a product label and an end label, 170 x 240 x 100 mm, 1.2 kg, too wide to grip",
+  "taped target: a yellow tape outline on the deck's back half, the carton's footprint plus 12 mm each side"
+ ],
+ "goal": "The cone carton sits inside the taped target on the deck, square to it, never lifted, at rest.",
+ "challenges": [
+  {
+   "condition": "v:snag",
+   "what": "the carton was set down turned about 30 degrees: pushed as it is it would end askew and off the tape. The robot has to notice it is turned, push it square at its near corner first, then slide it into the target."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:snag"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:snag": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T546.routine:Routine",
+ "gt": "tasks.T546.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Ceramics studio glaze store, wire rack: the carton of kiln cones for the next firing (white corrugated with a purple band, about 240 x 170 x 100 mm) is at the front of the top deck. Push it back into the yellow taped outline on the deck so it sits square inside the tape. Keep it on the deck; don't lift it.",
+ "station_label": "Exowatt Austin ceramics studio glaze store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "cone_carton": {
+    "at": [
+     0.435,
+     -0.04,
+     0.836
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.006,
+     0.008
+    ],
+    "jitter_yaw_deg": 4
+   }
+  },
+  "conditions": {
+   "v:snag": {
+    "items": {
+     "cone_carton": {
+      "at": [
+       0.435,
+       -0.04,
+       0.836
+      ],
+      "yaw_deg": 30,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "cone_carton",
+   "size": [
+    0.17,
+    0.24,
+    0.1
+   ],
+   "mass": 1.2,
+   "mu": 0.35,
+   "faces": [
+    2
+   ],
+   "grasp": false
+  },
+  "pick": {
+   "center": [
+    0.435,
+    -0.04
+   ],
+   "half": [
+    0.14,
+    0.15
+   ],
+   "surface_z": 0.786
+  },
+  "slide": {
+   "to": {
+    "center": [
+     0.56,
+     -0.04
+    ],
+    "half": [
+     0.012,
+     0.025
+    ],
+    "surface_z": 0.786,
+    "yaw_deg": 90,
+    "box_yaw_deg": 0
+   },
+   "dir_deg": 0,
+   "yaw_tol_deg": 12
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "cone_carton_on_the_target",
+    "kind": "in_region",
+    "object": "cone_carton",
+    "region": {
+     "center": [
+      0.56,
+      -0.04,
+      0.836
+     ],
+     "half": [
+      0.025,
+      0.035,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "cone_carton_square",
+    "kind": "upright",
+    "object": "cone_carton",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "cone_carton_never_lifted",
+    "kind": "not_lifted",
+    "object": "cone_carton"
+   },
+   {
+    "name": "cone_carton_at_rest",
+    "kind": "at_rest",
+    "object": "cone_carton"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#e9e6dc"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#c6c8c4"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#ebe7dc",
+    "#e3dfd2",
+    "#e9e5d8",
+    "#e2ddcf",
+    "#b48a58",
+    "#e8e6df",
+    "#c9a46e",
+    "#e2e0d8"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5a6067",
+    "#7d8288",
+    "#6b7076",
+    "#5a5f64",
+    "#8a8f94",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#e8e8e4",
+    "#cfd0cd"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#7f7d78",
+    "#b5a68e"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#d8cdb5"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#8b7355"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#5b3f7a",
+    "#2e6b3a",
+    "#7a4a24",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 8,
+ "semantics": {
+  "source": "RLBench slide_block_to_target (ideas only)",
+  "note": "semantics adapted from RLBench's task idea (ideas only, no code copied)"
+ },
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "8fd542287fb6ebc54e7b89758eb0d459ca66b80c5e8e7fd42882a11bef105d81",
+  "usd": "f68a3c67b7ebbf9537cebe23af40f759ebdd2542f897e7a02253081b2b794c14",
+  "isaac": "7304f56f279154c90855adf9dc8a419a5c5dd3651722ae06bbd5e2321fcff7b1",
+  "realism": "8fbb5d16be38ef2e031c597fba5eee0d8f0b0b7888c9ec1761a25144dc16ac73",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "e67a616749b07015f51f9926e5a493d9f807db6e21ae33aa4ebe993afffd530e",
+  "realism4": "8777a14c2d3a9e6e30902ba8671d4269a5ef9feb24b6801044dc29afa8a5e6c4"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T546/nominal/reg": 1.0,
+    "T546/nominal/hard": 1.0,
+    "T546/v:snag/reg": 1.0,
+    "T546/v:snag/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "02b8c84378ca50b9",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T546/20261121T0756Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-21T08:16Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T546/nominal/reg": 1.0,
+    "T546/nominal/hard": 1.0,
+    "T546/v:snag/reg": 0.0,
+    "T546/v:snag/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T546/reference/20261121T0809Z",
+   "box": "jh-jh-ft13-3",
+   "lanes": 5,
+   "decision": "D83",
+   "at": "2026-11-21T08:16Z"
+  },
+  "passed": false,
+  "dropped": "withdrawn without a canary window: its room (ceramics studio glaze-and-clay store after hours) was not admitted (T542, the room's first task, failed D86 pooled 11/7)"
+ },
+ "pool": "dropped"
+}
