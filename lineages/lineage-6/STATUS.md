@@ -27,3 +27,17 @@ Started Nov 20, 21:01Z by the lineage driver (`scripts/lineages.py`) from checko
   - **Planned reps:** R = 2 per scenario (11 tasks), F's MDE80 .047, against lineage 5's R 8 over 4 tasks (MDE80 .040).
 - **Caveats:** every hero is a box mesh (the realism limit in the first-time contract; D87 is testing authored props),
   and the batch is room-concentrated. Read F against F_ref (D83, the reference arm spawns after gen 0) and per room.
+
+<!-- lineages.py: first-time -->
+## First-time score F (D44; updated every generation by the driver)
+
+- After gen 0: champion `g0-jane-harness-seed` F dev **0.812**; the seed's gen-0 F dev 0.812 (11 first-time-dev task(s) x R 2, 8 sealed for the final). Aggregate only: no task or scenario.
+- **Caveat: room-concentrated batch: 7 of 11 dev tasks (and 4 of 8 held-out) in one room, the electrical stores cage at night; every hero is a box mesh (the object axis is capped at boxes: procedural non-carton heroes fail the dressed canary, D87 tests authored props).** Read F against F_ref (D83) and per room; a gain concentrated in the cage is a narrow gain.
+<!-- /lineages.py: first-time -->
+
+<!-- lineages.py: spend -->
+## Spend and runway (all lineages; updated every generation by the driver)
+
+- spend (honest, scripts/spend.py as of 2026-11-21T00:46:36Z): $3,202.34 of $10,000; remaining $6,797.66; budget stop at $9,200 [ALERT-BURN45]
+- runway: 6.1 days at $41/h (6 h burn; fleet $20/h, LLM $21/h) → hard stop ~Nov 26 11 PM ET; $8,000 alert in 4.9 days; burn over $45/h (ALERT-BURN45) (24 h burn $39/h; fleet run-rate now $25/h)
+<!-- /lineages.py: spend -->
