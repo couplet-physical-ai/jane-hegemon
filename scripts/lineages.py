@@ -628,6 +628,52 @@ def exam_task_ids(exam: dict) -> set[str]:
 # frozen reference (task.json validation.reference, written by `python3 -m tasks.reference check`). The same rule as
 # tasks/reference.py `admits` (tested equal), inline so the boundary never depends on that import.
 D83_FROM_LINEAGE = 6
+# D88 (overseer, Nov 21 03:10Z; pre-registered before lineage 7's boundary and before its pool reached the cap): from
+# lineage 7 on, a boundary joins at most D88_CAP first-time tasks (the ready pool + hand-listed + sealed carry), so the
+# cost-capped plan keeps R >= 2. Over the cap, a room-balanced subset of the ready pool joins: at most D88_PER_ROOM per
+# room, rooms taken round-robin, the order of rooms and of tasks within a room a random permutation by D88_SEED (fixed
+# now, never changed). The rest stay `ready` and join a later boundary (lineage 8's pool).
+D88_FROM_LINEAGE = 7
+D88_CAP = 20
+D88_PER_ROOM = 4
+D88_SEED = "D88-de7464b868c297d1"
+
+
+def d88_room(tj: dict) -> str:
+    """D88's room key: task.json `room` if set, else its `setting` up to the first comma or colon, lowercased."""
+    r = str(tj.get("room") or "").strip()
+    if not r:
+        r = re.split(r"[,:]", str(tj.get("setting") or ""), maxsplit=1)[0]
+    return re.sub(r"\s+", " ", r).strip().lower() or "?"
+
+
+def d88_select(rooms: dict[str, str], room_used: dict[str, int], room_left: int) -> tuple[list[str], list[str]]:
+    """D88: pick at most room_left of the ready pool's tasks ({tid: room}), room-balanced (at most D88_PER_ROOM per room
+    counting room_used, the tasks a room already has in the batch), rooms round-robin, ties by D88_SEED. -> (joined,
+    deferred), both sorted."""
+    import random   # noqa: PLC0415
+    rng = random.Random(D88_SEED)
+    by: dict[str, list[str]] = {}
+    for tid in sorted(rooms):
+        by.setdefault(rooms[tid], []).append(tid)
+    order = sorted(by)
+    rng.shuffle(order)
+    for r in order:
+        rng.shuffle(by[r])
+    joined: list[str] = []
+    used = dict(room_used)
+    progressed = True
+    while len(joined) < room_left and progressed:
+        progressed = False
+        for r in order:
+            if len(joined) >= room_left:
+                break
+            if by[r] and used.get(r, 0) < D88_PER_ROOM:
+                joined.append(by[r].pop(0))
+                used[r] = used.get(r, 0) + 1
+                progressed = True
+    deferred = sorted(t for r in by for t in by[r])
+    return sorted(joined), deferred
 D83_LIBRARY_SHA, D83_HARNESS_SHA, D83_BAR, D83_MIN_CELLS = "2c7c6cb521d2bab9", "1d0d6f6dfab480eb", 0.60, 16
 
 
@@ -2290,6 +2336,7 @@ class Driver:
         used |= exam_task_ids(exam_n)
         out: dict[str, dict] = {}
         self.pool_refused: dict[str, str] = {}
+        self.pool_rooms: dict[str, str] = {}
         try:
             ledger = json.loads(self.show_main("tasks/diversity-ledger.json") or "{}")
         except ValueError:
@@ -2311,7 +2358,38 @@ class Driver:
                     out[tid] = _task_spec(tj)
                 except (KeyError, TypeError):
                     continue
+                self.pool_rooms[tid] = d88_room(tj)
         return dict(sorted(out.items()))
+
+    def d88_cap(self, m: int, n: int, merged: dict, pool: dict, b: dict) -> dict:
+        """D88: lineage n >= 7 joins at most D88_CAP first-time tasks; over it, a room-balanced subset of the ready pool
+        (d88_select). Logged once per boundary (driver.log, lineage m's ledger, an event, driver/pool-deferred.json)."""
+        if n < D88_FROM_LINEAGE or not pool:
+            return pool
+        own = merged.get("first_time") or {}
+        sc = own.get("sealed_carry") if isinstance(own.get("sealed_carry"), dict) else None
+        fixed = len(own.get("tasks") or {}) + int((sc or {}).get("tasks") or 0)
+        left = max(0, D88_CAP - fixed)
+        if len(pool) <= left:
+            return pool
+        rooms = {t: (getattr(self, "pool_rooms", {}) or {}).get(t, "?") for t in pool}
+        joined, deferred = d88_select(rooms, {}, left)
+        summary = (f"D88: lineage {n}'s ready pool has {len(pool)} tasks for {left} places (cap {D88_CAP}, {fixed} "
+                   f"already in the batch): a room-balanced subset joins (<= {D88_PER_ROOM} per room, seed {D88_SEED}): "
+                   f"{joined}; deferred to a later boundary (they stay ready): {deferred}")
+        if b.get("d88") != {"joined": joined, "deferred": deferred}:
+            self.say(summary)
+            t = iso(self.w.now())
+            self.w.append(DRIVER_DIR / "driver.log", f"{t} {summary}\n")
+            self.w.write(DRIVER_DIR / "pool-deferred.json", json.dumps(
+                {"boundary": f"{m} -> {n}", "at": t, "rule": "D88", "seed": D88_SEED, "joined": joined,
+                 "deferred": deferred, "rooms": rooms}, indent=1) + "\n")
+            self.w.append(run_dir(m) / "change-ledger.jsonl", json.dumps(
+                {"schemaVersion": 1, "ts": t, "side": "teacher", "actor": "lineages", "kind": "note",
+                 "subject": "first-time", "summary": summary}) + "\n")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+            b["d88"] = {"joined": joined, "deferred": deferred}
+        return {t: pool[t] for t in joined}
 
     def log_pool_refused(self, m: int, n: int, b: dict) -> None:
         """D83: the ready tasks the join refused (authored for lineage >= 6 without a passing reference record), once per
@@ -2350,6 +2428,7 @@ class Driver:
         `first_time_carry` and join lineage n+1's batch. Logged in lineage m's ledger, as an event and in LAST.md."""
         pool = self.ready_pool(n, merged)
         self.log_pool_refused(m, n, b)
+        pool = self.d88_cap(m, n, merged, pool, b)
         if pool:
             own = merged.get("first_time") or {}
             merged = {**merged, "first_time": {**own, "tasks": {**pool, **(own.get("tasks") or {})}}}

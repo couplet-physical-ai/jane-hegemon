@@ -189,5 +189,6 @@ sandbox or mirror failures. It never covers Jane's, the library's or the rig's o
 - **Deadline:** the rerun gets its own (D42).
 - **Record:** a `night-fallback` event and an `operator-rerun` row in the change ledger.
 - **Measurement-neutral:** the lost night never finished, so nothing of it is read.
-- **The box after a reclaim:** the box is a persistent spot request, so AWS relaunches a reclaimed box. The next
-  night's prepare sets the new box up (about 3.5 min) and nights go remote again.
+- **The box after a reclaim:** the box is a persistent spot request, with interruption behaviour stop: AWS restarts the same
+  box when capacity returns (its instance disk is wiped). A later round process re-prepares it (about 3.5 min) and nights
+  go remote again.

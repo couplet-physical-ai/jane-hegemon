@@ -4637,3 +4637,26 @@ Neither fix changes a recorded verdict. Both refuse earlier what the window rule
    - Ask the shared control run first.
    - `python3 -m tasks.validate --control-health <window dir>` (rc 1 = degraded, do not share).
    - Then ask the task arms within 30 min. `--control-from` still refuses a degraded source.
+
+## D88: lineage 7+ batch cap of 20, room-balanced (overseer, Nov 21; pre-registered 03:15Z, before the 6 → 7 boundary)
+
+**Why.** Authoring runs continuously, and the ready pool grows faster than a lineage uses it. At the boundary the
+cost-capped plan fits R to the batch, so a large batch leaves R = 1 per scenario.
+
+**Rule** (scripts/lineages.py `d88_cap` / `d88_select`; constants fixed now: `D88_CAP = 20`, `D88_PER_ROOM = 4`,
+`D88_SEED = "D88-de7464b868c297d1"`):
+- **Applies to:** the boundary into lineage 7 and every later one.
+- **Cap:** a boundary joins at most 20 first-time tasks in total, counting the ready pool, any hand-listed tasks and
+  the sealed carry.
+- **Over the cap:**
+  - Only a room-balanced subset of the ready pool joins, with at most 4 tasks per room.
+  - Rooms take turns, one task each per round, until the places are filled.
+  - The order of rooms, and of tasks within a room, is a random permutation drawn with the fixed seed.
+- **Room key:** a task's `room` field if it has one; otherwise its `setting` up to the first comma or colon,
+  lowercased.
+- **Tasks left out:** they stay `ready` and join a later boundary (lineage 8's pool). They are recorded in
+  driver/pool-deferred.json, lineage m's change ledger and an event.
+- **Authoring after the cap:** once lineage 7's ready pool reaches about 20, new tasks are authored with
+  `authored_for: 8`.
+- **Verified:** a dry-run 6 → 7 boundary with the cap lowered to 8 picks a balanced subset deterministically. Tests
+  are in scripts/tests/test_d88.py.
