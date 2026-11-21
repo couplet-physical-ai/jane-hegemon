@@ -4535,6 +4535,31 @@
     "unstack"
    ],
    "source": "tasks/T563/task.json"
+  },
+  {
+   "task": "T564",
+   "title": "Push the board carton onto the taped spot",
+   "batch": "L8 batch 4",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, maroon band",
+     "material": "corrugated cardboard",
+     "state": "carton of binder's board offcuts, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T564/task.json"
   }
  ]
 }
