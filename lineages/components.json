@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-21T09:08:04Z",
+ "built_at": "2026-11-21T14:46:59Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -2499,8 +2499,74 @@
     "l6/g2/combo-generic-half-hand-checker-name-the-item/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.006,
+    "ciO": [
+     -0.007,
+     0.018
+    ],
+    "lowerO": -0.004,
+    "dK": -0.004,
+    "ciK": [
+     -0.012,
+     0.004
+    ],
+    "lowerK": -0.011,
+    "dF": 0.016,
+    "ciF": [
+     -0.005,
+     0.036
+    ],
+    "lowerF": -0.005,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.058,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.017,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 24
+     },
+     "object": {
+      "d": 0.01,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0.002,
+      "n": 264
+     },
+     "person": {
+      "d": -0.021,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.308,
+    "nCalls": 86
    },
    "kind": "combination",
    "includes": [
@@ -2524,8 +2590,70 @@
     "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.002,
+    "ciO": [
+     -0.013,
+     0.009
+    ],
+    "lowerO": -0.01,
+    "dK": -0.009,
+    "ciK": [
+     -0.018,
+     0.001
+    ],
+    "lowerK": -0.016,
+    "dF": 0.005,
+    "ciF": [
+     -0.016,
+     0.026
+    ],
+    "lowerF": -0.01,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.042,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.008,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0.009,
+      "n": 264
+     },
+     "person": {
+      "d": -0.083,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.042,
+      "n": 14
+     }
+    },
+    "dCalls": 0.18,
+    "nCalls": 86
    },
    "kind": "combination",
    "includes": [
@@ -2546,8 +2674,70 @@
     "l6/g2/generic-half-recoveries-sure-or-silent/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.002,
+    "ciO": [
+     -0.011,
+     0.007
+    ],
+    "lowerO": -0.009,
+    "dK": 0.006,
+    "ciK": [
+     -0.004,
+     0.016
+    ],
+    "lowerK": -0.002,
+    "dF": -0.01,
+    "ciF": [
+     -0.026,
+     0.005
+    ],
+    "lowerF": -0.021,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.058,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.05,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.062,
+      "n": 24
+     },
+     "object": {
+      "d": 0.021,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0.009,
+      "n": 264
+     },
+     "person": {
+      "d": -0.062,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.314,
+    "nCalls": 86
    },
    "kind": "combination",
    "includes": [
