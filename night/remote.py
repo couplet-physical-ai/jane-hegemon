@@ -187,7 +187,7 @@ def apply(x):
         os.chmod(p, mode)
         os.chown(p, uid, gid)
         return "ok"
-    tmp = p + ".jhn-tmp"
+    tmp = p + ".jhn-tmp-" + str(os.getpid())
     with open(tmp, "wb") as f:
         f.write(base64.b64decode(x["b64"]))
     os.chown(tmp, uid, gid)
@@ -361,7 +361,7 @@ for x in q.get("files") or []:
     if not p.startswith("/data/floor/") or ".." in x["path"].split("/"):
         raise SystemExit("refused: " + p)
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    tmp = p + ".jhn-tmp"
+    tmp = p + ".jhn-tmp-" + str(os.getpid())
     with open(tmp, "wb") as f:
         f.write(base64.b64decode(x["b64"]))
     os.chown(tmp, int(x["uid"]), int(x["gid"]))
@@ -398,8 +398,8 @@ def helpers_script() -> str:
     out = [f"set -e; sudo -n mkdir -p {d}; sudo -n chmod 755 {SYSROOT} {HELPERS} {d}"]
     for name, src in HELPER_FILES.items():
         b = base64.b64encode(src.encode()).decode()
-        out.append(f"echo {b} | base64 -d | sudo -n tee {d}/{name}.tmp >/dev/null && sudo -n chmod 644 {d}/{name}.tmp && "
-                   f"sudo -n mv {d}/{name}.tmp {d}/{name}")
+        out.append(f"echo {b} | base64 -d | sudo -n tee {d}/{name}.tmp.$$ >/dev/null && sudo -n chmod 644 {d}/{name}.tmp.$$ && "
+                   f"sudo -n mv -f {d}/{name}.tmp.$$ {d}/{name}")
     out.append("echo HELPERS_OK")
     return "\n".join(out) + "\n"
 
@@ -654,6 +654,10 @@ class Host:
         stamp = system_stamp()
         if self.ready.get("stamp") == stamp:
             return
+        with tree_lock(self.id, "system"):   # one /usr + /etc sync per box across round processes (as tree syncs)
+            self._sync_system(stamp, log)
+
+    def _sync_system(self, stamp: str, log=log) -> None:
         have = self.bash(f"cat {MARKS}/system 2>/dev/null || true", 30).strip()
         if have != stamp:
             t0 = time.time()
@@ -666,8 +670,8 @@ class Host:
             links = {f: os.readlink(f"/etc/{f}") for f in SB.ETC_FILES if os.path.islink(f"/etc/{f}")}
             fix = "".join(f"[ \"$(readlink /etc/{f})\" = {_q(t)} ] || sudo -n ln -sfn {_q(t)} /etc/{f}\n"
                           for f, t in links.items())   # a symlinked file (localtime): the box's link = the devbox's
-            self.bash(f"set -e\n{fix}echo {stamp} | sudo -n tee {MARKS}/system.tmp >/dev/null\n"
-                      f"sudo -n mv {MARKS}/system.tmp {MARKS}/system\n", 60, what="system mark")
+            self.bash(f"set -e\n{fix}echo {stamp} | sudo -n tee {MARKS}/system.tmp.$$ >/dev/null\n"
+                      f"sudo -n mv -f {MARKS}/system.tmp.$$ {MARKS}/system\n", 60, what="system mark")
             log(f"night box {self.id}: the devbox's /usr + /etc files in {SYSROOT} ({time.time() - t0:.0f} s)")
         self.ready["stamp"] = stamp
 
@@ -1237,7 +1241,7 @@ def land_file(dst: Path, data: bytes, mode: int, uid: int, gid: int, inbox: Path
     tmp = inbox / uuid.uuid4().hex
     tmp.write_bytes(data)
     try:
-        part = dst.with_name(dst.name + ".jhn-tmp")
+        part = dst.with_name(dst.name + ".jhn-tmp-" + uuid.uuid4().hex[:8])
         SB._run(["sudo", "-n", "install", "-D", "-o", str(uid), "-g", str(gid), "-m", f"{mode & 0o7777:o}", str(tmp),
                  str(part)], timeout=60)
         SB._run(["sudo", "-n", "mv", "-f", "--", str(part), str(dst)], timeout=60)

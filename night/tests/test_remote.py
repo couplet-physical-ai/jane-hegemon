@@ -269,6 +269,15 @@ class RemoteBits(unittest.TestCase):
             self.assertEqual(q.get(timeout=5), "got")
             self.assertTrue((floor / "rt" / ".remote-i-x-abc.lock").exists())
 
+    def test_box_side_writers_use_their_own_tmp_names(self):
+        """Nov 21: two nights put rt/passwd at once through put.py's fixed `.jhn-tmp` (FileNotFoundError on replace);
+        every box-side writer of a shared path now uses a per-process tmp name, and the system sync holds tree_lock."""
+        self.assertIn('".jhn-tmp-" + str(os.getpid())', self.R.PUT_PY)
+        self.assertNotIn('p + ".jhn-tmp"\n', self.R.PUT_PY)
+        self.assertIn(".tmp.$$", self.R.helpers_script())
+        import inspect
+        self.assertIn('tree_lock(self.id, "system")', inspect.getsource(self.R.Host.sync_system))
+
     def test_push_paths_relative_sources(self):
         fh = FakeHost(self.tmp)
         base = self.tmp / "floor" / "n-1"
