@@ -1470,8 +1470,7 @@ class Driver:
             return {}             # restart mid-generation keeps the nights where that generation started them)
         cap = run_dir(n) / "capacity.json"   # the devbox cap's nights_max (2) gives way to the plan's again
         c = jload(cap)
-        if isinstance(c, dict) and c.get("nights_max_plan") and c.get("nights_max") != c["nights_max_plan"] \
-                and not self.dry:
+        if isinstance(c, dict) and c.get("nights_max_plan") and c.get("nights_max") != c["nights_max_plan"]:
             c["nights_max"], c["nights_max_why"] = c["nights_max_plan"], "remote nights: the plan's nights_max"
             self.w.write(cap, json.dumps(c, indent=1) + "\n")
         return {"JH_NIGHT_REMOTE": "1", "JH_NIGHT_CAMPAIGN": str(req.get("campaign") or "jh-night")}
