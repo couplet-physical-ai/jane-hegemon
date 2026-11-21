@@ -3324,6 +3324,38 @@
     "unstack"
    ],
    "source": "tasks/T522/task.json"
+  },
+  {
+   "task": "T517",
+   "title": "Kit the sensor and timer boxes into their foam cutouts",
+   "batch": "L7 batch 9",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "insert",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit case",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "boxed proximity sensor, closed"
+    },
+    {
+     "class": "kit case",
+     "colour": "white, orange band",
+     "material": "printed board",
+     "state": "boxed timer relay, closed, on the table between the bin and the tray; stacked on the sensor box (v:stacked)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T517/task.json"
   }
  ]
 }
