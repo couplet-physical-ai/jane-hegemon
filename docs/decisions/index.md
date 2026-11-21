@@ -4677,3 +4677,58 @@ ft-tasks-12 found a gap in D88 as built.
   - 20 tasks join: the lineage 7 pool, 9 rooms.
   - T533, T537, T538 and T540 (authored for lineage 8) stay ready.
   - The cap does not trigger.
+
+## D89: night headroom, and when lineage 6 hands over (Hegemon, Nov 21 09:50Z; pre-registered before any lineage 6 gen-2 dev cell was read and before gen 2's nights)
+
+**Finding** (night-diag, docs/diagnosis/night-stall-l6.md):
+- **Lineage 6 shipped 0 of 8 nights because its start libraries have no fixable failures left in the train pool.**
+  - Across lineages 4-6 there were 36 nights in six library_in groups.
+  - Groups whose library_in still failed a whole newly graduated family on the rehearsal twin shipped 10 of 12. Those
+    groups had G ≥ 8 cells that the floor completes and the twin does not, and a twin rate R ≤ 0.63 on the new train
+    tasks.
+  - Groups without such a family shipped 0 of 24 (G ≤ 6, R ≥ 0.83).
+  - 74 of the 86 shipped wins fell on one graduated family: T302/T306 in lineage 4, and tipped T419/T430 in lineage 5.
+- **The family a lineage can learn comes from the previous lineage's first-time batch.** Its tasks graduate into the
+  train pool.
+  - Lineage 5's batch was easy (F 0.922), so lineage 6 inherited no pocket: R 0.90, and 16-17 of the 20-25 failing
+    cells per 84 are dead.
+  - Lineage 6's batch is the first admitted against the D83 reference (F 0.813 at gen 0; T474 9/24, T490 11/16).
+- **Ruled out:** the ship floor (P(W−L ≥ 2) is 0.98-1.00 at a true +5/84 and 0.08-0.16 at null), saturation, pairing
+  and the rig.
+
+**Rules:**
+1. **Headroom check (measurement only).** At each generation boundary from now on, a read-only script measures each
+   library_in that the generation's candidates start from:
+   - G and R as above;
+   - D, the dead cells;
+   - Δmax.
+   - It uses only the lineage's own records. Its output is `diag/headroom-lineage-<N>-gen-<K>.json`, plus a STATUS
+     line.
+   - G < 8 and R ≥ 0.80 means **no night headroom**. That generation's non-ships are recorded as "no headroom", never
+     as evidence against a candidate's crystallizer.
+   - The night rule (D34/D42/D43, the exam's `night`) is unchanged.
+2. **Lineage 6 hands over at gen 2 if it retains** (driver/end-rule-lineage-6.json, D84's mechanism:
+   `"mode": "retained"`, seed = champion harness + its night-0 library).
+   - **If gen 2 retains the champion:** lineage 6 ends at that verdict. Lineage 7 starts on the ready pool D88 admits
+     (exactly the 20 lineage 7 tasks), and lineage 6's first-time tasks graduate into its train pool.
+   - **If gen 2 promotes:** lineage 6 continues, and rule 1 applies from gen 3.
+   - **Why:** both of gen 3's possible start libraries have no headroom (hybrid-rs-2 G 6, R 0.90; 2a51ad46 G 2, R
+     0.90). Lineage 6 can then improve only through harness edits, and gen 1's best was ΔO +0.004 (lower bound
+     −0.005). The harder batch's pocket only becomes learnable in lineage 7's train pool.
+3. **Train-only analogues (contingent).** If lineage 7's gen-0 headroom check reports no headroom (G < 8 and
+   R ≥ 0.80), authoring adds train-only analogue tasks for lineage 8's train pool:
+   - new tasks of lineage 8's first-time verbs and conditions, in rooms on no dev or held-out list, with
+     `pool: "train-only"`, which D88's join ignores;
+   - they enter the exam's train block only;
+   - this is night-diag's part 2, built only if lineage 7 shows it is needed.
+
+**Predictions (what confirms or refutes):**
+- **Lineage 7 gen 0:** its library_in has headroom on the graduated lineage 6 tasks (G ≥ 8 or R ≤ 0.80), and ≥ 2 of
+  its nights ship.
+  - **Refuted** if it has no headroom: rule 3 starts.
+  - **Also refuted** if it has headroom and ships ≤ 1 night with mean measured Δ ≤ +1/84: the night cannot convert a
+    pocket, so look at the night's tools.
+- **If lineage 6 continues to gen 3:** ≤ 1 of 6 nights ships, and the mean deciding W−L is in [−2, +1]. **Refuted**
+  if ≥ 2 nights ship. G and R were fitted on the same six groups, so this is their first out-of-sample test.
+- **Transfer:** lineage 7 ships on the graduated tasks, and lineage 7's first-time F rises against F_ref by more than
+  lineage 6's gen-0 gap (+0.43). **Refuted for transfer** if nights ship but F does not move.
