@@ -4425,6 +4425,31 @@
     "unstack"
    ],
    "source": "tasks/T559/task.json"
+  },
+  {
+   "task": "T560",
+   "title": "Push the inner-tube carton onto the taped spot",
+   "batch": "L8 batch 3",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "corrugated cardboard",
+     "state": "carton of bicycle inner tubes, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T560/task.json"
   }
  ]
 }
