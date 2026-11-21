@@ -95,7 +95,7 @@ class Dressed(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             td = Path(d)
             ok = {"pass": True}
-            (td / "task.json").write_text(json.dumps({"id": "T499", "validation": {
+            (td / "task.json").write_text(json.dumps({"id": "T000", "validation": {   # never a real id (D83 ledger)
                 "learnability": ok, "champion": ok, "seed_check": ok, "parity": ok}}))
             v = V.write_validation(td, {"veil_canary": {"pass": False, "lint_pass": True, "canary": {
                 "outcome": "no dressed-control verdict", "vs_undressed": {"outcome": "pass"}, "vs_dressed": None}}}, td)
