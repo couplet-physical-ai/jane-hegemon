@@ -49,3 +49,15 @@ Started Nov 20, 21:01Z by the lineage driver (`scripts/lineages.py`) from checko
 - gen 1: champion retained (best ΔO +0.004)
 - gen 2: champion retained (best ΔO +0.006)
 <!-- /lineages.py: verdicts -->
+
+## Ended — Nov 21, 14:49Z: not adopted
+
+<!-- lineages.py: lineage-6 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out not scored (no final); dev: seed gen 0 0.812, final champion 0.812 (11 dev / 8 held-out task(s), R 2). F_ref (D83 frozen reference, same dev cells) 0.385: F − F_ref +0.427. **Caveat: room-concentrated batch: 7 of 11 dev tasks (and 4 of 8 held-out) in one room, the electrical stores cage at night; every hero is a box mesh (the object axis is capped at boxes: procedural non-carton heroes fail the dressed canary, D87 tests authored props).** F held-out by lineage: none yet; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Stop**: `operator: D84 end rule (pre-registered D89, written 2026-11-21T09:19:57Z before any lineage 6 gen-2 dev cell was read (gen 2 drafted 09:07Z; day shifts and speculative dev only) and before gen 2's nights): lineage 6 gen 2 retained the champion -> lineage 6 ends at this verdict; lineage 7 starts at once on lineage 6 champion g0-jane-harness-seed "seed" + its round's input library (no night shipped) `2a51ad466a9a189e` (D84)` after gen 2.
+- **Promotions**: none.
+- **Final**: not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed.
+- **Spend** (core ledger): $373.90.
+- **Next**: lineage 7, frozen and started by the driver.
