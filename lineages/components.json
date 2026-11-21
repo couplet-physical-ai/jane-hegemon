@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-21T08:52:58Z",
+ "built_at": "2026-11-21T09:08:04Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 39,
-  "components": 81,
+  "candidates": 42,
+  "components": 91,
   "promising": 23,
   "untested": 2
  },
@@ -2486,6 +2486,77 @@
     "l5/g1/combo-hand-checker-geometry-generic-half/start-library",
     "l5/g1/hybrid-start-library-2/start-library"
    ]
+  },
+  {
+   "id": "g2-0f43e2c185029e86",
+   "label": "combo-generic-half-hand-checker-name-the-item",
+   "lineage": 6,
+   "gen": 2,
+   "components": [
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/crystallizer-skill",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/recipe",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/realtime-skill",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/hybrid-start-library/start-library",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
+    "l3/g1/hand-checker-from-own-audit/crystallizer-skill",
+    "l3/g1/hand-checker-from-own-audit/recipe",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill",
+    "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill"
+   ]
+  },
+  {
+   "id": "g2-ac2cb1c72783caad",
+   "label": "glove-blind-hand-checker-head-only-sure-or-silent",
+   "lineage": 6,
+   "gen": 2,
+   "components": [
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/crystallizer-skill",
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/recipe",
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/hybrid-start-library/start-library",
+    "l3/g1/hand-checker-from-own-audit/crystallizer-skill",
+    "l3/g1/hand-checker-from-own-audit/recipe",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g2-f541f554400f2fdd",
+   "label": "generic-half-recoveries-sure-or-silent",
+   "lineage": 6,
+   "gen": 2,
+   "components": [
+    "l6/g2/generic-half-recoveries-sure-or-silent/crystallizer-skill",
+    "l6/g2/generic-half-recoveries-sure-or-silent/recipe",
+    "l6/g2/generic-half-recoveries-sure-or-silent/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/hybrid-start-library/start-library",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe"
+   ]
   }
  ],
  "components": [
@@ -4325,6 +4396,263 @@
    "sections": [],
    "tags": [],
    "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l6/g2/combo-generic-half-hand-checker-name-the-item/crystallizer-skill",
+   "candidate": "g2-0f43e2c185029e86",
+   "label": "combo-generic-half-hand-checker-name-the-item",
+   "lineage": 6,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: the night shift on the fast layer",
+    "What is yours to read",
+    "Rules of the codebase",
+    "The cost of a not-sure answer",
+    "Steps",
+    "Generic recoveries: each answer carries code",
+    "Night time plan",
+    "Refreshing the look model (only if your README lists `refresh-look`)"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/recipe",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/realtime-skill",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 179,
+    "removed": 141
+   }
+  },
+  {
+   "id": "l6/g2/combo-generic-half-hand-checker-name-the-item/recipe",
+   "candidate": "g2-0f43e2c185029e86",
+   "label": "combo-generic-half-hand-checker-name-the-item",
+   "lineage": 6,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/crystallizer-skill",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/realtime-skill",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 5,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l6/g2/combo-generic-half-hand-checker-name-the-item/realtime-skill",
+   "candidate": "g2-0f43e2c185029e86",
+   "label": "combo-generic-half-hand-checker-name-the-item",
+   "lineage": 6,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "How to decide",
+    "Shift summary (shift end)",
+    "Never"
+   ],
+   "tags": [],
+   "bundle": [
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/crystallizer-skill",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/recipe",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 29,
+    "removed": 42
+   }
+  },
+  {
+   "id": "l6/g2/combo-generic-half-hand-checker-name-the-item/start-library",
+   "candidate": "g2-0f43e2c185029e86",
+   "label": "combo-generic-half-hand-checker-name-the-item",
+   "lineage": 6,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/crystallizer-skill",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/recipe",
+    "l6/g2/combo-generic-half-hand-checker-name-the-item/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/crystallizer-skill",
+   "candidate": "g2-ac2cb1c72783caad",
+   "label": "glove-blind-hand-checker-head-only-sure-or-silent",
+   "lineage": 6,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: turning the day's calls for help into code",
+    "Sources you may open",
+    "Shape of the library",
+    "Tonight's order of work",
+    "Night time plan",
+    "The look model (when your README lists `refresh-look`)",
+    "Ground rules",
+    "Crystallizer: growing the robot's library from the day's decisions"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/recipe",
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 148,
+    "removed": 140
+   }
+  },
+  {
+   "id": "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/recipe",
+   "candidate": "g2-ac2cb1c72783caad",
+   "label": "glove-blind-hand-checker-head-only-sure-or-silent",
+   "lineage": 6,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/crystallizer-skill",
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 5,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/start-library",
+   "candidate": "g2-ac2cb1c72783caad",
+   "label": "glove-blind-hand-checker-head-only-sure-or-silent",
+   "lineage": 6,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/crystallizer-skill",
+    "l6/g2/glove-blind-hand-checker-head-only-sure-or-silent/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l6/g2/generic-half-recoveries-sure-or-silent/crystallizer-skill",
+   "candidate": "g2-f541f554400f2fdd",
+   "label": "generic-half-recoveries-sure-or-silent",
+   "lineage": 6,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "The generic half: every answer changes something",
+    "Check a generic skill on a procedure it was not written from",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l6/g2/generic-half-recoveries-sure-or-silent/recipe",
+    "l6/g2/generic-half-recoveries-sure-or-silent/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 122,
+    "removed": 130
+   }
+  },
+  {
+   "id": "l6/g2/generic-half-recoveries-sure-or-silent/recipe",
+   "candidate": "g2-f541f554400f2fdd",
+   "label": "generic-half-recoveries-sure-or-silent",
+   "lineage": 6,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l6/g2/generic-half-recoveries-sure-or-silent/crystallizer-skill",
+    "l6/g2/generic-half-recoveries-sure-or-silent/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l6/g2/generic-half-recoveries-sure-or-silent/start-library",
+   "candidate": "g2-f541f554400f2fdd",
+   "label": "generic-half-recoveries-sure-or-silent",
+   "lineage": 6,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l6/g2/generic-half-recoveries-sure-or-silent/crystallizer-skill",
+    "l6/g2/generic-half-recoveries-sure-or-silent/recipe"
+   ],
    "promising": null,
    "changed": {
     "added": 1,
