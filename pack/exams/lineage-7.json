@@ -43,7 +43,7 @@
   0
  ],
  "lab_commit": "cce64b7",
- "heldout_tokens_file": "",
+ "heldout_tokens_file": "vault/digests/lineage-7.tokens.json",
  "seed_scheme": {
   "kind": "per-cell",
   "stride": 20,
@@ -898,176 +898,6 @@
  },
  "first_time": {
   "tasks": {
-   "T509": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T511": {
-    "conditions": [
-     "nominal",
-     "v:snag"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:snag": "isaac"
-    }
-   },
-   "T514": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T515": {
-    "conditions": [
-     "nominal",
-     "v:tipped"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:tipped": "isaac"
-    }
-   },
-   "T517": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T519": {
-    "conditions": [
-     "nominal",
-     "v:tipped"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:tipped": "isaac"
-    }
-   },
-   "T523": {
-    "conditions": [
-     "nominal",
-     "v:jam",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:jam": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T525": {
-    "conditions": [
-     "nominal",
-     "v:snag"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:snag": "isaac"
-    }
-   },
-   "T526": {
-    "conditions": [
-     "nominal",
-     "v:tipped"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:tipped": "isaac"
-    }
-   },
-   "T532": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T535": {
-    "conditions": [
-     "nominal",
-     "v:tipped"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:tipped": "isaac"
-    }
-   },
-   "T536": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
    "T462": {
     "conditions": [
      "nominal",
@@ -1124,7 +954,77 @@
      "v:stacked": "isaac"
     }
    },
-   "T501": {
+   "T504": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T509": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T514": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T515": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T517": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T525": {
     "conditions": [
      "nominal",
      "v:snag"
@@ -1138,10 +1038,10 @@
      "v:snag": "isaac"
     }
    },
-   "T502": {
+   "T532": {
     "conditions": [
      "nominal",
-     "v:tipped"
+     "v:stacked"
     ],
     "profiles": [
      "reg",
@@ -1149,13 +1049,13 @@
     ],
     "backend": {
      "nominal": "isaac",
-     "v:tipped": "isaac"
+     "v:stacked": "isaac"
     }
    },
-   "T503": {
+   "T536": {
     "conditions": [
      "nominal",
-     "v:tipped"
+     "v:stacked"
     ],
     "profiles": [
      "reg",
@@ -1163,21 +1063,7 @@
     ],
     "backend": {
      "nominal": "isaac",
-     "v:tipped": "isaac"
-    }
-   },
-   "T504": {
-    "conditions": [
-     "nominal",
-     "v:tipped"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:tipped": "isaac"
+     "v:stacked": "isaac"
     }
    }
   },
@@ -1194,6 +1080,56 @@
     "min_dev": 1,
     "sealed_carried": "heldout"
    }
-  }
+  },
+  "dev": [
+   "T462",
+   "T463",
+   "T475",
+   "T498",
+   "T504",
+   "T509",
+   "T514",
+   "T515",
+   "T517",
+   "T525",
+   "T532",
+   "T536"
+  ],
+  "reps": 5,
+  "heldout_reps": 5,
+  "plan": {
+   "R": 5,
+   "heldout_reps": 5,
+   "k_f": 48,
+   "k_f_heldout": 34,
+   "sd": 0.215,
+   "ft_dev_cells_per_library": 336,
+   "known_dev_cells_per_library": 868,
+   "cost_frac": 0.3871,
+   "budget_frac": 0.4,
+   "over_budget": false,
+   "se_k": 0.0072,
+   "se_f": 0.0139,
+   "se_o": 0.0078,
+   "tol_k": 0.0184,
+   "tol_f": 0.0355,
+   "se_k_heldout": 0.0088,
+   "se_f_heldout": 0.0165,
+   "tol_k_heldout": 0.0225,
+   "tol_f_heldout": 0.0422,
+   "mde80_f": 0.0295,
+   "mde80_o": 0.0166,
+   "z_ni": 2.56,
+   "formula": "tol = z_ni x SE; SE_F = sd / sqrt(R k_F); SE_O = 0.5 sqrt(SE_K^2 + SE_F^2)"
+  },
+  "split_draw": {
+   "n": 20,
+   "heldout": 8,
+   "dev": 12,
+   "seed_sha256": "8dddd21ee11455d75027d6b002f9c76270936663de173b5f62f1f50f398adc56",
+   "vault": "9f4faadaac499d59/a20ac77883d83d07",
+   "method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout); the seed is sealed, published at the final's release"
+  },
+  "heldout_tokens_file": "vault/digests/lineage-7.ft-tokens.json"
  }
 }
