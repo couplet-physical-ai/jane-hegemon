@@ -245,20 +245,20 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      6,
-      11
+      0,
+      5
      ],
      "guard": [
-      8,
-      11
+      12,
+      15
      ],
      "train": [
-      4,
-      5
+      6,
+      7
      ]
     },
     "pages": {
-     "dev": 1
+     "dev": 2
     }
    },
    "T306": {
@@ -280,20 +280,20 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      6,
-      11
+      0,
+      5
      ],
      "guard": [
-      8,
-      11
+      12,
+      15
      ],
      "train": [
-      4,
-      5
+      6,
+      7
      ]
     },
     "pages": {
-     "dev": 1
+     "dev": 2
     }
    },
    "T303": {
@@ -313,16 +313,16 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      0,
-      5
+      6,
+      11
      ],
      "guard": [
-      4,
-      7
+      8,
+      11
      ],
      "train": [
-      2,
-      3
+      4,
+      5
      ]
     },
     "pages": {
@@ -346,16 +346,16 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      0,
-      5
+      6,
+      11
      ],
      "guard": [
-      4,
-      7
+      8,
+      11
      ],
      "train": [
-      2,
-      3
+      4,
+      5
      ]
     },
     "pages": {
@@ -379,16 +379,16 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      0,
-      5
+      6,
+      11
      ],
      "guard": [
-      4,
-      7
+      8,
+      11
      ],
      "train": [
-      2,
-      3
+      4,
+      5
      ]
     },
     "pages": {
@@ -412,16 +412,16 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      0,
-      5
+      6,
+      11
      ],
      "guard": [
-      4,
-      7
+      8,
+      11
      ],
      "train": [
-      2,
-      3
+      4,
+      5
      ]
     },
     "pages": {
@@ -445,17 +445,20 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      8,
-      13
+      0,
+      5
      ],
      "guard": [
-      0,
-      3
+      4,
+      7
      ],
      "train": [
-      0,
-      1
+      2,
+      3
      ]
+    },
+    "pages": {
+     "dev": 1
     }
    },
    "T429": {
@@ -475,17 +478,20 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      8,
-      13
+      0,
+      5
      ],
      "guard": [
-      0,
-      3
+      4,
+      7
      ],
      "train": [
-      0,
-      1
+      2,
+      3
      ]
+    },
+    "pages": {
+     "dev": 1
     }
    },
    "T458": {
@@ -505,17 +511,20 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      8,
-      13
+      0,
+      5
      ],
      "guard": [
-      0,
-      3
+      4,
+      7
      ],
      "train": [
-      0,
-      1
+      2,
+      3
      ]
+    },
+    "pages": {
+     "dev": 1
     }
    },
    "T459": {
@@ -535,23 +544,22 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      8,
-      13
+      0,
+      5
      ],
      "guard": [
-      0,
-      3
+      4,
+      7
      ],
      "train": [
-      0,
-      1
+      2,
+      3
      ]
+    },
+    "pages": {
+     "dev": 1
     }
-   }
-  }
- },
- "first_time": {
-  "tasks": {
+   },
    "T456": {
     "conditions": [
      "nominal",
@@ -564,6 +572,22 @@
     "backend": {
      "nominal": "isaac",
      "v:jam": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T457": {
@@ -578,6 +602,22 @@
     "backend": {
      "nominal": "isaac",
      "v:snag": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T461": {
@@ -594,6 +634,22 @@
      "nominal": "isaac",
      "v:jam": "isaac",
      "v:stacked": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T464": {
@@ -608,6 +664,22 @@
     "backend": {
      "nominal": "isaac",
      "v:tipped": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T469": {
@@ -622,6 +694,22 @@
     "backend": {
      "nominal": "isaac",
      "v:stacked": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T474": {
@@ -638,6 +726,22 @@
      "nominal": "isaac",
      "v:jam": "isaac",
      "v:stacked": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T478": {
@@ -652,6 +756,22 @@
     "backend": {
      "nominal": "isaac",
      "v:stacked": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T482": {
@@ -666,6 +786,22 @@
     "backend": {
      "nominal": "isaac",
      "v:snag": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T483": {
@@ -680,6 +816,22 @@
     "backend": {
      "nominal": "isaac",
      "v:snag": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T490": {
@@ -694,6 +846,22 @@
     "backend": {
      "nominal": "isaac",
      "v:jam": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
     }
    },
    "T491": {
@@ -708,6 +876,138 @@
     "backend": {
      "nominal": "isaac",
      "v:stacked": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      2,
+      7
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   }
+  }
+ },
+ "first_time": {
+  "tasks": {
+   "T462": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T463": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T475": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T498": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T501": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T502": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T503": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T504": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
     }
    }
   },
@@ -724,55 +1024,6 @@
     "min_dev": 1,
     "sealed_carried": "heldout"
    }
-  },
-  "dev": [
-   "T456",
-   "T457",
-   "T461",
-   "T464",
-   "T469",
-   "T474",
-   "T478",
-   "T482",
-   "T483",
-   "T490",
-   "T491"
-  ],
-  "reps": 2,
-  "heldout_reps": 2,
-  "plan": {
-   "R": 2,
-   "heldout_reps": 2,
-   "k_f": 48,
-   "k_f_heldout": 32,
-   "sd": 0.215,
-   "ft_dev_cells_per_library": 192,
-   "known_dev_cells_per_library": 532,
-   "cost_frac": 0.3609,
-   "budget_frac": 0.4,
-   "over_budget": false,
-   "se_k": 0.0087,
-   "se_f": 0.0219,
-   "se_o": 0.0118,
-   "tol_k": 0.0222,
-   "tol_f": 0.0562,
-   "se_k_heldout": 0.0106,
-   "se_f_heldout": 0.0269,
-   "tol_k_heldout": 0.0272,
-   "tol_f_heldout": 0.0688,
-   "mde80_f": 0.0466,
-   "mde80_o": 0.025,
-   "z_ni": 2.56,
-   "formula": "tol = z_ni x SE; SE_F = sd / sqrt(R k_F); SE_O = 0.5 sqrt(SE_K^2 + SE_F^2)"
-  },
-  "split_draw": {
-   "n": 19,
-   "heldout": 8,
-   "dev": 11,
-   "seed_sha256": "6f7bd34368a44e11fddaf2daa105974aee5afaf671b6c9ebbc431d70bf8bc105",
-   "vault": "179bdc087ca98923/e9369f37f278fe1d",
-   "method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout); the seed is sealed, published at the final's release"
-  },
-  "heldout_tokens_file": "vault/digests/lineage-6.ft-tokens.json"
+  }
  }
 }

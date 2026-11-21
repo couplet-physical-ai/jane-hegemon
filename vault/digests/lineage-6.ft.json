@@ -49,5 +49,22 @@
   "secret_id": "jane-hegemon/vault/lineage-6-ft",
   "drawn_at": "2026-11-20T20:59:56.236844Z",
   "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
-  "releases": []
+  "releases": [
+    {
+      "ts": "2026-11-21T14:49:10.894814Z",
+      "carried": [
+        "T462",
+        "T463",
+        "T475",
+        "T498",
+        "T501",
+        "T502",
+        "T503",
+        "T504"
+      ],
+      "to": "/data/jane-hegemon/driver/carry-lineage-6/tasks",
+      "split_seed": 17872332707240448146,
+      "kind": "carried (never scored)"
+    }
+  ]
 }
