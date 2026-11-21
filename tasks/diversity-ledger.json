@@ -3820,6 +3820,31 @@
     "reorient"
    ],
    "source": "tasks/T537/task.json"
+  },
+  {
+   "task": "T538",
+   "title": "Push the hop carton onto the taped spot",
+   "batch": "L7 batch 11",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "corrugated cardboard",
+     "state": "carton of hop pellets, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T538/task.json"
   }
  ]
 }
