@@ -4786,5 +4786,11 @@ tools.
 - **If gen 1 ships ≤ 1 of 6 nights while hybrid-rs-2 reads headroom,** a read-only night-tools diagnostic runs. It
   looks at what Jane edits against which failing cells, and at the rehearsal order sampling against the G cells.
 
-**Transfer prediction:** pending lineage 7's F_ref arm (stage/refarm.py, running). Gen 0's F is 0.960 (dev O 0.912,
-K 0.864; guard 0.866).
+**Transfer prediction:** **confirmed**, by a small margin.
+- **Lineage 7's F_ref is 0.479**: the reference library ref-r1rs-2c7c6cb5 scored 115 of 240 valid cells across 48
+  scenarios, R 5. The arm finished at 19:55Z (reference/results/lineage-7.json).
+- **The gap:** gen 0's F is 0.960, so F − F_ref = **+0.481**, above lineage 6's +0.427 (the threshold was > +0.43).
+- **The batch is fair by D83:** the reference's per-task means are 0.30-0.50, and every task was admitted at
+  reference ≤ 0.60. So F 0.960 counts against Felipe's F ≥ 0.90 target on a batch the reference does not saturate.
+- **One caveat:** 5 of the 12 dev tasks are lineage 6's carried held-out tasks (D44), so lineage 7's batch is not all
+  new rooms.
