@@ -3180,6 +3180,37 @@
     "reorient"
    ],
    "source": "tasks/T519/task.json"
+  },
+  {
+   "task": "T520",
+   "title": "Seat the test-strip box in the in-test slot",
+   "batch": "L7 batch 9",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, teal lid",
+     "material": "printed board",
+     "state": "lidded box of moisture test strips, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "pack of sample labels, closed; stacked on the strip box (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T520/task.json"
   }
  ]
 }
