@@ -3358,6 +3358,38 @@
     "unstack"
    ],
    "source": "tasks/T517/task.json"
+  },
+  {
+   "task": "T523",
+   "title": "Seat the accession-tag box in the cabinet drawer insert",
+   "batch": "L7 batch 10",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "archive box",
+     "colour": "white, slate-blue lid",
+     "material": "printed board",
+     "state": "box of accession tags, closed; hanging tilted on the insert's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of object labels, closed; stacked on the tag box (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T523/task.json"
   }
  ]
 }
