@@ -3390,6 +3390,31 @@
     "unstack"
    ],
    "source": "tasks/T523/task.json"
+  },
+  {
+   "task": "T525",
+   "title": "Push the drum-head carton onto the taped spot",
+   "batch": "L7 batch 10",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, black band",
+     "material": "corrugated cardboard",
+     "state": "carton of drum heads, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T525/task.json"
   }
  ]
 }
