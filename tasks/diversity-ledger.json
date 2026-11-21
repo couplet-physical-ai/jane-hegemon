@@ -3743,6 +3743,31 @@
     "unstack"
    ],
    "source": "tasks/T533/task.json"
+  },
+  {
+   "task": "T534",
+   "title": "Push the envelope carton onto the taped spot",
+   "batch": "L7 batch 11",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, dark blue band",
+     "material": "corrugated cardboard",
+     "state": "carton of envelopes, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T534/task.json"
   }
  ]
 }
