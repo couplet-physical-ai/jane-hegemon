@@ -3622,6 +3622,38 @@
     "reslide"
    ],
    "source": "tasks/T528/task.json"
+  },
+  {
+   "task": "T536",
+   "title": "Stack the glove box on the tissue box in the packing tray",
+   "batch": "L7 batch 11",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, grey band",
+     "material": "printed board",
+     "state": "box of acid-free tissue, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, slate-blue band",
+     "material": "printed board",
+     "state": "box of cotton gloves, closed; stacked on the tissue box (v:stacked)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T536/task.json"
   }
  ]
 }
