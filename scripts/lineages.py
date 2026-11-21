@@ -1458,6 +1458,15 @@ class Driver:
         self.say(f"lineage {n}: new invocation {inv[:12]} ({args})")
 
     # ---- restarts
+    def night_env(self, n: int) -> dict:
+        """Remote nights (docs/operations/remote-nights.md): driver/night-remote-lineage-<n>.json {"enabled": true, ...}
+        makes every start and restart of lineage n pass JH_NIGHT_REMOTE=1 (nights on a jh-night box, the devbox cap off);
+        absent or disabled: nights on the devbox (2 at once). Read at each start, so a crash restart keeps the choice."""
+        req = jload(DRIVER_DIR / f"night-remote-lineage-{n}.json")
+        if isinstance(req, dict) and req.get("enabled"):
+            return {"JH_NIGHT_REMOTE": "1", "JH_NIGHT_CAMPAIGN": str(req.get("campaign") or "jh-night")}
+        return {}
+
     def restart(self, n: int, d: dict, kind: str, why: str) -> str:
         run = run_dir(n)
         t = self.w.now()
@@ -1505,7 +1514,8 @@ class Driver:
         self.w.append(run / "lineage.log", f"{iso(t)} lineages: {'restart' if kind == 'crash' else 'resume'} lineage {n} "
                                            f"({kind}: {why[:300]}) -> lineage.sh {' '.join(argv)}\n")
         self.w.sh(["systemctl", "--user", "reset-failed", f"jane-lineage-{n}"], 30)
-        r = self.w.lineage_sh(argv, env={"JH_SRC_REF": d["src_ref"]} if d.get("src_ref") else None)
+        r = self.w.lineage_sh(argv, env={**({"JH_SRC_REF": d["src_ref"]} if d.get("src_ref") else {}),
+                                         **self.night_env(n)} or None)
         restarts.append({"t": t, "at": iso(t), "kind": kind, "why": why[:500], "argv": argv, "rc": r.returncode})
         d["restarts"] = restarts[-50:]
         d["invocation"] = {"id": "", "log_offset": 0}
@@ -2666,7 +2676,7 @@ class Driver:
                   "invocation": {"id": "", "log_offset": 0}})
         self.save_dj(n, d)
         cap = self.capacity_at_start(n, d, int(plan.get("candidates", 3)))   # D63, lineage 4+: RUN/capacity.json
-        r = self.w.lineage_sh(argv)   # the unit's first output comes long after systemd-run returns
+        r = self.w.lineage_sh(argv, env=self.night_env(n) or None)   # first output comes long after systemd-run returns
         if r.returncode:
             self.block(n, f"lineage.sh {' '.join(argv)} failed: {(r.stderr or r.stdout)[-400:]}")
         self.w.append(run / "lineage.log", f"{iso(t)} lineages: start lineage {n} from {LIVE} @ {commit}: "

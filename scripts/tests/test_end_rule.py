@@ -103,6 +103,18 @@ class EndRule(TL.World_):
         self.assertIsNone(self.d.end_rule(4, {}, "jane-lineage-4"))
         self.assertEqual(self.stops, [])
 
+    def test_night_remote_env_on_every_start(self):
+        """Remote nights: driver/night-remote-lineage-<n>.json enabled -> JH_NIGHT_REMOTE=1 on each (re)start; absent,
+        disabled or unreadable -> nothing (devbox nights)."""
+        self.assertEqual(self.d.night_env(4), {})
+        f = L.DRIVER_DIR / "night-remote-lineage-4.json"
+        f.write_text(json.dumps({"enabled": True, "from_gen": 3}))
+        self.assertEqual(self.d.night_env(4), {"JH_NIGHT_REMOTE": "1", "JH_NIGHT_CAMPAIGN": "jh-night"})
+        f.write_text(json.dumps({"enabled": False}))
+        self.assertEqual(self.d.night_env(4), {})
+        f.write_text("{not json")
+        self.assertEqual(self.d.night_env(4), {})
+
     def test_pack_restart_request_once_at_the_verdict(self):
         """Nov 20 (D62 declared combinations): driver/pack-restart-lineage-<n>.json restarts the lineage once at gen's
         verdict so the next generation drafts with the live pack and core; nothing before the verdict, never twice."""
