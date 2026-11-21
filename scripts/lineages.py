@@ -1463,9 +1463,18 @@ class Driver:
         makes every start and restart of lineage n pass JH_NIGHT_REMOTE=1 (nights on a jh-night box, the devbox cap off);
         absent or disabled: nights on the devbox (2 at once). Read at each start, so a crash restart keeps the choice."""
         req = jload(DRIVER_DIR / f"night-remote-lineage-{n}.json")
-        if isinstance(req, dict) and req.get("enabled"):
-            return {"JH_NIGHT_REMOTE": "1", "JH_NIGHT_CAMPAIGN": str(req.get("campaign") or "jh-night")}
-        return {}
+        if not (isinstance(req, dict) and req.get("enabled")):
+            return {}
+        g = req.get("from_gen")   # only from a generation boundary: gen from_gen-1's verdict must exist (a crash
+        if isinstance(g, int) and g >= 1 and not (run_dir(n) / "gens" / f"gen-{g - 1}" / "record.json").exists():
+            return {}             # restart mid-generation keeps the nights where that generation started them)
+        cap = run_dir(n) / "capacity.json"   # the devbox cap's nights_max (2) gives way to the plan's again
+        c = jload(cap)
+        if isinstance(c, dict) and c.get("nights_max_plan") and c.get("nights_max") != c["nights_max_plan"] \
+                and not self.dry:
+            c["nights_max"], c["nights_max_why"] = c["nights_max_plan"], "remote nights: the plan's nights_max"
+            self.w.write(cap, json.dumps(c, indent=1) + "\n")
+        return {"JH_NIGHT_REMOTE": "1", "JH_NIGHT_CAMPAIGN": str(req.get("campaign") or "jh-night")}
 
     def restart(self, n: int, d: dict, kind: str, why: str) -> str:
         run = run_dir(n)

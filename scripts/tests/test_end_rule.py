@@ -108,8 +108,16 @@ class EndRule(TL.World_):
         disabled or unreadable -> nothing (devbox nights)."""
         self.assertEqual(self.d.night_env(4), {})
         f = L.DRIVER_DIR / "night-remote-lineage-4.json"
-        f.write_text(json.dumps({"enabled": True, "from_gen": 3}))
+        f.write_text(json.dumps({"enabled": True}))
         self.assertEqual(self.d.night_env(4), {"JH_NIGHT_REMOTE": "1", "JH_NIGHT_CAMPAIGN": "jh-night"})
+        f.write_text(json.dumps({"enabled": True, "from_gen": 4}))   # gen 3's verdict not there yet: not yet
+        self.assertEqual(self.d.night_env(4), {})
+        (self.run4 / "capacity.json").write_text(json.dumps({"nights_max": 2, "nights_max_plan": 6}))
+        g3 = self.run4 / "gens" / "gen-3"
+        g3.mkdir(parents=True)
+        (g3 / "record.json").write_text("{}")
+        self.assertEqual(self.d.night_env(4)["JH_NIGHT_REMOTE"], "1")
+        self.assertEqual(json.loads((self.run4 / "capacity.json").read_text())["nights_max"], 6)
         f.write_text(json.dumps({"enabled": False}))
         self.assertEqual(self.d.night_env(4), {})
         f.write_text("{not json")
