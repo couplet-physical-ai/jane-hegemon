@@ -4077,6 +4077,31 @@
     "unstack"
    ],
    "source": "tasks/T547/task.json"
+  },
+  {
+   "task": "T549",
+   "title": "Push the cat-treat carton onto the taped spot",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, orange band",
+     "material": "corrugated cardboard",
+     "state": "carton of cat treats, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T549/task.json"
   }
  ]
 }
