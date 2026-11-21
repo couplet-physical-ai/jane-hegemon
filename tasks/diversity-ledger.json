@@ -3236,6 +3236,37 @@
     "reslide"
    ],
    "source": "tasks/T516/task.json"
+  },
+  {
+   "task": "T518",
+   "title": "Seat the binding-comb box in the binder drawer insert",
+   "batch": "L7 batch 9",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, blue lid",
+     "material": "printed board",
+     "state": "box of binding combs, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of cover labels, closed; stacked on the comb box (v:stacked)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T518/task.json"
   }
  ]
 }
