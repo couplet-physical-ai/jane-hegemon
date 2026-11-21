@@ -3711,6 +3711,38 @@
     "reorient"
    ],
    "source": "tasks/T535/task.json"
+  },
+  {
+   "task": "T533",
+   "title": "Stack the keg-seal box on the crown-cap box in the dispatch tray",
+   "batch": "L7 batch 11",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, brown band",
+     "material": "printed board",
+     "state": "box of crown caps, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "box of keg seals, closed; stacked on the cap box (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T533/task.json"
   }
  ]
 }
