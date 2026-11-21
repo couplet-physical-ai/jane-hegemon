@@ -4045,6 +4045,38 @@
     "unstack"
    ],
    "source": "tasks/T545/task.json"
+  },
+  {
+   "task": "T547",
+   "title": "Stack the twine box on the thimble box in the dispatch tray",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, navy band",
+     "material": "printed board",
+     "state": "box of rope thimbles, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "box of whipping twine, closed; stacked on the thimble box (v:stacked)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T547/task.json"
   }
  ]
 }
