@@ -190,6 +190,19 @@ class Spool(unittest.TestCase):
         r = self.client("--orders", "WO-1002")
         self.assertEqual(r.returncode, 0, r.stdout)
 
+    def test_library_the_robot_would_not_load_is_refused_with_the_reason(self):
+        """Nov 21: rehearse_fn's install check raises SnapshotError -> "not run: <reason>" at once, not counted."""
+        from night.spool import SnapshotError
+        real = self.svc.rehearse_fn
+        self.svc.rehearse_fn = lambda *a, **k: (_ for _ in ()).throw(
+            SnapshotError("the robot would not load this library: checkpoint files without models/checkpoints.json"))
+        r = self.client("--orders", "WO-1001")
+        self.assertIn("not run: the robot would not load this library", r.stdout)
+        self.assertEqual(self.svc.used(), 0)
+        self.svc.rehearse_fn = real
+        r = self.client("--orders", "WO-1001")
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_library_outside_or_with_links_refused(self):
         r = subprocess.run([sys.executable, str(self.work / "bin" / "rehearse"), "--library", "/etc", "--orders",
                             "WO-1001", "--wait-min", "0.5"], capture_output=True, text=True, timeout=60,

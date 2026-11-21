@@ -123,6 +123,36 @@ class RehearseFn(Tmp):
             with self.assertRaises(BoxLost):
                 R.night(self.run_dir, "g3-x", cand, lib_in, self.tmp / "day", False, 0)
 
+    def test_library_no_box_would_install_is_refused_at_once(self):
+        """Nov 21: rehearse_fn runs the box-side install checks first; a library no box would install raises the spool's
+        SnapshotError (Jane reads "not run: ...") and no arm is submitted."""
+        from night.spool import SnapshotError
+        from stage import box as B
+        out = []
+
+        def bad(_lib):
+            raise ValueError("library rehearsal-1: checkpoint files without models/checkpoints.json")
+
+        def refused_night(**kw):
+            with self.assertRaises(SnapshotError) as cm:
+                kw["rehearse_fn"](self.cells, str(self.tmp / "snap"), str(self.tmp / "base-r1"))
+            out.append(str(cm.exception))
+            return {"library_out": "", "shipped": False, "usage": {"output": 5, "messages": 1}}
+
+        cand = self.tmp / "cand"
+        (cand / "skills" / "crystallizer").mkdir(parents=True)
+        (cand / "skills" / "crystallizer" / "recipe.json").write_text("{}")
+        lib_in = make_library(self.tmp / "base-r1")
+        arms = []
+        with mock.patch.object(R, "EXAM", L3), mock.patch.object(R, "LIBS", self.tmp / "libs"), \
+                mock.patch.object(R, "arm", lambda *a, **k: arms.append(a)), \
+                mock.patch.object(R, "night_preflight", lambda: None), mock.patch.object(B, "check_library", bad), \
+                mock.patch("night.run.run_night", refused_night):
+            R.night(self.run_dir, "g3-x", cand, lib_in, self.tmp / "day", False, 0)
+        self.assertEqual(arms, [])
+        self.assertIn("the robot would not load this library", out[0])
+        self.assertIn("checkpoints.json", out[0])
+
     def test_lineage2_calls_unchanged(self):
         for a, kw in self.calls(L2, None):
             self.assertEqual(kw, {"night": 0})

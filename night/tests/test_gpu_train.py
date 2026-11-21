@@ -412,6 +412,23 @@ class Checkpoints(unittest.TestCase):
         with self.assertRaises(ValueError):
             GT.check_checkpoints(lib, 1)
 
+    def test_rust_sources_are_never_checkpoints(self):
+        """Nov 21: a Rust library's rust/ sources never reach a box, so a test fixture there (hand2-parity.bin) is not a
+        checkpoint; the same file in a Python library, or outside rust/, still is."""
+        lib = make_library(self.tmp / "lib")
+        fx = lib / "rust" / "jl-skills" / "tests" / "fixtures"
+        fx.mkdir(parents=True)
+        (fx / "hand2-parity.bin").write_bytes(b"\0" * 64)
+        with self.assertRaises(ValueError):          # a Python library: a checkpoint without the manifest
+            GT.check_checkpoints(lib)
+        (lib / "library" / "build.json").write_text("{}")
+        self.assertEqual(GT.check_checkpoints(lib), {})
+        self.assertEqual(GT.ref_checkpoints(lib, None), {})
+        (lib / "models").mkdir(exist_ok=True)
+        (lib / "models" / "head.bin").write_bytes(b"\0" * 64)
+        with self.assertRaises(ValueError):          # outside rust/: still a checkpoint
+            GT.check_checkpoints(lib)
+
     def test_no_checkpoints_no_file(self):
         lib = make_library(self.tmp / "lib")
         self.assertEqual(GT.ref_checkpoints(lib, None), {})

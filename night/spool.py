@@ -571,15 +571,22 @@ class RehearsalService:
         reh.snapshot, reh.sha = snap, tree_sha(snap)
         if self.on_event:
             self.on_event({"what": "rehearsal-started", "n": n, "id": rid, "orders": len(orders), "sha": reh.sha})
-        if self.hard_cap:   # D42: the first pass ends by the night's deadline too (never started past it)
-            res = {"new": [], "old": []} if self._past() else \
-                self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg), deadline=self.deadline)
-            reh.rows = res
-            if self._past():
-                return self._cutoff(reh, rid, res, None)
-        else:
-            res = self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg))
-            reh.rows = res
+        try:
+            if self.hard_cap:   # D42: the first pass ends by the night's deadline too (never started past it)
+                res = {"new": [], "old": []} if self._past() else \
+                    self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg), deadline=self.deadline)
+            else:
+                res = self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg))
+        except SnapshotError as e:   # the rig's library check (stage/round.py): no box would install it; Jane is told
+            reh.status, reh.error, reh.t1 = "refused", str(e)[:300], time.time()
+            self._respond(rid, {"id": rid, "status": "refused", "text": f"not run: {e}\n"})
+            self._status()
+            if self.on_event:
+                self.on_event({"what": "rehearsal-refused", "n": n, "id": rid, "error": str(e)[:300]})
+            return
+        reh.rows = res
+        if self.hard_cap and self._past():
+            return self._cutoff(reh, rid, res, None)
         if self.rerun_discordant:
             sc = self._repeat(reh, rid, res)
         else:

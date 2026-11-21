@@ -941,6 +941,12 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                 tag = tags.get(str(library_pkg_dir)) or sha8(str(library_pkg_dir), str(time.time()))
                 return rehearse_repeat(run, cand_id, cand_dir, cells, Path(library_pkg_dir), Path(baseline_pkg_dir), tag,
                                        rerun, deadline, nk.get("night"))
+            from stage import box as B  # noqa: PLC0415
+            try:   # the box-side install checks, here first: a library no box would install is refused at once
+                B.check_library(Path(library_pkg_dir))
+            except ValueError as e:
+                from night.spool import SnapshotError  # noqa: PLC0415
+                raise SnapshotError(f"the robot would not load this library: {e}") from e
             tag = sha8(str(library_pkg_dir), str(time.time()))
             tags[str(library_pkg_dir)] = tag
             # D42 (exam night.hard_cap): the night's deadline bounds the first pass too, both arms; absent: as before

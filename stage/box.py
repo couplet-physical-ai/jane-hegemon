@@ -521,25 +521,30 @@ def gpu_train_key() -> dict | None:
     return (_lineage_exam().get("night") or {}).get("gpu_train") or None
 
 
+def check_library(lib_dir: Path) -> tuple:
+    """The library package's own checks, the same on every box (no box needed): a Rust library's manifest (D56) and,
+    under the exam's night.gpu_train (D53), the size cap and every checkpoint against models/checkpoints.json.
+    -> (rust manifest or None, checkpoint refs); ValueError when the package cannot be installed anywhere."""
+    rust, refs = None, {}
+    if (Path(lib_dir) / "library" / "build.json").is_file():   # D56: a Rust library (lineage 4+); Python: as before
+        from night import jlbuild as JL
+        rust = JL.check_manifest(Path(lib_dir), library_key())
+    key = gpu_train_key()
+    if key:   # D53: the size cap and every checkpoint against its sha256 in models/checkpoints.json, here and there
+        from night import gpu as GT
+        refs = GT.check_checkpoints(Path(lib_dir), float(key.get("max_library_mb", 200)))
+    return rust, refs
+
+
 def _install_library(box: Box, lib_dir: Path, prefix: str) -> str:
     dest = f"{HOME}/libs/{prefix}"
     rc, out, _ = ssh(box, f"test -f {dest}/.jh-complete && echo have", 30)
     if rc == 0 and "have" in out:
         return prefix
-    key, refs = gpu_train_key(), {}
-    rust = None
-    if (Path(lib_dir) / "library" / "build.json").is_file():   # D56: a Rust library (lineage 4+); Python: as before
-        from night import jlbuild as JL
-        try:
-            rust = JL.check_manifest(Path(lib_dir), library_key())
-        except ValueError as e:
-            raise RuntimeError(f"install_library {prefix}: {e}") from e
-    if key:   # D53: the size cap and every checkpoint against its sha256 in models/checkpoints.json, here and there
-        from night import gpu as GT
-        try:
-            refs = GT.check_checkpoints(Path(lib_dir), float(key.get("max_library_mb", 200)))
-        except ValueError as e:
-            raise RuntimeError(f"install_library {prefix}: {e}") from e
+    try:
+        rust, refs = check_library(Path(lib_dir))
+    except ValueError as e:
+        raise RuntimeError(f"install_library {prefix}: {e}") from e
     bash(box, f"mkdir -p {dest}", 30)
     # D56: a Rust library's sources stay here (the box runs the built module only)
     rc = rsync(box, f"{lib_dir}/", f"{dest.replace('~/', '')}/", 600,

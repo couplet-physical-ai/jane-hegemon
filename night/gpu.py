@@ -237,6 +237,16 @@ def is_checkpoint(p: Path) -> bool:
     return p.is_file() and not p.is_symlink() and p.suffix.lower() in CKPT_SUFFIXES
 
 
+def checkpoint_files(lib: Path) -> list[Path]:
+    """A library package's checkpoint files. A Rust library's rust/ sources (D56) never reach a box (install_library
+    excludes them; the box runs the built module), so a file there is source, never a checkpoint (Nov 21: a test
+    fixture rust/jl-skills/tests/fixtures/hand2-parity.bin refused the L6 gen-1 rehearsal on every lane for 93 min)."""
+    lib = Path(lib)
+    rust = (lib / "library" / "build.json").is_file()
+    return sorted(x for x in lib.rglob("*") if is_checkpoint(x) and "__pycache__" not in x.parts
+                  and not (rust and x.relative_to(lib).parts[:1] == ("rust",)))
+
+
 def tree_bytes(d: Path) -> int:
     return sum(p.stat().st_size for p in Path(d).rglob("*") if p.is_file() and not p.is_symlink()
                and "__pycache__" not in p.parts)
@@ -282,7 +292,7 @@ def ref_checkpoints(lib: Path, store: CheckpointStore | None, diversity: dict | 
     training-data diversity as "data_diversity" (numbers only)."""
     lib = Path(lib)
     refs, out = {}, {}
-    for p in sorted(x for x in lib.rglob("*") if is_checkpoint(x) and "__pycache__" not in x.parts):
+    for p in checkpoint_files(lib):
         rel = str(p.relative_to(lib))
         rec = store.put(p, rel, "ship") if store is not None else {"sha256": TS.sha256_file(p), "bytes": p.stat().st_size}
         refs[rel] = {"sha256": rec["sha256"], "bytes": rec["bytes"]}
@@ -303,7 +313,7 @@ def check_checkpoints(lib: Path, max_mb: float | None = None) -> dict:
         raise ValueError(f"library {lib.name}: {tree_bytes(lib) / 1e6:.0f} MB over the {max_mb:g} MB cap")
     p = lib / "models" / "checkpoints.json"
     if not p.exists():
-        if any(is_checkpoint(x) for x in lib.rglob("*")):
+        if checkpoint_files(lib):
             raise ValueError(f"library {lib.name}: checkpoint files without models/checkpoints.json")
         return {}
     refs = json.loads(p.read_text()).get("files") or {}
@@ -311,7 +321,7 @@ def check_checkpoints(lib: Path, max_mb: float | None = None) -> dict:
         f = lib / rel
         if not f.is_file() or f.is_symlink() or TS.sha256_file(f) != r.get("sha256"):
             raise ValueError(f"library {lib.name}: {rel} does not match its sha256 in models/checkpoints.json")
-    extra = [str(x.relative_to(lib)) for x in lib.rglob("*") if is_checkpoint(x) and str(x.relative_to(lib)) not in refs]
+    extra = [str(x.relative_to(lib)) for x in checkpoint_files(lib) if str(x.relative_to(lib)) not in refs]
     if extra:
         raise ValueError(f"library {lib.name}: checkpoint files not in models/checkpoints.json: {extra[:3]}")
     return refs
