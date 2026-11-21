@@ -1,0 +1,671 @@
+{
+ "id": "T539",
+ "title": "Stand the ink box orange end up in the pick tray",
+ "setting": "Stationery wholesaler's pick shelf, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed location labels along its front), a tall white box of a bottle of refill ink with an orange end on the deck, a shallow grey pick tray with an order card on the deck's right end, a grey pick tote on a stand to the left, two lower decks of boxed stock, a roll of packing tape, a bundle of rubber bands and a pick list on the deck's far half; blue and orange pallet racking of stationery cartons, steel shelving of boxed files and archive boxes, a pallet of copier-paper cartons, a pick trolley of grey totes, a packing bench and a pick wave board around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the racking beams.",
+ "objects": [
+  "ink box: tall white printed board box of a bottle of refill ink with an orange end panel at the top and a purple product label, 75 x 65 x 160 mm, 0.35 kg",
+  "pick tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end"
+ ],
+ "goal": "The ink box stands upright with its orange end on top, in the pick tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the ink box fell over on the deck and lies on its side, orange end away from the robot: the robot has to notice it is lying down, stand it up orange end on top (grasp it across near its orange end and tip it up on its bottom edge) and then put it in the tray standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T539.routine:Routine",
+ "gt": "tasks.T539.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Stationery pick shelf, wire rack: the boxed bottle of refill ink for an office order (tall white box with an orange end, about 75 x 65 x 160 mm) is on the top deck. Stand it upright with the orange end on top in the shallow grey pick tray on the right end of the deck.",
+ "station_label": "Exowatt Austin stationery wholesaler pick shelf, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "ink_box": {
+    "at": [
+     0.44,
+     -0.02,
+     0.866
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "ink_box": {
+      "at": [
+       0.5,
+       -0.1,
+       0.8185
+      ],
+      "yaw_deg": 75,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "ink_box",
+   "size": [
+    0.075,
+    0.065,
+    0.16
+   ],
+   "mass": 0.35,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.05
+   ],
+   "half": [
+    0.13,
+    0.11
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "reorient": {
+   "axis": "x",
+   "top_rgb": [
+    217,
+    104,
+    31
+   ]
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "ink_box_in_the_pick_tray",
+    "kind": "in_region",
+    "object": "ink_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.87
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "ink_box_upright",
+    "kind": "upright",
+    "object": "ink_box",
+    "max_tilt_deg": 15.0
+   },
+   {
+    "name": "ink_box_at_rest",
+    "kind": "at_rest",
+    "object": "ink_box"
+   },
+   {
+    "name": "ink_box_released",
+    "kind": "released",
+    "object": "ink_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c9c7c0"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2b4f7a",
+    "#d9661f",
+    "#7d8288",
+    "#9aa0a5",
+    "#5a6067",
+    "#3a3d42"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9fa5a8",
+    "#b3b8bb"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#8b8a85"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#ebe8e0",
+    "#b48a58",
+    "#e2ddd0",
+    "#b8915f",
+    "#e9e5da",
+    "#6d7680",
+    "#c7b796",
+    "#a8865a",
+    "#7a6a52"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#24508a",
+    "#e3c31f",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.7,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.4,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.4,
+    -1.6,
+    0.14
+   ],
+   "yaw_deg": 8
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.75,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 8,
+ "semantics": {
+  "source": "Isaac Lab in-hand reorient (BSD-3-Clause): the target orientation = the printed end up",
+  "note": "semantics adapted from Isaac Lab's task definitions (BSD-3-Clause, no code copied)"
+ },
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "5e7aad4a9b32f107583974f253d166fb9314eeef5470bd6acc33f5deac4bca52",
+  "usd": "6eee2de71248af1ce3368a37262453f96f8d391c2a764e654c8e5a70e590ced2",
+  "isaac": "fbab1ffc0939fcd321ad184692f021d986bcf9b24b9cd8ba5d34f826bb657287",
+  "realism": "13253d60f7540e8627993d0af8161cb953eb6c17f81ec719ad2a08a28454863c",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "53e41140eaa4ac13a5a4ea27d862b69e64850e9b91794ca2fda95c60dfaf01ba",
+  "realism4": "cc03eb105527177136caca30afe888f796c2c8a729c757b88aa61903270fc3b6"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T539/nominal/reg": 1.0,
+    "T539/nominal/hard": 1.0,
+    "T539/v:tipped/reg": 0.5,
+    "T539/v:tipped/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "8922a8d955614288",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T539/20261121T0600Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-21T06:51Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T539/nominal/reg": 1.0,
+    "T539/nominal/hard": 1.0,
+    "T539/v:tipped/reg": 0.0,
+    "T539/v:tipped/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T539/reference/20261121T0607Z",
+   "box": "jh-jh-ft12-2",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-21T06:11Z"
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "pending (1 of 2 windows)"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pending (1 of 2 windows)",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft12/controls/C2-20261121T0615Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.0012,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 11,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 7,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 145.1,
+     "min": 111.3,
+     "max": 169.3,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T539/canary/20261121T0600Z/task",
+    "at": "2026-11-21T06:26Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft12/controls/C2-20261121T0615Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T539/canary/20261121T0600Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft12/controls/C2-20261121T0615Z/control",
+      "at": "2026-11-21T06:26Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.0012,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft12/controls/C2-20261121T0615Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 145.1,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "pending (1 of 2 windows)",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-tipped-reg-16",
+     "v-tipped-hard-16",
+     "nominal-reg-17",
+     "nominal-hard-17"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft12/controls/C2-20261121T0615Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.3618,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 11,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 1,
+     "cut": 2,
+     "refused": 3,
+     "retried": 12,
+     "lost": 3,
+     "lost_rate": 0.1,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 145.1,
+     "min": 111.3,
+     "max": 169.3,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T539/canary/20261121T0600Z/task",
+    "at": "2026-11-21T06:26Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft12/controls/C2-20261121T0615Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T539/canary/20261121T0600Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft12/controls/C2-20261121T0615Z/control-dressed",
+      "at": "2026-11-21T06:26Z",
+      "reality_questions": 6,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.3618,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft12/controls/C2-20261121T0615Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.1,
+      "frames_luma_median": 145.1,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "pending (1 of 2 windows)",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "passed": false,
+  "dropped": "room not admitted: the stationery wholesaler's pick shelf failed on its first task (T534 D86 pooled 9 vs 6); W1 6 vs 3 (C2) recorded; withdrawn without a second window (as T513, T529)"
+ },
+ "pool": "dropped"
+}

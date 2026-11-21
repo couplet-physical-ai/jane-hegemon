@@ -3768,6 +3768,32 @@
     "reslide"
    ],
    "source": "tasks/T534/task.json"
+  },
+  {
+   "task": "T539",
+   "title": "Stand the ink box orange end up in the pick tray",
+   "batch": "L7 batch 11",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, orange end, purple label",
+     "material": "printed board",
+     "state": "tall box of a bottle of refill ink, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T539/task.json"
   }
  ]
 }
