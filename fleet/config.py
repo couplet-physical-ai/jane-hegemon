@@ -137,12 +137,26 @@ CPU_TYPES = {
     "c7i.16xlarge": (64, 0, 2.856),
     "c7a.16xlarge": (64, 0, 3.28448),
 }
+# Graviton (arm64) CPU types: the night box (night/remote.py, JH_NIGHT_REMOTE=1). Jane's night sandbox runs the devbox's
+# aarch64 runtime byte for byte (python, torch, phi, the Rust toolchain), so its box has the devbox's CPU (Graviton4)
+# and, as m8g(d).4xlarge, the devbox's own vCPU count and memory (devbox-farce is an m8g.4xlarge). Never on the default
+# ladder (CPU_LAUNCH_TYPES): only by an explicit --type; the AMI is Ubuntu 24.04 arm64 (CPU_AMI_SSM_ARM). On-demand
+# USD/h: AWS Price List API, us-east-1, Linux, shared tenancy, 2026-11-20. The d types carry a local NVMe disk (the
+# night box's /data).
+CPU_ARM_TYPES = {
+    "m8gd.4xlarge": (16, 0, 0.92256),
+    "m8g.4xlarge": (16, 0, 0.71808),
+    "c8gd.4xlarge": (16, 0, 0.78384),
+    "c8g.4xlarge": (16, 0, 0.63808),
+}
+CPU_TYPES.update(CPU_ARM_TYPES)
 TYPES.update(CPU_TYPES)
 CPU_LAUNCH_TYPES = ["c7i.8xlarge", "c7a.8xlarge", "c7i.16xlarge", "c7a.16xlarge"]   # ladder order
 CPU_PER_LANE = 2          # one MuJoCo lane per 2 vCPU (`--cpu-per-lane`)
 CPU_LANE_MB = 2048        # planning RAM per MuJoCo lane; a measured larger mean of our lanes wins
 CPU_MEM_HEADROOM_MB = 4096  # RAM never planned for lanes (OS, page cache, the probe)
 CPU_AMI_SSM = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
+CPU_AMI_SSM_ARM = "/aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id"
 CPU_ROOT_EBS = {"VolumeSize": 200, "VolumeType": "gp3", "DeleteOnTermination": True}   # gp3 baseline IOPS
 CLASS_TAG = "exowatt:lane-class"   # "cpu" on CPU boxes (GPU boxes carry no such tag)
 
@@ -240,6 +254,11 @@ def od_price(region: str, itype: str) -> float | None:
 def is_cpu_type(itype: str | None) -> bool:
     """A CPU box type of the controller's `--class cpu` (MuJoCo lanes, no GPU)."""
     return (itype or "") in CPU_TYPES
+
+
+def cpu_arch(itype: str | None) -> str:
+    """"arm64" for a Graviton CPU type (CPU_ARM_TYPES), else "amd64" (every other CPU type, as before)."""
+    return "arm64" if (itype or "") in CPU_ARM_TYPES else "amd64"
 
 
 def box_class(itype: str | None) -> str:

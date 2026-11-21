@@ -160,20 +160,29 @@ def user_data() -> str:
     )
 
 
-def resolve_ami(region: str) -> str:
-    """The current Ubuntu 24.04 amd64 gp3 AMI of a region (public SSM parameter), cached per process."""
-    if region not in _AMI_CACHE:
-        d = aws.run("ssm", "get-parameter", ["--name", config.CPU_AMI_SSM], region=region) or {}
+def _ami_key(region: str, arch: str) -> str:
+    return region if arch == "amd64" else f"{region}/{arch}"
+
+
+def resolve_ami(region: str, arch: str = "amd64") -> str:
+    """The current Ubuntu 24.04 gp3 AMI of a region (public SSM parameter), cached per process. `arch` "arm64": the
+    Graviton night box (config.CPU_ARM_TYPES, CPU_AMI_SSM_ARM); the default is the amd64 AMI, as before."""
+    if arch not in ("amd64", "arm64"):
+        raise aws.AwsError("BadAmi", f"no Ubuntu AMI parameter for arch {arch!r}", "fatal")
+    k = _ami_key(region, arch)
+    if k not in _AMI_CACHE:
+        name = config.CPU_AMI_SSM if arch == "amd64" else config.CPU_AMI_SSM_ARM
+        d = aws.run("ssm", "get-parameter", ["--name", name], region=region) or {}
         ami = (d.get("Parameter") or {}).get("Value", "")
         if not AMI_RE.match(ami):
-            raise aws.AwsError("BadAmi", f"SSM {config.CPU_AMI_SSM} in {region} returned {ami!r}", "fatal")
-        _AMI_CACHE[region] = ami
-    return _AMI_CACHE[region]
+            raise aws.AwsError("BadAmi", f"SSM {name} in {region} returned {ami!r}", "fatal")
+        _AMI_CACHE[k] = ami
+    return _AMI_CACHE[k]
 
 
-def resolved_ami(region: str) -> str | None:
+def resolved_ami(region: str, arch: str = "amd64") -> str | None:
     """What resolve_ami returned in this process (the guard's reference value), or None."""
-    return _AMI_CACHE.get(region)
+    return _AMI_CACHE.get(_ami_key(region, arch))
 
 
 GATE_CMD = ("bash -c 'cloud-init status --wait >/dev/null 2>&1; "
