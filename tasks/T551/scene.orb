@@ -1,0 +1,457 @@
+# T551 hotel linen-and-amenities store after hours: a wire rack's top deck in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a corrugated carton of guest soaps at the front of the deck goes
+# into the taped target further back, pushed, never lifted (no stop: the tape marks where it must end); in v:snag
+# it was set down turned.
+#
+#   python3 -m tasks.kit.build T551        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "linen_store" {
+  floor = [8, 6] m
+  color = "#7d7a73"
+}
+
+# Wire stock rack in the electrical stores cage: chrome wire shelving, top deck at 0.78 with a black hardboard
+# liner (the robot works on it), two lower decks full of boxed stock; a grey kitting tote on a stand to the left, a grey returns bin on the deck's right end; a
+# label holder strip along the deck front; a tall back rack of boxed breakers and cable reels behind.
+part "stock_rack" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m color = "#1e1f21" }   # hardboard liner (black)
+  collision "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m }
+  visual "box" { size = [0.21, 0.19, 0.004] m at = [0.45, -0.3, 0.788] m color = "#3d4247" }   # returns bin floor
+  collision "box" { size = [0.21, 0.19, 0.004] m at = [0.45, -0.3, 0.788] m }
+  visual "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.3925, 0.82] m color = "#3d4247" }   # returns bin wall
+  collision "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.3925, 0.82] m }
+  visual "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.2075, 0.82] m color = "#3d4247" }   # returns bin wall
+  collision "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.2075, 0.82] m }
+  visual "box" { size = [0.005, 0.18, 0.06] m at = [0.3475, -0.3, 0.82] m color = "#3d4247" }   # returns bin wall
+  collision "box" { size = [0.005, 0.18, 0.06] m at = [0.3475, -0.3, 0.82] m }
+  visual "box" { size = [0.005, 0.18, 0.06] m at = [0.5525, -0.3, 0.82] m color = "#3d4247" }   # returns bin wall
+  collision "box" { size = [0.005, 0.18, 0.06] m at = [0.5525, -0.3, 0.82] m }
+  visual "box" { size = [0.0008, 0.09, 0.03] m at = [0.3445, -0.3, 0.826] m color = "#24508a" }   # RETURNS card (blue)
+  visual "box" { size = [0.0004, 0.07, 0.004] m at = [0.3441, -0.3, 0.831] m color = "#f2f2ee" }
+  visual "box" { size = [0.0004, 0.05, 0.004] m at = [0.3441, -0.3, 0.822] m color = "#f2f2ee" }
+  visual "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.77] m color = "#b9bec2" }   # wire deck
+  collision "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.77] m }
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.33, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.372, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.414, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.456, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.498, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.54, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.582, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.624, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.666, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.708, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.75, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.792, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.33, -0.47, 0.39] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.33, -0.47, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.33, 0.43, 0.39] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.33, 0.43, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.79, -0.47, 0.39] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.79, -0.47, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.79, 0.43, 0.39] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.79, 0.43, 0.39] m }
+  visual "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.15] m color = "#b9bec2" }   # lower deck
+  collision "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.15] m }
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.38, 0.26] m color = "#e8e3d6" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.2, 0.26] m color = "#b48a58" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.02, 0.26] m color = "#2a8a8a" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, 0.16, 0.26] m color = "#a57c4f" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, 0.34, 0.26] m color = "#e2ddd0" }   # boxed stock
+  visual "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.46] m color = "#b9bec2" }   # lower deck
+  collision "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.46] m }
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.38, 0.57] m color = "#e8e3d6" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.2, 0.57] m color = "#b48a58" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.02, 0.57] m color = "#2a8a8a" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, 0.16, 0.57] m color = "#a57c4f" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, 0.34, 0.57] m color = "#e2ddd0" }   # boxed stock
+  visual "box" { size = [0.012, 0.92, 0.03] m at = [0.316, -0.02, 0.775] m color = "#e9e7e0" }   # label holder strip (white)
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, -0.4, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, -0.405, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, -0.405, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, -0.405, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.36, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.356, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.352, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.348, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.344, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.34, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.336, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.332, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.328, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, -0.21, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, -0.215, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, -0.215, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, -0.215, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.17, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.166, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.162, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.158, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.154, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.15, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.146, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.142, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.138, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, -0.02, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, -0.025, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, -0.025, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, -0.025, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.02, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.024, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.028, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.032, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.036, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.04, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.044, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.048, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.052, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, 0.17, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, 0.165, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, 0.165, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, 0.165, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.21, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.214, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.218, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.222, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.226, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.23, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.234, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.238, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.242, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, 0.36, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, 0.355, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, 0.355, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, 0.355, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.4, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.404, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.408, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.412, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.416, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.42, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.424, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.428, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.432, 0.768] m color = "#151515" }
+  visual "box" { size = [0.34, 0.3, 0.03] m at = [0.46, 0.35, 0.765] m color = "#3d4247" }   # tote stand top
+  collision "box" { size = [0.34, 0.3, 0.03] m at = [0.46, 0.35, 0.765] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.32, 0.22, 0.375] m color = "#3d4247" }   # stand leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.32, 0.22, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.32, 0.48, 0.375] m color = "#3d4247" }   # stand leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.32, 0.48, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.6, 0.22, 0.375] m color = "#3d4247" }   # stand leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.6, 0.22, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.6, 0.48, 0.375] m color = "#3d4247" }   # stand leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.6, 0.48, 0.375] m }
+  visual "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m color = "#5b6167" }   # tote floor
+  collision "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m }
+  visual "box" { size = [0.3, 0.006, 0.11] m at = [0.44, 0.223, 0.839] m color = "#5b6167" }   # tote side
+  collision "box" { size = [0.3, 0.006, 0.11] m at = [0.44, 0.223, 0.839] m }
+  visual "box" { size = [0.006, 0.22, 0.11] m at = [0.293, 0.33, 0.839] m color = "#5b6167" }   # tote end
+  collision "box" { size = [0.006, 0.22, 0.11] m at = [0.293, 0.33, 0.839] m }
+  visual "box" { size = [0.3, 0.006, 0.11] m at = [0.44, 0.437, 0.839] m color = "#5b6167" }   # tote side
+  collision "box" { size = [0.3, 0.006, 0.11] m at = [0.44, 0.437, 0.839] m }
+  visual "box" { size = [0.006, 0.22, 0.11] m at = [0.587, 0.33, 0.839] m color = "#5b6167" }   # tote end
+  collision "box" { size = [0.006, 0.22, 0.11] m at = [0.587, 0.33, 0.839] m }
+  visual "box" { size = [0.0008, 0.12, 0.06] m at = [0.2892, 0.33, 0.844] m color = "#f2f2ee" }   # kitting card in the tote's end slot
+  visual "box" { size = [0.0004, 0.09, 0.004] m at = [0.2888, 0.322, 0.864] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.075, 0.004] m at = [0.2888, 0.322, 0.853] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.004] m at = [0.2888, 0.322, 0.842] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.045, 0.004] m at = [0.2888, 0.322, 0.831] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.1, 0.008] m at = [0.2888, 0.33, 0.871] m color = "#c0392b" }   # kit card header
+  visual "cylinder" { radius = 0.0022 m length = 0.2 m at = [0.71182, -0.10208, 0.7884] m rpy = [0, 90, 76] deg color = "#1b1c1e" }   # bag tie
+  visual "box" { size = [0.016, 0.006, 0.006] m at = [0.73057, 0.00428, 0.789] m rpy = [0, 0, 80] deg color = "#e3c31f" }   # tie end
+  visual "cylinder" { radius = 0.0045 m length = 0.0012 m at = [0.73266, 0.01609, 0.7868] m color = "#c8a640" }   # tie eyelet
+  visual "cylinder" { radius = 0.0022 m length = 0.2 m at = [0.70591, -0.10104, 0.7884] m rpy = [0, 90, 78] deg color = "#c0392b" }   # bag tie
+  visual "box" { size = [0.016, 0.006, 0.006] m at = [0.72466, 0.00532, 0.789] m rpy = [0, 0, 80] deg color = "#e3c31f" }   # tie end
+  visual "cylinder" { radius = 0.0045 m length = 0.0012 m at = [0.72675, 0.01714, 0.7868] m color = "#c8a640" }   # tie eyelet
+  visual "cylinder" { radius = 0.0022 m length = 0.2 m at = [0.7, -0.1, 0.7884] m rpy = [0, 90, 80] deg color = "#2e6b3a" }   # bag tie
+  visual "box" { size = [0.016, 0.006, 0.006] m at = [0.71875, 0.00636, 0.789] m rpy = [0, 0, 80] deg color = "#e3c31f" }   # tie end
+  visual "cylinder" { radius = 0.0045 m length = 0.0012 m at = [0.72084, 0.01818, 0.7868] m color = "#c8a640" }   # tie eyelet
+  visual "cylinder" { radius = 0.0022 m length = 0.2 m at = [0.69409, -0.09896, 0.7884] m rpy = [0, 90, 82] deg color = "#e8e6df" }   # bag tie
+  visual "box" { size = [0.016, 0.006, 0.006] m at = [0.71285, 0.0074, 0.789] m rpy = [0, 0, 80] deg color = "#e3c31f" }   # tie end
+  visual "cylinder" { radius = 0.0045 m length = 0.0012 m at = [0.71493, 0.01922, 0.7868] m color = "#c8a640" }   # tie eyelet
+  visual "box" { size = [0.012, 0.03, 0.004] m at = [0.7, -0.1, 0.792] m rpy = [0, 0, 80] deg color = "#f2f0e8" }   # tie tag
+  visual "box" { size = [0.08, 0.08, 0.05] m at = [0.72, 0.15, 0.811] m color = "#ecebe6" }   # roll of laundry tags
+  collision "box" { size = [0.08, 0.08, 0.05] m at = [0.72, 0.15, 0.811] m }
+  visual "cylinder" { radius = 0.035 m length = 0.052 m at = [0.72, 0.15, 0.812] m color = "#c9c4b8" }   # tag roll core
+  visual "box" { size = [0.14, 0.1, 0.003] m at = [0.7, -0.32, 0.7875] m rpy = [0, 0, 8] deg color = "#f4f2ea" }   # housekeeping sheet
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.3, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.288, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.276, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.264, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.252, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.24, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  # taped target on the deck (ft-tasks-9): the carton's footprint goes inside this outline
+  visual "box" { size = [0.219, 0.025, 0.0006] m at = [0.56, -0.1845, 0.7863] m color = "#e3c31f" }   # target tape
+  visual "box" { size = [0.219, 0.025, 0.0006] m at = [0.56, 0.1045, 0.7863] m color = "#e3c31f" }   # target tape
+  visual "box" { size = [0.025, 0.264, 0.0006] m at = [0.4505, -0.04, 0.7863] m color = "#e3c31f" }   # target tape
+  visual "box" { size = [0.025, 0.264, 0.0006] m at = [0.6695, -0.04, 0.7863] m color = "#e3c31f" }   # target tape
+  visual "box" { size = [0.06, 0.03, 0.0006] m at = [0.717, -0.04, 0.7863] m color = "#f2f2ee" }   # target label
+}
+
+# Carton of guest soaps: a white corrugated carton with a teal printed band, a product label and an end label,
+# 170 x 240 x 100 mm, 1.2 kg, too wide to grip.
+part "soap_carton" {
+  mass = 1.2 kg  com = [0, 0, 0] m  inertia = [0.006760, 0.003890, 0.008650, 0, 0, 0] kg*m2
+  mu_static = 0.36  mu_dynamic = 0.3  restitution = 0.05
+  visual "box" { size = [0.17, 0.24, 0.1] m at = [0.0, 0.0, 0.0] m color = "#e9e6dc" }   # carton board (white corrugated)
+  visual "box" { size = [0.1708, 0.0528, 0.1008] m at = [0.0, -0.06, 0.0] m color = "#2a8a8a" }   # printed band
+  visual "box" { size = [0.08, 0.06, 0.0006] m at = [-0.03, 0.06, 0.0503] m color = "#f2f2ee" }   # product label
+  visual "box" { size = [0.0006, 0.1, 0.05] m at = [-0.0853, 0.05, 0.0] m color = "#f2f2ee" }   # end label
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [-0.0853, -0.07, 0.025] m color = "#151515" }   # barcode
+  visual "box" { size = [0.06, 0.003, 0.0004] m at = [-0.03, 0.067, 0.0508] m color = "#2a2a2a" }
+  visual "box" { size = [0.0492, 0.003, 0.0004] m at = [-0.03, 0.06, 0.0508] m color = "#2a2a2a" }
+  visual "box" { size = [0.0384, 0.003, 0.0004] m at = [-0.03, 0.053, 0.0508] m color = "#2a2a2a" }
+  collision "box" { size = [0.17, 0.24, 0.1] m at = [0, 0, 0] m }
+}
+
+# Hotel linen-and-amenities store around the wire rack: shelving of folded linen, bagged linen bundles, cartons
+# of guest amenities and toilet rolls, a canvas laundry trolley, a linen trolley, a linen par board.
+part "linen_store" {
+  visual "box" { size = [0.03, 6.0, 3.0] m at = [2.35, 0.0, 1.5] m color = "#cfc6b4" }   # painted block wall
+  visual "box" { size = [4.0, 0.03, 3.0] m at = [0.35, -2.95, 1.5] m color = "#cfc6b4" }   # side block wall
+  visual "box" { size = [4.0, 0.03, 3.0] m at = [0.35, 2.95, 1.5] m color = "#cfc6b4" }   # side block wall
+  visual "box" { size = [4.3, 5.8, 0.002] m at = [0.35, 0.0, 0.001] m color = "#7d7a73" }   # sealed concrete floor
+  visual "box" { size = [0.04, 0.04, 1.85] m at = [1.52, -0.7, 0.925] m color = "#6f767c" }   # linen shelving upright
+  visual "box" { size = [0.04, 0.04, 1.85] m at = [1.98, -0.7, 0.925] m color = "#6f767c" }   # linen shelving upright
+  visual "box" { size = [0.04, 0.04, 1.85] m at = [1.52, 0.75, 0.925] m color = "#6f767c" }   # linen shelving upright
+  visual "box" { size = [0.04, 0.04, 1.85] m at = [1.98, 0.75, 0.925] m color = "#6f767c" }   # linen shelving upright
+  visual "box" { size = [0.5, 1.45, 0.02] m at = [1.75, 0.025, 0.19] m color = "#7d8288" }   # linen shelving slatted deck
+  visual "box" { size = [0.42, 0.3, 0.0347] m at = [1.75, -0.5, 0.2183] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.292, 0.0347] m at = [1.75, -0.496, 0.255] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.42, 0.284, 0.0347] m at = [1.75, -0.5, 0.2917] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.3, 0.0347] m at = [1.75, -0.496, 0.3283] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.42, 0.292, 0.0347] m at = [1.75, -0.5, 0.365] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.284, 0.0347] m at = [1.75, -0.496, 0.4017] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, -0.5, 0.25] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.292, 0.0413] m at = [1.75, -0.156, 0.2217] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.284, 0.0413] m at = [1.75, -0.16, 0.265] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.42, 0.3, 0.0413] m at = [1.75, -0.156, 0.3083] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.292, 0.0413] m at = [1.75, -0.16, 0.3517] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.42, 0.284, 0.0413] m at = [1.75, -0.156, 0.395] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.3, 0.0413] m at = [1.75, -0.16, 0.4383] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, -0.16, 0.25] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.284, 0.0297] m at = [1.75, 0.18, 0.2158] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.3, 0.0297] m at = [1.75, 0.184, 0.2475] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.42, 0.292, 0.0297] m at = [1.75, 0.18, 0.2792] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.284, 0.0297] m at = [1.75, 0.184, 0.3108] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.42, 0.3, 0.0297] m at = [1.75, 0.18, 0.3425] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.292, 0.0297] m at = [1.75, 0.184, 0.3742] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, 0.18, 0.25] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.3, 0.038] m at = [1.75, 0.524, 0.22] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.292, 0.038] m at = [1.75, 0.52, 0.26] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.42, 0.284, 0.038] m at = [1.75, 0.524, 0.3] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.3, 0.038] m at = [1.75, 0.52, 0.34] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.42, 0.292, 0.038] m at = [1.75, 0.524, 0.38] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.284, 0.038] m at = [1.75, 0.52, 0.42] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, 0.52, 0.25] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.5, 1.45, 0.02] m at = [1.75, 0.025, 0.64] m color = "#7d8288" }   # linen shelving slatted deck
+  visual "box" { size = [0.42, 0.292, 0.0347] m at = [1.75, -0.5, 0.6683] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.284, 0.0347] m at = [1.75, -0.496, 0.705] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.42, 0.3, 0.0347] m at = [1.75, -0.5, 0.7417] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.292, 0.0347] m at = [1.75, -0.496, 0.7783] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.42, 0.284, 0.0347] m at = [1.75, -0.5, 0.815] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.3, 0.0347] m at = [1.75, -0.496, 0.8517] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, -0.5, 0.7] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.284, 0.0413] m at = [1.75, -0.156, 0.6717] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.3, 0.0413] m at = [1.75, -0.16, 0.715] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.42, 0.292, 0.0413] m at = [1.75, -0.156, 0.7583] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.284, 0.0413] m at = [1.75, -0.16, 0.8017] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.42, 0.3, 0.0413] m at = [1.75, -0.156, 0.845] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.292, 0.0413] m at = [1.75, -0.16, 0.8883] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, -0.16, 0.7] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.3, 0.0297] m at = [1.75, 0.18, 0.6658] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.292, 0.0297] m at = [1.75, 0.184, 0.6975] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.42, 0.284, 0.0297] m at = [1.75, 0.18, 0.7292] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.3, 0.0297] m at = [1.75, 0.184, 0.7608] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.42, 0.292, 0.0297] m at = [1.75, 0.18, 0.7925] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.284, 0.0297] m at = [1.75, 0.184, 0.8242] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, 0.18, 0.7] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.292, 0.038] m at = [1.75, 0.524, 0.67] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.284, 0.038] m at = [1.75, 0.52, 0.71] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.42, 0.3, 0.038] m at = [1.75, 0.524, 0.75] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.292, 0.038] m at = [1.75, 0.52, 0.79] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.42, 0.284, 0.038] m at = [1.75, 0.524, 0.83] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.3, 0.038] m at = [1.75, 0.52, 0.87] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, 0.52, 0.7] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.5, 1.45, 0.02] m at = [1.75, 0.025, 1.09] m color = "#7d8288" }   # linen shelving slatted deck
+  visual "box" { size = [0.42, 0.284, 0.0347] m at = [1.75, -0.5, 1.1183] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.3, 0.0347] m at = [1.75, -0.496, 1.155] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.42, 0.292, 0.0347] m at = [1.75, -0.5, 1.1917] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.284, 0.0347] m at = [1.75, -0.496, 1.2283] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.42, 0.3, 0.0347] m at = [1.75, -0.5, 1.265] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.292, 0.0347] m at = [1.75, -0.496, 1.3017] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, -0.5, 1.15] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.3, 0.0413] m at = [1.75, -0.156, 1.1217] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.292, 0.0413] m at = [1.75, -0.16, 1.165] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.42, 0.284, 0.0413] m at = [1.75, -0.156, 1.2083] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.3, 0.0413] m at = [1.75, -0.16, 1.2517] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.42, 0.292, 0.0413] m at = [1.75, -0.156, 1.295] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.284, 0.0413] m at = [1.75, -0.16, 1.3383] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, -0.16, 1.15] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.292, 0.0297] m at = [1.75, 0.18, 1.1158] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.284, 0.0297] m at = [1.75, 0.184, 1.1475] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.42, 0.3, 0.0297] m at = [1.75, 0.18, 1.1792] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.292, 0.0297] m at = [1.75, 0.184, 1.2108] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.42, 0.284, 0.0297] m at = [1.75, 0.18, 1.2425] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.3, 0.0297] m at = [1.75, 0.184, 1.2742] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, 0.18, 1.15] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.284, 0.038] m at = [1.75, 0.524, 1.12] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.3, 0.038] m at = [1.75, 0.52, 1.16] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.42, 0.292, 0.038] m at = [1.75, 0.524, 1.2] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.284, 0.038] m at = [1.75, 0.52, 1.24] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.42, 0.3, 0.038] m at = [1.75, 0.524, 1.28] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.292, 0.038] m at = [1.75, 0.52, 1.32] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, 0.52, 1.15] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.5, 1.45, 0.02] m at = [1.75, 0.025, 1.54] m color = "#7d8288" }   # linen shelving slatted deck
+  visual "box" { size = [0.42, 0.3, 0.0347] m at = [1.75, -0.5, 1.5683] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.292, 0.0347] m at = [1.75, -0.496, 1.605] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.42, 0.284, 0.0347] m at = [1.75, -0.5, 1.6417] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.3, 0.0347] m at = [1.75, -0.496, 1.6783] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.42, 0.292, 0.0347] m at = [1.75, -0.5, 1.715] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.41, 0.284, 0.0347] m at = [1.75, -0.496, 1.7517] m color = "#ece8de" }   # pile of folded bath towels
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, -0.5, 1.6] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.292, 0.0413] m at = [1.75, -0.156, 1.5717] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.284, 0.0413] m at = [1.75, -0.16, 1.615] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.42, 0.3, 0.0413] m at = [1.75, -0.156, 1.6583] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.292, 0.0413] m at = [1.75, -0.16, 1.7017] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.42, 0.284, 0.0413] m at = [1.75, -0.156, 1.745] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.41, 0.3, 0.0413] m at = [1.75, -0.16, 1.7883] m color = "#e4dfd2" }   # pile of folded flat sheets
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, -0.16, 1.6] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.284, 0.0297] m at = [1.75, 0.18, 1.5658] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.3, 0.0297] m at = [1.75, 0.184, 1.5975] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.42, 0.292, 0.0297] m at = [1.75, 0.18, 1.6292] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.284, 0.0297] m at = [1.75, 0.184, 1.6608] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.42, 0.3, 0.0297] m at = [1.75, 0.18, 1.6925] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.41, 0.292, 0.0297] m at = [1.75, 0.184, 1.7242] m color = "#d9d2c1" }   # pile of folded blankets
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, 0.18, 1.6] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [0.42, 0.3, 0.038] m at = [1.75, 0.524, 1.57] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.292, 0.038] m at = [1.75, 0.52, 1.61] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.42, 0.284, 0.038] m at = [1.75, 0.524, 1.65] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.3, 0.038] m at = [1.75, 0.52, 1.69] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.42, 0.292, 0.038] m at = [1.75, 0.524, 1.73] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.41, 0.284, 0.038] m at = [1.75, 0.52, 1.77] m color = "#e8e3d6" }   # pile of folded pillowcases
+  visual "box" { size = [0.0008, 0.07, 0.025] m at = [1.525, 0.52, 1.6] m color = "#f2f2ee" }   # shelf strip label
+  visual "box" { size = [1.0, 0.8, 0.13] m at = [1.6, -2.3, 0.065] m color = "#a8865a" }   # wooden pallet
+  visual "box" { size = [0.44, 0.38, 0.16] m at = [1.37, -2.5, 0.21] m color = "#e9e5da" }   # bagged bundle of laundered sheets
+  visual "box" { size = [0.442, 0.07, 0.162] m at = [1.37, -2.43, 0.21] m color = "#2c5d8f" }   # laundry tag band
+  visual "box" { size = [0.44, 0.38, 0.16] m at = [1.83, -2.5, 0.21] m color = "#e2ddd0" }   # bagged bundle of laundered sheets
+  visual "box" { size = [0.442, 0.07, 0.162] m at = [1.83, -2.43, 0.21] m color = "#2c5d8f" }   # laundry tag band
+  visual "box" { size = [0.44, 0.38, 0.16] m at = [1.37, -2.1, 0.21] m color = "#e9e5da" }   # bagged bundle of laundered sheets
+  visual "box" { size = [0.442, 0.07, 0.162] m at = [1.37, -2.03, 0.21] m color = "#2c5d8f" }   # laundry tag band
+  visual "box" { size = [0.44, 0.38, 0.16] m at = [1.83, -2.1, 0.21] m color = "#e2ddd0" }   # bagged bundle of laundered sheets
+  visual "box" { size = [0.442, 0.07, 0.162] m at = [1.83, -2.03, 0.21] m color = "#2c5d8f" }   # laundry tag band
+  visual "box" { size = [0.44, 0.38, 0.16] m at = [1.37, -2.5, 0.38] m color = "#e9e5da" }   # bagged bundle of laundered sheets
+  visual "box" { size = [0.442, 0.07, 0.162] m at = [1.37, -2.43, 0.38] m color = "#2c5d8f" }   # laundry tag band
+  visual "box" { size = [0.44, 0.38, 0.16] m at = [1.83, -2.5, 0.38] m color = "#e2ddd0" }   # bagged bundle of laundered sheets
+  visual "box" { size = [0.442, 0.07, 0.162] m at = [1.83, -2.43, 0.38] m color = "#2c5d8f" }   # laundry tag band
+  visual "box" { size = [0.44, 0.38, 0.16] m at = [1.37, -2.1, 0.38] m color = "#e9e5da" }   # bagged bundle of laundered sheets
+  visual "box" { size = [0.442, 0.07, 0.162] m at = [1.37, -2.03, 0.38] m color = "#2c5d8f" }   # laundry tag band
+  visual "box" { size = [0.44, 0.38, 0.16] m at = [1.83, -2.1, 0.38] m color = "#e2ddd0" }   # bagged bundle of laundered sheets
+  visual "box" { size = [0.442, 0.07, 0.162] m at = [1.83, -2.03, 0.38] m color = "#2c5d8f" }   # laundry tag band
+  visual "box" { size = [1.0, 0.8, 0.13] m at = [1.6, -1.45, 0.065] m color = "#a8865a" }   # wooden pallet
+  visual "box" { size = [0.45, 0.38, 0.24] m at = [1.37, -1.65, 0.25] m color = "#b48a58" }   # carton of guest amenities
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.37, -1.65, 0.298] m color = "#2a8a8a" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.143, -1.65, 0.226] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.24] m at = [1.84, -1.65, 0.25] m color = "#b48a58" }   # carton of guest amenities
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.84, -1.65, 0.298] m color = "#2a8a8a" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.613, -1.65, 0.226] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.24] m at = [1.37, -1.25, 0.25] m color = "#b48a58" }   # carton of guest amenities
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.37, -1.25, 0.298] m color = "#2a8a8a" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.143, -1.25, 0.226] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.24] m at = [1.84, -1.25, 0.25] m color = "#b48a58" }   # carton of guest amenities
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.84, -1.25, 0.298] m color = "#2a8a8a" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.613, -1.25, 0.226] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.24] m at = [1.37, -1.65, 0.49] m color = "#b48a58" }   # carton of guest amenities
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.37, -1.65, 0.538] m color = "#2a8a8a" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.143, -1.65, 0.466] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.24] m at = [1.84, -1.65, 0.49] m color = "#b48a58" }   # carton of guest amenities
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.84, -1.65, 0.538] m color = "#2a8a8a" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.613, -1.65, 0.466] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.24] m at = [1.37, -1.25, 0.49] m color = "#b48a58" }   # carton of guest amenities
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.37, -1.25, 0.538] m color = "#2a8a8a" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.143, -1.25, 0.466] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.24] m at = [1.84, -1.25, 0.49] m color = "#b48a58" }   # carton of guest amenities
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.84, -1.25, 0.538] m color = "#2a8a8a" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.613, -1.25, 0.466] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [1.0, 0.8, 0.13] m at = [1.65, 1.4, 0.065] m color = "#a8865a" }   # wooden pallet
+  visual "box" { size = [0.45, 0.38, 0.34] m at = [1.42, 1.2, 0.3] m color = "#a57c4f" }   # carton of toilet rolls
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.42, 1.2, 0.368] m color = "#2c5d8f" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.193, 1.2, 0.266] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.34] m at = [1.89, 1.2, 0.3] m color = "#a57c4f" }   # carton of toilet rolls
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.89, 1.2, 0.368] m color = "#2c5d8f" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.663, 1.2, 0.266] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.34] m at = [1.42, 1.6, 0.3] m color = "#a57c4f" }   # carton of toilet rolls
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.42, 1.6, 0.368] m color = "#2c5d8f" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.193, 1.6, 0.266] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.34] m at = [1.89, 1.6, 0.3] m color = "#a57c4f" }   # carton of toilet rolls
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.89, 1.6, 0.368] m color = "#2c5d8f" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.663, 1.6, 0.266] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.34] m at = [1.42, 1.2, 0.64] m color = "#a57c4f" }   # carton of toilet rolls
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.42, 1.2, 0.708] m color = "#2c5d8f" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.193, 1.2, 0.606] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.34] m at = [1.89, 1.2, 0.64] m color = "#a57c4f" }   # carton of toilet rolls
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.89, 1.2, 0.708] m color = "#2c5d8f" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.663, 1.2, 0.606] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.34] m at = [1.42, 1.6, 0.64] m color = "#a57c4f" }   # carton of toilet rolls
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.42, 1.6, 0.708] m color = "#2c5d8f" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.193, 1.6, 0.606] m color = "#f2f2ee" }   # carton label
+  visual "box" { size = [0.45, 0.38, 0.34] m at = [1.89, 1.6, 0.64] m color = "#a57c4f" }   # carton of toilet rolls
+  visual "box" { size = [0.452, 0.382, 0.05] m at = [1.89, 1.6, 0.708] m color = "#2c5d8f" }   # carton print band
+  visual "box" { size = [0.002, 0.12, 0.08] m at = [1.663, 1.6, 0.606] m color = "#f2f2ee" }   # carton label
+  visual "cylinder" { radius = 0.05 m length = 0.03 m at = [-0.08, 2.1, 0.05] m rpy = [90.0, 0.0, 0.0] deg color = "#2a2c30" }   # trolley castor
+  visual "cylinder" { radius = 0.05 m length = 0.03 m at = [-0.08, 2.6, 0.05] m rpy = [90.0, 0.0, 0.0] deg color = "#2a2c30" }   # trolley castor
+  visual "cylinder" { radius = 0.05 m length = 0.03 m at = [0.68, 2.1, 0.05] m rpy = [90.0, 0.0, 0.0] deg color = "#2a2c30" }   # trolley castor
+  visual "cylinder" { radius = 0.05 m length = 0.03 m at = [0.68, 2.6, 0.05] m rpy = [90.0, 0.0, 0.0] deg color = "#2a2c30" }   # trolley castor
+  visual "box" { size = [0.9, 0.6, 0.6] m at = [0.3, 2.35, 0.45] m color = "#bdb4a0" }   # canvas laundry trolley bin
+  visual "box" { size = [0.92, 0.62, 0.03] m at = [0.3, 2.35, 0.76] m color = "#5a6067" }   # laundry trolley rim
+  visual "box" { size = [0.6, 0.9, 1.2] m at = [1.95, 2.45, 0.68] m color = "#5a6067" }   # linen trolley frame
+  visual "box" { size = [0.602, 0.902, 0.5] m at = [1.95, 2.45, 0.5] m color = "#8b7d64" }   # linen trolley canvas side
+  visual "box" { size = [0.5, 0.3, 0.12] m at = [1.95, 2.25, 1.36] m color = "#ece8de" }   # folded towels on the linen trolley
+  visual "box" { size = [0.5, 0.3, 0.12] m at = [1.95, 2.45, 1.36] m color = "#e4dfd2" }   # folded towels on the linen trolley
+  visual "box" { size = [0.5, 0.3, 0.12] m at = [1.95, 2.65, 1.36] m color = "#ece8de" }   # folded towels on the linen trolley
+  visual "box" { size = [0.012, 0.8, 0.5] m at = [2.33, 0.15, 1.95] m color = "#f2f2ee" }   # linen par board
+  visual "box" { size = [0.002, 0.6, 0.008] m at = [2.323, 0.15, 2.1] m color = "#2a2a2a" }   # par line
+  visual "box" { size = [0.002, 0.55, 0.008] m at = [2.323, 0.15, 2.055] m color = "#2a2a2a" }   # par line
+  visual "box" { size = [0.002, 0.5, 0.008] m at = [2.323, 0.15, 2.01] m color = "#2a2a2a" }   # par line
+  visual "box" { size = [0.002, 0.6, 0.008] m at = [2.323, 0.15, 1.965] m color = "#2a2a2a" }   # par line
+  visual "box" { size = [0.002, 0.55, 0.008] m at = [2.323, 0.15, 1.92] m color = "#2a2a2a" }   # par line
+  visual "box" { size = [0.002, 0.5, 0.008] m at = [2.323, 0.15, 1.875] m color = "#2a2a2a" }   # par line
+  visual "box" { size = [0.002, 0.6, 0.008] m at = [2.323, 0.15, 1.83] m color = "#2a2a2a" }   # par line
+  visual "box" { size = [0.002, 0.55, 0.008] m at = [2.323, 0.15, 1.785] m color = "#2a2a2a" }   # par line
+  visual "box" { size = [0.3, 0.12, 0.15] m at = [2.0, -0.95, 2.35] m color = "#2e8b57" }   # exit sign
+  visual "box" { size = [0.004, 0.09, 0.03] m at = [1.848, -0.95, 2.35] m color = "#e9f4ec" }   # exit sign letters
+}
+
+fn t551_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.stock_rack, id = "stock_rack", at = [0, 0, 0] m, body = "static"),
+    instance(part.linen_store, id = "linen_store", at = [0, 0, 0] m, body = "static"),
+    instance(part.soap_carton, id = "soap_carton", at = [0.435, -0.04, 0.836] m, body = "dynamic"),
+    label = "hotel linen store: staging rack",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T551 hotel linen store"
+  value  = t551_scene()
+}
+
+# Hotel linen store after hours: the ceiling lights are off apart from two warm tungsten bulkheads, and the
+# green exit sign.
+light "bulkhead_rack" { kind = "disk"  at = [0.6, 0, 2.55] m  radius = 0.1 m  lumens = 480  cct = 2700 }
+light "bulkhead_aisle" { kind = "disk"  at = [1.75, -0.4, 2.55] m  radius = 0.1 m  lumens = 360  cct = 2700 }
+light "exit_sign" { kind = "rect"  at = [1.84, -0.95, 2.35] m  size = [0.3, 0.12] m  lumens = 40  cct = 5000  aim_rpy_deg = [0, -90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.03  cct = 2700 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

@@ -1,0 +1,738 @@
+{
+ "id": "T551",
+ "title": "Push the guest-soap carton onto the taped spot",
+ "setting": "Hotel linen-and-amenities store after hours, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a white corrugated carton of guest soaps with a teal band at the front of the deck, a taped yellow target on the deck's back half, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of laundry tags, a bundle of bag ties and a housekeeping sheet on the deck's far half; slatted shelving of folded towels, sheets and blankets, a pallet of bagged linen bundles back from the laundry, cartons of guest amenities, a pallet of cartons of toilet rolls, a canvas laundry trolley, a housekeeping linen trolley and a linen par board around it.",
+ "lighting": "After hours: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the shelving, the trolleys and the walls in shadow.",
+ "objects": [
+  "soap carton: white corrugated carton of guest soaps with a teal printed band, a product label and an end label, 170 x 240 x 100 mm, 1.2 kg, too wide to grip",
+  "taped target: a yellow tape outline on the deck's back half, the carton's footprint plus 12 mm each side"
+ ],
+ "goal": "The soap carton sits inside the taped target on the deck, square to it, never lifted, at rest.",
+ "challenges": [
+  {
+   "condition": "v:snag",
+   "what": "the carton was set down turned about 30 degrees: pushed as it is it would end askew and off the tape. The robot has to notice it is turned, push it square at its near corner first, then slide it into the target."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:snag"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:snag": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T551.routine:Routine",
+ "gt": "tasks.T551.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Hotel linen store, wire rack: the carton of guest soaps for tomorrow's room restock (white corrugated with a teal band, about 240 x 170 x 100 mm) is at the front of the top deck. Push it back into the yellow taped outline on the deck so it sits square inside the tape. Keep it on the deck; don't lift it.",
+ "station_label": "Exowatt Austin hotel linen store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "soap_carton": {
+    "at": [
+     0.435,
+     -0.04,
+     0.836
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.006,
+     0.008
+    ],
+    "jitter_yaw_deg": 4
+   }
+  },
+  "conditions": {
+   "v:snag": {
+    "items": {
+     "soap_carton": {
+      "at": [
+       0.435,
+       -0.04,
+       0.836
+      ],
+      "yaw_deg": 30,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "soap_carton",
+   "size": [
+    0.17,
+    0.24,
+    0.1
+   ],
+   "mass": 1.2,
+   "mu": 0.35,
+   "faces": [
+    2
+   ],
+   "grasp": false
+  },
+  "pick": {
+   "center": [
+    0.435,
+    -0.04
+   ],
+   "half": [
+    0.14,
+    0.15
+   ],
+   "surface_z": 0.786
+  },
+  "slide": {
+   "to": {
+    "center": [
+     0.56,
+     -0.04
+    ],
+    "half": [
+     0.012,
+     0.025
+    ],
+    "surface_z": 0.786,
+    "yaw_deg": 90,
+    "box_yaw_deg": 0
+   },
+   "dir_deg": 0,
+   "yaw_tol_deg": 12
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "soap_carton_on_the_target",
+    "kind": "in_region",
+    "object": "soap_carton",
+    "region": {
+     "center": [
+      0.56,
+      -0.04,
+      0.836
+     ],
+     "half": [
+      0.025,
+      0.035,
+      0.012
+     ]
+    }
+   },
+   {
+    "name": "soap_carton_square",
+    "kind": "upright",
+    "object": "soap_carton",
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "soap_carton_never_lifted",
+    "kind": "not_lifted",
+    "object": "soap_carton"
+   },
+   {
+    "name": "soap_carton_at_rest",
+    "kind": "at_rest",
+    "object": "soap_carton"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#e9e6dc"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#cfc6b4"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#ece8de",
+    "#e4dfd2",
+    "#d9d2c1",
+    "#e8e3d6",
+    "#e9e5da",
+    "#e2ddd0",
+    "#bdb4a0",
+    "#8b7d64"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#6f767c",
+    "#7d8288",
+    "#5a6067",
+    "#2a2c30"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7d7a73"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#2a8a8a",
+    "#2c5d8f",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 8,
+ "semantics": {
+  "source": "RLBench slide_block_to_target (ideas only)",
+  "note": "semantics adapted from RLBench's task idea (ideas only, no code copied)"
+ },
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "071d60a1bd4dd762032af8ee3251fc76b0e2d0407d28adb9c02e373e9e28708f",
+  "usd": "9e629468d2452adf0a32fba05e9bbea3d1cc5f4a3c232db2e0474be6ca5d8d77",
+  "isaac": "a7ecfa00c1dd5d3f8de888c4529906cc6d5f91dcd98d06cdcbd6e43cfc987cc3",
+  "realism": "0850c9725415734929e0f2751360b1a6eebc1be9f4aa02f1f0e15937798efbbf",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "a3b202362abfacad60b7ae6bf5027acb66f40c550a1eaac76a6a8c858de0d6d7",
+  "realism4": "f51d9581d4c0902a15163cadc5f614e505282f2e91306597890f6be8cf6f10c8"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T551/nominal/reg": 1.0,
+    "T551/nominal/hard": 1.0,
+    "T551/v:snag/reg": 1.0,
+    "T551/v:snag/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "333bc4f8696cfd25",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T551/20261121T1025Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-21T11:25Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T551/nominal/reg": 1.0,
+    "T551/nominal/hard": 1.0,
+    "T551/v:snag/reg": 0.0,
+    "T551/v:snag/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T551/reference/20261121T1037Z",
+   "box": "jh-jh-ft14-1",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-21T10:43Z"
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-reg-16",
+     "v-snag-reg-16",
+     "v-snag-hard-16",
+     "nominal-reg-17"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.9337,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 10,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 7,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 82.7,
+     "min": 75.3,
+     "max": 93.3,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z-w2/task",
+    "at": "2026-11-21T11:16Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C1-20261121T1020Z/control",
+      "at": "2026-11-21T10:45Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.2369,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C1-20261121T1020Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.067,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 82.7,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z/control",
+      "at": "2026-11-21T11:16Z",
+      "reality_questions": 4,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.9337,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.033,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 82.7,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C1-20261121T1020Z/control",
+       "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z/control"
+      ],
+      "reality_questions": 9,
+      "control_reality_questions": 8,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": true,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "pass"
+     }
+    ],
+    "outcome": "pass",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-reg-16",
+     "v-snag-reg-16",
+     "v-snag-hard-16",
+     "nominal-reg-17"
+    ],
+    "control_reality_questions": 2,
+    "control_questioning": [
+     "nominal-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.3901,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 10,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 11,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 82.7,
+     "min": 75.3,
+     "max": 93.3,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z-w2/task",
+    "at": "2026-11-21T11:16Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C1-20261121T1020Z/control-dressed",
+      "at": "2026-11-21T10:45Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.7869,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C1-20261121T1020Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.067,
+      "lost_rate_control": 0.067,
+      "frames_luma_median": 82.7,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z/control-dressed",
+      "at": "2026-11-21T11:16Z",
+      "reality_questions": 4,
+      "control_reality_questions": 2,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.3901,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.033,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 82.7,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T551/canary/20261121T1025Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C1-20261121T1020Z/control-dressed",
+       "/data/jane-hegemon/sealed/ft-validate/_ft14/controls/C2-20261121T1053Z/control-dressed"
+      ],
+      "reality_questions": 9,
+      "control_reality_questions": 5,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": false,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "fail"
+     }
+    ],
+    "outcome": "fail",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}

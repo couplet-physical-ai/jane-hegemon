@@ -4167,6 +4167,31 @@
     "unstack"
    ],
    "source": "tasks/T550/task.json"
+  },
+  {
+   "task": "T551",
+   "title": "Push the guest-soap carton onto the taped spot",
+   "batch": "L8 batch 2",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, teal band",
+     "material": "corrugated cardboard",
+     "state": "carton of guest soaps, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "utility room",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T551/task.json"
   }
  ]
 }
