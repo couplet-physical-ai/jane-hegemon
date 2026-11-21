@@ -3936,6 +3936,32 @@
     "reslide"
    ],
    "source": "tasks/T543/task.json"
+  },
+  {
+   "task": "T542",
+   "title": "Stand the wax-resist box orange end up in the glaze tray",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, green label",
+     "material": "printed board",
+     "state": "tall box of a bottle of wax resist, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T542/task.json"
   }
  ]
 }
