@@ -248,7 +248,7 @@ def launch_request(region, subnet, itype, market, spot_type, name, campaign, tok
     if is_cpu:   # plain Ubuntu, 200 GB root, cloud-init with the autooff timer; same key/SG/subnets/profile
         specs[0]["Tags"].append({"Key": config.CLASS_TAG, "Value": "cpu"})
     req = {
-        "ImageId": cpu.resolve_ami(region) if is_cpu else cfg["ami"], "InstanceType": itype, "KeyName": cfg["key"], "MinCount": 1, "MaxCount": 1,
+        "ImageId": cpu.resolve_ami(region, config.cpu_arch(itype)) if is_cpu else cfg["ami"], "InstanceType": itype, "KeyName": cfg["key"], "MinCount": 1, "MaxCount": 1,
         "ClientToken": token, "SubnetId": subnet, "SecurityGroupIds": list(cfg["sgs"]),
         "MetadataOptions": {"HttpTokens": "required", "HttpEndpoint": "enabled",
                             "InstanceMetadataTags": "enabled", "HttpPutResponseHopLimit": 2},
