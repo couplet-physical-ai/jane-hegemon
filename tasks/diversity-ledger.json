@@ -3267,6 +3267,31 @@
     "unstack"
    ],
    "source": "tasks/T518/task.json"
+  },
+  {
+   "task": "T521",
+   "title": "Push the baking-paper carton onto the taped spot",
+   "batch": "L7 batch 9",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "corrugated cardboard",
+     "state": "carton of baking paper sheets, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T521/task.json"
   }
  ]
 }
