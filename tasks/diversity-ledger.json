@@ -3128,6 +3128,32 @@
     "unstack"
    ],
    "source": "tasks/T514/task.json"
+  },
+  {
+   "task": "T515",
+   "title": "Stand the grease cartridge box orange end up in the order tray",
+   "batch": "L7 batch 9",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, orange end, green label",
+     "material": "printed board",
+     "state": "tall box of a grease cartridge, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T515/task.json"
   }
  ]
 }
