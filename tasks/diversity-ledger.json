@@ -4335,6 +4335,32 @@
     "unstack"
    ],
    "source": "tasks/T556/task.json"
+  },
+  {
+   "task": "T557",
+   "title": "Stand the paprika box orange end up in the dispatch tray",
+   "batch": "L8 batch 3",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, dark red label",
+     "material": "printed board",
+     "state": "tall box of a tin of smoked paprika, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T557/task.json"
   }
  ]
 }
