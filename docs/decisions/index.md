@@ -4754,3 +4754,37 @@ counts them toward the cap ("counting ... the sealed carry"), so the real bounda
   - Lineage 8's eligible pool is now 25 tasks, so D88's draw will apply there too.
   - New READY tasks are authored for lineage 9 from now on.
 - **The rule worked as written.** Only the dry-run claim was wrong. Future dry runs include the carry.
+
+### D89 result at lineage 7 gen 0 (Nov 21 19:35Z, scored as written)
+
+**Headroom, binding reading** (`scripts/nightheadroom.py --lineage 7 --gen 0`, diag/headroom-lineage-7-gen-0.json):
+- Seed library 2a51ad46: G 6, R 0.70 (32 of 46 graduated cells), D 18 of 268, Δmax +5.8 to +6.2 per 84.
+- The verdict is **HEADROOM**. The same library read R 0.90 on lineage 6's train pool.
+- Graduating lineage 6's harder batch created the pocket rule 2 bet on. **Rule 3 is not triggered.**
+
+**Nights:** gen 0 ran 2 nights (one candidate, the seed).
+- Night 0 **shipped**: 4 wins and 2 losses over 84 paired, a measured +2 per 84. It is the first shipped night since
+  lineage 5 gen 0, after 0 of 14 in lineage 6.
+- Night 1 did not ship: 0 and 0 over 54 paired.
+- Mean measured Δ is **+1.0 per 84**.
+
+**Scored as written:**
+- **The prediction ("≥ 2 of its nights ship") is not met:** 1 of 2 shipped.
+- **The refutation "headroom and ≤ 1 night ships with mean measured Δ ≤ +1/84" is met, exactly at its boundary.** So
+  the pocket-conversion part of D89 is **refuted at gen 0**.
+- The headroom part (rule 2 moves the pocket) is **confirmed**.
+
+**Design error (mine):** I wrote "≥ 2 of its nights" without accounting for gen 0 running only 2 nights. The
+prediction therefore needed 2 of 2, which was a harsher test than lineage 6's per-6 rate. It is recorded and not
+rescued.
+
+**What follows from the refutation:** the night converted about +2 of a possible +6 per 84, so look at the night's
+tools.
+- No rule changes now.
+- **Gen 1's 6 nights** (all on hybrid-rs-2, f881c6c4; headroom pending until its first rehearsal) are a new
+  observation, not a re-test of this one.
+- **If gen 1 ships ≤ 1 of 6 nights while hybrid-rs-2 reads headroom,** a read-only night-tools diagnostic runs. It
+  looks at what Jane edits against which failing cells, and at the rehearsal order sampling against the G cells.
+
+**Transfer prediction:** pending lineage 7's F_ref arm (stage/refarm.py, running). Gen 0's F is 0.960 (dev O 0.912,
+K 0.864; guard 0.866).
