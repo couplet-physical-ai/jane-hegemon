@@ -4102,6 +4102,37 @@
     "reslide"
    ],
    "source": "tasks/T549/task.json"
+  },
+  {
+   "task": "T548",
+   "title": "Seat the ear-tag box in the order drawer insert",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, dark green lid",
+     "material": "printed board",
+     "state": "box of livestock ear tags, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of applicator pins, closed; stacked on the ear-tag box (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T548/task.json"
   }
  ]
 }
