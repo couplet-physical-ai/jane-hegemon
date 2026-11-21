@@ -632,10 +632,12 @@ class Host:
             self.master()
             uid, gid = SB.ensure_jane()
             if "user" not in self.ready:
-                self.bash(helpers_script(), 120, what="helpers")
+                # prepare first: on a box with an instance disk (m8gd) it mounts /data, which would hide helpers written
+                # before it (Nov 21, the first m8gd night box: ns.py "No such file" after the mount)
                 out = self.bash(prep_script(uid, gid, (os.getuid(), os.getgid())), 1800, what="prepare")
                 if "PREP_OK" not in out:
                     raise RemoteError(f"prepare {self.id}: {out[-300:]}")
+                self.bash(helpers_script(), 120, what="helpers")
                 self.ready.update(user=_kv(out, "user"), kernel=_kv(out, "kernel"))
             self.sync_system(log=log)
             self.ensure_tree(Path(rt), log=log)
