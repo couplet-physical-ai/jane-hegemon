@@ -3794,6 +3794,32 @@
     "reorient"
    ],
    "source": "tasks/T539/task.json"
+  },
+  {
+   "task": "T537",
+   "title": "Stand the chain-lube box orange end up in the repair tray",
+   "batch": "L7 batch 11",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit box",
+     "colour": "white, orange end, black label",
+     "material": "printed board",
+     "state": "tall box of a bottle of chain lube, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T537/task.json"
   }
  ]
 }
