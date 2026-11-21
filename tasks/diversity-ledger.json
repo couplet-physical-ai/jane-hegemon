@@ -3211,6 +3211,31 @@
     "unstack"
    ],
    "source": "tasks/T520/task.json"
+  },
+  {
+   "task": "T516",
+   "title": "Push the towel-refill carton onto the taped spot",
+   "batch": "L7 batch 9",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "corrugated cardboard",
+     "state": "carton of paper towel refills, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "utility room",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T516/task.json"
   }
  ]
 }
