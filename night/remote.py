@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
+import fcntl
 import hashlib
 import json
 import locale
@@ -674,9 +676,9 @@ class Host:
         path = Path(path)
         if path.parent != SB.FLOOR / "rt" or not path.is_dir():
             raise RemoteError(f"not a staged runtime: {path}")
-        with self.lock:
-            if path.name in self.ready.get("trees", ()):
-                return
+        with self.lock, tree_lock(self.id, path.name):   # across round processes too (Nov 21: two candidates' rounds
+            if path.name in self.ready.get("trees", ()):  # rsynced one tree at once: rc 23 "File exists" on hard links,
+                return                                    # and all four gen-2 nights fell back to the devbox)
             mark = f"{MARKS}/rt-{path.name}"
             if self.bash(f"test -f {mark} && echo HAVE || true", 30).strip() != "HAVE":
                 t0 = time.time()
@@ -684,6 +686,29 @@ class Host:
                 self.bash(f"sudo -n touch {mark}", 30)
                 log(f"night box {self.id}: runtime {path.name} synced ({time.time() - t0:.0f} s)")
             self.ready.setdefault("trees", []).append(path.name)
+
+
+@contextlib.contextmanager
+def tree_lock(box_id: str, name: str, timeout_s: float = 3900.0):
+    """One sync of a runtime tree to one night box at a time, across every round process of every lineage (a local
+    flock on /data/floor/rt/.remote-<box>-<tree>.lock; the box-side mark is checked inside it). Waits at most
+    timeout_s (a sync's own cap is 3600 s), then raises RemoteError (the night falls back to the devbox)."""
+    path = SB.FLOOR / "rt" / f".remote-{box_id}-{name}.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:
+        end = time.time() + timeout_s
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() > end:
+                    raise RemoteError(f"runtime {name} on {box_id}: another sync held the lock for {timeout_s:.0f} s")
+                time.sleep(1.0)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
 
 
 # ---------------------------------------------------------------------------------------------------- box choice

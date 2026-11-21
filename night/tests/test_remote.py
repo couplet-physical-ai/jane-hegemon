@@ -240,6 +240,35 @@ class RemoteBits(unittest.TestCase):
         self.assertEqual(a[-1], "ubuntu@10.9.9.5:/data/floor/n-1/")
         self.assertIn("ControlPath", h.rsync_argv(["x/"], "/y/", timeout=60)[-3])
 
+    def test_tree_sync_is_one_at_a_time_across_processes(self):
+        """Nov 21: two round processes rsynced one runtime tree to the box at once (rc 23). tree_lock is a local flock
+        per (box, tree): a second holder waits, and a holder past timeout_s gets RemoteError (devbox fallback)."""
+        import multiprocessing as mp
+        floor = self.tmp / "floor"
+        with mock.patch.object(self.R.SB, "FLOOR", floor):
+            with self.R.tree_lock("i-x", "abc"):
+                ctx = mp.get_context("fork")
+                q = ctx.Queue()
+
+                def other():
+                    try:
+                        with self.R.tree_lock("i-x", "abc", timeout_s=1.5):
+                            q.put("got")
+                    except self.R.RemoteError as e:
+                        q.put(f"err {e}")
+
+                p = ctx.Process(target=other)
+                p.start()
+                p.join(10)
+                self.assertTrue(q.get(timeout=5).startswith("err "))
+                with self.R.tree_lock("i-x", "other-tree", timeout_s=1):   # another tree: not blocked
+                    pass
+            p = ctx.Process(target=other)
+            p.start()
+            p.join(10)
+            self.assertEqual(q.get(timeout=5), "got")
+            self.assertTrue((floor / "rt" / ".remote-i-x-abc.lock").exists())
+
     def test_push_paths_relative_sources(self):
         fh = FakeHost(self.tmp)
         base = self.tmp / "floor" / "n-1"

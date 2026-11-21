@@ -192,3 +192,12 @@ sandbox or mirror failures. It never covers Jane's, the library's or the rig's o
 - **The box after a reclaim:** the box is a persistent spot request, with interruption behaviour stop: AWS restarts the same
   box when capacity returns (its instance disk is wiped). A later round process re-prepares it (about 3.5 min) and nights
   go remote again.
+
+## One sync per runtime tree (Nov 21)
+
+Lineage 6's gen 2 started four nights in two round processes within a second. Both processes rsynced the same runtime
+tree to the box at once, and rsync failed with rc 23 ("File exists" on hard links). All four nights fell back to the
+devbox, as designed.
+- **The fix:** `night/remote.py` `tree_lock`, a local flock per (box, tree) around the mark check and the sync, so a
+  tree syncs once across every round process.
+- **Timeout:** a holder waits at most 65 min. After that it gets RemoteError and its night falls back to the devbox.

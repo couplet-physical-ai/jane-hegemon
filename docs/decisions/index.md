@@ -4732,3 +4732,12 @@ ft-tasks-12 found a gap in D88 as built.
   if ≥ 2 nights ship. G and R were fitted on the same six groups, so this is their first out-of-sample test.
 - **Transfer:** lineage 7 ships on the graduated tasks, and lineage 7's first-time F rises against F_ref by more than
   lineage 6's gen-0 gap (+0.43). **Refuted for transfer** if nights ship but F does not move.
+
+### D89 clarification: when the gen-0 headroom check can decide (Nov 21 10:15Z, before any lineage 7 data)
+
+`scripts/nightheadroom.py` (6e58c0f) reads G and R from a library's rehearsal baseline. A new start library has none
+until its first night rehearses.
+- **Lineage 7's gen-0 check:** it is read after its first rehearsal and before its verdict.
+- **Before that:** G and R report "pending".
+- **The baseline cache:** it has no generation stamp, so a check is read at the boundary it names.
+- **Rule 3:** its trigger is read from that check.
