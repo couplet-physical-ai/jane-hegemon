@@ -3595,6 +3595,31 @@
     "unstack"
    ],
    "source": "tasks/T530/task.json"
+  },
+  {
+   "task": "T528",
+   "title": "Push the foam-sheet carton onto the taped spot",
+   "batch": "L7 batch 10",
+   "lineage": 7,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, slate-blue band",
+     "material": "corrugated cardboard",
+     "state": "carton of packing foam sheets, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T528/task.json"
   }
  ]
 }
