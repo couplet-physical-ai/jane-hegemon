@@ -12,7 +12,8 @@
   "L7 batch 6",
   "L7 batch 7",
   "L7 batch 8",
-  "L7 batch 9"
+  "L7 batch 9",
+  "L7 batch 10"
  ],
  "vocabulary": {
   "verbs": {
@@ -71,7 +72,8 @@
    "D87 trial 1": "D87 trial 1 arms (simready-prep, Nov 20): a variant of a committed task with one visual changed, asked only by D87's canary windows; never a pool entry",
    "L7 batch 7": "first-time batch 7 for lineage 7 (ft-tasks-8, from Nov 20 16:50Z; room-first: 3 new rooms probed at dressing level 4 with box-mesh heroes, marginal rooms re-probed, at most 2 tasks per new room and 1 per marginal room or the cage; D83 reference gate; D86 admission on the pooled count of two canary windows)",
    "L7 batch 8": "first-time batch 8 for lineage 7 (ft-tasks-9, from Nov 20 20:50Z; task semantics led by Isaac Lab (BSD-3: stack, Factory insertion, reorient) and RLBench (ideas only: slide to target, stack, take off), written in our own kit terms; room-first at dressing level 4 with box-mesh heroes: passed rooms re-used within their caps, 2 new rooms probed; D83 reference gate; D86 admission on the pooled count of two canary windows)",
-   "L7 batch 9": "first-time batch 9 for lineage 7 (ft-tasks-10, from Nov 20 23:50Z; room expansion: 3 new dim/normal rooms probed at dressing level 4 on the wire-rack frame (bakery dry-goods store, hardware store back room, janitorial supply room), at most 1 task in each established room (print-finishing, records store, cold room without the lamp, kitting re-probe); the five kit4 semantics (stack, insert into a fitted slot, reorient to a target face, slide to a marked target, unstack then place); box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)"
+   "L7 batch 9": "first-time batch 9 for lineage 7 (ft-tasks-10, from Nov 20 23:50Z; room expansion: 3 new dim/normal rooms probed at dressing level 4 on the wire-rack frame (bakery dry-goods store, hardware store back room, janitorial supply room), at most 1 task in each established room (print-finishing, records store, cold room without the lamp, kitting re-probe); the five kit4 semantics (stack, insert into a fitted slot, reorient to a target face, slide to a marked target, unstack then place); box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
+   "L7 batch 10": "first-time batch 10 for lineage 7 (ft-tasks-11, from Nov 21 02:42Z; room expansion round 2: 4 new dim/normal rooms probed at dressing level 4 on the wire-rack frame (museum collections store, theatre props store after hours, music shop back room, garden centre dry store at night), at most 2 tasks per new room, 1 in the print-finishing room; the five kit4 semantics; box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission; D88: READY tasks beyond lineage 7's cap are authored_for 8)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
