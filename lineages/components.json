@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-21T00:58:28Z",
+ "built_at": "2026-11-21T08:52:58Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,7 +11,7 @@
  "totals": {
   "candidates": 39,
   "components": 81,
-  "promising": 20,
+  "promising": 23,
   "untested": 2
  },
  "candidates": [
@@ -2251,8 +2251,74 @@
     "l6/g1/base2-hand-checker-own-labels-station-gated/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     true,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.004,
+    "ciO": [
+     -0.008,
+     0.016
+    ],
+    "lowerO": -0.005,
+    "dK": 0.003,
+    "ciK": [
+     -0.006,
+     0.012
+    ],
+    "lowerK": -0.004,
+    "dF": 0.005,
+    "ciF": [
+     -0.016,
+     0.026
+    ],
+    "lowerF": -0.01,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.017,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.062,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.002,
+      "n": 264
+     },
+     "person": {
+      "d": -0.021,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.238,
+    "nCalls": 86
    },
    "kind": "combination",
    "includes": [
@@ -2273,8 +2339,70 @@
     "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0,
+    "ciO": [
+     -0.011,
+     0.011
+    ],
+    "lowerO": -0.008,
+    "dK": 0.006,
+    "ciK": [
+     -0.003,
+     0.015
+    ],
+    "lowerK": -0.001,
+    "dF": -0.005,
+    "ciF": [
+     -0.026,
+     0.016
+    ],
+    "lowerF": -0.021,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.05,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0.01,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0,
+      "n": 264
+     },
+     "person": {
+      "d": 0.021,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.151,
+    "nCalls": 86
    },
    "kind": "new"
   },
@@ -2287,8 +2415,70 @@
     "l6/g1/hybrid-start-library-2/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.006,
+    "ciO": [
+     -0.016,
+     0.005
+    ],
+    "lowerO": -0.014,
+    "dK": -0.001,
+    "ciK": [
+     -0.01,
+     0.008
+    ],
+    "lowerK": -0.008,
+    "dF": -0.01,
+    "ciF": [
+     -0.031,
+     0.01
+    ],
+    "lowerF": -0.026,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.033,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0.01,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0,
+      "n": 264
+     },
+     "person": {
+      "d": 0.021,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.021,
+      "n": 14
+     }
+    },
+    "dCalls": 0.25,
+    "nCalls": 86
    },
    "kind": "combination",
    "includes": [
@@ -4075,7 +4265,7 @@
     "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe",
     "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library"
    ],
-   "promising": null,
+   "promising": "ΔK +0.006",
    "changed": {
     "added": 79,
     "removed": 38
@@ -4096,7 +4286,7 @@
     "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
     "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library"
    ],
-   "promising": null,
+   "promising": "ΔK +0.006",
    "changed": {
     "added": 2,
     "removed": 2
@@ -4117,7 +4307,7 @@
     "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
     "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe"
    ],
-   "promising": null,
+   "promising": "ΔK +0.006",
    "changed": {
     "added": 1,
     "removed": 0
