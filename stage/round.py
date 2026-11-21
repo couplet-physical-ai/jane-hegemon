@@ -759,8 +759,10 @@ DEVBOX_NIGHTS_MAX = int(os.environ.get("JH_DEVBOX_NIGHTS_MAX") or 2)
 
 
 def devbox_nights() -> bool:
-    """Nights run in the lineage's devbox slice (scripts/lineage.sh sets JH_NIGHT_SLICE)."""
-    return bool(os.environ.get("JH_NIGHT_SLICE"))
+    """Nights run in the lineage's devbox slice (scripts/lineage.sh sets JH_NIGHT_SLICE), unless they run on a night box
+    (JH_NIGHT_REMOTE=1, night/remote.py, docs/operations/remote-nights.md): then the devbox cap does not apply and
+    night_cap is the capacity plan's nights_max alone."""
+    return bool(os.environ.get("JH_NIGHT_SLICE")) and os.environ.get("JH_NIGHT_REMOTE") != "1"
 
 
 def night_cap(run: Path) -> int | None:

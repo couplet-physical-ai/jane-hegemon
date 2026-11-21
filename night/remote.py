@@ -1,0 +1,1354 @@
+"""Jane's night on a fleet box (JH_NIGHT_REMOTE=1): her sandbox and the code gate run on the night box, the rest stays.
+
+Design, cost and operations: docs/operations/remote-nights.md. Off by default: with JH_NIGHT_REMOTE unset (or anything
+but "1") night/run.py never imports this module and every night runs exactly as before (BwrapIsolation, the devbox).
+
+What runs on the box (a Graviton4 m8g(d).4xlarge of campaign `jh-night`: the devbox's own CPU, vCPU count and memory):
+  - Jane's sandbox: the argv night/sandbox.py Sandbox.argv() builds here, byte for byte (the same host paths
+    /data/floor/n-<id>/..., /data/floor/rt/<key>, /data/floor/rt/rust-<key>; the same memory scope and slice names),
+    started on the box in a private mount namespace whose /usr and /etc files are the devbox's (synced to /data/jhsys:
+    every bind the sandbox makes sees the devbox's bytes, the box's own system is never touched);
+  - the outside end of the gateway relay (<night>/gw/gw.sock -> the fleet's reverse tunnel -> the gateway);
+  - every code gate step (night/jlbuild.py run_gate's sandboxes), in the same night slice.
+What stays on the devbox: the workspace build and its Veil lint, the rehearsal / train / look services (their spool is
+mirrored both ways once a second), the lanes, the ship rule, the night report's lint, events and the ledger.
+
+Ownership and modes travel by number (rsync --numeric-ids, root on both ends; user `jane` has the devbox's uid/gid on
+the box), so the files Jane sees are the files she would see on the devbox. A night that loses its box (no answer for
+LOST_S seconds) fails (BoxLost); the night's deadline is kept twice: by the driver here and by the argv's own
+`timeout` on the box.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import locale
+import os
+import pwd
+import re
+import select
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from night import jlbuild as JL
+from night import sandbox as SB
+from night.run import BwrapIsolation
+from stage.safekill import safe_kill
+
+ENV = "JH_NIGHT_REMOTE"
+CAMPAIGN_ENV = "JH_NIGHT_CAMPAIGN"
+BOX_ENV = "JH_NIGHT_BOX"              # an explicit instance id (smokes, pinning); else the least busy box of the campaign
+DEFAULT_CAMPAIGN = "jh-night"
+TUNNEL_PORT = 18443                   # stage/lanes.py TUNNEL_PORT: box 127.0.0.1:18443 -> devbox -> gateway:443
+HELPERS = "/data/jhsys/helpers"      # box-side helper scripts (root-owned, world-readable; never a bind source)
+SYSROOT = "/data/jhsys"               # box: the devbox's /usr and the /etc files the sandbox binds
+MARKS = "/data/jhsys/.marks"          # box: what was synced (system stamp, runtime trees)
+LOST_S = float(os.environ.get("JH_NIGHT_REMOTE_LOST_S") or 300)   # no answer from the box this long: the box is lost
+TICK_S = 1.0
+OUT_CHUNK = 4 << 20
+REQ_MAX = 1 << 20
+
+
+def enabled() -> bool:
+    """JH_NIGHT_REMOTE=1: nights run on a night box. Anything else (unset, "", "0"): the devbox, exactly as before."""
+    return os.environ.get(ENV) == "1"
+
+
+def log(msg: str) -> None:
+    print(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} night-remote: {msg}", file=sys.stderr, flush=True)
+
+
+class RemoteError(RuntimeError):
+    """The box could not be reached or a box-side step failed (the rig, never Jane's library)."""
+
+
+class BoxLost(RemoteError):
+    """The night's box stopped answering for LOST_S: the night fails (box loss is a night failure)."""
+
+
+def _q(p) -> str:
+    return shlex.quote(str(p))
+
+
+def _text(b: bytes) -> str:
+    """Bytes -> str exactly as subprocess.run(text=True) decodes a captured stream (locale encoding, universal
+    newlines), so a gate step's output reads the same as it would here."""
+    enc = locale.getpreferredencoding(False)
+    return b.decode(enc).replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _guard_pid(var: str) -> str:
+    return f'[[ "${var}" =~ ^[0-9]+$ ]] && [ "${var}" -gt 1 ]'
+
+
+# ---------------------------------------------------------------------------------------------------- box-side helpers
+NS_PY = r'''import base64, json, os, pwd, subprocess, sys
+# Runs as root in a private mount namespace (unshare --mount): the devbox's /usr and /etc files over the box's, then
+# the sandbox command as the box user, with the same argv as on the devbox. mode agent: detached, pid/out/err/rc files
+# in a dir; mode call: argv on stdin, {rc, out, err} (base64) or {timeout} on stdout.
+sysroot, user, mode = sys.argv[1], sys.argv[2], sys.argv[3]
+pw = pwd.getpwnam(user)
+groups = os.getgrouplist(user, pw.pw_gid)
+
+
+def bind(src, dst):
+    subprocess.run(["mount", "--bind", src, dst], check=True, stdin=subprocess.DEVNULL, timeout=60)
+
+
+bind(os.path.join(sysroot, "usr"), "/usr")
+etc = os.path.join(sysroot, "etc")
+for n in sorted(os.listdir(etc)):
+    if not os.path.islink(os.path.join(etc, n)):
+        bind(os.path.join(etc, n), "/etc/" + n)
+env = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": pw.pw_dir, "USER": user,
+       "LOGNAME": user, "LANG": "C.UTF-8", "XDG_RUNTIME_DIR": f"/run/user/{pw.pw_uid}",
+       "DBUS_SESSION_BUS_ADDRESS": f"unix:path=/run/user/{pw.pw_uid}/bus"}
+
+
+def drop():
+    os.setgroups(groups)
+    os.setgid(pw.pw_gid)
+    os.setuid(pw.pw_uid)
+
+
+def put(path, text):
+    with open(path + ".tmp", "w") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
+if mode == "agent":
+    d = sys.argv[4]
+    with open(os.path.join(d, "argv.json")) as f:
+        argv = json.load(f)["argv"]
+    with open(os.path.join(d, "out"), "wb") as so, open(os.path.join(d, "err"), "wb") as se:
+        os.chmod(os.path.join(d, "out"), 0o644)
+        os.chmod(os.path.join(d, "err"), 0o644)
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=so, stderr=se, preexec_fn=drop, env=env,
+                             start_new_session=True)
+        put(os.path.join(d, "pid"), str(p.pid))
+        rc = p.wait()
+    put(os.path.join(d, "rc"), str(rc))
+else:
+    spec = json.load(sys.stdin)
+    try:
+        r = subprocess.run(spec["argv"], stdin=subprocess.DEVNULL, capture_output=True, preexec_fn=drop, env=env,
+                           timeout=float(spec["timeout"]))
+        print(json.dumps({"rc": r.returncode, "out": base64.b64encode(r.stdout).decode(),
+                          "err": base64.b64encode(r.stderr).decode()}))
+    except subprocess.TimeoutExpired:
+        print(json.dumps({"timeout": True}))
+'''
+
+SYNC_PY = r'''import base64, json, os, stat, sys
+# The spool mirror (root on the box): the driver's files in (never into a req dir), Jane's requests out, the agent's
+# output and state out. One JSON request per line on stdin, one JSON answer per line on stdout.
+night = sys.argv[1]
+spool = os.path.join(night, "spool")
+agent = os.path.join(night, ".agent")
+REQ_MAX = %(REQ_MAX)d
+
+
+def path_of(rel):
+    parts = rel.split("/")
+    if parts[0] != "spool" or ".." in parts or "" in parts or "." in parts or "req" in parts:
+        return None
+    cur = night
+    for part in parts[:-1]:
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur) or (os.path.lexists(cur) and not os.path.isdir(cur)):
+            return None
+    return os.path.join(night, rel)
+
+
+def apply(x):
+    p = path_of(x["rel"])
+    if p is None:
+        return "refused"
+    if x.get("delete"):
+        if os.path.islink(p) or os.path.isfile(p):
+            os.unlink(p)
+        return "ok"
+    mode, uid, gid = int(x["mode"]), int(x["uid"]), int(x["gid"])
+    if x.get("dir"):
+        if not os.path.isdir(p):
+            os.mkdir(p)
+        os.chmod(p, mode)
+        os.chown(p, uid, gid)
+        return "ok"
+    tmp = p + ".jhn-tmp"
+    with open(tmp, "wb") as f:
+        f.write(base64.b64decode(x["b64"]))
+    os.chown(tmp, uid, gid)
+    os.chmod(tmp, mode)
+    os.replace(tmp, p)
+    return "ok"
+
+
+def reqs():
+    out = {}
+    for dp, dn, fn in os.walk(spool):
+        dn.sort()
+        if os.path.basename(dp) != "req":
+            continue
+        for n in sorted(fn):
+            if not n.endswith(".json"):
+                continue
+            p = os.path.join(dp, n)
+            try:
+                fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
+            except OSError:
+                continue
+            try:
+                st = os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or st.st_size > REQ_MAX:
+                    continue
+                with os.fdopen(fd, "rb") as f:
+                    fd = None
+                    data = f.read(REQ_MAX + 1)
+            finally:
+                if fd is not None:
+                    os.close(fd)
+            out[os.path.relpath(p, night)] = {"b64": base64.b64encode(data).decode(), "mode": stat.S_IMODE(st.st_mode),
+                                              "uid": st.st_uid, "gid": st.st_gid}
+    return out
+
+
+def chunk(name, off, mx):
+    p = os.path.join(agent, name)
+    try:
+        size = os.path.getsize(p)
+        with open(p, "rb") as f:
+            f.seek(off)
+            b = f.read(min(mx, max(0, size - off)))
+        return base64.b64encode(b).decode(), size
+    except OSError:
+        return "", 0
+
+
+def handle(q):
+    a = {"pushed": [apply(x) for x in q.get("push") or []]}
+    if q.get("agent"):
+        try:
+            a["rc"] = int(open(os.path.join(agent, "rc")).read().strip())   # read first: every request before it is in
+        except (OSError, ValueError):
+            a["rc"] = None
+        try:
+            a["relay"] = json.load(open(os.path.join(agent, "relay.json")))
+        except (OSError, ValueError):
+            a["relay"] = None
+    a["req"] = reqs()
+    if q.get("agent"):
+        mx = int(q.get("max") or (4 << 20))
+        for k in ("out", "err"):
+            a[k], a[k + "_size"] = chunk(k, int((q.get("off") or {}).get(k) or 0), mx)
+    return a
+
+
+for line in sys.stdin:
+    if not line.strip():
+        continue
+    try:
+        ans = handle(json.loads(line))
+    except Exception as e:  # noqa: BLE001
+        ans = {"error": repr(e)[:300]}
+    sys.stdout.write(json.dumps(ans) + "\n")
+    sys.stdout.flush()
+''' % {"REQ_MAX": REQ_MAX}
+
+RELAY_PY = r'''import json, os, signal, socket, sys, threading
+# The outside end of Jane's only route, on the night box (night/sandbox.py GatewayRelay's twin): <night>/gw/gw.sock ->
+# 127.0.0.1:<tunnel port> (the fleet's reverse tunnel to the gateway). Bytes only (TLS is end to end).
+sock_path, host, port, stats_path, pid_path = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5]
+stats = {"connections": 0, "bytes_up": 0, "bytes_down": 0, "errors": 0}
+lock = threading.Lock()
+
+
+def save():
+    with lock:
+        s = dict(stats)
+    with open(stats_path + ".tmp", "w") as f:
+        json.dump(s, f)
+    os.replace(stats_path + ".tmp", stats_path)
+
+
+def pipe(a, b, key):
+    try:
+        while True:
+            d = a.recv(65536)
+            if not d:
+                break
+            with lock:
+                stats[key] += len(d)
+            b.sendall(d)
+    except OSError:
+        pass
+    finally:
+        for s in (a, b):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+def serve(c):
+    try:
+        u = socket.create_connection((host, port), timeout=20)
+        u.settimeout(None)
+    except OSError:
+        with lock:
+            stats["errors"] += 1
+        c.close()
+        return
+    c.settimeout(None)
+    t = threading.Thread(target=pipe, args=(c, u, "bytes_up"), daemon=True)
+    t.start()
+    pipe(u, c, "bytes_down")
+    t.join(timeout=5)
+    c.close()
+    u.close()
+
+
+def bye(*_):
+    save()
+    try:
+        os.unlink(sock_path)
+    except OSError:
+        pass
+    os._exit(0)
+
+
+signal.signal(signal.SIGTERM, bye)
+os.chmod(os.path.dirname(sock_path), 0o755)
+if os.path.lexists(sock_path):
+    os.unlink(sock_path)
+srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+srv.bind(sock_path)
+os.chmod(sock_path, 0o666)
+srv.listen(64)
+srv.settimeout(5)
+with open(pid_path + ".tmp", "w") as f:
+    f.write(str(os.getpid()))
+os.replace(pid_path + ".tmp", pid_path)
+save()
+while True:
+    try:
+        c, _ = srv.accept()
+    except socket.timeout:
+        save()
+        continue
+    with lock:
+        stats["connections"] += 1
+    threading.Thread(target=serve, args=(c,), daemon=True).start()
+'''
+
+PUT_PY = r'''import base64, json, os, sys
+# Files written as root with the given owner and mode, only under the floor (the gateway key never on an argv or a log)
+q = json.load(sys.stdin)
+for x in q.get("files") or []:
+    p = os.path.normpath(x["path"])
+    if not p.startswith("/data/floor/") or ".." in x["path"].split("/"):
+        raise SystemExit("refused: " + p)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + ".jhn-tmp"
+    with open(tmp, "wb") as f:
+        f.write(base64.b64decode(x["b64"]))
+    os.chown(tmp, int(x["uid"]), int(x["gid"]))
+    os.chmod(tmp, int(x["mode"]))
+    os.replace(tmp, p)
+print("PUT_OK")
+'''
+
+STAT_PY = r'''import json, os, sys
+# {path: [size, mtime_ns, mode, uid, gid]} for the given globs (the code gate's outputs the driver reads)
+import glob
+out = {}
+for g in json.load(sys.stdin):
+    for p in sorted(glob.glob(g)):
+        try:
+            st = os.lstat(p)
+        except OSError:
+            continue
+        if os.path.isfile(p) and not os.path.islink(p):
+            out[p] = [st.st_size, st.st_mtime_ns, st.st_mode & 0o7777, st.st_uid, st.st_gid]
+print(json.dumps(out))
+'''
+
+HELPER_FILES = {"ns.py": NS_PY, "sync.py": SYNC_PY, "relay.py": RELAY_PY, "put.py": PUT_PY, "stat.py": STAT_PY}
+HELPER_VERSION = hashlib.sha256(json.dumps(HELPER_FILES, sort_keys=True).encode()).hexdigest()[:10]
+
+
+def helper(name: str) -> str:
+    return f"{HELPERS}/{HELPER_VERSION}/{name}"
+
+
+def helpers_script() -> str:
+    d = f"{HELPERS}/{HELPER_VERSION}"
+    out = [f"set -e; sudo -n mkdir -p {d}; sudo -n chmod 755 {SYSROOT} {HELPERS} {d}"]
+    for name, src in HELPER_FILES.items():
+        b = base64.b64encode(src.encode()).decode()
+        out.append(f"echo {b} | base64 -d | sudo -n tee {d}/{name}.tmp >/dev/null && sudo -n chmod 644 {d}/{name}.tmp && "
+                   f"sudo -n mv {d}/{name}.tmp {d}/{name}")
+    out.append("echo HELPERS_OK")
+    return "\n".join(out) + "\n"
+
+
+def prep_script(uid: int, gid: int, me: tuple[int, int]) -> str:
+    """The box's one-time setup (idempotent, flock'd): apt quiet (nothing changes the box under a night), /data on the
+    instance disk when there is one, the floor (owned by the driver's ids), user jane with the devbox's ids, linger for
+    the user manager the night slices live in, the mount points of the /etc files the sandbox binds."""
+    pts = " ".join(f"/etc/{d}" for d in SB.ETC_DIRS)
+    fls = " ".join(f"/etc/{f}" for f in SB.ETC_FILES)
+    return f"""set -e
+exec 9>/tmp/jhn-prep.lock
+timeout 1800 flock 9
+timeout 900 cloud-init status --wait >/dev/null 2>&1 || true
+sudo -n systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service >/dev/null 2>&1 || true
+for i in $(seq 1 120); do if pgrep -x dpkg >/dev/null || pgrep -x apt-get >/dev/null; then sleep 5; else break; fi; done
+command -v rsync >/dev/null && command -v bwrap >/dev/null || \
+  sudo -n env DEBIAN_FRONTEND=noninteractive timeout 900 apt-get -y -o DPkg::Lock::Timeout=300 install --no-install-recommends rsync bubblewrap >/dev/null
+if ! mountpoint -q /data; then
+  D=$(lsblk -dn -o NAME,MODEL | awk '/Instance Storage/{{print $1; exit}}')
+  if [ -n "$D" ] && ! sudo -n blkid /dev/$D >/dev/null 2>&1; then
+    sudo -n mkfs.ext4 -q -F /dev/$D && sudo -n mkdir -p /data && sudo -n mount -o noatime /dev/$D /data
+  fi
+fi
+sudo -n mkdir -p /data/floor/rt {MARKS} {SYSROOT}/usr {SYSROOT}/etc
+sudo -n chown {me[0]}:{me[1]} /data/floor /data/floor/rt
+sudo -n chmod 775 /data/floor
+sudo -n chmod 755 /data/floor/rt {SYSROOT}
+getent group jane >/dev/null || sudo -n groupadd -g {gid} jane
+id -u jane >/dev/null 2>&1 || sudo -n useradd -m -u {uid} -g {gid} -s /bin/bash jane
+[ "$(id -u jane)" = "{uid}" ] && [ "$(id -g jane)" = "{gid}" ] || {{ echo "jane has other ids on this box"; exit 3; }}
+sudo -n loginctl enable-linger "$(id -un)"
+for d in {pts}; do [ -e "$d" ] || sudo -n mkdir -p "$d"; done
+for f in {fls}; do [ -e "$f" ] || [ -L "$f" ] || sudo -n touch "$f"; done
+mkdir -p ~/.jane-hegemon/jobs
+echo kernel=$(uname -r)
+echo user=$(id -un)
+echo PREP_OK
+"""
+
+
+def system_stamp() -> str:
+    """What the box's copy of /usr was synced from: the devbox's package set, the loader cache and /usr/local's top
+    entries (a change re-syncs before the next night)."""
+    h = hashlib.sha256()
+    for p in ("/var/lib/dpkg/status", "/etc/ld.so.cache"):
+        try:
+            h.update(Path(p).read_bytes())
+        except OSError:
+            pass
+    for d in ("/usr/local/bin", "/usr/local/lib", "/usr/local/sbin"):
+        try:
+            for n in sorted(os.listdir(d)):
+                st = os.lstat(os.path.join(d, n))
+                h.update(f"{d}/{n}:{st.st_size}:{int(st.st_mtime)}".encode())
+        except OSError:
+            pass
+    for f in SB.ETC_FILES:
+        p = Path("/etc", f)
+        if p.is_symlink():
+            h.update(f"{f}->{os.readlink(p)}".encode())
+    return h.hexdigest()[:12]
+
+
+def _kv(out: str, k: str) -> str | None:
+    m = re.search(rf"^{k}=(.*)$", out, re.M)
+    return m.group(1).strip() if m else None
+
+
+# ---------------------------------------------------------------------------------------------------- the box
+class Host:
+    """One night box: ssh (the fleet's options and pinned host key, plus a ControlMaster), prepare, push, pull."""
+
+    def __init__(self, box, runner=None):
+        self.box = box
+        self.id = box.id
+        self.cdir = Path(tempfile.gettempdir()) / f"jhn-{os.getuid()}"
+        self.cpath = self.cdir / f"{box.id}.sock"
+        self.runner = runner            # tests: fn(argv, input_bytes | None, timeout) -> (rc, out_bytes, err_bytes)
+        self.lock = threading.RLock()
+        self.ready: dict = {}           # what prepare verified in this process
+        self.stats = {"ssh_calls": 0, "ssh_failures": 0, "rsync_calls": 0}
+
+    # ---- ssh
+    def argv(self, remote: str, timeout: int, control: bool = True) -> list[str]:
+        a = self.box.argv(remote, timeout)
+        if not control or self.runner is not None:
+            return a
+        i = a.index("ssh") + 1
+        return a[:i] + ["-o", f"ControlPath={self.cpath}", "-o", "ControlMaster=no"] + a[i:]
+
+    def master(self) -> None:
+        """A ControlMaster for this box (stdio closed: a persisting master holds no pipe of ours; 15 min idle)."""
+        if self.runner is not None:
+            return
+        self.cdir.mkdir(mode=0o700, exist_ok=True)
+        if self.cpath.exists():
+            return
+        a = self.box.argv("true", 30)
+        i = a.index("ssh") + 1
+        a = a[:i] + ["-o", f"ControlPath={self.cpath}", "-o", "ControlMaster=yes", "-o", "ControlPersist=900",
+                     "-f", "-N"] + a[i:-1]
+        try:
+            subprocess.run(a, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        except subprocess.TimeoutExpired:
+            pass
+
+    def ssh(self, remote: str, timeout: int = 60, data: bytes | str | None = None) -> tuple[int, bytes, bytes]:
+        if isinstance(data, str):
+            data = data.encode()
+        argv = self.argv(remote, timeout)
+        self.stats["ssh_calls"] += 1
+        if self.runner is not None:
+            rc, out, err = self.runner(argv, data, timeout)
+        else:
+            try:
+                p = subprocess.run(argv, input=data, capture_output=True, timeout=timeout + 30,
+                                   stdin=None if data is not None else subprocess.DEVNULL,
+                                   env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+                rc, out, err = p.returncode, p.stdout, p.stderr
+            except subprocess.TimeoutExpired:
+                rc, out, err = 124, b"", b"local timeout"
+        if rc == 255:
+            self.stats["ssh_failures"] += 1
+        return rc, out, err
+
+    def bash(self, script: str, timeout: int = 60, check: bool = True, what: str = "") -> str:
+        """A bash script on the box (on stdin). -> stdout; RemoteError on a non-zero rc when check."""
+        rc, out, err = self.ssh("bash -s", timeout, data=script)
+        if check and rc != 0:
+            raise RemoteError(f"{what or 'box step'} on {self.box.name or self.id}: rc {rc}: "
+                              f"{(err or out).decode(errors='replace')[-400:]}")
+        return out.decode(errors="replace")
+
+    def put_files(self, files: list[dict], timeout: int = 60) -> None:
+        """[{path, data(bytes), mode, uid, gid}] -> the box as root (stdin, never an argv), only under /data/floor."""
+        q = {"files": [{"path": str(f["path"]), "b64": base64.b64encode(f["data"]).decode(), "mode": int(f["mode"]),
+                        "uid": int(f["uid"]), "gid": int(f["gid"])} for f in files]}
+        rc, out, err = self.ssh(f"sudo -n python3 {helper('put.py')}", timeout, data=json.dumps(q))
+        if rc != 0 or b"PUT_OK" not in out:
+            raise RemoteError(f"put on {self.id}: rc {rc}: {err.decode(errors='replace')[-300:]}")
+
+    # ---- rsync (root on the box; owners and groups by number)
+    def rsync_argv(self, srcs: list[str], dst: str, *, timeout: int, delete: bool = True, local_sudo: bool = False,
+                   extra: list[str] | None = None) -> list[str]:
+        ssh_cmd = self.box.ssh_cmd()
+        if not local_sudo and self.runner is None:   # root here must not use our master (ssh refuses another uid)
+            ssh_cmd += f" -o ControlPath={self.cpath} -o ControlMaster=no"
+        return ["timeout", str(timeout), *(["sudo", "-n"] if local_sudo else []), "rsync", "-aH", "--numeric-ids",
+                "--partial", "--timeout=120", "--rsync-path=sudo -n rsync", *(["--delete"] if delete else []),
+                *(extra or []), "-e", ssh_cmd, *srcs, f"{self.box.target()}:{dst}"]
+
+    def rsync(self, argv: list[str], timeout: int, what: str) -> None:
+        self.stats["rsync_calls"] += 1
+        if self.runner is not None:
+            rc, _, err = self.runner(argv, None, timeout)
+        else:
+            try:
+                p = subprocess.run(argv, capture_output=True, timeout=timeout + 60, stdin=subprocess.DEVNULL,
+                                   env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+                rc, err = p.returncode, p.stderr
+            except subprocess.TimeoutExpired:
+                rc, err = 124, b"local timeout"
+        if rc not in (0, 24):
+            raise RemoteError(f"rsync {what} -> {self.id}: rc {rc}: {err.decode(errors='replace')[-400:]}")
+
+    def push_paths(self, paths: list[Path], base: Path, *, timeout: int = 1800, local_sudo: bool = True,
+                   delete: bool = True) -> None:
+        """Local base/<rel> trees -> the same absolute paths on the box (rsync --relative), owners kept by number."""
+        base = Path(base)
+        srcs = []
+        for p in paths:
+            rel = Path(p).relative_to(base)
+            srcs.append(f"{base}/./{rel}" + ("/" if Path(p).is_dir() and not Path(p).is_symlink() else ""))
+        if not srcs:
+            return
+        self.rsync(self.rsync_argv(srcs, f"{base}/", timeout=timeout, delete=delete, local_sudo=local_sudo,
+                                   extra=["--relative"]), timeout, f"{', '.join(str(p) for p in paths)[:200]}")
+
+    def pull_tar(self, base: Path, rel: str, dst: Path, timeout: int = 900) -> None:
+        """box base/rel -> local dst as night/sandbox.py sudo_copy_out leaves it (`cp -a --no-preserve=ownership`, then
+        ours, u+rwX): a tar of base/rel read as root on the box, unpacked here (modes and mtimes kept, owners ours)."""
+        dst = Path(dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix=".jhn-pull-", dir=str(dst.parent)))
+        try:
+            remote = f"sudo -n tar -C {_q(base)} -cf - -- {_q(rel)}"
+            if self.runner is not None:
+                rc, out, err = self.runner(self.argv(remote, timeout), None, timeout)
+                if rc == 0:
+                    subprocess.run(["tar", "-xpf", "-", "-C", str(tmp)], input=out, check=True, timeout=timeout,
+                                   capture_output=True)
+            else:
+                rc, err = self._pipe_tar(remote, tmp, timeout)
+            if rc != 0:
+                if rc == 255:
+                    self.stats["ssh_failures"] += 1
+                raise OSError(f"copy from the night box failed (rc {rc}): {rel}: {err.decode(errors='replace')[-300:]}")
+            got = tmp / rel
+            if dst.is_symlink() or dst.is_file():
+                dst.unlink()
+            elif dst.exists():
+                shutil.rmtree(dst)
+            os.rename(got, dst)
+            subprocess.run(["chmod", "-R", "u+rwX", str(dst)], timeout=300, check=False, capture_output=True,
+                           stdin=subprocess.DEVNULL)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _pipe_tar(self, remote: str, into: Path, timeout: int) -> tuple[int, bytes]:
+        ssh = subprocess.Popen(self.argv(remote, timeout), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE)
+        tar = subprocess.Popen(["timeout", str(timeout), "tar", "-xpf", "-", "-C", str(into)], stdin=ssh.stdout,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        ssh.stdout.close()
+        try:
+            terr = tar.communicate(timeout=timeout + 60)[1] or b""
+            err = ssh.communicate(timeout=60)[1] or b""
+        except subprocess.TimeoutExpired:
+            for p in (tar, ssh):
+                if p.poll() is None:
+                    safe_kill(p.pid, 9)
+            return 124, b"timed out"
+        return (ssh.returncode or tar.returncode), err + terr
+
+    # ---- prepare (once per box and process; the box side is idempotent and flock'd)
+    def prepare(self, rt: Path, log=log) -> None:
+        with self.lock:
+            if self.ready.get("rt") == str(rt) and self.ready.get("stamp") == system_stamp():
+                return
+            t0 = time.time()
+            self.master()
+            uid, gid = SB.ensure_jane()
+            if "user" not in self.ready:
+                self.bash(helpers_script(), 120, what="helpers")
+                out = self.bash(prep_script(uid, gid, (os.getuid(), os.getgid())), 1800, what="prepare")
+                if "PREP_OK" not in out:
+                    raise RemoteError(f"prepare {self.id}: {out[-300:]}")
+                self.ready.update(user=_kv(out, "user"), kernel=_kv(out, "kernel"))
+            self.sync_system(log=log)
+            self.ensure_tree(Path(rt), log=log)
+            from stage import lanes as LN
+            LN.ensure_tunnel(self.box)
+            self.ready.update(rt=str(rt), prepare_s=round(time.time() - t0, 1))
+            log(f"night box {self.box.name or self.id} ready ({time.time() - t0:.0f} s)")
+
+    def sync_system(self, log=log) -> None:
+        """The devbox's /usr and the /etc files the sandbox binds -> SYSROOT on the box (root both ends, numeric ids).
+        The box's own /usr and /etc stay as they are; only a night's mount namespace sees these (NS_PY)."""
+        stamp = system_stamp()
+        if self.ready.get("stamp") == stamp:
+            return
+        have = self.bash(f"cat {MARKS}/system 2>/dev/null || true", 30).strip()
+        if have != stamp:
+            t0 = time.time()
+            self.rsync(self.rsync_argv(["/usr/"], f"{SYSROOT}/usr/", timeout=3600, local_sudo=True, extra=["-AX"]),
+                       3600, "/usr")
+            srcs = [f"/etc/{d}" for d in SB.ETC_DIRS if os.path.isdir(f"/etc/{d}")]
+            srcs += [f"/etc/{f}" for f in SB.ETC_FILES if os.path.lexists(f"/etc/{f}")]
+            self.rsync(self.rsync_argv(srcs, f"{SYSROOT}/etc/", timeout=900, local_sudo=True, extra=["-AX"]), 900,
+                       "/etc files")
+            links = {f: os.readlink(f"/etc/{f}") for f in SB.ETC_FILES if os.path.islink(f"/etc/{f}")}
+            fix = "".join(f"[ \"$(readlink /etc/{f})\" = {_q(t)} ] || sudo -n ln -sfn {_q(t)} /etc/{f}\n"
+                          for f, t in links.items())   # a symlinked file (localtime): the box's link = the devbox's
+            self.bash(f"set -e\n{fix}echo {stamp} | sudo -n tee {MARKS}/system.tmp >/dev/null\n"
+                      f"sudo -n mv {MARKS}/system.tmp {MARKS}/system\n", 60, what="system mark")
+            log(f"night box {self.id}: the devbox's /usr + /etc files in {SYSROOT} ({time.time() - t0:.0f} s)")
+        self.ready["stamp"] = stamp
+
+    def ensure_tree(self, path: Path, log=log) -> None:
+        """A staged runtime dir (content-addressed under /data/floor/rt) at the same path on the box, once."""
+        path = Path(path)
+        if path.parent != SB.FLOOR / "rt" or not path.is_dir():
+            raise RemoteError(f"not a staged runtime: {path}")
+        with self.lock:
+            if path.name in self.ready.get("trees", ()):
+                return
+            mark = f"{MARKS}/rt-{path.name}"
+            if self.bash(f"test -f {mark} && echo HAVE || true", 30).strip() != "HAVE":
+                t0 = time.time()
+                self.push_paths([path], path.parent, timeout=3600, local_sudo=True)
+                self.bash(f"sudo -n touch {mark}", 30)
+                log(f"night box {self.id}: runtime {path.name} synced ({time.time() - t0:.0f} s)")
+            self.ready.setdefault("trees", []).append(path.name)
+
+
+# ---------------------------------------------------------------------------------------------------- box choice
+_HOSTS: dict[str, Host] = {}
+_HOSTS_LOCK = threading.Lock()
+
+
+def campaigns() -> set[str]:
+    return {c for c in (os.environ.get(CAMPAIGN_ENV) or DEFAULT_CAMPAIGN).split(",") if c}
+
+
+def host_for(box_id: str) -> Host:
+    from stage import box as B
+    box = B.own_box(box_id)
+    with _HOSTS_LOCK:
+        h = _HOSTS.get(box_id)
+        if h is None or h.box.ip != box.ip:
+            h = _HOSTS[box_id] = Host(box)
+        return h
+
+
+def pick_host() -> Host:
+    """JH_NIGHT_BOX, else the running arm64 box of the night campaign(s) with the fewest nights on it right now."""
+    from fleet import config as fconfig
+    from fleet import state as fstate
+    want = os.environ.get(BOX_ENV)
+    if want:
+        return host_for(want)
+    cands = sorted(iid for iid, rec in ((fstate.load().get("boxes") or {}).items())
+                   if rec.get("campaign") in campaigns() and rec.get("active", True) and rec.get("state") == "running"
+                   and rec.get("ip") and fconfig.cpu_arch(rec.get("type")) == "arm64")
+    best, best_n = None, None
+    for iid in cands:
+        try:
+            h = host_for(iid)
+            out = h.bash("n=0; for f in /data/floor/n-*/.agent/pid; do [ -f \"$f\" ] || continue; P=$(cat \"$f\"); "
+                         f"{_guard_pid('P')} && kill -0 \"$P\" 2>/dev/null && n=$((n+1)); done; echo nights=$n", 30)
+            n = int(_kv(out, "nights") or 0)
+        except (RemoteError, SystemExit, ValueError) as e:
+            log(f"night box {iid} skipped: {e}")
+            continue
+        if best_n is None or n < best_n:
+            best, best_n = h, n
+    if best is None:
+        raise RemoteError(f"no running night box (arm64) in campaign(s) {','.join(sorted(campaigns()))}: bring one up "
+                          "with `python -m fleet up --class cpu --type m8gd.4xlarge --type m8g.4xlarge --campaign jh-night`")
+    return best
+
+
+# ---------------------------------------------------------------------------------------------------- the night
+class RemoteRelay:
+    """The box-side relay's numbers (night/run.py reads isolation.relay.stats like GatewayRelay's)."""
+
+    def __init__(self):
+        self.stats = {"connections": 0, "bytes_up": 0, "bytes_down": 0, "errors": 0}
+
+    def close(self) -> None:   # the box-side relay is stopped by RemoteIsolation.cleanup
+        pass
+
+
+class RemoteProc:
+    """Jane's sandbox on the box, as night/run.py's loop sees a Popen: pid (the box's), poll(), wait(), returncode.
+    The output reaches the driver's stdout/stderr files through the mirror (RemoteIsolation._tick)."""
+
+    def __init__(self, iso: "RemoteIsolation", pid: int, stdout, stderr):
+        self.iso, self.pid = iso, pid
+        self.stdout_f, self.stderr_f = stdout, stderr
+        self.off = {"out": 0, "err": 0}
+        self.returncode: int | None = None
+        self.rc_seen: int | None = None
+
+    def poll(self) -> int | None:
+        if self.iso.lost:
+            raise BoxLost(f"night box {self.iso.host.id} lost: no answer for {LOST_S:.0f} s")
+        return self.returncode
+
+    def wait(self, timeout: float | None = None) -> int:
+        end = None if timeout is None else time.time() + timeout
+        while self.poll() is None:
+            if end is not None and time.time() > end:
+                raise subprocess.TimeoutExpired("night-box sandbox", timeout)
+            time.sleep(0.2)
+        return self.returncode
+
+
+class RemoteIsolation(BwrapIsolation):
+    """BwrapIsolation whose sandbox runs on a night box. Everything is first done here exactly as BwrapIsolation does
+    it (the night dir, the chowns, the key files, the Sandbox and its argv), then mirrored to the box."""
+
+    remote = True
+
+    def __init__(self, rt: Path, network: bool = True, test_cmd: list[str] | None = None, host: Host | None = None):
+        super().__init__(rt, network=network, test_cmd=test_cmd)
+        self.host = host
+        self.proc: RemoteProc | None = None
+        self.lost = False
+        self.box_slice: str | None = None
+        self.mem_peak: int | None = None
+        self.gate: "RemoteGate | None" = None
+        self._sync: subprocess.Popen | None = None
+        self._sync_lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._stop = threading.Event()
+        self._pushed: dict[str, tuple] = {}
+        self._landed: dict[str, str] = {}
+        self._last_ok = time.time()
+        self._cleaned = False
+        self.t = {}
+
+    # ---- the night dir
+    def prepare(self, night_dir: Path) -> None:
+        super().prepare(night_dir)
+        t0 = time.time()
+        if self.host is None:
+            self.host = pick_host()
+        self.host.prepare(self.rt)
+        me = f"{os.getuid()}:{os.getgid()}"
+        self.host.bash(f"set -e\nsudo -n mkdir -p {_q(night_dir)}/.agent {_q(night_dir)}/.stage\n"
+                       f"sudo -n chown {me} {_q(night_dir)}\nsudo -n chmod 755 {_q(night_dir)}\n"
+                       f"sudo -n chmod 1777 {_q(night_dir)}/.agent\nsudo -n chmod 755 {_q(night_dir)}/.stage\n", 60,
+                       what="night dir")
+        self.t["prepare_s"] = round(time.time() - t0, 1)
+        log(f"night {night_dir.name} on {self.host.box.name or self.host.id} ({self.host.box.type}, {self.host.box.ip})")
+
+    def night_slice(self, nid: str) -> str | None:
+        """night/sandbox.py night_slice on the box: the same name and MemoryMax, in the box user's manager."""
+        mm, sl = SB.night_memory_max(), os.environ.get("JH_NIGHT_SLICE")
+        if not mm or not sl or not sl.endswith(".slice") or not re.fullmatch(r"[0-9a-f]{4,16}", nid):
+            return None
+        name = f"{sl[:-len('.slice')]}-n{nid}.slice"
+        self.host.bash(f"set -e\nexport XDG_RUNTIME_DIR=/run/user/$(id -u)\nsystemctl --user start {_q(name)}\n"
+                       f"systemctl --user set-property --runtime {_q(name)} {_q('MemoryMax=' + mm)}\n", 60,
+                       what="night slice")
+        self.box_slice = name
+        return name
+
+    def prepare_cache(self, dst: Path, warm: Path | None, owner: str | None = None) -> None:
+        """night/jlbuild.py prepare_cache, made on the box from the box's copy of the warm target (never sent)."""
+        dst = Path(dst)
+        if not str(dst).startswith(str(self.dir) + "/"):
+            raise RemoteError(f"cache outside the night dir: {dst}")
+        if warm is not None and Path(warm).parent.parent == SB.FLOOR / "rt":   # the Rust runtime first
+            self.host.ensure_tree(Path(warm).parent)
+        cfg = base64.b64encode(JL.cargo_config().encode()).decode()
+        cp = (f"sudo -n cp -a --no-preserve=ownership {_q(warm)} {_q(dst)}/target" if warm is not None and
+              Path(warm).is_dir() else f"sudo -n mkdir {_q(dst)}/target")
+        own = owner or f"{os.getuid()}:{os.getgid()}"
+        self.host.bash(f"set -e\nsudo -n rm -rf --one-file-system {_q(dst)}\nsudo -n mkdir -p {_q(dst)}\n{cp}\n"
+                       f"sudo -n mkdir -p {_q(dst)}/cargo-home {_q(dst)}/zig {_q(dst)}/xdg\n"
+                       f"echo {cfg} | base64 -d | sudo -n tee {_q(dst)}/cargo-home/config.toml >/dev/null\n"
+                       f"sudo -n chmod 644 {_q(dst)}/cargo-home/config.toml\n"
+                       f"sudo -n chown -R {own} {_q(dst)}\n", 1200, what="build cache")
+
+    def _runtimes(self) -> list[Path]:
+        return [Path(h) for h, _ in self.extra_ro if Path(h).parent == SB.FLOOR / "rt"]
+
+    def handover(self) -> None:
+        """BwrapIsolation.handover here (the chowns, the Sandbox), then the night's parts -> the box, owners by number."""
+        super().handover()
+        t0 = time.time()
+        for rt in self._runtimes():
+            self.host.ensure_tree(rt)
+        self.sandbox.write_identity()
+        self.push_identity()
+        parts = [self.dir / p for p in ("work", "home", "spool", "gw", "replay-logs") if (self.dir / p).exists()]
+        self.host.push_paths(parts, self.dir, timeout=1800, local_sudo=True)
+        self.t["push_s"] = round(time.time() - t0, 1)
+        log(f"night {self.dir.name}: workspace on the box ({self.t['push_s']:.0f} s)")
+
+    def push_identity(self) -> None:
+        files = [self.rt / n for n in ("passwd", "group") if (self.rt / n).is_file()]
+        self.host.put_files([{"path": p, "data": p.read_bytes(), "mode": 0o644, "uid": os.getuid(), "gid": os.getgid()}
+                             for p in files])
+
+    def install_key(self, key: str, model_cost: dict) -> None:
+        super().install_key(key, model_cost)
+        self.host.push_paths([self.home], self.dir, timeout=300, local_sudo=True)
+
+    def own(self, path: Path) -> None:
+        path = Path(path)
+        if path.exists():
+            super().own(path)
+            self.host.push_paths([path], self.dir, timeout=600, local_sudo=True)
+        else:   # made on the box only (the build cache)
+            self.host.bash(f"sudo -n chown -R {SB.JANE}:{SB.JANE} {_q(path)}", 900, what="own")
+
+    def put_back(self, src: Path, rel: str) -> None:
+        """BwrapIsolation.put_back's three steps AS JANE, on the box, from a staged copy of src."""
+        if rel.startswith("/") or ".." in Path(rel).parts:
+            raise OSError(f"put_back: {rel} is outside the workspace")
+        src = Path(src)
+        stage = self.dir / ".stage" / uuid.uuid4().hex[:12]
+        self.host.rsync(self.host.rsync_argv([str(src) + ("/" if src.is_dir() else "")], f"{stage}/{src.name}"
+                                             + ("/" if src.is_dir() else ""), timeout=600, delete=False,
+                                             extra=["--mkpath"]), 600, "put_back")
+        dst = self.work / rel
+        u = f"sudo -n -u {SB.JANE} --"
+        self.host.bash(f"set -e\n{u} rm -rf -- {_q(dst)}\n{u} mkdir -p -- {_q(dst.parent)}\n"
+                       f"{u} cp -r --no-preserve=mode,ownership -- {_q(stage / src.name)} {_q(dst)}\n"
+                       f"sudo -n rm -rf --one-file-system {_q(stage)}\n", 600, what="put_back")
+
+    # ---- Jane
+    def agent(self, cmd, *, timeout_s, stdout, stderr, env):
+        """Sandbox.run's argv on the box (write_identity, then the argv, byte for byte), detached; the relay first."""
+        t0 = time.time()
+        self.sandbox.write_identity()
+        argv = self.sandbox.argv(cmd, network=self.network, timeout_s=timeout_s, env=env)
+        self.argv_sha = hashlib.sha256(json.dumps(argv).encode()).hexdigest()[:16]
+        a = self.dir / ".agent"
+        self.host.put_files([{"path": a / "argv.json", "data": json.dumps({"argv": argv}).encode(), "mode": 0o600,
+                              "uid": 0, "gid": 0}])
+        self.sync_spool()   # the services' first status files are there when Jane starts, as on the devbox
+        me = (os.getuid(), os.getgid())
+        relay = ""
+        if self.network:
+            self.relay = RemoteRelay()
+            relay = (f"sudo -n setsid -f setpriv --reuid={me[0]} --regid={me[1]} --clear-groups timeout "
+                     f"{int(timeout_s) + 900} python3 {helper('relay.py')} {_q(self.dir / 'gw' / 'gw.sock')} 127.0.0.1 "
+                     f"{TUNNEL_PORT} {_q(a / 'relay.json')} {_q(a / 'relay.pid')} </dev/null >/dev/null 2>&1\n"
+                     f"for i in $(seq 1 100); do [ -S {_q(self.dir / 'gw' / 'gw.sock')} ] && break; sleep 0.1; done\n"
+                     f"[ -S {_q(self.dir / 'gw' / 'gw.sock')} ] || {{ echo 'relay did not start'; exit 4; }}\n")
+        out = self.host.bash(
+            f"set -e\n{relay}"
+            f"sudo -n setsid -f unshare --mount --propagation private -- python3 {helper('ns.py')} {SYSROOT} "
+            f"{_q(self.host.ready.get('user') or 'ubuntu')} agent {_q(a)} </dev/null >/dev/null 2>&1\n"
+            f"for i in $(seq 1 300); do [ -s {_q(a / 'pid')} ] && break; [ -s {_q(a / 'rc')} ] && break; sleep 0.2; done\n"
+            f"echo pid=$(cat {_q(a / 'pid')} 2>/dev/null)\necho rc=$(cat {_q(a / 'rc')} 2>/dev/null)\n", 120,
+            what="start Jane")
+        pid = _kv(out, "pid")
+        if not pid or not pid.isdigit():
+            raise RemoteError(f"Jane's sandbox did not start on {self.host.id}: {out[-300:]}")
+        self.proc = RemoteProc(self, int(pid), stdout, stderr)
+        self.t["start_s"] = round(time.time() - t0, 1)
+        self.start_mirror()
+        return self.proc
+
+    def stop(self, proc) -> None:
+        """night/sandbox.py stop on the box: SIGTERM to the sandbox's sudo (it relays to timeout -> bwrap), 20 s, then
+        SIGKILL."""
+        if not isinstance(proc, RemoteProc):
+            return super().stop(proc)
+        if proc.poll() is not None:
+            return
+        for sig, grace in (("TERM", 20), ("KILL", 30)):
+            self.host.bash(f"P={int(proc.pid)}; {_guard_pid('P')} && {{ kill -{sig} \"$P\" 2>/dev/null || "
+                           f"sudo -n kill -{sig} \"$P\" 2>/dev/null || true; }}", 30, check=False)
+            try:
+                proc.wait(timeout=grace)
+                return
+            except subprocess.TimeoutExpired:
+                if sig == "KILL":
+                    raise
+
+    def ns_call(self, argv: list[str], timeout: float) -> tuple[int, bytes, bytes]:
+        """subprocess.run(argv, capture_output, timeout) on the box, in the night's mount namespace."""
+        rc, out, err = self.host.ssh(f"sudo -n unshare --mount --propagation private -- python3 {helper('ns.py')} "
+                                     f"{SYSROOT} {_q(self.host.ready.get('user') or 'ubuntu')} call",
+                                     int(timeout) + 120, data=json.dumps({"argv": argv, "timeout": timeout}))
+        if rc != 0:
+            raise RemoteError(f"sandbox call on {self.host.id}: rc {rc}: {err.decode(errors='replace')[-300:]}")
+        try:
+            ans = json.loads(out.decode().strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            raise RemoteError(f"sandbox call on {self.host.id}: no answer ({out[-200:]!r})") from None
+        if ans.get("timeout"):
+            raise subprocess.TimeoutExpired(argv[:3], timeout)
+        return int(ans["rc"]), base64.b64decode(ans["out"]), base64.b64decode(ans["err"])
+
+    def run_tests(self, pkg: Path, test: str, module: str, timeout_s: float) -> dict:
+        """BwrapIsolation.run_tests on the box (Python libraries; lineages 1-3 never set the flag)."""
+        tdir = self.dir / "unit"
+        if tdir.exists():
+            shutil.rmtree(tdir)
+        shutil.copytree(pkg, tdir, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+        subprocess.run(["chmod", "-R", "a+rX", str(tdir)], check=True, timeout=60)
+        self.host.push_paths([tdir], self.dir, timeout=600, local_sudo=False)
+        sb = SB.Sandbox(rt=self.rt, work=self.work, home=self.home, uid=self.uid, gid=self.gid, ro=[(tdir, "/pkg")])
+        env = {"PYTHONPATH": f"/pkg:{SB.S_LAB}:{SB.S_LAB}/robots:{SB.S_LAB}/vendor"}
+        smoke = (f"import importlib, types; m = importlib.import_module('library.{module}'); "
+                 f"lib = m.make(types.SimpleNamespace(ccfg={{}}, stask=None, bench=None, task='P4a', cfg={{}})); "
+                 f"assert getattr(lib, 'version', None) == '{module}', getattr(lib, 'version', None); print('make ok')")
+        cmd = self.test_cmd or ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", f"/pkg/library/{test}"]
+        script = f"cd /tmp && python3 -c \"{smoke}\" && {' '.join(cmd)}"
+        sb.write_identity()
+        argv = sb.argv(["/bin/bash", "-c", script], network=False, timeout_s=timeout_s, env=env, cwd="/tmp")
+        rc, out, err = self.ns_call(argv, timeout_s + 60)
+        return {"ok": rc == 0, "rc": rc, "out": (_text(out) + _text(err))[-6000:]}
+
+    # ---- what Jane wrote
+    def copy_in(self, inside: str, dst: Path) -> None:
+        rel = os.path.relpath(inside, self.work_inside)
+        if rel.startswith(".."):
+            raise OSError("outside the workspace")
+        self.host.pull_tar(self.dir, os.path.normpath(f"work/{rel}"), dst)
+
+    def copy_out(self, dst: Path) -> None:
+        self.host.pull_tar(self.dir, "work", dst, timeout=1800)
+
+    def session_files(self, dst: Path) -> None:
+        try:
+            self.host.pull_tar(self.dir, "home/.phi/sessions", dst)
+        except (OSError, RemoteError, subprocess.SubprocessError):
+            pass
+
+    # ---- the code gate
+    def gate_box(self, rust_rt: Path, gate_root: Path, logs: Path) -> "RemoteGate":
+        if self.gate is None:
+            self.gate = RemoteGate(self, rust_rt, gate_root / "cache", gate_root / "work", logs, gate_root / "home",
+                                   slice=self.extra_slice)
+        return self.gate
+
+    # ---- the mirror (spool both ways, Jane's output and state back), once a second while she runs
+    def start_mirror(self) -> None:
+        if self._thread is None:
+            self._last_ok = time.time()
+            self._thread = threading.Thread(target=self._loop, daemon=True, name=f"night-mirror-{self.dir.name}")
+            self._thread.start()
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            self._tick()
+            self._stop.wait(TICK_S)
+
+    def _sync_proc(self) -> subprocess.Popen:
+        if self._sync is None or self._sync.poll() is not None:
+            argv = self.host.argv(f"sudo -n python3 {helper('sync.py')} {_q(self.dir)}", 6 * 3600)
+            self._sync = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                          env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        return self._sync
+
+    def _ask(self, q: dict, timeout: float = 60) -> dict:
+        with self._sync_lock:
+            if self.host.runner is not None:   # tests: one request per call
+                rc, out, _ = self.host.runner(self.host.argv(f"sudo -n python3 {helper('sync.py')} {_q(self.dir)}", 60),
+                                              (json.dumps(q) + "\n").encode(), 60)
+                if rc != 0:
+                    raise RemoteError(f"mirror rc {rc}")
+                return json.loads(out.decode().splitlines()[-1])
+            p = self._sync_proc()
+            try:
+                p.stdin.write((json.dumps(q) + "\n").encode())
+                p.stdin.flush()
+                buf = b""
+                end = time.time() + timeout
+                while not buf.endswith(b"\n"):
+                    r, _, _ = select.select([p.stdout], [], [], max(0.0, end - time.time()))
+                    if not r:
+                        raise RemoteError("mirror: no answer")
+                    b = os.read(p.stdout.fileno(), 1 << 20)
+                    if not b:
+                        raise RemoteError("mirror: the box closed the connection")
+                    buf += b
+                return json.loads(buf)
+            except (OSError, ValueError, RemoteError) as e:
+                if p.poll() is None:
+                    safe_kill(p.pid, 9)
+                    try:
+                        p.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        pass
+                self._sync = None
+                raise RemoteError(f"mirror: {e}") from None
+
+    def _changes(self) -> tuple[list[dict], dict]:
+        """The driver's spool files and dirs that changed since the last push (never a req dir, never a .tmp)."""
+        push, seen = [], {}
+        root = self.spool
+        for dp, dn, fn in os.walk(root):
+            dn[:] = sorted(d for d in dn if d != "req")
+            rel_d = os.path.relpath(dp, self.dir)
+            for d in dn:
+                p = os.path.join(dp, d)
+                st = os.lstat(p)
+                key = f"{rel_d}/{d}"
+                sig = ("d", st.st_mode, st.st_uid, st.st_gid)
+                seen[key] = sig
+                if self._pushed.get(key) != sig:
+                    push.append({"rel": key, "dir": True, "mode": st.st_mode & 0o7777, "uid": st.st_uid,
+                                 "gid": st.st_gid})
+            for f in sorted(fn):
+                if f.endswith(".tmp"):
+                    continue
+                p = os.path.join(dp, f)
+                try:
+                    st = os.lstat(p)
+                    if not os.path.isfile(p) or os.path.islink(p):
+                        continue
+                    key = f"{rel_d}/{f}"
+                    sig = ("f", st.st_mtime_ns, st.st_size, st.st_mode, st.st_uid, st.st_gid)
+                    seen[key] = sig
+                    if self._pushed.get(key) != sig:
+                        push.append({"rel": key, "b64": base64.b64encode(Path(p).read_bytes()).decode(),
+                                     "mode": st.st_mode & 0o7777, "uid": st.st_uid, "gid": st.st_gid})
+                except OSError:
+                    continue
+        for key, sig in self._pushed.items():
+            if key not in seen and sig[0] == "f":
+                push.append({"rel": key, "delete": True})
+        return push, seen
+
+    def sync_spool(self) -> None:
+        """One mirror push now (before Jane starts); RemoteError when any of it was refused."""
+        push, seen = self._changes()
+        ans = self._ask({"push": push})
+        if ans.get("error") or any(r != "ok" for r in ans.get("pushed") or []):
+            raise RemoteError(f"spool mirror on {self.host.id}: {ans.get('error') or ans.get('pushed')}")
+        self._pushed = dict(seen)
+
+    def _land(self, rel: str, meta: dict) -> None:
+        """One of Jane's requests -> the same path here, with her owner and mode (sudo: her req dirs are hers)."""
+        data = base64.b64decode(meta["b64"])
+        h = hashlib.sha256(data).hexdigest()
+        if self._landed.get(rel) == h:
+            return
+        parts = rel.split("/")
+        if parts[0] != "spool" or ".." in parts or "" in parts or len(parts) < 3 or parts[-2] != "req" \
+                or not parts[-1].endswith(".json"):
+            return
+        dst = self.dir / rel
+        if not dst.parent.is_dir():
+            return
+        land_file(dst, data, int(meta["mode"]), int(meta["uid"]), int(meta["gid"]), self.dir / ".jhn-in")
+        self._landed[rel] = h
+
+    def _tick(self) -> None:
+        try:
+            push, seen = self._changes()
+            proc = self.proc
+            q = {"push": push, "agent": proc is not None, "off": proc.off if proc else {}, "max": OUT_CHUNK}
+            ans = self._ask(q)
+            if ans.get("error"):
+                raise RemoteError(ans["error"])
+        except (RemoteError, OSError) as e:
+            if time.time() - self._last_ok > LOST_S and not self.lost:
+                self.lost = True
+                log(f"night {self.dir.name}: box {self.host.id} lost ({e})")
+            return
+        self._last_ok = time.time()
+        self._pushed = {k: v for k, v in seen.items()}
+        for x, r in zip(push, ans.get("pushed") or []):
+            if r != "ok" and not x.get("delete"):
+                self._pushed.pop(x["rel"], None)
+        for rel, meta in sorted((ans.get("req") or {}).items()):
+            try:
+                self._land(rel, meta)
+            except (OSError, subprocess.SubprocessError, ValueError) as e:
+                log(f"night {self.dir.name}: request {rel} not landed ({e!r})")
+        if proc is not None and proc.returncode is None:
+            for k, f in (("out", proc.stdout_f), ("err", proc.stderr_f)):
+                b = base64.b64decode(ans.get(k) or "")
+                if b and f is not None and not f.closed:
+                    f.write(b)
+                    f.flush()
+                proc.off[k] += len(b)
+            if ans.get("relay") and self.relay is not None:
+                self.relay.stats.update({k: v for k, v in ans["relay"].items() if k in self.relay.stats})
+            rc = ans.get("rc")
+            if rc is not None and proc.off["out"] >= int(ans.get("out_size") or 0) \
+                    and proc.off["err"] >= int(ans.get("err_size") or 0):
+                proc.returncode = int(rc)
+
+    def stop_mirror(self) -> None:
+        if self._thread is not None:
+            self._stop.set()
+            self._thread.join(timeout=90)
+        p = self._sync
+        if p is not None and p.poll() is None:
+            try:
+                p.stdin.close()
+                p.wait(timeout=20)
+            except (OSError, subprocess.TimeoutExpired):
+                safe_kill(p.pid, 9)
+
+    # ---- the night's end
+    def cleanup(self) -> None:
+        """Idempotent: the mirror, the box's relay (its last numbers), the gateway key here and there, the box's night
+        slice (its memory peak, then stopped)."""
+        if self._cleaned:
+            return
+        self._cleaned = True
+        self.stop_mirror()
+        relay = self.relay
+        super().cleanup()
+        self.relay = relay
+        if self.host is None or self.lost:
+            return
+        a = self.dir / ".agent"
+        script = (f"P=$(cat {_q(a / 'relay.pid')} 2>/dev/null); {_guard_pid('P')} && sudo -n kill -TERM \"$P\" "
+                  f"2>/dev/null; sleep 1; cat {_q(a / 'relay.json')} 2>/dev/null; echo\n"
+                  f"sudo -n rm -f {_q(self.dir / 'home' / '.phi' / 'gateway.key')}\n")
+        if self.box_slice:
+            script += (f"export XDG_RUNTIME_DIR=/run/user/$(id -u)\n"
+                       f"echo peak=$(systemctl --user show {_q(self.box_slice)} -p MemoryPeak --value 2>/dev/null)\n"
+                       f"systemctl --user stop {_q(self.box_slice)} 2>/dev/null || true\n")
+        try:
+            out = self.host.bash(script, 60, check=False)
+            first = out.strip().splitlines()[0] if out.strip() else ""
+            if self.relay is not None and first.startswith("{"):
+                self.relay.stats.update({k: v for k, v in json.loads(first).items() if k in self.relay.stats})
+            pk = _kv(out, "peak")
+            self.mem_peak = int(pk) if pk and pk.isdigit() else None
+        except (RemoteError, ValueError) as e:
+            log(f"night {self.dir.name}: box cleanup: {e}")
+
+    def remove(self) -> None:
+        """The box's copy of the night dir (bounded; a lost box keeps nothing that matters)."""
+        if self.host is None or self.lost or not str(getattr(self, "dir", "")).startswith(str(SB.FLOOR) + "/n-"):
+            return
+        try:
+            self.host.bash(f"sudo -n rm -rf --one-file-system {_q(self.dir)}", 600, check=False)
+        except RemoteError as e:
+            log(f"night {self.dir.name}: box night dir not removed: {e}")
+
+    def summary(self) -> dict:
+        b = self.host.box if self.host else None
+        return {"box": b.id if b else None, "name": b.name if b else None, "type": b.type if b else None,
+                "region": b.region if b else None, "usd_h": b.usd_h if b else None, "slice": self.box_slice,
+                "memory_peak_bytes": self.mem_peak, "argv_sha": getattr(self, "argv_sha", None), "lost": self.lost,
+                "times": dict(self.t), "ssh": dict(self.host.stats) if self.host else None,
+                "gate_calls": self.gate.calls if self.gate else 0}
+
+
+def land_file(dst: Path, data: bytes, mode: int, uid: int, gid: int, inbox: Path) -> None:
+    """Write a file here with a given owner and mode, atomically (sudo: the dir may be Jane's)."""
+    inbox.mkdir(parents=True, exist_ok=True)
+    tmp = inbox / uuid.uuid4().hex
+    tmp.write_bytes(data)
+    try:
+        part = dst.with_name(dst.name + ".jhn-tmp")
+        SB._run(["sudo", "-n", "install", "-D", "-o", str(uid), "-g", str(gid), "-m", f"{mode & 0o7777:o}", str(tmp),
+                 str(part)], timeout=60)
+        SB._run(["sudo", "-n", "mv", "-f", "--", str(part), str(dst)], timeout=60)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+class RemoteGate(JL.BwrapGate):
+    """BwrapGate whose steps run on the night box (the same argv, the night's mount namespace and slice). The driver's
+    copy of the library is handed over here and mirrored there; the outputs the gate reads (the robot build's .so, the
+    replay's answer) come back to the same paths here after every step."""
+
+    def __init__(self, iso: RemoteIsolation, host_rust: Path, host_cache: Path, host_work: Path, host_logs: Path,
+                 home: Path, slice: str | None = None):
+        super().__init__(iso.rt, host_rust, host_cache, host_work, host_logs, home, slice=slice)
+        self.iso = iso
+        self.calls = 0
+        warm = Path(host_rust) / "warm"
+        iso.prepare_cache(self.host_cache, warm if warm.is_dir() else None, owner=f"{SB.JANE}:{SB.JANE}")
+        iso.host.push_paths([Path(home)], iso.dir, timeout=300, local_sudo=True)
+        self.host_cache.mkdir(parents=True, exist_ok=True)
+        self._seen: dict[str, list] = {}
+
+    def hand_over(self, path: Path) -> None:
+        super().hand_over(path)
+        self.iso.host.push_paths([Path(path)], self.iso.dir, timeout=600, local_sudo=True)
+
+    def reset_work(self) -> None:
+        super().reset_work()
+        me = f"{os.getuid()}:{os.getgid()}"
+        w = _q(self.host_work)
+        self.iso.host.bash(f"set -e\nsudo -n rm -rf --one-file-system {w}\nsudo -n mkdir -p {w}\nsudo -n chown {me} {w}\n"
+                           f"sudo -n chmod {self.host_work.stat().st_mode & 0o7777:o} {w}\n", 300, what="gate work")
+
+    def call(self, cmd, env, timeout_s, cwd):
+        self.calls += 1
+        self.sb.write_identity()
+        argv = self.sb.argv(cmd, network=False, timeout_s=timeout_s, env=env, cwd=cwd)
+        try:
+            rc, out, err = self.iso.ns_call(argv, timeout_s + 60)
+            res = (rc, _text(out), _text(err))
+        except subprocess.TimeoutExpired:
+            res = (124, "", "timed out")
+        self.mirror()
+        return res
+
+    def outputs(self) -> list[str]:
+        return [f"{self.host_cache}/target/*/release/lib*.so", f"{self.host_work}/replay.json"]
+
+    def mirror(self) -> None:
+        """The box's gate outputs -> the same paths here (changed ones only; gone there = gone here)."""
+        rc, out, err = self.iso.host.ssh(f"sudo -n python3 {helper('stat.py')}", 60, data=json.dumps(self.outputs()))
+        if rc != 0:
+            raise RemoteError(f"gate outputs on {self.iso.host.id}: rc {rc}: {err.decode(errors='replace')[-200:]}")
+        now = {p: v for p, v in json.loads(out.decode()).items()
+               if Path(p).parent.parent.name not in ("release", "debug")}
+        for p in list(self._seen):
+            if p not in now:
+                SB._run(["sudo", "-n", "rm", "-f", "--", p], timeout=60, check=False)
+                self._seen.pop(p)
+        for p, v in sorted(now.items()):
+            if self._seen.get(p) == v and Path(p).is_file():
+                continue
+            rc, data, err = self.iso.host.ssh(f"sudo -n cat -- {_q(p)}", 300)
+            if rc != 0 or len(data) != int(v[0]):
+                raise RemoteError(f"gate output {p} from {self.iso.host.id}: rc {rc}")
+            land_file(Path(p), data, int(v[2]), int(v[3]), int(v[4]), self.iso.dir / ".jhn-in")
+            self._seen[p] = v
+
+
+# ---------------------------------------------------------------------------------------------------- operator CLI
+# What the sandbox sees, as digests (night/remote.py check): the same command in a devbox sandbox and a box sandbox
+VIEW_SH = r"""
+uname -sm; grep -m1 'CPU part' /proc/cpuinfo; nproc --all; grep MemTotal /proc/meminfo; hostname; id
+ls -la --time-style=+ / /opt /etc /run | grep -v ' \.$' | sha256sum | sed 's/^/root-listing /'
+for f in /etc/hosts /etc/passwd /etc/group /etc/resolv.conf /etc/ld.so.cache /etc/nsswitch.conf /etc/mime.types; do
+  printf '%s ' "$f"; sha256sum < "$f"; done
+find /usr -printf '%p %s %m %U %G %Ts %l\n' 2>/dev/null | LC_ALL=C sort | sha256sum | sed 's/^/usr-manifest /'
+find /usr -type f | wc -l | sed 's/^/usr-files /'
+find /etc/ssl /etc/alternatives /etc/ca-certificates -printf '%p %s %m %U %G %Ts %l\n' 2>/dev/null | LC_ALL=C sort \
+  | sha256sum | sed 's/^/etc-manifest /'
+find /opt -printf '%p %s %m %U %G %Ts %l\n' 2>/dev/null | LC_ALL=C sort | sha256sum | sed 's/^/opt-manifest /'
+find /work /home/jane -printf '%p %s %m %U %G %l\n' 2>/dev/null | LC_ALL=C sort | sha256sum | sed 's/^/work-manifest /'
+cat /usr/bin/python3 /usr/bin/bash /usr/bin/cc /usr/lib/aarch64-linux-gnu/libc.so.6 /opt/py/bin/python3 | sha256sum \
+  | sed 's/^/binaries /'
+env | LC_ALL=C sort | sha256sum | sed 's/^/env /'
+"""
+
+
+def main(argv=None) -> int:
+    """python -m night.remote prepare [--box i-...] [--rt KEY ...]   the box ready for nights (sync /usr, runtimes, tunnel)
+       python -m night.remote check   [--box i-...]                    a sandbox's view here and there (digests), and the
+                                                                       gateway through the tunnel"""
+    ap = argparse.ArgumentParser(prog="python -m night.remote")
+    ap.add_argument("cmd", choices=["prepare", "check"])
+    ap.add_argument("--box")
+    ap.add_argument("--rt", action="append", default=[], help="extra runtime dirs under /data/floor/rt to sync")
+    a = ap.parse_args(argv)
+    if a.box:
+        os.environ[BOX_ENV] = a.box
+    h = pick_host()
+    rt = SB.stage_runtime(SB.RuntimeSources.from_settings(None), root=SB.FLOOR / "rt", log=log)
+    h.prepare(rt)
+    for x in a.rt:
+        h.ensure_tree(SB.FLOOR / "rt" / x)
+    if a.cmd == "check":
+        uid, gid = SB.ensure_jane()
+        d = Path(tempfile.mkdtemp(prefix="n-check-", dir=str(SB.FLOOR)))
+        try:
+            for p in ("work", "home"):
+                (d / p).mkdir()
+            sb = SB.Sandbox(rt=rt, work=d / "work", home=d / "home", uid=uid, gid=gid)
+            sb.write_identity()
+            iso = RemoteIsolation(rt, host=h)
+            iso.dir = d
+            (d / "work" / "probe.txt").write_text("same bytes here and there\n")
+            SB.chown_tree(d / "work")
+            SB.chown_tree(d / "home")
+            h.push_paths([d / "work", d / "home"], d, local_sudo=True)
+            argv = sb.argv(["/bin/bash", "-c", VIEW_SH], timeout_s=600)
+            here = sb.call(["/bin/bash", "-c", VIEW_SH], timeout_s=600)
+            rc, out, err = iso.ns_call(argv, 660)
+            there = _text(out).splitlines()
+            lines = here.stdout.splitlines()
+            print(f"sandbox here rc {here.returncode}, on the box rc {rc}")
+            for i in range(max(len(lines), len(there))):
+                a_, b_ = (lines[i] if i < len(lines) else ""), (there[i] if i < len(there) else "")
+                print(("same  " if a_ == b_ else "DIFF  ") + a_ + ("" if a_ == b_ else f"   | box: {b_}"))
+            if err.strip() or here.stderr.strip():
+                print("stderr here:", here.stderr[-300:], "| box:", _text(err)[-300:])
+            rc2, o2, _ = h.ssh(f"curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 https://{SB.GATEWAY_HOST}:{TUNNEL_PORT}/", 30)
+            print(f"gateway through the tunnel: {o2.decode().strip()}")
+        finally:
+            h.bash(f"sudo -n rm -rf --one-file-system {_q(d)}", 60, check=False)
+            SB.sudo_rm(d)
+    print(json.dumps({"box": h.id, "ready": h.ready, "ssh": h.stats}, indent=1, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
