@@ -3987,6 +3987,32 @@
     "reslide"
    ],
    "source": "tasks/T546/task.json"
+  },
+  {
+   "task": "T544",
+   "title": "Stand the hoof-oil box orange end up in the counter tray",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, brown label",
+     "material": "printed board",
+     "state": "tall box of a bottle of hoof oil, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T544/task.json"
   }
  ]
 }
