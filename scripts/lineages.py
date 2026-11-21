@@ -2337,6 +2337,7 @@ class Driver:
         out: dict[str, dict] = {}
         self.pool_refused: dict[str, str] = {}
         self.pool_rooms: dict[str, str] = {}
+        self.pool_later: dict[str, int] = {}   # D88 addendum: ready tasks authored for a later lineage (not joined)
         try:
             ledger = json.loads(self.show_main("tasks/diversity-ledger.json") or "{}")
         except ValueError:
@@ -2350,6 +2351,10 @@ class Driver:
             except ValueError:
                 continue
             if isinstance(tj, dict) and tj.get("pool") == "ready":
+                af = task_authored_for(tj, ledger if isinstance(ledger, dict) else {})
+                if n >= D88_FROM_LINEAGE and af is not None and af > n:   # D88 addendum: a later lineage's task
+                    self.pool_later[tid] = af
+                    continue
                 ok, why = d83_admits(tj, ledger if isinstance(ledger, dict) else {})
                 if not ok:   # D83: refused at the join; it stays `ready` in the pool for a later boundary
                     self.pool_refused[tid] = why
@@ -2428,6 +2433,11 @@ class Driver:
         `first_time_carry` and join lineage n+1's batch. Logged in lineage m's ledger, as an event and in LAST.md."""
         pool = self.ready_pool(n, merged)
         self.log_pool_refused(m, n, b)
+        later = dict(sorted((getattr(self, "pool_later", None) or {}).items()))
+        if later and b.get("pool_later") != later:   # D88 addendum: logged once per boundary and set
+            self.say(f"the {m} -> {n} boundary leaves {len(later)} ready task(s) authored for a later lineage in the "
+                     f"pool: {later}")
+            b["pool_later"] = later
         pool = self.d88_cap(m, n, merged, pool, b)
         if pool:
             own = merged.get("first_time") or {}

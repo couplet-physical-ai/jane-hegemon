@@ -35,6 +35,30 @@ class D88(unittest.TestCase):
         joined, _ = L.d88_select(rooms, {}, 6)
         self.assertEqual(sorted(sum(rooms[t] == r for t in joined) for r in "abc"), [2, 2, 2])
 
+    def test_a_later_lineages_task_waits_for_its_boundary(self):
+        """D88 addendum (Nov 21): from lineage 7, a ready task authored for a later lineage never joins (it stays in the
+        pool for its own boundary); before lineage 7 the join is unchanged."""
+        import json
+        import types
+        tasks = {"T533": {"pool": "ready", "authored_for": 8}, "T536": {"pool": "ready", "authored_for": 7},
+                 "T510": {"pool": "ready"}}
+        d = L.Driver.__new__(L.Driver)
+        d.w = types.SimpleNamespace(git=lambda *a, **k: types.SimpleNamespace(
+            returncode=0, stdout=" ".join(f"tasks/{t}" for t in tasks)))
+        d.scratch_repo = lambda: Path("/nonexistent")
+        d.show_main = lambda path: (json.dumps({**tasks[path.split("/")[1]], "id": path.split("/")[1]})
+                                    if path.startswith("tasks/T") else "{}")
+        spec = {"conditions": ["nominal"], "profiles": ["reg"]}
+        orig_spec, orig_d83 = L._task_spec, L.d83_admits
+        L._task_spec, L.d83_admits = (lambda tj: spec), (lambda tj, led: (True, ""))
+        try:
+            self.assertEqual(sorted(d.ready_pool(7, {})), ["T510", "T536"])
+            self.assertEqual(d.pool_later, {"T533": 8})
+            self.assertEqual(sorted(d.ready_pool(8, {})), ["T510", "T533", "T536"])
+            self.assertEqual(sorted(d.ready_pool(6, {})), ["T510", "T533", "T536"])   # before D88: unchanged
+        finally:
+            L._task_spec, L.d83_admits = orig_spec, orig_d83
+
     def test_constants_fixed(self):
         self.assertEqual((L.D88_CAP, L.D88_PER_ROOM, L.D88_SEED, L.D88_FROM_LINEAGE),
                          (20, 4, "D88-de7464b868c297d1", 7))

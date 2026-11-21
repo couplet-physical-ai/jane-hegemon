@@ -4660,3 +4660,20 @@ cost-capped plan fits R to the batch, so a large batch leaves R = 1 per scenario
   `authored_for: 8`.
 - **Verified:** a dry-run 6 → 7 boundary with the cap lowered to 8 picks a balanced subset deterministically. Tests
   are in scripts/tests/test_d88.py.
+
+### D88 addendum: a task's `authored_for` decides which boundary it joins (Nov 21 07:15Z, before any lineage 7 boundary)
+
+ft-tasks-12 found a gap in D88 as built.
+- **The gap:** the ready-pool join ignored `authored_for`. A task tagged for lineage 8 could join lineage 7, and D88's
+  random draw would then decide which tasks join, instead of the tag.
+- **The fix:** from lineage 7 on (`D88_FROM_LINEAGE`), a ready task whose `authored_for` (tasks.reference rule:
+  task.json, then the ledger, then the id) is greater than the boundary's lineage stays in the pool for its own
+  boundary. The driver logs it once per boundary (`pool_later`).
+- **Earlier lineages:** the join is byte-for-byte unchanged.
+- **Why this is not a re-decision:** it applies the tagging rule D88 already wrote ("tasks after the cap are authored
+  for lineage 8") before any boundary has run and before any lineage 7 data exists. D88's room-balanced draw still
+  applies whenever the eligible pool is over 20.
+- **Dry run of 6 → 7:**
+  - 20 tasks join: the lineage 7 pool, 9 rooms.
+  - T533, T537, T538 and T540 (authored for lineage 8) stay ready.
+  - The cap does not trigger.
