@@ -95,7 +95,9 @@ class Dressed(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             td = Path(d)
             ok = {"pass": True}
-            (td / "task.json").write_text(json.dumps({"id": "T499", "validation": {
+            # authored_for pins the lineage (4: the dressed-control case, check 2 = champion) so the fixture never
+            # reads the repo's live diversity ledger, where the real T499 is a lineage-7 task needing a reference.
+            (td / "task.json").write_text(json.dumps({"id": "T499", "authored_for": 4, "validation": {
                 "learnability": ok, "champion": ok, "seed_check": ok, "parity": ok}}))
             v = V.write_validation(td, {"veil_canary": {"pass": False, "lint_pass": True, "canary": {
                 "outcome": "no dressed-control verdict", "vs_undressed": {"outcome": "pass"}, "vs_dressed": None}}}, td)
