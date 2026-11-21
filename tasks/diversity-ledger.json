@@ -4775,6 +4775,31 @@
     "unstack"
    ],
    "source": "tasks/T571/task.json"
+  },
+  {
+   "task": "T572",
+   "title": "Push the caddy carton onto the taped spot",
+   "batch": "L9 trickle 2",
+   "lineage": 9,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, dark green band",
+     "material": "corrugated cardboard",
+     "state": "carton of empty tea caddies, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T572/task.json"
   }
  ]
 }
