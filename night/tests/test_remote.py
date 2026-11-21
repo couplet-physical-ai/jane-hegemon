@@ -99,8 +99,8 @@ class FlagOff(unittest.TestCase):
         src = (REPO / "night" / "run.py").read_text().splitlines()
         imp = [i for i, x in enumerate(src) if "night.remote" in x and "import" in x]
         self.assertEqual(len(imp), 1)
-        self.assertEqual(src[imp[0] - 1].strip(), 'if os.environ.get("JH_NIGHT_REMOTE") == "1":   '
-                                                  "# Jane's sandbox + the code gate on a night box")
+        self.assertEqual(src[imp[0] - 1].strip(), 'if os.environ.get("JH_NIGHT_REMOTE") == "1" and not '
+                                                  'drv.get("force_local"):   # sandbox + code gate on a night box')
         calls = [x for x in src if any(m in x for m in ("isolation.night_slice(", "isolation.prepare_cache(",
                                                          "isolation.gate_box(", "isolation.summary(", ".remove()"))]
         self.assertEqual(len(calls), 6)

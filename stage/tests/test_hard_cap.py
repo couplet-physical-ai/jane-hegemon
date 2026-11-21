@@ -85,6 +85,44 @@ class RehearseFn(Tmp):
         self.assertEqual((nkw, okw), ({"night": 0, "deadline": d}, {"night": 0, "deadline": d}))
         self.assertEqual(oa[10], self.base_name)                 # the old arm still reads the shared baseline cache
 
+    def test_remote_night_lost_reruns_on_the_devbox(self):
+        """Remote nights' fallback (overseer, Nov 21): a RemoteError/BoxLost from the night box -> one event, one ledger
+        row and the same night from scratch on the devbox (driver force_local) inside a devbox slot; flag off or any
+        other error: raised as before."""
+        from night.remote import BoxLost
+        cand = self.tmp / "cand"
+        (cand / "skills" / "crystallizer").mkdir(parents=True)
+        (cand / "skills" / "crystallizer" / "recipe.json").write_text("{}")
+        lib_in = make_library(self.tmp / "base-r1")
+        calls = []
+
+        def fake_run_night(**kw):
+            calls.append(kw.get("driver"))
+            if len(calls) == 1:
+                raise BoxLost("night box i-x lost: no answer for 300 s")
+            slots = json.loads((self.run_dir / "devbox-night-slots.json").read_text())
+            self.assertEqual(list(slots["running"]), ["g3-x#0"])
+            return {"library_out": str(lib_in), "shipped": False, "usage": {"output": 5, "messages": 1}}
+
+        with mock.patch.object(R, "EXAM", L3), mock.patch.object(R, "LIBS", self.tmp / "libs"), \
+                mock.patch.object(R, "night_preflight", lambda: None), mock.patch("night.run.run_night", fake_run_night), \
+                mock.patch.dict(os.environ, {"JH_NIGHT_REMOTE": "1"}):
+            R.night(self.run_dir, "g3-x", cand, lib_in, self.tmp / "day", False, 0)
+        self.assertEqual(calls, [None, {"force_local": True}])
+        ev = [json.loads(x) for x in (self.run_dir / "events.jsonl").read_text().splitlines()]
+        self.assertEqual([e["to"] for e in ev if e["event"] == "night-fallback"], ["devbox"])
+        led = [json.loads(x) for x in (self.run_dir / "change-ledger.jsonl").read_text().splitlines()]
+        self.assertIn("rerun from scratch on the devbox", led[-1]["summary"])
+        self.assertEqual(json.loads((self.run_dir / "devbox-night-slots.json").read_text())["running"], {})
+        # flag off: a RemoteError is not caught
+        calls.clear()
+        (self.run_dir / "rounds" / "g3-x" / "night" / "night.json").unlink()
+        with mock.patch.object(R, "EXAM", L3), mock.patch.object(R, "LIBS", self.tmp / "libs"), \
+                mock.patch.object(R, "night_preflight", lambda: None), mock.patch("night.run.run_night", fake_run_night), \
+                mock.patch.dict(os.environ, {"JH_NIGHT_REMOTE": "0"}):
+            with self.assertRaises(BoxLost):
+                R.night(self.run_dir, "g3-x", cand, lib_in, self.tmp / "day", False, 0)
+
     def test_lineage2_calls_unchanged(self):
         for a, kw in self.calls(L2, None):
             self.assertEqual(kw, {"night": 0})

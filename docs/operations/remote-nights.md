@@ -178,3 +178,16 @@ figure is the night slice's `MemoryPeak` (3G cap) and includes page cache.
 - A new Rust runtime key (a `Cargo.lock` change) still builds its warm cache on the devbox once (`warm_with`), then
   syncs.
 - One box serves every night of the campaign. Losing it fails every night running on it.
+
+## Fallback when the night box fails (Nov 21, overseer)
+
+If the night box is unreachable at a night's start, or it is lost mid-night, stage/round.py reruns that night from
+scratch on the devbox. That covers RemoteError, BoxLost included: no box, a failed prepare, no answer for 300 s, and
+sandbox or mirror failures. It never covers Jane's, the library's or the rig's own errors.
+- **Driver:** the rerun uses driver `force_local`, run in its own devbox slot: at most `DEVBOX_NIGHTS_MAX` (2) at once,
+  tracked in `run/devbox-night-slots.json` across the lineage's round processes, under Felipe's devbox rule.
+- **Deadline:** the rerun gets its own (D42).
+- **Record:** a `night-fallback` event and an `operator-rerun` row in the change ledger.
+- **Measurement-neutral:** the lost night never finished, so nothing of it is read.
+- **The box after a reclaim:** the box is a persistent spot request, so AWS relaunches a reclaimed box. The next
+  night's prepare sets the new box up (about 3.5 min) and nights go remote again.

@@ -780,8 +780,8 @@ def night_cap(run: Path) -> int | None:
 
 
 @contextlib.contextmanager
-def _slots(run: Path):
-    path = run / "night-slots.json"
+def _slots(run: Path, name: str = "night-slots.json"):
+    path = run / name
     with open(str(path) + ".lock", "a") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
         try:
@@ -848,6 +848,62 @@ def night_slot(run: Path, cand_id: str, k: int):
             s["queue"].pop(key, None)
 
 
+@contextlib.contextmanager
+def devbox_fallback_slot(run: Path, cand_id: str, k: int):
+    """Remote nights' devbox fallback (overseer, Nov 21): a night rerun on the devbox after its night box was lost or
+    unreachable holds one of DEVBOX_NIGHTS_MAX devbox slots (Felipe's devbox rule), across this lineage's round
+    processes (run/devbox-night-slots.json, its own file: the remote nights' slots are not touched)."""
+    key = f"{cand_id}#{k}"
+    waited = False
+    try:
+        while True:
+            with _slots(run, "devbox-night-slots.json") as s:
+                for part in ("running", "queue"):
+                    for x in [x for x, v in s[part].items() if x != key and not _pid_alive(v.get("pid"))]:
+                        s[part].pop(x, None)
+                go = key in s["running"] or len(s["running"]) < DEVBOX_NIGHTS_MAX
+                if go:
+                    s["running"][key] = {"k": int(k), "ts": time.time(), "pid": os.getpid()}
+            if go:
+                break
+            if not waited:
+                waited = True
+                log(f"night {cand_id} #{k}: devbox fallback queued ({DEVBOX_NIGHTS_MAX} devbox slots busy)")
+            time.sleep(SLOT_POLL_S)
+        yield
+    finally:
+        with _slots(run, "devbox-night-slots.json") as s:
+            s["running"].pop(key, None)
+            s["queue"].pop(key, None)
+
+
+def night_fallback_record(run: Path, cand_id: str, k: int, exc: BaseException) -> None:
+    """The event and the change-ledger row of a night rerun on the devbox (measurement-neutral: the lost night never
+    finished, so nothing of it is read; the rerun is the same night from scratch with its own deadline, D42)."""
+    why = f"{type(exc).__name__}: {exc}"[:300]
+    event(run, {"event": "night-fallback", "candidate": cand_id, "night": int(k), "to": "devbox", "reason": why})
+    row = {"schemaVersion": 1, "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "side": "teacher",
+           "actor": "round", "kind": "operator-rerun", "subject": f"{cand_id} night {k}",
+           "summary": f"remote night lost or unreachable; rerun from scratch on the devbox (<= {DEVBOX_NIGHTS_MAX} at once), "
+                      f"its own deadline: {why}"}
+    if ctx().get("gen") is not None:
+        row["generation"] = ctx()["gen"]
+    with open(run / "change-ledger.jsonl", "a") as f:
+        f.write(json.dumps(row) + "\n")
+    log(f"night {cand_id} #{k}: night box failed ({why}); rerun on the devbox")
+
+
+def remote_failure(exc: BaseException) -> bool:
+    """A failure of the night box itself (night/remote.py RemoteError, BoxLost included), never Jane's or the rig's."""
+    if os.environ.get("JH_NIGHT_REMOTE") != "1":
+        return False
+    try:
+        from night.remote import RemoteError  # noqa: PLC0415
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(exc, RemoteError)
+
+
 def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, fake: bool, k: int = 0) -> dict:
     rd = run / "rounds" / cand_id
     nd = night_dir(run, cand_id, k)
@@ -898,12 +954,27 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                 return {"new": a.result(), "old": b.result()}
 
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
+        def one_night(driver: dict | None = None) -> dict:
+            return run_night(round_dir=nd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
+                             rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl",
+                             candidate=cand_id, night=k if n_nights() > 1 else None, rule=exam_night_rule(EXAM),
+                             **({"driver": driver} if driver else {}))   # no fallback: the call exactly as before
+
+        def night_or_fallback() -> dict:
+            """Remote nights: a lost or unreachable night box -> the same night from scratch on the devbox."""
+            try:
+                return one_night()
+            except Exception as e:  # noqa: BLE001
+                if not remote_failure(e):
+                    raise
+                night_fallback_record(run, cand_id, k, e)
+                with devbox_fallback_slot(run, cand_id, k):
+                    return one_night({"force_local": True})
+
         with night_slot(run, cand_id, k):   # D63 (JH_NIGHT_SLOTS, lineage 4+); without it: a no-op
             night_preflight()
             for attempt in (1, 2):
-                res = run_night(round_dir=nd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
-                                rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl",
-                                candidate=cand_id, night=k if n_nights() > 1 else None, rule=exam_night_rule(EXAM))
+                res = night_or_fallback()
                 u = res.get("usage") or {}
                 if int(u.get("output") or 0) > 0 and int(u.get("messages") or 0) > 0:
                     break
