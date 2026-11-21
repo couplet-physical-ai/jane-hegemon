@@ -40,6 +40,7 @@ nav:
       - "Look skill on SageMaker (D61)": operations/vlm-sagemaker.md
       - Library history: operations/library-history.md
       - Devbox guard: operations/devbox.md
+      - Remote nights: operations/remote-nights.md
   - Reference:
       - Repo layout: reference/repo-layout.md
       - Source index: reference/sources.md
