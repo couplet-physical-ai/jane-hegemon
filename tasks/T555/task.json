@@ -1,0 +1,423 @@
+{
+ "id": "T555",
+ "title": "Stand the soap-refill box orange end up in the restock tray",
+ "setting": "Hotel linen-and-amenities store after hours, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a tall white box of a bottle of hand-soap refill with an orange end on the deck, a shallow grey restock tray with a floor card on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of laundry tags, a bundle of bag ties and a housekeeping sheet on the deck's far half; slatted shelving of folded towels, sheets and blankets, a pallet of bagged linen bundles back from the laundry, cartons of guest amenities, a pallet of cartons of toilet rolls, a canvas laundry trolley, a housekeeping linen trolley and a linen par board around it.",
+ "lighting": "After hours: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the shelving, the trolleys and the walls in shadow.",
+ "objects": [
+  "refill box: tall white printed board box of a bottle of hand-soap refill with an orange end panel at the top and a teal product label, 75 x 65 x 160 mm, 0.35 kg",
+  "restock tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end"
+ ],
+ "goal": "The refill box stands upright with its orange end on top, in the restock tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:tipped",
+   "what": "the refill box fell over on the deck and lies on its side, orange end away from the robot: the robot has to notice it is lying down, stand it up orange end on top (grasp it across near its orange end and tip it up on its bottom edge) and then put it in the tray standing."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tipped"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tipped": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T555.routine:Routine",
+ "gt": "tasks.T555.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Hotel linen store, wire rack: the boxed bottle of hand-soap refill for the third-floor trolley (tall white box with an orange end, about 75 x 65 x 160 mm) is on the top deck. Stand it upright with the orange end on top in the shallow grey restock tray on the right end of the deck.",
+ "station_label": "Exowatt Austin hotel linen store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "refill_box": {
+    "at": [
+     0.44,
+     -0.02,
+     0.866
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:tipped": {
+    "items": {
+     "refill_box": {
+      "at": [
+       0.5,
+       -0.1,
+       0.8185
+      ],
+      "yaw_deg": 75,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "refill_box",
+   "size": [
+    0.075,
+    0.065,
+    0.16
+   ],
+   "mass": 0.35,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.05
+   ],
+   "half": [
+    0.13,
+    0.11
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "reorient": {
+   "axis": "x",
+   "top_rgb": [
+    217,
+    104,
+    31
+   ]
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "refill_box_in_the_restock_tray",
+    "kind": "in_region",
+    "object": "refill_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.87
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "refill_box_upright",
+    "kind": "upright",
+    "object": "refill_box",
+    "max_tilt_deg": 15.0
+   },
+   {
+    "name": "refill_box_at_rest",
+    "kind": "at_rest",
+    "object": "refill_box"
+   },
+   {
+    "name": "refill_box_released",
+    "kind": "released",
+    "object": "refill_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#cfc6b4"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#ece8de",
+    "#e4dfd2",
+    "#d9d2c1",
+    "#e8e3d6",
+    "#e9e5da",
+    "#e2ddd0",
+    "#bdb4a0",
+    "#8b7d64"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#6f767c",
+    "#7d8288",
+    "#5a6067",
+    "#2a2c30"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7d7a73"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#2a8a8a",
+    "#2c5d8f",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 8,
+ "semantics": {
+  "source": "Isaac Lab in-hand reorient (BSD-3-Clause): the target orientation = the printed end up",
+  "note": "semantics adapted from Isaac Lab's task definitions (BSD-3-Clause, no code copied)"
+ },
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "18b07c877ed153775c3b0105fcca4707ee2a443afb230b439da69490f78fbe46",
+  "usd": "209269e4a7048d30ce58cb0d4119d5d4538c5b0ba25fa2867ebfb3e8f6aa6ce4",
+  "isaac": "3e830b7813d76f0c31253b51ab9d5587d4d1e367fb40909f5fc87110b05635d1",
+  "realism": "20d9ddbec699f66e7e85247677a8b6caab86dc15aa00e5d7dd10851ac49b0ba5",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "5a1a4a4a492a78138359f0bdf45901b4c6c12851bcfdc76d555b20a2bb746332",
+  "realism4": "6801819a660c370922e90d718015bcfba3ebb57e41ef9801f43fe57679d42525"
+ },
+ "validation": {
+  "passed": false,
+  "dropped": "withdrawn without a canary window: its room (hotel linen-and-amenities store after hours) was not admitted (T551 pooled 9/5); box part stopped during the teacher check"
+ },
+ "pool": "dropped"
+}

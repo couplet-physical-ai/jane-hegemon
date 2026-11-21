@@ -4224,6 +4224,32 @@
     "unstack"
    ],
    "source": "tasks/T554/task.json"
+  },
+  {
+   "task": "T555",
+   "title": "Stand the soap-refill box orange end up in the restock tray",
+   "batch": "L8 batch 2",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, teal label",
+     "material": "printed board",
+     "state": "tall box of a bottle of hand-soap refill, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "utility room",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T555/task.json"
   }
  ]
 }
