@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-20T21:02:54Z",
+ "built_at": "2026-11-21T00:58:28Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 36,
-  "components": 74,
+  "candidates": 39,
+  "components": 81,
   "promising": 20,
   "untested": 2
  },
@@ -2239,6 +2239,63 @@
     "l3/g1/hand-checker-from-own-audit/recipe",
     "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill"
    ]
+  },
+  {
+   "id": "g1-1d197a563cba2f7b",
+   "label": "base2-hand-checker-own-labels-station-gated",
+   "lineage": 6,
+   "gen": 1,
+   "components": [
+    "l6/g1/base2-hand-checker-own-labels-station-gated/crystallizer-skill",
+    "l6/g1/base2-hand-checker-own-labels-station-gated/recipe",
+    "l6/g1/base2-hand-checker-own-labels-station-gated/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l3/g1/hand-checker-from-own-audit/crystallizer-skill",
+    "l3/g1/hand-checker-from-own-audit/recipe",
+    "l4/g1/base-hybrid-hand-audit-on-gpu/crystallizer-skill",
+    "l5/g1/hybrid-start-library-2/start-library"
+   ]
+  },
+  {
+   "id": "g1-c45438695c28af7b",
+   "label": "base2-not-sure-budget-so-fixes-ship",
+   "lineage": 6,
+   "gen": 1,
+   "components": [
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-e1787556e91e96dc",
+   "label": "hybrid-start-library-2",
+   "lineage": 6,
+   "gen": 1,
+   "components": [
+    "l6/g1/hybrid-start-library-2/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l5/g1/combo-name-the-item-and-floor-notes/start-library",
+    "l5/g1/combo-hand-checker-geometry-generic-half/start-library",
+    "l5/g1/hybrid-start-library-2/start-library"
+   ]
   }
  ],
  "components": [
@@ -3917,6 +3974,167 @@
     "l5/g2/base-plus-own-label-hand-head-cpu/crystallizer-skill",
     "l5/g2/base-plus-own-label-hand-head-cpu/recipe"
    ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l6/g1/base2-hand-checker-own-labels-station-gated/crystallizer-skill",
+   "candidate": "g1-1d197a563cba2f7b",
+   "label": "base2-hand-checker-own-labels-station-gated",
+   "lineage": 6,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l6/g1/base2-hand-checker-own-labels-station-gated/recipe",
+    "l6/g1/base2-hand-checker-own-labels-station-gated/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 87,
+    "removed": 31
+   }
+  },
+  {
+   "id": "l6/g1/base2-hand-checker-own-labels-station-gated/recipe",
+   "candidate": "g1-1d197a563cba2f7b",
+   "label": "base2-hand-checker-own-labels-station-gated",
+   "lineage": 6,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l6/g1/base2-hand-checker-own-labels-station-gated/crystallizer-skill",
+    "l6/g1/base2-hand-checker-own-labels-station-gated/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 4,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l6/g1/base2-hand-checker-own-labels-station-gated/start-library",
+   "candidate": "g1-1d197a563cba2f7b",
+   "label": "base2-hand-checker-own-labels-station-gated",
+   "lineage": 6,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l6/g1/base2-hand-checker-own-labels-station-gated/crystallizer-skill",
+    "l6/g1/base2-hand-checker-own-labels-station-gated/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
+   "candidate": "g1-c45438695c28af7b",
+   "label": "base2-not-sure-budget-so-fixes-ship",
+   "lineage": 6,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 79,
+    "removed": 38
+   }
+  },
+  {
+   "id": "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe",
+   "candidate": "g1-c45438695c28af7b",
+   "label": "base2-not-sure-budget-so-fixes-ship",
+   "lineage": 6,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 2,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library",
+   "candidate": "g1-c45438695c28af7b",
+   "label": "base2-not-sure-budget-so-fixes-ship",
+   "lineage": 6,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l6/g1/hybrid-start-library-2/start-library",
+   "candidate": "g1-e1787556e91e96dc",
+   "label": "hybrid-start-library-2",
+   "lineage": 6,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [],
    "promising": null,
    "changed": {
     "added": 1,
