@@ -4560,6 +4560,32 @@
     "reslide"
    ],
    "source": "tasks/T564/task.json"
+  },
+  {
+   "task": "T565",
+   "title": "Stand the wool-wash box orange end up in the dispatch tray",
+   "batch": "L8 batch 4",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, navy label",
+     "material": "printed board",
+     "state": "tall box of a tin of lanolin wool wash, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T565/task.json"
   }
  ]
 }
