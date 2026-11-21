@@ -4586,6 +4586,38 @@
     "reorient"
    ],
    "source": "tasks/T565/task.json"
+  },
+  {
+   "task": "T566",
+   "title": "Seat the infuser box in the counter drawer insert",
+   "batch": "L8 batch 4",
+   "lineage": 9,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, dark green lid",
+     "material": "printed board",
+     "state": "box of tea infusers, closed; hanging tilted on the insert's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of caddy labels, closed; stacked on the infuser box (v:stacked)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T566/task.json"
   }
  ]
 }
