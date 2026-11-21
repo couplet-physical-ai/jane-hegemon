@@ -4651,6 +4651,32 @@
     "unstack"
    ],
    "source": "tasks/T567/task.json"
+  },
+  {
+   "task": "T568",
+   "title": "Stand the adhesive box orange end up in the job tray",
+   "batch": "L9 trickle 1",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, teal label",
+     "material": "printed board",
+     "state": "tall box of a tin of contact adhesive, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T568/task.json"
   }
  ]
 }
