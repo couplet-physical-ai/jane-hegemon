@@ -47,4 +47,5 @@ Started Nov 20, 21:01Z by the lineage driver (`scripts/lineages.py`) from checko
 ## Generations (updated every generation by the driver)
 
 - gen 1: champion retained (best ΔO +0.004)
+- gen 2: champion retained (best ΔO +0.006)
 <!-- /lineages.py: verdicts -->
