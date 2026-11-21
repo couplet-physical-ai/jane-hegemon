@@ -4477,6 +4477,32 @@
     "reslide"
    ],
    "source": "tasks/T561/task.json"
+  },
+  {
+   "task": "T562",
+   "title": "Stand the jasmine tea box orange end up in the order tray",
+   "batch": "L8 batch 4",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, dark green label",
+     "material": "printed board",
+     "state": "tall box of a tin of jasmine tea, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T562/task.json"
   }
  ]
 }
