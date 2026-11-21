@@ -59,3 +59,4 @@ nav:
       - "hand_block_path NaN: hand exit teleport (Nov 19)": findings/2026-11-19-hand-exit-blowup.md
       - "Veil: unprompted doubt in lineage 3 (Nov 19)": findings/2026-11-19-veil-unprompted.md
       - "The multi-scene set (Nov 19)": findings/2026-11-19-multiscene-set.md
+      - "Night stall, lineage 6 (Nov 21)": diagnosis/night-stall-l6.md
