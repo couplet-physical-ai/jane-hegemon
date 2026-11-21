@@ -4192,6 +4192,38 @@
     "reslide"
    ],
    "source": "tasks/T551/task.json"
+  },
+  {
+   "task": "T554",
+   "title": "Seat the drill-bit box in the counter drawer insert",
+   "batch": "L8 batch 2",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red lid",
+     "material": "printed board",
+     "state": "box of tile drill bits, closed; hanging tilted on the insert's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of grout pens, closed; stacked on the drill-bit box (v:stacked)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T554/task.json"
   }
  ]
 }

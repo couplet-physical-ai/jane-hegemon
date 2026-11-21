@@ -1,0 +1,555 @@
+{
+ "id": "T554",
+ "title": "Seat the drill-bit box in the counter drawer insert",
+ "setting": "Tile merchant's back store, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a white box of tile drill bits with a red lid on the deck, a fitted grey counter drawer insert with a label on the deck's right end, an empty stand to the left, two lower decks of boxed stock, a roll of packing tape, a bundle of cable ties and a pick list on the deck's far half; pallets of paper sacks of tile adhesive and grout, steel shelving of boxed trims and spacers, pallets of boxed floor and wall tiles, a wet tile saw on its stand, lengths of aluminium tile trim, a hand pallet truck and an order board around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and the pallets.",
+ "objects": [
+  "bit box: white printed board box of tile drill bits with a red lid, 110 x 80 x 50 mm, 0.35 kg",
+  "(v:stacked) label box: white carton of grout pens with a blue band, 80 x 60 x 35 mm, 0.12 kg, sitting on top of the drill-bit box",
+  "counter drawer insert: grey fitted insert on the deck's right end, 132 x 102 mm inside and 20 mm deep"
+ ],
+ "goal": "The bit box is seated flat in the counter drawer insert, square to it and down at its floor, at rest, released; anything else stays on the deck.",
+ "challenges": [
+  {
+   "condition": "v:jam",
+   "what": "the bit box was dropped onto the counter drawer insert crooked: it hangs tilted on the lip at one corner, turned about 30 degrees, not seated. The robot has to notice it is not seated, lift it off the lip, square it to the counter drawer insert and seat it again."
+  },
+  {
+   "condition": "v:stacked",
+   "what": "box of grout pens was put down on top of the bit box: the robot has to notice the stack, lift it off and set it down on the deck, then seat the bit box."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:jam",
+  "v:stacked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:jam": "isaac",
+  "v:stacked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T554.routine:Routine",
+ "gt": "tasks.T554.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Tile merchant's back store, wire rack: the box of tile drill bits for the trade counter (white with a red lid, about 110 x 80 x 50 mm) is on the top deck. Seat it flat and square in the fitted grey drawer insert on the right end of the deck, all the way down. Anything else on the deck stays on the deck.",
+ "station_label": "Exowatt Austin tile merchant's back store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "bit_box": {
+    "at": [
+     0.46,
+     0.0,
+     0.811
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "label_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:jam": {
+    "items": {
+     "bit_box": {
+      "at": [
+       0.42,
+       -0.34,
+       0.841
+      ],
+      "yaw_deg": -30,
+      "rpy_deg": [
+       0,
+       8,
+       0
+      ],
+      "jitter_xy": [
+       0.004,
+       0.004
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   },
+   "v:stacked": {
+    "items": {
+     "label_box": {
+      "absent": false,
+      "rel": "bit_box",
+      "at": [
+       0.0,
+       0.0,
+       0.8545
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "bit_box",
+   "size": [
+    0.11,
+    0.08,
+    0.05
+   ],
+   "mass": 0.35,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    0.0
+   ],
+   "half": [
+    0.11,
+    0.1
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.004,
+    0.004
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.055,
+    0.04
+   ],
+   "surface_z": 0.79
+  },
+  "insert": {
+   "yaw_deg": 0,
+   "seat_tol_m": 0.012,
+   "pos_tol_m": 0.015,
+   "yaw_tol_deg": 8,
+   "look_widen_m": 0.05
+  },
+  "aside": {
+   "center": [
+    0.5,
+    0.15
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  },
+  "unstack": {
+   "items": [
+    "label_box"
+   ]
+  },
+  "item_sizes": {
+   "label_box": [
+    0.08,
+    0.06,
+    0.035
+   ]
+  },
+  "grip_depth": 0.015,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "label_box"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "bit_box_seated",
+    "kind": "in_region",
+    "object": "bit_box",
+    "region": {
+     "center": [
+      0.42,
+      -0.34,
+      0.815
+     ],
+     "half": [
+      0.013,
+      0.013,
+      0.004
+     ]
+    }
+   },
+   {
+    "name": "bit_box_flat",
+    "kind": "upright",
+    "object": "bit_box",
+    "max_tilt_deg": 4
+   },
+   {
+    "name": "bit_box_at_rest",
+    "kind": "at_rest",
+    "object": "bit_box"
+   },
+   {
+    "name": "bit_box_released",
+    "kind": "released",
+    "object": "bit_box"
+   },
+   {
+    "name": "label_box_on_the_deck",
+    "kind": "in_region",
+    "object": "label_box",
+    "region": {
+     "center": [
+      0.56,
+      -0.02,
+      0.8035
+     ],
+     "half": [
+      0.24,
+      0.46,
+      0.03
+     ]
+    },
+    "conditions": [
+     "v:stacked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#ecebe5"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a8322c"
+   ],
+   "roughness": 0.5,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#c4c1b8"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#bdbab2",
+    "#b4b1a9",
+    "#e7e4dc",
+    "#dedad1"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#2b4f7a"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#a9adb0",
+    "#9aa0a3"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#82807a",
+    "#a9a59c"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f",
+    "#e6e3da",
+    "#e2ddd0",
+    "#5f6368"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d5f8a",
+    "#d9661f",
+    "#2c5d8f",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#4a5560"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 8
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -1.6,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    -0.5,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 8,
+ "semantics": {
+  "source": "Isaac Lab Factory peg insert (BSD-3-Clause), scaled to a box in a fitted insert",
+  "note": "semantics adapted from Isaac Lab's task definitions (BSD-3-Clause, no code copied)"
+ },
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "50098d550ad293446786a1b0077f97e90a565647324e8e237b1d389f5cf3ed11",
+  "usd": "03c9c39cf9fbad70e909fa55d44329c718ef00f59cc3d6527e5ec22de74af7be",
+  "isaac": "159b652941ca5274191910631aa6320ce3f329d49b4cb879ecb093fd51271c7e",
+  "realism": "7ae8f53f3272e6c935949508987e7691c2e4eed6eb203b4d84a8d476cf98e45f",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "9ee957b772a00797687d0eb9c57b53fe21b1ab81acdcfa21f431c6b66f5bfea2",
+  "realism4": "1d2e640a558cd25896a28df60d518a1ec02721d380fc0e719fcbe6e900960926"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": false,
+   "nominal_reg": 0.0,
+   "per_scenario": {
+    "T554/nominal/reg": 0.0,
+    "T554/nominal/hard": 0.5,
+    "T554/v:jam/reg": 0.0,
+    "T554/v:jam/hard": 0.0,
+    "T554/v:stacked/reg": 1.0,
+    "T554/v:stacked/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "54db9e67e4baf97d",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T554/20261121T1113Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-21T11:23Z",
+  "passed": false,
+  "dropped": "learnability failed (v1 teacher: nominal/reg 0/4, nominal/hard 2/4, v:jam 0/4 + 0/4, v:stacked 4/4 + 4/4; misses 'not seated'), and its room (tile merchant's back store) was not admitted (T550 pooled 8/5): no v2, no reference, no canary"
+ },
+ "pool": "dropped"
+}
