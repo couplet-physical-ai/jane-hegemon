@@ -4013,6 +4013,38 @@
     "reorient"
    ],
    "source": "tasks/T544/task.json"
+  },
+  {
+   "task": "T545",
+   "title": "Seat the nozzle box in the utensil drawer insert",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red lid",
+     "material": "printed board",
+     "state": "box of piping nozzles, closed; hanging tilted on the insert's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of day labels, closed; stacked on the nozzle box (v:stacked)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T545/task.json"
   }
  ]
 }
