@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-21T14:56:31Z",
+ "built_at": "2026-11-21T19:11:04Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 42,
-  "components": 91,
+  "candidates": 45,
+  "components": 98,
   "promising": 23,
   "untested": 2
  },
@@ -2747,6 +2747,70 @@
     "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
     "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe"
    ]
+  },
+  {
+   "id": "g1-338a32324d4277b0",
+   "label": "never-worked-groups-change-geometry-sure-or-silent",
+   "lineage": 7,
+   "gen": 1,
+   "components": [
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/crystallizer-skill",
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/recipe",
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l1/g1/never-worked-groups-change-geometry/crystallizer-skill",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/crystallizer-skill",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/recipe",
+    "l5/g1/hybrid-start-library-2/start-library"
+   ]
+  },
+  {
+   "id": "g1-3f4e17918d56087f",
+   "label": "station-relative-hand-checker-on-hybrid-rs-2",
+   "lineage": 7,
+   "gen": 1,
+   "components": [
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/crystallizer-skill",
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/recipe",
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/hybrid-start-library/start-library",
+    "l5/g1/hybrid-start-library-2/start-library",
+    "l3/g1/hand-checker-from-own-audit/crystallizer-skill",
+    "l3/g1/hand-checker-from-own-audit/recipe"
+   ]
+  },
+  {
+   "id": "g1-e1787556e91e96dc",
+   "label": "hybrid-start-library-2",
+   "lineage": 7,
+   "gen": 1,
+   "components": [
+    "l7/g1/hybrid-start-library-2/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l5/g1/combo-name-the-item-and-floor-notes/start-library",
+    "l5/g1/combo-hand-checker-geometry-generic-half/start-library",
+    "l5/g1/hybrid-start-library-2/start-library",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library"
+   ]
   }
  ],
  "components": [
@@ -4843,6 +4907,168 @@
     "l6/g2/generic-half-recoveries-sure-or-silent/crystallizer-skill",
     "l6/g2/generic-half-recoveries-sure-or-silent/recipe"
    ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g1/never-worked-groups-change-geometry-sure-or-silent/crystallizer-skill",
+   "candidate": "g1-338a32324d4277b0",
+   "label": "never-worked-groups-change-geometry-sure-or-silent",
+   "lineage": 7,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/recipe",
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 116,
+    "removed": 46
+   }
+  },
+  {
+   "id": "l7/g1/never-worked-groups-change-geometry-sure-or-silent/recipe",
+   "candidate": "g1-338a32324d4277b0",
+   "label": "never-worked-groups-change-geometry-sure-or-silent",
+   "lineage": 7,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/crystallizer-skill",
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g1/never-worked-groups-change-geometry-sure-or-silent/start-library",
+   "candidate": "g1-338a32324d4277b0",
+   "label": "never-worked-groups-change-geometry-sure-or-silent",
+   "lineage": 7,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/crystallizer-skill",
+    "l7/g1/never-worked-groups-change-geometry-sure-or-silent/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/crystallizer-skill",
+   "candidate": "g1-3f4e17918d56087f",
+   "label": "station-relative-hand-checker-on-hybrid-rs-2",
+   "lineage": 7,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "The procedure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/recipe",
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 88,
+    "removed": 29
+   }
+  },
+  {
+   "id": "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/recipe",
+   "candidate": "g1-3f4e17918d56087f",
+   "label": "station-relative-hand-checker-on-hybrid-rs-2",
+   "lineage": 7,
+   "gen": 1,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/crystallizer-skill",
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 4,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/start-library",
+   "candidate": "g1-3f4e17918d56087f",
+   "label": "station-relative-hand-checker-on-hybrid-rs-2",
+   "lineage": 7,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/crystallizer-skill",
+    "l7/g1/station-relative-hand-checker-on-hybrid-rs-2/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g1/hybrid-start-library-2/start-library",
+   "candidate": "g1-e1787556e91e96dc",
+   "label": "hybrid-start-library-2",
+   "lineage": 7,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [],
    "promising": null,
    "changed": {
     "added": 1,
