@@ -4677,6 +4677,38 @@
     "reorient"
    ],
    "source": "tasks/T568/task.json"
+  },
+  {
+   "task": "T569",
+   "title": "Stack the caddy-spoon box on the sachet box in the order tray",
+   "batch": "L9 trickle 1",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red-brown band",
+     "material": "printed board",
+     "state": "box of empty tea sachets, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, dark green band",
+     "material": "printed board",
+     "state": "box of caddy spoons, closed; stacked on the sachet box (v:stacked)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T569/task.json"
   }
  ]
 }
