@@ -4741,3 +4741,16 @@ until its first night rehearses.
 - **Before that:** G and R report "pending".
 - **The baseline cache:** it has no generation stamp, so a check is read at the boundary it names.
 - **Rule 3:** its trigger is read from that check.
+
+### D88 erratum: the 6 → 7 boundary joined 12 tasks, not 20 (Nov 21 15:05Z)
+
+The D88 addendum's dry run said 20 ready tasks would join lineage 7 and the cap would not trigger. That dry run left
+out the D44 carry: lineage 6's 8 never-scored held-out tasks carry into lineage 7 as first-time tasks (3c1041a). D88
+counts them toward the cap ("counting ... the sealed carry"), so the real boundary had 12 places.
+- **Joined:** 12 tasks by D88's room-balanced draw (seed D88-de7464b868c297d1): T509, T511, T514, T515, T517, T519,
+  T523, T525, T526, T532, T535, T536.
+- **Lineage 7's first-time batch:** those 12 plus the 8 carried held-out tasks, 20 in all (exam 26776e5fdb8bfd39).
+- **Deferred, still ready, eligible for lineage 8:** T506, T507, T510, T520, T521, T522, T530, T531.
+  - Lineage 8's eligible pool is now 25 tasks, so D88's draw will apply there too.
+  - New READY tasks are authored for lineage 9 from now on.
+- **The rule worked as written.** Only the dry-run claim was wrong. Future dry runs include the carry.
