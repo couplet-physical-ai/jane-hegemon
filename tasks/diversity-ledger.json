@@ -3154,6 +3154,32 @@
     "reorient"
    ],
    "source": "tasks/T515/task.json"
+  },
+  {
+   "task": "T519",
+   "title": "Stand the tissue roll box orange end up in the re-file tray",
+   "batch": "L7 batch 9",
+   "lineage": 7,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "archive box",
+     "colour": "white, orange end, grey label",
+     "material": "printed board",
+     "state": "tall box of a roll of acid-free tissue, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T519/task.json"
   }
  ]
 }
