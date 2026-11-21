@@ -4250,6 +4250,32 @@
     "reorient"
    ],
    "source": "tasks/T555/task.json"
+  },
+  {
+   "task": "T552",
+   "title": "Stand the teak-oil box orange end up in the dispatch tray",
+   "batch": "L8 batch 2",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, navy label",
+     "material": "printed board",
+     "state": "tall box of a bottle of teak oil, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T552/task.json"
   }
  ]
 }
