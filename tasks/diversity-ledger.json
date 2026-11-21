@@ -4301,6 +4301,38 @@
     "reslide"
    ],
    "source": "tasks/T553/task.json"
+  },
+  {
+   "task": "T556",
+   "title": "Stack the label box on the valve box in the packing tray",
+   "batch": "L8 batch 2",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, dark green band",
+     "material": "printed board",
+     "state": "box of one-way degassing valves, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "box of bag labels, closed; stacked on the valve box (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T556/task.json"
   }
  ]
 }
