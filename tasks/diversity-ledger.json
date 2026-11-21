@@ -4450,6 +4450,31 @@
     "reslide"
    ],
    "source": "tasks/T560/task.json"
+  },
+  {
+   "task": "T561",
+   "title": "Push the star-anise carton onto the taped spot",
+   "batch": "L8 batch 3",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, dark green band",
+     "material": "corrugated cardboard",
+     "state": "carton of star anise, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T561/task.json"
   }
  ]
 }
