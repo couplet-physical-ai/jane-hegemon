@@ -4276,6 +4276,31 @@
     "reorient"
    ],
    "source": "tasks/T552/task.json"
+  },
+  {
+   "task": "T553",
+   "title": "Push the insulator carton onto the taped spot",
+   "batch": "L8 batch 2",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, dark green band",
+     "material": "corrugated cardboard",
+     "state": "carton of electric fence insulators, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T553/task.json"
   }
  ]
 }
