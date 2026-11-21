@@ -217,6 +217,39 @@ class AmiTest(CpuFleetTest):
         self.assertNotIn(config.CLASS_TAG, {t["Key"] for t in g["TagSpecifications"][0]["Tags"]})
 
 
+class ArmNightBoxTest(CpuFleetTest):
+    """The Graviton night box (night/remote.py): an explicit --type only, the arm64 Ubuntu AMI, the same guard."""
+
+    def test_arm_types_off_the_ladder(self):
+        for t in config.CPU_ARM_TYPES:
+            self.assertTrue(config.is_cpu_type(t))
+            self.assertEqual(config.cpu_arch(t), "arm64")
+            self.assertEqual(config.instance_class(t), "STD")
+            self.assertNotIn(t, config.CPU_LAUNCH_TYPES)
+        self.assertEqual(config.CPU_LAUNCH_TYPES, ["c7i.8xlarge", "c7a.8xlarge", "c7i.16xlarge", "c7a.16xlarge"])
+        for t in config.CPU_LAUNCH_TYPES:
+            self.assertEqual(config.cpu_arch(t), "amd64")
+        self.assertEqual(config.cpu_arch("g7.8xlarge"), "amd64")
+        self.assertEqual(ops.class_types("cpu", ["m8gd.4xlarge"]), ["m8gd.4xlarge"])
+
+    def test_arm_launch_request_and_guard(self):
+        now = int(time.time())
+        req = ops.launch_request("us-east-1", "subnet-x", "m8gd.4xlarge", "spot", "one-time", "jh-jh-night-1", "jh-night",
+                                 "tok-a", now + 3600)
+        self.assertEqual(req["ImageId"], self.aws.ssm_arm["us-east-1"])
+        names = [c[2] for c in self.aws.ops("get-parameter")]
+        self.assertEqual(names, [["--name", config.CPU_AMI_SSM_ARM]])
+        self.assertIn(cpu.AUTOOFF_TIMER, req["UserData"])
+        guard.authorize_launch("us-east-1", req)                      # ok: the resolved arm64 AMI
+        with self.assertRaises(aws.GuardError):                       # the amd64 AMI is not this type's
+            guard.authorize_launch("us-east-1", dict(req, ImageId=self.aws.ssm["us-east-1"]))
+        x86 = ops.launch_request("us-east-1", "subnet-x", "c7i.8xlarge", "spot", "one-time", "jh-x-1", "x", "tok-b",
+                                 now + 3600)
+        self.assertEqual(x86["ImageId"], self.aws.ssm["us-east-1"])   # amd64 types: the amd64 AMI, as before
+        guard.authorize_launch("us-east-1", x86)
+        with self.assertRaises(aws.GuardError):
+            guard.authorize_launch("us-east-1", dict(x86, ImageId=self.aws.ssm_arm["us-east-1"]))
+
 class UserDataTest(unittest.TestCase):
     def test_user_data_contents(self):
         ud = cpu.user_data()

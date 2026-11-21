@@ -41,6 +41,7 @@ class FakeAws:
         self.account = ACCOUNT
         self.sso_expired = False
         self.ssm = {r: f"ami-0c{n:015x}" for n, r in enumerate(config.REGIONS)}   # CPU AMI per region
+        self.ssm_arm = {r: f"ami-0a{n:015x}" for n, r in enumerate(config.REGIONS)}   # arm64 (night box) AMI
 
     # -- helpers
     def add(self, region, d, sir_type=None):
@@ -124,8 +125,9 @@ class FakeAws:
 
     def h_get_parameter(self, args, region):
         name = self._vals(args, "--name")[0]
-        assert name == config.CPU_AMI_SSM, name
-        return {"Parameter": {"Name": name, "Type": "String", "Value": self.ssm[region]}}
+        assert name in (config.CPU_AMI_SSM, config.CPU_AMI_SSM_ARM), name
+        val = self.ssm[region] if name == config.CPU_AMI_SSM else self.ssm_arm[region]
+        return {"Parameter": {"Name": name, "Type": "String", "Value": val}}
 
     def h_describe_spot_instance_requests(self, args, region):
         ids = self._vals(args, "--spot-instance-request-ids")
