@@ -3879,6 +3879,38 @@
     "unstack"
    ],
    "source": "tasks/T540/task.json"
+  },
+  {
+   "task": "T541",
+   "title": "Stack the tea-light box on the filter box in the service tray",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, brown band",
+     "material": "printed board",
+     "state": "box of coffee filters, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "box of tea lights, closed; stacked on the filter box (v:stacked)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T541/task.json"
   }
  ]
 }
