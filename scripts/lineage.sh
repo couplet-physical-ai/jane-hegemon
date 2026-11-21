@@ -79,6 +79,12 @@ fi
 if [ -d "$RUN/seed-harness" ]; then
   ENVS+=(--setenv=JH_SEED_HARNESS="$RUN/seed-harness")
 fi
+# remote nights (docs/operations/remote-nights.md): export JH_NIGHT_REMOTE=1 before a start (a restart at a generation
+# boundary) and Jane's sandbox + the code gate run on a night box of campaign JH_NIGHT_CAMPAIGN (default jh-night); the
+# devbox night cap (2) then does not apply. Unset (the default): nothing here changes.
+if [ "${JH_NIGHT_REMOTE:-}" = "1" ]; then
+  ENVS+=(--setenv=JH_NIGHT_REMOTE=1 --setenv=JH_NIGHT_CAMPAIGN="${JH_NIGHT_CAMPAIGN:-jh-night}")
+fi
 case $cmd in
   start)
     mkdir -p "$RUN"

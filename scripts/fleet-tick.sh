@@ -14,12 +14,15 @@ export PATH=/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin:$PATH
 export AWS_PROFILE=${AWS_PROFILE:-exowatt-sso} AWS_PAGER= GIT_TERMINAL_PROMPT=0
 CAMP=${JH_LANE_CAMPAIGNS:-jh-l1}
 MJ=${JH_MJ_LANE_CAMPAIGNS:-jh-mj}
+# remote nights (docs/operations/remote-nights.md): the night boxes live while a lineage does (none: nothing to do)
+NIGHT=${JH_NIGHT_CAMPAIGNS:-jh-night}
 # jane-lineages.service is the always-on lineage driver: while it runs a lineage is in progress or about to start (a
 # lineage unit can be down for minutes between restarts; the 18:17Z Nov 18 tick idle-swept two lane boxes in such a gap)
 active=$(timeout 10 systemctl --user list-units --state=active --no-legend 'jane-lineage-*' 'jane-lineages.service' 'jane-smoke-*' 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
 echo "[$(date -u +%FT%TZ)] active: ${active:-none}"
 if [ -n "$active" ]; then
   for c in ${CAMP//,/ }; do timeout 600 python3 -m fleet extend --campaign "$c" --hours 4 2>&1 | tail -2; done
+  for c in ${NIGHT//,/ }; do timeout 600 python3 -m fleet extend --campaign "$c" --hours 4 2>&1 | tail -2; done
   for c in ${MJ//,/ }; do
     timeout 900 python3 -m fleet idle-sweep --campaign "$c" 2>&1 | tail -4
     timeout 600 python3 -m fleet extend --campaign "$c" --hours 4 2>&1 | tail -2   # the busy ones keep running
