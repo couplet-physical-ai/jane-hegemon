@@ -16,11 +16,12 @@ Started Nov 21, 14:55Z by the lineage driver (`scripts/lineages.py`) from checko
 ## First-time score F (D44; updated every generation by the driver)
 
 - After gen 0: champion `g0-jane-harness-seed` F dev **0.960**; the seed's gen-0 F dev 0.960 (12 first-time-dev task(s) x R 5, 8 sealed for the final). Aggregate only: no task or scenario.
+- **F_ref 0.479** (D83: the frozen reference r1-rs 2c7c6cb5 + lineage 4's seed harness, L2 off, on the same first-time dev cells; 240/240 valid): F − F_ref +0.481 (champion), +0.481 (seed gen 0). The yardstick for cross-lineage claims; never read by the core, the gate, the dossier or the drafter.
 <!-- /lineages.py: first-time -->
 
 <!-- lineages.py: spend -->
 ## Spend and runway (all lineages; updated every generation by the driver)
 
-- spend (honest, scripts/spend.py as of 2026-11-21T19:01:36Z): $4,062.36 of $10,000; remaining $5,937.64; budget stop at $9,200 [ALERT-BURN45]
-- runway: 5.4 days at $39/h (6 h burn; fleet $23/h, LLM $16/h) → hard stop ~Nov 27 1 AM ET; $8,000 alert in 4.2 days; burn over $45/h (ALERT-BURN45) (24 h burn $46/h; fleet run-rate now $24/h)
+- spend (honest, scripts/spend.py as of 2026-11-21T19:46:45Z): $4,083.41 of $10,000; remaining $5,916.59; budget stop at $9,200 [ALERT-BURN45]
+- runway: 5.6 days at $38/h (6 h burn; fleet $23/h, LLM $15/h) → hard stop ~Nov 27 6 AM ET; $8,000 alert in 4.3 days; burn over $45/h (ALERT-BURN45) (24 h burn $45/h; fleet run-rate now $24/h)
 <!-- /lineages.py: spend -->
