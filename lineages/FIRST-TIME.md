@@ -108,6 +108,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 | batch: L7 batch 6 | 17 | 17.00 (17) | 3.93 (5) | 9.94 (15) | 4.34 (5) | 2.38 (3) | 3.16 (4) |
 | batch: L7 batch 7 | 10 | 10.00 (10) | 4.95 (6) | 2.61 (3) | 3.60 (4) | 2.80 (3) | 3.60 (4) |
 | batch: L7 batch 8 | 8 | 8.00 (8) | 4.56 (5) | 3.18 (4) | 3.75 (4) | 1.94 (2) | 3.75 (4) |
+| batch: L7 batch 9 | 0 | none yet | none yet | none yet | none yet | none yet | none yet |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).
