@@ -18,7 +18,8 @@
   "L8 batch 1",
   "L8 batch 2",
   "L8 batch 3",
-  "L8 batch 4"
+  "L8 batch 4",
+  "L9 trickle 1"
  ],
  "vocabulary": {
   "verbs": {
@@ -83,7 +84,8 @@
    "L8 batch 1": "first-time batch 1 for lineage 8 (ft-tasks-13, from Nov 21 07:15Z; every task authored_for 8, D88 addendum): 4 new rooms none of which is in lineage 7's pool, probed at dressing level 4 on the wire-rack frame (restaurant cellar dry store at night, ceramics studio glaze-and-clay store after hours, ship's chandlery stockroom, farm-supply store barn at dusk), each with its own light inside the passing range (dim warm tungsten, dim cool blue-white tube, normal fluorescent, normal with dusk daylight from high windows), at most 2 tasks per room; the five kit4 semantics; box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
    "L8 batch 2": "first-time batch 2 for lineage 8 (ft-tasks-14, from Nov 21 09:55Z; slow cadence: one box, one canary window at a time; every task authored_for 8, D88 addendum): 2 new rooms none of which is in lineage 7's pool, probed at dressing level 4 on the wire-rack frame (tile merchant's back store, normal 4000 K troffers; hotel linen-and-amenities store after hours, dim warm 2700 K tungsten), at most 2 tasks per room, plus the last slot of the ship's chandlery stockroom (not a slide) and of the farm-supply barn at dusk (not a reorient); the five kit4 semantics; box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
    "L8 batch 3": "first-time batch 3 for lineage 8 (ft-tasks-15, from Nov 21 12:28Z; slow cadence: one box, one canary window at a time; every task authored_for 8, D88 addendum): 2 new rooms none of which is in lineage 7's pool, chosen for visibly varied, matte stock and probed at dressing level 4 on the wire-rack frame (spice importer's store at night, dim warm 2700 K tungsten; bookbinder's materials store, normal 4000 K troffers), at most 2 tasks per room, plus the last slot of the coffee roaster's green-bean store (not a stack) and of the bike shop parts room (not a reorient); the five kit4 semantics; box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
-   "L8 batch 4": "first-time batch 4 of the lineage-8 series (ft-tasks-16, from Nov 21 14:46Z; slow cadence: one box, one canary window at a time; every task authored_for 9 (Hegemon 14:55Z: lineage 8's eligible pool was already over the D88 cap)): 3 new rooms in neither lineage 7's nor lineage 8's pool, chosen for visibly varied, matte stock and probed at dressing level 4 on the wire-rack frame (tea merchant's blending room at night, dim warm 2700 K tungsten; upholsterer's materials store and wool merchant's store, normal 4000 K troffers), at most 2 tasks per room, plus the last slot of the bookbinder's materials store (a slide, not a stack); the kit4 semantics; box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)"
+   "L8 batch 4": "first-time batch 4 of the lineage-8 series (ft-tasks-16, from Nov 21 14:46Z; slow cadence: one box, one canary window at a time; every task authored_for 9 (Hegemon 14:55Z: lineage 8's eligible pool was already over the D88 cap)): 3 new rooms in neither lineage 7's nor lineage 8's pool, chosen for visibly varied, matte stock and probed at dressing level 4 on the wire-rack frame (tea merchant's blending room at night, dim warm 2700 K tungsten; upholsterer's materials store and wool merchant's store, normal 4000 K troffers), at most 2 tasks per room, plus the last slot of the bookbinder's materials store (a slide, not a stack); the kit4 semantics; box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
+   "L9 trickle 1": "first-time trickle 1 of the lineage-9 series (ft-tasks-17, from Nov 21 17:07Z; one small batch per lineage 7 generation, one box, one canary window at a time; every task authored_for 9): fills lineage 9's lighting gap (eligible pool dim 14, normal 13, variable 2, bright 0) with variable-light tasks, each the first task of a re-lit room (a new D86 room) that keeps the matte, varied stock it passed with in L8 batch 4: wool merchant's store at dusk (troffers + blue dusk daylight from two high windows, the barn's rig), upholsterer's materials store under a roof skylight (one troffer + overcast-day skylight), tea merchant's blending room in the late afternoon (warm tungsten bulkheads + low warm sun through a high side window); verbs the least-used each room can take (insert/reseat, reorient, stack); box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -4618,6 +4620,37 @@
     "unstack"
    ],
    "source": "tasks/T566/task.json"
+  },
+  {
+   "task": "T567",
+   "title": "Seat the needle box in the dispatch drawer insert",
+   "batch": "L9 trickle 1",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, navy lid",
+     "material": "printed board",
+     "state": "box of knitting needles, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of stitch markers, closed; stacked on the needle box (v:stacked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T567/task.json"
   }
  ]
 }
