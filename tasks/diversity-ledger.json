@@ -4711,6 +4711,38 @@
     "unstack"
    ],
    "source": "tasks/T569/task.json"
+  },
+  {
+   "task": "T570",
+   "title": "Seat the button box in the trim drawer insert",
+   "batch": "L9 trickle 2",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, plum lid",
+     "material": "printed board",
+     "state": "box of covered buttons, closed; hanging tilted on the insert's lip (v:jam)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of fabric labels, closed; stacked on the button box (v:stacked)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "unstack"
+   ],
+   "source": "tasks/T570/task.json"
   }
  ]
 }
