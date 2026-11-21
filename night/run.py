@@ -713,6 +713,11 @@ def run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehearse
             except Exception as e:  # noqa: BLE001
                 log(f"night slice cleanup after a failure: {e!r}")
         if nd is not None and not (driver or {}).get("keep_night_dir"):
+            if getattr(iso, "remote", False):   # JH_NIGHT_REMOTE (night/remote.py): the night box's copy too
+                try:
+                    iso.remove()
+                except Exception as e:  # noqa: BLE001
+                    log(f"night box cleanup after a failure: {e!r}")
             try:
                 SB.sudo_rm(nd) if isinstance(iso, BwrapIsolation) else shutil.rmtree(nd, ignore_errors=True)
             except Exception as e:  # noqa: BLE001
@@ -759,6 +764,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if isolation is None:
         rt = SB.stage_runtime(SB.RuntimeSources.from_settings(drv.get("runtime")), root=floor / "rt", log=log)
         isolation = BwrapIsolation(rt, network=bool(drv.get("network", True)), test_cmd=drv.get("test_cmd"))
+        if os.environ.get("JH_NIGHT_REMOTE") == "1":   # Jane's sandbox + the code gate on a night box
+            from night.remote import RemoteIsolation   # docs/operations/remote-nights.md; unset: never imported
+            isolation = RemoteIsolation(rt, network=bool(drv.get("network", True)), test_cmd=drv.get("test_cmd"))
         raw_root = rt / "src-raw"
     else:
         raw_root = Path(drv["raw_root"]) if drv.get("raw_root") else None
@@ -857,11 +865,15 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                                        if isinstance(isolation, BwrapIsolation) else None)
         JL.pristine_logs(work / "shiftlogs", night_dir / "replay-logs")
         if isinstance(isolation, BwrapIsolation):   # one memory slice for Jane's sandbox and the code gate's
-            isolation.extra_slice = SB.night_slice(nid)
+            isolation.extra_slice = SB.night_slice(nid) if not getattr(isolation, "remote", False) else \
+                isolation.night_slice(nid)   # JH_NIGHT_REMOTE: the same slice, on the night box
             if _state is not None:
                 _state["night_slice"] = isolation.extra_slice
         warm = rust_rt / "warm" if (rust_rt / "warm").is_dir() else None
-        JL.prepare_cache(night_dir / "cache", warm)
+        if getattr(isolation, "remote", False):   # JH_NIGHT_REMOTE: made on the night box from its copy of the warm one
+            isolation.prepare_cache(night_dir / "cache", warm)
+        else:
+            JL.prepare_cache(night_dir / "cache", warm)
         isolation.extra_ro = ((rust_rt, JL.S_RUST),)
         isolation.extra_rw = ((night_dir / "cache", JL.S_CACHE),)
         isolation.extra_env = tuple(JL.sandbox_env(lib_key).items()) if isinstance(isolation, BwrapIsolation) else \
@@ -912,6 +924,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             gate_root = night_dir / "gate"
 
             def box_for(n: int):
+                if getattr(isolation, "remote", False):   # JH_NIGHT_REMOTE: the gate's sandboxes on the night box
+                    return isolation.gate_box(rust_rt, gate_root, night_dir / "replay-logs")
                 if not (gate_root / "cache").exists():
                     gate_root.mkdir(parents=True, exist_ok=True)
                     JL.prepare_cache(gate_root / "cache", rust_rt / "warm" if (rust_rt / "warm").is_dir() else None)
@@ -1179,12 +1193,16 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                            "rehearsals_running": sum(1 for r in svc.done if r.status == "running"),
                            "threads_alive": threads_alive}
         extra["rehearsals_cut"] = n_cut
+    if getattr(isolation, "remote", False):   # JH_NIGHT_REMOTE: the box, its memory peak, the mirror's numbers
+        res["remote"] = isolation.summary()
     (out_dir / "night.json").write_text(json.dumps(res, indent=1, default=str))
     ev.emit("dream-finished", round=k_in, library_sha=lib_sha_out, rehearsal_wins=res["rehearsal"]["wins"],
             rehearsal_losses=res["rehearsal"]["losses"], shipped=res["shipped"], usd=res["usd"], wall_s=wall,
             llm_usd=usage["usd"], rehearsals=len(rehearsals), reason=why, **extra)
     log(f"{candidate}: night done in {wall:.0f} s: shipped={ok} ({why}), usd {res['usd']}")
     if not drv.get("keep_night_dir"):
+        if getattr(isolation, "remote", False):   # JH_NIGHT_REMOTE: the night box's copy of the night dir
+            isolation.remove()
         try:
             if isinstance(isolation, BwrapIsolation):
                 SB.sudo_rm(night_dir)
