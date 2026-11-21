@@ -42,3 +42,9 @@ Started Nov 20, 21:01Z by the lineage driver (`scripts/lineages.py`) from checko
 - spend (honest, scripts/spend.py as of 2026-11-21T08:46:42Z): $3,608.80 of $10,000; remaining $6,391.20; budget stop at $9,200 [ALERT-BURN45]
 - runway: 4.6 days at $50/h (6 h burn; fleet $27/h, LLM $23/h) → hard stop ~Nov 25 7 PM ET; $8,000 alert in 3.6 days; burn over $45/h (ALERT-BURN45) (24 h burn $49/h; fleet run-rate now $28/h)
 <!-- /lineages.py: spend -->
+
+<!-- lineages.py: verdicts -->
+## Generations (updated every generation by the driver)
+
+- gen 1: champion retained (best ΔO +0.004)
+<!-- /lineages.py: verdicts -->
