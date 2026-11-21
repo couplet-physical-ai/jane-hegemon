@@ -4135,6 +4135,38 @@
     "unstack"
    ],
    "source": "tasks/T548/task.json"
+  },
+  {
+   "task": "T550",
+   "title": "Stack the spacer box on the clip box in the order tray",
+   "batch": "L8 batch 2",
+   "lineage": 8,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "stack"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, dark grey band",
+     "material": "printed board",
+     "state": "box of tile levelling clips, closed"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "box of tile spacers, closed; stacked on the clip box (v:stacked)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack"
+   ],
+   "source": "tasks/T550/task.json"
   }
  ]
 }
