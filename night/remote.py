@@ -893,6 +893,7 @@ class RemoteIsolation(BwrapIsolation):
     def handover(self) -> None:
         """BwrapIsolation.handover here (the chowns, the Sandbox), then the night's parts -> the box, owners by number."""
         super().handover()
+        self.sandbox.memory_max = _remote_memory_max()   # D96: Jane's own scope gets the box's cap, not the devbox's 3G
         t0 = time.time()
         for rt in self._runtimes():
             self.host.ensure_tree(rt)
@@ -1016,6 +1017,7 @@ class RemoteIsolation(BwrapIsolation):
         subprocess.run(["chmod", "-R", "a+rX", str(tdir)], check=True, timeout=60)
         self.host.push_paths([tdir], self.dir, timeout=600, local_sudo=False)
         sb = SB.Sandbox(rt=self.rt, work=self.work, home=self.home, uid=self.uid, gid=self.gid, ro=[(tdir, "/pkg")])
+        sb.memory_max = _remote_memory_max()   # D96
         env = {"PYTHONPATH": f"/pkg:{SB.S_LAB}:{SB.S_LAB}/robots:{SB.S_LAB}/vendor"}
         smoke = (f"import importlib, types; m = importlib.import_module('library.{module}'); "
                  f"lib = m.make(types.SimpleNamespace(ccfg={{}}, stask=None, bench=None, task='P4a', cfg={{}})); "
@@ -1283,6 +1285,7 @@ class RemoteGate(JL.BwrapGate):
     def __init__(self, iso: RemoteIsolation, host_rust: Path, host_cache: Path, host_work: Path, host_logs: Path,
                  home: Path, slice: str | None = None):
         super().__init__(iso.rt, host_rust, host_cache, host_work, host_logs, home, slice=slice)
+        self.sb.memory_max = _remote_memory_max()   # D96: the gate's sandboxes on the box: the box's cap
         self.iso = iso
         self.calls = 0
         warm = Path(host_rust) / "warm"

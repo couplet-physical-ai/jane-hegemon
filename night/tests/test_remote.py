@@ -345,6 +345,30 @@ class RemoteBits(unittest.TestCase):
         self.assertTrue(any(f"{iso.dir}/./work/" in a and f"{iso.dir}/./spool/" in a and "--numeric-ids" in a
                             and a[2:4] == ["sudo", "-n"] for a in rs), rs)
 
+    def test_remote_sandbox_scope_gets_the_box_cap_d96(self):
+        """D96 (D92 erratum): Jane's own scope on the box is MemoryMax=8G (the box's cap), not the devbox's 3G; the devbox
+        sandbox keeps 3G; the code gate's sandboxes on the box get 8G too."""
+        fh = FakeHost(self.tmp)
+        fh.canned["put.py"] = (0, b"PUT_OK\n", b"")
+        iso, _ = self.iso(fh)
+        dev = NRUN.BwrapIsolation(iso.rt)
+        for x in (iso, dev):
+            x.dir, x.work, x.home, x.spool, x.uid, x.gid = iso.dir, iso.work, iso.home, iso.spool, 1002, 1002
+            x.extra_slice = "jh-lineage-7-n0123456789.slice"
+        env = {"JH_NIGHT_MEMORY_MAX": "3G", "JH_NIGHT_SLICE": "jh-lineage-7.slice"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(SB, "chown_tree"), \
+                mock.patch.object(NRUN.subprocess, "run"), mock.patch.object(SB.Sandbox, "write_identity"), \
+                mock.patch.object(SB, "FLOOR", self.tmp / "floor"), mock.patch.object(self.R.SB, "FLOOR", self.tmp / "floor"):
+            dev.handover()
+            fh.canned["test -f"] = (0, b"HAVE\n", b"")
+            iso.handover()
+            cmd = ["/opt/phi/phi", "-p", "hello"]
+            self.assertIn("MemoryMax=8G", iso.sandbox.argv(cmd, network=True, timeout_s=60))
+            self.assertIn("MemoryMax=3G", dev.sandbox.argv(cmd, network=True, timeout_s=60))
+            self.assertNotIn("MemoryMax=3G", iso.sandbox.argv(cmd, network=True, timeout_s=60))
+            self.assertEqual(SB.memory_scope("x.slice"), SB.memory_scope("x.slice", None))   # unchanged default
+            self.assertIn("MemoryMax=3G", SB.memory_scope("x.slice"))
+
     def test_agent_ships_the_devbox_argv_byte_for_byte(self):
         fh = FakeHost(self.tmp)
         puts = []

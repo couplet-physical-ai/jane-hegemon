@@ -5214,3 +5214,36 @@ night/run.py at their conformance gate, so it applies from gen 5's rounds and li
 - **Detection:** rc 143/−15, not killed by the driver, and the last tool call is a kill-by-name (`pkill`/`killall`) in
   phi.jsonl.
 - **Response:** voided the same way.
+
+## D96: D92 erratum: Jane's own sandbox scope still had the devbox 3G (Hegemon, Nov 22 23:50Z)
+
+**Finding.** g4-6b3fa1a5ee1311f2 night 0 ended at 364 s:
+- agent rc −9, not killed by the driver;
+- peak exactly 3.0 GiB, on the night box;
+- Jane was running her own tally script over the shift logs.
+
+**What D92 missed:**
+- **Two caps, not one.** Every sandbox launch also runs in its own transient systemd scope (`memory_scope`,
+  `-p MemoryMax=night_memory_max()`). D92 raised only the night's slice to 8G, so the per-launch scope stayed at the
+  devbox's 3G.
+- **The wrong verification.** I verified the slices (MemoryMax 8 GiB) but never the scope inside them.
+- **What it means for 8d13:** its 3.11 GiB peak in gen 3 was the whole slice (agent plus code gate), not the agent
+  alone.
+- **The cause of 9bda's gen-3 deaths:** the scope, too.
+- **Worse, Jane was misled:** D92 told her that everything shares 8 GB, while her own process was capped at 3.
+
+**Fix** (night/sandbox.py, night/remote.py; night tests 232 OK, stage 352 OK):
+- `Sandbox.memory_max`: a per-sandbox scope cap, defaulting to the devbox's value, unchanged.
+- **On the night box,** these all get the box's cap (`_remote_memory_max`, 8G):
+  - Jane's sandbox (RemoteIsolation.handover);
+  - the code gate's sandboxes (RemoteGate);
+  - the unit-test sandbox.
+- **Older modules still loaded:** a round process holding the older night.sandbox ignores the attribute and keeps 3G;
+  nothing breaks.
+- **When it applies:** from gen 5's round processes. All gen-4 nights had already started.
+
+**6b3f night 0 is rig-voided under D95:**
+- Its agent was killed by a cap the rig itself set wrongly. Jane had been told 8 GB.
+- 6b3f is judged on night 1, which is running under the same 3G scope.
+- If night 1 also dies at the scope cap, 6b3f is unmeasured (all nights voided). Its idea is then carried like 9bda's:
+  into lineage 7 gen 5 if the lineage continues, else into lineage 8 gen 1.

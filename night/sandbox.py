@@ -408,15 +408,16 @@ def night_memory_max(remote: bool = False) -> str | None:
     return mm
 
 
-def memory_scope(slice_: str | None = None) -> list[str]:
+def memory_scope(slice_: str | None = None, mm: str | None = None) -> list[str]:
     """Each night's own memory slice (Nov 18, overseer, from lineage 3 gen 2): with JH_NIGHT_MEMORY_MAX and
     JH_NIGHT_SLICE set (scripts/lineage.sh), every sandbox launch runs in its own transient scope with that MemoryMax,
     inside the lineage's slice (whose MemoryMax / CPUQuota are the old unit caps). A night that outgrows its share is
     killed inside its own scope, never another candidate's night, and the lineage unit lives on. Unset (tests, smokes,
     lineages started before it): the argv is exactly as before."""
-    mm, sl = night_memory_max(), os.environ.get("JH_NIGHT_SLICE")
-    if not mm or not sl:
+    base, sl = night_memory_max(), os.environ.get("JH_NIGHT_SLICE")
+    if not base or not sl:
         return []
+    mm = mm or base   # D92 erratum (D96): a night box's sandboxes pass the box's cap (Sandbox.memory_max)
     return ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--slice={slice_ or sl}", "-p", f"MemoryMax={mm}",
             "--"]
 
@@ -462,6 +463,7 @@ class Sandbox:
     hostname: str = "bench-ws2"
     env: dict = field(default_factory=dict)
     slice: str | None = None      # D56: the night's own memory slice (night_slice); None = the lineage slice, as before
+    memory_max: str | None = None # D96: this sandbox's scope cap; None = night_memory_max() (the devbox's), as before
 
     def base_env(self) -> dict:
         pyver = next((self.rt / "py" / "lib").glob("python3*")).name if (self.rt / "py" / "lib").exists() else "python3"
@@ -518,7 +520,7 @@ class Sandbox:
     def argv(self, cmd: list[str], *, network: bool = False, timeout_s: float | None = None, env: dict | None = None,
              cwd: str = S_WORK) -> list[str]:
         self.check(network)
-        a = [*memory_scope(self.slice), "sudo", "-n", "--"]
+        a = [*memory_scope(self.slice, self.memory_max), "sudo", "-n", "--"]
         if timeout_s:
             a += ["timeout", "--kill-after=30", f"{int(timeout_s)}"]
         a += ["bwrap", "--die-with-parent", "--new-session", "--unshare-net", "--unshare-pid", "--unshare-ipc",
