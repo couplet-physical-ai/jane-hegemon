@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-22T14:11:04Z",
+ "built_at": "2026-11-22T14:29:08Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 48,
-  "components": 108,
+  "candidates": 51,
+  "components": 118,
   "promising": 23,
   "untested": 2
  },
@@ -3245,6 +3245,60 @@
     "nCalls": 134
    },
    "kind": "new"
+  },
+  {
+   "id": "g3-8d13a092df544977",
+   "label": "day-answers-that-change-the-named-cause-never-early-give-up",
+   "lineage": 7,
+   "gen": 3,
+   "components": [
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/crystallizer-skill",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/recipe",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/realtime-skill",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g3-9bda2d8e497b910e",
+   "label": "combo-every-generic-rung-carries-geometry-code-tried-on-twin",
+   "lineage": 7,
+   "gen": 3,
+   "components": [
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/crystallizer-skill",
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/recipe",
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g3-cad1356e95ec5dba",
+   "label": "step-chooser-learned-over-typed-decisions-sure-or-silent",
+   "lineage": 7,
+   "gen": 3,
+   "components": [
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/crystallizer-skill",
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/recipe",
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -5751,6 +5805,250 @@
    "bundle": [
     "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/crystallizer-skill",
     "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/crystallizer-skill",
+   "candidate": "g3-8d13a092df544977",
+   "label": "day-answers-that-change-the-named-cause-never-early-give-up",
+   "lineage": 7,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/recipe",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/realtime-skill",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 116,
+    "removed": 46
+   }
+  },
+  {
+   "id": "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/recipe",
+   "candidate": "g3-8d13a092df544977",
+   "label": "day-answers-that-change-the-named-cause-never-early-give-up",
+   "lineage": 7,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/crystallizer-skill",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/realtime-skill",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/realtime-skill",
+   "candidate": "g3-8d13a092df544977",
+   "label": "day-answers-that-change-the-named-cause-never-early-give-up",
+   "lineage": 7,
+   "gen": 3,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "How to decide",
+    "Shift summary (shift end)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/crystallizer-skill",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/recipe",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 29,
+    "removed": 6
+   }
+  },
+  {
+   "id": "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library",
+   "candidate": "g3-8d13a092df544977",
+   "label": "day-answers-that-change-the-named-cause-never-early-give-up",
+   "lineage": 7,
+   "gen": 3,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/crystallizer-skill",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/recipe",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/crystallizer-skill",
+   "candidate": "g3-9bda2d8e497b910e",
+   "label": "combo-every-generic-rung-carries-geometry-code-tried-on-twin",
+   "lineage": 7,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "The generic half: every answer changes something",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/recipe",
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 158,
+    "removed": 52
+   }
+  },
+  {
+   "id": "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/recipe",
+   "candidate": "g3-9bda2d8e497b910e",
+   "label": "combo-every-generic-rung-carries-geometry-code-tried-on-twin",
+   "lineage": 7,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/crystallizer-skill",
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/start-library",
+   "candidate": "g3-9bda2d8e497b910e",
+   "label": "combo-every-generic-rung-carries-geometry-code-tried-on-twin",
+   "lineage": 7,
+   "gen": 3,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/crystallizer-skill",
+    "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/crystallizer-skill",
+   "candidate": "g3-cad1356e95ec5dba",
+   "label": "step-chooser-learned-over-typed-decisions-sure-or-silent",
+   "lineage": 7,
+   "gen": 3,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The step chooser: one small model over the typed decision",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/recipe",
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 197,
+    "removed": 52
+   }
+  },
+  {
+   "id": "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/recipe",
+   "candidate": "g3-cad1356e95ec5dba",
+   "label": "step-chooser-learned-over-typed-decisions-sure-or-silent",
+   "lineage": 7,
+   "gen": 3,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/crystallizer-skill",
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library",
+   "candidate": "g3-cad1356e95ec5dba",
+   "label": "step-chooser-learned-over-typed-decisions-sure-or-silent",
+   "lineage": 7,
+   "gen": 3,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/crystallizer-skill",
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/recipe"
    ],
    "promising": null,
    "changed": {
