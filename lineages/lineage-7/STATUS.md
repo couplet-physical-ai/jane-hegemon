@@ -31,4 +31,5 @@ Started Nov 21, 14:55Z by the lineage driver (`scripts/lineages.py`) from checko
 
 - gen 1: **promoted** g1-338a32324d4277b0 "never-worked-groups-change-geometry-sure-or-silent" (ΔO +0.009, ΔF +0.004)
 - gen 2: champion retained (best ΔO -0.002)
+- gen 3: champion retained (best ΔO -0.007)
 <!-- /lineages.py: verdicts -->
