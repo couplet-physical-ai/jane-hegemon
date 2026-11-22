@@ -5124,6 +5124,61 @@ it.
 - Every gen 4+ night whose first full rehearsal has one order carrying > 50 % of the excess runs a targeted
   `rehearse --orders` on that order before its next full rehearsal. **Checked in phi.jsonl.**
 
+## D94: the night agent's argv carries no brief (rig hazard, worker 22:45Z)
+
+**Case.** Lineage 7, g4-9bda2d8e497b910e night 1 died at 850 s: agent rc 143 (SIGTERM), not killed by the driver,
+memory peak 1.1 GiB, no completed rehearsal (D95 voids it).
+- **What Jane did:** she started her own background `lab-check`, then ran `pkill -f lab-check` to restart it (the
+  last tool call in phi.jsonl). `pkill` printed "killing pid 1 failed".
+- **Why it killed her:** night/run.py launched phi as `[phi, -p, --mode json, ..., "--system-prompt", sp, prompt]`.
+  The whole system prompt (AGENT.md, the skill, the README) and the task prompt sat in phi's /proc/<pid>/cmdline,
+  "lab-check" and "rehearse" included. `pkill -f <tool name>` from her own shell matched her own agent process. Pid 1
+  (bwrap's init, root) carried the same argv and only survived because she cannot signal it.
+
+**Fix** (night/ only; from the first round process that starts after it lands: gen-4 round processes loaded
+night/run.py at their conformance gate, so it applies from gen 5's rounds and lineage 8):
+1. **The system prompt is a file.** run_night writes `<night dir>/prompt/system-prompt.md` (`sp.encode()`, the
+   bytes phi used to get on its argv; driver-owned, 0644 in a 0755 dir) and binds that dir **read-only** into
+   Jane's sandbox at `/opt/prompt` (an `extra_ro` bind). phi gets `--system-prompt /opt/prompt/system-prompt.md`
+   and reads the existing file's contents (docs/cli.md).
+2. **The task prompt is phi's stdin,** with no message argument (phi -p prepends piped stdin, trimmed, to the first
+   prompt; `task_prompt` has no edge whitespace). `<night dir>/prompt/task.md` is opened as the agent's stdin:
+   - devbox: `BwrapIsolation.agent(stdin_file=)` -> `Sandbox.run(stdin=)`; sudo, timeout, bwrap and launch.sh's
+     `exec setpriv` pass it through;
+   - night box: `RemoteIsolation.agent(stdin_file=)` sends the bytes with put.py (ssh stdin, never an argv) to
+     `<night>/.agent/stdin` (root, 0600); ns.py opens it as the agent's stdin (argv.json `"stdin"`). Its handover
+     also pushes `prompt/` with the workspace, so the box's sandbox binds the same file.
+3. **Compatibility.** `agent_argv` checks that the isolation's `agent()` takes `stdin_file`; one that does not (an
+   older module in the process) keeps the task prompt on the argv, as before, while the system prompt is still the
+   file. BwrapIsolation falls back to Popen with stdin itself under a pre-D94 night.sandbox; run_night pushes
+   `prompt/` itself under a pre-D94 night.remote (no `pushes_prompt`). New night.remote / night.sandbox under an
+   old night/run.py: no `stdin_file` is passed, behaviour unchanged.
+4. **README** (lineage 3+, after "Every command you run has a timeout."): stop a background job by its pid
+   (`kill %1`, `kill <pid>`), never by a name pattern (`pkill -f`). Veil-clean. l3-golden.json regenerated: only
+   the README and system prompt gained that line.
+
+**Verification.**
+- **phi, offline ($0):** a capture server as the provider, every staged phi build in /data/floor/rt (exo.35-.39) and
+  the current one. Prompt on argv vs prompt on stdin (file or pipe) + `--system-prompt <file>`: the request bodies
+  are identical (system and messages). Caveat found: with `PI_SUBAGENT_CONTROL=stdin` in the env, phi --mode json
+  reads stdin as a control channel and drops the prompt. Jane's sandbox clears the env (bwrap --clearenv, ns.py's
+  own env), and LocalIsolation drops the variable.
+- **The real devbox sandbox** (sudo, bwrap, a staged runtime): Jane's shell read the prompt on stdin, read
+  /opt/prompt/system-prompt.md, could not write there; the staged phi's first user message equalled the task prompt.
+  The agent argv is 274 chars.
+- **Tests** (night/tests/test_agent_argv.py): a whole fake night records phi's real argv (none of lab-check, rehearse,
+  shiftlogs, crystallizer, README, ...; < 600 chars), the file equals system-prompt.md, stdin reaches the agent;
+  devbox stdin wiring with today's and a pre-D94 Sandbox; night box put.py payload, argv.json and the real ns.py
+  agent mode (mounts and uid drop stubbed) feeding the file.
+
+**Residual risk.**
+- **Generic words stay on the argv:** `/opt/phi/phi`, `json`, `lab/claude-opus-5-5`, `read,bash,edit,write`,
+  `/home/jane/.phi/sessions`, `/opt/prompt/system-prompt.md`. `pkill -f bash`, `pkill -f jane` or `pkill -f phi`
+  would still end her session.
+- **Jane's other processes:** the gateway forwarder (`python3 /opt/net/fwd.py`, her uid after setuid) dies under
+  `pkill -f python3` or `pkill -f fwd`, and with it her model access.
+- **The README line is the only guard** against those; the rig does not block pkill.
+
 ## D95: a night decided by a rig fault is voided, not counted (overseer ruling, Hegemon Nov 22 ~23:00Z; lineage 7 gen 4)
 
 **Case.** g4-9bda2d8e497b910e night 1 (the D92 carry) ended at 850 s with rc 143 and no rehearsal.

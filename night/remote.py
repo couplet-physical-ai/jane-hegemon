@@ -131,12 +131,17 @@ def put(path, text):
 if mode == "agent":
     d = sys.argv[4]
     with open(os.path.join(d, "argv.json")) as f:
-        argv = json.load(f)["argv"]
+        spec = json.load(f)
+    argv = spec["argv"]
+    # D94: the task prompt on the agent's stdin (a root-owned file in the dir), else /dev/null as before
+    sin = open(spec["stdin"], "rb") if spec.get("stdin") else subprocess.DEVNULL
     with open(os.path.join(d, "out"), "wb") as so, open(os.path.join(d, "err"), "wb") as se:
         os.chmod(os.path.join(d, "out"), 0o644)
         os.chmod(os.path.join(d, "err"), 0o644)
-        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=so, stderr=se, preexec_fn=drop, env=env,
+        p = subprocess.Popen(argv, stdin=sin, stdout=so, stderr=se, preexec_fn=drop, env=env,
                              start_new_session=True)
+        if sin is not subprocess.DEVNULL:
+            sin.close()
         put(os.path.join(d, "pid"), str(p.pid))
         rc = p.wait()
     put(os.path.join(d, "rc"), str(rc))
@@ -818,6 +823,7 @@ class RemoteIsolation(BwrapIsolation):
     it (the night dir, the chowns, the key files, the Sandbox and its argv), then mirrored to the box."""
 
     remote = True
+    pushes_prompt = True   # D94: handover sends <night dir>/prompt (the system prompt Jane's sandbox binds read-only)
 
     def __init__(self, rt: Path, network: bool = True, test_cmd: list[str] | None = None, host: Host | None = None):
         super().__init__(rt, network=network, test_cmd=test_cmd)
@@ -892,7 +898,7 @@ class RemoteIsolation(BwrapIsolation):
             self.host.ensure_tree(rt)
         self.sandbox.write_identity()
         self.push_identity()
-        parts = [self.dir / p for p in ("work", "home", "spool", "gw", "replay-logs") if (self.dir / p).exists()]
+        parts = [self.dir / p for p in ("work", "home", "spool", "gw", "replay-logs", "prompt") if (self.dir / p).exists()]
         self.host.push_paths(parts, self.dir, timeout=1800, local_sudo=True)
         self.t["push_s"] = round(time.time() - t0, 1)
         log(f"night {self.dir.name}: workspace on the box ({self.t['push_s']:.0f} s)")
@@ -930,15 +936,20 @@ class RemoteIsolation(BwrapIsolation):
                        f"sudo -n rm -rf --one-file-system {_q(stage)}\n", 600, what="put_back")
 
     # ---- Jane
-    def agent(self, cmd, *, timeout_s, stdout, stderr, env):
-        """Sandbox.run's argv on the box (write_identity, then the argv, byte for byte), detached; the relay first."""
+    def agent(self, cmd, *, timeout_s, stdout, stderr, env, stdin_file=None):
+        """Sandbox.run's argv on the box (write_identity, then the argv, byte for byte), detached; the relay first.
+        D94: stdin_file's bytes -> <night>/.agent/stdin on the box (root, 0600), the agent's stdin there."""
         t0 = time.time()
         self.sandbox.write_identity()
         argv = self.sandbox.argv(cmd, network=self.network, timeout_s=timeout_s, env=env)
         self.argv_sha = hashlib.sha256(json.dumps(argv).encode()).hexdigest()[:16]
         a = self.dir / ".agent"
-        self.host.put_files([{"path": a / "argv.json", "data": json.dumps({"argv": argv}).encode(), "mode": 0o600,
-                              "uid": 0, "gid": 0}])
+        spec, files = {"argv": argv}, []
+        if stdin_file is not None:
+            files.append({"path": a / "stdin", "data": Path(stdin_file).read_bytes(), "mode": 0o600, "uid": 0, "gid": 0})
+            spec["stdin"] = str(a / "stdin")
+        files.append({"path": a / "argv.json", "data": json.dumps(spec).encode(), "mode": 0o600, "uid": 0, "gid": 0})
+        self.host.put_files(files)
         self.sync_spool()   # the services' first status files are there when Jane starts, as on the devbox
         me = (os.getuid(), os.getgid())
         relay = ""

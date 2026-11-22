@@ -559,10 +559,11 @@ class Sandbox:
                 tmp.replace(p)
 
     def run(self, cmd: list[str], *, timeout_s: float, network: bool = False, env: dict | None = None,
-            stdout=None, stderr=None, cwd: str = S_WORK) -> subprocess.Popen:
+            stdout=None, stderr=None, cwd: str = S_WORK, stdin=None) -> subprocess.Popen:
+        """stdin: a file for the command's stdin (D94: Jane's task prompt), else /dev/null as before."""
         self.write_identity()
         return subprocess.Popen(self.argv(cmd, network=network, timeout_s=timeout_s, env=env, cwd=cwd),
-                                stdin=subprocess.DEVNULL, stdout=stdout or subprocess.PIPE,
+                                stdin=subprocess.DEVNULL if stdin is None else stdin, stdout=stdout or subprocess.PIPE,
                                 stderr=stderr or subprocess.PIPE, start_new_session=True)
 
     def call(self, cmd: list[str], *, timeout_s: float, network: bool = False, env: dict | None = None,
