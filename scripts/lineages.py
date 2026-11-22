@@ -639,6 +639,30 @@ D88_PER_ROOM = 4
 D88_SEED = "D88-de7464b868c297d1"
 
 
+# D90 (Hegemon, Nov 22; pre-registered before the 7 -> 8 boundary): from lineage 8 on, train cells unreachable by
+# construction are repaired at the boundary (scripts/trainrepair.py; logged by Driver.d90_repair). Its replacement seeds
+# come from each graduated task's top train page, which the graduation allocator therefore never hands out.
+D90_FROM_LINEAGE = 8
+
+
+def d90_reserved(n: int, split: str) -> int:
+    """Pages at the top of a split's range graduation_plan keeps free for lineage n: D90's train page from lineage 8."""
+    return 1 if split == "train" and n >= D90_FROM_LINEAGE else 0
+
+
+def _trmod():
+    """scripts/trainrepair.py next to this driver (D90)."""
+    import importlib.util   # noqa: PLC0415
+    import sys   # noqa: PLC0415
+    mod = sys.modules.get("jh_trainrepair")
+    if mod is None:
+        spec = importlib.util.spec_from_file_location("jh_trainrepair", Path(__file__).resolve().with_name("trainrepair.py"))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["jh_trainrepair"] = mod
+        spec.loader.exec_module(mod)
+    return mod
+
+
 def d88_room(tj: dict) -> str:
     """D88's room key: task.json `room` if set, else its `setting` up to the first comma or colon, lowercased."""
     r = str(tj.get("room") or "").strip()
@@ -748,7 +772,7 @@ def graduation_plan(m: int, exam_m: dict, run_m: Path) -> dict | None:
             w = next_window(int(start.get(split, 0)), width, stride)
             if w is None:   # D81: the task's next page of blocks, from +0
                 page += 1
-                w = next_window(0, width, stride) if page <= FT.max_page(spec, split) else None
+                w = next_window(0, width, stride) if page <= FT.max_page(spec, split) - d90_reserved(m + 1, split) else None
             if w is None:
                 raise Blocked(f"graduated task {tid}: no fresh {split} offsets left after +{int(start.get(split, 0)) - 1} "
                               f"(needs {width} within the stride {stride}, skipping D41's +16..+19) and no page left "
@@ -761,7 +785,7 @@ def graduation_plan(m: int, exam_m: dict, run_m: Path) -> dict | None:
     tasks: dict = {}
     for tid, spec in sorted(((exam_m.get("graduated") or {}).get("tasks") or {}).items()):
         prev = spec.get("offsets") or {}
-        tasks[tid] = {**{k: v for k, v in spec.items() if k != "pages"},
+        tasks[tid] = {**{k: v for k, v in spec.items() if k not in ("pages", "train_repair")},   # D90: per lineage
                       **offsets(tid, spec, {k: int(v[1]) + 1 for k, v in prev.items()}, spec.get("pages"))}
     R = int(ft["reps"])
     for tid in ft["dev"]:
@@ -2289,6 +2313,7 @@ class Driver:
         if prior:   # a lineage that both drew and carried over cannot happen (D50 pops the block); kept for safety
             own = merged.get("first_time") or {}
             merged["first_time"] = {**own, "tasks": {**prior, **(own.get("tasks") or {})}}
+        merged = self.d90_repair(m, n, exam_m, merged, grad, b)   # D90 (lineage 8+): train cells only
         if not b.get("graduation"):
             def mutate(repo):
                 paths = [f"pack/exams/lineage-{n}.json"]
@@ -2317,7 +2342,9 @@ class Driver:
                              f"known task(s) with fresh (task, seed) offsets); "
                              + (f"{sealed} never-scored held-out task(s) carried sealed: they stay in the Vault and "
                                 f"are held out first at the freeze (D72 3-task fallback)" if sealed else
-                                f"{len(carried)} never-scored held-out task(s) carried as first-time (D44)"), mutate)
+                                f"{len(carried)} never-scored held-out task(s) carried as first-time (D44)")
+                             + (f"; D90: {len(b['d90']['repairs'])} train slot(s) repaired"
+                                if (b.get("d90") or {}).get("repairs") else ""), mutate)
             b["graduation"] = {"graduated": sorted(grad["graduated"]["tasks"]), "released": sorted(grad["released"]),
                                "carried": sorted(carried), **({"sealed": sealed} if sealed else {}),
                                "at": iso(self.w.now())}
@@ -2395,6 +2422,58 @@ class Driver:
             self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
             b["d88"] = {"joined": joined, "deferred": deferred}
         return {t: pool[t] for t in joined}
+
+    def d90_repair(self, m: int, n: int, exam_m: dict, merged: dict, grad: dict, b: dict) -> dict:
+        """D90: lineage n >= 8's train block without the train cells unreachable by construction (scripts/trainrepair.py:
+        lineage m's dead train cells by their records in lineages m-1..m, and lineage n's jam train seeds the offline pose
+        screen predicts dead), each slot re-drawn (graduated.tasks[TID].train_repair) or dropped after 5 draws. Train
+        cells only: dev, guard, held-out and first-time cells are never read or changed. Logged once per boundary (and
+        result): driver.log, lineage m's ledger, an event, driver/train-repair-lineage-<n>.json. Fails open: an error is
+        logged and lineage n's exam keeps its unrepaired train block."""
+        if n < D90_FROM_LINEAGE:
+            return merged
+        TR = _trmod()
+        released = (grad or {}).get("released") or {}
+
+        def load_task(tid: str) -> dict | None:
+            if tid in released:
+                return jload(Path(released[tid]) / "task.json")
+            txt = self.show_main(f"tasks/{tid}/task.json")
+            return json.loads(txt) if txt else None
+
+        t = iso(self.w.now())
+        try:
+            prior = TR.prior_repair_seeds([json.loads(self.show_main(f"pack/exams/lineage-{k}.json") or "{}")
+                                           for k in range(D90_FROM_LINEAGE, n)])
+            p = TR.plan(m, n, exam_m, merged, load_task, RUNS, prior)
+        except Exception as e:  # noqa: BLE001 - D90 never stops a boundary; the error is on the record
+            summary = f"D90 at the {m} -> {n} boundary FAILED ({type(e).__name__}: {e}); lineage {n}'s train block is unrepaired"
+            if b.get("d90") != {"error": str(e)}:
+                self.say(summary)
+                self.w.append(DRIVER_DIR / "driver.log", f"{t} {summary}\n")
+                self.w.append(run_dir(m) / "change-ledger.jsonl", json.dumps(
+                    {"schemaVersion": 1, "ts": t, "side": "teacher", "actor": "lineages", "kind": "note",
+                     "subject": "train-repair", "summary": summary}) + "\n")
+                self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+                b["d90"] = {"error": str(e)}
+            return merged
+        key = {"dead": [TR.cell_key(c) for c in p["dead"]],
+               "repairs": [[r["tid"], r["condition"], r["profile"], r["rep"], r["was"], r["seed"]] for r in p["repairs"]]}
+        if b.get("d90") != key:
+            summary = TR.summary(p)
+            self.say(summary)
+            self.w.append(DRIVER_DIR / "driver.log", f"{t} {summary}\n")
+            self.w.write(DRIVER_DIR / f"train-repair-lineage-{n}.json", json.dumps(
+                {"boundary": f"{m} -> {n}", "at": t, **{k: v for k, v in p.items() if k not in ("exam", "verdicts")},
+                 "thresholds": {"reasons": list(TR.D90_REASONS), "min_episodes": TR.D90_MIN_EPISODES,
+                                "min_libraries": TR.D90_MIN_LIBRARIES, "max_draws": TR.D90_MAX_DRAWS,
+                                "short_mm": TR.D90_SHORT_MM, "past_mm": TR.D90_PAST_MM}}, indent=1) + "\n")
+            self.w.append(run_dir(m) / "change-ledger.jsonl", json.dumps(
+                {"schemaVersion": 1, "ts": t, "side": "teacher", "actor": "lineages", "kind": "note",
+                 "subject": "train-repair", "summary": summary}) + "\n")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+            b["d90"] = key
+        return p["exam"]
 
     def log_pool_refused(self, m: int, n: int, b: dict) -> None:
         """D83: the ready tasks the join refused (authored for lineage >= 6 without a passing reference record), once per
