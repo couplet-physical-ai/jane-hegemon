@@ -839,7 +839,7 @@ class RemoteIsolation(BwrapIsolation):
 
     def night_slice(self, nid: str) -> str | None:
         """night/sandbox.py night_slice on the box: the same name and MemoryMax, in the box user's manager."""
-        mm, sl = SB.night_memory_max(), os.environ.get("JH_NIGHT_SLICE")
+        mm, sl = SB.night_memory_max(remote=True), os.environ.get("JH_NIGHT_SLICE")   # D92: the box's own cap
         if not mm or not sl or not sl.endswith(".slice") or not re.fullmatch(r"[0-9a-f]{4,16}", nid):
             return None
         name = f"{sl[:-len('.slice')]}-n{nid}.slice"

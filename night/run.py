@@ -501,7 +501,8 @@ def ship_bar(recipe: dict, rule: dict | None = None) -> int:
     return max(0, int(recipe_value(recipe, "ship.wins_minus_losses_min")), int((rule or {}).get("ship_floor") or 0))
 
 
-def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: dict | None = None) -> str:
+def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: dict | None = None,
+           remote: bool = False) -> str:
     nr, mc = int(recipe_value(recipe, "max_rehearsals")), int(recipe_value(recipe, "max_cells"))
     frac = float(recipe_value(recipe, "ship.full_set_frac"))
     need = max(1, math.ceil(frac * min(n_orders, mc)))
@@ -528,7 +529,7 @@ def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: d
                     f"was not sure at most\n{fmt(dg['ratio'])} times as often as r{k} plus {fmt(dg['slack'])} per order. "
                     f"A library that leans on Jev for questions r{k} settled\nitself costs every shift a wait for him.")
     mem = ""
-    gb = SB.memory_gb(SB.night_memory_max() or "") if SB.memory_scope() else None
+    gb = SB.memory_gb(SB.night_memory_max(remote=remote) or "") if SB.memory_scope() else None   # D92: the box's cap
     if gb:   # the night's own memory slice (lineage 3 gen 2 on): Jane is told the limit she works in
         mem = (f"\nMemory: everything you run tonight shares {round(gb, 2):g} GB, this session included, and files under /tmp count "
                f"too (they\nlive in memory). Keep any training small, {round(max(0.5, gb - 0.25), 2):g} GB at most: a process that goes "
@@ -794,7 +795,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     else:
         ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
     ends = night_end_text(ends_dt, rule)
-    brief = readme(k_in, len(orders), recipe, ends, cap_min, rule)
+    brief = readme(k_in, len(orders), recipe, ends, cap_min, rule, remote=bool(getattr(isolation, "remote", False)))
     if lib_key:   # D56: the lib/ bullet, the building paragraph and the ship paragraph for a Rust library
         brief = JL.readme(brief, k_in, lib_key, JL.tests_cap(recipe))
     gpu = gpu_train(rule)

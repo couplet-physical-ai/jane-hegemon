@@ -506,10 +506,26 @@ class RemoteBits(unittest.TestCase):
             self.assertEqual(name, "jh-lineage-6-n0123456789.slice")
             s = fh.calls[-1][1].decode()
             self.assertIn("systemctl --user start jh-lineage-6-n0123456789.slice", s)
-            self.assertIn("MemoryMax=3G", s)
+            self.assertIn("MemoryMax=8G", s)                            # D92: the night box's own cap, not the devbox's 3G
+        with mock.patch.dict(os.environ, {"JH_NIGHT_MEMORY_MAX": "3G", "JH_NIGHT_SLICE": "jh-lineage-6.slice",
+                                          "JH_NIGHT_REMOTE_MEMORY_MAX": "6G"}):
+            iso.night_slice("0123456789")
+            self.assertIn("MemoryMax=6G", fh.calls[-1][1].decode())     # the override
+        with mock.patch.dict(os.environ, {"JH_NIGHT_MEMORY_MAX": "12G", "JH_NIGHT_SLICE": "jh-lineage-6.slice"}):
+            iso.night_slice("0123456789")
+            self.assertIn("MemoryMax=12G", fh.calls[-1][1].decode())    # never below the lineage's own value
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("JH_NIGHT_SLICE", None)
             self.assertIsNone(iso.night_slice("0123456789"))
+
+    def test_remote_readme_tells_the_box_cap_d92(self):
+        from night import run as NR
+        from night import sandbox as SB
+        with mock.patch.dict(os.environ, {"JH_NIGHT_MEMORY_MAX": "3G", "JH_NIGHT_SLICE": "jh-lineage-6.slice"}):
+            self.assertEqual(SB.night_memory_max(), "3G")              # the devbox: unchanged
+            self.assertEqual(SB.night_memory_max(remote=True), "8G")
+            self.assertIn("shares 8 GB", NR.readme(1, 10, {}, "6:00 AM", 120, None, remote=True))
+            self.assertIn("shares 3 GB", NR.readme(1, 10, {}, "6:00 AM", 120, None))
 
     def test_pick_host_only_arm64_boxes_of_the_campaign(self):
         st = {"boxes": {"i-a": {"campaign": "jh-l1", "type": "m8g.4xlarge", "state": "running", "ip": "1.1.1.1"},

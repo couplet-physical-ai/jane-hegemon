@@ -4946,3 +4946,35 @@ trainrepair's build (21c7071) dry-ran the first amendment. It replaced 14 slots 
 **Related, not a rule change:** a library that hangs burns its whole night on timeouts before Jane learns of it.
 - This is a night-tools question: early first-pass invalid counts reaching Jane.
 - It joins the gen-1 night-tools diagnostic list, and is acted on only if hangs recur in another candidate.
+
+## D92: a night on the night box gets the box's memory, not the devbox's 3G (Hegemon, Nov 22 15:55Z; rig fix, lineage 7 gen 3)
+
+**Finding.** Both nights of lineage 7 gen 3's g3-9bda ("every generic rung carries geometry code") ended after 553 s and
+621 s, with "no completed rehearsal":
+- **Killed by its own slice:** agent rc −9, not killed by the driver; memory peak exactly 3.0 GiB, the slice cap.
+- **The cause:** Jane ran her own replay analysis over the shift logs, and the agent was SIGKILLed inside the night's
+  memory slice.
+- **Where the 3G came from:**
+  - It is a devbox rule (b7efbb2: an 8G lineage slice, ≤ 2 nights at once).
+  - Remote nights inherited it unchanged. The night box (m8gd.4xlarge, 64 GiB) runs up to 6 nights, so it was never
+    the binding limit there.
+  - Three earlier lineage 7 nights also peaked at the cap: e178 ×2 and b8a1 n0.
+- **Verdict:** a rig defect. No candidate decides its night's memory limit.
+
+**Fix** (night/sandbox.py, night/remote.py, night/run.py; night tests 207 OK):
+- **New cap:** a remote night's slice gets `REMOTE_NIGHT_MEMORY` = 8G. That's 6 × 8 = 48 GiB of 64, never below the
+  lineage's own value. `JH_NIGHT_REMOTE_MEMORY_MAX` overrides it.
+- **Jane is told the truth:** her README states the cap that applies (8 GB on the box, 3 GB on a devbox fallback).
+- **Devbox nights:** unchanged.
+- **When it reaches the lineage:** at each round process's first night (night/run.py is imported lazily).
+  - In gen 3 that is g3-8d13's nights.
+  - g3-cad1's night 1 already started under 3G; its night 0 peaked at 2.2 GiB.
+- **Scope:** a rig change, not an exam change. All digests are unchanged.
+
+**g3-9bda:**
+- **No operator rerun.** Gen 3 still has two candidates with working nights. A rerun would need a fresh dev pair for it
+  as well, as the L6 1d19 rerun did.
+- **Its gen-3 result is recorded as rig-voided:** its dev measures the seed library with its harness changes, not its
+  idea. That says nothing for or against "generic rungs carry geometry code", and a later draft may carry the idea
+  again.
+- **The plateau rule (3):** if gen 3 retains the champion, the streak counts as usual. Gen 3 had two fair candidates.

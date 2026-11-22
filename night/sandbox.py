@@ -386,15 +386,26 @@ exec /usr/bin/setpriv --reuid="$uid" --regid="$gid" --clear-groups --inh-caps=-a
 # plus Jane's agent and page cache: 1792M is too tight. The floor applies to lineages started with a smaller
 # JH_NIGHT_MEMORY_MAX (their unit env is fixed at start), from their next round process on.
 NIGHT_MEMORY_FLOOR = "3G"
+# D92 (Nov 22, lineage 7 gen 3): the 3G night slice is a devbox rule (8G lineage slice, <= 2 nights). On a night box
+# (m8gd.4xlarge, 64 GiB, <= 6 nights) it SIGKILLed both nights of g3-9bda at 8-10 min (agent rc -9, peak 3.0 GiB):
+# a remote night's slice gets REMOTE_NIGHT_MEMORY (6 x 8G = 48 GiB of 64), JH_NIGHT_REMOTE_MEMORY_MAX overrides it.
+REMOTE_NIGHT_MEMORY = "8G"
 
 
-def night_memory_max() -> str | None:
-    """JH_NIGHT_MEMORY_MAX, raised to NIGHT_MEMORY_FLOOR when smaller; None when unset (tests, smokes)."""
+def night_memory_max(remote: bool = False) -> str | None:
+    """JH_NIGHT_MEMORY_MAX, raised to NIGHT_MEMORY_FLOOR when smaller; None when unset (tests, smokes). remote (a night on
+    a night box, night/remote.py): at least JH_NIGHT_REMOTE_MEMORY_MAX or REMOTE_NIGHT_MEMORY (D92)."""
     mm = os.environ.get("JH_NIGHT_MEMORY_MAX")
     if not mm:
         return None
     gb, floor = memory_gb(mm), memory_gb(NIGHT_MEMORY_FLOOR)
-    return NIGHT_MEMORY_FLOOR if gb is not None and floor is not None and gb < floor else mm
+    mm = NIGHT_MEMORY_FLOOR if gb is not None and floor is not None and gb < floor else mm
+    if remote:
+        rm = os.environ.get("JH_NIGHT_REMOTE_MEMORY_MAX") or REMOTE_NIGHT_MEMORY
+        rgb, gb = memory_gb(rm), memory_gb(mm)
+        if rgb is not None and (gb is None or rgb > gb):
+            mm = rm
+    return mm
 
 
 def memory_scope(slice_: str | None = None) -> list[str]:
