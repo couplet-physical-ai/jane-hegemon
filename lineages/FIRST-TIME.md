@@ -165,6 +165,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 | batch: L9 trickle 2 | 3 | 3.00 (3) | 1.89 (2) | 1.96 (2) | 3.00 (3) | 3.00 (3) | 1.89 (2) |
 | batch: L9 trickle 3 | 3 | 3.00 (3) | 2.83 (3) | 1.75 (2) | 1.00 (1) | 1.89 (2) | 1.89 (2) |
 | batch: L9 trickle 4 | 3 | 3.00 (3) | 3.79 (4) | 1.96 (2) | 1.89 (2) | 1.00 (1) | 3.00 (3) |
+| batch: L9 trickle 5 | 0 | none yet | none yet | none yet | none yet | none yet | none yet |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).
