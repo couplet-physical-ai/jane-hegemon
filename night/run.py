@@ -529,7 +529,11 @@ def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: d
                     f"was not sure at most\n{fmt(dg['ratio'])} times as often as r{k} plus {fmt(dg['slack'])} per order. "
                     f"A library that leans on Jev for questions r{k} settled\nitself costs every shift a wait for him.")
     mem = ""
-    gb = SB.memory_gb(SB.night_memory_max(remote=remote) or "") if SB.memory_scope() else None   # D92: the box's cap
+    try:   # D92: the cap that applies (the night box's on a remote night); a pre-D92 night.sandbox: its own value
+        mm = SB.night_memory_max(remote=remote)
+    except TypeError:
+        mm = SB.night_memory_max()
+    gb = SB.memory_gb(mm or "") if SB.memory_scope() else None
     if gb:   # the night's own memory slice (lineage 3 gen 2 on): Jane is told the limit she works in
         mem = (f"\nMemory: everything you run tonight shares {round(gb, 2):g} GB, this session included, and files under /tmp count "
                f"too (they\nlive in memory). Keep any training small, {round(max(0.5, gb - 0.25), 2):g} GB at most: a process that goes "

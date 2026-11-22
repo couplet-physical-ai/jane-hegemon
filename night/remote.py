@@ -798,6 +798,21 @@ class RemoteProc:
         return self.returncode
 
 
+def _remote_memory_max() -> str | None:
+    """D92: the night box's slice cap. Works with a night.sandbox loaded before D92 (a round process that imported it
+    at its start keeps that module; this file is imported fresh at its first remote night): the same rule as
+    sandbox.night_memory_max(remote=True)."""
+    try:
+        return SB.night_memory_max(remote=True)
+    except TypeError:   # an older night.sandbox in this process
+        mm = SB.night_memory_max()
+        if not mm:
+            return None
+        rm = os.environ.get("JH_NIGHT_REMOTE_MEMORY_MAX") or "8G"
+        rgb, gb = SB.memory_gb(rm), SB.memory_gb(mm)
+        return rm if rgb is not None and (gb is None or rgb > gb) else mm
+
+
 class RemoteIsolation(BwrapIsolation):
     """BwrapIsolation whose sandbox runs on a night box. Everything is first done here exactly as BwrapIsolation does
     it (the night dir, the chowns, the key files, the Sandbox and its argv), then mirrored to the box."""
@@ -839,7 +854,7 @@ class RemoteIsolation(BwrapIsolation):
 
     def night_slice(self, nid: str) -> str | None:
         """night/sandbox.py night_slice on the box: the same name and MemoryMax, in the box user's manager."""
-        mm, sl = SB.night_memory_max(remote=True), os.environ.get("JH_NIGHT_SLICE")   # D92: the box's own cap
+        mm, sl = _remote_memory_max(), os.environ.get("JH_NIGHT_SLICE")   # D92: the box's own cap
         if not mm or not sl or not sl.endswith(".slice") or not re.fullmatch(r"[0-9a-f]{4,16}", nid):
             return None
         name = f"{sl[:-len('.slice')]}-n{nid}.slice"

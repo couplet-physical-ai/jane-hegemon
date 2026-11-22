@@ -518,6 +518,18 @@ class RemoteBits(unittest.TestCase):
             os.environ.pop("JH_NIGHT_SLICE", None)
             self.assertIsNone(iso.night_slice("0123456789"))
 
+    def test_box_slice_with_a_pre_d92_sandbox_module(self):
+        """A round process that imported night.sandbox before D92 keeps it; the fresh remote module still sets 8G."""
+        from night import remote as RM
+        old = lambda: os.environ.get("JH_NIGHT_MEMORY_MAX")   # noqa: E731 - the pre-D92 signature (no remote=)
+        with mock.patch.object(RM.SB, "night_memory_max", old), \
+                mock.patch.dict(os.environ, {"JH_NIGHT_MEMORY_MAX": "3G", "JH_NIGHT_SLICE": "jh-lineage-6.slice"}):
+            self.assertEqual(RM._remote_memory_max(), "8G")
+            fh = FakeHost(self.tmp)
+            iso, _ = self.iso(fh)
+            iso.night_slice("0123456789")
+            self.assertIn("MemoryMax=8G", fh.calls[-1][1].decode())
+
     def test_remote_readme_tells_the_box_cap_d92(self):
         from night import run as NR
         from night import sandbox as SB
