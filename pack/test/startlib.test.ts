@@ -230,7 +230,7 @@ test("D78 pack object (subprocess, L4 exam pinned on a fake package): requiredDr
     assert.deepEqual(r.lintRequired, []);                                   // exactly the required candidate: exempt
     assert.ok(r.lintCopy.some((p: string) => p.startsWith("D78: a candidate that only chooses")), r.lintCopy.join(" | "));
     assert.deepEqual(r.lintCombo, []);                                      // a drafted combination may carry it
-    assert.deepEqual(Object.keys(r.draftFields), ["combines"]);           // D62 addendum: declared combinations
+    assert.deepEqual(Object.keys(r.draftFields), ["combines", "merges"]); // D62 addendum: declared combinations; D92 addendum 2: the merge slot
     assert.deepEqual(r.draftFieldsOther, {});
     assert.deepEqual(r.lintComboMeta, []);
     assert.match(r.lintUnknown.join(" "), /not one of/);

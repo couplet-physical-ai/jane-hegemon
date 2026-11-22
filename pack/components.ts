@@ -411,6 +411,9 @@ export interface Classification {
 export interface LedgerCandidate {
   id: string; label: string; lineage: number; gen: number; components: string[]; effect: Effect;
   kind: Classification["kind"]; of?: string; includes?: string[];
+  /** D92 addendum 2: the carried (rig-voided) candidate this one merged onto its champion: a new measurement of that
+   * mechanism, against this candidate's own generation's champion */
+  merges?: string;
 }
 
 export interface Ledger {
@@ -440,7 +443,11 @@ export function buildLedger(prior: PriorCandidate[], runsRoot: string): Ledger {
     const base = p.base ?? {};
     // what it was: classified against the components of every earlier candidate, with its own lineage's seed as base
     const earlier = led.components.filter((c) => c.lineage < lin || (c.lineage === lin && c.gen < p.gen));
-    const dec = p.combines?.length ? declaredCombination(p.combines, p.files, base, earlier) : undefined;
+    // D92 addendum 2: a merge re-measures the carried candidate's mechanism on top of its champion; without a declaration
+    // of its own it is read as the carried candidate's declared combination (as the exact carry keeps its `combines`)
+    const carried = p.merges ? sorted.find((q) => q.id === p.merges) : undefined;
+    const declared = p.combines?.length ? p.combines : carried?.combines;
+    const dec = declared?.length ? declaredCombination(declared, p.files, base, earlier) : undefined;
     const cls = dec?.cls ?? classify(p.files, base, earlier);
     const comps: Component[] = [];
     for (const d of fileDiffs(p.files, base)) {
@@ -466,6 +473,7 @@ export function buildLedger(prior: PriorCandidate[], runsRoot: string): Ledger {
     led.candidates.push({
       id: p.id, label: p.label, lineage: lin, gen: p.gen, components: comps.map((c) => c.id), effect, kind: cls.kind,
       ...(cls.of ? { of: cls.of } : {}), ...(cls.kind !== "new" ? { includes: cls.components } : {}),
+      ...(p.merges ? { merges: p.merges } : {}),
     });
     // a combination or ablation: its components stay out of matching (their lines are the constituents'), but its
     // effect is the evidence for the stack; record it on the ledger row above
@@ -967,10 +975,12 @@ export function ledgerMarkdown(led: Ledger, at = new Date().toISOString()): stri
     out.push(`| ${c.id}${c.tags.length ? ` [${c.tags.join(", ")}]` : ""} | ${c.lineage}, ${c.gen} | ${c.layer} | ${e.verdict.replace(/\|/g, "/").slice(0, 140)} | ` +
       `${e.k} | ${e.f} | ${e.cats} | ${e.calls} | ${e.nights} | ${c.promising ? `yes: ${c.promising}` : "no"} |`);
   }
-  const combos = led.candidates.filter((c) => c.kind !== "new");
+  const combos = led.candidates.filter((c) => c.kind !== "new" || c.merges);
   out.push("", "## Combinations and ablations", "",
     ...(combos.length ? combos.map((c) => `- ${c.label} (lineage ${c.lineage} gen ${c.gen}, ${c.id}): ${c.kind}${c.of ? ` of ${c.of}` : ""}` +
-      `${c.includes?.length ? `; includes ${c.includes.join(" + ")}` : ""}; ${effectCells(c.effect).verdict}`) : ["None yet."]), "");
+      `${c.includes?.length ? `; includes ${c.includes.join(" + ")}` : ""}` +
+      `${c.merges ? `; merges ${c.merges} onto its champion (D92: a new measurement of that mechanism)` : ""}; ` +
+      `${effectCells(c.effect).verdict}`) : ["None yet."]), "");
   return out.join("\n");
 }
 

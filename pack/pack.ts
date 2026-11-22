@@ -15,8 +15,9 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examDigest } from "../../hegemon/core/fairness.ts";
@@ -719,6 +720,8 @@ export interface PriorCandidate {
   verdict?: string; delta?: number;
   /** D62 addendum (Nov 20): the earlier candidates / components it declared it stacks (candidate.json `combines`) */
   combines?: string[];
+  /** D92 addendum 2: the carried candidate it merged onto its champion (candidate.json `merges`) */
+  merges?: string;
 }
 
 function readTree(dir: string, root = dir): Files {
@@ -754,10 +757,11 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
       for (const id of readdirSync(cands)) {
         const dir = join(cands, id);
         try {
-          const meta = JSON.parse(readFileSync(join(dir, "candidate.json"), "utf8")) as { label?: string; combines?: unknown };
+          const meta = JSON.parse(readFileSync(join(dir, "candidate.json"), "utf8")) as { label?: string; combines?: unknown; merges?: unknown };
           const combines = Array.isArray(meta.combines) && meta.combines.every((x) => typeof x === "string") ? meta.combines as string[] : undefined;
+          const merges = typeof meta.merges === "string" && meta.merges.trim() ? meta.merges.trim() : undefined;
           out.push({ id, label: String(meta.label ?? id), lineage: lin, gen: Number(g.slice(4)), files: readTree(dir), base, ...mem.get(id),
-            ...(combines?.length ? { combines } : {}) });
+            ...(combines?.length ? { combines } : {}), ...(merges ? { merges } : {}) });
         } catch {
           // a half-written candidate dir: not a prior candidate
         }
@@ -877,7 +881,11 @@ export function draftCount(argv: string[] = process.argv, env: NodeJS.ProcessEnv
  * ledger has >= 2 promising components from >= 2 candidates. A ledger that cannot be built fails open (D51 only). */
 export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
   opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number;
-    commit?: boolean; firstTime?: boolean; required?: boolean; requiredF?: boolean; declared?: unknown } = {}): string[] {
+    commit?: boolean; firstTime?: boolean; required?: boolean; requiredF?: boolean; declared?: unknown;
+    /** D92 addendum 2: the manifest's `merges` declaration (core Pack.draftFields) */
+    merges?: unknown;
+    /** internal (the merge gate's look at a refused slot): no merge gate, no slot-count steering, nothing committed */
+    probe?: boolean } = {}): string[] {
   const champ = championDigest(champion);
   if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) {
     draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
@@ -886,6 +894,13 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
       draftSeen = { ...draftSeen, changes: requiredSeen.entries.map((e) => e.change), kinds: requiredSeen.entries.map((e) => e.kind),
         fCands: requiredSeen.entries.map((e) => e.f) };
     }
+  }
+  // D92 addendum 2 (overseer, Nov 22): a carried candidate that conflicts with the champion is the drafter's merge slot.
+  // Until the merge is accepted no other drafted slot is; the merge itself is checked as a merge (mergeProblems), never
+  // by D51 / D62 / D75 / first-time steering. null: no merge slot here, or it is settled (accepted or waived)
+  if (!opts.required && !opts.probe) {
+    const gate = mergeGate(files, champion, champ, prior, now, opts);
+    if (gate !== null) return gate;
   }
   let led: Ledger | undefined;
   let cls: Classification | undefined;
@@ -931,7 +946,7 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   }
   // D62: is this the slot that must be the combination (the last one, none accepted yet, a need exists)?
   let need: ReturnType<typeof combinationNeed> = null;
-  const lastSlot = led && cls?.kind !== "combination" && !draftSeen.kinds.some((k) => k?.kind === "combination") &&
+  const lastSlot = !opts.probe && led && cls?.kind !== "combination" && !draftSeen.kinds.some((k) => k?.kind === "combination") &&
     draftSeen.changes.length >= (opts.count ?? 3) - 1;
   if (lastSlot && led) {
     try {
@@ -957,7 +972,7 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   // first-time steering (overseer, Nov 19): one F candidate a generation (lineages with first-time tasks); the last slot
   // is sent back once none is, and the requirement is waived after F_MISSES_MAX refused attempts in a draft
   const isF = fTarget(files, champion);
-  if (problems.length === 0 && opts.firstTime && !isF && !draftSeen.fCands.some(Boolean) &&
+  if (problems.length === 0 && !opts.probe && opts.firstTime && !isF && !draftSeen.fCands.some(Boolean) &&
     draftSeen.changes.length >= (opts.count ?? 3) - 1) {
     if (draftSeen.fMisses < F_MISSES_MAX) {
       problems.push(F_NEED_MESSAGE);
@@ -1044,6 +1059,7 @@ export function takeRequired(files: Files, champion: Files): boolean {
 export function _resetRequired(): void {
   requiredPending = [];
   requiredSeen = null;
+  mergeSlot = null;
 }
 
 /** D78's rationale for the hybrid start library (aggregates only; the Veil's words never appear: the lint checks it). */
@@ -1210,7 +1226,7 @@ export function carryRulings(runDir: string): CarryRuling[] {
 export const carryRationalePrefix = (round: string): string => `Carried by the operator (D92): ${round} was voided for a rig defect`;
 
 /** Did a generation before `generation` carry the round (a candidate of gens/gen-K, K < generation, whose rationale
- * starts with carryRationalePrefix(round))? */
+ * starts with carryRationalePrefix(round), or, D92 addendum 2, whose candidate.json declares `merges: <round>`)? */
 export function carriedBefore(runDir: string, round: string, generation: number): boolean {
   const gens = join(runDir, "gens");
   if (!existsSync(gens)) return false;
@@ -1220,8 +1236,9 @@ export function carriedBefore(runDir: string, round: string, generation: number)
     if (!existsSync(cands)) continue;
     for (const id of readdirSync(cands)) {
       try {
-        const meta = JSON.parse(readFileSync(join(cands, id, "candidate.json"), "utf8")) as { rationale?: unknown };
+        const meta = JSON.parse(readFileSync(join(cands, id, "candidate.json"), "utf8")) as { rationale?: unknown; merges?: unknown };
         if (typeof meta.rationale === "string" && meta.rationale.startsWith(prefix)) return true;
+        if (meta.merges === round) return true;
       } catch {
         // a half-written candidate dir carried nothing
       }
@@ -1278,6 +1295,13 @@ const sameFiles = (a: Files, b: Files): boolean =>
  * -> the candidate's; by the champion only (or by neither) -> the champion's; by both identically -> that; by both
  * differently -> a conflict (the path is listed, no files). */
 export function rebaseOnto(cand: Files, base: Files, champion: Files): { files: Files; conflicts: string[] } {
+  const rb = rebaseParts(cand, base, champion);
+  return rb.conflicts.length ? { files: {}, conflicts: rb.conflicts } : rb;
+}
+
+/** rebaseOnto's per-file outcome, with the files that did rebase even when others conflict (D92 addendum 2 merges the
+ * conflicting ones). */
+export function rebaseParts(cand: Files, base: Files, champion: Files): { files: Files; conflicts: string[] } {
   const files: Files = {};
   const conflicts: string[] = [];
   for (const p of [...new Set([...Object.keys(cand), ...Object.keys(base), ...Object.keys(champion)])].sort()) {
@@ -1290,7 +1314,7 @@ export function rebaseOnto(cand: Files, base: Files, champion: Files): { files: 
     else if (c === h) take(c);
     else conflicts.push(p);
   }
-  return conflicts.length ? { files: {}, conflicts } : { files, conflicts };
+  return { files, conflicts };
 }
 
 /** The ruling's reason up to its first parenthesis, colon or semicolon (at most 160 characters). */
@@ -1301,11 +1325,15 @@ export function shortReason(reason: string): string {
 
 export interface CarryOutcome {
   /** in order of round id; each is a DraftedCandidate the core validates and lints like a draft */
-  drafts: (DraftedCandidate & { round: string; gen: number })[];
-  /** rulings for this generation that could not be carried because the current champion changed a file differently */
+  drafts: (DraftedCandidate & { round: string; gen: number; merged?: string[] })[];
+  /** rulings for this generation that could not be carried because the current champion changed a file differently
+   * (D92 addendum 2: and no clean 3-way merge, and no merge slot: opts.merge off, or a second such ruling) */
   conflicts: { round: string; gen: number; label: string; files: string[] }[];
   /** every ruling for this generation that was not carried, and why (for the log) */
   skipped: { round: string; why: string }[];
+  /** D92 addendum 2 (only with opts.merge, only when there is one): the carry whose conflicting files have conflicting
+   * hunks, which the drafter rebuilds as a merge in its first slot (at most one a generation) */
+  merges?: MergeSlot[];
 }
 
 /** D92 addendum: the candidates generation `generation` carries after a rig defect voided them (instrument-void.json
@@ -1314,9 +1342,14 @@ export interface CarryOutcome {
  * carried before, one without files, one whose base cannot be found, a conflict, one that changes nothing, and any
  * beyond `slots` (the drafter keeps at least one slot: slots = count - 1 - the start library's). `fields` keeps the
  * original `combines` declaration (the core records it in candidate.json, so the component ledger reads the carried
- * candidate as the same combination; the lint never needs it: a required draft is exempt). */
+ * candidate as the same combination; the lint never needs it: a required draft is exempt).
+ * D92 addendum 2: a file both changed differently is 3-way merged (git merge-file, the champion's file as the current
+ * one); every such file clean -> carried with the merged files ("3-way merged onto champion <id>, no conflicting hunks"
+ * in its rationale; `championId`, else the run dir's). Otherwise, with `merge` (the pack's merge lint is on), the first
+ * such ruling becomes `merges` (the drafter's merge slot; no draft); without it, or for a second one, a soft ask as
+ * before. */
 export function carriedDrafts(generation: number, champion: Files, runDir: string, slots: number,
-  opts: { fields?: boolean; log?: boolean } = {}): CarryOutcome {
+  opts: { fields?: boolean; log?: boolean; merge?: boolean; championId?: string } = {}): CarryOutcome {
   const out: CarryOutcome = { drafts: [], conflicts: [], skipped: [] };
   for (const r of carryRulings(runDir).filter((x) => x.carryGen === generation)) {
     const skip = (why: string) => {
@@ -1342,26 +1375,42 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
     const stray = Object.keys(cand).filter((p) => cand[p] !== base[p] && changed && !changed.has(p));
     if (stray.length) { skip(`it differs from ${baseId} outside its recorded changes (${stray.join(", ")}): wrong base`); continue; }
     let files: Files;
+    let merged: string[] | undefined;
+    let championId = "";
     if (sameFiles(base, champion)) files = cand;
     else {
-      const rb = rebaseOnto(cand, base, champion);
+      const rb = rebaseParts(cand, base, champion);
       if (rb.conflicts.length) {
-        out.conflicts.push({ round: r.round, gen: r.gen, label, files: rb.conflicts });
-        skip(`conflict: it and the current champion both changed ${rb.conflicts.join(", ")} (from ${baseId}), differently`);
-        continue;
-      }
-      files = rb.files;
+        // D92 addendum 2: a 3-way merge of each conflicting file first (git merge-file); all clean -> carried as merged
+        championId = opts.championId ?? currentChampionId(runDir, generation, champion) ?? "the current champion";
+        const m = threeWay(champion, base, cand, rb.conflicts);
+        const what = `it and the current champion both changed ${rb.conflicts.join(", ")} (from ${baseId}), differently`;
+        if (m.files) {
+          files = { ...rb.files, ...m.files };
+          merged = rb.conflicts;
+        } else if (opts.merge && !out.merges?.length && m.hunks > 0) {
+          out.merges = [{ round: r.round, gen: r.gen, label, reason: r.reason, baseId, championId, base, carried: cand, champion,
+            conflicts: rb.conflicts, rebased: rb.files, hunks: m.hunks }];
+          skip(`conflict: ${what}, ${m.hunks} conflicting hunk(s) in a 3-way merge: the drafter's merge slot (D92 addendum 2)`);
+          continue;
+        } else {
+          out.conflicts.push({ round: r.round, gen: r.gen, label, files: rb.conflicts });
+          skip(`conflict: ${what}${m.error ? ` (3-way merge failed: ${m.error})` : `, ${m.hunks} conflicting hunk(s) in a 3-way merge`}`);
+          continue;
+        }
+      } else files = rb.files;
     }
     if (!Object.keys(files).some((p) => files[p] !== champion[p])) { skip("it changes nothing against the current champion"); continue; }
     if (out.drafts.length >= slots) { skip(`no slot left (the drafter keeps at least one; ${Math.max(0, slots)} for carries)`); continue; }
     const rationale = `${carryRationalePrefix(r.round)} (${shortReason(r.reason)}), its mechanism never measured. Unchanged ` +
-      `from generation ${r.gen} except rebased onto the current champion.` +
+      `from generation ${r.gen} except ${merged ? `3-way merged onto champion ${championId}, no conflicting hunks ` +
+        `(${merged.join(", ")}; every other file rebased)` : "rebased onto the current champion"}.` +
       (typeof meta.rationale === "string" && meta.rationale.trim() ? `\n\n${meta.rationale}` : "");
     const combines = Array.isArray(meta.combines) && meta.combines.length && meta.combines.every((x) => typeof x === "string")
       ? meta.combines as string[] : undefined;
     // the core has no label rule beyond non-empty (core/drafter.ts), so the label is not truncated
     out.drafts.push({ label: `carried-${label}`, rationale, files, round: r.round, gen: r.gen,
-      ...(opts.fields && combines ? { fields: { combines } } : {}) });
+      ...(opts.fields && combines ? { fields: { combines } } : {}), ...(merged ? { merged } : {}) });
   }
   return out;
 }
@@ -1382,10 +1431,13 @@ export function carryDossier(outcome: CarryOutcome, count: number, taken: number
   for (const d of outcome.drafts) {
     lines.push("", `## One slot of this generation is already taken: ${d.label} (D92)`, "",
       `${d.label} is carried after a rig defect voided it in generation ${d.gen} (${d.round}): its mechanism was never ` +
-        "measured, so the operator puts it in itself, unchanged except rebased onto the current champion; you do not " +
+        `measured, so the operator puts it in itself, unchanged except ${d.merged ? "merged onto the current champion " +
+          `(${d.merged.join(", ")}: both changed different passages)` : "rebased onto the current champion"}; you do not ` +
         `draft it. Draft the other ${k} slot${k === 1 ? "" : "s"}, each a different mechanism from it and from each other; ` +
         "do not resubmit it.");
   }
+  // D92 addendum 2: the merge slot (the drafter's first slot)
+  for (const m of outcome.merges ?? []) lines.push(...mergeSlotDossier(m, count, taken));
   for (const c of outcome.conflicts) {
     lines.push("", `## A voided mechanism to build again (D92): ${c.label}`, "",
       `${c.label} (${c.round}) was voided for a rig defect in generation ${c.gen} and was to be carried into this ` +
@@ -1394,6 +1446,372 @@ export function carryDossier(outcome: CarryOutcome, count: number, taken: number
         "champion's files (its rationale may cite the round).");
   }
   return lines;
+}
+
+// ---------------------------------------------------------------- D92 addendum 2: the merge slot (overseer, Nov 22)
+// A carried candidate whose files conflict with the current champion is neither copied (that would undo half the
+// champion's change) nor asked for softly: the drafter's first slot rebuilds it merged onto the champion's change
+// (`merges: "<carried id>"`), and the lint checks that slot as a merge (mergeProblems), not as a near-duplicate. No
+// other drafted slot is accepted before it; after MERGE_MISSES_MAX refused attempts the requirement is waived.
+
+const MERGE_TIMEOUT_MS = 30_000;
+
+/** The current champion's id: gens/gen-<generation>/'s record or dossier heading (championIdAt), else state.json's.
+ * With `champion`: only an id whose files are exactly those (else a drafted candidate whose files are), else null. */
+export function currentChampionId(runDir: string, generation: number, champion?: Files): string | null {
+  const ids: string[] = [];
+  const id = championIdAt(runDir, generation);
+  if (id) ids.push(id);
+  try {
+    const st = JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { champion?: { id?: unknown } };
+    if (typeof st.champion?.id === "string" && st.champion.id) ids.push(st.champion.id);
+  } catch {
+    // no state
+  }
+  if (!champion) return ids[0] ?? null;
+  const is = (x: string) => {
+    const f = championFilesById(runDir, x);
+    return f !== null && sameFiles(f, champion);
+  };
+  const hit = ids.find(is);
+  if (hit) return hit;
+  const gens = join(runDir, "gens");
+  try {
+    for (const g of readdirSync(gens).filter((d) => /^gen-\d+$/.test(d))) {
+      const cands = join(gens, g, "cands");
+      if (!existsSync(cands)) continue;
+      for (const c of readdirSync(cands).sort()) if (is(c)) return c;
+    }
+  } catch {
+    // no gens
+  }
+  return null;
+}
+
+/** One file's 3-way merge: `git merge-file -p <champion> <base> <carried>` on temp files under os.tmpdir() (30 s cap),
+ * a missing side as an empty file. `conflicts`: git's count of conflicting hunks (0 = clean). `diff3`: conflicts show
+ * the base's text too; `union`: both sides' lines kept (no markers). null when git fails. */
+export function mergeFile3(champion: string | undefined, base: string | undefined, carried: string | undefined,
+  opts: { labels?: [string, string, string]; diff3?: boolean; union?: boolean } = {}): { text: string; conflicts: number } | null {
+  let dir = "";
+  try {
+    dir = mkdtempSync(join(tmpdir(), "jh-merge-"));
+    const put = (name: string, text: string | undefined) => {
+      const p = join(dir, name);
+      writeFileSync(p, text ?? "");
+      return p;
+    };
+    const c = put("champion", champion), b = put("base", base), v = put("carried", carried);
+    const [lc, lb, lv] = opts.labels ?? ["champion", "base", "carried"];
+    const r = spawnSync("git", ["merge-file", "-p", ...(opts.diff3 ? ["--diff3"] : []), ...(opts.union ? ["--union"] : []),
+      "-L", lc, "-L", lb, "-L", lv, c, b, v],
+    { encoding: "utf8", timeout: MERGE_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+    // exit status: the number of conflicts (at most 127), negative (255) on error
+    if (r.error || r.status === null || r.status > 127) return null;
+    return { text: r.stdout, conflicts: r.status };
+  } catch {
+    return null;
+  } finally {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** 3-way merges of `paths` (the champion's file as the current one): `files` when every one is clean, else the total
+ * count of conflicting hunks (or the error). */
+function threeWay(champion: Files, base: Files, cand: Files, paths: string[]): { files?: Files; hunks: number; error?: string } {
+  const files: Files = {};
+  let hunks = 0;
+  for (const p of paths) {
+    const m = mergeFile3(champion[p], base[p], cand[p]);
+    if (!m) return { hunks: 0, error: `git merge-file failed on ${p}` };
+    hunks += m.conflicts;
+    files[p] = m.text;
+  }
+  return hunks === 0 ? { files, hunks } : { hunks };
+}
+
+/** A unified diff of two texts (`diff -u`, 30 s cap), "" when they are equal. */
+export function unifiedDiff(a: string | undefined, b: string | undefined, labelA: string, labelB: string): string {
+  if ((a ?? "") === (b ?? "")) return "";
+  let dir = "";
+  try {
+    dir = mkdtempSync(join(tmpdir(), "jh-diff-"));
+    writeFileSync(join(dir, "a"), a ?? "");
+    writeFileSync(join(dir, "b"), b ?? "");
+    const r = spawnSync("diff", ["-u", "--label", labelA, "--label", labelB, join(dir, "a"), join(dir, "b")],
+      { encoding: "utf8", timeout: MERGE_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    if (r.status === 1) return r.stdout.replace(/\n$/, "");
+    return `(no diff: ${r.error ? String(r.error) : (r.stderr || `diff exited ${r.status}`).trim()})`;
+  } catch (error) {
+    return `(no diff: ${String(error)})`;
+  } finally {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** The conflict blocks of a merge-file output (from a `<<<<<<<` line to its `>>>>>>>` line). */
+export function conflictHunks(merged: string): string[] {
+  const out: string[] = [];
+  let cur: string[] | null = null;
+  for (const line of merged.split("\n")) {
+    if (cur === null) {
+      if (line.startsWith("<<<<<<<")) cur = [line];
+      continue;
+    }
+    cur.push(line);
+    if (line.startsWith(">>>>>>>")) {
+      out.push(cur.join("\n"));
+      cur = null;
+    }
+  }
+  return out;
+}
+
+/** The drafter's merge slot for one carried candidate (carriedDrafts `merges`). */
+export interface MergeSlot {
+  round: string; gen: number; label: string; reason: string;
+  /** the champion the carried candidate was drafted against (B) and the current one (C) */
+  baseId: string; championId: string;
+  base: Files; carried: Files; champion: Files;
+  /** the files both changed differently (a 3-way merge left conflicting hunks in at least one of them) */
+  conflicts: string[];
+  /** every other file rebased: what the merge holds where only one side changed a file */
+  rebased: Files;
+  /** conflicting hunks over `conflicts` (git merge-file) */
+  hunks: number;
+}
+
+/** Refused attempts at the merge slot in one draft before the requirement is waived (never a stalled draft). */
+export const MERGE_MISSES_MAX = 4;
+
+/** The waiver point for `drafterSlots` drafted slots: MERGE_MISSES_MAX, but never later than the core's last repair
+ * round (core/drafter.ts MAX_REPAIR_ROUNDS = 2: every slot is refused in rounds 0 and 1 while no merge is accepted, so
+ * after 2 x slots misses round 2 must accept; with one drafted slot that is 2). */
+export const mergeMissesMax = (drafterSlots: number): number => Math.max(1, Math.min(MERGE_MISSES_MAX, 2 * Math.max(1, drafterSlots)));
+
+/** The drafter's line for the `merges` manifest field (D92 addendum 2). */
+export const MERGES_FIELD_DOC = "only for the merge slot (D92), when the evidence asks for one: the id of the carried " +
+  "candidate whose mechanism this candidate merges onto the champion's files (the id the evidence names). Leave the " +
+  "field out otherwise.";
+
+interface MergeState extends MergeSlot {
+  digest: string; generation: number; runDir: string; drafterSlots: number;
+  misses: number; accepted: boolean; waived: boolean;
+}
+/** The merge slot requiredDrafts opened for this generation (null: none). */
+let mergeSlot: MergeState | null = null;
+
+/** Open the merge slot for this generation (requiredDrafts does; `drafterSlots`: the slots left to the drafter). */
+export function pendMerge(slot: MergeSlot, champion: Files, drafterSlots: number, ctx: { generation: number; runDir: string }): void {
+  mergeSlot = { ...slot, champion, digest: championDigest(champion), generation: ctx.generation, runDir: ctx.runDir,
+    drafterSlots, misses: 0, accepted: false, waived: false };
+}
+
+/** The merge slot's state (tests, the dry run). */
+export function mergeSlotState(): { round: string; misses: number; accepted: boolean; waived: boolean; max: number } | null {
+  return mergeSlot ? { round: mergeSlot.round, misses: mergeSlot.misses, accepted: mergeSlot.accepted, waived: mergeSlot.waived,
+    max: mergeMissesMax(mergeSlot.drafterSlots) } : null;
+}
+
+const lineSet = (text: string | undefined): Set<string> => new Set(normLines(text ?? ""));
+const addedLines = (text: string | undefined, base: string | undefined): string[] => {
+  const b = lineSet(base);
+  return [...lineSet(text)].filter((l) => !b.has(l));
+};
+const pct = (kept: number, n: number): string => `${(n ? (100 * kept) / n : 100).toFixed(1)} %`;
+
+/** The merge lint (D92 addendum 2) for a candidate declaring `merges: <round>`; [] when it is the merge. With B the
+ * carried candidate's base, C the champion, V the carried candidate (lines: non-blank, normalised as D51's):
+ * (a) every file V changed and C did not is V's (a file both changed identically: that text);
+ * (b) in every conflicting file, >= 90 % of the lines C added against B are there;
+ * (c) >= 70 % of the lines V added against B are there, over the conflicting files together;
+ * (d) no other file differs from C; start-library.json always stays C's.
+ * Every problem names its letter and carries the measured shares. */
+export function mergeProblems(files: Files, champion: Files, slot: Pick<MergeSlot, "round" | "label" | "base" | "carried" | "conflicts" | "rebased">): string[] {
+  const full: Files = { ...champion, ...files };
+  const B = slot.base, V = slot.carried;
+  const conflicts = [...slot.conflicts].sort();
+  const vChanged = [...new Set([...Object.keys(V), ...Object.keys(B)])].filter((p) => V[p] !== B[p] && p !== START_LIBRARY).sort();
+  const vSet = new Set(vChanged);
+  const a = vChanged.filter((p) => !conflicts.includes(p) && full[p] !== slot.rebased[p]);
+  const b = conflicts.map((p) => {
+    const add = addedLines(champion[p], B[p]);
+    const have = lineSet(full[p]);
+    return { p, kept: add.filter((l) => have.has(l)).length, n: add.length };
+  });
+  let cKept = 0, cN = 0;
+  for (const p of conflicts) {
+    const add = addedLines(V[p], B[p]);
+    const have = lineSet(full[p]);
+    cKept += add.filter((l) => have.has(l)).length;
+    cN += add.length;
+  }
+  const d = [...new Set([...Object.keys(full), ...Object.keys(champion)])].filter((p) => !vSet.has(p) && full[p] !== champion[p]).sort();
+  const measured = `[measured: the champion's added lines kept ${b.map((x) => `${pct(x.kept, x.n)} of ${x.n} in ${x.p}`).join(", ")}; ` +
+    `${slot.label}'s added lines kept ${pct(cKept, cN)} of ${cN}]`;
+  const fails: string[] = [];
+  if (a.length) {
+    fails.push(`(a) ${a.join(", ")} must be exactly ${slot.label}'s version (only it changed ${a.length === 1 ? "that file" : "those files"} ` +
+      "against the champion's): take it as it is");
+  }
+  for (const x of b) {
+    if (x.n && x.kept / x.n < 0.9) {
+      fails.push(`(b) ${x.p} keeps ${pct(x.kept, x.n)} of the ${x.n} non-blank lines the champion added there (needs >= 90 %): ` +
+        "start from the champion's file and keep every change it made");
+    }
+  }
+  if (cN && cKept / cN < 0.7) {
+    fails.push(`(c) ${conflicts.join(", ")} keep${conflicts.length === 1 ? "s" : ""} ${pct(cKept, cN)} of the ${cN} non-blank lines ` +
+      `${slot.label} added there (needs >= 70 %): add its mechanism, combining it with the champion's where both touched ` +
+      "the same passage");
+  }
+  if (d.length) {
+    fails.push(`(d) ${d.join(", ")} differ${d.length === 1 ? "s" : ""} from the champion's, but ${slot.label} did not change ` +
+      `${d.length === 1 ? "it" : "them"} (start-library.json always stays the champion's): leave ${d.length === 1 ? "it" : "them"} ` +
+      "as the champion has them");
+  }
+  return fails.map((f) => `D92 merge of ${slot.round}: ${f} ${measured}`);
+}
+
+/** The refusal of a drafted slot while the merge is pending. */
+export function mergeNeedMessage(slot: Pick<MergeSlot, "round" | "label">): string {
+  return `D92 merge slot: no slot is accepted before this generation's merge of the carried candidate ${slot.round} ` +
+    `("${slot.label}") onto the champion, declared with the field merges: "${slot.round}" (the evidence section ` +
+    `"The first of your slots is a merge" says how to build it). Exactly one slot is the merge, the first you draft. If ` +
+    "another of your slots already is that merge, resubmit this one unchanged: it is checked as usual once the merge is " +
+    "accepted. Otherwise make this slot the merge, and resubmit your other slots unchanged.";
+}
+
+function acceptMerge(ms: MergeState, files: Files, champion: Files, champ: string, now: number, waived: boolean): string[] {
+  const change = changeSet(files, champion);
+  // the merge is one of the generation's slots (D62's combination slot is still asked of the others), never its
+  // combination nor its F candidate
+  draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, change], kinds: [...draftSeen.kinds, undefined],
+    fCands: [...draftSeen.fCands, false] };
+  requiredSeen = { champion: champ, entries: [...(requiredSeen?.champion === champ ? requiredSeen.entries : []),
+    { change, kind: undefined, f: false }] };
+  ms.accepted = true;
+  console.error(`D92: generation ${ms.generation} has its merge of ${ms.round} onto ${ms.championId} ` +
+    `(${waived ? "after the waiver" : `${ms.misses} refused attempt(s) before it`})`);
+  return [];
+}
+
+function waiveMerge(ms: MergeState): void {
+  ms.waived = true;
+  console.error(`carry merge waived for generation ${ms.generation}: ${ms.misses} refused attempts at the merge of ${ms.round} ` +
+    `onto ${ms.championId} (D92 addendum 2, max ${mergeMissesMax(ms.drafterSlots)}); the draft goes on without the merge requirement`);
+  if (ms.runDir && timingOn()) {
+    void event(ms.runDir, { event: "carry-merge-waived", gen: ms.generation, round: ms.round, champion: ms.championId, misses: ms.misses })
+      .catch(() => undefined);
+  }
+}
+
+const declaresMerge = (v: unknown): boolean => v !== undefined && v !== null && !(typeof v === "string" && !v.trim()) &&
+  !(Array.isArray(v) && v.length === 0);
+const mergeTarget = (v: unknown): string | null => (typeof v === "string" ? v.trim() : Array.isArray(v) && v.length === 1 &&
+  typeof v[0] === "string" ? v[0].trim() : null);
+
+/** noveltyLint's merge gate: null = lint as usual (no merge slot, or it is settled); else the problems ([] = the merge,
+ * accepted). Every refused attempt while the merge is pending counts toward the waiver. */
+function mergeGate(files: Files, champion: Files, champ: string, prior: () => PriorCandidate[], now: number,
+  opts: NonNullable<Parameters<typeof noveltyLint>[4]>): string[] | null {
+  const ms = mergeSlot && mergeSlot.digest === champ ? mergeSlot : null;
+  const declared = declaresMerge(opts.merges);
+  if (!ms) {
+    return declared ? [`D92: merges: this generation asks for no merge (the field is only for the merge the evidence ` +
+      "asks for): leave it out"] : null;
+  }
+  if (ms.accepted) {
+    return declared ? [`D92: merges: this generation's merge of ${ms.round} is already accepted; this slot is another ` +
+      "mechanism: leave the field out"] : null;
+  }
+  const target = declared ? mergeTarget(opts.merges) : null;
+  if (!ms.waived && ms.misses >= mergeMissesMax(ms.drafterSlots)) waiveMerge(ms);
+  if (ms.waived) {
+    // a merge that passes is still the merge; a failing declaration is ignored and the slot linted as usual
+    if (target === ms.round) {
+      const mp = mergeProblems(files, champion, ms);
+      if (mp.length === 0 && opts.commit !== false) return acceptMerge(ms, files, champion, champ, now, true);
+      if (mp.length) console.error(`D92: the merges declaration is ignored after the waiver (${mp.join("; ")})`);
+    }
+    return null;
+  }
+  let problems: string[];
+  if (!declared) {
+    // what the usual checks would say of it as well, so its repair fixes everything at once (no counter moves)
+    const keep = { comboMisses: draftSeen.comboMisses, fMisses: draftSeen.fMisses };
+    let also: string[] = [];
+    try {
+      also = noveltyLint(files, champion, prior, now, { ...opts, commit: false, probe: true, merges: undefined });
+    } catch {
+      also = [];
+    } finally {
+      draftSeen.comboMisses = keep.comboMisses;
+      draftSeen.fMisses = keep.fMisses;
+    }
+    problems = [mergeNeedMessage(ms), ...also];
+  } else if (target !== ms.round) {
+    problems = [`D92 merge slot: merges names ${JSON.stringify(opts.merges)}, but the merge this generation asks for is of ` +
+      `${ms.round} ("${ms.label}"): declare merges: "${ms.round}" on the merge`];
+  } else {
+    problems = mergeProblems(files, champion, ms);
+    if (problems.length === 0) {
+      if (opts.commit !== false) return acceptMerge(ms, files, champion, champ, now, false);
+      ms.misses += 1;   // refused by another check (the pack's allowlist / Veil / time plan): the pack returns those
+      return [];
+    }
+  }
+  ms.misses += 1;
+  return problems;
+}
+
+const fenceFor = (text: string): string => "`".repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((m) => m[0].length + 1)));
+
+/** The dossier section on the merge slot: the carried candidate (label, id, reason), the instruction, its changes
+ * against its base (the mechanism to rebuild), the champion's own changes in the same files, and the conflicting
+ * passages. Words that never reach Jane are kept out of the fixed text. */
+export function mergeSlotDossier(m: MergeSlot, count: number, taken: number): string[] {
+  const k = Math.max(1, count - taken);
+  const vChanged = [...new Set([...Object.keys(m.carried), ...Object.keys(m.base)])].filter((p) => m.carried[p] !== m.base[p]).sort();
+  const only = vChanged.filter((p) => !m.conflicts.includes(p) && m.champion[p] === m.base[p] && p !== START_LIBRARY);
+  const block = (lang: string, text: string): string[] => {
+    const f = fenceFor(text);
+    return [`${f}${lang}`, text, f];
+  };
+  const mine = vChanged.map((p) => unifiedDiff(m.base[p], m.carried[p], `${m.baseId}/${p}`, `${m.round}/${p}`)).filter(Boolean).join("\n");
+  const theirs = vChanged.filter((p) => m.champion[p] !== m.base[p])
+    .map((p) => unifiedDiff(m.base[p], m.champion[p], `${m.baseId}/${p}`, `${m.championId}/${p}`)).filter(Boolean).join("\n");
+  const hunks: string[] = [];
+  for (const p of m.conflicts) {
+    // git's default style: its blocks are the hunks it counts (--diff3 splits them further); the text both started from
+    // is in the two diffs above
+    const r = mergeFile3(m.champion[p], m.base[p], m.carried[p], { labels: [`champion ${m.championId}`, m.baseId, `carried ${m.round}`] });
+    conflictHunks(r?.text ?? "").forEach((h, i) => hunks.push(`${p}, passage ${i + 1}:`, h, ""));
+  }
+  const n = hunks.length / 3;
+  return ["", `## The first of your slots is a merge (D92): ${m.label}`, "",
+    `${m.label} (${m.round}) was voided for a rig defect in generation ${m.gen} (${shortReason(m.reason)}): its mechanism ` +
+      `was never measured, so the operator carries it into this generation. It was drafted on ${m.baseId}; the current ` +
+      `champion ${m.championId} changed ${m.conflicts.join(", ")} differently since, with ${m.hunks} conflicting ` +
+      `passage${m.hunks === 1 ? "" : "s"} no automatic merge resolves, so it is not copied in (that would undo the ` +
+      "champion's change there).", "",
+    `One of your slots, the first you draft, must be this merge. Start from the champion's files, keep every change the ` +
+      `champion made, and add the carried mechanism. Where both touched the same passage, combine them so both behaviours ` +
+      `hold. Declare it with the field \`merges: "${m.round}"\`. Leave start-library.json and files neither touched alone. ` +
+      "Draft your other slots as usual.", "",
+    `It is one of your ${k} slot${k === 1 ? "" : "s"}` +
+      (k > 1 ? `; the other ${k - 1} are each a different mechanism from it and from each other` : "") +
+      `. It is checked as a merge, not as a new mechanism (never a near-duplicate of ${m.label} or of the champion): ` +
+      (only.length ? `${only.join(", ")} exactly as ${m.label} has ${only.length === 1 ? "it" : "them"}; ` : "") +
+      `in ${m.conflicts.join(", ")}, at least 90 % of the lines the champion added and, together, at least 70 % of the ` +
+      `lines ${m.label} added; every other file as the champion's. No other slot is accepted before it.`, "",
+    `### ${m.label}'s changes against ${m.baseId} (the mechanism to rebuild)`, "", ...block("diff", mine), "",
+    `### The champion's own changes in the same files against ${m.baseId}`, "",
+    ...(theirs ? block("diff", theirs) : ["(none)"]), "",
+    `### The conflicting passages (${n})`, "",
+    "Each shows the champion's text, then the carried candidate's; the text both started from is in the diffs above.", "",
+    ...block("", hunks.join("\n").replace(/\n+$/, ""))];
 }
 
 /** The component ledger, or undefined when it cannot be built (the dossier fails open). */
@@ -1667,6 +2085,7 @@ export function _resetNoveltyDraft(): void {
   draftSeen = { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
   requiredPending = [];
   requiredSeen = null;
+  mergeSlot = null;
 }
 
 /** lineages/diagnosis.md (overseer, Nov 19): read at dossier time, so a new diagnosis needs no restart. */
@@ -2202,11 +2621,14 @@ export default function janePack(): Pack {
   // D78 + D92: a generation's required drafts, the same for the dossier and requiredDrafts: the start library first (only
   // with the exam key), then the carried candidates (as many as leave the drafter one slot). `fields`: a carry keeps its
   // `combines` exactly where the drafter may declare one (draftFields)
-  const requiredPlan = (generation: number, champion: Files, runDir: string, log: boolean) => {
+  // D92 addendum 2: a carry that conflicts with the champion becomes the drafter's merge slot where the merge lint runs
+  // (the novelty lint's lineages, never JH_FAKE); elsewhere the soft ask as before
+  const requiredPlan = (generation: number, champion: Files, runDir: string, log: boolean, championId?: string) => {
     const startLibrary: { draft: DraftedCandidate | null; why: string } = startLibraryOn(examFile)
       ? requiredStartLibrary(examFile, generation, champion, runDir) : { draft: null, why: "no start libraries in this exam" };
     const carry: CarryOutcome = runDir
-      ? carriedDrafts(generation, champion, runDir, draftCount() - 1 - (startLibrary.draft ? 1 : 0), { fields: noveltyOn() && !fake, log })
+      ? carriedDrafts(generation, champion, runDir, draftCount() - 1 - (startLibrary.draft ? 1 : 0),
+        { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}) })
       : { drafts: [], conflicts: [], skipped: [] };
     return { startLibrary, carry, taken: (startLibrary.draft ? 1 : 0) + carry.drafts.length };
   };
@@ -2327,9 +2749,10 @@ export default function janePack(): Pack {
         await timingEvent(context.runDir, { event: "draft-started", gen: context.generation });
       }
       // D78 + D92: the same required drafts requiredDrafts puts in next (the start library, then carries)
-      const plan = context.domain?.name === "harness" ? requiredPlan(context.generation, context.champion.files, context.runDir, false) : null;
-      const text = await dossier(context, regression,
-        plan && context.runDir ? carriedRounds(context.runDir, context.generation, plan.carry.drafts.map((d) => d.round)) : undefined);
+      const plan = context.domain?.name === "harness"
+        ? requiredPlan(context.generation, context.champion.files, context.runDir, false, context.champion.id) : null;
+      const text = await dossier(context, regression, plan && context.runDir ? carriedRounds(context.runDir, context.generation,
+        [...plan.carry.drafts.map((d) => d.round), ...(plan.carry.merges ?? []).map((m) => m.round)]) : undefined);
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
@@ -2365,13 +2788,16 @@ export default function janePack(): Pack {
             commit: other.length === 0, firstTime: ftFrozen(examFile), ...(required ? { required: true } : {}),
             ...(pend?.kind === "carry" ? { requiredF: fTarget(candidate, champion) } : {}),
             // D62 addendum (Nov 20): the manifest's declared combination (core Pack.draftFields)
-            ...(meta?.fields && meta.fields.combines !== undefined ? { declared: meta.fields.combines } : {}) }) : []),
+            ...(meta?.fields && meta.fields.combines !== undefined ? { declared: meta.fields.combines } : {}),
+            // D92 addendum 2: the merge slot's declaration
+            ...(meta?.fields && meta.fields.merges !== undefined ? { merges: meta.fields.merges } : {}) }) : []),
       ];
     },
     // D62 addendum (overseer, Nov 20; hegemon core 8d70284 Pack.draftFields): a harness candidate declares the earlier
     // candidates it stacks, so the lint recognises a combination by reference instead of by verbatim lines
+    // D92 addendum 2: `merges` declares the merge slot's candidate (the carried id it merges onto the champion)
     draftFields: (domain: Domain): Record<string, string> => (noveltyOn() && domain?.name === "harness" && !fake ? {
-      combines: COMBINES_FIELD_DOC } : {}),
+      combines: COMBINES_FIELD_DOC, merges: MERGES_FIELD_DOC } : {}),
     // D78 (hegemon core Pack.requiredDrafts): the operator's own candidate in a generation, before the drafter's
     // D92 addendum: then the candidates a rig defect voided that the operator ruled to carry into this generation
     requiredDrafts: (rctx: { generation: number; domain: Domain; champion: Files; runDir: string }): DraftedCandidate[] => {
@@ -2387,10 +2813,18 @@ export default function janePack(): Pack {
       } else if (startLibraryOn(examFile) && examFile.start_library?.required && rctx.generation >= examFile.start_library.required.gen) {
         console.error(`D78: no required start-library candidate in generation ${rctx.generation}: ${why}`);
       }
-      for (const { round, gen: _g, ...d } of plan.carry.drafts) {
+      for (const { round, gen: _g, merged, ...d } of plan.carry.drafts) {
         pendRequired("carry", d.label, d.files, rctx.champion);
-        console.error(`D92: generation ${rctx.generation} carries "${d.label}" (round ${round}, voided for a rig defect)`);
+        console.error(`D92: generation ${rctx.generation} carries "${d.label}" (round ${round}, voided for a rig defect` +
+          `${merged ? `; 3-way merged onto the champion: ${merged.join(", ")}` : ""})`);
         out.push(d);
+      }
+      // D92 addendum 2: no draft for a conflicting carry; the drafter's first slot is its merge (the lint holds the rest)
+      for (const m of plan.carry.merges ?? []) {
+        pendMerge(m, rctx.champion, draftCount() - out.length, { generation: rctx.generation, runDir: rctx.runDir });
+        console.error(`D92: generation ${rctx.generation} asks the drafter to merge "${m.label}" (round ${m.round}) onto ` +
+          `${m.championId}: ${m.hunks} conflicting hunk(s) in ${m.conflicts.join(", ")}; a merge slot ` +
+          `(waived after ${mergeMissesMax(draftCount() - out.length)} refused attempts)`);
       }
       return out;
     },

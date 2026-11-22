@@ -5008,3 +5008,80 @@ D78's start library when there is one.
   (`skills/crystallizer/SKILL.md`, `recipe.json`).
   - If gen 3 keeps g1-338a, it is an exact copy; if it promotes g3-8d13 (realtime skill), a clean rebase.
   - If it promotes g3-cad1, both changed `skills/crystallizer/SKILL.md`: a conflict, so no carry and the dossier asks.
+    Superseded by addendum 2 below: a merge slot.
+
+### D92 addendum 2: the merge slot (overseer ruling, worker 16:30Z)
+
+**Ruling.** A carried candidate whose files conflict with the current champion is neither copied in (that would undo
+half the champion's change) nor asked for softly. It becomes a required slot that the drafter fills by rebuilding the
+carried mechanism merged on top of the champion's change, and that slot is lint-checked as a merge, not as a
+near-duplicate. The case: lineage 7's carry g3-9bda (crystallizer SKILL.md + recipe.json against g1-338a) if gen 3
+promotes g3-cad1 (SKILL.md too: `git merge-file` leaves 5 conflicting hunks; recipe.json is 9bda's alone).
+
+**3-way merge first** (pack.ts `carriedDrafts`): each both-changed-differently file is merged with
+`git merge-file -p <champion> <base> <carried>` (temp files under os.tmpdir(), 30 s cap).
+- Every one clean: the carry is a required draft with the merged files, lint-exempt like any required draft. Its
+  rationale says "... except 3-way merged onto champion <id>, no conflicting hunks (<files>; every other file
+  rebased)".
+- Otherwise the **merge slot**: no required draft. Only where the merge lint runs (the novelty lint's lineages, never
+  JH_FAKE); elsewhere, and for a second such ruling in one generation, the soft ask of the first addendum stays.
+
+**The dossier section** "The first of your slots is a merge (D92): <label>":
+- the carried candidate's label, id and reason;
+- the instruction, as ruled: "One of your slots, the first you draft, must be this merge. Start from the champion's
+  files, keep every change the champion made, and add the carried mechanism. Where both touched the same passage,
+  combine them so both behaviours hold. Declare it with the field `merges: "<carried id>"`. Leave start-library.json
+  and files neither touched alone. Draft your other slots as usual.";
+- the carried candidate's unified diff of each changed file against its base (the mechanism to rebuild), the
+  champion's own diff in the same files, and the conflicting hunks (git's default style: its blocks are the hunks it
+  counts; `--diff3` splits them further). The fixed text is Veil-clean.
+- The manifest field `merges` sits next to `combines` in `draftFields`.
+
+**The merge lint** (`mergeProblems`), for a candidate declaring `merges: <id>`. B = the carried candidate's base files,
+C = the champion's, V = the carried candidate's; lines are non-blank and normalised as D51's.
+- (a) every file V changed and C did not is V's (a file both changed identically: that text);
+- (b) in every conflicting file, ≥ 90 % of the lines C added against B are present;
+- (c) ≥ 70 % of the lines V added against B are present, over the conflicting files together;
+- (d) no other file differs from C; start-library.json stays C's.
+- (e) the pack's other checks (allowlist, Veil, time plan, ...) and the core's (artifact allowlist, exam leaks) still
+  apply. D51's near-duplicate checks (against the carried candidate and the champion), D62, D75's base and first-time
+  steering do not.
+- It counts as a slot: it joins the draft's set, but as neither the combination nor the F candidate. So D62's
+  combination slot and the F requirement are asked of the remaining slots as today, and a copy of it is a same-draft
+  near-duplicate.
+
+**Steering** (noveltyLint's merge gate):
+- Until the merge is accepted, every other drafted slot is refused with "D92 merge slot: no slot is accepted before this
+  generation's merge of the carried candidate <id> ...", plus whatever the usual checks say of that slot.
+- A failed merge returns one problem per failing letter, with the measured shares (e.g. "(c) ... keeps 15.3 % of the 98
+  non-blank lines ... added there (needs >= 70 %)").
+- A wrong id, a second `merges` and a `merges` where no merge is asked for are refused.
+- **Waiver:** after `MERGE_MISSES_MAX` = 4 refused attempts the requirement is waived. Stderr (lineage.log) gets
+  `carry merge waived for generation N: ...`, and events.jsonl gets `carry-merge-waived` (JH_TIMING_EVENTS=1). After the
+  waiver a passing merge is still the merge; a failing declaration is ignored and the slot is linted as usual.
+
+**Core limits** (core/loop.ts, core/drafter.ts; the core is not changed):
+- "The first you draft": the core asks for all slots in one response and validates them in slot order, and the lint
+  sees no slot index. What is guaranteed is that the merge is the first drafted candidate the lint accepts. A drafter
+  that puts it in slot j > 0 gets slots 0..j-1 refused once, and they are resubmitted in the repair round.
+- A draft has 3 rounds (`MAX_REPAIR_ROUNDS` = 2), and while the merge is pending every slot is refused. With one
+  drafted slot, 4 misses would fail the draft closed first. So the waiver point is `mergeMissesMax(k)` =
+  min(4, 2 k) for k drafted slots: 2 for k = 1, 4 for k ≥ 2. Lineage 7 gen 4 has k = 3.
+
+**Record:**
+- The core writes declared fields to candidate.json, so the merge carries `merges`.
+- `priorCandidates` reads it. `buildLedger` reads a merge without its own `combines` as the carried candidate's
+  declared combination (as the exact carry keeps `combines`): a new measurement of that mechanism, against the merge's
+  own generation's champion. The row gets `merges`; COMPONENTS.md says "merges <id> onto its champion".
+- `carriedBefore` counts an earlier merge as the carry, and the merged round leaves the dossier's voided list.
+
+**Scope:** drafting rules only. Digests L5 `b64bf9ff633646a3`, L6 `d148f952444dd28e`, L7 `26776e5fdb8bfd39` are
+unchanged. Tests: `pack/test/merge.test.ts` (8; pack suite 109/109).
+
+**Lineage 7 gen 4** (`scripts/carry-dryrun.ts ... 4 --champion <id>`, read-only):
+- Current champion g1-338a: the exact copy, a required draft.
+- g3-8d13: a clean rebase, a required draft.
+- g3-cad1: the merge slot. SKILL.md has 5 conflicting hunks; recipe.json is 9bda's as it is. The section is 648 lines.
+  - A non-merge first draft is refused.
+  - The champion plus 9bda's recipe fails (c): 15.3 % of 98 lines.
+  - A union merge of the hunks passes.
