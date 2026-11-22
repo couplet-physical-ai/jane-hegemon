@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-22T21:43:01Z",
+ "built_at": "2026-11-22T21:58:05Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 51,
-  "components": 118,
+  "candidates": 54,
+  "components": 128,
   "promising": 23,
   "untested": 2
  },
@@ -3435,6 +3435,82 @@
     "nCalls": 134
    },
    "kind": "new"
+  },
+  {
+   "id": "g4-6b3fa1a5ee1311f2",
+   "label": "learn-the-help-at-the-library-silences-generic-accept",
+   "lineage": 7,
+   "gen": 4,
+   "components": [
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/crystallizer-skill",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/recipe",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/realtime-skill",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l3/g2/shift-end-stage-diagnosis/realtime-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/recipe",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g4-9bda2d8e497b910e",
+   "label": "carried-combo-every-generic-rung-carries-geometry-code-tried-on-twin",
+   "lineage": 7,
+   "gen": 4,
+   "components": [
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/crystallizer-skill",
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/recipe",
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g4-b6e326f260cdb436",
+   "label": "home-open-groups-get-geometry-first-few-situation-keep-rule",
+   "lineage": 7,
+   "gen": 4,
+   "components": [
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/crystallizer-skill",
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/recipe",
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l2/g2/open-groups-tried-on-twin/recipe",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/recipe",
+    "l5/g1/combo-name-the-item-and-floor-notes/start-library",
+    "l5/g1/combo-hand-checker-geometry-generic-half/start-library",
+    "l5/g1/hybrid-start-library-2/start-library",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library",
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/start-library",
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/recipe",
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/start-library",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/crystallizer-skill",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/recipe",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library",
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/recipe",
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library"
+   ]
   }
  ],
  "components": [
@@ -6185,6 +6261,251 @@
    "bundle": [
     "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/crystallizer-skill",
     "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g4/learn-the-help-at-the-library-silences-generic-accept/crystallizer-skill",
+   "candidate": "g4-6b3fa1a5ee1311f2",
+   "label": "learn-the-help-at-the-library-silences-generic-accept",
+   "lineage": 7,
+   "gen": 4,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Where the library said nothing: keep what the help did that worked",
+    "The look model (when your README lists `refresh-look`)"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/recipe",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/realtime-skill",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 256,
+    "removed": 105
+   }
+  },
+  {
+   "id": "l7/g4/learn-the-help-at-the-library-silences-generic-accept/recipe",
+   "candidate": "g4-6b3fa1a5ee1311f2",
+   "label": "learn-the-help-at-the-library-silences-generic-accept",
+   "lineage": 7,
+   "gen": 4,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/crystallizer-skill",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/realtime-skill",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g4/learn-the-help-at-the-library-silences-generic-accept/realtime-skill",
+   "candidate": "g4-6b3fa1a5ee1311f2",
+   "label": "learn-the-help-at-the-library-silences-generic-accept",
+   "lineage": 7,
+   "gen": 4,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "The typed answers",
+    "Shift summary (shift end)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/crystallizer-skill",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/recipe",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 15,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g4/learn-the-help-at-the-library-silences-generic-accept/start-library",
+   "candidate": "g4-6b3fa1a5ee1311f2",
+   "label": "learn-the-help-at-the-library-silences-generic-accept",
+   "lineage": 7,
+   "gen": 4,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/crystallizer-skill",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/recipe",
+    "l7/g4/learn-the-help-at-the-library-silences-generic-accept/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/crystallizer-skill",
+   "candidate": "g4-9bda2d8e497b910e",
+   "label": "carried-combo-every-generic-rung-carries-geometry-code-tried-on-twin",
+   "lineage": 7,
+   "gen": 4,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "The generic half: every answer changes something",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/recipe",
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 158,
+    "removed": 52
+   }
+  },
+  {
+   "id": "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/recipe",
+   "candidate": "g4-9bda2d8e497b910e",
+   "label": "carried-combo-every-generic-rung-carries-geometry-code-tried-on-twin",
+   "lineage": 7,
+   "gen": 4,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/crystallizer-skill",
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/start-library",
+   "candidate": "g4-9bda2d8e497b910e",
+   "label": "carried-combo-every-generic-rung-carries-geometry-code-tried-on-twin",
+   "lineage": 7,
+   "gen": 4,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/crystallizer-skill",
+    "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/crystallizer-skill",
+   "candidate": "g4-b6e326f260cdb436",
+   "label": "home-open-groups-get-geometry-first-few-situation-keep-rule",
+   "lineage": 7,
+   "gen": 4,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "The home procedure's open groups come first",
+    "The look model (when your README lists `refresh-look`)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/recipe",
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 161,
+    "removed": 48
+   }
+  },
+  {
+   "id": "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/recipe",
+   "candidate": "g4-b6e326f260cdb436",
+   "label": "home-open-groups-get-geometry-first-few-situation-keep-rule",
+   "lineage": 7,
+   "gen": 4,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/crystallizer-skill",
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/start-library",
+   "candidate": "g4-b6e326f260cdb436",
+   "label": "home-open-groups-get-geometry-first-few-situation-keep-rule",
+   "lineage": 7,
+   "gen": 4,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/crystallizer-skill",
+    "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/recipe"
    ],
    "promising": null,
    "changed": {
