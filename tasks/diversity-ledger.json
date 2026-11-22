@@ -4978,6 +4978,31 @@
     "unstack"
    ],
    "source": "tasks/T578/task.json"
+  },
+  {
+   "task": "T579",
+   "title": "Push the castor carton onto the taped spot",
+   "batch": "L9 trickle 5",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, teal band",
+     "material": "corrugated cardboard",
+     "state": "carton of furniture castors, closed, too wide to grip; set down turned about 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T579/task.json"
   }
  ]
 }
