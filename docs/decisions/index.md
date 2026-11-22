@@ -4878,7 +4878,7 @@ tools.
   definition.
 - The screen's threshold (≥ 1.0 mm short) comes from the same 7 cells, so lineage 8 is its first out-of-sample test.
 
-### D90 amendment 2: the pose screen is per task, and a rotated-out dead seed doesn't condemn its slot (Nov 22 06:10Z, before the 7 → 8 boundary, no lineage 8 data)
+### D90 amendment 2: the pose screen is per task, and a rotated-out dead seed doesn't condemn its slot (Nov 22 ~05:20Z by git time; first written as 06:10Z, a clock slip; before the 7 → 8 boundary, no lineage 8 data)
 
 trainrepair's build (21c7071) dry-ran the first amendment. It replaced 14 slots and dropped 2, with two flaws:
 - **The ±1.0 mm line is not every dock's edge.** T456 succeeds down to about −3.1 mm, and T490 to about −2.8 mm, so
@@ -4910,3 +4910,39 @@ trainrepair's build (21c7071) dry-ran the first amendment. It replaced 14 slots 
   ≥ 3 libraries).
 - **Refuted if** a replacement, or an unflagged jam seed, is dead by that definition.
 - **Watch:** T474 hard r1 (−0.2 mm) and T490 reg r1 (−1.5 mm) are unflagged, sitting between the line and the floor.
+
+## D91: model training must not cost a night its rehearsal time (Hegemon, Nov 22 09:05Z; pre-registered before lineage 7 gen 2's verdict, as a trigger)
+
+**Context.** Felipe wants candidates to be able to train models. The overseer asked whether lineage 7 gen 2's b8a1
+("own-label hand head on GPU") lost its nights because GPU training ate the rehearsal clock.
+
+**Finding (read-only, lineage 7 round logs and events):**
+- **Training was not the cause.**
+  - b8a1 ran 4 GPU jobs: 2.1 GPU-minutes in total, spanning 3.9 minutes. Its first rehearsal started 24 minutes into
+    the night.
+  - Other candidates started theirs at +12 to +27 minutes with little or no training (3f4e: +27 minutes with 0.8
+    minutes of training).
+- **The cause was b8a1's night library itself.**
+  - **Unfinished cells:** 111 of its 220 rehearsal cells ended "no result (timeout or crash)" (91) or "job timeout"
+    (20). That was about 40 % on every one of the 14 lane boxes. On the same boxes, at the same hours, e820 and 3281
+    had 0-1 invalid each.
+  - **Hang point:** every invalid episode stops right after its first motion `plan` line, then times out about 10
+    minutes later. This happened with and without the GPU hand checker loaded. e820 and 3281 also load the hand
+    checker on GPU in some episodes, and those stay valid.
+  - **Effect:** every invalid cell cost a 10-minute timeout plus a retry attempt. The first rehearsal (8 orders) took
+    72 minutes, and neither night completed a full rehearsal.
+- **Verdict:** a candidate defect, a runtime hang in its night library, not a rig bias against training.
+
+**Rule (a trigger, nothing changes now):**
+- **Trigger:** from lineage 7 gen 3, any night where Jane waits on GPU training for more than 15 minutes of wall time
+  in total (queued plus running, per round.log).
+- **Then D91 applies from the next generation:**
+  - that night's deadline is extended by the training wait it measured, capped at 30 minutes per night;
+  - the rehearsal jobs' deadline moves with it;
+  - the extension is logged as a `night-train-credit` event.
+- **Why a trigger and not a change:** training costs are small today, at most about 4 minutes of a 120-minute night.
+  The cap matches `gpu_train.max_job_min`.
+
+**Related, not a rule change:** a library that hangs burns its whole night on timeouts before Jane learns of it.
+- This is a night-tools question: early first-pass invalid counts reaching Jane.
+- It joins the gen-1 night-tools diagnostic list, and is acted on only if hangs recur in another candidate.
