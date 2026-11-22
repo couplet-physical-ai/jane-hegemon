@@ -138,9 +138,9 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 178 | 175.25 (176) | 5.17 (8) | 11.82 (56) | 8.36 (12) | 3.74 (4) | 4.99 (6) |
+| (a) every task ever authored | 180 | 177.25 (178) | 5.16 (8) | 11.68 (56) | 8.32 (12) | 3.73 (4) | 4.99 (6) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 36 | 33.33 (34) | 5.11 (6) | 10.47 (18) | 5.86 (9) | 2.99 (3) | 5.22 (6) |
-| (c) the ready pool | 43 | 43.00 (43) | 5.04 (6) | 3.22 (4) | 4.77 (5) | 2.79 (3) | 3.96 (4) |
+| (c) the ready pool | 44 | 44.00 (44) | 5.00 (6) | 3.22 (4) | 4.76 (5) | 2.78 (3) | 3.94 (4) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
@@ -161,7 +161,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 | batch: L9 trickle 1 | 3 | 3.00 (3) | 3.79 (4) | 1.96 (2) | 3.00 (3) | 1.00 (1) | 1.89 (2) |
 | batch: L9 trickle 2 | 3 | 3.00 (3) | 1.89 (2) | 1.96 (2) | 3.00 (3) | 3.00 (3) | 1.89 (2) |
 | batch: L9 trickle 3 | 3 | 3.00 (3) | 2.83 (3) | 1.75 (2) | 1.00 (1) | 1.89 (2) | 1.89 (2) |
-| batch: L9 trickle 4 | 0 | none yet | none yet | none yet | none yet | none yet | none yet |
+| batch: L9 trickle 4 | 2 | 2.00 (2) | 3.00 (3) | 1.89 (2) | 2.00 (2) | 1.00 (1) | 2.00 (2) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).
