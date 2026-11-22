@@ -29,5 +29,6 @@ Started Nov 21, 14:55Z by the lineage driver (`scripts/lineages.py`) from checko
 <!-- lineages.py: verdicts -->
 ## Generations (updated every generation by the driver)
 
-- gen 1: **promoted** g1-338a32324d4277b0 "never-worked-groups-change-geometry-sure-or-silent" (ΔO +0.009, ΔF -)
+- gen 1: **promoted** g1-338a32324d4277b0 "never-worked-groups-change-geometry-sure-or-silent" (ΔO +0.009, ΔF +0.004)
+- gen 2: champion retained (best ΔO -0.002)
 <!-- /lineages.py: verdicts -->
