@@ -5085,3 +5085,41 @@ unchanged. Tests: `pack/test/merge.test.ts` (8; pack suite 109/109).
   - A non-merge first draft is refused.
   - The champion plus 9bda's recipe fails (c): 15.3 % of 98 lines.
   - A union merge of the hunks passes.
+
+## D93: Jane sees unsure counts per order (Hegemon, Nov 22 18:55Z; night-tools change from lineage 7 gen 4, pre-registered before any gen-4 night)
+
+**Trigger.** The defer gate stopped a third lineage 7 night: g3-8d13 night 1 (4.20 vs a bound of 1.34). That fired
+the "investigate if it recurs" rule set at gen 2.
+
+**Diagnosis** (diag/defer-gate-l7.md, 741730f, read-only):
+- **One order per stopped night carries 95-109 % of the excess,** stuck in a long recovery loop that re-asks the
+  monitor:
+  - g1 and g2: WO-1282 T429/nominal/hard, 316 and 280 unsure answers against r1's 34;
+  - g3: WO-6473 T491/v:stacked/hard, counted 3× through repeats.
+- **Without that order all three would pass:** 0.38, 0.74 and 0.28 against bounds of about 1.2-1.3.
+- **On every other shift the new libraries are LESS unsure than r1,** the same as the 5 shipped nights.
+- **The core is real but narrow:** the new failure types have longer recovery ladders.
+- **Jane could not see it.** The README promises per-order counts, but her rehearsal table prints only the mean. She
+  guessed the culprit right twice and wrong once. g2 n1's fix had already passed (0.70 vs 1.27), but its repeats were
+  cut at the deadline.
+- **Verdict:** mostly measurement (a sum per shift), plus Jane being blind to it. No threshold change.
+
+**Change** (night tools and README only; gate, exam and digests unchanged):
+1. **Rehearsal table:** a per-order unsure column (new vs old), the top 3 orders by share of the excess, and the
+   monitor vs decide split on the stage row.
+2. **README "Handing on":**
+   - the count is a sum per shift;
+   - one order stuck in recovery can carry the mean;
+   - new ladder steps re-ask the monitor;
+   - check a suspect order with `rehearse --orders` before a full rehearsal.
+3. **Lab-check replay** prints each library's unsure count per order. `rehearse --status` warns when the repeats can't
+   finish before the night's deadline.
+
+**When:** from the first night that starts after it lands. night/run.py is imported per night, so gen 4's nights get
+it.
+
+**Predictions:**
+- Lineage 7 gens 4-7 (up to 24 nights) have **at most 2 defer-gate stops**, against 3 in gens 1-3's 18 nights.
+  **Refuted at ≥ 3.**
+- Every gen 4+ night whose first full rehearsal has one order carrying > 50 % of the excess runs a targeted
+  `rehearse --orders` on that order before its next full rehearsal. **Checked in phi.jsonl.**
