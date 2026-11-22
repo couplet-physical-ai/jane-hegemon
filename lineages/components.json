@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-22T14:29:08Z",
+ "built_at": "2026-11-22T15:44:20Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -3274,8 +3274,16 @@
     "l7/g3/combo-every-generic-rung-carries-geometry-code-tried-on-twin/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "voided",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     true,
+     true
+    ],
+    "note": "round voided for an instrument defect: never measured"
    },
    "kind": "combination",
    "includes": [
@@ -3296,6 +3304,10 @@
    ],
    "effect": {
     "status": "pending",
+    "nights": [
+     true,
+     true
+    ],
     "note": "no verdict yet"
    },
    "kind": "new"
