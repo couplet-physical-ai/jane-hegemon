@@ -4794,3 +4794,54 @@ tools.
   reference ≤ 0.60. So F 0.960 counts against Felipe's F ≥ 0.90 target on a batch the reference does not saturate.
 - **One caveat:** 5 of the 12 dev tasks are lineage 6's carried held-out tasks (D44), so lineage 7's batch is not all
   new rooms.
+
+## D90: train cells that are unreachable by construction are repaired at each boundary (Hegemon, Nov 22 04:55Z; pre-registered before the 7 → 8 boundary)
+
+**Finding** (jam-reach-check, diag/jam-reach-l7.md, read-only):
+- **Seven of lineage 7's train cells cannot be completed by any arm:**
+  - T456 reg 940140;
+  - T458 hard 940162 and 940163;
+  - T461 hard 940160, T461 reg 940141;
+  - T474 hard 940160 and 940161.
+- **The evidence:** every valid episode of these cells logs `release_unreachable` (104 of 104). That held across 14-17
+  libraries per cell, L2 on and off, and day, rehearse and shift arms. Across lineages 6 and 7, all 561
+  `release_unreachable` episodes failed.
+- **The cause:** the jam places the box 1.1-3.8 mm short of the dock centre, so the scripted reseat cannot reach the
+  release.
+- **The cost:** these are 7 of the 24 dead train cells that `scripts/nightheadroom.py` counts. They are never
+  discordant in a rehearsal, and they invite a night to "fix" the impossible. Lineage 6's nights aimed at "release
+  unreachable" on T458.
+- **Covenant:** "do not design scenarios that are unwinnable" (exam-repair §4.7). Repairing these makes the train pool
+  saner, not kinder: every arm scores 0 on them now, and none is a dev, guard or held-out cell.
+
+**Rule** (from the 7 → 8 boundary on; train cells only):
+1. **Definition.** At each boundary, a train cell is *unreachable by construction* when:
+   - every valid recorded episode of it, across the outgoing lineage and the one before it, fails with
+     `release_unreachable` (or with another construction-defect reason a decision names);
+   - there are at least 8 such episodes, from at least 3 different libraries.
+2. **Repair.**
+   - The boundary generator drops each such cell from the incoming lineage's train block.
+   - It replaces each one with a freshly drawn seed of the same (task, condition, profile).
+   - The replacement must pass the scripted-teacher learnability check (the teacher completes it), the same check
+     every task passed at authoring.
+   - If no replacement passes within 5 draws, the cell is dropped without replacement.
+3. **Logging.** Drops and replacements go to driver.log, the outgoing lineage's change ledger, an event and
+   `driver/train-repair-lineage-<n>.json`.
+4. **Never repaired:** dev, guard, held-out or first-time cells. A dead dev cell lowers every arm and the reference
+   alike. It is reported by the diagnostics ("variant everyone fails") and handled only by a separate decision.
+5. **Authoring:** new tasks place a jammed box at least +2.5 mm past the dock centre, and the teacher check covers
+   every jam condition (contract, "Jam reach rule, corrected").
+
+**Implementation:**
+- `scripts/trainrepair.py`, plus a hook in the boundary generator, plus tests.
+- Built and dry-run before the 7 → 8 boundary.
+- It must leave the lineage 5-7 exam digests unchanged, because it only affects exams generated from lineage 8 on.
+
+**Predictions:**
+- **Lineage 8's train pool** contains no `release_unreachable`-only cell. Its dead-cell count D is at least 7 lower
+  than lineage 7's 24 (scaled to the train-cell count).
+- **Refuted if** a repaired replacement turns out dead by the same definition after lineage 8 gen 0.
+- **Measurement neutral:** lineage 8's dev, guard and held-out cells are unaffected by construction. The check is the
+  repair log listing train cells only.
+
+**Watch list (not dead, near the edge):** T458 reg 940142 and 940143.
