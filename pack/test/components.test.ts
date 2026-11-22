@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { buildLedger, categoryOf, classify, combinationNeed, componentsDossier, declaredCombination, fileDiffs, gateKind, ledgerJson, ledgerMarkdown, promisingWhy } from "../components.ts";
+import { buildLedger, candidateEffect, categoryOf, classify, combinationNeed, componentsDossier, declaredCombination, fileDiffs, gateKind, ledgerJson, ledgerMarkdown, promisingWhy } from "../components.ts";
 import { _resetNoveltyDraft, COMBO_MISSES_MAX, componentsSection, draftCount, layerOf, changeSet, noveltyLint, noveltyProblems, priorCandidates } from "../pack.ts";
 
 const champ = {
@@ -414,4 +414,22 @@ test("D62 addendum (Nov 20): a combination declared by reference (combines) is r
   assert.equal(row?.kind, "combination");
   assert.ok(row?.includes?.includes("l3/g1/hand-checker-from-own-audit/crystallizer-skill"));
   assert.ok(led2.components.filter((c) => c.candidate === "g2-dddddddd").every((c) => c.promising === null && c.adds.length === 0));
+});
+
+test("D95: a night voided for a rig fault (night-void.json) is left out of the candidate's nights and out-of-time flags", () => {
+  const root = mkdtempSync(join(tmpdir(), "jh-nv-"));
+  const run = join(root, "lineage-7");
+  const id = "g4-aaaaaaaa";
+  mkdirSync(join(run, "rounds", id), { recursive: true });
+  writeFileSync(join(run, "rounds", id, "round.json"), JSON.stringify({ nights: [{ shipped: true }, { shipped: false }] }));
+  mkdirSync(join(run, "rounds", `${id}.n1`, "night"), { recursive: true });
+  writeFileSync(join(run, "rounds", `${id}.n1`, "night", "night.json"), JSON.stringify({ ship_reason: "no completed rehearsal" }));
+  const before = candidateEffect(run, 4, id);
+  assert.deepEqual(before.nights, [true, false]);
+  assert.deepEqual(before.outOfTime, [false, true]);
+  writeFileSync(join(run, "rounds", id, "night-void.json"), JSON.stringify({ nights: { "1": { reason: "rig fault" } } }));
+  const after = candidateEffect(run, 4, id);
+  assert.deepEqual(after.nights, [true]);
+  assert.deepEqual(after.nightsVoided, [1]);
+  assert.equal(after.outOfTime, undefined);
 });

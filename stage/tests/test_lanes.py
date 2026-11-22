@@ -977,6 +977,64 @@ class InstrumentVoid(unittest.TestCase):
         shutil.rmtree(run, ignore_errors=True)
 
 
+class NightVoid(unittest.TestCase):
+    """D95 (overseer, Nov 22): rounds/<cand>/night-void.json voids one night for a rig fault; every score uses the
+    other nights only (D27 mean over the kept ones), the voided night's arms are never run or read; all voided: the
+    candidate is not measured."""
+
+    def _round(self, tmp):
+        from stage import round as R
+        run, cand = tmp / "lineage-t", tmp / "cand"
+        (cand / "skills" / "crystallizer").mkdir(parents=True)
+        (cand / "skills" / "crystallizer" / "recipe.json").write_text("{}")
+        exam = {**R.EXAM, "nights": 2, "reps": 2, "conditions": ["nominal", "v1:nudge_ball"], "profiles": ["reg", "hard"],
+                "seeds": {"train_base": 940100, "train_reps": 1, "dev_base": 960000, "guard_base": 961000},
+                "seed_scheme": {"kind": "per-cell", "stride": 20}}
+        scen = [f"P4a/{c}/{p}" for c in exam["conditions"] for p in exam["profiles"]]
+        sf = tmp / "scen.json"
+        sf.write_text(json.dumps({"scenarios": scen, "reps": 2}))
+        return R, run, cand, exam, scen, sf
+
+    def test_one_night_voided(self):
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="jh-nv-"))
+        R, run, cand, exam, scen, sf = self._round(tmp)
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(R, "LIBS", tmp / "libs"):
+            R.do_round(run, "g1-x", cand, True)
+            rd = run / "rounds" / "g1-x"
+            self.assertEqual(R.night_void(rd), {})
+            (rd / "night-void.json").write_text(json.dumps({"nights": {"1": {"reason": "pkill matched the agent"}}}))
+            self.assertEqual(set(R.night_void(rd)), {1})
+            n0 = R.to_runscores(R._arm_rows(rd, "dev-off", 0), R._arm_rows(rd, "dev-on", 0), "t")
+            rows = R.do_eval(run, "g1-x", cand, "dev", "g1-g1-x-dev", sf, True)
+            self.assertEqual(len(rows), len(scen) * 2)
+            self.assertTrue(all(r["metrics"].get("nights", 1) == 1 for r in rows))   # one night: no D27 mean
+            by = {(r["scenarioId"], r["rep"]): r["score"] for r in n0}
+            for r in rows:
+                self.assertAlmostEqual(r["score"], by[(r["scenarioId"], r["rep"])])
+            g = R.do_eval(run, "g1-x", cand, "guard", "g1-guard", sf, True)
+            self.assertEqual(len(g), len(scen) * 2)
+            self.assertTrue((rd / "arms" / "g1-guard.json").exists())
+            self.assertFalse((rd / "arms" / "g1-guard-n1.json").exists())          # the voided night's arm never runs
+            evs = [json.loads(x) for x in (run / "events.jsonl").read_text().splitlines()]
+            nv = [e for e in evs if e["event"] == "night-void"]
+            self.assertTrue(nv and nv[0]["nights"] == [1] and nv[0]["kept"] == [0])
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_every_night_voided_is_not_measured(self):
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="jh-nv-"))
+        R, run, cand, exam, scen, sf = self._round(tmp)
+        with mock.patch.object(R, "EXAM", exam), mock.patch.object(R, "LIBS", tmp / "libs"):
+            R.do_round(run, "g1-x", cand, True)
+            rd = run / "rounds" / "g1-x"
+            (rd / "night-void.json").write_text(json.dumps({"nights": {"0": {"reason": "a"}, "1": {"reason": "b"}}}))
+            rows = R.do_eval(run, "g1-x", cand, "dev", "g1-g1-x-dev", sf, True)
+            self.assertTrue(rows and all(not r["valid"] for r in rows))
+            self.assertIn("rig-voided (D95)", rows[0]["metrics"]["invalid_reason"])
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 class NoChange(unittest.TestCase):
     """D28: a candidate whose nights all kept the champion's library and whose every scored file equals the champion's
     is not measured (its dev could only measure noise); any scored difference, or a shipped library, is measured."""

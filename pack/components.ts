@@ -162,6 +162,8 @@ export interface Effect {
   /** its generation's nights ran on reduced lane capacity (change-ledger.jsonl `lane-capacity`, overseer ruling Nov 18):
    * night outcomes that ran out of time say nothing about the idea; dev deltas vs the same-generation champion stay valid */
   laneStarved?: boolean;
+  /** D95: nights an operator voided for a rig fault (rounds/<id>/night-void.json): left out of `nights` and of the score */
+  nightsVoided?: number[];
   note?: string;
   verdict?: string;
   promoted?: boolean;
@@ -282,8 +284,11 @@ export function candidateEffect(runDir: string, gen: number, id: string, verdict
   const round = readJson<{ nights?: { shipped?: boolean; wall_s?: number; rehearsal?: { sha?: string | null; orders?: number | null } }[] }>(join(rounds, "round.json"));
   const e: Effect = { status: "pending", ...(verdict ? { verdict } : {}) };
   if (round?.nights?.length) {
-    e.nights = round.nights.map((n) => Boolean(n.shipped));
-    const oot = nightsOutOfTime(runDir, id, round.nights.length);
+    const nv = readJson<{ nights?: Record<string, unknown> }>(join(rounds, "night-void.json"));   // D95
+    const voided = new Set(Object.keys(nv?.nights ?? {}).map(Number).filter((k) => Number.isInteger(k)));
+    if (voided.size) e.nightsVoided = [...voided].sort((a, b) => a - b);
+    e.nights = round.nights.filter((_, k) => !voided.has(k)).map((n) => Boolean(n.shipped));
+    const oot = nightsOutOfTime(runDir, id, round.nights.length).filter((_, k) => !voided.has(k));
     if (oot.some(Boolean)) e.outOfTime = oot;
   }
   if (laneStarvedGens(runDir).has(gen)) e.laneStarved = true;

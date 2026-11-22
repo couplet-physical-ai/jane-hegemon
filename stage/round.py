@@ -1707,6 +1707,37 @@ def _arm_rows(rd: Path, name: str, k: int) -> list[dict]:
     return json.loads(p.read_text()) if p.exists() else []
 
 
+def night_void(rd: Path) -> dict[int, dict]:
+    """D95 (overseer, Nov 22): rounds/<cand>/night-void.json {"nights": {"<k>": {reason, by, ts}}} = an operator ruling
+    that night k was decided by a rig fault (lineage 7 gen 4: g4-9bda night 1, Jane's kill-by-name matched her own agent,
+    whose argv carried the brief; D94). A voided night is not one of the candidate's measurements: its library and its
+    dev / guard / held-out arms are left out of every score (D27 averages the other nights). {} without a ruling."""
+    p = rd / "night-void.json"
+    if not p.exists():
+        return {}
+    try:
+        v = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+    out: dict[int, dict] = {}
+    for k, r in ((v.get("nights") if isinstance(v, dict) else None) or {}).items():
+        try:
+            out[int(k)] = r if isinstance(r, dict) else {"reason": str(r)}
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _kept_nights(run: Path, rd: Path, cand_id: str, tag: str, n: int) -> list[int]:
+    """D95: the night indices a score uses (every night but the voided ones); logged with an event when any is voided."""
+    voided = night_void(rd)
+    keep = [k for k in range(n) if k not in voided]
+    if voided:
+        event(run, {"event": "night-void", "candidate": cand_id, "tag": tag, "nights": sorted(k for k in voided if k < n),
+                    "kept": keep, "reason": "; ".join(str(voided[k].get("reason") or "") for k in sorted(voided))[:300]})
+    return keep
+
+
 def instrument_void(run: Path, rd: Path, cand_id: str, tag: str, rows: list[dict]) -> list[dict]:
     """rounds/<cand>/instrument-void.json {reason, by, ts} = an operator ruling, recorded in the change ledger, that
     this round did not measure the candidate (an instrument defect decided its outcome). Every run is then invalid
@@ -1766,12 +1797,18 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
             why = f"learned skill not trained: {state['skills_invalid']}"
             event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": why})
             return no_change_rows([], scenarios, reps, tag, {"reason": why}, float(state.get("overhead_usd") or 0))
-        nn = len(state.get("library_outs") or [state.get("library_out")])
-        libs = [Path(x) for x in (state.get("library_outs") or [state.get("library_out")]) if x]
+        outs = state.get("library_outs") or [state.get("library_out")]
+        nn = len(outs)
+        keep = _kept_nights(run, rd, cand_id, tag, nn)   # D95: a rig-voided night is no measurement
+        if not keep:
+            why = f"every night rig-voided (D95): {'; '.join(str(v.get('reason') or '') for v in night_void(rd).values())}"
+            event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": why[:300]})
+            return no_change_rows([], scenarios, reps, tag, {"reason": why}, float(state.get("overhead_usd") or 0))
+        libs = [Path(outs[k]) for k in keep if outs[k]]
         nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
         want = set(scenarios)
-        offs = [[r for r in _arm_rows(rd, "dev-off", k) if r["scenario"] in want] for k in range(nn)]
-        ons = [[r for r in _arm_rows(rd, "dev-on", k) if r["scenario"] in want] for k in range(nn)]
+        offs = [[r for r in _arm_rows(rd, "dev-off", k) if r["scenario"] in want] for k in keep]
+        ons = [[r for r in _arm_rows(rd, "dev-on", k) if r["scenario"] in want] for k in keep]
         rows = mark_regression(to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0))) if all(offs) else []
         if nc:
             event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": nc["reason"]})
@@ -1779,19 +1816,22 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
         return instrument_void(run, rd, cand_id, tag, rows)
     if not state.get("library_out"):
         raise SystemExit(f"{cand_id} has no round (library_out) to evaluate {tag} with")
-    libs = [Path(x) for x in (state.get("library_outs") or [state["library_out"]])]
+    libs_all = [Path(x) for x in (state.get("library_outs") or [state["library_out"]])]
+    keep = _kept_nights(run, rd, cand_id, tag, len(libs_all)) or list(range(len(libs_all)))   # D95
     sfx = lambda name, k: name if k == 0 else f"{name}-n{k}"  # noqa: E731
+    nk = lambda k: nightk(k, len(libs_all))  # noqa: E731 - arms keep their night's own name and index
+    libs = [(k, libs_all[k]) for k in keep]
     if split == "dev":  # champion re-score / final dev: same cells, the libraries its own nights produced
         with cf.ThreadPoolExecutor(2 * len(libs)) as ex:
             offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", dev_off_cells(scenarios, reps), lib, False,
-                              cand_dir, fake, sfx(f"{tag}-off", k), night=nightk(k, len(libs))) for k, lib in enumerate(libs)]
+                              cand_dir, fake, sfx(f"{tag}-off", k), night=nk(k)) for k, lib in libs]
             ons = [ex.submit(arm, run, cand_id, f"{tag}-on", "dev", cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0])), lib,
-                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nightk(k, len(libs))) for k, lib in enumerate(libs)]
+                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k)) for k, lib in libs]
             return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() for f in ons], tag))
     if split in ("guard", "heldout"):
         cells = guard_cells(scenarios, reps) if split == "guard" else heldout_cells(run, scenarios, fake)
         if split == "guard":   # D63: an arm gen 0's round ran early is used only for exactly these cells
-            for k in range(len(libs)):
+            for k, _lib in libs:
                 sig = rd / "arms" / f"{sfx(tag, k)}.cells.json"
                 if sig.exists() and json.loads(sig.read_text()) != cells_sig(cells):
                     stale = f".stale-{int(time.time())}"
@@ -1802,7 +1842,7 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
         real = {(c["scenario"], c["rep"]): c.get("real_scenario") or c["scenario"] for c in cells}
         with cf.ThreadPoolExecutor(len(libs)) as ex:
             futs = [ex.submit(arm, run, cand_id, tag, split, cells, lib, False, cand_dir, fake, sfx(tag, k),
-                              night=nightk(k, len(libs))) for k, lib in enumerate(libs)]
+                              night=nk(k)) for k, lib in libs]
             rows = to_runscores_nights([f.result() for f in futs], [], tag)
             return mark_regression(rows, real) if split == "heldout" else rows
     raise SystemExit(f"unknown split {split}")

@@ -5123,3 +5123,39 @@ it.
   **Refuted at ≥ 3.**
 - Every gen 4+ night whose first full rehearsal has one order carrying > 50 % of the excess runs a targeted
   `rehearse --orders` on that order before its next full rehearsal. **Checked in phi.jsonl.**
+
+## D95: a night decided by a rig fault is voided, not counted (overseer ruling, Hegemon Nov 22 ~23:00Z; lineage 7 gen 4)
+
+**Case.** g4-9bda2d8e497b910e night 1 (the D92 carry) ended at 850 s with rc 143 and no rehearsal.
+- **What happened:** Jane restarted her own background check with a kill-by-name (`pkill -f lab-check`).
+- **Why it killed her:** the agent's argv carried the whole brief, so the pattern matched her own agent process.
+- **Ruling:** this is a rig fault, D94's subject. It is not an ordinary unshipped night.
+
+**Mechanism** (stage/round.py `night_void`; pack/components.ts):
+- **The ruling file:** `rounds/<cand>/night-void.json {"nights": {"<k>": {reason, by, ts}}}`.
+- **What it changes:**
+  - Every score of that candidate (dev, champion re-score, guard, held-out) uses the other nights only (D27 mean over
+    the kept nights).
+  - A voided night's guard and held-out arms never run.
+  - D28 no-change looks at the kept nights' libraries.
+  - All nights voided: the candidate is not measured.
+- **Logs:** a `night-void` event per scored arm.
+- **The component ledger:** it leaves voided nights out of a candidate's nights and out-of-time flags.
+- **Why it reaches lineage 7's running gen 4:** the score is computed in a fresh `stage.round eval` process per arm, so
+  this change is used without any restart. The pack's ledger part arrives at the next pack load.
+
+**Rerun: not done.**
+- **D94 can't reach gen 4 without a lineage restart.** Every gen-4 round process loaded night/run.py at its
+  conformance gate (21:57Z).
+- **A restart must wait for all gen-4 nights to end.** 6b3f's nights end ~01:00Z; a restart before then would kill
+  them.
+- **The verdict would move too far.** A ~2 h rerun plus its own dev would push the verdict ~1-2 h past ~05:30-07:30Z,
+  beyond the overseer's ~1 h limit.
+- **So 9bda is judged on night 0 alone** (the overseer's fallback).
+- **If night 0 also dies for a rig reason,** 9bda is carried once more into lineage 8 gen 1 by the same carry
+  mechanism.
+
+**Same rule for every gen-4 night that hits this bug:**
+- **Detection:** rc 143/−15, not killed by the driver, and the last tool call is a kill-by-name (`pkill`/`killall`) in
+  phi.jsonl.
+- **Response:** voided the same way.
