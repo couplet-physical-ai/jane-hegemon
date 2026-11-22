@@ -30,6 +30,12 @@ pair = one order, both libraries valid with a would-defer count, stage row `l1_u
 would-defer per shift (the library's monitor + decide answers L2 on would hand to Jev, counted by floor.escalation
 with L2 off), the bound old x R + S and whether new <= bound. Jane's table shows both rates and the bound. None: as
 before.
+
+D93 (with the defer gate): the same pairs per work order (defer_by_order): Jane's table gets a "not sure new / current"
+column (summed over the order's first run and repeats) and, under it, the 3 orders carrying most of the excess with
+their share; a monitor / decide split only when the rows carry l1_kinds (today's stage row has l1_unsure alone). While
+a rehearsal's repeats run, status.json carries their estimate (repeat_estimate: the first pass's pace or the slowest
+discordant order's own run) and a warning when it ends after the night's deadline (`rehearse --status` prints it).
 """
 from __future__ import annotations
 
@@ -53,7 +59,8 @@ CLIENT = r'''#!/usr/bin/python3
 
     rehearse [--library DIR] [--all | --orders WO-1234,WO-5678] [--wait-min N]
     rehearse --wait ID          pick up the answer of an earlier request
-    rehearse --status           rehearsals used and left tonight
+    rehearse --status           rehearsals used and left tonight (and a warning when a rehearsal's repeats will
+                                not finish before the night ends)
 
 Both libraries run the same orders with the fast layer alone (no Jev, no calls to you). The answer is a table per
 work order (new / current: done, not done, disturbed station) with the wins (new done, current not) and the losses
@@ -94,7 +101,22 @@ def main():
     a = ap.parse_args()
     if a.status:
         p = os.path.join(SPOOL, "status.json")
-        print(open(p).read() if os.path.exists(p) else "{}")
+        raw = open(p).read() if os.path.exists(p) else "{}"
+        print(raw)
+        try:
+            st = json.loads(raw)
+        except ValueError:
+            st = {}
+        rr = st.get("repeats_running") if isinstance(st, dict) else None
+        if isinstance(rr, dict) and rr.get("ends_by_estimate"):
+            now = time.time()
+            line = (f"rehearsal {rr.get('rehearsal')}: repeats running ({rr.get('orders')} orders), about "
+                    f"{max(0, round((rr['ends_by_estimate'] - now) / 60))} min left at the pace so far")
+            if rr.get("night_ends"):
+                line += f"; the night ends in {max(0, round((rr['night_ends'] - now) / 60))} min"
+            print(line)
+        if isinstance(st, dict) and st.get("warning"):
+            print("warning: " + st["warning"])
         return 0
     if a.wait:
         return wait(a.wait, a.wait_min)
@@ -244,6 +266,157 @@ def defer_score(cells: list[dict], rows, gate: dict) -> dict:
             "new_total": n_new, "old_total": n_old, "unmeasured": unmeasured, "ok": bool(n) and new <= bound}
 
 
+DEFER_KINDS = ("monitor", "decide")   # what the stage row's l1_unsure sums (floor.escalation DEFER_KINDS)
+
+
+def _kind_unsure(row: dict) -> dict | None:
+    """D93: the row's unsure count split by question kind, {monitor, decide}, from `l1_kinds` ({kind: [asked, unsure]},
+    floor.escalation l1_counts). Today's stage row (stage.lanes build_row) carries only l1_answers / l1_unsure, not
+    l1_kinds, so this is None there and the table shows the sum alone; a row that does carry the split gets it shown."""
+    k = row.get("l1_kinds")
+    if not isinstance(k, dict):
+        return None
+    try:
+        return {x: int((k.get(x) or [0, 0])[1]) for x in DEFER_KINDS}
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def defer_by_order(cells: list[dict], rows, wo_of: dict) -> dict:
+    """D93: defer_score's pairs per work order. The same pairs (first pass + every repeat; both rows valid, not cut,
+    both carrying l1_unsure), so the per-order sums add up to defer_score's new_total / old_total. -> {"orders": {wo:
+    {"new", "old", "pairs", "kinds"?}}, "new_total", "old_total", "excess" (new - old), "top": the 3 orders with the
+    largest positive new - old as [{"work_order", "new", "old", "pairs", "excess", "share" (% of the total excess)}]
+    (empty when the total excess is not positive), "kinds": {arm: {monitor, decide}} or None}. "kinds" (per order and
+    in total) only when every counted row carries l1_kinds (see _kind_unsure)."""
+    rows = rows if isinstance(rows, dict) else rows_by_arm(rows)
+    passes = [rows_by_arm(rows)] + [rows_by_arm(r) for r in (rows.get("reruns") or []) if r is not None]
+    keys = [(str(c["scenario"]), int(c["seed"])) for c in cells]
+    per: dict = {}
+    split_ok, n_new, n_old = True, 0, 0
+    tot_k = {"new": dict.fromkeys(DEFER_KINDS, 0), "old": dict.fromkeys(DEFER_KINDS, 0)}
+    for p in passes:
+        idx = {a: _index(rs) for a, rs in p.items()}
+        for k in keys:
+            a, b = idx["new"].get(k), idx["old"].get(k)
+            if not a or not b or not a.get("valid") or not b.get("valid") or a.get("cutoff") or b.get("cutoff"):
+                continue
+            if "l1_unsure" not in a or "l1_unsure" not in b:
+                continue
+            wo = wo_of.get(k) or f"{k[0]} {k[1]}"
+            o = per.setdefault(wo, {"new": 0, "old": 0, "pairs": 0,
+                                    "kinds": {"new": dict.fromkeys(DEFER_KINDS, 0), "old": dict.fromkeys(DEFER_KINDS, 0)}})
+            o["pairs"] += 1
+            o["new"] += int(a["l1_unsure"])
+            o["old"] += int(b["l1_unsure"])
+            n_new += int(a["l1_unsure"])
+            n_old += int(b["l1_unsure"])
+            ka, kb = _kind_unsure(a), _kind_unsure(b)
+            if ka is None or kb is None:
+                split_ok = False
+                continue
+            for arm, kk in (("new", ka), ("old", kb)):
+                for x in DEFER_KINDS:
+                    o["kinds"][arm][x] += kk[x]
+                    tot_k[arm][x] += kk[x]
+    for o in per.values():
+        if not split_ok:
+            o.pop("kinds", None)
+    excess = n_new - n_old
+    top = []
+    if excess > 0:
+        pos = sorted(((wo, o) for wo, o in per.items() if o["new"] - o["old"] > 0),
+                     key=lambda x: (-(x[1]["new"] - x[1]["old"]), x[0]))[:3]
+        top = [{"work_order": wo, "new": o["new"], "old": o["old"], "pairs": o["pairs"], "excess": o["new"] - o["old"],
+                "share": round(100.0 * (o["new"] - o["old"]) / excess, 1)} for wo, o in pos]
+    return {"orders": dict(sorted(per.items())), "new_total": n_new, "old_total": n_old, "excess": excess, "top": top,
+            "kinds": tot_k if (split_ok and per) else None}
+
+
+def _order_cell(do: dict | None, wo: str) -> str:
+    """The per-order not-sure cell: new / current summed over the order's runs (first + repeats), '-' if unmeasured."""
+    o = ((do or {}).get("orders") or {}).get(wo)
+    if not o:
+        return "-"
+    s = f"{o['new']} / {o['old']}"
+    k = o.get("kinds")
+    if k:   # only rows that carry l1_kinds (see _kind_unsure)
+        s += (f" (monitor {k['new']['monitor']} / {k['old']['monitor']}, "
+              f"decide {k['new']['decide']} / {k['old']['decide']})")
+    return s
+
+
+def _pct(x: float) -> str:
+    return f"{x:.0f} %" if abs(x) >= 10 else f"{x:.1f} %"
+
+
+def unsure_order_lines(do: dict | None) -> list[str]:
+    """D93: Jane's words for where the not-sure count comes from: the top 3 orders by share of the excess, and the
+    monitor / decide split when the rows carry it."""
+    if not do or not do.get("orders"):
+        return []
+    ex = int(do.get("excess") or 0)
+    head = (f"not sure, new - current summed over every run both libraries finished: {ex:+d} "
+            f"({do['new_total']} vs {do['old_total']})")
+    if ex > 0 and do.get("top"):
+        parts = ", ".join(f"{t['work_order']} {_pct(t['share'])} ({t['new']} vs {t['old']} over {t['pairs']} "
+                          f"run{'s' if t['pairs'] != 1 else ''})" for t in do["top"])
+        L = [f"{head}; the orders that carry most of it: {parts}"]
+        if do["top"][0]["share"] > 100:
+            L.append("(a share over 100 % means the other orders together are below current)")
+    else:
+        L = [f"{head}; the new library is not over the current one in total"]
+    k = do.get("kinds")
+    if k:
+        L.append(f"not sure by question: monitor new {k['new']['monitor']}, current {k['old']['monitor']}; "
+                 f"decide new {k['new']['decide']}, current {k['old']['decide']}")
+    return L
+
+
+def repeat_estimate(cells: list[dict], first, disc: list[dict], rerun: int, fp_elapsed_s: float) -> float:
+    """D93: seconds the repeat stage should take, from what the first pass showed: the larger of (a) the first pass's
+    pace (its wall time x the repeat cells / its cells: the repeats run disc x rerun cells on each library, in
+    parallel like the first pass) and (b) the slowest discordant order's own first run (a repeat of it cannot be
+    faster than that, whatever the lanes). Rows without timings count as 0 in (b)."""
+    n = max(1, len(cells))
+    pace = max(0.0, float(fp_elapsed_s)) * len(disc) * int(rerun) / n
+    keys = {(str(c["scenario"]), int(c["seed"])) for c in disc}
+    slow = 0.0
+    for rs in rows_by_arm(first).values():
+        for r in rs:
+            if r.get("seed") is not None and (str(r.get("scenario")), int(r["seed"])) in keys:
+                for f in ("lane_s", "wall_s"):
+                    try:
+                        slow = max(slow, float(r.get(f) or 0))
+                    except (TypeError, ValueError):
+                        pass
+    return round(max(pace, slow), 1)
+
+
+def repeat_status(running: list, deadline: float | None, now: float, hard: bool = True) -> dict:
+    """D93: status.json keys for a repeat stage in progress: `repeats_running` (epochs, so the client can say how long
+    is left when Jane asks) and `warning` when the estimate ends after the night's deadline. {} when none runs."""
+    for r in running:
+        rp = getattr(r, "repeats", None)
+        if not rp:
+            continue
+        ends = float(rp["t0"]) + float(rp["est_s"])
+        out = {"repeats_running": {"rehearsal": r.n, "orders": rp["orders"], "repeats": rp["repeats"],
+                                   "started": round(float(rp["t0"]), 1), "estimate_s": rp["est_s"],
+                                   "ends_by_estimate": round(ends, 1),
+                                   "night_ends": None if deadline is None else round(float(deadline), 1)}}
+        if deadline is not None and ends > float(deadline):
+            need = max(1, round(float(rp["est_s"]) / 60))
+            room = max(0, int((float(deadline) - float(rp["t0"])) // 60))
+            then = ("a rehearsal still running when the night ends does not count" if hard else
+                    "repeats that do not finish count as not run")
+            out["warning"] = (f"rehearsal {r.n}'s repeats ({rp['orders']} orders, {_times(rp['repeats'])} more on each "
+                              f"library) need about {need} min at the pace this rehearsal has run so far, and the night "
+                              f"ends {room} min after they started: they will not finish in time; {then}")
+        return out
+    return {}
+
+
 def _num(x: float) -> str:
     return f"{x:.2f}".rstrip("0").rstrip(".") if x is not None else "-"
 
@@ -301,8 +474,9 @@ def table_repeated(sc: dict, n: int, left: int, lib_name: str, bar: int) -> str:
     """The veiled table when discordant orders are repeated (lineage 3+): per order the majority outcome, the repeats
     spelled out, the first-run and final counts, and the ship bar."""
     R = int(sc["rerun"])
+    dor = sc.get("defer_orders") if (sc.get("defer_orders") or {}).get("orders") else None   # D93
     L = [f"rehearsal {n}: {lib_name} vs the robot's current library, fast layer alone, {len(sc['orders'])} orders",
-         "", "| work order | new | current | |", "|---|---|---|---|"]
+         "", *_head(dor)]
     for o in sorted(sc["orders"], key=lambda o: o["work_order"]):
         mark = "win" if o["win"] else "loss" if o["loss"] else ""
         if o.get("repeated"):
@@ -312,7 +486,7 @@ def table_repeated(sc: dict, n: int, left: int, lib_name: str, bar: int) -> str:
             mark = f"{mark}, {rep}" if mark else rep
         elif o.get("discordant"):
             mark = f"first time: new {o['first_new']}, current {o['first_old']}; not repeated"
-        L.append(f"| {o['work_order']} | {o['new']} | {o['old']} | {mark} |")
+        L.append(_line(o, mark, dor))
     nd = sum(o["new"] == "done" for o in sc["orders"])
     od = sum(o["old"] == "done" for o in sc["orders"])
     if not sc["reran"]:
@@ -330,22 +504,38 @@ def table_repeated(sc: dict, n: int, left: int, lib_name: str, bar: int) -> str:
           f"first time, before the repeats: wins {sc['first_pass_wins']}, losses {sc['first_pass_losses']}",
           f"lab ops ships at wins - losses of {bar} or more (README.md)",
           *(defer_lines(sc["defer"]) if sc.get("defer") else []),
+          *unsure_order_lines(dor),
           *error_lines(sc.get("l1_errors")),
           f"rehearsals left tonight: {left}"]
     return "\n".join(L) + "\n"
 
 
+def _head(do: dict | None) -> list[str]:
+    """The table's header: with per-order not-sure counts (D93) a column between current and the marks."""
+    if do is None:
+        return ["| work order | new | current | |", "|---|---|---|---|"]
+    return ["| work order | new | current | not sure new / current | |", "|---|---|---|---|---|"]
+
+
+def _line(o: dict, mark: str, do: dict | None) -> str:
+    if do is None:
+        return f"| {o['work_order']} | {o['new']} | {o['old']} | {mark} |"
+    return f"| {o['work_order']} | {o['new']} | {o['old']} | {_order_cell(do, o['work_order'])} | {mark} |"
+
+
 def table(sc: dict, n: int, left: int, lib_name: str) -> str:
+    dor = sc.get("defer_orders") if (sc.get("defer_orders") or {}).get("orders") else None   # D93
     L = [f"rehearsal {n}: {lib_name} vs the robot's current library, fast layer alone, {len(sc['orders'])} orders",
-         "", "| work order | new | current | |", "|---|---|---|---|"]
+         "", *_head(dor)]
     for o in sorted(sc["orders"], key=lambda o: o["work_order"]):
         mark = "win" if o["win"] else "loss" if o["loss"] else ""
-        L.append(f"| {o['work_order']} | {o['new']} | {o['old']} | {mark} |")
+        L.append(_line(o, mark, dor))
     nd = sum(o["new"] == "done" for o in sc["orders"])
     od = sum(o["old"] == "done" for o in sc["orders"])
     L += ["", f"done: new {nd}, current {od}; wins {sc['wins']}, losses {sc['losses']}, "
               f"wins - losses = {sc['wins'] - sc['losses']}; both ran: {sc['paired']} of {len(sc['orders'])}",
           *(defer_lines(sc["defer"]) if sc.get("defer") else []),
+          *unsure_order_lines(dor),
           *error_lines(sc.get("l1_errors")),
           f"rehearsals left tonight: {left}"]
     return "\n".join(L) + "\n"
@@ -397,6 +587,8 @@ class Rehearsal:
     rows: object = None
     cut: dict | None = None      # hard cap (D42): {cells_done, cells_cut} of a rehearsal the night's end stopped
     gate: dict | None = None     # D56 (exam night.library): the code gate's answer for this library, when there is one
+    pass_t0: float | None = None  # D93: when its first pass started (after the snapshot and the code gate)
+    repeats: dict | None = None  # D93: the repeat stage while it runs: {orders, repeats, t0, est_s} (rehearse --status)
 
 
 @dataclass
@@ -441,6 +633,11 @@ class RehearsalService:
     def _status(self) -> None:
         st = {"rehearsals_used": self.used(), "rehearsals_left": max(0, self.max_rehearsals - self.used()),
               "max_orders_per_rehearsal": self.max_cells, "orders_today": len(self.orders)}
+        try:   # D93: a repeat stage that will not finish before the night ends (keys only while one runs)
+            st.update(repeat_status([r for r in list(self.done) if r.status == "running"], self.deadline, time.time(),
+                                    bool(self.hard_cap)))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            pass
         p = self.spool / "resp" / "status.json"
         p.write_text(json.dumps(st))
         os.chmod(p, 0o644)
@@ -569,6 +766,7 @@ class RehearsalService:
                                    "error": g.get("error"), "text": str(g.get("text") or "")[:300]})
                 return
         reh.snapshot, reh.sha = snap, tree_sha(snap)
+        reh.pass_t0 = time.time()
         if self.on_event:
             self.on_event({"what": "rehearsal-started", "n": n, "id": rid, "orders": len(orders), "sha": reh.sha})
         try:
@@ -593,6 +791,13 @@ class RehearsalService:
             sc = score(reh.cells, res, self.wo_of)
         if self.defer_gate:   # D43: both libraries' would-defer on the shifts they both ran (first pass + repeats)
             sc["defer"] = defer_score(reh.cells, reh.rows, self.defer_gate)
+            try:   # D93: the same pairs per work order (the table's column and the top 3); never fails a rehearsal
+                dor = defer_by_order(reh.cells, reh.rows, self.wo_of)
+                if dor["orders"]:   # nothing measured: the score (and rehearsal-N.json) as before
+                    sc["defer_orders"] = dor
+            except (KeyError, TypeError, ValueError) as e:
+                if self.on_event:
+                    self.on_event({"what": "rehearsal-defer-orders-failed", "n": n, "error": repr(e)[:200]})
         errs = errors_score(reh.rows)
         if errs is not None:   # D56: the libraries' own error counters (rows carry them only under floor.liberrors)
             sc["l1_errors"] = errs
@@ -647,6 +852,12 @@ class RehearsalService:
             if self.on_event:
                 self.on_event({"what": "rehearsal-repeats-started", "n": reh.n, "id": rid, "orders": len(disc),
                                "repeats": R, "left_s": None if left_s is None else round(left_s, 1)})
+            try:   # D93: how long the repeats will take at the first pass's pace, for `rehearse --status`
+                reh.repeats = {"orders": len(disc), "repeats": R, "t0": time.time(),
+                               "est_s": repeat_estimate(reh.cells, first, disc, R, time.time() - (reh.pass_t0 or reh.t0))}
+                self._status()
+            except (KeyError, TypeError, ValueError, OSError):
+                reh.repeats = None
             out: list = [None] * R
             errs: list = []
 
@@ -662,6 +873,8 @@ class RehearsalService:
                 t.start()
             for t in ts:
                 t.join()
+            reh.repeats = None
+            self._status()
             if errs:
                 raise errs[0]
             reruns = out

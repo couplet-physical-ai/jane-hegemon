@@ -1,7 +1,8 @@
 """Lineage 3's night (exam `night` rule without `gpu_train`), captured byte for byte before the lineage-4 GPU-training
 plumbing existed (origin/main 08d4639): README, system prompt, events, night.json fields, rehearsal files and the ship
 decision of two whole fake nights under lineage 3's rule. test_gpu_train.Lineage3Unchanged re-captures them with
-today's code and compares. Regenerate only for a deliberate lineage-3 change: `python -m night.tests.l3_golden --write`."""
+today's code and compares. Regenerate only for a deliberate lineage-3 change: `python -m night.tests.l3_golden --write`.
+Regenerated for D93 (Nov 22): the README / system prompt gained the "Handing on" sum-per-shift lines; nothing else."""
 from __future__ import annotations
 
 import json

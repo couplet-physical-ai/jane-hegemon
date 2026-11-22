@@ -1073,6 +1073,58 @@ def copy_library(pkg: Path, w, rel: str = "lib") -> dict:
     return out
 
 
+# D93: lab-check's step 4 runs the same replay (the runtime's replay.py, unchanged: the gate's copy and the runtime
+# key stay as they are) through this wrapper, which also counts per work order the monitor + decide answers L2 on would
+# hand to Jev (floor.escalation l1_unsure: no answer; monitor not `confident`; decide `confident` False) for the new
+# library, next to the current library's count on the same logged questions (calls.jsonl `src` "l2": handed on to Jev
+# on today's shifts). The tally never changes the replay's verdict or report; if it fails, only the counts are missing.
+LAB_UNSURE_PY = r'''import json, sys
+sys.path.insert(0, "@S_RUST@")
+import replay as R
+lib, logs, out, p95, txt = sys.argv[1:6]
+tally, cur = {}, {}
+try:
+    _ca, _sp = R.call_args, R.shape_problem
+
+    def call_args(row, *a, **k):
+        cur["row"] = row
+        return _ca(row, *a, **k)
+
+    def shape_problem(kind, ans):
+        try:
+            row = cur.get("row") or {}
+            if kind in ("monitor", "decide") and row.get("kind") == kind:
+                t = tally.setdefault(str(row.get("work_order") or "-"), [0, 0, 0])
+                t[0] += 1
+                d = ans if isinstance(ans, dict) else None
+                t[1] += d is None or not (d.get("confident") if kind == "monitor" else d.get("confident", True))
+                t[2] += row.get("src") == "l2"
+        except Exception:
+            pass
+        return _sp(kind, ans)
+
+    R.call_args, R.shape_problem = call_args, shape_problem
+except AttributeError:
+    tally = None
+rc = R.main(["--lib", lib, "--logs", logs, "--out", out, "--p95-ms", p95])
+try:
+    if tally:
+        asked = sum(t[0] for t in tally.values())
+        new, old = sum(t[1] for t in tally.values()), sum(t[2] for t in tally.values())
+        rows = sorted(tally.items(), key=lambda x: (-(x[1][1] - x[1][2]), x[0]))
+        L = [f"not sure per order on today's logged questions (monitor + decide, {asked} replayed): new = this "
+             f"library here, current = handed on to Jev on today's shifts; total new {new}, current {old}"]
+        L += [f"  {wo}  new {t[1]}  current {t[2]}  (of {t[0]})" for wo, t in rows[:10] if t[1] or t[2]]
+        L.append("  (today's questions only: an order that loops longer on the rig asks more there; rehearse "
+                 "--orders checks it)")
+        with open(txt, "w") as f:
+            f.write("\n".join(L) + "\n")
+except Exception:
+    pass
+sys.exit(rc)
+'''
+
+
 def lab_check_script(key: dict, tests_max_s: float = TESTS_MAX_S) -> str:
     """bin/lab-check: the gate's four checks as Jane runs them herself (her own shift-log copy, her own cache)."""
     cap = float(tests_max_s)
@@ -1122,11 +1174,14 @@ rm -rf /tmp/lab-check-lib && mkdir -p /tmp/lab-check-lib/library
 cp "$LIB"/library/*.py /tmp/lab-check-lib/library/
 cp "$CARGO_TARGET_DIR/release/lib$MOD.so" "/tmp/lab-check-lib/library/$MOD.abi3.so"
 [ -d "$LIB/models" ] && cp -r "$LIB/models" /tmp/lab-check-lib/models
-python3 {S_RUST}/replay.py --lib /tmp/lab-check-lib --logs /work/shiftlogs --out /tmp/lab-check.replay.json \\
-  --p95-ms {key['replay_p95_ms']:g}
+rm -f /tmp/lab-check.unsure.txt
+python3 - /tmp/lab-check-lib /work/shiftlogs /tmp/lab-check.replay.json {key['replay_p95_ms']:g} \\
+  /tmp/lab-check.unsure.txt <<'PY'
+{LAB_UNSURE_PY.replace("@S_RUST@", S_RUST)}PY
 rc=$?
 python3 -c 'import json; d = json.load(open("/tmp/lab-check.replay.json")); print(d.get("summary")); [print("  ", f) for f in d.get("failures", [])[:5]]'
 [ $rc -eq 0 ] || {{ echo "FAILED: replay (details: /tmp/lab-check.replay.json)"; exit 1; }}
+[ -s /tmp/lab-check.unsure.txt ] && cat /tmp/lab-check.unsure.txt
 echo "lab-check: all four passed. The robot's copy is built by the rehearsal rig from this source."
 """
 

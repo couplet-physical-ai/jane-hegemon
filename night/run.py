@@ -528,6 +528,11 @@ def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: d
                     f"only if, over the runs\nboth libraries finished in that last rehearsal (repeats included), your library "
                     f"was not sure at most\n{fmt(dg['ratio'])} times as often as r{k} plus {fmt(dg['slack'])} per order. "
                     f"A library that leans on Jev for questions r{k} settled\nitself costs every shift a wait for him.")
+            # D93: what the count is and how Jane finds the order behind it (the table's per-order column + top 3)
+            cut += ("\nThe count is a sum per shift: one order stuck in a recovery loop asks again on every pass and can "
+                    "carry the\nwhole mean, and new recovery steps ask the monitor again. The table shows each order's "
+                    "count, new and current,\nand the orders that carry most of the difference; check a suspect order "
+                    "with `rehearse --orders WO-1234`\nbefore a full rehearsal.")
     mem = ""
     try:   # D92: the cap that applies (the night box's on a remote night); a pre-D92 night.sandbox: its own value
         mm = SB.night_memory_max(remote=remote)
