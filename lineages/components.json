@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-22T06:10:18Z",
+ "built_at": "2026-11-22T14:11:04Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -3010,8 +3010,70 @@
     "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g1-338a32324d4277b0",
+    "promoted": false,
+    "dO": -0.002,
+    "ciO": [
+     -0.006,
+     0.001
+    ],
+    "lowerO": -0.005,
+    "dK": -0.002,
+    "ciK": [
+     -0.009,
+     0.004
+    ],
+    "lowerK": -0.007,
+    "dF": -0.002,
+    "ciF": [
+     -0.006,
+     0
+    ],
+    "lowerF": -0.004,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.05,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.002,
+      "n": 552
+     },
+     "person": {
+      "d": 0.042,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -0.022,
+    "nCalls": 134
    },
    "kind": "combination",
    "includes": [
@@ -3032,8 +3094,77 @@
     "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false
+    ],
+    "outOfTime": [
+     true,
+     true
+    ],
+    "champion": "g1-338a32324d4277b0",
+    "promoted": false,
+    "dO": -0.031,
+    "ciO": [
+     -0.039,
+     -0.024
+    ],
+    "lowerO": -0.037,
+    "dK": -0.04,
+    "ciK": [
+     -0.048,
+     -0.031
+    ],
+    "lowerK": -0.047,
+    "dF": -0.023,
+    "ciF": [
+     -0.035,
+     -0.01
+    ],
+    "lowerF": -0.033,
+    "gates": [
+     "K non-inferiority"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.092,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.04,
+      "n": 552
+     },
+     "person": {
+      "d": 0,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.125,
+      "n": 14
+     }
+    },
+    "dCalls": 0.321,
+    "nCalls": 134
    },
    "kind": "new"
   },
@@ -3048,8 +3179,70 @@
     "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "champion": "g1-338a32324d4277b0",
+    "promoted": false,
+    "dO": -0.012,
+    "ciO": [
+     -0.017,
+     -0.008
+    ],
+    "lowerO": -0.016,
+    "dK": -0.012,
+    "ciK": [
+     -0.019,
+     -0.006
+    ],
+    "lowerK": -0.018,
+    "dF": -0.013,
+    "ciF": [
+     -0.019,
+     -0.006
+    ],
+    "lowerF": -0.019,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.025,
+      "n": 54
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.02,
+      "n": 552
+     },
+     "person": {
+      "d": 0.063,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.22,
+    "nCalls": 134
    },
    "kind": "new"
   }
