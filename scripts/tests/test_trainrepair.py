@@ -159,13 +159,12 @@ class Plan(unittest.TestCase):
         p = self.plan()
         self.assertEqual([TR.cell_key(c) for c in p["dead"]], ["T901/v:jam/hard|940160"])
         slots = {(r["profile"], r["rep"]): r for r in p["repairs"]}
-        self.assertIn(("hard", 0), slots)                                 # the dead cell's slot, whatever its new pose
-        self.assertEqual(slots[("hard", 0)]["was"], 940162)
+        self.assertEqual(p["rotated_dead"], ["T901/v:jam/hard|940160"])   # amendment 2: rotated out, pose-judged
         self.assertEqual(len(p["screen"]), 4)                             # every incoming jam train seed is screened
         for s in p["screen"]:
             self.assertEqual(s["flagged"], s["pose_dx_mm"] <= -TR.D90_SHORT_MM)
         flagged = {(s["cell"].split("/")[2].split("|")[0], s["rep"]) for s in p["screen"] if s["flagged"]}
-        self.assertEqual(set(slots), flagged | {("hard", 0)})              # the dead slot + the flagged ones only
+        self.assertEqual(set(slots), flagged)                              # the flagged slots only
         for r in p["repairs"]:
             self.assertLessEqual(len(r["draws"]), TR.D90_MAX_DRAWS)
             for d in r["draws"]:
@@ -177,6 +176,23 @@ class Plan(unittest.TestCase):
                 self.assertTrue(r["draws"][-1]["ok"] and r["seed"] == r["draws"][-1]["seed"])
                 self.assertTrue(r["teacher"].startswith("pending"))
         self.assertEqual(self.plan(), p)                                  # deterministic
+
+    def test_success_floor_spares_seeds_inside_the_observed_range(self):
+        """Amendment 2: a recorded success at -3 mm spares every seed laid shorter than 1 mm but not shorter than -3 mm,
+        and a draw within 0.5 mm of that floor is accepted."""
+        succ = next(s for s in range(940500, 940999) if (TR.pose_dx_mm(TASK, "v:jam", s) or 0) <= -3.0)
+        fl = TR.pose_dx_mm(TASK, "v:jam", succ)
+        for i in range(2):
+            episode(self.runs, 7, f"ok{i}", "T901", "v:jam", "reg", succ, "libX", success=True, unreach=False)
+        p = self.plan()
+        for s in p["screen"]:
+            self.assertEqual(s["success_floor_mm"], fl)
+            self.assertEqual(s["flagged"], s["pose_dx_mm"] <= -TR.D90_SHORT_MM and s["pose_dx_mm"] < fl)
+        for r in p["repairs"]:
+            for d in r["draws"]:
+                self.assertEqual(d["ok"], d["pose_dx_mm"] >= TR.D90_PAST_MM or d["pose_dx_mm"] >= fl + 0.5)
+        bad = TR.success_floor(self.runs, [6, 7], {"T901"}, lambda tid: TASK)          # failures never set a floor
+        self.assertEqual(bad, {("T901", "v:jam"): fl})
 
     def test_drop_after_five_draws(self):
         short = json.loads(json.dumps(TASK))
@@ -197,14 +213,17 @@ class Plan(unittest.TestCase):
         self.assertEqual(TR.prior_repair_seeds([p1["exam"]]), used)
 
     def test_the_exam_changes_only_train_repair(self):
+        for i in range(8):   # a records-dead non-jam slot (no pose model: repaired from records)
+            episode(self.runs, 6 + i % 2, f"x{i}", "T901", "nominal", "reg", 940100, f"lib{i % 3}")
         p = self.plan()
-        cells = {(c["profile"], c["rep"]): c["seed"] for c in TR.train_cells(p["exam"]) if c["condition"] == "v:jam"}
+        self.assertTrue(p["repairs"])
+        cells = {(c["condition"], c["profile"], c["rep"]): c["seed"] for c in TR.train_cells(p["exam"])}
         for r in p["repairs"]:
-            self.assertEqual(cells.get((r["profile"], r["rep"])), r["seed"])
+            self.assertEqual(cells.get((r["condition"], r["profile"], r["rep"])), r["seed"])
         e, before = json.loads(json.dumps(p["exam"])), exam((2, 3))
         tr = e["graduated"]["tasks"]["T901"].pop("train_repair")
         self.assertEqual(e, before)                                       # dev, guard, first-time: untouched
-        self.assertEqual(set(tr), {f"v:jam/{r['profile']}" for r in p["repairs"]})
+        self.assertEqual(set(tr), {f"{r['condition']}/{r['profile']}" for r in p["repairs"]})
 
     def test_non_jam_cells_take_the_first_draw(self):
         for i in range(8):
@@ -287,6 +306,7 @@ class Hook(unittest.TestCase):
         self.runs = self.tmp / "runs"
         for i in range(8):
             episode(self.runs, 6 + i % 2, f"r{i}", "T901", "v:jam", "hard", 940160, f"lib{i % 3}")
+            episode(self.runs, 6 + i % 2, f"x{i}", "T901", "nominal", "reg", 940100, f"lib{i % 3}")
         self.saved = (L.RUNS, L.DRIVER_DIR)
         L.RUNS, L.DRIVER_DIR = self.runs, self.tmp / "driver"
         self.events = []
@@ -314,7 +334,7 @@ class Hook(unittest.TestCase):
         self.assertIn("train_repair", out["graduated"]["tasks"]["T901"])
         rec = json.loads(self.files[str(L.DRIVER_DIR / "train-repair-lineage-8.json")])
         self.assertEqual((rec["boundary"], rec["rule"], rec["seed"]), ("7 -> 8", "D90", TR.D90_SEED))
-        self.assertEqual([TR.cell_key(c) for c in rec["dead"]], ["T901/v:jam/hard|940160"])
+        self.assertEqual([TR.cell_key(c) for c in rec["dead"]], ["T901/nominal/reg|940100", "T901/v:jam/hard|940160"])
         self.assertIn("D90 at the 7 -> 8 boundary", self.files[str(L.DRIVER_DIR / "driver.log")])
         row = json.loads(self.files[str(self.runs / "lineage-7" / "change-ledger.jsonl")])
         self.assertEqual((row["subject"], row["kind"]), ("train-repair", "note"))

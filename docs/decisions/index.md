@@ -4877,3 +4877,36 @@ tools.
 - **Refuted if** any pose-screened replacement, or any unscreened jam seed the screen passed, turns out dead by that
   definition.
 - The screen's threshold (≥ 1.0 mm short) comes from the same 7 cells, so lineage 8 is its first out-of-sample test.
+
+### D90 amendment 2: the pose screen is per task, and a rotated-out dead seed doesn't condemn its slot (Nov 22 06:10Z, before the 7 → 8 boundary, no lineage 8 data)
+
+trainrepair's build (21c7071) dry-ran the first amendment. It replaced 14 slots and dropped 2, with two flaws:
+- **The ±1.0 mm line is not every dock's edge.** T456 succeeds down to about −3.1 mm, and T490 to about −2.8 mm, so
+  the screen condemned seeds that recorded successes show are reachable.
+- **A record-dead slot was replaced even when graduation had already rotated its seed out** and the incoming seed was
+  fine. For example T461 hard r0's incoming seed sits at +4.0 mm, and its replacement was drawn at −0.0 mm.
+
+**The change** (scripts/trainrepair.py; tests 20 of 20; scripts suite 219 OK):
+1. **Success floor per task.** The floor is the shortest pose of any valid successful recorded jam episode of that
+   (task, condition), in lineages m-1 and m, any seed and any arm. A seed is flagged only if it lies ≥ 1.0 mm short of
+   the dock centre **and** shorter than that floor. A replacement is accepted at ≥ +1.0 mm, or at ≥ 0.5 mm past the
+   floor.
+2. **Rotated-out dead seeds.** A records-dead outgoing cell repairs its slot only when no offline pose model applies to
+   it (for example T491 v:stacked). For jam slots the pose screen alone judges the incoming seed. The dead seed is
+   logged as `rotated_dead`.
+
+**Dry run of 7 → 8** (/tmp/trainrepair/plan-7-8-a2.json):
+- 9 dead cells (7 jam, rotated out; plus T491 stacked ×2).
+- 6 of 20 incoming jam seeds flagged.
+- Floors: T456 −3.1, T458 −0.6, T461 −2.0, T474 +0.1, T490 −2.8 mm.
+- **8 slots replaced, 0 dropped:**
+  - T458 hard r1 and reg r0, r1;
+  - T474 hard r0;
+  - T490 hard r0 and reg r0;
+  - T491 stacked reg r0, r1.
+
+**Prediction** (unchanged in form):
+- After lineage 8 gen 0, no lineage 8 train slot fails `release_unreachable` on every valid episode (≥ 8 episodes,
+  ≥ 3 libraries).
+- **Refuted if** a replacement, or an unflagged jam seed, is dead by that definition.
+- **Watch:** T474 hard r1 (−0.2 mm) and T490 reg r1 (−1.5 mm) are unflagged, sitting between the line and the floor.
