@@ -4845,3 +4845,35 @@ tools.
   repair log listing train cells only.
 
 **Watch list (not dead, near the edge):** T458 reg 940142 and 940143.
+
+### D90 amendment: slot repair and an offline pose screen (Nov 22 05:15Z, before the 7 → 8 boundary, no lineage 8 data)
+
+**What trainrepair found when building D90:**
+- **The 7 dead seeds don't reach lineage 8.** The boundary's graduation already moves every graduated task's train
+  offsets to the next window: T458 [2,3] → [4,5]; T456, T461 and T474 [0,1] → [2,3]. So the dead seeds never reach
+  lineage 8's train block.
+- **The new seeds have no records,** so a records-only rule would never fire.
+- **But the defect is in the jam placement, not the seed.** New seeds hit it at about the same rate.
+
+**So D90 works on slots (task, condition, profile, train rep), not seeds:**
+1. **From records.** A dead cell of the outgoing train block (the D90 definition) marks its slot. The incoming seed for
+   that slot is replaced with a deterministic D90 draw from unused offsets: never +16..+19, and never an offset a later
+   window would hand out.
+2. **Offline pose screen.** The box's jam spawn pose is deterministic per seed, and every dead cell lay 1.1-3.8 mm
+   short of the dock centre (jam-reach-l7).
+   - If the pose can be computed offline (no Isaac), every incoming jam train seed whose box lands **≥ 1.0 mm short**
+     of the dock centre is predicted unreachable and its slot is replaced.
+   - A replacement is accepted only if its box lands **≥ +1.0 mm past** the centre. After 5 draws with none accepted,
+     the slot is dropped.
+   - Replacements are marked pose-screened. The scripted-teacher check needs a box, so it stays pending until lineage
+     8 records exist.
+3. **How lineage 8 reads it.** The repair is stored in the exam as `graduated.tasks[TID].train_repair`. Lineage 8's
+   stage reads it through a boundary.patch (D81 precedent), applied after lineage 7 ends and before the freeze.
+   Lineages 5-7 are unaffected.
+
+**Predictions, replacing D90's:**
+- Lineage 8's train pool has no slot whose every valid episode is `release_unreachable` after gen 0 (≥ 8 episodes, ≥ 3
+  libraries).
+- **Refuted if** any pose-screened replacement, or any unscreened jam seed the screen passed, turns out dead by that
+  definition.
+- The screen's threshold (≥ 1.0 mm short) comes from the same 7 cells, so lineage 8 is its first out-of-sample test.
