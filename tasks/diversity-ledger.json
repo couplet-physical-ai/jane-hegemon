@@ -4859,6 +4859,31 @@
     "reslide"
    ],
    "source": "tasks/T574/task.json"
+  },
+  {
+   "task": "T575",
+   "title": "Push the yarn carton onto the taped spot",
+   "batch": "L9 trickle 3",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, navy band",
+     "material": "corrugated cardboard",
+     "state": "carton of knitting yarn, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T575/task.json"
   }
  ]
 }
