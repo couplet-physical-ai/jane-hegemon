@@ -5003,6 +5003,31 @@
     "reslide"
    ],
    "source": "tasks/T579/task.json"
+  },
+  {
+   "task": "T580",
+   "title": "Push the pouch carton onto the taped spot",
+   "batch": "L9 trickle 5",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, rust-red band",
+     "material": "corrugated cardboard",
+     "state": "carton of foil tea pouches, closed, too wide to grip; set down turned about 30 degrees (v:snag)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T580/task.json"
   }
  ]
 }
