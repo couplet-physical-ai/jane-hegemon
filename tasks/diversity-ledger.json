@@ -4886,6 +4886,32 @@
     "reslide"
    ],
    "source": "tasks/T575/task.json"
+  },
+  {
+   "task": "T576",
+   "title": "Stand the leather-balm box orange end up in the kit tray",
+   "batch": "L9 trickle 4",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end, plum label",
+     "material": "printed board",
+     "state": "tall box of a tin of leather balm, closed; lying on its side (v:tipped)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T576/task.json"
   }
  ]
 }
