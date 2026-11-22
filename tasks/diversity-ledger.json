@@ -4834,6 +4834,31 @@
     "unstack"
    ],
    "source": "tasks/T573/task.json"
+  },
+  {
+   "task": "T574",
+   "title": "Push the hop-cone carton onto the taped spot",
+   "batch": "L9 trickle 3",
+   "lineage": 9,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, hop-green band",
+     "material": "corrugated cardboard",
+     "state": "carton of whole hop cones, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T574/task.json"
   }
  ]
 }
