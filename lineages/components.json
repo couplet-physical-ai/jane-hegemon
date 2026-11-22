@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-22T15:44:20Z",
+ "built_at": "2026-11-22T21:43:01Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -3258,8 +3258,74 @@
     "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "champion": "g1-338a32324d4277b0",
+    "promoted": false,
+    "dO": -0.022,
+    "ciO": [
+     -0.027,
+     -0.017
+    ],
+    "lowerO": -0.026,
+    "dK": -0.027,
+    "ciK": [
+     -0.034,
+     -0.021
+    ],
+    "lowerK": -0.033,
+    "dF": -0.017,
+    "ciF": [
+     -0.025,
+     -0.008
+    ],
+    "lowerF": -0.023,
+    "gates": [
+     "K non-inferiority",
+     "first-time L2-on success"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.05,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.067,
+      "n": 54
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.021,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.028,
+      "n": 552
+     },
+     "person": {
+      "d": 0,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.216,
+    "nCalls": 134
    },
    "kind": "new"
   },
@@ -3303,12 +3369,70 @@
     "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library"
    ],
    "effect": {
-    "status": "pending",
+    "status": "measured",
+    "verdict": "not promoted",
     "nights": [
      true,
      true
     ],
-    "note": "no verdict yet"
+    "champion": "g1-338a32324d4277b0",
+    "promoted": false,
+    "dO": -0.007,
+    "ciO": [
+     -0.01,
+     -0.003
+    ],
+    "lowerO": -0.009,
+    "dK": -0.007,
+    "ciK": [
+     -0.012,
+     -0.001
+    ],
+    "lowerK": -0.011,
+    "dF": -0.006,
+    "ciF": [
+     -0.012,
+     -0.002
+    ],
+    "lowerF": -0.01,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.05,
+      "n": 54
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.001,
+      "n": 552
+     },
+     "person": {
+      "d": 0,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.021,
+      "n": 14
+     }
+    },
+    "dCalls": 0.015,
+    "nCalls": 134
    },
    "kind": "new"
   }
