@@ -207,6 +207,24 @@ AWS_PROFILE=exowatt-sso timeout 600 python3 -m stage status --reap   # releases 
 ends. Record the stop in the lineage's change-ledger (`operator-redraft` / `operator-rerun`, and `lane-capacity` for
 the generation when its nights lost lanes) and in NOTES.md.
 
+### Voiding a round, and carrying it (D92)
+
+An instrument defect that decided a round is ruled by the operator in `runs/lineage-N/rounds/<cand>/instrument-void.json`
+`{reason, by, ts}`. stage/round.py then marks the round's runs invalid. The component ledger lists the candidate as
+`voided`, and the dossier lists it as never measured ("may be resubmitted").
+
+Add `"carry": {"gen": n, "why": "..."}` to put the candidate itself into generation n. Write it before n drafts: the
+pack reads the ruling when n drafts, with no restart (a lineage process started before this code landed needs one).
+- **What gets carried:** the candidate's files rebased onto the champion of n. It takes a slot as a required draft
+  labelled `carried-<label>`, once, and leaves the drafter at least one slot.
+- **When it is not carried:** if the champion of n changed one of its files differently, it is not carried and the
+  drafter is asked to build it again.
+- **Check first:** see what generation n will carry before it drafts (read-only):
+
+```bash
+JH_EXAM=pack/exams/lineage-N.json timeout 300 node scripts/carry-dryrun.ts /data/jane-hegemon/runs/lineage-N <n> [champion-id]
+```
+
 Install (once; the unit file is the repo's):
 
 ```bash

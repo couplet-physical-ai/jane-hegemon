@@ -4978,3 +4978,33 @@ trainrepair's build (21c7071) dry-ran the first amendment. It replaced 14 slots 
   idea. That says nothing for or against "generic rungs carry geometry code", and a later draft may carry the idea
   again.
 - **The plateau rule (3):** if gen 3 retains the champion, the streak counts as usual. Gen 3 had two fair candidates.
+
+### D92 addendum: carrying a rig-voided candidate (worker, 16:00Z)
+
+An operator ruling `rounds/<id>/instrument-void.json` may add `"carry": {"gen": n, "why": "..."}`. Generation n then
+puts the voided candidate in itself, as a required draft (core `Pack.requiredDrafts`; pack.ts `carriedDrafts`), after
+D78's start library when there is one.
+- **Files:** everything in its `gens/gen-g/cands/<id>/` except candidate.json, rebased onto the current champion.
+  - **Base:** the champion gen g drafted against. That is `gens/gen-g/record.json` `championBefore`, or, before g's
+    verdict, the core's first dossier line `## Champion <id> …` in `gens/gen-g/dossier.md`. Its files come from
+    `gens/gen-K/cands/<id>/`, or for `g0-…` from state.json's seed dir.
+  - **Rebase:** files only the candidate changed are its own; the rest are the champion's. A file both changed
+    differently is a conflict: no carry, a `carry: …` log line, and a soft dossier ask to build the mechanism again in
+    one of the drafter's slots.
+- **Label and rationale:** `carried-<label>` (the core has no label rule beyond non-empty). The rationale is "Carried by
+  the operator (D92): <round> was voided for a rig defect (<reason up to its first parenthesis>), its mechanism never
+  measured. …", then the original. Its `combines` stays, so the component ledger reads it as the same combination.
+- **Once, and never every slot:** a round an earlier generation carried (a candidate whose rationale opens that way) is
+  skipped, and so is any carry beyond count − 1 required drafts.
+- **Lint:** each required draft is exempt exactly once, matched by its exact changed files against the champion. It
+  joins the draft's set: the start library as the F candidate (D78, unchanged), a carry only if `fTarget` says so.
+  - A drafter's copy or near-copy is still refused (a near-duplicate of the carried slot).
+  - A voided candidate with a carry ruling is never measured, so it no longer counts as a near-duplicate prior.
+- **Dossier:** "One slot of this generation is already taken: <label> …", with the drafter's count. The carried round
+  leaves the "may be resubmitted" list.
+- **Scope:** drafting rules only. Digests L5 `b64bf9ff633646a3`, L6 `d148f952444dd28e`, L7 `26776e5fdb8bfd39` are
+  unchanged. Tests: `pack/test/carry.test.ts`. Dry run (read-only): `scripts/carry-dryrun.ts`.
+- **Lineage 7 gen 4:** it carries g3-9bda as `carried-combo-every-generic-rung-carries-geometry-code-tried-on-twin`
+  (`skills/crystallizer/SKILL.md`, `recipe.json`).
+  - If gen 3 keeps g1-338a, it is an exact copy; if it promotes g3-8d13 (realtime skill), a clean rebase.
+  - If it promotes g3-cad1, both changed `skills/crystallizer/SKILL.md`: a conflict, so no carry and the dossier asks.

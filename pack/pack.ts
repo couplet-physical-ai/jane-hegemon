@@ -877,12 +877,15 @@ export function draftCount(argv: string[] = process.argv, env: NodeJS.ProcessEnv
  * ledger has >= 2 promising components from >= 2 candidates. A ledger that cannot be built fails open (D51 only). */
 export function noveltyLint(files: Files, champion: Files, prior: () => PriorCandidate[] = () => priorCandidates(), now = Date.now(),
   opts: { vlaPerGen?: number; perGen?: Record<string, number>; ledger?: () => Ledger | undefined; allowed?: string[]; count?: number;
-    commit?: boolean; firstTime?: boolean; required?: boolean; declared?: unknown } = {}): string[] {
+    commit?: boolean; firstTime?: boolean; required?: boolean; requiredF?: boolean; declared?: unknown } = {}): string[] {
   const champ = championDigest(champion);
   if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) {
     draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
-    // D78: the generation's required candidate stays in it however long the drafter takes (linted before the drafter)
-    if (requiredSeen?.champion === champ) draftSeen = { ...draftSeen, changes: [requiredSeen.change], kinds: [requiredSeen.kind], fCands: [true] };
+    // D78/D92: the generation's required candidates stay in it however long the drafter takes (linted before the drafter)
+    if (requiredSeen?.champion === champ) {
+      draftSeen = { ...draftSeen, changes: requiredSeen.entries.map((e) => e.change), kinds: requiredSeen.entries.map((e) => e.kind),
+        fCands: requiredSeen.entries.map((e) => e.f) };
+    }
   }
   let led: Ledger | undefined;
   let cls: Classification | undefined;
@@ -914,13 +917,15 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   }
   // D78: the operator's required candidate (pack requiredDrafts; the lint exempts exactly it, matched by takeRequired):
   // no D51 / D62 / D75 / first-time refusal applies to it; it joins this draft's set as the generation's F candidate,
-  // so the drafter's slots are counted and checked against it
+  // so the drafter's slots are counted and checked against it. D92: a carried candidate likewise, an F candidate only
+  // when fTarget says so (opts.requiredF)
   if (opts.required) {
     if (opts.commit !== false) {
       const change = changeSet(files, champion);
+      const f = opts.requiredF ?? true;
       draftSeen = { ...draftSeen, at: now, changes: [...draftSeen.changes, change], kinds: [...draftSeen.kinds, cls],
-        fCands: [...draftSeen.fCands, true] };
-      requiredSeen = { champion: champ, change, kind: cls };
+        fCands: [...draftSeen.fCands, f] };
+      requiredSeen = { champion: champ, entries: [...(requiredSeen?.champion === champ ? requiredSeen.entries : []), { change, kind: cls, f }] };
     }
     return [];
   }
@@ -946,8 +951,9 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   const problems = noveltyProblems(files, champion, pri, draftSeen.changes,
     { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds), comboSlot: need !== null, baseLines,
       // a candidate whose nights were cut off before any rehearsal finished was never measured: carrying it again is no
-      // near-duplicate (Hegemon, Nov 18)
-      untested: new Set((led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id)) });
+      // near-duplicate (Hegemon, Nov 18). D92: nor is a rig-voided one the operator ruled to carry
+      untested: new Set([...(led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id),
+        ...carryRuled(pri)]) });
   // first-time steering (overseer, Nov 19): one F candidate a generation (lineages with first-time tasks); the last slot
   // is sent back once none is, and the requirement is waived after F_MISSES_MAX refused attempts in a draft
   const isF = fTarget(files, champion);
@@ -983,28 +989,60 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   return problems;
 }
 
+/** D92: the prior candidates whose round was voided with a carry ruling (rounds/<id>/instrument-void.json `carry`):
+ * never measured, so a drafter's own build of the mechanism is no near-duplicate of them (a copy of the carried
+ * candidate still is: it is in this draft's set). Fails open to none. */
+export function carryRuled(prior: PriorCandidate[], runsRoot: string = process.env.JH_RUNS ?? "/data/jane-hegemon/runs"): string[] {
+  const out: string[] = [];
+  for (const p of prior) {
+    const v = join(runsRoot, p.lineage, "rounds", p.id, "instrument-void.json");
+    try {
+      if (existsSync(v) && (JSON.parse(readFileSync(v, "utf8")) as { carry?: unknown }).carry) out.push(p.id);
+    } catch {
+      // not a ruling
+    }
+  }
+  return out;
+}
+
 const championDigest = (champion: Files): string => createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
 
 // ---------------------------------------------------------------- D78: the required start-library candidate
 
-/** The required candidate requiredDrafts handed the core, until the lint has seen it once (the exemption is for exactly
- * that candidate: the same champion and the same start-library.json, nothing else changed). */
-let requiredPending: { champion: string; text: string } | null = null;
-/** The required candidate the lint accepted this generation (kept in the draft's set across the draft window). */
-let requiredSeen: { champion: string; change: Set<string>; kind: Classification | undefined } | null = null;
+/** A required candidate requiredDrafts handed the core (D78's start library, D92's carries), until the lint has seen it
+ * once (the exemption is for exactly that candidate: the same champion and exactly the same changed files and bytes;
+ * for the start library: start-library.json alone). */
+export interface RequiredPending { champion: string; diff: Files; kind: "start-library" | "carry"; label: string }
+let requiredPending: RequiredPending[] = [];
+/** The required candidates the lint accepted this generation (kept in the draft's set across the draft window). */
+let requiredSeen: { champion: string; entries: { change: Set<string>; kind: Classification | undefined; f: boolean }[] } | null = null;
 
-/** True once, for the candidate requiredDrafts returned (then cleared): the lint exempts exactly it. */
-export function takeRequired(files: Files, champion: Files): boolean {
-  const p = requiredPending;
-  if (!p || p.champion !== championDigest(champion)) return false;
+/** The files of `files` that differ from the champion's (what the core keeps of a required draft). */
+const diffOf = (files: Files, champion: Files): Files => Object.fromEntries(Object.entries(files).filter(([p, t]) => champion[p] !== t));
+
+/** Hand the lint one required candidate (requiredDrafts does, per draft it returns). */
+export function pendRequired(kind: RequiredPending["kind"], label: string, files: Files, champion: Files): void {
+  requiredPending.push({ champion: championDigest(champion), diff: diffOf(files, champion), kind, label });
+}
+
+/** The pending required candidate these files are exactly (then cleared: each is exempt once), or null. */
+export function takeRequiredDraft(files: Files, champion: Files): RequiredPending | null {
+  if (requiredPending.length === 0) return null;
+  const champ = championDigest(champion);
   const changed = Object.keys(files).filter((f) => files[f] !== champion[f]);
-  if (changed.length !== 1 || changed[0] !== START_LIBRARY || files[START_LIBRARY] !== p.text) return false;
-  requiredPending = null;
-  return true;
+  const i = requiredPending.findIndex((p) => p.champion === champ && Object.keys(p.diff).length === changed.length &&
+    changed.every((f) => f in p.diff && p.diff[f] === files[f]));
+  if (i < 0) return null;
+  return requiredPending.splice(i, 1)[0];
+}
+
+/** True once, for a candidate requiredDrafts returned (then cleared): the lint exempts exactly it. */
+export function takeRequired(files: Files, champion: Files): boolean {
+  return takeRequiredDraft(files, champion) !== null;
 }
 
 export function _resetRequired(): void {
-  requiredPending = null;
+  requiredPending = [];
   requiredSeen = null;
 }
 
@@ -1099,7 +1137,8 @@ export function requiredStartLibrary(examFile: Pick<ExamFile, "start_library">, 
 
 /** The dossier lines on start libraries (only with the exam key): the slot the required candidate takes this generation,
  * or that the champion starts from one (candidates inherit it). Words that never reach Jane are kept out. */
-export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, champion: Files, draft: DraftedCandidate | null, count: number): string[] {
+export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, champion: Files, draft: DraftedCandidate | null, count: number,
+  taken = 1): string[] {
   if (!examFile.start_library) return [];
   const lines: string[] = [];
   const mine = startChoice(champion[START_LIBRARY]);
@@ -1114,8 +1153,10 @@ export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, c
         "library is the hybrid one (the known procedure answered exactly as now, every other procedure the " +
         "procedure-agnostic way) with one generic fix: its look-again recovery no longer puts a size-matched stand-in " +
         "in place of the item after a failure the routine explained itself. " : "") +
-        `It counts as this generation's first-time (F) candidate and takes one of the ${count} slots: draft the other ` +
-        `${Math.max(0, count - 1)}, each a different mechanism from it and from each other. Do not draft another candidate ` +
+        `It counts as this generation's first-time (F) candidate and takes one of the ${count} slots` +
+        // D92: a carried candidate takes another (its own section below); taken = 1 is D78's text exactly
+        `${taken > 1 ? ` (the operator's carried candidate${taken > 2 ? "s" : ""} below take${taken > 2 ? "" : "s"} ${taken - 1} more)` : ""}` +
+        `: draft the other ${Math.max(0, count - taken)}, each a different mechanism from it and from each other. Do not draft another candidate ` +
         "that only chooses a start library.",
       "",
       `**A retried component rides on it (overseer, Nov 19).** A candidate that retries a component the ledger lists as ` +
@@ -1127,6 +1168,230 @@ export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, c
     lines.push("", `## The champion starts from the ${mine} start library (D78)`, "",
       `The champion's \`${START_LIBRARY}\` chooses \`${mine}\`: every candidate keeps it (leave the file out), so its day ` +
         "and its nights start from that library, and your changes build on it.");
+  }
+  return lines;
+}
+
+// ---------------------------------------------------------------- D92 addendum: carrying a rig-voided candidate
+// An operator ruling rounds/<id>/instrument-void.json {reason, by, ts} may ask for a carry: `"carry": {"gen": n, "why"}`.
+// Generation n then puts that candidate in itself (Pack.requiredDrafts, after D78's start library), its files rebased
+// onto the current champion, once. Without the key nothing changes.
+
+/** An instrument-void ruling that asks for a carry. `gen`: the voided candidate's generation (its id g<gen>-...). */
+export interface CarryRuling { round: string; gen: number; reason: string; carryGen: number; why: string }
+
+/** Every ruling under <runDir>/rounds that has a `carry` with an integer gen (sorted by round id). */
+export function carryRulings(runDir: string): CarryRuling[] {
+  const rounds = join(runDir, "rounds");
+  if (!existsSync(rounds)) return [];
+  const out: CarryRuling[] = [];
+  for (const id of readdirSync(rounds).sort()) {
+    const m = /^g(\d+)-[0-9A-Za-z-]+$/.exec(id);
+    const p = join(rounds, id, "instrument-void.json");
+    if (!m || !existsSync(p)) continue;
+    let v: { reason?: unknown; carry?: { gen?: unknown; why?: unknown } };
+    try {
+      v = JSON.parse(readFileSync(p, "utf8")) as typeof v;
+    } catch {
+      console.error(`carry: ${p} is not JSON: no carry`);
+      continue;
+    }
+    if (!v?.carry || typeof v.carry !== "object") continue;
+    if (!Number.isInteger(v.carry.gen)) {
+      console.error(`carry: ${p} carry.gen ${JSON.stringify(v.carry.gen)} is not a generation: no carry`);
+      continue;
+    }
+    out.push({ round: id, gen: Number(m[1]), reason: String(v.reason ?? ""), carryGen: v.carry.gen as number, why: String(v.carry.why ?? "") });
+  }
+  return out;
+}
+
+/** The rationale's first words, by which a later generation knows the round was carried already. */
+export const carryRationalePrefix = (round: string): string => `Carried by the operator (D92): ${round} was voided for a rig defect`;
+
+/** Did a generation before `generation` carry the round (a candidate of gens/gen-K, K < generation, whose rationale
+ * starts with carryRationalePrefix(round))? */
+export function carriedBefore(runDir: string, round: string, generation: number): boolean {
+  const gens = join(runDir, "gens");
+  if (!existsSync(gens)) return false;
+  const prefix = carryRationalePrefix(round);
+  for (const g of readdirSync(gens).filter((d) => /^gen-\d+$/.test(d) && Number(d.slice(4)) < generation)) {
+    const cands = join(gens, g, "cands");
+    if (!existsSync(cands)) continue;
+    for (const id of readdirSync(cands)) {
+      try {
+        const meta = JSON.parse(readFileSync(join(cands, id, "candidate.json"), "utf8")) as { rationale?: unknown };
+        if (typeof meta.rationale === "string" && meta.rationale.startsWith(prefix)) return true;
+      } catch {
+        // a half-written candidate dir carried nothing
+      }
+    }
+  }
+  return false;
+}
+
+/** The id of the champion generation g's candidates were drafted against. The run dir records it twice: the core's
+ * gens/gen-g/record.json `championBefore` (written at g's verdict), and the heading the core writes first in
+ * gens/gen-g/dossier.md before g drafts ("## Champion <id> \"<label>\" (since gen K)"). The record wins; the dossier
+ * heading answers while g's verdict is pending. */
+export function championIdAt(runDir: string, g: number): string | null {
+  const gdir = join(runDir, "gens", `gen-${g}`);
+  try {
+    const rec = JSON.parse(readFileSync(join(gdir, "record.json"), "utf8")) as { championBefore?: unknown };
+    if (typeof rec.championBefore === "string" && rec.championBefore) return rec.championBefore;
+  } catch {
+    // no verdict yet
+  }
+  try {
+    const m = /^## Champion (\S+) /m.exec(readFileSync(join(gdir, "dossier.md"), "utf8"));
+    if (m) return m[1];
+  } catch {
+    // no dossier
+  }
+  return null;
+}
+
+/** A champion's files by id (candidate.json is not one of them): a drafted one (gK-...) from gens/gen-K/cands/<id>/,
+ * the lineage's first champion (g0-...) from the dir state.json's `seed` names (else <runDir>/seed). */
+export function championFilesById(runDir: string, id: string): Files | null {
+  let dir: string | null = null;
+  const m = /^g(\d+)-/.exec(id);
+  if (m && m[1] !== "0") dir = join(runDir, "gens", `gen-${m[1]}`, "cands", id);
+  else if (m) {
+    try {
+      const st = JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { seed?: { id?: string; dir?: string } };
+      if (st.seed?.id === id && st.seed.dir) dir = st.seed.dir;
+    } catch {
+      // no state
+    }
+    dir ??= join(runDir, "seed");
+  }
+  if (!dir || !existsSync(dir)) return null;
+  const files = readTree(dir);
+  return Object.keys(files).length ? files : null;
+}
+
+const sameFiles = (a: Files, b: Files): boolean =>
+  Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((p) => p in b && a[p] === b[p]);
+
+/** Three-way rebase of a candidate drafted against `base` onto `champion`, file by file: changed by the candidate only
+ * -> the candidate's; by the champion only (or by neither) -> the champion's; by both identically -> that; by both
+ * differently -> a conflict (the path is listed, no files). */
+export function rebaseOnto(cand: Files, base: Files, champion: Files): { files: Files; conflicts: string[] } {
+  const files: Files = {};
+  const conflicts: string[] = [];
+  for (const p of [...new Set([...Object.keys(cand), ...Object.keys(base), ...Object.keys(champion)])].sort()) {
+    const b = base[p];
+    const h = champion[p];
+    const c = cand[p];
+    const take = (x: string | undefined) => { if (x !== undefined) files[p] = x; };
+    if (c === b) take(h);
+    else if (h === b) take(c);
+    else if (c === h) take(c);
+    else conflicts.push(p);
+  }
+  return conflicts.length ? { files: {}, conflicts } : { files, conflicts };
+}
+
+/** The ruling's reason up to its first parenthesis, colon or semicolon (at most 160 characters). */
+export function shortReason(reason: string): string {
+  const s = reason.split(/\s\(|[:;](?:\s|$)/)[0].trim().replace(/\s+/g, " ");
+  return (s.length > 160 ? `${s.slice(0, 157).trimEnd()}...` : s) || "no reason recorded";
+}
+
+export interface CarryOutcome {
+  /** in order of round id; each is a DraftedCandidate the core validates and lints like a draft */
+  drafts: (DraftedCandidate & { round: string; gen: number })[];
+  /** rulings for this generation that could not be carried because the current champion changed a file differently */
+  conflicts: { round: string; gen: number; label: string; files: string[] }[];
+  /** every ruling for this generation that was not carried, and why (for the log) */
+  skipped: { round: string; why: string }[];
+}
+
+/** D92 addendum: the candidates generation `generation` carries after a rig defect voided them (instrument-void.json
+ * `carry.gen` = generation): each one's files (its cands dir but candidate.json) rebased onto the current champion,
+ * label `carried-<label>`, the operator's rationale then the original one. Skipped (and logged "carry: ..."): a round
+ * carried before, one without files, one whose base cannot be found, a conflict, one that changes nothing, and any
+ * beyond `slots` (the drafter keeps at least one slot: slots = count - 1 - the start library's). `fields` keeps the
+ * original `combines` declaration (the core records it in candidate.json, so the component ledger reads the carried
+ * candidate as the same combination; the lint never needs it: a required draft is exempt). */
+export function carriedDrafts(generation: number, champion: Files, runDir: string, slots: number,
+  opts: { fields?: boolean; log?: boolean } = {}): CarryOutcome {
+  const out: CarryOutcome = { drafts: [], conflicts: [], skipped: [] };
+  for (const r of carryRulings(runDir).filter((x) => x.carryGen === generation)) {
+    const skip = (why: string) => {
+      out.skipped.push({ round: r.round, why });
+      if (opts.log !== false) console.error(`carry: generation ${generation} does not carry ${r.round}: ${why}`);
+    };
+    if (carriedBefore(runDir, r.round, generation)) { skip("an earlier generation carried it already"); continue; }
+    const dir = join(runDir, "gens", `gen-${r.gen}`, "cands", r.round);
+    const cand = existsSync(dir) ? readTree(dir) : {};
+    if (Object.keys(cand).length === 0) { skip(`no candidate files in ${dir}`); continue; }
+    let meta: { label?: unknown; rationale?: unknown; changed?: unknown; combines?: unknown } = {};
+    try {
+      meta = JSON.parse(readFileSync(join(dir, "candidate.json"), "utf8")) as typeof meta;
+    } catch {
+      // label and rationale fall back below
+    }
+    const label = typeof meta.label === "string" && meta.label.trim() ? meta.label.trim() : r.round;
+    const baseId = championIdAt(runDir, r.gen);
+    const base = baseId ? championFilesById(runDir, baseId) : null;
+    if (!baseId || !base) { skip(`the champion generation ${r.gen} was drafted against (${baseId ?? "not recorded"}) has no files`); continue; }
+    // the base is the right one only if the candidate differs from it in its recorded changes alone
+    const changed = Array.isArray(meta.changed) ? new Set(meta.changed.map(String)) : null;
+    const stray = Object.keys(cand).filter((p) => cand[p] !== base[p] && changed && !changed.has(p));
+    if (stray.length) { skip(`it differs from ${baseId} outside its recorded changes (${stray.join(", ")}): wrong base`); continue; }
+    let files: Files;
+    if (sameFiles(base, champion)) files = cand;
+    else {
+      const rb = rebaseOnto(cand, base, champion);
+      if (rb.conflicts.length) {
+        out.conflicts.push({ round: r.round, gen: r.gen, label, files: rb.conflicts });
+        skip(`conflict: it and the current champion both changed ${rb.conflicts.join(", ")} (from ${baseId}), differently`);
+        continue;
+      }
+      files = rb.files;
+    }
+    if (!Object.keys(files).some((p) => files[p] !== champion[p])) { skip("it changes nothing against the current champion"); continue; }
+    if (out.drafts.length >= slots) { skip(`no slot left (the drafter keeps at least one; ${Math.max(0, slots)} for carries)`); continue; }
+    const rationale = `${carryRationalePrefix(r.round)} (${shortReason(r.reason)}), its mechanism never measured. Unchanged ` +
+      `from generation ${r.gen} except rebased onto the current champion.` +
+      (typeof meta.rationale === "string" && meta.rationale.trim() ? `\n\n${meta.rationale}` : "");
+    const combines = Array.isArray(meta.combines) && meta.combines.length && meta.combines.every((x) => typeof x === "string")
+      ? meta.combines as string[] : undefined;
+    // the core has no label rule beyond non-empty (core/drafter.ts), so the label is not truncated
+    out.drafts.push({ label: `carried-${label}`, rationale, files, round: r.round, gen: r.gen,
+      ...(opts.fields && combines ? { fields: { combines } } : {}) });
+  }
+  return out;
+}
+
+/** The rounds whose carry is done (an earlier generation carried it) or happens in this generation (`now`): the
+ * dossier's voided list leaves them out (they are not to be resubmitted). */
+export function carriedRounds(runDir: string, generation: number, now: Iterable<string> = []): Set<string> {
+  const out = new Set(now);
+  for (const r of carryRulings(runDir)) if (carriedBefore(runDir, r.round, generation)) out.add(r.round);
+  return out;
+}
+
+/** The dossier lines on carried candidates: the slot each one takes (`taken`: all of this generation's required
+ * drafts, the start library's included), and each conflict as a soft ask. Words that never reach Jane are kept out. */
+export function carryDossier(outcome: CarryOutcome, count: number, taken: number): string[] {
+  const lines: string[] = [];
+  const k = Math.max(0, count - taken);
+  for (const d of outcome.drafts) {
+    lines.push("", `## One slot of this generation is already taken: ${d.label} (D92)`, "",
+      `${d.label} is carried after a rig defect voided it in generation ${d.gen} (${d.round}): its mechanism was never ` +
+        "measured, so the operator puts it in itself, unchanged except rebased onto the current champion; you do not " +
+        `draft it. Draft the other ${k} slot${k === 1 ? "" : "s"}, each a different mechanism from it and from each other; ` +
+        "do not resubmit it.");
+  }
+  for (const c of outcome.conflicts) {
+    lines.push("", `## A voided mechanism to build again (D92): ${c.label}`, "",
+      `${c.label} (${c.round}) was voided for a rig defect in generation ${c.gen} and was to be carried into this ` +
+        `generation, but the current champion changed ${c.files.join(", ")} differently, so it is not carried. If its ` +
+        "mechanism still applies on top of the current champion, build it again in one of your slots, on the " +
+        "champion's files (its rationale may cite the round).");
   }
   return lines;
 }
@@ -1400,7 +1665,8 @@ export function rustLibraryDossierLine(k: Record<string, unknown>): string {
 
 export function _resetNoveltyDraft(): void {
   draftSeen = { at: 0, champion: "", changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
-  requiredPending = requiredSeen = null;
+  requiredPending = [];
+  requiredSeen = null;
 }
 
 /** lineages/diagnosis.md (overseer, Nov 19): read at dossier time, so a new diagnosis needs no restart. */
@@ -1742,7 +2008,7 @@ export function regressionDossier(runDir: string, championRuns: RunScore[], g: R
   return lines;
 }
 
-async function dossier(context: DossierContext, regression?: RegressionGate): Promise<string> {
+async function dossier(context: DossierContext, regression?: RegressionGate, carried: Set<string> = new Set()): Promise<string> {
   const lines: string[] = ["## Jane-specific evidence (dev aggregates; cells are referenced by scenario only)", ""];
   // D44: first-time runs are cold exposure: the drafter sees their aggregate F only (no task, scenario or number per
   // scenario); the core checks the dossier for their ids (rule.parts opaque) as it does for held-out.
@@ -1770,7 +2036,7 @@ async function dossier(context: DossierContext, regression?: RegressionGate): Pr
   if (existsSync(roundsDir)) {
     for (const id of readdirSync(roundsDir)) {
       const v = join(roundsDir, id, "instrument-void.json");
-      if (!existsSync(v)) continue;
+      if (!existsSync(v) || carried.has(id)) continue;   // D92: a carried round is not to be resubmitted
       const cj = join(context.runDir, "gens", `gen-${id.split("-")[0].slice(1)}`, "cands", id, "candidate.json");
       const label = existsSync(cj) ? String((JSON.parse(readFileSync(cj, "utf8")) as { label?: string }).label ?? id) : id;
       voided.push(`- ${label} (${id}): not measured. ${String((JSON.parse(readFileSync(v, "utf8")) as { reason?: string }).reason ?? "")}`);
@@ -1933,6 +2199,17 @@ export default function janePack(): Pack {
   const frozen = frozenFiles(examFile, labDir);
   const fake = process.env.JH_FAKE === "1";
   const started = new Map<string, Promise<string>>();
+  // D78 + D92: a generation's required drafts, the same for the dossier and requiredDrafts: the start library first (only
+  // with the exam key), then the carried candidates (as many as leave the drafter one slot). `fields`: a carry keeps its
+  // `combines` exactly where the drafter may declare one (draftFields)
+  const requiredPlan = (generation: number, champion: Files, runDir: string, log: boolean) => {
+    const startLibrary: { draft: DraftedCandidate | null; why: string } = startLibraryOn(examFile)
+      ? requiredStartLibrary(examFile, generation, champion, runDir) : { draft: null, why: "no start libraries in this exam" };
+    const carry: CarryOutcome = runDir
+      ? carriedDrafts(generation, champion, runDir, draftCount() - 1 - (startLibrary.draft ? 1 : 0), { fields: noveltyOn() && !fake, log })
+      : { drafts: [], conflicts: [], skipped: [] };
+    return { startLibrary, carry, taken: (startLibrary.draft ? 1 : 0) + carry.drafts.length };
+  };
 
   const digest = async (): Promise<string> => {
     if (!eventEnv.examDigest) eventEnv.examDigest = await examDigest(pack);
@@ -2049,7 +2326,10 @@ export default function janePack(): Pack {
         await digest();
         await timingEvent(context.runDir, { event: "draft-started", gen: context.generation });
       }
-      const text = await dossier(context, regression);
+      // D78 + D92: the same required drafts requiredDrafts puts in next (the start library, then carries)
+      const plan = context.domain?.name === "harness" ? requiredPlan(context.generation, context.champion.files, context.runDir, false) : null;
+      const text = await dossier(context, regression,
+        plan && context.runDir ? carriedRounds(context.runDir, context.generation, plan.carry.drafts.map((d) => d.round)) : undefined);
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
@@ -2059,8 +2339,9 @@ export default function janePack(): Pack {
           ? (examFile.night?.vlm_refresh?.max_min ?? 10) : undefined) : []).map((l) => `\n${l}`).join("")}` +
         `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}` +
         `${(startLibraryOn(examFile) ? startLibraryDossier(examFile, context.champion.files,
-          requiredStartLibrary(examFile, context.generation, context.champion.files, context.runDir).draft, draftCount()) : [])
-          .map((l) => `\n${l}`).join("")}`;
+          plan?.startLibrary.draft ?? null, draftCount(), plan?.taken ?? 1) : [])
+          .map((l) => `\n${l}`).join("")}` +
+        `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain, meta?: { label?: string; rationale?: string; fields?: Record<string, unknown> }) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
@@ -2069,8 +2350,10 @@ export default function janePack(): Pack {
           startLibrary: examFile.start_library, rustNight: rustNightOn(examFile) }),
         ...(harness && champion ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
       ];
-      // D78: exactly the candidate requiredDrafts put in (once): exempt from D51 / D62 / D75 / first-time steering
-      const required = Boolean(champion) && startLibraryOn(examFile) && takeRequired({ ...(champion ?? {}), ...candidate }, champion ?? {});
+      // D78: exactly the candidate requiredDrafts put in (once): exempt from D51 / D62 / D75 / first-time steering. D92: so
+      // is each carried one, an F candidate only when fTarget says so (the start library is one by D78)
+      const pend = champion ? takeRequiredDraft({ ...champion, ...candidate }, champion) : null;
+      const required = pend !== null;
       return [...other,
         ...(harness && champion
           ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
@@ -2080,6 +2363,7 @@ export default function janePack(): Pack {
             // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
             // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
             commit: other.length === 0, firstTime: ftFrozen(examFile), ...(required ? { required: true } : {}),
+            ...(pend?.kind === "carry" ? { requiredF: fTarget(candidate, champion) } : {}),
             // D62 addendum (Nov 20): the manifest's declared combination (core Pack.draftFields)
             ...(meta?.fields && meta.fields.combines !== undefined ? { declared: meta.fields.combines } : {}) }) : []),
       ];
@@ -2089,18 +2373,26 @@ export default function janePack(): Pack {
     draftFields: (domain: Domain): Record<string, string> => (noveltyOn() && domain?.name === "harness" && !fake ? {
       combines: COMBINES_FIELD_DOC } : {}),
     // D78 (hegemon core Pack.requiredDrafts): the operator's own candidate in a generation, before the drafter's
+    // D92 addendum: then the candidates a rig defect voided that the operator ruled to carry into this generation
     requiredDrafts: (rctx: { generation: number; domain: Domain; champion: Files; runDir: string }): DraftedCandidate[] => {
-      if (!startLibraryOn(examFile) || rctx.domain?.name !== "harness") return [];
-      requiredPending = requiredSeen = null;   // a new generation
-      const { draft, why } = requiredStartLibrary(examFile, rctx.generation, rctx.champion, rctx.runDir);
-      if (!draft) {
-        if (examFile.start_library?.required && rctx.generation >= examFile.start_library.required.gen)
-          console.error(`D78: no required start-library candidate in generation ${rctx.generation}: ${why}`);
-        return [];
+      if (rctx.domain?.name !== "harness") return [];
+      _resetRequired();   // a new generation
+      const plan = requiredPlan(rctx.generation, rctx.champion, rctx.runDir, true);
+      const out: DraftedCandidate[] = [];
+      const { draft, why } = plan.startLibrary;
+      if (draft) {
+        pendRequired("start-library", draft.label, draft.files, rctx.champion);
+        console.error(`D78: generation ${rctx.generation} carries the required candidate "${draft.label}"`);
+        out.push(draft);
+      } else if (startLibraryOn(examFile) && examFile.start_library?.required && rctx.generation >= examFile.start_library.required.gen) {
+        console.error(`D78: no required start-library candidate in generation ${rctx.generation}: ${why}`);
       }
-      requiredPending = { champion: championDigest(rctx.champion), text: draft.files[START_LIBRARY] };
-      console.error(`D78: generation ${rctx.generation} carries the required candidate "${draft.label}"`);
-      return [draft];
+      for (const { round, gen: _g, ...d } of plan.carry.drafts) {
+        pendRequired("carry", d.label, d.files, rctx.champion);
+        console.error(`D92: generation ${rctx.generation} carries "${d.label}" (round ${round}, voided for a rig defect)`);
+        out.push(d);
+      }
+      return out;
     },
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression, ftL2On }),
     scriptedDraft,
