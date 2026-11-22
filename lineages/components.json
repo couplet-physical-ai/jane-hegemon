@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-22T03:59:00Z",
+ "built_at": "2026-11-22T06:10:18Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 45,
-  "components": 98,
+  "candidates": 48,
+  "components": 108,
   "promising": 23,
   "untested": 2
  },
@@ -2997,6 +2997,61 @@
     "l5/g1/hybrid-start-library-2/start-library",
     "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library"
    ]
+  },
+  {
+   "id": "g2-328147876b28e290",
+   "label": "combo-floor-notes-and-name-the-item-on-shipping-nights",
+   "lineage": 7,
+   "gen": 2,
+   "components": [
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/crystallizer-skill",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/recipe",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/realtime-skill",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+    "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill",
+    "l5/g1/combo-name-the-item-and-floor-notes/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g2-b8a1ffc097776e37",
+   "label": "own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsal",
+   "lineage": 7,
+   "gen": 2,
+   "components": [
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/crystallizer-skill",
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/recipe",
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-e8208c4ad28a4e44",
+   "label": "generic-causes-typed-by-evidence-one-procedure-out",
+   "lineage": 7,
+   "gen": 2,
+   "components": [
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/crystallizer-skill",
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/recipe",
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -5255,6 +5310,255 @@
    "sections": [],
    "tags": [],
    "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/crystallizer-skill",
+   "candidate": "g2-328147876b28e290",
+   "label": "combo-floor-notes-and-name-the-item-on-shipping-nights",
+   "lineage": 7,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/recipe",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/realtime-skill",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 136,
+    "removed": 47
+   }
+  },
+  {
+   "id": "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/recipe",
+   "candidate": "g2-328147876b28e290",
+   "label": "combo-floor-notes-and-name-the-item-on-shipping-nights",
+   "lineage": 7,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/crystallizer-skill",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/realtime-skill",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/realtime-skill",
+   "candidate": "g2-328147876b28e290",
+   "label": "combo-floor-notes-and-name-the-item-on-shipping-nights",
+   "lineage": 7,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "How to decide",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/crystallizer-skill",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/recipe",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 44,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/start-library",
+   "candidate": "g2-328147876b28e290",
+   "label": "combo-floor-notes-and-name-the-item-on-shipping-nights",
+   "lineage": 7,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/crystallizer-skill",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/recipe",
+    "l7/g2/combo-floor-notes-and-name-the-item-on-shipping-nights/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/crystallizer-skill",
+   "candidate": "g2-b8a1ffc097776e37",
+   "label": "own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsal",
+   "lineage": 7,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "Asking for help is a cost: the not-sure budget",
+    "The hand checker: your own labels, sure or silent",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "The look model (when your README lists `refresh-look`)"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/recipe",
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 166,
+    "removed": 47
+   }
+  },
+  {
+   "id": "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/recipe",
+   "candidate": "g2-b8a1ffc097776e37",
+   "label": "own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsal",
+   "lineage": 7,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/crystallizer-skill",
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 5,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/start-library",
+   "candidate": "g2-b8a1ffc097776e37",
+   "label": "own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsal",
+   "lineage": 7,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/crystallizer-skill",
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/recipe"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/crystallizer-skill",
+   "candidate": "g2-e8208c4ad28a4e44",
+   "label": "generic-causes-typed-by-evidence-one-procedure-out",
+   "lineage": 7,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "How the library is built",
+    "The generic code reaches every procedure: type failures by evidence, not by words",
+    "Asking for help is a cost: the not-sure budget",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Night time plan"
+   ],
+   "tags": [],
+   "bundle": [
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/recipe",
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 158,
+    "removed": 48
+   }
+  },
+  {
+   "id": "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/recipe",
+   "candidate": "g2-e8208c4ad28a4e44",
+   "label": "generic-causes-typed-by-evidence-one-procedure-out",
+   "lineage": 7,
+   "gen": 2,
+   "area": "recipe",
+   "file": "skills/crystallizer/recipe.json",
+   "layer": "night",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/crystallizer-skill",
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 3,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/start-library",
+   "candidate": "g2-e8208c4ad28a4e44",
+   "label": "generic-causes-typed-by-evidence-one-procedure-out",
+   "lineage": 7,
+   "gen": 2,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/crystallizer-skill",
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/recipe"
+   ],
    "promising": null,
    "changed": {
     "added": 1,
