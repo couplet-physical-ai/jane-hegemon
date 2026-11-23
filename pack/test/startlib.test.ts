@@ -45,11 +45,17 @@ test("D78: lineage 3's exam digest is unchanged (e25720155a3f6551)", { skip: !ex
   const out = execFileSync(process.execPath, [core, "domains", "--pack", join(REPO, "pack")], {
     env: { ...process.env, NODE_TEST_CONTEXT: "", JH_EXAM: join(REPO, "pack", "exams", "lineage-3.json") }, timeout: 120_000, encoding: "utf8",
   });
-  // D81: lineage 5's boundary patch (stage/exam.py SPLIT_PAGES, applied at the 4 -> 5 boundary after lineage 4 ended)
-  // changes a file in every lineage's frozen set: lineage 3's digest on main is then 8f1ca15166a49c09 (e25720155a3f6551
-  // reproduces at any commit before the patch)
-  const d81 = readFileSync(join(REPO, "stage", "exam.py"), "utf8").includes("SPLIT_PAGES");
-  assert.equal((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1], d81 ? "8f1ca15166a49c09" : "e25720155a3f6551");
+  // Frozen-file edits after lineage 3 ended move the digest HEAD recomputes (D98's note), never its behaviour:
+  // - D81: lineage 5's boundary patch (stage/exam.py SPLIT_PAGES, at the 4 -> 5 boundary): 8f1ca15166a49c09
+  //   (e25720155a3f6551 reproduces at any commit before it);
+  // - b7a3537 (D99 force sensing: stage/round.py _look calls stage/touchspec.py, keyed on exam `era`; lineage 3 has
+  //   none): e4b76ff7d4093b8b;
+  // - D99 note 2: lineage 9's boundary patch (stage/exam.py pages 966000-968999, at the 8 -> 9 boundary): 7bb227ff3fccd5f0.
+  const ex = readFileSync(join(REPO, "stage", "exam.py"), "utf8");
+  const touch = readFileSync(join(REPO, "stage", "round.py"), "utf8").includes("touchspec");
+  const want = !ex.includes("SPLIT_PAGES") ? "e25720155a3f6551" : !touch ? "8f1ca15166a49c09"
+    : !ex.includes("966000") ? "e4b76ff7d4093b8b" : "7bb227ff3fccd5f0";
+  assert.equal((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1], want);
 });
 
 test("D78: the harness domain of lineages 2-3 is the four files, unchanged", () => {
