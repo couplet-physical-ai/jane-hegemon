@@ -78,6 +78,11 @@ def write_ft_exam(exam_path: str, lineage: str, res: dict, digests: core.Digests
             "method": f"the {k} task(s) carried sealed from lineage {res['sealed_from']} are held out first (D72; their "
                       f"packages never left the Vault); random.Random(split_seed).sample(sorted(other TIDs), heldout - "
                       f"{k}) draws the rest; the seed is sealed, published at the final's release"})
+    if res.get("stratified"):   # D99: counts only
+        b["split_draw"].update({**res["stratified"], "method": "family-stratified (D99): every family present holds "
+                                f"out {res['stratified']['heldout_per_family']} task(s) (carried sealed ones first), one "
+                                "random.Random(split_seed) over the families in ascending order; the seed is sealed, "
+                                "published at the final's release"})
     if res["plan"].get("fallback"):
         b["split_draw"]["fallback"] = res["plan"]["fallback"]
     b["heldout_tokens_file"] = str(ftv.tokens_path(digests, lineage).relative_to(Path.cwd())) \
@@ -140,6 +145,13 @@ def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None
                                                   digests=digests)
                 kw["sealed_from"] = str(sc["lineage"])
             full = json.loads(Path(args.exam).read_text())
+            from stage import families as FAM  # noqa: PLC0415
+            if FAM.era2(full):   # D99: every family present holds out at least one task (a family-stratified draw)
+                specs = {**b["tasks"], **{t: s["spec"] for t, s in (kw.get("sealed") or {}).items()}}
+                kw["strata"] = FAM.strata_of(full, specs)
+                kw["heldout_per_family"] = FAM.params(full)["ft_split"]["heldout"]
+                entry["stratified"] = {"families": len(set(kw["strata"].values())),
+                                       "heldout_per_family": kw["heldout_per_family"]}
             res = ftv.draw(args.lineage, b["tasks"], Path(args.tasks_dir),
                            lambda dev, held, specs: FT.plan_power(full, dev, held, specs), store=store, digests=digests,
                            draw_cfg=b.get("draw"), **kw)

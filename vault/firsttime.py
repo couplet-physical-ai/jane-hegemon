@@ -146,7 +146,8 @@ def sealed_carried(src: str, into: str, expect: int, *, store: Store, digests: c
         p = m["packages"][t]
         tj = _tar_task_json(t, p["tar_b64"])
         out[t] = {"spec": {"conditions": list(tj["conditions"]), "profiles": list(tj["profiles"]),
-                           "backend": dict(tj.get("backend") or {})},
+                           "backend": dict(tj.get("backend") or {}),
+                           **({"family": tj["family"]} if "family" in tj else {})},   # D99: the stratum (in memory)
                   "sha256": p["sha256"], "tar_b64": p["tar_b64"]}
     return out
 
@@ -164,11 +165,18 @@ def mark_carried_sealed(src: str, into: str, k: int, *, digests: core.Digests) -
 
 def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, store: Store, digests: core.Digests,
          rand=os.urandom, avoid: set[int] | None = None, draw_cfg: dict | None = None,
-         sealed: dict[str, dict] | None = None, sealed_from: str | None = None) -> dict:
+         sealed: dict[str, dict] | None = None, sealed_from: str | None = None,
+         strata: dict[str, int] | None = None, heldout_per_family: int = 1) -> dict:
     """tasks: TID -> {conditions, profiles, ...} (the exam's first_time.tasks). plan_fn(dev, heldout, specs) -> the power
     plan (stage/firsttime.py plan_power) with "R". Returns the public result (dev, heldout count, R, plan, tokens,
     digest). `sealed` (D72, `sealed_carried`): tasks carried sealed from lineage `sealed_from`, held out first, their
-    packages taken from the Vault as they are (never from tasks_dir)."""
+    packages taken from the Vault as they are (never from tasks_dir).
+
+    D99 (an era-2 exam; vault/cli.py passes `strata`, TID -> family, for every task including the sealed carried ones):
+    the draw is family-stratified, every family present holds out at least one task (stage/families.py strata_draw:
+    `heldout_per_family` per family, the carried sealed ones first). The sealed mapping keeps the strata so the release
+    and ft-verify re-check the draw from the seed; the repo's digest records counts only (no TID, no family per task)."""
+    from stage import families as FAM  # noqa: PLC0415 - pure python, D99's stratified draw
     from stage import firsttime as FT  # noqa: PLC0415 - pure python, the split sizes and scenarios
     core.check_lineage(lineage)
     sealed = dict(sealed or {})
@@ -182,10 +190,18 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
         FT.check_tid(t)
         if t not in sealed and not (tasks_dir / t / "task.json").is_file():
             raise Refused(f"{tasks_dir / t}: no task package (task.json)")
-    try:
-        h, _d = FT.split_sizes(len(tids), draw_cfg, sealed=len(sealed))
-    except FT.FirstTimeError as e:
-        raise Refused(str(e)) from e
+    if strata is not None:
+        if sorted(strata) != tids:
+            raise Refused("the family strata do not name exactly the tasks being drawn")
+        h = len(FAM.strata_draw(strata, heldout_per_family, 0, sorted(sealed)))   # the size only: the seed draws below
+        if len(tids) - h < 1:
+            raise Refused(f"{len(tids)} first-time task(s) in {len(set(strata.values()))} famil(ies): a stratified draw "
+                          f"holding out {h} leaves no first-time-dev task")
+    else:
+        try:
+            h, _d = FT.split_sizes(len(tids), draw_cfg, sealed=len(sealed))
+        except FT.FirstTimeError as e:
+            raise Refused(str(e)) from e
     for p in (digest_path(digests, lineage), tokens_path(digests, lineage)):
         if p.exists():
             raise Refused(f"lineage {lineage}'s first-time split is already drawn ({p}); a lineage is drawn once")
@@ -202,7 +218,10 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
         mark_carried_sealed(str(sealed_from), lineage, len(sealed), digests=digests)   # before anything is burnt
 
     split_seed = int.from_bytes(rand(8), "big")
-    held = split_draw(tids, h, split_seed, sorted(sealed))
+    if strata is not None:
+        held = FAM.strata_draw(strata, heldout_per_family, split_seed, sorted(sealed))
+    else:
+        held = split_draw(tids, h, split_seed, sorted(sealed))
     dev = [t for t in tids if t not in held]
     if set(dev) & set(sealed):
         raise IntegrityError("a task carried sealed was drawn into dev")
@@ -237,7 +256,9 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
     mapping = {"v": 1, "lineage": lineage, "kind": "first-time", "salt": salt, "split_seed": split_seed,
                "tasks": tids, "heldout": held, "dev": dev, "reps": R, "drawn_at": drawn_at, "cells": cells,
                "packages": packages,
-               **({"forced": sorted(sealed), "sealed_from": str(sealed_from)} if sealed else {})}
+               **({"forced": sorted(sealed), "sealed_from": str(sealed_from)} if sealed else {}),
+               **({"strata": dict(sorted(strata.items())), "heldout_per_family": int(heldout_per_family)}
+                  if strata is not None else {})}
     plaintext = canonical(mapping)
 
     ledger.burn(led_key, burnt, drawn_at)                       # burn first: never reused, even on a crash
@@ -254,9 +275,12 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
     digest = {"lineage": lineage, "kind": "first-time", "tasks": len(tids), "heldout_tasks": len(held),
               "dev_tasks": len(dev), "tokens": toks, "reps": R, "n_cells": len(toks) * R, "scenario_count": len(toks),
               "split_seed_sha256": sha256(str(split_seed).encode()),
-              "split_method": ("random.Random(split_seed).sample(sorted(validated TIDs), heldout_tasks)" if not sealed else
+              "split_method": (FAM.STRATIFIED_METHOD if strata is not None else
+                               "random.Random(split_seed).sample(sorted(validated TIDs), heldout_tasks)" if not sealed else
                                "the tasks carried sealed are held out first (D72); random.Random(split_seed).sample("
                                "sorted(other TIDs), heldout_tasks - sealed_carried)"),
+              **({"families": len(set(strata.values())), "heldout_per_family": int(heldout_per_family)}
+                 if strata is not None else {}),
               **({"sealed_carried": len(sealed), "sealed_from_lineage": str(sealed_from)} if sealed else {}),
               "plaintext_sha256": sha256(plaintext), "ciphertext_sha256": sha256(ciphertext),
               "s3_uri": store.uri(key), "secret_id": sid, "drawn_at": drawn_at,
@@ -267,7 +291,9 @@ def draw(lineage: str, tasks: dict[str, dict], tasks_dir: Path, plan_fn, *, stor
     return {"dev": dev, "heldout_tasks": len(held), "heldout": held, "R": R, "plan": plan, "tokens": len(toks),
             "cells": len(toks) * R, "split_seed_sha256": digest["split_seed_sha256"],
             "vault": f"{digest['plaintext_sha256'][:16]}/{digest['ciphertext_sha256'][:16]}",
-            **({"sealed_carried": len(sealed), "sealed_from": str(sealed_from)} if sealed else {})}
+            **({"sealed_carried": len(sealed), "sealed_from": str(sealed_from)} if sealed else {}),
+            **({"stratified": {"families": len(set(strata.values())), "heldout_per_family": int(heldout_per_family)}}
+               if strata is not None else {})}
 
 
 def _open(lineage: str, store: Store, digest: dict) -> dict:
@@ -285,7 +311,12 @@ def _open(lineage: str, store: Store, digest: dict) -> dict:
         raise IntegrityError("sealed first-time mapping does not match the digest's lineage/tokens")
     if sha256(str(m["split_seed"]).encode()) != digest["split_seed_sha256"]:
         raise IntegrityError("the sealed split seed does not match its published sha256")
-    if split_draw(m["tasks"], len(m["heldout"]), int(m["split_seed"]), m.get("forced")) != sorted(m["heldout"]):
+    if m.get("strata") is not None:   # D99: the family-stratified draw
+        from stage import families as FAM  # noqa: PLC0415
+        redo = FAM.strata_draw(m["strata"], int(m.get("heldout_per_family", 1)), int(m["split_seed"]), m.get("forced"))
+    else:
+        redo = split_draw(m["tasks"], len(m["heldout"]), int(m["split_seed"]), m.get("forced"))
+    if redo != sorted(m["heldout"]):
         raise IntegrityError("the sealed held-out tasks are not the seed's draw")
     core.check_seeds([s for c in m["cells"].values() for s in c["seeds"]])
     for t, p in m["packages"].items():

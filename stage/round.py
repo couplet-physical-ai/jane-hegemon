@@ -1760,11 +1760,33 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
     if FT.frozen(EXAM):
         rows = FT.tag_parts(EXAM, rows)
         if any(r.get("part") == "first_time" for r in rows):   # dev and held-out arms (the guard is known-only)
-            ft_event(run, cand_id, split, tag, rows)
+            ft_event(run, cand_id, split, tag, rows, era2_report(run, cand_id, split, tag, rows))
     return rows
 
 
-def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict]) -> None:
+def era2_report(run: Path, cand_id: str, split: str, tag: str, rows: list[dict]) -> dict | None:
+    """D99 (exam `era: 2` only): the arm's Era-2 report (stage/families.py summary: the headline O/K/F, per-family
+    O/K/F, the Era-1 line; aggregates only), one line in the lineage's lineage.log next to the core's generation lines,
+    and the fields the `first-time` event adds. A held-out arm's sealed tokens get their family only from the Vault's
+    release at the final. Reporting only: never fatal, never read by the promotion rule. None for an Era-1 exam."""
+    from stage import families as FAM  # noqa: PLC0415
+    if not FAM.era2(EXAM):
+        return None
+    try:
+        s = FAM.summary(rows, EXAM, FAM.released_families(run) if split == "heldout" else None)
+        gen = ctx().get("gen")
+        head = (f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} " + (f"gen {gen} " if gen is not None else "")
+                + f"{tag} ({split}, {cand_id}): ")
+        with open(run / "lineage.log", "a") as f:
+            f.write(FAM.line(s, head) + "\n")
+        return {"era": 2, "era2": s["headline"], "family_mean_O": s["family_mean_O"], "families": s["families"],
+                "era1": s["era1"]}
+    except Exception as e:  # noqa: BLE001 - reporting only
+        print(f"era-2 report of {tag}: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict], extra: dict | None = None) -> None:
     """The `first-time` event of an arm (docs/concepts/observability.md): F, K and O of the arm, counts only (no
     task id, no scenario id, no per-scenario number), for the console's F curve and the lineage headline."""
     def smean(rs):
@@ -1780,7 +1802,7 @@ def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict]) ->
     r4 = lambda x: None if x is None else round(x, 4)  # noqa: E731
     event(run, {"event": "first-time", "candidate": cand_id, "split": split, "arm": tag, "F": r4(f), "K": r4(k), "O": r4(o),
                 "ft_scenarios": len({r["scenarioId"] for r in ft}), "ft_cells": len(ft),
-                "ft_valid": sum(1 for r in ft if r.get("valid"))})
+                "ft_valid": sum(1 for r in ft if r.get("valid")), **(extra or {})})
 
 
 def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
