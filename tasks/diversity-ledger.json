@@ -5120,7 +5120,7 @@
    "title": "Seat the keyed jaw insert in the axle vise",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
