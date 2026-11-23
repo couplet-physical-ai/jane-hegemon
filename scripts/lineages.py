@@ -3546,7 +3546,7 @@ class Driver:
                     f"was formed from {s.get('dev_tasks', 0) + s.get('heldout_tasks', 0)} tasks, one short of 4 (D72); "
                     f"tol_F {s.get('tol_f')}, 80 %-power MDE of F {s.get('mde80_f')} (wider than a 4-task batch).\n"
                     if s.get("fallback") else "")
-                 + (_e2mod().status_block(s["era2"], ft_ref(n), s.get("era1_prev")) if s.get("era2") else "") + f"{c}\n")
+                 + (_e2mod().status_block(s["era2"], ft_ref(n), s.get("era1_prev"), _e2mod().direct_ref(repo, n)) if s.get("era2") else "") + f"{c}\n")
         p = repo / rel
         cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
         cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \

@@ -120,20 +120,51 @@ def _x(v) -> str:
     return "-" if v is None else f"{float(v):.3f}"
 
 
-def status_block(s: dict, ref: dict | None = None, prev: dict | None = None) -> str:
-    """STATUS.md's Era-2 lines: the headline, the family table (with F_ref per family when the D83 arm reported it) and
-    the Era-1 line (and the previous lineage's rows on the same scenarios)."""
+def direct_ref(repo: Path, n: int) -> dict[str, dict]:
+    """D99 note 5 ruling 1's headroom report: per family, the mean D83 reference score of lineage n's direct-known
+    tasks (exam graduated.tasks with origin era2-direct; each task.json validation.reference.mean). Aggregates only
+    ({"<f>": {"mean", "tasks", "scored"}}); {} when the exam or the packages are not readable. Never raises."""
+    try:
+        exam = jload(Path(repo) / "pack" / "exams" / f"lineage-{n}.json")
+        out: dict[str, dict] = {}
+        for tid, spec in sorted((((exam or {}).get("graduated") or {}).get("tasks") or {}).items()):
+            if not FAM.is_direct(spec):
+                continue
+            f = str(FAM.spec_family(spec) or 0)
+            rec = ((jload(Path(repo) / "tasks" / tid / "task.json", {}) or {}).get("validation") or {}).get("reference")
+            d = out.setdefault(f, {"tasks": 0, "means": []})
+            d["tasks"] += 1
+            if isinstance(rec, dict) and not rec.get("fake") and isinstance(rec.get("mean"), (int, float)):
+                d["means"].append(float(rec["mean"]))
+        return {f: {"mean": round(sum(d["means"]) / len(d["means"]), 4) if d["means"] else None, "tasks": d["tasks"],
+                    "scored": len(d["means"])} for f, d in sorted(out.items(), key=lambda kv: int(kv[0]))}
+    except Exception:   # noqa: BLE001 - reporting never raises in a tick
+        return {}
+
+
+def _dref(d: dict | None) -> str:
+    if not d:
+        return "-"
+    return f"{_x(d.get('mean'))} ({d.get('scored', 0)}/{d.get('tasks', 0)})"
+
+
+def status_block(s: dict, ref: dict | None = None, prev: dict | None = None, direct: dict | None = None) -> str:
+    """STATUS.md's Era-2 lines: the headline, the family table (with F_ref per family when the D83 arm reported it, and
+    the direct-known tasks' mean reference score per family: `direct_ref`, D99 note 5) and the Era-1 line (and the
+    previous lineage's rows on the same scenarios)."""
     h = s["headline"]
     rf = (ref or {}).get("per_family") or {}
+    dr = direct or {}
     rows = "".join(f"| {v['name']} | {_x(v['K'])} | {_x(v['F'])} | {_x(v['O'])} | "
-                   f"{_x((rf.get(f) or {}).get('f_ref'))} | {v['k_scenarios']} | {v['f_scenarios']} |\n"
+                   f"{_x((rf.get(f) or {}).get('f_ref'))} | {_dref(dr.get(f))} | {v['k_scenarios']} | {v['f_scenarios']} |\n"
                    for f, v in s["families"].items())
     e1 = s.get("era1") or {}
     prev_txt = (f"; lineage {prev['lineage']}'s champion on the same {prev['scenarios']} scenarios: K {_x(prev['K'])}"
                 if prev and prev.get("K") is not None else "")
     return (f"- **Era 2** (D99): O {_x(h['O'])} (K {_x(h['K'])}, F {_x(h['F'])}); family mean O "
             f"{_x(s.get('family_mean_O'))}. Families are reporting, not gates.\n\n"
-            "| family | K | F | O | F_ref (D83) | known scenarios | first-time scenarios |\n|---|---|---|---|---|---|---|\n"
+            "| family | K | F | O | F_ref (D83) | direct-known reference mean (scored/tasks; admitted <= 0.90) | known "
+            "scenarios | first-time scenarios |\n|---|---|---|---|---|---|---|---|\n"
             + rows + f"\n- **Era-1 line** (pick-and-place only, the {e1.get('scenarios', 0)} retained scenarios): "
             f"K {_x(e1.get('K'))}{prev_txt}.\n")
 

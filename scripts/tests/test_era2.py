@@ -219,7 +219,23 @@ class Reporting(unittest.TestCase):
             self.assertEqual(E2.verdict_fields(run, {"task": "P4a"}, 1), {})
             s = FAM.summary(rows, ex)
             txt = E2.status_block(s, {"per_family": {"1": {"f_ref": 0.1}}}, {"lineage": 8, "K": 0.9, "scenarios": 1})
-            self.assertIn("| insertion and assembly | - | 0.000 | - | 0.100 | 0 | 1 |", txt)
+            self.assertIn("| insertion and assembly | - | 0.000 | - | 0.100 | - | 0 | 1 |", txt)
+            # D99 note 5: the direct-known tasks' mean reference score per family (aggregates only)
+            repo = run / "repo"
+            (repo / "pack" / "exams").mkdir(parents=True)
+            (repo / "pack" / "exams" / "lineage-9.json").write_text(json.dumps({**ex, "graduated": {"tasks": {
+                "T912": {"family": 1, "origin": "era2-direct"}, "T913": {"family": 1, "origin": "era2-direct"},
+                "T914": {"family": 1, "origin": "era2-direct"}, "T915": {"family": 1}}}}))
+            for t, m in (("T912", 0.75), ("T913", 0.5), ("T915", 0.0)):
+                (repo / "tasks" / t).mkdir(parents=True)
+                (repo / "tasks" / t / "task.json").write_text(json.dumps({"id": t, "validation": {"reference": {"mean": m}}}))
+            dr = E2.direct_ref(repo, 9)
+            self.assertEqual(dr, {"1": {"mean": 0.625, "tasks": 3, "scored": 2}})
+            self.assertEqual(E2.direct_ref(repo, 10), {})
+            txt2 = E2.status_block(s, {"per_family": {"1": {"f_ref": 0.1}}}, None, dr)
+            self.assertIn("| insertion and assembly | - | 0.000 | - | 0.100 | 0.625 (2/3) | 0 | 1 |", txt2)
+            self.assertIn("direct-known reference mean", txt2)
+            self.assertNotIn("T912", txt2)
             self.assertIn("lineage 8's champion on the same 1 scenarios: K 0.900", txt)
             self.assertNotIn("T911", txt)
 

@@ -46,7 +46,7 @@ reporting, not gates. A new family starts near zero; that is the new yardstick, 
 | `lineage.log` | one line per scored arm: `gen N <tag> (<split>, <candidate>): Era 2 O .. (K .., F ..); family mean O ..; <family> O .. K .. F ..; ...; Era-1 line (pick-and-place, n retained scenarios) K ..` | `stage/round.py era2_report` |
 | `events.jsonl` `first-time` | additive `era: 2`, `era2 {O, K, F}`, `family_mean_O`, `families {"<f>": {name, K, F, O, k_scenarios, f_scenarios}}`, `era1 {K, scenarios, of}` | the same |
 | `events.jsonl` `generation-verdict` | the same additive fields for the champion after the verdict | `scripts/lineages.py verdicts` |
-| `lineages/lineage-N/STATUS.md` | an "Era 2" table in the first-time block (with F_ref per family) and the Era-1 line, also computed on lineage N−1's champion rows | `scripts/lineages.py write_ft_status` |
+| `lineages/lineage-N/STATUS.md` | an "Era 2" table in the first-time block (with F_ref per family and the direct-known tasks' mean reference score per family, `era2.py direct_ref`, so a low-headroom family is visible) and the Era-1 line, also computed on lineage N−1's champion rows | `scripts/lineages.py write_ft_status` |
 | the dossier | "Era 2 by task family": the champion's K, F and O per family and the Era-1 line; aggregates only, no task id, Veil-clean | `pack/families.ts era2Dossier` |
 | the D83 reference | `per_family` in `reference/results/lineage-N.json` (F_ref per family) | `stage/refarm.py per_family` |
 
