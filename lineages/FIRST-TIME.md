@@ -143,7 +143,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 187 | 184.25 (185) | 5.24 (8) | 11.93 (58) | 8.22 (12) | 3.71 (4) | 5.13 (7) |
+| (a) every task ever authored | 189 | 186.25 (187) | 5.33 (8) | 12.01 (58) | 8.18 (12) | 3.70 (4) | 5.29 (7) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
 | (c) the ready pool | 35 | 35.00 (35) | 4.98 (6) | 3.07 (4) | 4.78 (5) | 2.81 (3) | 3.76 (4) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
@@ -171,6 +171,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 | batch: L10 trickle 1 | 0 | none yet | none yet | none yet | none yet | none yet | none yet |
 | batch: E2 step 1 insertion | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: Era2 wave 1 prototypes | 3 | 3.00 (3) | 4.00 (4) | 4.00 (4) | 1.89 (2) | 1.89 (2) | 3.00 (3) |
+| batch: E2 step 2 multi-step | 2 | 2.00 (2) | 2.00 (2) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).
