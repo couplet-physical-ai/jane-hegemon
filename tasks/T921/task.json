@@ -183,7 +183,8 @@
    "pauses": {
     "90": 0.5
    },
-   "untilt_s": 3.0
+   "untilt_s": 3.0,
+   "repour": "always"
   },
   "retries": 1,
   "wide_m": 0.12,
