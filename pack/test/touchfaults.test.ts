@@ -1,0 +1,28 @@
+// D99 (exam `era` >= 2): the wrist reading and its faults (floor/touch.py, floor/touchfaults.py, stage/touchspec.py)
+// join the exam digest; lineages 2-8 (no `era`) freeze exactly what they did.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { ERA2_TOUCH_FILES, era2TouchFiles, frozenFiles, REPO } from "../pack.ts";
+
+const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
+const touch = ERA2_TOUCH_FILES.map((p) => join(REPO, p));
+
+test("D99 touch faults: no era, no change (lineages 2-8)", () => {
+  for (const n of [2, 3, 4, 5, 6, 7, 8]) {
+    const e = exam(n);
+    assert.equal(e.era, undefined, `lineage ${n}`);
+    assert.deepEqual(era2TouchFiles(e), []);
+    assert.ok(!frozenFiles(e, "/lab").some((f) => touch.includes(f)), `lineage ${n}`);
+  }
+});
+
+test("D99 touch faults: an era-2 exam freezes the reading, its faults and the spec wiring", () => {
+  for (const n of [7, 8]) {
+    const before = frozenFiles(exam(n), "/lab");
+    const after = frozenFiles({ ...exam(n), era: 2 }, "/lab");
+    assert.deepEqual([...after].sort(), [...before, ...touch].sort());
+  }
+  for (const f of touch) assert.ok(existsSync(f), f);
+});

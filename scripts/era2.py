@@ -24,7 +24,8 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   marked `"origin": "first-time"` into the first-time set; unmarked ones fill the first-time set first, then the known
   set, in a seeded order; what is missing is reported as the step's shortfall (D99: never faked, the step waits);
 - the exam: lineage m's with `era: 2`, `families`, `task_family: 0`, `era2_step` {n, end_after_gen: 1}, `era2`
-  {known_cap, ft_split, targets, reserve}, the base task's seeds moved to fresh offsets (next_owned_seeds; when no page
+  {known_cap, ft_split, targets, reserve}, `sense_touch` (the wrist sensor's faults per profile, compiled from
+  stage/variants/touch.toml: reg none, hard as the cameras and gripper sensors are), the base task's seeds moved to fresh offsets (next_owned_seeds; when no page
   is left it says so: a boundary patch must widen the frozen pages first) and its regression scenarios cut to the kept
   conditions;
 - the wall time: dev cells per library (known L2 off + on, first-time dev at the plan's R) x 5.45 Isaac lane-min a cell
@@ -46,6 +47,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 from stage import families as FAM  # noqa: E402
 from stage import firsttime as FT  # noqa: E402
+from floor import touchfaults as TF  # noqa: E402
 
 ERA2_SEED = "D99-era2-a1c5e7d2"   # fixed before any Era-2 task exists (Nov 23); never changed
 DEFAULT_P4A_CONDITIONS = 6        # D99 addendum 1
@@ -515,6 +517,11 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     e.update({"era": 2, "families": fams, "task_family": 0,
               "era2_step": {"n": step, "end_after_gen": 1},
               "era2": {**params, "targets": {str(f): tg[f] for f in fams}, "reserve": reserve}})
+    # the wrist sensor's faults per profile (stage/variants/touch.toml; floor/touchfaults.py, stage/touchspec.py): in the
+    # exam file, so in its digest; reg is none, hard perturbs the wrist as it does the cameras and the gripper sensors
+    st = TF.load_profiles()
+    e["sense_touch"] = {p_: st[p_] for p_ in e["profiles"] if p_ in st}
+    report["sense_touch"] = {p_: TF.describe(v) for p_, v in e["sense_touch"].items()}
     # cells and wall time; the dev reps are the lever (coverage before precision)
     dev_split = {}
     for f in fams:
@@ -557,6 +564,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                  f"(era2_step; final if promoted); lineage {n + 1} seeds from its champion and its first shipped night "
                  f"library, adopted or not.")
     report["problems"] = FAM.check_exam(e)
+    report["problems"] += [f"sense_touch: no table for profile {p_}" for p_ in e["profiles"] if p_ not in e["sense_touch"]]
     sp = seed_pages(n, e)
     if sp:
         report["seed_pages"] = sp
@@ -598,6 +606,8 @@ def text_report(r: dict) -> str:
     if pv:
         out.append(f"  for scale, lineage {pv['lineage']}: {pv['cells_per_library']['total']} dev cells per library, est. "
                    f"{pv['hours_per_library_pair']} h per library pair ({pv['lane_hours_per_library_pair']} lane-h)")
+    for p_, d in (r.get("sense_touch") or {}).items():
+        out.append(f"  wrist sensor faults, {p_}: {d}")
     out.append(f"  seeds: {r.get('seeds')}")
     for k, v in (r.get("seed_pages") or {}).items():
         out.append(f"    {k}: base {v['base']} (page {v['page']}, offsets +{v['offsets'][0]}..+{v['offsets'][1]}; "

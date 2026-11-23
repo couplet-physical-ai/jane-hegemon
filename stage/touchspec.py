@@ -7,7 +7,11 @@ docs/concepts/touch.md).
 the extra hook floor.touch:make_hook after its own hooks (it adds `sup.touch` and the wrist sensor keys; the floor hook
 itself is not swapped). The lab tree the cell runs must have robots/lab_autonomy/wrist_sense.py (the exam's
 `lab_commit` = physical-ai-lab eb78b70 or later); an older one just has no reading (floor/touch.py fails open).
-Stdlib only.
+
+The wrist sensor's faults: an era-2 exam carries `sense_touch` = {profile: table} (scripts/era2.py compiles
+stage/variants/touch.toml into it; floor/touchfaults.py implements the keys). A cell whose floor profile has a table
+with any fault on gets it as `touch: {"faults": table}`; reg (all off) and an exam without the key get nothing, so
+their specs are the same as before. Stdlib only.
 """
 from __future__ import annotations
 
@@ -27,8 +31,21 @@ def apply(exam: dict, specs: list[dict]) -> list[dict]:
     out = []
     for s in specs:
         hooks = list(s.get("hooks") or [])
-        if "floor" not in s or TOUCH_HOOK in hooks:
+        if "floor" not in s:
             out.append(s)
             continue
-        out.append({**s, "hooks": hooks + [TOUCH_HOOK]})
+        tf = faults_for(exam, (s.get("floor") or {}).get("profile"))
+        if TOUCH_HOOK not in hooks:
+            s = {**s, "hooks": hooks + [TOUCH_HOOK]}
+        if tf is not None:
+            s = {**s, "touch": {**(s.get("touch") or {}), "faults": tf}}
+        out.append(s)
     return out
+
+
+def faults_for(exam: dict, profile) -> dict | None:
+    """The exam's wrist-fault table for a profile, or None when absent or all off (reg)."""
+    from floor import touchfaults  # noqa: PLC0415 - stdlib (+ floor/faults.py)
+
+    tf = ((exam or {}).get("sense_touch") or {}).get(str(profile or ""))
+    return touchfaults.compile_profile(tf) if touchfaults.is_on(tf) else None

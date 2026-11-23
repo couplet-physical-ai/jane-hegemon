@@ -5578,3 +5578,16 @@ blocker, solved the D81 way: a pre-registered boundary patch, not applied on mai
   - when Era-2 spend passes $800.
   - The $9,200 hard stop stands.
 - **Ledger:** Era-2 spend is tracked in `/data/jane-hegemon/era2/spend.md` (worker tokens + `jh-era2-*` box spend).
+
+**D99 implementation note 3: the wrist sensor's faults on hard cells (overseer ruling, era2-touch-faults worker, Nov 23
+~20:30Z; set from vendor specs before lineage 9's exam exists, never tuned on results).**
+- **Why:** the hard profiles perturb the cameras and gripper sensors; from lineage 9 they perturb the wrist force/torque
+  reading the same way, and the force moves' stopping decisions read the faulty sensor (a real controller has only it).
+- **What:** bias, warm-up drift, per-frame noise, single-frame spikes, ~1 s dropouts (last value held) and a 1-2 frame
+  lag, per arm, from floor/faults.py's per-cell RNG with a "touch" salt; values and sources in
+  `stage/variants/touch.toml`, semantics in `docs/concepts/touch.md` "Notes for Hegemon". Reg: none.
+- **Where:** a new exam key `sense_touch` written by `scripts/era2.py plan` (so in the exam file and its digest); new
+  module `floor/touchfaults.py`; `stage/touchspec.py` and `floor/touch.py` wire it. With `era` >= 2 those three files
+  join the frozen list (`pack/pack.ts` `era2TouchFiles`). Lineage 8 (no `era`) is unchanged: digest d87bbb958f745d2d;
+  `stage/exam.py`, `stage/variants/hard.toml` and lineage 9's boundary patch are untouched. No lab change: the faults
+  sit in the controls layer's own `WristSensor.read` path (lab pin unchanged, eb78b70 or later).

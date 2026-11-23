@@ -1,0 +1,37 @@
+# The wrist force/torque sensor's faults per profile (Era 2, exam key `sense_touch`; floor/touchfaults.py implements
+# the keys, docs/concepts/touch.md "Faults" records the semantics and the sources). scripts/era2.py compiles this file
+# into the step exam (`sense_touch` = {reg, hard}), so the values a lineage runs are in its exam file and its digest;
+# lineages 1-8 have no `era` and never read it. Seeded per cell from sha256("<scenario>|<seed>") + a "touch" salt, per
+# arm, on policy time / the 30 Hz frame index (floor/faults.py's scheme). Sensor-side measurement faults only: nothing
+# bounds, clamps or limits anything. Set once from vendor specs before lineage 9 (Nov 23), never tuned on results.
+#
+# Sources (typical 6-axis wrist F/T sensors on cobot flanges):
+# - noise: ATI Mini45 / Gamma (silicon gauges; resolutions quoted "after dropping four counts of noise": 1/16-1/4 N,
+#   1/752-1/188 N*m), Robotiq FT 300-S (signal noise 0.1 N force, 0.005 N*m torque at its 100 Hz output), UR e-Series
+#   built-in sensor (precision 3.5 N / 0.2 N*m: the coarse end). Hard takes 0.2 N, 0.005 N*m per axis per frame.
+# - bias + drift: strain-gauge zero offset that a tare removes and temperature brings back (ATI: re-bias before each
+#   contact task, warm up before use; the operator's rule of thumb 1-2 N over minutes as the electronics warm). Hard:
+#   a per-axis offset up to 1 N / 0.02 N*m, and a drift of 0.5-1.0 N (0.01-0.02 N*m) a minute in a direction drawn per
+#   arm, from the start of the shift.
+# - spikes: single-sample EMI spikes from the arm's own motor drives on the gauge cable (2-8 N, 0.05-0.2 N*m), one per
+#   ~20 s per arm.
+# - dropout: a streaming link that stops (ATI Net F/T RDT is UDP; Robotiq FT 300 is a Modbus RTU / RS-485 stream):
+#   ~1 s windows, 0.5 a minute per arm. A real client keeps the last packet, so the reading holds its last value.
+# - lag: the 100 Hz stream + the driver's filter + the bus round trip: 1-2 frames (33-67 ms) per arm.
+
+[reg]
+# none: reg reads the wrist exactly as before
+
+[hard]
+bias_n = 1.0
+bias_nm = 0.02
+drift_n_per_min = [0.5, 1.0]
+drift_nm_per_min = [0.01, 0.02]
+noise_n = 0.2
+noise_nm = 0.005
+spike_per_s = 0.05
+spike_n = [2.0, 8.0]
+spike_nm = [0.05, 0.2]
+dropout_per_min = 0.5
+dropout_s = [0.8, 1.2]
+lag_frames = [1, 2]
