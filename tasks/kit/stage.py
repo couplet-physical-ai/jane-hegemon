@@ -134,6 +134,10 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     yaw = float(bench.get("yaw_deg") or 0.0)
     cell = (Path(lab_repo) / CELL).resolve()
     props = []
+    jov = {}
+    if lay.get("joints"):   # D99 family 3: a condition's joint drive changes (tasks.kit.articulated); none = as before
+        from .articulated import joint_overs   # noqa: PLC0415
+        jov = joint_overs(task, lay["joints"])
     for name, it in sorted(lay.get("items", {}).items()):
         if it.get("absent"):
             props.append(f'        over "{name}" (\n            active = false\n        )\n        {{\n        }}\n')
@@ -143,7 +147,8 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
         props.append(f'        over "{name}"\n        {{\n'
                      f'            quatf xformOp:orient = ({w}, {qx}, {qy}, {qz})\n'
                      f'            double3 xformOp:translate = ({x}, {y}, {z})\n'
-                     f'            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]\n        }}\n')
+                     f'            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]\n'
+                     + jov.get(name, "") + '        }\n')
     lights = []
     st = setting.read_text()
     cld, var = _level4_root(task, cld, st, kit.get("seed", 0))

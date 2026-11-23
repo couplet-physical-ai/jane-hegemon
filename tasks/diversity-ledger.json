@@ -25,7 +25,8 @@
   "L9 trickle 4",
   "L9 trickle 5",
   "L10 trickle 1",
-  "E2 step 1 insertion"
+  "E2 step 1 insertion",
+  "Era2 wave 1 prototypes"
  ],
  "vocabulary": {
   "verbs": {
@@ -97,7 +98,8 @@
    "L9 trickle 4": "first-time trickle 4 of the lineage-9 series (ft-tasks-20, from Nov 22 14:33Z; one small batch per lineage 7 generation, one box, one canary window at a time; every task authored_for 9, every task lighting_label dim): fills lineage 9's dim-light gap (its own pool: lighting variable 5, normal 4, dim 1; verbs insert 3, reorient 3, stack 2, slide 2) by RE-LIGHTING two admitted rooms to night, dim warm 2700 K tungsten (two bulkheads, the green exit sign), each a new D86 room admitted on its first task, stock, dressing and geometry as admitted: the upholsterer's materials store at night (a reorient first, then a stack with unstack once the room was admitted) and the wool merchant's store at night (an insert with v:jam -> reseat, the jam laid out +2.5 mm past the dock centre, and v:stacked -> unstack); box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
    "L9 trickle 5": "first-time trickle 5 of the lineage-9 series (ft-tasks-21, from Nov 22 22:28Z; one small batch per lineage 7 generation, one box, one canary window at a time; every task authored_for 9): fills lineage 9's thinnest verb, slide (its own pool: verbs reorient 4, stack 3, insert 3, slide 2; lighting variable 5, normal 4, dim 3) with two slides to a taped target with v:snag -> reslide (T483's geometry, as T575), each in an ALREADY ADMITTED room built by its own admitted room function (no new room, no new light): the upholsterer's materials store at night (dim warm 2700 K tungsten; admitted on T576, its third task) and the tea merchant's blending room in the late afternoon (variable: warm bulkheads + low warm sun; admitted on T569, its last slot); box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
    "L10 trickle 1": "first-time trickle 1 of the lineage-10 series (ft-tasks-22, from Nov 23 17:02Z; one small batch per generation, one box, one canary window at a time; every task authored_for 10): lineage 9's own pool is 14 tasks in 8 rooms (slide 4, reorient 4, stack 3, insert 3; lighting variable 6, normal 4, dim 4, bright 0), so lineage 10 starts with its thinnest verbs: ONE insert into a fitted slot (v:jam -> reseat, v:stacked -> unstack; T474's geometry, the jam dock-relative) and ONE two-high stack (v:stacked -> unstack; T469's geometry), each in an ALREADY ADMITTED room with a free slot under D88's 4-per-room cap, built by its own admitted room function (no new room, no new light, no bright light): the upholsterer's materials store (normal, admitted on T563; its last slot) and the upholsterer's materials store at night (dim warm 2700 K tungsten, admitted on T576; its last slot); box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
-   "E2 step 1 insertion": "Era 2 step 1, family 1 insertion and assembly (D99; era2-insert, from Nov 23 17:35Z): the kit's tight-tolerance fits (tasks/kit/insertion.py: exact box colliders with a box-made lead-in chamfer, contactOffset 1 mm / restOffset 0, CCD on the part; the Isaac clearance check) and ONE prototype (T911, authored_for 9, status prototype): a square steel pin into a 0.5 mm-clearance bore of an assembly jig in the electrical stores cage at night (an admitted room), v:misaligned (pin turned ~40 degrees: square it) and v:tight (0.2 mm clearance: press home, press again)"
+   "E2 step 1 insertion": "Era 2 step 1, family 1 insertion and assembly (D99; era2-insert, from Nov 23 17:35Z): the kit's tight-tolerance fits (tasks/kit/insertion.py: exact box colliders with a box-made lead-in chamfer, contactOffset 1 mm / restOffset 0, CCD on the part; the Isaac clearance check) and ONE prototype (T911, authored_for 9, status prototype): a square steel pin into a 0.5 mm-clearance bore of an assembly jig in the electrical stores cage at night (an admitted room), v:misaligned (pin turned ~40 degrees: square it) and v:tight (0.2 mm clearance: press home, press again)",
+   "Era2 wave 1 prototypes": "D99 Era 2 lab wave 1 (era2-fam-a, Nov 23): the first prototype task of families 3 (articulated), 7 (in-hand reorienting) and 8 (precise lab handling), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (task.json pool 'prototype': never a ready-pool entry), authored_for 9; kit modules tasks/kit/articulated.py, inhand.py, labhandle.py"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -5059,6 +5061,98 @@
    ],
    "source": "tasks/T911/task.json",
    "family": "insertion-assembly"
+  },
+  {
+   "task": "T931",
+   "title": "Open the notions drawer",
+   "family": "articulated",
+   "batch": "Era2 wave 1 prototypes",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer of a bench cabinet on a prismatic slide (v:ajar: left 45 mm open)"
+    },
+    {
+     "class": "tin",
+     "colour": "steel grey, yellow label",
+     "material": "steel",
+     "state": "1.5 kg tin of tacks in the drawer, the slide dragging harder (v:loaded)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "none",
+   "challenge_recoveries": [
+    "none"
+   ],
+   "source": "tasks/T931/task.json"
+  },
+  {
+   "task": "T971",
+   "title": "Stand the spray-adhesive box red end up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "Era2 wave 1 prototypes",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red end",
+     "material": "printed board",
+     "state": "tall box lying on its side (v:rolled: on its other side face; v:skewed: turned further)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T971/task.json"
+  },
+  {
+   "task": "T981",
+   "title": "Seat the sample vial in the vial rack",
+   "family": "precise-lab-handling",
+   "batch": "Era2 wave 1 prototypes",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "vial",
+     "colour": "white, green cap",
+     "material": "HDPE plastic",
+     "state": "standing; seated in a 22 mm rack cell (about 1 mm a side)"
+    },
+    {
+     "class": "vial",
+     "colour": "white, blue or red cap",
+     "material": "HDPE plastic",
+     "state": "already racked in the first cell (v:taken) or around the target cell (v:crowded)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "none"
+   ],
+   "source": "tasks/T981/task.json"
   }
  ]
 }

@@ -950,7 +950,9 @@ def set_pool(t: dict) -> dict:
     read by the boundary driver (scripts/lineages.py). A trial arm (task.json `trial`, D87) is never a pool entry: no
     field, whatever its verdicts."""
     v = t.get("validation") or {}
-    if t.get("trial"):
+    if t.get("status") == "prototype":   # D99 Era-2 family prototypes (era2-fam-a): never a pool entry, whatever passed
+        t["pool"] = "prototype"
+    elif t.get("trial"):
         t.pop("pool", None)
     elif v.get("passed") is True and (v.get("canary") or {}).get("vs_dressed"):
         t["pool"] = "ready"

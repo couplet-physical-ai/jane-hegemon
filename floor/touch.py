@@ -14,7 +14,10 @@ The reading and the moves are the lab's: robots/lab_autonomy/wrist_sense.py (the
 and robots/lab_autonomy/force_moves.py (the controls layer: every threshold lives there). A lab tree without them
 (a lab_commit before the force work) or a server without the op: nothing is added, `sup.touch.ready` is False and
 every move answers {"ok": false, "reason": "no wrist reading"}; the cell runs as before. Results in
-hook_results["touch"]: calls per move, reads, errors, ready.
+hook_results["touch"]: calls per move, reads, errors, ready (+ the sensor's faults on hard cells).
+
+Hard cells of an exam with `sense_touch` (stage/touchspec.py puts the profile's table on the spec as `touch.faults`):
+floor/touchfaults.py installs the faulty sensor on the executor first, so the reading and every move read it.
 """
 from __future__ import annotations
 
@@ -185,11 +188,14 @@ class TouchHook:
         self.spec = spec
         self.touch: Touch | None = None
         self.sup = None
+        self.tf = None
 
     def on_start(self, ctx, bench, stask) -> None:
         self.bench = bench
 
     def before_policy(self, ctx, ex, stask) -> dict:
+        from floor import touchfaults  # noqa: PLC0415
+        self.tf = touchfaults.install(self.spec, ctx, ex)   # hard cells: the sensor's faults (None otherwise)
         self.touch = Touch(ex)
         sups = [h for h in getattr(ctx, "hooks", []) if h is not self and callable(getattr(h, "_sensors", None))]
         if sups:
@@ -215,5 +221,9 @@ class TouchHook:
         t = self.touch
         if t is None:
             return {"ready": False}
-        return {"ready": t.ready, "why": t.why or None, "calls": dict(t.counts), "errors": t.errors,
-                "wired": self.sup is not None}
+        out = {"ready": t.ready, "why": t.why or None, "calls": dict(t.counts), "errors": t.errors,
+               "wired": self.sup is not None}
+        if self.tf is not None:
+            from floor import touchfaults  # noqa: PLC0415
+            out["faults"] = touchfaults.report(self.tf, ctx, ex)
+        return out

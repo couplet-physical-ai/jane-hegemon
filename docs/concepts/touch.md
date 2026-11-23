@@ -65,8 +65,25 @@ The same calls on the library's typed wire: `sup.touch.call({"op": "move_until_c
   about the hand_joint origin (5 cm past joint6); the hook's `*_wrist_force_n` is that load rotated to the bench frame
   minus the world-frame load taken at `before_policy` (the gripper is assumed empty and free then: a task that starts
   with a part in the hand should call `zero_wrist` itself, or its readings carry the part's weight as a bias).
-- **Faults.** The hard-profile sensing faults (`floor/faults.py`, frozen) do not touch the wrist keys yet: an Era-2
-  `faults.sense.wrist_noise_n` would be a new key in a new module.
+- **Faults (hard profile, lineage 9+).** The wrist sensor is perturbed on hard cells as the cameras and gripper sensors
+  are (overseer ruling, Nov 23). Values: `stage/variants/touch.toml` (reg none; sources in its header); `scripts/era2.py`
+  compiles them into the step exam as `sense_touch` = {reg, hard}, so they are in the exam file and its digest
+  (lineage 8's exam, `stage/variants/hard.toml` and `stage/exam.py` are untouched). `stage/touchspec.py` puts the cell's
+  table on its spec (`touch.faults`, hard only); `floor/touchfaults.py` draws everything from floor/faults.py's RNG
+  (sha256("<scenario>|<seed>") + a "touch" salt, per arm, policy time / 30 Hz frame index: both arms of a pair see the
+  same sensor). Hard: bias +-1 N / +-0.02 N*m per axis; drift 0.5-1.0 N (0.01-0.02 N*m) a minute from the policy start;
+  noise 0.2 N / 0.005 N*m a frame; single-frame spikes 0.05/s of 2-8 N (0.05-0.2 N*m); dropouts 0.5/min of 0.8-1.2 s;
+  lag 1-2 frames. All in the hand frame (a tare removes bias and the drift so far in its pose).
+  - **Dropout = the last value held** (ok stays True; the reading's force, torque, spread and own time stamp repeat;
+    only the hand's rotation, from the encoders, is current), as a streaming driver's client behaves when packets stop.
+  - **The moves see it.** The controls layer reads the wrist only through `WristSensor.read`, and every move uses
+    `sensor_for(ex)` unless given a sensor. At `before_policy` `touchfaults.install` puts a `WristSensor` subclass with
+    the faults on the executor before `sup.touch` is built, so the sensor keys, `wrist_force`, `zero_wrist`, the guarded
+    contact, the 60 N stop, the force hold and the spiral's press all read the same faulty sensor. No lab change, no
+    new `lab_commit`; measurement only, nothing clamped.
+  - **Frozen:** with `era` >= 2, `pack/pack.ts` `era2TouchFiles` adds floor/touch.py, floor/touchfaults.py and
+    stage/touchspec.py to the exam digest. Results: `hook_results["touch"]["faults"]` (reads, lagged, spike and dropout
+    reads, and the drawn schedule per arm).
 - **The Rust library.** jl-core's `RoutineRequest` has no wrist ops yet. An Era-2 seed library reaches them by adding
   the op names above to jl-core's enum and one line in its `bridge.py` (`if op in sup.touch...: return
   sup.touch.call(req)`); the wire is the one above.
