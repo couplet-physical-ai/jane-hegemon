@@ -265,6 +265,12 @@ use).
    vial 22/24 (two vials, released off-centre along the finger pads, wedged 15-20 degrees tilted in the chamfered
    mouth, 21 mm proud); closing
    that gap needs a wrist look over the cell before release, or a guarded insertion (floor/touch.py, force_moves).
+   era2-f8-known (T982-T984) closed it with `labhandle.PrecisePickPlace`: a wrist look straight down over the item
+   BEFORE the grasp (the pole camera put 20 mm tubes 2.8-4.2 mm and a 45 mm pot 5 mm off), so the grasp, and with it
+   the release, is centred; it runs in the mainline (basic motion). A racked tube's top is seen only partly by the
+   pole camera (its footprint test fails: minor 19 mm) and the ring of wall tops round an empty cell is a blob of its
+   own: `precise.cell` checks a cell by height instead. Multi-step tasks keep each step's chosen cell (`use_step`);
+   colours must be read in the room's own light (2700 K turned a #a8322c lid into rgb 220/125/50, navy to 146/126/74).
 6. Build (`buildall.sh` pattern: build, realism levels 2-4, check), smoke one seed per cell on the box, then the
    contract: `tasks.validate --checks 1,4,5`, `tasks.reference check`, the canary windows. Prototypes keep task.json
    `status: "prototype"`: `tasks.validate.set_pool` then writes `pool: "prototype"`, never `ready`.
