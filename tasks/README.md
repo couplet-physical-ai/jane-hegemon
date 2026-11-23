@@ -289,6 +289,38 @@ mainline that in-run retry is withheld as `kit:restage`: the supervisor's attemp
 the stages already done and resumes at the first one not done. Stages share the bench; every stage builds its own
 planners (a few seconds each at episode start).
 
+**Where the headroom is (Addendum 2).** The reference check runs the task's own routine (this chain) as the mainline;
+the frozen library only decides after a failed run. So a long chain of skills the reference already has gives no
+headroom by itself beyond the compounded stage failures. **What a re-run is here:** the supervisor's next attempt calls
+`run()` again on the same Chain object; it **resumes at the first stage not done** (the stages done are skipped, not
+looked at again) and inside that stage the family teacher starts over. So a re-run repeats a failed stage the same way;
+it never revisits an earlier stage whose result a later stage needs differently. The two non-nominal conditions carry a
+recovery that only a withheld chain branch does (restored, like the kit's, by REPLAN_TO_OBSERVED under
+`tasks_kit.restore_branch`):
+- `kit:redo` (stage key `redo: {stage, cfg, when}`): this stage fails because an earlier stage's result does not serve
+  it; redo only that stage with an override, then this one. T991 v:deep: the carton slid to the drawer's back, the
+  10 cm pull leaves it under the rail; redo the pull to 14 cm.
+- `kit:alternate` (`alternates: [{name, cfg, when}]`): the part is not where this stage takes it from; take it from
+  the second place the work order names. T991 v:empty, T992 v:moved (a spare / the carton in the tote).
+- `kit:restage`: the teacher's one in-run retry of a failed stage (a plain re-run gives the same).
+- the stages' own kit branches stay (T992 v:taken: the drawer's front taken by a tin, `spots` + look again).
+Other chain-specific designs: a stage undone by a later one (the lid knocked shut while racking: re-open only the lid);
+the order must change (the drawer blocked by a carton in front of it: clear the carton first, a stage inserted).
+`when` (reason substrings) limits a branch to the failure it answers. The nominal condition stays plain.
+
+**Time limits a 3-5 minute job meets.**
+| limit | where | value | per task / exam / frozen |
+|---|---|---|---|
+| the scripted mainline (Jev, library, reference, teacher) | learning.eval episode | no horizon: the routine runs to its end | - |
+| learned-policy loop (VLA, praxis) | `horizon_s` (task.json -> KitTask) | 120 s default; 480 for family 9 | per task |
+| episode wall timeout | `batch.run_one`: max(lanes EPISODE_TIMEOUT_S 3600, task `episode_timeout_s`) | 3600 s | per task (raise only) |
+| wedged-episode watchdog | stage/lanes.py STALL_S (env JH_STALL_S) | 600 s of a silent episode log | orchestration (not frozen) |
+| supervisor attempts / holds | lab learning/vla/jev/supervisor.py `max_attempts` 3, `max_hold_s` 8 | | frozen |
+| Jane's calls | jane/settings.json `max_calls_per_shift` 6 (floor/realtime.py) | per episode | Jane's settings / frozen code |
+| fault windows | floor/hook.py on the policy clock (sim s since the policy started); outage `rate_per_min` | a longer job draws more faults | frozen (profile in the exam) |
+| rehearsal cells | night/run.py `night_max_min` 120, `rehearse_wait_max_min` 90; stage/round.py REHEARSAL_TAIL_S 1200 | | exam `night` recipe / env |
+| dev wall plan | scripts/era2.py ISAAC_CELL_MIN 5.45 lane-min | `--cell-min '{"9": m}'` -> exam `era2.cell_min` | exam key (lineage 10) |
+
 **Authoring 4 + 2 jobs quickly.**
 1. Pick a chain whose every stage is a READY (or teacher-validated) task's skill, in that task's admitted room, and
    whose order is forced by the world: something inside a drawer or lidded box, a part that must be stood up before it
