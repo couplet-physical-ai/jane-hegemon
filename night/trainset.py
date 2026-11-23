@@ -128,7 +128,14 @@ def cell_problem(cell: dict, exam: dict) -> str | None:
             start = FT.seed_of("train", FT.task_spec(exam, task), scen, 0)
         except FT.FirstTimeError as e:
             return f"{scen}: {e}"
-        return None if start <= seed < start + FT.STRIDE else f"{scen} s{seed}: not in this task's train block"
+        if start <= seed < start + FT.STRIDE:
+            return None
+        # D90 (lineage 8+): a repaired train cell's seed is the exam's own `train_repair` seed for this scenario (drawn
+        # in the train range by scripts/trainrepair.py, off the block); exactly those seeds, train only
+        fix = ((FT.task_spec(exam, task).get("train_repair") or {}).get(f"{cond}/{prof}") or {})
+        if any(isinstance(v, dict) and v.get("seed") is not None and int(v["seed"]) == seed for v in fix.values()):
+            return None
+        return f"{scen} s{seed}: not in this task's train block"
     if task != exam.get("task"):
         return f"{scen}: task {task} is not this exam's"
     conds, profs = list(exam.get("conditions") or []), list(exam.get("profiles") or [])

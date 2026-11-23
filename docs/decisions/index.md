@@ -5302,3 +5302,22 @@ sealed tasks, measurement only.**
   - the champion's first-time held-out F (mean of its two nights);
   - the seed's;
   - F_ref,held-out.
+
+## D98: D90's repaired train seeds were leaks to the night's train-set check (Hegemon, Nov 23 ~11:35Z)
+
+**What happened:** lineage 8 gen 0 crash-looped from 11:0xZ. Each round exited 1 in `night/trainset.py snapshot`:
+`LeakError: work order WO-4533: T458/v:jam/hard s940961: not in this task's train block`.
+- **The two sides disagreed:**
+  - The day ran D90's repaired seed (stage/firsttime.py `graduated_cells` reads `train_repair`).
+  - The night's leak check knew only the task's train block, `seed_of("train", ...)` + STRIDE.
+- **No agent had started,** so no night spend or box state was involved. The driver restarted the lineage twice.
+  Hegemon stopped it with `RUN/STOP` (also for D97).
+
+**Fix** (night/trainset.py `cell_problem`):
+- A graduated scenario's seed also passes when it is exactly one of that scenario's `train_repair` seeds.
+- Train only: dev and guard never carry repairs.
+- Every other off-block seed is still a leak, so the rule doesn't loosen.
+
+**Test:** night/tests/test_trainset_repair.py, on lineage 8's own exam (T458/v:jam/hard). Night suite OK.
+
+**Process miss:** the D90 dry run checked the exam and the day's cells, but no night snapshot on a repaired exam.
