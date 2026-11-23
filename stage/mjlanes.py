@@ -37,7 +37,6 @@ import time
 from pathlib import Path
 
 from fleet import config as fconfig
-from fleet import state as fstate
 
 from . import box as B
 from . import exam
@@ -270,14 +269,13 @@ def prepare_mj(box: B.Box, commit: str, scene_sha256: str, ref: str | None = Non
 # ------------------------------------------------------------------------------------------------ the pair
 class MjFleetView(L.FleetView):
     """Our ready CPU boxes of the MuJoCo campaign(s); `want` brings boxes up through the fleet controller when the
-    operator file FLEET_DIR/mj-autoscale.json allows it (Felipe's / Hegemon's go with a budget):
+    operator file FLEET_DIR/mj-autoscale.json allows it (Felipe's / Hegemon's go):
 
-        {"campaign": "jh-mj", "lanes": 16, "hours": 4, "max_usd": 5, "max_usd_total": 40}
+        {"campaign": "jh-mj", "lanes": 16, "hours": 4}
 
     lanes = the campaign's target lanes (`fleet up --lanes`, idempotent: own running boxes count, stopped ones are
-    restarted first); max_usd = `fleet up --max-usd` per call; max_usd_total = the campaign's spend cap (no `up` once
-    the boxes' accrued spend plus this call's cap would pass it). At most one `up` per 20 min. No file: no launch,
-    only a log line saying how to bring a box up."""
+    restarted first). No dollar cap (D101): an old file's max_usd / max_usd_total are ignored. At most one `up` per
+    20 min. No file: no launch, only a log line saying how to bring a box up."""
 
     def __init__(self, refresh: bool = True, campaigns: str | None = None):
         super().__init__(refresh=refresh, campaigns=campaigns or os.environ.get("JH_MJ_LANE_CAMPAIGNS", CAMPAIGNS),
@@ -296,19 +294,11 @@ class MjFleetView(L.FleetView):
             if now - self._said > 600:
                 self._said = now
                 log(f"{n_todo} MuJoCo cell(s) waiting and no ready box in {self.campaigns}: bring one up with "
-                    f"`python -m fleet up --class cpu --campaign {camp} --lanes 16 --hours 4 --max-usd 5 --approve` "
+                    f"`python -m fleet up --class cpu --campaign {camp} --lanes 16 --hours 4 --approve` "
                     f"or write {self.autoscale_file()}")
             return "no-file"
         if self._proc is not None and self._proc.poll() is None:
             return "launching"
-        spent = campaign_spend(camp, now)
-        cap_total = float(cfg.get("max_usd_total") or 0)
-        per = float(cfg.get("max_usd") or 0)
-        if per <= 0 or cap_total <= 0 or spent + per > cap_total:
-            if now - self._said > 600:
-                self._said = now
-                log(f"autoscale refused: campaign {camp} spent ~${spent:.2f}, cap ${cap_total} (this call ${per})")
-            return "budget"
         lk = open(L.fleet_dir() / "mj-autoscale.lock", "a")
         try:
             fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -321,13 +311,12 @@ class MjFleetView(L.FleetView):
                 return "recent"
             lanes = max(1, min(int(cfg.get("lanes") or 16), 256))
             argv = ["timeout", "2400", sys.executable, "-m", "fleet", "up", "--class", "cpu", "--campaign", camp,
-                    "--lanes", str(lanes), "--hours", str(float(cfg.get("hours") or 4)), "--max-usd", str(per), "--approve"]
+                    "--lanes", str(lanes), "--hours", str(float(cfg.get("hours") or 4)), "--approve"]
             if cfg.get("spot_type"):
                 argv += ["--spot-type", str(cfg["spot_type"])]
-            (L.fleet_dir() / "mj-autoscale.last.json").write_text(json.dumps({"ts": int(now), "argv": argv, "todo": n_todo,
-                                                                              "spent": round(spent, 2)}))
+            (L.fleet_dir() / "mj-autoscale.last.json").write_text(json.dumps({"ts": int(now), "argv": argv, "todo": n_todo}))
             logf = open(L.fleet_dir() / "mj-autoscale.log", "a")
-            logf.write(f"[{L.iso(now)}] {n_todo} MuJoCo cell(s) waiting; spent ~${spent:.2f}: {shlex.join(argv)}\n")
+            logf.write(f"[{L.iso(now)}] {n_todo} MuJoCo cell(s) waiting: {shlex.join(argv)}\n")
             logf.flush()
             self._proc = subprocess.Popen(argv, cwd=str(B.REPO), stdin=subprocess.DEVNULL, stdout=logf, stderr=logf,
                                           start_new_session=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
@@ -343,19 +332,6 @@ class MjFleetView(L.FleetView):
             return "up"
         finally:
             lk.close()
-
-
-def campaign_spend(campaign: str, now: float | None = None) -> float:
-    """What the campaign's boxes have cost so far (state file): accrued usd + the running stretch at its $/h."""
-    now = time.time() if now is None else now
-    tot = 0.0
-    for b in (fstate.load().get("boxes") or {}).values():
-        if b.get("campaign") != campaign:
-            continue
-        tot += float(b.get("usd") or 0)          # accrued at each stop (fleet.ops._accrue)
-        if b.get("started_at") and b.get("active", True):   # the stretch running now (started_at is cleared at a stop)
-            tot += max(0.0, now - float(b["started_at"])) / 3600 * float(b.get("usd_h") or 0)
-    return tot
 
 
 class MjBoxOps(L.BoxOps):
