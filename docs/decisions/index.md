@@ -5727,3 +5727,39 @@ exam).**
   digest (`d87bbb958f745d2d`) are untouched, so its generations stay comparable.
 - **Docs updated:** AGENTS.md "Models", docs/concepts/hegemon.md, docs/concepts/generations.md. They also now state the
   drafter's effort as the lineages actually run it (`high`); the earlier text said `xhigh` for both roles.
+
+## D101: no budget: nothing stops, slows or is sized on money (Felipe's directive via overseer, Nov 23 ~20:50Z)
+
+- **Directive (Felipe).** There is no maximum budget any more. Removed: the $10,000 total (D57), the $9,200 hard stop,
+  the $8,000 flag, the burn flags ($45/h and $55/h), Era 2's $1,000 cap and $800 flag (D99 addendum 2), and every
+  per-worker and per-batch cap that came from them. Spend is no longer tracked or reported.
+- **What replaces it.** Plans are made on **speed and coverage** only.
+  - No reps and no tasks are cut for money. Era 2 runs full coverage and full reps: `era2.reps_cut` is no longer
+    written for a cost reason, and D99 addendum 1's "under fleet limits cut reps, never tasks" becomes "cut neither;
+    add lanes". What still bounds the fleet is physical: AWS quota and capacity, and the devbox.
+  - Authoring runs as many workers and boxes in parallel as the work can use. The first-time contract's cadence rule
+    (one box, one canary window at a time, a per-batch dollar cap while the burn is high) is lifted. The canary's own
+    rules stay (two windows 30 min apart, shared controls within 30 min): they are about the measurement.
+  - Workers keep a **time** cap (every launch has one, so a stuck worker cannot hold a result back) and no dollar cap.
+- **What stays, because it is sense and not budget.**
+  - Idle boxes are stopped: the fleet's idle sweep, "terminate your box and cancel its spot request when done".
+  - The devbox is never starved (memory and CPU scopes, at most two local nights, half the cores).
+  - The per-episode usage fields in the event schema and the scores (LLM calls, latency, usd per cell) stay: they are
+    Jane's efficiency measurements, frozen in the exams, and not a budget.
+- **Supersedes:** D35 and D57 (the totals and the stop), the budget parts of D80/D84-style rules ("Budget:" lines in
+  generated lineage rules), D99 addendum 2 (all of it), D99 note 5 ruling 3's reason (the "10 h margin"; the rule
+  itself stays, re-reasoned below), and the cadence paragraph of briefs/first-time-contract.md.
+- **Implementation (worker era2-nobudget; code never changes a frozen exam file mid-lineage).**
+  - The driver (`scripts/lineages.py`): no budget stop, no `BLOCKED-budget`, no budget term in a lineage's
+    `--max-usd` (a lineage starts without one; the core's check is optional), no spend or runway line in LAST.md.
+  - `scripts/spend.py`, `scripts/runway.py`, the `jh-spend` timer, the ALERT files: retired (the timer disabled after
+    the driver no longer reads their output).
+  - The guard (`scripts/jh-guard.sh`) keeps its memory and process protection; any spend term goes.
+  - The fleet: dollar caps on warm-ups and on-demand fallbacks go; quota, capacity and idle rules stay.
+  - Lineage 8 was started with `--max-usd 4512` on its unit. That is far above what it can reach, so it is left
+    alone rather than restarted mid-generation; lineage 9 starts without the flag.
+  - If a budget check sits in a file frozen by lineage 8's exam, it is neutralised in lineage 9's boundary patch.
+- **D99 note 5 ruling 3, re-reasoned.** The step-1 freeze rule stands (a family enters with 1 direct-known + 2
+  first-time READY tasks; the exam is ready at 2 of 4 new families), now for speed: Era 2 should start at the first
+  verdict it can. The answer to coverage is to author faster, not to wait: every step-1 family gets its own parallel
+  authoring workers now, so that all four qualify at lineage 8's generation 1 verdict.
