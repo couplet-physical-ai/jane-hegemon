@@ -283,7 +283,7 @@ rolls it a quarter turn about its length, the other takes it across its thicknes
 referee `face_up` with `either`). Per D99 note 6 the turn or handover is the mainline; the headroom is the challenge
 `relay` (routine_cfg `relay`, a region): the item lies outside the reorientation's reach band (offline IK on the box:
 `_f7ft/relsweep.py`), so the recovery, withheld in the mainline as `kit:relay`, first sets it down within reach. T975
-and T976 (turn, relay): reference 0.33 on T975. The handover's first task (a flat box filed on edge in a 43 mm divider
+and T976 (turn, relay): reference 0.33 on both (nominal 8/8, the relay cells 0/16). The handover's first task (a flat box filed on edge in a 43 mm divider
 slot) is dropped: 0/6 smokes left it standing in the slot (the exchange itself held: the taker closed on 35 mm and the
 item stayed in hand); its package is kept at `_f7ft/handover-proto/`.
 
