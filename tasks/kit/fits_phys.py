@@ -49,7 +49,8 @@ def cases() -> list[dict]:
                     "expect": exp, "fit": KEYED, "rho": STEEL})
     for c, dz, F, exp, drop in ((0.0005, 0.0, 3.0, "enter", True), (0.0005, -0.0015, 3.0, "enter", True),
                                 (0.0005, 0.0015, 3.0, "enter", False), (-0.0003, 0.0, 20.0, "stop", False),
-                                (0.0002, 0.0, 5.0, "enter", True)):
+                                (0.0002, 0.0, 5.0, "enter", True), (0.0010, 0.0, 3.0, "enter", True),
+                                (0.0010, -0.0015, 3.0, "enter", True)):
         out.append({"name": f"sideways {1e3 * c:+.1f} mm, {1e3 * dz:+.1f} mm off in z, {F:.0f} N along +x"
                             + (", then let go" if drop else ""),
                     "kind": "side", "fit": SIDE.with_clearance(c), "dz": dz, "force": F, "expect": exp, "drop": drop,
