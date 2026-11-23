@@ -407,6 +407,27 @@ def make_tooluse():
             return {"above": G(s_face, z_up), "down": G(s_face, z_down), "end": G(s_end, z_down),
                     "end_up": G(s_end, max(z_up, z_down + float(t.get("lift_m", 0.06)))), "travel": travel, "mode": mode}
 
+        def plan_tool(self, post: Cuboid, T_G0, plan: dict, T_set, part: Cuboid):
+            """The arm (nearest the part first) with a grasp of the post AND IK for the stroke's four poses and the
+            set-down, each seeded from the last (offline, before anything moves) -> (side, grasp plan, T_tcp_G)."""
+            for s in sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - part.center[1])):
+                g = self.plan_grasp(s, post)
+                if g is None:
+                    self.note("tool_grasp_unreachable", side=s)
+                    continue
+                Ttg = np.linalg.inv(g[0].matrix) @ T_G0
+                ok, q = True, g[1]
+                for key in ("above", "down", "end", "end_up", "set"):
+                    T_k = T_set if key == "set" else plan[key]
+                    q = self.planners[s].ik(self.tcp_for(T_k, Ttg), q, collision_kwargs=self._ck_tool(s), restarts=3)
+                    if q is None:
+                        self.note("tool_stroke_unreachable", side=s, at=key)
+                        ok = False
+                        break
+                if ok:
+                    return s, g, Ttg
+            return None, None, None
+
         # ---------------------------------------------------------------- the tool job
         def tool_job(self, part: Cuboid, others: list) -> StepResult:
             t = self.tc()
