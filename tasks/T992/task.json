@@ -6,13 +6,13 @@
  "objects": [
   "notions cabinet: grey hammer-finish steel one-drawer bench cabinet, 260 x 200 x 115 mm, on the deck",
   "drawer: grey steel front with a chrome offset pull handle on 65 mm posts (for gloved hands), plywood box, 1.1 kg, runs on its slides with a light drag",
-  "clip carton: printed kraft carton of upholstery webbing clips, 60 x 50 x 40 mm, 0.45 kg, on the deck left of the cabinet (the job's part)"
+  "clip carton: printed kraft carton of upholstery webbing clips, 60 x 50 x 40 mm, 0.45 kg, on the deck in front of the kit tray (the job's part)"
  ],
  "goal": "The drawer was opened, the carton of webbing clips set inside it from the deck, and the drawer closed with the carton in it (open at most 15 mm), in that order.",
  "challenges": [
   {
    "condition": "v:moved",
-   "what": "the carton is not on the deck where the job takes it from but in front of the kit tray (the second place the work order names, kit:alternate)"
+   "what": "the carton is not on the deck where the job takes it from but in the kit tray (the second place the work order names, kit:alternate)"
   },
   {
    "condition": "v:taken",
@@ -38,7 +38,7 @@
  "gt": "tasks.T992.gt:score",
  "horizon_s": 480.0,
  "episode_timeout_s": 3600,
- "work_order": "Upholsterer's materials store, wire rack: the small kraft carton of webbing clips (about 60 x 50 x 40 mm) is on the top deck, left of the grey steel notions cabinet (if it is not there, it was left on the deck in front of the kit tray). Put it away: open the cabinet's drawer by its chrome handle, set the carton of clips in the front of the drawer, beside anything already there, then push the drawer closed.",
+ "work_order": "Upholsterer's materials store, wire rack: the small kraft carton of webbing clips (about 60 x 50 x 40 mm) is on the top deck in front of the shallow grey kit tray, right of the grey steel notions cabinet (if it is not there, it was dropped in the kit tray). Put it away: open the cabinet's drawer by its chrome handle, set the carton of clips in the front of the drawer, beside anything already there, then push the drawer closed.",
  "station_label": "Exowatt Austin upholsterer's materials store, wire rack",
  "bench": {
   "at": [
@@ -62,14 +62,14 @@
    },
    "clip_carton": {
     "at": [
-     0.4,
-     0.13,
+     0.36,
+     -0.155,
      0.806
     ],
     "yaw_deg": 0,
     "jitter_xy": [
-     0.01,
-     0.01
+     0.006,
+     0.006
     ],
     "jitter_yaw_deg": 8
    }
@@ -79,9 +79,9 @@
     "items": {
      "clip_carton": {
       "at": [
-       0.36,
-       -0.155,
-       0.806
+       0.45,
+       -0.3,
+       0.81
       ],
       "rel": null,
       "yaw_deg": 0,
@@ -186,18 +186,18 @@
       },
       "pick": {
        "center": [
-        0.4,
-        0.13
+        0.36,
+        -0.155
        ],
        "half": [
-        0.07,
-        0.07
+        0.045,
+        0.04
        ],
        "surface_z": 0.786
       },
       "place": {
        "center": [
-        0.48,
+        0.515,
         -0.04
        ],
        "half": [
@@ -211,11 +211,11 @@
        ],
        "spots": [
         [
-         0.48,
+         0.515,
          -0.04
         ],
         [
-         0.48,
+         0.515,
          -0.1
         ]
        ],
@@ -223,7 +223,7 @@
       },
       "place_check": {
        "center": [
-        0.48,
+        0.515,
         -0.04
        ],
        "half": [
@@ -243,18 +243,18 @@
      },
      "alternates": [
       {
-       "name": "from_front_of_tray",
+       "name": "from_kit_tray",
        "cfg": {
         "pick": {
          "center": [
-          0.36,
-          -0.155
+          0.45,
+          -0.3
          ],
          "half": [
-          0.045,
-          0.04
+          0.07,
+          0.06
          ],
-         "surface_z": 0.786
+         "surface_z": 0.79
         },
         "wide_m": 0.03
        }
@@ -713,12 +713,12 @@
  "status": "prototype",
  "validation": {},
  "scene_sha256": {
-  "mjcf": "3bf688027b629d8ee706970624af7c2a570753a1bd2ec5cc4ca5d09b5c362356",
-  "usd": "4e8c0a38010b487ee805c3dde4e30c6279e667af6d8513cdb50eb47bf7aaff2c",
-  "isaac": "ad22d88fd7cc32a2d0ffb1a0963affb4bb6f2fc0025fb88804f5d783fed3b4bc",
+  "mjcf": "6ddc78af3854c99a039de13f1f6bfdae57654cd55ccb8c132a95cd13729a0af5",
+  "usd": "81489ff13540b82333e23f4d2f517772f4064228a79b908a80c306c47372ce3e",
+  "isaac": "036c0abf625700bb8ad66e8d561a274e069fed669e57f06a3a5036abda120084",
   "realism": "596f5c63b0633484298a198d10c3d9ade0188494bdc2b1fc8cfdb63862a3ffc4",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "0b6e71bb504d02ae09bca9a8b47c71f6e1a97df02435f4c03b1c98b32217156e",
-  "realism4": "338f877902975e3f58ee11ad250a6118852ec996636d9d850535ebbf24f1fb61"
+  "realism3": "a11bfe3e5bacd7f71b2394e11eefd74cfadfadec8ccee5401a7455163757f77a",
+  "realism4": "db351dece183ca3ee3a9957c3994c42e76a66dc9a846ed91e33b4a6e3ca288ec"
  }
 }

@@ -5284,7 +5284,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "on the deck beside the cabinet (v:moved: on the deck in front of the kit tray; v:taken: a tin of tacks already in the drawer's front)"
+     "state": "on the deck in front of the kit tray (v:moved: dropped in the kit tray; v:taken: a tin of tacks already in the drawer)"
     }
    ],
    "scene_type": "workshop",
