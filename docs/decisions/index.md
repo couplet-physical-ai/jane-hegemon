@@ -5321,3 +5321,28 @@ sealed tasks, measurement only.**
 **Test:** night/tests/test_trainset_repair.py, on lineage 8's own exam (T458/v:jam/hard). Night suite OK.
 
 **Process miss:** the D90 dry run checked the exam and the day's cells, but no night snapshot on a repaired exam.
+
+**D98 digest note:**
+- **What changed:** night/trainset.py is frozen in every exam with `night.gpu_train` (D53), lineages 4-8. So D98, like
+  any D81 boundary patch, moves the digest that HEAD recomputes for those exams:
+  - L5 b64bf9ff633646a3 → af5eacde99ec01b9
+  - L6 d148f952444dd28e → 49b186b0a305be7a
+  - L7 26776e5fdb8bfd39 → e86e3b8b99fb36a2
+- **Ended lineages:** their recorded digests (rules, final.json) still verify at commit 935c6af, the last commit
+  before D98. None of them runs again.
+- **Lineage 8:** D98 is part of its instrument. It lands between lineages, before lineage 8's re-freeze (D97), and the
+  new digest is the one the re-frozen rule names.
+
+**D97 executed (Hegemon, Nov 23 11:20-11:40Z):**
+- **The corrected final adopts.** The F rerun was 680/680 valid (the seed had two nights too, so 4 arms × 170).
+  - First-time held-out F: champion .918/.900 (mean .909), seed .906/.853 (.879), reference .447.
+  - Held-out O: .868 vs .853 (lower +.006).
+  - All 8 criteria pass.
+- **Lineage 8 is restarted from gen 0 on the adopted seed:**
+  - its voided start (09:45-11:21Z, gen 0 day plus speculative dev; no night ever started; run-dir spend $4.32) is in
+    `runs/lineage-8/_void-d97/`;
+  - lineage 7's `ended.json` is kept as `ended.json.void-d97`. The driver recomputes it from the corrected final.json
+    and re-runs the 7→8 boundary from its STATUS step: champion harness into jane/, seed = g1-338a's night-0 library
+    `21ad94f6` (Rust) + jane/, re-freeze, start.
+  - Exam file, pool, draw and D90 repairs are unchanged. The boundary's flags keep the patch, exam, graduation, D88
+    and D90 steps.
