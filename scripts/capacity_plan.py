@@ -27,11 +27,11 @@ The model (docs/findings/2026-11-19-generation-timing.md "Lane-starved vs normal
   default; False = the D63 count, both libraries). Gen 0 has one candidate (2 nights), so its one-off baseline fits in
   the pool sized for 6 nights.
 
-On-demand fill (D64, lineage 4+; the plan's pre-registered `on_demand` block: {lanes_target, usd_h_cap_extra,
-regions}): the fleet aims at lanes_target (>= the nights' need; the lanes beyond it serve dev), spot first
-(lanes_spot), then on-demand G in `regions` only (lanes_on_demand), whose list price never exceeds usd_h_cap_extra $/h
-above the spot pool, within today's on-demand quota headroom (never a quota request); planned_lanes = lanes_spot +
-lanes_on_demand. Without the block: exactly the D63 plan.
+On-demand fill (D64, lineage 4+; the plan's pre-registered `on_demand` block: {lanes_target, regions, lanes_floor}):
+the fleet aims at lanes_target (>= the nights' need; the lanes beyond it serve dev), spot first (lanes_spot), then
+on-demand G in `regions` only (lanes_on_demand), cheapest per lane first, within today's on-demand quota headroom
+(never a quota request); planned_lanes = lanes_spot + lanes_on_demand. No dollar cap (D101: no budget; an old block's
+`usd_h_cap_extra` is ignored). Without the block: exactly the D63 plan.
 With `lanes_floor` in the block (overseer, Nov 19): on-demand fills only up to the floor (the lineage's lane minimum),
 never toward lanes_target: lanes_on_demand = min(lanes_floor - lanes_spot, what on-demand reaches) when spot falls short
 of the floor, else 0; spot still aims at lanes_target. The warm pool (scripts/lineages.py keep_warm) adds on-demand only
@@ -88,8 +88,8 @@ def pass_orders(exam: dict, max_cells: int = DEFAULT_MAX_CELLS) -> tuple[int, in
 def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_cells: int = DEFAULT_MAX_CELLS,
           campaign: str = CAMPAIGN, now: float | None = None, source: str = "", od: dict | None = None,
           od_reach: dict | None = None, baseline_cached: bool = True) -> dict:
-    """`od` (D64): the pre-registered on-demand block {lanes_target, usd_h_cap_extra, regions}; `od_reach`: what
-    `fleet plan --on-demand-ok --od-max-usd-h` reached today {lanes_on_demand, usd_h_on_demand} (None: unknown).
+    """`od` (D64): the pre-registered on-demand block {lanes_target, regions, lanes_floor}; `od_reach`: what
+    `fleet plan --on-demand-ok --od-region ...` reached today {lanes_on_demand, usd_h_on_demand} (None: unknown).
     `baseline_cached`: a pass costs the new library's orders only (the baseline is the lineage's shared cache)."""
     isaac, mj = pass_orders(exam, max_cells)
     libs = 1 if baseline_cached else 2
@@ -101,12 +101,11 @@ def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_ce
     if od:
         target = max(need, int(od.get("lanes_target") or need))
         spot = target if achievable is None else max(0, min(target, int(achievable)))
-        cap = float(od.get("usd_h_cap_extra") or 0)
         floor = od.get("lanes_floor")
         fill_to = target if floor is None else max(0, min(target, int(floor)))
-        od_lanes = max(0, min(fill_to - spot, int((od_reach or {}).get("lanes_on_demand") or 0))) if cap > 0 else 0
+        od_lanes = max(0, min(fill_to - spot, int((od_reach or {}).get("lanes_on_demand") or 0)))
         planned = spot + od_lanes
-        extra = {"lanes_target": target, "lanes_spot": spot, "lanes_on_demand": od_lanes, "usd_h_cap_extra": cap,
+        extra = {"lanes_target": target, "lanes_spot": spot, "lanes_on_demand": od_lanes,
                  **({"od_floor": fill_to} if floor is not None else {}),
                  "usd_h_on_demand": round(float((od_reach or {}).get("usd_h_on_demand") or 0), 3) if od_lanes else 0.0,
                  "od_regions": list(od.get("regions") or OD_REGIONS)}
@@ -122,8 +121,7 @@ def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_ce
     if od:
         why += (f"; on-demand fill (D64): target {extra['lanes_target']}"
                 f"{', on-demand only up to the floor %d' % extra['od_floor'] if 'od_floor' in extra else ''}, spot {extra['lanes_spot']} + on-demand "
-                f"{extra['lanes_on_demand']} (${extra['usd_h_on_demand']}/h, cap ${extra['usd_h_cap_extra']:g}/h, "
-                f"{'/'.join(extra['od_regions'])})")
+                f"{extra['lanes_on_demand']} ({'/'.join(extra['od_regions'])})")
     return {"campaign": campaign, "planned_lanes": planned, "lanes_needed": need, "lanes_per_night": per,
             "lanes_per_night_min": per_min, "nights_in_flight": nights, "nights_max": nights_max,
             "achievable_spot_lanes": achievable, "pass_orders": {"isaac": isaac, "mujoco": mj, "max_cells": max_cells},
@@ -146,14 +144,14 @@ def fleet_reach(campaign: str, lanes: int, cwd: Path = REPO, timeout: int = 420)
         return None, f"fleet plan failed: {e!r}"[:200]
 
 
-def fleet_reach_od(campaign: str, lanes: int, cap: float, regions=OD_REGIONS, cwd: Path = REPO,
+def fleet_reach_od(campaign: str, lanes: int, regions=OD_REGIONS, cwd: Path = REPO,
                    timeout: int = 420) -> tuple[int | None, dict | None, str]:
     """D64: (spot-reachable lanes, {lanes_on_demand, usd_h_on_demand}, source) toward `lanes` with the on-demand fill:
-    one read-only `fleet plan --on-demand-ok --od-max-usd-h cap --od-region ...`; spot first, on-demand within the
-    cap. (None, None, why) when the plan cannot be read."""
+    one read-only `fleet plan --on-demand-ok --od-region ...`; spot first, then on-demand within the quota headroom
+    (no dollar cap, D101). (None, None, why) when the plan cannot be read."""
     try:
         r = subprocess.run([sys.executable, "-m", "fleet", "plan", "--campaign", campaign, "--lanes", str(lanes),
-                            "--hours", "4", "--on-demand-ok", "--od-max-usd-h", f"{float(cap):g}",
+                            "--hours", "4", "--on-demand-ok",
                             *[x for reg in regions for x in ("--od-region", reg)], "--json"],
                            cwd=cwd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
                            env={**os.environ, "AWS_PAGER": ""})
@@ -161,7 +159,7 @@ def fleet_reach_od(campaign: str, lanes: int, cap: float, regions=OD_REGIONS, cw
         od = int(d.get("lanes_on_demand_planned") or 0) + int(d.get("lanes_on_demand_existing") or 0)
         total = int(d.get("lanes_existing") or 0) + int(d.get("lanes_planned") or 0)
         return total - od, {"lanes_on_demand": od, "usd_h_on_demand": float(d.get("od_usd_h") or 0)}, \
-            f"fleet plan (spot + on-demand <= ${float(cap):g}/h in {'/'.join(regions)})"
+            f"fleet plan (spot + on-demand in {'/'.join(regions)})"
     except (subprocess.SubprocessError, ValueError, OSError) as e:
         return None, None, f"fleet plan failed: {e!r}"[:200]
 
@@ -210,8 +208,7 @@ def main(argv=None) -> int:
     if a.no_fleet:
         reach, src = None, ""
     elif od:
-        reach, odr, src = fleet_reach_od(a.campaign, target, float(od.get("usd_h_cap_extra") or 0),
-                                         tuple(od.get("regions") or OD_REGIONS))
+        reach, odr, src = fleet_reach_od(a.campaign, target, tuple(od.get("regions") or OD_REGIONS))
     else:
         reach, src = fleet_reach(a.campaign, target)
     plan = build(exam, a.candidates, reach, mc, a.campaign, source=src, od=od, od_reach=odr)

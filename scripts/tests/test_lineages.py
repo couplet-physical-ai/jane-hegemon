@@ -1,7 +1,7 @@
 """scripts/lineages.py in a fake world: fake systemd units, fake lineage.sh / freeze.sh, real git (a local bare origin,
 a live clone and the driver's scratch clone), temp run dirs. Covers STOP, crash (backoff, BLOCKED, hourly), a real
 end without and with promotions (final, adoption: harness into jane/, the first shipped night library), the boundary
-(exam + rule generation, a hand-written exam, budget stop), supersession and the log/rule helpers.
+(exam + rule generation, a hand-written exam, D101: no budget), supersession and the log/rule helpers.
 
     timeout 300 python3 -m unittest discover -s scripts/tests
 """
@@ -62,7 +62,6 @@ class FakeWorld(L.World):
         self.active: set[str] = set()
         self.show: dict[str, dict] = {}
         self.calls: list[tuple] = []
-        self.remaining = 4000.0
         self.digest = DIGEST3
         self.digest2 = "8f733e677d6e442c"
         self.templates = {"jh-archive-boundary@.path"}
@@ -114,9 +113,6 @@ class FakeWorld(L.World):
     def core_digest(self, n):
         return self.digest if n != 2 else self.digest2
 
-    def spend_remaining(self):
-        return self.remaining, "fake"
-
     def archive_sync(self, m):
         self.calls.append(("archive", m))
         return "archive sync started (fake)"
@@ -150,7 +146,7 @@ class World_(unittest.TestCase):
         self.base = lib(self.libs / "base-r1", ["r1"])
         self.patch = mock.patch.multiple(L, RUNS=self.runs, DRIVER_DIR=t / "driver", LIVE=self.live,
                                          SCRATCH=t / "scratch", REMOTE=str(self.origin), LIBS=self.libs,
-                                         SPEND_DIR=t / "spend", ARCHIVE_DIR=t / "archive", REF_RESULTS=t / "refresults")
+                                         ARCHIVE_DIR=t / "archive", REF_RESULTS=t / "refresults")
         self.patch.start()
         self.env = mock.patch.dict(os.environ, GIT)
         self.env.start()
@@ -430,14 +426,15 @@ class RealEnd(World_):
         rule3 = self.origin_file("pack/ADOPTION-RULE.lineage-3.md")
         self.assertIn("# Lineage 3 adoption rule", rule3)
         self.assertIn("instrument unchanged", rule3)
-        self.assertIn("--max-usd 3850", rule3)
+        self.assertNotIn("--max-usd", rule3)                       # D101: no budget in a generated rule
+        self.assertNotIn("**Budget:**", rule3)
+        self.assertIn("No budget (D101)", rule3)
         self.assertIn("{{EXAM_DIGEST}}", rule3)
         r3 = self.runs / "lineage-3"
         self.assertEqual(L.files_sha(r3 / "seed-library"), L.files_sha(self.base))
-        self.assertEqual(self.w.calls[[c[0] for c in self.w.calls].index("freeze")], ("freeze", 3, "3850"))
+        self.assertEqual(self.w.calls[[c[0] for c in self.w.calls].index("freeze")], ("freeze", 3, L.NO_MAX_USD))
         s = self.starts()
-        self.assertEqual(list(s[-1][1:]), ["start", "3", "--generations", "8", "--candidates", "3", "--max-usd", "3850",
-                                           "--bar", "0.95"])
+        self.assertEqual(list(s[-1][1:]), ["start", "3", "--generations", "8", "--candidates", "3", "--bar", "0.95"])
         self.assertIn(("archive", 2), self.w.calls)
         self.assertIn(("systemctl", "enable", "--now", "jh-archive-boundary@lineage-3.path"), self.w.calls)
         dj3 = self.driver_json(3)
@@ -545,16 +542,18 @@ class RealEnd(World_):
         self.assertIn("`reps`: `4` → `5`", rule3)
         self.assertIn("blow-ups are apparatus", rule3)
 
-    def test_spent_budget_is_the_hard_stop(self):
-        self.w.remaining = 420.0
-        self.end_with("budget: $4600 >= $4600")
+    def test_the_cores_own_budget_stop_resumes_without_max_usd(self):
+        """D101: the core's --max-usd stop is no end: the lineage resumes, without --max-usd, and nothing blocks."""
+        (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 4512.0, "bar": 0.95}}))
+        self.end_with("budget: $4600 >= $4512")
         self.d.tick()
-        self.d.tick()
-        self.assertTrue((self.runs / "BLOCKED-budget").exists())
-        self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
-        self.assertEqual(self.starts(), [])
-        self.d.tick()
-        self.assertTrue(self.last_md().startswith("BLOCKED: budget"))
+        self.assertFalse((self.r2 / "ended.json").exists())
+        self.assertFalse((self.runs / "BLOCKED-budget").exists())
+        s = self.starts()
+        self.assertEqual(len(s), 1)
+        self.assertNotIn("--max-usd", s[0])
+        self.assertIsNone(self.driver_json(2)["args"]["max_usd"])
+        self.assertFalse(self.last_md().startswith("BLOCKED"))
 
     def test_hold_file_holds_the_boundary_until_removed(self):
         hold = self.tmp / "driver" / "HOLD-boundary"
@@ -674,100 +673,84 @@ class RealEnd(World_):
         self.assertIn("digest mismatch", self.last_md())
 
 
-class BudgetStop(World_):
-    """scripts/spend.py's honest budget stop: RUN/STOP `budget: ...` is a real end with no next lineage."""
+class RetiredBudget(World_):
+    """D101 (no budget): an old spend-tracker RUN/STOP `budget: ...` or runs/BLOCKED-budget ends and blocks nothing;
+    LAST.md carries no spend or runway line; a boundary starts the next lineage with no spend file at all."""
     TXT = ("budget: honest total $4612.30 of $5000 crossed $4600 (scripts/spend.py 2033-05-18T03:33:20Z); "
            "the generation in flight finishes, then the lineage ends")
 
-    def stop(self):
+    def test_an_old_budget_stop_on_a_running_lineage_is_set_aside(self):
+        self.w.active.add("jane-lineage-2.service")
+        (self.r2 / "STOP").write_text(self.TXT + "\n")
+        self.d.tick()
+        self.assertFalse((self.r2 / "STOP").exists())
+        kept = list(self.r2.glob("STOP.retired-budget-*"))
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0].read_text().strip(), self.TXT)
+        self.assertIn('"subject": "budget"', (self.r2 / "change-ledger.jsonl").read_text())
+        self.assertNotIn("STOP armed", self.last_md())
+        self.assertFalse((self.r2 / "ended.json").exists())
+
+    def test_an_old_budget_stop_after_the_core_stopped_resumes_it(self):
+        (self.r2 / "driver.json").write_text(json.dumps({"args": {"candidates": 3, "max_usd": 4512.0, "bar": 0.95}}))
         (self.r2 / "STOP").write_text(self.TXT + "\n")
         with open(self.r2 / "lineage.log", "a") as f:
             f.write(stop_json("STOP file: " + self.TXT, 4))
-
-    def assert_hard_stop(self):
-        self.assertTrue((self.runs / "BLOCKED-budget").exists())
-        self.assertEqual([c for c in self.w.calls if c[0] == "freeze"], [])
-        self.assertEqual(self.starts(), [])
-        self.assertFalse((self.runs / "lineage-3").exists())
-        self.assertTrue(self.last_md().startswith("BLOCKED: budget"))
-
-    def test_running_lineage_with_a_budget_stop_is_waited_on(self):
-        self.w.active.add("jane-lineage-2.service")
-        (self.r2 / "STOP").write_text(self.TXT + "\n")
-        self.d.tick()
-        self.assertIn("lineage 2: running", self.last_md())
-        self.assertIn("STOP armed", self.last_md())
+        self.d.tick()                                       # set aside: no end, no block
+        self.assertFalse((self.r2 / "STOP").exists())
         self.assertFalse((self.r2 / "ended.json").exists())
-
-    def test_budget_stop_without_promotion_ends_and_blocks(self):
-        self.stop()
-        self.d.tick()
-        ended = json.loads((self.r2 / "ended.json").read_text())
-        self.assertTrue(ended["budget_stop"])
-        self.assertEqual(ended["reason"], self.TXT)
-        self.assertFalse(ended["adopted"])
-        self.assertEqual([c for c in self.w.calls if c[0] == "lineage.sh"], [])     # no promotion: no final
-        self.assertTrue((self.r2 / "STOP").exists())                               # the driver never deletes a STOP
-        self.d.tick()
-        st = self.origin_file("lineages/lineage-2/STATUS.md")
-        self.assertIn("## Ended", st)
-        self.assertIn("honest budget stop", st)
-        self.assertIsNone(self.origin_file("pack/exams/lineage-3.json"))
-        self.assertIsNone(self.origin_file("pack/ADOPTION-RULE.lineage-3.md"))
-        self.assertIn(("archive", 2), self.w.calls)
-        self.assert_hard_stop()
-        self.assertIn("honest budget stop", (self.runs / "BLOCKED-budget").read_text())
-        for _ in range(3):
-            self.w.t += 3600
-            self.d.tick()
-        self.assert_hard_stop()
-        self.assertEqual(len([c for c in self.w.calls if c[0] == "archive"]), 1)
-
-    def test_budget_stop_with_a_promotion_runs_the_final_first(self):
-        st = json.loads((self.r2 / "state.json").read_text())
-        st["promotions"] = [{"gen": 3, "id": "g3-aaa", "label": "better"}]
-        (self.r2 / "state.json").write_text(json.dumps(st))
-        self.stop()
-        self.d.tick()
-        self.assertEqual([c for c in self.w.calls if c[0] == "lineage.sh"], [("lineage.sh", "final", "2")])
+        self.d.tick()                                       # resumed at once (no owner to wait for), its recorded args
+        s = self.starts()
+        self.assertEqual(len(s), 1)
+        self.assertEqual(s[0][s[0].index("--max-usd") + 1], "4512")
         self.assertFalse((self.r2 / "ended.json").exists())
-        self.d.tick()
-        self.assertIn("final running", self.last_md())
-        self.w.active.discard("jane-lineage-2-final.service")
-        (self.r2 / "final.json").write_text(json.dumps({"adopt": False, "criteria": {"dev_gain": {"pass": False,
-                                                                                                  "detail": "-"}}}))
-        self.d.tick()
-        ended = json.loads((self.r2 / "ended.json").read_text())
-        self.assertTrue(ended["budget_stop"])
-        self.assertIn("not adopted by the final", ended["final"])
-        self.d.tick()
-        self.assert_hard_stop()
-        self.assertEqual(len([c for c in self.w.calls if c[:2] == ("lineage.sh", "final")]), 1)
+        self.assertFalse((self.runs / "BLOCKED-budget").exists())
+        self.assertFalse(self.last_md().startswith("BLOCKED"))
 
-    def test_the_cores_own_budget_stop_still_moves_on(self):
-        # the core's non-binding --max-usd stop (no RUN/STOP) keeps today's semantics: next lineage if money is left
+    def test_an_old_blocked_budget_file_blocks_nothing(self):
+        (self.runs / "BLOCKED-budget").write_text("2026-11-20T00:00:00Z lineage 7 ended on the honest budget stop\n")
         with open(self.r2 / "lineage.log", "a") as f:
-            f.write(stop_json("budget: $3850 >= $3850", 4))
+            f.write(stop_json("plateau: 3 generations without a promotion", 4))
         self.d.tick()
-        self.assertNotIn("budget_stop", json.loads((self.r2 / "ended.json").read_text()))
+        self.d.tick()
+        self.assertEqual(len(self.starts()), 1)              # lineage 3 started
+        self.assertFalse(self.last_md().startswith("BLOCKED"))
+
+    def test_an_old_ended_json_with_budget_stop_still_starts_the_next(self):
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write(stop_json("plateau: 3 generations without a promotion", 4))
+        self.d.tick()
+        ended = json.loads((self.r2 / "ended.json").read_text())
+        (self.r2 / "ended.json").write_text(json.dumps({**ended, "budget_stop": True}))
         self.d.tick()
         self.assertEqual(len(self.starts()), 1)
-        self.assertFalse((self.runs / "BLOCKED-budget").exists())
 
-    def test_last_md_shows_the_honest_total(self):
+    def test_boundary_starts_the_next_lineage_with_no_spend_file(self):
+        self.assertFalse((self.tmp / "spend").exists())
+        with open(self.r2 / "lineage.log", "a") as f:
+            f.write(stop_json("plateau: 3 generations without a promotion", 4))
+        self.d.tick()
+        self.d.tick()
+        s = self.starts()
+        self.assertEqual(len(s), 1)
+        self.assertNotIn("--max-usd", s[0])
+        self.assertNotIn("max_usd", (self.driver_json(3).get("planned") or {}))
+        self.assertIsNone(self.driver_json(3)["args"]["max_usd"])
+        st3 = self.origin_file("lineages/lineage-3/STATUS.md") or ""
+        self.assertNotIn("Budget", st3)
+        self.assertNotIn("Spend", self.origin_file("lineages/lineage-2/STATUS.md"))
+
+    def test_last_md_has_no_spend_or_runway_line(self):
         (self.tmp / "spend").mkdir()
         (self.tmp / "spend/total.json").write_text(json.dumps(
-            {"as_of": L.iso(self.w.t - 300), "total": 4123.45, "budget": 5000.0, "remaining": 876.55, "stop_at": 4600.0}))
-        (self.tmp / "spend/ALERT-4000").write_text("x\n")
+            {"as_of": L.iso(self.w.t - 300), "total": 4123.45, "budget": 5000.0, "remaining": 876.55, "stop_at": 4600.0,
+             "runway": {"line": "7.5 days at $44/h"}}))
+        (self.tmp / "spend/ALERT-8000").write_text("x\n")
         self.w.active.add("jane-lineage-2.service")
         self.d.tick()
         md = self.last_md()
-        self.assertIn("$4,123.45 of $5,000; remaining $876.55; budget stop at $4,600 [ALERT-4000]", md)
-        self.assertNotIn("STALE", md)
-        self.w.t += 3600
-        self.d.tick()
-        self.assertIn(f"- spend: STALE since {L.iso(self.w.t - 3900)}", self.last_md())
-        self.assertIn("last honest total $4,123.45", self.last_md())
+        for word in ("spend", "runway", "ALERT", "budget", "$"):
+            self.assertNotIn(word, md)
 
     def test_last_md_shows_the_archive(self):
         self.w.active.add("jane-lineage-2.service")
@@ -795,10 +778,9 @@ class BudgetStop(World_):
             "`aws sso login --profile exowatt-sso`\n"))
         self.assertIn("lineage 2: running", self.last_md())
         # a BLOCKED driver keeps line 1; STALLED follows
-        (self.runs / "BLOCKED-budget").write_text("x\n")
-        self.d.tick()
+        self.d.last_md("x", blocked="something real")
         lines = self.last_md().splitlines()
-        self.assertTrue(lines[0].startswith("BLOCKED: budget"))
+        self.assertTrue(lines[0].startswith("BLOCKED: something real"))
         self.assertTrue(lines[1].startswith("STALLED: archive sync"))
 
 
@@ -814,7 +796,7 @@ class Helpers(unittest.TestCase):
                          ("crash", "exited without a stop line (killed, OOM or a start failure)"))
         text = stop_json("plateau: 3 x", 4)
         self.assertEqual(L.classify_log(text, len(text))[0], "crash")
-        self.assertTrue(L.is_real_end("budget: $1 >= $1") and not L.is_real_end("STOP file: x"))
+        self.assertTrue(not L.is_real_end("budget: $1 >= $1") and not L.is_real_end("STOP file: x"))   # D101
 
     def test_rule_helpers(self):
         self.assertEqual(L.rule_generations(TEMPLATE), 8)
@@ -824,19 +806,20 @@ class Helpers(unittest.TestCase):
                          {"generations": 7, "candidates": 3, "max_usd": 5000.0, "bar": 0.95})
 
     def test_generated_rule_renumbers_and_regenerates_its_intro(self):
-        r3 = L.generated_rule(TEMPLATE, 2, 3, EXAM2, EXAM2, 4000, "B3", "S3")
+        r3 = L.generated_rule(TEMPLATE, 2, 3, EXAM2, EXAM2, "S3")
         self.assertNotIn("Lineage 2 repairs", r3)
-        self.assertIn("all of lineage 3 including final", r3)
+        self.assertNotIn("--max-usd", r3)                         # D101: lineage 2's `--max-usd 3000 (...)` is dropped
+        self.assertIn("`STOP` file, plateau 3 generations", r3)
         self.assertIn("Lineage 1 showed one night", r3)            # history is not renumbered
         self.assertIn("pack/exams/lineage-3.json", r3)
         for k in ("REGISTERED_AT", "EXAM_DIGEST", "VAULT_DIGEST", "HELDOUT_TOKENS", "HELDOUT_REPS", "REPO_COMMIT",
                   "CORE_COMMIT"):
             self.assertIn("{{%s}}" % k, r3)
-        r4 = L.generated_rule(r3, 3, 4, EXAM2, {**EXAM2, "nights": 3}, 3000, "B4", "S4")
+        r4 = L.generated_rule(r3, 3, 4, EXAM2, {**EXAM2, "nights": 3}, "S4")
         self.assertEqual(r4.count(L.INTRO_OPEN), 1)
         self.assertNotIn("S3", r4)
         self.assertIn("`nights`: `2` → `3`", r4)
-        self.assertIn("--max-usd 3000", r4)
+        self.assertNotIn("--max-usd", r4)
         self.assertIn("# Lineage 4 adoption rule", r4)
 
     def test_files_sha_matches_stage_round(self):
