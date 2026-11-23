@@ -30,6 +30,7 @@ nav:
       - "The multi-scene set (D68)": concepts/multiscene.md
       - "Era 2: task families (D99)": concepts/era2.md
       - "Era 2: particles & deformables feasibility": concepts/era2-particles-deformables.md
+      - "Touch: wrist force and force moves (D99)": concepts/touch.md
       - Observability: concepts/observability.md
       - Lessons carried from Ender: concepts/lessons.md
   - Infra:

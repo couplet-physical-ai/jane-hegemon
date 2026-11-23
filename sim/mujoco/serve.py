@@ -8,6 +8,7 @@ episode, its referee and the physics chaos classes call on the Isaac servers' pl
     praxrec.camera_fx       Unsupported (RGB effects -> Isaac)
     eval.read_cams          Unsupported (RGB views -> Isaac)
     mujoco.info             the backend's identity (scene sha256, contact model, step / render counters)
+    wrist.read              lab_autonomy.wrist_sense (wrist force/torque from cfrc_int; lab trees that have it)
     chaos.stall_hold/release  learning.chaos.v2.ops_temporal.StallOps (the arm controllers' trajectory clock; unchanged)
 
     python -m sim.mujoco.serve --port 8790 [--params params.json] [--overrides ov.json]   (debugging; episode.py runs
@@ -82,6 +83,13 @@ def make_server(port: int, params: dict | None = None, overrides: dict | None = 
         plugins.append(StallOps())
     except Exception as e:  # noqa: BLE001 - no lab tree on PYTHONPATH (unit tests): no stall ops
         log.info("no chaos v2 stall ops: %r", e)
+    try:  # wrist force/torque reading (op wrist.read; Era 2): measurement only, passive until the first read. A lab
+        # tree older than the module (lab_commit before it) has no wrist_sense: no op, nothing else changes
+        from lab_autonomy.wrist_sense import WristSensePlugin
+
+        plugins.append(WristSensePlugin())
+    except ImportError as e:
+        log.info("no wrist.read op: %r", e)
     srv = BenchServer(be, host=host, port=port, mode="paused", plugins=plugins)
     install_ops(srv)
     return srv
