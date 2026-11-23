@@ -6,7 +6,8 @@ physics attribute. The look may change; the physics may not.
   the PBD particles, tools/isaac/era2_particles/look_surface.py). Tinted, refracting (OmniGlass) or opaque glossy
   (OmniPBR) liquids; clear water is not offered (it reads as glass beads, era2-particles).
 - GRANULAR: coloured, darker media (pellets, granules, beads; never flour) with contrasting dishes and boats.
-- CLOTH: a terry towel (procedural tileable albedo + normal map, `write_textures`) and a woven cotton cloth.
+- CLOTH: a terry towel (procedural tileable albedo + normal map, `write_textures`) and a woven cotton cloth. With a
+  diffuse_texture OmniPBR multiplies it by `diffuse_tint` (diffuse_color_constant is ignored then).
 - CABLE: PVC jacket materials (matte black, grey, coloured).
 
 A material spec is {"kind": "glass" | "pbr", <MDL inputs>}: OmniGlass.mdl / OmniPBR.mdl input names; lists of 3 are
@@ -34,7 +35,14 @@ LIQUIDS = {
                      "metallic_constant": 0.0, "specular_level": 0.6},
 }
 # the mesher's settings that go with them (look_surface.Mesher; PBD water at 2.97 mm spacing)
-LIQUID_SURFACE = {"mode": "zb", "voxel": 0.0012, "radius": 0.006, "r_particle": 0.0018, "max_dim": 192}
+# (canaried: tea on this surface, R 9 mm, drop r 2.2 mm; era2-particles-deformables.md "Stream D results")
+LIQUID_SURFACE = {"mode": "zb", "voxel": 0.0012, "radius": 0.009, "r_particle": 0.0022, "max_dim": 192, "window": True,
+                  "roi": [[0.20, -0.40, 0.77], [0.75, 0.30, 1.40]]}   # roi: the bench work area (stage frame, wire rack)
+
+
+def liquid_look(name: str = "tea", points: str = "/World/water") -> dict:
+    """The JSON `bench_render.py --look` / the lab's ERA2_LOOK takes: the surface settings + a LIQUIDS material."""
+    return {"points": points, "mesh": "/World/Era2Look/liquid", **LIQUID_SURFACE, "material": dict(LIQUIDS[name])}
 
 # ------------------------------------------------------------------------------------------------ granular media
 GRANULAR = {   # grains: matte, coloured or dark; read as pellets / granules at 3 mm
@@ -61,13 +69,13 @@ DISHES = {     # contrasting containers for the media above
 # ------------------------------------------------------------------------------------------------ cloth
 TILE_M = 0.05   # metres per texture tile (terry loops ~2 mm)
 CLOTH = {
-    "terry_navy": {"kind": "pbr", "diffuse_color_constant": [0.16, 0.22, 0.42], "diffuse_texture": "terry_albedo.png",
+    "terry_navy": {"kind": "pbr", "diffuse_tint": [0.16, 0.22, 0.42], "diffuse_texture": "terry_albedo.png",
                    "normalmap_texture": "terry_normal.png", "bump_factor": 1.0, "reflection_roughness_constant": 0.95,
                    "specular_level": 0.2, "tile_m": TILE_M},
-    "terry_green": {"kind": "pbr", "diffuse_color_constant": [0.18, 0.36, 0.24], "diffuse_texture": "terry_albedo.png",
+    "terry_green": {"kind": "pbr", "diffuse_tint": [0.18, 0.36, 0.24], "diffuse_texture": "terry_albedo.png",
                     "normalmap_texture": "terry_normal.png", "bump_factor": 1.0, "reflection_roughness_constant": 0.95,
                     "specular_level": 0.2, "tile_m": TILE_M},
-    "cotton_grey": {"kind": "pbr", "diffuse_color_constant": [0.42, 0.42, 0.44], "diffuse_texture": "twill_albedo.png",
+    "cotton_grey": {"kind": "pbr", "diffuse_tint": [0.42, 0.42, 0.44], "diffuse_texture": "twill_albedo.png",
                     "normalmap_texture": "twill_normal.png", "bump_factor": 0.7, "reflection_roughness_constant": 0.9,
                     "specular_level": 0.25, "tile_m": 0.02},
 }
@@ -123,11 +131,12 @@ def terry_height(seed: int = 9901):
     rng = np.random.default_rng(seed)
     yy, xx = np.meshgrid(np.arange(N), np.arange(N), indexing="ij")
     h = np.zeros((N, N))
-    pitch = 9.0                                    # px between loops (~0.9 mm at 50 mm / 512 px ... a 2 mm loop pile)
-    for r in range(int(N / pitch)):
-        for c in range(int(N / pitch)):
+    nl = 57                                        # loops per tile side (an exact divisor keeps the tile seamless)
+    pitch = N / nl                                 # ~9 px: ~0.9 mm at 50 mm per 512 px tile
+    for r in range(nl):
+        for c in range(nl):
             cy = (r + 0.5) * pitch + rng.normal(0, 1.6)
-            cx = (c + 0.5 + 0.5 * (r % 2)) * pitch + rng.normal(0, 1.6)
+            cx = (c + 0.5 + 0.5 * (r % 2)) * pitch + rng.normal(0, 1.6)   # odd rows offset; nl odd -> wraps cleanly
             rad = rng.uniform(4.0, 6.5)
             dy = (yy - cy + N / 2) % N - N / 2
             dx = (xx - cx + N / 2) % N - N / 2
@@ -144,10 +153,10 @@ def twill_height(seed: int = 9902):
 
     rng = np.random.default_rng(seed)
     yy, xx = np.meshgrid(np.arange(N), np.arange(N), indexing="ij")
-    p = 8.0
+    p = N / 63.0                                   # 63 yarns per tile: a multiple of the 3-yarn twill repeat (seamless)
     warp = 0.5 + 0.5 * np.cos(2 * np.pi * xx / p)
     weft = 0.5 + 0.5 * np.cos(2 * np.pi * yy / p)
-    over = (((xx // p) + (yy // p)) % 3) < 2
+    over = (((xx // p).astype(int) + (yy // p).astype(int)) % 3) < 2
     h = np.where(over, warp, weft) * (0.85 + 0.15 * _periodic_noise(rng, 2.0))
     return np.clip(h, 0, 1)
 

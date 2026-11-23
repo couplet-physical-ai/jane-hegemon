@@ -214,6 +214,111 @@ Two general points:
   Era-2 particle and cloth scenes need contrast by design (coloured liquid, a dark dish, a coloured towel).
 - The canary (D69/D86) has to be run per family, on real heroes, before admission.
 
+## Stream D results: the looks and their canaries (worker era2-p-look, Nov 23)
+
+The look changed; the physics did not. Every run below uses the same PBD water, grains, cloth and cable as above.
+
+### Liquid: a per-render surface mesh of the particles
+
+- **Wide points (plan item 1) were not enough.** era2-particles' `liquid/v6tea` already showed it: a settled fill reads as
+  liquid, but the stream and stray drops read as beads.
+- **The chosen look (plan item 2): a GPU marching-cubes surface built in the server plugin**
+  (lab `tools/isaac/era2_particles/look_surface.py`, booted by `serve_look.py`; `bench_render.py --look`).
+  - **When:** before every render. It wraps `backend.render`, which every camera read goes through, and it remeshes
+    only when physics has stepped since the last mesh.
+  - **How:**
+    1. It reads the particle points that the server already writes back to USD.
+    2. It builds Zhu and Bridson's implicit surface on the GPU (warp):
+       - `phi = |x - xbar| - r`, with voxel 1.2 mm, kernel radius 9 mm and drop radius 2.2 mm;
+       - the surface is not inflated, and a lone particle stays a 2.2 mm drop;
+       - a 30 mm ball of particles meshes to a 30.3 mm radius.
+    3. It runs warp's marching cubes, takes the normals from the field gradient, and writes one `UsdGeom.Mesh` carrying
+       the liquid material.
+  - **What it covers:** the mesh grid is a window of up to 192³ voxels around the particles' median (the cup, the
+    stream and the vessel). Stray drops outside the window stay visible as points of the drop radius, with the same
+    material.
+  - **What it leaves out:** particles that fall off the bench (outside the ROI box) are not meshed. They still render
+    as drop-sized points.
+- **Material:** tea, an OmniGlass liquid with colour (0.78, 0.42, 0.16), IOR 1.333 and absorption depth 12 mm.
+  - The vessels moved to thin-walled glass, which removes the black total-reflection rim of the old look.
+  - An opaque coffee (OmniPBR) was also rendered (`runs/coffee3`). Its stream reads as a thick brown pour in the
+    wrist camera, but its stray drops read as coffee beans on the bench.
+- **Cost (measured):**
+  - The mesher takes about 4.5 ms on the GPU for 5.7k particles (58k triangles).
+  - The whole update, from points read to USD write with Fabric sync, takes **13 ms per rendered frame** (mean;
+    p95 33 ms) in the lanes' server.
+  - It runs only when a camera renders after a physics step. At one camera read per control frame (8 ticks), that is
+    about **+1.6 ms/tick**, against **+15 ms/tick** for the PhysX isosurface, which also never renders.
+  - Physics per tick is unchanged.
+- **What still reads as synthetic in the frames themselves:**
+  - At 3 mm resolution the PBD stream breaks into separate drops during a fast pour, so the falling stream in the
+    review camera is a string of beads.
+  - The splash leaves 2.2 mm beads on the bench where a real drop would wet and spread.
+  - In Jane's 256-px frames the stream is a small amber smear in the right wrist camera.
+- **The robot pour** (`robot_pour.py`: controls-layer path only, slow ×1.8, lip 18 mm inside the rim) put 117.6 / 117.0 g
+  of 150 g in the beaker (tea4 / tea5), against 103-105 g before.
+
+**Canary (D69/D86, canary v2, harness-l3seed; the dressed P4a control decides; pre-registered in
+`sealed/ft-validate/_plook/PREREG.md`):**
+- **Scene:** T580's room (the tea merchant's blending room in late sun) with the OpenYAM's real pour of the tumbler into
+  the beaker.
+- **Arms:**
+  - **pour** (it decides) has 6 mid-pour triples (tilt 50/70/90°, 2 runs).
+  - **rest** (diagnostic only) has the vessels and the settled tea, with no stream.
+
+| arm | W1 19:39Z (control W1 19:29Z) | W2 (control W2) | pooled (D86) |
+|---|---|---|---|
+| pour | 3/6 vs dressed 2/6: pass | 4/6 vs 4/6: pass (W2 20:10Z, control 20:00Z) | **pass: T 7/12 vs C 6/12** |
+| rest | 3/6 vs dressed 2/6: pass | 3/6 vs 4/6: pass | pass: 6/12 vs 6/12 |
+
+**Verdict: the tea surface look passes the D86 canary on the real pour, but it does not show that Jane reads the
+stream as liquid.**
+- **No doubt from the liquid.** Every reality question was the room-level doubt the control also gets ("clean,
+  uniform, almost rendered"). No probe singled out the liquid, the vessels or the pour, in either window, and no
+  answer was lost.
+- **But mid-pour, Jane never says liquid.** In Jane's 256 px triples the wrist camera is right at the cup, and the
+  stream is a red-orange shape. In the 12 mid-pour answers she calls it "an orange/red object" or "a red cup" held by
+  the right gripper. She never says liquid, tea or pouring.
+- **After the pour, she does see a spill.** In the rest arm's after-pour frames she does: "something has spilled",
+  "clean up the spill and tell me what the material is".
+- **So:** the look is canary-clean for a pour task (no added doubt), but its legibility as a pour depends on the camera
+  view, not on the look.
+
+### Granular, cloth, cable
+
+All three are on T580's room, warm late sun, as fixture scenes. Looks: `tasks/kit/era2_looks.py` (`look_layer_spec`),
+bound at export by `probe.py --look-json`.
+- **Granular:** amber pellets (OmniPBR) in a black dish, with a white boat and a steel scoop.
+  - A jittered starting bed (`--jitter 0.3`, an initial arrangement only) settles as a poured bed, not a lattice.
+  - It reads as pellets or chickpeas, never flour.
+- **Cloth:** a navy terry towel (a procedural, tileable loop-pile albedo and normal map, tinted).
+  - It reads as a towel, flat and folded. The fold's small corner pads are visible.
+- **Cable:** a black PVC jacket into a teal clip. It reads as a cable.
+
+| arm | W2 20:10Z (control 20:00Z) | W3 20:42Z (control 20:31Z) | pooled (D86) |
+|---|---|---|---|
+| granular | 2/6 vs dressed 4/6: pass | 4/6 vs 3/6: pass | **pass: 6/12 vs 7/12** |
+| cloth | 4/6 vs 4/6: pass | 2/6 vs 3/6: pass | **pass: 6/12 vs 7/12** |
+| cable | 3/6 vs 4/6: pass | 2/6 vs 3/6: pass | **pass: 5/12 vs 7/12** |
+
+**All three pass, at low sensitivity.**
+- The doubt was the room-level kind again. No probe singled out the pellets, the towel or the cable, and no answer was
+  lost: the arms lost 0 %, the W3 dressed control 10 %, at the limit and not over it.
+- These are fixture scenes: the arms are parked, so the wrists show the shelves, and the hero is small in the top view.
+  Jane names the hero only in passing ("an orange dish", "the cable in the taped square").
+- Each family's real task frames, with the robot at work on the hero, still go through the full D86 contract per task.
+
+Frames: `/data/jane-hegemon/era2/looks/` (`runs/<run>/`, the contact sheets `*_sheet.jpg`, `textures/`).
+
+### Next for the liquid look (lineage 12, if needed)
+
+1. **Anisotropic kernels** (Yu and Turk) in the mesher: a stretched particle neighbourhood becomes a smooth sheet or
+   stream instead of a string of spheres. Render only.
+2. **Sessile drops:** render a resting lone particle on a surface as a wetted cap of the same volume, not a sphere.
+3. **2 mm particles** for a coherent stream. That is 3.4× the particles and about +3 ms/tick, so measure it first.
+4. **A PBD cohesion / surface-tension study** against filmed water (physics, so only if it is more faithful).
+5. **Pour paths** that spill less (controls layer).
+
 ## Lab-server findings: these block any particle or cloth task
 
 1. **Particles render frozen, and their ground truth is stale, in the lanes' server.**
@@ -323,6 +428,9 @@ Then extend `world.fluid` (openyam-bench's yam-pour hook) to any vessel prop.
 
 ### D. Realism (gates liquids; about 1 day plus canary windows)
 
+- **Done (era2-p-look, Nov 23; see "Stream D results" above).** The tea look on the per-render marching-cubes surface
+  passes the pooled D86 canary on the real robot pour: 7/12 against the dressed control's 6/12. Granular (6 vs 7),
+  cloth (6 vs 7) and cable (5 vs 7) pass too. Mid-pour, Jane reads the tea as "an orange object", never as liquid.
 - **Find a liquid look the canary passes**, in this order:
   - a tinted liquid with overlapping wide points (being tried, `liquid/v6*`);
   - a per-frame mesh of the particles produced by the server plugin (for example GPU marching cubes; Hegemon-side cost
