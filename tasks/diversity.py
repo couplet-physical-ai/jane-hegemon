@@ -6,6 +6,7 @@
     python3 -m tasks.diversity check                        the ledger against the vocabulary and the task packages
     python3 -m tasks.diversity sync                         status from task.json `pool` and the exams, written back
     python3 -m tasks.diversity labels                       the public ledger's per-label counts (never the sealed part)
+    python3 -m tasks.diversity lighting --step N [--gate]   the lighting mix of the READY Era-2 tasks (D99 note 9)
 
 `tasks/diversity-ledger.json` holds authoring metadata only, one entry per task ever authored (the known task P4a
 included): the actions its goal needs (`verbs`), the objects the robot acts on (`objects`: class, colour, material,
@@ -290,6 +291,66 @@ def write_section(text: str, sec: str) -> str:
     return text.rstrip("\n") + "\n\n" + sec
 
 
+# ------------------------------------------------------------------------------------------------ lighting mix
+# D99 note 9 (lighting is not a way around the realism canary): over the Era-2 tasks that would enter a step's exam
+# (READY, by family). Rule A: `dim` is at most half overall. Rule B: each family with READY tasks has at least one
+# that is not `dim`. Rule C (step 2 on): each such family has at least one `bright` or `variable` task.
+# Step 1 reports only (never blocks); step 2 and later gate (scripts/era2.py plan: B/C hold the family, A the step).
+LIT = ("bright", "variable")
+LABELS_LIT = ("normal", "dim", "bright", "variable")
+
+
+def lighting_mix(step: int, tasks: dict[str, list[tuple[str, str]]]) -> dict:
+    """tasks: {family: [(task id, lighting_label), ...]} (the READY Era-2 tasks per family). -> {step, gate,
+    per_family: {family: {label: n}}, overall: {label: n}, n, violations: [{rule, family, tasks, message}]}.
+    `gate` is False at step 1 (report only)."""
+    per, overall, viol = {}, {}, []
+    for f in sorted(tasks, key=str):
+        c: dict[str, int] = {}
+        for _t, lb in tasks[f]:
+            c[lb or "?"] = c.get(lb or "?", 0) + 1
+            overall[lb or "?"] = overall.get(lb or "?", 0) + 1
+        per[str(f)] = dict(sorted(c.items()))
+    n = sum(overall.values())
+    dim = sorted(t for f in tasks for t, lb in tasks[f] if lb == "dim")
+    if n and 2 * len(dim) > n:
+        viol.append({"rule": "A", "family": None, "tasks": dim,
+                     "message": f"rule A: {len(dim)} of {n} READY Era-2 tasks are dim (at most half): {', '.join(dim)}"})
+    for f in sorted(tasks, key=str):
+        ts = [(t, lb) for t, lb in tasks[f] if lb in LABELS_LIT]
+        if not ts:   # no labelled task (no ledger entry: `check` flags the package) -> counted, no B/C verdict
+            continue
+        ids = sorted(t for t, _ in ts)
+        if all(lb == "dim" for _t, lb in ts):
+            viol.append({"rule": "B", "family": str(f), "tasks": ids,
+                         "message": f"rule B: family {f} has no READY task that is not dim ({', '.join(ids)})"})
+        if step >= 2 and not any(lb in LIT for _t, lb in ts):
+            viol.append({"rule": "C", "family": str(f), "tasks": ids,
+                         "message": f"rule C: family {f} has no bright or variable task ({', '.join(ids)})"})
+    return {"step": step, "gate": step >= 2, "n": n, "overall": dict(sorted(overall.items())), "per_family": per,
+            "violations": viol}
+
+
+def lighting_text(mix: dict) -> list[str]:
+    """The plan's lines for the mix (one overall line, one per family, one per violation)."""
+    def fmt(c):
+        return ", ".join(f"{k} {v}" for k, v in c.items()) or "none"
+    head = (f"  lighting mix (D99 note 9; {'gate' if mix['gate'] else 'report only at step 1'}): {mix['n']} READY Era-2 "
+            f"tasks: {fmt(mix['overall'])}")
+    out = [head] + [f"    family {f}: {fmt(c)}" for f, c in mix["per_family"].items()]
+    out += [f"    {'GATE' if mix['gate'] else 'note'}: {v['message']}" for v in mix["violations"]]
+    return out
+
+
+def ready_era2(ledger: dict) -> dict[str, list[tuple[str, str]]]:
+    """The public ledger's READY Era-2 tasks (an entry with a `family` string) by family."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for e in ledger.get("tasks") or []:
+        if e.get("family") and e.get("status") == "ready":
+            out.setdefault(str(e["family"]), []).append((e["task"], e.get("lighting_label") or "?"))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ CLI
 def labels(ledger: dict) -> dict:
     """Per-label counts of the PUBLIC ledger only (never merged with the sealed supplement)."""
@@ -300,7 +361,9 @@ def labels(ledger: dict) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m tasks.diversity", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("report", "check", "sync", "labels"))
+    ap.add_argument("cmd", choices=("report", "check", "sync", "labels", "lighting"))
+    ap.add_argument("--step", type=int, default=1, help="lighting: the Era-2 step (1 reports only; 2+ gates)")
+    ap.add_argument("--gate", action="store_true", help="lighting: exit 1 on a violation at a gating step")
     ap.add_argument("--ledger", default=str(LEDGER))
     ap.add_argument("--sealed", default=None, help="the sealed supplement (default: SEALED; JH_DIVERSITY_SEALED)")
     ap.add_argument("--write", action="store_true", help="report: write the section into lineages/FIRST-TIME.md")
@@ -323,6 +386,10 @@ def main(argv=None) -> int:
     if a.cmd == "labels":
         print(json.dumps(labels(led), indent=1))
         return 0
+    if a.cmd == "lighting":
+        mix = lighting_mix(a.step, ready_era2(led))
+        print(json.dumps(mix, indent=1) if a.json else "\n".join(lighting_text(mix)))
+        return 1 if (a.gate and mix["gate"] and mix["violations"]) else 0
     rep = report(led, sealed)
     if a.write:
         p = Path(a.first_time)

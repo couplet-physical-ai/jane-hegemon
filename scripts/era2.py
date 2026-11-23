@@ -42,6 +42,9 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   night.vlm_refresh.max_usd, vla.train.max_usd_per_candidate and vlm.train.max_usd_per_candidate are set to the top of
   each validator's allowed range (era2.dollar_terms records old, new and bound), so only the time terms (max_min,
   max_job_min, max_gpu_min, max_minutes; copied unchanged) bind.
+- the lighting mix (D99 note 9; tasks.diversity.lighting_mix) of the READY Era-2 tasks of the step's families: step 1
+  reports it (report `lighting_mix`, never blocking); step 2 and later hold a family for rule B (no READY task that is
+  not dim) or C (no bright or variable task) and refuse the step for rule A (dim over half).
 """
 from __future__ import annotations
 
@@ -59,6 +62,7 @@ if str(REPO) not in sys.path:
 from stage import families as FAM  # noqa: E402
 from stage import firsttime as FT  # noqa: E402
 from floor import touchfaults as TF  # noqa: E402
+from tasks import diversity as DIV  # noqa: E402
 
 ERA2_SEED = "D99-era2-a1c5e7d2"   # fixed before any Era-2 task exists (Nov 23); never changed
 DEFAULT_P4A_CONDITIONS = 6        # D99 addendum 1
@@ -570,6 +574,13 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
             by_fam.setdefault(FAM.task_family(tj), []).append(t)
         except FAM.Era2Error:
             continue
+    led_idx = {e.get("task"): e for e in ledger.get("tasks") or []}
+    mix = DIV.lighting_mix(step, {f: [(t, (led_idx.get(t) or {}).get("lighting_label") or "?")
+                                       for t in sorted(ts) if "family" in ready[t]]
+                                  for f, ts in by_fam.items() if f in tg and any("family" in ready[t] for t in ts)})
+    report["lighting_mix"] = mix
+    light_hold = {int(v["family"]): v["message"] for v in mix["violations"]
+                  if mix["gate"] and v["family"] is not None and int(v["family"]) != 0}
     known_new: dict[str, dict] = {}
     ft_new: dict[str, dict] = {}
     widths = {"dev": int((exam_m.get("dev_reps") or {}).get("default") or exam_m["reps"]), "guard": int(exam_m["reps"]),
@@ -586,6 +597,11 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         want_k = int(tg[f]["known"]) - (1 if f == 0 else 0) - (len(keep0) if f == 0 else 0)
         want_f = int(tg[f]["first_time"])
         pool = sorted(by_fam.get(f, []))
+        if f in light_hold:   # D99 note 9 gate (step 2 on): the family waits for a lit task
+            fams.remove(f)
+            held[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "ready": len(pool),
+                            "lighting": [v["message"] for v in mix["violations"] if v["family"] == str(f)]}
+            continue
         marked_d = [t for t in pool if ready[t].get("origin") == FAM.ORIGIN_DIRECT]
         marked_f = [t for t in pool if ready[t].get("origin") == "first-time"]
         free = [t for t in pool if t not in marked_d and t not in marked_f]
@@ -638,6 +654,10 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     report.update({"families": fams, "targets": {str(f): tg[f] for f in fams}, "held": held,
                    "new_families": new_all, "qualifying": qual, "min_families": FAM.STEP_MIN_FAMILIES,
                    "ready": len(qual) >= min(FAM.STEP_MIN_FAMILIES, len(new_all))})
+    rule_a = [v["message"] for v in mix["violations"] if mix["gate"] and v["rule"] == "A"]
+    if rule_a:   # D99 note 9: the step fails on rule A
+        report["ready"] = False
+        report["lighting_refused"] = rule_a
     # the exam
     e = json.loads(json.dumps(exam_m))
     for k in ("first_time_carry",):
@@ -756,6 +776,9 @@ def text_report(r: dict) -> str:
         if v.get("first_time_tasks"):
             out.append(f"    first-time: {', '.join(v['first_time_tasks'])}")
     for f, h in (r.get("held") or {}).items():
+        if h.get("lighting"):
+            out.append(f"  family {f} ({h['short']}): held by the lighting gate (D99 note 9): {'; '.join(h['lighting'])}")
+            continue
         out.append(f"  family {f} ({h['short']}): {h['direct']} direct-known, {h['first_time']} first-time READY: below "
                    f"the minimum {h['min']['known']} + {h['min']['first_time']}, held to the next step")
     out.append(f"  shortfall (the step waits for these; never faked): {r['shortfall'] or 'none'}")
@@ -782,6 +805,10 @@ def text_report(r: dict) -> str:
                    f"{v['seeds']} seeds {v['min']}-{v['max']}) compiled by {v['by']}")
     if r.get("problems"):
         out.append(f"  exam problems: {r['problems']}")
+    if r.get("lighting_mix"):
+        out += DIV.lighting_text(r["lighting_mix"])
+    for m_ in r.get("lighting_refused") or []:
+        out.append(f"  step refused by the lighting gate: {m_}")
     if "ready" in r:
         out.append(f"step exam ready: {'yes' if r['ready'] else 'no'} ({len(r['qualifying'])} of {len(r['new_families'])} "
                    f"new families qualify; needs >= {min(r['min_families'], len(r['new_families']))})")

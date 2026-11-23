@@ -209,6 +209,13 @@ Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (
 A task's family is task.json `family` (0-9, D99; absent = 0, pick-and-place). Three families have kit support of
 their own, each in a new module; a task without their keys runs byte for byte as before.
 
+**Lighting (D99 note 9).** A canary failure is never answered by moving the task into a dimmer room. When you choose
+a new task's room, look at your family's ledger entries: if half or more are `dim`, the next task is `normal`,
+`bright` or `variable`, and each family needs a `bright` or `variable` task by step 2. `python3 -m tasks.diversity
+lighting --step N` prints the mix that `scripts/era2.py plan` checks. The plan gates on it from step 2 (see
+docs/concepts/era2.md, "Lighting mix and the canary log"). Every canary verdict, pass or fail, is logged with its room
+and lighting label in `/data/jane-hegemon/era2/canary-log.md` (built by `scripts/canary_log.py build`).
+
 | family | kit module | package keys | teacher | referee kind |
 |---|---|---|---|---|
 | 3 articulated | `tasks/kit/articulated.py` | `articulated: [{id, body, joint, type, anchor, dir, damping, spring?, affordances}]`; `routine_cfg.articulated {dir, closed_xy, goal_m, over_m, tol_m, load_kg}`; a condition's `layout.conditions.<c>.joints {"<body>/<joint>": {damping, stiffness, target}}` | `make_articulated()`: find the handle bar, grasp it top-down, pull straight along `dir`, release, look again, re-pull the rest | `joint` (machine.list, `machine` = the articulated `id`) |
