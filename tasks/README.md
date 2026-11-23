@@ -481,6 +481,12 @@ v:blocked 2 / 8: the kit could not set the standing 160 mm box aside ("no grasp 
 old clear_area then let attempt 2 wipe over the box (fixed: the step now fails). A blocking item must be one the kit's
 set-aside handles: <= ~10 cm tall, a free aside spot within the wiping arm's reach (T559's short carton is the model).
 
+**The contract so far (Nov 23, all on pool-2, iteration class; status prototype).** T961: teacher nominal 8/8, v:edge
+2/8, v:blocked 2/8 (fails learnability); D83 reference 8/24 = 0.33 (pass at 0.60: nominal 1.0, both challenge
+conditions 0.0, the library does not restore kit:clear_area); canary window 1 (blind review) task 3/6 vs dressed control
+4/6 (pending: one of two pooled windows). T962: teacher nominal 1/8, v:spread 3/8, v:strays 6/8: the spill is cleared
+in 24/24 cells but 20-29 of 30 beans reach the pan (bar 27): the launched beans above; no reference run.
+
 **Authoring 4 + 2 tasks quickly.**
 1. Copy a READY task of an admitted room (gen_wipe.py's `load` / `write`: room, stock, dressing, finishes and light rig
    as admitted), add the wiper as a dynamic part (a pad block with the handle on top: the lowest collider is the pad and
