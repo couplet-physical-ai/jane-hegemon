@@ -110,6 +110,19 @@ class Math(unittest.TestCase):
         self.assertTrue(np.allclose(np.abs(L["rot0"]), [0, 0, 0, 1]))   # +X of the joint = world -X
         self.assertEqual(L["rot0"], L["rot1"])
 
+    def test_hinge_angle_and_turn_about(self):
+        import numpy as np
+        axis_pt, axis = [0.574, 0.05, 0.866], [0.0, 0.0, -1.0]   # a door on the left front edge, + opens toward +Y
+        closed = [0.502, -0.085, 0.877]
+        T = np.eye(4)
+        T[:3, 3] = closed
+        for deg in (0.0, 35.0, 90.0, 100.0):
+            Tk = A.turn_about(T, axis_pt, axis, math.radians(deg))
+            self.assertAlmostEqual(math.degrees(A.hinge_angle(axis_pt, axis, closed, Tk[:3, 3])), deg, places=6)
+            self.assertAlmostEqual(float(Tk[2, 3]), closed[2], places=9)   # a vertical hinge keeps the bar's height
+        self.assertTrue(np.allclose(A.turn_about(T, axis_pt, axis, math.radians(90))[:3, 3], [0.439, 0.122, 0.877]))
+        self.assertAlmostEqual(math.degrees(A.hinge_angle(axis_pt, axis, closed, [0.574 + 0.072, 0.05 + 0.135, 0.0])), 180.0)
+
     def test_face_up_and_in_slot(self):
         import numpy as np
 
