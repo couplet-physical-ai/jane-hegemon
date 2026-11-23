@@ -149,6 +149,28 @@ The step-3 feasibility check for particles and deformables (pour, scoop, cloth, 
 [Era 2: particles & deformables](era2-particles-deformables.md). It gives a go/no-go per sub-family, the step time on
 the lanes' GPU, determinism, 5-minute stability, the render verdict and the build plan.
 
+## Lighting mix and the canary log
+
+D99 note 9: a dim room hides what the realism canary sees, so lighting is never a way around the canary.
+
+- **The canary log.** `python3 scripts/canary_log.py build` writes `/data/jane-hegemon/era2/canary-log.tsv` and
+  `canary-log.md`: one row per canary window of every task that ever had one, Era 1 included (task, family, batch,
+  room, `lighting_label`, the task.json lighting sentence, window, task and control k/n, the window and pooled
+  verdicts, the task's status and the record's path). It reads task.json `validation.canary` and, for window dirs no
+  record names, `sealed/ft-validate/<TID>/canary/*/task/reality-questions.json`. Tasks without a public package appear as
+  counts only. The md starts with the canary failure rate by lighting label (Era 1, Era 2, both), by family and by
+  hero kind, then lists the Era-2 failures in rooms that are not dim against the trigger (more than two -> a lighting
+  realism fix is filed for the next lineage), and then the top call-outs in the blind answers of failed lit windows.
+  `--check` exits 1 on a malformed record.
+- **The lighting gate.** `python3 -m tasks.diversity lighting --step N [--gate]`; `scripts/era2.py plan` calls it.
+  It works over the READY Era-2 tasks of the step's families, using each task's ledger `lighting_label`. Rule A: `dim`
+  is at most half overall. Rule B: each family has at least one READY task that is not `dim`. Rule C (step 2 on):
+  each family has at least one `bright` or `variable` task.
+  - Step 1 reports only: the plan prints the mix and the report json carries `lighting_mix` with its `violations`.
+  - From step 2 the plan holds a family that fails rule B or C and refuses the step on rule A, naming the tasks.
+  - Family 0 is reported, never held. A task without a ledger label is counted but gets no B/C verdict (the ledger
+    check flags it).
+
 ## Known gaps (overseer ruling, Nov 23)
 
 These are not simulated and not in any exam. They are never approximated with scripted motion, kinematic teleports or

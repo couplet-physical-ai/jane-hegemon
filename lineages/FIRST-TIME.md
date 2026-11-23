@@ -139,13 +139,13 @@ common values give k) and, in brackets, the number of distinct values. Computed 
 in `tasks/diversity-ledger.json` plus the sealed held-out supplement, never from a scored result; aggregate numbers only.
 Each task weighs 1 (`task` is therefore the task count); a task needing two verbs counts under both; `object` counts
 the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 12, lighting
-4, recovery 18.
+4, recovery 20.
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 211 | 208.25 (209) | 5.89 (11) | 14.78 (71) | 7.88 (12) | 3.62 (4) | 6.83 (15) |
+| (a) every task ever authored | 215 | 212.25 (213) | 6.05 (11) | 15.75 (74) | 7.85 (12) | 3.62 (4) | 7.27 (18) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
-| (c) the ready pool | 40 | 40.00 (40) | 5.35 (7) | 3.90 (7) | 4.77 (5) | 2.75 (3) | 5.49 (8) |
+| (c) the ready pool | 42 | 42.00 (42) | 5.48 (7) | 4.38 (9) | 4.78 (5) | 2.73 (3) | 6.13 (9) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
@@ -169,14 +169,14 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 | batch: L9 trickle 4 | 3 | 3.00 (3) | 3.79 (4) | 1.96 (2) | 1.89 (2) | 1.00 (1) | 3.00 (3) |
 | batch: L9 trickle 5 | 2 | 2.00 (2) | 1.00 (1) | 1.00 (1) | 2.00 (2) | 2.00 (2) | 1.00 (1) |
 | batch: L10 trickle 1 | 0 | none yet | none yet | none yet | none yet | none yet | none yet |
-| batch: E2 step 1 insertion | 4 | 4.00 (4) | 1.00 (1) | 2.83 (3) | 2.83 (3) | 1.75 (2) | 1.75 (2) |
+| batch: E2 step 1 insertion | 6 | 6.00 (6) | 2.22 (3) | 3.78 (4) | 2.75 (3) | 2.38 (3) | 3.46 (4) |
 | batch: Era2 wave 1 prototypes | 3 | 3.00 (3) | 4.00 (4) | 4.00 (4) | 1.89 (2) | 1.89 (2) | 3.00 (3) |
 | batch: E2 step 2 multi-step | 2 | 2.00 (2) | 2.00 (2) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: Era2 step 3 prototypes | 4 | 4.00 (4) | 3.79 (4) | 6.73 (7) | 4.00 (4) | 2.83 (3) | 1.75 (2) |
 | batch: E2 step 1 in-hand | 5 | 5.00 (5) | 2.00 (2) | 1.96 (2) | 1.96 (2) | 1.00 (1) | 1.96 (2) |
 | batch: Era2 step 2 wiping prototypes | 2 | 2.00 (2) | 1.00 (1) | 4.00 (4) | 1.00 (1) | 2.00 (2) | 2.00 (2) |
 | batch: Era2 step 2 tool use | 2 | 2.00 (2) | 2.00 (2) | 2.83 (3) | 2.00 (2) | 1.00 (1) | 2.00 (2) |
-| batch: E2 step 1 articulated | 2 | 2.00 (2) | 1.00 (1) | 2.00 (2) | 1.00 (1) | 2.00 (2) | 1.00 (1) |
+| batch: E2 step 1 articulated | 4 | 4.00 (4) | 1.89 (2) | 5.67 (6) | 2.00 (2) | 2.00 (2) | 2.83 (3) |
 | batch: E2 step 1 lab handling | 4 | 4.00 (4) | 2.59 (3) | 2.83 (3) | 2.00 (2) | 2.00 (2) | 1.75 (2) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the

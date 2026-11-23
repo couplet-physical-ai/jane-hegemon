@@ -209,6 +209,13 @@ Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (
 A task's family is task.json `family` (0-9, D99; absent = 0, pick-and-place). Three families have kit support of
 their own, each in a new module; a task without their keys runs byte for byte as before.
 
+**Lighting (D99 note 9).** A canary failure is never answered by moving the task into a dimmer room. When you choose
+a new task's room, look at your family's ledger entries: if half or more are `dim`, the next task is `normal`,
+`bright` or `variable`, and each family needs a `bright` or `variable` task by step 2. `python3 -m tasks.diversity
+lighting --step N` prints the mix that `scripts/era2.py plan` checks. The plan gates on it from step 2 (see
+docs/concepts/era2.md, "Lighting mix and the canary log"). Every canary verdict, pass or fail, is logged with its room
+and lighting label in `/data/jane-hegemon/era2/canary-log.md` (built by `scripts/canary_log.py build`).
+
 | family | kit module | package keys | teacher | referee kind |
 |---|---|---|---|---|
 | 3 articulated | `tasks/kit/articulated.py` | `articulated: [{id, body, joint, type, anchor, dir, damping, spring?, affordances}]`; `routine_cfg.articulated {dir, closed_xy, goal_m, over_m, tol_m, load_kg}`; a condition's `layout.conditions.<c>.joints {"<body>/<joint>": {damping, stiffness, target}}` | `make_articulated()`: find the handle bar, grasp it top-down, pull straight along `dir`, release, look again, re-pull the rest | `joint` (machine.list, `machine` = the articulated `id`) |
@@ -497,8 +504,8 @@ reach with a flat push stick, `rake(reach=0.18, tines=False)`; T565's room). Gen
 
 | tool | built | faithful on the GPU world? (Nov 23 runs) |
 |---|---|---|
-| rake (pull) | builder + teacher + T951 | **yes**: one rigid body held only by the pads; the box moves by head-on-box contact. Teacher 3/3 reg cells (pool-1 smoke); reference check 0.33 (8/24) |
-| push stick (push) | `rake(reach=0.18, tines=False)` + T952 | **yes**, same mechanism. Teacher 3/3 reg cells (smoke); reference check 0.33 (8/24) |
+| rake (pull) | builder + teacher + T951 | **yes**: one rigid body held only by the pads; the box moves by head-on-box contact. Teacher 24/24 validation cells (check 1, pool-2); reference check 0.33 (8/24) |
+| push stick (push) | `rake(reach=0.18, tines=False)` + T952 | **yes**, same mechanism. Teacher 24/24 validation cells (check 1, pool-2); reference check 0.33 (8/24) |
 | spring tongs / tweezers | builder + `tooluse_phys.py` | **the spring is real**: two leaves on a revolute joint with a stiffness drive rest 12.0 deg open, close to 4.65 deg under a 1 N squeeze (spring law 4.67), reopen to 12.01 deg, as a maximal joint and as an articulation alike (pool-3, g7e.2xlarge). No teacher yet: the gripper squeezing the leaves' pads and the tips' hold on a small part are the next check |
 | spatula / scoop (rigid parts) | builder only | not tried: a 1 mm blade edge under a 2-3 mm part is at PhysX's 1 mm contact offset; needs its own check before a task |
 | screwdriver + screw | `tooluse_phys.py` | **not faithful enough: left out.** PhysX's rack-and-pinion joint (revolute + prismatic, the lab cabinet's cam coupling) couples turn and advance, but at driver speeds it drifts: 0.0033 mm/deg against a 0.0042 pitch (-20 %), up to 9.6 mm of slip over 32 turns; a 1 N push back-drives it 7100 deg (no thread friction, no self-locking); 0.002 N m did not move it at all. A screw task needs a slow, wrist-turned driver and a friction model first |

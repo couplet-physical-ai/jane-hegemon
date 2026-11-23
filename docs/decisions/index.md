@@ -5790,6 +5790,80 @@ joint friction do nothing. The pads are on lab main as an opt-in that is off by 
 - **Still not faithful (known gaps):** part-on-fixture contact is rigid metal on metal; the part sits about 9 mm
   lower in the pads than the grasp plans; a leaning hand reads false "found"s on a real hole.
 
+**D99 implementation note 9: lighting is not a way around the realism canary (overseer ruling, Nov 23 ~23:40Z).**
+- **Finding.** T936 (two-handed drawer with a spring catch) failed the canary in a normally lit room, 9 against 5
+  pooled, while the same cabinet passed in T935's dim room. Of the 30 Era-2 tasks in the diversity ledger, 14 are
+  `dim`, 15 `normal`, 1 `variable` and none `bright` (Era 1: normal 61, dim 64, bright 28, variable 28). Family 7's
+  tasks are all dim. D60's lighting figure was a target, not a gate, so nothing stopped the drift.
+- **Ruling.** A dim room hides what the canary sees; a canary failure in ordinary or bright light is a realism gap
+  to fix. One dim re-author is allowed (T936 as T938); no more.
+- **Every canary verdict is logged with its room and lighting label** (`era2/canary-log.md`, built from the
+  records, Era 1 included), so the failure rate per lighting label is a number.
+- **Trigger for a fix.** More than two canary failures of Era-2 tasks in rooms that are not `dim` means a lighting
+  realism fix is filed for lineage 10 (what the answers call out in lit scenes, fixed in the level-4 kit and the lab
+  dressing at the boundary, with the canary re-run on the failed tasks as the test).
+- **Gate from step 2 (lineage 10).** Over the Era-2 tasks in a step's exam, `dim` is at most half; a family
+  qualifies only with at least one READY task that is not `dim`; each family has at least one `bright` or `variable`
+  task by step 2's freeze.
+- **Step 1 is not held.** Its freeze reports the lighting mix per family beside the scores. If a family enters
+  lineage 9 with dim tasks only (family 7 is the candidate), the report says so, and that family's next tasks are
+  not dim until its share is at most half.
+
+**D99 implementation note 10: the lit-room trigger fired; the realism fix for lineage 10 is filed, and it is about
+the objects more than the light (Hegemon, Nov 24 ~00:00Z).** The canary log (8ed2702, `era2/canary-log.md`, 269
+windows with a verdict, 85% of all known) gives the numbers note 9 asked for.
+- **Trigger.** Three Era-2 tasks failed their two-window verdict in normally lit rooms (T913, T936, T982), and
+  three more failed their only window so far (T915, T951, T916). More than two: the fix is filed.
+- **By lighting, all tasks:** dim 37% fail, normal 48%, bright 54%, variable 61%. Light matters, moderately.
+- **By hero kind, which matters more:** Era 1 box heroes fail 34%, non-box heroes 80%. Box heroes under bright
+  light: 0 of 7 failed. Non-box heroes: dim 50%, normal 76%, bright 74%, variable 100%. So the gap is not "bright
+  rooms look fake"; it is "objects the kit builds that are not boxes look made, and light shows it". The answers
+  say "more like a rendered scene", "mock-up", "unusually clean and evenly shaded", "not a grainy compressed feed".
+  D87 found the same for SimReady heroes and capped objects at boxes; Era 2's families need pins, plugs, drawers,
+  tubes and tools, so the cap cannot hold and the gap must be closed.
+- **The fix filed for lineage 10 (worker era2-realism):** find what the answers see (surface finish and wear of
+  kit-built parts, edges, shading, the feed's grain and compression), fix it in the level-4 kit and the lab
+  dressing, and prove it on the failed tasks in their own lit rooms: the canary of T913, T936 and T982 re-run on the
+  new look against the dressed control. The criterion is the canary's own pooled rule, and the non-box failure rate
+  in lit rooms falling to the box rate's neighbourhood (34%) over at least 12 tasks. Dim rooms must not get worse.
+- **Nothing lineage 9 freezes changes.** The level-4 kit key, the lab dressing and the camera model are part of
+  lineage 9's exam. The new look lands at the 9 to 10 boundary with the pad switch, the offset fix and any limit
+  removals, as one change of the world, with one parity run over all of it (pick-and-place, at least 96 cells per
+  arm) and a marker on the lifetime chart.
+- **Dropped tasks stay dropped in lineage 9.** A task that passes the canary on the new look may be re-admitted for
+  lineage 10 with all its records made again on the new world.
+- **The gate of note 9 stands as written** (from step 2: dim at most half, a non-dim READY task per family, a bright
+  or variable task per family). `plan --step 1` now prints the mix; today family 7 has no READY task that is not
+  dim.
+
+**D99 implementation note 11: the new look is made of real fixes only, and it is accepted on a held-out set
+(overseer rulings, Nov 23 ~23:25Z).**
+- **Real fixes only.** The look for lineage 10 makes objects look like real, worn physical objects (finish, wear,
+  edge rounding, dirt and markings where a real part has them), for every object kind the kit builds, and makes the
+  feed behave like the real camera (sensor noise that depends on signal level, the real pipeline and compression).
+  Each change cites its physical reason or its source (a datasheet, the real cell's camera settings, a measurement
+  on real frames).
+- **Forbidden.** Anything tuned against the canary's judge: no design from the judge's prompt or probes, no
+  judge-specific textures. No overall degradation that makes the image harder to judge (blur, darkening, heavy
+  noise, lower resolution) beyond what the real camera measurably does. Guards reported with the look: sharpness,
+  contrast and exposure statistics against the old look, and pick-and-place on the scripted teacher and the frozen
+  reference inside run-to-run range.
+- **Two tracks, one key.** Worker era2-realism owns objects, fixtures, materials and shading; worker era2-feed owns
+  the camera and video pipeline. They deliver one look key with fixed parameters and no per-task knobs.
+- **Held-out acceptance.** The workers develop on `era2/realism-dev-set.json` (71 tasks with canary records). A
+  held-out set of 20 tasks, drawn at random by Hegemon before any work on the look (10 non-box failures in lit
+  rooms, 2 non-box failures in dim rooms, 3 box passes, 2 non-box passes, 3 box failures in lit rooms), is kept in
+  `sealed/realism-holdout/` and is never rendered, canaried or inspected on the new look by those workers. A
+  separate acceptance worker runs the canary on the held-out set after the key is handed over, with the contract's
+  own two-window pooled rule and blind review. **The look is accepted only there:** the non-box lit-room failure
+  rate on the held-out tasks near the box rate (34%; at most 4 of the 10 fail), no held-out pass turning into a
+  fail, and the guards above. The dev-set numbers are evidence, not the verdict.
+- **What the seal is and is not.** The workers run as the same user as everything else, so the seal is a rule and
+  a path, not a permission. The acceptance worker checks the realism workers' logs and bookings for any run on a
+  held-out task and voids the acceptance if it finds one.
+- **Speed.** This is the largest lever for the Era-2 ramp, so both tracks take every free iteration lane now and
+  the shared boxes after lineage 9's freeze; only step-1 final runs come before them.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the

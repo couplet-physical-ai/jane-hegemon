@@ -5755,7 +5755,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 1 in-hand",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -5842,7 +5842,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 1 lab handling",
    "lineage": 9,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
@@ -6040,6 +6040,59 @@
     "hold"
    ],
    "source": "tasks/T936/task.json"
+  },
+  {
+   "task": "T915",
+   "title": "Push the plug into the panel receptacle",
+   "batch": "E2 step 1 insertion",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "insert",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "plug",
+     "colour": "dark grey, white label",
+     "material": "nylon",
+     "state": "lying on the deck; pushed sideways into a receptacle with a level axis on an upright panel; lying on the deck (nominal), or left part-way in the receptacle, 12 mm (v:short) or 18 mm (v:stub), to be pushed home"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat"
+   ],
+   "source": "tasks/T915/task.json",
+   "family": "insertion-assembly"
+  },
+  {
+   "task": "T916",
+   "title": "Hang the pattern template on the pegboard peg",
+   "batch": "E2 step 1 insertion",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "hang"
+   ],
+   "objects": [
+    {
+     "class": "template",
+     "colour": "birch ply, white label",
+     "material": "plywood",
+     "state": "standing on edge, a square hang hole near its top; hung on a pegboard peg angled 20 degrees up; an old template already hanging on the peg (v:occupied halfway along it, v:tip near its tip) to be taken off first"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "clear",
+   "challenge_recoveries": [
+    "clear"
+   ],
+   "source": "tasks/T916/task.json",
+   "family": "insertion-assembly"
   }
  ]
 }

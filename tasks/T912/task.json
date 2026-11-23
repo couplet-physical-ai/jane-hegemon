@@ -606,7 +606,7 @@
   "kit_sha": "11caf7477582335a",
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T912/20261123T2118Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-23T22:34Z",
+  "at": "2026-11-23T23:07Z",
   "reference": {
    "reference": "ref-r1rs-2c7c6cb5",
    "library_sha": "2c7c6cb521d2bab9",
@@ -636,6 +636,208 @@
    "lanes": 3,
    "decision": "D83",
    "at": "2026-11-23T22:34Z"
-  }
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "pending (1 of 2 windows)"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pending (1 of 2 windows)",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-hard-16",
+     "v-flipped-reg-16",
+     "v-flipped-hard-16",
+     "v-snug-reg-16",
+     "v-snug-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T912/canary/20261123T2118Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/agent-widen/harness",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.1978,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 10,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 139.5,
+     "min": 119.4,
+     "max": 167.8,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T912/canary/20261123T2118Z/task",
+    "at": "2026-11-23T22:38Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T912/canary/20261123T2118Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T912/canary/20261123T2118Z/control",
+      "at": "2026-11-23T22:38Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.1978,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 139.5,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "pending (1 of 2 windows)",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-hard-16",
+     "v-flipped-reg-16",
+     "v-flipped-hard-16",
+     "v-snug-reg-16",
+     "v-snug-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/T912/canary/20261123T2118Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/agent-widen/harness",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.4568,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 1,
+     "cut": 1,
+     "refused": 2,
+     "retried": 10,
+     "lost": 2,
+     "lost_rate": 0.067,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 139.5,
+     "min": 119.4,
+     "max": 167.8,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T912/canary/20261123T2118Z/task",
+    "at": "2026-11-23T22:38Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T912/canary/20261123T2118Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/T912/canary/20261123T2118Z/control-dressed",
+      "at": "2026-11-23T22:38Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.4568,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.067,
+      "frames_luma_median": 139.5,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "pending (1 of 2 windows)",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "passed": false,
+  "dropped": null,
+  "pending": "D86: one usable canary window; admission pools two (a second window >= 30 min later, with its own control run)"
+ },
+ "pool": "pending",
+ "records_lab": {
+  "lab_commit": "cb81121",
+  "checks_box": "i-0da9f3b455e002e92 (g7.8xlarge, us-east-2)",
+  "reference_box": "i-0da9f3b455e002e92 (g7.8xlarge, us-east-2)",
+  "inert": "cb81121..eb78b70 adds force/wrist modules and particle tools this task never imports (no wrist.read, no force move), a 3-line serve_lab hook and the chaos hand exit fix; hand-variant cells 0, invalid 0 (Hegemon ruling Nov 23 ~22:40Z)",
+  "confirmed": "confirmed at 687fe6d (pool-1 i-070eff6bb6e2f54d3, g6e.8xlarge): 12/12 vs 10/12 at cb81121 (same seeds; nominal, v:flipped, v:snug x reg, hard x offsets 16, 17); non-gating"
  }
 }

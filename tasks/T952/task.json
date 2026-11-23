@@ -607,6 +607,21 @@
    "at": "2026-11-23T22:41Z"
   },
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-23T22:41Z"
+  "at": "2026-11-23T23:17Z",
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T952/nominal/reg": 1.0,
+    "T952/nominal/hard": 1.0,
+    "T952/v:tool_moved/reg": 1.0,
+    "T952/v:tool_moved/hard": 1.0,
+    "T952/v:in_front/reg": 1.0,
+    "T952/v:in_front/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T952/20261123T2253Z"
  }
 }
