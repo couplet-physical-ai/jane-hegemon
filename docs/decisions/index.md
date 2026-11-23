@@ -5493,3 +5493,45 @@ mechanics, and no threshold changes mid-lineage.
     its exam and rule.
 - **Authoring load:** step 1 has 24 new tasks (the pick-and-place set already exists), step 2 ~30, step 3 ~35, and
   L12 ~40 first-time tasks per lineage from then on (the family-balanced trickle).
+
+**D99 implementation note 1: the loop side (era2-pack worker, Nov 23 ~18:00Z; commits `1f9b94b`, `20a3362` and this
+one).** Everything is keyed on exam keys no Era-1 exam has (`era: 2`, `families`, `era2_step`, `era2`; task.json and
+spec `family`, absent = 0). Lineage 8's digest stayed `d87bbb958f745d2d` after every commit. The page
+[Era 2](../concepts/era2.md) has the detail.
+- **Families:** `stage/families.py` (`family_of`, `families`, `per_family`, `summary`, `era1_line`, `check_exam`,
+  `rotate`, `strata_draw`) and `pack/families.ts` (the dossier).
+  - A sealed held-out token has no family until the Vault's release at the final; its family is then read from the
+    released package (`released_families`). Nothing is stored in the repo before that.
+- **The Vault:** in an era-2 exam the first-time draw is family-stratified, with `era2.ft_split.heldout` (1) held out
+  per family present and carried sealed tasks first. The sealed mapping keeps the strata, so the release re-checks the
+  draw from the seed. The repo records counts only.
+- **Reporting (the promotion statistic is unchanged):**
+  - per-family O/K/F, the Era-2 headline and the Era-1 line in a `lineage.log` line per scored arm and in the additive
+    fields of the `first-time` and `generation-verdict` events;
+  - an "Era 2" table in STATUS.md's first-time block, with F_ref per family (`stage/refarm.py per_family`) and the
+    Era-1 line on lineage n−1's champion rows over the identical scenarios;
+  - a dossier section of aggregates (no task id, Veil-clean, tested).
+- **Direct-known tasks** (`origin: "era2-direct"`) need no change in the graduated machinery. Tests cover the
+  graduation's next windows, D90's train cells, the seed check and the night's train-set scenarios.
+- **The driver:**
+  - `era2_step` ends the lineage at gen `end_after_gen`'s verdict, promoted (the final runs) or not. It writes lineage
+    n+1's seed override from the champion and its first shipped night library, adopted or not (D84's mechanism,
+    `requires_exam_key` `era` or `night.library`).
+  - At a boundary into an era-2 exam, the known set is capped per family (`era2.known_cap`). Exam n's own graduated
+    tasks stay first, then the tasks graduating at this boundary, then the newest; the rest go to `era2.reserve`.
+  - The ready pool joins family-balanced, up to each family's first-time target. D88's per-room cap is kept; its total
+    cap does not apply in Era 2.
+  - A generated copy of a step exam drops `era2_step`.
+- **`scripts/era2.py plan --step k`** writes the step exam (dry run unless `--write`; never over an existing exam).
+  - Every size is a parameter (`--known-cap`, `--ft-dev`, `--ft-heldout`, `--targets`, `--p4a-conditions`).
+  - It reports dev cells per library and the wall time at `--lanes`, and cuts dev reps first above `--max-hours` (10).
+  - Dry run on Nov 23 (pool as of `20a3362`):
+    - **P4a** keeps nominal, v1:nudge_boat, v1:pose_far, v1:different_ball, v2:camera_dropouts and v2:missing_object.
+    - **Graduated pick-and-place** keeps T306, T461, T501, T531, T535 and T538: 6 rooms, 4 verbs, from 53
+      candidates. The other 47 go to the reserve.
+    - **Pick-and-place first-time:** T533, T576 and T580.
+    - **Families 1, 3, 7 and 8:** 0 READY tasks, a shortfall of 3 + 3 each.
+    - **Dev cells per library:** 351, about 0.9 h per library pair at 70 lanes; lineage 8 had 1,964 (about 5.1 h).
+    - **Seeds:** P4a's dev seeds have no fresh page left after lineage 8 (`stage/exam.py SPLIT_PAGES`). Lineage 9
+      needs a pre-registered boundary patch for a new dev page before its freeze; the plan says so and keeps lineage
+      8's seeds in the dry-run exam.
