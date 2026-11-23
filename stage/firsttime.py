@@ -189,15 +189,29 @@ def dev_on_cells(exam: dict | None) -> list[dict]:
 
 def graduated_cells(exam: dict | None, split: str, scenarios: list[str], reps_of) -> list[dict]:
     """Cells of graduated (known) task scenarios: each task's offsets `graduated.tasks[TID].offsets[split]` ([lo, hi];
-    else the block's `graduated.offsets[split]`), rep r at offset lo + r, never past hi."""
+    else the block's `graduated.offsets[split]`), rep r at offset lo + r, never past hi.
+
+    D90 (lineage 8+, train only): `graduated.tasks[TID].train_repair["<cond>/<profile>"]["<rep>"]` repairs a train cell
+    unreachable by construction: its `seed` (drawn at the boundary by scripts/trainrepair.py, in the train range, off
+    +16..+19) replaces the rep's seed, and `seed: null` drops the rep. Dev and guard never read it."""
     g = (exam or {}).get("graduated") or {}
     out = []
     for s in scenarios:
         spec = g["tasks"][tid_of(s)]
         lo, hi = [int(x) for x in (spec.get("offsets") or g.get("offsets") or {}).get(split, [0, STRIDE - 1])]
+        fix = ((spec.get("train_repair") or {}).get(s.split("/", 1)[1]) or {}) if split == "train" else {}
         for r in range(int(reps_of(s))):
             if lo + r > hi:
                 raise FirstTimeError(f"{s}: rep {r} past the graduated {split} offsets +{lo}..+{hi}")
+            if str(r) in fix:   # D90
+                seed = (fix[str(r)] or {}).get("seed")
+                if seed is None:
+                    continue
+                lo_t, hi_t = RANGES["train"]
+                if not lo_t <= int(seed) <= hi_t or is_validation_offset(int(seed)):
+                    raise FirstTimeError(f"{s}: D90 train seed {seed} outside {lo_t}-{hi_t} or at +16..+19 (D41)")
+                out.append({"scenario": s, "rep": r, "seed": int(seed)})
+                continue
             out.append({"scenario": s, "rep": r, "seed": seed_of(split, spec, s, lo + r)})
     return out
 
