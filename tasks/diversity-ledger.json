@@ -90,7 +90,9 @@
    "reach_behind": "kit:reach_behind: no room to set the tool's head down behind the part: set it behind what stands there and bring both",
    "clear_swing": "kit:unstack in tasks.kit.articulated's hinge teacher: an item standing in a door's swing is set aside (picked and set down out of the way) before the door is swung open or shut",
    "turn_round": "kit:turn_round: lift a standing item a little and turn it half round about its vertical so it can be worked from the other side",
-   "clear_landing": "kit:clear_landing: move an item off the spot where the worked item will land or be set, first"
+   "clear_landing": "kit:clear_landing: move an item off the spot where the worked item will land or be set, first",
+   "unlatch": "kit:unlatch: draw back a bolt or latch that holds an articulated part shut, then open it (D99 family 3)",
+   "hold": "kit:hold: hold a part (a spring catch, a door) with the second hand while the first works (D99 family 3)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -5966,6 +5968,78 @@
     "none"
    ],
    "source": "tasks/T984/task.json"
+  },
+  {
+   "task": "T935",
+   "title": "Draw the bolt and open the notions drawer",
+   "family": "articulated",
+   "batch": "E2 step 1 articulated",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "push/slide",
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "barrel bolt: drawn back (nominal); locking the drawer, to be slid back first (v:bolted; v:half: left half drawn)"
+    },
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer of a bench cabinet on a prismatic slide, bolted shut in both challenges"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "dim",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T935/task.json"
+  },
+  {
+   "task": "T936",
+   "title": "Hold the spring catch and open the notions drawer",
+   "family": "articulated",
+   "batch": "E2 step 1 articulated",
+   "lineage": 9,
+   "status": "dropped",
+   "verbs": [
+    "push/slide",
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "catch",
+     "colour": "zinc, brass knob",
+     "material": "zinc-plated steel, brass",
+     "state": "spring catch: set back (nominal); engaged, held drawn back with one hand while the other pulls (v:caught, v:loaded)"
+    },
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer pulled open with the other hand while the catch is held"
+    },
+    {
+     "class": "tin",
+     "colour": "steel grey, yellow label",
+     "material": "steel",
+     "state": "1.5 kg tin in the drawer, the slide dragging harder (v:loaded)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "hold",
+   "challenge_recoveries": [
+    "hold"
+   ],
+   "source": "tasks/T936/task.json"
   }
  ]
 }
