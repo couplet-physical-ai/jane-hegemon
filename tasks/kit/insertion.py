@@ -59,6 +59,7 @@ class Fit:
     base: float = 0.006                    # floor under the hole
     clearance_y: float | None = None       # a different clearance across y (a busbar slot), else `clearance`
     symmetry_deg: float = 90.0             # 90 square, 180 rectangular
+    key: tuple | None = None               # a keyed fit (polarised): (end +1/-1, y, w, t, z0, clear), see Key
 
     @property
     def hole(self) -> tuple[float, float]:
@@ -67,7 +68,51 @@ class Fit:
 
     def with_clearance(self, c: float, cy: float | None = None, chamfer: float | None = None) -> "Fit":
         return Fit(self.name, self.part, c, self.depth, self.chamfer if chamfer is None else chamfer, self.wall,
-                   self.base, cy, self.symmetry_deg)
+                   self.base, cy, self.symmetry_deg, self.key)
+
+
+# A keyed (polarised) fit: a key rib on one END face of the part (the face across x at x = end * part_x / 2), off
+# the centre line by `y`, `w` wide (y), standing `t` proud of the end face (x), from `z0` above the part's leading
+# face up to its top (a rib that starts above the leading face lets the lead-in centre the body before the rib
+# reaches the keyway). The socket has the matching keyway: a notch in that end wall, `t + clear` deep and `w + clear`
+# wide, down to the hole's floor, no lead-in. Turned 180 degrees the rib sits on the wall top past the other end and
+# the body stops ~z0 in: a keyed part goes in one way only (a real polarised connector). The rib and the notch are
+# exact boxes too. Key tuple = (end, y, w, t, z0, clear), metres.
+def key_rib_box(f: Fit) -> dict | None:
+    """The rib's collider in the part frame (origin at the body's centre, z up = away from the leading face)."""
+    if not f.key:
+        return None
+    end, y, w, t, z0, _ = f.key
+    X, _, Z = f.part
+    h = Z - z0
+    return {"size": [t, w, h], "at": [end * (X / 2 + t / 2), y, Z / 2 - h / 2], "rpy_deg": [0, 0, 0], "role": "key_rib"}
+
+
+def _keyway(f: Fit, boxes: list[dict]) -> list[dict]:
+    """Cut the keyway notch into the socket's end wall at x = end * hole_x / 2: that side's boxes (wall, wall_top,
+    chamfer slab, each spanning y) are split around the notch's y range, and a back wall closes the notch at depth
+    t + clear. The floor (`base`) already spans it."""
+    end, y, w, t, _, cl = f.key
+    X, _ = f.hole
+    n0, n1 = y - (w + cl) / 2, y + (w + cl) / 2
+    out = []
+    for bx in boxes:
+        on_side = bx["role"] in ("wall", "wall_top", "chamfer") and bx["at"][1] == 0.0 and bx["at"][0] * end > 0
+        if not on_side:
+            out.append(bx)
+            continue
+        L = bx["size"][1]
+        for lo, hi in ((-L / 2, n0), (n1, L / 2)):
+            if hi - lo <= 1e-9:
+                continue
+            out.append({**bx, "size": [bx["size"][0], hi - lo, bx["size"][2]], "at": [bx["at"][0], (lo + hi) / 2, bx["at"][2]],
+                        "role": bx["role"] + "_keyed"})
+    back = f.wall - (t + cl)
+    if back <= 0.001:
+        raise ValueError(f"{f.name}: wall {f.wall} too thin for a keyway {t + cl} deep")
+    out.append({"size": [back, n1 - n0, f.depth], "at": [end * (X / 2 + t + cl + back / 2), y, -f.depth / 2],
+                "rpy_deg": [0, 0, 0], "role": "keyway_back"})
+    return out
 
 
 # the family's three reference fits (real sizes; clearances are the nominal sliding fits)
@@ -108,7 +153,7 @@ def socket_boxes(f: Fit) -> list[dict]:
         n = np.array([1.0, -1.0]) / math.sqrt(2)            # into the material, in (u, z)
         mid = np.array([h + ch / 2, -ch / 2]) + n * (t / 2)
         out.append(box(float(mid[0]), float(mid[1]), Ls, t, rot=45.0, role="chamfer"))
-    return out
+    return _keyway(f, out) if f.key else out
 
 
 def _rot(rpy_deg) -> np.ndarray:
@@ -195,10 +240,13 @@ def apply_contact(stage, items: list[str], contact_offset: float = CONTACT_OFFSE
 def fit_of(cfg: dict) -> Fit:
     """A Fit from a task.json block {"part": [x, y, z], "clearance", "depth", "chamfer", "clearance_y",
     "symmetry_deg", "wall", "base"}."""
+    k = cfg.get("key")
+    key = None if not k else (int(k.get("end", 1)), float(k["y"]), float(k["w"]), float(k["t"]), float(k.get("z0", 0.0)),
+                              float(k.get("clear", 0.001)))
     return Fit(cfg.get("name", "fit"), tuple(float(v) for v in cfg["part"]), float(cfg["clearance"]),
                float(cfg["depth"]), float(cfg.get("chamfer", 0.002)), float(cfg.get("wall", 0.008)),
                float(cfg.get("base", 0.006)), None if cfg.get("clearance_y") is None else float(cfg["clearance_y"]),
-               float(cfg.get("symmetry_deg", 90.0)))
+               float(cfg.get("symmetry_deg", 360.0 if key else 90.0)), key)
 
 
 def measure(f: Fit, T_part: np.ndarray, mouth_xyz, mouth_yaw_deg: float) -> dict:

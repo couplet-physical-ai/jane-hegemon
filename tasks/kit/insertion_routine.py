@@ -68,6 +68,45 @@ class InsertFit(PickPlace):
             self.steps[0] = {**self.steps[0], "target": {**self.steps[0]["target"], "name": tg[cond]}}
             self.use_step(0)
 
+    def wants_top_pts(self) -> bool:
+        return super().wants_top_pts() or bool((self.fit_cfg() or {}).get("key"))
+
+    # ------------------------------------------------------------------ a keyed (polarised) part
+    def key_cfg(self) -> dict | None:
+        k = (self.fit_cfg() or {}).get("key")
+        return k if isinstance(k, dict) else None
+
+    def mouth_key_yaw(self) -> float:
+        """World yaw of the direction from the hole's centre to its keyway."""
+        fc = self.fit_cfg()
+        end = int(self.key_cfg().get("end", 1))
+        return self._stage_yaw() + math.radians(float(fc.get("mouth_yaw_deg", 0.0))) + (0.0 if end > 0 else math.pi)
+
+    def read_key(self, c: Cuboid, wrist: bool) -> Cuboid:
+        """Which end of the part carries the key rib: the end whose top band is the key mark's colour (`key.mark_rgb`, a
+        latch moulded in a contrasting colour), read on the wrist camera's 1 mm top face (kit top_end, as reorient's top
+        cue). Checking the mark is the look-again branch, withheld in the mainline: there the robot takes the part to
+        stand the usual way round (its key toward the hole's keyway, the nearer end). Sets self.key_dir (world, unit,
+        x-y) and returns the cuboid with its centre moved off the rib onto the body's axis (the top face seen includes
+        the rib's top)."""
+        k = self.key_cfg()
+        e = np.array([math.cos(c.yaw), math.sin(c.yaw), 0.0])
+        mk = self.mouth_key_yaw()
+        sgn = 1 if math.cos(c.yaw - mk) >= 0 else -1   # the usual way round: the key end nearer the keyway's side
+        rec = {"assumed": True}
+        if wrist and self._allowed("look_again", "the part's polarising key was not checked: it may stand the other "
+                                                 "way round"):
+            s2, rec = self.top_end(c, e, float(c.major), {"top_rgb": k.get("mark_rgb")})
+            if rec.get("known"):
+                sgn = s2
+        self.key_dir = (sgn * e)[:2]
+        t = float(k["t"])
+        cen = c.center.copy()
+        cen[:2] = cen[:2] - 0.5 * t * self.key_dir
+        self.note("key_read", key_yaw_deg=round(math.degrees(math.atan2(self.key_dir[1], self.key_dir[0])), 1),
+                  keyway_yaw_deg=round(math.degrees(mk), 1), wrist=wrist, **rec)
+        return Cuboid(cen, c.major, c.minor, c.height, c.yaw, c.cells, region=c.region, extra=c.extra)
+
     def withhold(self, report) -> list[str]:
         out = super().withhold(report)
         if self.fit_cfg() is not None and "kit:reseat" not in out:
@@ -138,11 +177,11 @@ class InsertFit(PickPlace):
             return cs, it
         # a part turned well off the hole's axes (v:misaligned) is the challenge: its closer look is the look-again
         # branch, withheld in the mainline (the supervisor's decision restores it); a part near square is looked at always
-        sym = math.radians(float(self.fit().symmetry_deg))
+        sym = math.radians(min(180.0, float(self.fit().symmetry_deg)))   # a keyed part's outline: 180
         dev = abs((it.yaw - math.radians(float(fc.get("mouth_yaw_deg", 0.0))) + sym / 2) % sym - sym / 2)
         if math.degrees(dev) > float(fc.get("turned_deg", 15.0)) and \
                 not self._allowed("look_again", "the part stands turned: from the pole camera its corners are uncertain"):
-            return cs, it
+            return cs, (self.read_key(it, False) if self.key_cfg() else it)
         self._in_wrist, res0 = True, self.HM_RES
         try:
             self.HM_RES = float(fc.get("wrist_hm_res", 0.001))
@@ -151,9 +190,9 @@ class InsertFit(PickPlace):
             self.HM_RES, self._in_wrist = res0, False
         if it2 is not None and np.linalg.norm(it2.center[:2] - it.center[:2]) < 0.02:
             self.note("wrist_refine", pole=it.as_dict(), wrist=it2.as_dict())
-            return cs, it2
+            return cs, (self.read_key(it2, True) if self.key_cfg() else it2)
         self.note("wrist_refine", pole=it.as_dict(), wrist=None if it2 is None else it2.as_dict(), used=False)
-        return cs, it
+        return cs, (self.read_key(it, False) if self.key_cfg() else it)
 
     def release_poses(self, it: Cuboid, key: str = "place"):
         """The kit's release poses, the hand's yaws ordered nearest the yaw the hand had at the grasp first (or
@@ -167,6 +206,16 @@ class InsertFit(PickPlace):
             return out
         want = (math.radians(float(fc["hand_yaw_deg"])) if fc.get("hand_yaw_deg") is not None
                 else float(getattr(self, "grasp_hand_yaw", 0.0)))
+        kd = getattr(self, "key_dir", None)
+        if self.key_cfg() and kd is not None:   # a keyed part goes down one way only: the hand yaw that turns its key
+            # end onto the keyway (the part sits squared in the pads: its key end at 0 or 180 degrees to the hand's x)
+            yg = float(getattr(self, "grasp_hand_yaw", 0.0))
+            rel = round((math.atan2(kd[1], kd[0]) - yg) / math.pi) * math.pi
+            yr = self.mouth_key_yaw() - rel
+            keep = [py for py in out if abs((py[1] - yr + math.pi) % (2 * math.pi) - math.pi) < 0.3]
+            self.note("key_release", hand_yaw_deg=round(math.degrees(yr), 1), turn_deg=round(math.degrees(
+                (yr - yg + math.pi) % (2 * math.pi) - math.pi), 1), poses=len(keep))
+            out = keep
         return sorted(out, key=lambda py: abs((py[1] - want + math.pi) % (2 * math.pi) - math.pi))
 
     def open_q(self, it: Cuboid) -> float:
