@@ -135,7 +135,10 @@ events and where each comes from, and the two must agree.
   screen. Live mode shows only ingested events.
 
 
-## Spend and runway (Nov 19)
+## Spend and runway (Nov 19; retired by D101, Nov 23)
+
+Retired: `scripts/spend.py` is gone and `/data/jane-hegemon/spend/total.json` is frozen at its last run, so the
+publisher's `spend-runway` stops changing; the console thread removes the panel. The text below is history.
 
 The console's money line has two sources. The core's `spend.jsonl` (`core-spend`) and the fleet controller's
 `state.json` (`fleet-spend`) were there before; they undercount ([Spend](../operations/spend.md)). The honest total

@@ -52,13 +52,13 @@ fleet's lanes, and returns per-cell `RunScore[]`. Pairing rules:
   failure; < 90 % valid fails the arm;
 - a wedged lane must not abort a wave.
 
-## Stops and budget
+## Stops
 
-- `STOP` file in the run dir (its text is the reason), `--max-usd`, plateau (3 generations without
-  promotion), `--bar`.
-- Every GPU run needs an explicit go from Felipe; `--max-usd` is mandatory.
-- Priced spend: the core prices drafter tokens; the pack reports `metrics.usd` per shift (box share +
-  model spend). Hegemon's own drafting cost ~$0.13 per dodo round; GPU boxes are the whole cost.
+- `STOP` file in the run dir (its text is the reason), plateau (3 generations without promotion), `--bar`.
+- No budget (D101): no lineage starts with `--max-usd` from lineage 9 on (the core's check is optional), and
+  nothing stops on money.
+- Measured, not capped: the core prices drafter tokens; the pack reports `metrics.usd` per shift (box share +
+  model spend), Jane's efficiency measurement.
 
 ## Operations that carry over (dodo rounds, Ender lineages)
 

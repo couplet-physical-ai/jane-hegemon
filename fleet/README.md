@@ -34,7 +34,7 @@ CPU boxes: [CPU boxes](#cpu-boxes---class-cpu) below.
 | Our processes are stopped only by recorded pid / process group under `~/jane-lanes/<lane>/pid`, after checking they belong to the ssh user. | `health.STOP_LANES` |
 | Never `pkill`/`killall`; kill nothing by pattern. | a source test fails the build if either word appears |
 | No limits in robot/sim code. | nothing here touches robots or sims |
-| `up` needs `--approve` (Felipe's go for that run) and `--max-usd`; it refuses a plan whose estimate exceeds it. | `ops.cmd_up` |
+| `up` needs `--approve`. No dollar cap (D101): `--max-usd` is optional (given, `up` refuses a plan whose estimate exceeds it; nothing in this repo passes one). | `ops.cmd_up` |
 | Every box: IMDSv2 + `InstanceMetadataTags=enabled`, `exowatt:shutoff-at` a Unix epoch ≤ now + 12 h, owner tags, volume and spot-request tags, `ClientToken`. | `guard.authorize_launch` refuses a request missing any of them |
 | A CPU box launches only from the Ubuntu AMI resolved from the public SSM parameter in this process, with the `jh-autooff` timer in its user-data. | `guard.authorize_launch` |
 
@@ -48,12 +48,12 @@ python -m fleet quota [--json]           # per region × G/P/STD × on-demand/sp
 python -m fleet plan --lanes N --hours H [--campaign X] [--region R]… [--type T]… [--on-demand-ok] [--spot-type one-time]
                      [--class gpu|cpu] [--cpu-per-lane N]
                                          # read-only: restart own stopped boxes first, then the spot ladder
-                                         # --on-demand-ok --od-max-usd-h C [--od-region R]… (D64 on-demand fill):
-                                         # on-demand only in those regions, cheapest per lane first, the campaign's
-                                         # on-demand boxes (running ones included) at most C $/h at list price
+                                         # --on-demand-ok [--od-region R]… (D64 on-demand fill): on-demand only in
+                                         # those regions, cheapest per lane first, quota-bound (no $/h cap, D101;
+                                         # --od-max-usd-h C still exists, nothing passes it)
                                          # g7.8xlarge → g7e.4xlarge over AZs (cheapest spot AZ first), us-east-1 → us-east-2 → us-west-2
                                          # --class cpu: c7i.8xlarge → c7a.8xlarge → c7i.16xlarge → c7a.16xlarge on Standard quota
-python -m fleet up --campaign X --lanes N --hours H --max-usd D --approve [plan flags] [--no-gate]
+python -m fleet up --campaign X --lanes N --hours H --approve [--max-usd D] [plan flags] [--no-gate]
 python -m fleet status [--json] [--no-quota]   # also writes /data/jane-hegemon/fleet/status.json; the tick for
                                          # capacity/throughput/guests: */5 * * * * … timeout 600 python3 -m fleet status --no-quota
 python -m fleet extend --hours H (--campaign X | --box ID | --all)
@@ -130,7 +130,7 @@ MuJoCo lanes ([backends](../docs/concepts/backends.md)) run on CPU spot boxes, n
 
 ```bash
 python -m fleet plan --class cpu --lanes 32 --hours 4 [--region us-east-2] [--cpu-per-lane 2]
-python -m fleet up   --class cpu --campaign mj-1 --lanes 32 --hours 4 --max-usd 5 --approve [--spot-type one-time]
+python -m fleet up   --class cpu --campaign mj-1 --lanes 32 --hours 4 --approve [--spot-type one-time]
 python -m fleet status | extend --campaign mj-1 --hours 2 | down --campaign mj-1    # same as GPU boxes
 ```
 
