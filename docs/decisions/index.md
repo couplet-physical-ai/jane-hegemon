@@ -5881,3 +5881,28 @@ Fill it with Era-2 authoring, kit and smoke work and anything else that speeds t
 **What this replaces:** the overseer's quota ruling of ~20:55Z ("Tokyo for authoring only; never the margin") is
 widened to every region and family, and the margin clause is replaced by point 5. `era2/BOXES.md` carries the
 working rules; D99 note 5's freeze rule and the BOXES.md final-admission rule are unchanged.
+
+### D102 addendum 1: what the sweep found, and "the lineage wins" as built (Nov 23 ~22:10Z; overseer approved)
+
+1. **The sweep (17 regions, read-only; `era2/spare/quota-sweep.md`, command `python3 -m fleet spare`).** GPU quota
+   that can run the simulator exists only in us-east-1, us-east-2, us-west-2 and Tokyo. The only headroom was in
+   us-east-1: the 32-vCPU margin (now `jh-era2-final`, final bookings only) and an 8-vCPU spot fragment (a 2-lane
+   iteration box). P quota is not usable (the lab image does not launch on P types, and the scripted teacher needs
+   cameras, so point 6's probe ended as "no"); DL and FPGA quota cannot run the simulator. The Era-2 fleet is 10
+   boxes; there is no more without a quota request, which point 1 forbids.
+2. **Era-2 boxes compete with the lineage for quota, so the watch releases the box the lineage can use (ea91482).**
+   At 21:54Z lineage 8 fell to 76 of 80 lanes and its top-up was refused: Era-2 on-demand boxes held us-east-2's
+   quota. It recovered by itself. Point 5's tripwire would not have helped, because the fleet keeps the us-east-1
+   margin away from the lineage anyway. The rule now: when lineage 8 is under floor + 6 and its last top-up was
+   blocked for quota, the watch terminates one Era-2 box of the refused market and region (two per run under the
+   floor): a box with no live booking first, then one with non-final bookings only, then the one with the fewest
+   final lanes. A final run lost that way is re-run. The freed quota is held for the lineage for 35 minutes
+   (`fleet/lineage-hold.json`; only `jh-era2-*` plans subtract it).
+3. **A stale fleet status no longer ends the final box.** A stale file is not evidence that the lineage needs
+   quota; the watch logs it and does nothing.
+4. **Known limits.** The warm pool tops up at most every 30 minutes, so a release helps within 30 minutes, not at
+   once. With 70 or more lanes live the lineage only restarts its stopped on-demand boxes and launches spot. A real
+   release has not been exercised against AWS (tests fake it).
+5. **CPU quota (over 1,000 vCPU free) is spare too:** one shared CPU box (`jh-era2-cpu`) takes new sweeps and test
+   suites off the devbox. Running workers' build flows do not move before the step-1 freeze; builds move only if
+   their output is byte-identical to a devbox build.
