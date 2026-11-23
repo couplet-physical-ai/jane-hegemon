@@ -224,7 +224,10 @@ def check_champion(t: dict, rows: list[dict]) -> dict:
 def routine_words(td: Path) -> list[str]:
     """String literals of the routine code whose words can reach Jane (captions, failure reasons)."""
     out = []
-    for p in (REPO / "tasks" / "kit" / "routine.py", td / "routine.py"):
+    paths = [REPO / "tasks" / "kit" / "routine.py", td / "routine.py"]
+    if (td / "routine.py").exists() and "insertion_routine" in (td / "routine.py").read_text():   # D99 family 1
+        paths.append(REPO / "tasks" / "kit" / "insertion_routine.py")
+    for p in paths:
         if p.exists():
             tree = ast.parse(p.read_text())
             docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}

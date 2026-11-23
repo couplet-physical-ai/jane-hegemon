@@ -1,0 +1,293 @@
+"""Era 2 family 1 (insertion and assembly, D99): tight-tolerance fits in the kit, on exact collision primitives.
+
+Pegs, connectors and busbars go into holes, shrouds and slots where about 1 mm off fails. Screws (a helical joint) are
+step 2's, with tool use.
+
+**Colliders (why they stay honest at <= 1 mm).** Every fit is a rectangular moving part (the peg, the plug, the bar)
+in a rectangular hole whose walls are exact box primitives: PhysX (GPU, PCM) and MuJoCo both collide boxes exactly,
+so a 0.5 mm clearance is 0.5 mm in the solver. Nothing is a convex hull of a concave shape (a hull would fill the
+hole). The 45-degree lead-in chamfer of the hole mouth is made of boxes too: per side, a lower wall (full thickness,
+from the hole bottom up to the chamfer's foot), an upper wall (the wall minus the chamfer width, from the foot up to
+the mouth) and a slab turned 45 degrees about the hole edge whose top face IS the chamfer plane. The union of the four
+sides' material is exactly the material of a chamfered rectangular hole (the void of a chamfered hole is the
+intersection of the half-spaces above each side's plane, so its material is the union of the regions below them), so
+the corners mitre correctly with no hand-made corner pieces.
+
+**Contact and rest offsets.** Every collider of a fit (the part and the socket) gets `physxCollision:contactOffset`
+= 1 mm and `physxCollision:restOffset` = 0 (the lab's own setting for its small parts, e.g. densetone.usda): contacts
+are generated within 1 mm and bodies rest touching, never held apart. The proof, with numbers, is
+`tasks/kit/insertion_phys.py` (Isaac, the lab's GPU PhysicsScene) and `tasks/kit/insertion_mj.py` (MuJoCo).
+
+**Ground truth (`kind: "inserted"`)**, from simulator state only, in the socket's frame:
+- depth: how far the part's leading face is below the hole mouth (m), along the socket's axis;
+- lateral: the part axis' offset from the hole axis; tilt: the part axis vs the socket's; yaw: about the axis,
+  modulo the fit's symmetry (90 degrees square, 180 degrees rectangular);
+- seated: depth >= the full insertion depth - seat_tol (default 1 mm), lateral <= clearance/2 + 0.5 mm,
+  tilt <= max_tilt_deg (2), yaw <= yaw_tol_deg (3);
+- at rest and released: the kit's own checks (tasks.kit.gt).
+`score()` here is tasks.kit.gt.score plus that one kind; every other kind is the kit's, unchanged.
+
+**The teacher** (`InsertFit`, routine_cfg "fit"): the kit's pick, then a held insertion: the part squared to the hole
+(the release turned by the yaw it sits at in the fingers), carried to `approach_m` above the mouth, a slow straight
+descent of `enter_m` into the chamfer and the hole while held, release, a re-grip-free press (closed fingers on the
+part's top face, a straight move to the seated height), retreat, look. Force: `FORCE` below says which cells need
+wrist force/torque feedback and what stands in for it until the controls layer's force primitives land.
+
+No limits anywhere: nothing here clamps a joint, a speed, a force or the workspace (guarded moves belong to the
+controls layer, robots/lab_autonomy).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+CONTACT_OFFSET_M = 0.001   # the lab's small-part setting (assets/equipment/densetone/densetone.usda)
+REST_OFFSET_M = 0.0
+
+
+@dataclass(frozen=True)
+class Fit:
+    """A rectangular part in a rectangular hole. Sizes in metres; z is the insertion axis (down into the hole)."""
+    name: str
+    part: tuple[float, float, float]      # the moving part: x, y across the hole, z along the axis
+    clearance: float                       # hole - part on each lateral axis (diametral); < 0 = interference
+    depth: float                           # hole depth below the mouth (the chamfer included)
+    chamfer: float = 0.002                 # 45-degree lead-in at the mouth (width = depth); 0 = a sharp edge
+    wall: float = 0.008                    # wall thickness (> chamfer)
+    base: float = 0.006                    # floor under the hole
+    clearance_y: float | None = None       # a different clearance across y (a busbar slot), else `clearance`
+    symmetry_deg: float = 90.0             # 90 square, 180 rectangular
+
+    @property
+    def hole(self) -> tuple[float, float]:
+        cy = self.clearance if self.clearance_y is None else self.clearance_y
+        return (self.part[0] + self.clearance, self.part[1] + cy)
+
+    def with_clearance(self, c: float, cy: float | None = None, chamfer: float | None = None) -> "Fit":
+        return Fit(self.name, self.part, c, self.depth, self.chamfer if chamfer is None else chamfer, self.wall,
+                   self.base, cy, self.symmetry_deg)
+
+
+# the family's three reference fits (real sizes; clearances are the nominal sliding fits)
+PEG = Fit("peg", (0.020, 0.020, 0.050), 0.0005, 0.025, chamfer=0.002)                 # square steel locating peg
+CONNECTOR = Fit("connector", (0.030, 0.012, 0.028), 0.0004, 0.016, chamfer=0.0015,    # plug body into its shroud
+                symmetry_deg=180.0)
+BUSBAR = Fit("busbar", (0.080, 0.004, 0.015), 0.0012, 0.010, chamfer=0.0015,           # copper bar on edge in a
+             clearance_y=0.0006, symmetry_deg=180.0, wall=0.006)                         # slotted support
+
+
+def socket_boxes(f: Fit) -> list[dict]:
+    """The hole's colliders, in the socket frame (origin at the mouth's centre, z up, the hole going down -z):
+    [{"size": [x, y, z], "at": [x, y, z], "rpy_deg": [r, p, y], "role": ...}]. Exact boxes only."""
+    X, Y = f.hole
+    w, ch, D, b = f.wall, f.chamfer, f.depth, f.base
+    if ch >= w:
+        raise ValueError(f"{f.name}: chamfer {ch} must be thinner than the wall {w}")
+    if ch >= D:
+        raise ValueError(f"{f.name}: chamfer {ch} must be shallower than the hole {D}")
+    out = [{"size": [X + 2 * w, Y + 2 * w, b], "at": [0.0, 0.0, -D - b / 2], "rpy_deg": [0, 0, 0], "role": "base"}]
+    # per side: (outward normal axis, sign, half the hole across it, the edge's length along the other axis)
+    for ax, s, h, L in (("x", 1, X / 2, Y + 2 * w), ("x", -1, X / 2, Y + 2 * w),
+                        ("y", 1, Y / 2, X + 2 * w), ("y", -1, Y / 2, X + 2 * w)):
+        def box(u_c, z_c, du, dz, rot=0.0, role=""):
+            if ax == "x":
+                return {"size": [du, L, dz], "at": [s * u_c, 0.0, z_c], "rpy_deg": [0, -s * rot, 0], "role": role}
+            return {"size": [L, du, dz], "at": [0.0, s * u_c, z_c], "rpy_deg": [s * rot, 0, 0], "role": role}
+        lo = D - ch
+        out.append(box(h + w / 2, -ch - lo / 2, w, lo, role="wall"))
+        if ch <= 0:
+            out[-1] = box(h + w / 2, -D / 2, w, D, role="wall")
+            continue
+        out.append(box(h + ch + (w - ch) / 2, -ch / 2, w - ch, ch, role="wall_top"))
+        # the chamfer slab: its top face on the plane through (h, -ch) and (h + ch, 0) (the outward 45-degree slope),
+        # thickness t into the wall (covers the triangle under the plane: its far corner is ch / sqrt 2 deep)
+        t = ch / math.sqrt(2) + 0.0005
+        Ls = ch * math.sqrt(2)
+        n = np.array([1.0, -1.0]) / math.sqrt(2)            # into the material, in (u, z)
+        mid = np.array([h + ch / 2, -ch / 2]) + n * (t / 2)
+        out.append(box(float(mid[0]), float(mid[1]), Ls, t, rot=45.0, role="chamfer"))
+    return out
+
+
+def _rot(rpy_deg) -> np.ndarray:
+    r, p, y = (math.radians(float(v)) for v in rpy_deg)
+    Rx = np.array([[1, 0, 0], [0, math.cos(r), -math.sin(r)], [0, math.sin(r), math.cos(r)]])
+    Ry = np.array([[math.cos(p), 0, math.sin(p)], [0, 1, 0], [-math.sin(p), 0, math.cos(p)]])
+    Rz = np.array([[math.cos(y), -math.sin(y), 0], [math.sin(y), math.cos(y), 0], [0, 0, 1]])
+    return Rz @ Ry @ Rx
+
+
+def solid_at(f: Fit, xyz) -> bool:
+    """True when the socket frame point is inside the socket's material (the union of socket_boxes): for tests."""
+    p = np.asarray(xyz, float)
+    for bx in socket_boxes(f):
+        R = _rot(bx["rpy_deg"])
+        loc = R.T @ (p - np.asarray(bx["at"], float))
+        if np.all(np.abs(loc) <= np.asarray(bx["size"]) / 2 + 1e-12):
+            return True
+    return False
+
+
+def orb_socket(f: Fit, at, color: str, yaw_deg: float = 0.0, visual: bool = True, indent: str = "  ") -> str:
+    """OrbLang lines (inside a static `part`) for the socket at `at` (the mouth's centre, part frame) turned yaw_deg
+    about z: collision boxes and, unless visual=False, the same boxes as visuals."""
+    c, s = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
+    lines = []
+    for bx in socket_boxes(f):
+        x, y, z = bx["at"]
+        p = [at[0] + c * x - s * y, at[1] + s * x + c * y, at[2] + z]
+        Rb = _rot([0, 0, yaw_deg]) @ _rot(bx["rpy_deg"])
+        rpy = rpy_of(Rb)
+        geo = (f'size = [{_n(bx["size"][0])}, {_n(bx["size"][1])}, {_n(bx["size"][2])}] m '
+               f'at = [{_n(p[0])}, {_n(p[1])}, {_n(p[2])}] m')
+        if any(abs(v) > 1e-9 for v in rpy):
+            geo += f' rpy = [{_n(rpy[0], 4)}, {_n(rpy[1], 4)}, {_n(rpy[2], 4)}] deg'
+        tag = f"   # {f.name} socket {bx['role']}"
+        if visual:
+            lines.append(f'{indent}visual "box" {{ {geo} color = "{color}" }}{tag}')
+        lines.append(f'{indent}collision "box" {{ {geo} }}')
+    return "\n".join(lines)
+
+
+def rpy_of(R: np.ndarray) -> list[float]:
+    """XYZ (roll, pitch, yaw) degrees of R = Rz @ Ry @ Rx."""
+    p = math.asin(max(-1.0, min(1.0, -R[2, 0])))
+    r = math.atan2(R[2, 1], R[2, 2])
+    y = math.atan2(R[1, 0], R[0, 0])
+    return [math.degrees(r), math.degrees(p), math.degrees(y)]
+
+
+def _n(v, nd: int = 5) -> str:
+    s = f"{float(v):.{nd}f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+# ------------------------------------------------------------------------------------------------ build hook
+def apply_contact(stage, items: list[str], contact_offset: float = CONTACT_OFFSET_M,
+                  rest_offset: float = REST_OFFSET_M) -> int:
+    """Author PhysxCollisionAPI contact/rest offsets on every collider under the named setting items and props (the
+    fit's part and socket), and CCD on the parts' rigid bodies (insertion_phys run 3: CCD stops a 20 N slam of a 12 g
+    part through a -0.5 mm fit). Called by tasks.kit.build only for a task with an `insertion` block (task.json
+    {"insertion": {"items": [...]}}); every other task's setting layer is unchanged. Returns the collider count."""
+    from pxr import Sdf, Usd, UsdPhysics
+
+    n = 0
+    for name in items:
+        roots = [p for p in (f"/World/Setting/{name}", f"/World/Props/{name}") if stage.GetPrimAtPath(p).IsValid()]
+        if not roots:
+            raise SystemExit(f"insertion: no item {name}")
+        for q in Usd.PrimRange(stage.GetPrimAtPath(roots[0])):
+            if q.HasAPI(UsdPhysics.RigidBodyAPI):   # CCD on the part: a fast hit on the lead-in cannot step past it
+                q.AddAppliedSchema("PhysxRigidBodyAPI")
+                q.CreateAttribute("physxRigidBody:enableCCD", Sdf.ValueTypeNames.Bool, custom=True).Set(True)
+            if not q.HasAPI(UsdPhysics.CollisionAPI):
+                continue
+            q.AddAppliedSchema("PhysxCollisionAPI")
+            q.CreateAttribute("physxCollision:contactOffset", Sdf.ValueTypeNames.Float, custom=True).Set(float(contact_offset))
+            q.CreateAttribute("physxCollision:restOffset", Sdf.ValueTypeNames.Float, custom=True).Set(float(rest_offset))
+            n += 1
+    return n
+
+
+# ------------------------------------------------------------------------------------------------ ground truth
+def fit_of(cfg: dict) -> Fit:
+    """A Fit from a task.json block {"part": [x, y, z], "clearance", "depth", "chamfer", "clearance_y",
+    "symmetry_deg", "wall", "base"}."""
+    return Fit(cfg.get("name", "fit"), tuple(float(v) for v in cfg["part"]), float(cfg["clearance"]),
+               float(cfg["depth"]), float(cfg.get("chamfer", 0.002)), float(cfg.get("wall", 0.008)),
+               float(cfg.get("base", 0.006)), None if cfg.get("clearance_y") is None else float(cfg["clearance_y"]),
+               float(cfg.get("symmetry_deg", 90.0)))
+
+
+def measure(f: Fit, T_part: np.ndarray, mouth_xyz, mouth_yaw_deg: float) -> dict:
+    """The part's insertion state from its pose (4x4, stage frame, origin at its geometric centre, its local z along
+    the fit's axis, either way up) and the socket mouth's pose (centre of the mouth, yaw about z)."""
+    c, s = math.cos(math.radians(mouth_yaw_deg)), math.sin(math.radians(mouth_yaw_deg))
+    Rs = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
+    loc_R = Rs.T @ T_part[:3, :3]
+    loc_p = Rs.T @ (T_part[:3, 3] - np.asarray(mouth_xyz, float))
+    ax = loc_R[:, 2]
+    if ax[2] < 0:
+        ax = -ax
+    tilt = math.degrees(math.acos(max(-1.0, min(1.0, float(ax[2])))))
+    bottom_z = loc_p[2] - abs(float(loc_R[2, 2])) * f.part[2] / 2 - 0.5 * (
+        abs(float(loc_R[2, 0])) * f.part[0] + abs(float(loc_R[2, 1])) * f.part[1])
+    yaw = math.degrees(math.atan2(loc_R[1, 0], loc_R[0, 0]))
+    sym = f.symmetry_deg
+    yaw_err = abs((yaw + sym / 2) % sym - sym / 2)
+    return {"depth": float(-bottom_z), "lateral": float(math.hypot(loc_p[0], loc_p[1])),
+            "dx": float(loc_p[0]), "dy": float(loc_p[1]), "tilt_deg": float(tilt), "yaw_err_deg": float(yaw_err)}
+
+
+def entered(f: Fit, m: dict) -> bool:
+    """In the hole past its chamfer: depth > chamfer + 1 mm, the axis inside the hole's half width, tilt < 30 degrees
+    (a part that tipped over off the socket is not in it)."""
+    return (m["depth"] > f.chamfer + 0.001 and abs(m["dx"]) < f.hole[0] / 2 and abs(m["dy"]) < f.hole[1] / 2
+            and m["tilt_deg"] < 30.0)
+
+
+def seated(f: Fit, m: dict, cfg: dict) -> bool:
+    full = float(cfg.get("seat_depth", f.depth))
+    return (m["depth"] >= full - float(cfg.get("seat_tol_m", 0.001))
+            and m["lateral"] <= max(f.hole[0] - f.part[0], f.hole[1] - f.part[1]) / 2 + float(cfg.get("lat_tol_m", 0.0005))
+            and m["tilt_deg"] <= float(cfg.get("max_tilt_deg", 2.0))
+            and m["yaw_err_deg"] <= float(cfg.get("yaw_tol_deg", 3.0)))
+
+
+def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None) -> dict:
+    """tasks.kit.gt.score plus the check kind "inserted" ({"name", "kind": "inserted", "object", "fit": "<routine_cfg
+    fit key>" | {fit block}, "mouth": [x, y, z], "mouth_yaw_deg", "seat_tol_m", "max_tilt_deg", "yaw_tol_deg"}): the
+    object seated in the hole. The measured depth, lateral offset, tilt and yaw error go to objects["_fit"]."""
+    from openyam_bench.geometry import Pose
+
+    from . import gt as G
+
+    checks_all = (meta.get("gt_cfg") or {}).get("checks") or []
+    plain = {**meta, "gt_cfg": {**(meta.get("gt_cfg") or {}), "checks": [c for c in checks_all if c.get("kind") != "inserted"]}}
+    out = G.score(bench, plain, kit, track)
+    got = dict(out["checks"])
+    S_W = Pose.from_list(bench.description.stage_from_world).matrix
+    fits = {}
+    for c in checks_all:
+        if c.get("kind") != "inserted":
+            continue
+        if c.get("conditions") and (kit or {}).get("condition") not in c["conditions"]:
+            continue
+        try:
+            fc = c["fit"] if isinstance(c["fit"], dict) else (meta.get("routine_cfg") or {})["fit"]
+            f = fit_of(fc)
+            T, _ = G._stage_pose(bench, S_W, c["object"])
+            m = measure(f, T, c.get("mouth") or fc["mouth"], float(c.get("mouth_yaw_deg", fc.get("mouth_yaw_deg", 0.0))))
+            ok = seated(f, m, {**fc, **c})
+            fits[c["name"]] = {k: round(v, 5) for k, v in m.items()}
+        except Exception as e:  # noqa: BLE001 - an unreadable check fails (recorded)
+            ok = False
+            out["objects"].setdefault("_errors", {})[c["name"]] = repr(e)
+        got[c["name"]] = bool(ok)
+    # the task's own check order (the judge's subtask order)
+    names = [c["name"] for c in checks_all if not (c.get("conditions") and (kit or {}).get("condition") not in c["conditions"])]
+    checks = [[n, bool(got.get(n, False))] for n in names]
+    if fits:
+        out["objects"]["_fit"] = fits
+    out["checks"] = checks
+    out["success"] = bool(checks) and all(v for _, v in checks)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ force
+FORCE = {
+    "status": "stub",
+    "what": ("Wrist force/torque sensing and the spiral/tilt search primitive come from robots/lab_autonomy "
+             "(era2-force). Until they land on physical-ai-lab main this teacher uses position-only moves: a straight "
+             "held descent of enter_m into the chamfer, release, and a position press to the seated height. No force "
+             "is read and nothing guards on force."),
+    "cells_needing_force": {
+        "nominal": "no: the chamfer (2 mm) captures the position error of a squared pick (<= ~1.5 mm measured)",
+        "v:misaligned": "no: squaring is a yaw correction at the release; the chamfer captures the rest",
+        "v:tight": ("yes: 0.2 mm clearance plus a part held off-axis wedges in the hole; a guarded descent (stop at a "
+                    "contact force) and a spiral/tilt search are what a real cell would use; position-only, the "
+                    "teacher can only release in the chamfer and press"),
+    },
+}
