@@ -5042,7 +5042,7 @@
    "title": "Seat the locating pin in the assembly jig",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "dropped",
+   "status": "ready",
    "verbs": [
     "insert"
    ],
@@ -5178,7 +5178,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "in the front of the closed notions drawer (v:ajar: drawer left 45 mm open)"
+     "state": "in the front of the closed notions drawer (v:deep: slid to the back of the drawer; v:empty: a spare in the tote, the drawer empty)"
     }
    ],
    "scene_type": "workshop",
@@ -5211,7 +5211,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "on the deck beside the cabinet (v:turned: 25-35 degrees)"
+     "state": "on the deck beside the cabinet (v:moved: in the tote; v:taken: a tin of tacks already in the drawer's front)"
     }
    ],
    "scene_type": "workshop",

@@ -41,6 +41,14 @@ never move.
 **The promotion statistic is unchanged:** O = ½ K + ½ F, the scenario mean over every scenario. Families are
 reporting, not gates. A new family starts near zero; that is the new yardstick, not a regression.
 
+**What a family score measures (D99 note 6, overseer ruling Nov 23).** In lineages 9 to 11 every task's motion is a
+scripted routine written for that task. Jane supervises: she decides what to do when a run fails or looks wrong, and
+which recovery to use. So **an Era-2 family score measures Jane's decisions and recoveries in that family's
+situations, on top of a scripted motion. It does not measure Jane inventing the motion.** This is what Era 1
+measured for pick-and-place. Every place a family score appears (STATUS, reports, the console, a deck) says so.
+From lineage 12, first-time tasks run on the family's one generic routine instead of a task-specific script, so a
+first-time score also tests transfer of the motion within the family (D99 note 7, pre-registered).
+
 | where | what | source |
 |---|---|---|
 | `lineage.log` | one line per scored arm: `gen N <tag> (<split>, <candidate>): Era 2 O .. (K .., F ..); family mean O ..; <family> O .. K .. F ..; ...; Era-1 line (pick-and-place, n retained scenarios) K ..` | `stage/round.py era2_report` |
