@@ -87,7 +87,9 @@
    "resweep": "kit:resweep: loose pieces still lying on the area after a sweep (spread wider than one pass, strays beside it): look and sweep through them again",
    "find_tool": "kit:find_tool: the tool is not on its rest: look over the bench for it, take it where it lies, put it back on its rest after use",
    "reach_behind": "kit:reach_behind: no room to set the tool's head down behind the part: set it behind what stands there and bring both",
-   "clear_swing": "kit:unstack in tasks.kit.articulated's hinge teacher: an item standing in a door's swing is set aside (picked and set down out of the way) before the door is swung open or shut"
+   "clear_swing": "kit:unstack in tasks.kit.articulated's hinge teacher: an item standing in a door's swing is set aside (picked and set down out of the way) before the door is swung open or shut",
+   "turn_round": "kit:turn_round: lift a standing item a little and turn it half round about its vertical so it can be worked from the other side",
+   "clear_landing": "kit:clear_landing: move an item off the spot where the worked item will land or be set, first"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -5674,6 +5676,108 @@
     "clear_swing"
    ],
    "source": "tasks/T933/task.json"
+  },
+  {
+   "task": "T972",
+   "title": "Lay the piping-bag carton down label up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, dark green label",
+     "material": "printed board",
+     "state": "bag box standing on one end, label facing away (v:facing: facing the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "turn_round",
+   "challenge_recoveries": [
+    "turn_round",
+    "clear_landing"
+   ],
+   "source": "tasks/T972/task.json"
+  },
+  {
+   "task": "T973",
+   "title": "Lay the coffee-filter carton down label up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, teal label",
+     "material": "printed board",
+     "state": "filter box standing on one end, label facing away (v:facing: facing the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "turn_round",
+   "challenge_recoveries": [
+    "turn_round",
+    "clear_landing"
+   ],
+   "source": "tasks/T973/task.json"
+  },
+  {
+   "task": "T974",
+   "title": "Lay the yeast carton down label up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, green label",
+     "material": "printed board",
+     "state": "yeast box standing on one end, label facing away (v:facing: facing the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "turn_round",
+   "challenge_recoveries": [
+    "turn_round",
+    "clear_landing"
+   ],
+   "source": "tasks/T974/task.json"
   }
  ]
 }
