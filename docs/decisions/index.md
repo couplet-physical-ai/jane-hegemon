@@ -5691,8 +5691,8 @@ exam).**
   - Direct-known tasks: reference mean **<= 0.90** (the old check 2's upper bound: a task the baseline saturates is
     not admitted). Authors aim for <= 0.60. The per-family reference mean of the direct-known tasks is reported in
     STATUS next to F_ref, so a low-headroom family is visible.
-  - Why not 0.60 for both: a direct-known task's job is to put the family in train; coverage comes first (addendum
-    2). Why not no bar: lineage 5's easy batch showed a saturated set measures nothing (D89).
+  - Why not 0.60 for both: a direct-known task's job is to put the family in train; coverage comes first. Why not
+    no bar: lineage 5's easy batch showed a saturated set measures nothing (D89).
   - Authors answer the T911 result with harder failure classes (a sideways or upward fit, a keyed part, a part the
     other hand steadies, an ordered two-part assembly), never by tuning on the reference's per-cell outcomes.
 - **Ruling 2, force-searched fits are out of step 1.** No step-1 task's teacher may need the spiral search. A guarded
@@ -5708,8 +5708,9 @@ exam).**
     `authored_for <= n`); steps 2 and 3 keep their own families, so a late family costs it one step, never the ramp;
   - if fewer than 2 families qualify at lineage 8's generation 1 verdict, lineage 8 runs generation 2 (no hold: it
     keeps training) and the freeze moves to that verdict.
-  - Why not wait for all four: each extra Era-1 generation costs about 9 h and the budget's margin before the
-    $9,200 stop is about 10 h at the current burn.
+  - Why not wait for all four: no holds and speed. Era 2 starts at the first verdict it can, and the answer to
+    coverage is to author faster, in parallel (D101). (This line named a budget margin until D101 removed the
+    budget, Nov 23 ~20:50Z; the rule did not change.)
 - **Brief:** `/data/jane-hegemon/briefs/era2-step1-authoring.md`.
 
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
