@@ -1611,7 +1611,7 @@
    "title": "Sort the two parts boxes",
    "batch": "L6 batch 5",
    "lineage": 6,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "sort"
    ],
@@ -1642,7 +1642,7 @@
    "title": "Stand the cleaner bottle in the kitting tote",
    "batch": "L6 batch 5",
    "lineage": 6,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -2038,7 +2038,7 @@
    "title": "Sort the two breaker boxes",
    "batch": "L6 batch 5",
    "lineage": 6,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "sort"
    ],
@@ -2600,7 +2600,7 @@
    "title": "Sort the two archive card boxes",
    "batch": "L7 batch 7",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "sort",
     "place"
@@ -2830,7 +2830,7 @@
    "title": "Stand the hydrometer box in the kit tray",
    "batch": "L7 batch 7",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -2888,7 +2888,7 @@
    "title": "Stack the file-tab box on the card box in the re-file tray",
    "batch": "L7 batch 8",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "place",
     "stack"
@@ -2920,7 +2920,7 @@
    "title": "Seat the guide-card box in the card drawer insert",
    "batch": "L7 batch 8",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -2952,7 +2952,7 @@
    "title": "Stack the desiccant box on the bottle box in the in-test tray",
    "batch": "L7 batch 8",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -2984,7 +2984,7 @@
    "title": "Stand the die box orange end up in the kit tray",
    "batch": "L7 batch 8",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -3124,7 +3124,7 @@
    "title": "Stack the cupcake-case box on the piping-bag box in the order tray",
    "batch": "L7 batch 9",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -3156,7 +3156,7 @@
    "title": "Stand the grease cartridge box orange end up in the order tray",
    "batch": "L7 batch 9",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -3320,7 +3320,7 @@
    "title": "Seat the wood-screw box in the counter drawer insert",
    "batch": "L7 batch 9",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -3352,7 +3352,7 @@
    "title": "Kit the sensor and timer boxes into their foam cutouts",
    "batch": "L7 batch 9",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert",
     "place"
@@ -3416,7 +3416,7 @@
    "title": "Push the drum-head carton onto the taped spot",
    "batch": "L7 batch 10",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "push/slide"
    ],
@@ -3557,7 +3557,7 @@
    "title": "Stack the plant-marker box on the glove box in the order tray",
    "batch": "L7 batch 10",
    "lineage": 7,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "place",
     "stack"
@@ -3646,7 +3646,7 @@
    "title": "Stack the glove box on the tissue box in the packing tray",
    "batch": "L7 batch 11",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -3678,7 +3678,7 @@
    "title": "Seat the brake-pad box in the parts drawer insert",
    "batch": "L7 batch 11",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -3818,7 +3818,7 @@
    "title": "Stand the chain-lube box orange end up in the repair tray",
    "batch": "L7 batch 11",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -3844,7 +3844,7 @@
    "title": "Push the hop carton onto the taped spot",
    "batch": "L7 batch 11",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -3869,7 +3869,7 @@
    "title": "Seat the collar box in the counter drawer insert",
    "batch": "L7 batch 11",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -4009,7 +4009,7 @@
    "title": "Stand the hoof-oil box orange end up in the counter tray",
    "batch": "L8 batch 1",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -4035,7 +4035,7 @@
    "title": "Seat the nozzle box in the utensil drawer insert",
    "batch": "L8 batch 1",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -4296,7 +4296,7 @@
    "title": "Push the insulator carton onto the taped spot",
    "batch": "L8 batch 2",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -4411,7 +4411,7 @@
    "title": "Seat the burr box in the spares drawer insert",
    "batch": "L8 batch 3",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
