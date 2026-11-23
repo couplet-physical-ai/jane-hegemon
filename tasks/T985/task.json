@@ -1,0 +1,386 @@
+{
+ "id": "T985",
+ "title": "Seat the sample cassette in its keyed holder",
+ "setting": "Materials sample cold room, wire shelving: the robot works on shelf B (a ribbed grey polymer mat on chrome wire, a yellow label strip with printed shelf labels, a steel stop along its back), a white sample cassette with a blue end cap standing on the shelf mat, a white moulded cassette holder in a white in-test tray with a yellow IN TEST card on the right, labelled sample boxes, a temperature logger and a clipboard with the sample log on the far half, shelves A and C of sample boxes above and below; insulated white panel walls, an evaporator unit with fan guards, more shelving and a heavy door standing open with a strip curtain around it.",
+ "lighting": "Mixed: two cold 6500 K vapour-proof fittings, one over the shelving and one by the evaporator, and warm 3000 K corridor light spilling through the open door across the floor and the near shelf.",
+ "objects": [
+  "cassette: white moulded polypropylene sample cassette 36 x 12 x 55 mm with a full-height key rib down one end face, a blue end cap over that end and a printed sample label, 35 g, standing on the shelf mat",
+  "(v:occupied) spent cassette: the same cassette with a red end cap, seated in the holder",
+  "cassette holder: white moulded polypropylene block with one slot 43 x 15 mm, 30 mm deep, chamfered, with a notch for the rib at its far end, in the in-test tray"
+ ],
+ "goal": "The cassette stands seated all the way down in the holder's slot, its rib in the notch, upright, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:turned",
+   "what": "the cassette stands turned end for end (its blue key end toward the robot): the robot must notice and turn it half round on the way so the rib meets the notch"
+  },
+  {
+   "condition": "v:occupied",
+   "what": "a spent cassette is still seated in the holder: the robot must notice it, take it out and stand it on the shelf before seating the new one"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:turned",
+  "v:occupied"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:turned": "isaac",
+  "v:occupied": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T985.routine:Routine",
+ "gt": "tasks.T985.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Cold room, shelf B: the white sample cassette with the blue end cap (about 46 mm by 12 mm and 55 mm tall, with a ridge down its blue end) is standing on the shelf. Seat it all the way down in the white cassette holder in the in-test tray on the right. The holder's slot takes it one way round only: the ridged blue end goes into the notch at the far end of the slot. If the holder still has a cassette in it, take that one out and stand it on the shelf first.",
+ "station_label": "Exowatt Austin materials sample cold room, shelf B",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "cassette": {
+    "at": [
+     0.47,
+     0.02,
+     0.8115
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "cassette_b": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:turned": {
+    "items": {
+     "cassette": {
+      "yaw_deg": 180
+     }
+    }
+   },
+   "v:occupied": {
+    "items": {
+     "cassette_b": {
+      "absent": false,
+      "at": [
+       0.41,
+       -0.33,
+       0.8195
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "cassette",
+   "size": [
+    0.046,
+    0.012,
+    0.055
+   ],
+   "mass": 0.035,
+   "mu": 0.45,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    0.02
+   ],
+   "half": [
+    0.08,
+    0.1
+   ],
+   "surface_z": 0.784
+  },
+  "place": {
+   "center": [
+    0.415,
+    -0.33
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.026,
+   "clear": "aside"
+  },
+  "place_check": {
+   "center": [
+    0.415,
+    -0.33
+   ],
+   "half": [
+    0.025,
+    0.009
+   ],
+   "surface_z": 0.792
+  },
+  "aside": {
+   "center": [
+    0.47,
+    -0.17
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.004
+  },
+  "keyed": {
+   "key_rgb": [
+    31,
+    79,
+    160
+   ],
+   "key_yaw_deg": 0.0,
+   "grip_depth_seated": 0.016
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": [
+   "cassette_b"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "cassette_seated_in_the_slot",
+    "kind": "in_slot",
+    "object": "cassette",
+    "slots": [
+     [
+      0.41,
+      -0.33
+     ]
+    ],
+    "floor_z": 0.792,
+    "height": 0.055,
+    "tol_xy": 0.0045,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6
+   },
+   {
+    "name": "spent_cassette_out_of_the_holder",
+    "kind": "left_start",
+    "object": "cassette_b",
+    "min_m": 0.04,
+    "conditions": [
+     "v:occupied"
+    ]
+   },
+   {
+    "name": "cassette_at_rest",
+    "kind": "at_rest",
+    "object": "cassette"
+   },
+   {
+    "name": "cassette_released",
+    "kind": "released",
+    "object": "cassette",
+    "opening_min": 0.016
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "cassette_holder"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "cassette",
+    "cassette_b"
+   ],
+   "of_color": [
+    "#efefea",
+    "#1f4fa0",
+    "#a8322c"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#5b6167",
+    "#4a4f55"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#2e6b3a",
+    "#c0392b",
+    "#8a6a3a"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8dad6",
+    "#d9b81f",
+    "#e3b81f",
+    "#5a5d61",
+    "#12261a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e6e7e3",
+    "#c9cbc7",
+    "#cfdde0"
+   ],
+   "roughness": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9c8f80"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    -0.3,
+    2.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "family": 8,
+ "origin": "first-time",
+ "realism": {
+  "site": "cold_room",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "36f1a3959ae184b598f112c6cbbf76ae64968f4d7f830e3b64553c920b33669c",
+  "usd": "886f7856d4f2bb4fbef53888b0f5012d5ab0406d224a04125585d69156302260",
+  "isaac": "da120a2be9657e539c59eb83dd707e3aac6b08f00141e5c5b0047d169ee58c70",
+  "realism": "0e3c9010ba25e02c2bb456860056c23655411055386c8bccd8039eee76edcbe0",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "e6030b9302fd0175aac3a52e76d93f63d3b4b44e1074173495ca88689e6dbfbd",
+  "realism4": "b626cf14fda50ff45f3560ff44e41f865e591fc7fbb459cd986b7bdf1f0cf08d"
+ },
+ "validation": {
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-23T22:42Z",
+  "superseded_reference": {
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2216Z",
+   "mean": 0.0,
+   "cells": 16,
+   "why": "pre-fix routine (nominal leaned on the withheld look-again when the pole camera read the 12 mm top face as partly seen); 8 of 24 cells lost: server not on the authored GPU scene (jh-jh-era2-p-kit-1)"
+  }
+ },
+ "pool": "pending"
+}

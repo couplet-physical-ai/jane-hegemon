@@ -82,14 +82,19 @@ def rack_orb(name: str, center, floor_z: float, rows: int, cols: int, inner: flo
 
 def keyed_slot_orb(name: str, center, floor_z: float, length: float, width: float, depth: float, key_len: float,
                    key_w: float, clear: float = 0.001, wall: float = 0.010, color: str = "#f2f1ec", base: float = 0.004,
-                   ridge: bool = True, comment: str = "") -> str:
+                   ridge: bool = True, comment: str = "", key_clear: float | None = None,
+                   key_clear_l: float | None = None, clear_l: float | None = None) -> str:
     """Orb part text of a one-slot keyed holder (absolute stage coordinates, slot along +x, the key notch at +x; instance
     at [0, 0, 0], body = "static"). center: the slot's body centre (where the cassette body's centre seats); floor_z: the
     slot's floor (the base plate's top). Every wall and ridge is a box collider; ridges as rack_orb (45-degree bars whose
     diagonal is the wall's thickness: a chamfered mouth)."""
     cx, cy = float(center[0]), float(center[1])
-    Lc, Wc = length + 2 * clear, width + 2 * clear
-    nl, nw = key_len + clear, key_w + 2 * clear
+    Lc, Wc = length + 2 * (clear if clear_l is None else float(clear_l)), width + 2 * clear   # clear_l: play along the
+    # slot (keep 2 x clear_l < key_len, or a cassette turned end for end fits)
+    kc = clear if key_clear is None else float(key_clear)   # the notch's own clearance round the rib (keep the notch
+    # narrower than the body, or a cassette turned end for end slides its body into it)
+    nl, nw = key_len + (kc if key_clear_l is None else float(key_clear_l)), key_w + 2 * kc   # a longer notch: play along
+    # the slot (a cassette turned end for end is still stopped: its body is wider than the notch)
     x0, x1 = -Lc / 2 - wall, Lc / 2 + nl + wall
     walls = [  # (x0, x1, y0, y1, along) local to the body centre
         (x0, x1, Wc / 2, Wc / 2 + wall, "x"), (x0, x1, -Wc / 2 - wall, -Wc / 2, "x"),

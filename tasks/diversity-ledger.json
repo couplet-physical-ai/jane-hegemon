@@ -32,7 +32,8 @@
   "E2 step 1 in-hand",
   "Era2 step 2 wiping prototypes",
   "Era2 step 2 tool use",
-  "E2 step 1 articulated"
+  "E2 step 1 articulated",
+  "E2 step 1 lab handling"
  ],
  "vocabulary": {
   "verbs": {
@@ -123,7 +124,8 @@
    "E2 step 1 in-hand": "Era 2 step 1, family 7 in-hand reorienting first-time tasks (D99; era2-f7-ft, from Nov 23 20:25Z): TurnYaw (a turn about the vertical in the hand) with the challenge recovery kit:relay (the item outside the turn's reach band: first set it down within reach), each in an admitted room; Handover (a two-hand quarter roll onto an edge) is in the kit, its task dropped",
    "Era2 step 2 wiping prototypes": "D99 Era 2 step 2 (lineage 10), family 6 wiping and cleaning (era2-wipe, Nov 23): the world.wiped coverage op (physical-ai-lab wipe_cover.py: the wiper's contact patch per physics step on a 5 mm grid), tasks/kit/wiping.py (marks, compliant pad, the raster and sweep teachers, GT wiped / pieces_in / pieces_out) and prototypes in admitted rooms, status prototype, authored_for 10",
    "Era2 step 2 tool use": "D99 family 5 (tool use) kit prototypes for step 2 (lineage 10), worker era2-tool, Nov 23",
-   "E2 step 1 articulated": "D99 Era 2 step 1, family 3 articulated (era2-f3-known direct-known T932-T934, era2-f3-ft first-time T935-T937; Nov 23): hinged doors swung on their arc (tasks.kit.articulated make_hinged), latches and two-hand pulls, each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); authored_for 9"
+   "E2 step 1 articulated": "D99 Era 2 step 1, family 3 articulated (era2-f3-known direct-known T932-T934, era2-f3-ft first-time T935-T937; Nov 23): hinged doors swung on their arc (tasks.kit.articulated make_hinged), latches and two-hand pulls, each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); authored_for 9",
+   "E2 step 1 lab handling": "Era 2 step 1, family 8 precise lab handling, first-time tasks (D99; era2-f8-ft, from Nov 23 20:25Z): T981 graduated from prototype, then T985 (a ribbed cassette into a keyed holder that takes it one way round; tasks/kit/labhandle.py keyed_slot_orb), authored_for 9"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -5831,6 +5833,39 @@
     "relay"
    ],
    "source": "tasks/T976/task.json"
+  },
+  {
+   "task": "T985",
+   "title": "Seat the sample cassette in its keyed holder",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 1 lab handling",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "cassette",
+     "colour": "white, blue end cap",
+     "material": "moulded polypropylene",
+     "state": "standing; turned end for end (v:turned); seated one way round in a keyed slot"
+    },
+    {
+     "class": "cassette",
+     "colour": "white, red end cap",
+     "material": "moulded polypropylene",
+     "state": "spent, seated in the holder (v:occupied): taken out and stood on the shelf"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient",
+    "look_again"
+   ],
+   "source": "tasks/T985/task.json"
   }
  ]
 }

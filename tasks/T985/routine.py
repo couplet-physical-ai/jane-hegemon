@@ -1,0 +1,179 @@
+"""T985 seat the sample cassette in its keyed holder (D99 family 8). The kit's pick and place, plus the key: the
+wrist camera over the cassette reads which end of its top carries the blue key cap (PickPlace.top_end, chromaticity of
+the two end bands) and the release turns the hand so that end lands over the slot's notch (routine_cfg
+keyed.key_yaw_deg); the release stops at the mouth (no contact tail: pushed on, a cassette pivots between the pads) and
+the chamfers guide the last 26 mm.
+Challenges, each a withheld branch in the mainline (the robot stops and reports; the decision may restore it):
+- kit:reorient (v:turned): the cassette stands the wrong way round, so it must be turned more than a quarter round on
+  the way; the mainline stops before the grasp.
+- kit:look_again (v:occupied): a spent cassette is still seated in the holder; the kit's place_leftover / move_aside
+  sets it on the shelf first (`place.clear`)."""
+import math
+
+import numpy as np
+
+from lab_autonomy.executor import StepResult
+from lab_autonomy.transfer import PAD_X, TIP_BELOW_TCP, _pose, _rot_down
+from tasks.kit.routine import PickPlace
+
+
+class Routine(PickPlace):
+    def withhold(self, report):
+        return list(dict.fromkeys(super().withhold(report) + ["kit:reorient"]))
+
+    def _allowed(self, branch, reason):
+        if branch == "regrasp" and getattr(self, "_turn_withheld", None):
+            return False   # the stop is the withheld turn, reported once (kit:reorient)
+        return super()._allowed(branch, reason)
+
+    def ro_cfg(self):
+        if getattr(self, "_key_look", False):   # only so cuboids() keeps the top face's coloured points
+            return {}
+        return super().ro_cfg()
+
+    def cuboids(self, fr, reg, cam):
+        self._key_look = True
+        try:
+            return super().cuboids(fr, reg, cam)
+        finally:
+            self._key_look = False
+
+    def items_only(self, cs):
+        # a 12 mm cassette is an item here (the kit's 20 mm floor is for cartons); nothing on this shelf is over 8 cm
+        # (taller blobs in a wrist view are the arms themselves)
+        return [c for c in cs if c.height <= 0.08 and c.major <= 0.40 and c.minor >= 0.008]
+
+    def place_leftover(self):
+        """A cassette still in the holder: a blob standing well above the holder's walls (> 45 mm over its floor)."""
+        if not (self.cur.get("place") or {}).get("clear") or "place_check" not in self.cur:
+            return None
+        saved, self._no_colour = getattr(self, "_no_colour", False), True
+        try:
+            cs, _ = PickPlace.look(self, "place_check")
+        finally:
+            self._no_colour = saved
+        left = [c for c in self.items_only(cs or []) if c.height > 0.045]
+        return max(left, key=lambda c: c.cells) if left else None
+
+    def grip_depth(self, it):
+        if getattr(it, "region", None) == "place_check":   # a cassette seated in the holder: above the chamfers
+            return float(self.rc["keyed"].get("grip_depth_seated", 0.016))
+        return super().grip_depth(it)
+
+    def look(self, key, *, widen=0.0):
+        """The pick: the pole camera finds the cassette, then the wrist camera over it reads its centre, yaw and key end
+        from close by (the pole camera's oblique view of a 12 mm top face is off by up to 7 mm along it)."""
+        cs, it = super().look(key, widen=widen)
+        if key == "pick" and it is None and not widen:   # the pole camera's oblique view of the 12 mm top face often
+            # reads "partly seen": part of the plain pick here (nominal stays plain), never the withheld look-again
+            pt = self.partial(cs)
+            if pt is not None:
+                cs2, it2 = self.wrist_look("pick", 0.0, near=pt.center)
+                self.note("wrist_pick", found=it2 is not None, pole=pt.as_dict(), wrist=None if it2 is None else it2.as_dict())
+                if it2 is not None:
+                    return cs2, it2
+            return cs, it
+        if key == "pick" and it is not None:
+            cs2, it2 = self.wrist_look("pick", 0.0, near=it.center)
+            self.note("wrist_pick", found=it2 is not None, pole=it.as_dict(), wrist=None if it2 is None else it2.as_dict())
+            if it2 is not None:
+                return cs2, it2
+        return cs, it
+
+    @staticmethod
+    def _major(it):
+        return it.yaw if it.major >= it.minor else it.yaw + math.pi / 2
+
+    def read_key(self, it):
+        kc = self.rc["keyed"]
+        ym = self._major(it)
+        e = np.array([math.cos(ym), math.sin(ym), 0.0])
+        sgn, rd = self.top_end(it, e, max(it.major, it.minor), {"top_rgb": kc["key_rgb"]})
+        self.key_off = 0.0 if sgn > 0 else math.pi
+        key_dir = ym + self.key_off
+        turn = abs((key_dir - math.radians(float(kc["key_yaw_deg"])) + math.pi) % (2 * math.pi) - math.pi)
+        self.note("key_end", sgn=sgn, major_yaw_deg=round(math.degrees(ym), 1), turn_deg=round(math.degrees(turn), 1), **rd)
+        return turn
+
+    def choose_arm(self, it, flip=False, key="place"):
+        self._turn_withheld = None
+        if key == "place" and getattr(it, "region", None) == "pick":
+            turn = self.read_key(it)
+            if turn > math.radians(100):
+                why = "the cassette stands the wrong way round for the keyed holder (its key end away from the notch)"
+                if not self._allowed("reorient", why):
+                    self._turn_withheld = why
+                    return None, None
+                self.note("turn_round", turn_deg=round(math.degrees(turn), 1))
+        flips = (flip, not flip)
+        if key == "place" and getattr(it, "region", None) == "pick":
+            # the grasp way round that releases with the hand pointing back at the robot (TCP yaw ~ key yaw + 180 deg):
+            # the release pose that seated 4 of 4 smoke cells (the other way round left the rib end on the notch wall)
+            kc = self.rc["keyed"]
+            dy = (math.pi - math.radians(float(kc["key_yaw_deg"])) + self.key_off + float(kc.get("release_yaw_deg", 180.0)) - 180.0) % (2 * math.pi)
+            want = abs(dy - math.pi) < math.pi / 2   # dy ~ pi: plan_grasp(flip=True) tries dy = pi first
+            flips = (want, not want)
+        sides = sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - it.center[1]))
+        for side in sides:
+            for fl in flips:
+                gp = self.plan_grasp(side, it, fl)
+                if gp is None:
+                    continue
+                self.held_yaw_off = gp[4] - self._major(it)
+                self._attach(it, self.grip_depth(it))
+                rp = self.plan_release(side, it, gp[1], key)
+                self.held = None
+                if rp is not None:
+                    if key == "place":
+                        self.note("release_plan", side=side, flip=fl, grasp_yaw_deg=round(math.degrees(gp[4]), 1),
+                                  release_yaw_deg=round(math.degrees(rp[4]), 1))
+                    return side, gp
+                self.note("release_unreachable", side=side, flip=fl)
+        return None, None
+
+    def run_step(self, action):
+        v = super().run_step(action)
+        if getattr(self, "_turn_withheld", None) and not v.get("success"):
+            v["reason"] = self._turn_withheld
+        return v
+
+    def release_poses(self, it, key="place"):
+        if key != "place":
+            return super().release_poses(it, key)
+        reg = self.region(key)
+        pc = self.cur.get(key) or self.rc[key]
+        clear = float(pc.get("drop_clear", 0.015))
+        z_tips = reg["z"] + clear + it.height - self.grip_depth(it)
+        psi = math.radians(float(self.rc["keyed"]["key_yaw_deg"]))
+        y = psi + float(getattr(self, "held_yaw_off", 0.0)) - float(getattr(self, "key_off", 0.0))
+        R = _rot_down(y)
+        p = np.array([reg["c"][0], reg["c"][1], z_tips + TIP_BELOW_TCP]) - R[:, 0] * PAD_X
+        return [(_pose(R, p), y)]
+
+    def place_item_step(self, side, it, key="place"):
+        if key != "place":
+            return super().place_item_step(side, it, key)
+        q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
+        rp = self.plan_release(side, it, q0, key)
+        if rp is None:
+            return StepResult(False, "no collision-free release pose over the holder")
+        pose, q, pre, qp, yaw = rp
+        self.caption("transport", cam=f"wrist_{side[0]}")
+        r = self.plan_and_go(side, qp, holding=True, label="transport")
+        if not r.ok:
+            return r
+        ck_d = {**self._ck(side, holding=True), "ignore_env": "fingers"}
+        ck_d.pop("dynamic", None)
+        r = self.linear(side, pose, holding=True, label="descend into the mouth", ck=ck_d, stroke=True)
+        if not r.ok:
+            return r
+        self.ex.settle(0.1)
+        self.caption("release")
+        oq = self.open_q(it)
+        self.ex.gripper(side, oq, max_time=0.8)
+        self.ex.settle(0.4)
+        self.held = None
+        ck_r = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+        ck_r.pop("dynamic", None)
+        self.linear(side, pre, label="retreat", ck=ck_r, stroke=True)
+        return StepResult(True, "")
