@@ -19,8 +19,9 @@
   the cell (`drop_clear` = depth - 4 mm; the descent's 20 mm contact tail may take it further down).
 - `PrecisePickPlace` (routine_cfg `precise`: {widen, max_shift_m}): before the grasp, a wrist-camera look straight down
   over the item (the pole camera's oblique view puts a 20 mm item's centre 2-4 mm off, which a +-4 mm lead-in or a
-  +-3 mm centring cannot absorb); the grasp is then centred on what the wrist camera saw. It is a look-again branch:
-  withheld in the mainline (the robot grasps where the pole camera saw it) unless the supervisor's decision restores it.
+  +-3 mm centring cannot absorb); the grasp is then centred on what the wrist camera saw. It is the family's basic
+  motion, so it runs in the mainline too (D99 step-1 addendum 2: never withhold the basic skill); `withheld: true` makes
+  it a look-again branch instead. Multi-step tasks: each step keeps its own chosen cell (`use_step`).
 - `keyed_slot_orb(...)` (authoring): a holder with ONE chamfered slot for a ribbed cassette (a box with a full-height
   rib on one end face): the slot is the body + clearance with a notch for the rib at its +x end, so the cassette goes in
   one way round only (turned end for end, the rib meets the slot's end wall and it stands proud). `keyed_slot_center`
@@ -149,6 +150,16 @@ def _precise_class():
         """The kit's pick and place with a wrist look straight down over the item before the grasp (routine_cfg
         `precise`); everything else is PickPlace."""
 
+        def use_step(self, i: int) -> None:
+            """A new step starts without the last step's chosen position (PickPlace keeps `spot` across steps, so a
+            later step's done-before check looked at the earlier step's cell): each step keeps its own."""
+            mem = self.__dict__.setdefault("_step_spots", {})
+            cur = self.steps.index(self.cur) if self.cur in self.steps else None
+            if cur is not None:
+                mem[cur] = self.spot
+            self.spot = mem.get(i)
+            super().use_step(i)
+
         def choose_arm(self, it, flip: bool = False, key: str = "place"):
             pc = self.rc.get("precise")
             if pc and key == "place" and getattr(it, "region", "") == "pick" and getattr(self, "_refined", None) is not it:
@@ -159,7 +170,7 @@ def _precise_class():
             import numpy as np   # noqa: PLC0415
 
             self._refined = it
-            if not self._allowed("look_again", "the item's centre is seen only obliquely by the pole camera"):
+            if pc.get("withheld") and not self._allowed("look_again", "the item's centre is seen only obliquely by the pole camera"):
                 return
             cs, _ = self.wrist_look("pick", float(pc.get("widen", 0.03)), np.asarray(it.center[:2], float))
             best = None

@@ -27,7 +27,15 @@ never move.
   - `ft_split`: first-time tasks per family, `{"dev": 2, "heldout": 1}`;
   - `targets`: the step's sizes per family;
   - `reserve`: the tasks rotated out of the known set (they never come back on their own);
-  - `reps_cut`: present when the plan cut the dev reps to fit the wall time.
+  - `reps_cut`: present when the plan cut the dev reps to fit the wall time;
+  - `dollar_terms`: the training keys' dollar terms the plan set (below).
+- **The training keys' dollar terms (D101 addendum 1, ruling 2).** In every step exam `scripts/era2.py plan` writes,
+  `night.gpu_train.max_usd_per_night` (50), `night.vlm_refresh.max_usd` (5), `vla.train.max_usd_per_candidate` (50)
+  and `vlm.train.max_usd_per_candidate` (60) sit at the top of the range their validators allow (night/trainset.py,
+  vlm/night.py, vla/key.py, vlm/key.py), so only the time terms bind: `max_min` and `max_job_min`, `max_gpu_min`,
+  `max_minutes`, copied unchanged from the previous exam. Equal time per candidate is the fairness control.
+  `era2.dollar_terms` records each key's old value, new value and range; the dossier prints the key as it is.
+  Lineage 8's exam keeps its values.
 - **`graduated.tasks[TID].origin: "era2-direct"`** marks a direct-known task: it is authored straight into the known
   set (train, dev and guard from fresh offsets +0) with no first-time history. Everything that handles graduated
   tasks takes it unchanged: the seeds (`stage/firsttime.py graduated_*`), the seed check, D90's train repair and the
@@ -40,6 +48,14 @@ never move.
 
 **The promotion statistic is unchanged:** O = ½ K + ½ F, the scenario mean over every scenario. Families are
 reporting, not gates. A new family starts near zero; that is the new yardstick, not a regression.
+
+**What a family score measures (D99 note 6, overseer ruling Nov 23).** In lineages 9 to 11 every task's motion is a
+scripted routine written for that task. Jane supervises: she decides what to do when a run fails or looks wrong, and
+which recovery to use. So **an Era-2 family score measures Jane's decisions and recoveries in that family's
+situations, on top of a scripted motion. It does not measure Jane inventing the motion.** This is what Era 1
+measured for pick-and-place. Every place a family score appears (STATUS, reports, the console, a deck) says so.
+From lineage 12, first-time tasks run on the family's one generic routine instead of a task-specific script, so a
+first-time score also tests transfer of the motion within the family (D99 note 7, pre-registered).
 
 | where | what | source |
 |---|---|---|

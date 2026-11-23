@@ -158,6 +158,15 @@ class LabelTest(unittest.TestCase):
         self.assertEqual(s["ok"], 4)
         self.assertIn("agree_by_condition", s)
 
+    def test_run_without_a_dollar_stop(self):
+        """D101: max_usd is optional (default None = no dollar stop); the plan's count still bounds the run."""
+        plan = [_fs(i, where="source") for i in range(4)]
+        ds = self._images(plan)
+        gw = FakeGateway(usd=50.0)
+        res = L.run(plan, ds, self.root / "nocap.jsonl", gw, workers=1, ledger=None, log=lambda m: None)
+        self.assertIsNone(res["stopped"])
+        self.assertEqual(len(gw.calls), 4)
+
     def test_run_stops_on_an_outage(self):
         plan = [_fs(i) for i in range(20)]
         ds = self._images(plan)

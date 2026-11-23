@@ -87,8 +87,7 @@ class InsertFit(PickPlace):
         latch moulded in a contrasting colour), read on the wrist camera's 1 mm top face (kit top_end, as reorient's top
         cue). Checking the mark is the look-again branch, withheld in the mainline: there the robot takes the part to
         stand the usual way round (its key toward the hole's keyway, the nearer end). Sets self.key_dir (world, unit,
-        x-y) and returns the cuboid with its centre moved off the rib onto the body's axis (the top face seen includes
-        the rib's top)."""
+        x-y) and returns the cuboid with its centre moved half the rib back onto the body's axis."""
         k = self.key_cfg()
         e = np.array([math.cos(c.yaw), math.sin(c.yaw), 0.0])
         mk = self.mouth_key_yaw()
@@ -100,7 +99,9 @@ class InsertFit(PickPlace):
             if rec.get("known"):
                 sgn = s2
         self.key_dir = (sgn * e)[:2]
-        t = float(k["t"])
+        # the wrist camera's top face includes the rib's top (smoke, T912/T913: the seen centre sat 0.8-1.9 mm toward
+        # the key end, t/2 = 1.5-1.75 mm), so the body's centre is half the rib back from it
+        t = float(k["t"]) if k.get("centre_shift", True) else 0.0
         cen = c.center.copy()
         cen[:2] = cen[:2] - 0.5 * t * self.key_dir
         self.note("key_read", key_yaw_deg=round(math.degrees(math.atan2(self.key_dir[1], self.key_dir[0])), 1),
@@ -222,6 +223,14 @@ class InsertFit(PickPlace):
         if self.fit_cfg() is None:
             return super().open_q(it)
         return float(min(0.05, self.true_width(it) / 2 + 0.016))   # 6 mm of top-face error still lands outside it
+
+    def at_grasp(self, side: str, pose, ck: dict) -> None:
+        """Before the fingers close on the part: the proprioceptive settle-and-correct (as over the hole). The arm's
+        steady error at the grasp is otherwise carried into the hand as an offset of the part along the pads, and a part
+        that is turned end for end on the way (a keyed part, v:flipped) brings it to the hole doubled (smoke, T912/T913:
+        2-3 mm short in x at the grasp, the part then 2.3-4 mm off the hole's axis along its length)."""
+        if self.fit_cfg() is not None and self.fit_cfg().get("grasp_correct", bool(self.key_cfg())):
+            self._correct_xy(side, pose, "at the grasp", ck)
 
     def pick_item_step(self, side: str, it: Cuboid, gp) -> StepResult:
         self.grasp_hand_yaw = float(gp[4])

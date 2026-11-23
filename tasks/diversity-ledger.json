@@ -5068,6 +5068,59 @@
    "family": "insertion-assembly"
   },
   {
+   "task": "T912",
+   "title": "Plug the shore-power plug insert into its keyed shroud",
+   "batch": "E2 step 1 insertion",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "plug",
+     "colour": "black, orange key rib",
+     "material": "die-cast zinc",
+     "state": "standing on its pin face on the deck; turned end for end, key away from the keyway (v:flipped); 0.25 mm oversize, 0.15 mm clearance (v:snug)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "reseat"
+   ],
+   "source": "tasks/T912/task.json",
+   "family": "insertion-assembly"
+  },
+  {
+   "task": "T913",
+   "title": "Seat the keyed jaw insert in the axle vise",
+   "batch": "E2 step 1 insertion",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "block",
+     "colour": "black, yellow key lug",
+     "material": "steel",
+     "state": "standing on its seating face on the deck; turned end for end (v:flipped); turned ~100 degrees, 70 off the seat (v:misaligned)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again"
+   ],
+   "source": "tasks/T913/task.json",
+   "family": "insertion-assembly"
+  },
+  {
    "task": "T931",
    "title": "Open the notions drawer",
    "family": "articulated",
@@ -5181,7 +5234,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "in the front of the closed notions drawer (v:ajar: drawer left 45 mm open)"
+     "state": "in the front of the closed notions drawer (v:deep: slid to the back of the drawer; v:empty: a spare in the tote, the drawer empty)"
     }
    ],
    "scene_type": "workshop",
@@ -5214,7 +5267,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "on the deck beside the cabinet (v:turned: 25-35 degrees)"
+     "state": "on the deck beside the cabinet (v:moved: in the tote; v:taken: a tin of tacks already in the drawer's front)"
     }
    ],
    "scene_type": "workshop",
