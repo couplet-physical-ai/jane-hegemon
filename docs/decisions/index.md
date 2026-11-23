@@ -5763,6 +5763,30 @@ ruling, Nov 23 ~21:15Z; pre-registered now, before any Era-2 exam exists).**
   (contract check 1) will fall too; a first-time task the generic routine cannot do at all on its plain condition
   is not admitted, it is a finding for the routine.
 
+**D99 implementation note 8: compliant finger pads: found, shown, and entering at lineage 10 (Hegemon, Nov 23
+~23:10Z).** Worker era2-contact found the cause of the wrist-force chatter: the model's finger pads are rigid, and a
+rigid pad's contact bounces in the solver (one-tick impulses of 40 to 70 N every 4 to 5 ticks). Pads modelled as
+compliant contact (k 3e4 N/m, c 250 N s/m per contact point, about a 2 mm rubber pad; friction, restitution and
+colliders unchanged, nothing clamped) cut the in-contact noise from 2.6 to 3.6 N to about 1 N. Solver iterations and
+joint friction do nothing. The pads are on lab main as an opt-in that is off by default (lab 936e765; kit key
+`finger_pads`, jh 2ef4598).
+- **Pick-and-place parity (24 cells, frozen reference, same instance):** rigid 21 and 20, compliant 22. The two
+  rigid runs differ by 3 cells; the compliant run is inside that range.
+- **Force search on T911's jig with the pads:** seats 6/6 at a 2 mm miss, 5/6 and 6/6 at 3 mm, 3/6 and 2/6 at
+  4.5 mm (it was 0/6). Not yet good past the lead-in.
+- **Ruling: lineage 9 stays on rigid pads; compliant becomes the default at lineage 10.** Parity is shown, which was
+  the condition for lineage 9, but every final admission record for step 1 was made on rigid pads, and switching the
+  default would put the exam on physics its records were not made on. Re-making them would miss the freeze. So
+  lineage 9 changes nothing (no step-1 task sets `finger_pads`, and `fit.force` stays off in every task).
+- **Before lineage 10's freeze:** (1) a larger parity run (at least 96 pick-and-place cells per arm of the
+  comparison) on spare lanes; (2) the default switched to `compliant` in the lab cell only if that run is also inside
+  the rigid run-to-run range; (3) final records of every task entering lineage 10, including tasks carried over from
+  lineage 9, confirmed on the new default (a 12-episode confirmation per carried task; a clear difference means new
+  records); (4) the lifetime chart gets a marker at the lineage where the default changes, because scores before and
+  after it are on different contact physics.
+- **Still not faithful (known gaps):** part-on-fixture contact is rigid metal on metal; the part sits about 9 mm
+  lower in the pads than the grasp plans; a leaning hand reads false "found"s on a real hole.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
