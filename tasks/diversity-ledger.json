@@ -5040,7 +5040,7 @@
    "title": "Seat the locating pin in the assembly jig",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
@@ -5054,10 +5054,10 @@
    ],
    "scene_type": "warehouse",
    "lighting_label": "dim",
-   "challenge_recovery": "reseat",
+   "challenge_recovery": "look_again",
    "challenge_recoveries": [
-    "reseat",
-    "none"
+    "look_again",
+    "reseat"
    ],
    "source": "tasks/T911/task.json",
    "family": "insertion-assembly"

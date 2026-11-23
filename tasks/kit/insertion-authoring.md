@@ -25,10 +25,12 @@ tool use).
   creeps: −0.1 and −0.2 mm under 20 N reach 2.8 mm and are still sinking at 0.12 mm/s after 3.5 s. A square pin
   also sits 2 degrees turned in a 0.5 mm bore, where only 1.4 degrees fits. Route family 1 to Isaac only. The
   MuJoCo parity gate fails it.
-- **Force.** Wrist force/torque sensing and a spiral/tilt search are era2-force's work in robots/lab_autonomy. Until
-  they land, the teacher is position-only plus proprioception. `insertion.FORCE` names the cells that need force
-  feedback. In T911 that is v:tight: a guarded descent and a search, where today the teacher releases in the lead-in
-  and presses home.
+- **Force.** Wrist force/torque sensing and the guarded move / spiral search landed in physical-ai-lab eb78b70
+  (`lab_autonomy.force_moves`; docs/concepts/touch.md). `fit.force: true` switches the teacher to them
+  (`InsertFit.force_insert`): a guarded descent stopping at 10 N (GPU finger-pad chatter is 2-5 N per frame), then a
+  spiral at 4 N when it stops short. GPU smoke on T911: 6/6 seated when the lead-in catches the part, but the spiral
+  seated 0/6 after a deliberate 4.5 mm miss (the edge-loaded part turns in the two-pad grip). Keep it off until the
+  search works; `insertion.FORCE` has the numbers and names the cells that need force (a start outside the lead-in).
 - **What the teacher needs** (learned on T911; all in `InsertFit`):
   - The pole camera splits a 20 mm top face into blobs, so they are merged.
   - It reads the yaw of a pin turned ~40 degrees 4–47 degrees off, so a wrist-camera look from straight above
