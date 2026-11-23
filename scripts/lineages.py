@@ -769,8 +769,19 @@ def task_authored_for(tj: dict, ledger: dict | None) -> int | None:
     return int(tid[1]) if FT_TID.match(tid) else None
 
 
+def _refmod():
+    """tasks/reference.py of the checkout this driver runs from (stdlib only): the reference bars live there."""
+    import sys   # noqa: PLC0415
+    repo = str(Path(__file__).resolve().parents[1])
+    if repo not in sys.path:
+        sys.path.insert(0, repo)
+    from tasks import reference  # noqa: PLC0415
+    return reference
+
+
 def d83_admits(tj: dict, ledger: dict | None) -> tuple[bool, str]:
-    """(admitted, why not): a task authored for lineage >= 6 needs a passing, real (not --fake) D83 reference record."""
+    """(admitted, why not): a task authored for lineage >= 6 needs a passing, real (not --fake) D83 reference record,
+    at its bar (tasks/reference.py bar_for: 0.60; a direct-known Era-2 task, origin "era2-direct": 0.90)."""
     n = task_authored_for(tj, ledger)
     if n is None or n < D83_FROM_LINEAGE:
         return True, ""
@@ -785,12 +796,14 @@ def d83_admits(tj: dict, ledger: dict | None) -> tuple[bool, str]:
         cells, mean, bar = int(rec.get("cells")), float(rec.get("mean")), float(rec.get("bar"))
     except (TypeError, ValueError):
         return False, "the record has no cells/mean/bar"
-    if bar != D83_BAR:
-        return False, f"bar {bar} != {D83_BAR}"
+    want = _refmod().bar_for(tj, ledger)   # D99 note 5 ruling 1: D83_BAR, or 0.90 for a direct-known Era-2 task
+    if bar != want:
+        return False, f"bar {bar} != {want}" + (" (a direct-known task: python3 -m tasks.reference rejudge <TID>)"
+                                                if want != D83_BAR and bar == D83_BAR else "")
     if cells < D83_MIN_CELLS:
         return False, f"{cells} valid cells < {D83_MIN_CELLS}"
-    if mean > D83_BAR:
-        return False, f"reference mean {mean:.3f} > {D83_BAR} (too easy for the frozen reference)"
+    if mean > want:
+        return False, f"reference mean {mean:.3f} > {want} (too easy for the frozen reference)"
     if rec.get("pass") is not True:
         return False, "the record says pass false"
     return True, ""

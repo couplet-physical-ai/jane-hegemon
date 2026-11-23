@@ -9,7 +9,8 @@
 2. not everyone passes / fails: the current champion (lineage 2's r1 seed harness, with the widened AGENT.md lineage 3
    runs, + its library, the Jane stack with L2 off) on the same seeds, compiled by stage/ftexam.py (validation=True) with the lineage-3 exam's hooks: task-mean
    success in [0.10, 0.90]. D83: for a task authored for lineage >= 6, `python3 -m tasks.reference check` (the frozen
-   reference, mean <= 0.60) replaces this check in `passed`.
+   reference, mean <= 0.60; a direct-known Era-2 task, origin "era2-direct": <= 0.90, D99 note 5) replaces this check
+   in `passed`.
 3. Veil / canary: the work order and station label (and the routine's own words) pass the Veil lint; the camera
    canary (veil.canary, Jane's real model) passes on frames of this task as Jane's cameras show them.
 4. seed check: the task's planned scoring cells (offsets +0..+9, the largest R) are on its own blocks, in the frozen
@@ -912,10 +913,16 @@ def write_validation(td: Path, verdicts: dict, run: Path, kit: str | None = None
         v["sealed_run"] = str(run)
     v["seeds"] = "validation offsets +16..+19 of each scenario block (D41)"
     from tasks import reference as REF   # noqa: PLC0415  (D83: batch 6 on, the reference replaces check 2)
-    second = "reference" if REF.needs_reference(t, REF.load_ledger(REPO)) else "champion"
+    led = REF.load_ledger(REPO)
+    second = "reference" if REF.needs_reference(t, led) else "champion"
     names = ("learnability", second, "veil_canary", "seed_check", "parity")
     if all(n in v and not v[n].get("fake") for n in names):   # a --fake stand-in (tasks.reference) decides nothing
         ok = {n: bool(v[n].get("pass")) for n in names}
+        if second == "reference":   # D99 note 5 ruling 1: the record must also clear the task's bar (0.60 / direct 0.90)
+            try:
+                ok["reference"] = ok["reference"] and float(v["reference"].get("mean")) <= REF.bar_for(t, led)
+            except (TypeError, ValueError):
+                ok["reference"] = False
         v["passed"] = all(ok.values())
         v["dropped"] = None if v["passed"] else "; ".join(f"{n} failed" for n in names if not ok[n])
         v.pop("pending", None)

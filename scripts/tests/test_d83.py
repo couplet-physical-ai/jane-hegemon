@@ -33,13 +33,22 @@ class Rule(unittest.TestCase):
         led = {"tasks": [{"task": "T470", "lineage": 6}, {"task": "T457", "lineage": 5}, {"task": "T601", "lineage": 5}]}
         cases = []
         for tid in ("T457", "T470", "T601", "T612", "T301"):
-            for extra in ({}, {"authored_for": 6}, {"authored_for": 5}, {"authored_for": True}):
+            for extra in ({}, {"authored_for": 6}, {"authored_for": 5}, {"authored_for": True}, {"authored_for": 9},
+                          {"origin": "era2-direct"}, {"origin": "era2-direct", "authored_for": 9},
+                          {"origin": "era2-direct", "authored_for": 8}, {"origin": "first-time", "authored_for": 9}):
                 for r in (None, rec(), rec(mean=0.61), rec(mean=0.6), rec(cells=15), rec(fake=True), rec(library_sha="x"),
-                          rec(harness_sha="y"), rec(bar=0.5), rec(**{"pass": False}), {"cells": "x"}):
+                          rec(harness_sha="y"), rec(bar=0.5), rec(**{"pass": False}), {"cells": "x"},
+                          rec(bar=0.9), rec(bar=0.9, mean=0.75), rec(bar=0.9, mean=0.9), rec(bar=0.9, mean=0.95),
+                          rec(mean=0.75, **{"pass": False})):
                     tj = {"id": tid, "pool": "ready", **extra, **({"validation": {"reference": r}} if r is not None else {})}
                     cases.append(tj)
         for tj in cases:
             self.assertEqual(L.d83_admits(tj, led), TR.admits(tj, led), tj)
+        # D99 note 5 ruling 1: a direct-known Era-2 task at 0.90, everything else at 0.60
+        t911 = {"id": "T911", "origin": "era2-direct", "validation": {"reference": rec(bar=0.9, mean=0.75, success=12)}}
+        self.assertEqual(L.d83_admits(t911, led), (True, ""))
+        self.assertFalse(L.d83_admits({**t911, "origin": None}, led)[0])
+        self.assertFalse(L.d83_admits({**t911, "id": "T812"}, led)[0])
         self.assertEqual((L.D83_LIBRARY_SHA, L.D83_HARNESS_SHA, L.D83_BAR, L.D83_MIN_CELLS, L.D83_FROM_LINEAGE),
                          (TR.LIBRARY_SHA, TR.HARNESS_SHA, TR.BAR, TR.MIN_CELLS, TR.FROM_LINEAGE))
 

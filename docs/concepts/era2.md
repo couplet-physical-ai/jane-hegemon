@@ -86,6 +86,15 @@ Every other family takes its READY tasks:
 
 What is missing is reported as the step's shortfall: never faked, the step waits.
 
+**Admission bars** (D99 note 5 ruling 1). The D83 reference check runs on every Era-2 task:
+- first-time tasks and every other task: reference mean **<= 0.60** (D83, unchanged);
+- direct-known tasks (task.json `"origin": "era2-direct"`, authored for lineage >= 9): reference mean **<= 0.90**.
+  Authors still aim for <= 0.60.
+- The constant is `tasks/reference.py DIRECT_BAR` (`bar_for`); the driver's `d83_admits` and tasks.validate's
+  `passed` / `pool` read it from there. The record (`validation.reference`) carries `bar` and `bar_rule`.
+- A task re-marked direct-known after its check: `python3 -m tasks.reference rejudge <TID>` re-judges the same
+  record at its new bar, with no box.
+
 The plan also reports the dev cells per library and the estimated wall time. Above `--max-hours` (10) a library pair,
 it cuts the dev reps first (coverage before precision), down to 2.
 
