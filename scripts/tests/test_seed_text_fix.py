@@ -19,7 +19,8 @@ KEY = "skills/crystallizer/SKILL.md"
 
 class Fixes(unittest.TestCase):
     def test_both_repo_skills_carry_the_old_sentence_and_get_fixed_from_lineage_4(self):
-        for rel in ("jane/skills/crystallizer/SKILL.md", "jane/skills/crystallizer/rust/SKILL.md"):
+        # the Python skill as lineage 7's seed had it (pack/test/fixtures: jane/ at 709f3ab^) and the Rust skill
+        for rel in ("pack/test/fixtures/jane-l7-seed/skills/crystallizer/SKILL.md", "jane/skills/crystallizer/rust/SKILL.md"):
             t = (REPO / rel).read_text()
             self.assertEqual(L.seed_text_fixes(3, {KEY: t}), {}, rel)
             new = L.seed_text_fixes(4, {KEY: t})[KEY]
@@ -31,6 +32,12 @@ class Fixes(unittest.TestCase):
             m = pat.search(t)
             self.assertEqual(new, t[:m.start()] + repl + t[m.end():])        # only the one sentence changes
             self.assertEqual(L.seed_text_fixes(5, {KEY: new}), {})          # idempotent: fixed text stays
+
+    def test_an_adopted_seed_already_carries_the_fix(self):
+        # lineage 7's adoption (709f3ab) wrote a D73-fixed seed's champion into jane/: nothing left to change
+        t = (REPO / "jane/skills/crystallizer/SKILL.md").read_text()
+        if "tidy copy of the bench kept for rehearsals" in t:
+            self.assertEqual(L.seed_text_fixes(9, {KEY: t}), {})
 
     def test_a_rewritten_sentence_is_left_alone(self):
         self.assertEqual(L.seed_text_fixes(4, {KEY: "crystallizer v1\nThe twin is fine.\n"}), {})

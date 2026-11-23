@@ -17,7 +17,7 @@ type Files = Record<string, string>;
 const SK = "skills/crystallizer/SKILL.md";
 const RC = "skills/crystallizer/recipe.json";
 const RT = "skills/realtime/SKILL.md";
-const BASE: Files = Object.fromEntries(HARNESS_FILES.map((f) => [f, readFileSync(join(REPO, "jane", f), "utf8")]));
+const BASE: Files = Object.fromEntries(HARNESS_FILES.map((f) => [f, readFileSync(join(REPO, "pack", "test", "fixtures", "jane-l7-seed", f), "utf8")]));
 const MECH = "\n## Night time plan\n\n- training: none (10 min max)\n\nWhen a rung fails, write recovery code that moves the seat by the lip's height.\n" +
   "When the item is turned, set the approach yaw to the observed yaw.\nWhen the item sits under another, clear the top item first.\n" +
   "When the reach fails, try the other arm before the other approach.\n";

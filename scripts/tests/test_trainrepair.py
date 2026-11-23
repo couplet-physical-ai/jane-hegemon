@@ -234,16 +234,43 @@ class Plan(unittest.TestCase):
 
 
 class BoundaryPatch(unittest.TestCase):
-    """lineages/lineage-8/boundary.patch on a temp copy of stage/ (stage/ on main is lineage 7's, never edited)."""
+    """lineages/lineage-8/boundary.patch on a temp copy of stage/: applied there before the 7 -> 8 boundary; after it
+    (80e516b) main already has it, so the copy is used as it is (applied or applies, as D81's tests do)."""
+
+    PATCH = REPO / "lineages/lineage-8/boundary.patch"
+
+    @staticmethod
+    def applied_or_applies(cwd: Path) -> str:
+        """'applies' (the patch applies cleanly) or 'applied' (it reverses cleanly: main already has it); else fail."""
+        fwd = subprocess.run(["git", "apply", "--check", str(BoundaryPatch.PATCH)], cwd=cwd,
+                             capture_output=True, text=True, timeout=60)
+        if fwd.returncode == 0:
+            return "applies"
+        rev = subprocess.run(["git", "apply", "--check", "--reverse", str(BoundaryPatch.PATCH)], cwd=cwd,
+                             capture_output=True, text=True, timeout=60)
+        if rev.returncode:
+            raise AssertionError(f"boundary.patch neither applies nor is applied: {fwd.stderr}")
+        return "applied"
 
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix="trainrepair-patch-"))
         shutil.copytree(REPO / "stage", cls.tmp / "stage", ignore=shutil.ignore_patterns("__pycache__", "tests"))
-        r = subprocess.run(["git", "apply", str(REPO / "lineages/lineage-8/boundary.patch")],
-                           cwd=cls.tmp, capture_output=True, text=True, timeout=60)
-        if r.returncode:
-            raise AssertionError(f"boundary.patch does not apply: {r.stderr}")
+        # stage/ before the patch (cls.FT0) and after it (cls.FT), whichever side main is on
+        before = cls.tmp / "before"
+        shutil.copytree(cls.tmp / "stage", before / "stage")
+        if cls.applied_or_applies(cls.tmp) == "applies":
+            r = subprocess.run(["git", "apply", str(cls.PATCH)], cwd=cls.tmp, capture_output=True, text=True, timeout=60)
+            if r.returncode:
+                raise AssertionError(f"boundary.patch does not apply: {r.stderr}")
+        else:
+            r = subprocess.run(["git", "apply", "--reverse", str(cls.PATCH)], cwd=before, capture_output=True, text=True,
+                               timeout=60)
+            if r.returncode:
+                raise AssertionError(f"boundary.patch does not reverse: {r.stderr}")
+        spec0 = importlib.util.spec_from_file_location("ft_unpatched", before / "stage" / "firsttime.py")
+        cls.FT0 = importlib.util.module_from_spec(spec0)
+        spec0.loader.exec_module(cls.FT0)
         spec = importlib.util.spec_from_file_location("ft_patched", cls.tmp / "stage" / "firsttime.py")
         cls.FT = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.FT)
@@ -253,13 +280,11 @@ class BoundaryPatch(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def test_patch_applies_to_this_checkout(self):
-        r = subprocess.run(["git", "apply", "--check", "lineages/lineage-8/boundary.patch"], cwd=REPO,
-                           capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(self.applied_or_applies(REPO), ("applies", "applied"))
         self.assertEqual(L.patch_files((REPO / "lineages/lineage-8/boundary.patch").read_text()), ["stage/firsttime.py"])
 
     def test_graduated_cells_honour_train_repair_only(self):
-        from stage import firsttime as FT0
+        FT0 = self.FT0
         repair = {"v:jam/hard": {"0": {"seed": 940973}, "1": {"seed": None}}}
         plain, fixed = exam((2, 3)), exam((2, 3), repair=repair)
         scen = self.FT.graduated_scenarios(plain)
