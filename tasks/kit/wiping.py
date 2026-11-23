@@ -202,41 +202,79 @@ def make_wipe():
             from lab_autonomy import force_moves as FM   # noqa: PLC0415
 
             w = self.wcfg()
-            strokes, z_s = self.wipe_strokes()
+            _, z_s = self.wipe_strokes()
             hover = float(w.get("hover_m", 0.015))
-            ax = np.array([0.0, 1.0]) if w.get("axis", "y") == "y" else np.array([1.0, 0.0])
-            # the stroke runs across the fingers: the hand's y axis along the stroke -> hand x along the other axis
-            g0 = getattr(self, "_grasp_yaw", None)   # the hand's yaw at the grasp (and its flip): the pad as on its stand
-            yaws = [g0, g0 + math.pi] if g0 is not None else ([0.0, math.pi] if w.get("axis", "y") == "y" else [math.pi / 2, -math.pi / 2])
+            pad = [float(v) for v in w["pad"]]
+            axis = w.get("axis", "y")
             ck = {**self._ck(side, holding=True), "ignore_env": "fingers"}
             ck.pop("dynamic", None)
             q_now = np.asarray(getattr(self.bench.refresh(), side).q, float)
-            yaw = None
-            for y in yaws:   # a yaw whose first and last hover poses both have a joint solution
-                ok = all(self.planners[side].ik(self._hand_at(s, z_s + hover, y, it), q_now, collision_kwargs=ck,
-                                                restarts=3) is not None for s in (strokes[0][0], strokes[-1][1]))
-                if ok:
-                    yaw = y
+            # hand yaws: the grasp's (the pad as it stood) and its half turn, then a quarter turn either way (the pad's
+            # other side across the stroke: a narrower swath, more rows). The raster follows the pad's actual
+            # footprint: the pad's long axis (along the handle) lies at the item's seen yaw turned by (yaw - grasp yaw).
+            g0 = getattr(self, "_grasp_yaw", None)
+            it_yaw = float(getattr(it, "yaw", 0.0) or 0.0)
+            if g0 is None:
+                g0, it_yaw = 0.0, 0.0
+            reg = self.wipe_region()
+            c = self.to_world([reg["center"][0], reg["center"][1], float(w["surface_z"])])
+            plan = None
+            for dy in (0.0, math.pi, math.pi / 2, -math.pi / 2):
+                y = g0 + dy
+                a_ = it_yaw + dy                                   # the pad's long axis, world
+                across = abs(math.cos(a_)) if axis == "y" else abs(math.sin(a_))   # its share across the stroke
+                swath = across * pad[0] + (1 - across) * pad[1]
+                depth = (1 - across) * pad[0] + across * pad[1]
+                strokes = raster(c[:2], reg["half"], (swath, depth), axis, w.get("pitch_m"), float(w.get("over_m", 0.006)))
+                ends = [strokes[0][0], strokes[0][1], strokes[-1][0], strokes[-1][1]]
+                if all(self.planners[side].ik(self._hand_at(e, z_s + hover, y, it), q_now, collision_kwargs=ck, restarts=3)
+                       is not None for e in ends):
+                    plan = (y, strokes, round(swath, 4))
                     break
-            if yaw is None:
+            if plan is None:
                 return StepResult(False, "no arm pose over the area to wipe")
+            yaw, strokes, swath = plan
+            self.note("wipe_plan", hand_yaw_deg=round(math.degrees(yaw), 1), swath=swath, rows=len(strokes))
             rec = []
             sensor = FM.sensor_for(self.ex)
+            cur = None
             for k, (a, b) in enumerate(strokes):
-                pose = self._hand_at(a, z_s + hover, yaw, it)
                 self.caption(f"wipe: stroke {k + 1} of {len(strokes)}", cam=f"wrist_{side[0]}")
-                if k == 0:
+                ok, why = False, "no approach over the area to wipe"
+                order = [yaw, yaw + math.pi] if cur is None else [cur, cur + math.pi]
+                for yy in order:   # the pad is symmetric under a half turn: the other hand yaw when one has no path
+                    pose = self._hand_at(a, z_s + hover, yy, it)
+                    if cur is not None and abs(yy - cur) < 1e-9:   # straight over from the last row's lift-off
+                        r = self.linear(side, pose, holding=True, label="down to the area", ck=ck, stroke=True)
+                        if r.ok:
+                            ok = True
+                            break
+                        why = r.reason
+                        continue
+                    q_now = np.asarray(getattr(self.bench.refresh(), side).q, float)
                     qp = self.planners[side].ik(pose.translated(dz=0.05), q_now, collision_kwargs=self._ck(side, holding=True), restarts=4)
                     if qp is None:
-                        return StepResult(False, "no approach over the area to wipe")
+                        continue
                     r = self.plan_and_go(side, qp, holding=True, label="over the area")
                     if not r.ok:
-                        return r
-                r = self.linear(side, pose, holding=True, label="down to the area", ck=ck, stroke=True)
-                if not r.ok:
-                    return r
+                        why = r.reason
+                        continue
+                    r = self.linear(side, pose, holding=True, label="down to the area", ck=ck, stroke=True)
+                    if r.ok:
+                        ok, cur = True, yy
+                        break
+                    why = r.reason
+                if not ok:
+                    return StepResult(False, why)
+                if cur is None:
+                    cur = yaw
                 self.ex.settle(0.3)
                 d = np.array([b[0] - a[0], b[1] - a[1], 0.0])
+                # the pad lags the commanded slide (the arm yields to the pad's friction: T961 at 8 N, 20-40 mm short at
+                # the far end of a row): the command runs `tail_m` past the row's end
+                Ld = float(np.linalg.norm(d))
+                if Ld > 1e-9:
+                    d = d * (Ld + float(w.get("tail_m", 0.035))) / Ld
                 # max_depth: the commanded press runs ~2-3 mm into the compliant pad but 20-40 mm past the first touch
                 # (the arm's joint servo yields under the press; T961: 21 mm for 7.7 N at x 0.46, > 30 mm at x 0.52)
                 res = FM.force_hold_move(self.ex, side, (0.0, 0.0, 1.0), d, force=float(w.get("force_n", 8.0)),
@@ -461,8 +499,10 @@ def make_sweep():
                 r = self.linear(side, self._hand_at(a_w, zb, yaw, it), holding=True, label="blade down", ck=ck, stroke=True)
                 if not r.ok:
                     return r
-                r = self.linear(side, self._hand_at(b_w, zb, yaw, it), holding=True, label="sweep", ck=ck, stroke=True,
-                                contact_tail=0.0)
+                # the push itself at the contact caps (slow): a stroke-speed push throws 0.15 g pieces over the pan's
+                # walls (T962 smoke: 4 of 30 beans ended on the floor, 2 over the back wall)
+                r = self.linear(side, self._hand_at(b_w, zb, yaw, it), holding=True, label="sweep", ck=ck,
+                                stroke=bool(self.scfg().get("fast_push", False)))
                 self.note("sweep_stroke", k=k, ok=r.ok, reason=r.reason, world=world)
                 q_now = np.asarray(getattr(self.bench.refresh(), side).q, float)
                 self.linear(side, self.models[side].tcp_pose(q_now).translated(dz=0.04), holding=True, label="lift", ck=ck,

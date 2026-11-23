@@ -1,11 +1,11 @@
 {
  "id": "T962",
  "title": "Sweep the spilled green beans into the dustpan",
- "setting": "Coffee roaster's green-bean store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a spill of green coffee beans on the deck liner in front, a grey steel dustpan lying open toward the spill on the deck's right end, a beech bench scraper standing on its rubber edge on the left, an empty stand to the left, two lower decks of boxed stock, a roll of bag labels, a bundle of bag ties and a roast sheet on the deck's far half; pallets of jute sacks of green coffee, steel shelving of boxed bags, valves and filters, a pallet of cartons of empty coffee bags, a platform scale with a sack on it, a sack trolley, a stack of empty pallets and a roast schedule board around it.",
+ "setting": "Coffee roaster's green-bean store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a spill of green coffee beans on the deck liner in front, a grey steel dustpan lying open toward the spill on the deck's right end, a beech bench scraper standing on its rubber edge just in front of the dustpan, an empty stand to the left, two lower decks of boxed stock, a roll of bag labels, a bundle of bag ties and a roast sheet on the deck's far half; pallets of jute sacks of green coffee, steel shelving of boxed bags, valves and filters, a pallet of cartons of empty coffee bags, a platform scale with a sack on it, a sack trolley, a stack of empty pallets and a roast schedule board around it.",
  "lighting": "Night: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the shelving and the walls in shadow.",
  "objects": [
   "green coffee beans: 30 beans, about 10 x 7 x 5 mm and 0.15 g each, spilled over about 90 x 80 mm of the deck liner",
-  "bench scraper: a beech block with a black rubber edge, 130 x 20 x 40 mm, with a 100 x 20 x 25 mm grip ridge on top, 90 g, standing on its edge",
+  "bench scraper: a beech block with a black rubber edge, 130 x 20 x 40 mm, with a 100 x 20 x 25 mm grip ridge on top, 90 g, standing on its edge just in front of the dustpan",
   "dustpan: grey steel, 150 x 120 mm floor 2 mm thick, open toward the spill, walls 25 mm on the other three sides"
  ],
  "goal": "At least 90 % of the beans lie in the dustpan and at most one is left in the spill; the scraper is back where it stood, released.",
@@ -38,7 +38,7 @@
  "gt": "tasks.T962.gt:score",
  "horizon_s": 300.0,
  "episode_timeout_s": 2400,
- "work_order": "Coffee roaster's green-bean store, wire rack: a handful of green coffee beans spilled on the top deck. Sweep them into the grey dustpan on the right end of the deck with the beech bench scraper (it stands on its rubber edge on the left of the deck), then stand the scraper back where it was.",
+ "work_order": "Coffee roaster's green-bean store, wire rack: a handful of green coffee beans spilled on the top deck. Sweep them into the grey dustpan on the right end of the deck with the beech bench scraper (it stands on its rubber edge just in front of the dustpan), then stand the scraper back where it was.",
  "station_label": "Exowatt Austin coffee roaster's green-bean store, wire rack",
  "bench": {
   "at": [
@@ -51,8 +51,8 @@
   "items": {
    "scraper": {
     "at": [
-     0.5,
-     0.1,
+     0.56,
+     -0.15,
      0.819
     ],
     "yaw_deg": 0,
@@ -935,19 +935,19 @@
   },
   "pick": {
    "center": [
-    0.5,
-    0.1
+    0.56,
+    -0.15
    ],
    "half": [
-    0.08,
-    0.08
+    0.06,
+    0.03
    ],
    "surface_z": 0.786
   },
   "place": {
    "center": [
-    0.5,
-    0.1
+    0.56,
+    -0.15
    ],
    "half": [
     0.01,
@@ -958,12 +958,12 @@
   },
   "place_check": {
    "center": [
-    0.5,
-    0.1
+    0.56,
+    -0.15
    ],
    "half": [
-    0.08,
-    0.08
+    0.07,
+    0.03
    ],
    "surface_z": 0.786
   },
@@ -989,7 +989,7 @@
      ],
      [
       0.45,
-      -0.27
+      -0.245
      ]
     ],
     [
@@ -999,7 +999,7 @@
      ],
      [
       0.45,
-      -0.27
+      -0.245
      ]
     ]
    ],
@@ -1067,8 +1067,8 @@
     "object": "scraper",
     "region": {
      "center": [
-      0.5,
-      0.1,
+      0.56,
+      -0.15,
       0.8185
      ],
      "half": [
