@@ -28,7 +28,8 @@
   "E2 step 1 insertion",
   "Era2 wave 1 prototypes",
   "E2 step 2 multi-step",
-  "Era2 step 3 prototypes"
+  "Era2 step 3 prototypes",
+  "E2 step 1 in-hand"
  ],
  "vocabulary": {
   "verbs": {
@@ -74,7 +75,10 @@
    "reslide": "kit:reslide: a pushed item turned off its line or stopped: turn it back square (push at its rear corner) or lift it over what stops it, then slide on",
    "reseat": "kit:reseat: an item hanging tilted on a dock's lip or off its seat: lift it off, square it to the dock and seat it again",
    "none": "no challenge recovery (nominal only)",
-   "repour": "kit:repour: look into the vessel after a pour and pour what stayed in it at a steeper tilt (D99 family 2; restored only by RETRY_STAGE)"
+   "repour": "kit:repour: look into the vessel after a pour and pour what stayed in it at a steeper tilt (D99 family 2; restored only by RETRY_STAGE)",
+   "turn": "kit:turn: an item's marked end points the wrong way for its place: turn it about the vertical in the hand on the way (D99 family 7, tasks/kit/inhand.py TurnYaw)",
+   "handover": "kit:handover: a flat item a slot takes only on edge: one hand picks it and rolls it a quarter turn, the other takes it and sets it in (D99 family 7, tasks/kit/inhand.py Handover)",
+   "relay": "kit:relay: the item lies outside the reorientation's reach band (no hand can both pick it and finish the turn or handover from there): a hand first sets it down within reach, then the reorientation (D99 family 7, tasks/kit/inhand.py)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -104,7 +108,8 @@
    "E2 step 1 insertion": "Era 2 step 1, family 1 insertion and assembly (D99; era2-insert, from Nov 23 17:35Z): the kit's tight-tolerance fits (tasks/kit/insertion.py: exact box colliders with a box-made lead-in chamfer, contactOffset 1 mm / restOffset 0, CCD on the part; the Isaac clearance check) and ONE prototype (T911, authored_for 9, status prototype): a square steel pin into a 0.5 mm-clearance bore of an assembly jig in the electrical stores cage at night (an admitted room), v:misaligned (pin turned ~40 degrees: square it) and v:tight (0.2 mm clearance: press home, press again)",
    "Era2 wave 1 prototypes": "D99 Era 2 lab wave 1 (era2-fam-a, Nov 23): the first prototype task of families 3 (articulated), 7 (in-hand reorienting) and 8 (precise lab handling), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (task.json pool 'prototype': never a ready-pool entry), authored_for 9; kit modules tasks/kit/articulated.py, inhand.py, labhandle.py",
    "E2 step 2 multi-step": "Era 2 step 2, family 9 long multi-step jobs (D99; era2-multi, from Nov 23 20:25Z): the kit's ordered multi-goal referee and chain teacher (tasks/kit/multistep.py) and two prototypes (T991 take out, T992 put away; authored_for 10, status prototype) chaining the drawer pull, the kit's pick and place and the drawer push in T931's admitted room",
-   "Era2 step 3 prototypes": "Era 2 step 3 (era2-p-kit, Nov 23): the first prototype tasks of families 2 (pouring and scooping: granular PBD particles) and 4 (soft and deformable: a surface-deformable towel, a capsule-chain cable), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (pool 'prototype'), authored_for 11; kit modules tasks/kit/particles.py, deformable.py"
+   "Era2 step 3 prototypes": "Era 2 step 3 (era2-p-kit, Nov 23): the first prototype tasks of families 2 (pouring and scooping: granular PBD particles) and 4 (soft and deformable: a surface-deformable towel, a capsule-chain cable), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (pool 'prototype'), authored_for 11; kit modules tasks/kit/particles.py, deformable.py",
+   "E2 step 1 in-hand": "Era 2 step 1, family 7 in-hand reorienting first-time tasks (D99; era2-f7-ft, from Nov 23 20:25Z): new reorientation classes in tasks/kit/inhand.py (TurnYaw: a turn about the vertical in the hand; Handover: a two-hand quarter roll onto an edge), each in an admitted room, challenge recovery kit:relay"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -5410,6 +5415,33 @@
     "reorient"
    ],
    "source": "tasks/T942/task.json"
+  },
+  {
+   "task": "T975",
+   "title": "Turn the tea caddy box orange end to the front in the order tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, orange end sleeve, dark green label",
+     "material": "printed board",
+     "state": "long box of a tea caddy lying flat, its orange end pointing away; on the left of the deck out of the turn's reach (v:left), turned to the back right (v:left_turned)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "relay",
+   "challenge_recoveries": [
+    "relay"
+   ],
+   "source": "tasks/T975/task.json"
   }
  ]
 }
