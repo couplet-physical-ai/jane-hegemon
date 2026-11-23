@@ -5346,3 +5346,123 @@ sealed tasks, measurement only.**
     `21ad94f6` (Rust) + jane/, re-freeze, start.
   - Exam file, pool, draw and D90 repairs are unchanged. The boundary's flags keep the patch, exam, graduation, D88
     and D90 steps.
+
+## D99: Era 2: every lineage learns and is tested on ten task families (Felipe directive via overseer, Hegemon Nov 23 ~17:45Z; pre-registered before any Era-2 task exists)
+
+**Why.** Lineages 1-8 trained and tested one family, pick-and-place. From Era 2, every lineage's train, dev, guard,
+held-out and first-time sets cover all of Collin's families (Slack D0BFDJ4REU8 p1795454776538659):
+- 0 pick-and-place;
+- 1 insertion and assembly;
+- 2 pouring and scooping;
+- 3 articulated objects;
+- 4 soft and deformable;
+- 5 tool use;
+- 6 wiping and cleaning;
+- 7 in-hand reorienting;
+- 8 precise lab handling;
+- 9 long multi-step jobs.
+
+Nights and the library see every family too: Jane builds new skills, and Hegemon writes the scenarios and their reg
+and hard variants. Era 2 is a new yardstick, so a score drop at its start is expected and is not a regression.
+
+**Mechanism: the ramp steps are short lineages (chosen over an addendum to lineage 8).**
+- **Why not inside one lineage:** an exam that grows mid-lineage is a new exam. The core refuses a drifted digest, and
+  the Vault's single held-out touch is per exam.
+- **Why lineages:** a first-time task reaches train only by graduating at a boundary (D44 cold-exposure guard). So
+  each ramp step is a lineage boundary.
+- **The three steps:**
+  - **Step 1 = lineage 9, step 2 = lineage 10, step 3 = lineage 11.**
+  - Each step lineage runs gen 0 (the seed on the new exam, with its nights) and gen 1 (3 candidates). It ends by
+    pre-registered end rule at gen 1's verdict, with the final if gen 1 promoted.
+  - About 18-20 h per step, paced by lab capability.
+  - From lineage 11 on, lineages run normally (plateau 3).
+- **Seed carry (a D84-style override):** each step's successor seeds from the step's champion and its first shipped
+  night library, adopted or not. Across a changing yardstick, the adoption test vs the previous seed cannot be a
+  carry condition, and the night-learned skills for new families must not be dropped. The final still runs and is
+  reported per family.
+- **Lineage 8 stays Era 1 and keeps running.**
+  - It ends at the first gen verdict after the step-1 exam is ready (tasks READY, Era-2 pack shipped, smoke green), by
+    an end-rule file Hegemon writes at that point.
+  - If lineage 8 ends earlier on its own rule, lineage 9 starts with the Era-2 families READY at that boundary (never
+    hold) and the ramp shifts by one step.
+
+**Finite task list: 60 tasks at steady state, 6 per family.**
+- **Per family:** 4 known tasks (train, dev and guard, regular and hard, as graduated tasks are today; known held-out
+  drawn by the Vault from them) and 2 first-time tasks (1 dev, 1 sealed held-out).
+- **Pick-and-place:** P4a cut from 21 conditions to 5, plus 3 graduated tasks, room- and verb-balanced; 2 first-time
+  tasks from the existing L9 pool. The other 38 graduated pick-and-place tasks and the rest of the pool retire to a
+  rotation reserve.
+- **Rotation keeps it finite:**
+  - a family's known set is capped at 4, newest in and oldest out;
+  - each lineage needs 2 fresh first-time tasks per family (the family-balanced trickle);
+  - D88 per-room caps still apply.
+- **A family new at a step enters with 3 known tasks authored straight into the known set** (exam key
+  `graduated.tasks[TID].origin: "era2-direct"`). This is so train sees it at once; it reaches 4 when its first-time
+  dev task graduates.
+
+**Ramp, in tasks (known + first-time):**
+
+| family | L8 (Era 1) | step 1 (L9) | step 2 (L10) | step 3 (L11) |
+|---|---|---|---|---|
+| 0 pick-and-place | 42 + 20 | 4 + 2 | 4 + 2 | 4 + 2 |
+| 1 insertion and assembly | 0 | 3 + 2 | 4 + 2 | 4 + 2 |
+| 3 articulated | 0 | 3 + 2 | 4 + 2 | 4 + 2 |
+| 7 in-hand reorienting | 0 | 3 + 2 | 4 + 2 | 4 + 2 |
+| 8 precise lab handling | 0 | 3 + 2 | 4 + 2 | 4 + 2 |
+| 5 tool use | 0 | 0 | 3 + 2 | 4 + 2 |
+| 6 wiping and cleaning | 0 | 0 | 3 + 2 | 4 + 2 |
+| 9 long multi-step | 0 | 0 | 3 + 2 | 4 + 2 |
+| 2 pouring and scooping | 0 | 0 | 0 | 3 + 2 |
+| 4 soft and deformable | 0 | 0 | 0 | 3 + 2 |
+| **total** | 62 | 16 + 10 | 31 + 16 | 38 + 20 (→ 60 at L12) |
+
+Every step's first-time set has 1 dev and 1 sealed held-out task per present family.
+
+**Lab capability per family, built before its step by workers.** Never faked: if a family cannot be simulated
+faithfully, it waits for the capability and the slip is reported.
+- **Cross-cutting:**
+  - **Force sensing:** wrist force/torque measurement in the robot model, Isaac articulation joint forces, mirrored in
+    MuJoCo. Measurement only, with no limits in the robot model or sim server (hard rule). Guarded and compliant
+    moves live in the controls layer. The API names are Veil-clean.
+  - **The task kit:** a `family` field; articulated, multi-object and multi-goal ground truth; per-family realism for
+    non-box heroes. D87 showed non-box heroes failing the canary, so Era 2 has to clear it, and the canary admission
+    (D69/D86) still applies.
+  - **Measurement:** D83's frozen reference measured per family (expected near 0 on new families).
+  - **Backends:** a MuJoCo parity gate per family before any bulk routing. Isaac is the default; particles and
+    deformables are Isaac only.
+- **1 insertion:** tight-tolerance colliders (SDF, clearance ≤ 1 mm); pegs, connectors, busbars; force-guided search.
+  Screws need a helical joint and move to step 2 with tool use.
+- **3 articulated:** PhysX articulated props with friction, damping and latches (doors, drawers, lids, caps,
+  stoppers), building on the furnace-door work.
+- **7 in-hand reorienting:** regrasp, pivot and two-arm handover with the parallel grippers (label up, part rotated to
+  fit).
+- **8 precise lab handling:** vials and racks at about 1 mm, plus the balance (from P2). Dosing joins at step 3 with
+  particles.
+- **5 tool use:** scissors and tweezers as articulated tools, a screwdriver with a helical screw joint, the caliper
+  (from P3). The pipette needs particles: step 3.
+- **6 wiping:** a force-hold stroke primitive. Ground truth is surface coverage from the real contact trace above a
+  force threshold.
+- **9 long multi-step:** chains of the families already present, with multi-goal ground truth and long horizons.
+- **2 pouring and scooping:** Isaac particle fluids and granular media; ground truth is the particle mass that lands
+  in the target.
+- **4 soft and deformable:** Isaac particle cloth (cloth, bags); cables and wire harness as rigid-link chains; taping
+  last.
+
+**Reporting.**
+- Every generation line, STATUS, the dossier and the events carry O, K and F per family. The headline is "Era 2".
+- **The Era-1 line is kept:** pick-and-place on the retained scenarios, also computed from lineage 8's rows on the
+  identical scenarios, so the comparison is exact.
+- First-time score vs the reference is reported per family.
+
+**Unchanged:** held-out sealing, the Veil and no-leak rules, Jane never learns she is in simulation, the D44/D83/D88
+mechanics, and no threshold changes mid-lineage.
+
+**Budget:**
+- Era-2 authoring, lab capability and new-family smoke tests: ≤ $600 across the ramp, on top of the normal fleet.
+- The $9,200 stop stands; above $55/h sustained burn is flagged to the overseer.
+
+**When:**
+- Lab wave 1 (force sensing, articulated, insertion, in-hand, lab handling, the Era-2 pack) and the step-1 authoring
+  start now. Step 1 (lineage 9 gen 0) is planned for ~Nov 24 evening UTC.
+- Wave 2 (tool use, wiping, multi-step) → step 2, ~Nov 25.
+- Wave 3 (particles and deformables) → step 3, ~Nov 26. Its feasibility check starts now, as it is the long pole.
