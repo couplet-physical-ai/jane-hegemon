@@ -19,7 +19,7 @@ const SK = "skills/crystallizer/SKILL.md";
 const RC = "skills/crystallizer/recipe.json";
 const RT = "skills/realtime/SKILL.md";
 const ST = "settings.json";
-const JANE: Files = Object.fromEntries(HARNESS_FILES.map((f) => [f, readFileSync(join(REPO, "jane", f), "utf8")]));
+const JANE: Files = Object.fromEntries(HARNESS_FILES.map((f) => [f, readFileSync(join(REPO, "pack", "test", "fixtures", "jane-l7-seed", f), "utf8")]));
 // the base champion: Jane's files with a night time plan (the pack's time-plan check wants one in a night-layer candidate)
 const BASE: Files = { ...JANE, [SK]: `${JANE[SK]}\n## Night time plan\n\n- training: none (10 min max); the rehearsal starts at minute 40\n` };
 const RULE = "- **No committing or pushing.** Lab ops reviews and ships the library you leave in place.";
