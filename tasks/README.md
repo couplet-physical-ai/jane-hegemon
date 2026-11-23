@@ -588,7 +588,15 @@ grasp at x >= 0.52 m on this bench (offline IK on a pool box); the drawer must o
 there fails the kit's place verify and makes `spots` read "taken"; place parts behind that band. (4) A light part
 creeps and tips in a drawer during the slow handle pull (0.18 kg carton slid 5 cm and fell on its side); a heavier
 part (0.45 kg) or one against the back panel rides. (5) Trace poses are `Pose.to_list` order (qw last). (6) Wall time
-per chain cell: 2-4 min on a g6e pool lane (planners are built per stage, ~2-17 s each).
+per chain cell: 2-4 min on a g6e pool lane (planners are built per stage, ~2-17 s each); on a g7.8xlarge lane the
+teacher's median is 236-249 s and the reference's 159-206 s (a pick-and-place cell plans at 5.45 lane-min with the Jane
+stack; plan family 9 at ~10 with `--cell-min '{"9": 10}'`). (7) Validation (g7.8xlarge, 24 cells each): T991 teacher
+9/24 (v:empty 8/8; nominal 1/8 and v:tray_full 0/8: the 148 mm pull stalls with the carton aboard), reference 0/24;
+T992 teacher 17/24 (nominal 7/8, v:moved 7/8, v:taken 3/8: the pull stalls with the 1.5 kg tin aboard), reference
+3/24 = 0.125. **The alternate-source condition is where the headroom is:** teacher 15/16 over both tasks, reference
+0/16 (the frozen library never takes the second place); the nominal chains score 3/16 under the reference, mostly
+lost at the pull's withheld re-pull. A drawer pulled past ~120 mm with load needs the pull teacher's re-pull; keep a
+loaded drawer's goal near T931's 100 mm or the part light and behind the blind band.
 
 ## The diversity ledger (D60)
 
