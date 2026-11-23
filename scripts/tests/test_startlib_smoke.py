@@ -204,10 +204,15 @@ class StartLibrarySmoke(unittest.TestCase):
                  "const p = janePack(); const h = p.domains.find((d) => d.name === 'harness');"
                  "console.log(JSON.stringify({ artifacts: h.artifacts, hook: typeof p.requiredDrafts,"
                  " req: p.requiredDrafts({ generation: 1, domain: h, champion: {}, runDir: '/nonexistent' }) }));")
-        # D81: lineage 5's boundary patch (stage/exam.py SPLIT_PAGES, at the 4 -> 5 boundary) moves lineage 3's digest on
-        # main to 8f1ca15166a49c09 (e25720155a3f6551 reproduces at any commit before it)
-        d81 = "SPLIT_PAGES" in (self.src / "stage/exam.py").read_text()
-        for n, digest in ((2, None), (3, "8f1ca15166a49c09" if d81 else "e25720155a3f6551")):
+        # Frozen-file edits after lineage 3 ended move its digest on main (D98's note), never its behaviour: D81's
+        # lineage 5 patch (stage/exam.py SPLIT_PAGES) 8f1ca15166a49c09 (e25720155a3f6551 before it); b7a3537 (stage/
+        # round.py calls stage/touchspec.py, keyed on exam `era`) e4b76ff7d4093b8b; D99 note 2's lineage 9 patch
+        # (pages 966000-968999, at the 8 -> 9 boundary) 7bb227ff3fccd5f0
+        ex = (self.src / "stage/exam.py").read_text()
+        touch = "touchspec" in (self.src / "stage/round.py").read_text()
+        d3 = ("e25720155a3f6551" if "SPLIT_PAGES" not in ex else "8f1ca15166a49c09" if not touch
+              else "e4b76ff7d4093b8b" if "966000" not in ex else "7bb227ff3fccd5f0")
+        for n, digest in ((2, None), (3, d3)):
             env = {**self.env, "JH_EXAM": str(self.src / f"pack/exams/lineage-{n}.json")}
             out = json.loads(sh(["node", "--input-type=module", "-e", probe], self.src, env).strip().splitlines()[-1])
             self.assertEqual(out["artifacts"], ["skills/realtime/SKILL.md", "skills/crystallizer/SKILL.md", "settings.json",

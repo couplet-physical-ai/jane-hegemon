@@ -63,6 +63,7 @@ from fleet import state as fstate
 from . import box as B
 from . import safekill as SK
 from . import exam
+from . import laneweight as LW
 
 L2ON_CAP = 12
 PORT0, PORT_SPAN = 8900, 100
@@ -189,13 +190,18 @@ class Ledger:
         return sum(1 for e in led.get("lanes", {}).values() if e.get("box") == box_id)
 
     def reserve(self, job_id: str, name: str, box_id: str, l2_on: bool, capacity: int, cells: list[str],
-                dup: bool = False) -> int | None:
+                dup: bool = False, weight: int = 1, particle_cap: int | None = None) -> int | None:
         """Atomically reserve one lane on box_id; None when the box is full or (l2_on) the fleet-wide L2-on cap is hit.
         Returns the lane's port. `dup` (JH_TAIL_DUP, lineage 4+): a tail duplicate's lane, marked so that a restarted
-        runner never adopts it as a normal lane."""
+        runner never adopts it as a normal lane. `weight` (Era 2, stage/laneweight.py): the lane takes that many of the
+        box's slots; `particle_cap`: at most that many lanes of weight > 1 on the box. Weight 1 (every Era-1 lane) is
+        the old count exactly, and its ledger entry has no `w`."""
         with self.both() as (led, l2):
             on_box = [e for e in led["lanes"].values() if e.get("box") == box_id]
-            if len(on_box) >= capacity:
+            w = max(1, int(weight))
+            if sum(int(e.get("w", 1)) for e in on_box) + w > capacity:
+                return None
+            if w > 1 and particle_cap is not None and sum(1 for e in on_box if int(e.get("w", 1)) > 1) >= particle_cap:
                 return None
             if l2_on and len(l2["lanes"]) >= l2["cap"]:
                 return None
@@ -212,6 +218,8 @@ class Ledger:
                    "runner": runner_id(), "cells": list(cells)}
             if dup:
                 ent["dup"] = True
+            if w != 1:
+                ent["w"] = w
             led["lanes"][name] = ent
             if l2_on:
                 l2["lanes"][name] = {"job": job_id, "box": box_id, "ts": ent["ts"], "runner": ent["runner"]}
@@ -579,7 +587,7 @@ stall() {{ [ -n "$BATCH" ] || return; local f age pyb ep
     if tr '\0' '\n' < /proc/$ep/cmdline 2>/dev/null | grep -qxF "$spec"; then
       echo "$(date -u +%FT%TZ) stall ${{age}}s: killing episode pid $ep ($spec)" >> "$L/STALLS"; [[ "$ep" =~ ^[0-9]+$ ]] && [ "$ep" -gt 1 ] && kill -TERM "$ep"; fi; done; done; }}
 prog
-{look_lines(lane.get("look") or [])}timeout {run_timeout} {batch} &
+{LW.warm_lines(lane["lab_commit"]) if lane.get("warm") else ""}{look_lines(lane.get("look") or [])}timeout {run_timeout} {batch} &
 BATCH=$!
 ( while sleep 60; do prog; stall; done ) &
 LOOP=$!
@@ -1112,6 +1120,7 @@ class JobRun:
             self.order.append(s["cell_key"])
         self.cells = {k: {"status": "todo", "attempts": 0, "lost": 0, "avoid": [], "lane": None, "started": False,
                           "pull_fail": 0} for k in self.order}
+        self._weights()
         self.rows: dict[str, dict] = {}
         self.lanes: dict[str, dict] = {}
         self.zombies: dict[str, dict] = {}
@@ -1124,6 +1133,26 @@ class JobRun:
         self.yield_since: float | None = None     # JH_REHEARSAL_FIRST: free lanes left to a waiting rehearsal since
         self.marked_waiting = False               # JH_REHEARSAL_FIRST: this rehearsal job is in waiting_path()
         self.marked_lanes_waiting = False         # JH_DEV_SPECULATE: this (non-speculative) job is in lanes_waiting_path()
+
+    def _weights(self) -> None:
+        """Era 2 (stage/laneweight.py): each cell's lane weight and the per-box particle-lane cap, from the exam. Era 1
+        (lineage 8): no weights (every cell 1), no cap."""
+        self.cw: dict[str, int] = {}
+        self.pcap: int | None = None
+        ex = exam.exam_json()
+        wt = LW.weights(ex)
+        if not wt:
+            return
+        self.pcap = LW.particle_cap(ex)
+        for k, s in self.specs.items():
+            try:
+                self.cw[k] = LW.cell_weight(s, ex)
+            except Exception as e:  # noqa: BLE001 - an unknown family weighs the most (never over-packs a box)
+                log(f"{self.id}: {k}: lane weight unknown ({e!r}); heaviest")
+                self.cw[k] = max(wt.values())
+
+    def _w(self, k: str) -> int:
+        return self.cw.get(k, 1)
 
     # persistence -----------------------------------------------------------------------------------------------
     def save(self) -> None:
@@ -1508,8 +1537,11 @@ class JobRun:
             return
         led, _ = self.ledger.snapshot()
         held: dict[str, int] = {}
+        pheld: dict[str, int] = {}   # Era 2: lanes of weight > 1 per box (stage/laneweight.py's cap)
         for e in led.get("lanes", {}).values():
-            held[e.get("box")] = held.get(e.get("box"), 0) + 1
+            held[e.get("box")] = held.get(e.get("box"), 0) + int(e.get("w", 1))
+            if int(e.get("w", 1)) > 1:
+                pheld[e.get("box")] = pheld.get(e.get("box"), 0) + 1
         avail = {}
         for bid, b in boxes.items():
             if b.get("starved") or self.bad_box.get(bid, 0) > self.now():
@@ -1550,14 +1582,19 @@ class JobRun:
                 if avail[bid] <= 0 or not todo:
                     continue
                 others = any(v > 0 for x, v in avail.items() if x != bid)
-                pick, rels = [], set()
+                pick, rels, pw = [], set(), 1
                 for k in todo:
                     if bid in self.cells[k]["avoid"] and others:
+                        continue
+                    w = self._w(k)   # Era 2: a lane holds cells of one weight, and only where its slots are free
+                    if w > avail[bid] or (pick and w != pw) or (w > 1 and self.pcap is not None
+                                                                 and pheld.get(bid, 0) >= self.pcap):
                         continue
                     rel = ep_rel(self.specs[k])
                     if rel in rels:
                         continue
                     pick.append(k)
+                    pw = w
                     rels.add(rel)
                     if len(pick) >= per:
                         break
@@ -1575,7 +1612,9 @@ class JobRun:
                     avail[bid] = 0
                     continue
                 self.l2_full_logged = False
-                avail[bid] -= 1
+                avail[bid] -= pw
+                if pw > 1:
+                    pheld[bid] = pheld.get(bid, 0) + 1
                 todo = [k for k in todo if k not in pick]
                 progressed = True
             if not progressed:
@@ -1695,7 +1734,7 @@ class JobRun:
         led, _ = self.ledger.snapshot()
         held: dict[str, int] = {}
         for e in led.get("lanes", {}).values():
-            held[e.get("box")] = held.get(e.get("box"), 0) + 1
+            held[e.get("box")] = held.get(e.get("box"), 0) + int(e.get("w", 1))
         for k in running:
             ln = self.lanes.get(self.cells[k]["lane"] or "")
             if k in have or ln is None or self.cells[k]["lost"] + 1 >= MAX_LOST:
@@ -1712,13 +1751,14 @@ class JobRun:
                 except Exception:  # noqa: BLE001 - not usable now; the original runs on regardless
                     continue
                 if self._launch_dup(b, k):
-                    held[bid] = held.get(bid, 0) + 1
+                    held[bid] = held.get(bid, 0) + self._w(k)
                     break
 
     def _launch_dup(self, b: dict, k: str) -> bool:
         self.seq += 1
         name = f"{self.slug}-{self.seq:03d}"
-        port = self.ledger.reserve(self.id, name, b["id"], False, int(b.get("lanes_fit") or 0), [k], dup=True)
+        port = self.ledger.reserve(self.id, name, b["id"], False, int(b.get("lanes_fit") or 0), [k], dup=True,
+                                   **self._wkw([k]))
         if port is None:
             self.seq -= 1
             return False
@@ -1727,6 +1767,7 @@ class JobRun:
                 "expected_per_h": 3600.0 / float(self.job.get("expected_episode_s") or EXPECTED_EPISODE_S),
                 "episode_timeout": int(self.job["episode_timeout"])}
         lane.update(self._look_lane(lane["specs"]))
+        lane.update(self._warm_lane([k]))
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001
@@ -1795,7 +1836,7 @@ class JobRun:
             return False
         self.dups.pop(d["name"], None)
         if d.get("exited"):   # finished (or died) after its slot was freed: re-hold it until its result is pulled
-            self.ledger.reserve(self.id, d["name"], d["box"], False, 10 ** 6, [k])
+            self.ledger.reserve(self.id, d["name"], d["box"], False, 10 ** 6, [k], **self._wkw([k], cap=False))
         else:
             self.ledger.undup(d["name"])
         self.lanes[d["name"]] = {"name": d["name"], "box": d["box"], "port": d.get("port"), "l2_on": False,
@@ -1810,7 +1851,7 @@ class JobRun:
         self.seq += 1
         name = f"{self.slug}-{self.seq:03d}"
         l2 = bool(self.job.get("l2_on"))
-        port = self.ledger.reserve(self.id, name, b["id"], l2, capacity, keys)
+        port = self.ledger.reserve(self.id, name, b["id"], l2, capacity, keys, **self._wkw(keys))
         if port is None:
             self.seq -= 1
             return "l2cap" if l2 and self.ledger.l2_count() >= self.ledger.cap else "full"
@@ -1820,6 +1861,7 @@ class JobRun:
                 "expected_per_h": 3600.0 / float(self.job.get("expected_episode_s") or EXPECTED_EPISODE_S),
                 "episode_timeout": int(self.job["episode_timeout"])}
         lane.update(self._look_lane(lane["specs"]))
+        lane.update(self._warm_lane(keys))
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001 - the cells stay queued; the box sits out 5 min
@@ -1837,6 +1879,18 @@ class JobRun:
                                                        if self.waiting_since is not None else {})})
         self.waiting_since = None
         return "ok"
+
+    def _wkw(self, keys: list[str], cap: bool = True) -> dict:
+        """Era 2: reserve() kwargs for a lane of these cells ({} for weight 1: the old call exactly)."""
+        w = max([self._w(k) for k in keys] or [1])
+        if w == 1:
+            return {}
+        return {"weight": w, "particle_cap": self.pcap if cap else None}
+
+    def _warm_lane(self, keys: list[str]) -> dict:
+        """Era 2: {"warm": True} for a lane of weight > 1 (lane.sh warms the box's particle shader cache first); {}
+        otherwise, so every other lane script is exactly as before."""
+        return {"warm": True} if max([self._w(k) for k in keys] or [1]) > 1 else {}
 
     @staticmethod
     def _look_lane(specs: list[dict]) -> dict:

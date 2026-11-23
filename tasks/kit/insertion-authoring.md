@@ -26,8 +26,18 @@ tool use).
   also sits 2 degrees turned in a 0.5 mm bore, where only 1.4 degrees fits. Route family 1 to Isaac only. The
   MuJoCo parity gate fails it.
 - **Force.** Wrist force/torque sensing and a spiral/tilt search are era2-force's work in robots/lab_autonomy. Until
-  they land, the teacher is position-only. `insertion.FORCE` names the cells that need force feedback. In T911 that
-  is v:tight: a guarded descent and a search, where today the teacher releases in the lead-in and presses home.
+  they land, the teacher is position-only plus proprioception. `insertion.FORCE` names the cells that need force
+  feedback. In T911 that is v:tight: a guarded descent and a search, where today the teacher releases in the lead-in
+  and presses home.
+- **What the teacher needs** (learned on T911; all in `InsertFit`):
+  - The pole camera splits a 20 mm top face into blobs, so they are merged.
+  - It reads the yaw of a pin turned ~40 degrees 4–47 degrees off, so a wrist-camera look from straight above
+    refines the centre and the yaw.
+  - A grasp that closed on nothing is caught (the force close's target is the floor).
+  - The release turns the hand at most half the symmetry. After a 130–180 degree turn the right arm stopped 5–7 mm
+    short.
+  - The arm's 3–4 mm steady error under load is read from the measured joints and commanded away.
+  - The part is let go loosely, 2.5 mm into the lead-in. Let go with a fully open hand, a 50 mm pin tipped over.
 
 ## The recipe
 
