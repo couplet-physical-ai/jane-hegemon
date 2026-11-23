@@ -5095,7 +5095,7 @@
    "title": "Plug the shore-power plug insert into its keyed shroud",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
