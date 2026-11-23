@@ -5563,3 +5563,18 @@ blocker, solved the D81 way: a pre-registered boundary patch, not applied on mai
 - **Also fixed:** six tests that read jane/ as a fixture or required "applies" of an applied patch, after the 7 -> 8
   boundary (709f3ab, 80e516b). They now read `pack/test/fixtures/jane-l7-seed/` (jane/ at 709f3ab^) or test "applied
   or applies". No behaviour changed.
+
+**D99 addendum 2: budget (overseer ruling, Nov 23 ~19:45Z).**
+- **Cap:** the Era-2 authoring, lab and smoke cap rises from $600 to **$1,000**. A realistic projection through step 3 was
+  ~$900-950: about 90 tasks to author, plus the three lab waves.
+- **Models:** Sonnet does the variant and package mechanics. Opus builds the kits and does anything canary-sensitive.
+- **Canary retries are not cut** if cutting them would slip a family by a step. Coverage comes first.
+- **Lean fleet:**
+  - lanes idle between phases are released (fleet idle-sweep: 15 min, no work, GPU < 10 %);
+  - particle and smoke boxes run only while a worker is using them, and are terminated with their spot request
+    cancelled.
+- **Flags to the overseer:**
+  - at $8,000 total spend (the overseer tells Felipe);
+  - when Era-2 spend passes $800.
+  - The $9,200 hard stop stands.
+- **Ledger:** Era-2 spend is tracked in `/data/jane-hegemon/era2/spend.md` (worker tokens + `jh-era2-*` box spend).
