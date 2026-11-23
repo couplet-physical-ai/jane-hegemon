@@ -11,18 +11,18 @@
  "goal": "The drawer was opened, the carton of webbing clips taken out of it and set in the kit tray (at rest, released), and then the drawer closed again (open at most 15 mm), in that order.",
  "challenges": [
   {
-   "condition": "v:deep",
-   "what": "the carton has slid to the back of the drawer: the usual 10 cm pull leaves it under the cabinet's top rail, so the first step's result does not serve the second; the drawer must be pulled out farther (redo the opening, kit:redo) before the carton can be taken"
+   "condition": "v:empty",
+   "what": "the drawer is empty: the carton is not where the job takes it from; the spare carton on the deck in front of the kit tray is used (the second place, kit:alternate), and the opened drawer is still closed at the end"
   },
   {
-   "condition": "v:empty",
-   "what": "the drawer is empty: the carton is not where the job takes it from; a spare carton is taken from the grey tote on the left (the second place, kit:alternate), and the drawer is still closed at the end"
+   "condition": "v:tray_full",
+   "what": "the last job's tin of tacks was left in the kit tray: it is set aside on the deck before the carton goes in (the kit's clear-the-place)"
   }
  ],
  "conditions": [
   "nominal",
-  "v:deep",
-  "v:empty"
+  "v:empty",
+  "v:tray_full"
  ],
  "profiles": [
   "reg",
@@ -30,15 +30,15 @@
  ],
  "backend": {
   "nominal": "isaac",
-  "v:deep": "isaac",
-  "v:empty": "isaac"
+  "v:empty": "isaac",
+  "v:tray_full": "isaac"
  },
  "orb": "scene.orb",
  "routine": "tasks.T991.routine:Routine",
  "gt": "tasks.T991.gt:score",
  "horizon_s": 480.0,
  "episode_timeout_s": 3600,
- "work_order": "Upholsterer's materials store, wire rack: the small kraft carton of webbing clips for the sofa job (about 60 x 50 x 40 mm) is in the notions drawer of the grey steel cabinet on the top deck. Open the drawer by its chrome handle, take the carton of clips out (if the drawer has none, take a spare carton from the grey tote on the left of the deck) and put it in the shallow grey kit tray on the right end of the deck, then push the drawer closed again.",
+ "work_order": "Upholsterer's materials store, wire rack: the small kraft carton of webbing clips for the sofa job (about 60 x 50 x 40 mm) is in the notions drawer of the grey steel cabinet on the top deck. Open the drawer by its chrome handle, take the carton of clips out (if the drawer has none, use the spare carton on the deck in front of the kit tray) and put it in the shallow grey kit tray on the right end of the deck, then push the drawer closed again.",
  "station_label": "Exowatt Austin upholsterer's materials store, wire rack",
  "bench": {
   "at": [
@@ -76,36 +76,39 @@
    }
   },
   "conditions": {
-   "v:deep": {
-    "items": {
-     "clip_carton": {
-      "at": [
-       0.02,
-       0.0,
-       0.822
-      ],
-      "jitter_xy": [
-       0.004,
-       0.01
-      ]
-     }
-    }
-   },
    "v:empty": {
     "items": {
      "clip_carton": {
       "at": [
-       0.42,
-       0.33,
-       0.804
+       0.36,
+       -0.155,
+       0.806
       ],
       "rel": null,
       "yaw_deg": 0,
       "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   },
+   "v:tray_full": {
+    "items": {
+     "tack_tin": {
+      "absent": false,
+      "at": [
+       0.47,
+       -0.29,
+       0.808
+      ],
+      "yaw_deg": 90,
+      "jitter_xy": [
        0.01,
        0.01
       ],
-      "jitter_yaw_deg": 8
+      "jitter_yaw_deg": 6
      }
     }
    }
@@ -151,8 +154,8 @@
         0.502,
         -0.04
        ],
-       "goal_m": 0.1,
-       "over_m": 0.012,
+       "goal_m": 0.14,
+       "over_m": 0.008,
        "tol_m": 0.006,
        "load_kg": 3.0,
        "retreat_m": 0.08
@@ -183,11 +186,11 @@
       },
       "pick": {
        "center": [
-        0.535,
+        0.49,
         -0.04
        ],
        "half": [
-        0.05,
+        0.045,
         0.075
        ],
        "surface_z": 0.802
@@ -202,7 +205,8 @@
         0.02
        ],
        "surface_z": 0.79,
-       "drop_clear": 0.008
+       "drop_clear": 0.008,
+       "clear": "aside"
       },
       "place_check": {
        "center": [
@@ -215,38 +219,43 @@
        ],
        "surface_z": 0.79
       },
+      "aside": {
+       "center": [
+        0.36,
+        0.16
+       ],
+       "half": [
+        0.02,
+        0.02
+       ],
+       "surface_z": 0.786,
+       "drop_clear": 0.008
+      },
       "grip_depth": 0.02,
       "retries": 2,
       "wide_m": 0.02,
       "lift_m": 0.1,
-      "look_height": 0.3
-     },
-     "redo": {
-      "stage": "open_drawer",
-      "cfg": {
-       "articulated": {
-        "goal_m": 0.138,
-        "over_m": 0.01
-       }
-      }
+      "look_height": 0.3,
+      "movable": [
+       "tack_tin"
+      ]
      },
      "alternates": [
       {
-       "name": "spare_from_tote",
+       "name": "spare_on_deck",
        "cfg": {
         "pick": {
          "center": [
-          0.42,
-          0.33
+          0.36,
+          -0.155
          ],
          "half": [
-          0.08,
-          0.06
+          0.045,
+          0.04
          ],
-         "surface_z": 0.784
+         "surface_z": 0.786
         },
-        "wide_m": 0.03,
-        "lift_m": 0.14
+        "wide_m": 0.03
        }
       }
      ]
@@ -270,11 +279,11 @@
       },
       "pick": {
        "center": [
-        0.4,
+        0.38,
         -0.04
        ],
        "half": [
-        0.055,
+        0.05,
         0.07
        ],
        "surface_z": 0.786

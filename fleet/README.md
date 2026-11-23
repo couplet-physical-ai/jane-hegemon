@@ -107,6 +107,45 @@ also records a throughput sample.
 **`extend`** writes a **new** `exowatt:shutoff-at` = now + min(H, 12) h (gpubox-autooff caps each value at 12 h
 after it first sees it) and re-verifies over ssh that the agent reads `source=tag` with that deadline.
 
+## Never request quota; use all spare (D102)
+
+Felipe, Nov 23 2026: no quota request, ever (Service Quotas, support case, account manager); every spare GPU the
+account already has is used for `jh-era2-*` work. The sweep is a command and is read-only by construction (only
+`describe-*`/`get-*`/`list-*` verbs; anything else raises before it runs; `scripts/tests/test_quota_sweep.py`):
+
+```bash
+AWS_PROFILE=exowatt-sso timeout 900 python3 scripts/quota_sweep.py --md /data/jane-hegemon/era2/spare/quota-sweep.md
+```
+
+Every enabled region (17) x G/VT, P, DL, F, X on-demand and spot (codes L-DB2E81BA, L-3819A6DF, L-417A185B,
+L-7212CCBC, L-6E869C2A, L-85EED4F7, L-74FC7D96, L-88CF9481, L-7295265B, L-E3A00192), usage = max(described vCPU,
+CloudWatch AWS/Usage), ours by campaign / others by count, RTX types offered, lab AMI. Sweep of 2026-11-23 21:28Z:
+
+| region | family / market | quota | used | headroom | what uses it |
+|---|---|---|---|---|---|
+| us-east-1 | G on-demand | 128 | 96 | 32 = the margin | `jh-era2-final`: one g7.8xlarge, `--final` bookings only, tripwire below |
+| us-east-1 | G spot | 256 | 248 | 8 (fragment) | `jh-era2-pool`: one g7e.2xlarge (2 lanes, iteration only) |
+| us-east-1 | P spot | 128 | 0 | 96 (32 margin) | P probe only (no RTX cores: D102 point 6) |
+| us-east-2 | G on-demand / spot | 64 / 256 | full | 0 | lineage jh-l1 + jh-era2-* boxes |
+| us-west-2 | G spot | 128 | 128 | 0 | jh-l1 |
+| ap-northeast-1 | G on-demand | 64 | 64 | 0 | jh-era2-pool (2 x g6e.8xlarge) |
+| every other region | G, P | 0 | 0 | 0 | nothing to enable |
+| every region | DL 96, F 64 (od + spot) | | 0 | unused | not Isaac-capable (dl1 Gaudi, dl2q Qualcomm AI 100, FPGA); CPU work has Standard quota instead |
+
+**Margin release (`config.MARGIN_RELEASE`, `quota.campaign_headroom`):** the us-east-1 margin (32 vCPU, held for
+lineage replacements) is planned as headroom for exactly one campaign and one row: `jh-era2-final`, us-east-1 G
+on-demand. Any other `jh-era2-*` campaign may use only the fragment `(quota - used) mod 32` of a margin row (vCPU no
+g7.8xlarge replacement could use). jh-l1, jh-night, jh-mj, jh-parity and `$JH_*_CAMPAIGNS` plan exactly as before
+(`fleet/tests/test_spare.py`, `test_gpu_golden.py`). The fleet still subtracts the margin for jh-l1 itself: when the
+tripwire frees the margin, using it for the lineage is a human/overseer step, as before D102.
+
+**Tripwire (`scripts/era2_margin_watch.py`, user timer `jh-era2-margin.timer`, every 2 min, CPUQuota=20%):**
+terminates the `jh-era2-final` box(es) (by id, after re-checking the tags controller=jane-hegemon and
+lane-pool=jh-era2-final; a line to `era2/box-share.txt` first) when lineage 8's live lanes (running + ready jh-l1 lanes
+in status.json) < `od_floor` + 6, when a quota code (VcpuLimitExceeded, MaxSpotInstanceCountExceeded,
+InstanceLimitExceeded) appears in new lines of `fleet/warm.log` / `runs/lineage-8/lineage.log` or in
+`driver/LAST.md`, or when status.json is > 20 min old. Log: `/data/jane-hegemon/era2/spare/margin-watch.log`.
+
 ## Tokyo (ap-northeast-1): Era-2 authoring and kit boxes only
 
 Overseer, Nov 23 2026: the account's unused G on-demand quota in Tokyo (64 vCPU; spot quota 0) may hold Era-2

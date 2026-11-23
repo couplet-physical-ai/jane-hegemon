@@ -5243,7 +5243,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "in the front of the closed notions drawer (v:deep: slid to the back of the drawer; v:empty: a spare in the tote, the drawer empty)"
+     "state": "in the front of the closed notions drawer (v:empty: a spare on the deck in front of the kit tray, the drawer empty; v:tray_full: the last job's tin left in the tray)"
     }
    ],
    "scene_type": "workshop",
@@ -5276,7 +5276,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "on the deck beside the cabinet (v:moved: in the tote; v:taken: a tin of tacks already in the drawer's front)"
+     "state": "on the deck beside the cabinet (v:moved: on the deck in front of the kit tray; v:taken: a tin of tacks already in the drawer's front)"
     }
    ],
    "scene_type": "workshop",

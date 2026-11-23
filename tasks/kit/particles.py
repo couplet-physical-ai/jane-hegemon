@@ -732,6 +732,9 @@ def make_pour():
             self.caption("lift")
             if not self.go(side, grasp.translated(dz=lift), float(pc.get("lift_s", 3.0)), "lift"):
                 return {"success": False, "reason": "lift failed", "retry": False, "arm": side}
+            # repour gate: "always" (default: the steeper second pour runs after every taught pour; the wrist reading
+            # is logged only: in Isaac 6.2 the PBD grains' weight reaches the wrist only in part, era2-p-kit smokes:
+            # +0.08 N for +14 g, a 0.12 N drop for 80 g poured) or "weigh" (the held cup's wrist load decides)
             w_full = self.weigh(side) if pc.get("tilt_rest_deg") else None
             self.ex.settle(0.4)
             g2 = float(getattr(self.bench.refresh(), side).gripper.position)
@@ -777,8 +780,10 @@ def make_pour():
                 left = None if w_now is None else (w_now - m_empty) / fill
                 self.note("weighed", full_n=round(w_full, 3), now_n=None if w_now is None else round(w_now, 3),
                           left_frac=None if left is None else round(left, 3))
-                if left is not None and left > float(pc.get("rest_frac", 0.15)) and \
-                        self._allowed("repour", f"the cup still holds about {100 * left:.0f} % of the seed after the pour"):
+                heavy = left is not None and left > float(pc.get("rest_frac", 0.15))
+                why = (f"the cup still holds about {100 * left:.0f} % of the seed after the pour" if heavy else
+                       "seed may be left in the cup after the taught tilt")
+                if (heavy or pc.get("repour", "always") == "always") and self._allowed("repour", why):
                     self.caption("pour the rest")
                     rest = int(pc["tilt_rest_deg"])
                     for th in range(step, rest + 1, step):

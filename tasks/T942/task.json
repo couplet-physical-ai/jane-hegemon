@@ -536,5 +536,23 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "6f751808762a8e7d918f0b2b202d68bcd9c32d4da56b7b18082218830ef1b39f",
   "realism4": "48af60f93dad9ceb7982227c78167f8f21e872cb5caf26387f86459f8bd283c2"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "kit_sha": "7bf1d9433368ef45",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T942/20261123T2119Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-23T21:29Z"
  }
 }

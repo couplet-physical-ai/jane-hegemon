@@ -139,11 +139,11 @@ common values give k) and, in brackets, the number of distinct values. Computed 
 in `tasks/diversity-ledger.json` plus the sealed held-out supplement, never from a scored result; aggregate numbers only.
 Each task weighs 1 (`task` is therefore the task count); a task needing two verbs counts under both; `object` counts
 the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 12, lighting
-4, recovery 8.
+4, recovery 13.
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 195 | 192.25 (193) | 5.49 (9) | 13.69 (65) | 8.14 (12) | 3.69 (4) | 5.40 (7) |
+| (a) every task ever authored | 198 | 195.25 (196) | 5.65 (10) | 14.17 (68) | 8.11 (12) | 3.68 (4) | 5.79 (10) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
 | (c) the ready pool | 37 | 37.00 (37) | 5.06 (6) | 3.56 (6) | 4.80 (5) | 2.78 (3) | 4.32 (5) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
@@ -173,6 +173,8 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 13, scene 1
 | batch: Era2 wave 1 prototypes | 3 | 3.00 (3) | 4.00 (4) | 4.00 (4) | 1.89 (2) | 1.89 (2) | 3.00 (3) |
 | batch: E2 step 2 multi-step | 2 | 2.00 (2) | 2.00 (2) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: Era2 step 3 prototypes | 4 | 4.00 (4) | 3.79 (4) | 6.73 (7) | 4.00 (4) | 2.83 (3) | 1.75 (2) |
+| batch: E2 step 1 in-hand | 1 | 1.00 (1) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
+| batch: Era2 step 2 wiping prototypes | 2 | 2.00 (2) | 1.00 (1) | 4.00 (4) | 1.00 (1) | 2.00 (2) | 2.00 (2) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).

@@ -117,8 +117,10 @@ replace**, and that the frozen library does not pick. Family-specific where poss
     by its friction angle stays again. T921: the taught tilt is 100 degrees (free-flowing mustard seed, grain friction
     0.35, leaves the cup); in v:short the sample is red lentils (friction 0.7 x 1.2) and much of it stays in the cup at
     100 degrees (at 120 degrees lentils poured 89 %: the challenge is in the taught tilt, not in the medium alone). The
-    teacher looks into the cup after setting it down (the most common height inside the rim against the cup's floor)
-    and pours the rest at 150 degrees (`kit:repour`, restored in the mainline only by RETRY_STAGE).
+    teacher, still holding the cup after the taught pour, tilts it again to 150 degrees for what stayed in it
+    (`kit:repour`, restored in the mainline only by RETRY_STAGE). The gate is "always" (`pour.repour`): the pole camera
+    cannot see a deep cup's floor, and in Isaac 6.2 the PBD grains' weight reaches the wrist force reading only in part
+    (+0.08 N for +14 g of seed; a 0.12 N drop for 80 g poured), so `"repour": "weigh"` is logged, not trusted.
 - **Scoop:** "the scoop came up light -> scoop again from the deeper side" (a re-run scoops the same shallow side).
 - **Cloth:** "the cloth slipped off the rail -> re-drape before the fold"; a missed pinch is re-tried 2 cm deeper
   and higher (`regrasp`), which a re-run (the same pinch) does not do.
