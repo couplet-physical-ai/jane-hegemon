@@ -51,5 +51,26 @@
   "secret_id": "jane-hegemon/vault/lineage-7-ft",
   "drawn_at": "2026-11-21T14:49:27.807745Z",
   "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
-  "releases": []
+  "releases": [
+    {
+      "ts": "2026-11-23T08:03:21.062091Z",
+      "run": "/data/jane-hegemon/runs/lineage-7",
+      "rule_sha256": "684d7d0c26ef1e703e23f8d8a7ba64ab356ec4e032a3b678ea39d0687b9ae22f",
+      "final_started": "2026-11-23T05:11:48.448Z",
+      "tokens": 34,
+      "tasks": 8,
+      "split_seed": 16871914180241063908,
+      "heldout": [
+        "T501",
+        "T502",
+        "T503",
+        "T511",
+        "T519",
+        "T523",
+        "T526",
+        "T535"
+      ],
+      "ciphertext_sha256": "a20ac77883d83d074dc6c769a3bd9e10bc4a03e6d140687d61fc80924a772819"
+    }
+  ]
 }
