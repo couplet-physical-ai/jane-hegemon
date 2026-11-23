@@ -57,6 +57,13 @@ it stopped; the next motion starts from there.
 The same calls on the library's typed wire: `sup.touch.call({"op": "move_until_contact", "arm": "left",
 "direction": [0, 0, -1], "force_n": 3.0})` answers `{"kind": "move_until_contact", "ok": ..., ...}`; the ops are
 `wrist_force`, `zero_wrist`, `move_until_contact`, `press_and_slide`, `spiral_search`.
+
+**In the Rust library** (jl-core `touch`): the sensor block's `Sensors::wrist(arm)` gives the reading above as a
+`WristLoad` (`force_n`, `torque_nm`). The calls are the request types `WristForce`, `ZeroWrist`, `MoveUntilContact`,
+`PressAndSlide` and `SpiralSearch` (`::new(...)` takes the defaults above), sent with `routine.ask_touch(request)`;
+the typed answers are `WristReading`, `WristZeroed`, `ContactMove`, `SlideMove` and `SpiralMove`, each with `ok`,
+`reason` and the fields above, and whatever else the move reports in `more`. Where the robot has no wrist reading,
+every answer says `ok: false`, reason "no wrist reading".
 <!-- /jane -->
 
 ## Notes for Hegemon
@@ -89,8 +96,11 @@ The same calls on the library's typed wire: `sup.touch.call({"op": "move_until_c
   - **Frozen:** with `era` >= 2, `pack/pack.ts` `era2TouchFiles` adds floor/touch.py, floor/touchfaults.py and
     stage/touchspec.py to the exam digest. Results: `hook_results["touch"]["faults"]` (reads, lagged, spike and dropout
     reads, and the drawn schedule per arm).
-- **The Rust library.** jl-core's `RoutineRequest` has no wrist ops yet. An Era-2 seed library reaches them by adding
-  the op names above to jl-core's enum and one line in its `bridge.py` (`if op in sup.touch...: return
-  sup.touch.call(req)`); the wire is the one above.
+- **The Rust library (D99 implementation note 4).** jane-lib #12 (`85ba2ef`) adds the wire to jl-core (`touch.rs`:
+  `TouchRequest` / `TouchReply` next to `RoutineRequest`, `Routine::touch` / `ask_touch`, `Sensors.left_wrist` /
+  `right_wrist`), jl-py's binding and bridge.py's route to `sup.touch.call`; no routine asks it yet. An evolved
+  library gets the same wire from `scripts/jltouch.py graft`, and the lineage driver grafts an era-2 exam's seed
+  (`Driver.touch_graft`, fail closed). An era-2 night's README points Jane to `reference/touch.md`, the section above
+  (`night/touchdoc.py`).
 - **Rehearsal / MuJoCo.** `sim/mujoco/serve.py` installs the same plugin (cfrc_int of the hand body), so a MuJoCo lane
   on a lab tree with `wrist_sense.py` gives the same reading.

@@ -5591,3 +5591,83 @@ blocker, solved the D81 way: a pre-registered boundary patch, not applied on mai
   join the frozen list (`pack/pack.ts` `era2TouchFiles`). Lineage 8 (no `era`) is unchanged: digest d87bbb958f745d2d;
   `stage/exam.py`, `stage/variants/hard.toml` and lineage 9's boundary patch are untouched. No lab change: the faults
   sit in the controls layer's own `WristSensor.read` path (lab pin unchanged, eb78b70 or later).
+
+**D99 implementation note 4: the touch wire in the Rust library, grafted onto an evolved seed (era2-jl-touch worker,
+Nov 23 ~19:35Z).** `floor/touch.py` gave the supervisor `sup.touch` and the wrist keys, but a Rust library had no way
+to ask for them. Lineage 9's step-1 seed is lineage 8's chosen library, which nights have evolved and which has its
+own rust/ tree, not a fresh jane-lib build. Lineage 8's digest stayed `d87bbb958f745d2d` after every commit.
+- **The wire (jane-lib PR #12, squash-merged as `85ba2ef`, D82's flow: branch, Roadrunner CI green, squash).**
+  - jl-core `touch.rs`:
+    - the request types `WristForce`, `ZeroWrist`, `MoveUntilContact`, `PressAndSlide` and `SpiralSearch`. They are
+      `floor/touch.py`'s `Touch.call` wire exactly: `{"op", "arm", ...}`; a short request takes its defaults; unknown
+      fields are refused.
+    - the typed answers `WristReading`, `WristZeroed`, `ContactMove`, `SlideMove` and `SpiralMove`: `{"kind": op,
+      "ok", "reason", ...}`, with the documented fields typed and anything else the controls layer reports kept in
+      `more`. A new lab field is therefore never a wire error. A non-finite reading arrives as null and reads `None`.
+  - They live in their own wire enums `TouchRequest` / `TouchReply` (pairing trait `TouchAsk`), sent with
+    `Routine::touch` / `ask_touch`, and not as new `RoutineRequest` variants. The reason: jl-skills' tests (and
+    therefore evolved libraries' tests) match `RoutineRequest` exhaustively, so a new variant breaks their build. The
+    default `Routine::touch` answers `Unsupported("<op>: no wrist reading")`.
+  - `Sensors.left_wrist` / `right_wrist: Option<WristLoad>` (`Sensors::wrist(arm)`); a serialized block without them is
+    byte-identical.
+  - jl-py: `PyRoutine::touch` over the same bridge; `conv::sensors` reads the four wrist keys into the typed slots.
+  - bridge.py: two lines in `call()` route the five ops to `sup.touch.call(req)`. A supervisor without `touch`
+    answers `{"kind": op, "ok": false, "reason": "no wrist reading"}`.
+  - No routine asks any of it. The lint profile is untouched (`clippy.toml`, `[workspace.lints]`: no
+    `profile_drift`). Tests: 6 in jl-core, `ops/tests/test_bridge_touch.py` (4).
+- **The graft (`scripts/jltouch.py check | graft | verify`).**
+  - `graft --seed DIR --out DIR` copies the package (the seed is only read).
+  - It applies `scripts/jltouch-wire.patch` to rust/ with `patch -F0` after a dry run. The patch is byte-identical to
+    `git diff 083a103 85ba2ef -- jl-core jl-py`.
+  - It inserts the two routing lines after `call()`'s `op = ...` line (an anchor, not a diff: lineage 8's seed
+    bridge.py has its docstrings stripped).
+  - It refuses with the reason when a hunk fails, when the anchor is missing or appears twice, or when the result
+    fails the Veil preparation or drifts from the lint profile.
+  - It rebuilds through the night's own code gate (`jlseed.gate`: `night.jlbuild stage` + `gate --install`).
+  - It writes `<out>.json` (format `jl-touch-1`: base sha, patch sha, jane-lib sha, gate, module).
+  - `verify --box`: `jlseed.verify_on_box` (install as a lane does, import, the x86_64 replay, make + decide). Then
+    **behaviour identity**: base and graft installed side by side on the box. Every logged question of each
+    `--id-logs` train log set is put to both (jlreplay's own loop, thinned as the gate thins), as logged and again
+    with wrist keys added to every sensor block, and every answer must be equal.
+  - A package that already carries the wire is `present` and needs no graft.
+- **Results** (box `jh-jh-era2-jl-touch-1`, c7i.8xlarge one-time spot, us-east-1, campaign `jh-era2-jl-touch`; train
+  logs: lineage 3's seed night, 3,761 rows, and lineage 8's seed night, 25,155 rows, each thinned to 3,000 points):
+
+| package | graft | gate (devbox) | box check | identity, as logged | identity, with wrist keys |
+|---|---|---|---|---|---|
+| lineage 8's seed `21ad94f6` (`runs/lineage-8/seed-library`) | `libs/jl-touch-21ad94f6`, sha `4e311201`, module `ae999b2da2b6` | build 16 s, clippy clean, 39 tests (33 + 6), replay 1,478 in shape, p95 0.04 ms | import x86_64, replay 657 in shape, decide ok | L3 2,065/2,065, L8 3,310/3,310 | L3 2,065/2,065 (1,860 rows with wrist keys), L8 3,310/3,310 (1,512) |
+| hybrid-rs-2 `f881c6c4` (`libs/jl-seed-083a1035-hybrid-rs`) | `libs/jl-touch-f881c6c4`, sha `724d49f4`, module `cece364fe864` | build 15 s, clippy clean, 37 tests (31 + 6), replay 1,478 in shape, p95 0.03 ms | import x86_64, replay 657 in shape, decide ok | L3 2,065/2,065, L8 3,310/3,310 | L3 2,065/2,065 (1,860), L8 3,310/3,310 (1,512) |
+
+  - The module builds reproducibly: two grafts of `21ad94f6` gave the same `ae999b2da2b6`.
+  - Identity covers decide, default_decide, accept, monitor and hold. L3 = 63 decide calls, L8 = 359.
+  - The box ran 15 min ($0.18). It is terminated and its spot request `sir-c3g8i8sg` is cancelled.
+  - A fresh CPU box needs the lanes' venv first (`--prepare` runs stage.mjlanes `setup_script`). jlseed's `--prepare`
+    wants an exam with `routing.scene_sha256`, which no exam has.
+- **The driver (`scripts/lineages.py`).**
+  - `Driver.seed` calls `touch_graft` when lineage n's exam has `era` >= 2 and the chosen seed (override or
+    carry-over, D84/D99 seed carry alike) is a Rust library.
+  - A library that carries the wire is used as is. A graft in `libs/jl-touch-<base sha8>` for the same base (gate
+    passed, sha unchanged) is reused. Otherwise it runs `jltouch.py graft --exam` (≤ 1 h).
+  - The seed becomes the graft: label `+ touch wire`, `seed.touch`, and `basis.touch` (era-2 only, so an Era-1
+    basis is unchanged).
+  - **Fail closed:** a failed graft is `seed_block`. The result is BLOCKED in LAST.md with the patch's own reason, a
+    `seed-blocked` event, `driver/touch-graft-lineage-n.json` and no freeze.
+  - A graft whose box identity has not run yet puts a `TOUCH:` line in LAST.md with the `jltouch.py verify` command
+    (the driver cannot launch a box).
+  - The start's check (`seed_matches_exam`) also decides the seed again when the frozen exam gained `era` after the
+    seed step.
+  - Tests: `scripts/tests/test_jltouch.py` (13: bridge anchor, graft/refusals/gate refusal on fakes, identity
+    compare, the real patch against 083a1035, and the driver cases: grafted, reused, blocked, present, era added
+    before the freeze, Era-1 untouched).
+- **What Jane reads (`night/touchdoc.py`).** night/run.py is not frozen for any exam, so the change is in place and
+  keyed on the exam. `run.touch_doc()` reads JH_EXAM's `era`. With `era` >= 2 the workspace gets
+  `reference/touch.md` (`docs/concepts/touch.md`'s jane section, now with a Rust paragraph) and one README paragraph
+  pointing to it. Any other exam: nothing, so lineage 8's nights are unchanged. No boundary patch was needed. The
+  text passes `veil.core.lint`. Tests: `night/tests/test_touchdoc.py` (a whole fake night under an era-2 exam and
+  under lineage 8's).
+- **For Hegemon before lineage 9's freeze.**
+  - Today lineage 8's champion is its seed, and the seed round's nights shipped nothing new. Its chosen library is
+    therefore `21ad94f6`, and the driver will reuse the verified graft `jl-touch-21ad94f6` as is.
+  - If a later champion's night ships another library, the driver grafts that one at the boundary (gate only). Then
+    run `jltouch.py verify` on it (one box, ~10 min) to clear the TOUCH line.
+  - Nothing needs pinning in lineage 9's exam: the seed record carries both shas.
