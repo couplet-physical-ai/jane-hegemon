@@ -5537,7 +5537,7 @@ spec `family`, absent = 0). Lineage 8's digest stayed `d87bbb958f745d2d` after e
       8's seeds in the dry-run exam.
 
 **D99 implementation note 2: fresh P4a seed pages for lineage 9 (era2-fixups worker, Nov 23 ~18:40Z; the patch
-`lineages/lineage-9/boundary.patch`, commits `89d4ee9` + `82d1f79`, with `200233e` and `381d8c9`).** Note 1's seed
+`lineages/lineage-9/boundary.patch`, commits `73214a4` + `26d4af1`, with `366fb26` and `eecec14`).** Note 1's seed
 blocker, solved the D81 way: a pre-registered boundary patch, not applied on main.
 - **The pages:** dev 966000-966999 and 967000-967999, guard 968000-968999, appended to `stage/exam.py SPLIT_PAGES`
   after `SEALED` (so lineage 5's patch, which wrote the D81 pages and the docstring, still reads as applied). The
