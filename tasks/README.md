@@ -428,7 +428,11 @@ outside them).
   axis), so the raster is planned on the pad's footprint at the hand yaw actually used.
 - Loose pieces: 0 / 20 / 40 beans (10 x 7 x 5 mm, 0.15 g) on the deck: 17.6 / 16.5 / 18.7 ms wall per physics step on
   a loaded pool box (no measurable cost); a stroke-speed push (~0.3 m/s) threw 4 of 30 beans to the floor and 2 over
-  the pan's back wall; at the contact caps and ending 6.5 cm inside the pan, 28 / 30 landed in the pan.
+  the pan's back wall; at the contact caps and ending 6.5 cm inside the pan, 28 / 30 landed in the pan (T962 nominal
+  passes). v:strays with the re-sweep: 26 / 30 (bar 27): beans swept along the blade's end pile beside a narrow pan
+  (the pan is now 200 mm wide, lanes stay within `lane_x`), and 1-2 of 30 still leave the bench at 0.5-1 m: a 0.15 g
+  rigid piece caught between the blade and the deck or the pan's lip is launched by the contact solver. NOT faithful;
+  a piece of 1-3 g (pellets, nuts, swarf chips) is the next thing to try, not a clamp on the solver.
 
 **Authoring 4 + 2 tasks quickly.**
 1. Copy a READY task of an admitted room (gen_wipe.py's `load` / `write`: room, stock, dressing, finishes and light rig
