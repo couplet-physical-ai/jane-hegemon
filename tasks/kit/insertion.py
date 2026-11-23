@@ -27,10 +27,10 @@ are generated within 1 mm and bodies rest touching, never held apart. The proof,
 - at rest and released: the kit's own checks (tasks.kit.gt).
 `score()` here is tasks.kit.gt.score plus that one kind; every other kind is the kit's, unchanged.
 
-**The teacher** (`InsertFit`, routine_cfg "fit"): the kit's pick, then a held insertion: the part squared to the hole
-(the release turned by the yaw it sits at in the fingers), carried to `approach_m` above the mouth, a slow straight
-descent of `enter_m` into the chamfer and the hole while held, release, a re-grip-free press (closed fingers on the
-part's top face, a straight move to the seated height), retreat, look. Force: `FORCE` below says which cells need
+**The teacher** (`InsertFit` in insertion_routine.py, routine_cfg "fit"): the kit's pick refined by a wrist-camera look,
+then the part squared to the hole and carried over the mouth, a proprioceptive settle-and-correct of the arm's steady
+error, a slow held descent into the lead-in, a loose release that lets it slide in upright, a closed-finger press to
+the seated height, retreat, look. Force: `FORCE` below says which cells need
 wrist force/torque feedback and what stands in for it until the controls layer's force primitives land.
 
 No limits anywhere: nothing here clamps a joint, a speed, a force or the workspace (guarded moves belong to the
@@ -280,9 +280,9 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
 FORCE = {
     "status": "stub",
     "what": ("Wrist force/torque sensing and the spiral/tilt search primitive come from robots/lab_autonomy "
-             "(era2-force). Until they land on physical-ai-lab main this teacher uses position-only moves: a straight "
-             "held descent of enter_m into the chamfer, release, and a position press to the seated height. No force "
-             "is read and nothing guards on force."),
+             "(era2-force). Until they land on physical-ai-lab main this teacher uses position-only moves plus "
+             "proprioception (measured joints): a held descent into the lead-in, a loose release, and a position press "
+             "to the seated height. No force is read and nothing guards on force."),
     "cells_needing_force": {
         "nominal": "no: the chamfer (2 mm) captures the position error of a squared pick (<= ~1.5 mm measured)",
         "v:misaligned": "no: squaring is a yaw correction at the release; the chamfer captures the rest",

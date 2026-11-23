@@ -5,22 +5,29 @@ tight-tolerance insertion into a hole made of exact box colliders (tasks/kit/ins
       "part": [x, y, z], "clearance", "depth", "chamfer", "symmetry_deg",    # the Fit (tasks.kit.insertion.fit_of)
       "mouth": [x, y, z], "mouth_yaw_deg",                                     # the hole's mouth centre, stage frame
       "approach_m": 0.004,   # the part's leading face this far above the mouth before the held descent
-      "enter_m": 0.001,      # held descent ends this far below the mouth (inside the chamfer), then release
+      "enter_m": 0.0025,     # held descent ends this far below the mouth (inside the lead-in), then the loose release
+      "loose_m": 0.0015,     # the fingers open this far past the part's faces: a loose guide while it drops in
+      "follow_m": 0.022,     # the loose hand follows the part down this far before it opens
       "press_over_m": 0.0005,# the press goes this far past the seated top height
       "cam_tol_m": 0.004,    # the pole camera calls it seated within this of the seated top height
       "presses": 2,          # press again (deeper by press_step_m) when not seated (the "reseat" branch)
       "press_step_m": 0.001,
+      "wrist_look": true, "wrist_hm_res": 0.001,   # the pick's wrist-camera refinement (centre and yaw)
+      "hand_yaw_deg": null,  # release hand yaw preference (null: the grasp's, so the hand turns <= half the symmetry)
       "targets": {"<condition>": "<item>"}}}  # which prop is the part in a condition (default target.name)
 
-The teacher, after the kit's pick (top-down, across the part's faces):
-1. carry the part over the mouth, squared to the hole (the release turned by the yaw the part sits at in the fingers:
-   `place.item_yaw_deg`, both ways round), its leading face `approach_m` above the mouth;
-2. a slow straight held descent to `enter_m` below the mouth: the leading face inside the chamfer, which takes up
-   the position error left by perception and the arm (the chamfer is 1.5-2 mm wide);
-3. release: the part drops into the hole under its own weight, guided by the chamfer;
-4. press: the hand rises clear of the part's top, closes, and comes straight down on the part's top face to the
+The teacher, after the kit's pick (pole camera; the part's blobs merged; a wrist-camera look from straight above for
+its centre and yaw; top-down across its faces; a grasp that closed on nothing is caught and retried):
+1. carry the part over the mouth, squared to the hole (the pads square a small prism to the hand, so the release turns
+   the hand to the nearest of the fit's symmetric yaws), its leading face `approach_m` above the mouth;
+2. settle and correct: the measured TCP (forward kinematics of the measured joints) against the commanded one; the
+   3-4 mm steady error of the arm under the load is commanded away (proprioception, the robot's own reading);
+3. a slow straight held descent to `enter_m` below the mouth (inside the 3 mm lead-in), corrected again;
+4. a loose release (`loose_m`): the part slides down through the lead-in, the loose fingers keep it upright across
+   the pads, the hand follows it `follow_m` down, then opens;
+5. press: the hand rises clear of the part's top, closes, and comes straight down on the part's top face to the
    seated top height + `press_over_m` (position only; nothing reads a force: see insertion.FORCE), then rises;
-5. look: the pole camera over the mouth; seated when the part's top is within `cam_tol_m` of the seated top height.
+6. look: the pole camera over the mouth; seated when the part's top is within `cam_tol_m` of the seated top height.
    Otherwise (the reseat branch, withheld in the mainline as `kit:reseat`): press again `press_step_m` deeper, up to
    `presses` presses.
 No limits anywhere: nothing clamps a joint, a speed, a force or the workspace.
@@ -87,14 +94,94 @@ class InsertFit(PickPlace):
         the fingers go into the hole's mouth on purpose; the fixture is in the static map)."""
         return {"other_spheres": self._other_spheres(side), "ignore_env": "fingers"}
 
+    def pick_item(self, cs: list[Cuboid]) -> Cuboid | None:
+        """A small top face (a 20 mm pin at the pole camera's 2 mm cells) can come out as two or three blobs (the
+        validation run: halves at y -6 and +6 mm of a pin at +0.6 mm; the kit took the larger half and the open
+        fingers missed). Blobs at the item's height within its diagonal of the largest are one top face: its centre is
+        the middle of their joint extent, its extents the item master's, its yaw the largest blob's."""
+        if self.fit_cfg() is None:
+            return super().pick_item(cs)
+        hgt = float(self.size[2])
+        cand = [c for c in cs if abs(c.height - hgt) <= max(0.006, min(0.018, 0.2 * hgt))]
+        if not cand:
+            return super().pick_item(cs)
+        big = max(cand, key=lambda c: c.cells)
+        diag = float(np.hypot(self.size[0], self.size[1]))
+        grp = [c for c in cand if np.linalg.norm(c.center[:2] - big.center[:2]) <= diag]
+        pts = []
+        for c in grp:
+            ax = np.array([math.cos(c.yaw), math.sin(c.yaw)])
+            ay = np.array([-ax[1], ax[0]])
+            for sx in (-0.5, 0.5):
+                for sy in (-0.5, 0.5):
+                    pts.append(c.center[:2] + sx * ax * c.major + sy * ay * c.minor)
+        pts = np.asarray(pts)
+        cen = (pts.min(axis=0) + pts.max(axis=0)) / 2
+        top = float(max(c.center[2] for c in grp))
+        m = Cuboid(np.array([cen[0], cen[1], top]), float(max(self.size[:2])), float(min(self.size[:2])), big.height,
+                   big.yaw, int(sum(c.cells for c in grp)), region=big.region, extra={**big.extra, "merged": len(grp)})
+        self.note("pick_merged", blobs=len(grp), item=m.as_dict())
+        return m
+
+    def look(self, key: str, *, widen: float = 0.0):
+        """The pick look, refined: the pole camera sees a 20 mm top face obliquely (side cells, 2 mm cells), so its
+        yaw can be 4-47 degrees off a square pin turned ~40 degrees (validation run, v:misaligned), and a square pin
+        only enters its bore within 1.4 degrees. A wrist-camera look from straight above the found part at 1 mm cells
+        (`fit.wrist_hm_res`) gives its top face's centre and yaw; the pole camera's other cuboids stay the obstacles."""
+        cs, it = super().look(key, widen=widen)
+        fc = self.fit_cfg()
+        if key != "pick" or fc is None or it is None or getattr(self, "_in_wrist", False) or not fc.get("wrist_look", True):
+            return cs, it
+        self._in_wrist, res0 = True, self.HM_RES
+        try:
+            self.HM_RES = float(fc.get("wrist_hm_res", 0.001))
+            _, it2 = self.wrist_look("pick", 0.0, near=it.center)
+        finally:
+            self.HM_RES, self._in_wrist = res0, False
+        if it2 is not None and np.linalg.norm(it2.center[:2] - it.center[:2]) < 0.02:
+            self.note("wrist_refine", pole=it.as_dict(), wrist=it2.as_dict())
+            return cs, it2
+        self.note("wrist_refine", pole=it.as_dict(), wrist=None if it2 is None else it2.as_dict(), used=False)
+        return cs, it
+
+    def release_poses(self, it: Cuboid, key: str = "place"):
+        """The kit's release poses, the hand's yaws ordered nearest the yaw the hand had at the grasp first (or
+        `fit.hand_yaw_deg` when set). A symmetric part is squared at any of its symmetry's yaws, so the hand turns at most
+        half the symmetry (45 degrees for a square). The smoke runs: every release after a turn of <= 45 degrees put the
+        pin within 0.5-2.5 mm of the axis and it went in; every one after a turn of 130-180 degrees left it 5-7 mm short
+        in x, on the jig's top, where it fell over."""
+        out = super().release_poses(it, key)
+        fc = self.fit_cfg()
+        if fc is None or key != "place":
+            return out
+        want = (math.radians(float(fc["hand_yaw_deg"])) if fc.get("hand_yaw_deg") is not None
+                else float(getattr(self, "grasp_hand_yaw", 0.0)))
+        return sorted(out, key=lambda py: abs((py[1] - want + math.pi) % (2 * math.pi) - math.pi))
+
+    def open_q(self, it: Cuboid) -> float:
+        if self.fit_cfg() is None:
+            return super().open_q(it)
+        return float(min(0.05, self.true_width(it) / 2 + 0.016))   # 6 mm of top-face error still lands outside it
+
     def pick_item_step(self, side: str, it: Cuboid, gp) -> StepResult:
+        self.grasp_hand_yaw = float(gp[4])
         r = super().pick_item_step(side, it, gp)
+        if r.ok and self.fit_cfg() is not None:
+            half = self.true_width(it) / 2
+            fin = float(r.info.get("finger", half))
+            if fin < half - 0.003:   # closed on nothing: the force close's target is the floor, so the kit's own
+                # miss test (3 mm past it) cannot fire for a small part
+                self.ex.gripper(side, self.open_q(it), max_time=0.6)
+                self.held = None
+                self.note("grasp_missed", finger=round(fin, 4), expect=round(half, 4))
+                return StepResult(False, f"grasp missed: fingers closed to {2e3 * fin:.0f} mm (part {2e3 * half:.0f} mm)")
         if self.fit_cfg() is not None:
             # the two flat pads closing on a small prism square it to the fingers (the smoke run: a grasp twisted 8
             # degrees off a pin turned 44 degrees still closed to 10.2 mm on its 10.0 mm half width), so the part sits
             # at the hand's yaw (mod 180), not at the twist the kit assumes for a large box
             self.held_yaw_off = round(float(getattr(self, "held_yaw_off", 0.0)) / math.pi) * math.pi
         return r
+
 
     # ------------------------------------------------------------------ the insertion (replaces the kit's release)
     def place_item_step(self, side: str, it: Cuboid, key: str = "place") -> StepResult:
@@ -119,22 +206,55 @@ class InsertFit(PickPlace):
         if not r.ok:
             return r
         self.ex.settle(0.15)
+        off = self._correct_xy(side, pose, "over the hole", ck_d)
         # 2. held descent into the chamfer: leading face from approach_m above to enter_m below the mouth
         mouth_z = float(self.mouth_world()[2])
         tips_in = mouth_z - float(fc.get("enter_m", 0.001)) + (f.part[2] - g)
         self.caption("into the hole")
-        r = self.linear(side, self._hand_pose(yaw, tips_in), holding=True, label="held insertion",
-                        ck=self._free_ck(side))
+        r = self.linear(side, self._hand_pose(yaw, tips_in).translated(dx=float(off[0]), dy=float(off[1])), holding=True,
+                        label="held insertion", ck=self._free_ck(side))
         self.note("held_insertion", ok=r.ok, reason=r.reason, tips_target=round(tips_in, 4))
         self.ex.settle(0.15)
-        # 3. release
+        off = off + self._correct_xy(side, self._hand_pose(yaw, tips_in).translated(dx=float(off[0]), dy=float(off[1])),
+                                     "held insertion", self._free_ck(side))
+        # 3. release into a loose guide: the fingers open only `loose_m` past the part's faces, so it slides down
+        # through the lead-in upright (a 50 mm pin let go with 2.5 mm engaged tipped over in the smoke runs), and the
+        # loose hand follows it down `follow_m`, then opens
         self.caption("release")
         oq = self.open_q(it)
-        self.ex.gripper(side, oq, max_time=0.8)
+        half = self.true_width(it) / 2
+        self.ex.gripper(side, half + float(fc.get("loose_m", 0.0015)), max_time=0.6)
         self.ex.settle(0.4)
+        r = self.linear(side, self._hand_pose(yaw, tips_in - float(fc.get("follow_m", 0.022))).translated(
+                            dx=float(off[0]), dy=float(off[1])), label="guide it down",
+                        ck=self._free_ck(side))
+        self.ex.settle(0.3)
+        self.ex.gripper(side, oq, max_time=0.8)
+        self.ex.settle(0.3)
         self.held = None
         # 4. press
         return self.press(side, yaw, it, over=float(fc.get("press_over_m", 0.0005)))
+
+    def _correct_xy(self, side: str, target, label: str, ck: dict, tol: float = 0.0007) -> np.ndarray:
+        """Proprioceptive settle-and-correct: the hand's measured TCP (forward kinematics of the measured joints)
+        against the commanded one; a residual over `tol` in x-y is commanded away (twice at most). The joint servo's
+        steady error under the load is the robot's own reading, not ground truth. Returns the x-y offset in use."""
+        off = np.zeros(3)
+        for k in range(3):
+            q = np.asarray(getattr(self.bench.refresh(), side).q, float)
+            act = np.asarray(self.models[side].tcp_pose(q).position, float)
+            err = np.asarray(target.position, float) - act
+            err[2] = 0.0
+            self.note("xy_error", at=label, k=k, err_mm=[round(1e3 * float(v), 2) for v in err[:2]])
+            if math.hypot(float(err[0]), float(err[1])) < tol or k == 2:
+                break
+            off = off + err
+            r = self.linear(side, target.translated(dx=float(off[0]), dy=float(off[1])), holding=True,
+                            label=f"{label}: correct", ck=ck)
+            self.ex.settle(0.15)
+            if not r.ok:
+                break
+        return off
 
     def press(self, side: str, yaw: float, it: Cuboid | None, over: float) -> StepResult:
         """Close the hand above the part's top and come straight down on it to the seated top height + `over`."""

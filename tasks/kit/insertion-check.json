@@ -1,0 +1,785 @@
+{
+ "doc": "tasks/kit/insertion_phys.py run 3 (Isaac, box jh-jh-era2-insert-1, g7.8xlarge RTX PRO 4500, lab PhysicsScene of physical-ai-lab cb81121; Nov 23 2026 ~17:52Z) and tasks/kit/insertion_mj.py (MuJoCo 3.15, the repo's ContactModel, same cases, devbox). depth = the part's leading face below the hole mouth (mm); entered = past the chamfer + 1 mm.",
+ "isaac": {
+  "scene": {
+   "physxScene:enableGPUDynamics": true,
+   "physxScene:broadphaseType": "GPU",
+   "physxScene:collisionSystem": "PCM",
+   "physxScene:solverType": "TGS",
+   "physxScene:timeStepsPerSecond": 240,
+   "physxScene:frictionType": "patch",
+   "physxScene:enableCCD": true
+  },
+  "seconds": 3.5,
+  "steps": 840,
+  "blocks": {
+   "A": "kit colliders: contactOffset 1 mm, restOffset 0",
+   "B": "PhysX defaults (no offsets authored)",
+   "C": "kit colliders + CCD on the part (physxRigidBody:enableCCD)"
+  },
+  "force_probe": {
+   "expected_fall_mm_0.1s": 208.29,
+   "gravity_only_fall_mm_0.1s": 49.05,
+   "A": 216.96,
+   "B": 216.96,
+   "C": 216.96
+  }
+ },
+ "isaac_rows": {
+  "A": [
+   {
+    "case": "peg +0.50 mm aligned, gravity only",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.047,
+    "tilt_deg": 0.001,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm aligned, 5 N",
+    "depth_mm": 25.002,
+    "lateral_mm": 0.044,
+    "tilt_deg": 0.006,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg -0.50 mm aligned, 5 N",
+    "depth_mm": 1.75,
+    "lateral_mm": 0.001,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.002,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg -0.50 mm aligned, 50 N",
+    "depth_mm": 1.75,
+    "lateral_mm": 0.003,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.20 mm aligned, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.13,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.10 mm aligned, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.067,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.001,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg -0.10 mm aligned, 20 N",
+    "depth_mm": 1.95,
+    "lateral_mm": 0.001,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.093,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg -0.20 mm aligned, 20 N",
+    "depth_mm": 1.9,
+    "lateral_mm": 0.001,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.001,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.0 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 25.001,
+    "lateral_mm": 0.332,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.8 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.294,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.002,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.0 mm off, sharp edge, 5 N",
+    "depth_mm": 100.0,
+    "lateral_mm": 60.405,
+    "tilt_deg": 90.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 3.0 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 0.004,
+    "lateral_mm": 14.689,
+    "tilt_deg": 89.989,
+    "speed_mm_s": 0.572,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "connector +0.40 mm, 5 N",
+    "depth_mm": 16.013,
+    "lateral_mm": 0.023,
+    "tilt_deg": 0.069,
+    "speed_mm_s": 0.006,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "connector -0.50 mm, 20 N",
+    "depth_mm": 1.256,
+    "lateral_mm": 0.009,
+    "tilt_deg": 0.039,
+    "speed_mm_s": 0.005,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "busbar +0.60 mm slot, 5 N",
+    "depth_mm": 10.0,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 2.309,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "busbar -0.50 mm slot, 20 N",
+    "depth_mm": 1.266,
+    "lateral_mm": 0.036,
+    "tilt_deg": 0.304,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "SLAM peg -0.50 mm, 50 N from 2 mm",
+    "depth_mm": 3.694,
+    "lateral_mm": 0.167,
+    "tilt_deg": 0.414,
+    "speed_mm_s": 0.002,
+    "entered": true,
+    "expect": "stop",
+    "pass": false
+   },
+   {
+    "case": "SLAM connector -0.50 mm, 20 N from 2 mm",
+    "depth_mm": 16.713,
+    "lateral_mm": 0.325,
+    "tilt_deg": 1.462,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "stop",
+    "pass": false
+   }
+  ],
+  "B": [
+   {
+    "case": "peg +0.50 mm aligned, gravity only",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.089,
+    "tilt_deg": 0.001,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm aligned, 5 N",
+    "depth_mm": 25.001,
+    "lateral_mm": 0.09,
+    "tilt_deg": 0.004,
+    "speed_mm_s": 0.318,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg -0.50 mm aligned, 5 N",
+    "depth_mm": 1.75,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.02,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg -0.50 mm aligned, 50 N",
+    "depth_mm": 1.75,
+    "lateral_mm": 0.003,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.014,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.20 mm aligned, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.1,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.029,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.10 mm aligned, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.048,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.014,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg -0.10 mm aligned, 20 N",
+    "depth_mm": 1.95,
+    "lateral_mm": 0.001,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.268,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg -0.20 mm aligned, 20 N",
+    "depth_mm": 1.9,
+    "lateral_mm": 0.002,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.118,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.0 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.201,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.8 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 7.786,
+    "lateral_mm": 2.708,
+    "tilt_deg": 6.944,
+    "speed_mm_s": 0.002,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.0 mm off, sharp edge, 5 N",
+    "depth_mm": 100.0,
+    "lateral_mm": 65.14,
+    "tilt_deg": 90.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 3.0 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 0.0,
+    "lateral_mm": 14.664,
+    "tilt_deg": 89.999,
+    "speed_mm_s": 0.515,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "connector +0.40 mm, 5 N",
+    "depth_mm": 16.013,
+    "lateral_mm": 0.023,
+    "tilt_deg": 0.069,
+    "speed_mm_s": 0.029,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "connector -0.50 mm, 20 N",
+    "depth_mm": 1.258,
+    "lateral_mm": 0.014,
+    "tilt_deg": 0.056,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "busbar +0.60 mm slot, 5 N",
+    "depth_mm": 10.0,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 2.301,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "busbar -0.50 mm slot, 20 N",
+    "depth_mm": 1.272,
+    "lateral_mm": 0.059,
+    "tilt_deg": 0.5,
+    "speed_mm_s": 0.014,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "SLAM peg -0.50 mm, 50 N from 2 mm",
+    "depth_mm": 3.698,
+    "lateral_mm": 0.244,
+    "tilt_deg": 0.257,
+    "speed_mm_s": 1.02,
+    "entered": true,
+    "expect": "stop",
+    "pass": false
+   },
+   {
+    "case": "SLAM connector -0.50 mm, 20 N from 2 mm",
+    "depth_mm": 16.571,
+    "lateral_mm": 0.371,
+    "tilt_deg": 1.211,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "stop",
+    "pass": false
+   }
+  ],
+  "C": [
+   {
+    "case": "peg +0.50 mm aligned, gravity only",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.047,
+    "tilt_deg": 0.001,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm aligned, 5 N",
+    "depth_mm": 25.002,
+    "lateral_mm": 0.043,
+    "tilt_deg": 0.006,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg -0.50 mm aligned, 5 N",
+    "depth_mm": 1.75,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.002,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg -0.50 mm aligned, 50 N",
+    "depth_mm": 1.75,
+    "lateral_mm": 0.003,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.20 mm aligned, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.13,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.10 mm aligned, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.067,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.004,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg -0.10 mm aligned, 20 N",
+    "depth_mm": 1.95,
+    "lateral_mm": 0.001,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg -0.20 mm aligned, 20 N",
+    "depth_mm": 1.9,
+    "lateral_mm": 0.002,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.004,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.0 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.353,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.002,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.8 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 25.0,
+    "lateral_mm": 0.288,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.009,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.0 mm off, sharp edge, 5 N",
+    "depth_mm": 100.0,
+    "lateral_mm": 60.408,
+    "tilt_deg": 90.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 3.0 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 0.0,
+    "lateral_mm": 14.698,
+    "tilt_deg": 89.999,
+    "speed_mm_s": 0.572,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "connector +0.40 mm, 5 N",
+    "depth_mm": 16.013,
+    "lateral_mm": 0.023,
+    "tilt_deg": 0.069,
+    "speed_mm_s": 0.002,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "connector -0.50 mm, 20 N",
+    "depth_mm": 1.256,
+    "lateral_mm": 0.009,
+    "tilt_deg": 0.039,
+    "speed_mm_s": 0.005,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "busbar +0.60 mm slot, 5 N",
+    "depth_mm": 10.0,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 2.273,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "busbar -0.50 mm slot, 20 N",
+    "depth_mm": 1.278,
+    "lateral_mm": 0.065,
+    "tilt_deg": 0.535,
+    "speed_mm_s": 0.002,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "SLAM peg -0.50 mm, 50 N from 2 mm",
+    "depth_mm": 3.694,
+    "lateral_mm": 0.167,
+    "tilt_deg": 0.414,
+    "speed_mm_s": 0.002,
+    "entered": true,
+    "expect": "stop",
+    "pass": false
+   },
+   {
+    "case": "SLAM connector -0.50 mm, 20 N from 2 mm",
+    "depth_mm": 1.249,
+    "lateral_mm": 0.002,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 2.174,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   }
+  ]
+ },
+ "isaac_pass": {
+  "A": false,
+  "B": false,
+  "C": false
+ },
+ "mujoco": {
+  "contact_model": {
+   "timestep": 0.0020833333333333333,
+   "substeps": 2,
+   "integrator": "implicitfast",
+   "solver": "Newton",
+   "cone": "elliptic",
+   "impratio": 10.0,
+   "iterations": 50,
+   "ls_iterations": 50,
+   "stiff_timeconst": 0.004166666666666667,
+   "pad_timeconst": 0.004,
+   "ball_rolling_tip_tan": 0.18383,
+   "ball_torsional": 0.001,
+   "restitution": false
+  },
+  "solimp": "MuJoCo default (0.9 0.95 0.001)",
+  "version": "3.15.0",
+  "seconds": 3.5,
+  "rows": [
+   {
+    "case": "peg +0.50 mm aligned, gravity only",
+    "depth_mm": 25.005,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm aligned, 5 N",
+    "depth_mm": 25.02,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg -0.50 mm aligned, 5 N",
+    "depth_mm": 1.77,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg -0.50 mm aligned, 50 N",
+    "depth_mm": 1.906,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.20 mm aligned, 5 N",
+    "depth_mm": 25.02,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.10 mm aligned, 5 N",
+    "depth_mm": 25.02,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg -0.10 mm aligned, 20 N",
+    "depth_mm": 2.792,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.125,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg -0.20 mm aligned, 20 N",
+    "depth_mm": 2.789,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.124,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.0 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 25.02,
+    "lateral_mm": 0.25,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.8 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 25.02,
+    "lateral_mm": 0.246,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 1.0 mm off, sharp edge, 5 N",
+    "depth_mm": 100.02,
+    "lateral_mm": 47.547,
+    "tilt_deg": 90.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "peg +0.50 mm, 3.0 mm off, chamfer 2 mm, 5 N",
+    "depth_mm": 100.02,
+    "lateral_mm": 56.184,
+    "tilt_deg": 90.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "connector +0.40 mm, 5 N",
+    "depth_mm": 16.203,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "connector -0.50 mm, 20 N",
+    "depth_mm": 1.7,
+    "lateral_mm": 0.005,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.071,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "busbar +0.60 mm slot, 5 N",
+    "depth_mm": 10.061,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "enter",
+    "pass": true
+   },
+   {
+    "case": "busbar -0.50 mm slot, 20 N",
+    "depth_mm": 1.542,
+    "lateral_mm": 0.029,
+    "tilt_deg": 0.237,
+    "speed_mm_s": 0.004,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "SLAM peg -0.50 mm, 50 N from 2 mm",
+    "depth_mm": 1.906,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": false,
+    "expect": "stop",
+    "pass": true
+   },
+   {
+    "case": "SLAM connector -0.50 mm, 20 N from 2 mm",
+    "depth_mm": 16.551,
+    "lateral_mm": 0.0,
+    "tilt_deg": 0.0,
+    "speed_mm_s": 0.0,
+    "entered": true,
+    "expect": "stop",
+    "pass": false
+   }
+  ],
+  "pass": false
+ },
+ "run2_note": "run 2 (no ramp, full force from t = 0): solver iterations 32/4 and 64/8 on the part changed no case by more than 0.6 mm"
+}
