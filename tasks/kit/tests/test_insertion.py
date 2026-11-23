@@ -97,7 +97,9 @@ class TestBuildHook(unittest.TestCase):
             if not setting.exists():
                 continue
             has = "physxCollision:contactOffset" in setting.read_text()
-            self.assertEqual(has, bool(t.get("insertion")), tj.parent.name)
+            # the insertion kit sets it on its fitted parts; the deformable kit (tasks/kit/deformable.py, D99 family 4)
+            # sets it on cloth / cable / clip colliders; no other task carries it
+            self.assertEqual(has, bool(t.get("insertion") or t.get("deformables")), tj.parent.name)
             n += 1
         self.assertGreater(n, 10)
 

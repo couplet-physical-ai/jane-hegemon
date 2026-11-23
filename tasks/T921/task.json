@@ -37,7 +37,7 @@
  "gt": "tasks.T921.gt:score",
  "horizon_s": 150.0,
  "episode_timeout_s": 2400,
- "work_order": "Spice importer's store, wire rack: the steel measuring cup on the top deck holds a sample of whole seed. Pour all of the seed into the white sample tub with the red band, without spilling it on the deck, then set the cup back down.",
+ "work_order": "Spice importer's store, wire rack: the steel measuring cup on the top deck holds a sample of whole grains. Pour all of the grains into the white sample tub with the red band, without spilling it on the deck, then set the cup back down.",
  "station_label": "Exowatt Austin spice importer's store, wire rack",
  "bench": {
   "at": [
