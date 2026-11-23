@@ -396,6 +396,27 @@ A re-run of the whole teacher re-wipes the area (coverage only grows) and re-swe
 condition so that the re-run fails the same way (the blocking item stays where it is; the pieces outside the rows stay
 outside them).
 
+**What the prototypes measured (Nov 23, GPU PhysX 240 Hz on pool-2 g6e.8xlarge, today's finger contact).**
+- The op against geometry: the sponge resting flat gives a patch of 5398 mm2 (p50) for its 90 x 60 mm pad (5400);
+  after a full wipe the op's wiped cells (>= 2 N, >= 3 steps) and the cells under the pad's footprint at the
+  sponge's measured pose (every frame the wrist read >= 2 N) agree to 1-2.5 points (T961: 0.995 vs 1.000; earlier
+  partial runs 0.843 vs 0.856, 0.946 vs 0.969, 0.769 vs 0.790; the op is never above geometry by more than 9 cells).
+- The press: `force_hold_move` holds the low-passed wrist reading at 2.90 / 7.70 / 11.3 N for 3 / 8 / 12 N commanded
+  (std over the stroke 0.11 / 0.13-0.44 / 0.24 N); the frame-level reading chatters 0.28 / 1.0-1.3 / 2.1 N (std), the
+  patch force from the contact report p50 7.2 N at 8 N. A steady press works TODAY on the GPU world: the hold uses a
+  window mean, never a single frame. Coverage does not depend on the press between 3 and 12 N; it depends on where the
+  pad goes (below).
+- The arm yields: 8 N needs the command 19-35 mm past the first touch (default `max_depth` 30 mm was too short at
+  x 0.52: the kit passes 70 mm), and the pad lags the commanded slide by 20-40 mm under the pad's friction (rows came
+  up short at their far end until the kit added `tail_m` 35 mm).
+- The grip: the sponge (60 g, mu 0.6 pad on the deck, a 24 mm handle squeezed at ~24 N) moves 0.2-1.7 mm and turns
+  0.1-3.5 degrees in the fingers over a stroke at 3-12 N: it stays in the grip.
+- The pad's orientation in the hand decides the swath: the kit grasps across the handle (hand yaw = the item's long
+  axis), so the raster is planned on the pad's footprint at the hand yaw actually used.
+- Loose pieces: 0 / 20 / 40 beans (10 x 7 x 5 mm, 0.15 g) on the deck: 17.6 / 16.5 / 18.7 ms wall per physics step on
+  a loaded pool box (no measurable cost); a stroke-speed push (~0.3 m/s) threw 4 of 30 beans to the floor and 2 over
+  the pan's back wall; at the contact caps and ending 6.5 cm inside the pan, 28 / 30 landed in the pan.
+
 **Authoring 4 + 2 tasks quickly.**
 1. Copy a READY task of an admitted room (gen_wipe.py's `load` / `write`: room, stock, dressing, finishes and light rig
    as admitted), add the wiper as a dynamic part (a pad block with the handle on top: the lowest collider is the pad and

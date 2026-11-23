@@ -5,8 +5,8 @@
  "lighting": "Night: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the shelving and the walls in shadow.",
  "objects": [
   "green coffee beans: 30 beans, about 10 x 7 x 5 mm and 0.15 g each, spilled over about 90 x 80 mm of the deck liner",
-  "bench scraper: a beech block with a black rubber edge, 130 x 20 x 40 mm, with a 100 x 20 x 25 mm grip ridge on top, 90 g, standing on its edge just in front of the dustpan",
-  "dustpan: grey steel, 150 x 120 mm floor 2 mm thick, open toward the spill, walls 25 mm on the other three sides"
+  "bench scraper: a beech block with a black rubber edge, 130 x 20 x 40 mm, with a 100 x 20 x 25 mm grip ridge on top, 90 g, standing on its edge",
+  "dustpan: grey steel, 200 x 120 mm floor 2 mm thick, open toward the spill, walls 25 mm on the other three sides"
  ],
  "goal": "At least 90 % of the beans lie in the dustpan and at most one is left in the spill; the scraper is back where it stood, released.",
  "challenges": [
@@ -852,7 +852,7 @@
     "items": {
      "bean_01": {
       "at": [
-       0.5284,
+       0.5225,
        -0.0597,
        0.789
       ],
@@ -865,7 +865,7 @@
      },
      "bean_02": {
       "at": [
-       0.537,
+       0.529,
        -0.0767,
        0.789
       ],
@@ -878,7 +878,7 @@
      },
      "bean_03": {
       "at": [
-       0.5282,
+       0.5224,
        -0.0521,
        0.789
       ],
@@ -891,7 +891,7 @@
      },
      "bean_04": {
       "at": [
-       0.5342,
+       0.5269,
        -0.037,
        0.789
       ],
@@ -904,7 +904,7 @@
      },
      "bean_05": {
       "at": [
-       0.5317,
+       0.5251,
        -0.0722,
        0.789
       ],
@@ -1007,8 +1007,12 @@
    "lane_m": 0.11,
    "behind_m": 0.025,
    "end_x": [
-    0.43,
-    0.47
+    0.42,
+    0.48
+   ],
+   "lane_x": [
+    0.41,
+    0.5
    ]
   },
   "spill": {
@@ -1036,7 +1040,7 @@
       0.796
      ],
      "half": [
-      0.074,
+      0.099,
       0.06,
       0.02
      ]
@@ -1325,12 +1329,12 @@
  "pool": "prototype",
  "status": "prototype",
  "scene_sha256": {
-  "mjcf": "6ac33db73b8cbd4093e34ca0ec72770457b2a7197d75600832bfc1048947a9ad",
-  "usd": "2462f65c84a8fc0462815d986ef8684ae87b7e7c006fa571fd9c02b80158c400",
-  "isaac": "6c0665679aa10b3afd9a640278d42f93dda5712a9d99b5d97d76ba16b80fb491",
+  "mjcf": "00de173b3e67d292decf0d56fc800157ce2c8bd48985d84fdc7e8040d574525f",
+  "usd": "fd4264c2f16bdeb7ed47a6e80101e04b3129973126a1faec7b3ee5e1f497aa2e",
+  "isaac": "2d58f4d8e0618fecfe1ffb6bc8632a3c4d469b24f0ab6b8b6588c664c6c0a865",
   "realism": "494fe78b49c67dee9dec3649d82c901246f47349185be90c459448d58ca31bb8",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "fdad43fde19773473499a9b1a91527b1b8f78f042a3dc40d3aaef508fd2b317d",
+  "realism3": "af705c06f5f48545e93847cb8d7c451879d3e8c9c16096044782d829856b5279",
   "realism4": "66c883aa75eaa1a2848c471155bf8eab84703aeff17de82cf41f0cc3313013a2"
  }
 }
