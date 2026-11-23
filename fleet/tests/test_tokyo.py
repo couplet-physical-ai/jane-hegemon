@@ -72,6 +72,14 @@ class TokyoRegionTest(FleetTest):
         self.assertIn(config.SHUTOFF_KEY, it)
 
 
+    def test_cli_accepts_tokyo_and_refuses_lanes_with_exit_2(self):
+        from fleet import cli
+        self.assertEqual(cli.main(["plan", "--lanes", "6", "--hours", "1", "--campaign", "jh-l1", "--region", TOKYO,
+                                   "--type", "g7e.8xlarge", "--on-demand-ok"]), 2)
+        self.assertEqual(cli.main(["plan", "--lanes", "6", "--hours", "1", "--campaign", "jh-era2-x", "--region",
+                                   TOKYO, "--type", "g7e.8xlarge", "--on-demand-ok", "--json"]), 0)
+
+
 class CopyAmiTest(FleetTest):
     def test_copy_image_needs_a_permit_for_the_configured_ami_and_tags(self):
         src = config.REGION_CFG["us-east-1"]["ami"]

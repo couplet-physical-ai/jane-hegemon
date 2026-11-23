@@ -104,14 +104,14 @@ def build_parser() -> argparse.ArgumentParser:
     def planargs(p):
         p.add_argument("--lanes", type=int, required=True)
         p.add_argument("--hours", type=float, required=True)
-        p.add_argument("--region", action="append", choices=config.LAUNCH_REGIONS,
+        p.add_argument("--region", action="append", choices=config.LAUNCH_REGIONS + list(config.CAMPAIGN_REGIONS),
                        help="restrict the ladder to these regions (repeatable, keeps order)")
         p.add_argument("--type", action="append", dest="types", help="restrict the type ladder (repeatable)")
         p.add_argument("--on-demand-ok", action="store_true", help="add on-demand rungs after spot")
         p.add_argument("--od-max-usd-h", type=float, default=None,
                        help="optional (unused since D101, no budget): with --on-demand-ok, the campaign's on-demand "
                             "boxes (running ones included) cost at most this $/h at list price")
-        p.add_argument("--od-region", action="append", dest="od_regions", choices=config.LAUNCH_REGIONS,
+        p.add_argument("--od-region", action="append", dest="od_regions", choices=config.LAUNCH_REGIONS + list(config.CAMPAIGN_REGIONS),
                        help="with --on-demand-ok: on-demand only in these regions (repeatable), cheapest per lane "
                             "first (D64 on-demand fill)")
         p.add_argument("--spot-type", choices=["persistent", "one-time"], default="persistent",
