@@ -1767,6 +1767,300 @@
     "min_dev": 1,
     "sealed_carried": "heldout"
    }
+  },
+  "tasks": {
+   "T506": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T507": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T510": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T520": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T521": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T522": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T530": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T531": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T537": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T538": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T540": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T541": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T543": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T544": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T545": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T553": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T556": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T557": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T558": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T559": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   }
   }
  }
 }
