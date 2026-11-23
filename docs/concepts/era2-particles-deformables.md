@@ -309,6 +309,54 @@ Measured physics cost in the lanes' server: base 6.5 ms/tick; liquid +3.1; granu
 - **Lane packing:** `stage/lanes.py` needs a per-family lane weight (for example, a particle lane = 2 slots). Cap it at
   3 particle lanes per g7.8xlarge until a multi-lane run measures it.
 
+### Shipped: stream A for particles, and stream E (worker era2-p-server, Nov 23)
+
+Lab `0d53845` (+ `a16557e`, `aeba955`), jane-hegemon `95994cb`. Verified on one g7.8xlarge (campaign `jh-era2-p-server`,
+1,488 s, about $0.85), lab `a16557e`, T421 stage. Raw results: `/data/jane-hegemon/era2/p-server/`.
+
+- **The gate** (`robots/tools/serve_lab.py` + `robots/lab_autonomy/particle_world.py`): right after the stage opens, the
+  server checks for a particle system or set, or a deformable body. Only then does it:
+  - keep `/physics/updateParticlesToUsd` on after every `enable_fabric`;
+  - run the thick-floor check before play. If the floor under the particles is not a solid collider at least 5 cm
+    thick, it adds an invisible solid box (`/World/FloorSolid`) flush with the floor's top. The lab stage's floor is a
+    0.2 m triangle mesh, so the box gets added there. T421's kit stage already has a solid 0.1 m floor, so nothing is
+    added.
+- **Non-particle stages are unchanged** (`gate_check.py`, T421 with the old tree `eb78b70` vs the new one): all 54
+  `/physics/*` carb settings are equal (the write-back stays off), and so are the stage prims and schemas, the session
+  layer and the PhysX record. After 90 held frames the arm joints differ by 3.4e-5 rad, which is under the old-vs-old
+  run-to-run spread (5e-5 rad). The only additions are the passive ops `world.particles` and `world.deformable`.
+- **GT op `world.particles`:** positions and per-particle mass in the bench world frame, grams per region (`vessel`,
+  read in the vessel's live frame; `on` a pan; `box`), `outside` (the spill), `below`, `lost`. Its helpers are
+  `mass_in_vessel`, `mass_delivered` and `spill_below`. `world.fluid` now reads any vessel prop. `world.deformable` is
+  the cloth hook, filled in by era2-p-cloth.
+- **Liquid pour through the real gate** (`robot_pour.py`, alone): `world.particles` read 102.6 g in the beaker; the
+  client's own count read 102.25 g. The rest of the 150.0 g: 47.4 g spilled (outside every vessel), of which 1.86 g
+  fell below the bench; 0 particles lost through the floor. The particles move in the cameras that see them (the
+  stream in `wrist_r`, the fill in `top`).
+  - Physics: 10.9 ms/tick, rising to 13.5 while pouring. Wall time 98 s; 3.9 GB of GPU memory; GPU 53 % busy.
+- **Granular scoop** (fixture servo): over the episode the dish went from 267.7 to 255.6 g. 8.9 g reached the weigh
+  boat and 3.2 g stayed outside both. 0 particles lost.
+  - Physics: 8.3 ms/tick, 77 ms per frame.
+  - White grains on the white bench barely show in `top`, and the wrist cameras do not see the dish (realism item D).
+- **Shader warm** (`robots/tools/particle_warm.py`; lanes run it once per box and lab commit): on the fresh box it
+  took 13 s to boot and 25 s for the first camera reads. The ~4.5 min first boot did not recur. T421's first boot
+  afterwards took 31 s.
+- **Three particle lanes on one box** (three concurrent robot pours):
+  - per lane: physics 19–23 ms/tick, rising to 29.5–30.6 while pouring (2.1–2.3x the single lane), and 191–195 s of
+    wall time per pour;
+  - box total: 1.5x the throughput of one lane;
+  - GPU 86 % busy on average (96 % peak); memory 12.1 of 32 GB (3.9–4.2 GB per server);
+  - GT: 105.4 / 103.0 / 105.2 g in the beaker, lost 0 / 1 / 0 particles.
+  - **The cap of 3 holds:** memory has room, but the GPU is saturated at 3, so a fourth particle lane would add little
+    throughput. Expect 0.14–0.2x real time per particle lane on a full box.
+- **Lane weight** (`stage/laneweight.py`, keyed on `era: 2`): a family-2 or family-4 cell weighs 2 slots, with at most
+  3 such lanes per box. The exam keys `era2.lane_weight` and `era2.particle_lanes_max` override these. A weight-2
+  lane's `lane.sh` first runs the warm (flock plus a stamp). Era-1 exams reserve, pack and script lanes exactly as
+  before.
+- **Not done:**
+  - The per-cell $ split (`usd`) still divides the box by its slot count, not by the lane's weight.
+  - The scoop was not filmed with coloured media.
+
 ### Order for Nov 26
 
 1. A first.
