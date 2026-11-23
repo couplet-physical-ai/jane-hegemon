@@ -494,5 +494,67 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "24afde61857aa7f0fdffe7b6e0f02d47e67df6dcbe70ba60d342790cb3dceee0",
   "realism4": "ebeb2bb90378333ae670064627ba348bd11f8ed00955773d0793df21352e68e4"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.9,
+   "bar_rule": "D99 note 5 ruling 1 (direct-known, <= 0.90)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T973/nominal/reg": 1.0,
+    "T973/nominal/hard": 1.0,
+    "T973/v:facing/reg": 0.0,
+    "T973/v:facing/hard": 0.0,
+    "T973/v:blocked/reg": 0.0,
+    "T973/v:blocked/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T973/reference/20261123T2237Z",
+   "box": "jh-jh-era2-contact-1",
+   "lanes": 2,
+   "decision": "D83",
+   "at": "2026-11-23T22:58Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-23T23:17Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T973/nominal/reg": 1.0,
+    "T973/nominal/hard": 1.0,
+    "T973/v:facing/reg": 1.0,
+    "T973/v:facing/hard": 1.0,
+    "T973/v:blocked/reg": 1.0,
+    "T973/v:blocked/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "ee2b06cb9f3a2a25",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T973/20261123T2242Z"
  }
 }
