@@ -329,25 +329,18 @@ def _resolve(ref: str):
     return obj
 
 
-def _merge(a: dict, b: dict) -> dict:
-    out = dict(a)
-    for k, v in (b or {}).items():
-        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
-    return out
-
-
 def stage_metas(meta: dict) -> list[tuple[str, str, dict]]:
     """[(name, routine ref, the stage's meta)]: each stage's teacher sees its own routine_cfg; `movable` = the union of
-    every stage's targets and movables (alternates' too)."""
+    every stage's targets and movables."""
     ch = (meta.get("routine_cfg") or {}).get("chain") or {}
     stages = ch.get("stages") or []
     mov: list = []
     for st in stages:
-        for c in [st.get("cfg") or {}, *[_merge(st.get("cfg") or {}, a.get("cfg") or {}) for a in st.get("alternates") or []]]:
-            for s in (c.get("steps") or [c]):
-                if (s.get("target") or {}).get("name"):
-                    mov.append(s["target"]["name"])
-            mov += list(c.get("movable") or [])
+        c = st.get("cfg") or {}
+        for s in (c.get("steps") or [c]):
+            if (s.get("target") or {}).get("name"):
+                mov.append(s["target"]["name"])
+        mov += list(c.get("movable") or [])
     mov = list(dict.fromkeys(mov))
     out = []
     for st in stages:
@@ -357,55 +350,30 @@ def stage_metas(meta: dict) -> list[tuple[str, str, dict]]:
     return out
 
 
-def variant_meta(sm: dict, over: dict) -> dict:
-    """A stage's meta with a cfg override (an alternate source, a redo's farther goal); movable kept."""
-    c = _merge(sm["routine_cfg"], over or {})
-    c["movable"] = sm["routine_cfg"]["movable"]
-    return {**sm, "routine_cfg": c}
-
-
-# the chain's own challenge branches (withheld in the mainline; restored like the kit's: tasks.kit.routine _allowed)
-CHAIN_BRANCHES = {"restage": ("RETRY_STAGE", "REGRASP", "REPLAN_TO_OBSERVED"),
-                  "redo": ("REPLAN_TO_OBSERVED",), "alternate": ("REPLAN_TO_OBSERVED",)}
-
-
 def make_chain():
     from .routine import PickPlace   # noqa: PLC0415 - the lab tree (box side)
 
     class Chain(PickPlace):
         """Stages of existing family teachers with a check and one retry between stages (see the module doc). The
-        chain itself is a PickPlace only for its frames and helpers; every motion is a stage's.
-
-        Chain challenge branches (stage keys; withheld in the mainline, so a plain re-run cannot replace them):
-        - `redo` {"stage": <an earlier stage>, "cfg": {override}, "when": [reason substrings]}: this stage failed
-          because an earlier stage's result does not serve it (the drawer not open far enough to reach the part, a
-          drawer that crept shut): redo only that earlier stage (with the override, e.g. a farther pull), then this one.
-        - `alternates` [{"name", "cfg": {override}, "when": [...]}]: the part is not where this stage takes it from:
-          take it from the second place (a spare in the tote).
-        A re-run (the supervisor's next attempt) resumes at the first stage not done; the stages already done are not
-        looked at again, so an earlier result a later stage needs differently is fixed only by `redo`."""
+        chain itself is a PickPlace only for its frames and helpers; every motion is a stage's."""
 
         def __init__(self, bench, meta: dict, *, stage_path, seed: int = 0, task_dir=None):
             sm = stage_metas(meta)
             if not sm:
                 raise ValueError(f"{meta.get('id')}: routine_cfg.chain.stages is empty")
-            super().__init__(bench, sm[0][2], stage_path=stage_path, seed=seed, task_dir=task_dir)
+            first = sm[0][2]
+            super().__init__(bench, first, stage_path=stage_path, seed=seed, task_dir=task_dir)
             self.meta = meta
             self.chain_cfg = meta["routine_cfg"]["chain"]
-            self.stage_cfgs = list(self.chain_cfg["stages"])
             self.stage_names = [n for n, _, _ in sm]
-            self._mk = lambda ref, m: _resolve(ref)(bench, m, stage_path=stage_path, seed=seed, task_dir=task_dir)  # noqa: E731
-            self.stage_meta = {n: (ref, m) for n, ref, m in sm}
-            self.subs = [self._mk(ref, m) for _, ref, m in sm]
-            self.extra: dict = {}    # variant teachers (alternates, redo overrides), built when first needed
+            self.subs = [_resolve(ref)(bench, m, stage_path=stage_path, seed=seed, task_dir=task_dir) for _, ref, m in sm]
             self.done: set = set()
             self.stage_log: list = []
-            self.cur_action = None
 
         # -- hooks (tasks.kit.register) forwarded to the stages
         def setup(self, kit: dict) -> None:
             self.kit = kit
-            for s in [*self.subs, *self.extra.values()]:
+            for s in self.subs:
                 s.setup(kit)
 
         def withhold(self, report) -> list[str]:
@@ -413,12 +381,7 @@ def make_chain():
             ids = []
             for s in self.subs:
                 ids += [i for i in (s.withhold(report) or []) if i not in ids]
-            ids.append("kit:restage")
-            if any(st.get("redo") for st in self.stage_cfgs):
-                ids.append("kit:redo")
-            if any(st.get("alternates") for st in self.stage_cfgs):
-                ids.append("kit:alternate")
-            return ids
+            return ids + ["kit:restage"]
 
         def on_decision(self, act: dict, verdict: dict) -> dict:
             self.next_action = (act or {}).get("action")
@@ -427,99 +390,54 @@ def make_chain():
                 self.subs[nxt].on_decision(act, verdict)
             return {"next": self.next_action, "stage": None if nxt is None else self.stage_names[nxt]}
 
-        def _branch(self, branch: str, why: str) -> bool:
-            """A chain branch runs in the teacher, or in the mainline when the decision that started this attempt asked
-            for it (under kit.restore_branch, as the kit's own branches); otherwise it is reported withheld."""
+        def _restage_allowed(self, why: str) -> bool:
             if not self.mainline:
                 return True
-            if (self.kit or {}).get("restore_branch") and self.cur_action in CHAIN_BRANCHES[branch]:
-                return True
-            self.withheld_fired.append({"id": f"kit:{branch}", "reason": why})
+            self.withheld_fired.append({"id": "kit:restage", "reason": why})
             if self.report_fn is not None:
                 try:
-                    self.report_fn(f"kit:{branch}", why)
+                    self.report_fn("kit:restage", why)
                 except Exception:  # noqa: BLE001
                     pass
             return False
 
-        def _variant(self, name: str, key: str, over: dict):
-            k = f"{name}|{key}"
-            if k not in self.extra:
-                ref, m = self.stage_meta[name]
-                sub = self._mk(ref, variant_meta(m, over))
-                if self.kit is not None:
-                    sub.setup(self.kit)
-                if self.mainline:
-                    sub.withhold(self.report_fn)
-                self.extra[k] = sub
-            return self.extra[k]
-
-        def _run_sub(self, sub, name: str, ex, label: str = "") -> dict:
-            self.note("stage_start", stage=name, variant=label)
-            try:
-                v = sub.run(ex) or {}
-            except Exception as e:  # noqa: BLE001 - a crashed stage is a failed stage
-                v = {"success": False, "reason": f"stage {name} raised {e!r}"}
-            self.events += [{**e, "stage": name} for e in (getattr(sub, "events", None) or [])]
-            self.withheld_fired += [w for w in (getattr(sub, "withheld_fired", None) or []) if w not in self.withheld_fired]
-            ok = bool(v.get("success"))
-            self.stage_log.append({"stage": name, "variant": label, "success": ok,
-                                   "reason": str(v.get("reason") or "")[:200], "t": round(float(ex.t), 2)})
-            self.note("stage_end", stage=name, variant=label, success=ok, reason=str(v.get("reason") or "")[:200])
-            return v
-
-        @staticmethod
-        def _when(rule: dict, reason: str) -> bool:
-            w = rule.get("when")
-            return not w or any(x in (reason or "") for x in w)
-
-        def _stage(self, i: int, ex) -> dict:
-            name, st, sub = self.stage_names[i], self.stage_cfgs[i], self.subs[i]
-            v = self._run_sub(sub, name, ex)
-            if v.get("success"):
-                return v
-            why = str(v.get("reason") or "")
-            rd = st.get("redo")
-            if rd and self._when(rd, why) and self._branch("redo", f"step {i + 1}: {why}: redo {rd['stage']}"):
-                j = self.stage_names.index(rd["stage"])
-                r = self._run_sub(self._variant(rd["stage"], "redo", rd.get("cfg") or {}), rd["stage"], ex, "redo")
-                if r.get("success"):
-                    self.done.add(j)
-                    v = self._run_sub(sub, name, ex, "after redo")
-                    if v.get("success"):
-                        return v
-                    why = str(v.get("reason") or "")
-            for k, alt in enumerate(st.get("alternates") or []):
-                if not self._when(alt, why):
-                    continue
-                if not self._branch("alternate", f"step {i + 1}: {why}: {alt.get('name', k)}"):
-                    break
-                v = self._run_sub(self._variant(name, f"alt{k}", alt.get("cfg") or {}), name, ex, alt.get("name") or f"alt{k}")
-                if v.get("success"):
-                    return v
-                why = str(v.get("reason") or "")
-            if int(self.chain_cfg.get("retry", 1)) > 0 and self._branch("restage", f"step {i + 1} failed: {why}"):
-                v = self._run_sub(sub, name, ex, "retry")
-            return v
-
         def run(self, ex) -> dict:
             self.ex = ex
             self.events = []
-            action, self.next_action = self.next_action, None
-            self.cur_action = action
-            for i in range(len(self.subs)):
+            self.next_action = None
+            verdict = {"success": False, "reason": "", "attempts": 0}
+            for i, sub in enumerate(self.subs):
                 name = self.stage_names[i]
                 if i in self.done:
                     self.note("stage_done_before", stage=name)
                     continue
-                self.caption(f"step {i + 1} of {len(self.subs)}")
-                v = self._stage(i, ex)
-                if not v.get("success"):
-                    return {"success": False, "reason": f"step {i + 1} ({name}): {v.get('reason')}", "attempts": 1,
-                            "stage": name, "stages": list(self.stage_log), "withheld_fired": list(self.withheld_fired)}
-                self.done.add(i)
-            return {"success": True, "reason": "", "attempts": 1, "stages": list(self.stage_log),
-                    "withheld_fired": list(self.withheld_fired)}
+                tries = 1 + int(self.chain_cfg.get("retry", 1))
+                for k in range(tries):
+                    self.note("stage_start", stage=name, i=i, attempt=k + 1)
+                    self.caption(f"step {i + 1} of {len(self.subs)}")
+                    try:
+                        v = sub.run(ex) or {}
+                    except Exception as e:  # noqa: BLE001 - a crashed stage is a failed stage
+                        v = {"success": False, "reason": f"stage {name} raised {e!r}"}
+                    self.events += [{**e, "stage": name} for e in (getattr(sub, "events", None) or [])]
+                    self.withheld_fired += [w for w in (getattr(sub, "withheld_fired", None) or []) if w not in self.withheld_fired]
+                    ok = bool(v.get("success"))
+                    self.stage_log.append({"stage": name, "attempt": k + 1, "success": ok, "reason": str(v.get("reason") or "")[:200],
+                                           "t": round(float(ex.t), 2)})
+                    self.note("stage_end", stage=name, success=ok, reason=str(v.get("reason") or "")[:200])
+                    if ok:
+                        self.done.add(i)
+                        break
+                    if k + 1 < tries and not self._restage_allowed(f"step {i + 1} failed: {v.get('reason')}"):
+                        break
+                if i not in self.done:
+                    verdict = {"success": False, "reason": f"step {i + 1} ({name}): {v.get('reason')}", "attempts": 1,
+                               "stage": name, "stages": list(self.stage_log)}
+                    verdict["withheld_fired"] = list(self.withheld_fired)
+                    return verdict
+            verdict = {"success": True, "reason": "", "attempts": 1, "stages": list(self.stage_log),
+                       "withheld_fired": list(self.withheld_fired)}
+            return verdict
 
     return Chain
 

@@ -138,7 +138,13 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     if lay.get("joints"):   # D99 family 3: a condition's joint drive changes (tasks.kit.articulated); none = as before
         from .articulated import joint_overs   # noqa: PLC0415
         jov = joint_overs(task, lay["joints"])
+    era2 = {}
+    if task.get("particles") or task.get("deformables"):   # D99 families 2 / 4: /World/Era2 objects' poses this seed
+        from .particles import era2_names   # noqa: PLC0415
+        era2 = era2_names(task)
     for name, it in sorted(lay.get("items", {}).items()):
+        if name in era2:
+            continue
         if it.get("absent"):
             props.append(f'        over "{name}" (\n            active = false\n        )\n        {{\n        }}\n')
             continue
@@ -152,6 +158,12 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     lights = []
     st = setting.read_text()
     cld, var = _level4_root(task, cld, st, kit.get("seed", 0))
+    if task.get("particles"):   # D99 family 2: a liquid asks the lab server for its canaried surface look (render only)
+        from .particles import look_layer_data   # noqa: PLC0415
+        lk = look_layer_data(task)
+        if lk:
+            i = cld.index("{")
+            cld = cld[:i + 1] + "\n        string \"exowatt:era2_look\" = " + json.dumps(lk) + cld[i + 1:]
     for name, ov in sorted((lay.get("lights") or {}).items()):
         body = list(var.pop(name, []))
         if ov.get("off"):
@@ -205,8 +217,30 @@ def Xform "World"
     over "Lights"
     {{
 {''.join(lights)}    }}
-}}
+{_era2_overs(era2, lay)}}}
 """
+
+
+def _era2_overs(era2: set, lay: dict) -> str:
+    """The /World/Era2 objects (particle fills, cloths, cables: tasks.kit.particles / tasks.kit.deformable) at this
+    seed's layout poses; an absent one inactive. Empty for every other task (the stage text unchanged)."""
+    if not era2:
+        return ""
+    out = []
+    for name in sorted(era2):
+        it = (lay.get("items") or {}).get(name)
+        if it is None:
+            continue
+        if it.get("absent"):
+            out.append(f'        over "{name}" (\n            active = false\n        )\n        {{\n        }}\n')
+            continue
+        x, y, z = it["at"]
+        w, qx, qy, qz = it["orient"]
+        out.append(f'        over "{name}"\n        {{\n'
+                   f'            quatf xformOp:orient = ({w}, {qx}, {qy}, {qz})\n'
+                   f'            double3 xformOp:translate = ({x}, {y}, {z})\n'
+                   f'            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]\n        }}\n')
+    return "\n    over \"Era2\"\n    {\n" + "".join(out) + "    }\n"
 
 
 def write_stage(task: dict, task_dir: Path, kit: dict, out_dir: Path, lab_repo: Path) -> Path:

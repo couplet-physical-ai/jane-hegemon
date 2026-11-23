@@ -74,13 +74,6 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(any("exceeds the cap" in x for x in S.preflight(p2, cl)))
         p3 = {k: v for k, v in p.items() if k != "est_tokens"}
         self.assertTrue(any("price unknown" in x for x in S.preflight(p3, cl)))
-        # D101: the probe without --max-usd has no dollar cap (no worst-case refusal); a key's own cap still binds
-        p4 = S.plan_serverless(run=P.RUN, candidate="qwen3-5-4b", campaign="jh-vlm", recipe=rec, train=tr,
-                               validation=tr, config=cfg, key={"train": {"max_usd_per_candidate": None}},
-                               model="qwen3-5-4b", est_tokens=10 ** 10, extra_hp={"dataset_max_len": 2048})
-        self.assertIsNone(p4["max_usd"])
-        self.assertEqual(S.preflight(p4, cl), [])
-        self.assertTrue(any("exceeds the cap" in x for x in S.preflight(dict(p4, max_usd=3.0), cl)))
         self.assertEqual(S.submit(p, cl)["status"], "submitted")
         m = S.meter({"ServerlessJobConfig": {"BaseModelArn": ARN}, "BillableTokenCount": 2_000_000})
         self.assertAlmostEqual(m["usd"], 1.0)

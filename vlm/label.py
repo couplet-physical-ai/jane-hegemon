@@ -6,9 +6,9 @@ by vlm/manifest.py), and its labels are kept only where it agrees with the sim's
     fs = framesets(dataset_dir)                    # every frame-set with a ground-truth `where` (gt rows), its context
     plan = select(fs, n=3000)                      # stratified by condition, decision points and hand/steal/block over-
                                                    # sampled, spread over cells; deterministic
-    res = run(plan, dataset_dir, out="labels.jsonl")   # one call per frame-set, append-only, resumable
+    res = run(plan, dataset_dir, out="labels.jsonl", max_usd=30)   # one call per frame-set, append-only, resumable
 
-    python3 -m vlm.label run --dataset DIR --out LABELS.jsonl [--n 3000] [--max-usd X] [--effort low] [--workers 4]
+    python3 -m vlm.label run --dataset DIR --out LABELS.jsonl [--n 3000] [--max-usd 30] [--effort low] [--workers 4]
                              [--focus all|decision|failure] [--seed 0]   # a top-up appends to the same file
     python3 -m vlm.label probe --dataset DIR [--n 5] [--effort low]   # a few calls, printed (no file), to pick effort
     python3 -m vlm.label stats --labels LABELS.jsonl
@@ -27,8 +27,7 @@ retried on the next resume; 8 in a row stop the run (an outage is not worth payi
 truth `placed`) its `placed` too. vlm/data.py keeps only agreeing labels.
 
 **Money.** usd per call from the gateway's response (the LiteLLM cost header, else floor.realtime's token estimate),
-summed with the file's earlier rows. `max_usd` is optional (D101: default None = no dollar stop); when given, no new
-call starts once it is reached. The count (`--n`) and the errors-in-a-row stop always apply. One row per batch of `batch` calls
+summed with the file's earlier rows; no new call starts once `max_usd` is reached. One row per batch of `batch` calls
 goes to /data/jane-hegemon/vlm/jobs.jsonl (kind `label`, read by scripts/spend.py as vlm_train).
 
 The key is the gateway's (JH_GATEWAY_KEY, as Jane's realtime uses it), read from the environment, never logged.
@@ -352,10 +351,10 @@ def _ledger(path, row: dict) -> None:
         f.write(json.dumps(row, sort_keys=True) + "\n")
 
 
-def run(plan: list[dict], dataset, out, gw=None, max_usd: float | None = None, workers: int = 4, batch: int = 100,
+def run(plan: list[dict], dataset, out, gw=None, max_usd: float = 30.0, workers: int = 4, batch: int = 100,
         ledger=LEDGER, run_name: str = "smoke-vlm", log=print) -> dict:
     """Label the plan's frame-sets not yet settled in `out` (append-only), <= `workers` calls at a time, until done or
-    the summed usd (this file's rows included) reaches `max_usd` (None: no dollar stop, D101). -> summary."""
+    the summed usd (this file's rows included) reaches `max_usd`. -> summary."""
     if gw is None:
         from floor.realtime import Gateway
         gw = Gateway(effort="low")
@@ -404,7 +403,7 @@ def run(plan: list[dict], dataset, out, gw=None, max_usd: float | None = None, w
     with ThreadPoolExecutor(max_workers=workers) as ex:
         while True:
             while len(pending) < workers and not st["stop"]:
-                if max_usd is not None and st["spent"] >= max_usd:
+                if st["spent"] >= max_usd:
                     st["stop"] = f"max_usd {max_usd} reached (${st['spent']:.2f})"
                     break
                 f = next(it, None)
@@ -470,7 +469,7 @@ def main(argv=None) -> int:
         p.add_argument("--model", default=None)
         if name == "run":
             p.add_argument("--out", required=True)
-            p.add_argument("--max-usd", type=float, default=None, help="optional dollar stop (default: none, D101)")
+            p.add_argument("--max-usd", type=float, default=30.0)
             p.add_argument("--workers", type=int, default=4)
             p.add_argument("--batch", type=int, default=100)
             p.add_argument("--run", default="smoke-vlm")

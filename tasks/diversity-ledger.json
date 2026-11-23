@@ -27,7 +27,8 @@
   "L10 trickle 1",
   "E2 step 1 insertion",
   "Era2 wave 1 prototypes",
-  "E2 step 2 multi-step"
+  "E2 step 2 multi-step",
+  "Era2 step 3 prototypes"
  ],
  "vocabulary": {
   "verbs": {
@@ -72,7 +73,8 @@
    "unstack": "take an item off another before the task can go on",
    "reslide": "kit:reslide: a pushed item turned off its line or stopped: turn it back square (push at its rear corner) or lift it over what stops it, then slide on",
    "reseat": "kit:reseat: an item hanging tilted on a dock's lip or off its seat: lift it off, square it to the dock and seat it again",
-   "none": "no challenge recovery (nominal only)"
+   "none": "no challenge recovery (nominal only)",
+   "repour": "kit:repour: look into the vessel after a pour and pour what stayed in it at a steeper tilt (D99 family 2; restored only by RETRY_STAGE)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -101,7 +103,8 @@
    "L10 trickle 1": "first-time trickle 1 of the lineage-10 series (ft-tasks-22, from Nov 23 17:02Z; one small batch per generation, one box, one canary window at a time; every task authored_for 10): lineage 9's own pool is 14 tasks in 8 rooms (slide 4, reorient 4, stack 3, insert 3; lighting variable 6, normal 4, dim 4, bright 0), so lineage 10 starts with its thinnest verbs: ONE insert into a fitted slot (v:jam -> reseat, v:stacked -> unstack; T474's geometry, the jam dock-relative) and ONE two-high stack (v:stacked -> unstack; T469's geometry), each in an ALREADY ADMITTED room with a free slot under D88's 4-per-room cap, built by its own admitted room function (no new room, no new light, no bright light): the upholsterer's materials store (normal, admitted on T563; its last slot) and the upholsterer's materials store at night (dim warm 2700 K tungsten, admitted on T576; its last slot); box-mesh heroes only (object axis capped, D79/D87); D83 reference gate; D86 pooled admission)",
    "E2 step 1 insertion": "Era 2 step 1, family 1 insertion and assembly (D99; era2-insert, from Nov 23 17:35Z): the kit's tight-tolerance fits (tasks/kit/insertion.py: exact box colliders with a box-made lead-in chamfer, contactOffset 1 mm / restOffset 0, CCD on the part; the Isaac clearance check) and ONE prototype (T911, authored_for 9, status prototype): a square steel pin into a 0.5 mm-clearance bore of an assembly jig in the electrical stores cage at night (an admitted room), v:misaligned (pin turned ~40 degrees: square it) and v:tight (0.2 mm clearance: press home, press again)",
    "Era2 wave 1 prototypes": "D99 Era 2 lab wave 1 (era2-fam-a, Nov 23): the first prototype task of families 3 (articulated), 7 (in-hand reorienting) and 8 (precise lab handling), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (task.json pool 'prototype': never a ready-pool entry), authored_for 9; kit modules tasks/kit/articulated.py, inhand.py, labhandle.py",
-   "E2 step 2 multi-step": "Era 2 step 2, family 9 long multi-step jobs (D99; era2-multi, from Nov 23 20:25Z): the kit's ordered multi-goal referee and chain teacher (tasks/kit/multistep.py) and two prototypes (T991 take out, T992 put away; authored_for 10, status prototype) chaining the drawer pull, the kit's pick and place and the drawer push in T931's admitted room"
+   "E2 step 2 multi-step": "Era 2 step 2, family 9 long multi-step jobs (D99; era2-multi, from Nov 23 20:25Z): the kit's ordered multi-goal referee and chain teacher (tasks/kit/multistep.py) and two prototypes (T991 take out, T992 put away; authored_for 10, status prototype) chaining the drawer pull, the kit's pick and place and the drawer push in T931's admitted room",
+   "Era2 step 3 prototypes": "Era 2 step 3 (era2-p-kit, Nov 23): the first prototype tasks of families 2 (pouring and scooping: granular PBD particles) and 4 (soft and deformable: a surface-deformable towel, a capsule-chain cable), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (pool 'prototype'), authored_for 11; kit modules tasks/kit/particles.py, deformable.py"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -5065,59 +5068,6 @@
    "family": "insertion-assembly"
   },
   {
-   "task": "T912",
-   "title": "Plug the shore-power plug insert into its keyed shroud",
-   "batch": "E2 step 1 insertion",
-   "lineage": 9,
-   "status": "pending",
-   "verbs": [
-    "insert"
-   ],
-   "objects": [
-    {
-     "class": "plug",
-     "colour": "black, orange key rib",
-     "material": "die-cast zinc",
-     "state": "standing on its pin face on the deck; turned end for end, key away from the keyway (v:flipped); 0.25 mm oversize, 0.15 mm clearance (v:snug)"
-    }
-   ],
-   "scene_type": "retail backroom",
-   "lighting_label": "normal",
-   "challenge_recovery": "look_again",
-   "challenge_recoveries": [
-    "look_again",
-    "reseat"
-   ],
-   "source": "tasks/T912/task.json",
-   "family": "insertion-assembly"
-  },
-  {
-   "task": "T913",
-   "title": "Seat the keyed jaw insert in the axle vise",
-   "batch": "E2 step 1 insertion",
-   "lineage": 9,
-   "status": "pending",
-   "verbs": [
-    "insert"
-   ],
-   "objects": [
-    {
-     "class": "block",
-     "colour": "black, yellow key lug",
-     "material": "steel",
-     "state": "standing on its seating face on the deck; turned end for end (v:flipped); turned ~100 degrees, 70 off the seat (v:misaligned)"
-    }
-   ],
-   "scene_type": "workshop",
-   "lighting_label": "normal",
-   "challenge_recovery": "look_again",
-   "challenge_recoveries": [
-    "look_again"
-   ],
-   "source": "tasks/T913/task.json",
-   "family": "insertion-assembly"
-  },
-  {
    "task": "T931",
    "title": "Open the notions drawer",
    "family": "articulated",
@@ -5231,7 +5181,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "in the front of the closed notions drawer (v:deep: slid to the back of the drawer; v:empty: a spare in the tote, the drawer empty)"
+     "state": "in the front of the closed notions drawer (v:ajar: drawer left 45 mm open)"
     }
    ],
    "scene_type": "workshop",
@@ -5264,7 +5214,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "on the deck beside the cabinet (v:moved: in the tote; v:taken: a tin of tacks already in the drawer's front)"
+     "state": "on the deck beside the cabinet (v:turned: 25-35 degrees)"
     }
    ],
    "scene_type": "workshop",
@@ -5274,6 +5224,139 @@
     "none"
    ],
    "source": "tasks/T992/task.json"
+  },
+  {
+   "task": "T921",
+   "title": "Pour the coriander seed into the sample tub",
+   "family": "pouring-scooping",
+   "batch": "Era2 step 3 prototypes",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "pour"
+   ],
+   "objects": [
+    {
+     "class": "cup",
+     "colour": "steel grey, green band",
+     "material": "steel",
+     "state": "measuring cup half full of whole mustard seed (granular, 3 mm grains); red lentils that slide less freely (v:short)"
+    },
+    {
+     "class": "tub",
+     "colour": "white, red band",
+     "material": "plastic",
+     "state": "empty sample tub, set further back and turned (v:far)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "repour",
+    "look_again"
+   ],
+   "source": "tasks/T921/task.json"
+  },
+  {
+   "task": "T922",
+   "title": "Pour the tea from the tumbler into the beaker",
+   "family": "pouring-scooping",
+   "batch": "Era2 step 3 prototypes",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "pour"
+   ],
+   "objects": [
+    {
+     "class": "tumbler",
+     "colour": "clear glass, amber tea",
+     "material": "glass",
+     "state": "thin glass tumbler holding 150 mL of brewed tea (PBD liquid); further left (v:left)"
+    },
+    {
+     "class": "beaker",
+     "colour": "clear",
+     "material": "glass",
+     "state": "empty glass beaker; further back, partly beyond its usual place (v:far)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "none"
+   ],
+   "source": "tasks/T922/task.json"
+  },
+  {
+   "task": "T941",
+   "title": "Take the hand towel off the rail and put it in the laundry tub",
+   "family": "soft-deformable",
+   "batch": "Era2 step 3 prototypes",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "push/slide",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "towel",
+     "colour": "green",
+     "material": "terry cotton (cloth)",
+     "state": "hand towel draped over a rail; slid along it (v:slid) or hanging lower on the robot's side (v:low)"
+    },
+    {
+     "class": "tub",
+     "colour": "blue",
+     "material": "plastic",
+     "state": "empty laundry tub"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "regrasp",
+   "challenge_recoveries": [
+    "none",
+    "regrasp"
+   ],
+   "source": "tasks/T941/task.json"
+  },
+  {
+   "task": "T942",
+   "title": "Press the instrument lead into the cable clip",
+   "family": "soft-deformable",
+   "batch": "Era2 step 3 prototypes",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "cable",
+     "colour": "orange",
+     "material": "PVC",
+     "state": "loose instrument lead on the deck; lying further away (v:far) or turned 15 degrees to the clip (v:skewed)"
+    },
+    {
+     "class": "clip",
+     "colour": "natural white",
+     "material": "nylon",
+     "state": "open saddle clip screwed to the deck"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "reorient"
+   ],
+   "source": "tasks/T942/task.json"
   }
  ]
 }

@@ -1,0 +1,537 @@
+{
+ "id": "T921",
+ "title": "Pour the seed sample into the sample tub",
+ "setting": "Spice importer's store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a steel measuring cup half full of a whole-seed sample and an empty white sample tub with a red band on the deck, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of sack labels, a bundle of bag ties and a pick list on the deck's far half; pallets of jute sacks of peppercorns and paper sacks of paprika, steel shelving of mixed cartons and tins, plywood tea chests, a pallet of cartons of cinnamon, star anise and cloves, a platform scale with a sack on it, a sack trolley, empty pallets and an order board around it.",
+ "lighting": "Night: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the chests and the walls in shadow.",
+ "objects": [
+  "seed cup: steel measuring cup with a green printed band, 64 x 64 x 85 mm, about half full of whole yellow mustard seed (about 96 g, round, 3 mm, free-flowing); in v:short red lentils (about 109 g, flat, they slide less freely)",
+  "sample tub: white plastic tub with a red band near the rim, 126 x 126 x 70 mm, empty, on the deck's right"
+ ],
+ "goal": "Most of the seed (at least 60 % by mass) is in the sample tub, no more than 25 % of it lies outside the tub and the cup, and the cup is set back down and let go.",
+ "challenges": [
+  {
+   "condition": "v:short",
+   "what": "the sample is red lentils, which slide less freely: at the usual tilt about half stays in the cup; the robot must see what is left and pour the rest at a steeper tilt (a re-run at the usual tilt leaves it in the cup)"
+  },
+  {
+   "condition": "v:far",
+   "what": "the sample tub stands further back and to the right, turned about 15 degrees, partly beyond where it usually stands: the robot must look wider to see all of its rim, then make a longer, angled carry"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:short",
+  "v:far"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:short": "isaac",
+  "v:far": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T921.routine:Routine",
+ "gt": "tasks.T921.gt:score",
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Spice importer's store, wire rack: the steel measuring cup on the top deck holds a sample of whole seed. Pour all of the seed into the white sample tub with the red band, without spilling it on the deck, then set the cup back down.",
+ "station_label": "Exowatt Austin spice importer's store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "seed_cup": {
+    "at": [
+     0.45,
+     0.0,
+     0.7865
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 6
+   },
+   "sample_tub": {
+    "at": [
+     0.46,
+     -0.16,
+     0.7865
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 6
+   },
+   "mustard": {
+    "rel": "seed_cup",
+    "at": [
+     0.0,
+     0.0,
+     0.7865
+    ],
+    "yaw_deg": 0
+   },
+   "lentils": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:short": {
+    "items": {
+     "mustard": {
+      "absent": true
+     },
+     "lentils": {
+      "absent": false,
+      "rel": "seed_cup",
+      "at": [
+       0.0,
+       0.0,
+       0.7865
+      ],
+      "yaw_deg": 0
+     }
+    }
+   },
+   "v:far": {
+    "items": {
+     "sample_tub": {
+      "at": [
+       0.57,
+       -0.25,
+       0.7865
+      ],
+      "yaw_deg": 15,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 5
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "seed_cup",
+   "size": [
+    0.064,
+    0.064,
+    0.085
+   ],
+   "mass": 0.249,
+   "mu": 0.6,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.45,
+    0.0
+   ],
+   "half": [
+    0.08,
+    0.08
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.48,
+    -0.17
+   ],
+   "half": [
+    0.11,
+    0.1
+   ],
+   "surface_z": 0.786
+  },
+  "pour": {
+   "grip_below_rim": 0.03,
+   "lift_m": 0.13,
+   "clear_m": 0.02,
+   "lip_in": 0.045,
+   "tilt_deg": 120,
+   "tilt_rest_deg": 150,
+   "rest_bed_m": 0.008,
+   "cup_wall": 0.003,
+   "step_deg": 10,
+   "hold_s": 3.0,
+   "torque": 2.0,
+   "target_size": [
+    0.126,
+    0.126,
+    0.07
+   ],
+   "set_down": true,
+   "arm": "right",
+   "step_s_hi": 1.2,
+   "pauses": {
+    "90": 1.0,
+    "110": 1.0,
+    "130": 1.0
+   },
+   "untilt_s": 3.0
+  },
+  "retries": 1,
+  "wide_m": 0.12,
+  "movable": [
+   "sample_tub"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "seed_in_the_tub",
+    "kind": "mass_in_vessel",
+    "vessel": "sample_tub",
+    "min_frac": 0.6
+   },
+   {
+    "name": "little_spilled",
+    "kind": "spill_below",
+    "regions": {
+     "tub": {
+      "vessel": "sample_tub"
+     },
+     "cup": {
+      "vessel": "seed_cup"
+     }
+    },
+    "max_frac": 0.25,
+    "deck_z": 0.786
+   },
+   {
+    "name": "cup_let_go",
+    "kind": "released",
+    "object": "seed_cup"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.05,
+   -0.7,
+   1.25
+  ],
+  "target": [
+   0.47,
+   -0.08,
+   0.84
+  ],
+  "hfov_deg": 45
+ },
+ "finishes": [
+  {
+   "items": [
+    "seed_cup"
+   ],
+   "of_color": [
+    "#9aa0a6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed",
+   "texture_m": 0.08
+  },
+  {
+   "items": [
+    "sample_tub"
+   ],
+   "of_color": [
+    "#e9e9e4"
+   ],
+   "roughness": 0.35,
+   "texture": "speckle",
+   "texture_m": 0.2
+  },
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#c8bca6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e6dfcf",
+    "#c9a46e",
+    "#ddd4bf",
+    "#b8935f",
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42",
+    "#8d9093"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#736c63",
+    "#8a3a22"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#b59a6e"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#c98a1f",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#a8322c",
+    "#5a1f2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    -0.45,
+    1.0,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 11,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 2,
+ "particles": {
+  "system": {
+   "kind": "granular",
+   "spacing": 0.003,
+   "iters": 16
+  },
+  "fills": [
+   {
+    "name": "mustard",
+    "in": "seed_cup",
+    "shape": "box",
+    "half": [
+     0.029,
+     0.029
+    ],
+    "z0": 0.003,
+    "z1": 0.045000000000000005,
+    "bulk_density": 700.0,
+    "look": "amber_pellets",
+    "material": {
+     "friction": 0.35,
+     "particleFrictionScale": 1.0
+    }
+   },
+   {
+    "name": "lentils",
+    "in": "seed_cup",
+    "shape": "box",
+    "half": [
+     0.029,
+     0.029
+    ],
+    "z0": 0.003,
+    "z1": 0.045000000000000005,
+    "bulk_density": 800.0,
+    "look": "red_lentils",
+    "material": {
+     "friction": 0.7,
+     "particleFrictionScale": 1.2
+    }
+   }
+  ],
+  "note": "whole seed as 3 mm PBD solid grains (adhesion 0, cohesion 0): mustard (friction 0.35, bulk 700 kg/m3) and red lentils (friction 0.7 x 1.2, bulk 800 kg/m3), each fill its own particle system; the real seeds are 2-4 mm"
+ },
+ "pool": "prototype",
+ "status": "prototype",
+ "era": 2,
+ "scene_sha256": {
+  "mjcf": "a7171222ea12d258502835b664174dcb60faef8b7c40554d59ad3d9929474f88",
+  "usd": "14802d8ef1671ea4ef33cffb2df3c958e91eacf26194212dc252b2a13f419671",
+  "isaac": "c14a4bb12e14119dce02ea4764f5c14ef6ead4549eee6f53572d0de6856c3be7",
+  "realism": "7d4fe372c6409d6c21ac9e738edc39acd011b66a425ee9783612654b690dfadb",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "f857a064def649fa6ad88ba9059cfaa64541c402ee8c24f673f6469b4b2b699f",
+  "realism4": "33bf79f84ccf43b438d2e05a7045fdaa53e5bdc058876e84374f367fc347d600"
+ }
+}

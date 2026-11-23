@@ -11,18 +11,18 @@
  "goal": "The drawer was opened, the carton of webbing clips set inside it from the deck, and the drawer closed with the carton in it (open at most 15 mm), in that order.",
  "challenges": [
   {
-   "condition": "v:moved",
-   "what": "the carton is not on the deck where the job takes it from but in the grey tote (the second place the work order names, kit:alternate)"
+   "condition": "v:ajar",
+   "what": "the drawer was left open about 45 mm: the handle is closer than taught and the robot pulls only the rest of the way"
   },
   {
-   "condition": "v:taken",
-   "what": "a tin of tacks already sits in the front of the drawer where the carton goes: the carton is set in the free place beside it (the kit's look again)"
+   "condition": "v:turned",
+   "what": "the carton lies turned 25-35 degrees on the deck: it is grasped turned and squared to the drawer when it is set in"
   }
  ],
  "conditions": [
   "nominal",
-  "v:moved",
-  "v:taken"
+  "v:ajar",
+  "v:turned"
  ],
  "profiles": [
   "reg",
@@ -30,15 +30,15 @@
  ],
  "backend": {
   "nominal": "isaac",
-  "v:moved": "isaac",
-  "v:taken": "isaac"
+  "v:ajar": "isaac",
+  "v:turned": "isaac"
  },
  "orb": "scene.orb",
  "routine": "tasks.T992.routine:Routine",
  "gt": "tasks.T992.gt:score",
  "horizon_s": 480.0,
  "episode_timeout_s": 3600,
- "work_order": "Upholsterer's materials store, wire rack: the small kraft carton of webbing clips (about 60 x 50 x 40 mm) is on the top deck, left of the grey steel notions cabinet (if it is not there, it is in the grey tote on the left of the deck). Put it away: open the cabinet's drawer by its chrome handle, set the carton of clips in the front of the drawer, beside anything already there, then push the drawer closed.",
+ "work_order": "Upholsterer's materials store, wire rack: the small kraft carton of webbing clips (about 60 x 50 x 40 mm) is on the top deck, left of the grey steel notions cabinet. Put it away: open the cabinet's drawer by its chrome handle, set the carton of clips inside the drawer, then push the drawer closed.",
  "station_label": "Exowatt Austin upholsterer's materials store, wire rack",
  "bench": {
   "at": [
@@ -75,40 +75,26 @@
    }
   },
   "conditions": {
-   "v:moved": {
+   "v:ajar": {
     "items": {
-     "clip_carton": {
+     "drawer": {
       "at": [
-       0.42,
-       0.33,
-       0.804
+       0.635,
+       -0.04,
+       0.833
       ],
-      "rel": null,
-      "yaw_deg": 0,
       "jitter_xy": [
-       0.01,
-       0.01
-      ],
-      "jitter_yaw_deg": 8
+       0.004,
+       0.0
+      ]
      }
     }
    },
-   "v:taken": {
+   "v:turned": {
     "items": {
-     "tack_tin": {
-      "absent": false,
-      "rel": "drawer",
-      "at": [
-       -0.04,
-       0.04,
-       0.8195
-      ],
-      "yaw_deg": 0,
-      "jitter_xy": [
-       0.004,
-       0.004
-      ],
-      "jitter_yaw_deg": 3
+     "clip_carton": {
+      "yaw_deg": 30,
+      "jitter_yaw_deg": 5
      }
     }
    }
@@ -206,18 +192,7 @@
        ],
        "surface_z": 0.802,
        "drop_clear": 0.008,
-       "item_yaw_deg": 0,
-       "spots": [
-        [
-         0.535,
-         -0.04
-        ],
-        [
-         0.535,
-         -0.1
-        ]
-       ],
-       "spots_any": true
+       "item_yaw_deg": 0
       },
       "place_check": {
        "center": [
@@ -226,7 +201,7 @@
        ],
        "half": [
         0.03,
-        0.028
+        0.06
        ],
        "surface_z": 0.802
       },
@@ -234,31 +209,8 @@
       "retries": 2,
       "wide_m": 0.04,
       "lift_m": 0.12,
-      "look_height": 0.3,
-      "movable": [
-       "tack_tin"
-      ]
-     },
-     "alternates": [
-      {
-       "name": "from_tote",
-       "cfg": {
-        "pick": {
-         "center": [
-          0.42,
-          0.33
-         ],
-         "half": [
-          0.08,
-          0.06
-         ],
-         "surface_z": 0.784
-        },
-        "wide_m": 0.03,
-        "lift_m": 0.14
-       }
-      }
-     ]
+      "look_height": 0.3
+     }
     },
     {
      "name": "close_drawer",

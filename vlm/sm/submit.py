@@ -372,9 +372,7 @@ def plan_serverless(*, run: str, candidate: str, campaign: str, recipe: dict, tr
     """A `sagemaker-serverless` plan. Token-metered: the worst case is `est_tokens` (the caller's upper estimate of
     tokens per epoch, images included) x epochs x the pinned per-token price x SERVERLESS_SAFETY; with no price or no
     estimate it is unknown and preflight refuses (fail closed). `model`: a C.SERVERLESS_MODELS name (None = the
-    original C.SERVERLESS, whose digest and name are unchanged). D101: `max_usd` None with the key's
-    `max_usd_per_candidate` None (the probe without --max-usd) = no dollar cap: preflight skips the worst-case check."""
-    cap = key["train"].get("max_usd_per_candidate") if max_usd is None else max_usd
+    original C.SERVERLESS, whose digest and name are unchanged)."""
     parts = [json.dumps(config, sort_keys=True), recipe["arn"], train["sha256"], validation["sha256"], "serverless",
              attempt]
     if model is not None or extra_hp:
@@ -385,7 +383,7 @@ def plan_serverless(*, run: str, candidate: str, campaign: str, recipe: dict, tr
                              train_uri=train["uri"], validation_uri=validation["uri"], config=config, model=model,
                              extra_hp=extra_hp)
     plan = {"backend": "sagemaker-serverless", "name": name, "request": req,
-            "max_usd": None if cap is None else float(cap),
+            "max_usd": float(key["train"]["max_usd_per_candidate"] if max_usd is None else max_usd),
             "price": {"usd_h": None, "per_token": C.serverless_token_price(recipe["arn"])},
             "expect": {"train": train["sha256"], "validation": validation["sha256"]}, "run": run,
             "candidate": candidate, "campaign": campaign, "mode": "train"}
@@ -536,9 +534,7 @@ def preflight(plan: dict, cl) -> list[str]:
         check("hub", hub)
 
     usd = worst_case_usd(plan)
-    if "max_usd" in plan and plan["max_usd"] is None:
-        pass                      # D101: a plan made without a dollar cap (serverless probe); time bounds still apply
-    elif usd is None:
+    if usd is None:
         probs.append(f"price unknown for {plan['backend']} (fail closed: no price, no job)")
     elif plan.get("max_usd") is None or usd > float(plan["max_usd"]) + 1e-9:
         how = (f"{plan.get('est_tokens')} tokens x epochs x ${plan['price'].get('per_token')}/token x {SERVERLESS_SAFETY}"

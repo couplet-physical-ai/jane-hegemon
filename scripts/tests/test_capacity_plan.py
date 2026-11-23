@@ -334,52 +334,6 @@ class Driver(TL.World_):
         self.d.keep_warm(4, {})
         self.assertEqual(sorted(self.downs), [(4, "od1"), (4, "od2")])
 
-    def test_lineage9_floor_equals_target_and_lineage8_is_not_replanned(self):
-        """D101 addendum 1, ruling 1: lineages/lineage-9/capacity-plan.json (the real file) sets the on-demand floor to the
-        target from lineage 9 only. Lineage 8 keeps lineage 5's plan (pre_capacity_plan(8) never reads lineage 9's file and
-        capacity_refresh(8) has no plan of lineage 8's own to re-plan from); at lineage 9's start on-demand fills to the
-        target, and its warm pool releases no idle on-demand box for being above a lower floor."""
-        for k in (5, 9):
-            (self.live / f"lineages/lineage-{k}").mkdir(parents=True)
-            (self.live / f"lineages/lineage-{k}/capacity-plan.json").write_bytes(
-                (REPO / f"lineages/lineage-{k}/capacity-plan.json").read_bytes())
-        p9 = json.loads((REPO / "lineages/lineage-9/capacity-plan.json").read_text())["on_demand"]
-        self.assertEqual((p9["lanes_floor"], p9["lanes_target"]), (80, 80))
-        self.assertIn("D101 addendum 1", json.loads((REPO / "lineages/lineage-9/capacity-plan.json").read_text())["_doc"])
-        for k in (8, 9):
-            (self.live / f"pack/exams/lineage-{k}.json").write_text(json.dumps(EXAM4))
-            (self.runs / f"lineage-{k}").mkdir(parents=True)
-        self.assertEqual(L.pre_capacity_plan(8)[1], "lineages/lineage-5/capacity-plan.json")
-        self.assertEqual(L.pre_capacity_plan(8)[0]["on_demand"]["lanes_floor"], 70)
-        self.assertEqual(L.pre_capacity_plan(9)[1], "lineages/lineage-9/capacity-plan.json")
-        self.assertEqual(L.pre_capacity_plan(10)[1], "lineages/lineage-9/capacity-plan.json")   # inherited onward
-        # lineage 8, running on lineage 5's plan: the new file re-plans nothing
-        cap8 = {"campaign": "jh-l1", "planned_lanes": 80, "od_floor": 70, "od_regions": ["us-east-1", "us-east-2"],
-                "plan_sha": L.pre_capacity_plan(8)[2], "plan_from": "lineages/lineage-5/capacity-plan.json"}
-        (self.runs / "lineage-8/capacity.json").write_text(json.dumps(cap8))
-        before = (self.runs / "lineage-8/capacity.json").read_text()
-        self.d.capacity_refresh(8, {})
-        self.assertEqual((self.runs / "lineage-8/capacity.json").read_text(), before)
-        self.assertEqual(list((self.runs / "lineage-8").glob("capacity.json.prev-*")), [])
-        # lineage 9's first tick: spot reaches 60, on-demand 30 -> on-demand fills to the target (lineage 5's plan: 70)
-        self.w.fleet_reach_od = lambda camp, lanes, regions: (60, {"lanes_on_demand": 30, "usd_h_on_demand": 1.0}, "fake")
-        cap = self.d.capacity_at_start(9, {}, 3)
-        self.assertEqual((cap["planned_lanes"], cap["lanes_spot"], cap["lanes_on_demand"], cap["od_floor"],
-                          cap["plan_from"]), (80, 60, 20, 80, "lineages/lineage-9/capacity-plan.json"))
-        old = L._capacity_plan().build(EXAM4, 3, 60, od=L.pre_capacity_plan(8)[0]["on_demand"],
-                                       od_reach={"lanes_on_demand": 30})
-        self.assertEqual((old["planned_lanes"], old["lanes_on_demand"]), (70, 10))
-        # 60 spot + 3 idle on-demand boxes = 78 live: kept (no lower floor), topped up toward 80 with on-demand
-        self.od_status(60, [("od1", 0), ("od2", 0), ("od3", 0)])
-        self.d.keep_warm(9, {})
-        self.assertEqual(self.downs, [])
-        self.assertEqual(self.ups, [(9, "jh-l1", 80, {"regions": ["us-east-1", "us-east-2"]})])
-        # the same fleet under lineage 8's floor-70 plan: an idle on-demand box goes
-        cap8.update(planned_lanes=80)
-        (self.runs / "lineage-8/capacity.json").write_text(json.dumps(cap8))
-        self.d.keep_warm(8, {})
-        self.assertEqual(self.downs, [(8, "od3")])
-
     def test_lineage_end_releases_on_demand_and_spot_plans_never(self):
         self.od_plan()
         self.od_status(60, [("od1", 0)])

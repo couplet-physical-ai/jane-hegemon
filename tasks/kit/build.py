@@ -177,6 +177,12 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
     if tj.get("articulated"):   # D99 family 3: the props' joints (tasks.kit.articulated); without the key nothing changes
         from .articulated import author   # noqa: PLC0415
         author(stage, tj)
+    if tj.get("particles"):   # D99 family 2: particle media (tasks.kit.particles); without the key nothing changes
+        from .particles import author as p_author   # noqa: PLC0415
+        p_author(stage, tj)
+    if tj.get("deformables"):   # D99 family 4: cloth and cables (tasks.kit.deformable); without the key nothing changes
+        from .deformable import author as d_author   # noqa: PLC0415
+        d_author(stage, tj)
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
     dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit"}

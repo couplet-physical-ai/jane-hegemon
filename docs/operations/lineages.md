@@ -397,12 +397,6 @@ first). None is an exam key, so no digest moves. Why each is measurement-neutral
   on-demand quota headroom. No dollar cap (D101): an old block's `usd_h_cap_extra` is ignored. `planned_lanes` =
   `lanes_spot` + `lanes_on_demand`, which `capacity_check.py` reads unchanged. Tokyo stays out (no lab AMI or
   snapshot there, and every L2 call would cross the Pacific twice through the gateway tunnel).
-- **From lineage 9 (D101 addendum 1, ruling 1).** `lineages/lineage-9/capacity-plan.json` sets `lanes_floor` =
-  `lanes_target` = 80 (regions unchanged). On-demand fills up to the target when spot falls short, and the warm pool
-  releases an idle on-demand box only when the live lanes exceed the plan, never for being above a lower floor. Lineage
-  8 keeps lineage 5's plan (floor 70): a lineage reads its own file or an earlier one's, never a later one's, so the new
-  file re-plans nothing mid-lineage. Later lineages without a file of their own inherit lineage 9's.
-  `scripts/era2.py plan`'s default `--lanes` is the step lineage's `lanes_target` (80).
 - **Read it yourself:** `python3 scripts/capacity_plan.py N` (read-only; `--no-fleet` skips AWS).
 - **Change it.** Edit `runs/lineage-N/capacity.json` at any time. The night cap reads it at every slot request, and
   the warm pool and `capacity_check.py` on their next pass.

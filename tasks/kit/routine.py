@@ -1409,7 +1409,6 @@ class PickPlace(Transfer):
         if not r.ok:
             return r
         self.ex.settle(0.1)
-        self.at_grasp(side, pose, ck_d)
         half = self.true_width(it) / 2
         self.caption("grasp: close")
         # the target sits GRIP_PRELOAD inside the item's known width: the gripper law ramps its feed-forward down
@@ -1450,10 +1449,6 @@ class PickPlace(Transfer):
         if not r.ok:
             return r
         return StepResult(True, "", info={"yaw": yaw, "finger": g2})
-
-    def at_grasp(self, side: str, pose, ck: dict) -> None:
-        """Hook: the hand open around the item at the grasp pose, before the fingers close (a subclass may correct
-        the arm's steady error here; insertion). Nothing by default."""
 
     def place_item_step(self, side: str, it: Cuboid, key: str = "place") -> StepResult:
         q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)

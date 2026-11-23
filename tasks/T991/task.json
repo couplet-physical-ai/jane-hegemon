@@ -11,18 +11,18 @@
  "goal": "The drawer was opened, the carton of webbing clips taken out of it and set in the kit tray (at rest, released), and then the drawer closed again (open at most 15 mm), in that order.",
  "challenges": [
   {
-   "condition": "v:deep",
-   "what": "the carton has slid to the back of the drawer: the usual 10 cm pull leaves it under the cabinet's top rail, so the first step's result does not serve the second; the drawer must be pulled out farther (redo the opening, kit:redo) before the carton can be taken"
+   "condition": "v:ajar",
+   "what": "the drawer was left open about 45 mm with the carton in it: the handle is closer than taught, the robot pulls only the rest of the way, and the close starts from wherever the pull ended"
   },
   {
-   "condition": "v:empty",
-   "what": "the drawer is empty: the carton is not where the job takes it from; a spare carton is taken from the grey tote on the left (the second place, kit:alternate), and the drawer is still closed at the end"
+   "condition": "v:stiff",
+   "what": "the drawer's slides drag about 3.5 times harder: the pull and the push both work against more load, and the carton rides a drawer that moved harder"
   }
  ],
  "conditions": [
   "nominal",
-  "v:deep",
-  "v:empty"
+  "v:ajar",
+  "v:stiff"
  ],
  "profiles": [
   "reg",
@@ -30,15 +30,15 @@
  ],
  "backend": {
   "nominal": "isaac",
-  "v:deep": "isaac",
-  "v:empty": "isaac"
+  "v:ajar": "isaac",
+  "v:stiff": "isaac"
  },
  "orb": "scene.orb",
  "routine": "tasks.T991.routine:Routine",
  "gt": "tasks.T991.gt:score",
  "horizon_s": 480.0,
  "episode_timeout_s": 3600,
- "work_order": "Upholsterer's materials store, wire rack: the small kraft carton of webbing clips for the sofa job (about 60 x 50 x 40 mm) is in the notions drawer of the grey steel cabinet on the top deck. Open the drawer by its chrome handle, take the carton of clips out (if the drawer has none, take a spare carton from the grey tote on the left of the deck) and put it in the shallow grey kit tray on the right end of the deck, then push the drawer closed again.",
+ "work_order": "Upholsterer's materials store, wire rack: the small kraft carton of webbing clips for the sofa job (about 60 x 50 x 40 mm) is in the notions drawer of the grey steel cabinet on the top deck. Open the drawer by its chrome handle, take the carton of clips out and put it in the shallow grey kit tray on the right end of the deck, then push the drawer closed again.",
  "station_label": "Exowatt Austin upholsterer's materials store, wire rack",
  "bench": {
   "at": [
@@ -76,36 +76,25 @@
    }
   },
   "conditions": {
-   "v:deep": {
+   "v:ajar": {
     "items": {
-     "clip_carton": {
+     "drawer": {
       "at": [
-       0.02,
-       0.0,
-       0.822
+       0.635,
+       -0.04,
+       0.833
       ],
       "jitter_xy": [
        0.004,
-       0.01
+       0.0
       ]
      }
     }
    },
-   "v:empty": {
-    "items": {
-     "clip_carton": {
-      "at": [
-       0.42,
-       0.33,
-       0.804
-      ],
-      "rel": null,
-      "yaw_deg": 0,
-      "jitter_xy": [
-       0.01,
-       0.01
-      ],
-      "jitter_yaw_deg": 8
+   "v:stiff": {
+    "joints": {
+     "drawer/slide": {
+      "damping": 90.0
      }
     }
    }
@@ -183,11 +172,11 @@
       },
       "pick": {
        "center": [
-        0.535,
+        0.533,
         -0.04
        ],
        "half": [
-        0.05,
+        0.034,
         0.075
        ],
        "surface_z": 0.802
@@ -220,36 +209,7 @@
       "wide_m": 0.02,
       "lift_m": 0.1,
       "look_height": 0.3
-     },
-     "redo": {
-      "stage": "open_drawer",
-      "cfg": {
-       "articulated": {
-        "goal_m": 0.138,
-        "over_m": 0.01
-       }
-      }
-     },
-     "alternates": [
-      {
-       "name": "spare_from_tote",
-       "cfg": {
-        "pick": {
-         "center": [
-          0.42,
-          0.33
-         ],
-         "half": [
-          0.08,
-          0.06
-         ],
-         "surface_z": 0.784
-        },
-        "wide_m": 0.03,
-        "lift_m": 0.14
-       }
-      }
-     ]
+     }
     },
     {
      "name": "close_drawer",

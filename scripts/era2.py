@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """D99 Era 2, the loop side: the step-exam writer Hegemon runs at a boundary, and the driver's Era-2 helpers.
 
-    python3 scripts/era2.py plan --step 1 [--lineage 9] [--from pack/exams/lineage-8.json] [--lanes 80]
+    python3 scripts/era2.py plan --step 1 [--lineage 9] [--from pack/exams/lineage-8.json] [--lanes 70]
                                  [--max-hours 10] [--write]
         Dry run by default: prints the plan (which pick-and-place conditions and graduated tasks are kept, the Era-2
         tasks per family, the first-time set, the shortfalls, dev cells per library and the estimated wall time). With
@@ -35,13 +35,7 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   (scripts/capacity_plan.py ISAAC_CELL_MIN) x 2 libraries / lanes. Above --max-hours a library pair, the dev reps are
   cut first (coverage before precision, addendum 1), down to 2; the cut is recorded in the exam (era2.reps_cut). A
   wall-time rule, never a cost rule (D101): the report also gives `lanes_for_full_reps`, the lane count that runs the
-  full reps within --max-hours a library pair (adding lanes is the answer D101 prefers to cutting reps). --lanes
-  defaults to lanes_target of the step lineage's capacity plan (lineages/lineage-<n>/capacity-plan.json or the newest
-  earlier one; lineage 9: 80, D101 addendum 1);
-- the training keys' dollar terms (D101 addendum 1, ruling 2): night.gpu_train.max_usd_per_night,
-  night.vlm_refresh.max_usd, vla.train.max_usd_per_candidate and vlm.train.max_usd_per_candidate are set to the top of
-  each validator's allowed range (era2.dollar_terms records old, new and bound), so only the time terms (max_min,
-  max_job_min, max_gpu_min, max_minutes; copied unchanged) bind.
+  full reps within --max-hours a library pair (adding lanes is the answer D101 prefers to cutting reps).
 """
 from __future__ import annotations
 
@@ -63,23 +57,8 @@ from floor import touchfaults as TF  # noqa: E402
 ERA2_SEED = "D99-era2-a1c5e7d2"   # fixed before any Era-2 task exists (Nov 23); never changed
 DEFAULT_P4A_CONDITIONS = 6        # D99 addendum 1
 ISAAC_CELL_MIN = 5.45             # scripts/capacity_plan.py (lineage 3 gen 0)
-DEFAULT_LANES = 70                # without any pre-registered capacity plan (plan_lanes)
+DEFAULT_LANES = 70                # lineages/lineage-5/capacity-plan.json lanes_floor
 MIN_DEV_REPS = 2
-SPEED_FROM = 4                    # scripts/lineages.py: capacity plans exist from lineage 4
-# D101 addendum 1, ruling 2: the dollar term of each exam key a step exam carries sits at the top of the key's allowed
-# range (read from its validator, never edited here), so only the key's time terms bind. (block path, dollar field,
-# validator module, its KEY_BOUNDS entry, the time terms copied unchanged)
-DOLLAR_TERMS = ((("night", "gpu_train"), "max_usd_per_night", "night.trainset", "max_usd_per_night",
-                 ("max_min", "max_job_min")),
-                (("night", "vlm_refresh"), "max_usd", "vlm.night", "max_usd", ("max_min",)),
-                (("vla", "train"), "max_usd_per_candidate", "vla.key", "train.max_usd_per_candidate", ("max_gpu_min",)),
-                (("vlm", "train"), "max_usd_per_candidate", "vlm.key", "train.max_usd_per_candidate", ("max_minutes",)))
-DOLLAR_DOC = "D101 addendum 1: only the time term binds"
-NO_BOUND_FACTOR = 20              # a key whose validator has no upper bound: 20x the old value
-# D99 note 7 (overseer): printed under every Era-2 family score (STATUS, the held-out-by-family line) and in the step
-# exam's _doc. Humans only: never in Jane's workspace or the dossier (pack.ts reads neither STATUS nor the exam's _doc).
-FAMILY_SCORE_NOTE = ("A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane "
-                     "inventing the motion (D99 notes 6-7).")
 
 
 def _lineages():
@@ -90,50 +69,6 @@ def _lineages():
         sys.modules["lineages"] = mod
         spec.loader.exec_module(mod)
     return mod
-
-
-def plan_lanes(n: int, repo: Path = REPO) -> int:
-    """The default lane count of lineage n's plan: lanes_target of its pre-registered capacity plan
-    (lineages/lineage-n/capacity-plan.json, else the newest earlier lineage's, as scripts/lineages.py pre_capacity_plan
-    reads it; D101 addendum 1: lineage 9's floor = target 80), else the plan's computed lanes are not known here:
-    DEFAULT_LANES."""
-    for k in range(n, SPEED_FROM - 1, -1):
-        p = repo / f"lineages/lineage-{k}/capacity-plan.json"
-        if p.exists():
-            od = (jload(p, {}) or {}).get("on_demand") or {}
-            return int(od.get("lanes_target") or DEFAULT_LANES)
-    return DEFAULT_LANES
-
-
-def raise_dollar_terms(e: dict) -> dict:
-    """D101 addendum 1, ruling 2 (from lineage 9's exam): each dollar term of DOLLAR_TERMS present in exam e is set to
-    the top of its validator's allowed range (NO_BOUND_FACTOR x the old value without an upper bound); the time terms
-    are untouched. The note goes next to the key where its validator takes a `_doc` (night.vlm_refresh; vla and vlm at
-    the block's top) and, for every key, under era2.dollar_terms. Mutates e. -> {path: {from, to, bound, time}}."""
-    out: dict = {}
-    for (top, blk), f, mod, bk, times in DOLLAR_TERMS:
-        b = (e.get(top) or {}).get(blk)
-        if not isinstance(b, dict) or f not in b:
-            continue
-        bounds = importlib.import_module(mod).KEY_BOUNDS[bk]
-        hi = bounds[1] if len(bounds) > 1 else None
-        old = b[f]
-        new = float(hi) if hi is not None else float(old) * NO_BOUND_FACTOR
-        b[f] = new
-        path = f"{top}.{blk}.{f}"
-        out[path] = {"from": old, "to": new, "bound": [bounds[0], hi],
-                     "time": {t: b[t] for t in times if t in b},
-                     "_doc": DOLLAR_DOC + ("" if hi is not None else f" (no upper bound: {NO_BOUND_FACTOR}x the old value)")}
-        if blk == "vlm_refresh":
-            b["_doc"] = f"{DOLLAR_DOC}: max_usd {old} -> {new} (the top of vlm/night.py's range); max_min binds."
-        elif top in ("vla", "vlm"):
-            e[top]["_doc"] = (str(e[top].get("_doc") or "") + f" {DOLLAR_DOC}: train.{f} {old} -> {new} (the top of "
-                              f"{mod.replace('.', '/')}.py's range); train.{'/'.join(times)} binds.").strip()
-    if out:
-        e.setdefault("era2", {})["dollar_terms"] = {"_doc": f"{DOLLAR_DOC}: each key's dollar term is at the top of its "
-                                                            "validator's allowed range; its time terms are lineage m's.",
-                                                    **out}
-    return out
 
 
 def jload(p: Path, default=None):
@@ -232,7 +167,7 @@ def status_block(s: dict, ref: dict | None = None, prev: dict | None = None, dir
             f"{_x(s.get('family_mean_O'))}. Families are reporting, not gates.\n\n"
             "| family | K | F | O | F_ref (D83) | direct-known reference mean (scored/tasks; admitted <= 0.90) | known "
             "scenarios | first-time scenarios |\n|---|---|---|---|---|---|---|---|\n"
-            + rows + f"\n{FAMILY_SCORE_NOTE}\n\n- **Era-1 line** (pick-and-place only, the {e1.get('scenarios', 0)} retained scenarios): "
+            + rows + f"\n- **Era-1 line** (pick-and-place only, the {e1.get('scenarios', 0)} retained scenarios): "
             f"K {_x(e1.get('K'))}{prev_txt}.\n")
 
 
@@ -262,7 +197,7 @@ def final_line(ff: dict) -> str:
                 f"{_x(b.get('O'))}")
     h, hs = c.get("headline") or {}, s.get("headline") or {}
     return (f"- **Era 2 held-out by family** (the final; D99): O {_x(h.get('O'))} vs the seed {_x(hs.get('O'))}; "
-            + "; ".join(one(f) for f in fams) + f".\n  {FAMILY_SCORE_NOTE}\n")
+            + "; ".join(one(f) for f in fams) + ".\n")
 
 
 def era1_prev(runs_root: Path, m: int, exam_n: dict) -> dict | None:
@@ -526,7 +461,7 @@ def seed_pages(n: int, exam: dict, repo: Path = REPO) -> dict:
 
 
 def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, used: set[str], *,
-              lanes: int | None = None, max_hours: float = 10.0, p4a_conditions: int = DEFAULT_P4A_CONDITIONS,
+              lanes: int = DEFAULT_LANES, max_hours: float = 10.0, p4a_conditions: int = DEFAULT_P4A_CONDITIONS,
               known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None,
               cell_min: dict | None = None) -> dict:
     """The step exam (lineage n) from lineage m's exam, the task packages and the ready pool. -> {exam, report}.
@@ -534,7 +469,6 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     and used for the wall time; absent = every cell at ISAAC_CELL_MIN, as before)."""
     L = _lineages()
     m = n - 1
-    lanes = plan_lanes(n) if lanes is None else int(lanes)
     tg = {int(f): v for f, v in (targets or {}).items()} if targets else FAM.targets(step=step)
     params = {"known_cap": int(known_cap or FAM.DEFAULT_KNOWN_CAP),
               "ft_split": dict(ft_split or FAM.DEFAULT_FT_SPLIT)}
@@ -665,7 +599,6 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
               "era2_step": {"n": step, "end_after_gen": 1},
               "era2": {**params, "targets": {str(f): tg[f] for f in fams}, "reserve": reserve,
                        **({"cell_min": {str(k): float(v) for k, v in cell_min.items()}} if cell_min else {})}})
-    report["dollar_terms"] = raise_dollar_terms(e)   # D101 addendum 1, ruling 2
     # the wrist sensor's faults per profile (stage/variants/touch.toml; floor/touchfaults.py, stage/touchspec.py): in the
     # exam file, so in its digest; reg is none, hard perturbs the wrist as it does the cameras and the gripper sensors
     st = TF.load_profiles()
@@ -719,9 +652,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                  f"{len(ft_new)} first-time tasks (the Vault's draw is family-stratified, "
                  f"{params['ft_split']['heldout']} held out per family). The lineage ends at gen 1's verdict "
                  f"(era2_step; final if promoted); lineage {n + 1} seeds from its champion and its first shipped night "
-                 f"library, adopted or not. {FAMILY_SCORE_NOTE}"
-                 + (" D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges "
-                    "(era2.dollar_terms); only the time terms bind." if report["dollar_terms"] else ""))
+                 f"library, adopted or not.")
     report["problems"] = FAM.check_exam(e)
     report["problems"] += [f"sense_touch: no table for profile {p_}" for p_ in e["profiles"] if p_ not in e["sense_touch"]]
     sp = seed_pages(n, e)
@@ -771,9 +702,6 @@ def text_report(r: dict) -> str:
     if pv:
         out.append(f"  for scale, lineage {pv['lineage']}: {pv['cells_per_library']['total']} dev cells per library, est. "
                    f"{pv['hours_per_library_pair']} h per library pair ({pv['lane_hours_per_library_pair']} lane-h)")
-    for k, v in (r.get("dollar_terms") or {}).items():
-        out.append(f"  {k}: {v['from']} -> {v['to']} (top of [{v['bound'][0]}, {v['bound'][1]}]); time terms unchanged "
-                   f"{v['time']} (D101 addendum 1: only the time term binds)")
     for p_, d in (r.get("sense_touch") or {}).items():
         out.append(f"  wrist sensor faults, {p_}: {d}")
     out.append(f"  seeds: {r.get('seeds')}")
@@ -796,8 +724,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--lineage", type=int, default=None, help="the step lineage (default: 8 + step)")
     p.add_argument("--from", dest="src", default=None, help="the previous lineage's exam (default lineage-<n-1>.json)")
     p.add_argument("--tasks-dir", default=str(REPO / "tasks"))
-    p.add_argument("--lanes", type=int, default=None,
-                   help="planned lanes (default: lanes_target of the step lineage's capacity plan, plan_lanes)")
+    p.add_argument("--lanes", type=int, default=DEFAULT_LANES)
     p.add_argument("--max-hours", type=float, default=10.0)
     p.add_argument("--p4a-conditions", type=int, default=DEFAULT_P4A_CONDITIONS)
     p.add_argument("--known-cap", type=int, default=None)
