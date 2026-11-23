@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-22T21:58:05Z",
+ "built_at": "2026-11-23T09:46:42Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -3448,8 +3448,72 @@
     "l7/g4/learn-the-help-at-the-library-silences-generic-accept/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nightsVoided": [
+     0
+    ],
+    "nights": [
+     true
+    ],
+    "champion": "g1-338a32324d4277b0",
+    "promoted": false,
+    "dO": -0.004,
+    "ciO": [
+     -0.01,
+     0.002
+    ],
+    "lowerO": -0.008,
+    "dK": 0.001,
+    "ciK": [
+     -0.007,
+     0.009
+    ],
+    "lowerK": -0.006,
+    "dF": -0.008,
+    "ciF": [
+     -0.017,
+     0
+    ],
+    "lowerF": -0.017,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.017,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": 0.004,
+      "n": 552
+     },
+     "person": {
+      "d": 0,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -0.067,
+    "nCalls": 134
    },
    "kind": "combination",
    "includes": [
@@ -3470,8 +3534,75 @@
     "l7/g4/carried-combo-every-generic-rung-carries-geometry-code-tried/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nightsVoided": [
+     1
+    ],
+    "nights": [
+     true
+    ],
+    "champion": "g1-338a32324d4277b0",
+    "promoted": false,
+    "dO": -0.009,
+    "ciO": [
+     -0.016,
+     -0.002
+    ],
+    "lowerO": -0.014,
+    "dK": -0.014,
+    "ciK": [
+     -0.023,
+     -0.004
+    ],
+    "lowerK": -0.021,
+    "dF": -0.004,
+    "ciF": [
+     -0.017,
+     0.004
+    ],
+    "lowerF": -0.013,
+    "gates": [
+     "K non-inferiority"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.017,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.067,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.011,
+      "n": 552
+     },
+     "person": {
+      "d": 0.083,
+      "n": 24
+     },
+     "stall": {
+      "d": -0.042,
+      "n": 14
+     }
+    },
+    "dCalls": 0.007,
+    "nCalls": 134
    },
    "kind": "combination",
    "includes": [
@@ -3491,8 +3622,70 @@
     "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g1-338a32324d4277b0",
+    "promoted": false,
+    "dO": -0.004,
+    "ciO": [
+     -0.008,
+     -0.001
+    ],
+    "lowerO": -0.007,
+    "dK": -0.009,
+    "ciK": [
+     -0.016,
+     -0.001
+    ],
+    "lowerK": -0.014,
+    "dF": 0,
+    "ciF": [
+     0,
+     0
+    ],
+    "lowerF": 0,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": -0.067,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.008,
+      "n": 55
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.083,
+      "n": 24
+     },
+     "object": {
+      "d": -0.01,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.003,
+      "n": 552
+     },
+     "person": {
+      "d": 0.021,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": -0.037,
+    "nCalls": 134
    },
    "kind": "combination",
    "includes": [
