@@ -277,6 +277,13 @@ class InsertFit(PickPlace):
         self.ex.settle(0.15)
         off = self._correct_xy(side, pose, "over the hole", ck_d)
         if fc.get("force"):   # opt-in: the wrist force reading (physical-ai-lab eb78b70+, lab_autonomy.force_moves)
+            if fc.get("force_lift_m"):   # start the guarded descent higher: where the part sits in the pads is known to
+                # a few mm only (the GPU smoke: 4-5 mm lower than the grasp's plan), so from approach_m it may already
+                # rest on the lead-in or the fixture's top
+                pose = pose.translated(dz=float(fc["force_lift_m"]))
+                self.linear(side, pose.translated(dx=float(off[0]), dy=float(off[1])), holding=True, label="lift a little",
+                            ck=ck_d)
+                self.ex.settle(0.15)
             if fc.get("force_miss_m"):   # a deliberate lateral miss along +x (exercises the spiral search; tests only)
                 self.linear(side, pose.translated(dx=float(off[0]) + float(fc["force_miss_m"]), dy=float(off[1])),
                             holding=True, label="miss on purpose", ck=ck_d)
@@ -312,16 +319,31 @@ class InsertFit(PickPlace):
         # 4. press
         return self.press(side, yaw, it, over=float(fc.get("press_over_m", 0.0005)))
 
+    def grip_depth(self, it: Cuboid) -> float:
+        """`fit.force` + `force_grip_depth_m`: the pads hold the part this far below its top (lower = a shorter lever for
+        the edge load of a search); every other case: the kit's grip depth, unchanged."""
+        fc = self.fit_cfg()
+        if fc and fc.get("force") and fc.get("force_grip_depth_m") is not None:
+            return float(min(float(fc["force_grip_depth_m"]), 0.9 * it.height))
+        return super().grip_depth(it)
+
     def force_insert(self, side: str, it: Cuboid, fc: dict) -> StepResult | None:
         """The force-guided insertion (`fit.force`: true; the controls layer's force moves, lab_autonomy.force_moves).
-        The part hangs `approach_m` over the mouth, still and touching nothing: tare the wrist. A guarded descent
-        (stop at `force_stop_n`, 10 N: GPU finger-pad contact chatters 2-5 N per frame, so lower per-frame stops are
-        unreliable) over the approach + the full depth + 1 mm: stopping within `seat_slack_m` of the full depth means
-        the part bottomed in the hole. An earlier stop is the part on the lead-in or the fixture's top: a spiral search
-        (press `spiral_force_n` along -z, spiral out to `spiral_radius_m`, found when the hand sinks `spiral_drop_m` for
-        3 frames), then a loose release and a follow down. Then the hand opens, and the press and the look follow as in
-        the position path. None = the force reading is not there (an older lab tree): the position path
-        runs instead."""
+        The part hangs over the mouth (`approach_m`, plus `force_lift_m` when set: where the part sits in the pads is
+        known to a few mm only, so the guarded descent starts with the part clear of the fixture), still.
+        1. `force_grip_torque` (N*m on the gripper motor, optional): squeeze the part harder first (the Anvil gripper
+           takes up to 3 N*m; the pick closes at 0.8), so an edge load does not turn it in the pads.
+        2. Tare the wrist. A guarded descent stops at `force_stop_n` on the reading low-passed at `guard_alpha` per
+           frame for `guard_confirm` frames in a row (the 60 N stop reads every raw frame), over the approach + lift +
+           the full depth + 1 mm. Where the hand stopped (the measured TCP, forward kinematics of the encoders) against
+           where it would be with the part's leading face at the mouth: more than half the depth below = in the hole.
+        3. Otherwise the part is on the lead-in or the fixture's top: a spiral search (press `spiral_force_n` along -z,
+           spiral out to `spiral_radius_m` at `spiral_pitch_m` and `spiral_speed`, leaning `spiral_tilt_rad` toward the
+           search direction; found when the hand sinks `spiral_drop_m` for 3 frames), then a loose release, the hand
+           following the part down at most `follow_m` with its fingertips kept 3 mm over the fixture.
+        4. The hand opens; the press and the look follow as in the position path.
+        None = no force reading (an older lab tree): the position path runs instead. On a lab tree before the filtered
+        stop (physical-ai-lab eb78b70) the guarded descent stops on a single frame. Numbers: insertion.FORCE."""
         try:
             from lab_autonomy import force_moves as FM   # noqa: PLC0415
         except ImportError:
@@ -329,42 +351,67 @@ class InsertFit(PickPlace):
             return None
         f = self.fit()
         ex = self.ex
+        t_start = ex.t
         down = (0.0, 0.0, -1.0)
         stop = float(fc.get("force_stop_n", 10.0))
         approach = float(fc.get("approach_m", 0.004))
         sensor = FM.sensor_for(ex)
+        rec: dict = {}
+        if fc.get("force_grip_torque"):
+            gr = ex.gripper(side, 0.0, torque=float(fc["force_grip_torque"]), max_time=1.5)
+            ex.settle(0.2)
+            rec["squeeze"] = {"torque": float(fc["force_grip_torque"]), "finger_mm": round(1e3 * float(gr.info.get("finger", -1)), 2)
+                              if isinstance(gr.info.get("finger"), (int, float)) else None}
         try:
             sensor.tare(ex, side)
         except Exception as e:  # noqa: BLE001 - no wrist reading on this server
             self.note("force_unavailable", why=repr(e)[:200])
             return None
         self.caption("into the hole, feeling for it")
-        g = FM.guarded_move(ex, side, down, force=stop, speed=float(fc.get("guard_speed", 0.005)),
-                            max_travel=approach + f.depth + 0.001, tare=False, sensor=sensor)
+        z0 = float(np.asarray(self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float)).position)[2])
+        gkw = dict(force=stop, speed=float(fc.get("guard_speed", 0.005)),
+                   max_travel=approach + float(fc.get("force_lift_m", 0.0)) + f.depth + 0.001, tare=False,
+                   sensor=sensor)
+        try:
+            g = FM.guarded_move(ex, side, down, confirm=int(fc.get("guard_confirm", 3)),
+                                alpha=float(fc.get("guard_alpha", 0.5)), **gkw)
+        except TypeError:   # a lab tree before the filtered stop
+            g = FM.guarded_move(ex, side, down, **gkw)
         travel = float(g.info.get("travel", 0.0))
-        rec = {"guard1": {"ok": g.ok, "reason": g.reason, "travel_mm": round(1e3 * travel, 2),
-                          "force_n": round(float(g.info.get("force", 0.0)), 2)}}
-        bottom = approach + f.depth
-        slack = float(fc.get("seat_slack_m", 0.0015))
-        if g.ok and travel < bottom - slack:   # stopped early: on the lead-in or the top: search for the hole
+        z1 = float(np.asarray(self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float)).position)[2])
+        sink = z0 - z1
+        rec["guard1"] = {"ok": g.ok, "reason": g.reason, "travel_mm": round(1e3 * travel, 2), "sink_mm": round(1e3 * sink, 2),
+                         "force_n": round(float(g.info.get("force", 0.0)), 2),
+                         "force_raw_n": round(float(g.info.get("force_raw", g.info.get("force", 0.0))), 2)}
+        # where the hand stopped against where it would be with the part's leading face at the mouth (the grasp's plan):
+        # more than half the depth below = the part went into the hole; else it stopped on the lead-in or the top
+        z_mouth = float(self.mouth_world()[2]) + f.part[2] - self.grip_depth(it) + TIP_BELOW_TCP
+        rec["guard1"]["below_mouth_mm"] = round(1e3 * (z_mouth - z1), 2)
+        if g.ok and z_mouth - z1 < 0.5 * f.depth:   # stopped early: on the lead-in or the top: search for the hole
             sp = FM.spiral_search(ex, side, down, force=float(fc.get("spiral_force_n", 4.0)),
                                   pitch=float(fc.get("spiral_pitch_m", 0.0005)),
                                   max_radius=float(fc.get("spiral_radius_m", 0.004)),
+                                  speed=float(fc.get("spiral_speed", 0.004)), tilt=float(fc.get("spiral_tilt_rad", 0.0)),
                                   drop=float(fc.get("spiral_drop_m", 0.0015)), tare=False, sensor=sensor)
             rec["spiral"] = {k: (round(float(v), 4) if isinstance(v, float) else v) for k, v in sp.info.items()
                              if k in ("found", "sink", "path_len", "force_mean", "force_std", "frames")}
             rec["spiral"]["offset_mm"] = [round(1e3 * float(v), 2) for v in sp.info.get("offset", [0, 0, 0])]
             rec["spiral"]["reason"] = sp.reason
+        rec["t_s"] = round(ex.t - t_start, 2)
         self.note("force_insert", **rec)
         self.ex.settle(0.2)
         self.caption("release")
         if "spiral" in rec:   # the part found the hole's lead-in off the axis: a loose release lets the lead-in centre
-            # it while the hand follows it down (as in the position path)
+            # it while the hand follows it down (as in the position path), its fingertips kept 3 mm over the fixture
             self.ex.gripper(side, self.true_width(it) / 2 + float(fc.get("loose_m", 0.0015)), max_time=0.6)
             self.ex.settle(0.4)
             q = np.asarray(getattr(self.bench.refresh(), side).q, float)
-            self.linear(side, self.models[side].tcp_pose(q).translated(dz=-float(fc.get("follow_m", 0.022))),
-                        label="guide it down", ck=self._free_ck(side))
+            tcp = self.models[side].tcp_pose(q)
+            tips = float(np.asarray(tcp.position)[2]) - TIP_BELOW_TCP
+            room = tips - (float(self.mouth_world()[2]) + 0.003)
+            follow = max(0.0, min(float(fc.get("follow_m", 0.022)), room))
+            if follow > 0.0005:
+                self.linear(side, tcp.translated(dz=-follow), label="guide it down", ck=self._free_ck(side))
             self.ex.settle(0.3)
         self.ex.gripper(side, self.open_q(it), max_time=0.8)
         self.ex.settle(0.3)

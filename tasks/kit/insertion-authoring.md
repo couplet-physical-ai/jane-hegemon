@@ -77,6 +77,28 @@ tool use).
    - Tolerances are 0.1–0.5 mm. Read the per-cell `_fit` numbers in the sealed results (depth, lateral, tilt, yaw),
      not just pass/fail.
 
+## Keyed fits (T912, T913; era2-f1-known, Nov 23)
+
+- **A real key.** `fit.key = {end, y, w, t, z0, clear, mark_rgb}`: a rib on one END face of the part (`t` proud, `w`
+  wide, `y` off the centre line, from `z0` above the leading face to the top) and a keyway notch in that end wall of
+  the socket (`insertion.key_rib_box`, `_keyway`; exact boxes, no visual-only key). Turned 180 degrees the rib stands
+  on the wall top and the part stops tilted ~12 mm in (MuJoCo drop and Isaac smokes): it goes in one way only. GT
+  yaw is then modulo 360 (`symmetry_deg` defaults to 360 for a keyed fit). Start the rib 5-6 mm above the leading face,
+  so the lead-in centres the body before the rib reaches the notch; give the notch 1.2 mm clearance.
+- **Reading the key.** Paint the key end's top (`mark_rgb`, a latch or a painted lug) and the teacher reads which end
+  carries it on the wrist camera's 1 mm top face (kit `top_end`). Checking it is the look-again branch, withheld in
+  the mainline (which takes the part to stand the usual way round): v:flipped is the challenge. The seen top face
+  includes the rib, so the grasp centre is moved half a rib back (`key.centre_shift`, default on).
+- **Turning end for end doubles any grasp offset.** The arm's steady error at the grasp (2-3 mm short in x at the
+  deck) sits in the hand as an offset along the pads; turned 180 degrees it arrives at the hole on the other side:
+  2.3-4 mm off, past a 1.5 mm lead-in. `InsertFit.at_grasp` corrects it before the fingers close (proprioception, as
+  over the hole; `fit.grasp_correct`, default on for keyed fits; the kit hook `PickPlace.at_grasp` is a no-op).
+- **Light parts slide in the GPU grip.** A 14 g nylon plug moved 3-5 mm along the pads during a 4 mm held descent
+  (finger-pad chatter) and never seated; 0.12-0.19 kg metal parts held still. Author parts of 0.1 kg or more.
+- **Where the headroom is (Addendum 2).** The reference runs the task's own routine; a keyed fit is not hard for it by
+  itself. v:flipped is: the mainline puts the key the wrong way, the part wedges on the socket's rim, and a re-run
+  cannot find it at the pick spot.
+
 ## Three more tasks (designs; the reach and the fit numbers to start from)
 
 | | part / fixture | fit | conditions (recovery) | room |

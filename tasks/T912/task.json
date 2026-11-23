@@ -575,5 +575,37 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "2db771aeb568cea9671abd503d3a5188235770e9dc07c1c2ed9e438990ce3a95",
   "realism4": "ef8fa77980578ce97abce797038b33fd057011449dd45449848a30f8b86fcb03"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 0.5,
+   "per_scenario": {
+    "T912/nominal/reg": 0.5,
+    "T912/nominal/hard": 0.75,
+    "T912/v:flipped/reg": 0.5,
+    "T912/v:flipped/hard": 1.0,
+    "T912/v:snug/reg": 0.75,
+    "T912/v:snug/hard": 0.5
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "11caf7477582335a",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T912/20261123T2118Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-23T22:14Z"
  }
 }

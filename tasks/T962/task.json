@@ -975,7 +975,7 @@
   "movable": [],
   "sweep": {
    "surface_z": 0.786,
-   "contact_h": 0.003,
+   "contact_h": 0.001,
    "total_h": 0.065,
    "yaw_deg": [
     0.0,
@@ -1013,7 +1013,9 @@
    "lane_x": [
     0.41,
     0.5
-   ]
+   ],
+   "lip_y": -0.185,
+   "contact_h_pan": 0.0035
   },
   "spill": {
    "center": [
