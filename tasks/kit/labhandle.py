@@ -17,6 +17,10 @@
 - The teacher is the kit's PickPlace with `place.spots` = the cells in order (the first free one), `hm_res` 0.002, a
   grasp on the top 6 mm (`grip_depth`: the fingers stay above racked neighbours' tops) and a release target 4 mm into
   the cell (`drop_clear` = depth - 4 mm; the descent's 20 mm contact tail may take it further down).
+- `PrecisePickPlace` (routine_cfg `precise`: {widen, max_shift_m}): before the grasp, a wrist-camera look straight down
+  over the item (the pole camera's oblique view puts a 20 mm item's centre 2-4 mm off, which a +-4 mm lead-in or a
+  +-3 mm centring cannot absorb); the grasp is then centred on what the wrist camera saw. It is a look-again branch:
+  withheld in the mainline (the robot grasps where the pole camera saw it) unless the supervisor's decision restores it.
 Not built yet (honest list): weighing on the balance (lab_autonomy.balance is the lab's own P2 routine on a lab-equip
 balance with its behaviour model; a kit wrapper for a task stage needs that asset in the setting and its tare/read
 protocol), dosing (particles, step 3), caps and septa. No limits anywhere.
@@ -82,3 +86,53 @@ def in_slot_ok(T, c: dict) -> bool:
         return False
     tol = float(c.get("tol_xy", 0.003))
     return any(math.hypot(p[0] - s[0], p[1] - s[1]) <= tol for s in c["slots"])
+
+
+_PRECISE: list = []
+
+
+def _precise_class():
+    if _PRECISE:
+        return _PRECISE[0]
+    from tasks.kit.routine import PickPlace   # noqa: PLC0415 - box side (lab_autonomy)
+
+    class PrecisePickPlace(PickPlace):
+        """The kit's pick and place with a wrist look straight down over the item before the grasp (routine_cfg
+        `precise`); everything else is PickPlace."""
+
+        def choose_arm(self, it, flip: bool = False, key: str = "place"):
+            pc = self.rc.get("precise")
+            if pc and key == "place" and getattr(it, "region", "") == "pick" and getattr(self, "_refined", None) is not it:
+                self.refine(it, pc)
+            return super().choose_arm(it, flip, key)
+
+        def refine(self, it, pc: dict) -> None:
+            import numpy as np   # noqa: PLC0415
+
+            self._refined = it
+            if not self._allowed("look_again", "the item's centre is seen only obliquely by the pole camera"):
+                return
+            cs, _ = self.wrist_look("pick", float(pc.get("widen", 0.03)), np.asarray(it.center[:2], float))
+            best = None
+            for c in cs:
+                if not math.isfinite(self.match(c)):
+                    continue
+                d = float(np.linalg.norm(np.asarray(c.center[:2]) - np.asarray(it.center[:2])))
+                if d <= float(pc.get("max_shift_m", 0.015)) and (best is None or d < best[0]):
+                    best = (d, c)
+            if best is None:
+                self.note("precise_look", found=False, pole=it.as_dict())
+                return
+            c = best[1]
+            self.note("precise_look", found=True, shift_mm=round(1e3 * best[0], 1), pole=it.as_dict(), wrist=c.as_dict())
+            it.center = np.asarray(c.center, float)
+            it.yaw, it.major, it.minor = c.yaw, c.major, c.minor
+
+    _PRECISE.append(PrecisePickPlace)
+    return PrecisePickPlace
+
+
+def __getattr__(name: str):   # lazy: the authoring side imports this module without lab_autonomy
+    if name == "PrecisePickPlace":
+        return _precise_class()
+    raise AttributeError(name)
