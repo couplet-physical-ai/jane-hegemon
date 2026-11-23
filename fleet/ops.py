@@ -214,7 +214,7 @@ def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=F
         st, rec = _sync()
         tagged = rec["tagged"]
     qrows = quota_rows(classes=config.CPU_CLASSES if cls == "cpu" else config.GPU_CLASSES)
-    head = quota.headroom_map(qrows)
+    head = quota.campaign_headroom(qrows, campaign)     # D102: margin release / fragment for jh-era2-* only
     regions = regions or config.LAUNCH_REGIONS
     with ThreadPoolExecutor(max_workers=len(regions)) as ex:
         spot = dict(zip(regions, ex.map(lambda r: quota.spot_prices(r, types), regions)))

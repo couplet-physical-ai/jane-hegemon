@@ -44,6 +44,7 @@ nav:
       - Library history: operations/library-history.md
       - Devbox guard: operations/devbox.md
       - Remote nights: operations/remote-nights.md
+      - Pushing to main: operations/pushing.md
   - Reference:
       - Repo layout: reference/repo-layout.md
       - Source index: reference/sources.md

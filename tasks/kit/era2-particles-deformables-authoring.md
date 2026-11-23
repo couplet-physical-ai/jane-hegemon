@@ -72,7 +72,7 @@ Lab side (already shipped): the lanes' server reads particles (`world.particles`
 | `fold` | `cloth`, `direction`, `max_corner_mm`, `max_mirror_mm` | deformable_read.fold |
 | `cable_seated` | `cable`, `slot` {center, half}, `min_links` | the chain's link centres |
 
-Margins used: T921 >= 60 % in the tub and <= 20 % outside tub and cup; T941 >= 60 % of the towel's vertices in the
+Margins used: T921 >= 60 % in the tub and <= 25 % outside tub and cup; T922 >= 60 % of the tea in the beaker; T941 >= 60 % of the towel's vertices in the
 tub and <= 3 vertices on the rail; T942 >= 2 link centres between the clip's posts (6 mm past their ends).
 
 ## The teachers (routine.py is two lines)
@@ -82,8 +82,9 @@ from tasks.kit.particles import make_pour            # or deformable.make_rail_c
 Routine = make_pour()
 ```
 
-- **Pour** (`routine_cfg.pour`): the pole camera finds both rims (a known footprint, `target.size` and
-  `pour.target_size`); the arm grips the source across its walls with the force close, lifts, carries its lip
+- **Pour** (`routine_cfg.pour`): the pole camera finds both rims (a known footprint and height, `target.size` and
+  `pour.target_size`; the receiving vessel's look ignores the source); round vessels take `source_round` /
+  `target_round`; the arm grips the source across its walls with the force close, lifts, carries its lip
   `lip_in` inside the target's near rim, tilts about the lip in `step_deg` steps to `tilt_deg` with `pauses`, holds,
   tilts back, sets it down and lets go. Grains need 150 degrees (their friction angle is about 40 degrees; water poured
   at 120). The pour runs square to the source wall nearest the target (a pour over a corner throws the stream sideways).
@@ -111,10 +112,13 @@ replace**, and that the frozen library does not pick. Family-specific where poss
     stays. So any condition whose mainline pour misses is lost for good (T921 / T922 v:far: the target stands partly
     beyond its usual place; the mainline's partial view puts the lip outside it; `look_again` sees the whole rim
     first).
-  - *landed short* (the medium stayed in the source): the re-run pours again at the same tilt, and a medium held by
-    its friction angle stays again. T921 v:short (lentils, friction 0.7 x 1.2: half stays at the taught 120 degrees):
-    the teacher looks into the cup after setting it down and pours the rest at 150 degrees (`kit:repour`, restored
-    only by the RETRY_STAGE decision, which the frozen library does not pick).
+  - *landed short* (the medium stayed in the source): the routine itself reports success (it tilted as taught), so
+    no run fails and the library is never asked; and a re-run would pour again at the same tilt, where a medium held
+    by its friction angle stays again. T921: the taught tilt is 100 degrees (free-flowing mustard seed, grain friction
+    0.35, leaves the cup); in v:short the sample is red lentils (friction 0.7 x 1.2) and much of it stays in the cup at
+    100 degrees (at 120 degrees lentils poured 89 %: the challenge is in the taught tilt, not in the medium alone). The
+    teacher looks into the cup after setting it down (the most common height inside the rim against the cup's floor)
+    and pours the rest at 150 degrees (`kit:repour`, restored in the mainline only by RETRY_STAGE).
 - **Scoop:** "the scoop came up light -> scoop again from the deeper side" (a re-run scoops the same shallow side).
 - **Cloth:** "the cloth slipped off the rail -> re-drape before the fold"; a missed pinch is re-tried 2 cm deeper
   and higher (`regrasp`), which a re-run (the same pinch) does not do.

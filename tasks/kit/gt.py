@@ -23,6 +23,8 @@ Kinds (all in the task's stage frame: Z up, metres):
 - face_up (tasks.kit.inhand): the object's local `axis` within max_tilt_deg of world up (a marked face up), or of the
   stage direction `toward` when given (a marked end facing out); `either`: the axis or its opposite;
 - in_slot (tasks.kit.labhandle): the object seated upright in one of `slots` (a vial in a rack cell);
+- wiped / pieces_in / pieces_out (tasks.kit.wiping, D99 family 6): the share of a marked region wiped (the server's
+  world.wiped coverage from the contact trace above a force), loose pieces inside / left in a region;
 - not_lifted: the object was never lifted: its highest point over the episode (the origin's stage z, sampled at 10 Hz by
   the referee's own monitor, tasks.kit.register; without a monitor, its z now) at most max_rise_m (5 mm) above where
   the layout put it (a slide: pushed along its support, never carried).
@@ -136,6 +138,19 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
             elif kind in _ERA2_KINDS:   # D99 families 2 and 4 (tasks.kit.particles / tasks.kit.deformable): server GT
                 ok, nums = _era2_check(bench, c, cache)
                 objs.setdefault("_era2", {})[name] = nums
+            elif kind == "wiped":   # D99 family 6 (tasks.kit.wiping): coverage from the contact trace
+                from .wiping import wiped_ok   # noqa: PLC0415
+                ok, info = wiped_ok(bench, c)
+                objs.setdefault("_wiped", {})[name] = info
+            elif kind in ("pieces_in", "pieces_out"):   # D99 family 6 (tasks.kit.wiping): loose pieces swept
+                from .wiping import count_in   # noqa: PLC0415
+                k, n = count_in(bench, S_W, c)
+                objs.setdefault("_pieces", {})[name] = [k, n]
+                if kind == "pieces_in":
+                    need = int(c["min_count"]) if c.get("min_count") is not None else math.ceil(float(c.get("min_frac", 1.0)) * n)
+                    ok = n > 0 and k >= need
+                else:
+                    ok = k <= int(c.get("max_count", 0))
             elif kind == "not_lifted":
                 ref = np.asarray(((kit or {}).get("layout", {}).get("items", {}).get(obj) or {}).get("at") or c["at"], float)
                 zmax = max(float(T[2, 3]), float((track or {}).get(obj, -math.inf)))

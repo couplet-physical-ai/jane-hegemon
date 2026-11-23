@@ -95,14 +95,17 @@ def make_turn_yaw():
 
     routine_cfg `turn`: {end_rgb (the marked end's colour, seen on the item's top face), end_yaw_deg (the stage
     direction the marked end must point in the place, e.g. 180 = toward the robot), tol_deg (default 40: a marked end
-    already within this of end_yaw_deg needs no turn), say (the stop reason)}. The item lies on its `faces` face; its
+    already within this of end_yaw_deg needs no turn), relay_say}; routine_cfg `relay` (optional, a region): the challenge. The item lies on its `faces` face; its
     length is its longest dimension; the marked end is read from the colour of the two end bands of its top face
     (PickPlace.top_end, the reorient cue's code).
 
     The teacher picks it top-down across its width (hand along its length), turns it in the hand about the vertical while
     carrying it (the wrist) and sets it down with the marked end toward end_yaw_deg: the release yaw follows from the
-    grasp's own yaw (held_yaw_off) and which end is marked. In the mainline the turn is withheld as `kit:turn` (the
-    robot stops before the pick with the reason "<say>"); REGRASP or REPLAN_TO_OBSERVED restores it under
+    grasp's own yaw (held_yaw_off) and which end is marked. The turn is the mainline (the family's basic skill, D99 note
+    6). The challenge (`relay` configured): the item lies outside the turn's reach band, so no hand can both pick it
+    and set it down turned; the recovery moves it within reach first (a hand picks it and sets it down in the `relay`
+    region), then the turn. It is withheld in the mainline as `kit:relay` (the robot stops before the pick with
+    "<relay_say>"; a plain re-run stops the same way); REGRASP or REPLAN_TO_OBSERVED restores it under
     `tasks_kit.restore_branch`. No limits: the wrist turns as far as the turn needs."""
     from .routine import PAD_X, TIP_BELOW_TCP, PickPlace, _pose, _rot_down   # noqa: PLC0415 - the lab tree (box side)
     import numpy as np   # noqa: PLC0415
@@ -122,11 +125,11 @@ def make_turn_yaw():
         def withhold(self, report) -> list[str]:
             ids = super().withhold(report)
             if self.tu_cfg():
-                ids = [i for i in ids if i != "kit:reorient"] + ["kit:turn"]
+                ids = [i for i in ids if i != "kit:reorient"] + (["kit:relay"] if "relay" in self.rc else [])
             return ids
 
         def _allowed(self, branch: str, reason: str) -> bool:
-            if branch == "turn":
+            if branch == "relay":
                 return _allowed_new(self, branch, reason)
             return super()._allowed(branch, reason)
 
@@ -151,7 +154,7 @@ def make_turn_yaw():
 
         def run_step(self, action) -> dict:
             tu = self.tu_cfg()
-            self._turn_ok = False
+            self._turn_ok = bool(tu)
             if tu and self.sl_cfg() is None and self.in_cfg() is None:
                 cs, it = self.look("pick")
                 if it is not None:
@@ -160,11 +163,20 @@ def make_turn_yaw():
                     self.note("turn_check", item=it.as_dict(), marked=mk["top"], end_dir_deg=round(math.degrees(mk["dir"]), 1),
                               off_deg=round(math.degrees(off), 1))
                     if off > math.radians(float(tu.get("tol_deg", 40))):
-                        why = str(tu.get("say") or "the item's marked end faces the wrong way for its place")
-                        if not self._allowed("turn", why):
-                            return {"success": False, "reason": why, "attempts": 1}
                         self.caption("turn it round in the hand on the way to its place")
-                self._turn_ok = True
+                    if "relay" in self.rc:   # the challenge: from where it lies no hand can both pick it and set it down
+                        # turned (the turn's reach band): the other hand moves it within reach first (withheld: kit:relay)
+                        self.obstacles = self.items_only([c for c in cs if c is not it and np.linalg.norm(c.center[:2] - it.center[:2]) > 0.02])
+                        side, _ = self.choose_arm(it)
+                        if side is None:
+                            why = str(tu.get("relay_say") or "no hand can pick the item and set it down turned from where it lies")
+                            if not self._allowed("relay", why):
+                                return {"success": False, "reason": why, "attempts": 1}
+                            self.caption("move it within reach first")
+                            r = self.move_aside(it, key="relay")
+                            self.note("relay", ok=r.ok, reason=r.reason)
+                            if not r.ok:
+                                return {"success": False, "reason": r.reason, "attempts": 1}
             return super().run_step(action)
 
         def choose_arm(self, it, flip: bool = False, key: str = "place"):
@@ -227,8 +239,11 @@ def make_handover():
     slot {center [x, y], surface_z, yaw_deg (the slot's long axis), drop_clear (0.006), half [hx, hy] (the look)},
     taker_from_mid (0.05: where along the item the taker closes, from its middle, away from the giver's fingers),
     taker_depth (0.022: the taker's fingertips below the item's top edge), steps (6: the roll's straight moves),
-    say (the stop reason)}. In the mainline the handover is withheld as `kit:handover` (the robot stops before the
-    pick); REGRASP or REPLAN_TO_OBSERVED restores it under `tasks_kit.restore_branch`. No limits anywhere."""
+    relay_say}. The handover is the mainline (the family's basic skill, D99 note 6). The challenge (routine_cfg `relay`,
+    a region): the item lies where no handover can be planned from (the giver cannot pick it up for it); the recovery
+    has a hand move it within reach first (set down in the `relay` region), then the handover. It is withheld in the
+    mainline as `kit:relay` (the robot stops before the pick; a plain re-run stops the same way); REGRASP or
+    REPLAN_TO_OBSERVED restores it under `tasks_kit.restore_branch`. No limits anywhere."""
     from .routine import GRIPPER, PAD_X, TIP_BELOW_TCP, Cuboid, PickPlace, StepResult, _pose, _rot_down   # noqa: PLC0415
     import numpy as np   # noqa: PLC0415
 
@@ -239,14 +254,18 @@ def make_handover():
 
         def withhold(self, report) -> list[str]:
             ids = super().withhold(report)
-            return ids + ["kit:handover"] if self.ho_cfg() else ids
+            return ids + ["kit:relay"] if (self.ho_cfg() and "relay" in self.rc) else ids
 
         def _allowed(self, branch: str, reason: str) -> bool:
-            if branch == "handover":
+            if branch == "relay":
                 return _allowed_new(self, branch, reason)
             return super()._allowed(branch, reason)
 
         # -------------------------------------------------------------- geometry
+        @staticmethod
+        def _wrap(a: float) -> float:
+            return (a + math.pi) % (2 * math.pi) - math.pi
+
         def dims(self):
             s = sorted((float(v) for v in self.size), reverse=True)
             return s[0], s[1], s[2]            # length, width, thickness
@@ -285,10 +304,18 @@ def make_handover():
             """IK only: the giver's grasp (the kit's), its handover pose and roll, the taker's grasp and the release in
             the slot. -> dict or None."""
             ho = self.ho_cfg()
+            n = int(ho.get("steps", 6))
+            holds = [self.to_world(np.asarray(ho["hold_at"], float) + np.asarray(d, float))
+                     for d in ([0, 0, 0], [0, 0, 0.04], [-0.04, 0, 0], [0, -0.04, 0], [0, 0.04, 0], [0.04, 0, 0.04])]
+            for hold in holds:
+                p = self._plan_handover_at(it, ho, hold, n)
+                if p is not None:
+                    return p
+            return None
+
+        def _plan_handover_at(self, it, ho, hold, n):
             L, W, H = self.dims()
             giver, taker = ho.get("giver", "left"), ho.get("taker", "right")
-            n = int(ho.get("steps", 6))
-            hold = self.to_world(ho["hold_at"])
             a = float(it.yaw if it.major >= it.minor else it.yaw + math.pi / 2)
             oq_g = self.open_q(it)
             g_g = self.grip_depth(it)
@@ -304,93 +331,98 @@ def make_handover():
                 if gp is None:
                     continue
                 pose, qg, pre, qp, yaw = gp
-                u = np.array([math.cos(yaw), math.sin(yaw), 0.0])     # the giver's hand x = along the item
-                # the item's middle sits PAD_X ahead of the TCP at the pads' height: its centre = the pads' point
-                d = hold - (pose.matrix[:3, 3] + pose.matrix[:3, 0] * PAD_X + pose.matrix[:3, 2] * (TIP_BELOW_TCP + H / 2 - g_g))
-                hp = _pose(pose.matrix[:3, :3], pose.matrix[:3, 3] + d)
-                att_g = self._held_spheres(L * 0.5, W, H, g_g)   # only the middle of it near the pads (the rest swept below)
-                ck_hold = {**self._ck(giver, holding=False), "attached": att_g}
-                ck_hold.pop("dynamic", None)
-                q_hp = self.planners[giver].ik(hp, qp, collision_kwargs=ck_hold, restarts=4)
-                if q_hp is None:
-                    self.note("handover_unreachable", what="hold pose", flip=flip)
-                    continue
-                base_y = float(self.desc.arms[giver].base_pose[1])
-                for th in (math.pi / 2, -math.pi / 2):
-                    arc, q, ok = [], q_hp, True
-                    for k in range(1, n + 1):
-                        pk = self._about(hp, hold, u, th * k / n)
-                        q = self.planners[giver].ik(pk, q, collision_kwargs={k2: v for k2, v in ck_hold.items() if k2 != "attached"},
-                                                    restarts=4)
-                        if q is None:
-                            ok = False
-                            break
-                        arc.append((pk, q))
-                    if not ok:
+                # the hand may also turn the item about the vertical on the way up (a rigid hold): the hold yaw is the
+                # grasp's, else the nearest of the slot's two (the item's length along the slot)
+                sy0 = math.radians(float(ho["slot"].get("yaw_deg", 0.0))) + self._stage_yaw()
+                hys = [yaw] + sorted((sy0, sy0 + math.pi), key=lambda v: abs(self._wrap(v - yaw)))
+                for hy in hys:
+                    u = np.array([math.cos(hy), math.sin(hy), 0.0])     # the giver's hand x = along the item
+                    Rh = _rot_down(hy)
+                    # the item's middle sits PAD_X ahead of the TCP at the pads' height
+                    hp = _pose(Rh, hold - Rh[:, 2] * (TIP_BELOW_TCP + H / 2 - g_g) - Rh[:, 0] * PAD_X)
+                    att_g = self._held_spheres(L * 0.5, W, H, g_g)   # only the middle of it near the pads (the rest swept below)
+                    ck_hold = {**self._ck(giver, holding=False), "attached": att_g}
+                    ck_hold.pop("dynamic", None)
+                    q_hp = self.planners[giver].ik(hp, qp, collision_kwargs=ck_hold, restarts=4)
+                    if q_hp is None:
+                        self.note("handover_unreachable", stage="hold pose", flip=flip)
                         continue
-                    end, q_end = arc[-1]
-                    appr = end.matrix[:3, 2]
-                    if (appr[1] * (hold[1] - base_y)) <= 0.0:   # the giver's hand must end on its own side of the item
-                        continue
-                    # the taker: top-down on the free half, across the thickness, hand x along the item
-                    for sgn in (1.0, -1.0):
-                        tp = hold + u * sgn * float(ho.get("taker_from_mid", 0.05))
-                        top = hold[2] + W / 2
-                        for ty in (yaw, yaw + math.pi):
-                            Rt = _rot_down(ty)
-                            pt = np.array([tp[0], tp[1], top - td + TIP_BELOW_TCP]) - Rt[:, 0] * PAD_X
-                            tg = _pose(Rt, pt)
-                            ck_t = self._ck_with(taker, q_end, 0.0, finger_q=oq_t, env_fingers=True)
-                            # the last few cm are next to the giver's fingers: the arm-arm check is left to the pre-grasp
-                            q_tg = self.planners[taker].ik(tg, home_g, collision_kwargs={k2: v for k2, v in ck_t.items()
-                                                                                         if k2 != "other_spheres"}, restarts=6)
-                            if q_tg is None:
-                                continue
-                            tpre = tg.translated(dz=0.07)
-                            q_tpre = self.planners[taker].ik(tpre, q_tg, collision_kwargs=self._ck_with(taker, q_end, 0.0, finger_q=oq_t),
-                                                             restarts=4)
-                            if q_tpre is None:
-                                continue
-                            # the giver backs out along its approach (sideways), fingers open
-                            gb = _pose(end.matrix[:3, :3], end.matrix[:3, 3] - appr * 0.08)
-                            q_gb = self.planners[giver].ik(gb, q_end, collision_kwargs={"finger_q": oq_g, "ignore_env": "fingers"}, restarts=4)
-                            if q_gb is None:
-                                continue
-                            # release in the slot: the item's middle over the slot centre, its length along the slot
-                            # (the taker's hand x points along the item; its middle is -sgn*taker_from_mid along it)
-                            att_t = self._held_spheres(L, H, W, td, along0=-sgn * float(ho.get("taker_from_mid", 0.05)) * (1 if ty == yaw else -1))
-                            rel = None
-                            for ry in (s_yaw, s_yaw + math.pi):
-                                Rr = _rot_down(ry)
-                                ex = Rr[:, 0]
-                                # where the pads go so that the item's middle lands on the slot centre
-                                mid_off = -sgn * float(ho.get("taker_from_mid", 0.05)) * (1 if ty == yaw else -1)
-                                pc = np.array([sreg["c"][0], sreg["c"][1], sreg["z"] + clear + W - td + TIP_BELOW_TCP]) - ex * mid_off
-                                rp = _pose(Rr, pc - ex * PAD_X)
-                                ckr = {**self._ck(taker), "attached": att_t, "ignore_env": "fingers"}
-                                ckr.pop("dynamic", None)
-                                ckr.pop("other_spheres", None)
-                                q_r = self.planners[taker].ik(rp, q_tpre, collision_kwargs=ckr, restarts=6)
-                                if q_r is None:
-                                    continue
-                                rpre = rp.translated(dz=0.08)
-                                q_rpre = self.planners[taker].ik(rpre, q_r, collision_kwargs={k2: v for k2, v in ckr.items() if k2 != "ignore_env"},
-                                                                 restarts=4)
-                                if q_rpre is None:
-                                    continue
-                                rel = (rp, q_r, rpre, q_rpre, ry)
+                    base_y = float(self.desc.arms[giver].base_pose[1])
+                    for th in (math.pi / 2, -math.pi / 2):
+                        arc, q, ok = [], q_hp, True
+                        for k in range(1, n + 1):
+                            pk = self._about(hp, hold, u, th * k / n)
+                            q = self.planners[giver].ik(pk, q, collision_kwargs={k2: v for k2, v in ck_hold.items() if k2 != "attached"},
+                                                        restarts=4)
+                            if q is None:
+                                ok = False
                                 break
-                            if rel is None:
-                                continue
-                            return {"giver": giver, "taker": taker, "gp": gp, "hp": hp, "q_hp": q_hp, "arc": arc,
-                                    "q_end": q_end, "th": th, "tg": tg, "q_tg": q_tg, "tpre": tpre, "q_tpre": q_tpre,
-                                    "gb": gb, "q_gb": q_gb, "rel": rel, "oq_g": oq_g, "oq_t": oq_t, "att_g": att_g,
-                                    "att_t": att_t, "H": H, "W": W, "L": L, "td": td}
+                            arc.append((pk, q))
+                        if not ok:
+                            continue
+                        end, q_end = arc[-1]
+                        appr = end.matrix[:3, 2]
+                        if (appr[1] * (hold[1] - base_y)) <= 0.0:   # the giver's hand must end on its own side of the item
+                            continue
+                        # the taker: top-down on the free half, across the thickness, hand x along the item
+                        for sgn in (1.0, -1.0):
+                            tp = hold + u * sgn * float(ho.get("taker_from_mid", 0.05))
+                            top = hold[2] + W / 2
+                            for ty in (hy, hy + math.pi):
+                                Rt = _rot_down(ty)
+                                pt = np.array([tp[0], tp[1], top - td + TIP_BELOW_TCP]) - Rt[:, 0] * PAD_X
+                                tg = _pose(Rt, pt)
+                                ck_t = self._ck_with(taker, q_end, 0.0, finger_q=oq_t, env_fingers=True)
+                                # the last few cm are next to the giver's fingers: the arm-arm check is left to the pre-grasp
+                                q_tg = self.planners[taker].ik(tg, home_g, collision_kwargs={k2: v for k2, v in ck_t.items()
+                                                                                             if k2 != "other_spheres"}, restarts=6)
+                                if q_tg is None:
+                                    continue
+                                tpre = tg.translated(dz=0.07)
+                                q_tpre = self.planners[taker].ik(tpre, q_tg, collision_kwargs=self._ck_with(taker, q_end, 0.0, finger_q=oq_t),
+                                                                 restarts=4)
+                                if q_tpre is None:
+                                    continue
+                                # the giver backs out along its approach (sideways), fingers open
+                                gb = _pose(end.matrix[:3, :3], end.matrix[:3, 3] - appr * 0.08)
+                                q_gb = self.planners[giver].ik(gb, q_end, collision_kwargs={"finger_q": oq_g, "ignore_env": "fingers"}, restarts=4)
+                                if q_gb is None:
+                                    continue
+                                # release in the slot: the item's middle over the slot centre, its length along the slot
+                                # (the taker's hand x points along the item; its middle is -sgn*taker_from_mid along it)
+                                att_t = self._held_spheres(L, H, W, td, along0=-sgn * float(ho.get("taker_from_mid", 0.05)) * (1 if ty == hy else -1))
+                                rel = None
+                                for ry in (s_yaw, s_yaw + math.pi):
+                                    Rr = _rot_down(ry)
+                                    ex = Rr[:, 0]
+                                    # where the pads go so that the item's middle lands on the slot centre
+                                    mid_off = -sgn * float(ho.get("taker_from_mid", 0.05)) * (1 if ty == hy else -1)
+                                    pc = np.array([sreg["c"][0], sreg["c"][1], sreg["z"] + clear + W - td + TIP_BELOW_TCP]) - ex * mid_off
+                                    rp = _pose(Rr, pc - ex * PAD_X)
+                                    ckr = {**self._ck(taker), "attached": att_t, "ignore_env": "fingers"}
+                                    ckr.pop("dynamic", None)
+                                    ckr.pop("other_spheres", None)
+                                    q_r = self.planners[taker].ik(rp, q_tpre, collision_kwargs=ckr, restarts=6)
+                                    if q_r is None:
+                                        continue
+                                    rpre = rp.translated(dz=0.08)
+                                    q_rpre = self.planners[taker].ik(rpre, q_r, collision_kwargs={k2: v for k2, v in ckr.items() if k2 != "ignore_env"},
+                                                                     restarts=4)
+                                    if q_rpre is None:
+                                        continue
+                                    rel = (rp, q_r, rpre, q_rpre, ry)
+                                    break
+                                if rel is None:
+                                    continue
+                                return {"giver": giver, "taker": taker, "gp": gp, "hp": hp, "q_hp": q_hp, "arc": arc,
+                                        "q_end": q_end, "th": th, "tg": tg, "q_tg": q_tg, "tpre": tpre, "q_tpre": q_tpre,
+                                        "gb": gb, "q_gb": q_gb, "rel": rel, "oq_g": oq_g, "oq_t": oq_t, "att_g": att_g,
+                                        "att_t": att_t, "H": H, "W": W, "L": L, "td": td}
             return None
 
         # -------------------------------------------------------------- the motion
-        def handover(self, it) -> StepResult:
-            p = self.plan_handover(it)
+        def handover(self, it, p=None) -> StepResult:
+            p = p if p is not None else self.plan_handover(it)
             self.note("handover_plan", item=it.as_dict(), ok=p is not None,
                       plan=None if p is None else {"giver": p["giver"], "taker": p["taker"], "roll_deg": round(math.degrees(p["th"]), 1),
                                                    "release_yaw_deg": round(math.degrees(p["rel"][4]), 1)})
@@ -520,12 +552,27 @@ def make_handover():
                         return {"success": True, "reason": "", "attempts": attempt}
                     verdict["reason"] = "item not seen at the pick spot by the pole camera"
                     break
-                why = str(ho.get("say") or "the item lies flat and the slot takes it only standing on its long edge")
-                if not self._allowed("handover", why):
-                    verdict["reason"] = why
-                    break
                 self.obstacles = self.items_only([c for c in cs if c is not it and np.linalg.norm(c.center[:2] - it.center[:2]) > 0.02])
-                r = self.handover(it)
+                p = self.plan_handover(it)
+                if p is None and "relay" in self.rc:   # the challenge: outside the handover's reach band
+                    why = str(ho.get("relay_say") or "the item lies where the handing hand cannot pick it up for the handover")
+                    if not self._allowed("relay", why):
+                        verdict["reason"] = why
+                        break
+                    self.caption("move it within reach first")
+                    r = self.move_aside(it, key="relay")
+                    self.note("relay", ok=r.ok, reason=r.reason)
+                    if not r.ok:
+                        verdict["reason"] = r.reason
+                        self.held = None
+                        continue
+                    cs, it = self.look("pick")
+                    if it is None:
+                        verdict["reason"] = "item not seen at the pick spot by the pole camera"
+                        continue
+                    self.obstacles = self.items_only([c for c in cs if c is not it and np.linalg.norm(c.center[:2] - it.center[:2]) > 0.02])
+                    p = None
+                r = self.handover(it, p)
                 if not r.ok:
                     verdict["reason"] = r.reason
                     self.held = None

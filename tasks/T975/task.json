@@ -1,0 +1,481 @@
+{
+ "id": "T975",
+ "title": "Turn the tea caddy box orange end to the front in the order tray",
+ "setting": "Tea merchant's blending room at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a long white boxed tea caddy with an orange end lying flat on the deck, a shallow grey order tray with an order card on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of caddy labels, a bundle of bag ties and a blend sheet on the deck's far half; pallets of paper sacks of loose tea, steel shelving of mixed cartons and tea caddies, plywood tea chests of several sizes, a wooden blending drum on a steel frame, a platform scale with a sack on it, a sack trolley, empty pallets and a blend board around it.",
+ "lighting": "Night: the room's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the chests and the walls in shadow.",
+ "objects": [
+  "tea caddy box: long white printed board box of a tea caddy with an orange end sleeve and a dark green product label on top, 170 x 65 x 60 mm, 0.30 kg, lying flat",
+  "order tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end"
+ ],
+ "goal": "The tea caddy box lies flat, label up, in the order tray with its orange end toward the deck's front edge, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:left",
+   "what": "the box lies on the left of the deck, where the hand that can set it in the tray turned cannot pick it up and the hand that can pick it up cannot reach the tray: it is moved within reach first (set down in the middle of the deck), then turned on the way to the tray"
+  },
+  {
+   "condition": "v:left_turned",
+   "what": "the box lies on the left of the deck turned with its orange end to the back right: moved within reach first, then turned the rest of the way"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:left",
+  "v:left_turned"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:left": "isaac",
+  "v:left_turned": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T975.routine:Routine",
+ "gt": "tasks.T975.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Tea merchant's blending room, wire rack: the boxed tea caddy for a shop display order (long white box with an orange end, about 170 x 65 x 60 mm) lies flat on the top deck. Set it flat, label up, in the shallow grey order tray on the right end of the deck, with its orange end toward the front edge of the deck.",
+ "station_label": "Exowatt Austin tea merchant's blending room, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "caddy_box": {
+    "at": [
+     0.47,
+     -0.04,
+     0.816
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 8
+   }
+  },
+  "conditions": {
+   "v:left": {
+    "items": {
+     "caddy_box": {
+      "at": [
+       0.48,
+       0.1,
+       0.816
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 5
+     }
+    }
+   },
+   "v:left_turned": {
+    "items": {
+     "caddy_box": {
+      "at": [
+       0.44,
+       0.1,
+       0.816
+      ],
+      "yaw_deg": -60,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 5
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "caddy_box",
+   "size": [
+    0.17,
+    0.065,
+    0.06
+   ],
+   "mass": 0.3,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.01
+   ],
+   "half": [
+    0.13,
+    0.19
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [],
+  "turn": {
+   "end_rgb": [
+    217,
+    104,
+    31
+   ],
+   "end_yaw_deg": 180,
+   "tol_deg": 40,
+   "relay_say": "the box lies out of reach: the hand that can pick it up cannot set it in the tray, and the hand that can cannot pick it up"
+  },
+  "relay": {
+   "center": [
+    0.47,
+    -0.04
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "caddy_box_in_the_order_tray",
+    "kind": "in_region",
+    "object": "caddy_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.82
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "orange_end_to_the_front",
+    "kind": "face_up",
+    "object": "caddy_box",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "toward": [
+     -1,
+     0,
+     0
+    ],
+    "max_tilt_deg": 35
+   },
+   {
+    "name": "label_up",
+    "kind": "face_up",
+    "object": "caddy_box",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "caddy_box_at_rest",
+    "kind": "at_rest",
+    "object": "caddy_box"
+   },
+   {
+    "name": "caddy_box_released",
+    "kind": "released",
+    "object": "caddy_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b8ac95"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8935f",
+    "#e3dccb",
+    "#a57c4f",
+    "#d6cdb6",
+    "#9b7b4f",
+    "#c9a46e",
+    "#8f7048"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42",
+    "#8d9093"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#716a60",
+    "#4a3a26"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#b59a6e",
+    "#c2a77a",
+    "#a88a5e",
+    "#9c7f56",
+    "#b08f62",
+    "#8f6f48"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#c98a1f",
+    "#3f4f6b",
+    "#2a2a2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    0.95,
+    2.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.45,
+    1.0,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "origin": "first-time",
+ "family": 7,
+ "scene_sha256": {
+  "mjcf": "41f57def6ec02915df8ba3fb31d7dbfeb2e3c0edf5abe8d32276ce74da933bd9",
+  "usd": "beb4cdcec53fc44b48df7e448e633e7f9246d323c889a814c037328439a7cdf4",
+  "isaac": "f76839276eaf81138cfafb928c739dd055294e3a9f77ddab5b2eef6d2df87f49",
+  "realism": "8210787042d9c0ac44a3d4bd639f6a4131183ed82f954de374376018081b685e",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "3da0a4070a0685b22c95650abd36c455775e2364efc42f2309580ce9044bfc17",
+  "realism4": "b221453d71f1550343272dd21a16ddfdb90d3d32749ab7bf940c352ca3612042"
+ }
+}

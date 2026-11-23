@@ -139,6 +139,25 @@ def headroom_map(qrows) -> dict:
     return {(r["region"], r["class"], r["market"]): r["headroom"] for r in qrows}
 
 
+def campaign_headroom(qrows, campaign: str | None) -> dict:
+    """headroom_map for one campaign's plan (D102). Every campaign sees the margin-held headroom, except:
+    config.MARGIN_RELEASE[campaign] rows get quota - used (the margin itself; only `jh-era2-final`), and any jh-era2-*
+    campaign that is not a scoring campaign gets at least the fragment (quota - used) mod MARGIN_FRAGMENT_VCPU of a
+    margin row: vCPU no scoring-box replacement could use. Scoring campaigns (jh-l1, night, mj, parity) are unchanged."""
+    head = headroom_map(qrows)
+    c = campaign or ""
+    if not c.startswith("jh-era2-") or c in config.scoring_campaigns():
+        return head
+    release = set(config.MARGIN_RELEASE.get(c, ()))
+    for r in qrows:
+        k = (r["region"], r["class"], r["market"])
+        if r.get("quota") is None or not r.get("margin"):
+            continue
+        free = max(0, int(r["quota"] - r["used"]))
+        head[k] = free if k in release else max(head[k], free % config.MARGIN_FRAGMENT_VCPU)
+    return head
+
+
 def spot_prices(region: str, types) -> dict:
     """Latest Linux spot price per (az, type)."""
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

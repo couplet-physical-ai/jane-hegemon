@@ -57,8 +57,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 ERA2_PREFIX = "jh-era2-"
 NEVER = ("jh-l1", "jh-night", "jh-mj", "jh-parity")
-TYPE_LANES = {"g7.8xlarge": 6, "g6e.8xlarge": 8}
+TYPE_LANES = {"g7.8xlarge": 6, "g6e.8xlarge": 8, "g7e.2xlarge": 2, "g7.2xlarge": 2, "g6e.2xlarge": 2}
 SCORING_TYPE = "g7.8xlarge"
+FINAL_ONLY = "jh-era2-final"   # D102 point 5: the us-east-1 margin box takes --final bookings only
+PHYSICS_ONLY = ("p",)           # D102 point 6: P-class boxes (no RTX cores): physics-only / CPU work, never a record
 PARTICLE_CAP = 3            # stage/laneweight.PARTICLE_CAP
 WORKER_CAP = 4
 DEFAULT_MIN, MAX_MIN = 30, 120
@@ -158,6 +160,19 @@ def available(box: dict) -> bool:
 
 def scoring(box: dict) -> bool:
     return box.get("type") == SCORING_TYPE and str(box.get("region") or "").startswith("us-")
+
+
+def box_class(box: dict) -> str:
+    """What a box may be used for (D102): final (jh-era2-final: --final bookings only), scoring class (a US
+    g7.8xlarge: final admission runs and iteration), physics-only (P class: no cameras, never a record), iteration
+    only (every other type or region)."""
+    if box.get("campaign") == FINAL_ONLY:
+        return "final only"
+    if scoring(box):
+        return "scoring class"
+    if str(box.get("type") or "").startswith(PHYSICS_ONLY):
+        return "physics-only, never a record"
+    return "iteration only (not scoring class)"
 
 
 def owner_of(box: dict) -> str:
@@ -271,6 +286,9 @@ def make_booking(bookings: list, box: dict, worker: str, lanes: int, weight: int
     if not imported and not available(box):
         raise Refused(f"refused: {bid} is {box.get('state')}, ready={bool(box.get('ready'))}: "
                       "only a running + ready box (fleet status) takes bookings")
+    if box.get("campaign") == FINAL_ONLY and not final:
+        raise Refused(f"refused: {bid} ({FINAL_ONLY}, the us-east-1 margin box, D102) takes --final bookings only: "
+                      "do iteration on a pool box")
     if final and not scoring(box):
         raise Refused(f"refused --final on {bid} ({box.get('type')}, {box.get('region')}): final admission records "
                       "must come from the scoring class (a US g7.8xlarge)")
@@ -418,11 +436,12 @@ def cmd_list(a) -> int:
     for box in sorted(era2_boxes(st), key=lambda b: (b.get("campaign") or "", b.get("name") or "")):
         bs = on_box(bks, box["id"])
         cap = capacity(box)
-        tags = [x for x, ok in (("scoring class", scoring(box)), ("pool", box.get("campaign") == "jh-era2-pool")) if ok]
+        tags = [x for x, ok in ((box_class(box), True), ("pool", box.get("campaign") == "jh-era2-pool")) if ok]
+        tags = [f"[{x}]" for x in tags]
         avail = "available" if available(box) else f"UNAVAILABLE ({box.get('state')}, ready={bool(box.get('ready'))})"
         print(f"{box['id']}  {box.get('name')}  {box.get('type')} {box.get('region')}  {avail}  capacity {cap}  "
               f"booked {slots(bs)}  free {max(0, cap - slots(bs))}  particle {heavy(bs)}/{PARTICLE_CAP}"
-              + (f"  [{', '.join(tags)}]" if tags else ""))
+              + (f"  {' '.join(tags)}" if tags else ""))
         for b in sorted(bs, key=lambda x: x["port0"]):
             left = int((b["expiry"] - t) // 60)
             print(f"    {b['id']}  {b['worker']}  {b['lanes']} lane(s) x{b['weight']}  ports {b['port0']}-"

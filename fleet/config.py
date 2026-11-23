@@ -119,6 +119,14 @@ LAUNCH_REGIONS = ["us-east-1", "us-east-2", "us-west-2"]   # ladder order
 # MuJoCo or parity campaign). Such a region is never on the default ladder: `--region` must name it.
 CAMPAIGN_REGIONS = {"ap-northeast-1": ("jh-era2-",)}
 SCORING_CAMPAIGNS = ("jh-l1", "jh-night", "jh-mj", "jh-parity")   # plus $JH_*_CAMPAIGNS (scripts/fleet-tick.sh)
+# D102 (never request quota; use all spare): the us-east-1 margin (REGION_CFG margin, held for lineage lane
+# replacements) is released to exactly one campaign and one (region, class, market): `jh-era2-final`, one on-demand
+# g7.8xlarge reserved for final admission runs, guarded by scripts/era2_margin_watch.py (terminates it when lineage 8's
+# live lanes fall under floor + 6 or a lineage launch is refused for quota). No other campaign gets the margin.
+MARGIN_RELEASE = {"jh-era2-final": (("us-east-1", "G", "on-demand"),)}
+# D102: a jh-era2-* campaign may also use the sub-scoring-box fragment of a margin row: (quota - used) mod 32 vCPU,
+# the leftover no g7.8xlarge (32 vCPU) replacement could use anyway (e.g. 8 vCPU of G spot -> one g7.2xlarge).
+MARGIN_FRAGMENT_VCPU = 32
 # `fleet copy-ami`: the one lab AMI copy the controller may make (source region -> destination regions).
 AMI_COPY = {"us-east-1": ("ap-northeast-1",)}
 

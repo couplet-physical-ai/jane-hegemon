@@ -5842,3 +5842,42 @@ programme budget check sits in a frozen file, so lineage 9's boundary patch is u
 authoring, kit and prototype workers share boxes under `/data/jane-hegemon/era2/BOXES.md` and may use
 ap-northeast-1's unused G on-demand quota (overseer, Nov 23); an exam's scoring lanes and the night box never run
 there, because paired comparisons need one GPU class and region set.
+
+## D102: fleet rule: never request quota; use all the spare GPU there is (Felipe's directive via overseer, Nov 23 ~21:20Z)
+
+**Directive (Felipe):** do not request more GPU quota, ever. Use every spare GPU the account already has: every
+region with unused G, VT or P quota, on-demand and spot, Tokyo and any other region or instance family with headroom.
+Fill it with Era-2 authoring, kit and smoke work and anything else that speeds the programme up.
+
+**The rule.**
+
+1. **No quota request is ever filed** (Service Quotas, a support case, an account manager). The fleet has no code path
+   that writes to Service Quotas and gets none. Quota is read, never asked for.
+2. **Spare means quota the account has and nobody is using.** A sweep (read-only: Service Quotas plus running usage,
+   every enabled region, every GPU quota family, on-demand and spot) is the source; it is re-run when plans change.
+   The sweep's table lives in `/data/jane-hegemon/era2/spare/quota-sweep.md` and is summarised in `fleet/README.md`.
+3. **What the spare runs:** campaigns named `jh-era2-*` only: task authoring, kit prototypes, smokes, teacher trials,
+   exploratory reference checks, canary frames, CPU-heavy sweeps moved off the devbox. The fleet refuses any other
+   campaign outside the scoring regions (the refusal test of 6e889fb, widened region by region).
+4. **What stays where it is.**
+   - **Scoring lanes:** an exam's lanes stay in one instance class and one region set (g7.8xlarge; us-east-1,
+     us-east-2, us-west-2), so paired comparisons hold. No lineage lane, night box, MuJoCo or parity box ever runs on
+     spare capacity elsewhere.
+   - **Final admission:** the two records that decide a task is READY (checks 1, 4, 5 and the reference check) come
+     from a US g7.8xlarge. Everything else may run on any class.
+   - **Other people's boxes:** never touched, never counted as spare. Usage by any tag other than ours is "used".
+   - **Idle boxes are released:** every spare box carries a shutoff time and the idle sweep; a box with no booking
+     for 20 minutes is stopped by its owner or the sweep.
+5. **The us-east-1 margin (32 vCPU of G on-demand) is spare too, with a tripwire.** It was held back for lineage 8's
+   lane replacements. Lineage 8 runs 86 lanes against a floor of 70, so the margin is not needed while that holds. It
+   becomes one US g7.8xlarge reserved for final admission runs (`jh-era2-final`), the scarce class before the step-1
+   freeze. A watchdog releases that box at once if lineage 8's live lanes fall under floor + 6 or a replacement
+   launch of the lineage is refused for quota. The lineage always wins.
+6. **A GPU that cannot render is still used where it helps.** P-class GPUs have no RTX cores, so they cannot run
+   camera lanes or canary frames. They may run what needs no camera (CPU sweeps on their many cores; physics-only
+   teacher trials if a probe shows the stack runs there without rendering). Nothing measured on a P box enters a
+   task's record.
+
+**What this replaces:** the overseer's quota ruling of ~20:55Z ("Tokyo for authoring only; never the margin") is
+widened to every region and family, and the margin clause is replaced by point 5. `era2/BOXES.md` carries the
+working rules; D99 note 5's freeze rule and the BOXES.md final-admission rule are unchanged.

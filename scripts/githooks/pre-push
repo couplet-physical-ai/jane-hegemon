@@ -1,0 +1,17 @@
+#!/bin/sh
+# jane-hegemon pre-push guard. Source: scripts/githooks/pre-push; installed by scripts/install-hooks.sh into the
+# shared .git/hooks of ~/src/jane-hegemon (every /data/jane-hegemon/wt/* worktree) and the driver checkout.
+# Only pushes to the jane-hegemon remote are checked (push_guard.py then looks only at refs/heads/main). It runs the
+# LIVE checkout's scripts/push_guard.py; it fails open (missing guard, timeout, crash => warning, push allowed).
+# Never bypass it with `git push --no-verify` (docs/operations/pushing.md).
+case "$2" in *jane-hegemon|*jane-hegemon.git|*jane-hegemon/) ;; *) exit 0 ;; esac
+G="${JH_PUSH_GUARD:-$HOME/src/jane-hegemon/scripts/push_guard.py}"
+if [ ! -f "$G" ]; then
+  echo "push-guard: WARNING $G is missing: push allowed unchecked" >&2
+  exit 0
+fi
+timeout 25 python3 "$G" --pre-push "$1" "$2"
+rc=$?
+[ "$rc" -eq 1 ] && exit 1
+[ "$rc" -ne 0 ] && echo "push-guard: WARNING the guard exited $rc: push allowed unchecked" >&2
+exit 0

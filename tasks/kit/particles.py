@@ -469,7 +469,7 @@ def era2_moves():
             base = self.bench.description.arms[side].base
             q0 = self.q_now(side)
             r = ch.ik(base.inverse() @ pose, q0)
-            ok = bool(r.success)
+            ok = bool(r.success) or float(r.position_error) < 0.0025   # 2.5 mm: inside the grasp's own margin
             st = {"label": label, "ik": ok, "pos_err_mm": round(1e3 * float(r.position_error), 2)}
             qs = np.asarray(r.q, float) if ok else None
             if not ok:   # the chain's local IK did not converge from here: the planner's IK with restarts
@@ -489,7 +489,7 @@ def era2_moves():
             return self.models[side].tcp_pose(self.q_now(side))
 
         def rim_look(self, key: str, *, widen: float = 0.0, min_h: float = 0.01, band: float = 0.008, cam: str = "top",
-                     size_xy=None, max_h: float = 0.45, top_h: float | None = None):
+                     size_xy=None, max_h: float = 0.45, top_h: float | None = None, exclude=None):
             """The vessel (or any one prop) standing in a taught region, from the pole camera: the points above the
             support by `min_h`, its top = the 97th percentile height, the rim = the points within `band` of the top;
             the smallest box round the rim (2 degree steps). -> {c (world xyz of the rim centre, z = top), yaw, ext
@@ -500,6 +500,9 @@ def era2_moves():
             c, h, z0 = reg["c"], reg["half"], reg["z"]
             m = (np.abs(pts[:, 0] - c[0]) < h[0]) & (np.abs(pts[:, 1] - c[1]) < h[1]) & (pts[:, 2] > z0 + min_h) & \
                 (pts[:, 2] < z0 + max_h)
+            if exclude is not None:   # another vessel the widened look takes in (the source): not this one
+                ex_c, ex_r = exclude
+                m &= np.hypot(pts[:, 0] - ex_c[0], pts[:, 1] - ex_c[1]) > ex_r
             sp = pts[m]
             if len(sp) < 40:
                 self.note("rim_look", key=key, n=int(len(sp)), found=False)
@@ -599,12 +602,30 @@ def make_pour():
                     pass
             return False
 
+        def weigh(self, side: str, settle_s: float = 0.6) -> float | None:
+            """The vertical load on the wrist (N, up positive = the hand pulled down by what it holds), from the lab's
+            wrist force/torque reading (op wrist.read, measurement only): the mean over `settle_s` of still hand.
+            None when the server has no wrist reading."""
+            try:
+                req = lambda: self.bench._l.run(self.bench.aio._t.request("wrist.read", arms=[side]))   # noqa: E731
+                req()                       # starts (or restarts) the tick mean
+                self.ex.settle(settle_s)
+                r = req()[side]
+                Rw = np.asarray(r.get("R_world_hand") or np.eye(3), float).reshape(3, 3)
+                f = Rw @ np.asarray(r["force"], float)
+                return float(-f[2])
+            except Exception as e:  # noqa: BLE001
+                self.note("weigh_unavailable", why=repr(e)[:160])
+                return None
+
         def remainder(self, size_xy) -> dict | None:
             """Seed left in the cup (it stands where it was set down): the pole camera's lowest visible points inside
             the rim (10th percentile, 8 mm in from the walls) against the cup's floor. -> {bed_m} or None."""
             pc = self.pc()
-            src = self.rim_look("pick", size_xy=size_xy, widen=0.02)
-            if src is None:
+            sh = float(self.rc["target"]["size"][2])
+            src = self.rim_look("pick", size_xy=size_xy, widen=0.02, top_h=sh, max_h=sh + 0.03)
+            if src is None or abs(float(src["height"]) - sh) > 0.015:   # not the cup standing on the deck
+                self.note("remainder", seen=False, why="no cup standing in the pick region")
                 return None
             fr = self.read_fresh("top")
             pts, _ = P.deproject(fr)
@@ -640,26 +661,17 @@ def make_pour():
                 if src is None and self._allowed("look_again", "the vessel is not where it was taught"):
                     src = self.rim_look("pick", widen=float(self.rc.get("wide_m", 0.04)), size_xy=ss)
                 th = (pc.get("target_size") or [0, 0, None])[2]
-                dst = self.rim_look("place", size_xy=ts, top_h=th)
+                ex = (src["c"][:2], 0.5 * math.hypot(*ss) + 0.02) if src is not None else None
+                dst = self.rim_look("place", size_xy=ts, top_h=th, exclude=ex)
                 part = dst is not None and min(dst["ext"][0] / max(ts), dst["ext"][1] / min(ts)) < 0.85
                 if (dst is None or part) and self._allowed("look_again", "the receiving vessel is not (all) where it was taught"):
-                    dst = self.rim_look("place", widen=float(self.rc.get("wide_m", 0.04)), size_xy=ts, top_h=th,
+                    dst = self.rim_look("place", widen=float(self.rc.get("wide_m", 0.04)), size_xy=ts, top_h=th, exclude=ex,
                                         max_h=float((pc.get("target_size") or [0, 0, 0.1])[2]) + 0.03)
                 if src is None or dst is None:
                     verdict["reason"] = "vessel not seen by the pole camera"
                     break
                 r = self.pour_once(src, dst, pc)
                 self.park()
-                if r.get("success") and pc.get("tilt_rest_deg"):
-                    # the pour may land short (a medium that slides less freely stays in the cup at the usual tilt):
-                    # look into the cup; seed left in it -> pour the rest at the steeper tilt
-                    left = self.remainder(ss)
-                    if left and self._allowed("repour", f"seed left in the cup after the pour ({1e3 * left['bed_m']:.0f} mm bed)"):
-                        src2 = self.rim_look("pick", size_xy=ss, widen=0.02) or src
-                        dst2 = self.rim_look("place", size_xy=ts, top_h=th, max_h=float(pc.get("target_size", [0, 0, 0.1])[2]) + 0.03) or dst
-                        r = self.pour_once(src2, dst2, pc, tilt_deg=float(pc["tilt_rest_deg"]))
-                        r["repoured"] = True
-                        self.park()
                 verdict.update(r)
                 if r.get("success"):
                     break
@@ -696,8 +708,11 @@ def make_pour():
             ok = False
             if qp is not None:
                 ok = self.plan_and_go(side, qp, label="pre-grasp vessel", ck=self._ck(side, finger_q=0.048)).ok
-            if not ok and not self.go(side, pre, 2.5, "pre-grasp vessel (direct)"):
-                return {"success": False, "reason": "no reach to the vessel", "retry": False, "arm": side}
+            if not ok:   # direct: over the vessel high first, then down to the pre-grasp (slow: a heavy arm, no planner path)
+                self.note("pregrasp_plan", ik=qp is not None)
+                self.go(side, pre.translated(dz=0.08), float(pc.get("direct_s", 4.0)), "over the vessel (direct)")
+                if not self.go(side, pre, 2.5, "pre-grasp vessel (direct)"):
+                    return {"success": False, "reason": "no reach to the vessel", "retry": False, "arm": side}
             if not self.go(side, grasp, 1.5, "descend to vessel"):
                 return {"success": False, "reason": "no reach down to the vessel", "retry": False, "arm": side}
             self.ex.settle(0.2)
@@ -717,6 +732,7 @@ def make_pour():
             self.caption("lift")
             if not self.go(side, grasp.translated(dz=lift), float(pc.get("lift_s", 3.0)), "lift"):
                 return {"success": False, "reason": "lift failed", "retry": False, "arm": side}
+            w_full = self.weigh(side) if pc.get("tilt_rest_deg") else None
             self.ex.settle(0.4)
             g2 = float(getattr(self.bench.refresh(), side).gripper.position)
             if g2 < min(size[:2]) / 2 - 0.008:
@@ -751,6 +767,30 @@ def make_pour():
             self.caption("tilt back")
             self.go(side, carry, float(pc.get("untilt_s", 3.0)), "untilt")
             self.ex.settle(0.5)
+            repoured = False
+            if w_full is not None:
+                # the cup still feels heavy (the wrist's load against the full cup's and the empty cup's): seed stayed
+                # in it at the taught tilt -> pour the rest at the steeper tilt (kit:repour; withheld in the mainline)
+                w_now = self.weigh(side)
+                m_empty = float(pc.get("cup_mass", 0.14)) * 9.81
+                fill = max(1e-6, w_full - m_empty)
+                left = None if w_now is None else (w_now - m_empty) / fill
+                self.note("weighed", full_n=round(w_full, 3), now_n=None if w_now is None else round(w_now, 3),
+                          left_frac=None if left is None else round(left, 3))
+                if left is not None and left > float(pc.get("rest_frac", 0.15)) and \
+                        self._allowed("repour", f"the cup still holds about {100 * left:.0f} % of the seed after the pour"):
+                    self.caption("pour the rest")
+                    rest = int(pc["tilt_rest_deg"])
+                    for th in range(step, rest + 1, step):
+                        if not self.go(side, self.about(carry, lip, axis, math.radians(th)),
+                                       float(pc.get("step_s", 0.6) if th <= 60 else pc.get("step_s_hi", 0.9)), f"repour {th}"):
+                            break
+                        if th in pauses:
+                            self.ex.settle(pauses[th])
+                    self.ex.settle(float(pc.get("hold_s", 2.0)))
+                    self.go(side, carry, float(pc.get("untilt_s", 3.0)), "untilt (rest)")
+                    self.ex.settle(0.5)
+                    repoured = True
             if pc.get("set_down", True):
                 self.caption("set the vessel down")
                 back = grasp.translated(dz=lift)
@@ -762,6 +802,7 @@ def make_pour():
                 self.go(side, grasp.translated(dz=0.10), 1.5, "retreat")
             ok = reached >= tilt_deg - step
             return {"success": bool(ok), "reason": "" if ok else f"tilt stopped at {reached} deg", "retry": False, "arm": side,
+                    "repoured": repoured,
                     "tilt_deg": reached}
 
         @staticmethod
