@@ -476,6 +476,16 @@ teacher, after it has picked the tool up, tare the wrist sensor in the air and p
 pose against the hand's FK: a measurement, read only by this probe), then once more after the stroke (`grip_probe`
 notes in the episode log). It reads simulator state, so it lives only in a scratch probe package.
 
+**What T991/T992 taught (era2-multi smokes, Nov 23).** (1) The referee and the reports work end to end: the judge
+wrote `progress.parts_done_in_order` from the goal rows, and `gt.subgoals` carried the ordered times (T991 v:empty: all
+four goals in order at 8.1 / 8.1 / 21.3 / 30.9 s sim). (2) Reach: a 40 mm part in a drawer is out of both arms' top
+grasp at x >= 0.52 m on this bench (offline IK on a pool box); the drawer must open ~150 mm so the part sits at x ~0.48.
+(3) The pole camera cannot see the front ~5 cm of an open drawer's inside (the front panel occludes it): a part placed
+there fails the kit's place verify and makes `spots` read "taken"; place parts behind that band. (4) A light part
+creeps and tips in a drawer during the slow handle pull (0.18 kg carton slid 5 cm and fell on its side); a heavier
+part (0.45 kg) or one against the back panel rides. (5) Trace poses are `Pose.to_list` order (qw last). (6) Wall time
+per chain cell: 2-4 min on a g6e pool lane (planners are built per stage, ~2-17 s each).
+
 ## The diversity ledger (D60)
 
 `diversity-ledger.json` holds one entry per task ever authored (P4a included): its verbs, the objects acted on, the
