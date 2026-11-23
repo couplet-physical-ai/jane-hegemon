@@ -274,6 +274,18 @@ use).
 6. Build (`buildall.sh` pattern: build, realism levels 2-4, check), smoke one seed per cell on the box, then the
    contract: `tasks.validate --checks 1,4,5`, `tasks.reference check`, the canary windows. Prototypes keep task.json
    `status: "prototype"`: `tasks.validate.set_pool` then writes `pool: "prototype"`, never `ready`.
+7. Family 3's own recoveries (era2-f3-ft; D99 note 6: headroom is a withheld recovery a re-run cannot replace).
+   `make_sequence()` (`tasks.kit.articulated:Sequence`) runs `routine_cfg.steps` in order: a step with its own
+   `articulated` dict is a straight handle or knob move (`close: true` pushes back to `goal_m`; `hold: true` keeps the
+   grasp, the next steps use the other arm and the hold is let go at the end), any other step is the kit's pick and
+   place. A step's `latch` (`{branch, why, free_m, target, pick, articulated}`) is a bolt or spring catch on the
+   drawer: the pole camera reads its knob; drawn less than `free_m` it holds the drawer shut, and the routine draws
+   it first (`branch: "unlatch"`) or draws and holds it with one hand while the other pulls (`branch: "hold"`). Both
+   branches are withheld in the mainline (the routine stops with `why`) and restored by the decision REPLAN_TO_OBSERVED
+   (unlatch) or REGRASP / REPLAN_TO_OBSERVED (hold). The nominal condition starts with the latch drawn (a plain pull);
+   the latch is engaged only in the challenge conditions. T935 (bolt) and T936 (spring catch) are the pattern; the bolt
+   or catch is an ordinary jointed body (prismatic, damping; a catch's return spring is its drive stiffness), stops
+   are geometry (a keeper's end wall on the drawer front, a barrel end), no joint limits.
 
 **Family 7 beyond the pivot (era2-f7-ft, Nov 23).** `tasks/kit/inhand.py` also has `make_turn_yaw()` (routine_cfg
 `turn {end_rgb, end_yaw_deg, tol_deg}`: pick top-down, turn the item about the vertical in the hand by its marked end's

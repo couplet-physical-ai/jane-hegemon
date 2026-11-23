@@ -730,6 +730,290 @@ def make_hinged():
     return Hinged
 
 
+def make_sequence():
+    """A teacher of several steps in order (routine_cfg "steps", era2-f3-ft): a step with its own "articulated" dict
+    moves a handle or a knob along a straight line (a bolt drawn back, a drawer pulled open, or with "close": true
+    pushed back to `goal_m` of its taught closed position); any other step is the kit's pick and place (its target,
+    pick, place). Every step finds its part with the pole camera in its own `pick` region. A step already done (the
+    handle seen where the step leaves it, the item seen in its place) is not done twice. Position-controlled moves
+    only (no force sensing, no search); the mechanism's stops are geometry.
+    Two hands: a step with "hold": true keeps its grasp at the end of its move (a spring catch held drawn back); the
+    next steps use the other arm, the held arm is never parked, and the hold is let go after the last step (or when a
+    step fails). A held step is checked by the move itself (the hand over the knob hides it from the pole camera)."""
+    import math   # noqa: PLC0415
+
+    import numpy as np   # noqa: PLC0415
+
+    from .routine import PickPlace   # noqa: PLC0415
+
+    Articulated = make_articulated()
+
+    class Sequence(Articulated):
+        def ac(self) -> dict:
+            return self.cur.get("articulated") or self.rc["articulated"]
+
+        def withhold(self, report) -> list[str]:
+            ids = PickPlace.withhold(self, report)
+            for st in self.steps:
+                b = (st.get("latch") or {}).get("branch")
+                if b and f"kit:{b}" not in ids:
+                    ids.append(f"kit:{b}")
+            return ids
+
+        # the family's own recoveries (withheld in the mainline like the kit's): the decision that restores each
+        LATCH_WANT = {"unlatch": ("REPLAN_TO_OBSERVED",),          # draw the bolt that holds it shut, then pull
+                      "hold": ("REGRASP", "REPLAN_TO_OBSERVED")}     # hold the catch drawn with the second hand
+
+        def _allowed(self, branch: str, reason: str) -> bool:
+            if branch not in self.LATCH_WANT:
+                return PickPlace._allowed(self, branch, reason)
+            if not self.mainline:
+                return True
+            want = self.LATCH_WANT[branch]
+            if self.next_action in want:
+                return True
+            if (self.kit or {}).get("restore_branch") and getattr(self, "cur_action", None) in want:
+                return True
+            self.withheld_fired.append({"id": f"kit:{branch}", "reason": reason})
+            if self.report_fn is not None:
+                try:
+                    self.report_fn(f"kit:{branch}", reason)
+                except Exception:  # noqa: BLE001
+                    pass
+            return False
+
+        def _set_cur(self, st: dict) -> tuple:
+            """Make `st` the current step (its item and regions, as use_step does); returns what to restore."""
+            saved = (self.cur, self.size, getattr(self, "mass", None), getattr(self, "mu", None), dict(self.cfg["densetone"]))
+            self.cur = st
+            tg = st["target"]
+            self.size = np.asarray([float(v) for v in tg["size"]], float)
+            self.mass, self.mu = float(tg["mass"]), float(tg.get("mu", 0.5))
+            self.cfg["densetone"] = {**self.cfg["densetone"], "prop": tg["name"], "mass": self.mass, "mu": self.mu,
+                                     "diameter": float(min(self.size[:2]))}
+            return saved
+
+        def _restore_cur(self, saved: tuple) -> None:
+            self.cur, self.size, self.mass, self.mu, self.cfg["densetone"] = saved
+
+        def latch_engaged(self, lt: dict):
+            """The step's latch (a bolt or a spring catch): True when the pole camera sees its knob short of `free_m` drawn
+            (it holds the drawer shut), False when drawn clear, None when the knob is not seen."""
+            saved = self._set_cur(lt)
+            try:
+                cs, it = self.look("pick")
+                if it is None:
+                    return None
+                out = self.opening_of(it)
+                self.note("latch_seen", item=it.as_dict(), drawn=round(out, 4), free_m=float(lt["free_m"]))
+                return out < float(lt["free_m"])
+            finally:
+                self._restore_cur(saved)
+
+        def latch_step(self, lt: dict, action) -> dict:
+            saved = self._set_cur(lt)
+            try:
+                self.caption(lt.get("say") or "the latch first")
+                return self.run_step(action)
+            finally:
+                self._restore_cur(saved)
+
+        def _move_done(self, out: float) -> bool:
+            ac = self.ac()
+            goal, tol = float(ac["goal_m"]), float(ac.get("tol_m", 0.015))
+            return out <= goal + tol if ac.get("close") else out >= goal - tol
+
+        def _need(self, out: float) -> float:
+            """The signed straight move along `dir` (negative: back toward the closed position)."""
+            ac = self.ac()
+            goal = float(ac["goal_m"])
+            if ac.get("close"):
+                return goal + float(ac.get("short_m", 0.003)) - out
+            return goal + float(ac.get("over_m", 0.012)) - out
+
+        def park(self) -> None:
+            hold = getattr(self, "holding", None)
+            if not hold:
+                return Articulated.park(self)
+            self.caption("observe: pole camera", cam="top")
+            for side in ("left", "right"):
+                if side == hold["side"]:
+                    continue
+                q = np.asarray(getattr(self.bench.refresh(), side).q)
+                if np.max(np.abs(q - self.home)) > 0.02:
+                    self.plan_and_go(side, self.home, label=f"park {side}")
+            return None
+
+        def let_go(self) -> None:
+            """Open the held hand, straight up, park it."""
+            hold = getattr(self, "holding", None)
+            if not hold:
+                return
+            side = hold["side"]
+            self.caption("let go of the held part", cam=f"wrist_{side[0]}")
+            self.ex.gripper(side, hold["open_q"], max_time=0.8)
+            self.ex.settle(0.3)
+            ck_r = {**self._ck(side, finger_q=hold["open_q"]), "ignore_env": "fingers"}
+            ck_r.pop("dynamic", None)
+            tcp = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
+            self.linear(side, tcp.translated(dz=float(hold.get("retreat_m", 0.08))), label="retreat from the held part", ck=ck_r)
+            self.holding = None
+            self.park()
+
+        def hold_step(self, side: str, it, gp, end):
+            """pull_step without the release: grasp, move along the line, keep the grasp."""
+            from lab_autonomy.executor import StepResult   # noqa: PLC0415
+            pose, q, pre, qp, yaw = gp
+            oq = self.open_q(it)
+            self.caption("knob: approach", cam=f"wrist_{side[0]}")
+            self.ex.gripper(side, oq, max_time=0.8)
+            r = self.plan_and_go(side, qp, label="pre-grasp knob", ck=self._ck(side, finger_q=oq))
+            if not r.ok:
+                return r
+            ck_d = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+            ck_d.pop("dynamic", None)
+            r = self.linear(side, pose, label="descend to knob", ck=ck_d)
+            if not r.ok:
+                return r
+            self.ex.settle(0.1)
+            half = self.true_width(it) / 2
+            self.caption("knob: close")
+            gr = self.ex.gripper(side, max(0.0, half - self.GRIP_PRELOAD), torque=self._grip_torque(), max_time=2.5,
+                                 speed=0.02)
+            self.note("close_knob", side=side, finger=round(float(gr.info.get("position", 0.0)), 4), expect=round(half, 4))
+            self.caption("draw and hold")
+            ck_p = {**self._ck(side), "ignore_env": "fingers"}
+            ck_p.pop("dynamic", None)
+            r = self.linear(side, end, label="draw and hold", ck=ck_p, payload=float(self.ac().get("load_kg", 1.0)))
+            self.holding = {"side": side, "open_q": oq, "retreat_m": float(self.ac().get("retreat_m", 0.08))}
+            if not r.ok:
+                return r
+            g = float(getattr(self.bench.refresh(), side).gripper.position)
+            if g < half - self.GRIP_PRELOAD - 0.004:
+                return StepResult(False, f"the knob slipped out of the fingers (fingers {2e3 * g:.0f} mm)")
+            return r
+
+        def step_done(self):
+            if "articulated" in self.cur:
+                cs, it = self.look("pick")
+                if it is None:
+                    return False, None
+                return self._move_done(self.opening_of(it)), it
+            return self.verify_place()
+
+        def run(self, ex) -> dict:
+            from lab_autonomy.transfer import Scene   # noqa: PLC0415
+            self.ex = ex
+            self.events = []
+            self.scene = Scene()
+            self.obstacles, self.held = [], None
+            self.placed = {}
+            self._gains = None
+            action, self.next_action = self.next_action, None
+            self.cur_action = action
+            self.holding = None
+            self.park()
+            verdict = {"success": True, "reason": "", "attempts": 0}
+            for i in range(len(self.steps)):
+                self.use_step(i)
+                done, got = self.step_done()
+                if done and not (self.cur.get("articulated") or {}).get("hold"):
+                    if got is not None and "articulated" not in self.cur:
+                        self.placed[self.cur["target"]["name"]] = got
+                    self.note("step_done_before", step=i, item=self.cur["target"]["name"])
+                    continue
+                self.caption(f"next: {self.cur.get('say') or 'the next step'}")
+                verdict = self.run_step(action)
+                verdict["step"] = i
+                action = None
+                if not verdict.get("success"):
+                    break
+            self.let_go()
+            verdict["withheld_fired"] = list(self.withheld_fired)
+            return verdict
+
+        def run_step(self, action) -> dict:
+            if "articulated" not in self.cur:
+                return PickPlace.run_step(self, action)
+            lt = self.cur.get("latch")
+            if lt is not None and not getattr(self, "holding", None):
+                # a latch holds the drawer shut: draw it first (or hold it drawn with one hand while the other pulls);
+                # withheld in the mainline: the robot does not notice and stops
+                if self.latch_engaged(lt):
+                    if not self._allowed(lt["branch"], lt["why"]):
+                        return {"success": False, "reason": lt["why"], "attempts": 0}
+                    v = self.latch_step(lt, action)
+                    self.note("latch_done", ok=bool(v.get("success")), reason=v.get("reason"))
+                    if not v.get("success"):
+                        return v
+            ac = self.ac()
+            retries = 1 if self.mainline else int(self.cfg.get("retries", 2))
+            verdict = {"success": False, "reason": "", "attempts": 0}
+            for attempt in range(1, retries + 1):
+                verdict["attempts"] = attempt
+                cs, it = self.look("pick")
+                if it is None:
+                    verdict["reason"] = "handle not seen by the pole camera"
+                    if not self._allowed("look_again", verdict["reason"]):
+                        break
+                    cs, it = self.look("pick", widen=float(self.rc.get("wide_m", 0.04)))
+                    if it is None:
+                        break
+                out = self.opening_of(it)
+                self.note("handle_seen", attempt=attempt, item=it.as_dict(), opening=round(out, 4), close=bool(ac.get("close")))
+                if self._move_done(out):
+                    verdict = {"success": True, "reason": "", "attempts": attempt, "opening": round(out, 4)}
+                    break
+                need = self._need(out)
+                self.obstacles = []
+                side, gp, end = None, None, None
+                held = (getattr(self, "holding", None) or {}).get("side")
+                for s in sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - it.center[1])):
+                    if s == held:
+                        continue
+                    gp, end = self.pull_plan(s, it, need)
+                    if gp is not None:
+                        side = s
+                        break
+                if side is None:
+                    verdict["reason"] = "no arm reaches the handle and the move"
+                    break
+                verdict["arm"] = side
+                if ac.get("hold"):
+                    r = self.hold_step(side, it, gp, end)
+                    if r.ok:
+                        verdict = {"success": True, "reason": "", "arm": side, "attempts": attempt, "held": True,
+                                   "opening": round(out + math.copysign(abs(need), need), 4)}
+                        break
+                    self.let_go()
+                    verdict["reason"] = r.reason
+                    self.note("move_failed", reason=r.reason)
+                    if attempt < retries and self._allowed("regrasp", r.reason):
+                        continue
+                    break
+                r = self.pull_step(side, it, gp, end)
+                self.park()
+                if not r.ok:
+                    verdict["reason"] = r.reason
+                    self.note("move_failed", reason=r.reason)
+                    if attempt < retries and self._allowed("regrasp", r.reason):
+                        continue
+                    break
+                cs, it2 = self.look("pick")
+                got = self.opening_of(it2) if it2 is not None else None
+                self.note("verify_opening", opening=None if got is None else round(got, 4), goal=float(ac["goal_m"]))
+                if got is not None and self._move_done(got):
+                    verdict = {"success": True, "reason": "", "arm": side, "attempts": attempt, "opening": round(got, 4)}
+                    break
+                verdict["reason"] = "the handle is not where the step leaves it (pole camera)"
+                if attempt < retries and self._allowed("regrasp", verdict["reason"]):
+                    continue
+                break
+            return verdict
+
+    return Sequence
+
+
 def __getattr__(name):   # tasks.kit.articulated:Articulated / Hinged (lazy: the lab tree only on the box)
     if name == "Articulated":
         cls = make_articulated()
@@ -738,5 +1022,9 @@ def __getattr__(name):   # tasks.kit.articulated:Articulated / Hinged (lazy: the
     if name == "Hinged":
         cls = make_hinged()
         globals()["Hinged"] = cls
+        return cls
+    if name == "Sequence":
+        cls = make_sequence()
+        globals()["Sequence"] = cls
         return cls
     raise AttributeError(name)
