@@ -5678,40 +5678,6 @@
    "source": "tasks/T933/task.json"
   },
   {
-   "task": "T972",
-   "title": "Lay the piping-bag carton down label up in the kit tray",
-   "family": "in-hand-reorienting",
-   "batch": "E2 step 1 in-hand",
-   "lineage": 9,
-   "status": "pending",
-   "verbs": [
-    "reorient/stand-up",
-    "place"
-   ],
-   "objects": [
-    {
-     "class": "carton",
-     "colour": "white, dark green label",
-     "material": "printed board",
-     "state": "bag box standing on one end, label facing away (v:facing: facing the robot)"
-    },
-    {
-     "class": "carton",
-     "colour": "white, blue band",
-     "material": "printed board",
-     "state": "small carton lying flat where the standing carton would land (v:blocked)"
-    }
-   ],
-   "scene_type": "kitchen",
-   "lighting_label": "dim",
-   "challenge_recovery": "turn_round",
-   "challenge_recoveries": [
-    "turn_round",
-    "clear_landing"
-   ],
-   "source": "tasks/T972/task.json"
-  },
-  {
    "task": "T973",
    "title": "Lay the coffee-filter carton down label up in the kit tray",
    "family": "in-hand-reorienting",
@@ -5744,6 +5710,40 @@
     "clear_landing"
    ],
    "source": "tasks/T973/task.json"
+  },
+  {
+   "task": "T972",
+   "title": "Lay the piping-bag carton down label up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, dark green label",
+     "material": "printed board",
+     "state": "bag box standing on one end, label facing away (v:facing: facing the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "turn_round",
+   "challenge_recoveries": [
+    "turn_round",
+    "clear_landing"
+   ],
+   "source": "tasks/T972/task.json"
   },
   {
    "task": "T974",
