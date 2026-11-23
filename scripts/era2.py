@@ -202,6 +202,46 @@ def rotate_graduation(exam_m: dict, exam_n: dict, merged: dict, grad: dict | Non
     return e, {"kept": sorted(kept), "retired": sorted(out), "cap": cap}
 
 
+def ft_target(exam: dict, f: int) -> int:
+    """A family's first-time target: era2.targets["<f>"].first_time, else ft_split dev + heldout."""
+    split = FAM.params(exam)["ft_split"]
+    tg = (((exam.get("era2") or {}).get("targets")) or {}).get(str(f)) or {}
+    return int(tg.get("first_time", split["dev"] + split["heldout"]))
+
+
+def trim_first_time(exam_n: dict, merged: dict, n: int) -> tuple[dict, dict]:
+    """D99: lineage n's first-time set per family at most its target. Who stays: exam n's own (hand-listed) first-time
+    tasks, then the others newest first (TID descending: lineage m's carried never-scored held-out tasks, an earlier
+    carry-over). The rest (unseen by Jane) wait in `first_time_carry` (D50's key: the next boundary merges it back, and
+    the trim runs again), as do tasks of a family the exam does not list. -> (exam, {family: kept count, carry: TIDs})."""
+    e = json.loads(json.dumps(merged))
+    ft = e.get("first_time") or {}
+    tasks = dict(ft.get("tasks") or {})
+    if not tasks:
+        return e, {"carry": []}
+    own = set(((exam_n.get("first_time") or {}).get("tasks")) or {})
+    fams = FAM.families(e)
+    keep, out = {}, {}
+    by: dict[int, list[str]] = {}
+    for t, sp in tasks.items():
+        by.setdefault(FAM.spec_family(sp) or 0, []).append(t)
+    for f, ts in sorted(by.items()):
+        order = sorted((t for t in ts if t in own), reverse=True) + sorted((t for t in ts if t not in own), reverse=True)
+        k = ft_target(e, f) if f in fams else 0
+        for i, t in enumerate(order):
+            (keep if i < k else out)[t] = tasks[t]
+    info = {"kept": {str(f): sum(1 for t in keep if (FAM.spec_family(keep[t]) or 0) == f) for f in sorted(by)},
+            "carry": sorted(out)}
+    if not out:
+        return e, info
+    e["first_time"] = {**ft, "tasks": dict(sorted(keep.items()))}
+    prev = (e.get("first_time_carry") or {}).get("tasks") or {}
+    e["first_time_carry"] = {**(e.get("first_time_carry") or {}), "tasks": dict(sorted({**prev, **out}.items())),
+                             "since_lineage": n, "why": f"D99: each family's first-time set is capped at its target at "
+                                                        f"the {n - 1} -> {n} boundary; these wait, unseen, for a later lineage"}
+    return e, info
+
+
 def pool_join(pool: dict[str, dict], rooms: dict[str, str], merged: dict, select) -> tuple[dict, dict]:
     """D99's family-balanced first-time join (replaces D88's total cap in an era-2 exam; D88's per-room cap still
     applies, counted across families): each family of the exam takes ready tasks of its own family up to its
@@ -209,13 +249,11 @@ def pool_join(pool: dict[str, dict], rooms: dict[str, str], merged: dict, select
     room-balanced selection (scripts/lineages.py d88_select). Tasks of a family the exam does not list never join.
     -> (joined specs, {family: {need, joined, left}})."""
     fams = FAM.families(merged)
-    split = FAM.params(merged)["ft_split"]
-    tg = ((merged.get("era2") or {}).get("targets")) or {}
     listed = (merged.get("first_time") or {}).get("tasks") or {}
     room_used: dict[str, int] = {}
     out, info = {}, {}
     for f in fams:
-        want = int((tg.get(str(f)) or {}).get("first_time", split["dev"] + split["heldout"]))
+        want = ft_target(merged, f)
         have = sum(1 for sp in listed.values() if (FAM.spec_family(sp) or 0) == f)
         mine = {t: rooms.get(t, "?") for t, sp in pool.items() if (FAM.spec_family(sp) or 0) == f}
         need = max(0, want - have)
