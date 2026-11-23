@@ -234,8 +234,21 @@ use).
 2. Family 3: keep the handle's projection from the carcass at 65 mm or more and the handle bar's top 6 mm above its
    posts (`top_band` 0.004): the gripper's housing is wide along the closing direction, and a 47 mm bow handle left no
    grasp (T931 v1). Pull distances up to ~11 cm toward the robot from x ~0.50 reach on either arm. A lid or door:
-   `type: revolute`, `dir` = the hinge axis right-handed so + opens; its teacher (a hook-and-swing pull) is still to be
-   written: the drawer pull is the only articulated teacher today.
+   `type: revolute`, `dir` = the hinge axis right-handed so + opens. Its teacher is `make_hinged()` (era2-f3-known,
+   T932/T933): `routine_cfg.hinged {axis_pt, axis, closed (the handle bar's top centre, closed), goal_deg, over_deg,
+   tol_deg, tol_hi_deg, step_deg, arms, outer (the closed leaf's outer normal), side_margin_m, door {width, height,
+   thick, bottom_z, leaf_dir}, clear?}` (+ `aside`, `item_sizes`, `movable` for `clear`). It grasps the bar top-down
+   and turns the grasp pose about the hinge axis in 6-degree straight steps (the hand turns with the door, so nothing
+   fights the hinge); the arm holding the handle stays on the leaf's outer side, so a vertical door on a 200 mm leaf is
+   swung hand over hand (T932: right arm 0 -> 46 degrees, left arm 46 -> 103; each run of the mainline does one
+   grasp, a re-run continues). The turn ends where the hand can back straight up off the handle. It closes a door the
+   same way (`goal_deg` 0, `over_deg` into the stop). `clear`: an item standing in the leaf's sweep (between the seen
+   angle and the goal) is set aside first (move_aside), withheld in the mainline as `kit:unstack` ("something stands
+   in the door's swing"): a re-run does not remove it. Not modelled: a lid on a horizontal hinge (a top-down grasp
+   cannot follow a lid past ~60 degrees; the bar's height changes, so the handle match needs another size), Coulomb
+   hinge friction, catches and springs. **The reference runs the task's own routine as its mainline** (the library
+   only decides after a failed run): T932's plain nominal cells pass the reference 7/7 even hand over hand, so a
+   family-3 task needs challenge conditions whose recovery is a withheld branch a plain re-run cannot replace.
 3. Family 7: reuse a validated reorient layout (lying x ~0.50, top end pointing away and toward the arm that stands it,
    T576's v:tipped) and vary the face it lies on (`rpy_deg` [90,0,0] or [0,90,0]) or its yaw by <= 15 degrees; score
    with `face_up` on the marked face's normal.
