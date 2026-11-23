@@ -6046,7 +6046,7 @@
    "title": "Push the plug into the panel receptacle",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "insert",
     "push/slide"
@@ -6073,7 +6073,7 @@
    "title": "Hang the pattern template on the pegboard peg",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "hang"
    ],
