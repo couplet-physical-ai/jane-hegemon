@@ -1,0 +1,145 @@
+{
+ "hz": 240,
+ "seconds": 2.5,
+ "wall_s": 2.0,
+ "rows": [
+  {
+   "case": "keyed yaw 0 deg, 5 N down",
+   "expect": "enter",
+   "mass_kg": 0.1696,
+   "depth_mm": 25.0,
+   "lateral_mm": 0.055,
+   "tilt_deg": 0.0,
+   "yaw_err_deg": 0.0,
+   "seated": true,
+   "pass": true
+  },
+  {
+   "case": "keyed yaw 0 deg, 20 N down",
+   "expect": "enter",
+   "mass_kg": 0.1696,
+   "depth_mm": 25.0,
+   "lateral_mm": 0.055,
+   "tilt_deg": 0.0,
+   "yaw_err_deg": 0.0,
+   "seated": true,
+   "pass": true
+  },
+  {
+   "case": "keyed yaw 90 deg, 20 N down",
+   "expect": "stop",
+   "mass_kg": 0.1696,
+   "depth_mm": 11.485,
+   "lateral_mm": 1.317,
+   "tilt_deg": 3.65,
+   "yaw_err_deg": 90.0,
+   "seated": false,
+   "pass": true
+  },
+  {
+   "case": "keyed yaw 180 deg, 5 N down",
+   "expect": "stop",
+   "mass_kg": 0.1696,
+   "depth_mm": 11.536,
+   "lateral_mm": 1.362,
+   "tilt_deg": 3.743,
+   "yaw_err_deg": 179.98,
+   "seated": false,
+   "pass": true
+  },
+  {
+   "case": "keyed yaw 180 deg, 20 N down",
+   "expect": "stop",
+   "mass_kg": 0.1696,
+   "depth_mm": 11.536,
+   "lateral_mm": 1.366,
+   "tilt_deg": 3.756,
+   "yaw_err_deg": 179.99,
+   "seated": false,
+   "pass": true
+  },
+  {
+   "case": "keyed yaw 270 deg, 20 N down",
+   "expect": "stop",
+   "mass_kg": 0.1696,
+   "depth_mm": 11.573,
+   "lateral_mm": 1.374,
+   "tilt_deg": 3.789,
+   "yaw_err_deg": 89.99,
+   "seated": false,
+   "pass": true
+  },
+  {
+   "case": "keyed yaw 3 deg, 5 N down",
+   "expect": "enter",
+   "mass_kg": 0.1696,
+   "depth_mm": 25.003,
+   "lateral_mm": 0.163,
+   "tilt_deg": 0.01,
+   "yaw_err_deg": 0.39,
+   "seated": true,
+   "pass": true
+  },
+  {
+   "case": "sideways +0.5 mm, +0.0 mm off in z, 3 N along +x, then let go",
+   "expect": "enter",
+   "mass_kg": 0.0147,
+   "depth_mm": 19.993,
+   "lateral_mm": 0.489,
+   "tilt_deg": 1.676,
+   "yaw_err_deg": 0.01,
+   "seated": true,
+   "pass": true,
+   "before_let_go_depth_mm": 20.015
+  },
+  {
+   "case": "sideways +0.5 mm, -1.5 mm off in z, 3 N along +x, then let go",
+   "expect": "enter",
+   "mass_kg": 0.0147,
+   "depth_mm": 19.997,
+   "lateral_mm": 0.525,
+   "tilt_deg": 1.658,
+   "yaw_err_deg": 0.0,
+   "seated": true,
+   "pass": true,
+   "before_let_go_depth_mm": 20.0
+  },
+  {
+   "case": "sideways +0.5 mm, +1.5 mm off in z, 3 N along +x",
+   "expect": "enter",
+   "mass_kg": 0.0147,
+   "depth_mm": 20.015,
+   "lateral_mm": 0.287,
+   "tilt_deg": 0.056,
+   "yaw_err_deg": 0.0,
+   "seated": true,
+   "pass": true,
+   "before_let_go_depth_mm": 20.015
+  },
+  {
+   "case": "sideways -0.3 mm, +0.0 mm off in z, 20 N along +x",
+   "expect": "stop",
+   "mass_kg": 0.0147,
+   "depth_mm": 2.375,
+   "lateral_mm": 0.049,
+   "tilt_deg": 0.112,
+   "yaw_err_deg": 0.0,
+   "seated": false,
+   "pass": true,
+   "before_let_go_depth_mm": 2.375
+  },
+  {
+   "case": "sideways +0.2 mm, +0.0 mm off in z, 5 N along +x, then let go",
+   "expect": "enter",
+   "mass_kg": 0.0147,
+   "depth_mm": 19.999,
+   "lateral_mm": 0.196,
+   "tilt_deg": 0.658,
+   "yaw_err_deg": 0.0,
+   "seated": true,
+   "pass": true,
+   "before_let_go_depth_mm": 20.0
+  }
+ ],
+ "pass": true
+}

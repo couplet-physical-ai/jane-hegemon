@@ -5778,6 +5778,32 @@
     "clear_landing"
    ],
    "source": "tasks/T974/task.json"
+  },
+  {
+   "task": "T914",
+   "title": "Fit the keyed pin into the keyway jig",
+   "batch": "E2 step 1 insertion",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "pin",
+     "colour": "ground steel, yellow mark over its key rib",
+     "material": "steel",
+     "state": "keyed: a key rib along one face, enters its bore at one turn only; standing on its end, its rib toward the keyway (nominal), turned half a turn (v:reversed) or a quarter turn (v:quarter) so it stops proud on its rib unless turned to it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "turn",
+   "challenge_recoveries": [
+    "turn"
+   ],
+   "source": "tasks/T914/task.json",
+   "family": "insertion-assembly"
   }
  ]
 }
