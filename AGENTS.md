@@ -117,6 +117,8 @@ Quoted in full, with the Jane-specific reading of each, in `docs/concepts/exam-r
 
 - Ship small: commit, push to main, let CI and the docs publish run, verify. No finished work left in
   a worktree.
+- Push only with `bash scripts/push.sh` from your own worktree: rebase, push guard, push, live
+  fast-forward, exam digest (docs/operations/pushing.md). Never `--no-verify`, never `git reset` onto a shared ref.
 - Robot evals and training go through arch-bench / the `learning.eval` referee (Collin's harness of
   record), through published CLIs only. Never edit another team's code, boxes or models from a pack.
 - Record spend: every run row carries `usd`; the drafter's tokens are priced in hegemon core.
