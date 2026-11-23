@@ -30,6 +30,7 @@ def _load(name: str, path: Path):
 TL = _load("test_lineages_for_boundary_patch", REPO / "scripts/tests/test_lineages.py")
 L = TL.L
 PATCH5 = REPO / "lineages/lineage-5/boundary.patch"
+LINEAGE5_PAGES = {"dev": (963000, 964000), "guard": (965000,)}   # D81
 
 FROZEN_V1 = "RANGE = (1, 9)\n\n\ndef ok(x):\n    return RANGE[0] <= x <= RANGE[1]\n"
 FROZEN_V2 = "RANGE = (1, 9)\nPAGES = ((20, 29),)\n\n\ndef ok(x):\n    return RANGE[0] <= x <= RANGE[1] or any(a <= x <= b for a, b in PAGES)\n"
@@ -87,7 +88,10 @@ class Lineage5Patch(unittest.TestCase):
         X, _ = self.patched_exam_module()
         for split, starts in L.SEED_PAGES.items():
             self.assertEqual(starts[0], X.SPLITS[split][0])
-            self.assertEqual([lo for lo, _hi in X.SPLIT_PAGES.get(split, ())], list(starts[1:]))
+            # lineage 5's pages lead the driver's list (later boundary patches append theirs: lineage 9's, D99 note 2)
+            pages = [lo for lo, _hi in X.SPLIT_PAGES.get(split, ())]
+            self.assertEqual(pages[:len(LINEAGE5_PAGES[split])], list(LINEAGE5_PAGES[split]))
+            self.assertEqual(list(starts[1:len(LINEAGE5_PAGES[split]) + 1]), list(LINEAGE5_PAGES[split]))
             for lo, hi in X.SPLIT_PAGES.get(split, ()):
                 self.assertEqual(hi - lo + 1, L.PAGE_SIZE)
                 for a, b, _why in X.FORBIDDEN:
