@@ -7343,9 +7343,9 @@ def Xform "World"
             custom string orb:location = "output.scene"
             custom string orb:of = "part.clip_carton"
             point3f physics:centerOfMass = (0, 0, 0)
-            float3 physics:diagonalInertia = (0.0000615, 0.000078, 0.0000915)
+            float3 physics:diagonalInertia = (0.000154, 0.000195, 0.000229)
             bool physics:kinematicEnabled = 0
-            float physics:mass = 0.18
+            float physics:mass = 0.45
             quatf physics:principalAxes = (1, 0, 0, 0)
             quatf xformOp:orient = (1, 0, 0, 0)
             double3 xformOp:translate = (0.4, 0.13, 0.806)
@@ -11178,9 +11178,9 @@ def Xform "World"
             prepend apiSchemas = ["PhysicsMaterialAPI"]
         )
         {
-            float physics:dynamicFriction = 0.5
+            float physics:dynamicFriction = 0.55
             float physics:restitution = 0.05
-            float physics:staticFriction = 0.55
+            float physics:staticFriction = 0.6
         }
 
         def Material "notions_cabinet_c_76_82_87_255_f0" (

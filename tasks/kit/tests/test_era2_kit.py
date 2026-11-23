@@ -74,6 +74,23 @@ class Stage(unittest.TestCase):
             self.assertIn("drive:linear:physics:damping = 90.0", txt)
             self.assertEqual(txt.replace(A.joint_overs(t, kit2["layout"]["joints"])["drawer"], ""), plain)
 
+    def test_finger_pads_variant_only_when_asked(self):
+        """task.json finger_pads selects the cell's finger_pads variant on /World/Bench; absent, the text is unchanged."""
+        with tempfile.TemporaryDirectory() as d:
+            lab = Path(d) / "lab"
+            (lab / "scenes" / "stage").mkdir(parents=True)
+            (lab / KS.LAB_STAGE).write_text('#usda 1.0\n(\n    customLayerData = {\n        dictionary renderSettings = {\n'
+                                            '        }\n    }\n)\ndef PhysicsScene "PhysicsScene" (\n)\n{\n}\n')
+            setting = Path(d) / "setting.usda"
+            setting.write_text("#usda 1.0\n")
+            kit = {"condition": "nominal", "seed": 1, "layout": {"items": {}, "lights": {}, "joints": {}}}
+            plain = KS.stage_text({"id": "T999"}, setting, kit, lab)
+            self.assertNotIn("finger_pads", plain)
+            self.assertIn('variants = {\n            string lift_height = "max"', plain)
+            txt = KS.stage_text({"id": "T999", "finger_pads": "compliant"}, setting, kit, lab)
+            self.assertIn('string finger_pads = "compliant"\n            string lift_height = "max"', txt)
+            self.assertEqual(txt.replace('\n            string finger_pads = "compliant"', ""), plain)
+
     def test_era2_prototypes_compile(self):
         for tid, fam in (("T931", 3), ("T971", 7), ("T981", 8)):
             td = ROOT / "tasks" / tid

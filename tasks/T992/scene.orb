@@ -373,10 +373,10 @@ part "upholstery_store" {
   visual "box" { size = [0.004, 0.09, 0.03] m at = [2.248, 0.95, 2.35] m color = "#e9f4ec" }   # exit sign letters
 }
 
-# A carton of upholstery webbing clips (era2-multi, family 9): printed kraft carton 60 x 50 x 40 mm, 0.18 kg.
+# A carton of upholstery webbing clips (era2-multi, family 9): printed kraft carton 60 x 50 x 40 mm, 0.45 kg of steel clips.
 part "clip_carton" {
-  mass = 0.18 kg  com = [0, 0, 0] m  inertia = [0.0000615, 0.000078, 0.0000915, 0, 0, 0] kg*m2
-  mu_static = 0.55  mu_dynamic = 0.5  restitution = 0.05
+  mass = 0.45 kg  com = [0, 0, 0] m  inertia = [0.000154, 0.000195, 0.000229, 0, 0, 0] kg*m2
+  mu_static = 0.6  mu_dynamic = 0.55  restitution = 0.05
   visual "box" { size = [0.0600, 0.0500, 0.0400] m at = [0.0000, 0.0000, 0.0000] m color = "#b4875a" }   # kraft carton
   collision "box" { size = [0.0600, 0.0500, 0.0400] m at = [0.0000, 0.0000, 0.0000] m }
   visual "box" { size = [0.0460, 0.0360, 0.0006] m at = [0.0000, 0.0000, 0.0203] m color = "#f2f1ec" }   # printed top label

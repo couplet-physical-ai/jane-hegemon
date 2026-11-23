@@ -22,6 +22,8 @@ def main(argv=None) -> int:
     ap.add_argument("--forces", default="8")
     ap.add_argument("--pieces", default="")
     ap.add_argument("--tag", default="c")
+    ap.add_argument("--rc", default="", help="design aid: routine_cfg keys merged (one level deep) into the task's")
+    ap.add_argument("--place", default="", help='design aid: {"item": [x, y, z, yaw_deg]} stage frame, teleported after setup')
     a = ap.parse_args(argv)
     import logging
 
@@ -81,7 +83,20 @@ def main(argv=None) -> int:
             if meta is not None and wcfg:
                 meta["routine_cfg"]["wipe"]["force_n"] = F
                 stask.rc = meta["routine_cfg"]
+            if a.rc:
+                for k_, v_ in json.loads(a.rc).items():
+                    if isinstance(v_, dict) and isinstance(stask.rc.get(k_), dict):
+                        stask.rc[k_].update(v_)
+                    else:
+                        stask.rc[k_] = v_
             info = KT.apply_params(bench, stask, params)
+            if a.place:
+                W_S_ = np.linalg.inv(S_W)
+                for nm, (x, y, z, yd) in json.loads(a.place).items():
+                    pw = W_S_ @ np.array([x, y, z, 1.0])
+                    q = [0.0, 0.0, math.sin(math.radians(yd) / 2), math.cos(math.radians(yd) / 2)]
+                    bench.world.set_pose(nm, [float(pw[0]), float(pw[1]), float(pw[2]), *q])
+                    say("placed", nm, x, y, z, yd)
             run["setup_drift_mm"] = info.get("setup_drift_mm")
             ex = Executor(bench)
             stask.ex = ex

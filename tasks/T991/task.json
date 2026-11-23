@@ -6,7 +6,7 @@
  "objects": [
   "notions cabinet: grey hammer-finish steel one-drawer bench cabinet, 260 x 200 x 115 mm, on the deck",
   "drawer: grey steel front with a chrome offset pull handle on 65 mm posts (for gloved hands), plywood box, 1.1 kg, runs on its slides with a light drag",
-  "clip carton: printed kraft carton of upholstery webbing clips, 60 x 50 x 40 mm, 0.18 kg, in the front of the notions drawer (the job's part)"
+  "clip carton: printed kraft carton of upholstery webbing clips, 60 x 50 x 40 mm, 0.45 kg, in the front of the notions drawer (the job's part)"
  ],
  "goal": "The drawer was opened, the carton of webbing clips taken out of it and set in the kit tray (at rest, released), and then the drawer closed again (open at most 15 mm), in that order.",
  "challenges": [
@@ -178,20 +178,20 @@
         0.05,
         0.04
        ],
-       "mass": 0.18,
-       "mu": 0.55,
+       "mass": 0.45,
+       "mu": 0.6,
        "faces": [
         2
        ]
       },
       "pick": {
        "center": [
-        0.49,
+        0.5,
         -0.04
        ],
        "half": [
-        0.045,
-        0.075
+        0.06,
+        0.08
        ],
        "surface_z": 0.802
       },
@@ -279,11 +279,11 @@
       },
       "pick": {
        "center": [
-        0.38,
+        0.43,
         -0.04
        ],
        "half": [
-        0.05,
+        0.105,
         0.07
        ],
        "surface_z": 0.786
@@ -743,12 +743,12 @@
  "status": "prototype",
  "validation": {},
  "scene_sha256": {
-  "mjcf": "9aaf2a30a8e71ad6a6de48f6ccaae27614419abe021be65be73a5081b01104af",
-  "usd": "a5b9c2343b7528b3930d8010bec3d23f60f877613ba4779c54a90c9fdf35d6aa",
-  "isaac": "004ab735a1f1928e96ac1b9bf4148bfd3fa8a12901deb373e59f9503ead37d21",
+  "mjcf": "5f1655c3fcd92e5c64b94afa91a69c8b4c43dadd10144657ea0bebfa9f529e06",
+  "usd": "f27d22f6612d358d2f032cf181b328e2b9f9c563009be267c3dfe8a76f612f86",
+  "isaac": "39784e17e40893d2e788fb3d5c3aab8a2c167ae27720dc03efa726b541334545",
   "realism": "d3fce87ef6eb17558d42a66764ede8d433d9b12c58769129a2333edc9aaa686b",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "1b595d01ceabc0b34d197654d40088a73e6245306d2d2f7814a2d554f777dcb3",
-  "realism4": "b26a11c25982b9234d4fd3917932bdaf8bf848ddcf571f449a98b0aab8c0a115"
+  "realism3": "fd6887892f7569c0f13bb6eeba0b8ad2e8565dcea8b95d541cdf6b43d9a7d29a",
+  "realism4": "fc654800bb78e8242cdedb28baa6ae73c8d1415195e08797ac87cef2c9ae55c0"
  }
 }

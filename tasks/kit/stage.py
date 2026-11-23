@@ -133,6 +133,10 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     bx, by = (bench.get("at") or [0.0, 0.0])[:2]
     yaw = float(bench.get("yaw_deg") or 0.0)
     cell = (Path(lab_repo) / CELL).resolve()
+    # task.json "finger_pads": the cell's finger_pads variant ("compliant" = PhysX compliant-contact pads, physical-ai-lab
+    # robots/openyam_cell.usda, robots/docs/contact.md; absent = the cell's default). Absent: the stage text is unchanged.
+    pads = task.get("finger_pads")
+    pads_line = f'\n            string finger_pads = "{pads}"' if pads else ""
     props = []
     jov = {}
     if lay.get("joints"):   # D99 family 3: a condition's joint drive changes (tasks.kit.articulated); none = as before
@@ -200,7 +204,7 @@ def Xform "World"
 
     def Xform "Bench" (
         prepend references = @{cell}@
-        variants = {{
+        variants = {{{pads_line}
             string lift_height = "max"
         }}
     )

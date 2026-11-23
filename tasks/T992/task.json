@@ -6,7 +6,7 @@
  "objects": [
   "notions cabinet: grey hammer-finish steel one-drawer bench cabinet, 260 x 200 x 115 mm, on the deck",
   "drawer: grey steel front with a chrome offset pull handle on 65 mm posts (for gloved hands), plywood box, 1.1 kg, runs on its slides with a light drag",
-  "clip carton: printed kraft carton of upholstery webbing clips, 60 x 50 x 40 mm, 0.18 kg, on the deck left of the cabinet (the job's part)"
+  "clip carton: printed kraft carton of upholstery webbing clips, 60 x 50 x 40 mm, 0.45 kg, on the deck left of the cabinet (the job's part)"
  ],
  "goal": "The drawer was opened, the carton of webbing clips set inside it from the deck, and the drawer closed with the carton in it (open at most 15 mm), in that order.",
  "challenges": [
@@ -178,8 +178,8 @@
         0.05,
         0.04
        ],
-       "mass": 0.18,
-       "mu": 0.55,
+       "mass": 0.45,
+       "mu": 0.6,
        "faces": [
         2
        ]
@@ -280,11 +280,11 @@
       },
       "pick": {
        "center": [
-        0.38,
+        0.43,
         -0.04
        ],
        "half": [
-        0.05,
+        0.105,
         0.07
        ],
        "surface_z": 0.786
@@ -713,12 +713,12 @@
  "status": "prototype",
  "validation": {},
  "scene_sha256": {
-  "mjcf": "3a3afe29d27ec6e7661b46e6ef78f06db3312d1dc6cf3739cbf886b5f57aecdd",
-  "usd": "cfc77f6a6f7eb118453a29a92f3214370df134bfb0508c7515bf0d9879c5ef92",
-  "isaac": "fb2983a0938c31c99aed47cfae936ebb3893c8f3ad1a29e4bc2702ebc039c21e",
+  "mjcf": "3bf688027b629d8ee706970624af7c2a570753a1bd2ec5cc4ca5d09b5c362356",
+  "usd": "4e8c0a38010b487ee805c3dde4e30c6279e667af6d8513cdb50eb47bf7aaff2c",
+  "isaac": "ad22d88fd7cc32a2d0ffb1a0963affb4bb6f2fc0025fb88804f5d783fed3b4bc",
   "realism": "596f5c63b0633484298a198d10c3d9ade0188494bdc2b1fc8cfdb63862a3ffc4",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "145dcbdc415f469c643af953617c535971dc755e6bbfbec1d4ce5138dd9f6f41",
+  "realism3": "0b6e71bb504d02ae09bca9a8b47c71f6e1a97df02435f4c03b1c98b32217156e",
   "realism4": "338f877902975e3f58ee11ad250a6118852ec996636d9d850535ebbf24f1fb61"
  }
 }

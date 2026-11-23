@@ -19,7 +19,7 @@ GOALS = [{"name": "opened", "at": J_OPEN},
 
 
 def snap(t, q, carton, drawer_x):
-    return {"t": t, "joint": {"d/slide": q}, "obj": {"c": [*carton, 1, 0, 0, 0], "drawer": [drawer_x, -0.04, 0.833, 1, 0, 0, 0]}}
+    return {"t": t, "joint": {"d/slide": q}, "obj": {"c": [*carton, 0, 0, 0, 1], "drawer": [drawer_x, -0.04, 0.833, 0, 0, 0, 1]}}
 
 
 def job(order="good"):
@@ -59,6 +59,16 @@ class TestSequence(unittest.TestCase):
         self.assertFalse(M.at_ok(GOALS[1]["at"], s))
         s2 = snap(0.0, 0.0, [0.53, -0.04, 0.822], 0.68)  # same point, drawer shut: outside its box
         self.assertTrue(M.at_ok(GOALS[1]["at"], s2))
+
+    def test_quaternion_order_xyzw(self):
+        # a frame turned 90 degrees about z (Pose.to_list order): the region's long axis turns with it
+        q = [0.0, 0.0, 0.7071068, 0.7071068]
+        reg = {"center": [0.0, 0.0, 0.0], "half": [0.10, 0.01, 0.05], "frame": "f"}
+        s = {"obj": {"c": [0.0, 0.08, 0.0, 0, 0, 0, 1], "f": [0.0, 0.0, 0.0, *q]}}
+        self.assertTrue(M.at_ok({"kind": "in_region", "object": "c", "region": reg}, s))
+        self.assertTrue(M.at_ok({"kind": "upright", "object": "c"}, s))
+        lying = {"obj": {"c": [0, 0, 0, 0.7071068, 0, 0, 0.7071068]}}
+        self.assertFalse(M.at_ok({"kind": "upright", "object": "c"}, lying))
 
     def test_missing_reading_is_not_reached(self):
         self.assertIsNone(M.at_ok(J_OPEN, {"t": 0, "joint": {}, "obj": {}}))

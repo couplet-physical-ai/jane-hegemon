@@ -125,7 +125,7 @@ CloudWatch AWS/Usage), ours by campaign / others by count, RTX types offered, la
 |---|---|---|---|---|---|
 | us-east-1 | G on-demand | 128 | 96 | 32 = the margin | `jh-era2-final`: one g7.8xlarge, `--final` bookings only, tripwire below |
 | us-east-1 | G spot | 256 | 248 | 8 (fragment) | `jh-era2-pool`: one g7e.2xlarge (2 lanes, iteration only) |
-| us-east-1 | P spot | 128 | 0 | 96 (32 margin) | P probe only (no RTX cores: D102 point 6) |
+| us-east-1 | P spot | 128 | 0 | 96 (32 margin) | unused: the lab AMI (Marketplace product) refuses every P type (`UnsupportedOperation`) and the teacher perceives with cameras; CPU work goes to c7i (`--class cpu`: orb venv 4 s, kit build 16 s, isaac/mjcf hashes = devbox) |
 | us-east-2 | G on-demand / spot | 64 / 256 | full | 0 | lineage jh-l1 + jh-era2-* boxes |
 | us-west-2 | G spot | 128 | 128 | 0 | jh-l1 |
 | ap-northeast-1 | G on-demand | 64 | 64 | 0 | jh-era2-pool (2 x g6e.8xlarge) |

@@ -170,7 +170,7 @@
    "cup_mass": 0.14,
    "rest_frac": 0.25,
    "step_deg": 10,
-   "hold_s": 2.0,
+   "hold_s": 1.0,
    "torque": 2.0,
    "target_size": [
     0.126,
@@ -179,11 +179,9 @@
    ],
    "set_down": true,
    "arm": "right",
-   "step_s_hi": 1.2,
-   "pauses": {
-    "90": 0.5
-   },
-   "untilt_s": 3.0,
+   "step_s_hi": 0.8,
+   "pauses": {},
+   "untilt_s": 2.0,
    "repour": "always"
   },
   "retries": 1,

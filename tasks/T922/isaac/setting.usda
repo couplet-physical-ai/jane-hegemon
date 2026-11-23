@@ -7085,7 +7085,7 @@ def Xform "World"
             float exowatt:vessel:rimZ = 0.095
             token exowatt:vessel:shape = "round"
             float physics:mass = 0.05
-            double3 xformOp:translate = (0.46, -0.02, 0.7865)
+            double3 xformOp:translate = (0.45, 0.06, 0.7865)
             uniform token[] xformOpOrder = ["xformOp:translate"]
 
             def Cube "stave00" (
