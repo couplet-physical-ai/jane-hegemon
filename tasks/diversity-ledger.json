@@ -6087,9 +6087,9 @@
    ],
    "scene_type": "workshop",
    "lighting_label": "variable",
-   "challenge_recovery": "clear",
+   "challenge_recovery": "clear_landing",
    "challenge_recoveries": [
-    "clear"
+    "clear_landing"
    ],
    "source": "tasks/T916/task.json",
    "family": "insertion-assembly"
