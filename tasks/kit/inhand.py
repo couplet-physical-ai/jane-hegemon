@@ -15,19 +15,19 @@ In the pick-and-place family that pivot is a withheld recovery; here it IS the t
 - `FlipOver` (routine, era2-f7-known): set a printed box label up, by pivots against the support (real contact; a
   pivot is stopped past the box's balance and gravity finishes the turn; nothing is attached or moved by script).
   - A box standing on an end (its length vertical): the pole camera reads which way its label faces (the colour of
-    its side toward the camera against the label's and the plain board's colours, both as they look under the room's
-    light read off the box's plain top end); one arm grasps it top-down across
+    its side toward the camera: the dark label panel against the white board, its brightness relative to the box's
+    plain top end, split at the task's `side_lum_split`); one arm grasps it top-down across
     its width at its top and turns that grasp about the box's bottom edge, the way that brings the label up, to
     `tip_deg` (40; it balances at atan(h/L)), lets go: it falls flat label up (`tip_plan`, `do_pivot`). Then the
     normal pick and place.
-  - A box lying label side down: two pivots (`flip_plan`: stand it on an end by the kit's pivot geometry stopped at
+  - A box lying label side down (routine_cfg flip `lying_flip`: true): two pivots (`flip_plan`: stand it on an end by the kit's pivot geometry stopped at
     `stand_deg`, then tip it on over); on the wire-rack deck this is out of reach (offline IK: the stand-up reaches
     only T971's band, and the box would then land off the deck's front), so no task uses it yet.
   - Challenges (withheld in the mainline; the supervisor's decision restores them): `kit:turn_round` (REGRASP: the
     label faces a way the box cannot be tipped from where it stands, so lift it 2 cm by its top, turn it half round
     about its vertical, set it down, then tip it) and `kit:clear_landing` (REPLAN_TO_OBSERVED: an item lies where the
     box would land, so move it into the `aside` region first, the kit's move_aside).
-  routine_cfg `flip`: {label_rgb, plain_rgb, steps? (9), tip_deg? (40), top_grip? (0.03), turn_grip? (0.05),
+  routine_cfg `flip`: {label_rgb, plain_rgb, side_lum_split? (0.19), lying_flip? (false), steps? (9), tip_deg? (40), top_grip? (0.03), turn_grip? (0.05),
   turn_lift? (0.02), stand_deg? (80), grip_from_top? (0.035), back_m? (0.07)}; target.size [L, w, h] as it lies label
   up (L its length, w the width the fingers close across (<= ~76 mm), h its thickness), faces [2]; `aside` region for
   clear_landing. gt: `face_up` on the label's normal (the box frame's +Z).
@@ -876,7 +876,7 @@ def make_flip_over():
                 return None
             rgb = np.asarray(rgb, float)
             cxy = np.asarray(st.center[:2], float)
-            cam = np.asarray(self.to_world([0.0, 0.0, 0.0])[:2], float)
+            cam = np.asarray(self.desc.cameras["top"].mount_pose[:2], float)
             dc = cam - cxy
             dc = dc / max(1e-9, float(np.linalg.norm(dc)))
             ax = [np.array([math.cos(st.yaw), math.sin(st.yaw)]), np.array([-math.sin(st.yaw), math.cos(st.yaw)])]
@@ -894,23 +894,16 @@ def make_flip_over():
                 return None
             v = rgb[m].mean(axis=0)
             ch = _chroma(v)
-            # colour constancy, measured on the box itself: its top end is the plain board under the room's light. The
-            # channel pair that best tells the label from the board (log ratio; a green label against white board:
-            # G/R) is read on the side; the side is lit warmer or cooler than the top, so the label is called only when
-            # the side is at least a quarter of the way from the top's (plain) ratio to the label's (gain-shifted) one
+            # the label panel is dark against the white board: the side's brightness relative to the box's own plain
+            # top end (lit by the same room) tells which face is toward the camera; `side_lum_split` is the task's
+            # threshold between the two (the room fixes how much darker a side is than a top)
             top = st.extra.get("rgb")
-            L_, P_ = _chroma(fl["label_rgb"]), _chroma(fl["plain_rgb"])
-            pairs = [(a, b) for a in range(3) for b in range(3) if a != b]
-            ia, ib = max(pairs, key=lambda q: math.log(max(L_[q[0]], 1e-3) / max(L_[q[1]], 1e-3))
-                         - math.log(max(P_[q[0]], 1e-3) / max(P_[q[1]], 1e-3)))
-            f = lambda x: math.log(max(float(x[ia]), 1e-3) / max(float(x[ib]), 1e-3))   # noqa: E731
-            delta = f(L_) - f(P_)
-            f_plain = f(_chroma(top)) if top is not None else f(P_)
-            frac = (f(ch) - f_plain) / max(delta, 1e-6)
-            toward = frac > float(fl.get("label_frac", 0.25))
-            dl, dp = round(float(frac), 3), round(float(delta), 3)
-            self.note("label_dir", seen=int(m.sum()), rgb=[round(float(x), 1) for x in v], top_rgb=top, channels=[ia, ib],
-                      frac=dl, delta=dp, state="toward the camera" if toward else "away from the camera")
+            ratio = float(np.mean(v)) / max(1.0, float(np.mean(top))) if top is not None else float(np.mean(v)) / 255.0
+            split = float(fl.get("side_lum_split", 0.19))
+            toward = ratio < split
+            dl, dp = round(ratio, 4), split
+            self.note("label_dir", seen=int(m.sum()), rgb=[round(float(x), 1) for x in v], top_rgb=top, side_top_lum=dl,
+                      split=dp, state="toward the camera" if toward else "away from the camera")
             u = n if toward else -n
             return np.array([u[0], u[1], 0.0])
 
@@ -1111,7 +1104,7 @@ def make_flip_over():
                                 self.note("flip_failed", reason=r.reason, attempt=k + 1)
                                 self.held = None
                             continue
-                        if self.face_state(it) != "plain":
+                        if not self.fl_cfg().get("lying_flip", False) or self.face_state(it) != "plain":
                             break
                         r = self.flip_over(it, cs)
                         if not r.ok:
