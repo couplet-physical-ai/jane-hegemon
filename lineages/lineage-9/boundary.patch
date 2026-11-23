@@ -1,0 +1,49 @@
+D99 note 2: stage/exam.py dev pages 966000-967999, guard page 968000-968999 (fresh P4a per-cell layouts for lineage 9+)
+
+Pre-registered by Hegemon on Nov 23 (docs/decisions/index.md D99, implementation note 2) while lineage 8 runs. Lineages
+5-8 used dev offsets +0..+11 of the D81 pages 963000-964999, so lineage 9 (Era 2 step 1: P4a at 6 conditions x
+reg/hard, D99 addendum 1) has no fresh dev offset left (scripts/lineages.py next_owned_seeds: Blocked); guard has
++12..+15 of 965000-965999 for lineage 9 and nothing after it. stage/exam.py is in every lineage's frozen set, so this
+diff lands only at the 8 -> 9 boundary: scripts/lineages.py Driver.boundary_patch applies it on origin/main after
+lineage 8 ended and before lineage 9's exam is frozen, pulled into the live checkout and frozen (git apply --check
+first; already applied -> nothing; does not apply -> BLOCKED with git's reason). The pages are the driver's
+SEED_PAGES (scripts/lineages.py), so scripts/era2.py plan --step 1 takes dev 966000 +0..+5 and guard 965000 +12..+15.
+Free: 0 seeds in 966000-969999 in seeds/used.json at lineage 8's freeze and in a fresh stage.seedcheck scan; outside
+FORBIDDEN, parity 962000-962999, the Vault's held-out 970000-979999, train 940100-940999 and robo-novel's sealed block
+900000-959999. Only the page list and the docstring change: existing seeds compile exactly as before (lineages 2-8
+digests unchanged).
+Everything above the first `diff --git` line is ignored by git apply.
+
+diff --git a/stage/exam.py b/stage/exam.py
+index 5f5c7c7..fc883fe 100644
+--- a/stage/exam.py
++++ b/stage/exam.py
+@@ -12,9 +12,10 @@ builds P4a pool episodes: the recorder's own params for the seed, `dev: true`),
+ that has its deps. Then each spec gets hooks ["floor.hook:make_hook"], jev {mode: jev}, crystal {...} and floor {...}.
+ 
+ Refused at compile time (robo-novel's and the bake-off's sealed ranges, pack/CONTRACT.md "Hard constraints"):
+-seeds outside our split ranges (train 940100-940999, dev 960000-960999 and the D81 pages 963000-964999, guard
+-961000-961999 and the D81 page 965000-965999, parity 962000-962999, held-out 970000-979999 only with the Vault's
+-release), every seed in 900000-959999 except our train block, task P1 (any task but P4a), conditions
++seeds outside our split ranges (train 940100-940999, dev 960000-960999, the D81 pages 963000-964999 and the D99
++pages 966000-967999, guard 961000-961999, the D81 page 965000-965999 and the D99 page 968000-968999, parity
++962000-962999, held-out 970000-979999 only with the Vault's release), every seed in 900000-959999 except our train
++block, task P1 (any task but P4a), conditions
+ outside the 21 E1 conditions, v2 families physics / compound and restart_* classes.
+ """
+ from __future__ import annotations
+@@ -48,7 +49,13 @@ SPLITS = {"train": (940100, 940999), "dev": (960000, 960999), "guard": (961000,
+ # known task's per-cell layouts (42 cells x stride 20 = 840 seeds a page), once lineages 2-4 had used dev offsets +0..+15
+ # and guard +0..+11 of 960000-960999 / 961000-961999 (+16..+19: the D41 smoke offsets). Never used by anyone (0 seeds in
+ # 963000-969999 in seeds/used.json at lineage 4's freeze); outside FORBIDDEN, parity, held-out and the task blocks.
+-SPLIT_PAGES = {"dev": ((963000, 963999), (964000, 964999)), "guard": ((965000, 965999),)}
++# D99 implementation note 2 (lineage 9+, applied at the 8 -> 9 boundary from lineages/lineage-9/boundary.patch): two
++# more dev pages and one more guard page, once lineages 5-8 had used dev +0..+11 of 963000-964999 (no dev offsets left
++# outside D41's +16..+19) and guard +0..+11 of 965000-965999 (lineage 9 takes its +12..+15; lineage 10 the new page).
++# Never used by anyone (0 seeds in 966000-969999 in seeds/used.json at lineage 8's freeze and in a fresh scan of every
++# run dir); outside FORBIDDEN, parity, held-out (Vault 970000-979999), train and robo-novel's sealed block.
++SPLIT_PAGES = {"dev": ((963000, 963999), (964000, 964999), (966000, 966999), (967000, 967999)),
++               "guard": ((965000, 965999), (968000, 968999))}
+ FORBIDDEN = (
+     (900000, 929999, "bake-off held-outs"),
+     (930000, 930999, "Jane validation (robo-novel)"),
