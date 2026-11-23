@@ -5866,6 +5866,39 @@
     "look_again"
    ],
    "source": "tasks/T985/task.json"
+  },
+  {
+   "task": "T982",
+   "title": "Seat the sample tube in the named cell of the tube rack",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 1 lab handling",
+   "lineage": 9,
+   "status": "dropped",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "vial",
+     "colour": "white, green cap",
+     "material": "HDPE plastic",
+     "state": "standing; seated in a named 22 mm cell of a 3 x 5 rack with 6 mm walls"
+    },
+    {
+     "class": "vial",
+     "colour": "white, red cap",
+     "material": "HDPE plastic",
+     "state": "a look-alike standing next to it (v:lookalike)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "none"
+   ],
+   "source": "tasks/T982/task.json"
   }
  ]
 }
