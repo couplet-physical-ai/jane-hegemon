@@ -80,6 +80,18 @@ class Patch9(unittest.TestCase):
             self.assertEqual(self.X.SPLIT_PAGES[split][:len(pages)], pages)
         self.assertEqual({k: tuple(p for p in v if p[0] >= 966000) for k, v in self.X.SPLIT_PAGES.items()}, NEW)
 
+    def test_earlier_boundary_patches_still_read_as_applied(self):
+        # the driver and D81's tests detect an applied patch by its reverse; lineage 9's must not disturb lineage 5's
+        # (stage/exam.py) or lineage 8's (stage/firsttime.py) lines
+        d = self.tmp / "both"
+        shutil.copytree(REPO / "stage", d / "stage", ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        shutil.copy2(self.tmp / "stage/exam.py", d / "stage/exam.py")
+        for k in (5, 8):
+            pf = REPO / f"lineages/lineage-{k}/boundary.patch"
+            r = subprocess.run(["git", "apply", "--check", "--reverse", str(pf)], cwd=d, capture_output=True, text=True,
+                               timeout=60)
+            self.assertEqual(r.returncode, 0, f"lineage {k}: {r.stderr}")
+
     def test_its_pages_are_the_drivers_seed_pages(self):
         for split, starts in L.SEED_PAGES.items():
             self.assertEqual(starts[0], self.X.SPLITS[split][0])
