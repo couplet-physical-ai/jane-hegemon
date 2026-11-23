@@ -268,7 +268,11 @@ class NotLifted(unittest.TestCase):
     def score(self, z_now, track, at_z=0.85, rise=None):
         import sys
         import numpy as np
-        if importlib.util.find_spec("openyam_bench") is None:
+        try:
+            real = importlib.util.find_spec("openyam_bench") is not None
+        except ValueError:                                     # a stub (no __spec__) from _stub_lab is in sys.modules
+            real = False
+        if not real:
             from tasks.kit.tests.test_reorient import _stub_lab
             _stub_lab()
 

@@ -21,7 +21,10 @@
   over the item (the pole camera's oblique view puts a 20 mm item's centre 2-4 mm off, which a +-4 mm lead-in or a
   +-3 mm centring cannot absorb); the grasp is then centred on what the wrist camera saw. It is the family's basic
   motion, so it runs in the mainline too (D99 step-1 addendum 2: never withhold the basic skill); `withheld: true` makes
-  it a look-again branch instead. Multi-step tasks: each step keeps its own chosen cell (`use_step`).
+  it a look-again branch instead. Multi-step tasks: each step keeps its own chosen cell (`use_step`); `verify_colour: true` checks a place
+  for the step's item by its colour as well as its shape (sorting look-alikes); `cell: true` checks a rack cell by height (a tube in it
+  stands taller than the ring of wall tops), for the leftover and the seat check;
+  `recentre: {tol_m, max, gain}` re-places an item on a flat place (a balance pan) until the wrist camera sees it centred.
 - `keyed_slot_orb(...)` (authoring): a holder with ONE chamfered slot for a ribbed cassette (a box with a full-height
   rib on one end face): the slot is the body + clearance with a notch for the rib at its +x end, so the cassette goes in
   one way round only (turned end for end, the rib meets the slot's end wall and it stands proud). `keyed_slot_center`
@@ -82,14 +85,19 @@ def rack_orb(name: str, center, floor_z: float, rows: int, cols: int, inner: flo
 
 def keyed_slot_orb(name: str, center, floor_z: float, length: float, width: float, depth: float, key_len: float,
                    key_w: float, clear: float = 0.001, wall: float = 0.010, color: str = "#f2f1ec", base: float = 0.004,
-                   ridge: bool = True, comment: str = "") -> str:
+                   ridge: bool = True, comment: str = "", key_clear: float | None = None,
+                   key_clear_l: float | None = None, clear_l: float | None = None) -> str:
     """Orb part text of a one-slot keyed holder (absolute stage coordinates, slot along +x, the key notch at +x; instance
     at [0, 0, 0], body = "static"). center: the slot's body centre (where the cassette body's centre seats); floor_z: the
     slot's floor (the base plate's top). Every wall and ridge is a box collider; ridges as rack_orb (45-degree bars whose
     diagonal is the wall's thickness: a chamfered mouth)."""
     cx, cy = float(center[0]), float(center[1])
-    Lc, Wc = length + 2 * clear, width + 2 * clear
-    nl, nw = key_len + clear, key_w + 2 * clear
+    Lc, Wc = length + 2 * (clear if clear_l is None else float(clear_l)), width + 2 * clear   # clear_l: play along the
+    # slot (keep 2 x clear_l < key_len, or a cassette turned end for end fits)
+    kc = clear if key_clear is None else float(key_clear)   # the notch's own clearance round the rib (keep the notch
+    # narrower than the body, or a cassette turned end for end slides its body into it)
+    nl, nw = key_len + (kc if key_clear_l is None else float(key_clear_l)), key_w + 2 * kc   # a longer notch: play along
+    # the slot (a cassette turned end for end is still stopped: its body is wider than the notch)
     x0, x1 = -Lc / 2 - wall, Lc / 2 + nl + wall
     walls = [  # (x0, x1, y0, y1, along) local to the body centre
         (x0, x1, Wc / 2, Wc / 2 + wall, "x"), (x0, x1, -Wc / 2 - wall, -Wc / 2, "x"),
@@ -159,6 +167,140 @@ def _precise_class():
                 mem[cur] = self.spot
             self.spot = mem.get(i)
             super().use_step(i)
+
+        def place_occupant(self):
+            """precise.cell (a sorting task): a tube of ANOTHER step's colour standing in this step's cell -> (it, that
+            step), so PickPlace's relocate moves it to its own rack first (a look-again branch: withheld in the
+            mainline); else PickPlace's shape-only look."""
+            import numpy as np   # noqa: PLC0415
+            from tasks.kit.routine import _chroma   # noqa: PLC0415
+
+            pc = self.rc.get("precise") or {}
+            if not pc.get("cell") or "place_check" not in self.cur or not self.cur["target"].get("colour"):
+                return super().place_occupant()
+            tall, _ = self._cell_tall(colour=False)
+            reg = self.region("place_check")
+            refs = {k: _chroma(v) for k, v in self.rc["colours"].items()}
+            i0 = self.steps.index(self.cur)
+            for c in tall:
+                if float(np.linalg.norm(np.asarray(c.center[:2]) - np.asarray(reg["c"]))) > 0.008 or c.extra.get("rgb") is None:
+                    continue
+                ch = _chroma(np.asarray(c.extra["rgb"], float))
+                cls = min(refs, key=lambda k: float(np.linalg.norm(ch - refs[k])))
+                for j, st in enumerate(self.steps):
+                    if j != i0 and st["target"].get("colour") == cls:
+                        self.note("cell_occupant", colour=cls, step=j, item=c.as_dict())
+                        return c, j
+            return None, None
+
+        def _cell_tall(self, colour: bool = True):
+            """precise.cell: the blobs in `place_check` standing as tall as the item (a rack cell: the ring of wall tops
+            around an empty cell is a lower blob, a tube in it a taller one; no footprint test, the pole camera sees a
+            racked tube's top only partly). -> (blobs, the one nearest the cell's centre within 8 mm, or None)."""
+            import numpy as np   # noqa: PLC0415
+
+            saved, self._no_colour = getattr(self, "_no_colour", False), True
+            try:   # (cuboids() records each blob's top colour regardless)
+                reg = self.region("place_check")
+                cs = self.cuboids(self.read_fresh("top"), reg, "top")
+            finally:
+                self._no_colour = saved
+            h = float(self.size[2])
+            tall = [c for c in cs if c.height >= h - 0.012 and c.height <= h + 0.02]
+            want = self.cur["target"].get("colour") if colour and (self.rc.get("precise") or {}).get("verify_colour") else None
+            if want:   # a sorting task: only this step's colour counts as its item (nearest reference chroma)
+                from tasks.kit.routine import _chroma   # noqa: PLC0415
+
+                refs = {k: _chroma(v) for k, v in self.rc["colours"].items()}
+                keep = []
+                for c in tall:
+                    v = c.extra.get("rgb")
+                    if v is None:
+                        continue
+                    ch = _chroma(np.asarray(v, float))
+                    if min(refs, key=lambda k: float(np.linalg.norm(ch - refs[k]))) == want:
+                        keep.append(c)
+                tall = keep
+            near = sorted(tall, key=lambda c: float(np.linalg.norm(np.asarray(c.center[:2]) - np.asarray(reg["c"]))))
+            best = near[0] if near and float(np.linalg.norm(np.asarray(near[0].center[:2]) - np.asarray(reg["c"]))) <= 0.008 else None
+            return tall, best
+
+        def place_leftover(self):
+            if not (self.rc.get("precise") or {}).get("cell"):
+                return super().place_leftover()
+            if not (self.cur.get("place") or {}).get("clear") or "place_check" not in self.cur and "place_check" not in self.rc:
+                return None
+            _, c = self._cell_tall()
+            return c
+
+        def verify_place(self):
+            """routine_cfg precise.verify_colour: the place is checked for THIS item by its colour too (a sorting task: a
+            look-alike of another colour in the cell is not this step done); else PickPlace's shape-only check."""
+            rc_ = (self.rc.get("precise") or {}).get("recentre")
+            if rc_ and not getattr(self, "_recentring", False):
+                self.recentre(rc_)
+                c = getattr(self, "_rc_seen", None)   # the wrist camera's straight-down look is the check here
+                return c is not None, c
+            if (self.rc.get("precise") or {}).get("cell"):
+                _, c = self._cell_tall()
+                self.note("cell_check", seated=c is not None, item=None if c is None else c.as_dict())
+                return c is not None, c
+            if not (self.rc.get("precise") or {}).get("verify_colour") or not self.cur["target"].get("colour"):
+                return super().verify_place()
+            cs, it = self.look("place_check" if "place_check" in self.cur else "place")
+            return it is not None, it
+
+        def recentre(self, cfg: dict) -> None:
+            """precise.recentre {tol_m, max}: centring on a flat place with no lead-in (a balance pan). The wrist camera
+            looks straight down over the place; an item more than tol_m off its centre is lifted again and set down
+            again, centred anew (`gain` > 0 also takes a share of the seen offset off the release; 0 by default: on T983 the
+            offset did not repeat between grasps, 2-5 mm either way)."""
+            import numpy as np   # noqa: PLC0415
+
+            self._recentring = True
+            try:
+                base = self.spot
+                corr = np.zeros(2)
+                self._rc_seen = None
+                n = int(cfg.get("max", 2))
+                for k in range(n + 1):
+                    self.spot = base
+                    reg = self.region("place_check" if "place_check" in self.cur else "place")
+                    cs, _ = self.wrist_look("place_check" if "place_check" in self.cur else "place", 0.0)
+                    cand = [c for c in cs if math.isfinite(self.match(c))]
+                    if not cand:
+                        self.note("recentre", step=k, seen=False)
+                        break
+                    c = min(cand, key=lambda c: float(np.linalg.norm(np.asarray(c.center[:2]) - reg["c"])))
+                    d = np.asarray(c.center[:2], float) - np.asarray(reg["c"], float)
+                    self.note("recentre", step=k, off_mm=[round(1e3 * float(v), 1) for v in d], item=c.as_dict())
+                    self._rc_seen = c
+                    if float(np.linalg.norm(d)) <= float(cfg.get("tol_m", 0.0015)) or float(np.linalg.norm(d)) > 0.04 or k == n:
+                        break
+                    corr = corr - float(cfg.get("gain", 0.0)) * d   # each re-grasp is centred anew: the offset is mostly not repeated
+                    th = -self._stage_yaw()   # world offset -> stage offset (the regions are in the stage frame)
+                    cs_, sn_ = math.cos(th), math.sin(th)
+                    sc = np.array([cs_ * corr[0] - sn_ * corr[1], sn_ * corr[0] + cs_ * corr[1]])
+                    b0 = (self.cur.get("place") or self.rc["place"])["center"] if base is None else base
+                    self.obstacles = []
+                    side, gp = super().choose_arm(c)
+                    if side is None:
+                        self.note("recentre", step=k, regrasp=False)
+                        break
+                    self.caption("centre it: lift and set it down again, the offset taken off")
+                    r = self.pick_item_step(side, c, gp)
+                    if not r.ok:
+                        self.park()
+                        break
+                    self.spot = [float(b0[0]) + float(sc[0]), float(b0[1]) + float(sc[1])]
+                    r = self.place_item_step(side, c)
+                    if not r.ok:
+                        self.ex.gripper(side, self.open_q(c), max_time=0.8)
+                        self.held = None
+                    self.park()
+                self.spot = base
+            finally:
+                self._recentring = False
 
         def choose_arm(self, it, flip: bool = False, key: str = "place"):
             pc = self.rc.get("precise")

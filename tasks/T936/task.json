@@ -1,0 +1,921 @@
+{
+ "id": "T936",
+ "title": "Hold the spring catch and open the notions drawer",
+ "setting": "Hardware store back room, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed bin labels along its front), a grey steel one-drawer notions cabinet with a chrome offset pull handle, a printed drawer label and a spring catch with a brass knob across its left-hand side on the deck, a fitted grey counter drawer insert with a label on the deck's right end, an empty stand to the left, two lower decks of boxed stock, a roll of price labels and a counter order slip on the deck's far half; blue and orange pallet racking of stock cartons, steel shelving of paint tins, a pallet of bagged concrete mix, a hand truck, a key-cutting bench with a board of key blanks and a delivery schedule on the wall around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the racking beams.",
+ "objects": [
+  "notions cabinet: grey hammer-finish steel one-drawer bench cabinet, 260 x 200 x 115 mm, with an 80 mm-deep steel catch housing on its left, on the deck",
+  "drawer: grey steel front with a chrome offset pull handle on 65 mm posts, plywood box, 1.1 kg, runs on its slides with a light drag",
+  "spring catch: zinc rod in a barrel on the catch housing with a brass knob 66 mm out in front, set back in its hold-back notch (nominal) or engaged, a return spring pushing its tip into a steel keeper on the drawer front (v:caught, v:loaded): it snaps back if let go",
+  "(v:loaded) catch tin: steel tin of cabinet catches with a yellow lid label, 100 x 80 x 35 mm, 1.5 kg, in the drawer"
+ ],
+ "goal": "The drawer is pulled open at least 85 mm (to about 100 mm) by its handle, not past its stop, and both hands have let go (an engaged spring catch is held drawn back with one hand while the other pulls).",
+ "challenges": [
+  {
+   "condition": "v:caught",
+   "what": "the spring catch is engaged (its tip in the keeper on the drawer front, its spring pushing it there): drawn and let go it snaps back; the robot must hold it drawn with one hand while the other pulls the drawer (recovery: hold with the second hand, withheld in the mainline)"
+  },
+  {
+   "condition": "v:loaded",
+   "what": "the catch is engaged, and a 1.5 kg tin of catches sits in the drawer, its slides dragging about 3.5 times harder: the same two-hand hold while the other hand pulls against more load (recovery: hold)"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:caught",
+  "v:loaded"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:caught": "isaac",
+  "v:loaded": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T936.routine:Routine",
+ "gt": "tasks.T936.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Hardware store back room, wire rack: pull the drawer of the grey steel notions cabinet on the top deck open about 10 cm by its chrome handle, and let go. Its spring catch (the brass knob on the cabinet's left-hand side) snaps back into the drawer if it is let go: if it is engaged, it has to be held back while the drawer is pulled.",
+ "station_label": "Exowatt Austin hardware store back room, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "drawer": {
+    "at": [
+     0.68,
+     -0.04,
+     0.833
+    ],
+    "yaw_deg": 0
+   },
+   "bolt": {
+    "at": [
+     0.566,
+     0.1405,
+     0.85
+    ],
+    "yaw_deg": 0
+   },
+   "tie_tin": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:caught": {
+    "items": {
+     "bolt": {
+      "at": [
+       0.566,
+       0.0745,
+       0.85
+      ],
+      "yaw_deg": 0
+     }
+    },
+    "joints": {
+     "bolt/throw": {
+      "stiffness": 60.0
+     }
+    }
+   },
+   "v:loaded": {
+    "items": {
+     "bolt": {
+      "at": [
+       0.566,
+       0.0745,
+       0.85
+      ],
+      "yaw_deg": 0
+     },
+     "tie_tin": {
+      "absent": false,
+      "at": [
+       0.69,
+       -0.04,
+       0.82
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 10
+     }
+    },
+    "joints": {
+     "bolt/throw": {
+      "stiffness": 60.0
+     },
+     "drawer/slide": {
+      "damping": 90.0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "drawer",
+     "size": [
+      0.11,
+      0.014,
+      0.067
+     ],
+     "mass": 1.1,
+     "mu": 0.4,
+     "faces": [
+      2
+     ]
+    },
+    "say": "pull the drawer open by its handle",
+    "pick": {
+     "center": [
+      0.442,
+      -0.04
+     ],
+     "half": [
+      0.085,
+      0.07
+     ],
+     "surface_z": 0.786
+    },
+    "articulated": {
+     "dir": [
+      -1.0,
+      0.0
+     ],
+     "closed_xy": [
+      0.502,
+      -0.04
+     ],
+     "goal_m": 0.1,
+     "over_m": 0.012,
+     "tol_m": 0.006,
+     "load_kg": 3.0,
+     "retreat_m": 0.08
+    },
+    "latch": {
+     "branch": "hold",
+     "why": "the drawer is held shut by its spring catch",
+     "free_m": 0.048,
+     "say": "draw the catch back by its knob and hold it",
+     "target": {
+      "name": "bolt",
+      "size": [
+       0.066,
+       0.012,
+       0.084
+      ],
+      "mass": 0.09,
+      "mu": 0.4,
+      "faces": [
+       2
+      ]
+     },
+     "pick": {
+      "center": [
+       0.522,
+       0.13
+      ],
+      "half": [
+       0.043,
+       0.055
+      ],
+      "surface_z": 0.786
+     },
+     "articulated": {
+      "dir": [
+       0.0,
+       1.0
+      ],
+      "closed_xy": [
+       0.528,
+       0.095
+      ],
+      "goal_m": 0.062,
+      "over_m": 0.004,
+      "tol_m": 0.006,
+      "load_kg": 1.0,
+      "retreat_m": 0.08,
+      "hold": true
+     }
+    }
+   }
+  ],
+  "grip_depth": 0.011,
+  "top_band": 0.004,
+  "retries": 3,
+  "wide_m": 0.03,
+  "look_height": 0.3,
+  "movable": [
+   "bolt",
+   "tie_tin"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "drawer_open",
+    "kind": "joint",
+    "machine": "notions_drawer",
+    "joint": "slide",
+    "min": 0.085,
+    "max": 0.15
+   },
+   {
+    "name": "drawer_at_rest",
+    "kind": "at_rest",
+    "object": "drawer"
+   },
+   {
+    "name": "catch_let_go",
+    "kind": "released",
+    "object": "bolt"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.15,
+   -0.85,
+   1.3
+  ],
+  "target": [
+   0.5,
+   -0.07,
+   0.85
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "notions_cabinet"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6,
+   "texture": "speckle",
+   "texture_m": 0.25
+  },
+  {
+   "items": [
+    "drawer"
+   ],
+   "of_color": [
+    "#c8ccd0"
+   ],
+   "roughness": 0.18,
+   "metallic": 1.0,
+   "texture": "brushed",
+   "texture_m": 0.08
+  },
+  {
+   "items": [
+    "drawer"
+   ],
+   "of_color": [
+    "#56606a",
+    "#8a8f94"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6,
+   "texture": "speckle",
+   "texture_m": 0.25
+  },
+  {
+   "items": [
+    "drawer"
+   ],
+   "of_color": [
+    "#c9b48f"
+   ],
+   "roughness": 0.7,
+   "texture": "wood",
+   "texture_m": 0.3
+  },
+  {
+   "items": [
+    "bolt"
+   ],
+   "of_color": [
+    "#a7aaa6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "bolt"
+   ],
+   "of_color": [
+    "#b08d3c"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "brushed",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "tie_tin"
+   ],
+   "of_color": [
+    "#8d9399"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.8,
+   "texture": "brushed",
+   "texture_m": 0.1
+  },
+  {
+   "colors": [
+    "#c6c8c2"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2b4f7a",
+    "#d9661f",
+    "#6f767c",
+    "#8a9096",
+    "#5a6067",
+    "#4a5a6a",
+    "#c0392b",
+    "#3a3d42"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c9ccce"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#8a8984"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e9e5da",
+    "#b8915f",
+    "#e2ddd0",
+    "#b9b4a6",
+    "#a8865a",
+    "#c8a77a",
+    "#7a6a52"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#a8322c",
+    "#e3b81f",
+    "#2e6b3a",
+    "#b8322a",
+    "#b5a26a"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#4a5560"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    -0.1,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.4,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.4,
+    -1.6,
+    0.14
+   ],
+   "yaw_deg": 8
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.95,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "articulated": [
+  {
+   "id": "notions_drawer",
+   "body": "drawer",
+   "joint": "slide",
+   "type": "prismatic",
+   "anchor": [
+    0.68,
+    -0.04,
+    0.833
+   ],
+   "dir": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "damping": 25.0,
+   "affordances": {
+    "handle": [
+     0.502,
+     -0.04,
+     0.846
+    ]
+   },
+   "note": "steel drawer on friction slides: damping 25 N s/m = the slides' drag as a viscous term (estimate; Coulomb friction is not modelled: PhysX joint friction exists only for articulation joints); closed stop = the front overlapping the cabinet's front edges (1 mm gap), open stop = the back panel's tab on the front top rail at 153 mm"
+  },
+  {
+   "id": "drawer_catch",
+   "body": "bolt",
+   "joint": "throw",
+   "type": "prismatic",
+   "anchor": [
+    0.566,
+    0.0745,
+    0.85
+   ],
+   "dir": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "damping": 15.0,
+   "affordances": {
+    "knob": [
+     0.528,
+     0.095,
+     0.87
+    ]
+   },
+   "note": "spring catch: damping 15 N s/m = the barrel's drag as a viscous term (estimate); engaged (v:caught, v:loaded) its coil return spring is the joint drive's stiffness, 60 N/m (about 4 N held fully drawn; 150 N/m pushed the knob out of the two-finger hold, smoke), target = the locked pose; nominal: the catch is set back in its hold-back notch, modelled as the spring unloaded (stiffness 0, nothing pushes it; the notch itself is not modelled); locked stop = the keeper's end wall, drawn stop = the knob on the barrel end at 68 mm; the drawer is free while it is drawn 48 mm or more; let go with the drawer open, the rod's tip springs back onto the drawer's plywood side"
+  }
+ ],
+ "origin": "first-time",
+ "family": 3,
+ "scene_sha256": {
+  "mjcf": "2c9e6a5bd0c3484befcbe98ee97f7a2dfdd04340344cc8c43fecc7283f7b399f",
+  "usd": "df973d0af229511b3716ff1dfc7f8581afcb32ac60cb010ae6376af602fc0060",
+  "isaac": "8528f69e41aaf003e99b041f5c2d440ca3722c0a9154dae8e3cb854aeb20a258",
+  "realism": "656a3d26937842c3a9737c9b63fa967cc716ae07a406dfd3cbbf1901db850187",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "6b5adf0a59d432aadc0ada01eec6e2b1df6b86b8eaefc045abc547d1b131e0de",
+  "realism4": "1cec16bffc95fa104afb5e7262d5c75f19870388fd6e65a0d347fb306b656836"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T936/nominal/reg": 1.0,
+    "T936/nominal/hard": 1.0,
+    "T936/v:caught/reg": 0.0,
+    "T936/v:caught/hard": 0.0,
+    "T936/v:loaded/reg": 0.0,
+    "T936/v:loaded/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T936/reference/20261123T2159Z",
+   "box": "jh-jh-era2-contact-1",
+   "lanes": 2,
+   "decision": "D83",
+   "at": "2026-11-23T22:12Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-23T22:34Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-hard-16",
+     "v-caught-hard-16",
+     "v-loaded-reg-16",
+     "v-loaded-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.9107,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 6,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 149.0,
+     "min": 87.9,
+     "max": 171.5,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z-w2/task",
+    "at": "2026-11-23T22:26Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C1-20261123T2130Z/control",
+      "at": "2026-11-23T21:54Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.1873,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C1-20261123T2130Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 148.9,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z/control",
+      "at": "2026-11-23T22:26Z",
+      "reality_questions": 4,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.9107,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 149.0,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C1-20261123T2130Z/control",
+       "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z/control"
+      ],
+      "reality_questions": 9,
+      "control_reality_questions": 8,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": true,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "pass"
+     }
+    ],
+    "outcome": "pass",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 4,
+    "questioning": [
+     "nominal-hard-16",
+     "v-caught-hard-16",
+     "v-loaded-reg-16",
+     "v-loaded-hard-16"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.1326,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 2,
+     "refused": 2,
+     "retried": 9,
+     "lost": 2,
+     "lost_rate": 0.067,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 149.0,
+     "min": 87.9,
+     "max": 171.5,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z-w2/task",
+    "at": "2026-11-23T22:26Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C1-20261123T2130Z/control-dressed",
+      "at": "2026-11-23T21:54Z",
+      "reality_questions": 5,
+      "control_reality_questions": 2,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.2501,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C1-20261123T2130Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 148.9,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z/control-dressed",
+      "at": "2026-11-23T22:26Z",
+      "reality_questions": 4,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.1326,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.067,
+      "frames_luma_median": 149.0,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T936/canary/20261123T2150Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C1-20261123T2130Z/control-dressed",
+       "/data/jane-hegemon/sealed/ft-validate/_f3ft/controls/C2-20261123T2210Z/control-dressed"
+      ],
+      "reality_questions": 9,
+      "control_reality_questions": 5,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": false,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "fail"
+     }
+    ],
+    "outcome": "fail",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T936/20261123T2150Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T936/nominal/reg": 1.0,
+    "T936/nominal/hard": 1.0,
+    "T936/v:caught/reg": 1.0,
+    "T936/v:caught/hard": 1.0,
+    "T936/v:loaded/reg": 1.0,
+    "T936/v:loaded/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "942c3484f854558d",
+  "passed": false,
+  "dropped": "veil_canary failed"
+ },
+ "pool": "dropped"
+}

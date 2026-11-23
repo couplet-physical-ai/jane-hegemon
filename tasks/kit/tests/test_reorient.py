@@ -16,9 +16,17 @@ import unittest
 HAVE = all(importlib.util.find_spec(m) is not None for m in ("numpy", "scipy"))
 
 
+def _found(name: str) -> bool:
+    """find_spec, but a stub already in sys.modules (no __spec__: find_spec raises ValueError) counts as found."""
+    try:
+        return importlib.util.find_spec(name) is not None
+    except ValueError:
+        return name in sys.modules
+
+
 def _stub_lab() -> None:
     """Minimal stand-ins for the lab modules routine.py imports at module level (only when the lab is not on the path)."""
-    if importlib.util.find_spec("lab_autonomy") is not None and importlib.util.find_spec("openyam_bench") is not None:
+    if _found("lab_autonomy") and _found("openyam_bench"):
         return
     import numpy as np
 

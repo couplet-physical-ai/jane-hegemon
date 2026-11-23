@@ -27,10 +27,18 @@ tool use).
   MuJoCo parity gate fails it.
 - **Force.** Wrist force/torque sensing and the guarded move / spiral search landed in physical-ai-lab eb78b70
   (`lab_autonomy.force_moves`; docs/concepts/touch.md). `fit.force: true` switches the teacher to them
-  (`InsertFit.force_insert`): a guarded descent stopping at 10 N (GPU finger-pad chatter is 2-5 N per frame), then a
-  spiral at 4 N when it stops short. GPU smoke on T911: 6/6 seated when the lead-in catches the part, but the spiral
-  seated 0/6 after a deliberate 4.5 mm miss (the edge-loaded part turns in the two-pad grip). Keep it off until the
-  search works; `insertion.FORCE` has the numbers and names the cells that need force (a start outside the lead-in).
+  (`InsertFit.force_insert`); `insertion.FORCE["recommended"]` is the configuration measured below. Two things make it
+  work on the GPU world (era2-contact, Nov 23):
+  - **Compliant finger pads** (lab 936e765, task.json `"finger_pads": "compliant"`): the vendor's rigid pads bounce,
+    so the wrist reading swung 2-5 N per frame; compliant pads bring it to ~1 N (touch.md has the table).
+  - **The controls layer** (lab a205e38): stop on the low-passed reading for 3 frames in a row (5 N), lift the part
+    16 mm clear before the tare (it sits ~9 mm lower in the pads than the grasp plans), squeeze at 1.6 N*m, grip 38 mm
+    down, spiral at 4 N out to 6.5 mm.
+  GPU results on T911's jig (6 tries per cell): from a 2 mm miss 12/12 seated (0.5 and 0.2 mm clearance), 3 mm 11/12,
+  4.5 mm 5/12 (the spiral never sinks; the loose release then leaves the pin on the jig top, where it falls over); the
+  hard-profile wrist faults change nothing (3/6 at 4.5 mm); no false stop in free air, no 60 N stop. The tilt option
+  still "finds" a hole on its own (its lean sinks the hand ~2 mm): do not use it yet.
+  Keep `fit.force` off in a task until Hegemon admits force-searched fits (D99 note 5: not in step 1).
 - **What the teacher needs** (learned on T911; all in `InsertFit`):
   - The pole camera splits a 20 mm top face into blobs, so they are merged.
   - It reads the yaw of a pin turned ~40 degrees 4–47 degrees off, so a wrist-camera look from straight above

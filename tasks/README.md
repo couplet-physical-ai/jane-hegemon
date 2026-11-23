@@ -265,9 +265,27 @@ use).
    vial 22/24 (two vials, released off-centre along the finger pads, wedged 15-20 degrees tilted in the chamfered
    mouth, 21 mm proud); closing
    that gap needs a wrist look over the cell before release, or a guarded insertion (floor/touch.py, force_moves).
+   era2-f8-known (T982-T984) closed it with `labhandle.PrecisePickPlace`: a wrist look straight down over the item
+   BEFORE the grasp (the pole camera put 20 mm tubes 2.8-4.2 mm and a 45 mm pot 5 mm off), so the grasp, and with it
+   the release, is centred; it runs in the mainline (basic motion). A racked tube's top is seen only partly by the
+   pole camera (its footprint test fails: minor 19 mm) and the ring of wall tops round an empty cell is a blob of its
+   own: `precise.cell` checks a cell by height instead. Multi-step tasks keep each step's chosen cell (`use_step`);
+   colours must be read in the room's own light (2700 K turned a #a8322c lid into rgb 220/125/50, navy to 146/126/74).
 6. Build (`buildall.sh` pattern: build, realism levels 2-4, check), smoke one seed per cell on the box, then the
    contract: `tasks.validate --checks 1,4,5`, `tasks.reference check`, the canary windows. Prototypes keep task.json
    `status: "prototype"`: `tasks.validate.set_pool` then writes `pool: "prototype"`, never `ready`.
+7. Family 3's own recoveries (era2-f3-ft; D99 note 6: headroom is a withheld recovery a re-run cannot replace).
+   `make_sequence()` (`tasks.kit.articulated:Sequence`) runs `routine_cfg.steps` in order: a step with its own
+   `articulated` dict is a straight handle or knob move (`close: true` pushes back to `goal_m`; `hold: true` keeps the
+   grasp, the next steps use the other arm and the hold is let go at the end), any other step is the kit's pick and
+   place. A step's `latch` (`{branch, why, free_m, target, pick, articulated}`) is a bolt or spring catch on the
+   drawer: the pole camera reads its knob; drawn less than `free_m` it holds the drawer shut, and the routine draws
+   it first (`branch: "unlatch"`) or draws and holds it with one hand while the other pulls (`branch: "hold"`). Both
+   branches are withheld in the mainline (the routine stops with `why`) and restored by the decision REPLAN_TO_OBSERVED
+   (unlatch) or REGRASP / REPLAN_TO_OBSERVED (hold). The nominal condition starts with the latch drawn (a plain pull);
+   the latch is engaged only in the challenge conditions. T935 (bolt) and T936 (spring catch) are the pattern; the bolt
+   or catch is an ordinary jointed body (prismatic, damping; a catch's return spring is its drive stiffness), stops
+   are geometry (a keeper's end wall on the drawer front, a barrel end), no joint limits.
 
 **Family 7 beyond the pivot (era2-f7-ft, Nov 23).** `tasks/kit/inhand.py` also has `make_turn_yaw()` (routine_cfg
 `turn {end_rgb, end_yaw_deg, tol_deg}`: pick top-down, turn the item about the vertical in the hand by its marked end's
@@ -277,7 +295,7 @@ rolls it a quarter turn about its length, the other takes it across its thicknes
 referee `face_up` with `either`). Per D99 note 6 the turn or handover is the mainline; the headroom is the challenge
 `relay` (routine_cfg `relay`, a region): the item lies outside the reorientation's reach band (offline IK on the box:
 `_f7ft/relsweep.py`), so the recovery, withheld in the mainline as `kit:relay`, first sets it down within reach. T975
-and T976 (turn, relay): reference 0.33 on T975. The handover's first task (a flat box filed on edge in a 43 mm divider
+and T976 (turn, relay): reference 0.33 on both (nominal 8/8, the relay cells 0/16). The handover's first task (a flat box filed on edge in a 43 mm divider
 slot) is dropped: 0/6 smokes left it standing in the slot (the exchange itself held: the taker closed on 35 mm and the
 item stayed in hand); its package is kept at `_f7ft/handover-proto/`.
 

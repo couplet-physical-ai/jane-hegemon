@@ -551,9 +551,9 @@
    "note": "every condition runs on Isaac"
   },
   "kit_sha": "7bf1d9433368ef45",
-  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T942/20261123T2119Z",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T942/20261123T2204Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-23T22:27Z",
+  "at": "2026-11-23T22:47Z",
   "reference": {
    "reference": "ref-r1rs-2c7c6cb5",
    "library_sha": "2c7c6cb521d2bab9",
@@ -773,6 +773,23 @@
     "outcome": "pending (1 of 2 windows)",
     "admission": "pooled-2w v1"
    }
-  }
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T942/nominal/reg": 1.0,
+    "T942/nominal/hard": 0.75,
+    "T942/v:far/reg": 0.25,
+    "T942/v:far/hard": 0.75,
+    "T942/v:skewed/reg": 0.5,
+    "T942/v:skewed/hard": 0.5
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "passed": false,
+  "dropped": null,
+  "pending": "D86: one usable canary window; admission pools two (a second window >= 30 min later, with its own control run)"
  }
 }

@@ -9,6 +9,22 @@ search; every threshold lives there). Loop side: `floor/touch.py` (an extra epis
 `wrist_sense.py` and `force_moves.py`). Without `era` (lineages 1-8) nothing changes. With `era: 2` on an older lab
 tree the hook fails open (no reading, every move answers "no wrist reading").
 
+**The quiet in-contact reading (era2-contact):** physical-ai-lab `a205e38` adds the filtered, confirmed guarded stop
+(`guarded_move(confirm=, alpha=)`); `936e765` adds the cell's `finger_pads` variant (`compliant` = the pads as a
+compliant contact; default `rigid`, i.e. unchanged), which a kit task selects with task.json `"finger_pads":
+"compliant"`. **To get it in a lineage, pin
+`"lab_commit": "936e765"` or later** and select the pads: per kit task with `"finger_pads": "compliant"`, or for every
+stage (P4a's lab stages included) by switching the cell's default selection to `compliant` (one line in
+`robots/openyam_cell.usda`; Hegemon decides, on the parity below).
+**Pick-and-place parity** (P4a, the D83 frozen reference with L2 off, scripted teacher path, through the lanes'
+server; nominal + v1:friction_low + v1:different_ball, reg + hard, 4 seeds each = 24 cells, the same cells and
+seeds every run; g7.8xlarge i-0ddb65a7dbe317504): rigid pads (lab bca04ad) run A 21/24 success, 21 strict, 0 grasp
+slips; compliant pads (bca04ad + the pads) 22/24, 22 strict, 0 slips; rigid pads run B 20/24, 20 strict, 1 slip. The
+two rigid runs flip 3 of the 24 cells between them (run-to-run noise); the compliant run sits between them and fails the same
+two cells as a rigid run (nominal s962902 no_contact in all three; friction_low s962920 pushed_not_lifted, as run B).
+Within noise. Raw results: `/data/jane-hegemon/scratch/era2-contact/` (`sweep/` the probes, `pnp/` the parity runs,
+`t911/` the search runs).
+
 **Faithfulness (GPU smoke, `robots/tools/force_smoke.py`, Nov 23; raw results in `/data/jane-hegemon/scratch/era2-force/`):**
 
 | check | expected | Isaac (GPU PhysX) | MuJoCo |
@@ -20,11 +36,55 @@ tree the hook fails open (no reading, every move answers "no wrist reading").
 | open loop, TCP 2 / 4 mm into the bench: wrist vs drive torques | | 5.4 vs 4.4 / 7.5 vs 7.5 N | 4.9 vs 4.6 / 7.8 vs 7.5 N |
 | 5 N stroke along 6 cm | 5 N | mean 4.95, std 5.47, max 38 N, contact 91 % | mean 5.01, std 1.63, contact 93 % |
 
-Off contact the Isaac reading is exact. In contact its mean is right (the drive torques agree within 0.6-2 N) but the
-finger-pad contact itself chatters by 2-5 N frame to frame on GPU PhysX (the drive torques see it too; MuJoCo does
-not), with stick-slip spikes while sliding. So per-frame thresholds under ~10 N are not trustworthy on Isaac yet; the
-controls layer low-passes inside its loops. The fix is world-side (the finger pads' contact and solver settings), not
-in the sensor; a contact-report reading would see the same chatter.
+Off contact the Isaac reading is exact. In contact its mean is right, but with the vendor's rigid finger pads it swings
+2-5 N frame to frame (the drive torques see it too; MuJoCo does not).
+
+**The cause and the fix (era2-contact, Nov 23; physical-ai-lab `robots/docs/contact.md`, tools `robots/tools/contact_lab/`).**
+A per-physics-tick trace of the hand and finger links' joint wrenches showed the rigid pad contact bouncing: one
+fingertip pressed on the bench takes single-tick impulses of 40-70 N every 4-5 ticks (53-74 Hz) with nothing between,
+the wrist joint's speed reversing at each (penetration recovery, not restitution); a gripped block bounces on the bench
+the same way. One world setting at a time, same commands (frame std of the wrist force along z, N):
+
+| world setting | hold 5 N | hold 10 N | hold 20 N | 5 N slide over 6 cm (std, max) |
+|---|---|---|---|---|
+| rigid pads (vendor model) | 2.60 | 3.63 | 3.36 | 2.86, 10.1 |
+| articulation velocity iterations 1 -> 4 | 2.70 | 3.18 | 3.10 | |
+| arm joint friction x 0 | 2.72 | | | |
+| compliant pads k 1e5 N/m, c 300 N s/m | 1.21 | 1.98 | 1.79 | |
+| **compliant pads k 3e4 N/m, c 200 N s/m** | **1.05** | **1.01** | **0.95** | **1.05, 7.1** |
+| compliant pads k 1e4 N/m, c 150 N s/m | 0.82 | | | |
+
+Solver iterations and joint friction do nothing; the pads' contact model is the cause. The fix is a more correct
+physical description, not a filter: physical-ai-lab `936e765` gives the OpenYAM cell a `finger_pads` variant,
+`compliant` = PhysX compliant contact on the finger-pad material (k 3e4 N/m, c 250 N s/m per contact point: the Anvil
+fingers' ~2 mm foam/rubber pads over ~1 cm^2, about critically damped; friction, restitution and colliders unchanged;
+no limits). The sensor is unchanged: it already averages the 240 Hz ticks over the 30 Hz frame, as a streaming F/T
+sensor's own output filter does. Still rigid: a held part against a fixture (metal on metal), so a pressed part can
+still bounce on a jig; the force moves read through a low-pass and a 3-frame confirmation (below).
+
+**The search on T911's jig (GPU, Nov 23, era2-contact; compliant pads, `insertion.FORCE["recommended"]`).** The
+teacher carries the pin over the bore, then misses on purpose along +x; 6 tries per cell (scratch copies of T911 with
+`fit.force` on; T911 itself is unchanged). "Found" = the hand sank 1 mm for 3 frames during the spiral; "false found"
+= found but not seated; t = guarded descent + search.
+
+| miss | 0.5 mm clearance: seated (found, false found) | 0.2 mm clearance (v:tight) | t (s) |
+|---|---|---|---|
+| 2 mm | 6/6 (4, 0) | 6/6 (6, 0) | 11-15 |
+| 3 mm | 5/6 (6, 1) | 6/6 (4, 0) | 14-21 |
+| 4.5 mm | 3/6 (2, 0) | 2/6 (3, 1) | 27-33 |
+| 4.5 mm, hard-profile wrist faults | 3/6 (3, 0) | | 30 |
+| 4.5 mm, tilt option (0.06 rad) | 2/3 (3 found, all false) | | 5 |
+
+Before (era2-insert, rigid pads, 10 N one-frame stop): 0/6 at 4.5 mm (2/6 with a 3 N stop, 3 of 6 low stops fired in
+free air). Now no guarded stop fired in free air (the shortest descent sank 7.4 mm to the jig, from ~11 mm above it),
+and the 60 N stop never had to act. A failed search at 4.5 mm ends with the spiral (6.5 mm out) never sinking; the loose
+release then leaves the pin on the jig's top, where it falls over (3 of the 3 reg failures). The tilt option still
+"finds" a hole on its own: leaning the hand sinks it 1.4-2.3 mm within 1-2 mm of spiral path, so its found test must
+take out the tilt's own sink first. Hard faults (bias, drift, noise, spikes, dropouts, 1-2 frame lag) cost nothing
+here (3/6 vs 3/6): the low-pass and the 3-frame confirmation ride over single-frame spikes. With the vendor's rigid
+pads and the same controls the pin went in 5/6 at 4.5 mm, but 3 of those 5 slid in during the guarded descent (the
+hand sank 29 mm, ~12 mm past where a firmly held pin could reach): the bouncing rigid grip lets the part shift, which a
+real rubber-padded grip does not.
 
 The section below is written for the library's code (the Veil applies to it: it is the text Jane's README can point to).
 

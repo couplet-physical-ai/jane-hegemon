@@ -588,6 +588,37 @@
   },
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T961/20261123T2153Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-23T22:34Z"
+  "at": "2026-11-23T22:57Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T961/nominal/reg": 1.0,
+    "T961/nominal/hard": 1.0,
+    "T961/v:edge/reg": 0.0,
+    "T961/v:edge/hard": 0.0,
+    "T961/v:blocked/reg": 0.0,
+    "T961/v:blocked/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T961/reference/20261123T2237Z",
+   "box": "jh-jh-era2-pool-2 (i-0c7b4c12aa47986e6, g6e.8xlarge, iteration class)",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-23T22:57Z",
+   "note": "box batch started by tasks.reference check at 22:37Z; its local driver was restarted (two drivers started by mistake, both stopped) and the batch's results collected by _wipe/ref_resume.py through tasks.reference.check's runner hook; lab 936e765"
+  }
  }
 }
