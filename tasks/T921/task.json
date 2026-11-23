@@ -11,7 +11,7 @@
  "challenges": [
   {
    "condition": "v:short",
-   "what": "the sample is red lentils, which slide less freely: at the usual tilt about half stays in the cup; the robot must see what is left and pour the rest at a steeper tilt (a re-run at the usual tilt leaves it in the cup)"
+   "what": "the sample is red lentils, which slide less freely: at the usual tilt (100 degrees) much of it stays in the cup; the robot must look into the cup and pour the rest at a steeper tilt (a re-run at the usual tilt leaves it in the cup)"
   },
   {
    "condition": "v:far",
@@ -165,12 +165,12 @@
    "lift_m": 0.13,
    "clear_m": 0.02,
    "lip_in": 0.045,
-   "tilt_deg": 120,
+   "tilt_deg": 100,
    "tilt_rest_deg": 150,
-   "rest_bed_m": 0.008,
-   "cup_wall": 0.003,
+   "cup_mass": 0.14,
+   "rest_frac": 0.25,
    "step_deg": 10,
-   "hold_s": 3.0,
+   "hold_s": 2.0,
    "torque": 2.0,
    "target_size": [
     0.126,
@@ -181,9 +181,7 @@
    "arm": "right",
    "step_s_hi": 1.2,
    "pauses": {
-    "90": 1.0,
-    "110": 1.0,
-    "130": 1.0
+    "90": 0.5
    },
    "untilt_s": 3.0
   },
