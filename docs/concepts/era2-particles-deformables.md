@@ -1,0 +1,354 @@
+# Era 2 feasibility: particles and deformables (families 2 and 4)
+
+Worker `era2-particles` for Hegemon, Nov 23 2026. It answers [D99](../decisions/index.md)'s long-pole question for step 3
+(lineage 11, about Nov 26): can the lab simulate **family 2 (pouring and scooping)** and **family 4 (soft and
+deformable)** faithfully on the lanes' own stack, and what has to be built? The deliverable is a go/no-go per sub-family,
+with numbers, and a build plan. There are no task packages, and nothing frozen was touched.
+
+## Verdict
+
+| sub-family | verdict | why (key numbers) |
+|---|---|---|
+| **Liquids**: pour, slosh, spill | **GO**, with 2 server fixes and an open look problem | PBD water, 150 mL = 5,726 particles. 26.9 ms per 30 Hz frame standalone (1.24x real time). In the lanes' server: +3 ms/tick over the base scene. **The OpenYAM grasped a tumbler of water and poured 105 g of 150 g into a beaker** on the first untuned try, with contact grasp only. Stable for 300 s. GT spread 0.4 g over 4 runs. But the water renders as **beads, not water** (see Rendering). |
+| **Free-flowing granular**: scoop, dose | **GO** | 3 mm grains, 13,220 particles (268 g). 24 ms per frame standalone (1.39x), 8.0 ms/tick in the server. A scoop on a driven servo moved 4.1 g / 4.5 g into a weigh boat (2 runs). A nose-up carry raised that to 6.1 g. Stable for 300 s. Mass delivered is a clean GT. |
+| **Cohesive powder**: clumping | **NO-GO as tried** | PBD adhesion is the only cohesion knob for solid particles. At **≥ 0.01 it collapses the 3 mm grain bed** into the walls and floor: bed height drops from 11.5 to 5.5 mm, and grains leak out of the dish. Three adhesion settings failed (0.25, 0.02 and 0.01, the last with grain-to-grain adhesion scaled down to 3). Ship free-flowing powders. Clumping waits for a parameter study, or is dropped. |
+| **Cloth**: towel fold | **GO, with a grasp risk and a server GT gap** | PhysX particle cloth no longer exists in Isaac Sim 6.2; cloth is a **surface deformable** (FEM, GPU only). 961 vertices: 23 ms per frame standalone (1.44x), 10.2 ms/tick in the server. A two-corner fold held its corners within 12 mm of target, with a mirror-vertex error of 23–26 mm (4 runs). Stable for 300 s. Renders correctly. **Rigid pads hold cloth by friction alone**: it followed 92–94 % of a 60 mm lift and a 60 mm pull. Still unproven: a fine-tip corner pick off a flat bench, and reading the cloth's GT inside the lanes' server (see the server findings). |
+| **Bags** | **not tested: defer** | Needs a closed surface deformable plus rigid contents and a grasp of the fabric. Nothing measured, so no claim. |
+| **Cables / wire harness**: rigid capsule chain | **GO** | 40 capsules on D6 joints (bending is a joint drive; no joint limits). 13.6 ms per frame (2.4x). **Bit-for-bit deterministic.** Routed into a clip: 2 links seated, and they stay seated after release and for 300 s. |
+| **Taping** | **NO-GO for step 3** | PhysX has no adhesive-tape model. Faking adhesion with attachments created on contact is authored physics (the hard rule). |
+| **MuJoCo mirror**: cloth, cable | **NO** (Isaac only) | MuJoCo 3.12 flex cloth runs (40 ms per frame on 1 core). But the corner-weld fold flung one corner off the table, the same way each time. The `elasticity.cable` composite went unstable in the clip route at dt = 1 ms and 0.5 ms. This matches D99: particles and deformables are Isaac only. |
+
+**Recommended path for step 3:**
+- Liquids (pour), free-flowing granular (scoop, dose), the towel fold and cable routing enter family 2 and 4.
+- Cohesive powder, bags and taping are out of the first 3 + 2 tasks per family.
+- Two lab-server fixes are blocking:
+  - particle write-back (fixed and verified in `serve_era2.py`);
+  - cloth GT inside the server (still open).
+- The liquid look is the main realism risk. Settle it with the canary **before** authoring liquid tasks. The best look
+  so far: a tinted liquid on wide overlapping points. A settled fill reads as liquid; streams and drops read as beads.
+- The family-2 and family-4 task sets can be built mainly from scooping, dosing, cable and cloth tasks, with the pour
+  tasks gated on the look.
+
+## The stack measured (the lanes' own)
+
+Measured on one box, campaign `jh-era2-particles`:
+- **Box:** g7.8xlarge spot, us-east-2c, `i-0b35262ac3f666fc8`, lab AMI copy `ami-048a9ac8bf2c10d14`, NVIDIA RTX PRO 4500
+  Blackwell 32 GB, driver 580.178.04.
+- **Software:** the lanes' venv `~/isaaclab3`: **Isaac Sim 6.2.0-rc.14** (pip; Isaac Lab 3.0), omni.physx **110.4.4**,
+  MuJoCo 3.12.0.
+- **Lab:** commit `cce64b7` (lineage 8's `lab_commit`), installed with `python -m stage prepare`.
+- **Physics:** the lab's PhysicsScene, asserted in every run:
+  - GPU dynamics and GPU broadphase, TGS, 240 Hz;
+  - stabilization off, `gpuMaxNumPartitions` 32.
+  - One control frame = 8 ticks (the Executor's 1/30 s).
+
+Two ways of running, both in `tools/isaac/era2_particles/` of the lab repo:
+- **standalone** (`probe.py`): the case alone on a table. The motion comes from a test fixture on joint drives: a tilt
+  motor, a scoop servo, pinch servos, a cable hand. These are forces on dynamic bodies, never kinematic motion. GT is
+  read every 15 frames.
+- **server** (`serve_era2.py` + `bench_render.py`): the case as a sublayer of a real kit stage.
+  - The stage is T421 (dressing level 2, seed 960016) with the lanes' eval server (`learning/eval/serve_eval.py`,
+    unchanged) and the OpenYAM bench.
+  - A plugin replays the fixture's drive targets tick by tick and serves the `era2.gt` op.
+  - Frames come from the robot cameras (`top`, `wrist_l`, `wrist_r`) and are passed through `veil/camera.apply` (what
+    Jane sees). A review camera is added for us.
+  - Physics time comes from `LAB_MACHINES_PROFILE`.
+  - `robot_pour.py` drives the OpenYAM through the controls layer (IK, `Executor.follow`, force-commanded
+    `Executor.gripper`) against the same server.
+
+## Numbers per case
+
+### Step time
+
+Standalone numbers: frame = 8 ticks at 240 Hz; physics only; mean after the first second. Server numbers: physics
+ms per tick from the server's own profile, all runs sequential on an otherwise idle GPU.
+
+| case | size | standalone ms/frame (p95) | standalone x real time | server physics ms/tick | server frame ms | server x real time |
+|---|---|---|---|---|---|---|
+| base scene: lab + robot + a 40-link cable | — | — | — | 6.5 | 61 | 0.55 |
+| liquid, points | 5,726 particles, 2.97 mm | 26.9 (29.5) | 1.24 | 9.6 | 87 | 0.38 |
+| liquid + PhysX isosurface (the film look) | same | 145 (154) | 0.23 | 24.4 | 201 | 0.17 |
+| granular, adhesion 0 | 13,220 particles, 3 mm | 24.0 (26.7) | 1.39 | 8.0 | 74 | 0.45 |
+| granular, adhesion 0.25 (rejected) | same | 35.1 (40.5) | 0.95 | 10.5 | 96 | 0.35 |
+| cloth (surface deformable) | 961 vertices, 1,800 triangles | 23.1 (40.2) | 1.44 | 10.2 | 93 | 0.36 |
+| cable (rigid chain) | 40 capsules | 13.6 (24.5) | 2.44 | 6.5 | 61 | 0.55 |
+
+Other costs:
+- **Per-frame overhead:** writing particle positions back to USD costs nothing measurable (26.7 vs 26.9 ms/frame).
+- **Camera reads:** a robot-camera read costs 16–20 ms, the same as today's lanes.
+- **One server on the GPU:** a liquid server holds about **4.7 GB of GPU memory and keeps the GPU 80 % busy**.
+- **Lanes per box:** particle lanes are compute-bound. Plan **≤ 3 particle lanes per g7.8xlarge**, against 6 for
+  pick-and-place, until a multi-lane run measures it.
+- **The isosurface costs 2.5x the physics** and still does not render (below).
+
+### Ground truth and determinism
+
+GT is the particle mass in the target, computed from particle positions inside the vessel's frame. Each particle
+carries ρ·spacing³: 0.0262 g of water or 0.0203 g of powder.
+
+**Liquid**, fixture pour with the lip 6 mm inside the beaker rim:
+
+| run | in beaker (g of 150) | spilled (g) |
+|---|---|---|
+| tuned pour, run 1 | 147.99 | 2.02 |
+| tuned pour, run 2 | 148.36 | 1.65 |
+| tuned pour, enhanced determinism, run 1 | 148.23 | 1.78 |
+| tuned pour, enhanced determinism, run 2 | 148.05 | 1.96 |
+
+The first, untuned geometry put only 34.1 / 35.6 g in the beaker; the rest overshot it. The GT separates success from
+failure cleanly.
+
+**Granular**, scoop to weigh boat: 4.13 / 4.46 g delivered (2 runs, 0.3 g apart). The scoop held 12.7 g before the lift
+and lost most of it on the lift and carry. A steeper nose-up carry raised delivery to 6.1 g (of 9.4 g carried). This is
+scoop-path tuning, not physics. In the boat, the delivered grains form one large connected heap of 170–270 grains plus a
+few singles.
+
+**Cloth**, fold: corner distance 12.1–12.6 mm (the pinches end 6 mm above the cloth). Mirror-vertex error 23.1 / 24.1 /
+25.9 / 26.1 mm. Overlap within 15 mm: 3–13 %. Overlap is noisy and is not a usable threshold; mirror error and corners
+are.
+
+**Cable**: 2 links seated in the slot and still seated after release. Both runs are bit-for-bit identical (hash
+`37bf69e3…`).
+
+**Determinism:**
+- **Particles and cloth are not bit-for-bit reproducible run to run** on the GPU, with or without
+  `physxScene:enableEnhancedDeterminism`. Every pair had different hashes.
+- The GT spread is small: liquid 0.4 g (0.25 %), granular 0.3 g, cloth mirror error 3 mm.
+- **Rigid chains are deterministic.**
+- Era-2 GT thresholds for these families need a margin; for example, ≥ 90 % of the target mass, never an exact count.
+- Paired arms of a comparison will see slightly different particle and cloth physics for the same seed. Any analysis
+  that assumes identical physics per seed needs that margin.
+
+### Stability: 5-minute episodes (300 s simulated after the motion)
+
+| case | result |
+|---|---|
+| liquid | finite throughout; 148.49 g still in the beaker at 300 s; nothing crept out |
+| cloth | finite; the fold unchanged at 300 s (corners 12.4 mm, mirror error 24.7 mm); the cloth sleeps and then costs about 4 ms per frame |
+| cable | finite; seated in the clip at 300 s; sleeps at about 2 ms per frame |
+| granular, adhesion 0.25 | finite, but leaked through the dish walls the whole time; this run is the evidence for the adhesion no-go |
+| granular, adhesion 0 | finite; 4.15 g in the boat and 262.06 g in the dish at 300 s; 1.5 g outside both (spill from the scoop); no creep |
+
+No NaN in any run. The stability runs shared the GPU, so their frame times are not step-time numbers.
+
+### The OpenYAM pours (gripper-held cup, real controls layer)
+
+`robot_pour.py` runs against the lanes' server on the T421 stage. The setup:
+- A 50 g plastic tumbler (64 mm bore, 95 mm tall) holds 150 mL of PBD water and stands on the bench, as a free prop under
+  `/World/Pour`.
+- A beaker stands beside it.
+
+The right arm does the following:
+1. **Grasp:** IK, then `Executor.follow` a min-jerk path down to a top-down grasp around the cup's wall, 2 cm below the
+   rim. Then `Executor.gripper(-0.003, torque=1.2)`, the force-commanded close. The fingers stop on the cup at
+   36.2 mm per finger, the cup's outer radius.
+2. **Lift and carry:** lift 130 mm, then carry until the cup's lip is 12 mm inside the beaker rim.
+3. **Pour:** tilt about the lip in 10° steps up to 120°. IK solved every step with errors under 0.1 mm and 0.01°.
+4. **Return:** tilt back.
+
+Results:
+
+| | run 1 | run 2 |
+|---|---|---|
+| cup rise after lift | 128 mm | 128 mm |
+| water near the cup after lift | 149.9 g of 150 (the grasp holds the cup and the water stays in it) | 149.9 g |
+| water in the beaker at the end | **105.1 g** | **104.1 g** |
+| water left in the cup | 0 g | 0 g |
+| simulated time | 27.5 s | 27.5 s |
+| wall time, frames included | 96 s on an idle GPU | — |
+| physics while pouring | 13.3 ms/tick | — |
+
+Notes:
+- The 45 g spill is pour-path tuning: a lower lip and a slower tilt, as the fixture pour reached 148 g.
+- The grasp is contact and friction only. There is no attachment and no kinematic carrying.
+- Frames: `/data/jane-hegemon/era2/particles/robot_pour/` (`pour2_pouring_wrist_r_jane.png` is the wrist camera
+  through the veil camera model, mid-pour).
+
+### Cloth held by friction alone (de-risking the gripper grasp)
+
+`probe.py --case clothpinch`:
+- **Setup:** a towel hangs from a rail. Two rigid rubber pads (μ 1.0) close on the hanging panel with force drives,
+  like the gripper's force close.
+- **Motion:** the pads lift 60 mm, then pull 60 mm sideways.
+- **Result:** the pinched cloth follows the pads **55.3 mm up and 56.1 mm sideways**, 92–94 %. The rest is the cloth
+  stretching in the pinch, not slip. The pad gap settles at 2.5–2.9 mm, the cloth's two contact thicknesses.
+
+So rigid fingers can hold PhysX surface-deformable cloth by friction. **Still unproven: the OpenYAM's fine-tip fingers
+picking a corner off a flat bench** (getting a finger under the cloth). That is the first build item for family 4.
+
+## Rendering through Jane's cameras, and the realism risk
+
+Every case was rendered on the T421 stage through the robot cameras and `veil/camera.apply`: the same server, the
+renderSettings exposure and the camera model the lanes use. There are 3+ shots per case under
+`/data/jane-hegemon/era2/particles/` (`<case>/v3|v4`, `liquid/v3pts`, `robot_pour/`). Files ending in `_jane.png` are what
+Jane sees. `rev_hero` is a review camera for us.
+
+| case | how it looks | realism risk |
+|---|---|---|
+| liquid | The particles render as **spheres**. With the default look they read as white beads or sugar. With the OmniGlass water material they read as glass beads, and settled in a beaker they are nearly invisible. **The PhysX isosurface (the film's water surface) never reaches the renderer in the lanes' server.** Its mesh prim exists with 0 points, while it costs +15 ms/tick. Two other looks were tried, both with wide points (2.2x spacing, overlapping) (`liquid/v6tea`, `liquid/v6w22`). A tinted, tea-like liquid gives a convincing **settled fill with a flat surface** in the beaker, but the stream and stray drops still read as beads or pearls. Clear water shows a faint fill line and dark "glass bead" drops on the bench. | **HIGH.** A pour mid-stream reads as "beads into a beaker". The D87/D69 canary has refused non-box heroes before, and this would very likely fail on the stream. Before/after views of a settled tinted liquid may pass. No liquid task before the look is fixed and canaried. |
+| powder | Coarse white granules in a dish and a scoop. It reads as salt, sugar or couscous. At 3 mm the grains are larger than a real fine powder. White on a white bench is invisible in the `top` camera. | **MEDIUM.** Use coloured or darker media and contrasting dishes. Present it as granular media (beads, granules, pellets), not flour. |
+| cloth | A soft sheet that folds and drapes correctly (`cloth/v3`): the renderer gets the cloth through Fabric. The flat preview material washes out to pink in T421's bright exposure. | **MEDIUM-LOW.** It needs a real terry or cotton texture and normal map, and a darker setting than T421. |
+| cable | A grey cable routed through a blue clip. The capsule joints are not visible at the camera's distance. | **LOW.** It needs a jacket material (matte black or coloured PVC). |
+
+Two general points:
+- T421's bright 4000 K panel and the USB camera model wash the bench out in `top` and the wrists: white items vanish.
+  Era-2 particle and cloth scenes need contrast by design (coloured liquid, a dark dish, a coloured towel).
+- The canary (D69/D86) has to be run per family, on real heroes, before admission.
+
+## Lab-server findings: these block any particle or cloth task
+
+1. **Particles render frozen, and their ground truth is stale, in the lanes' server.**
+   - The server sets up physics with `SimulationManager.setup_simulation`, which calls `enable_fabric(True)`. That turns
+     `/physics/updateParticlesToUsd` off.
+   - `omni.physx.fabric` does not carry particle positions, so the renderer draws the authored lattice for the whole
+     episode, and USD reads give the start state.
+   - **Fix, verified:** `serve_era2.py` re-enables the particle write-back right after `enable_fabric`. Particles then
+     move in every camera, and the GT reads change. The cost is not measurable.
+   - The same trap exists in standalone scripts that use `isaacsim.core.api.SimulationContext`. Use the raw
+     `omni.physx` simulation interface there (`probe.py` does).
+2. **Cloth GT inside the lanes' server is not solved yet. This blocks cloth tasks.**
+   - Fabric carries the surface deformable to the renderer, so the cloth renders folded. But the USD points stay at the
+     rest shape.
+   - The PhysX tensor read (`create_surface_deformable_body_view(...).get_simulation_nodal_positions()` on the server's
+     own warp view) fails with "Failed to get deformable body simulation mesh nodal positions from backend".
+   - Reading the cloth's points from Fabric through `usdrt` **perturbed the simulation**: the folded towel crumpled, with
+     corners at 49 and 61 mm instead of 12 mm (`cloth/compare_v3_v5_v7_v8.png`, bottom right). That read is removed.
+   - Turning `/physics/updateToUsd` back on as well (bench run v9) does not write the cloth back under Fabric either.
+   - The standalone probe gets correct cloth GT, because its stepping writes the deformable back to USD.
+   - Build item A has to find a non-perturbing read: the PhysX deformable write-back setting under Fabric, the tensor
+     view on the right device, or a stepping change scoped to deformable scenes.
+3. **The isosurface does not render in the server and costs 2.5x the physics.** Use another liquid look (above) or mesh
+   the particles in the server plugin. Do not enable the isosurface on lanes.
+4. **Spills can fall through the floor.** In some server runs, spilled particles reached z = −32 m. Particle scenes need
+   a thick floor collider under the bench, so a spill stays a spill that the GT can count.
+5. **The lab server boots in about 4.5 min the first time** on a fresh box with new MDL materials (shader compile), and
+   in 8–12 s afterwards. Lanes should warm the shader cache before the first particle episode.
+
+## MuJoCo mirror (D24/D33/D65)
+
+MuJoCo 3.12 (`mj_mirror.py`) used the same towel and cable, the same motion and the same GT as `probe.py`:
+- **Cloth:** a flexcomp grid (31 × 31, `dof=full`, Young 2 MPa, Poisson 0.3, 2 mm thick), with the two corner vertices
+  welded to mocap pinches. It runs at 40 ms per frame on one core (0.83x real time, 2,883 DOF). But the fold flung one
+  corner off the table (corner distance 3.6 m), the same way in both runs. A one-vertex weld is not the multi-vertex
+  pinch Isaac uses.
+- **Cable:** a `mujoco.elasticity.cable` composite (E = G = 1.8 MPa from the same EI), its middle welded to a mocap hand.
+  It went unstable, NaN and reset, at dt = 1 ms and at 0.5 ms with a softer weld, and never finished the route.
+
+So no faithful mirror was shown. Family 2 and 4 cells stay on Isaac, as D99 already rules. A MuJoCo parity gate for
+cloth and cable would be a separate study: multi-vertex pinches, `dof=trilinear`, and cable damping and timestep
+sweeps. It is not needed for step 3.
+
+## Build plan for step 3 (lab work)
+
+Estimates are worker-days for one Opus-class worker each. Streams A, B and C can run in parallel from Nov 24. Stream D
+gates the liquid tasks only.
+
+### A. Lab server support (blocking; about 1 day)
+
+Lab repo. Move `serve_era2.py`'s two fixes into the lanes' server, active only when the stage has a particle system or a
+deformable, so lineage 8's stages run byte-for-byte as before:
+- the particle write-back after `enable_fabric`;
+- a GT op (`world.particles` / `world.deformable`): particle positions and cloth nodal positions in the bench world
+  frame. **The cloth read is the open problem** (server finding 2); about 0.5 day of it;
+- a check that the floor under particle scenes is a thick collider.
+
+Then extend `world.fluid` (openyam-bench's yam-pour hook) to any vessel prop.
+
+### B. Task kit capability (about 2 days)
+
+`tasks/kit`, keyed on the exam's `era: 2` / `families`.
+
+**Prop builders:**
+- a **vessel**: compound box-stave colliders plus a lathe visual. These are cheap and robust on the GPU; 20 staves held
+  5.7k water particles with no leak.
+- **liquid fill** (volume → particles at 2.97 mm, ρ = 1000) and **granular fill** (3 mm grains, bulk ρ, **adhesion 0**);
+- **cloth** from a mesh (areal density → density × thickness, Young about 2 MPa);
+- a **cable** (length, diameter, EI → capsule chain with D6 bending drives and no limits);
+- **clips and fixtures**.
+
+**GT kinds**, all with margins because particles are not bit-for-bit reproducible:
+- `mass_in_vessel`: a fraction of a target, read in the vessel's frame;
+- `mass_delivered`: grams in a region or on a balance pan;
+- `spill_below`: grams outside every vessel;
+- `fold`: corner distance and mirror-vertex error;
+- `cable_seated`: links in the slot region after release, held for 2 s.
+
+**Routines (the scripted teacher):**
+- **pour:** the `robot_pour.py` sequence (top-down grasp → lift → lip-tilt), shown working;
+- **scoop:** the OpenYAM holds a scoop tool by its handle (shares family 5's tool grasp) and follows the servo path;
+  the path needs tuning, since it delivered 4 g of the 13 g scooped;
+- **fold:** a two-arm edge grasp, then the arc;
+- **route:** grasp a link, press it into the slot, release.
+
+### C. Family 4 grasp work (about 1 day)
+
+- Pick a towel corner off a flat bench with the fine-tip fingers. Friction holding is shown; getting under the cloth is
+  not. If it cannot be done faithfully, the cloth tasks start with the towel hanging or draped over an edge, where the
+  pinch is shown working.
+- **Bags:** a closed surface-deformable bag with rigid contents. This is a test first, not a task.
+- **Wire harness:** 2–3 chains with tie points, plus connector insertion from family 1.
+- **Taping:** out; no faithful adhesive model.
+
+### D. Realism (gates liquids; about 1 day plus canary windows)
+
+- **Find a liquid look the canary passes**, in this order:
+  - a tinted liquid with overlapping wide points (being tried, `liquid/v6*`);
+  - a per-frame mesh of the particles produced by the server plugin (for example GPU marching cubes; Hegemon-side cost
+    to be measured);
+  - as a last resort, opaque coloured liquids only.
+- Textures for the towel and the cable jacket; coloured granular media; dark, contrasting dishes.
+- **Run the D69/D86 canary per family on real heroes before any of these tasks is admitted.**
+
+### E. Lanes and performance (about 0.5 day)
+
+Measured physics cost in the lanes' server: base 6.5 ms/tick; liquid +3.1; granular +1.5; cloth +3.7; isosurface +15
+(do not use it).
+- **Episode length:** particle episodes run at 0.35–0.45x real time against 0.55 for the base scene. A 60 s episode
+  takes about 140–170 s of wall time plus cameras.
+- **GPU load:** one liquid server keeps the GPU 80 % busy and holds 4.7 GB.
+- **Lane packing:** `stage/lanes.py` needs a per-family lane weight (for example, a particle lane = 2 slots). Cap it at
+  3 particle lanes per g7.8xlarge until a multi-lane run measures it.
+
+### Order for Nov 26
+
+1. A first.
+2. B and C in parallel.
+3. Then the family-2 and family-4 task sets (3 known + 2 first-time each). Lead with:
+   - scooping, dosing and cable tasks (lowest realism risk);
+   - the towel fold.
+4. Pour tasks only once D's look has passed the canary.
+
+If D slips, family 2 enters with granular tasks only; that is still 3 + 2 tasks. Report the slip, as D99 requires.
+
+## Scripts (lab repo `tools/isaac/era2_particles/`)
+
+| file | what |
+|---|---|
+| `probe.py` | the standalone feasibility probe. Cases: `liquid` (tilt-motor pour, `--robot` for a free cup), `powder` (scoop servo), `cloth` (two-corner fold), `clothpinch` (friction pinch), `cable` (route into a clip). It reports step time per frame, a GT timeline, the final hash and finiteness. `--export-layer` writes the case as a stage sublayer plus its fixture schedule |
+| `serve_era2.py` | the lanes' eval server, unchanged, plus a plugin: fixture schedule replay, the particle write-back fix, and the `era2.gt` op (USD points for particles, tensor view for deformables) |
+| `bench_render.py` | the case in a kit stage, run through the server and the robot cameras plus `veil/camera.apply`, with timing and GT. `--client robot_pour` runs the robot |
+| `robot_pour.py` | the OpenYAM grasp, lift, carry and lip-tilt pour, with GT |
+| `mj_mirror.py` | the MuJoCo 3.12 cloth and cable mirror attempt |
+
+Raw results live in `/data/jane-hegemon/era2/particles/` (`results/*/result.json`, frames per case).
+
+## Prior art used
+
+- The yam-pour film (openyam-bench `sim/fluids`, `sim/demos/pour_bake.py`, Nov 11, Isaac 6.1): PBD water parameters, a
+  bimanual all-physics pour baked offline, and the `world.fluid` server hook. Its isosurface look was rendered offline
+  from a bake, which is not possible on lanes.
+- `assets/equipment/lab_coat/cloth_trial`: the Isaac 6.1 surface-deformable coat, and the note that the CPU tensor view
+  lacks nodal positions (the GPU view has them).
+
+## Known gaps (overseer ruling, Nov 23)
+
+These are not simulated and not in any exam. They are never approximated with scripted motion, kinematic teleports or
+stand-in physics. Each is re-checked when PhysX, Isaac or the lab can model it faithfully.
+- **Cohesive powder (clumping):** with the PBD granular model, any cohesion ≥ 0.01 collapsed the grain bed and leaked
+  grains through walls (era2-particles, three settings). Family 2 covers free-flowing granular media only.
+- **Taping (adhesive tape):** PhysX has no adhesive model. Family 4 covers cloth, cables and the wire harness.
+- **Bags:** not tested yet. A closed surface-deformable bag with rigid contents is a test first (build stream C), not
+  a task, until it is shown faithful.
+- **A MuJoCo mirror for cloth and cables:** none was shown faithful, so families 2 and 4 run on Isaac only.
+- **Liquid look:** if a liquid pour does not pass the realism canary by step 3, family 2 starts with granular tasks
+  only, and liquid realism work continues for lineage 12.

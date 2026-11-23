@@ -870,8 +870,8 @@ class GeneratedExamSeeds(unittest.TestCase):
             self.assertFalse(s3 & s4, split)
 
     def test_runs_out_of_offsets_moves_to_the_next_page_then_blocks(self):
-        """D81: dev +16..+21 does not fit a stride of 20, so the next page (963000, 964000; guard 965000) from +0; when
-        no page is left: Blocked."""
+        """D81: dev +16..+21 does not fit a stride of 20, so the next page (963000, 964000; guard 965000) from +0; D99
+        note 2 (lineage 9's boundary patch): dev 966000, 967000, guard 968000; when no page is left: Blocked."""
         e3 = json.loads((REPO / "pack/exams/lineage-3.json").read_text())
         e4 = L.generated_exam(3, 4, e3, 0.0)
         e5 = L.generated_exam(4, 5, e4, 0.0)
@@ -883,13 +883,21 @@ class GeneratedExamSeeds(unittest.TestCase):
         e7 = L.generated_exam(6, 7, e6, 0.0)
         self.assertEqual((e7["seeds"]["dev_base"], e7["seeds"]["guard_base"]), (964000, 965004))
         e8 = L.generated_exam(7, 8, e7, 0.0)
-        with self.assertRaises(L.Blocked):     # dev: no page after 964000
-            L.generated_exam(8, 9, e8, 0.0)
+        e9 = L.generated_exam(8, 9, e8, 0.0)   # D99 note 2's pages
+        self.assertEqual((e9["seeds"]["dev_base"], e9["seeds"]["guard_base"]), (966000, 965012))
+        self.assertEqual(e9["seed_scheme"]["owned"], {"dev": [0, 5], "guard": [12, 15]})
+        e10 = L.generated_exam(9, 10, e9, 0.0)
+        self.assertEqual((e10["seeds"]["dev_base"], e10["seeds"]["guard_base"]), (966006, 968000))
+        e11 = L.generated_exam(10, 11, e10, 0.0)
+        e12 = L.generated_exam(11, 12, e11, 0.0)
+        self.assertEqual((e12["seeds"]["dev_base"], e12["seeds"]["guard_base"]), (967006, 968008))
+        with self.assertRaises(L.Blocked):     # dev: no page after 967000
+            L.generated_exam(12, 13, e12, 0.0)
         sys.path.insert(0, str(REPO))
         from stage.round import cells_for
         scen = [f"{e3['task']}/{c}/{p}" for c in e3["conditions"] for p in e3["profiles"]]
         seen: set[int] = set()
-        for e in (e3, e4, e5, e6, e7, e8):   # every lineage's dev layouts are fresh and inside one 1000-seed page
+        for e in (e3, e4, e5, e6, e7, e8, e9, e10, e11, e12):   # every lineage's dev layouts: fresh, in one page
             s = {c["seed"] for c in cells_for("dev", scen, list(range(6)), e)}
             self.assertEqual(len(s), 42 * 6)
             self.assertFalse(s & seen)
@@ -911,8 +919,12 @@ class GeneratedExamSeeds(unittest.TestCase):
         self.assertEqual((nxt["seeds"]["guard_base"], nxt["seed_scheme"]["owned"]["guard"]), (965000, [0, 3]))
         g9 = dict(e4, seeds=dict(e4["seeds"], guard_base=965012),
                   seed_scheme=dict(e4["seed_scheme"], owned={"guard": [12, 15]}))
+        nxt = L.next_owned_seeds(g9)                          # D99 note 2: lineage 9's guard page
+        self.assertEqual((nxt["seeds"]["guard_base"], nxt["seed_scheme"]["owned"]["guard"]), (968000, [0, 3]))
+        g13 = dict(e4, seeds=dict(e4["seeds"], guard_base=968012),
+                   seed_scheme=dict(e4["seed_scheme"], owned={"guard": [12, 15]}))
         with self.assertRaises(L.Blocked):                   # and after the last guard page: Blocked
-            L.next_owned_seeds(g9)
+            L.next_owned_seeds(g13)
 
     def test_reserved_offsets_match_the_seed_check(self):
         sys.path.insert(0, str(REPO))

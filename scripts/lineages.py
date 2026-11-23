@@ -469,7 +469,11 @@ RESERVED_OFFSETS = ((16, 19),)
 # lineages/lineage-5/boundary.patch at the 4 -> 5 boundary (checked by scripts/tests/test_boundary_patch.py). Lineage 5
 # (hand-written) owns dev +0..+5 of 963000 and guard +12..+15 of 961000; a generated lineage 6 takes dev +6..+11 of
 # 963000 and guard +0..+3 of 965000; lineage 7 dev +0..+5 of 964000; dev runs out again at lineage 9, guard at 10.
-SEED_PAGES = {"dev": (960000, 963000, 964000), "guard": (961000, 965000)}
+# D99 implementation note 2: dev 966000 and 967000, guard 968000, added by lineages/lineage-9/boundary.patch at the
+# 8 -> 9 boundary (pre-registered; until then the frozen compiler refuses them, so a lineage 9 exam written before the
+# boundary freezes only after the patch). Lineage 9 takes dev +0..+5 of 966000 and guard +12..+15 of 965000; lineage
+# 10 dev +6..+11 of 966000 and guard +0..+3 of 968000; dev runs out again at lineage 13, guard at 14.
+SEED_PAGES = {"dev": (960000, 963000, 964000, 966000, 967000), "guard": (961000, 965000, 968000)}
 PAGE_SIZE = 1000
 BOUNDARY_PATCH = "lineages/lineage-{n}/boundary.patch"   # D81: a pre-registered `git diff` of frozen files
 

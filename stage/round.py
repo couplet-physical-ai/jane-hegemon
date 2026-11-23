@@ -495,11 +495,13 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
 
 def _look(exam: dict, specs: list[dict], look: dict | None) -> list[dict]:
     """D61: last, stage/vlmspec.py: a VLM candidate's look skill on every cell (hook floor.vlm). Without the exam key
-    `vlm` or a look skill: the specs as they are (the same list)."""
+    `vlm` or a look skill: the specs as they are (the same list). Then D99: exam `era >= 2` adds floor.touch (the
+    wrist force reading and force moves, stage/touchspec.py); without the key, the same list."""
+    from stage import touchspec  # noqa: PLC0415
     if look is None or not exam.get("vlm"):
-        return specs
+        return touchspec.apply(exam, specs)
     from stage import vlmspec  # noqa: PLC0415
-    return vlmspec.apply(exam, specs, look)
+    return touchspec.apply(exam, vlmspec.apply(exam, specs, look))
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))

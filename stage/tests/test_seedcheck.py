@@ -91,9 +91,9 @@ class SeedCheck(unittest.TestCase):
         self.assertRegex(out, r"lineage-2 exam \(pack/exams/lineage-2.json\) dev-off +used +168 +overlap 126")   # 14 x 1 + 28 x 4 of the 6 reps
 
     def test_seeds_the_frozen_compiler_refuses_fail(self):
-        # dev 966000 / guard 967000 lie outside stage/exam.py's dev / guard ranges (also after D81's pages 963000-964999
-        # and 965000-965999): every arm would die at compile time
-        e = {**L3, "seeds": {**L3["seeds"], "dev_base": 966000, "guard_base": 967000},
+        # dev 980000 / guard 981000 lie outside stage/exam.py's dev / guard ranges (also after D81's pages 963000-965999
+        # and D99 note 2's 966000-968999, and above the held-out block): every arm would die at compile time
+        e = {**L3, "seeds": {**L3["seeds"], "dev_base": 980000, "guard_base": 981000},
              "seed_scheme": {"kind": "per-cell", "stride": 20}}
         rc, _, err = self.main("--exam", str(self.exam(e)), "--lineage", "3")
         self.assertEqual(rc, 1)

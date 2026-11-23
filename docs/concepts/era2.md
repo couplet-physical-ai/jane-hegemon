@@ -103,3 +103,22 @@ it cuts the dev reps first (coverage before precision), down to 2.
 - *Retained:* there is no final.
 - *Either way*, the driver writes lineage n+1's seed override (D84's mechanism): the step's champion and its first
   shipped night library, adopted or not.
+
+## Lab capability: families 2 and 4
+
+The step-3 feasibility check for particles and deformables (pour, scoop, cloth, cable) is in
+[Era 2: particles & deformables](era2-particles-deformables.md). It gives a go/no-go per sub-family, the step time on
+the lanes' GPU, determinism, 5-minute stability, the render verdict and the build plan.
+
+## Known gaps (overseer ruling, Nov 23)
+
+These are not simulated and not in any exam. They are never approximated with scripted motion, kinematic teleports or
+stand-in physics. Each is re-checked when PhysX, Isaac or the lab can model it faithfully.
+- **Cohesive powder (clumping):** with the PBD granular model, any cohesion ≥ 0.01 collapsed the grain bed and leaked
+  grains through walls (era2-particles, three settings). Family 2 covers free-flowing granular media only.
+- **Taping (adhesive tape):** PhysX has no adhesive model. Family 4 covers cloth, cables and the wire harness.
+- **Bags:** not tested yet. A closed surface-deformable bag with rigid contents is a test first (build stream C), not
+  a task, until it is shown faithful.
+- **A MuJoCo mirror for cloth and cables:** none was shown faithful, so families 2 and 4 run on Isaac only.
+- **Liquid look:** if a liquid pour does not pass the realism canary by step 3, family 2 starts with granular tasks
+  only, and liquid realism work continues for lineage 12.

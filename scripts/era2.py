@@ -340,6 +340,66 @@ def wall_hours(cells: int, lanes: int) -> float:
     return 2 * cells * ISAAC_CELL_MIN / max(1, lanes) / 60
 
 
+def frozen_compiler(n: int, repo: Path = REPO):
+    """stage/exam.py as lineage n will compile it: main's, with lineage n's pending boundary patch applied to a temp copy
+    when there is one that still applies (D81: the driver applies it at the boundary, before the freeze). -> (module,
+    the patch's repo path or None when main's compiler is used as it is)."""
+    import shutil
+    import subprocess
+    import tempfile
+    L = _lineages()
+    rel = L.BOUNDARY_PATCH.format(n=n)
+    pf = repo / rel
+    with tempfile.TemporaryDirectory(prefix="era2-exam-") as d:
+        (Path(d) / "stage").mkdir()
+        shutil.copy2(repo / "stage" / "exam.py", Path(d) / "stage" / "exam.py")
+        used = None
+        if pf.is_file() and "stage/exam.py" in L.patch_files(pf.read_text()):
+            r = subprocess.run(["git", "apply", str(pf)], cwd=d, capture_output=True, text=True, timeout=60)
+            used = rel if r.returncode == 0 else None   # already applied on main (or not applicable): main's as it is
+        spec = importlib.util.spec_from_file_location(f"era2_exam_l{n}", Path(d) / "stage" / "exam.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    return mod, used
+
+
+def seed_pages(n: int, exam: dict, repo: Path = REPO) -> dict:
+    """Where lineage n's P4a dev and guard seeds lie, and which compiler accepts them: main's frozen stage/exam.py, or
+    only with lineage n's pending boundary patch (D99 implementation note 2: lineage 9's dev page 966000). Checks every
+    dev / guard cell seed of the exam (stage/seedcheck.py exam_seeds, the freeze's own view). -> {split: {base, page, offsets, by}}, by
+    "main" | "<patch path> (pending: applied at the boundary)" | "REFUSED: <reason>"."""
+    from stage import exam as X0
+    from stage import seedcheck as SC
+    sch = exam.get("seed_scheme") or {}
+    if sch.get("kind") != "per-cell":
+        return {}
+    stride, owned = int(sch.get("stride", 20)), sch.get("owned") or {}
+    X1, patch = frozen_compiler(n, repo)
+    s = SC.exam_seeds(exam)
+    out = {}
+    for split, key, seeds in (("dev", "dev_base", sorted(s["dev-off"] | s["dev-on"])),
+                              ("guard", "guard_base", sorted(s["guard"]))):
+        base = int(exam["seeds"][key])
+        lo, hi = (owned.get(split) or [base % stride, base % stride])
+        info = {"base": base, "page": base - base % int(_lineages().PAGE_SIZE), "offsets": [int(lo), int(hi)],
+                "seeds": len(seeds), "min": min(seeds), "max": max(seeds)}
+        try:
+            for x in seeds:
+                X0.check_seed(x, split)
+            info["by"] = "main"
+        except X0.Refused as e0:
+            try:
+                if patch is None:
+                    raise X1.Refused(str(e0))
+                for x in seeds:
+                    X1.check_seed(x, split)
+                info["by"] = f"{patch} (pending: applied at the {n - 1} -> {n} boundary, before the freeze)"
+            except X1.Refused as e1:
+                info["by"] = f"REFUSED: {e1}"
+        out[split] = info
+    return out
+
+
 def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, used: set[str], *,
               lanes: int = DEFAULT_LANES, max_hours: float = 10.0, p4a_conditions: int = DEFAULT_P4A_CONDITIONS,
               known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None) -> dict:
@@ -497,6 +557,10 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                  f"(era2_step; final if promoted); lineage {n + 1} seeds from its champion and its first shipped night "
                  f"library, adopted or not.")
     report["problems"] = FAM.check_exam(e)
+    sp = seed_pages(n, e)
+    if sp:
+        report["seed_pages"] = sp
+        report["problems"] += [f"P4a {k} seeds {v['by']}" for k, v in sp.items() if v["by"].startswith("REFUSED")]
     return {"exam": e, "report": report}
 
 
@@ -535,6 +599,9 @@ def text_report(r: dict) -> str:
         out.append(f"  for scale, lineage {pv['lineage']}: {pv['cells_per_library']['total']} dev cells per library, est. "
                    f"{pv['hours_per_library_pair']} h per library pair ({pv['lane_hours_per_library_pair']} lane-h)")
     out.append(f"  seeds: {r.get('seeds')}")
+    for k, v in (r.get("seed_pages") or {}).items():
+        out.append(f"    {k}: base {v['base']} (page {v['page']}, offsets +{v['offsets'][0]}..+{v['offsets'][1]}; "
+                   f"{v['seeds']} seeds {v['min']}-{v['max']}) compiled by {v['by']}")
     if r.get("problems"):
         out.append(f"  exam problems: {r['problems']}")
     return "\n".join(out)
