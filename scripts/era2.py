@@ -33,7 +33,9 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   conditions;
 - the wall time: dev cells per library (known L2 off + on, first-time dev at the plan's R) x 5.45 Isaac lane-min a cell
   (scripts/capacity_plan.py ISAAC_CELL_MIN) x 2 libraries / lanes. Above --max-hours a library pair, the dev reps are
-  cut first (coverage before precision, addendum 1), down to 2; the cut is recorded in the exam (era2.reps_cut).
+  cut first (coverage before precision, addendum 1), down to 2; the cut is recorded in the exam (era2.reps_cut). A
+  wall-time rule, never a cost rule (D101): the report also gives `lanes_for_full_reps`, the lane count that runs the
+  full reps within --max-hours a library pair (adding lanes is the answer D101 prefers to cutting reps).
 """
 from __future__ import annotations
 
@@ -590,6 +592,8 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         return {"R": int(plan["R"]), "cells": c, "hours_per_library_pair": round(wall_hours(c["total"], lanes), 2),
                 "lane_hours_per_library_pair": round(wall_hours(c["total"], 1), 1)}
     before = measure(e)
+    # D101: the lanes that run the full reps within max_hours a library pair (the alternative to any cut below)
+    lanes_full = max(1, -(-int(round(wall_hours(before["cells"]["total"], 1) * 60)) // max(1, int(round(max_hours * 60)))))
     cut = None
     m_ = before
     while m_["hours_per_library_pair"] > max_hours and int((e.get("dev_reps") or {}).get("default") or 0) > MIN_DEV_REPS:
@@ -607,7 +611,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                                    "lane_hours_per_library_pair": round(wall_hours(ref_c["total"], 1), 1)} if ref_c else None)
     report.update({"cells_per_library": m_["cells"], "R": m_["R"], "hours_per_library_pair": m_["hours_per_library_pair"],
                    "lane_hours_per_library_pair": m_["lane_hours_per_library_pair"],
-                   "lanes": lanes, "max_hours": max_hours, "reps_cut": cut,
+                   "lanes": lanes, "max_hours": max_hours, "reps_cut": cut, "lanes_for_full_reps": lanes_full,
                    **({"before_cut": before} if cut else {}),
                    "assumption": f"{ISAAC_CELL_MIN} Isaac lane-min a cell (lineage 3 gen 0); new families may be slower"})
     e["_doc"] = (f"Lineage-{n} exam: D99 Era 2 step {step} (written by scripts/era2.py plan from lineage {m}'s exam). "
@@ -659,6 +663,9 @@ def text_report(r: dict) -> str:
                f"{r.get('R')}); est. {r.get('hours_per_library_pair')} h per library pair at {r.get('lanes')} lanes "
                f"({r.get('lane_hours_per_library_pair')} lane-h; {r.get('assumption')})"
                + (f"; reps cut: {r['reps_cut']}" if r.get("reps_cut") else ""))
+    if r.get("lanes_for_full_reps"):
+        out.append(f"  full reps within {r.get('max_hours')} h a library pair need {r['lanes_for_full_reps']} lanes "
+                   f"(planned {r.get('lanes')}; D101: add lanes rather than cut reps)")
     pv = r.get("previous_lineage")
     if pv:
         out.append(f"  for scale, lineage {pv['lineage']}: {pv['cells_per_library']['total']} dev cells per library, est. "

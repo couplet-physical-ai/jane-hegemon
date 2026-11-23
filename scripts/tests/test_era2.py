@@ -7,6 +7,7 @@ direct-known tasks in D90's train repair and the seed check, and `era2.py plan -
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 import unittest
@@ -358,6 +359,9 @@ class PlanStep(unittest.TestCase):
             cut = E2.plan_step(1, 9, exam_m, td, {}, set(grad), lanes=1, max_hours=1.0)
             self.assertEqual(cut["exam"]["dev_reps"]["default"], 2)  # coverage before precision: reps cut, tasks kept
             self.assertEqual(cut["exam"]["era2"]["reps_cut"]["from"], 6)
+            lh = E2.wall_hours(cut["report"]["before_cut"]["cells"]["total"], 1)
+            self.assertEqual(cut["report"]["lanes_for_full_reps"], math.ceil(round(lh * 60) / 60))   # D101: lanes, not cuts
+            self.assertLessEqual(E2.wall_hours(cut["report"]["before_cut"]["cells"]["total"], cut["report"]["lanes_for_full_reps"]), 1.0 + 1e-9)
             self.assertEqual(sorted(cut["exam"]["graduated"]["tasks"]), sorted(e["graduated"]["tasks"]))
 
 
