@@ -144,7 +144,27 @@ terminates the `jh-era2-final` box(es) (by id, after re-checking the tags contro
 lane-pool=jh-era2-final; a line to `era2/box-share.txt` first) when lineage 8's live lanes (running + ready jh-l1 lanes
 in status.json) < `od_floor` + 6, when a quota code (VcpuLimitExceeded, MaxSpotInstanceCountExceeded,
 InstanceLimitExceeded) appears in new lines of `fleet/warm.log` / `runs/lineage-8/lineage.log` or in
-`driver/LAST.md`, or when status.json is > 20 min old. Log: `/data/jane-hegemon/era2/spare/margin-watch.log`.
+`driver/LAST.md`. Log: `/data/jane-hegemon/era2/spare/margin-watch.log`.
+
+**The lineage wins (same script and timer; `--dry-run` prints the decision).** Each run reads lineage 8's live lanes,
+`capacity.json` (`od_floor` 70, `lanes_target` 80), the warm pool's last attempt (the last `fleet up` block of
+`fleet/warm.log`: shortfall, `skip-start ... no G <market> headroom in <region>`, `up: no headroom`, quota codes)
+and `era2/bookings.json`. At or above floor + 6 it does nothing (under target with a quota-blocked top-up: one line per
+attempt in `era2/box-share.txt`). Below floor + 6 with a blocked top-up it releases ONE Era-2 box per warm attempt (at
+most one per 6 min; two per run below the floor) of the market and region that was refused (an on-demand skip-start
+in us-east-2 -> an Era-2 on-demand box there; a spot shortfall -> an Era-2 spot box where the lineage runs spot, the
+region of its last lost box first): a box with no live booking first, then non-final bookings only, then fewest final
+lanes and least time run; only g boxes of >= 32 vCPU, never Tokyo, never `jh-era2-final` unless us-east-1 on-demand
+was refused. Release = a box-share line, its bookings moved to `ended` ("released for the lineage"), the tags
+re-checked (controller=jane-hegemon, lane-pool `jh-era2-*`), then `fleet down --box ID --terminate` (transient unit),
+and the freed vCPU held for 35 min in `fleet/lineage-hold.json`, which only `jh-era2-*` plans subtract
+(`quota.lineage_holds`), so another Era-2 `fleet up` cannot take it first. It launches nothing and never touches the
+lineage's boxes: the driver's warm pool takes the quota at its next attempt, which is at most one `fleet up` per
+30 min (`lineages.py` WARM_EVERY_S, counted from the blocked attempt), so a release helps within <= 30 min; nothing
+re-triggers it sooner short of a new capacity plan. The final-box tripwire above still runs, after the useful release
+in the same run. A fleet status older than 20 min now does nothing (logged loudly): a stale file is not evidence that
+the lineage needs quota. Caveat: in us-east-1 the fleet keeps the 32-vCPU margin away from jh-l1 too, so a release
+there only helps once usage falls below quota - 64.
 
 ## Tokyo (ap-northeast-1): Era-2 authoring and kit boxes only
 

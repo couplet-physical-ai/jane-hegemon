@@ -155,7 +155,32 @@ def campaign_headroom(qrows, campaign: str | None) -> dict:
             continue
         free = max(0, int(r["quota"] - r["used"]))
         head[k] = free if k in release else max(head[k], free % config.MARGIN_FRAGMENT_VCPU)
+    for k, vcpu in lineage_holds().items():      # quota just released for the lineage stays the lineage's
+        if k in head:
+            head[k] = max(0, head[k] - vcpu)
     return head
+
+
+def lineage_holds(now: float | None = None) -> dict:
+    """{(region, class, market): vCPU} held for the lineage: scripts/era2_margin_watch.py writes
+    $FLEET_DIR/lineage-hold.json when it releases an Era-2 box for lineage 8 ({"holds": [{region, class, market, vcpu,
+    until}]}), so another jh-era2-* `fleet up` cannot take the freed quota before the driver's warm pool retries.
+    Only jh-era2-* plans read it; expired or unreadable holds are nothing."""
+    t = time.time() if now is None else now
+    try:
+        with open(os.path.join(config.fleet_dir(), "lineage-hold.json")) as f:
+            holds = json.load(f).get("holds") or []
+    except (OSError, ValueError, AttributeError):
+        return {}
+    out: dict = {}
+    for h in holds:
+        try:
+            if float(h["until"]) > t:
+                k = (h["region"], h.get("class", "G"), h["market"])
+                out[k] = out.get(k, 0) + int(h["vcpu"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
 
 
 def spot_prices(region: str, types) -> dict:
