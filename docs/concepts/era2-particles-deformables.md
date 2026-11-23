@@ -12,8 +12,8 @@ with numbers, and a build plan. There are no task packages, and nothing frozen w
 | **Liquids**: pour, slosh, spill | **GO**, with 2 server fixes and an open look problem | PBD water, 150 mL = 5,726 particles. 26.9 ms per 30 Hz frame standalone (1.24x real time). In the lanes' server: +3 ms/tick over the base scene. **The OpenYAM grasped a tumbler of water and poured 105 g of 150 g into a beaker** on the first untuned try, with contact grasp only. Stable for 300 s. GT spread 0.4 g over 4 runs. But the water renders as **beads, not water** (see Rendering). |
 | **Free-flowing granular**: scoop, dose | **GO** | 3 mm grains, 13,220 particles (268 g). 24 ms per frame standalone (1.39x), 8.0 ms/tick in the server. A scoop on a driven servo moved 4.1 g / 4.5 g into a weigh boat (2 runs). A nose-up carry raised that to 6.1 g. Stable for 300 s. Mass delivered is a clean GT. |
 | **Cohesive powder**: clumping | **NO-GO as tried** | PBD adhesion is the only cohesion knob for solid particles. At **≥ 0.01 it collapses the 3 mm grain bed** into the walls and floor: bed height drops from 11.5 to 5.5 mm, and grains leak out of the dish. Three adhesion settings failed (0.25, 0.02 and 0.01, the last with grain-to-grain adhesion scaled down to 3). Ship free-flowing powders. Clumping waits for a parameter study, or is dropped. |
-| **Cloth**: towel fold | **GO, with a grasp risk and a server GT gap** | PhysX particle cloth no longer exists in Isaac Sim 6.2; cloth is a **surface deformable** (FEM, GPU only). 961 vertices: 23 ms per frame standalone (1.44x), 10.2 ms/tick in the server. A two-corner fold held its corners within 12 mm of target, with a mirror-vertex error of 23–26 mm (4 runs). Stable for 300 s. Renders correctly. **Rigid pads hold cloth by friction alone**: it followed 92–94 % of a 60 mm lift and a 60 mm pull. Still unproven: a fine-tip corner pick off a flat bench, and reading the cloth's GT inside the lanes' server (see the server findings). |
-| **Bags** | **not tested: defer** | Needs a closed surface deformable plus rigid contents and a grasp of the fabric. Nothing measured, so no claim. |
+| **Cloth**: towel fold | **GO; server GT solved; the OpenYAM picks a hanging towel, not a flat one** | PhysX particle cloth no longer exists in Isaac Sim 6.2; cloth is a **surface deformable** (FEM, GPU only). 961 vertices: 23 ms per frame standalone (1.44x), 10.2 ms/tick in the server. A two-corner fold held its corners within 12 mm of target, with a mirror-vertex error of 23–26 mm (4 runs). Stable for 300 s. Renders correctly. **Rigid pads hold cloth by friction alone**: it followed 92–94 % of a 60 mm lift and a 60 mm pull. **Update (era2-p-cloth):** the cloth GT read in the lanes' server works and does not perturb (server finding 2). The OpenYAM's fine-tip fingers did **not** pick a corner off a flat bench (0 of 12 tries); they do pinch a towel draped over a rail and pull it off (3 of 3). See [the grasp](#the-openyam-and-the-towel-stream-c). |
+| **Bags** | **tested: stable and contained; not a task yet** | A closed surface-deformable bag (0.16 x 0.12 x 0.07 m, 778 vertices) with a 200 g rigid box inside, squeezed through the fabric by rubber pads and lifted 80 mm: the box stays inside (winding number 1.0, all 8 corners, every sample), follows 74.8 of 79.1 mm. A 300 s episode (held up 120 s, then set down) stays finite, edge stretch at most 13 %, 39.9 ms per frame standalone (0.84x). It also reads through `world.deformable` in the server (a render nit: the box edge shows through the 1 mm fabric where the pad presses). No robot grasp of a bag was tried. |
 | **Cables / wire harness**: rigid capsule chain | **GO** | 40 capsules on D6 joints (bending is a joint drive; no joint limits). 13.6 ms per frame (2.4x). **Bit-for-bit deterministic.** Routed into a clip: 2 links seated, and they stay seated after release and for 300 s. |
 | **Taping** | **NO-GO for step 3** | PhysX has no adhesive-tape model. Faking adhesion with attachments created on contact is authored physics (the hard rule). |
 | **MuJoCo mirror**: cloth, cable | **NO** (Isaac only) | MuJoCo 3.12 flex cloth runs (40 ms per frame on 1 core). But the corner-weld fold flung one corner off the table, the same way each time. The `elasticity.cable` composite went unstable in the clip route at dt = 1 ms and 0.5 ms. This matches D99: particles and deformables are Isaac only. |
@@ -21,9 +21,11 @@ with numbers, and a build plan. There are no task packages, and nothing frozen w
 **Recommended path for step 3:**
 - Liquids (pour), free-flowing granular (scoop, dose), the towel fold and cable routing enter family 2 and 4.
 - Cohesive powder, bags and taping are out of the first 3 + 2 tasks per family.
-- Two lab-server fixes are blocking:
-  - particle write-back (fixed and verified in `serve_era2.py`);
-  - cloth GT inside the server (still open).
+- Two lab-server fixes were blocking; both are in the lanes' server now (lab `0d53845`, `15ee87f`):
+  - particle write-back;
+  - cloth GT inside the server: `world.deformable`, a read-only Fabric read (server finding 2).
+- Cloth tasks start with the towel **hanging or draped** (over a rail or an edge), not lying flat: the fine-tip
+  fingers do not pick a flat towel corner (stream C).
 - The liquid look is the main realism risk. Settle it with the canary **before** authoring liquid tasks. The best look
   so far: a tinted liquid on wide overlapping points. A settled fill reads as liquid; streams and drops read as beads.
 - The family-2 and family-4 task sets can be built mainly from scooping, dosing, cable and cloth tasks, with the pour
@@ -173,8 +175,25 @@ Notes:
 - **Result:** the pinched cloth follows the pads **55.3 mm up and 56.1 mm sideways**, 92–94 %. The rest is the cloth
   stretching in the pinch, not slip. The pad gap settles at 2.5–2.9 mm, the cloth's two contact thicknesses.
 
-So rigid fingers can hold PhysX surface-deformable cloth by friction. **Still unproven: the OpenYAM's fine-tip fingers
-picking a corner off a flat bench** (getting a finger under the cloth). That is the first build item for family 4.
+So rigid fingers can hold PhysX surface-deformable cloth by friction.
+
+### The OpenYAM and the towel (stream C)
+
+Worker era2-p-cloth, lanes' server on T421, left arm, through the controls layer (IK, `Executor.follow`, the
+force-commanded `Executor.gripper`), contact and friction only; the cloth read with `world.deformable`
+(lab `tools/isaac/era2_particles/robot_cloth.py`).
+- **Flat bench: no.** 0 of 12 tries held the corner: a pinch across the corner (12–40 mm in, 22–48 mm open per finger,
+  1–8 mm press, ±30° pitch, 10 mm and 5 mm meshes) and a slide along the diagonal. The closing fingers tent the corner
+  up (to 18–39 mm), then squeeze the tent out of the pads; the jaws close fully (q −3.0 to −8.4 mm) and the corner
+  stays on the bench when the TCP rises 74 mm. The fingertips rest on the bench and the pad faces start a few mm above
+  it, above a 2 mm towel lying flat.
+- **Draped over a rail: yes.** The towel hangs over a rail by friction (no attachment). The hand comes in horizontally
+  from under the hanging edge, pinches 50 mm in and 40 mm up, lifts 54 mm, pulls 157 mm back and lifts it off the rail:
+  **3 of 3 held**. The cloth vertex nearest the pad centre stays 7–10.5 mm from it through the whole move and a 2 s hold
+  (no slip); the jaws stop at q −2.57 to −2.59 mm on the cloth. A shallower pinch (30 mm in) missed 2 of 2.
+- **Cables:** `world.deformable` also reports capsule chains (link centres via the server's tensor rigid-body view). In
+  the server the routed cable has links 19–20 in the clip slot (`cable_seated`) from t = 5 s and still 5.5 s after the
+  release.
 
 ## Rendering through Jane's cameras, and the realism risk
 
@@ -206,7 +225,21 @@ Two general points:
      move in every camera, and the GT reads change. The cost is not measurable.
    - The same trap exists in standalone scripts that use `isaacsim.core.api.SimulationContext`. Use the raw
      `omni.physx` simulation interface there (`probe.py` does).
-2. **Cloth GT inside the lanes' server is not solved yet. This blocks cloth tasks.**
+2. **Cloth GT inside the lanes' server: solved** (era2-p-cloth, lab `15ee87f`, `lab_autonomy/deformable_read.py`
+   behind op `world.deformable`). The read is a **read-only Fabric selection**: usdrt `SelectPrims` (deformable body API,
+   `points` with `Access.Read`, on the GPU) plus a warp copy, which is how Isaac Lab publishes deformable points. The
+   test is the same fold in the server, with and without the read (fold GT at t = 14 s, corners / mirror error, mm):
+
+   | arm | runs | corners | mirror error |
+   |---|---|---|---|
+   | no read until the end | 3 | 14.9/22.7, 17.0/20.8, 15.5/25.4 | 19.2, 19.6, 23.2 |
+   | read-only read every 1 s (the 3rd through `world.deformable`) | 3 | 13.4/21.0, 13.8/21.0, 14.2/22.3 | 18.7, 19.4, 19.8 |
+   | read-only read every frame (420 reads) | 1 | 17.3/20.9 | 20.5 |
+   | plain usdrt `Get` every 1 s | 2 | 68.2/39.4, 68.1/49.2 (crumpled) | 45.0, 36.5 |
+
+   The read-only read stays within the run-to-run spread and costs nothing measurable; the plain usdrt read reproduces
+   the crumpling. All reads agree bit for bit at the end. The tensor views do not work here (the view matches the body
+   but reports 0 nodes). The original findings, kept for the record:
    - Fabric carries the surface deformable to the renderer, so the cloth renders folded. But the USD points stay at the
      rest shape.
    - The PhysX tensor read (`create_surface_deformable_body_view(...).get_simulation_nodal_positions()` on the server's
@@ -215,8 +248,7 @@ Two general points:
      corners at 49 and 61 mm instead of 12 mm (`cloth/compare_v3_v5_v7_v8.png`, bottom right). That read is removed.
    - Turning `/physics/updateToUsd` back on as well (bench run v9) does not write the cloth back under Fabric either.
    - The standalone probe gets correct cloth GT, because its stepping writes the deformable back to USD.
-   - Build item A has to find a non-perturbing read: the PhysX deformable write-back setting under Fabric, the tensor
-     view on the right device, or a stepping change scoped to deformable scenes.
+   - (Solved above: neither a write-back setting nor a stepping change is needed.)
 3. **The isosurface does not render in the server and costs 2.5x the physics.** Use another liquid look (above) or mesh
    the particles in the server plugin. Do not enable the isosurface on lanes.
 4. **Spills can fall through the floor.** In some server runs, spilled particles reached z = −32 m. Particle scenes need
@@ -249,7 +281,8 @@ Lab repo. Move `serve_era2.py`'s two fixes into the lanes' server, active only w
 deformable, so lineage 8's stages run byte-for-byte as before:
 - the particle write-back after `enable_fabric`;
 - a GT op (`world.particles` / `world.deformable`): particle positions and cloth nodal positions in the bench world
-  frame. **The cloth read is the open problem** (server finding 2); about 0.5 day of it;
+  frame. **Done:** `world.particles` (era2-p-server, lab `0d53845`) and `world.deformable` (era2-p-cloth, lab
+  `15ee87f`; GT kinds `fold` and `cable_seated` in `lab_autonomy/deformable_read.py`);
 - a check that the floor under particle scenes is a thick collider.
 
 Then extend `world.fluid` (openyam-bench's yam-pour hook) to any vessel prop.
@@ -282,10 +315,9 @@ Then extend `world.fluid` (openyam-bench's yam-pour hook) to any vessel prop.
 
 ### C. Family 4 grasp work (about 1 day)
 
-- Pick a towel corner off a flat bench with the fine-tip fingers. Friction holding is shown; getting under the cloth is
-  not. If it cannot be done faithfully, the cloth tasks start with the towel hanging or draped over an edge, where the
-  pinch is shown working.
-- **Bags:** a closed surface-deformable bag with rigid contents. This is a test first, not a task.
+- Pick a towel corner off a flat bench with the fine-tip fingers: **not faithful as tried (0 of 12)**. Cloth tasks start
+  with the towel draped over a rail or an edge, where the OpenYAM's pinch is shown working (3 of 3).
+- **Bags:** tested (stable and contained under a pad squeeze, lift and 120 s hold); a robot grasp of a bag is not tried.
 - **Wire harness:** 2–3 chains with tie points, plus connector insertion from family 1.
 - **Taping:** out; no faithful adhesive model.
 
@@ -395,8 +427,10 @@ stand-in physics. Each is re-checked when PhysX, Isaac or the lab can model it f
 - **Cohesive powder (clumping):** with the PBD granular model, any cohesion ≥ 0.01 collapsed the grain bed and leaked
   grains through walls (era2-particles, three settings). Family 2 covers free-flowing granular media only.
 - **Taping (adhesive tape):** PhysX has no adhesive model. Family 4 covers cloth, cables and the wire harness.
-- **Bags:** not tested yet. A closed surface-deformable bag with rigid contents is a test first (build stream C), not
-  a task, until it is shown faithful.
+- **Bags:** tested, not a task yet. A closed bag with a rigid box stays stable and keeps the box inside under a pad
+  squeeze, an 80 mm lift and a 120 s hold (300 s episode). No OpenYAM grasp of a bag was tried.
+- **Picking a towel corner off a flat bench:** the OpenYAM's fine-tip fingers did not (0 of 12 tries). Cloth tasks
+  start hanging or draped.
 - **A MuJoCo mirror for cloth and cables:** none was shown faithful, so families 2 and 4 run on Isaac only.
 - **Liquid look:** if a liquid pour does not pass the realism canary by step 3, family 2 starts with granular tasks
   only, and liquid realism work continues for lineage 12.
