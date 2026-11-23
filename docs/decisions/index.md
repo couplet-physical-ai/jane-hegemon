@@ -5836,6 +5836,34 @@ windows with a verdict, 85% of all known) gives the numbers note 9 asked for.
   or variable task per family). `plan --step 1` now prints the mix; today family 7 has no READY task that is not
   dim.
 
+**D99 implementation note 11: the new look is made of real fixes only, and it is accepted on a held-out set
+(overseer rulings, Nov 23 ~23:25Z).**
+- **Real fixes only.** The look for lineage 10 makes objects look like real, worn physical objects (finish, wear,
+  edge rounding, dirt and markings where a real part has them), for every object kind the kit builds, and makes the
+  feed behave like the real camera (sensor noise that depends on signal level, the real pipeline and compression).
+  Each change cites its physical reason or its source (a datasheet, the real cell's camera settings, a measurement
+  on real frames).
+- **Forbidden.** Anything tuned against the canary's judge: no design from the judge's prompt or probes, no
+  judge-specific textures. No overall degradation that makes the image harder to judge (blur, darkening, heavy
+  noise, lower resolution) beyond what the real camera measurably does. Guards reported with the look: sharpness,
+  contrast and exposure statistics against the old look, and pick-and-place on the scripted teacher and the frozen
+  reference inside run-to-run range.
+- **Two tracks, one key.** Worker era2-realism owns objects, fixtures, materials and shading; worker era2-feed owns
+  the camera and video pipeline. They deliver one look key with fixed parameters and no per-task knobs.
+- **Held-out acceptance.** The workers develop on `era2/realism-dev-set.json` (71 tasks with canary records). A
+  held-out set of 20 tasks, drawn at random by Hegemon before any work on the look (10 non-box failures in lit
+  rooms, 2 non-box failures in dim rooms, 3 box passes, 2 non-box passes, 3 box failures in lit rooms), is kept in
+  `sealed/realism-holdout/` and is never rendered, canaried or inspected on the new look by those workers. A
+  separate acceptance worker runs the canary on the held-out set after the key is handed over, with the contract's
+  own two-window pooled rule and blind review. **The look is accepted only there:** the non-box lit-room failure
+  rate on the held-out tasks near the box rate (34%; at most 4 of the 10 fail), no held-out pass turning into a
+  fail, and the guards above. The dev-set numbers are evidence, not the verdict.
+- **What the seal is and is not.** The workers run as the same user as everything else, so the seal is a rule and
+  a path, not a permission. The acceptance worker checks the realism workers' logs and bookings for any run on a
+  held-out task and voids the acceptance if it finds one.
+- **Speed.** This is the largest lever for the Era-2 ramp, so both tracks take every free iteration lane now and
+  the shared boxes after lineage 9's freeze; only step-1 final runs come before them.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
