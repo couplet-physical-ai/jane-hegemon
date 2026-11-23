@@ -86,6 +86,25 @@ class Era2Boundary(GradWorld):
         self.assertEqual(sorted(e3["graduated"]["tasks"]), ["T901", "T902", "T903", "T904"])
 
 
+class Trim(unittest.TestCase):
+    def test_first_time_capped_per_family_excess_waits(self):
+        sp = lambda f: {"conditions": ["nominal"], "profiles": ["reg"], **({"family": f} if f else {})}  # noqa: E731
+        exam_n = {"era": 2, "families": [0, 1], "era2": {"targets": {"0": {"known": 7, "first_time": 1},
+                                                                       "1": {"known": 3, "first_time": 3}}},
+                  "first_time": {"tasks": {"T801": sp(0)}}}
+        merged = {**exam_n, "first_time": {"tasks": {"T801": sp(0), "T905": sp(0), "T906": sp(0), "T301": sp(1),
+                                                     "T399": sp(5)}, "dev_on_reps": [0, 1]},
+                  "first_time_carry": {"tasks": {"T100": sp(0)}}}
+        out, info = E2.trim_first_time(exam_n, merged, 9)
+        self.assertEqual(sorted(out["first_time"]["tasks"]), ["T301", "T801"])   # the hand-listed one stays
+        self.assertEqual(out["first_time"]["dev_on_reps"], [0, 1])
+        self.assertEqual(sorted(out["first_time_carry"]["tasks"]), ["T100", "T399", "T905", "T906"])
+        self.assertEqual(info["carry"], ["T399", "T905", "T906"])
+        same, info = E2.trim_first_time(exam_n, {**merged, "first_time": {"tasks": {"T801": sp(0), "T301": sp(1)}}}, 9)
+        self.assertEqual(info["carry"], [])
+        self.assertEqual(same["first_time_carry"], {"tasks": {"T100": sp(0)}})
+
+
 class Era2EndRule(World_):
     """D99: an exam with era2_step ends its lineage at gen `end_after_gen`'s verdict, promoted or not, and writes the
     next lineage's seed override from the champion and its first shipped night library."""
@@ -203,6 +222,33 @@ class Reporting(unittest.TestCase):
             self.assertIn("| insertion and assembly | - | 0.000 | - | 0.100 | 0 | 1 |", txt)
             self.assertIn("lineage 8's champion on the same 1 scenarios: K 0.900", txt)
             self.assertNotIn("T911", txt)
+
+
+class FinalPerFamily(unittest.TestCase):
+    def test_final_per_family_uses_the_released_families_only(self):
+        import tempfile
+        ex = {"task": "P4a", "conditions": ["nominal"], "profiles": ["reg"], "era": 2, "families": [0, 7]}
+        tok = "F9-0123abcd"
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d)
+            (run / "evals").mkdir()
+            rows = [{"scenarioId": "P4a/nominal/reg", "rep": 0, "score": 1.0, "valid": True, "part": "known"},
+                    {"scenarioId": tok, "rep": 0, "score": 1.0, "valid": True, "part": "first_time"}]
+            (run / "evals" / "final-champ-heldout.json").write_text(json.dumps(rows))
+            (run / "evals" / "final-seed-heldout.json").write_text(json.dumps([{**r, "score": 0.0} for r in rows]))
+            ff = E2.final_families(run, ex)
+            self.assertIsNone(ff["champion"]["families"]["7"]["F"])          # sealed: no family yet
+            (run / "heldout" / "tasks" / "T950").mkdir(parents=True)
+            (run / "heldout" / "tasks" / "T950" / "task.json").write_text(json.dumps({"family": 7}))
+            (run / "heldout" / "ft-cells.json").write_text(json.dumps({tok: {"scenario": "T950/nominal/reg"}}))
+            (run / "vault-ft-release.json").write_text("{}")
+            ff = E2.final_families(run, ex)
+            self.assertEqual(ff["champion"]["families"]["7"]["F"], 1.0)
+            self.assertEqual(ff["seed"]["families"]["7"]["F"], 0.0)
+            line = E2.final_line(ff)
+            self.assertIn("in-hand reorienting O - (K -, F 1.000) vs the seed -", line)
+            self.assertIn("pick-and-place O - (K 1.000, F -)", line)
+            self.assertIsNone(E2.final_families(run, {"task": "P4a"}))
 
 
 class DirectKnownMachinery(unittest.TestCase):

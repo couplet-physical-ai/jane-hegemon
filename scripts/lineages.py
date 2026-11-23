@@ -981,6 +981,9 @@ def ft_summary(run: Path, exam: dict) -> dict | None:
         try:
             e2 = {"era2": _famod().summary(st.get("championRuns") or [], exam),
                   "era1_prev": _e2mod().era1_prev(run.parent, int(m.group(1)) - 1, exam) if m else None}
+            ff = _e2mod().final_families(run, exam)   # after the final: held-out per family (released tokens)
+            if ff:
+                e2["era2_final"] = ff
         except Exception:  # noqa: BLE001 - reporting only
             e2 = {}
     return {**e2, "dev_tasks": len(ft.get("dev") or []), "heldout_tasks": int(d.get("heldout") or 0), "R": ft.get("reps"),
@@ -2368,6 +2371,7 @@ class Driver:
             merged["first_time"] = {**own, "tasks": {**prior, **(own.get("tasks") or {})}}
         if _famod().era2(exam_n):   # D99: the known cap per family, newest in, oldest out to the reserve
             merged = self.era2_rotate(m, n, exam_m, exam_n, merged, grad, b)
+            merged = self.era2_trim(m, n, exam_n, merged, b)   # and each family's first-time set at its target
         merged = self.d90_repair(m, n, exam_m, merged, grad, b)   # D90 (lineage 8+): train cells only
         if not b.get("graduation"):
             def mutate(repo):
@@ -2496,6 +2500,24 @@ class Driver:
                  "subject": "era2-rotation", "summary": summary}) + "\n")
             self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
             b["era2_rotation"] = key
+        return out
+
+    def era2_trim(self, m: int, n: int, exam_n: dict, merged: dict, b: dict) -> dict:
+        """D99: each family's first-time set at most its target (scripts/era2.py trim_first_time); the excess (e.g.
+        lineage m's carried never-scored held-out tasks) waits unseen in first_time_carry. Logged once per result."""
+        out, info = _e2mod().trim_first_time(exam_n, merged, n)
+        if info["carry"] and b.get("era2_trim") != info["carry"]:
+            summary = (f"D99 at the {m} -> {n} boundary: each family's first-time set capped at its target; "
+                       f"{len(info['carry'])} unseen task(s) wait in first_time_carry for a later lineage: "
+                       f"{', '.join(info['carry'])}")
+            self.say(summary)
+            t = iso(self.w.now())
+            self.w.append(DRIVER_DIR / "driver.log", f"{t} {summary}\n")
+            self.w.append(run_dir(m) / "change-ledger.jsonl", json.dumps(
+                {"schemaVersion": 1, "ts": t, "side": "teacher", "actor": "lineages", "kind": "note",
+                 "subject": "first-time", "summary": summary}) + "\n")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+            b["era2_trim"] = info["carry"]
         return out
 
     def era2_pool(self, m: int, n: int, merged: dict, pool: dict, b: dict) -> dict:
@@ -3484,7 +3506,8 @@ class Driver:
                       + (f"F_ref (D83 frozen reference, same dev cells) {_f(fts['f_ref'])}: F − F_ref "
                          f"{_d(fts.get('f_champion'), fts['f_ref']) or '-'}. " if fts.get("f_ref") is not None else "")
                       + (f"**Caveat: {fts['caveat']}.** " if fts.get("caveat") else "")
-                      + f"{trend_line(table) if table else ''}\n")
+                      + f"{trend_line(table) if table else ''}\n"
+                      + (_e2mod().final_line(fts["era2_final"]) if fts.get("era2_final") else ""))
         text = (f"\n## Ended — {human(self.w.now())}: {'ADOPTED' if ended.get('adopted') else 'not adopted'}\n\n{mark}\n"
                 f"Recorded by the lineage driver (`scripts/lineages.py`, checkout `{ended.get('checkout')}`).\n\n"
                 + ftline +

@@ -92,6 +92,9 @@ it cuts the dev reps first (coverage before precision), down to 2.
 **The driver at a boundary into an era-2 exam** (`scripts/lineages.py`):
 - *Rotation* (`era2_rotate`): the known set is capped per family. Exam n's own graduated tasks stay first, then the
   tasks graduating at this boundary, then the newest. The rest join `era2.reserve`.
+- *First-time trim* (`era2_trim`): each family's first-time set is capped at its target. Exam n's own listed tasks
+  stay first, then the newest. The excess (for example lineage m's carried never-scored held-out tasks) waits, unseen,
+  in `first_time_carry`; the next boundary merges it back.
 - *Join* (`era2_pool`): the ready pool joins by family, up to each family's first-time target. D88's per-room cap
   still applies (counted across families); its total cap does not. A family the exam does not list never joins.
 
