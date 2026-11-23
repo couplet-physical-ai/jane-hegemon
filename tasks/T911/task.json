@@ -879,5 +879,9 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "records_lab": {
+  "lab_commit": "cb81121 (records by era2-insert)",
+  "confirmed": "confirmed at 687fe6d (pool-1 i-070eff6bb6e2f54d3, g6e.8xlarge): 9/12 vs 11/12 at cb81121 (run 20261123T1847Z, same seeds; nominal, v:misaligned, v:tight x reg, hard x offsets 16, 17); non-gating, no clear difference at n=12"
+ }
 }
