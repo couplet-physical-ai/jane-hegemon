@@ -25,6 +25,28 @@ import numpy as np
 from . import insertion as I
 
 
+def own_key_free(fc: dict | None) -> dict | None:
+    """A fit block for insertion.fit_of: a `key` that is not the kit's keyed-fit schema (no "y"; 60a926b) is a task
+    routine's own block (fits_routine.KeyedFit's rib {w, d, lift, ...}) and is left out, so fit_of builds the plain Fit
+    (no keyed geometry) it built before 60a926b. Kit-schema keys (T911-T913) pass through unchanged."""
+    if not fc or not isinstance(fc.get("key"), dict) or "y" in fc["key"]:
+        return fc
+    return {k: v for k, v in fc.items() if k != "key"}
+
+
+def _own_keys_free(meta: dict) -> dict:
+    """meta with own_key_free applied to routine_cfg.fit and to every check's inline fit (the same dict when none)."""
+    rc = meta.get("routine_cfg") or {}
+    gc = meta.get("gt_cfg") or {}
+    fc = rc.get("fit")
+    chk = gc.get("checks") or []
+    new_fc = own_key_free(fc) if isinstance(fc, dict) else fc
+    new_chk = [({**c, "fit": own_key_free(c["fit"])} if isinstance(c.get("fit"), dict) else c) for c in chk]
+    if new_fc is fc and all(a is b or a.get("fit") is b.get("fit") for a, b in zip(new_chk, chk)):
+        return meta
+    return {**meta, "routine_cfg": {**rc, "fit": new_fc}, "gt_cfg": {**gc, "checks": new_chk}}
+
+
 # ------------------------------------------------------------------------------------------------ keyed socket
 def keyed_socket_boxes(f: I.Fit, key_w: float, key_d: float) -> list[dict]:
     """insertion.socket_boxes(f) with a keyway in the +x wall: a notch `key_w` wide (across y, centred) and `key_d`
@@ -115,6 +137,7 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
 
     from . import gt as G
 
+    meta = _own_keys_free(meta)
     checks_all = (meta.get("gt_cfg") or {}).get("checks") or []
     axis_checks = [c for c in checks_all if c.get("kind") == "inserted" and ("mouth_rpy_deg" in c or "part_axis" in c
                    or "mouth_rpy_deg" in (c["fit"] if isinstance(c.get("fit"), dict) else (meta.get("routine_cfg") or {}).get("fit", {}))

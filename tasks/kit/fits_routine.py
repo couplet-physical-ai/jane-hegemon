@@ -34,8 +34,10 @@ from lab_autonomy.transfer import PAD_X, TIP_BELOW_TCP, _pose, _rot_down
 
 from . import insertion as I
 from lab_autonomy import perception as RP
+from .fits import own_key_free
 from .insertion_routine import InsertFit
 from .routine import Cuboid, PickPlace
+
 
 
 def _wrap(a: float) -> float:
@@ -44,8 +46,20 @@ def _wrap(a: float) -> float:
 
 # ====================================================================================================== keyed
 class KeyedFit(InsertFit):
-    def key_cfg(self) -> dict:
+    # This class's `fit.key` is its own rib block {w, d, lift, slot_w, slot_d}, not the insertion kit's keyed fit
+    # {end, y, w, t, ...} (60a926b). The kit's keyed path (InsertFit.key_cfg, insertion.fit_of's key, the top-face points)
+    # stays off here, exactly as when T914's records were made (kit before 60a926b): rib_cfg is this class's accessor.
+    def rib_cfg(self) -> dict:
         return (self.fit_cfg() or {}).get("key") or {}
+
+    def key_cfg(self) -> None:
+        return None
+
+    def wants_top_pts(self) -> bool:
+        return PickPlace.wants_top_pts(self)
+
+    def fit(self) -> I.Fit:
+        return I.fit_of(own_key_free(self.fit_cfg()))
 
     def cuboids(self, fr, reg: dict, cam: str):
         self._last_frame = (fr, cam)
@@ -59,7 +73,7 @@ class KeyedFit(InsertFit):
         pts, _ = RP.deproject(fr)
         top = float(it.center[2])
         body = float(self.fit().part[0])
-        kc = self.key_cfg()
+        kc = self.rib_cfg()
         rib_d = float(kc.get("d", 0.005))
         m = (np.linalg.norm(pts[:, :2] - it.center[:2], axis=1) < body * 0.5 + rib_d + 0.01) & (np.abs(pts[:, 2] - top) < 0.004)
         xy = pts[m, :2]
@@ -108,7 +122,7 @@ class KeyedFit(InsertFit):
 
     def withhold(self, report) -> list[str]:
         out = super().withhold(report)
-        if self.key_cfg() and "kit:turn" not in out:
+        if self.rib_cfg() and "kit:turn" not in out:
             out.append("kit:turn")
         return out
 
@@ -164,7 +178,7 @@ class KeyedFit(InsertFit):
 
     def look(self, key: str, *, widen: float = 0.0):
         cs, it = super().look(key, widen=widen)
-        if key != "pick" or self.fit_cfg() is None or not self.key_cfg():
+        if key != "pick" or self.fit_cfg() is None or not self.rib_cfg():
             return cs, it
         kt = self.read_key(it) if it is not None else None
         if it is not None and kt is None and not getattr(self, "_in_wrist", False):   # the rib not read (the pole
@@ -217,7 +231,7 @@ class KeyedFit(InsertFit):
     def release_poses(self, it: Cuboid, key: str = "place"):
         out = super().release_poses(it, key)
         fc = self.fit_cfg()
-        if fc is None or key != "place" or not self.key_cfg():
+        if fc is None or key != "place" or not self.rib_cfg():
             return out
         want = float(getattr(self, "key_target", math.radians(float(fc.get("mouth_yaw_deg", 0.0))))) + float(getattr(self, "held_yaw_off", 0.0))
         keep = [py for py in out if abs(_wrap(py[1] - want)) < math.radians(2)]
@@ -226,7 +240,7 @@ class KeyedFit(InsertFit):
 
     def verify_place(self):
         ok, top = super().verify_place()
-        if ok or top is None or not self.key_cfg():
+        if ok or top is None or not self.rib_cfg():
             return ok, top
         proud = float(top.center[2]) - self.seated_top_z()
         self.key_proud = proud
@@ -235,7 +249,7 @@ class KeyedFit(InsertFit):
     def run_step(self, action) -> dict:
         verdict = super().run_step(action)
         proud = getattr(self, "key_proud", None)
-        if not verdict.get("success") and proud is not None and proud > 0.5 * float(self.key_cfg().get("lift", 0.010)):
+        if not verdict.get("success") and proud is not None and proud > 0.5 * float(self.rib_cfg().get("lift", 0.010)):
             verdict["reason"] = "the part stands proud of the bore on its key: it went in turned"
         return verdict
 
