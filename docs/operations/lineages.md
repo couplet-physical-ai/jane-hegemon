@@ -374,6 +374,17 @@ into the rule (`{{SEED}}`), the STATUS and the freeze.
 - **Later lineages.** A lineage that was not adopted carries its `seed-harness-patch/` and its Rust seed library to
   the next lineage, and that needs no new override. An adopted champion's harness (with the Rust skill) goes into
   `jane/` as before.
+- **Era 2: the touch wire (D99 implementation note 4).**
+  - When lineage n's exam has `era` >= 2, the chosen Rust seed (override or carry-over) must carry the touch wire:
+    jane-lib #12's wrist requests, jl-py's binding and bridge.py's route to `sup.touch.call`.
+  - `Driver.touch_graft` uses a library that already has it as is. It reuses `libs/jl-touch-<base sha8>` when that
+    was grafted from the same base. Otherwise it runs `scripts/jltouch.py graft` (the wire patch and the night's
+    code gate).
+  - The graft becomes the seed (`seed-library.json` `touch`, label `+ touch wire`).
+  - A graft that fails BLOCKS the boundary, with the patch's own reason: no Era-2 freeze without it.
+  - Until `scripts/jltouch.py verify --seed <graft> --box i-... --id-logs <train shift logs> --prepare` has passed on
+    one of our boxes (install, import, replay, behaviour identity against the base), LAST.md carries a `TOUCH:` line
+    with that command. The driver cannot launch the box itself.
 
 ## Speed levers and the capacity plan (D63, lineage 4+)
 

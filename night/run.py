@@ -513,6 +513,17 @@ def exam_file() -> dict:
     return json.loads(p.read_text())
 
 
+def touch_doc() -> dict | None:
+    """D99 note 4 (exam `era` >= 2): night/touchdoc.py's README paragraph and reference/touch.md (the wrist force
+    reading's API); None for every other exam (lineages 1-8: the night exactly as before)."""
+    try:
+        exam = exam_file()
+    except (OSError, ValueError):
+        return None
+    from night import touchdoc as TD
+    return TD.for_exam(exam)
+
+
 def hard_cap(rule: dict | None) -> bool:
     """D42: is the night's wall cap hard (exam `night.hard_cap`)? Lineages 1-2 (no rule) and a rule without it: no."""
     return bool((rule or {}).get("hard_cap"))
@@ -868,6 +879,11 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if fx:   # D68: the stations/ paragraph (the folder itself is written below, before the morning snapshot)
         from night import framesextra as FX
         brief += FX.readme(fx)
+    tdoc = touch_doc()
+    if tdoc:   # D99 note 4 (exam era >= 2): the wrist force reading's API (reference/touch.md) and its README paragraph
+        brief += tdoc["readme"]
+        for rel, text in tdoc["reference"].items():
+            w.text(rel, text)
     w.text("README.md", brief)
     w.text("bin/rehearse", CLIENT, mode=0o755)
     if lib_key:
