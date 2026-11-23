@@ -481,6 +481,12 @@ v:blocked 2 / 8: the kit could not set the standing 160 mm box aside ("no grasp 
 old clear_area then let attempt 2 wipe over the box (fixed: the step now fails). A blocking item must be one the kit's
 set-aside handles: <= ~10 cm tall, a free aside spot within the wiping arm's reach (T559's short carton is the model).
 
+**The contract so far (Nov 23, all on pool-2, iteration class; status prototype).** T961: teacher nominal 8/8, v:edge
+2/8, v:blocked 2/8 (fails learnability); D83 reference 8/24 = 0.33 (pass at 0.60: nominal 1.0, both challenge
+conditions 0.0, the library does not restore kit:clear_area); canary window 1 (blind review) task 3/6 vs dressed control
+4/6 (pending: one of two pooled windows). T962: teacher nominal 1/8, v:spread 3/8, v:strays 6/8: the spill is cleared
+in 24/24 cells but 20-29 of 30 beans reach the pan (bar 27): the launched beans above; no reference run.
+
 **Authoring 4 + 2 tasks quickly.**
 1. Copy a READY task of an admitted room (gen_wipe.py's `load` / `write`: room, stock, dressing, finishes and light rig
    as admitted), add the wiper as a dynamic part (a pad block with the handle on top: the lowest collider is the pad and
@@ -582,7 +588,15 @@ grasp at x >= 0.52 m on this bench (offline IK on a pool box); the drawer must o
 there fails the kit's place verify and makes `spots` read "taken"; place parts behind that band. (4) A light part
 creeps and tips in a drawer during the slow handle pull (0.18 kg carton slid 5 cm and fell on its side); a heavier
 part (0.45 kg) or one against the back panel rides. (5) Trace poses are `Pose.to_list` order (qw last). (6) Wall time
-per chain cell: 2-4 min on a g6e pool lane (planners are built per stage, ~2-17 s each).
+per chain cell: 2-4 min on a g6e pool lane (planners are built per stage, ~2-17 s each); on a g7.8xlarge lane the
+teacher's median is 236-249 s and the reference's 159-206 s (a pick-and-place cell plans at 5.45 lane-min with the Jane
+stack; plan family 9 at ~10 with `--cell-min '{"9": 10}'`). (7) Validation (g7.8xlarge, 24 cells each): T991 teacher
+9/24 (v:empty 8/8; nominal 1/8 and v:tray_full 0/8: the 148 mm pull stalls with the carton aboard), reference 0/24;
+T992 teacher 17/24 (nominal 7/8, v:moved 7/8, v:taken 3/8: the pull stalls with the 1.5 kg tin aboard), reference
+3/24 = 0.125. **The alternate-source condition is where the headroom is:** teacher 15/16 over both tasks, reference
+0/16 (the frozen library never takes the second place); the nominal chains score 3/16 under the reference, mostly
+lost at the pull's withheld re-pull. A drawer pulled past ~120 mm with load needs the pull teacher's re-pull; keep a
+loaded drawer's goal near T931's 100 mm or the part light and behind the blind band.
 
 ## The diversity ledger (D60)
 

@@ -711,7 +711,55 @@
  ],
  "pool": "prototype",
  "status": "prototype",
- "validation": {},
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 3,
+   "mean": 0.125,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T992/nominal/reg": 0.25,
+    "T992/nominal/hard": 0.5,
+    "T992/v:moved/reg": 0.0,
+    "T992/v:moved/hard": 0.0,
+    "T992/v:taken/reg": 0.0,
+    "T992/v:taken/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T992/reference/20261123T2244Z",
+   "box": "jh-jh-era2-multi-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-23T23:13Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-23T23:21Z",
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 0.75,
+   "per_scenario": {
+    "T992/nominal/reg": 0.75,
+    "T992/nominal/hard": 1.0,
+    "T992/v:moved/reg": 0.75,
+    "T992/v:moved/hard": 1.0,
+    "T992/v:taken/reg": 0.25,
+    "T992/v:taken/hard": 0.5
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T992/20261123T2249Z"
+ },
  "scene_sha256": {
   "mjcf": "6ddc78af3854c99a039de13f1f6bfdae57654cd55ccb8c132a95cd13729a0af5",
   "usd": "81489ff13540b82333e23f4d2f517772f4064228a79b908a80c306c47372ce3e",

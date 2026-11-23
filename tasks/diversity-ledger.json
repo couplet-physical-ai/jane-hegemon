@@ -5440,7 +5440,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 1 in-hand",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -5649,7 +5649,7 @@
    "family": "articulated",
    "batch": "E2 step 1 articulated",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "open/close"
    ],
@@ -5815,7 +5815,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 1 in-hand",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -6087,9 +6087,9 @@
    ],
    "scene_type": "workshop",
    "lighting_label": "variable",
-   "challenge_recovery": "clear",
+   "challenge_recovery": "clear_landing",
    "challenge_recoveries": [
-    "clear"
+    "clear_landing"
    ],
    "source": "tasks/T916/task.json",
    "family": "insertion-assembly"
