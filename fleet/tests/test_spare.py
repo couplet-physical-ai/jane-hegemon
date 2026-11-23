@@ -49,6 +49,21 @@ class CampaignHeadroomTest(unittest.TestCase):
         self.assertEqual(list(config.MARGIN_RELEASE), ["jh-era2-final"])
         self.assertEqual(config.MARGIN_RELEASE["jh-era2-final"], (("us-east-1", "G", "on-demand"),))
 
+    def test_lineage_hold_keeps_released_quota_from_era2_plans_only(self):
+        import json, os, tempfile, time
+        from unittest import mock
+        rows = [row("us-east-2", "G", "on-demand", 64.0, 32, 0), row("us-east-2", "G", "spot", 256.0, 224, 0)]
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"FLEET_DIR": d}):
+            with open(os.path.join(d, "lineage-hold.json"), "w") as f:
+                json.dump({"holds": [{"region": "us-east-2", "class": "G", "market": "on-demand", "vcpu": 32,
+                                      "until": time.time() + 600},
+                                     {"region": "us-east-2", "class": "G", "market": "spot", "vcpu": 32,
+                                      "until": time.time() - 1}]}, f)              # expired: nothing
+            h = quota.campaign_headroom(rows, "jh-era2-f1-known")
+            self.assertEqual(h[("us-east-2", "G", "on-demand")], 0)
+            self.assertEqual(h[("us-east-2", "G", "spot")], 32)
+            self.assertEqual(quota.campaign_headroom(rows, "jh-l1")[("us-east-2", "G", "on-demand")], 32)
+
 
 class PlanTest(FleetTest):
     def test_final_plans_one_on_demand_g7_in_us_east_1_and_jh_l1_does_not(self):

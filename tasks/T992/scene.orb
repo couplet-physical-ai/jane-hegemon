@@ -398,7 +398,7 @@ fn t992_scene() -> scene {
     instance(part.notions_cabinet, id = "notions_cabinet", at = [0, 0, 0] m, body = "static"),
     instance(part.drawer, id = "drawer", at = [0.68, -0.04, 0.833] m, body = "dynamic"),
     instance(part.tack_tin, id = "tack_tin", at = [0.69, -0.04, 0.82] m, body = "dynamic"),
-    instance(part.clip_carton, id = "clip_carton", at = [0.4000, 0.1300, 0.8060] m, body = "dynamic"),
+    instance(part.clip_carton, id = "clip_carton", at = [0.3600, -0.1550, 0.8060] m, body = "dynamic"),
     label = "upholsterer's materials store: staging rack",
   )
 }

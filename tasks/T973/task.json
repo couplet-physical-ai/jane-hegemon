@@ -1,0 +1,498 @@
+{
+ "id": "T973",
+ "title": "Lay the coffee-filter carton down label up in the kit tray",
+ "setting": "Coffee roaster's green-bean store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a white carton of coffee filters standing on one end on the deck with its teal label facing the back, a shallow grey kit tray with a kit card on the deck's right end, an empty stand to the left, two lower decks of boxed stock, a roll of bag labels, a bundle of bag ties and a roast sheet on the deck's far half; pallets of jute sacks of green coffee, steel shelving of boxed bags, valves and filters, a pallet of cartons of empty coffee bags, a platform scale with a sack on it, a sack trolley, a stack of empty pallets and a roast schedule board around it.",
+ "lighting": "Night: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the shelving and the walls in shadow.",
+ "objects": [
+  "filter box: white carton of paper coffee filters with a teal printed label on one big face and a plain white back with a barcode, 160 x 75 x 65 mm, 0.36 kg, standing on one end with its label facing the back of the deck",
+  "kit tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end",
+  "(v:blocked) brush box: white carton of grinder brushes with a blue band, 80 x 60 x 35 mm, 0.12 kg, lying flat on the deck in front of the filter box"
+ ],
+ "goal": "The filter box lies flat in the kit tray with its label face up, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:facing",
+   "what": "the carton stands with its teal label facing the robot: tipped toward the robot it would land label down, and it cannot be tipped away over the deck from there. The robot has to see which way the label faces, lift the carton a little by its top, turn it half round and set it down, then tip it over label up"
+  },
+  {
+   "condition": "v:blocked",
+   "what": "a small carton of grinder brushes lies flat on the deck just in front of the standing carton, where it would land when tipped over: the robot has to notice it and move it aside first"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:facing",
+  "v:blocked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:facing": "isaac",
+  "v:blocked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T973.routine:Routine",
+ "gt": "tasks.T973.gt:score",
+ "horizon_s": 300.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Coffee roaster's green-bean store, wire rack: the carton of paper coffee filters for the brew bar (white carton with a teal label on one big face, about 160 x 75 x 65 mm) has been left standing on one end on the top deck. Lay it down flat in the shallow grey kit tray on the right end of the deck with the teal label facing up. Anything else on the deck stays on the deck.",
+ "station_label": "Exowatt Austin coffee roaster's green-bean store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "filter_box": {
+    "at": [
+     0.515,
+     -0.1,
+     0.866
+    ],
+    "yaw_deg": 4,
+    "rpy_deg": [
+     0,
+     90,
+     0
+    ],
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "brush_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:facing": {
+    "items": {
+     "filter_box": {
+      "at": [
+       0.52,
+       -0.12,
+       0.866
+      ],
+      "yaw_deg": 184,
+      "rpy_deg": [
+       0,
+       90,
+       0
+      ],
+      "jitter_xy": [
+       0.003,
+       0.003
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   },
+   "v:blocked": {
+    "items": {
+     "brush_box": {
+      "absent": false,
+      "at": [
+       0.405,
+       -0.085,
+       0.8035
+      ],
+      "yaw_deg": 15,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "filter_box",
+   "size": [
+    0.16,
+    0.075,
+    0.065
+   ],
+   "mass": 0.36,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.02
+   ],
+   "half": [
+    0.17,
+    0.17
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.012
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "flip": {
+   "label_rgb": [
+    31,
+    111,
+    106
+   ],
+   "plain_rgb": [
+    236,
+    235,
+    229
+   ],
+   "steps": 9,
+   "grip_from_top": 0.035,
+   "back_m": 0.07,
+   "side_lum_split": 0.205
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "brush_box"
+  ],
+  "aside": {
+   "center": [
+    0.44,
+    0.09
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  },
+  "item_sizes": {
+   "brush_box": [
+    0.08,
+    0.06,
+    0.035
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "filter_box_in_the_kit_tray",
+    "kind": "in_region",
+    "object": "filter_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.8225
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "label_face_up",
+    "kind": "face_up",
+    "object": "filter_box",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "filter_box_at_rest",
+    "kind": "at_rest",
+    "object": "filter_box"
+   },
+   {
+    "name": "filter_box_released",
+    "kind": "released",
+    "object": "filter_box"
+   },
+   {
+    "name": "brush_box_on_the_deck",
+    "kind": "in_region",
+    "object": "brush_box",
+    "region": {
+     "center": [
+      0.56,
+      -0.02,
+      0.81
+     ],
+     "half": [
+      0.24,
+      0.46,
+      0.04
+     ]
+    },
+    "conditions": [
+     "v:blocked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#ecebe5"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#c9bfae"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8f7048",
+    "#a3845a",
+    "#94764d"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#74706a",
+    "#5e4a33"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#2e6b3a",
+    "#a8322c",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#5a1f2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#2c5d8f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "origin": "era2-direct",
+ "family": 7,
+ "scene_sha256": {
+  "mjcf": "6085aea6d5aca62d89b9bacfb11aaa9290081631ad981c79a992f7d6964aa2d3",
+  "usd": "2e62a21a621c36c0f0f4ce3c53274a2d0d0470118e5423bd303b71588cba9ea3",
+  "isaac": "d7189152a823499b3cb195b91b5eb653769226bdd7e86d523fd5317b1eaa3ca8",
+  "realism": "ce88ceec2fd1b8bf4da3d9528ed185ab390f0a07d0d372aff230263dd668db6d",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "24afde61857aa7f0fdffe7b6e0f02d47e67df6dcbe70ba60d342790cb3dceee0",
+  "realism4": "ebeb2bb90378333ae670064627ba348bd11f8ed00955773d0793df21352e68e4"
+ }
+}

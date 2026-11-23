@@ -234,8 +234,21 @@ use).
 2. Family 3: keep the handle's projection from the carcass at 65 mm or more and the handle bar's top 6 mm above its
    posts (`top_band` 0.004): the gripper's housing is wide along the closing direction, and a 47 mm bow handle left no
    grasp (T931 v1). Pull distances up to ~11 cm toward the robot from x ~0.50 reach on either arm. A lid or door:
-   `type: revolute`, `dir` = the hinge axis right-handed so + opens; its teacher (a hook-and-swing pull) is still to be
-   written: the drawer pull is the only articulated teacher today.
+   `type: revolute`, `dir` = the hinge axis right-handed so + opens. Its teacher is `make_hinged()` (era2-f3-known,
+   T932/T933): `routine_cfg.hinged {axis_pt, axis, closed (the handle bar's top centre, closed), goal_deg, over_deg,
+   tol_deg, tol_hi_deg, step_deg, arms, outer (the closed leaf's outer normal), side_margin_m, door {width, height,
+   thick, bottom_z, leaf_dir}, clear?}` (+ `aside`, `item_sizes`, `movable` for `clear`). It grasps the bar top-down
+   and turns the grasp pose about the hinge axis in 6-degree straight steps (the hand turns with the door, so nothing
+   fights the hinge); the arm holding the handle stays on the leaf's outer side, so a vertical door on a 200 mm leaf is
+   swung hand over hand (T932: right arm 0 -> 46 degrees, left arm 46 -> 103; each run of the mainline does one
+   grasp, a re-run continues). The turn ends where the hand can back straight up off the handle. It closes a door the
+   same way (`goal_deg` 0, `over_deg` into the stop). `clear`: an item standing in the leaf's sweep (between the seen
+   angle and the goal) is set aside first (move_aside), withheld in the mainline as `kit:unstack` ("something stands
+   in the door's swing"): a re-run does not remove it. Not modelled: a lid on a horizontal hinge (a top-down grasp
+   cannot follow a lid past ~60 degrees; the bar's height changes, so the handle match needs another size), Coulomb
+   hinge friction, catches and springs. **The reference runs the task's own routine as its mainline** (the library
+   only decides after a failed run): T932's plain nominal cells pass the reference 7/7 even hand over hand, so a
+   family-3 task needs challenge conditions whose recovery is a withheld branch a plain re-run cannot replace.
 3. Family 7: reuse a validated reorient layout (lying x ~0.50, top end pointing away and toward the arm that stands it,
    T576's v:tipped) and vary the face it lies on (`rpy_deg` [90,0,0] or [0,90,0]) or its yaw by <= 15 degrees; score
    with `face_up` on the marked face's normal.
@@ -396,6 +409,27 @@ A re-run of the whole teacher re-wipes the area (coverage only grows) and re-swe
 condition so that the re-run fails the same way (the blocking item stays where it is; the pieces outside the rows stay
 outside them).
 
+**What the prototypes measured (Nov 23, GPU PhysX 240 Hz on pool-2 g6e.8xlarge, today's finger contact).**
+- The op against geometry: the sponge resting flat gives a patch of 5398 mm2 (p50) for its 90 x 60 mm pad (5400);
+  after a full wipe the op's wiped cells (>= 2 N, >= 3 steps) and the cells under the pad's footprint at the
+  sponge's measured pose (every frame the wrist read >= 2 N) agree to 1-2.5 points (T961: 0.995 vs 1.000; earlier
+  partial runs 0.843 vs 0.856, 0.946 vs 0.969, 0.769 vs 0.790; the op is never above geometry by more than 9 cells).
+- The press: `force_hold_move` holds the low-passed wrist reading at 2.90 / 7.70 / 11.3 N for 3 / 8 / 12 N commanded
+  (std over the stroke 0.11 / 0.13-0.44 / 0.24 N); the frame-level reading chatters 0.28 / 1.0-1.3 / 2.1 N (std), the
+  patch force from the contact report p50 7.2 N at 8 N. A steady press works TODAY on the GPU world: the hold uses a
+  window mean, never a single frame. Coverage does not depend on the press between 3 and 12 N; it depends on where the
+  pad goes (below).
+- The arm yields: 8 N needs the command 19-35 mm past the first touch (default `max_depth` 30 mm was too short at
+  x 0.52: the kit passes 70 mm), and the pad lags the commanded slide by 20-40 mm under the pad's friction (rows came
+  up short at their far end until the kit added `tail_m` 35 mm).
+- The grip: the sponge (60 g, mu 0.6 pad on the deck, a 24 mm handle squeezed at ~24 N) moves 0.2-1.7 mm and turns
+  0.1-3.5 degrees in the fingers over a stroke at 3-12 N: it stays in the grip.
+- The pad's orientation in the hand decides the swath: the kit grasps across the handle (hand yaw = the item's long
+  axis), so the raster is planned on the pad's footprint at the hand yaw actually used.
+- Loose pieces: 0 / 20 / 40 beans (10 x 7 x 5 mm, 0.15 g) on the deck: 17.6 / 16.5 / 18.7 ms wall per physics step on
+  a loaded pool box (no measurable cost); a stroke-speed push (~0.3 m/s) threw 4 of 30 beans to the floor and 2 over
+  the pan's back wall; at the contact caps and ending 6.5 cm inside the pan, 28 / 30 landed in the pan.
+
 **Authoring 4 + 2 tasks quickly.**
 1. Copy a READY task of an admitted room (gen_wipe.py's `load` / `write`: room, stock, dressing, finishes and light rig
    as admitted), add the wiper as a dynamic part (a pad block with the handle on top: the lowest collider is the pad and
@@ -412,7 +446,8 @@ outside them).
 
 Kit module `tasks/kit/tooluse.py` (teacher `make_tooluse()` / `ToolUse`, referee kind `tool_home`, builders `rake()`,
 `tongs()`, `spatula()`, `orb_part()`), physics check `tasks/kit/tooluse_phys.py`, tests `tasks/kit/tests/test_tooluse.py`.
-Prototype: T951 (rake a box forward from the back of the deck; T563's room). Generator:
+Prototypes: T951 (rake a box forward from the back of the deck; T563's room) and T952 (push a box into a bay beyond
+reach with a flat push stick, `rake(reach=0.18, tines=False)`; T565's room). Generator:
 `/data/jane-hegemon/sealed/ft-validate/_tool/gen_tool.py`; offline plan check (run it on a box, never the devbox):
 `_tool/plan_check.py <TID>`.
 
@@ -442,7 +477,9 @@ and its weight moment small (`weight_moment(g)`; the rake: 126 g, 0.15 N m). The
 2. Reach is the constraint that shapes the layout. Offline (OpenYAM, this kit's IK): a top-down grasp at deck height
    (z 0.786) reaches x <= 0.50-0.56 (y -0.25 best for the right arm), and at the post's height (0.13 above the deck)
    x 0.30-0.53; nothing reaches x >= 0.59. A rake with `reach` 0.26 (post to head) therefore pulls a part from x
-   0.62-0.72 to x ~0.54 (the hand's post runs from ~0.50 to ~0.32), and pushes one from x ~0.62 to the back (0.75).
+   0.62-0.72 to x ~0.54 (the hand's post runs from ~0.50 to ~0.32). A push needs a SHORTER tool: with `reach` 0.18
+   the post runs from ~0.34 to ~0.48 while the plate pushes a part from x ~0.59 to ~0.71 (a 0.26 rake would start
+   the post at x < 0.30, inside the arm's near limit).
    Run `plan_check.py` (it synthesises the seen poses from each validation seed's layout and runs the teacher's own
    arm choice: post grasp + the stroke's four poses + the set-down) and keep only layouts with 24/24.
 3. The tool's rest must be reachable by the same arm as the stroke (T951: the deck's right edge, post at (0.40,
@@ -472,6 +509,16 @@ teacher, after it has picked the tool up, tare the wrist sensor in the air and p
 1 mm steps, recording per step the wrist load (10-frame mean) and the tool's turn in the grip (the simulator's tool
 pose against the hand's FK: a measurement, read only by this probe), then once more after the stroke (`grip_probe`
 notes in the episode log). It reads simulator state, so it lives only in a scratch probe package.
+
+**What T991/T992 taught (era2-multi smokes, Nov 23).** (1) The referee and the reports work end to end: the judge
+wrote `progress.parts_done_in_order` from the goal rows, and `gt.subgoals` carried the ordered times (T991 v:empty: all
+four goals in order at 8.1 / 8.1 / 21.3 / 30.9 s sim). (2) Reach: a 40 mm part in a drawer is out of both arms' top
+grasp at x >= 0.52 m on this bench (offline IK on a pool box); the drawer must open ~150 mm so the part sits at x ~0.48.
+(3) The pole camera cannot see the front ~5 cm of an open drawer's inside (the front panel occludes it): a part placed
+there fails the kit's place verify and makes `spots` read "taken"; place parts behind that band. (4) A light part
+creeps and tips in a drawer during the slow handle pull (0.18 kg carton slid 5 cm and fell on its side); a heavier
+part (0.45 kg) or one against the back panel rides. (5) Trace poses are `Pose.to_list` order (qw last). (6) Wall time
+per chain cell: 2-4 min on a g6e pool lane (planners are built per stage, ~2-17 s each).
 
 ## The diversity ledger (D60)
 

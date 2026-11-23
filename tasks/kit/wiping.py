@@ -474,13 +474,19 @@ def make_sweep():
                 xs = [p for p in xs if p[0] > x0 + lane]
                 xc = (min(p[0] for p in grp) + max(p[0] for p in grp)) / 2
                 y_back = max(p[1] for p in grp) + float(s.get("behind_m", 0.025))
-                # the stroke ends over the pan: its end x kept within the pan's mouth (`end_x`, stage x range)
+                # the stroke ends over the pan: its end x kept within the pan's mouth (`end_x`, stage x range); the lane
+                # itself is kept within `lane_x` (default end_x +- 2 cm: the blade's half width still covers the pieces
+                # beside it, and the arm reaches it; T962 v:strays: a lane at x 0.525 had no approach)
                 ex_rng = s.get("end_x")
-                xe = xc
+                xs_, xe = xc, xc
                 if ex_rng:
-                    lo_, hi_ = (float(self.to_world([v, 0.0, 0.0])[0]) for v in ex_rng)
-                    xe = min(max(xc, min(lo_, hi_)), max(lo_, hi_))
-                rows.append([[xc, y_back], [xe, end_y]])
+                    lo_, hi_ = sorted(float(self.to_world([v, 0.0, 0.0])[0]) for v in ex_rng)
+                    xe = min(max(xc, lo_), hi_)
+                    ln = s.get("lane_x")
+                    llo, lhi = (sorted(float(self.to_world([v, 0.0, 0.0])[0]) for v in ln) if ln else (lo_ - 0.02, hi_ + 0.02))
+                    xs_ = min(max(xc, llo), lhi)
+                    xe = min(max(xs_, lo_), hi_)
+                rows.append([[xs_, y_back], [xe, end_y]])
             return rows[:4]
 
         def run_rows(self, side: str, it, rows, yaw: float, zb: float, ck: dict, world: bool = False) -> StepResult:
@@ -489,8 +495,13 @@ def make_sweep():
                 a_w = np.asarray(a, float) if world else self.to_world([*a, 0])[:2]
                 b_w = np.asarray(b, float) if world else self.to_world([*b, 0])[:2]
                 self.caption(f"sweep: stroke {k + 1} of {len(rows)}", cam=f"wrist_{side[0]}")
-                pre = self._hand_at(a_w, zb + 0.04, yaw, it)
-                qp = self.planners[side].ik(pre, q_now, collision_kwargs=self._ck(side, holding=True), restarts=4)
+                qp = None
+                for yy in (yaw, yaw + math.pi):   # the blade is symmetric under a half turn
+                    pre = self._hand_at(a_w, zb + 0.04, yy, it)
+                    qp = self.planners[side].ik(pre, q_now, collision_kwargs=self._ck(side, holding=True), restarts=6)
+                    if qp is not None:
+                        yaw = yy
+                        break
                 if qp is None:
                     return StepResult(False, f"no approach for sweep stroke {k + 1}")
                 r = self.plan_and_go(side, qp, holding=True, label="behind the pieces")

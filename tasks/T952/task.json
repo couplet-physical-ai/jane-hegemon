@@ -1,0 +1,578 @@
+{
+ "id": "T952",
+ "title": "Push the bale-tag box into the returns bay with the push stick",
+ "setting": "Wool merchant's store, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a cream box of bale tags with a green band in the middle of the deck, yellow tape marking a returns bay at the back of the deck, a carton of yarn cones at the back of the deck's left end, the store's push stick (grey plate, blue grip) lying on its rest along the deck's right edge, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of bale tags and a pick list on the deck's far half; strapped hessian wool bales, a pallet of paper sacks of scoured wool, steel shelving of mixed cartons with cones of yarn, a pallet of cartons of yarn cones, a slatted grading table with a fleece on it, a bale scale, a pallet truck, empty pallets and an order board around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and between the bales.",
+ "objects": [
+  "push stick: flat grey plastic push plate (110 mm wide) on a bare aluminium channel, a blue lacquered grip post with a printed asset tag, 220 mm long, 125 g, lying along the deck's right edge on its rest",
+  "bale-tag box: cream printed board box of bale tags with a green band and a product label on top, 90 x 70 x 40 mm, 0.35 kg, in the middle of the deck",
+  "(v:in_front) cone box: white printed board carton of yarn cones with a rust band, 100 x 70 x 60 mm, 0.4 kg, right in front of the bale-tag box"
+ ],
+ "goal": "The bale-tag box has been pushed with the push stick into the taped returns bay at the back of the deck, upright, never lifted; the push stick lies back on its rest along the deck's right edge, flat and let go.",
+ "challenges": [
+  {
+   "condition": "v:tool_moved",
+   "what": "the push stick is not on its rest: someone left it on the deck's left half, turned about 20 degrees; it must be found there, used, and laid back on its rest"
+  },
+  {
+   "condition": "v:in_front",
+   "what": "a carton of yarn cones stands right in front of the bale-tag box, leaving no room to set the push plate down there; the plate goes down in front of the carton and both go back"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tool_moved",
+  "v:in_front"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tool_moved": "isaac",
+  "v:in_front": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T952.routine:Routine",
+ "gt": "tasks.T952.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Wool merchant's store, wire rack: the returned box of bale tags (cream with a green band, about 90 x 70 x 40 mm) goes into the yellow-taped returns bay at the back of the top deck, too far back to set it down by hand. Push it there with the push stick (grey plate, blue grip, kept on its rest along the deck's right edge). Do not lift the box. Then lay the push stick back on its rest and let go of it.",
+ "station_label": "Exowatt Austin wool merchant's store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "push_stick": {
+    "at": [
+     0.4,
+     -0.31,
+     0.7865
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 2
+   },
+   "tag_box": {
+    "at": [
+     0.585,
+     -0.13,
+     0.806
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.012
+    ],
+    "jitter_yaw_deg": 6
+   },
+   "cone_box": {
+    "at": [
+     0.69,
+     0.32,
+     0.816
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 6
+   }
+  },
+  "conditions": {
+   "v:tool_moved": {
+    "items": {
+     "push_stick": {
+      "at": [
+       0.37,
+       0.05,
+       0.7865
+      ],
+      "yaw_deg": 20,
+      "jitter_xy": [
+       0.008,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   },
+   "v:in_front": {
+    "items": {
+     "tag_box": {
+      "at": [
+       0.6,
+       -0.13,
+       0.806
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.004,
+       0.01
+      ],
+      "jitter_yaw_deg": 4
+     },
+     "cone_box": {
+      "at": [
+       0.52,
+       -0.13,
+       0.816
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.003,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "tag_box",
+   "size": [
+    0.07,
+    0.09,
+    0.04
+   ],
+   "mass": 0.35,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.58,
+    -0.12
+   ],
+   "half": [
+    0.08,
+    0.12
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.71,
+    -0.13
+   ],
+   "half": [
+    0.07,
+    0.09
+   ],
+   "surface_z": 0.786
+  },
+  "tool": {
+   "name": "push_stick",
+   "mode": "push",
+   "home": {
+    "center": [
+     0.4,
+     -0.31
+    ],
+    "half": [
+     0.05,
+     0.05
+    ],
+    "surface_z": 0.786,
+    "yaw_deg": 0
+   },
+   "post": [
+    0.044,
+    0.016,
+    0.128
+   ],
+   "reach": 0.18,
+   "head_t": 0.006,
+   "head_w": 0.11,
+   "face_pull": 0.177,
+   "face_push": 0.183,
+   "grip_depth": 0.025,
+   "clear_m": 0.008,
+   "behind_m": 0.025,
+   "over_m": 0.0,
+   "lift_m": 0.06,
+   "mass": 0.1249,
+   "mu": 0.6,
+   "goal_xy": [
+    0.705,
+    -0.13
+   ],
+   "search": {
+    "center": [
+     0.47,
+     0.06
+    ],
+    "half": [
+     0.16,
+     0.13
+    ],
+    "surface_z": 0.786
+   }
+  },
+  "item_sizes": {
+   "cone_box": [
+    0.07,
+    0.1,
+    0.06
+   ]
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": [
+   "push_stick",
+   "cone_box"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "box_in_returns_bay",
+    "kind": "in_region",
+    "object": "tag_box",
+    "region": {
+     "center": [
+      0.71,
+      -0.13,
+      0.806
+     ],
+     "half": [
+      0.07,
+      0.09,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "box_upright",
+    "kind": "upright",
+    "object": "tag_box",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "box_at_rest",
+    "kind": "at_rest",
+    "object": "tag_box"
+   },
+   {
+    "name": "box_never_lifted",
+    "kind": "not_lifted",
+    "object": "tag_box",
+    "max_rise_m": 0.01
+   },
+   {
+    "name": "push_stick_back_on_its_rest",
+    "kind": "tool_home",
+    "object": "push_stick",
+    "region": {
+     "center": [
+      0.4,
+      -0.31,
+      0.786
+     ],
+     "half": [
+      0.03,
+      0.03,
+      0.02
+     ]
+    },
+    "yaw_deg": 0,
+    "yaw_tol_deg": 12,
+    "max_tilt_deg": 8,
+    "grip_at": [
+     0.0,
+     0.0,
+     0.108
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.8,
+   1.4
+  ],
+  "target": [
+   0.6,
+   -0.16,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "push_stick"
+   ],
+   "of_color": [
+    "#aeb3b8"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed",
+   "texture_m": 0.08
+  },
+  {
+   "items": [
+    "push_stick"
+   ],
+   "of_color": [
+    "#3a3d42"
+   ],
+   "roughness": 0.55,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "push_stick"
+   ],
+   "of_color": [
+    "#2f5f8a"
+   ],
+   "roughness": 0.35,
+   "clearcoat": 0.3,
+   "texture": "wood",
+   "texture_m": 0.06
+  },
+  {
+   "items": [
+    "push_stick"
+   ],
+   "of_color": [
+    "#1c1c1c"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#bcb3a1"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#a3845a",
+    "#8f7048"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e3dccb",
+    "#c9a46e",
+    "#d6cdb6",
+    "#b8935f",
+    "#e4dccb",
+    "#d9d0bd"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8cfb8",
+    "#26344f",
+    "#8a3a22",
+    "#b8862e",
+    "#6f6a62",
+    "#2e4a36"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#2b4f7a"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7b766d"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#9a7f58",
+    "#7a6a52"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.45,
+    0.9,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 25
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -1.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.1,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 5
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 5,
+ "pool": "prototype",
+ "status": "prototype",
+ "scene_sha256": {
+  "mjcf": "f51c1634245cbbe5a3d5df432efc448be21c57df1443780442dc1c97c9cd9856",
+  "usd": "48e9e8d7299b78f5810cdffd34598416b8371177e88e1a901965ce0225c12a89",
+  "isaac": "440423e3937b3fdb6376bb6fbdbe8920e069369870966875658cbd4aaa065be6",
+  "realism": "54db67e077000779644c68a4886b3677eb24003ca31182831f850b58eb9bfdf2",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "7cb683cafaa0ff55d4284a75086db74d0dfa106cb7210ecd15f1224555e33c8a",
+  "realism4": "70fbcde7cc08d2dd8f8af5b5c79979550e5bf0cc72ddbe9bfad3e8635d50198a"
+ }
+}

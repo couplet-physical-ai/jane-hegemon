@@ -31,7 +31,8 @@
   "Era2 step 3 prototypes",
   "E2 step 1 in-hand",
   "Era2 step 2 wiping prototypes",
-  "Era2 step 2 tool use"
+  "Era2 step 2 tool use",
+  "E2 step 1 articulated"
  ],
  "vocabulary": {
   "verbs": {
@@ -85,7 +86,10 @@
    "clear_area": "kit:clear_area: something left standing in the area to work on (to wipe): set it aside on the deck first, then do the job",
    "resweep": "kit:resweep: loose pieces still lying on the area after a sweep (spread wider than one pass, strays beside it): look and sweep through them again",
    "find_tool": "kit:find_tool: the tool is not on its rest: look over the bench for it, take it where it lies, put it back on its rest after use",
-   "reach_behind": "kit:reach_behind: no room to set the tool's head down behind the part: set it behind what stands there and bring both"
+   "reach_behind": "kit:reach_behind: no room to set the tool's head down behind the part: set it behind what stands there and bring both",
+   "clear_swing": "kit:unstack in tasks.kit.articulated's hinge teacher: an item standing in a door's swing is set aside (picked and set down out of the way) before the door is swung open or shut",
+   "turn_round": "kit:turn_round: lift a standing item a little and turn it half round about its vertical so it can be worked from the other side",
+   "clear_landing": "kit:clear_landing: move an item off the spot where the worked item will land or be set, first"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -118,7 +122,8 @@
    "Era2 step 3 prototypes": "Era 2 step 3 (era2-p-kit, Nov 23): the first prototype tasks of families 2 (pouring and scooping: granular PBD particles) and 4 (soft and deformable: a surface-deformable towel, a capsule-chain cable), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (pool 'prototype'), authored_for 11; kit modules tasks/kit/particles.py, deformable.py",
    "E2 step 1 in-hand": "Era 2 step 1, family 7 in-hand reorienting first-time tasks (D99; era2-f7-ft, from Nov 23 20:25Z): new reorientation classes in tasks/kit/inhand.py (TurnYaw: a turn about the vertical in the hand; Handover: a two-hand quarter roll onto an edge), each in an admitted room, challenge recovery kit:relay",
    "Era2 step 2 wiping prototypes": "D99 Era 2 step 2 (lineage 10), family 6 wiping and cleaning (era2-wipe, Nov 23): the world.wiped coverage op (physical-ai-lab wipe_cover.py: the wiper's contact patch per physics step on a 5 mm grid), tasks/kit/wiping.py (marks, compliant pad, the raster and sweep teachers, GT wiped / pieces_in / pieces_out) and prototypes in admitted rooms, status prototype, authored_for 10",
-   "Era2 step 2 tool use": "D99 family 5 (tool use) kit prototypes for step 2 (lineage 10), worker era2-tool, Nov 23"
+   "Era2 step 2 tool use": "D99 family 5 (tool use) kit prototypes for step 2 (lineage 10), worker era2-tool, Nov 23",
+   "E2 step 1 articulated": "D99 Era 2 step 1, family 3 articulated (era2-f3-known direct-known T932-T934, era2-f3-ft first-time T935-T937; Nov 23): hinged doors swung on their arc (tasks.kit.articulated make_hinged), latches and two-hand pulls, each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); authored_for 9"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -5281,7 +5286,7 @@
      "class": "carton",
      "colour": "kraft, white printed label",
      "material": "cardboard",
-     "state": "on the deck beside the cabinet (v:moved: on the deck in front of the kit tray; v:taken: a tin of tacks already in the drawer's front)"
+     "state": "on the deck in front of the kit tray (v:moved: dropped in the kit tray; v:taken: a tin of tacks already in the drawer)"
     }
    ],
    "scene_type": "workshop",
@@ -5555,6 +5560,224 @@
     "reach_behind"
    ],
    "source": "tasks/T951/task.json"
+  },
+  {
+   "task": "T952",
+   "title": "Push the bale-tag box into the returns bay with the push stick",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "grey plate, blue grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, green band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, rust band",
+     "material": "printed board",
+     "state": "standing right in front of the first box (v:in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "reach_behind",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T952/task.json"
+  },
+  {
+   "task": "T932",
+   "title": "Swing the parts cabinet door open",
+   "family": "articulated",
+   "batch": "E2 step 1 articulated",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "door",
+     "colour": "grey, chrome handle",
+     "material": "steel",
+     "state": "closed cabinet door on a vertical hinge, swung open past 80 degrees, hand over hand"
+    },
+    {
+     "class": "carton",
+     "colour": "white, teal band",
+     "material": "corrugated board",
+     "state": "carton of castor wheels standing in the door's swing (v:blocked)"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft brown, rust band",
+     "material": "kraft board",
+     "state": "carton of webbing clips standing where the open door comes to rest (v:blocked_far)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "clear_swing",
+   "challenge_recoveries": [
+    "clear_swing"
+   ],
+   "source": "tasks/T932/task.json"
+  },
+  {
+   "task": "T933",
+   "title": "Close the parts cabinet door",
+   "family": "articulated",
+   "batch": "E2 step 1 articulated",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "door",
+     "colour": "grey, chrome handle",
+     "material": "steel",
+     "state": "cabinet door left open about 100 degrees (v:blocked_part: 75), swung shut to its stop, hand over hand"
+    },
+    {
+     "class": "carton",
+     "colour": "white, teal band",
+     "material": "corrugated board",
+     "state": "carton of castor wheels standing in front of the cabinet in the door's way (v:blocked)"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft brown, rust band",
+     "material": "kraft board",
+     "state": "carton of webbing clips standing in front of the cabinet in the door's way (v:blocked_part)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "clear_swing",
+   "challenge_recoveries": [
+    "clear_swing"
+   ],
+   "source": "tasks/T933/task.json"
+  },
+  {
+   "task": "T972",
+   "title": "Lay the piping-bag carton down label up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, dark green label",
+     "material": "printed board",
+     "state": "bag box standing on one end, label facing away (v:facing: facing the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "turn_round",
+   "challenge_recoveries": [
+    "turn_round",
+    "clear_landing"
+   ],
+   "source": "tasks/T972/task.json"
+  },
+  {
+   "task": "T973",
+   "title": "Lay the coffee-filter carton down label up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, teal label",
+     "material": "printed board",
+     "state": "filter box standing on one end, label facing away (v:facing: facing the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "turn_round",
+   "challenge_recoveries": [
+    "turn_round",
+    "clear_landing"
+   ],
+   "source": "tasks/T973/task.json"
+  },
+  {
+   "task": "T974",
+   "title": "Lay the yeast carton down label up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, green label",
+     "material": "printed board",
+     "state": "yeast box standing on one end, label facing away (v:facing: facing the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "turn_round",
+   "challenge_recoveries": [
+    "turn_round",
+    "clear_landing"
+   ],
+   "source": "tasks/T974/task.json"
   }
  ]
 }

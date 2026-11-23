@@ -1,0 +1,21 @@
+lanes wanted 80, existing 76, planned 6, shortfall 0
+compute $4.086/h (+ root EBS $0.175/h per box) → ~$16.34 compute for 4.0 h
+headroom (vCPU, before→after): ap-northeast-1|G|on-demand: 64→64; us-east-1|P|spot: 96→96; us-east-2|G|on-demand: 32→0
+box i-05e3280f7fe802594: ready=True (ready)
+up: ok
+[19:40:43Z] down i-05e3280f7fe802594: deferred: another tenant is working (other tenant CPU 2.9 vCPU); stopped 6 of our lane process(es) and left the box running for them (it auto-offs at its shutoff tag)
+i-05e3280f7fe802594 (jh-jh-l1-13): deferred: another tenant is working (other tenant CPU 2.9 vCPU); stopped 6 of our lane process(es) and left the box running for them (it auto-offs at its shutoff tag)
+controller-tagged pending/running/stopping now: i-09c37a5e077339cb3=running, i-07841c6776c5537a8=running, i-08f4ff2cbac58c7ef=running, i-0f798c3cfbacda769=running, i-01acba18347491861=running, i-0a68cf723c6c54fd9=running, i-076da6f53950cf624=running, i-08d431b0449863397=shutting-down, i-09888443a3871c7f9=running, i-05e3280f7fe802594=running, i-0cb110a346577d7dc=running, i-0b03b71ca06dcf961=running, i-0953954d8689c741d=running, i-020c0a9a28cf66962=running, i-0fed48bf7b81e9a09=running, i-0401b3b4f2c3eabe7=running, i-0b66193a009b61330=running, i-05ee8852ed226c572=running, i-04ac78af660ecf742=running, i-072f5d20c5ce8703d=running
+[20:00:46Z] down i-05e3280f7fe802594: stop sent; waiting
+[20:06:34Z] down i-05e3280f7fe802594: stopped (run 116409 s, est $150.431)
+i-05e3280f7fe802594 (jh-jh-l1-13): stopped
+controller-tagged pending/running/stopping now: i-09c37a5e077339cb3=running, i-07841c6776c5537a8=running, i-08f4ff2cbac58c7ef=running, i-0f798c3cfbacda769=running, i-01acba18347491861=running, i-0a68cf723c6c54fd9=running, i-076da6f53950cf624=running, i-09888443a3871c7f9=running, i-0cb110a346577d7dc=running, i-0b03b71ca06dcf961=running, i-0953954d8689c741d=running, i-0958755e4a7345a8f=running, i-0fed48bf7b81e9a09=running, i-0b66193a009b61330=running, i-05ee8852ed226c572=running, i-04ac78af660ecf742=running, i-072f5d20c5ce8703d=running
+action      box                  region     type        market     AZ ladder  vCPU  lanes  $/h  note
+----------  -------------------  ---------  ----------  ---------  ---------  ----  -----  ---  ------------------------------------
+skip-start  i-05e3280f7fe802594  us-east-2  g7.8xlarge  on-demand             -     -      -    no G on-demand headroom in us-east-2
+skip-start  i-0ddf8b4fa7cc75260  us-east-2  g7.8xlarge  on-demand             -     -      -    no G on-demand headroom in us-east-2
+
+lanes wanted 80, existing 76, planned 0, shortfall 4
+compute $0/h (+ root EBS $0.175/h per box) → ~$0.0 compute for 4.0 h
+headroom (vCPU, before→after): us-east-1|P|spot: 96→96
+up: no headroom

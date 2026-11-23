@@ -40,11 +40,12 @@ sys.path.insert(0, str(HERE.parents[2]))
 from tasks.kit.stage import lab_parts  # noqa: E402
 
 PITCH = 0.0015          # m per turn (an M8-ish wood/machine screw)
-SCREW_CASES = [          # name, coupled, torque (N m), axial force (N), expect
-    ("screw coupled, 0.05 N m turn", True, 0.05, 0.0, "advance"),
-    ("screw coupled, 0.20 N m turn", True, 0.20, 0.0, "advance"),
-    ("screw coupled, 5 N push, no turn", True, 0.0, -5.0, "backdrive"),
-    ("screw uncoupled (control), 0.05 N m turn", False, 0.05, 0.0, "turn only"),
+SCREW_CASES = [          # name, coupled, torque (N m), axial force (N), expect (gravity off on the screw: a vertical
+    # screw without thread friction would just fall down its own axis; the first run, Nov 23, did exactly that)
+    ("screw coupled, 0.002 N m turn", True, 0.002, 0.0, "advance"),
+    ("screw coupled, 0.01 N m turn", True, 0.01, 0.0, "advance"),
+    ("screw coupled, 1 N push, no turn", True, 0.0, -1.0, "backdrive"),
+    ("screw uncoupled (control), 0.002 N m turn", False, 0.002, 0.0, "turn only"),
 ]
 TONGS_CASES = [          # name, articulation, squeeze N, stiffness N m / rad (expected squeezed opening 12 - F 0.4 L / k)
     ("tongs maximal joint, spring 0.5 N m/rad, 1 N squeeze", False, 1.0, 0.5),
@@ -133,7 +134,10 @@ def main() -> int:
         root = f"/World/screw_{k}"
         UsdGeom.Xform.Define(st, root)
         car = body(f"{root}/carrier", (x, 0, 0.3), (0.01, 0.01, 0.01), 0.005, collide=False)
-        scr = body(f"{root}/screw", (x, 0, 0.3), (0.012, 0.012, 0.04), 0.012, collide=False)
+        scr = body(f"{root}/screw", (x, 0, 0.3), (0.02, 0.02, 0.06), 0.05, collide=False)   # screw + driver bit and handle
+        for bp in (car, scr):
+            bp.AddAppliedSchema("PhysxRigidBodyAPI")
+            bp.CreateAttribute("physxRigidBody:disableGravity", Sdf.ValueTypeNames.Bool, custom=True).Set(True)
         joint("prismatic", f"{root}/slide", None, f"{root}/carrier", (x, 0, 0.3), (0, 0, 0))
         joint("revolute", f"{root}/turn", f"{root}/carrier", f"{root}/screw", (0, 0, 0), (0, 0, 0))
         if coupled:
@@ -208,6 +212,9 @@ def main() -> int:
     simi.attach_stage(ctx.get_stage_id())
     n = int(round(a.seconds * hz))
     s0 = {c["name"]: (pose(c["screw"]), pose(c["carrier"])) for c in screws}
+    prev = {c["name"]: pose(c["screw"])[:3, :3] for c in screws}
+    turn_acc = {c["name"]: 0.0 for c in screws}
+    worst = {c["name"]: 0.0 for c in screws}     # the worst |advance - turn * pitch / 360| over the run, mm
     trace = {c["name"]: [] for c in tongs}
 
     def opening(c):
@@ -241,21 +248,27 @@ def main() -> int:
                 trace[c["name"]].append([round(t, 3), round(opening(c), 3)])
         simi.simulate(dt, t)
         simi.fetch_results()
+        for c in screws:      # the screw's turn, unwrapped step by step (one step turns far less than 180 deg)
+            Rn = pose(c["screw"])[:3, :3]
+            Rr = Rn @ prev[c["name"]].T
+            turn_acc[c["name"]] += math.degrees(math.atan2(Rr[1, 0], Rr[0, 0]))
+            prev[c["name"]] = Rn
+            adv_mm = 1000 * float(pose(c["carrier"])[2, 3] - s0[c["name"]][1][2, 3])
+            worst[c["name"]] = max(worst[c["name"]], abs(abs(adv_mm) - abs(turn_acc[c["name"]]) * PITCH * 1000 / 360))
     wall = time.time() - t0
     out = {"scene": {k: (v if isinstance(v, (bool, int, float, str)) or v is None else str(v)) for k, v in scene.items()},
            "seconds": a.seconds, "wall_s": round(wall, 2), "pitch_mm": PITCH * 1000, "screws": [], "tongs": []}
     for c in screws:
         Ts0, Tc0 = s0[c["name"]]
         Ts, Tc = pose(c["screw"]), pose(c["carrier"])
-        Rr = Ts[:3, :3] @ Ts0[:3, :3].T
-        turn = math.degrees(math.atan2(Rr[1, 0], Rr[0, 0]))
+        turn = turn_acc[c["name"]]
         adv = float(Tc[2, 3] - Tc0[2, 3])
         ratio = (adv * 1000) / turn if abs(turn) > 1e-3 else None
         want = PITCH * 1000 / 360.0
         holds = ratio is not None and abs(abs(ratio) - want) <= 0.02 * want
         out["screws"].append({"case": c["name"], "coupled": c["coupled"], "turn_deg": round(turn, 3), "advance_mm": round(adv * 1000, 4),
                               "mm_per_deg": None if ratio is None else round(ratio, 6), "want_mm_per_deg": round(want, 6),
-                              "coupling_holds": bool(holds), "expect": c["expect"]})
+                              "coupling_holds": bool(holds), "worst_slip_mm": round(worst[c["name"]], 4), "expect": c["expect"]})
     for c in tongs:
         tr = trace[c["name"]]
         def at(tt):

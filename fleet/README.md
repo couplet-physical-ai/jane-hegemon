@@ -144,7 +144,27 @@ terminates the `jh-era2-final` box(es) (by id, after re-checking the tags contro
 lane-pool=jh-era2-final; a line to `era2/box-share.txt` first) when lineage 8's live lanes (running + ready jh-l1 lanes
 in status.json) < `od_floor` + 6, when a quota code (VcpuLimitExceeded, MaxSpotInstanceCountExceeded,
 InstanceLimitExceeded) appears in new lines of `fleet/warm.log` / `runs/lineage-8/lineage.log` or in
-`driver/LAST.md`, or when status.json is > 20 min old. Log: `/data/jane-hegemon/era2/spare/margin-watch.log`.
+`driver/LAST.md`. Log: `/data/jane-hegemon/era2/spare/margin-watch.log`.
+
+**The lineage wins (same script and timer; `--dry-run` prints the decision).** Each run reads lineage 8's live lanes,
+`capacity.json` (`od_floor` 70, `lanes_target` 80), the warm pool's last attempt (the last `fleet up` block of
+`fleet/warm.log`: shortfall, `skip-start ... no G <market> headroom in <region>`, `up: no headroom`, quota codes)
+and `era2/bookings.json`. At or above floor + 6 it does nothing (under target with a quota-blocked top-up: one line per
+attempt in `era2/box-share.txt`). Below floor + 6 with a blocked top-up it releases ONE Era-2 box per warm attempt (at
+most one per 6 min; two per run below the floor) of the market and region that was refused (an on-demand skip-start
+in us-east-2 -> an Era-2 on-demand box there; a spot shortfall -> an Era-2 spot box where the lineage runs spot, the
+region of its last lost box first): a box with no live booking first, then non-final bookings only, then fewest final
+lanes and least time run; only g boxes of >= 32 vCPU, never Tokyo, never `jh-era2-final` unless us-east-1 on-demand
+was refused. Release = a box-share line, its bookings moved to `ended` ("released for the lineage"), the tags
+re-checked (controller=jane-hegemon, lane-pool `jh-era2-*`), then `fleet down --box ID --terminate` (transient unit),
+and the freed vCPU held for 35 min in `fleet/lineage-hold.json`, which only `jh-era2-*` plans subtract
+(`quota.lineage_holds`), so another Era-2 `fleet up` cannot take it first. It launches nothing and never touches the
+lineage's boxes: the driver's warm pool takes the quota at its next attempt, which is at most one `fleet up` per
+30 min (`lineages.py` WARM_EVERY_S, counted from the blocked attempt), so a release helps within <= 30 min; nothing
+re-triggers it sooner short of a new capacity plan. The final-box tripwire above still runs, after the useful release
+in the same run. A fleet status older than 20 min now does nothing (logged loudly): a stale file is not evidence that
+the lineage needs quota. Caveat: in us-east-1 the fleet keeps the 32-vCPU margin away from jh-l1 too, so a release
+there only helps once usage falls below quota - 64.
 
 ## Tokyo (ap-northeast-1): Era-2 authoring and kit boxes only
 
@@ -193,6 +213,19 @@ Smoke, 2026-11-16: `i-03e4cc64a83a020a2`, one-time spot c7i.8xlarge in us-east-2
 capacity), ssh 18 s, cloud-init done 44 s, ready 46 s after launch; `down` terminated it after 104 s ($0.01). A second
 box launched with `--hours 0.05` was powered off by its own `jh-autooff.timer` at the tag deadline and terminated
 (`Client.InstanceInitiatedShutdown`). Log: `/data/jane-hegemon/fleet/cpu-smoke-20261116T2325Z.log`.
+
+### The shared Era-2 CPU box (`jh-era2-cpu`, D102)
+
+One c7a/c7i.16xlarge (64 x86 cores, spot persistent, us-east-1/2) for workers' NEW sweeps and test suites, off the
+devbox. Workers reach it only through `scripts/era2_cpu.py run --worker W --cores N -- <cmd>` (rsync of their worktree
+to the same path, a `systemd-run --scope` with CPUQuota/MemoryMax, core accounting under flock in
+`/data/jane-hegemon/era2/cpu-runs.json`, a refused-path list for sealed/Vault/exam material; tests
+`scripts/tests/test_era2_cpu.py`). Each run writes `~/.jane-hegemon/jobs/era2cpu-*.pid`, so the probe counts it as a
+controller job and the idle sweep never stops the box under a run. Idle time is per campaign
+(`config.IDLE_MINUTES_BY_CAMPAIGN`): 30 min for `jh-era2-cpu`, `IDLE_MINUTES` (15) for every other campaign
+(`tests/test_cpu.py test_era2_cpu_box_idle_30_minutes_and_busy_under_a_scope`). Measured parity with the devbox
+(aarch64): kit build scene_sha256, realism check output, plan/reach sweep output and suite results identical
+(era2/BOXES.md "The shared CPU box").
 
 ## Shared tenancy
 

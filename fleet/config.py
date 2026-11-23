@@ -23,6 +23,14 @@ WAIT_TIMEOUT = 600        # `aws ec2 wait …` ceiling
 SSH_CONNECT_TIMEOUT = 10
 MAX_HOURS = 12            # gpubox-autooff caps every shutoff value at 12 h after it first sees it
 IDLE_MINUTES = 15
+# Per-campaign idle time (idle-sweep): the shared Era-2 CPU box (scripts/era2_cpu.py, D102) waits 30 min between
+# workers' runs; every other campaign keeps IDLE_MINUTES.
+IDLE_MINUTES_BY_CAMPAIGN = {"jh-era2-cpu": 30}
+
+
+def idle_minutes(campaign: str | None) -> int:
+    return IDLE_MINUTES_BY_CAMPAIGN.get(str(campaign or ""), IDLE_MINUTES)
+
 IDLE_GPU_UTIL = 10        # percent
 VCPU_PER_LANE = 4         # <= 1 Isaac server per 4 free vCPU (evals are CPU-bound)
 LANE_CAP = {"g7.8xlarge": 6}   # Jane: <= 6 lanes per g7.8xlarge

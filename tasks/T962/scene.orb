@@ -157,14 +157,14 @@ part "stock_rack" {
   visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.264, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
   visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.252, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
   visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.24, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
-  visual "box" { size = [0.1500, 0.1200, 0.0020] m at = [0.4500, -0.2500, 0.7870] m color = "#5b6167" }   # dustpan floor (open toward the spill)
-  collision "box" { size = [0.1500, 0.1200, 0.0020] m at = [0.4500, -0.2500, 0.7870] m }
-  visual "box" { size = [0.1500, 0.0040, 0.0250] m at = [0.4500, -0.3120, 0.7985] m color = "#5b6167" }   # dustpan back
-  collision "box" { size = [0.1500, 0.0040, 0.0250] m at = [0.4500, -0.3120, 0.7985] m }
-  visual "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.3730, -0.2500, 0.7985] m color = "#5b6167" }   # dustpan side
-  collision "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.3730, -0.2500, 0.7985] m }
-  visual "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.5270, -0.2500, 0.7985] m color = "#5b6167" }   # dustpan side
-  collision "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.5270, -0.2500, 0.7985] m }
+  visual "box" { size = [0.2000, 0.1200, 0.0020] m at = [0.4500, -0.2500, 0.7870] m color = "#5b6167" }   # dustpan floor (open toward the spill)
+  collision "box" { size = [0.2000, 0.1200, 0.0020] m at = [0.4500, -0.2500, 0.7870] m }
+  visual "box" { size = [0.2000, 0.0040, 0.0250] m at = [0.4500, -0.3120, 0.7985] m color = "#5b6167" }   # dustpan back
+  collision "box" { size = [0.2000, 0.0040, 0.0250] m at = [0.4500, -0.3120, 0.7985] m }
+  visual "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.3480, -0.2500, 0.7985] m color = "#5b6167" }   # dustpan side
+  collision "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.3480, -0.2500, 0.7985] m }
+  visual "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.5520, -0.2500, 0.7985] m color = "#5b6167" }   # dustpan side
+  collision "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.5520, -0.2500, 0.7985] m }
   visual "box" { size = [0.0300, 0.0900, 0.0120] m at = [0.4500, -0.3600, 0.8060] m color = "#2a2c30" }   # dustpan handle
 }
 
