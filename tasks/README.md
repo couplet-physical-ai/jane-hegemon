@@ -204,6 +204,49 @@ Scored first-time dev uses offsets +0..+R-1. Validation uses **+16..+19 only** (
    tasks. Without it, `run()` consumes the decision before the attempt and the branch stays withheld. Lineage 3 runs
    that way, byte for byte.
 
+## Era 2 families (D99): articulated, in-hand, lab handling (era2-fam-a, Nov 23)
+
+A task's family is task.json `family` (0-9, D99; absent = 0, pick-and-place). Three families have kit support of
+their own, each in a new module; a task without their keys runs byte for byte as before.
+
+| family | kit module | package keys | teacher | referee kind |
+|---|---|---|---|---|
+| 3 articulated | `tasks/kit/articulated.py` | `articulated: [{id, body, joint, type, anchor, dir, damping, spring?, affordances}]`; `routine_cfg.articulated {dir, closed_xy, goal_m, over_m, tol_m, load_kg}`; a condition's `layout.conditions.<c>.joints {"<body>/<joint>": {damping, stiffness, target}}` | `make_articulated()`: find the handle bar, grasp it top-down, pull straight along `dir`, release, look again, re-pull the rest | `joint` (machine.list, `machine` = the articulated `id`) |
+| 7 in-hand reorienting | `tasks/kit/inhand.py` | `routine_cfg.reorient {top_rgb, axis?}`; the nominal layout lays the item on its side | `make_reorient_up()`: the kit's pivot as the task's own (never withheld) skill, then the pick and place | `face_up {object, axis, max_tilt_deg}` |
+| 8 precise lab handling | `tasks/kit/labhandle.py` | `rack_orb()` / `rack_cells()` author the rack in scene.orb; `place.spots` = its cells | the kit's `PickPlace` with `hm_res` 0.002 and a release engaged a few mm in the cell | `in_slot {object, slots, floor_z, height, tol_xy, tol_z, max_tilt_deg}` |
+
+**Articulated props.** The moving part is an ordinary dynamic Orb item. `python3 -m tasks.kit.build` joins it to the
+world with one PhysX prismatic or revolute joint (+X of the joint frame = `dir`, so the coordinate is the opening, 0 at
+the authored pose), a drive with stiffness 0 and the runner's or hinge's damping (SI in task.json; a revolute drive is
+per degree in USD), `customData.exowatt {id, state_api}` on the body so `lab_autonomy.machines` lists it like any lab
+machine (live joint coordinate and `aff_<name>` frames), and **no joint limits**: the stops are the prop's own collision
+geometry, as in lab-equip's cabinets (a drawer front overlapping the carcass, a tab on its back panel meeting the front
+rail). A start opening is plain layout (the body's `at` moved along `dir`). Not modelled yet: Coulomb friction on the
+joint (PhysX joint friction exists only for articulation joints; the drag is viscous), detents and latches (they need a
+mechanism in geometry, like cabinet_short_1's cam, or a behaviour script), helical joints (screw caps: step 2 with tool
+use).
+
+**Authoring three more tasks per family, quickly** (the prototypes T931, T971 and T981 are the templates; generator:
+`/data/jane-hegemon/sealed/ft-validate/_fama/gen_fama.py`):
+1. Copy a READY task of an admitted room (room geometry, stock, dressing, finishes and light rig exactly as admitted),
+   drop its hero parts, add the family's parts, and set `family`, `authored_for`, `conditions` (nominal + 2) and the
+   family's keys above. A finishes rule may name only colours the scene still has (the build refuses others).
+2. Family 3: keep the handle's projection from the carcass at 65 mm or more and the handle bar's top 6 mm above its
+   posts (`top_band` 0.004): the gripper's housing is wide along the closing direction, and a 47 mm bow handle left no
+   grasp (T931 v1). Pull distances up to ~11 cm toward the robot from x ~0.50 reach on either arm. A lid or door:
+   `type: revolute`, `dir` = the hinge axis right-handed so + opens; its teacher (a hook-and-swing pull) is still to be
+   written: the drawer pull is the only articulated teacher today.
+3. Family 7: reuse a validated reorient layout (lying x ~0.50, top end pointing away and toward the arm that stands it,
+   T576's v:tipped) and vary the face it lies on (`rpy_deg` [90,0,0] or [0,90,0]) or its yaw by <= 15 degrees; score
+   with `face_up` on the marked face's normal.
+4. Family 8: `rack_orb(inner = item diameter + 2 x clearance, wall 0.010, depth >= half the item's height)`: the 10 mm
+   walls' chamfers capture +-6 mm (the pole camera puts a 20 mm vial's centre ~3 mm off; 4 mm walls failed every
+   cell). Release target 4 mm into the cell (`drop_clear` = depth - 0.004), grasp the top 6 mm (`grip_depth` 0.006) so
+   the fingers stay above racked neighbours; `spots` + `spots_any` for "the first free cell".
+5. Build (`buildall.sh` pattern: build, realism levels 2-4, check), smoke one seed per cell on the box, then the
+   contract: `tasks.validate --checks 1,4,5`, `tasks.reference check`, the canary windows. Prototypes keep task.json
+   `status: "prototype"`: `tasks.validate.set_pool` then writes `pool: "prototype"`, never `ready`.
+
 ## The diversity ledger (D60)
 
 `diversity-ledger.json` holds one entry per task ever authored (P4a included): its verbs, the objects acted on, the

@@ -174,6 +174,9 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
     tex = finishes(stage, dst, json.loads((tdir / "task.json").read_text()).get("finishes") or [])
     texture_looks(stage, tdir, tex)
     smooth_visuals(stage)
+    if tj.get("articulated"):   # D99 family 3: the props' joints (tasks.kit.articulated); without the key nothing changes
+        from .articulated import author   # noqa: PLC0415
+        author(stage, tj)
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
     dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit"}

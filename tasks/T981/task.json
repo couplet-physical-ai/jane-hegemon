@@ -1,0 +1,445 @@
+{
+ "id": "T981",
+ "title": "Seat the sample vial in the vial rack",
+ "setting": "Materials sample cold room, wire shelving: the robot works on shelf B (a ribbed grey polymer mat on chrome wire, a yellow label strip with printed shelf labels, a steel stop along its back), a white sample vial with a green cap standing on the shelf mat, a white moulded vial rack in a white in-test tray with a yellow IN TEST card on the right, labelled sample boxes, a temperature logger and a clipboard with the sample log on the far half, shelves A and C of sample boxes above and below; insulated white panel walls, an evaporator unit with fan guards, more shelving and a heavy door standing open with a strip curtain around it.",
+ "lighting": "Mixed: two cold 6500 K vapour-proof fittings, one over the shelving and one by the evaporator, and warm 3000 K corridor light spilling through the open door across the floor and the near shelf.",
+ "objects": [
+  "vial: white HDPE sample vial 20 mm x 60 mm with a green screw cap and a printed sample label, 22 g, standing on the shelf mat",
+  "vial rack: white moulded polypropylene block of 2 x 4 square cells, 22 mm inside, 30 mm deep, 32 mm pitch, chamfered tops, in the in-test tray",
+  "(v:taken, v:crowded) racked vials: the same vials with blue and red caps already in the rack"
+ ],
+ "goal": "The green-cap vial stands seated in the first free cell of the rack's front row, upright, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:taken",
+   "what": "the first cell of the front row already holds a vial: the robot must notice it and seat the green-cap vial in the next free cell"
+  },
+  {
+   "condition": "v:crowded",
+   "what": "vials stand in the cells next to and behind the target cell: the fingers must stay clear of them while the vial goes into its 1 mm-clearance cell"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:taken",
+  "v:crowded"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:taken": "isaac",
+  "v:crowded": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T981.routine:Routine",
+ "gt": "tasks.T981.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Cold room, shelf B: the sample vial with the green cap (white, about 20 mm across and 60 mm tall) is standing on the shelf. Seat it upright in the white vial rack in the in-test tray on the right, in the first free cell of the front row counting from the left, all the way down.",
+ "station_label": "Exowatt Austin materials sample cold room, shelf B",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "vial": {
+    "at": [
+     0.47,
+     0.02,
+     0.814
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 30
+   },
+   "vial_b": {
+    "absent": true
+   },
+   "vial_c": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:taken": {
+    "items": {
+     "vial_b": {
+      "absent": false,
+      "at": [
+       0.404,
+       -0.292,
+       0.822
+      ],
+      "yaw_deg": 0
+     }
+    }
+   },
+   "v:crowded": {
+    "items": {
+     "vial_b": {
+      "absent": false,
+      "at": [
+       0.404,
+       -0.324,
+       0.822
+      ],
+      "yaw_deg": 0
+     },
+     "vial_c": {
+      "absent": false,
+      "at": [
+       0.436,
+       -0.292,
+       0.822
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "vial",
+   "size": [
+    0.02,
+    0.02,
+    0.06
+   ],
+   "mass": 0.022,
+   "mu": 0.45,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    0.02
+   ],
+   "half": [
+    0.08,
+    0.1
+   ],
+   "surface_z": 0.784
+  },
+  "place": {
+   "center": [
+    0.404,
+    -0.292
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.033,
+   "spots": [
+    [
+     0.404,
+     -0.292
+    ],
+    [
+     0.404,
+     -0.324
+    ],
+    [
+     0.404,
+     -0.356
+    ],
+    [
+     0.404,
+     -0.388
+    ]
+   ],
+   "spots_any": true
+  },
+  "place_check": {
+   "center": [
+    0.404,
+    -0.292
+   ],
+   "half": [
+    0.011,
+    0.011
+   ],
+   "surface_z": 0.792
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "vial_seated_in_a_front_cell",
+    "kind": "in_slot",
+    "object": "vial",
+    "slots": [
+     [
+      0.404,
+      -0.292
+     ],
+     [
+      0.404,
+      -0.324
+     ],
+     [
+      0.404,
+      -0.356
+     ],
+     [
+      0.404,
+      -0.388
+     ]
+    ],
+    "floor_z": 0.792,
+    "height": 0.06,
+    "tol_xy": 0.003,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6
+   },
+   {
+    "name": "vial_in_the_first_free_cell",
+    "kind": "in_slot",
+    "object": "vial",
+    "slots": [
+     [
+      0.404,
+      -0.292
+     ]
+    ],
+    "floor_z": 0.792,
+    "height": 0.06,
+    "tol_xy": 0.003,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6,
+    "conditions": [
+     "nominal",
+     "v:crowded"
+    ]
+   },
+   {
+    "name": "vial_in_the_next_free_cell",
+    "kind": "in_slot",
+    "object": "vial",
+    "slots": [
+     [
+      0.404,
+      -0.324
+     ]
+    ],
+    "floor_z": 0.792,
+    "height": 0.06,
+    "tol_xy": 0.003,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6,
+    "conditions": [
+     "v:taken"
+    ]
+   },
+   {
+    "name": "vial_at_rest",
+    "kind": "at_rest",
+    "object": "vial"
+   },
+   {
+    "name": "vial_released",
+    "kind": "released",
+    "object": "vial",
+    "opening_min": 0.016
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "vial_rack"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "vial",
+    "vial_b",
+    "vial_c"
+   ],
+   "of_color": [
+    "#efefea"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "vial",
+    "vial_b",
+    "vial_c"
+   ],
+   "of_color": [
+    "#2a8a5a",
+    "#2a6fb0",
+    "#b8322a"
+   ],
+   "roughness": 0.35,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#5b6167",
+    "#4a4f55"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#2e6b3a",
+    "#c0392b",
+    "#8a6a3a"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8dad6",
+    "#d9b81f",
+    "#e3b81f",
+    "#5a5d61",
+    "#12261a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e6e7e3",
+    "#c9cbc7",
+    "#cfdde0"
+   ],
+   "roughness": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9c8f80"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    -0.3,
+    2.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "realism": {
+  "site": "cold_room",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 8,
+ "pool": "prototype",
+ "status": "prototype",
+ "scene_sha256": {
+  "mjcf": "644a986cd52dfce2a6a45505a4be7a3c54f7f75745bb25347af033cd477a3d71",
+  "usd": "092b474c3f5d410f11f3b799b436bca5c724b809f77a7439a7359ff4d22c2039",
+  "isaac": "cf12e5905b9dc897650f0283aa95e3204f9436ec713d2784dc0b62905067dc92",
+  "realism": "8ef578e70240c8ddbef1e4dc3c0fedb6e430eeedd71a90669ef78f3cb139e627",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "9aa0f04d65d40dac94349aec843fce48282bd51801a87b8eaad27d5148fb1731",
+  "realism4": "6657ee3a1fabbda175b13012f5331acd59022b9dfe6e37a7fa005a07b6719141"
+ }
+}

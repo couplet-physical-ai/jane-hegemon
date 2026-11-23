@@ -18,7 +18,10 @@ Kinds (all in the task's stage frame: Z up, metres):
 - left_start: the object is more than min_m (5 cm) from where the layout put it;
 - not_moved: within tol_m (3 cm) of it;
 - (any kind) conditions: [..] limits a check to those conditions (an object absent in the others);
-- joint: a named joint of an articulated prop within [min, max] (doors), read from the server's machine list;
+- joint: a named joint of an articulated prop within [min, max] (doors; tasks.kit.articulated's drawers and lids: the
+  `machine` = its articulated `id`, the `joint` its joint name), read from the server's machine list;
+- face_up (tasks.kit.inhand): the object's local `axis` within max_tilt_deg of world up (a marked face up);
+- in_slot (tasks.kit.labhandle): the object seated upright in one of `slots` (a vial in a rack cell);
 - not_lifted: the object was never lifted: its highest point over the episode (the origin's stage z, sampled at 10 Hz by
   the referee's own monitor, tasks.kit.register; without a monitor, its z now) at most max_rise_m (5 mm) above where
   the layout put it (a slide: pushed along its support, never carried).
@@ -123,6 +126,12 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
                 ok = float(np.linalg.norm(T[:3, 3] - ref)) <= float(c.get("tol_m", 0.03))
             elif kind == "joint":
                 ok = _joint_ok(bench, c)
+            elif kind == "face_up":   # D99 family 7 (tasks.kit.inhand)
+                from .inhand import face_up_ok   # noqa: PLC0415
+                ok = face_up_ok(T, c["axis"], float(c.get("max_tilt_deg", 15)))
+            elif kind == "in_slot":   # D99 family 8 (tasks.kit.labhandle)
+                from .labhandle import in_slot_ok   # noqa: PLC0415
+                ok = in_slot_ok(T, c)
             elif kind == "not_lifted":
                 ref = np.asarray(((kit or {}).get("layout", {}).get("items", {}).get(obj) or {}).get("at") or c["at"], float)
                 zmax = max(float(T[2, 3]), float((track or {}).get(obj, -math.inf)))
