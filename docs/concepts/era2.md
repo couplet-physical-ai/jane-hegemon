@@ -46,7 +46,7 @@ reporting, not gates. A new family starts near zero; that is the new yardstick, 
 | `lineage.log` | one line per scored arm: `gen N <tag> (<split>, <candidate>): Era 2 O .. (K .., F ..); family mean O ..; <family> O .. K .. F ..; ...; Era-1 line (pick-and-place, n retained scenarios) K ..` | `stage/round.py era2_report` |
 | `events.jsonl` `first-time` | additive `era: 2`, `era2 {O, K, F}`, `family_mean_O`, `families {"<f>": {name, K, F, O, k_scenarios, f_scenarios}}`, `era1 {K, scenarios, of}` | the same |
 | `events.jsonl` `generation-verdict` | the same additive fields for the champion after the verdict | `scripts/lineages.py verdicts` |
-| `lineages/lineage-N/STATUS.md` | an "Era 2" table in the first-time block (with F_ref per family) and the Era-1 line, also computed on lineage N−1's champion rows | `scripts/lineages.py write_ft_status` |
+| `lineages/lineage-N/STATUS.md` | an "Era 2" table in the first-time block (with F_ref per family and the direct-known tasks' mean reference score per family, `era2.py direct_ref`, so a low-headroom family is visible) and the Era-1 line, also computed on lineage N−1's champion rows | `scripts/lineages.py write_ft_status` |
 | the dossier | "Era 2 by task family": the champion's K, F and O per family and the Era-1 line; aggregates only, no task id, Veil-clean | `pack/families.ts era2Dossier` |
 | the D83 reference | `per_family` in `reference/results/lineage-N.json` (F_ref per family) | `stage/refarm.py per_family` |
 
@@ -85,6 +85,29 @@ Every other family takes its READY tasks:
 - unmarked tasks fill the first-time set first.
 
 What is missing is reported as the step's shortfall: never faked, the step waits.
+
+**The step minimum** (D99 note 5 ruling 3; `stage/families.py ENTRY_MIN`, `STEP_MIN_FAMILIES`):
+- a new family (not family 0, not in the previous exam's `families`) enters a step exam only with at least
+  **1 direct-known and 2 first-time** READY tasks (train, a dev first-time task and a sealed one); it takes up to its
+  targets (3 + 3 at step 1). A new family without a marked direct-known task keeps one unmarked task for its known
+  set when its first-time minimum still holds;
+- a family below the minimum is left out of `families` (and `era2.targets`), with a line in the report:
+  `family 3 (articulated): 1 direct-known, 1 first-time READY: below the minimum 1 + 2, held to the next step`;
+- the report ends with `step exam ready: yes/no (N of M new families qualify; needs >= 2)`. `plan --write` refuses
+  (exit 3) when it is not ready; the dry run always prints;
+- a held family is new again at step k+1 (it is not in step k's exam), so step k+1's plan picks it up with that
+  step's own families, under the same minimum. A family that entered stays, whatever is ready.
+- With 1 + 2 the Vault's stratified draw holds out 1 and leaves 1 dev; the boundary's join (`era2_pool`) may still
+  fill the family up to its target from the ready pool.
+
+**Admission bars** (D99 note 5 ruling 1). The D83 reference check runs on every Era-2 task:
+- first-time tasks and every other task: reference mean **<= 0.60** (D83, unchanged);
+- direct-known tasks (task.json `"origin": "era2-direct"`, authored for lineage >= 9): reference mean **<= 0.90**.
+  Authors still aim for <= 0.60.
+- The constant is `tasks/reference.py DIRECT_BAR` (`bar_for`); the driver's `d83_admits` and tasks.validate's
+  `passed` / `pool` read it from there. The record (`validation.reference`) carries `bar` and `bar_rule`.
+- A task re-marked direct-known after its check: `python3 -m tasks.reference rejudge <TID>` re-judges the same
+  record at its new bar, with no box.
 
 The plan also reports the dev cells per library and the estimated wall time. Above `--max-hours` (10) a library pair,
 it cuts the dev reps first (coverage before precision), down to 2.

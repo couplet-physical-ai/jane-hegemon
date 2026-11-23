@@ -3,6 +3,7 @@
     python3 -m tasks.reference check <TID> --box i-... [--lanes 4] [--port0 8860] [--run DIR] [--fake]
     python3 -m tasks.reference verify           the reference dir against its manifest (sha256 of every file)
     python3 -m tasks.reference show <TID>       the task's validation.reference record and whether it admits the task
+    python3 -m tasks.reference rejudge <TID>    re-judge a real record at the task's bar (no box; see "The bar")
 
 (cwd: a jane-hegemon checkout or worktree with the package under tasks/, like `python3 -m tasks.validate`.)
 
@@ -26,6 +27,11 @@ the diversity ledger's `lineage`, else the id's hundreds digit) the reference re
 tasks.validate's `passed` (and so in the ready pool), and the boundary's ready-pool join (scripts/lineages.py
 `ready_pool`) refuses such a task without a passing record (`admits`).
 
+**The bar** (D99 note 5 ruling 1, `bar_for`): D83's 0.60 for every task, except a direct-known Era-2 task (task.json
+`"origin": "era2-direct"`, authored for lineage >= 9), admitted at mean <= 0.90 (DIRECT_BAR, the one constant: the driver's
+`d83_admits` and tasks.validate read it from here). The record says which bar applied (`bar`, `bar_rule`). A task
+re-marked direct-known after its check is re-judged without a box (`rejudge`: same cells, same mean, its new bar).
+
 `--fake` (tests and offline smokes only): no box; every cell's outcome is a deterministic stand-in
 (JH_REFERENCE_FAKE_RATE, default 0.5). A fake record carries `fake: true` and never admits a task.
 """
@@ -45,7 +51,10 @@ ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
 REF_ID = "ref-r1rs-2c7c6cb5"
 LIBRARY_SHA = "2c7c6cb521d2bab9"     # scripts/lineages.py files_sha_full(library/)[:16]
 HARNESS_SHA = "1d0d6f6dfab480eb"     # the same over harness/
-BAR = 0.60
+BAR = 0.60                           # D83: every task (first-time tasks of Era 2 included)
+DIRECT_BAR = 0.90                    # D99 note 5 ruling 1: direct-known Era-2 tasks (task.json origin "era2-direct")
+DIRECT_ORIGIN = "era2-direct"        # stage/families.py ORIGIN_DIRECT
+DIRECT_FROM_LINEAGE = 9              # Era 2: lineages <= 8 keep D83's bar whatever the task.json says
 MIN_CELLS = 16
 FROM_LINEAGE = 6                     # tasks authored for lineage >= 6 (batch 6 on) need a passing record
 PORT0 = 8860                         # off tasks.validate's default 8810, so both can share a box
@@ -163,8 +172,22 @@ def load_ledger(repo: Path = REPO) -> dict:
         return {}
 
 
-def record_ok(rec) -> tuple[bool, str]:
-    """Does a validation.reference record admit its task (D83)? -> (ok, why not)."""
+def bar_for(t: dict, ledger: dict | None = None) -> float:
+    """The reference bar a task is admitted at (D99 note 5 ruling 1): DIRECT_BAR (0.90) for a direct-known Era-2 task
+    (task.json `origin` "era2-direct", authored for lineage >= 9), else D83's BAR (0.60)."""
+    if t.get("origin") == DIRECT_ORIGIN:
+        n = authored_for(t, ledger)
+        if n is not None and n >= DIRECT_FROM_LINEAGE:
+            return DIRECT_BAR
+    return BAR
+
+
+def bar_rule(bar: float) -> str:
+    return "D99 note 5 ruling 1 (direct-known, <= 0.90)" if bar == DIRECT_BAR else "D83 (<= 0.60)"
+
+
+def record_ok(rec, bar: float = BAR) -> tuple[bool, str]:
+    """Does a validation.reference record admit its task (D83; `bar`: bar_for(task))? -> (ok, why not)."""
     if not isinstance(rec, dict):
         return False, "no validation.reference record (python3 -m tasks.reference check <TID>)"
     if rec.get("fake"):
@@ -172,15 +195,17 @@ def record_ok(rec) -> tuple[bool, str]:
     if rec.get("library_sha") != LIBRARY_SHA or rec.get("harness_sha") != HARNESS_SHA:
         return False, f"the record is not the D83 reference's ({rec.get('library_sha')}/{rec.get('harness_sha')})"
     try:
-        cells, mean, bar = int(rec.get("cells")), float(rec.get("mean")), float(rec.get("bar"))
+        cells, mean, rbar = int(rec.get("cells")), float(rec.get("mean")), float(rec.get("bar"))
     except (TypeError, ValueError):
         return False, "the record has no cells/mean/bar"
-    if bar != BAR:
-        return False, f"bar {bar} != {BAR}"
+    want, bar = bar, rbar
+    if bar != want:
+        return False, f"bar {bar} != {want}" + (" (a direct-known task: python3 -m tasks.reference rejudge <TID>)"
+                                                if want == DIRECT_BAR and bar == BAR else "")
     if cells < MIN_CELLS:
         return False, f"{cells} valid cells < {MIN_CELLS}"
-    if mean > BAR:
-        return False, f"reference mean {mean:.3f} > {BAR} (too easy for the frozen reference)"
+    if mean > want:
+        return False, f"reference mean {mean:.3f} > {want} (too easy for the frozen reference)"
     if rec.get("pass") is not True:
         return False, "the record says pass false"
     return True, ""
@@ -190,19 +215,21 @@ def admits(t: dict, ledger: dict | None = None) -> tuple[bool, str]:
     """The ready pool's D83 rule: a task authored for lineage >= 6 enters only with a passing reference record."""
     if not needs_reference(t, ledger):
         return True, ""
-    return record_ok((t.get("validation") or {}).get("reference"))
+    return record_ok((t.get("validation") or {}).get("reference"), bar_for(t, ledger))
 
 
 # ------------------------------------------------------------------------------------------------ the check
-def score(t: dict, rows: list[dict]) -> dict:
-    """tasks.validate check_champion's numbers (cell mean over valid validation cells) and the D83 verdict."""
+def score(t: dict, rows: list[dict], ledger: dict | None = None) -> dict:
+    """tasks.validate check_champion's numbers (cell mean over valid validation cells) and the verdict at the task's
+    bar (bar_for: D83's 0.60, a direct-known Era-2 task's 0.90)."""
     from tasks import validate as V   # noqa: PLC0415
     sc = V.by_scenario(t, rows)
     allv = [x for v in sc.values() for x in v]
     n_ok = sum(1 for x in allv if x)
     mean = round(n_ok / len(allv), 4) if allv else None
-    return {"cells": len(allv), "n": len(rows), "success": n_ok, "mean": mean, "bar": BAR, "min_cells": MIN_CELLS,
-            "pass": bool(mean is not None and len(allv) >= MIN_CELLS and mean <= BAR),
+    bar = bar_for(t, load_ledger(REPO) if ledger is None else ledger)
+    return {"cells": len(allv), "n": len(rows), "success": n_ok, "mean": mean, "bar": bar, "bar_rule": bar_rule(bar),
+            "min_cells": MIN_CELLS, "pass": bool(mean is not None and len(allv) >= MIN_CELLS and mean <= bar),
             "per_scenario": {s: round(sum(v) / len(v), 3) for s, v in sc.items() if v}}
 
 
@@ -283,6 +310,28 @@ def check(tid: str, box: str | None = None, lanes: int = 4, port0: int = PORT0, 
     return rec
 
 
+def rejudge(tid: str) -> dict:
+    """A real record re-judged at the task's bar (bar_for) without a box: the same frozen reference on the same cells,
+    only the bar differs (D99 note 5 ruling 1: a task re-marked `origin: era2-direct` after its check). Writes
+    task.json validation.reference (bar, bar_rule, pass, rejudged {from_bar, at}) and re-decides `passed` / the pool.
+    -> the record."""
+    from tasks import validate as V   # noqa: PLC0415
+    td = REPO / "tasks" / tid
+    t = json.loads((td / "task.json").read_text())
+    rec = dict((t.get("validation") or {}).get("reference") or {})
+    if not rec or rec.get("fake"):
+        raise SystemExit(f"{tid}: no real validation.reference record to re-judge (python3 -m tasks.reference check)")
+    bar = bar_for(t, load_ledger(REPO))
+    if rec.get("bar") == bar:
+        return rec
+    cells, mean = int(rec.get("cells") or 0), rec.get("mean")
+    rec.update({"bar": bar, "bar_rule": bar_rule(bar),
+                "pass": bool(mean is not None and cells >= MIN_CELLS and float(mean) <= bar),
+                "rejudged": {"from_bar": rec.get("bar"), "at": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime())}})
+    V.write_validation(td, {"reference": rec}, Path(rec.get("sealed_run") or td), sealed=False)
+    return rec
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m tasks.reference", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -296,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("verify", help="the reference dir against its manifest")
     s = sub.add_parser("show", help="a task's record and whether the ready pool would admit it")
     s.add_argument("tid")
+    j = sub.add_parser("rejudge", help="re-judge a task's real record at its bar (origin era2-direct: 0.90), no box")
+    j.add_argument("tid")
     a = ap.parse_args(argv)
     if a.cmd == "verify":
         print(json.dumps(verify(), indent=1))
@@ -305,13 +356,19 @@ def main(argv: list[str] | None = None) -> int:
         led = load_ledger()
         ok, why = admits(t, led)
         print(json.dumps({"task": a.tid, "authored_for": authored_for(t, led), "needs_reference": needs_reference(t, led),
+                          "bar": bar_for(t, led), "bar_rule": bar_rule(bar_for(t, led)),
                           "record": (t.get("validation") or {}).get("reference"), "admits": ok, "why": why or None},
                          indent=1))
+        return 0
+    if a.cmd == "rejudge":
+        rec = rejudge(a.tid)
+        log(f"{a.tid}: reference {rec.get('success')}/{rec.get('cells')} = {rec.get('mean')} at bar {rec['bar']} "
+            f"({rec.get('bar_rule')}) -> {'PASS' if rec['pass'] else 'FAIL'}")
         return 0
     if not 1 <= a.lanes <= 6:
         raise SystemExit("--lanes: 1..6 (at most 6 Isaac servers on a box)")
     rec = check(a.tid, box=a.box, lanes=a.lanes, port0=a.port0, run=a.run, fake=a.fake)
-    log(f"{a.tid}: reference {rec['success']}/{rec['cells']} = {rec['mean']} (bar {BAR}) -> "
+    log(f"{a.tid}: reference {rec['success']}/{rec['cells']} = {rec['mean']} (bar {rec['bar']}) -> "
         f"{'PASS' if rec['pass'] else 'FAIL'}; {rec['sealed_run']}")
     return 0
 

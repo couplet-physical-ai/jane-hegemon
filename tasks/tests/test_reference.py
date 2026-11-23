@@ -251,6 +251,96 @@ class TheCheck(Base):
         self.assertNotIn("fake", rec)
 
 
+class DirectBar(Base):
+    """D99 note 5 ruling 1: a direct-known Era-2 task (origin "era2-direct", authored for lineage >= 9) is admitted at
+    reference mean <= 0.90; every other task keeps D83's 0.60."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.copytree(REPO / "tasks" / "T911", self.tmp / "repo" / "tasks" / "T911")
+
+    def t911(self, **kw) -> dict:
+        p = self.tmp / "repo" / "tasks" / "T911" / "task.json"
+        t = json.loads(p.read_text())
+        t.update(kw)
+        p.write_text(json.dumps(t, indent=1))
+        return t
+
+    def test_bar_for(self):
+        self.assertEqual(R.bar_for({"id": "T911", "origin": "era2-direct"}, {}), R.DIRECT_BAR)
+        self.assertEqual(R.bar_for({"id": "T911", "origin": "era2-direct", "authored_for": 9}, {}), 0.90)
+        self.assertEqual(R.bar_for({"id": "T911"}, {}), 0.60)                                   # no origin
+        self.assertEqual(R.bar_for({"id": "T911", "origin": "first-time"}, {}), 0.60)
+        self.assertEqual(R.bar_for({"id": "T812", "origin": "era2-direct"}, {}), 0.60)          # lineage <= 8
+        self.assertEqual(R.bar_for({"id": "T911", "origin": "era2-direct", "authored_for": 8}, {}), 0.60)
+        from stage import families as FAM
+        self.assertEqual(R.DIRECT_ORIGIN, FAM.ORIGIN_DIRECT)
+
+    def test_record_rule_at_the_direct_bar(self):
+        self.assertTrue(R.record_ok(good_record(mean=0.875, bar=0.9), 0.9)[0])
+        self.assertTrue(R.record_ok(good_record(mean=0.9, bar=0.9), 0.9)[0])
+        self.assertFalse(R.record_ok(good_record(mean=0.9375, bar=0.9), 0.9)[0])
+        self.assertFalse(R.record_ok(good_record(mean=0.875, bar=0.9))[0])        # a 0.90 record on a D83 task
+        ok, why = R.record_ok(good_record(mean=0.5, bar=0.6), 0.9)                # a D83 record on a direct task
+        self.assertFalse(ok)
+        self.assertIn("rejudge", why)
+
+    def test_the_t911_fixture_with_origin_direct_is_admitted(self):
+        """T911's newest real run: 18/24 = 0.75 (over 0.60). With origin era2-direct the check admits it."""
+        t = self.t911(origin="era2-direct")
+
+        def runner(specs, rd, lib, har):   # 18 of 24 cells succeed, as on the real run
+            out = rd / "reference"
+            for i, s in enumerate(specs):
+                tid, cond, prof = s["jh"]["scenario"].split("/")
+                d = out / "out" / tid / cond.replace(":", "-") / prof / f"s{s['seed']}"
+                d.mkdir(parents=True, exist_ok=True)
+                (d / "result.json").write_text(json.dumps({"seed": s["seed"], "success": i % 4 != 0, "valid": True}))
+            return out
+        real = R.verify
+        with mock.patch.object(R, "verify", lambda ref, pinned=True: real(ref, pinned=False)):
+            rec = R.check("T911", runner=runner)
+        self.assertEqual((rec["cells"], rec["success"], rec["mean"]), (24, 18, 0.75))
+        self.assertEqual((rec["bar"], rec["pass"]), (0.90, True))
+        self.assertIn("direct-known", rec["bar_rule"])
+        t = json.loads((self.tmp / "repo" / "tasks" / "T911" / "task.json").read_text())
+        rec2 = {**rec, "library_sha": R.LIBRARY_SHA, "harness_sha": R.HARNESS_SHA}   # the stand-in ref's shas differ
+        self.assertTrue(R.admits({**t, "validation": {"reference": rec2}}, R.load_ledger(self.tmp / "repo"))[0])
+        # without the origin the same record is refused (D83 unchanged), and so is a 0.60 record at 0.75
+        t0 = {k: v for k, v in t.items() if k != "origin"}
+        self.assertFalse(R.admits({**t0, "validation": {"reference": rec2}}, {})[0])
+        ok, why = R.admits({**t0, "validation": {"reference": {**rec2, "bar": 0.6, "pass": False}}}, {})
+        self.assertIn("bar 0.9 != 0.6", R.admits({**t0, "validation": {"reference": rec2}}, {})[1])
+        self.assertIn("0.750 > 0.6", why)
+
+    def test_validate_decides_passed_at_the_task_bar(self):
+        td = self.tmp / "repo" / "tasks" / "T911"
+        self.t911(origin="era2-direct", status="era2-step1")
+        checks = {n: {"pass": True} for n in ("learnability", "veil_canary", "seed_check", "parity")}
+        checks["veil_canary"]["canary"] = {"vs_dressed": True, "outcome": "pass"}
+        rec = good_record(cells=24, success=18, mean=0.75, bar=0.9, **{"pass": True})
+        v = V.write_validation(td, {**checks, "reference": rec}, self.tmp / "x", sealed=False)
+        self.assertTrue(v["passed"])
+        self.assertEqual(json.loads((td / "task.json").read_text())["pool"], "ready")
+        self.t911(origin=None)   # the same record on a task that is not direct-known: 0.75 > 0.60
+        v = V.write_validation(td, {"reference": rec}, self.tmp / "x", sealed=False)
+        self.assertFalse(v["passed"])
+        self.assertEqual(v["dropped"], "reference failed")
+
+    def test_rejudge_moves_a_d83_record_to_the_direct_bar(self):
+        td = self.tmp / "repo" / "tasks" / "T911"
+        old = json.loads((td / "task.json").read_text())["validation"]["reference"]
+        self.assertEqual((old["bar"], old["pass"], old["mean"]), (0.6, False, 0.75))   # the real T911 record
+        self.t911(origin="era2-direct")
+        rec = R.rejudge("T911")
+        self.assertEqual((rec["bar"], rec["pass"], rec["mean"], rec["cells"]), (0.9, True, 0.75, 24))
+        self.assertEqual(rec["rejudged"]["from_bar"], 0.6)
+        t = json.loads((td / "task.json").read_text())
+        self.assertEqual(t["validation"]["reference"], rec)
+        self.assertTrue(R.admits(t, {})[0])
+        self.assertEqual(R.rejudge("T911")["rejudged"], rec["rejudged"])   # already at its bar: unchanged
+
+
 class RepoPool(unittest.TestCase):
     """D83 on the repo: every `pool: ready` task authored for lineage >= 6 carries a passing reference record."""
 
