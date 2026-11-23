@@ -11,6 +11,8 @@ Called by `python -m tasks.kit.batch` (the lane's batch, from the spec's `batch_
   episode's Isaac stage (tasks.kit.stage) and `apply_params` records the layout as set up.
 - learning.eval.tasks.gt_checks: a kit task's checks come from its own score (gt["checks"]); every other task unchanged.
 - lab_autonomy.phase.station_cams("ft:<TID>"): the referee's hero camera from task.json `hero`.
+- a multi-goal task (gt_cfg `goals`, tasks.kit.multistep, D99 family 9): its GT monitor also samples the goals' objects'
+  poses and joints over the episode (the event trace its ordered goals are scored on); every other task unchanged.
 - a task with not_lifted checks (tasks.kit.gt): its GT monitor also follows those objects' highest stage z over the
   episode (RoutineGT's 10 Hz sample) and hands it to the score; every other task gets RoutineGT unchanged.
 - the Jev supervisor (learning.vla.jev.supervisor; floor's FloorSupervisor is a subclass): a kit task is a retry task
@@ -58,7 +60,10 @@ def make_spec_class():
         def gt_monitor(self, bench, cfg, stask=None, policy: str = "scripted"):
             mon = super().gt_monitor(bench, cfg, stask, policy)
             from .gt import tracked   # noqa: PLC0415
+            from .multistep import monitor_class, traced   # noqa: PLC0415 - D99 family 9 (gt_cfg goals only)
 
+            if traced(self.meta) and stask is not None:
+                return monitor_class(T)(self, bench, stask, policy, self.meta)
             names = tracked(self.meta)
             if not names or stask is None:
                 return mon
