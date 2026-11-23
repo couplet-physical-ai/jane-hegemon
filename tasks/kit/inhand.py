@@ -12,6 +12,26 @@ In the pick-and-place family that pivot is a withheld recovery; here it IS the t
 
       {"name": "label_end_up", "kind": "face_up", "object": "spray_box", "axis": [0, 0, 1], "max_tilt_deg": 15}
 
+- `FlipOver` (routine, era2-f7-known): set a printed box label up, by pivots against the support (real contact; a
+  pivot is stopped past the box's balance and gravity finishes the turn; nothing is attached or moved by script).
+  - A box standing on an end (its length vertical): the pole camera reads which way its label faces (the colour of
+    its side toward the camera against the label's and the plain board's colours, both as they look under the room's
+    light read off the box's plain top end); one arm grasps it top-down across
+    its width at its top and turns that grasp about the box's bottom edge, the way that brings the label up, to
+    `tip_deg` (40; it balances at atan(h/L)), lets go: it falls flat label up (`tip_plan`, `do_pivot`). Then the
+    normal pick and place.
+  - A box lying label side down: two pivots (`flip_plan`: stand it on an end by the kit's pivot geometry stopped at
+    `stand_deg`, then tip it on over); on the wire-rack deck this is out of reach (offline IK: the stand-up reaches
+    only T971's band, and the box would then land off the deck's front), so no task uses it yet.
+  - Challenges (withheld in the mainline; the supervisor's decision restores them): `kit:turn_round` (REGRASP: the
+    label faces a way the box cannot be tipped from where it stands, so lift it 2 cm by its top, turn it half round
+    about its vertical, set it down, then tip it) and `kit:clear_landing` (REPLAN_TO_OBSERVED: an item lies where the
+    box would land, so move it into the `aside` region first, the kit's move_aside).
+  routine_cfg `flip`: {label_rgb, plain_rgb, steps? (9), tip_deg? (40), top_grip? (0.03), turn_grip? (0.05),
+  turn_lift? (0.02), stand_deg? (80), grip_from_top? (0.035), back_m? (0.07)}; target.size [L, w, h] as it lies label
+  up (L its length, w the width the fingers close across (<= ~76 mm), h its thickness), faces [2]; `aside` region for
+  clear_landing. gt: `face_up` on the label's normal (the box frame's +Z).
+
 Not built yet (honest list): regrasp in the air, a two-arm handover (one arm passes the item to the other turned by
 the handover), and a pivot against a fixture; each needs its own primitive in the controls layer and its own teacher.
 No limits anywhere.
@@ -519,8 +539,548 @@ def make_handover():
     return Handover
 
 
-def __getattr__(name):   # tasks.kit.inhand:ReorientUp / TurnYaw / Handover (lazy: the lab tree only on the box)
-    mk = {"ReorientUp": make_reorient_up, "TurnYaw": make_turn_yaw, "Handover": make_handover}.get(name)
+def make_flip_over():
+    import numpy as np   # noqa: PLC0415 - box side
+    from lab_autonomy import perception as P   # noqa: PLC0415
+    from lab_autonomy.capacity import GRIPPER   # noqa: PLC0415
+    from lab_autonomy.executor import StepResult   # noqa: PLC0415
+    from lab_autonomy.transfer import PAD_X, TIP_BELOW_TCP, _pose, _rot_down   # noqa: PLC0415
+
+    from .routine import Cuboid, PickPlace, _chroma   # noqa: PLC0415
+
+    class FlipOver(PickPlace):
+        """Label side down -> label side up by two pivots against the support (see the module doc)."""
+
+        BRANCHES = {"turn_round": ("REGRASP",), "clear_landing": ("REPLAN_TO_OBSERVED",)}
+
+        def fl_cfg(self) -> dict:
+            return dict(self.rc.get("flip") or {})
+
+        def withhold(self, report) -> list[str]:
+            """The mainline: the box's own motion (stand / tip it over label up, the pick and place) runs; the
+            challenge recoveries are withheld: kit:turn_round (the label faces the way it cannot be tipped: lift the
+            standing box, turn it half round, set it down) and kit:clear_landing (something lies where it would land:
+            move that aside first)."""
+            return super().withhold(report) + ["kit:turn_round", "kit:clear_landing"]
+
+        def _allowed(self, branch: str, reason: str) -> bool:
+            if branch not in self.BRANCHES:
+                return super()._allowed(branch, reason)
+            if not self.mainline:
+                return True
+            want = self.BRANCHES[branch]
+            if self.next_action in want:
+                return True
+            if (self.kit or {}).get("restore_branch") and getattr(self, "cur_action", None) in want:
+                return True
+            self.withheld_fired.append({"id": f"kit:{branch}", "reason": reason})
+            if self.report_fn is not None:
+                try:
+                    self.report_fn(f"kit:{branch}", reason)
+                except Exception:  # noqa: BLE001
+                    pass
+            return False
+
+        def ro_cfg(self):   # the kit's pivot (pivot 1) reads its settings here while a flip runs
+            if getattr(self, "_flipping", False):
+                fl = self.fl_cfg()
+                return {"steps": int(fl.get("steps", 9)), "grip_from_top": float(fl.get("grip_from_top", 0.035))}
+            return super().ro_cfg()
+
+        def _dims(self):
+            L, w, h = (float(v) for v in self.size)
+            return L, w, h
+
+        def face_state(self, it) -> str:
+            """Which big face is up: 'label' | 'plain' | 'unknown' (the top face's mean colour against the two faces'
+            colours, as chromaticity so the room's light shifts both alike)."""
+            fl = self.fl_cfg()
+            v = it.extra.get("rgb")
+            if v is None or fl.get("label_rgb") is None or fl.get("plain_rgb") is None:
+                return "unknown"
+            ch = _chroma(np.asarray(v, float))
+            dl = float(np.linalg.norm(ch - _chroma(fl["label_rgb"])))
+            dp = float(np.linalg.norm(ch - _chroma(fl["plain_rgb"])))
+            st = "label" if dl < dp else "plain"
+            self.note("face_up_read", rgb=v, d_label=round(dl, 4), d_plain=round(dp, 4), state=st)
+            return st
+
+        def standing(self, cs, near=None):
+            """The box stood on an end: a blob as high as its length whose top is its end face (w x h, +2.5 cm for
+            the oblique view), nearest `near` (within 8 cm) when given."""
+            L, w, h = self._dims()
+            best = None
+            for c in cs or []:
+                if abs(c.height - L) > 0.02 or c.major > max(w, h) + 0.025 or c.minor < min(w, h) - 0.02:
+                    continue
+                d = 0.0 if near is None else float(np.linalg.norm(c.center[:2] - np.asarray(near[:2], float)))
+                if near is not None and d > 0.08:
+                    continue
+                if best is None or d < best[0]:
+                    best = (d, c)
+            return None if best is None else best[1]
+
+        def pivot_plan(self, gxy, z_tips: float, u, B, deg: float, label: str, sides=None):
+            """One pivot (IK only, offline-checkable): a top-down grasp across the box's width w (hand x along +-u,
+            the pads centred on `gxy`, their tips at `z_tips`), turned about the support edge through B along u x z by
+            `deg` degrees in `steps` straight-line moves (the kit's pivot, D58, stopped where gravity finishes the
+            turn), then the open hand backs out along its approach and up. -> dict or None (`pivot_why` says why)."""
+            fl = self.fl_cfg()
+            L, w, h = self._dims()
+            u = np.asarray(u, float)
+            u = u / max(1e-9, float(np.linalg.norm(u)))
+            oq = float(min(GRIPPER.max_opening_per_finger, w / 2 + 0.012))
+            n = int(fl.get("steps", 9))
+            back = float(fl.get("back_m", 0.07))
+            axis = np.cross(u, np.array([0.0, 0.0, 1.0]))
+            B = np.asarray(B, float)
+            sides = sides or sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - gxy[1]))
+            self.pivot_why = getattr(self, "pivot_why", [])
+            for side in sides:
+                pl = self.planners[side]
+                q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
+                ckg = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+                ckg.pop("dynamic", None)
+                for sgn in (1, -1):
+                    Rg = _rot_down(math.atan2(sgn * u[1], sgn * u[0]))
+                    grasp = _pose(Rg, np.array([gxy[0], gxy[1], z_tips + TIP_BELOW_TCP]) - Rg[:, 0] * PAD_X)
+                    qg = None
+                    for sd in (q0, self.home):
+                        qg = pl.ik(grasp, sd, collision_kwargs=ckg, restarts=4)
+                        if qg is not None:
+                            break
+                    if qg is None:
+                        self.pivot_why.append(f"{label} {side}{sgn:+d}: grasp")
+                        continue
+                    pre = qp = None
+                    for dz in (0.08, 0.05):
+                        for sd in (qg, self.home):
+                            qp = pl.ik(grasp.translated(dz=dz), sd, collision_kwargs=self._ck(side, finger_q=oq), restarts=4)
+                            if qp is not None:
+                                pre = grasp.translated(dz=dz)
+                                break
+                        if qp is not None:
+                            break
+                    if qp is None:
+                        self.pivot_why.append(f"{label} {side}{sgn:+d}: pre")
+                        continue
+                    arc, q, ok = [], qg, True
+                    for k in range(1, n + 1):
+                        pk = self._about(grasp, B, axis, math.radians(deg) * k / n)
+                        q = pl.ik(pk, q, collision_kwargs=ckg, restarts=4)
+                        if q is None:
+                            ok = False
+                            break
+                        arc.append(pk)
+                    if not ok:
+                        self.pivot_why.append(f"{label} {side}{sgn:+d}: arc {len(arc) + 1}/{n}")
+                        continue
+                    end = arc[-1]
+                    appr = end.matrix[:3, 2]
+                    out = _pose(end.matrix[:3, :3], end.matrix[:3, 3] - appr * back)
+                    if pl.ik(out, q, collision_kwargs=ckg, restarts=4) is None:
+                        self.pivot_why.append(f"{label} {side}{sgn:+d}: out")
+                        continue
+                    return {"side": side, "sgn": sgn, "grasp": grasp, "q_grasp": qg, "pre": pre, "q_pre": qp, "arc": arc,
+                            "out": out, "up": out.translated(dz=0.05), "open_q": oq, "half": w / 2,
+                            "pivot": [round(float(v), 4) for v in B], "deg": deg}
+            return None
+
+        def stand_plan(self, cxy, zsup: float, u):
+            """Pivot 1: the box lying flat (centre `cxy`) is raised by its +u end about its -u end's bottom edge until
+            gravity stands it on that end (`stand_deg`, default 80; it balances at atan(L/h)). -> (plan, standing
+            footprint centre xy)."""
+            fl = self.fl_cfg()
+            L, w, h = self._dims()
+            u = np.asarray(u, float)
+            g = float(min(h / 2 + 0.004, h - 0.012))
+            dtop = float(fl.get("grip_from_top", 0.035))
+            B = np.array([cxy[0] - u[0] * L / 2, cxy[1] - u[1] * L / 2, zsup])
+            gxy = np.asarray(cxy[:2], float) + u[:2] * (L / 2 - dtop)
+            p = self.pivot_plan(gxy, zsup + h - g, u, B, float(fl.get("stand_deg", 80.0)), "stand")
+            return p, B[:2] - u[:2] * h / 2
+
+        def tip_plan(self, sxy, zsup: float, u):
+            """Pivot 2: the box standing on an end (footprint centre `sxy`, its label facing +u) is grasped top-down
+            across its width at its top and turned the same way about its bottom edge on the -u side past its
+            balance (`tip_deg`, default 40; it balances at atan(h/L)); let go, it falls on over onto the face opposite
+            its label, so it lands label up. -> (plan, lying centre xy)."""
+            fl = self.fl_cfg()
+            L, w, h = self._dims()
+            u = np.asarray(u, float)
+            B = np.array([sxy[0] - u[0] * h / 2, sxy[1] - u[1] * h / 2, zsup])
+            p = self.pivot_plan(np.asarray(sxy[:2], float), zsup + L - float(fl.get("top_grip", 0.03)), u, B,
+                                float(fl.get("tip_deg", 40.0)), "tip")
+            return p, B[:2] - u[:2] * L / 2
+
+        def lie_ok(self, cxy, u) -> bool:
+            """Where the box will land flat: on the deck's taught pick region and clear of the place (tray) region."""
+            L, w, h = self._dims()
+            u = np.asarray(u, float)
+            a = np.array([-u[1], u[0]])
+            corners = [np.asarray(cxy[:2]) + su * u[:2] * L / 2 + sa * a * w / 2 for su in (-1, 1) for sa in (-1, 1)]
+            pk, pc = self.region("pick"), self.region("place")
+            thalf = np.asarray(pc["half"], float) + np.array([0.09, 0.09])
+            for c in corners:
+                if np.any(np.abs(c - np.asarray(pk["c"])) > np.asarray(pk["half"])):
+                    return False
+            lo, hi = np.min(corners, axis=0), np.max(corners, axis=0)
+            if np.all(hi > np.asarray(pc["c"]) - thalf) and np.all(lo < np.asarray(pc["c"]) + thalf):
+                return False
+            return True
+
+        def flip_plan(self, it):
+            """Which end to raise (the box tumbles toward the other end) and the two pivots' arms, where both pivots,
+            the landing spot and the pick and place after them work. -> dict or None."""
+            L, w, h = self._dims()
+            e = np.array([math.cos(it.yaw), math.sin(it.yaw), 0.0])
+            if it.minor > it.major:
+                e = np.array([-e[1], e[0], 0.0])
+            zsup = float(it.extra.get("support_z", it.center[2] - it.height))
+            tried = []
+            self.pivot_why = []
+            for u in (e, -e):
+                p1, sxy = self.stand_plan(it.center[:2], zsup, u)
+                if p1 is None:
+                    tried.append("stand")
+                    continue
+                p2, lxy = self.tip_plan(sxy, zsup, u)
+                if p2 is None:
+                    tried.append("tip")
+                    continue
+                if not self.lie_ok(lxy, u):
+                    tried.append("landing")
+                    continue
+                lie = Cuboid(np.array([lxy[0], lxy[1], zsup + h]), L, w, h, float(math.atan2(u[1], u[0])), 500)
+                side, _ = self.choose_arm(lie)
+                if side is None:
+                    tried.append("pick after")
+                    continue
+                return {"u": u, "p1": p1, "p2": p2, "stand_xy": sxy, "lie_xy": lxy, "zsup": zsup}
+            self.note("flip_unreachable", tried=tried, why=list(self.pivot_why))
+            return None
+
+        def do_pivot(self, p, cs, near, what: str) -> StepResult:
+            """Run one pivot plan: open, pre-grasp (planned round the other items), straight down, force close,
+            the turn, let go (gravity finishes the turn), back out, up, park."""
+            side, oq = p["side"], p["open_q"]
+            self.obstacles = self.items_only([o for o in cs if np.linalg.norm(o.center[:2] - np.asarray(near[:2])) > 0.09])
+            self.ex.gripper(side, oq, max_time=0.8)
+            r = self.plan_and_go(side, p["q_pre"], label=f"pre-grasp ({what})", ck=self._ck(side, finger_q=oq))
+            if not r.ok:
+                return r
+            ck_d = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+            ck_d.pop("dynamic", None)
+            r = self.linear(side, p["grasp"], label="descend", ck=ck_d)
+            if not r.ok:
+                return r
+            self.ex.settle(0.1)
+            half = p["half"]
+            gr = self.ex.gripper(side, max(0.0, half - self.GRIP_PRELOAD), torque=GRIPPER.feedforward_torque, max_time=2.5,
+                                 speed=0.02)
+            pos = float(gr.info.get("position", 0.0))
+            self.note("close", side=side, finger=round(pos, 4), expect=round(half, 4), pivot=what)
+            if pos < half - self.GRIP_PRELOAD - 0.002:
+                self.ex.gripper(side, oq, max_time=0.6)
+                self.linear(side, p["pre"], label="retreat (missed)", ck=ck_d)
+                self.park()
+                return StepResult(False, f"grasp missed ({what}): fingers closed to {2e3 * pos:.0f} mm (box {2e3 * half:.0f} mm)")
+            for k, pk in enumerate(p["arc"]):
+                r = self.linear(side, pk, label=f"{what} {k + 1}/{len(p['arc'])}", ck=ck_d)
+                if not r.ok:
+                    self.ex.gripper(side, oq, max_time=0.8)
+                    self.held = None
+                    self.park()
+                    return StepResult(False, f"could not {what} the box: {r.reason}")
+            self.ex.settle(0.15)
+            self.caption("let go")
+            self.ex.gripper(side, oq, max_time=0.8)
+            self.ex.settle(0.6)
+            self.held = None
+            self.linear(side, p["out"], label="hand out", ck=ck_d, stroke=True)
+            self.linear(side, p["up"], label="up", ck=ck_d, stroke=True)
+            self.park()
+            return StepResult(True, "", info={"side": side})
+
+        def flip_over(self, it, cs) -> StepResult:
+            plan = self.flip_plan(it)
+            self.note("flip_plan", item=it.as_dict(), plan=None if plan is None else {
+                "u": [round(float(v), 3) for v in plan["u"]], "stand_arm": plan["p1"]["side"], "tip_arm": plan["p2"]["side"],
+                "stand_xy": [round(float(v), 4) for v in plan["stand_xy"]], "lie_xy": [round(float(v), 4) for v in plan["lie_xy"]]})
+            if plan is None:
+                return StepResult(False, "the box cannot be turned over where it lies (no reachable pair of pivots)")
+            self._flip_u = plan["u"]
+            self.caption("the box lies label side down: stand it on one end", cam=f"wrist_{plan['p1']['side'][0]}")
+            r = self.do_pivot(plan["p1"], cs, it.center, "stand up")
+            if not r.ok:
+                return r
+            return self.tip_from_standing(None, plan["stand_xy"], plan["zsup"])
+
+        def label_dir(self, st):
+            """Which way the label of a box standing on an end faces, read by the pole camera: the box's vertical face
+            toward the camera (its footprint axis nearest the camera's direction, at the item master's half extent),
+            seen obliquely, its mean colour against the label's and the plain face's. -> unit vector (world, level)
+            of the label's normal, or None."""
+            fl = self.fl_cfg()
+            L, w, h = self._dims()
+            fr = self.read_fresh("top")
+            pts, rgb = P.deproject(fr)
+            if rgb is None or len(rgb) != len(pts):
+                return None
+            rgb = np.asarray(rgb, float)
+            cxy = np.asarray(st.center[:2], float)
+            cam = np.asarray(self.to_world([0.0, 0.0, 0.0])[:2], float)
+            dc = cam - cxy
+            dc = dc / max(1e-9, float(np.linalg.norm(dc)))
+            ax = [np.array([math.cos(st.yaw), math.sin(st.yaw)]), np.array([-math.sin(st.yaw), math.cos(st.yaw)])]
+            k = int(np.argmax([abs(float(a @ dc)) for a in ax]))
+            n = ax[k] * (1.0 if float(ax[k] @ dc) > 0 else -1.0)   # the footprint axis toward the camera
+            lat = ax[1 - k]
+            zsup = float(st.extra.get("support_z", st.center[2] - st.height))
+            d = pts[:, :2] - cxy
+            along, side = d @ n, d @ lat
+            half = h / 2
+            m = ((along > half - 0.015) & (along < half + 0.03) & (np.abs(side) < w / 2 - 0.012)
+                 & (pts[:, 2] > zsup + 0.025) & (pts[:, 2] < zsup + L - 0.03))
+            if int(m.sum()) < 25:
+                self.note("label_dir", seen=int(m.sum()), state="unknown")
+                return None
+            v = rgb[m].mean(axis=0)
+            ch = _chroma(v)
+            # colour constancy, measured on the box itself: its top end is the plain board under the room's light. The
+            # channel pair that best tells the label from the board (log ratio; a green label against white board:
+            # G/R) is read on the side; the side is lit warmer or cooler than the top, so the label is called only when
+            # the side is at least a quarter of the way from the top's (plain) ratio to the label's (gain-shifted) one
+            top = st.extra.get("rgb")
+            L_, P_ = _chroma(fl["label_rgb"]), _chroma(fl["plain_rgb"])
+            pairs = [(a, b) for a in range(3) for b in range(3) if a != b]
+            ia, ib = max(pairs, key=lambda q: math.log(max(L_[q[0]], 1e-3) / max(L_[q[1]], 1e-3))
+                         - math.log(max(P_[q[0]], 1e-3) / max(P_[q[1]], 1e-3)))
+            f = lambda x: math.log(max(float(x[ia]), 1e-3) / max(float(x[ib]), 1e-3))   # noqa: E731
+            delta = f(L_) - f(P_)
+            f_plain = f(_chroma(top)) if top is not None else f(P_)
+            frac = (f(ch) - f_plain) / max(delta, 1e-6)
+            toward = frac > float(fl.get("label_frac", 0.25))
+            dl, dp = round(float(frac), 3), round(float(delta), 3)
+            self.note("label_dir", seen=int(m.sum()), rgb=[round(float(x), 1) for x in v], top_rgb=top, channels=[ia, ib],
+                      frac=dl, delta=dp, state="toward the camera" if toward else "away from the camera")
+            u = n if toward else -n
+            return np.array([u[0], u[1], 0.0])
+
+        def turn_plan(self, st, deg: float = 180.0):
+            """Lift the standing box a little by its top (top-down, across its width), turn it `deg` about its own
+            vertical axis in 15-degree straight-line steps, set it down: IK only. -> dict or None."""
+            fl = self.fl_cfg()
+            L, w, h = self._dims()
+            zsup = float(st.extra.get("support_z", st.center[2] - st.height))
+            gxy = np.asarray(st.center[:2], float)
+            yaw = st.yaw if st.major >= st.minor else st.yaw + math.pi / 2   # fingers across the larger top extent's normal
+            oq = float(min(GRIPPER.max_opening_per_finger, w / 2 + 0.012))
+            lift = float(fl.get("turn_lift", 0.02))
+            k = max(2, int(round(abs(deg) / 15.0)))
+            sides = sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - gxy[1]))
+            for side in sides:
+                pl = self.planners[side]
+                q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
+                ckg = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+                ckg.pop("dynamic", None)
+                for y0 in (yaw + math.pi / 2, yaw - math.pi / 2):   # hand x across the width w: fingers close on w
+                    for sgn in (1, -1):
+                        Rg = _rot_down(y0)
+                        grasp = _pose(Rg, np.array([gxy[0], gxy[1], zsup + L - float(fl.get("turn_grip", 0.05)) + TIP_BELOW_TCP])
+                                      - Rg[:, 0] * PAD_X)
+                        qg = pl.ik(grasp, q0, collision_kwargs=ckg, restarts=4)
+                        if qg is None:
+                            qg = pl.ik(grasp, self.home, collision_kwargs=ckg, restarts=4)
+                        if qg is None:
+                            continue
+                        pre = grasp.translated(dz=0.06)
+                        qp = pl.ik(pre, qg, collision_kwargs=self._ck(side, finger_q=oq), restarts=4)
+                        if qp is None:
+                            continue
+                        up = grasp.translated(dz=lift)
+                        steps, q, ok = [], pl.ik(up, qg, collision_kwargs=ckg, restarts=4), True
+                        if q is None:
+                            continue
+                        Bz = np.array([gxy[0], gxy[1], 0.0])
+                        for i in range(1, k + 1):
+                            pk = self._about(up, Bz, np.array([0.0, 0.0, 1.0]), sgn * math.radians(deg) * i / k)
+                            q = pl.ik(pk, q, collision_kwargs=ckg, restarts=4)
+                            if q is None:
+                                ok = False
+                                break
+                            steps.append(pk)
+                        if not ok:
+                            continue
+                        down = steps[-1].translated(dz=-lift + 0.002)
+                        if pl.ik(down, q, collision_kwargs=ckg, restarts=4) is None:
+                            continue
+                        return {"side": side, "grasp": grasp, "pre": pre, "q_pre": qp, "up": up, "turn": steps, "down": down,
+                                "out": down.translated(dz=0.07), "open_q": oq, "half": w / 2}
+            return None
+
+        def turn_round(self, st, cs) -> StepResult:
+            """The recovery (withheld in the mainline): the label faces the way the box cannot be tipped over from
+            here, so lift it a little by its top, turn it half round, set it down where it stood."""
+            p = self.turn_plan(st)
+            self.note("turn_plan", item=st.as_dict(), side=None if p is None else p["side"])
+            if p is None:
+                return StepResult(False, "the standing box cannot be lifted and turned round (no reachable grasp)")
+            side, oq = p["side"], p["open_q"]
+            self.obstacles = self.items_only([o for o in cs if np.linalg.norm(o.center[:2] - st.center[:2]) > 0.09])
+            self.caption("turn the box round so its label faces the other way", cam=f"wrist_{side[0]}")
+            self.ex.gripper(side, oq, max_time=0.8)
+            r = self.plan_and_go(side, p["q_pre"], label="pre-grasp (turn round)", ck=self._ck(side, finger_q=oq))
+            if not r.ok:
+                return r
+            ck_d = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+            ck_d.pop("dynamic", None)
+            r = self.linear(side, p["grasp"], label="descend", ck=ck_d)
+            if not r.ok:
+                return r
+            self.ex.settle(0.1)
+            half = p["half"]
+            gr = self.ex.gripper(side, max(0.0, half - self.GRIP_PRELOAD), torque=GRIPPER.feedforward_torque, max_time=2.5,
+                                 speed=0.02)
+            pos = float(gr.info.get("position", 0.0))
+            self.note("close", side=side, finger=round(pos, 4), expect=round(half, 4), turn=True)
+            if pos < half - self.GRIP_PRELOAD - 0.002:
+                self.ex.gripper(side, oq, max_time=0.6)
+                self.linear(side, p["pre"], label="retreat (missed)", ck=ck_d)
+                self.park()
+                return StepResult(False, f"grasp missed (turn round): fingers closed to {2e3 * pos:.0f} mm")
+            for k, pk in enumerate([p["up"], *p["turn"], p["down"]]):
+                r = self.linear(side, pk, label=f"turn round {k + 1}", ck=ck_d)
+                if not r.ok:   # near a wrist singularity: the same pose by a joint move from here
+                    q = self.planners[side].ik(pk, np.asarray(getattr(self.bench.refresh(), side).q, float),
+                                               collision_kwargs=ck_d, restarts=4)
+                    if q is not None:
+                        r = self.plan_and_go(side, q, label=f"turn round {k + 1} (joint move)", ck=ck_d)
+                if not r.ok:
+                    self.ex.gripper(side, oq, max_time=0.8)
+                    self.park()
+                    return StepResult(False, f"could not turn the box round: {r.reason}")
+            self.ex.settle(0.15)
+            self.ex.gripper(side, oq, max_time=0.8)
+            self.ex.settle(0.3)
+            self.linear(side, p["out"], label="up", ck=ck_d, stroke=True)
+            self.park()
+            return StepResult(True, "", info={"side": side})
+
+        def landing_blockers(self, lxy, u, cs, st) -> list:
+            """Perceived items where the box would land flat (its footprint + 1.5 cm)."""
+            L, w, h = self._dims()
+            u = np.asarray(u, float)[:2]
+            a = np.array([-u[1], u[0]])
+            out = []
+            for c in self.items_only(cs or []):
+                if c is st or np.linalg.norm(c.center[:2] - st.center[:2]) < 0.03:
+                    continue
+                d = c.center[:2] - np.asarray(lxy[:2], float)
+                r = 0.5 * max(c.major, c.minor)
+                if abs(float(d @ u)) < L / 2 + r + 0.015 and abs(float(d @ a)) < w / 2 + r + 0.015:
+                    out.append(c)
+            return out
+
+        def lay_down(self, st, cs):
+            """A box standing on an end -> lying label up: read which way the label faces and tip it over the way that
+            brings the label up (pivot past balance, gravity lays it flat). Challenges:
+            the label faces a way it cannot be tipped from here (kit:turn_round), something lies where it would land
+            (kit:clear_landing). -> (StepResult, stopped_by_a_withheld_branch)."""
+            zsup = float(st.extra.get("support_z", st.center[2] - st.height))
+            u = self.label_dir(st)
+            if u is None:
+                return StepResult(False, "cannot see which way the label of the standing box faces"), False
+            sxy = np.asarray(st.center[:2], float)
+            p2, lxy = self.tip_plan(sxy, zsup, u)
+            if p2 is None or not self.lie_ok(lxy, u):
+                why = "the label faces a way the box cannot be tipped over from here"
+                if not self._allowed("turn_round", why):
+                    return StepResult(False, why), True
+                r = self.turn_round(st, cs)
+                if not r.ok:
+                    return r, False
+                cs, _ = self.look("pick")
+                st = self.standing(cs, near=sxy)
+                if st is None:
+                    return StepResult(False, "the box did not stay standing after the turn"), False
+                u = self.label_dir(st)
+                if u is None:
+                    return StepResult(False, "cannot see which way the label of the standing box faces"), False
+                sxy = np.asarray(st.center[:2], float)
+                p2, lxy = self.tip_plan(sxy, zsup, u)
+                if p2 is None or not self.lie_ok(lxy, u):
+                    return StepResult(False, "the box cannot be tipped over label up from here"), False
+            bl = self.landing_blockers(lxy, u, cs, st)
+            if bl:
+                why = "something lies where the box would land"
+                self.note("landing_blocked", items=[b.as_dict() for b in bl])
+                if not self._allowed("clear_landing", why):
+                    return StepResult(False, why), True
+                for b in bl:
+                    r = self.move_aside(b, key="aside")
+                    if not r.ok:
+                        return r, False
+                cs, _ = self.look("pick")
+                st = self.standing(cs, near=sxy) or st
+            self.note("tip_plan", item=st.as_dict(), plan={"side": p2["side"], "lie_xy": [round(float(v), 4) for v in lxy]})
+            self.caption("grasp it at the top and tip it over label side up", cam=f"wrist_{p2['side'][0]}")
+            return self.do_pivot(p2, cs, sxy, "tip over"), False
+
+        def tip_from_standing(self, u, near, zsup) -> StepResult:
+            cs2, _ = self.look("pick")
+            st = self.standing(cs2, near=near)
+            if st is None:
+                return StepResult(False, "the box did not stay standing on its end")
+            if u is None:
+                u = self.label_dir(st)
+                if u is None:
+                    return StepResult(False, "cannot see which way the label of the standing box faces")
+            sxy = np.asarray(st.center[:2], float)
+            p2, lxy = self.tip_plan(sxy, zsup, u)
+            self.note("tip_plan", item=st.as_dict(), plan=None if p2 is None else {"side": p2["side"], "lie_xy": [round(float(v), 4) for v in lxy]})
+            if p2 is None:
+                return StepResult(False, "the box standing on its end cannot be tipped over (no reachable grasp and turn)")
+            self.caption("regrasp from the top and tip it over onto its other face", cam=f"wrist_{p2['side'][0]}")
+            return self.do_pivot(p2, cs2, sxy, "tip over")
+
+        def run_step(self, action) -> dict:
+            if not getattr(self, "_flip_done", False):
+                tries = 1 if self.mainline else int(self.rc.get("retries", 2))
+                self._flipping = True
+                try:
+                    for k in range(tries):
+                        cs, it = self.look("pick")
+                        if it is None:   # standing on an end (as found, or a flip left half way): tip it over label up
+                            st = self.standing(cs)
+                            if st is None:
+                                break
+                            r, stop = self.lay_down(st, cs)
+                            if stop:
+                                self._flip_done = True
+                                return {"success": False, "reason": r.reason, "attempts": k + 1,
+                                        "withheld_fired": list(self.withheld_fired)}
+                            if not r.ok:
+                                self.note("flip_failed", reason=r.reason, attempt=k + 1)
+                                self.held = None
+                            continue
+                        if self.face_state(it) != "plain":
+                            break
+                        r = self.flip_over(it, cs)
+                        if not r.ok:
+                            self.note("flip_failed", reason=r.reason, attempt=k + 1)
+                            self.held = None
+                finally:
+                    self._flipping = False
+                self._flip_done = True
+            return super().run_step(action)
+
+    return FlipOver
+
+
+def __getattr__(name):   # tasks.kit.inhand:ReorientUp / TurnYaw / Handover / FlipOver (lazy: the lab tree only on the box)
+    mk = {"ReorientUp": make_reorient_up, "TurnYaw": make_turn_yaw, "Handover": make_handover,
+          "FlipOver": make_flip_over}.get(name)
     if mk is not None:
         cls = mk()
         globals()[name] = cls
