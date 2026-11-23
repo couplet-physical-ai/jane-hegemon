@@ -369,6 +369,26 @@ def turn_about(T, axis_pt, axis, th):
     return out
 
 
+def in_sweep(pts, axis_pt, axis, leaf_dir, a0: float, a1: float, reach: float) -> bool:
+    """Any of `pts` (xyz) inside the sector a leaf of length `reach` sweeps about the hinge axis between openings a0
+    and a1 (rad, either order); `leaf_dir` = the closed leaf's direction from the axis (all in one frame)."""
+    import numpy as np   # noqa: PLC0415
+    lo, hi = min(a0, a1), max(a0, a1)
+    a = np.asarray(axis, float)
+    a = a / np.linalg.norm(a)
+    B = np.asarray(axis_pt, float)
+    ref = B + np.asarray(leaf_dir, float)
+    for p in pts:
+        v = np.asarray(p, float) - B
+        v = v - np.dot(v, a) * a
+        if float(np.linalg.norm(v)) > reach or float(np.linalg.norm(v)) < 1e-6:
+            continue
+        ang = hinge_angle(B, a, ref, np.asarray(p, float))
+        if lo - 1e-9 <= ang <= hi + 1e-9:
+            return True
+    return False
+
+
 def make_hinged():
     """The hinge teacher's routine class (built lazily: tasks.kit.routine needs the lab tree).
 
@@ -393,7 +413,11 @@ def make_hinged():
                    reachable turn is not tried), "arms" (["left", "right"]: the arms that may hold the handle, e.g.
                    only the one on the door's outer side), "load_kg" (2.0), "retreat_m" (0.08),
                    "door": {"width", "height", "thick", "bottom_z"} (optional: the leaf as an obstacle for the park,
-                   from the hinge out along the closed leaf's direction "leaf_dir" [dx, dy] stage)}"""
+                   from the hinge out along the closed leaf's direction "leaf_dir" [dx, dy] stage),
+                   "clear": {"min_h": 0.02, "pad_m": 0.02, "grip_depth": 0.03} (opt-in, the challenge kit:unstack: an
+                   item standing in the leaf's sweep between the seen angle and the goal is set down in the `aside`
+                   region first (PickPlace.move_aside; its size from routine_cfg item_sizes); the mainline stops with
+                   "something stands in the door's swing")}"""
     import numpy as np   # noqa: PLC0415
     from lab_autonomy.executor import StepResult   # noqa: PLC0415
     PickPlace = _routine_base()
@@ -401,7 +425,34 @@ def make_hinged():
 
     class Hinged(PickPlace):
         def hc(self) -> dict:
-            return self.rc["hinged"]
+            """The current step's hinge (routine_cfg steps[i].hinged: several doors in turn), else routine_cfg hinged."""
+            return self.cur.get("hinged") or self.rc["hinged"]
+
+        def run(self, ex) -> dict:
+            """PickPlace.run for doors: every step in turn; a step whose door already stands within its goal is done at
+            its first look (run_step), so a second run after a failed one picks up where the first stopped."""
+            from lab_autonomy.transfer import Scene   # noqa: PLC0415
+            self.ex = ex
+            self.events = []
+            self.scene = Scene()
+            self.obstacles, self.held = [], None
+            self.placed = {}
+            self._gains = None
+            action, self.next_action = self.next_action, None
+            self.cur_action = action
+            self.park()
+            verdict = {"success": False, "reason": "", "attempts": 0}
+            for i in range(len(self.steps)):
+                self.use_step(i)
+                if len(self.steps) > 1:
+                    self.caption(f"next: {self.cur.get('say') or 'the next door'}")
+                verdict = self.run_step(action)
+                verdict["step"] = i
+                action = None
+                if not verdict.get("success"):
+                    break
+            verdict["withheld_fired"] = list(self.withheld_fired)
+            return verdict
 
         def _axis(self):
             a = self.world_T_stage[:3, :3] @ np.asarray(self.hc()["axis"], float)
@@ -416,7 +467,48 @@ def make_hinged():
 
         def withhold(self, report) -> list[str]:
             self.mainline, self.report_fn = True, report
-            return ["kit:look_again", "kit:regrasp"]
+            return ["kit:look_again", "kit:regrasp"] + (["kit:unstack"] if self.any_clear() else [])
+
+        def any_clear(self) -> bool:
+            return any((st.get("hinged") or self.rc.get("hinged") or {}).get("clear") is not None for st in self.steps)
+
+        def grip_depth(self, it) -> float:
+            if it.extra.get("blocker"):   # an item moved out of the swing: a box's grasp, not the handle's
+                return float(min(float((self.hc().get("clear") or {}).get("grip_depth", 0.03)), 0.6 * it.height))
+            return super().grip_depth(it)
+
+        def swing_blockers(self, cs, it, a0: float, a1: float) -> list:
+            """Perceived items standing in the leaf's sweep between openings a0 and a1 (not the handle, not the leaf)."""
+            cl = self.hc().get("clear")
+            d = self.hc().get("door")
+            if cl is None or not d:
+                return []
+            u0 = self.world_T_stage[:3, :3] @ np.asarray([*d["leaf_dir"][:2], 0.0], float)
+            reach = float(d["width"]) + float(cl.get("pad_m", 0.02))
+            pad = math.radians(float(cl.get("pad_deg", 4.0)))
+            lo, hi = (a0, a1 + pad) if a1 >= a0 else (a1 - pad, a0)
+            out = []
+            for c in self.items_only(cs):
+                if it is not None and np.linalg.norm(c.center[:2] - it.center[:2]) < 0.02:
+                    continue
+                if c.height < float(cl.get("min_h", 0.02)) or (c.minor < 0.03 and c.height > 0.12):   # low / the leaf
+                    continue
+                e1 = np.array([math.cos(c.yaw), math.sin(c.yaw), 0.0]) * c.major / 2
+                e2 = np.array([-math.sin(c.yaw), math.cos(c.yaw), 0.0]) * c.minor / 2
+                pts = [c.center + s1 * e1 + s2 * e2 for s1 in (-1, 0, 1) for s2 in (-1, 0, 1)]
+                if in_sweep(pts, self._axis_pt(), self._axis(), u0 / np.linalg.norm(u0), lo, hi, reach):
+                    out.append(c)
+            return sorted(out, key=lambda c: -c.height)
+
+        def clear_swing(self, b, cs) -> StepResult:
+            """Set an item standing in the door's swing down in the `aside` region (the teacher's recovery)."""
+            b.extra["blocker"] = True
+            self.obstacles = self.items_only([o for o in cs if o is not b and np.linalg.norm(o.center[:2] - b.center[:2]) > 0.02])
+            self.note("clear_swing", item=b.as_dict())
+            self.caption("something stands in the door's swing: set it aside first")
+            r = self.move_aside(b, key="aside")
+            self.obstacles = []
+            return r
 
         def leaf(self, ang: float):
             """The door leaf at opening `ang` as a perceived-style cuboid (world), for the park's collision check."""
@@ -472,7 +564,16 @@ def make_hinged():
                     q = self.planners[side].ik(pk, q, collision_kwargs=ck, restarts=4)
                     if q is None:
                         break
-                    arc.append(pk)
+                    arc.append((pk, q))
+                up = float(hc.get("retreat_m", 0.08))
+                while arc:   # the hand must be able to back straight up off the handle where the turn ends (the
+                    # straight line itself, as `linear` will run it)
+                    pk, qk = arc[-1]
+                    if any(self.planners[side].cartesian(qk, pk.translated(dz=dz), step=0.004, **ck) is not None
+                           for dz in (up, 0.05)):
+                        break
+                    arc.pop()
+                arc = [p for p, _ in arc]
                 got = delta * len(arc) / n
                 self.note("swing_plan", side=side, flip=flip, steps=len(arc), of=n, reached_deg=round(math.degrees(got), 1))
                 if best is None or abs(got) > abs(best[2]) + 1e-9:
@@ -518,7 +619,9 @@ def make_hinged():
             self.ex.settle(0.3)
             up = float(self.hc().get("retreat_m", 0.08))
             tcp = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
-            self.linear(side, tcp.translated(dz=up), label="retreat from handle", ck=ck_d)
+            for dz in (up, 0.05):
+                if self.linear(side, tcp.translated(dz=dz), label="retreat from handle", ck=ck_d).ok:
+                    break
             return r
 
         def _grip_torque(self) -> float:
@@ -552,6 +655,33 @@ def make_hinged():
                     break
                 sgn = 1.0 if goal > ang else -1.0
                 delta = goal + sgn * over - ang
+                bl = self.swing_blockers(cs, it, ang, ang + delta)
+                if bl:
+                    self.note("swing_blocked", items=[b.as_dict() for b in bl], from_deg=round(math.degrees(ang), 1),
+                              to_deg=round(math.degrees(ang + delta), 1))
+                    verdict["reason"] = "something stands in the door's swing"
+                    if not self._allowed("unstack", verdict["reason"]):
+                        break
+                    r = self.clear_swing(bl[0], cs)
+                    self.park()
+                    if not r.ok:
+                        verdict["reason"] = f"could not set aside what stands in the door's swing: {r.reason}"
+                        if attempt < retries:
+                            continue
+                        break
+                    cs, it = self.look("pick")
+                    if it is None:
+                        verdict["reason"] = "handle not seen by the pole camera"
+                        if attempt < retries:
+                            continue
+                        break
+                    ang = self.angle_of(it)
+                    sgn = 1.0 if goal > ang else -1.0
+                    delta = goal + sgn * over - ang
+                    if self.swing_blockers(cs, it, ang, ang + delta):
+                        if attempt < retries:
+                            continue
+                        break
                 self.obstacles = []
                 best = None
                 for s in sorted(arms, key=lambda s: abs(self.desc.arms[s].base_pose[1] - it.center[1])):
@@ -572,6 +702,10 @@ def make_hinged():
                 self.obstacles = [lf] if lf is not None else []
                 self.park()
                 self.obstacles = []
+                if any(float(np.max(np.abs(np.asarray(getattr(self.bench.refresh(), s).q) - self.home))) > 0.05
+                       for s in ("left", "right")):
+                    self.note("park_again", why="an arm is not home (the leaf's margin)")
+                    self.park()
                 if not r.ok:
                     verdict["reason"] = r.reason
                     self.note("swing_failed", reason=r.reason)

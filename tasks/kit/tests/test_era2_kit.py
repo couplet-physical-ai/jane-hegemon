@@ -122,6 +122,13 @@ class Math(unittest.TestCase):
             self.assertAlmostEqual(float(Tk[2, 3]), closed[2], places=9)   # a vertical hinge keeps the bar's height
         self.assertTrue(np.allclose(A.turn_about(T, axis_pt, axis, math.radians(90))[:3, 3], [0.439, 0.122, 0.877]))
         self.assertAlmostEqual(math.degrees(A.hinge_angle(axis_pt, axis, closed, [0.574 + 0.072, 0.05 + 0.135, 0.0])), 180.0)
+        # the leaf's sweep (clear the swing): a carton in front of the cabinet is in the 0..103 degree sweep, one set
+        # aside at the deck's right end is not, nor is one past the goal
+        leaf, R = [0.0, -1.0, 0.0], 0.218
+        self.assertTrue(A.in_sweep([[0.49, -0.005, 0.9]], axis_pt, axis, leaf, 0.0, math.radians(103), R))
+        self.assertFalse(A.in_sweep([[0.38, -0.16, 0.9]], axis_pt, axis, leaf, 0.0, math.radians(103), R))
+        self.assertFalse(A.in_sweep([[0.45, 0.07, 0.9]], axis_pt, axis, leaf, 0.0, math.radians(80), R))
+        self.assertTrue(A.in_sweep([[0.45, 0.07, 0.9]], axis_pt, axis, leaf, math.radians(100), 0.0, R))   # closing
 
     def test_face_up_and_in_slot(self):
         import numpy as np
