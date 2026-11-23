@@ -570,5 +570,24 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "a3db8b0b5e0dc2fa83f7e61215312312561381113505c2a90f2b55b0e3b8def5",
   "realism4": "bb8beaef192be8a8100dcf8afaefc18fb0b62a179bd31d83e1807b58e7d935ba"
+ },
+ "validation": {
+  "learnability": {
+   "pass": false,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T961/nominal/reg": 1.0,
+    "T961/nominal/hard": 1.0,
+    "T961/v:edge/reg": 0.25,
+    "T961/v:edge/hard": 0.25,
+    "T961/v:blocked/reg": 0.0,
+    "T961/v:blocked/hard": 0.5
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T961/20261123T2153Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-23T22:34Z"
  }
 }

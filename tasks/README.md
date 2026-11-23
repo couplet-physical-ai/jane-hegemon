@@ -269,6 +269,18 @@ use).
    contract: `tasks.validate --checks 1,4,5`, `tasks.reference check`, the canary windows. Prototypes keep task.json
    `status: "prototype"`: `tasks.validate.set_pool` then writes `pool: "prototype"`, never `ready`.
 
+**Family 7 beyond the pivot (era2-f7-ft, Nov 23).** `tasks/kit/inhand.py` also has `make_turn_yaw()` (routine_cfg
+`turn {end_rgb, end_yaw_deg, tol_deg}`: pick top-down, turn the item about the vertical in the hand by its marked end's
+seen colour, set it down marked end toward `end_yaw_deg`; referee `face_up` with `toward` for the marked end and plain
+`face_up` for label up) and `make_handover()` (routine_cfg `handover`: one hand picks a flat item across its width and
+rolls it a quarter turn about its length, the other takes it across its thickness and lowers it on edge into a slot;
+referee `face_up` with `either`). Per D99 note 6 the turn or handover is the mainline; the headroom is the challenge
+`relay` (routine_cfg `relay`, a region): the item lies outside the reorientation's reach band (offline IK on the box:
+`_f7ft/relsweep.py`), so the recovery, withheld in the mainline as `kit:relay`, first sets it down within reach. T975
+and T976 (turn, relay): reference 0.33 on T975. The handover's first task (a flat box filed on edge in a 43 mm divider
+slot) is dropped: 0/6 smokes left it standing in the slot (the exchange itself held: the taker closed on 35 mm and the
+item stayed in hand); its package is kept at `_f7ft/handover-proto/`.
+
 ## Family 9: long multi-step jobs (D99; era2-multi, Nov 23)
 
 One work order, **3 to 6 ordered sub-goals across at least two families, where a later step needs an earlier one's
@@ -419,6 +431,11 @@ outside them).
   patch force from the contact report p50 7.2 N at 8 N. A steady press works TODAY on the GPU world: the hold uses a
   window mean, never a single frame. Coverage does not depend on the press between 3 and 12 N; it depends on where the
   pad goes (below).
+- Re-measured on era2-contact's compliant finger pads (lab 936e765, task.json `"finger_pads": "compliant"`, the full
+  raster): 3 / 8 / 12 N -> 2.91-2.95 / 7.70-7.71 / 11.48-11.58 N held, frame std 0.29-0.42 / 0.86-1.40 / 1.43-2.07 N,
+  coverage 0.996 / 0.993 / 0.902 (geometry 1.000 / 0.994 / 0.930). Little change from the rigid pads: in a wipe the
+  sponge's own compliant pad already carries the contact; what is left frame to frame is the slide's stick-slip. 12 N
+  wipes worse (the pad lags and twists more: 1.7-1.9 mm, 2.6-5 degrees in the grip): wipe at 3-8 N.
 - The arm yields: 8 N needs the command 19-35 mm past the first touch (default `max_depth` 30 mm was too short at
   x 0.52: the kit passes 70 mm), and the pad lags the commanded slide by 20-40 mm under the pad's friction (rows came
   up short at their far end until the kit added `tail_m` 35 mm).
@@ -428,7 +445,16 @@ outside them).
   axis), so the raster is planned on the pad's footprint at the hand yaw actually used.
 - Loose pieces: 0 / 20 / 40 beans (10 x 7 x 5 mm, 0.15 g) on the deck: 17.6 / 16.5 / 18.7 ms wall per physics step on
   a loaded pool box (no measurable cost); a stroke-speed push (~0.3 m/s) threw 4 of 30 beans to the floor and 2 over
-  the pan's back wall; at the contact caps and ending 6.5 cm inside the pan, 28 / 30 landed in the pan.
+  the pan's back wall; at the contact caps and ending 6.5 cm inside the pan, 28 / 30 landed in the pan (T962 nominal
+  passes). v:strays with the re-sweep: 26 / 30 (bar 27): beans swept along the blade's end pile beside a narrow pan
+  (the pan is now 200 mm wide, lanes stay within `lane_x`), and 1-2 of 30 still leave the bench at 0.5-1 m: a 0.15 g
+  rigid piece caught between the blade and the deck or the pan's lip is launched by the contact solver. NOT faithful;
+  a piece of 1-3 g (pellets, nuts, swarf chips) is the next thing to try, not a clamp on the solver.
+
+**The teacher check (T961, 24 validation cells, pool-2, lab b281fac).** nominal 8 / 8 (reg and hard); v:edge 2 / 8 and
+v:blocked 2 / 8: the kit could not set the standing 160 mm box aside ("no grasp and release" at the aside spot), and the
+old clear_area then let attempt 2 wipe over the box (fixed: the step now fails). A blocking item must be one the kit's
+set-aside handles: <= ~10 cm tall, a free aside spot within the wiping arm's reach (T559's short carton is the model).
 
 **Authoring 4 + 2 tasks quickly.**
 1. Copy a READY task of an admitted room (gen_wipe.py's `load` / `write`: room, stock, dressing, finishes and light rig
@@ -454,7 +480,7 @@ reach with a flat push stick, `rake(reach=0.18, tines=False)`; T565's room). Gen
 | tool | built | faithful on the GPU world? (Nov 23 runs) |
 |---|---|---|
 | rake (pull) | builder + teacher + T951 | **yes**: one rigid body held only by the pads; the box moves by head-on-box contact. Teacher 3/3 reg cells (pool-1 smoke); reference check 0.33 (8/24) |
-| push stick (push) | `rake(reach=0.18, tines=False)` + T952 | **yes**, same mechanism. Teacher 3/3 reg cells (smoke) |
+| push stick (push) | `rake(reach=0.18, tines=False)` + T952 | **yes**, same mechanism. Teacher 3/3 reg cells (smoke); reference check 0.33 (8/24) |
 | spring tongs / tweezers | builder + `tooluse_phys.py` | **the spring is real**: two leaves on a revolute joint with a stiffness drive rest 12.0 deg open, close to 4.65 deg under a 1 N squeeze (spring law 4.67), reopen to 12.01 deg, as a maximal joint and as an articulation alike (pool-3, g7e.2xlarge). No teacher yet: the gripper squeezing the leaves' pads and the tips' hold on a small part are the next check |
 | spatula / scoop (rigid parts) | builder only | not tried: a 1 mm blade edge under a 2-3 mm part is at PhysX's 1 mm contact offset; needs its own check before a task |
 | screwdriver + screw | `tooluse_phys.py` | **not faithful enough: left out.** PhysX's rack-and-pinion joint (revolute + prismatic, the lab cabinet's cam coupling) couples turn and advance, but at driver speeds it drifts: 0.0033 mm/deg against a 0.0042 pitch (-20 %), up to 9.6 mm of slip over 32 turns; a 1 N push back-drives it 7100 deg (no thread friction, no self-locking); 0.002 N m did not move it at all. A screw task needs a slow, wrist-turned driver and a friction model first |
@@ -509,7 +535,8 @@ tool's working load under about 5 N at a 0.26 m reach until a probe shows more.
 6. Score with the part's `in_region` + `upright` + `at_rest` + `not_lifted` (the part is never carried: the effect
    is the tool's) and the tool's `tool_home` (`grip_at` = a point between the pads, in the tool's frame).
 7. **Keep the admitted room's clutter.** T951's first canary window failed against the dressed control (4 of 6
-   answers: "tidier and more evenly lit", "almost rendered"; dressed control 1): its generator had removed the
+   answers: "tidier and more evenly lit", "almost rendered"; dressed control 1), T952's 5 of 6 ("rendered or simulated"):
+   both generators had removed the
    deck's job tray and cotton ties to clear the stroke. The ties are visual only and needed no removal; move dressing
    out of the stroke's line instead of deleting it, and keep the deck as busy as the admitted task's.
 8. Build (`buildall.sh`: build, realism levels 2-4, check), then on a pool box: a smoke (`_tool/smoke.py`), the

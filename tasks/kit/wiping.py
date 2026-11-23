@@ -315,10 +315,6 @@ def make_wipe():
                     pass
             return False
 
-        def run(self, ex) -> dict:
-            self._cleared = False
-            return super().run(ex)
-
         def move_aside(self, b, key: str = "aside"):
             self._aside = True
             try:
@@ -328,27 +324,27 @@ def make_wipe():
 
         def clear_area(self):
             """The pole camera over the area: anything standing in it (taller than `clear_min_h`, 2 cm) is set down in
-            the `aside` region first. None = clear (or cleared)."""
+            the `aside` region first, then the area is looked at again (twice at most). None = clear; otherwise the
+            step fails: the wipe never runs over something standing in the area (it would push it off as it goes)."""
             w = self.wcfg()
-            cs, _ = self.look("area")
-            things = [c for c in self.items_only(cs) if c.height > float(w.get("clear_min_h", 0.02))]
-            self.note("area_look", things=[c.as_dict() for c in things])
-            if not things:
-                return None
-            why = "something is standing in the area to wipe"
-            if not self._allowed("clear_area", why):
-                return StepResult(False, why)
-            for b in things[:2]:
-                r = self.move_aside(b)
+            for _ in range(3):
+                cs, _c = self.look("area")
+                things = [c for c in self.items_only(cs) if c.height > float(w.get("clear_min_h", 0.02))]
+                self.note("area_look", things=[c.as_dict() for c in things])
+                if not things:
+                    return None
+                why = "something is standing in the area to wipe"
+                if not self._allowed("clear_area", why):
+                    return StepResult(False, why)
+                r = self.move_aside(max(things, key=lambda c: c.cells))
                 if not r.ok:
                     return r
-            return None
+            return StepResult(False, "the area is still not clear")
 
         def pick_item_step(self, side: str, it, gp):
             if not getattr(self, "_aside", False):
                 self._grasp_yaw = float(gp[4])   # the wiper keeps the orientation it had on its stand
-            if self.wcfg().get("clear") and not getattr(self, "_aside", False) and not getattr(self, "_cleared", False):
-                self._cleared = True
+            if self.wcfg().get("clear") and not getattr(self, "_aside", False):
                 r = self.clear_area()
                 if r is not None:
                     return r

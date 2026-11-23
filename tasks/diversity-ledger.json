@@ -120,7 +120,7 @@
    "Era2 wave 1 prototypes": "D99 Era 2 lab wave 1 (era2-fam-a, Nov 23): the first prototype task of families 3 (articulated), 7 (in-hand reorienting) and 8 (precise lab handling), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (task.json pool 'prototype': never a ready-pool entry), authored_for 9; kit modules tasks/kit/articulated.py, inhand.py, labhandle.py",
    "E2 step 2 multi-step": "Era 2 step 2, family 9 long multi-step jobs (D99; era2-multi, from Nov 23 20:25Z): the kit's ordered multi-goal referee and chain teacher (tasks/kit/multistep.py) and two prototypes (T991 take out, T992 put away; authored_for 10, status prototype) chaining the drawer pull, the kit's pick and place and the drawer push in T931's admitted room",
    "Era2 step 3 prototypes": "Era 2 step 3 (era2-p-kit, Nov 23): the first prototype tasks of families 2 (pouring and scooping: granular PBD particles) and 4 (soft and deformable: a surface-deformable towel, a capsule-chain cable), each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); status prototype (pool 'prototype'), authored_for 11; kit modules tasks/kit/particles.py, deformable.py",
-   "E2 step 1 in-hand": "Era 2 step 1, family 7 in-hand reorienting first-time tasks (D99; era2-f7-ft, from Nov 23 20:25Z): new reorientation classes in tasks/kit/inhand.py (TurnYaw: a turn about the vertical in the hand; Handover: a two-hand quarter roll onto an edge), each in an admitted room, challenge recovery kit:relay",
+   "E2 step 1 in-hand": "Era 2 step 1, family 7 in-hand reorienting first-time tasks (D99; era2-f7-ft, from Nov 23 20:25Z): TurnYaw (a turn about the vertical in the hand) with the challenge recovery kit:relay (the item outside the turn's reach band: first set it down within reach), each in an admitted room; Handover (a two-hand quarter roll onto an edge) is in the kit, its task dropped",
    "Era2 step 2 wiping prototypes": "D99 Era 2 step 2 (lineage 10), family 6 wiping and cleaning (era2-wipe, Nov 23): the world.wiped coverage op (physical-ai-lab wipe_cover.py: the wiper's contact patch per physics step on a 5 mm grid), tasks/kit/wiping.py (marks, compliant pad, the raster and sweep teachers, GT wiped / pieces_in / pieces_out) and prototypes in admitted rooms, status prototype, authored_for 10",
    "Era2 step 2 tool use": "D99 family 5 (tool use) kit prototypes for step 2 (lineage 10), worker era2-tool, Nov 23",
    "E2 step 1 articulated": "D99 Era 2 step 1, family 3 articulated (era2-f3-known direct-known T932-T934, era2-f3-ft first-time T935-T937; Nov 23): hinged doors swung on their arc (tasks.kit.articulated make_hinged), latches and two-hand pulls, each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); authored_for 9"
@@ -5678,40 +5678,6 @@
    "source": "tasks/T933/task.json"
   },
   {
-   "task": "T972",
-   "title": "Lay the piping-bag carton down label up in the kit tray",
-   "family": "in-hand-reorienting",
-   "batch": "E2 step 1 in-hand",
-   "lineage": 9,
-   "status": "pending",
-   "verbs": [
-    "reorient/stand-up",
-    "place"
-   ],
-   "objects": [
-    {
-     "class": "carton",
-     "colour": "white, dark green label",
-     "material": "printed board",
-     "state": "bag box standing on one end, label facing away (v:facing: facing the robot)"
-    },
-    {
-     "class": "carton",
-     "colour": "white, blue band",
-     "material": "printed board",
-     "state": "small carton lying flat where the standing carton would land (v:blocked)"
-    }
-   ],
-   "scene_type": "kitchen",
-   "lighting_label": "dim",
-   "challenge_recovery": "turn_round",
-   "challenge_recoveries": [
-    "turn_round",
-    "clear_landing"
-   ],
-   "source": "tasks/T972/task.json"
-  },
-  {
    "task": "T973",
    "title": "Lay the coffee-filter carton down label up in the kit tray",
    "family": "in-hand-reorienting",
@@ -5746,6 +5712,40 @@
    "source": "tasks/T973/task.json"
   },
   {
+   "task": "T972",
+   "title": "Lay the piping-bag carton down label up in the kit tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, dark green label",
+     "material": "printed board",
+     "state": "bag box standing on one end, label facing away (v:facing: facing the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "dim",
+   "challenge_recovery": "turn_round",
+   "challenge_recoveries": [
+    "turn_round",
+    "clear_landing"
+   ],
+   "source": "tasks/T972/task.json"
+  },
+  {
    "task": "T974",
    "title": "Lay the yeast carton down label up in the kit tray",
    "family": "in-hand-reorienting",
@@ -5778,6 +5778,59 @@
     "clear_landing"
    ],
    "source": "tasks/T974/task.json"
+  },
+  {
+   "task": "T914",
+   "title": "Fit the keyed pin into the keyway jig",
+   "batch": "E2 step 1 insertion",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "pin",
+     "colour": "ground steel, yellow mark over its key rib",
+     "material": "steel",
+     "state": "keyed: a key rib along one face, enters its bore at one turn only; standing on its end, its rib toward the keyway (nominal), turned half a turn (v:reversed) or a quarter turn (v:quarter) so it stops proud on its rib unless turned to it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "turn",
+   "challenge_recoveries": [
+    "turn"
+   ],
+   "source": "tasks/T914/task.json",
+   "family": "insertion-assembly"
+  },
+  {
+   "task": "T976",
+   "title": "Turn the cupping-spoon box teal end to the front in the parts tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 1 in-hand",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, teal end sleeve, navy label",
+     "material": "printed board",
+     "state": "long box of a set of cupping spoons lying flat, its teal end pointing away; on the left of the deck out of the turn's reach (v:left), across the deck there with its teal end pointing left (v:left_across)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "relay",
+   "challenge_recoveries": [
+    "relay"
+   ],
+   "source": "tasks/T976/task.json"
   }
  ]
 }

@@ -372,14 +372,14 @@ def make_handover():
                                 Rt = _rot_down(ty)
                                 pt = np.array([tp[0], tp[1], top - td + TIP_BELOW_TCP]) - Rt[:, 0] * PAD_X
                                 tg = _pose(Rt, pt)
-                                ck_t = self._ck_with(taker, q_end, 0.0, finger_q=oq_t, env_fingers=True)
+                                ck_t = self._ck_with(taker, q_end, W / 2, finger_q=oq_t, env_fingers=True)
                                 # the last few cm are next to the giver's fingers: the arm-arm check is left to the pre-grasp
                                 q_tg = self.planners[taker].ik(tg, home_g, collision_kwargs={k2: v for k2, v in ck_t.items()
                                                                                              if k2 != "other_spheres"}, restarts=6)
                                 if q_tg is None:
                                     continue
                                 tpre = tg.translated(dz=0.07)
-                                q_tpre = self.planners[taker].ik(tpre, q_tg, collision_kwargs=self._ck_with(taker, q_end, 0.0, finger_q=oq_t),
+                                q_tpre = self.planners[taker].ik(tpre, q_tg, collision_kwargs=self._ck_with(taker, q_end, W / 2, finger_q=oq_t),
                                                                  restarts=4)
                                 if q_tpre is None:
                                     continue
@@ -443,8 +443,11 @@ def make_handover():
                 return self._abort(gv, p, r.reason)
             self.caption("roll it a quarter turn in the hand")
             ck_roll = {**ck_hold, "ignore_env": "fingers"}
-            for k, (pk, _) in enumerate(p["arc"]):
+            for k, (pk, qk) in enumerate(p["arc"]):
                 r = self.linear(gv, pk, holding=True, label=f"roll {k + 1}/{len(p['arc'])}", ck=ck_roll, stroke=True)
+                if not r.ok:   # a straight line through a wrist singularity jumps: the planned joint goal of this step
+                    # (held in the air, nothing touches the item, so the path between two roll steps is free)
+                    r = self.plan_and_go(gv, qk, holding=True, label=f"roll {k + 1}/{len(p['arc'])} (joint)", ck=ck_hold)
                 if not r.ok:
                     return self._abort(gv, p, r.reason)
             self.ex.settle(0.3)
@@ -458,6 +461,8 @@ def make_handover():
                 return self._abort(gv, p, r.reason)
             ck_td = {"finger_q": p["oq_t"], "ignore_env": "fingers"}
             r = self.linear(tk, p["tg"], label="descend to take it", ck=ck_td)
+            if not r.ok and "joint jump" in str(getattr(self.planners[tk], "last_status", "")):
+                r = self.plan_and_go(tk, p["q_tg"], label="descend to take it (joint)", ck=ck_td)
             if not r.ok:
                 self.linear(tk, p["tpre"], label="back up", ck=ck_td)
                 self.park_side(tk)
@@ -479,6 +484,12 @@ def make_handover():
             self.linear(gv, p["gb"], label="first hand out", ck={"finger_q": p["oq_g"], "ignore_env": "fingers"}, stroke=True)
             self.park_side(gv)
             g2 = float(getattr(self.bench.refresh(), tk).gripper.position)
+            try:   # how the item hangs in the taking hand (the pole camera over the handover point; a note only)
+                hc = np.asarray(p["hp"].matrix[:3, 3], float)
+                reg = {"c": hc[:2], "half": np.array([0.16, 0.16]), "z": float(self.region("pick")["z"]), "key": "handover"}
+                self.note("held_look", seen=[c.as_dict() for c in self.cuboids(self.read_fresh("top"), reg, "top")][:4])
+            except Exception as e:  # noqa: BLE001
+                self.note("held_look", error=repr(e)[:120])
             if g2 < half - 0.007:
                 self.ex.gripper(tk, p["oq_t"], max_time=0.6)
                 self.held = None
