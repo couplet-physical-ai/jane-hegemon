@@ -8,11 +8,16 @@ rules come from `Exowatt-Labs/hegemon` `AGENTS.md`, the Teacher Covenant
 ## Models
 
 - **Jane** runs on Claude Opus 5.5 (`global.anthropic.claude-opus-5-5`) at effort **`high`**.
-- **Hegemon** (the agent in charge and its drafter) runs on Claude Opus 5.5 at effort **`xhigh`**.
+- **Hegemon, the agent in charge,** runs on Claude Fable 5.2 (`anthropic/claude-fable-5-2`) at thinking **`high`**
+  (Felipe's request, Nov 23 2026, D100; before that, Opus 5.5 at effort `xhigh`). It decides, orchestrates, reviews,
+  and writes decisions, briefs and docs.
+- **Hegemon's drafter** (the core's candidate drafter, `core/drafter.ts`) stays on Claude Opus 5.5 on Bedrock. Its
+  effort is `JH_DRAFT_EFFORT`, `high` as the lineages run (`scripts/lineage.sh`).
   Known risk: `xhigh` drafts came back `content_filtered` on Bedrock in lineages 15–21. A filtered
-  draft is re-sent identically; it is never "repaired blind". The first smoke test checks `xhigh`.
-- **Never draft or write code with Fable.** Not for Jane, not for Hegemon, not for any helper.
-  `core/drafter.ts` refuses any model id matching `/fable/i`; keep it that way.
+  draft is re-sent identically; it is never "repaired blind".
+- **Never draft candidates or write code with Fable.** Not for Jane, not for the drafter, not for any helper.
+  `core/drafter.ts` refuses any model id matching `/fable/i`; keep it that way. The agent in charge being on Fable
+  does not change this: candidates come from the Opus drafter, and code comes from Opus or Sonnet workers.
 
 ## Never
 

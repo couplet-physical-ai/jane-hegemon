@@ -5671,3 +5671,19 @@ own rust/ tree, not a fresh jane-lib build. Lineage 8's digest stayed `d87bbb958
   - If a later champion's night ships another library, the driver grafts that one at the boundary (gate only). Then
     run `jltouch.py verify` on it (one box, ~10 min) to clear the TOUCH line.
   - Nothing needs pinning in lineage 9's exam: the seed record carries both shas.
+
+## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
+
+- **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
+  decisions, briefs and docs) runs on Claude Fable 5.2 at thinking `high`. It ran on Opus 5.5 at effort `xhigh` from
+  lineage 1 until now.
+- **What does not change:**
+  - the core's candidate drafter stays Opus 5.5 on Bedrock (`core/drafter.ts` still refuses Fable), at the effort the
+    lineages run with (`JH_DRAFT_EFFORT`, `high`);
+  - Jane stays Opus 5.5 at effort `high`;
+  - workers stay on Opus or Sonnet (the overseer's subagent policy does not allow Fable);
+  - "never draft candidates or write code with Fable" stands: the agent in charge hands code to workers.
+- **No effect on a measurement:** the agent in charge is not part of any exam. Lineage 8's exam, drafter, harness and
+  digest (`d87bbb958f745d2d`) are untouched, so its generations stay comparable.
+- **Docs updated:** AGENTS.md "Models", docs/concepts/hegemon.md, docs/concepts/generations.md. They also now state the
+  drafter's effort as the lineages actually run it (`high`); the earlier text said `xhigh` for both roles.

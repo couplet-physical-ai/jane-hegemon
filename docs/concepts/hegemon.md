@@ -1,6 +1,7 @@
 # Hegemon: the agent in charge
 
-Hegemon is Jane's teacher. It is a phi session on Claude Opus 5.5 at effort `xhigh` that drives the
+Hegemon is Jane's teacher. It is a phi session on Claude Fable 5.2 at thinking `high` (from Nov 23 2026, D100;
+Opus 5.5 at effort `xhigh` before that) that drives the
 deterministic `hegemon` core CLI (`Exowatt-Labs/hegemon`, used as is) and owns the instrument domains.
 It writes the world Jane works in (scenarios), makes it messy the way real labs are messy (regular and
 hard variants), keeps a sealed held-out exam that no model ever sees, runs Jane's improvements in
@@ -93,16 +94,17 @@ should climb, lineage after lineage, until it is very high on its own. Hegemon o
 
 | role | model | effort |
 |---|---|---|
-| Hegemon (agent in charge and drafter) | `global.anthropic.claude-opus-5-5` | **`xhigh`** |
+| Hegemon, the agent in charge | `anthropic/claude-fable-5-2` (from Nov 23 2026, D100; Opus 5.5 `xhigh` before) | **`high`** (thinking) |
+| Hegemon's drafter (`core/drafter.ts`) | `global.anthropic.claude-opus-5-5` | `JH_DRAFT_EFFORT`: `high` as the lineages run |
 | Jane (realtime + crystallizer) | `global.anthropic.claude-opus-5-5` | `high` |
 | Jev | `jev-latest` (TypeSafe System One) | frozen |
-| Fable | never drafts or writes code | — |
+| Fable | the agent in charge only; never the drafter, never Jane, never a code-writing helper | — |
 
 Known risk: the hegemon core drafts at effort `high` because `xhigh` drafts came back
 `content_filtered` on Bedrock (lineages 15–21: `stopReason: content_filtered` after ~30–37k reasoning
 tokens and no text, on both the `us.` and `global.` profiles; the same request at `high` returned valid
-JSON; site-ems-ui `governed-changes/lineage-12-drafter-high.json`, #467). Hegemon runs at `xhigh` as
-asked; the first smoke test checks that; a filtered draft is re-sent, never "repaired blind". The core
+JSON; site-ems-ui `governed-changes/lineage-12-drafter-high.json`, #467). The agent in charge ran at `xhigh`
+until Nov 23 2026 and runs on Fable 5.2 `high` since (D100); a filtered draft is re-sent, never "repaired blind". The core
 re-sends filtered responses identically up to `FILTER_RESENDS = 5`, then throws.
 
 Opus 5.5 on Bedrock Converse takes only `output_config.effort`; `thinking`, `budget_tokens` and
