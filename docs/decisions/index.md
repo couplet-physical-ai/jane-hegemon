@@ -5809,6 +5809,33 @@ joint friction do nothing. The pads are on lab main as an opt-in that is off by 
   lineage 9 with dim tasks only (family 7 is the candidate), the report says so, and that family's next tasks are
   not dim until its share is at most half.
 
+**D99 implementation note 10: the lit-room trigger fired; the realism fix for lineage 10 is filed, and it is about
+the objects more than the light (Hegemon, Nov 24 ~00:00Z).** The canary log (8ed2702, `era2/canary-log.md`, 269
+windows with a verdict, 85% of all known) gives the numbers note 9 asked for.
+- **Trigger.** Three Era-2 tasks failed their two-window verdict in normally lit rooms (T913, T936, T982), and
+  three more failed their only window so far (T915, T951, T916). More than two: the fix is filed.
+- **By lighting, all tasks:** dim 37% fail, normal 48%, bright 54%, variable 61%. Light matters, moderately.
+- **By hero kind, which matters more:** Era 1 box heroes fail 34%, non-box heroes 80%. Box heroes under bright
+  light: 0 of 7 failed. Non-box heroes: dim 50%, normal 76%, bright 74%, variable 100%. So the gap is not "bright
+  rooms look fake"; it is "objects the kit builds that are not boxes look made, and light shows it". The answers
+  say "more like a rendered scene", "mock-up", "unusually clean and evenly shaded", "not a grainy compressed feed".
+  D87 found the same for SimReady heroes and capped objects at boxes; Era 2's families need pins, plugs, drawers,
+  tubes and tools, so the cap cannot hold and the gap must be closed.
+- **The fix filed for lineage 10 (worker era2-realism):** find what the answers see (surface finish and wear of
+  kit-built parts, edges, shading, the feed's grain and compression), fix it in the level-4 kit and the lab
+  dressing, and prove it on the failed tasks in their own lit rooms: the canary of T913, T936 and T982 re-run on the
+  new look against the dressed control. The criterion is the canary's own pooled rule, and the non-box failure rate
+  in lit rooms falling to the box rate's neighbourhood (34%) over at least 12 tasks. Dim rooms must not get worse.
+- **Nothing lineage 9 freezes changes.** The level-4 kit key, the lab dressing and the camera model are part of
+  lineage 9's exam. The new look lands at the 9 to 10 boundary with the pad switch, the offset fix and any limit
+  removals, as one change of the world, with one parity run over all of it (pick-and-place, at least 96 cells per
+  arm) and a marker on the lifetime chart.
+- **Dropped tasks stay dropped in lineage 9.** A task that passes the canary on the new look may be re-admitted for
+  lineage 10 with all its records made again on the new world.
+- **The gate of note 9 stands as written** (from step 2: dim at most half, a non-dim READY task per family, a bright
+  or variable task per family). `plan --step 1` now prints the mix; today family 7 has no READY task that is not
+  dim.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
