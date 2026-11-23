@@ -7313,11 +7313,11 @@ over "World"
             )
             {
                 uniform token axis = "Z"
-                float3[] extent = [(-0.17, -0.17, -0.25), (0.17, 0.17, 0.25)]
-                double height = 0.5
+                float3[] extent = [(-0.17, -0.17, -0.24905), (0.17, 0.17, 0.24905)]
+                double height = 0.4981000003069639
                 rel material:binding = </World/Dressing/Looks/s_plastic_00875_02289_05083_50_0>
                 double radius = 0.17
-                double3 xformOp:translate = (-1.12, -0.51, 0.252)
+                double3 xformOp:translate = (-1.12, -0.51, 0.25105000015348194)
                 uniform token[] xformOpOrder = ["xformOp:translate"]
             }
 
@@ -7330,7 +7330,7 @@ over "World"
                 double height = 0.03
                 rel material:binding = </World/Dressing/Looks/s_plastic_00231_00246_00274_35_0>
                 double radius = 0.165
-                double3 xformOp:translate = (-1.12, -0.51, 0.51)
+                double3 xformOp:translate = (-1.12, -0.51, 0.5081000003069639)
                 uniform token[] xformOpOrder = ["xformOp:translate"]
             }
 
@@ -7340,8 +7340,8 @@ over "World"
             {
                 rel material:binding = </World/Dressing/Looks/s_cardboard_09128_05083_02044_80_0>
                 double size = 1
-                float3 xformOp:scale = (0.5, 0.4, 0.25755)
-                double3 xformOp:translate = (-1.12, 0.5100000000000001, 0.1307750000012631)
+                float3 xformOp:scale = (0.5, 0.4, 0.25405)
+                double3 xformOp:translate = (-1.12, 0.5100000000000001, 0.12902500007674098)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
             }
 
@@ -7352,8 +7352,8 @@ over "World"
                 rel material:binding = </World/Dressing/Looks/s_cardboard_09128_05083_02044_80_0>
                 double size = 1
                 float xformOp:rotateZ = 4
-                float3 xformOp:scale = (0.46, 0.36, 0.25755)
-                double3 xformOp:translate = (-1.11, 0.5000000000000001, 0.39032500000378934)
+                float3 xformOp:scale = (0.46, 0.36, 0.25405)
+                double3 xformOp:translate = (-1.11, 0.5000000000000001, 0.3850750002302229)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:scale"]
             }
 
@@ -7361,14 +7361,14 @@ over "World"
                 prepend apiSchemas = ["MaterialBindingAPI"]
             )
             {
-                float3[] extent = [(-1.12, 0.46, 0.11953), (-1.12, 0.56, 0.18953)]
+                float3[] extent = [(-1.12, 0.46, 0.11743), (-1.12, 0.56, 0.18743)]
                 int[] faceVertexCounts = [4]
                 int[] faceVertexIndices = [0, 1, 2, 3]
                 rel material:binding = </World/Dressing/Looks/d_lab_floor>
                 normal3f[] normals = [(1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)] (
                     interpolation = "faceVarying"
                 )
-                point3f[] points = [(-1.12, 0.46, 0.11953), (-1.12, 0.56, 0.11953), (-1.12, 0.56, 0.18953), (-1.12, 0.46, 0.18953)]
+                point3f[] points = [(-1.12, 0.46, 0.11743), (-1.12, 0.56, 0.11743), (-1.12, 0.56, 0.18743), (-1.12, 0.46, 0.18743)]
                 texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1)] (
                     interpolation = "faceVarying"
                 )

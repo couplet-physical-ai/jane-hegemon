@@ -195,19 +195,19 @@ part "filter_box" {
   collision "box" { size = [0.1600, 0.0750, 0.0650] m at = [0, 0, 0] m }
 }
 
-# Box of grinder brushes: white printed board with a blue band, 80 x 60 x 35 mm, 0.12 kg (only in v:blocked: lying
-# flat on the deck in front of the standing carton).
+# Box of grinder brushes: white printed board with a blue band, 80 x 55 x 50 mm, 0.14 kg (only in v:blocked: lying
+# on the deck in front of the standing carton).
 part "brush_box" {
-  mass = 0.12 kg  com = [0, 0, 0] m  inertia = [0.000048, 0.000076, 0.000100, 0, 0, 0] kg*m2
+  mass = 0.14 kg  com = [0, 0, 0] m  inertia = [0.000064, 0.000104, 0.000110, 0, 0, 0] kg*m2
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
-  visual "box" { size = [0.08, 0.06, 0.035] m at = [0.0, 0.0, 0.0] m color = "#e8e6df" }   # carton board
-  visual "box" { size = [0.0808, 0.015, 0.0358] m at = [0.0, 0.0, 0.0] m color = "#2c5d8f" }   # printed band
-  visual "box" { size = [0.044, 0.036, 0.0006] m at = [0.004, 0.0, 0.0178] m color = "#f2f2ee" }   # part label
-  visual "box" { size = [0.0336, 0.003, 0.0004] m at = [0.004, 0.007, 0.0183] m color = "#2a2a2a" }
-  visual "box" { size = [0.0276, 0.003, 0.0004] m at = [0.004, 0.0, 0.0183] m color = "#2a2a2a" }
-  visual "box" { size = [0.0215, 0.003, 0.0004] m at = [0.004, -0.007, 0.0183] m color = "#2a2a2a" }
-  visual "box" { size = [0.0006, 0.042, 0.014] m at = [0.0403, 0.0, 0.0] m color = "#f2f2ee" }   # end label
-  collision "box" { size = [0.08, 0.06, 0.035] m at = [0, 0, 0] m }
+  visual "box" { size = [0.08, 0.055, 0.05] m at = [0.0, 0.0, 0.0] m color = "#e8e6df" }   # carton board
+  visual "box" { size = [0.0808, 0.015, 0.0508] m at = [0.0, 0.0, 0.0] m color = "#2c5d8f" }   # printed band
+  visual "box" { size = [0.044, 0.034, 0.0006] m at = [0.004, 0.0, 0.0253] m color = "#f2f2ee" }   # part label
+  visual "box" { size = [0.0336, 0.003, 0.0004] m at = [0.004, 0.007, 0.0258] m color = "#2a2a2a" }
+  visual "box" { size = [0.0276, 0.003, 0.0004] m at = [0.004, 0.0, 0.0258] m color = "#2a2a2a" }
+  visual "box" { size = [0.0215, 0.003, 0.0004] m at = [0.004, -0.007, 0.0258] m color = "#2a2a2a" }
+  visual "box" { size = [0.0006, 0.04, 0.02] m at = [0.0403, 0.0, 0.0] m color = "#f2f2ee" }   # end label
+  collision "box" { size = [0.08, 0.055, 0.05] m at = [0, 0, 0] m }
 }
 
 part "bean_store" {
