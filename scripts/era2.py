@@ -1,0 +1,526 @@
+#!/usr/bin/env python3
+"""D99 Era 2, the loop side: the step-exam writer Hegemon runs at a boundary, and the driver's Era-2 helpers.
+
+    python3 scripts/era2.py plan --step 1 [--lineage 9] [--from pack/exams/lineage-8.json] [--lanes 70]
+                                 [--max-hours 10] [--write]
+        Dry run by default: prints the plan (which pick-and-place conditions and graduated tasks are kept, the Era-2
+        tasks per family, the first-time set, the shortfalls, dev cells per library and the estimated wall time). With
+        --write it writes pack/exams/lineage-<lineage>.json (never over an existing file). Hegemon runs it at the
+        8 -> 9 boundary, after the Era-2 tasks are READY; the driver then graduates into it (the known cap and the
+        rotation, scripts/lineages.py Driver.graduate) and the freeze draws the family-stratified split.
+    python3 scripts/era2.py era1 --lineage 8 --exam pack/exams/lineage-9.json [--runs /data/jane-hegemon/runs]
+        The Era-1 line on lineage 8's champion rows, on exactly the retained pick-and-place scenarios of the given exam
+        (the exact comparison D99 asks for).
+
+The plan (D99 + addendum 1; every size a parameter, never a constant of the loop):
+- pick-and-place: the base task (P4a) cut to `p4a_conditions` (6) conditions: nominal plus the others in a seeded order
+  (ERA2_SEED), alternating v1 / v2, never chosen by a score; `known - 1` (6) graduated pick-and-place tasks kept from
+  lineage m's graduated and first-time-dev tasks (they graduate at the boundary), room- and verb-balanced (D88's room
+  key, the diversity ledger's first verb) in a seeded order; every other one goes to the rotation reserve
+  (exam era2.reserve, never re-entering on its own); `first_time` (3) pick-and-place first-time tasks from the ready
+  pool, room-balanced (D88's selection);
+- every other family of the step: READY tasks (task.json `family`, `pool: "ready"`); a task marked
+  `"origin": "era2-direct"` goes into the known set straight away (fresh offsets +0.., no first-time history), one
+  marked `"origin": "first-time"` into the first-time set; unmarked ones fill the first-time set first, then the known
+  set, in a seeded order; what is missing is reported as the step's shortfall (D99: never faked, the step waits);
+- the exam: lineage m's with `era: 2`, `families`, `task_family: 0`, `era2_step` {n, end_after_gen: 1}, `era2`
+  {known_cap, ft_split, targets, reserve}, the base task's seeds moved to fresh offsets (next_owned_seeds; when no page
+  is left it says so: a boundary patch must widen the frozen pages first) and its regression scenarios cut to the kept
+  conditions;
+- the wall time: dev cells per library (known L2 off + on, first-time dev at the plan's R) x 5.45 Isaac lane-min a cell
+  (scripts/capacity_plan.py ISAAC_CELL_MIN) x 2 libraries / lanes. Above --max-hours a library pair, the dev reps are
+  cut first (coverage before precision, addendum 1), down to 2; the cut is recorded in the exam (era2.reps_cut).
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import random
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from stage import families as FAM  # noqa: E402
+from stage import firsttime as FT  # noqa: E402
+
+ERA2_SEED = "D99-era2-a1c5e7d2"   # fixed before any Era-2 task exists (Nov 23); never changed
+DEFAULT_P4A_CONDITIONS = 6        # D99 addendum 1
+ISAAC_CELL_MIN = 5.45             # scripts/capacity_plan.py (lineage 3 gen 0)
+DEFAULT_LANES = 70                # lineages/lineage-5/capacity-plan.json lanes_floor
+MIN_DEV_REPS = 2
+
+
+def _lineages():
+    mod = sys.modules.get("lineages")
+    if mod is None:
+        spec = importlib.util.spec_from_file_location("lineages", Path(__file__).resolve().with_name("lineages.py"))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["lineages"] = mod
+        spec.loader.exec_module(mod)
+    return mod
+
+
+def jload(p: Path, default=None):
+    try:
+        return json.loads(Path(p).read_text())
+    except (OSError, ValueError):
+        return default
+
+
+# ------------------------------------------------------------------------------------------------ driver helpers
+def step_rule(exam: dict | None) -> dict | None:
+    """An era-2 step exam's end rule, in the shape of the D84 end-rule files: {gen, mode: "era2-step", note}."""
+    s = FAM.step(exam)
+    if not s:
+        return None
+    return {"gen": int(s["end_after_gen"]), "mode": "era2-step",
+            "note": f"D99 era 2 step {s['n']}: the lineage ends at gen {s['end_after_gen']}'s verdict (final if promoted)"}
+
+
+def champion_dev_runs(run: Path, gen: int) -> list[dict] | None:
+    """The dev runs of the champion after generation `gen`'s verdict: the winner's dev arm when it promoted, else the
+    champion it kept (g0-dev for the seed, else its latest re-evaluation g<k>-champ, k <= gen)."""
+    rec = jload(run / "gens" / f"gen-{gen}" / "record.json", {}) or {}
+    ev = run / "evals"
+    if rec.get("winner"):
+        return jload(ev / f"g{gen}-{rec['winner']}-dev.json")
+    champ = str(rec.get("championBefore") or "")
+    if gen == 0 or champ.startswith("g0-"):
+        return jload(ev / "g0-dev.json")
+    for k in range(gen, 0, -1):
+        r = jload(ev / f"g{k}-champ.json")
+        if r is not None:
+            return r
+    return jload(ev / "g0-dev.json")
+
+
+def verdict_fields(run: Path, exam: dict | None, gen: int) -> dict:
+    """The `generation-verdict` event's additive Era-2 fields (aggregates only), {} for an Era-1 exam or no rows."""
+    if not FAM.era2(exam):
+        return {}
+    try:
+        runs = champion_dev_runs(run, gen)
+        s = FAM.summary(runs or [], exam) if runs else None
+    except Exception:  # noqa: BLE001 - reporting only
+        return {}
+    return {"era": 2, "era2": s["headline"], "family_mean_O": s["family_mean_O"], "families": s["families"],
+            "era1": s["era1"]} if s else {}
+
+
+def _x(v) -> str:
+    return "-" if v is None else f"{float(v):.3f}"
+
+
+def status_block(s: dict, ref: dict | None = None, prev: dict | None = None) -> str:
+    """STATUS.md's Era-2 lines: the headline, the family table (with F_ref per family when the D83 arm reported it) and
+    the Era-1 line (and the previous lineage's rows on the same scenarios)."""
+    h = s["headline"]
+    rf = (ref or {}).get("per_family") or {}
+    rows = "".join(f"| {v['name']} | {_x(v['K'])} | {_x(v['F'])} | {_x(v['O'])} | "
+                   f"{_x((rf.get(f) or {}).get('f_ref'))} | {v['k_scenarios']} | {v['f_scenarios']} |\n"
+                   for f, v in s["families"].items())
+    e1 = s.get("era1") or {}
+    prev_txt = (f"; lineage {prev['lineage']}'s champion on the same {prev['scenarios']} scenarios: K {_x(prev['K'])}"
+                if prev and prev.get("K") is not None else "")
+    return (f"- **Era 2** (D99): O {_x(h['O'])} (K {_x(h['K'])}, F {_x(h['F'])}); family mean O "
+            f"{_x(s.get('family_mean_O'))}. Families are reporting, not gates.\n\n"
+            "| family | K | F | O | F_ref (D83) | known scenarios | first-time scenarios |\n|---|---|---|---|---|---|---|\n"
+            + rows + f"\n- **Era-1 line** (pick-and-place only, the {e1.get('scenarios', 0)} retained scenarios): "
+            f"K {_x(e1.get('K'))}{prev_txt}.\n")
+
+
+def era1_prev(runs_root: Path, m: int, exam_n: dict) -> dict | None:
+    """The Era-1 line of lineage m's current champion (state.json championRuns) on lineage n's retained
+    pick-and-place scenarios."""
+    st = jload(runs_root / f"lineage-{m}" / "state.json", {}) or {}
+    rows = st.get("championRuns") or []
+    if not rows:
+        return None
+    return {"lineage": m, **FAM.era1_line(rows, FAM.era1_scenarios(exam_n))}
+
+
+def rotate_graduation(exam_m: dict, exam_n: dict, merged: dict, grad: dict | None, n: int) -> tuple[dict, dict]:
+    """D99 at a boundary into an era-2 exam: the known set per family capped (exam era2.known_cap; the base task counts
+    in its family), newest in and oldest out. Who stays: exam n's own graduated tasks (Hegemon's choice, e.g. step 1's
+    retained pick-and-place set and the direct-known tasks), then this boundary's graduating first-time tasks, then
+    the older ones newest first. Tasks in exam n's era2.reserve never come back. A task both in exam n and in the
+    graduation keeps exam n's annotations (family, origin) with the graduation's fresh offsets. The rotated-out tasks
+    join era2.reserve (lineage m's reserve carried). -> (exam, {kept, retired})."""
+    e = json.loads(json.dumps(merged))
+    own = ((exam_n.get("graduated") or {}).get("tasks") or {})
+    gt = ((grad or {}).get("graduated") or {}).get("tasks") or {}
+    tasks = dict((e.get("graduated") or {}).get("tasks") or {})
+    for t, sp in own.items():
+        if t in gt:
+            tasks[t] = {**sp, **gt[t]}
+    reserve = {**(((exam_m.get("era2") or {}).get("reserve")) or {}), **(((exam_n.get("era2") or {}).get("reserve")) or {})}
+    for t in list(tasks):
+        if t in reserve and t not in own:
+            tasks.pop(t)
+    newest = [t for t, sp in gt.items() if str(sp.get("was", "")).startswith("first-time")]
+    cap = FAM.params(e)["known_cap"]
+    base = int(e.get("task_family", 0)) if e.get("task") and e.get("conditions") else None
+    kept, out = FAM.rotate(tasks, cap, pinned=list(own), base_family=base, newest=newest)
+    for t, f in out.items():
+        reserve[t] = {"family": f, "out_at": n, "from_lineage": tasks[t].get("from_lineage"),
+                      "why": f"D99 known cap {cap} per family: rotated out at the {n - 1} -> {n} boundary"}
+    e.setdefault("graduated", {})["tasks"] = kept
+    e["era2"] = {**(e.get("era2") or {}), "reserve": dict(sorted(reserve.items()))}
+    return e, {"kept": sorted(kept), "retired": sorted(out), "cap": cap}
+
+
+def pool_join(pool: dict[str, dict], rooms: dict[str, str], merged: dict, select) -> tuple[dict, dict]:
+    """D99's family-balanced first-time join (replaces D88's total cap in an era-2 exam; D88's per-room cap still
+    applies, counted across families): each family of the exam takes ready tasks of its own family up to its
+    first-time target (era2.targets, else ft_split dev + heldout) minus the tasks already listed; `select` is D88's
+    room-balanced selection (scripts/lineages.py d88_select). Tasks of a family the exam does not list never join.
+    -> (joined specs, {family: {need, joined, left}})."""
+    fams = FAM.families(merged)
+    split = FAM.params(merged)["ft_split"]
+    tg = ((merged.get("era2") or {}).get("targets")) or {}
+    listed = (merged.get("first_time") or {}).get("tasks") or {}
+    room_used: dict[str, int] = {}
+    out, info = {}, {}
+    for f in fams:
+        want = int((tg.get(str(f)) or {}).get("first_time", split["dev"] + split["heldout"]))
+        have = sum(1 for sp in listed.values() if (FAM.spec_family(sp) or 0) == f)
+        mine = {t: rooms.get(t, "?") for t, sp in pool.items() if (FAM.spec_family(sp) or 0) == f}
+        need = max(0, want - have)
+        joined, left = select(mine, room_used, need) if need and mine else ([], sorted(mine))
+        for t in joined:
+            room_used[mine[t]] = room_used.get(mine[t], 0) + 1
+            out[t] = pool[t]
+        info[str(f)] = {"need": need, "joined": joined, "left": len(left)}
+    return dict(sorted(out.items())), info
+
+
+# ------------------------------------------------------------------------------------------------ the step plan
+def _verb(tid: str, tj: dict, ledger: dict) -> str:
+    for e in ledger.get("tasks") or []:
+        if isinstance(e, dict) and e.get("task") == tid and e.get("verbs"):
+            return str(e["verbs"][0]).lower()
+    w = re.findall(r"[A-Za-z]+", str(tj.get("title") or ""))
+    return w[0].lower() if w else "?"
+
+
+def balanced(cands: list[str], room: dict[str, str], verb: dict[str, str], k: int, seed: str) -> list[str]:
+    """k of `cands`, room- and verb-balanced: a seeded order, then passes that take a task bringing a new room and a new
+    verb, then a new room, then a new verb, then any (a room never holds more than its share while others are empty)."""
+    order = sorted(cands)
+    random.Random(seed).shuffle(order)
+    out: list[str] = []
+    for need_room, need_verb in ((True, True), (True, False), (False, True), (False, False)):
+        for t in order:
+            if len(out) >= k:
+                return sorted(out)
+            if t in out:
+                continue
+            rooms, verbs = {room[x] for x in out}, {verb[x] for x in out}
+            if (need_room and room[t] in rooms) or (need_verb and verb[t] in verbs):
+                continue
+            out.append(t)
+    return sorted(out)
+
+
+def p4a_keep(conditions: list[str], k: int, seed: str = ERA2_SEED) -> list[str]:
+    """nominal + k - 1 others, alternating v1 / v2 (other prefixes after), each list in a seeded order; exam order."""
+    rest = [c for c in conditions if c != "nominal"]
+    groups: dict[str, list[str]] = {}
+    for c in rest:
+        groups.setdefault(c.split(":", 1)[0] if ":" in c else "", []).append(c)
+    rng = random.Random(f"{seed}/p4a")
+    keys = sorted(groups)
+    for g in keys:
+        rng.shuffle(groups[g])
+    pick = ["nominal"] if "nominal" in conditions else []
+    while len(pick) < k and any(groups.values()):
+        for g in keys:
+            if groups[g] and len(pick) < k:
+                pick.append(groups[g].pop(0))
+    return [c for c in conditions if c in pick]
+
+
+def ready_tasks(tasks_dir: Path, used: set[str], n: int, ledger: dict) -> dict[str, dict]:
+    """READY tasks (task.json pool "ready") no exam names, authored for lineage <= n, D83-admitted: TID -> task.json."""
+    L = _lineages()
+    out = {}
+    for d in sorted(Path(tasks_dir).glob("T[0-9][0-9][0-9]")):
+        tj = jload(d / "task.json")
+        if not isinstance(tj, dict) or tj.get("pool") != "ready" or d.name in used:
+            continue
+        af = L.task_authored_for(tj, ledger)
+        if af is not None and af > n:
+            continue
+        if not L.d83_admits(tj, ledger)[0]:
+            continue
+        out[d.name] = tj
+    return out
+
+
+def dev_cells_per_library(exam: dict, ft_dev: dict[str, dict], R: int) -> dict:
+    """Known dev cells (L2 off by dev_reps + L2 on) and first-time dev cells (R + L2-on reps) per library."""
+    known = FT.known_dev_cells(exam)
+    n_on = len((exam.get("first_time") or {}).get("dev_on_reps") or exam.get("dev_on_reps") or [0])
+    k_f = sum(len(FT.task_scenarios(t, s)) for t, s in ft_dev.items())
+    return {"known": known, "first_time": k_f * (R + n_on), "total": known + k_f * (R + n_on)}
+
+
+def wall_hours(cells: int, lanes: int) -> float:
+    return 2 * cells * ISAAC_CELL_MIN / max(1, lanes) / 60
+
+
+def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, used: set[str], *,
+              lanes: int = DEFAULT_LANES, max_hours: float = 10.0, p4a_conditions: int = DEFAULT_P4A_CONDITIONS,
+              known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None) -> dict:
+    """The step exam (lineage n) from lineage m's exam, the task packages and the ready pool. -> {exam, report}."""
+    L = _lineages()
+    m = n - 1
+    tg = {int(f): v for f, v in (targets or {}).items()} if targets else FAM.targets(step=step)
+    params = {"known_cap": int(known_cap or FAM.DEFAULT_KNOWN_CAP),
+              "ft_split": dict(ft_split or FAM.DEFAULT_FT_SPLIT)}
+    fams = sorted(tg)
+    seed = f"{ERA2_SEED}/step-{step}"
+    report: dict = {"step": step, "lineage": n, "from": m, "families": fams, "targets": {str(f): tg[f] for f in fams},
+                    **params, "shortfall": {}}
+    tdir = Path(tasks_dir)
+
+    def tj_of(t: str) -> dict:
+        return jload(tdir / t / "task.json", {}) or {}
+
+    # pick-and-place: the base task's conditions, the graduated set, the first-time three
+    conds = p4a_keep(list(exam_m["conditions"]), p4a_conditions)
+    grad_m = (exam_m.get("graduated") or {}).get("tasks") or {}
+    ft_m = exam_m.get("first_time") or {}
+    cand = {t: sp for t, sp in grad_m.items() if (FAM.spec_family(sp) or 0) == 0}
+    for t in ft_m.get("dev") or []:   # lineage m's first-time-dev tasks graduate at this boundary
+        sp = (ft_m.get("tasks") or {}).get(t)
+        if sp and (FAM.spec_family(sp) or 0) == 0:
+            cand[t] = {**L._task_spec(sp), "from_lineage": m, "was": "first-time-dev"}
+    rooms = {t: L.d88_room(tj_of(t)) for t in cand}
+    verbs = {t: _verb(t, tj_of(t), ledger) for t in cand}
+    k0 = max(0, int(tg.get(0, {}).get("known", 0)) - 1) if 0 in tg else 0
+    keep0 = balanced(list(cand), rooms, verbs, k0, f"{seed}/pick-and-place")
+    reserve = {t: {"family": 0, "out_at": n, "from_lineage": cand[t].get("from_lineage"),
+                   "why": f"D99 step {step}: the pick-and-place retirement (P4a + {k0} graduated kept)"}
+               for t in sorted(cand) if t not in keep0}
+    ready = ready_tasks(tdir, used, n, ledger)
+    by_fam: dict[int, list[str]] = {}
+    for t, tj in ready.items():
+        try:
+            by_fam.setdefault(FAM.task_family(tj), []).append(t)
+        except FAM.Era2Error:
+            continue
+    known_new: dict[str, dict] = {}
+    ft_new: dict[str, dict] = {}
+    widths = {"dev": int((exam_m.get("dev_reps") or {}).get("default") or exam_m["reps"]), "guard": int(exam_m["reps"]),
+              "train": int((exam_m.get("seeds") or {}).get("train_reps") or 0)}
+    offs = {}
+    for split, w in widths.items():
+        if w > 0:
+            win = L.next_window(0, w, FT.STRIDE)
+            offs[split] = [win[0], win[1]]
+    room_used: dict[str, int] = {}
+    for f in fams:
+        want_k = int(tg[f]["known"]) - (1 if f == 0 else 0) - (len(keep0) if f == 0 else 0)
+        want_f = int(tg[f]["first_time"])
+        pool = sorted(by_fam.get(f, []))
+        marked_d = [t for t in pool if ready[t].get("origin") == FAM.ORIGIN_DIRECT]
+        marked_f = [t for t in pool if ready[t].get("origin") == "first-time"]
+        free = [t for t in pool if t not in marked_d and t not in marked_f]
+        random.Random(f"{seed}/family-{f}").shuffle(free)
+        # first-time: the marked ones first, then unmarked, each room-balanced (D88's selection; its per-room cap
+        # counts across families)
+        joined = []
+        for group in (marked_f, free):
+            rmap = {t: L.d88_room(ready[t]) for t in group}
+            got, _left = L.d88_select(rmap, room_used, want_f - len(joined)) if want_f > len(joined) and rmap else ([], [])
+            for t in got:
+                room_used[rmap[t]] = room_used.get(rmap[t], 0) + 1
+                ft_new[t] = {**L._task_spec(ready[t]), "family": f}
+            joined += got
+        free = [t for t in free if t not in joined]
+        direct = (marked_d + free)[:max(0, want_k)] if f != 0 else marked_d[:max(0, want_k)]
+        for t in direct:
+            known_new[t] = {**L._task_spec(ready[t]), "family": f, "origin": FAM.ORIGIN_DIRECT, "authored_for": n,
+                            "offsets": dict(offs)}
+        got_k = len(direct) + ((1 + len(keep0)) if f == 0 else 0)
+        sf = {}
+        if got_k < int(tg[f]["known"]):
+            sf["known"] = int(tg[f]["known"]) - got_k
+        if len(joined) < want_f:
+            sf["first_time"] = want_f - len(joined)
+        if sf:
+            report["shortfall"][str(f)] = sf
+        report.setdefault("per_family", {})[str(f)] = {
+            "name": FAM.FAMILIES[f], "known": got_k, "first_time": len(joined), "ready": len(pool),
+            "direct": sorted(direct), "first_time_tasks": sorted(joined),
+            **({"base_conditions": conds, "graduated_kept": keep0,
+                "kept_rooms": sorted({rooms[t] for t in keep0}), "kept_verbs": sorted({verbs[t] for t in keep0}),
+                "candidates": len(cand), "candidate_rooms": len(set(rooms.values())),
+                "candidate_verbs": len(set(verbs.values()))} if f == 0 else {})}
+    # the exam
+    e = json.loads(json.dumps(exam_m))
+    for k in ("first_time_carry",):
+        e.pop(k, None)
+    e["conditions"] = conds
+    keep_s = {f"{e['task']}/{c}/{p}" for c in conds for p in e["profiles"]}
+    if (e.get("dev_reps") or {}).get("regression"):
+        e["dev_reps"]["regression"]["scenarios"] = [s for s in e["dev_reps"]["regression"]["scenarios"] if s in keep_s]
+    try:
+        moved = L.next_owned_seeds(exam_m)
+        if moved:
+            e.update(moved)
+        report["seeds"] = "moved to fresh offsets" if moved else "unchanged (no owned offsets)"
+    except L.Blocked as b:
+        report["seeds"] = f"NOT moved: {b}"
+    e["heldout_tokens_file"] = ""
+    e["graduated"] = {**{k: v for k, v in (e.get("graduated") or {}).items() if k != "tasks"},
+                      "tasks": {**{t: {k: v for k, v in cand[t].items() if k not in ("train_repair",)} | {"family": 0}
+                                   for t in keep0}, **known_new}}
+    ftb = L.ft_settings(ft_m) if ft_m else {}
+    e["first_time"] = {**ftb, "tasks": dict(sorted(ft_new.items()))}
+    if not e["first_time"]["tasks"]:
+        e.pop("first_time")
+    e.update({"era": 2, "families": fams, "task_family": 0,
+              "era2_step": {"n": step, "end_after_gen": 1},
+              "era2": {**params, "targets": {str(f): tg[f] for f in fams}, "reserve": reserve}})
+    # cells and wall time; the dev reps are the lever (coverage before precision)
+    dev_split = {}
+    for f in fams:
+        tf = sorted(t for t in ft_new if ft_new[t]["family"] == f)
+        dev_split.update({t: ft_new[t] for t in tf[:max(0, len(tf) - params["ft_split"]["heldout"])]})
+    held = [t for t in ft_new if t not in dev_split]
+
+    def measure(ex: dict) -> dict:
+        plan = FT.plan_power({**ex, "first_time": {**(ex.get("first_time") or {}), "tasks": ft_new}},
+                             sorted(dev_split), held) if dev_split else {"R": 0}
+        c = dev_cells_per_library(ex, dev_split, int(plan["R"]))
+        return {"R": int(plan["R"]), "cells": c, "hours_per_library_pair": round(wall_hours(c["total"], lanes), 2),
+                "lane_hours_per_library_pair": round(wall_hours(c["total"], 1), 1)}
+    before = measure(e)
+    cut = None
+    m_ = before
+    while m_["hours_per_library_pair"] > max_hours and int((e.get("dev_reps") or {}).get("default") or 0) > MIN_DEV_REPS:
+        e["dev_reps"]["default"] = int(e["dev_reps"]["default"]) - 1
+        m_ = measure(e)
+        cut = {"dev_reps_default": e["dev_reps"]["default"], "from": int(exam_m["dev_reps"]["default"]),
+               "why": f"planned dev wall time {before['hours_per_library_pair']} h a library pair > {max_hours} h "
+                      f"at {lanes} lanes (D99 addendum 1: seeds before tasks)"}
+    if cut:
+        e["era2"]["reps_cut"] = cut
+    ref_ft = {t: sp for t, sp in (ft_m.get("tasks") or {}).items() if t in (ft_m.get("dev") or [])}
+    ref_c = dev_cells_per_library(exam_m, ref_ft, int(ft_m.get("reps") or 0)) if ft_m else None
+    report["previous_lineage"] = ({"lineage": m, "cells_per_library": ref_c, "hours_per_library_pair":
+                                   round(wall_hours(ref_c["total"], lanes), 2),
+                                   "lane_hours_per_library_pair": round(wall_hours(ref_c["total"], 1), 1)} if ref_c else None)
+    report.update({"cells_per_library": m_["cells"], "R": m_["R"], "hours_per_library_pair": m_["hours_per_library_pair"],
+                   "lane_hours_per_library_pair": m_["lane_hours_per_library_pair"],
+                   "lanes": lanes, "max_hours": max_hours, "reps_cut": cut,
+                   **({"before_cut": before} if cut else {}),
+                   "assumption": f"{ISAAC_CELL_MIN} Isaac lane-min a cell (lineage 3 gen 0); new families may be slower"})
+    e["_doc"] = (f"Lineage-{n} exam: D99 Era 2 step {step} (written by scripts/era2.py plan from lineage {m}'s exam). "
+                 f"Families {fams}; P4a cut to {len(conds)} conditions; {len(keep0)} graduated pick-and-place tasks "
+                 f"kept (room- and verb-balanced, seed {ERA2_SEED}); {len(known_new)} direct-known tasks; "
+                 f"{len(ft_new)} first-time tasks (the Vault's draw is family-stratified, "
+                 f"{params['ft_split']['heldout']} held out per family). The lineage ends at gen 1's verdict "
+                 f"(era2_step; final if promoted); lineage {n + 1} seeds from its champion and its first shipped night "
+                 f"library, adopted or not.")
+    report["problems"] = FAM.check_exam(e)
+    return {"exam": e, "report": report}
+
+
+def used_ids(exams_dir: Path, upto: int) -> set[str]:
+    L = _lineages()
+    used: set[str] = set()
+    for k in range(1, upto + 1):
+        e = jload(exams_dir / f"lineage-{k}.json")
+        if isinstance(e, dict):
+            used |= L.exam_task_ids(e)
+    return used
+
+
+def text_report(r: dict) -> str:
+    out = [f"Era 2 step {r['step']}: lineage {r['lineage']} from lineage {r['from']}'s exam; families {r['families']}; "
+           f"known cap {r['known_cap']}, first-time split {r['ft_split']}"]
+    for f, v in (r.get("per_family") or {}).items():
+        out.append(f"  family {f} {v['name']}: known {v['known']} / target {r['targets'][f]['known']}, first-time "
+                   f"{v['first_time']} / {r['targets'][f]['first_time']} (ready {v['ready']})")
+        if v.get("base_conditions"):
+            out.append(f"    P4a conditions kept: {', '.join(v['base_conditions'])}")
+            out.append(f"    graduated pick-and-place kept: {', '.join(v['graduated_kept']) or '-'} (of {v['candidates']}; "
+                       f"rooms {', '.join(v['kept_rooms'])}; verbs {', '.join(v['kept_verbs'])})")
+        if v.get("direct"):
+            out.append(f"    direct-known: {', '.join(v['direct'])}")
+        if v.get("first_time_tasks"):
+            out.append(f"    first-time: {', '.join(v['first_time_tasks'])}")
+    out.append(f"  shortfall (the step waits for these; never faked): {r['shortfall'] or 'none'}")
+    c = r.get("cells_per_library") or {}
+    out.append(f"  dev cells per library: {c.get('total')} (known {c.get('known')}, first-time {c.get('first_time')} at R "
+               f"{r.get('R')}); est. {r.get('hours_per_library_pair')} h per library pair at {r.get('lanes')} lanes "
+               f"({r.get('lane_hours_per_library_pair')} lane-h; {r.get('assumption')})"
+               + (f"; reps cut: {r['reps_cut']}" if r.get("reps_cut") else ""))
+    pv = r.get("previous_lineage")
+    if pv:
+        out.append(f"  for scale, lineage {pv['lineage']}: {pv['cells_per_library']['total']} dev cells per library, est. "
+                   f"{pv['hours_per_library_pair']} h per library pair ({pv['lane_hours_per_library_pair']} lane-h)")
+    out.append(f"  seeds: {r.get('seeds')}")
+    if r.get("problems"):
+        out.append(f"  exam problems: {r['problems']}")
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan")
+    p.add_argument("--step", type=int, required=True)
+    p.add_argument("--lineage", type=int, default=None, help="the step lineage (default: 8 + step)")
+    p.add_argument("--from", dest="src", default=None, help="the previous lineage's exam (default lineage-<n-1>.json)")
+    p.add_argument("--tasks-dir", default=str(REPO / "tasks"))
+    p.add_argument("--lanes", type=int, default=DEFAULT_LANES)
+    p.add_argument("--max-hours", type=float, default=10.0)
+    p.add_argument("--p4a-conditions", type=int, default=DEFAULT_P4A_CONDITIONS)
+    p.add_argument("--known-cap", type=int, default=None)
+    p.add_argument("--ft-dev", type=int, default=None)
+    p.add_argument("--ft-heldout", type=int, default=None)
+    p.add_argument("--targets", default=None, help='JSON {"<family>": {"known": k, "first_time": f}}')
+    p.add_argument("--write", action="store_true", help="write pack/exams/lineage-<n>.json (never over an existing one)")
+    p.add_argument("--json", action="store_true")
+    e1 = sub.add_parser("era1")
+    e1.add_argument("--lineage", type=int, required=True)
+    e1.add_argument("--exam", required=True)
+    e1.add_argument("--runs", default="/data/jane-hegemon/runs")
+    a = ap.parse_args(argv)
+    if a.cmd == "era1":
+        res = era1_prev(Path(a.runs), a.lineage, json.loads(Path(a.exam).read_text()))
+        print(json.dumps(res))
+        return 0
+    n = a.lineage or 8 + a.step
+    exams = REPO / "pack" / "exams"
+    src = Path(a.src) if a.src else exams / f"lineage-{n - 1}.json"
+    exam_m = json.loads(src.read_text())
+    ledger = jload(Path(a.tasks_dir) / "diversity-ledger.json", {}) or {}
+    split = None
+    if a.ft_dev is not None or a.ft_heldout is not None:
+        split = {"dev": a.ft_dev if a.ft_dev is not None else FAM.DEFAULT_FT_SPLIT["dev"],
+                 "heldout": a.ft_heldout if a.ft_heldout is not None else FAM.DEFAULT_FT_SPLIT["heldout"]}
+    out = plan_step(a.step, n, exam_m, Path(a.tasks_dir), ledger, used_ids(exams, n - 1), lanes=a.lanes,
+                    max_hours=a.max_hours, p4a_conditions=a.p4a_conditions, known_cap=a.known_cap, ft_split=split,
+                    targets=json.loads(a.targets) if a.targets else None)
+    print(json.dumps(out["report"], indent=1) if a.json else text_report(out["report"]))
+    if a.write:
+        dst = exams / f"lineage-{n}.json"
+        if dst.exists():
+            print(f"refused: {dst} exists (a hand-written exam is never overwritten)", file=sys.stderr)
+            return 2
+        dst.write_text(json.dumps(out["exam"], indent=1) + "\n")
+        print(f"wrote {dst}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

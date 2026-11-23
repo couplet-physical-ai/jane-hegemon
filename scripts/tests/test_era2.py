@@ -1,0 +1,301 @@
+"""D99 Era 2, the loop side (scripts/era2.py, scripts/lineages.py): the era2_step end rule and its seed carry, the
+known cap's rotation and the family-balanced pool join at a boundary, the per-family verdict event and STATUS block,
+direct-known tasks in D90's train repair and the seed check, and `era2.py plan --step 1` on a synthetic pool.
+
+    JH_ROOT=/tmp/jh-ci-sim timeout 600 python3 -m unittest scripts.tests.test_era2
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+from scripts.tests.test_graduation import GradWorld
+from scripts.tests.test_lineages import L, World_, git
+from stage import families as FAM
+from stage import firsttime as FT
+from stage.tests import ftfakes
+
+E2 = L._e2mod()
+
+
+def era2_exam3(e2: dict) -> dict:
+    """A hand-written era-2 lineage-3 exam: P4a + T901 kept for pick-and-place, T950 direct-known insertion."""
+    e = json.loads(json.dumps(e2))
+    e.pop("first_time")
+    e.update({"era": 2, "families": [0, 1], "task_family": 0, "era2_step": {"n": 1, "end_after_gen": 1},
+              "era2": {"known_cap": 3, "ft_split": {"dev": 2, "heldout": 1}, "reserve": {}}})
+    e["graduated"] = {"tasks": {
+        "T901": {"conditions": ["nominal", "v:cup_slips"], "profiles": ["reg", "hard"], "family": 0},
+        "T950": {"conditions": ["nominal"], "profiles": ["reg", "hard"], "backend": {"nominal": "isaac"}, "family": 1,
+                 "origin": "era2-direct", "authored_for": 3,
+                 "offsets": {"dev": [0, 3], "guard": [0, 3], "train": [0, 1]}}}}
+    return e
+
+
+class Era2Boundary(GradWorld):
+    def test_rotation_and_family_join(self):
+        repo = self.tmp / "hegemon"
+        git(self.tmp, "clone", "-q", str(self.origin), str(repo))
+        (repo / "pack/exams/lineage-3.json").write_text(json.dumps(era2_exam3(self.e2), indent=1) + "\n")
+        fresh = ftfakes.make_tasks(repo / "tasks", 5, first=301)
+        fams = {"T301": 1, "T302": 1, "T303": 0, "T304": 5, "T305": 1}
+        rooms = {"T301": "cage", "T302": "dock", "T303": "lab", "T304": "lab", "T305": "cage"}
+        for t in fresh:
+            tj = json.loads((repo / "tasks" / t / "task.json").read_text())
+            (repo / "tasks" / t / "task.json").write_text(json.dumps({**tj, "pool": "ready", "room": rooms[t],
+                                                                         **({"family": fams[t]} if fams[t] else {})}))
+        shutil.copytree(self.tmp / "pkgs" / "T901", repo / "tasks" / "T950")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "era-2 step exam and a ready pool")
+        git(repo, "push", "-q", "origin", "main")
+        self.end_with("plateau: 3 generations without a promotion")    # no final: T905/T906 carried (family 0)
+        for _ in range(4):
+            self.d.tick()
+        e3 = json.loads(self.origin_file("pack/exams/lineage-3.json"))
+        g = e3["graduated"]["tasks"]
+        # family 0: P4a + the pinned T901 + the newest graduating one (cap 3); family 1: the direct task
+        self.assertEqual(sorted(g), ["T901", "T904", "T950"])
+        self.assertEqual(g["T901"]["family"], 0)
+        self.assertEqual(g["T901"]["offsets"]["dev"], [4, 7])            # the graduation's fresh offsets
+        self.assertEqual(g["T950"]["origin"], "era2-direct")
+        self.assertEqual(sorted(e3["era2"]["reserve"]), ["T902", "T903"])
+        self.assertEqual(e3["era2"]["reserve"]["T902"]["out_at"], 3)
+        # the pool: family 0 tops up to 3 with the two carried, family 1 takes its 3 (D88's per-room cap 4 holds), family
+        # 5 (not in the exam) never joins
+        ft = e3["first_time"]["tasks"]
+        self.assertEqual(sorted(ft), ["T301", "T302", "T303", "T305", "T905", "T906"])
+        self.assertEqual(ft["T301"]["family"], 1)
+        self.assertNotIn("family", ft["T303"])                           # an Era-1 package: absent = 0
+        self.assertNotIn("T304", ft)
+        self.assertEqual([c[1] for c in self.w.calls if c[0] == "freeze"], [3])
+        led = (self.r2 / "change-ledger.jsonl").read_text()
+        self.assertIn("D99 at the 2 -> 3 boundary: the known set capped at 3 per family", led)
+        self.assertIn("the ready pool joins by family", led)
+        self.assertEqual(FAM.check_exam(e3), [])
+
+    def test_era1_boundary_untouched(self):
+        """No `era` in lineage 3's exam: the D52 / D88 join and no rotation, exactly as before."""
+        self.end_with("plateau: 3 generations without a promotion")
+        for _ in range(4):
+            self.d.tick()
+        e3 = json.loads(self.origin_file("pack/exams/lineage-3.json"))
+        self.assertNotIn("era2", e3)
+        self.assertEqual(sorted(e3["graduated"]["tasks"]), ["T901", "T902", "T903", "T904"])
+
+
+class Era2EndRule(World_):
+    """D99: an exam with era2_step ends its lineage at gen `end_after_gen`'s verdict, promoted or not, and writes the
+    next lineage's seed override from the champion and its first shipped night library."""
+
+    def setUp(self):
+        super().setUp()
+        self.stops = []
+        orig = self.w.sh
+
+        def sh(cmd, timeout, cwd=None, env=None, mutating=True):
+            if cmd[:3] == ["systemctl", "--user", "stop"]:
+                self.stops.append(cmd[3])
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            return orig(cmd, timeout, cwd, env, mutating)
+        self.w.sh = sh
+        self.run9 = self.runs / "lineage-9"
+        (self.run9 / "gens" / "gen-1").mkdir(parents=True)
+        libs = self.tmp / "libs"
+        self.lib_in, self.n0, self.n1 = libs / "seed", libs / "g1.n0", libs / "g1.n1"
+        for i, lb in enumerate((self.lib_in, self.n0, self.n1)):
+            (lb / "library").mkdir(parents=True)
+            (lb / "library" / "build.json").write_text(json.dumps({"v": i}))
+        self.files = {"skills/realtime/SKILL.md": "rt\n", "skills/crystallizer/SKILL.md": "---\nlibrary: rust\n---\nc\n",
+                      "skills/crystallizer/recipe.json": "{}", "settings.json": "{}"}
+        for cid, outs in (("g0-jane-harness-seed", [str(self.lib_in)]), ("g1-win", [str(self.lib_in), str(self.n1)])):
+            rd = self.run9 / "rounds" / cid
+            rd.mkdir(parents=True)
+            (rd / "round.json").write_text(json.dumps({"library_in": str(self.lib_in), "library_outs": outs}))
+        (self.live / "pack/exams").mkdir(parents=True, exist_ok=True)
+        (self.live / "pack/exams/lineage-9.json").write_text(json.dumps(
+            {"era": 2, "families": [0, 1], "era2_step": {"n": 1, "end_after_gen": 1}}))
+
+    def state(self, champ: str):
+        (self.run9 / "state.json").write_text(json.dumps({"gen": 1, "champion": {"id": champ, "label": "c",
+                                                                                  "files": self.files}}))
+
+    def verdict(self, winner=None):
+        (self.run9 / "gens" / "gen-1" / "record.json").write_text(json.dumps({"gen": 1, "winner": winner}))
+
+    def test_nothing_before_the_verdict_nor_without_the_key(self):
+        self.state("g0-jane-harness-seed")
+        self.assertIsNone(self.d.end_rule(9, {}, "jane-lineage-9"))
+        (self.live / "pack/exams/lineage-9.json").write_text(json.dumps({"era": 2, "families": [0]}))
+        self.verdict(None)
+        self.assertIsNone(self.d.end_rule(9, {}, "jane-lineage-9"))
+        self.assertEqual(self.stops, [])
+
+    def test_retained_ends_and_carries_the_champion_seed(self):
+        self.state("g0-jane-harness-seed")
+        self.verdict(None)
+        d = {}
+        out = self.d.end_rule(9, d, "jane-lineage-9")
+        self.assertIn("D99 era-2 step end rule fired at gen 1", out)
+        self.assertEqual(self.stops, ["jane-lineage-9"])
+        self.assertTrue((self.run9 / "END-REQUEST").exists())
+        ov = json.loads(L.override_path(10).read_text())
+        self.assertEqual(ov["library"], str(self.lib_in))      # the seed's nights shipped nothing: its input library
+        self.assertEqual(ov["requires_exam_key"], L.RUST_KEY if L.is_rust_library(self.lib_in) else "era")
+        self.assertIn("adopted or not", ov["desc"])
+        self.assertIsNone(self.d.end_rule(9, d, "jane-lineage-9"))   # fires once
+
+    def test_promoted_ends_too_with_the_winner_and_its_first_shipped_night(self):
+        self.state("g0-jane-harness-seed")
+        self.verdict("g1-win")
+        d = {}
+        self.assertIsNone(self.d.end_rule(9, d, "jane-lineage-9"))   # the state still names the old champion: wait
+        self.assertEqual(self.stops, [])
+        self.state("g1-win")
+        out = self.d.end_rule(9, d, "jane-lineage-9")
+        self.assertIn("fired", out)
+        ov = json.loads(L.override_path(10).read_text())
+        self.assertEqual(ov["library"], str(self.n1))           # night 1: the first that shipped a new library
+        self.assertIn("promoted", ov["desc"])
+        self.assertIn("the final runs", ov["desc"])
+        self.assertEqual(set(ov), L.OVERRIDE_FIELDS)
+
+    def test_the_override_is_valid_for_an_era2_exam(self):
+        self.state("g0-jane-harness-seed")
+        self.verdict(None)
+        self.d.end_rule(9, {}, "jane-lineage-9")
+        ov = self.d.read_override(10, {"era": 2, "night": {"library": {"lang": "rust"}}})
+        self.assertEqual([r for r in ov["reasons"] if "requires" in r or "carry" in r], [])
+
+
+class GeneratedExam(unittest.TestCase):
+    def test_a_generated_copy_of_a_step_exam_runs_normally(self):
+        from scripts.tests.test_lineages import EXAM2
+        e = {**json.loads(json.dumps(EXAM2)), "era": 2, "families": [0, 1], "era2_step": {"n": 3, "end_after_gen": 1}}
+        g = L.generated_exam(11, 12, e, 0)
+        self.assertNotIn("era2_step", g)
+        self.assertEqual((g["era"], g["families"]), (2, [0, 1]))
+        self.assertIsNone(E2.step_rule(g))
+        self.assertEqual(E2.step_rule(e)["gen"], 1)
+
+
+class Reporting(unittest.TestCase):
+    def test_verdict_fields_and_status_block(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d)
+            (run / "gens" / "gen-1").mkdir(parents=True)
+            (run / "evals").mkdir()
+            (run / "gens" / "gen-1" / "record.json").write_text(json.dumps({"gen": 1, "winner": "g1-a"}))
+            rows = [{"scenarioId": "P4a/nominal/reg", "rep": 0, "score": 1.0, "valid": True, "part": "known"},
+                    {"scenarioId": "T911/nominal/reg", "rep": 0, "score": 0.0, "valid": True, "part": "first_time"}]
+            (run / "evals" / "g1-g1-a-dev.json").write_text(json.dumps(rows))
+            ex = {"task": "P4a", "conditions": ["nominal"], "profiles": ["reg"], "era": 2, "families": [0, 1],
+                  "first_time": {"tasks": {"T911": {"family": 1}}}}
+            f = E2.verdict_fields(run, ex, 1)
+            self.assertEqual(f["families"]["1"]["F"], 0.0)
+            self.assertEqual(f["era2"]["O"], 0.5)
+            self.assertEqual(E2.verdict_fields(run, {"task": "P4a"}, 1), {})
+            s = FAM.summary(rows, ex)
+            txt = E2.status_block(s, {"per_family": {"1": {"f_ref": 0.1}}}, {"lineage": 8, "K": 0.9, "scenarios": 1})
+            self.assertIn("| insertion and assembly | - | 0.000 | - | 0.100 | 0 | 1 |", txt)
+            self.assertIn("lineage 8's champion on the same 1 scenarios: K 0.900", txt)
+            self.assertNotIn("T911", txt)
+
+
+class DirectKnownMachinery(unittest.TestCase):
+    """A direct-known task (graduated.tasks[TID].origin era2-direct, fresh offsets, no first-time history) is a graduated
+    task for D90's train repair, the seed check and the night's train set."""
+
+    def exam(self) -> dict:
+        return {"task": "P4a", "conditions": ["nominal"], "profiles": ["reg", "hard"], "reps": 4, "era": 2,
+                "families": [0, 3], "dev_reps": {"default": 6}, "seeds": {"train_reps": 2},
+                "graduated": {"tasks": {"T960": {"conditions": ["nominal", "v:stuck"], "profiles": ["reg", "hard"],
+                                                 "family": 3, "origin": "era2-direct", "authored_for": 9,
+                                                 "offsets": {"dev": [0, 5], "guard": [0, 3], "train": [0, 1]}}}}}
+
+    def test_trainrepair_train_cells(self):
+        TR = L._trmod()
+        cells = TR.train_cells(self.exam())
+        self.assertEqual(len(cells), 2 * 2 * 2)
+        self.assertTrue(all(c["tid"] == "T960" and 940100 <= c["seed"] <= 940999 for c in cells))
+
+    def test_seedcheck_ft_new(self):
+        from stage import seedcheck as SC
+        new = SC.ft_new(self.exam())
+        self.assertEqual(sorted(new), ["graduated dev", "graduated guard", "graduated train"])
+        self.assertEqual(len(new["graduated dev"]), 4 * 6)
+        self.assertEqual({t for t, _s in new["graduated train"]}, {"T960"})
+
+    def test_night_trainset_accepts_its_train_scenarios(self):
+        e = self.exam()
+        self.assertIn("T960/v:stuck/hard", FT.graduated_scenarios(e, "train"))
+        self.assertIn("T960", FT.graduated_tids(e))
+
+    def test_graduation_moves_a_direct_task_on(self):
+        e = {**self.exam(), "first_time": {"tasks": {"T961": {"conditions": ["nominal"], "profiles": ["reg"], "family": 3}},
+                                           "dev": ["T961"], "reps": 2, "split_draw": {"heldout": 0}}}
+        g = L.graduation_plan(9, e, Path("/nonexistent"))
+        t = g["graduated"]["tasks"]["T960"]
+        self.assertEqual(t["origin"], "era2-direct")
+        self.assertEqual(t["offsets"]["dev"], [6, 11])
+        self.assertEqual(g["graduated"]["tasks"]["T961"]["family"], 3)   # a first-time task keeps its family
+
+
+class PlanStep(unittest.TestCase):
+    def test_plan_step1_on_a_synthetic_pool(self):
+        import tempfile
+        from scripts.tests.test_lineages import EXAM2
+        with tempfile.TemporaryDirectory() as d:
+            td = Path(d) / "tasks"
+            exam_m = json.loads(json.dumps(EXAM2))
+            exam_m["conditions"] = ["nominal", "v1:a", "v1:b", "v1:c", "v2:a", "v2:b", "v2:c", "v2:d"]
+            exam_m["dev_reps"] = {"default": 6, "regression": {"reps": 1, "scenarios": ["P4a/v1:a/reg", "P4a/v2:d/reg"]}}
+            exam_m["seeds"] = {**exam_m.get("seeds", {}), "train_reps": 2}
+            grad = ftfakes.make_tasks(td, 10, first=401)
+            for i, t in enumerate(sorted(grad)):
+                tj = json.loads((td / t / "task.json").read_text())
+                (td / t / "task.json").write_text(json.dumps({**tj, "room": f"room{i % 4}", "title": f"{['Place', 'Push', 'Stand'][i % 3]} it"}))
+            exam_m["graduated"] = {"tasks": {t: {**s, "from_lineage": 7, "offsets": {"dev": [0, 5], "guard": [0, 3], "train": [0, 1]}}
+                                             for t, s in grad.items()}}
+            pool = ftfakes.make_tasks(td, 16, first=501)
+            for i, t in enumerate(sorted(pool)):
+                f = [0, 1, 3, 7][i % 4]
+                tj = json.loads((td / t / "task.json").read_text())
+                extra = {"family": f} if f else {}
+                if f and i < 8:
+                    extra["origin"] = "era2-direct"
+                (td / t / "task.json").write_text(json.dumps({**tj, "pool": "ready", "room": f"r{i % 5}", **extra}))
+            out = E2.plan_step(1, 9, exam_m, td, {}, set(grad), lanes=70, max_hours=10.0)
+            e, r = out["exam"], out["report"]
+            self.assertEqual(e["era"], 2)
+            self.assertEqual(e["families"], [0, 1, 3, 7, 8])
+            self.assertEqual(e["era2_step"], {"n": 1, "end_after_gen": 1})
+            self.assertEqual(len(e["conditions"]), 6)
+            self.assertEqual(e["conditions"][0], "nominal")
+            self.assertTrue(all(s.split("/")[1] in e["conditions"] for s in e["dev_reps"]["regression"]["scenarios"]))
+            kept0 = [t for t, s in e["graduated"]["tasks"].items() if (s.get("family") or 0) == 0]
+            self.assertEqual(len(kept0), 6)
+            self.assertEqual(len({(int(t[1:]) - 401) % 4 for t in kept0}), 4)      # room-balanced: every room
+            self.assertEqual(len({(int(t[1:]) - 401) % 3 for t in kept0}), 3)      # and every verb
+            self.assertEqual(sorted(set(grad) - set(kept0)), sorted(e["era2"]["reserve"]))
+            direct = [t for t, s in e["graduated"]["tasks"].items() if s.get("origin") == "era2-direct"]
+            self.assertTrue(direct)
+            self.assertTrue(all(e["graduated"]["tasks"][t]["offsets"]["dev"][0] == 0 for t in direct))
+            self.assertEqual(r["per_family"]["0"]["first_time"], 3)
+            self.assertIn("8", r["shortfall"])                       # no precise-lab-handling task is ready
+            self.assertEqual(r["shortfall"]["8"], {"known": 3, "first_time": 3})
+            self.assertGreater(r["cells_per_library"]["total"], 0)
+            self.assertEqual(FAM.check_exam(e), [])
+            again = E2.plan_step(1, 9, exam_m, td, {}, set(grad), lanes=70, max_hours=10.0)
+            self.assertEqual(again["exam"], e)                       # deterministic
+            cut = E2.plan_step(1, 9, exam_m, td, {}, set(grad), lanes=1, max_hours=1.0)
+            self.assertEqual(cut["exam"]["dev_reps"]["default"], 2)  # coverage before precision: reps cut, tasks kept
+            self.assertEqual(cut["exam"]["era2"]["reps_cut"]["from"], 6)
+            self.assertEqual(sorted(cut["exam"]["graduated"]["tasks"]), sorted(e["graduated"]["tasks"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

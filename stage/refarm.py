@@ -183,11 +183,32 @@ def per_task(ps: dict) -> dict:
     return {t: round(sum(v) / len(v), 4) for t, v in sorted(by.items())}
 
 
+def per_family(runs: list[dict], exam: dict) -> dict:
+    """D99 (an era-2 exam): F_ref per family, {"<f>": {name, f_ref, scenarios, cells, valid}} (the same statistic as
+    f_of on the family's cells). {} for an Era-1 exam."""
+    from stage import families as FAM  # noqa: PLC0415
+    if not FAM.era2(exam):
+        return {}
+    by: dict[int, list[dict]] = {f: [] for f in FAM.families(exam)}
+    for r in runs:
+        f = FAM.family_of(r["scenarioId"], exam)
+        if f is not None:
+            by.setdefault(f, []).append(r)
+    out = {}
+    for f in sorted(by):
+        v = f_of(by[f])
+        out[str(f)] = {"name": FAM.FAMILIES[f], "f_ref": None if v is None else round(v, 4),
+                       "scenarios": len({r["scenarioId"] for r in by[f]}), "cells": len(by[f]),
+                       "valid": sum(1 for r in by[f] if r["valid"])}
+    return out
+
+
 def summarize(n: int, exam: dict, rows: list[dict], vr: dict, extra: dict | None = None) -> dict:
     from stage import firsttime as FT  # noqa: PLC0415
     runs = runscores(rows)
     f = f_of(runs)
     ps = per_scenario(runs)
+    pf = per_family(runs, exam)   # D99: reported per family (only with `era: 2`)
     return {"lineage": int(n), "arm": ARM, "decision": "D83", "f_ref": None if f is None else round(f, 4),
             "cells": len(runs), "valid": sum(1 for r in runs if r["valid"]),
             "success": sum(1 for r in runs if r["valid"] and r["score"] > 0), "scenarios": len(ps),
@@ -196,7 +217,8 @@ def summarize(n: int, exam: dict, rows: list[dict], vr: dict, extra: dict | None
             "reference": vr.get("id"), "library_sha": vr.get("library_sha"), "harness_sha": vr.get("harness_sha"),
             "manifest_sha256": vr.get("manifest_sha256"), "lab_commit": exam.get("lab_commit"),
             "src_ref": os.environ.get("JH_SRC_REF"), "exam_cells_sha": cells_sha(cells(exam)),
-            "first_time_dev_scenarios": len(FT.dev_scenarios(exam)), "at": iso(), **(extra or {})}
+            "first_time_dev_scenarios": len(FT.dev_scenarios(exam)), "at": iso(), **({"per_family": pf} if pf else {}),
+            **(extra or {})}
 
 
 def cells_sha(cl: list[dict]) -> str:
