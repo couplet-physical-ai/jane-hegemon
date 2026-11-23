@@ -16,6 +16,7 @@ Jane meets the unknown, not one task set.
 | 5 | 4 / 2 (R 8) | 0.922 (near-saturated F: easy batch) | 0.922 (gen 2, `g0-jane-harness-seed`) (near-saturated F: easy batch) | 0.500 (128/128 cells; F − F_ref +0.422 champion, +0.422 seed) |  |  | **near-saturated F: an easy batch for the seed (3 of 4 tasks at 0.97-1.00 for the seed, only one task's jam condition has room); F >= 0.90 here is not the lineage-7 goal (a fair, novel batch: D83)**. driver-written (scripts/lineages.py) |
 | 6 | 11 / 8 (R 2) | 0.812 (cage-heavy, box heroes only) | 0.812 (gen 2, `g0-jane-harness-seed`) (cage-heavy, box heroes only) | 0.385 (96/96 cells; F − F_ref +0.427 champion, +0.427 seed) |  |  | **room-concentrated batch: 7 of 11 dev tasks (and 4 of 8 held-out) in one room, the electrical stores cage at night; every hero is a box mesh (the object axis is capped at boxes: procedural non-carton heroes fail the dressed canary, D87 tests authored props)**. driver-written (scripts/lineages.py) |
 | 7 | 12 / 8 (R 5) | 0.960 | 0.971 (gen 4, `g1-338a32324d4277b0`) | 0.479 (240/240 cells; F − F_ref +0.492 champion, +0.481 seed) | 0.909 (seed 0.879) | **≥ 0.90** | driver-written (scripts/lineages.py) |
+| 8 | 12 / 8 (R 7) | 0.851 | 0.851 (gen 0, `g0-jane-harness-seed`) |  |  |  | driver-written (scripts/lineages.py) |
 
 **F_ref (D83): the fixed yardstick.** F is scored on each lineage's own batch, so it moves with the batch. F_ref is
 the frozen reference library (`/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5`: r1-rs `2c7c6cb5` + lineage 4's seed
