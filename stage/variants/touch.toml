@@ -5,19 +5,32 @@
 # arm, on policy time / the 30 Hz frame index (floor/faults.py's scheme). Sensor-side measurement faults only: nothing
 # bounds, clamps or limits anything. Set once from vendor specs before lineage 9 (Nov 23), never tuned on results.
 #
-# Sources (typical 6-axis wrist F/T sensors on cobot flanges):
-# - noise: ATI Mini45 / Gamma (silicon gauges; resolutions quoted "after dropping four counts of noise": 1/16-1/4 N,
-#   1/752-1/188 N*m), Robotiq FT 300-S (signal noise 0.1 N force, 0.005 N*m torque at its 100 Hz output), UR e-Series
-#   built-in sensor (precision 3.5 N / 0.2 N*m: the coarse end). Hard takes 0.2 N, 0.005 N*m per axis per frame.
-# - bias + drift: strain-gauge zero offset that a tare removes and temperature brings back (ATI: re-bias before each
-#   contact task, warm up before use; the operator's rule of thumb 1-2 N over minutes as the electronics warm). Hard:
-#   a per-axis offset up to 1 N / 0.02 N*m, and a drift of 0.5-1.0 N (0.01-0.02 N*m) a minute in a direction drawn per
-#   arm, from the start of the shift.
-# - spikes: single-sample EMI spikes from the arm's own motor drives on the gauge cable (2-8 N, 0.05-0.2 N*m), one per
-#   ~20 s per arm.
-# - dropout: a streaming link that stops (ATI Net F/T RDT is UDP; Robotiq FT 300 is a Modbus RTU / RS-485 stream):
-#   ~1 s windows, 0.5 a minute per arm. A real client keeps the last packet, so the reading holds its last value.
-# - lag: the 100 Hz stream + the driver's filter + the bus round trip: 1-2 frames (33-67 ms) per arm.
+# Sources, verified against the published documents on Nov 23 2026 (Hegemon, overseer ruling: "actually sourced"):
+# - Robotiq FT 300-S product sheet (robotiq.com/hubfs/Product-sheets/FT%20300/ur/Product_sheet-FT300S_FC_EN.pdf):
+#   signal noise 0.1 N (Fx, Fy, Fz), 0.005 N*m (Mx, My), 0.003 N*m (Mz); recommended contact-detection threshold
+#   1 N / 0.02 N*m / 0.01 N*m; data stream 100 Hz over Modbus RTU / RS-485; "external noise sensitivity: immune".
+# - Universal Robots UR5e e-Series datasheet (universal-robots.com/media/1807465/ur5e_e-series_datasheets_web.pdf),
+#   built-in tool-flange force/torque sensor: range +-50 N / +-10 N*m, precision +-3.5 N / +-0.2 N*m, accuracy
+#   +-4.0 N / +-0.3 N*m (the coarse end of cobot wrist sensing).
+# - ATI F/T Transducer manual, 9620-05 Transducer Section, s4.1 (ati-ia.com/app_content/documents/9620-05-Transducer
+#   Section.pdf): "Drift error over temperature is not compensated and varies with each transducer. For best results,
+#   take a reference reading or execute the bias function at the current temperature before applying the load"; gain
+#   error 0.1 % at +-5 C, 0.5 % at +-15 C. ATI Mini45 resolutions (ati-ia.com F/T models page): 1/16-1/4 N.
+# Values and where each comes from:
+# - noise 0.2 N / 0.005 N*m per axis per frame: SOURCED. Twice Robotiq's 0.1 N signal noise (a 30 Hz frame of a
+#   100 Hz stream, in a moving arm), far finer than the UR e-Series' +-3.5 N precision. Torque = Robotiq's Mx/My.
+# - bias up to 1 N / 0.02 N*m per axis: SOURCED in scale. Robotiq's own contact-detection threshold (1 N / 0.02 N*m)
+#   is the offset a tared sensor is expected to stay within; an untared or stale tare is at least that.
+# - drift 0.5-1.0 N (0.01-0.02 N*m) a minute: ASSUMPTION. ATI documents that thermal drift exists, is uncompensated
+#   and varies per unit (hence the re-bias rule) but gives no rate; no vendor sheet above quantifies it. Chosen so a
+#   3-5 min shift drifts past Robotiq's 1 N contact threshold, i.e. a library that never re-tares is wrong by the end.
+# - spikes 2-8 N (0.05-0.2 N*m), ~1 per 20 s: ASSUMPTION. Robotiq rates its sensor immune to external (EMI) noise,
+#   so these model mechanical transients (gripper actuation, cable flex, small knocks), not EMI. No vendor rate.
+# - dropout 0.8-1.2 s windows, 0.5 a minute: ASSUMPTION about a streaming link that stops (Robotiq: an RS-485 data
+#   stream; ATI Net F/T: UDP RDT). No vendor rate. A real client keeps the last packet: the reading holds its value.
+# - lag 1-2 frames (33-67 ms): ASSUMPTION built on a SOURCED rate. The 100 Hz stream (Robotiq) gives 10 ms per
+#   sample; the rest is the driver's filter and the bus round trip.
+# Every value was fixed before any lineage ran with it (lineage 9 is the first) and is never tuned on results.
 
 [reg]
 # none: reg reads the wrist exactly as before
