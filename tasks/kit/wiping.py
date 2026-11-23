@@ -511,9 +511,24 @@ def make_sweep():
                 if not r.ok:
                     return r
                 # the push itself at the contact caps (slow): a stroke-speed push throws 0.15 g pieces over the pan's
-                # walls (T962 smoke: 4 of 30 beans ended on the floor, 2 over the back wall)
-                r = self.linear(side, self._hand_at(b_w, zb, yaw, it), holding=True, label="sweep", ck=ck,
-                                stroke=bool(self.scfg().get("fast_push", False)))
+                # walls (T962 smoke: 4 of 30 beans ended on the floor, 2 over the back wall). With `lip_y` (stage y of the
+                # pan's front lip) the blade runs `contact_h` over the deck up to the lip (low enough that no piece
+                # wedges under its edge: a wedged 0.15 g bean is shot off the bench) and `contact_h_pan` over the pan's
+                # floor after it
+                sc = self.scfg()
+                fast = bool(sc.get("fast_push", False))
+                if sc.get("lip_y") is not None:
+                    ly = float(self.to_world([0.0, float(sc["lip_y"]), 0.0])[1])
+                    f = (ly - a_w[1]) / (b_w[1] - a_w[1]) if abs(b_w[1] - a_w[1]) > 1e-9 else 1.0
+                    f = min(max(f, 0.0), 1.0)
+                    m_w = a_w + f * (b_w - a_w)
+                    zp = zb - float(sc.get("contact_h", 0.003)) + float(sc.get("contact_h_pan", 0.003))
+                    r = self.linear(side, self._hand_at(m_w, zb, yaw, it), holding=True, label="sweep", ck=ck, stroke=fast)
+                    if r.ok:
+                        r = self.linear(side, self._hand_at(b_w, zp, yaw, it), holding=True, label="sweep into the pan", ck=ck,
+                                        stroke=fast)
+                else:
+                    r = self.linear(side, self._hand_at(b_w, zb, yaw, it), holding=True, label="sweep", ck=ck, stroke=fast)
                 self.note("sweep_stroke", k=k, ok=r.ok, reason=r.reason, world=world)
                 q_now = np.asarray(getattr(self.bench.refresh(), side).q, float)
                 self.linear(side, self.models[side].tcp_pose(q_now).translated(dz=0.04), holding=True, label="lift", ck=ck,
