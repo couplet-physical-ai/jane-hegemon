@@ -33,3 +33,15 @@ Started Nov 21, 14:55Z by the lineage driver (`scripts/lineages.py`) from checko
 - gen 2: champion retained (best ΔO -0.002)
 - gen 3: champion retained (best ΔO -0.007)
 <!-- /lineages.py: verdicts -->
+
+## Ended — Nov 23, 09:28Z: not adopted
+
+<!-- lineages.py: lineage-7 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out not scored (no final); dev: seed gen 0 0.960, final champion 0.971 (12 dev / 8 held-out task(s), R 5). F_ref (D83 frozen reference, same dev cells) 0.479: F − F_ref +0.492. F held-out by lineage: none yet; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Stop**: `plateau: 3 generations without a promotion` after gen 4.
+- **Promotions**: gen 1 `g1-338a32324d4277b0` "never-worked-groups-change-geometry-sure-or-silent".
+- **Final**: not adopted by the final: dev_gain ok (delta 0.007, one-sided 90% lower 0.003 (CI90 0.001..0.013)); guard ok (0.8769 vs seed 0.8657 - 0.05); heldout_score FAIL (objective NaN (known 0.827, first_time NaN) vs seed NaN (known 0.827, first_time NaN)); heldout_categories ok ((no categories)); dev_parts ok (known delta 0.011, lower 0.005; first_time delta 0.004, lower -0.004); heldout_parts FAIL (known delta 0, lower -0.012; first_time delta NaN, lower NaN: part first_time lower bound NaN <= -0.0422 (delta NaN)); pack_dev ok (ok); pack_heldout ok (ok).
+- **Spend** (core ledger): $810.58.
+- **Next**: lineage 8, frozen and started by the driver.
