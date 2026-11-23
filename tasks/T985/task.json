@@ -374,13 +374,267 @@
  },
  "validation": {
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-23T22:42Z",
+  "at": "2026-11-23T23:12Z",
   "superseded_reference": {
    "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2216Z",
    "mean": 0.0,
    "cells": 16,
    "why": "pre-fix routine (nominal leaned on the withheld look-again when the pole camera read the 12 mm top face as partly seen); 8 of 24 cells lost: server not on the authored GPU scene (jh-jh-era2-p-kit-1)"
-  }
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "pending (1 of 2 windows)"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pending (1 of 2 windows)",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-hard-16",
+     "v-turned-reg-16",
+     "v-turned-hard-16",
+     "v-occupied-reg-16",
+     "v-occupied-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.754,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 7,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 156.2,
+     "min": 130.5,
+     "max": 174.1,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2214Z/task",
+    "at": "2026-11-23T22:51Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2214Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z/control",
+      "at": "2026-11-23T22:51Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.754,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 156.2,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "pending (1 of 2 windows)",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-hard-16",
+     "v-turned-reg-16",
+     "v-turned-hard-16",
+     "v-occupied-reg-16",
+     "v-occupied-hard-16"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.6104,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 13,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 156.2,
+     "min": 130.5,
+     "max": 174.1,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2214Z/task",
+    "at": "2026-11-23T22:51Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2214Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z/control-dressed",
+      "at": "2026-11-23T22:51Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.6104,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 156.2,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "pending (1 of 2 windows)",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/20261123T2252Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 0,
+   "mean": 0.0,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T985/nominal/reg": 0.0,
+    "T985/nominal/hard": 0.0,
+    "T985/v:turned/reg": 0.0,
+    "T985/v:turned/hard": 0.0,
+    "T985/v:occupied/reg": 0.0,
+    "T985/v:occupied/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2253Z",
+   "box": "jh-jh-era2-final-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-23T23:01Z"
+  },
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": false,
+   "nominal_reg": 0.25,
+   "per_scenario": {
+    "T985/nominal/reg": 0.25,
+    "T985/nominal/hard": 0.0,
+    "T985/v:turned/reg": 0.5,
+    "T985/v:turned/hard": 0.75,
+    "T985/v:occupied/reg": 0.25,
+    "T985/v:occupied/hard": 0.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "a7074a69e1d863d6",
+  "passed": false,
+  "dropped": "learnability failed; veil_canary failed"
  },
- "pool": "pending"
+ "pool": "dropped"
 }

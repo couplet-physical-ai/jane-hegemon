@@ -5842,7 +5842,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 1 lab handling",
    "lineage": 9,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
