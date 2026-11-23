@@ -204,6 +204,10 @@ def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=F
                spot_type="persistent", st=None, tagged=None, cls="gpu", cpu_per_lane=None,
                od_usd_h_cap=None, od_regions=None) -> dict:
     types = class_types(cls, types)
+    for r in regions or []:
+        why = config.region_refusal(r, campaign)
+        if why:
+            raise Refused(f"refused: {why}")
     if cpu_per_lane is not None and (cls != "cpu" or cpu_per_lane < 1):
         raise Refused("refused: --cpu-per-lane needs --class cpu and a value >= 1")
     if st is None:
@@ -855,12 +859,34 @@ def cmd_down(box_id=None, campaign=None, all_=False, terminate=False, unreachabl
                                                        for i in live]}
 
 
-def cmd_idle_sweep(dry_run=False, campaign=None) -> dict:
+def cmd_copy_ami(src_region: str, dst_region: str) -> dict:
+    """Copy the account's own lab AMI (config.REGION_CFG[src]['ami']) to a region listed in config.AMI_COPY, the new
+    image and its snapshot tagged like our boxes. Returns the new AMI id (pending: `aws ec2 wait image-available`)."""
+    check_account()
+    src = config.REGION_CFG.get(src_region, {}).get("ami")
+    if not src:
+        raise Refused(f"refused: no lab AMI configured for {src_region}")
+    name = f"jh-lab-{src}-{dst_region}"
+    tags = ",".join(f"{{Key={k},Value={v}}}" for k, v in (
+        ("Name", name), ("owner", config.OWNER), ("exowatt:owner", config.OWNER_EMAIL),
+        ("Project", "jane-hegemon"), (config.CONTROLLER_KEY, config.CONTROLLER)))
+    args = ["--source-region", src_region, "--source-image-id", src, "--name", name,
+            "--description", f"jane-hegemon lab AMI copy of {src} ({src_region})", "--client-token", name[:64],
+            "--tag-specifications", f"ResourceType=image,Tags=[{tags}]", f"ResourceType=snapshot,Tags=[{tags}]"]
+    permit = guard.authorize_copy_image(src_region, src, dst_region, args)
+    out = aws.run("ec2", "copy-image", args, region=dst_region, permit=permit) or {}
+    log(f"copy-ami {src} {src_region} -> {dst_region}: {out.get('ImageId')} (set REGION_CFG[{dst_region!r}]['ami'])")
+    return {"source": src, "region": dst_region, "image_id": out.get("ImageId"), "name": name}
+
+
+def cmd_idle_sweep(dry_run=False, campaign=None, prefix=None) -> dict:
     """campaign: only that campaign's boxes (scripts/fleet-tick.sh sweeps the MuJoCo CPU campaign even while a
-    lineage runs: a CPU box is back in ~2 min, a GPU box needs its prepare + hydration)."""
+    lineage runs: a CPU box is back in ~2 min, a GPU box needs its prepare + hydration). prefix: only campaigns whose
+    name starts with it (the tick sweeps jh-era2-* worker boxes every 5 min while a lineage runs)."""
     st, rec = _sync()
     by_id = {i["id"]: i for i in rec["tagged"]}
-    boxes = [b for b in state.active_boxes(st, campaign) if b.get("state") == "running"]
+    boxes = [b for b in state.active_boxes(st, campaign) if b.get("state") == "running"
+             and (not prefix or str(b.get("campaign") or "").startswith(prefix))]
     probes = _probe_owned(boxes, by_id, st)
     now = int(_now())
     out = []

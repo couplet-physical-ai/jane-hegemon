@@ -95,9 +95,52 @@ REGION_CFG = {
         ],
         "margin": 0,
     },
-    "ap-northeast-1": {"margin": 0},
+    # Tokyo (overseer, Nov 23 2026): its unused G on-demand quota (64 vCPU, no spot quota) is for Era-2 authoring,
+    # kit and prototype boxes ONLY (campaigns jh-era2-*; CAMPAIGN_REGIONS below). Never on the default ladder, never
+    # for an exam's scoring lanes (jh-l1), the night box or parity: paired comparisons need one GPU class and region
+    # set. No g7 is offered here: g7e (RTX PRO 6000 Blackwell, 96 GB) and g6e (L40S, 48 GB) are. AMI: a copy of the
+    # us-east-1 lab AMI (openyam-render-20261111-1941, `fleet copy-ami`); key eden-eval (the AMI carries the fleet's
+    # ssh key, as in the other regions); SG eden-eval (22 from the devbox /32 only).
+    "ap-northeast-1": {
+        "ami": "ami-06e43f1ca90031608",   # jh-lab-ami-0059939897ef44b82-ap-northeast-1 (copy-ami, 2026-11-23)
+        "key": "eden-eval",
+        "sgs": ["sg-027794b39465bab71"],
+        "profile": "praxis-lab-box",
+        "subnets": [
+            ("ap-northeast-1a", "subnet-0722ab0af6d2efde6"),
+            ("ap-northeast-1c", "subnet-09bb8628ba839c4ad"),
+        ],
+        "types": ["g7e.8xlarge", "g7e.4xlarge", "g6e.8xlarge", "g6e.4xlarge"],
+        "margin": 0,
+    },
 }
 LAUNCH_REGIONS = ["us-east-1", "us-east-2", "us-west-2"]   # ladder order
+# Regions a campaign may launch in only when its name starts with one of these prefixes (and is not a lane, night,
+# MuJoCo or parity campaign). Such a region is never on the default ladder: `--region` must name it.
+CAMPAIGN_REGIONS = {"ap-northeast-1": ("jh-era2-",)}
+SCORING_CAMPAIGNS = ("jh-l1", "jh-night", "jh-mj", "jh-parity")   # plus $JH_*_CAMPAIGNS (scripts/fleet-tick.sh)
+# `fleet copy-ami`: the one lab AMI copy the controller may make (source region -> destination regions).
+AMI_COPY = {"us-east-1": ("ap-northeast-1",)}
+
+
+def scoring_campaigns() -> set[str]:
+    out = set(SCORING_CAMPAIGNS)
+    for var in ("JH_LANE_CAMPAIGNS", "JH_NIGHT_CAMPAIGNS", "JH_MJ_LANE_CAMPAIGNS"):
+        out |= {c for c in os.environ.get(var, "").replace(",", " ").split() if c}
+    return out
+
+
+def region_refusal(region: str, campaign: str | None) -> str | None:
+    """Why `campaign` may not launch or start boxes in `region` (None: it may)."""
+    prefixes = CAMPAIGN_REGIONS.get(region)
+    if not prefixes:
+        return None
+    c = campaign or ""
+    if c in scoring_campaigns() or not c.startswith(prefixes):
+        return (f"{region} is for {'/'.join(p + '*' for p in prefixes)} authoring and kit campaigns only, "
+                f"never {c or 'a plan without --campaign'} (scoring lanes, night and parity keep their GPU class "
+                "and regions)")
+    return None
 LAUNCH_TYPES = ["g7.8xlarge", "g7e.4xlarge"]               # ladder order within a region
 
 ROOT_DEVICE = "/dev/sda1"
@@ -164,6 +207,8 @@ CLASS_TAG = "exowatt:lane-class"   # "cpu" on CPU boxes (GPU boxes carry no such
 OD_PRICE_OVERRIDE = {
     ("ap-northeast-1", "g6e.4xlarge"): 4.357,
     ("ap-northeast-1", "g6e.8xlarge"): 6.568,
+    ("ap-northeast-1", "g7e.4xlarge"): 5.799,   # AWS Price List API, Linux, shared, 2026-11-23
+    ("ap-northeast-1", "g7e.8xlarge"): 7.641,
 }
 
 # Service Quotas codes (vCPU) per (class, market).

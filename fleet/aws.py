@@ -36,8 +36,9 @@ MUTATING_OPS = {
     ("ec2", "create-tags"),
     ("ec2", "modify-instance-metadata-options"),
     ("ec2", "cancel-spot-instance-requests"),
+    ("ec2", "copy-image"),           # the account's own lab AMI to a configured region only (guard.authorize_copy_image)
 }
-ID_FLAGS = ("--instance-ids", "--instance-id", "--resources", "--spot-instance-request-ids")
+ID_FLAGS = ("--instance-ids", "--instance-id", "--resources", "--spot-instance-request-ids", "--source-image-id")
 
 CAPACITY = {"InsufficientInstanceCapacity", "InsufficientHostCapacity", "InsufficientCapacity",
             "Unsupported", "SpotMaxPriceTooLow", "InsufficientFreeAddressesInSubnet"}

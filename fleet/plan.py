@@ -11,9 +11,13 @@ def ladder(regions=None, types=None, allow_od: bool = False, od_regions=None,
     cheapest per lane first (list price / lanes per box), not region then type."""
     regions = [r for r in (regions or config.LAUNCH_REGIONS) if "ami" in config.REGION_CFG.get(r, {})]
     types = types or config.LAUNCH_TYPES
-    rungs = [(r, t, "spot") for r in regions for t in types]
+    def offered(r, t):   # a region that lists its types (Tokyo: no g7) launches only those
+        rt = config.REGION_CFG[r].get("types")
+        return rt is None or t in rt
+    rungs = [(r, t, "spot") for r in regions for t in types if offered(r, t)]
     if allow_od:
-        od = [(r, t, "on-demand") for r in regions for t in types if od_regions is None or r in od_regions]
+        od = [(r, t, "on-demand") for r in regions for t in types
+              if offered(r, t) and (od_regions is None or r in od_regions)]
         if od_by_lane_price:
             od = [x for _, x in sorted(enumerate(od), key=lambda ix: (
                 config.od_price(ix[1][0], ix[1][1]) / max(1, config.lanes_for(ix[1][1])), ix[0]))]

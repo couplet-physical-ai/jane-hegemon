@@ -25,7 +25,8 @@ CPU boxes: [CPU boxes](#cpu-boxes---class-cpu) below.
 | Every AWS call is `timeout 60 aws … --no-cli-pager` (waits ≤ 600 s), stdin closed, `AWS_PAGER=""`. | `aws.run` is the only caller of the CLI; a test pins the argv |
 | Every ssh is `-o BatchMode=yes -o ConnectTimeout=10` with a remote `timeout N` and a local `timeout N+15`; host keys pinned per instance id. `GIT_TERMINAL_PROMPT=0`. Nothing prompts. | `health.ssh_argv` |
 | Profile `exowatt-sso`, account **340752802981**. If SSO is expired the command stops with exit 3 and the re-login line; it never tries a device login. | `aws.AuthExpired`, `ops.check_account` before any mutation |
-| **Never request a quota increase.** | `aws.run` refuses every op outside a read allow-list and a 7-op mutating list; no Service Quotas write is in either |
+| **Never request a quota increase.** | `aws.run` refuses every op outside a read allow-list and an 8-op mutating list (the 8th, `copy-image`, copies only the account's own configured lab AMI to a region in `config.AMI_COPY`, tagged); no Service Quotas write is in either |
+| **ap-northeast-1 (Tokyo) is for `jh-era2-*` authoring/kit campaigns only**: never jh-l1 (an exam's lanes), jh-night, jh-mj, jh-parity or any `$JH_*_CAMPAIGNS`; never on the default ladder (`--region ap-northeast-1` names it). | `config.region_refusal` in `ops.build_plan` and `guard.authorize_launch`; `tests/test_tokyo.py` |
 | **Never touch an instance unless it carries `exowatt:controller=jane-hegemon` AND is recorded in the state file** with the same region and lane pool. | `guard.may_touch` |
 | Hard deny-list checked before **every** mutating call, even when the tags match: `dodo-sim*`, `exowatt:app=gpuboxes`, `exowatt:gpubox-slot`, any ASG member, `eden-eval*`, `exowatt-omniverse*`, `arch-bench*`, `athena-*`, `emu-build-box`, `ercot-analyst*`, `dsv4-serve*`, `nemotron-transcribe*`, `owner` ≠ farce. | `guard.deny_reason`; every mutation gets a `Permit` from `guard.authorize*` after a **fresh** describe, bound to one op, one region and the exact ids |
 | Never evict another tenant. A box we own that another tenant is actively using (ssh user, DCV viewer, their GPU util ≥ 10 % or ≥ 2 vCPU) is not stopped: our lanes are stopped, the box is left for them and the deferral is recorded. A box ssh cannot verify is not stopped unless `--unreachable-ok`. | `ops.take_down`, `health.activity` |
@@ -57,7 +58,11 @@ python -m fleet status [--json] [--no-quota]   # also writes /data/jane-hegemon/
                                          # capacity/throughput/guests: */5 * * * * … timeout 600 python3 -m fleet status --no-quota
 python -m fleet extend --hours H (--campaign X | --box ID | --all)
 python -m fleet down (--campaign X | --box ID | --all) [--terminate] [--unreachable-ok]
-python -m fleet idle-sweep [--dry-run]   # cron it: */5 * * * * cd ~/src/jane-hegemon && timeout 900 python3 -m fleet idle-sweep
+python -m fleet idle-sweep [--dry-run] [--campaign X | --campaign-prefix P]
+                                         # cron it: */5 * * * * cd ~/src/jane-hegemon && timeout 900 python3 -m fleet idle-sweep
+                                         # jh-era2-* boxes: a */5 cron runs `idle-sweep --campaign-prefix jh-era2-` even
+                                         # while a lineage runs (fleet-tick.sh never sweeps jh-l1 then)
+python -m fleet copy-ami --src-region us-east-1 --dst-region ap-northeast-1   # the lab AMI copy (config.AMI_COPY)
 python -m fleet gate --box ID            # re-run the health gate on one own box
 python -m fleet lanes-stop (--box ID | --guest NAME) [--lane L]…   # stop OUR lane processes only; nothing else
 ```
@@ -101,6 +106,22 @@ also records a throughput sample.
 
 **`extend`** writes a **new** `exowatt:shutoff-at` = now + min(H, 12) h (gpubox-autooff caps each value at 12 h
 after it first sees it) and re-verifies over ssh that the agent reads `source=tag` with that deadline.
+
+## Tokyo (ap-northeast-1): Era-2 authoring and kit boxes only
+
+Overseer, Nov 23 2026: the account's unused G on-demand quota in Tokyo (64 vCPU; spot quota 0) may hold Era-2
+authoring, kit and prototype boxes (campaigns `jh-era2-*`). Scoring lanes (jh-l1), the night box, MuJoCo and parity
+stay in their GPU class and US regions (paired comparisons need it); `config.region_refusal` refuses them in `plan`,
+`up` and the launch guard. Tokyo offers no g7: the types are g7e.8xlarge (RTX PRO 6000 Blackwell, 96 GB, 32 vCPU:
+8 lanes by vCPU; the pool publishes 6) → g7e.4xlarge → g6e.8xlarge (L40S, 48 GB) → g6e.4xlarge. AMI
+`ami-06e43f1ca90031608` = `copy-ami` of the us-east-1 lab AMI (same lab stack, R580); key `eden-eval` (the AMI carries
+the fleet's ssh key); SG `eden-eval` (22 from the devbox /32); subnets 1a, 1c.
+
+```bash
+python3 -m fleet up --campaign jh-era2-pool --lanes 12 --hours 4 --region ap-northeast-1 --type g7e.8xlarge \
+  --on-demand-ok --max-usd 200 --approve       # also restarts the campaign's stopped boxes first
+python3 -m fleet extend --campaign jh-era2-pool --hours 4
+```
 
 ## CPU boxes (`--class cpu`)
 

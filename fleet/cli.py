@@ -160,6 +160,11 @@ def build_parser() -> argparse.ArgumentParser:
     i = sub.add_parser("idle-sweep", help="stop own boxes idle ≥ 15 min, no work from anyone (run every few minutes)")
     i.add_argument("--dry-run", action="store_true")
     i.add_argument("--campaign", help="only this campaign's boxes")
+    i.add_argument("--campaign-prefix", help="only campaigns whose name starts with this (e.g. jh-era2-)")
+
+    ca = sub.add_parser("copy-ami", help="copy the account's lab AMI to a region in config.AMI_COPY (tagged)")
+    ca.add_argument("--src-region", default="us-east-1")
+    ca.add_argument("--dst-region", required=True)
 
     g = sub.add_parser("gate", help="re-run the health gate on one own box")
     g.add_argument("--box", required=True)
@@ -216,7 +221,9 @@ def main(argv=None) -> int:
             if any(str(x["result"]).startswith(("refused", "deferred")) for x in r["results"]):
                 return EXIT_REFUSED
         elif args.cmd == "idle-sweep":
-            print(json.dumps(ops.cmd_idle_sweep(args.dry_run, args.campaign), indent=2))
+            print(json.dumps(ops.cmd_idle_sweep(args.dry_run, args.campaign, args.campaign_prefix), indent=2))
+        elif args.cmd == "copy-ami":
+            print(json.dumps(ops.cmd_copy_ami(args.src_region, args.dst_region), indent=2))
         elif args.cmd == "lanes-stop":
             r = ops.cmd_lanes_stop(args.box, args.guest, args.lanes)
             print(json.dumps(r, indent=2))
