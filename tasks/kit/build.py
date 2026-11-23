@@ -165,6 +165,11 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
             if q.HasAPI(UsdPhysics.CollisionAPI):
                 UsdShade.MaterialBindingAPI.Apply(q).Bind(mat, UsdShade.Tokens.weakerThanDescendants, "physics")
     tj = json.loads((tdir / "task.json").read_text())
+    if tj.get("insertion"):   # D99 family 1 only (tasks/kit/insertion.py): the fit's contact / rest offsets + CCD
+        from . import insertion as INS   # noqa: PLC0415
+        ins = tj["insertion"]
+        INS.apply_contact(stage, list(ins["items"]), float(ins.get("contact_offset", INS.CONTACT_OFFSET_M)),
+                          float(ins.get("rest_offset", INS.REST_OFFSET_M)))
     urls = dressing(stage, tj.get("dressing") or [], local=bool(tj.get("dressing_local")))
     tex = finishes(stage, dst, json.loads((tdir / "task.json").read_text()).get("finishes") or [])
     texture_looks(stage, tdir, tex)

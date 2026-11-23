@@ -1,0 +1,77 @@
+# Authoring insertion tasks (D99 family 1)
+
+How to author a tight-fit task on the kit's insertion support (`tasks/kit/insertion.py`, `insertion_routine.py`).
+T911 (a square pin in an assembly jig's bore) is the worked prototype. Screws are step 2's (a helical joint, with
+tool use).
+
+## What is faithful, and what is not yet
+
+- **Faithful in Isaac (the lanes' GPU PhysX).** Every fit is a rectangular part in a rectangular hole whose walls are
+  exact box colliders. The 45-degree lead-in is made of boxes too. Part and fixture get contactOffset 1 mm,
+  restOffset 0, and CCD on the part.
+- **The check** (`python -m tasks.kit.insertion_phys` on a box; Nov 23, run 3) uses the lab's own PhysicsScene.
+  Presses ramp up over 0.5 s, like a hand.
+  - Pegs at +0.5, +0.2 and +0.1 mm clearance reach full depth (25.000 mm).
+  - Pegs at −0.1, −0.2 and −0.5 mm stop on the lead-in (1.95, 1.90 and 1.75 mm) under 5–50 N.
+  - Connector (+0.4 mm → 16.013; −0.5 mm under 20 N → 1.256) and busbar (+0.6 mm → 10.000; −0.5 mm → 1.266) also
+    behave.
+  - The 2 mm lead-in captures a peg started 1.0 or 1.8 mm off the axis. A sharp edge, or 3 mm off, does not.
+- **Not faithful: slams.** A part that hits the lead-in at about 1 m/s (full force across a 2 mm gap) can pass a
+  −0.5 mm fit: 3.7 mm with a 157 g peg at 50 N.
+  - CCD fixes the 12 g connector, but not the peg.
+  - The teacher's in-contact moves run at the contact caps, far below that speed. Never author a condition that
+    throws a part at a fit.
+- **Not faithful: MuJoCo.** The repo's contact model passes every press case but not the slams. Small interference
+  creeps: −0.1 and −0.2 mm under 20 N reach 2.8 mm and are still sinking at 0.12 mm/s after 3.5 s. A square pin
+  also sits 2 degrees turned in a 0.5 mm bore, where only 1.4 degrees fits. Route family 1 to Isaac only. The
+  MuJoCo parity gate fails it.
+- **Force.** Wrist force/torque sensing and a spiral/tilt search are era2-force's work in robots/lab_autonomy. Until
+  they land, the teacher is position-only. `insertion.FORCE` names the cells that need force feedback. In T911 that
+  is v:tight: a guarded descent and a search, where today the teacher releases in the lead-in and presses home.
+
+## The recipe
+
+1. **Room.** Use an admitted room with a free slot (D88: at most 4 per room per boundary). Do not add a light.
+   - The electrical stores cage at night carries procedural metal parts: night light hides their shapes.
+   - Keep box-mesh looks for the part: a pin, a plug body or a bar are all boxes.
+2. **The fixture is static, in a setting part.** Generate its lines with
+   `insertion.orb_socket(Fit(...), mouth_xyz, colour, yaw_deg)` and paste them into the `part`.
+   - A wide `wall` (20–30 mm) makes a solid jig block.
+   - A `chamfer` of 2–3 mm is the lead-in that absorbs the perception and arm error (about 1.5 mm measured).
+   - Add visual-only detail around it: bolt heads, a label plate, an index mark.
+3. **The part is a dynamic `part`.**
+   - Its collision box is exactly `Fit.part`. The part must stand on its insertion end, `faces: [2]`.
+   - For a variant that changes the fit, author a second prop (an oversize part) and swap it in the condition's
+     layout with `absent`. Name it in `routine_cfg.fit.targets` and give it its own `inserted` check.
+4. **task.json.**
+   - Identity: `"family": 1`, `"authored_for": <lineage>`, and `"status": "prototype"` until the full contract passes.
+   - Physics: `"insertion": {"items": [part(s), fixture part]}`. This is the build hook that authors the offsets and
+     CCD.
+   - Regions:
+     - `routine_cfg.place`: centre = the mouth, `surface_z` = the mouth's z, `drop_clear` = `approach_m`, and
+       `item_yaw_deg` = the fit's symmetry (`[0, 90]` square, `[0]` rectangular).
+     - `routine_cfg.fit`: the Fit block plus `mouth`.
+   - Perception: `hm_res: 0.002` and `top_band: 0.004` for parts under 25 mm.
+   - Ground truth: `gt_cfg` uses `kind: "inserted"` (seated within 1 mm of full depth, the axis within the
+     clearance + 0.5 mm, tilt ≤ 2°, yaw ≤ 3°) + `at_rest` + `released`, and `gt.py` imports `tasks.kit.insertion.score`.
+5. **Build:** `python3 -m tasks.kit.build <TID>`, then `realism.build`, `realism.level3` and `realism.level4`.
+   `tasks/kit/tests/test_insertion.py` checks that only insertion tasks carry the offsets.
+6. **Before the teacher run,** drop the part into the built MJCF (`build/mujoco/scene.xml`) aligned and 2 mm off.
+   This catches a wrong mouth height or chamfer direction in seconds. MuJoCo is a geometry check here, not a verdict.
+7. **Validate:**
+   - `python3 -m tasks.validate <TID> --checks 1,4,5`;
+   - `python3 -m tasks.reference check <TID>`;
+   - `--checks 3` (two D86 windows).
+   - Tolerances are 0.1–0.5 mm. Read the per-cell `_fit` numbers in the sealed results (depth, lateral, tilt, yaw),
+     not just pass/fail.
+
+## Three more tasks (designs; the reach and the fit numbers to start from)
+
+| | part / fixture | fit | conditions (recovery) | room |
+|---|---|---|---|---|
+| A | plug connector body, 30 × 12 × 28 mm nylon (11.6 g, in a white printed carton sleeve for looks), into its shroud on a terminal panel | `insertion.CONNECTOR`: +0.4 mm, 16 mm deep, 1.5 mm lead-in, `symmetry_deg` 180 | nominal; v:flipped: the plug stands keyed the wrong way round, so turn it 180° before it goes in. A visual key rib and the `item_yaw_deg: [0]` release do this, with no extra collider. v:tight: −0.1 mm on one axis (press, `force` cell) | electrical stores cage at night (its next slot) |
+| B | copper busbar, 80 × 4 × 15 mm, on edge into a slotted support comb | `insertion.BUSBAR`: +1.2 mm along, +0.6 mm across the slot, 10 mm deep, 1.5 mm lead-in | nominal; v:misaligned: the bar lies turned 30°; v:second-bar: one bar already seated in the comb's first slot, so use the next (the `spots` pattern) | a workshop or plant room already admitted; the bar's 4 mm top face needs `MIN_MINOR` 0.004 and a wrist look (the pole camera's 2 mm cells see 2 of them) |
+| C | the T911 pin into a two-bore jig: a 20 mm bore and a 16 mm bore, pins of both sizes on the deck | two `orb_socket` calls in one part, two `fit` blocks (`steps`) | nominal (both pins); v:swapped: the pins stand in each other's places, so the size decides, not the place. Recovery: look_again on the pin's top-face size | kitting table on an assembly floor (marginal room: one task) |
+
+For each: check the reach of the pick and of the mouth offline first (`python -m tasks.kit.reach`). T474 and T911's
+mouth at (0.42, −0.34) is reached by the right arm. Run the teacher on 2 cells before the full 24.
