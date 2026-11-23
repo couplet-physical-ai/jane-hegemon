@@ -52,9 +52,9 @@ Challenges (withheld in the mainline, restored by the supervisor's decision: `BR
 stop, so a challenge cell is headroom only if the decision is the right one):
 - `kit:find_tool` (REPLAN_TO_OBSERVED): the tool is not on its rest (layout: it lies elsewhere on the bench, turned)
   -> look over `tool.search`, grasp it where it lies, use it, and set it down on its rest;
-- `kit:reach_behind` (REPLAN_TO_OBSERVED, pull only): something stands right behind the part, inside the room the
-  head needs to be set down -> set the head down behind that item and bring both forward (the stroke lengthened by
-  the extra depth).
+- `kit:reach_behind` (REPLAN_TO_OBSERVED): something stands right behind the part (a pull) or right in front of it (a
+  push), inside the room the head needs to be set down -> set the head down beyond that item and move both (the
+  stroke lengthened by the gap between them).
 
 Referee kinds (tasks.kit.gt dispatches here): `tool_home` = the tool back on its rest: its origin in `region`, its yaw
 within `yaw_tol_deg` of `yaw_deg`, flat (tilt <= `max_tilt_deg`), at rest and released. The part's own checks are the
@@ -97,7 +97,8 @@ def mass_props(boxes: list[dict]) -> dict:
 
 def rake(*, reach: float = 0.26, head_w: float = 0.12, head_h: float = 0.055, head_t: float = 0.004,
          shaft: tuple = (0.016, 0.008), post: tuple = (0.016, 0.044, 0.050), tine_l: float = 0.025, tine_h: float = 0.03,
-         grip_color: str = "#c98a2e", metal: str = "#aeb3b8", head_color: str = "#2b2d30", tag: bool = True) -> dict:
+         grip_color: str = "#c98a2e", metal: str = "#aeb3b8", head_color: str = "#2b2d30", tag: bool = True,
+         tines: bool = True) -> dict:
     """A shelf rake / pusher in its own frame: x along the shaft toward the head, z up, origin on the support plane
     under the grip post's centre (the layout's `at` z = the support's top). Every part is a box (box-mesh looks).
     Returns {"boxes", "post_top", "reach", "head_t", "head_w", "head_bottom", "face_pull" (the head's inner face, x),
@@ -109,13 +110,13 @@ def rake(*, reach: float = 0.26, head_w: float = 0.12, head_h: float = 0.055, he
     b = [
         _box([reach + tail, sw, st], [(reach - tail) / 2, 0, zs + st / 2], metal, AL * 0.35, cm="shaft (aluminium channel)"),
         _box([head_t, head_w, zs + st], [reach, 0, (zs + st) / 2], head_color, ABS, cm="head plate"),
-        _box([tine_l, 0.004, tine_h], [reach - head_t / 2 - tine_l / 2, head_w / 2 - 0.002, tine_h / 2], head_color, ABS,
-             cm="tine"),
-        _box([tine_l, 0.004, tine_h], [reach - head_t / 2 - tine_l / 2, -head_w / 2 + 0.002, tine_h / 2], head_color, ABS,
-             cm="tine"),
         _box([0.03, 0.03, zs], [-tail / 2, 0, zs / 2], "#1c1c1c", RUBBER * 0.3, cm="foot (rubber, hollow)"),
         _box([px, py, ph], [0, 0, zs + st + ph / 2], grip_color, WOOD, cm="grip post (lacquered beech)"),
     ]
+    if tines:   # two short tines inside the head plate's ends (a rake); without them, a flat pusher plate
+        for sy in (-1, 1):   # inserted after the head plate: the tine at +y first
+            b.insert(2, _box([tine_l, 0.004, tine_h], [reach - head_t / 2 - tine_l / 2, sy * (head_w / 2 - 0.002), tine_h / 2],
+                             head_color, ABS, cm="tine"))
     if tag:   # a printed asset tag on the post's two broad faces and a scale on the shaft (looks only)
         for s in (1, -1):
             b.append(_box([0.0006, 0.034, 0.022], [s * (px / 2 + 0.0003), 0, zs + st + ph * 0.42], "#f2f0e8", collide=False,
@@ -221,7 +222,7 @@ def tool_home_ok(T, ps, c: dict, released: bool) -> bool:
 # ------------------------------------------------------------------------------------------------ the teacher
 BRANCHES = {   # withheld challenge branches of a tool task -> the supervisor decisions that restore them
     "find_tool": ("REPLAN_TO_OBSERVED",),     # the tool is not on its rest: look over the bench for it, take it there
-    "reach_behind": ("REPLAN_TO_OBSERVED",),  # no room for the head behind the part: set it behind what stands there
+    "reach_behind": ("REPLAN_TO_OBSERVED",),  # no room for the head at the part's face: set it beyond what stands there
 }
 
 
@@ -348,27 +349,34 @@ def make_tooluse():
             return 0.5 * (abs(math.cos(a)) * c.major + abs(math.sin(a)) * c.minor)
 
         def behind_blocker(self, part: Cuboid, u, others: list) -> Cuboid | None:
-            """(pull) an item standing within the head's set-down room beyond the part's far face, across the head."""
+            """An item standing inside the room the head needs at the part's contact face, across the head's width: for a
+            pull beyond the part's far face, for a push in front of its near face (between the robot and the part)."""
             t = self.tc()
-            uu = np.array([u[0], u[1]])
+            push = t.get("mode", "pull") == "push"
+            sg = -1.0 if push else 1.0
+            uu = np.array([u[0], u[1]]) * sg                # the direction from the part to where the head goes down
             perp = np.array([-u[1], u[0]])
-            far = float(np.dot(part.center[:2], uu)) + self._ext_along(part, u)
+            face = float(np.dot(part.center[:2], uu)) + self._ext_along(part, u)
             room = float(t.get("behind_m", 0.025)) + float(t.get("head_t", 0.004)) + 0.012
             best = None
             for o in others:
-                s = float(np.dot(o.center[:2], uu))
-                near = s - self._ext_along(o, u)
+                s_o = float(np.dot(o.center[:2], uu))
+                near = s_o - self._ext_along(o, u)
                 lat = abs(float(np.dot(o.center[:2] - part.center[:2], perp)))
-                if near < far + room and s > far - 0.01 and lat < 0.5 * float(t.get("head_w", 0.12)) + 0.5 * min(o.major, o.minor):
-                    if best is None or s > float(np.dot(best.center[:2], uu)):
+                if near < face + room and s_o > face - 0.01 and lat < 0.5 * float(t.get("head_w", 0.12)) + 0.5 * min(o.major, o.minor):
+                    if best is None or s_o > float(np.dot(best.center[:2], uu)):
                         best = o
             return best
 
         def stroke_plan(self, part: Cuboid, u, far_item: Cuboid | None = None) -> dict:
-            """(above, down, end, end_up) tool frames G (world) of the stroke that brings the part's centre to goal_xy."""
+            """(above, down, end, end_up) tool frames G (world) of the stroke that brings the part's centre to goal_xy.
+            With `far_item` (the reach_behind branch) the head goes down beyond that item and pushes it into the part:
+            the head travels `behind` + the gap between the two + the part's own distance."""
             t = self.tc()
             mode = t.get("mode", "pull")
+            sg = -1.0 if mode == "push" else 1.0
             uu = np.array([u[0], u[1]])
+            ud = uu * sg                                     # from the part toward the head's set-down side
             perp = np.array([-u[1], u[0]])
             c = np.asarray(part.center[:2], float)
             ext = max(self._ext_along(part, u), 0.5 * float(min(self.size[:2])))
@@ -378,20 +386,18 @@ def make_tooluse():
             behind, over = float(t.get("behind_m", 0.025)), float(t.get("over_m", 0.0))
             lat = float(np.dot(c, perp))
             tall = float(part.height)
-            if mode == "pull":
-                face = float(t["face_pull"])
-                far = float(np.dot(c, uu)) + ext
-                if far_item is not None:   # the head goes behind what stands behind the part: both come forward
-                    far = max(far, float(np.dot(far_item.center[:2], uu)) + self._ext_along(far_item, u))
-                    tall = max(tall, float(far_item.height))
-                s_face = far + behind
-                travel = (s_face - float(np.dot(c, uu)) - ext) + float(np.dot(c - gxy, uu)) + over
-                s_end = s_face - travel
-            else:
-                face = float(t["face_push"])
-                s_face = float(np.dot(c, uu)) - ext - behind
-                travel = float(np.dot(gxy - c, uu)) + behind + over
-                s_end = s_face + travel
+            pface = float(np.dot(c, ud)) + ext               # the part's contact face (along ud)
+            hface, gap = pface, 0.0
+            if far_item is not None:
+                so = float(np.dot(far_item.center[:2], ud))
+                eo = self._ext_along(far_item, u)
+                hface, gap = so + eo, max(0.0, (so - eo) - pface)
+                tall = max(tall, float(far_item.height))
+            d = float(np.dot(c - gxy, ud))                   # how far the part must go (toward -ud)
+            travel = behind + gap + d + over
+            s_face = (hface + behind) * sg                   # the head's working face, along uu
+            s_end = s_face - travel * sg
+            face = float(t["face_push"] if mode == "push" else t["face_pull"])
             z_down = sup + float(t.get("clear_m", 0.008)) + ptop
             z_up = sup + tall + 0.025 + ptop
 
@@ -401,39 +407,17 @@ def make_tooluse():
             return {"above": G(s_face, z_up), "down": G(s_face, z_down), "end": G(s_end, z_down),
                     "end_up": G(s_end, max(z_up, z_down + float(t.get("lift_m", 0.06)))), "travel": travel, "mode": mode}
 
-        def plan_tool(self, post: Cuboid, T_G0, plan: dict, T_set, part: Cuboid):
-            """The arm (nearest the part first) with a grasp of the post AND IK for the stroke's four poses and the
-            set-down, each seeded from the last (offline, before anything moves) -> (side, grasp plan, T_tcp_G)."""
-            for s in sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - part.center[1])):
-                g = self.plan_grasp(s, post)
-                if g is None:
-                    self.note("tool_grasp_unreachable", side=s)
-                    continue
-                Ttg = np.linalg.inv(g[0].matrix) @ T_G0
-                ok, q = True, g[1]
-                for key in ("above", "down", "end", "end_up", "set"):
-                    T_k = T_set if key == "set" else plan[key]
-                    q = self.planners[s].ik(self.tcp_for(T_k, Ttg), q, collision_kwargs=self._ck_tool(s), restarts=3)
-                    if q is None:
-                        self.note("tool_stroke_unreachable", side=s, at=key)
-                        ok = False
-                        break
-                if ok:
-                    return s, g, Ttg
-            return None, None, None
-
         # ---------------------------------------------------------------- the tool job
         def tool_job(self, part: Cuboid, others: list) -> StepResult:
             t = self.tc()
             u_s = self._stage_dir(float(t.get("stroke_yaw_deg", t["home"].get("yaw_deg", 0.0))))
-            far_item = None
-            if t.get("mode", "pull") == "pull":
-                far_item = self.behind_blocker(part, u_s, others)
-                if far_item is not None:
-                    why = "something stands right behind the part: no room to set the tool's head down there"
-                    self.note("behind_blocked", item=far_item.as_dict())
-                    if not self._allowed("reach_behind", why):
-                        return StepResult(False, why)
+            far_item = self.behind_blocker(part, u_s, others)
+            if far_item is not None:
+                why = ("something stands right " + ("in front of" if t.get("mode") == "push" else "behind") +
+                       " the part: no room to set the tool's head down there")
+                self.note("behind_blocked", item=far_item.as_dict())
+                if not self._allowed("reach_behind", why):
+                    return StepResult(False, why)
             post, u, why = self.find_tool()
             if post is None:
                 return StepResult(False, why)

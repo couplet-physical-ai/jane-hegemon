@@ -5555,6 +5555,46 @@
     "reach_behind"
    ],
    "source": "tasks/T951/task.json"
+  },
+  {
+   "task": "T952",
+   "title": "Push the bale-tag box into the returns bay with the push stick",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "grey plate, blue grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, green band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, rust band",
+     "material": "printed board",
+     "state": "standing right in front of the first box (v:in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "reach_behind",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T952/task.json"
   }
  ]
 }

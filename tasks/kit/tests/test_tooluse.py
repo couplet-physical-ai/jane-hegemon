@@ -32,6 +32,12 @@ class Builders(unittest.TestCase):
         low = min(b["at"][2] - b["size"][2] / 2 for b in g["boxes"] if b["collide"])
         self.assertAlmostEqual(low, 0.0, places=9)
 
+    def test_pusher_has_no_tines(self):
+        r, p = TU.rake(), TU.rake(tines=False)
+        self.assertEqual(sum(b["cm"] == "tine" for b in r["boxes"]), 2)
+        self.assertEqual(sum(b["cm"] == "tine" for b in p["boxes"]), 0)
+        self.assertEqual(r["boxes"][2]["at"][1] > 0, True)   # authored order kept: the +y tine right after the head plate
+
     def test_orb_part_text(self):
         g = TU.rake()
         txt = TU.orb_part("shelf_rake", g, comment="a rake")

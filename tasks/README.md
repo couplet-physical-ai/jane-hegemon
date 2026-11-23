@@ -412,7 +412,8 @@ outside them).
 
 Kit module `tasks/kit/tooluse.py` (teacher `make_tooluse()` / `ToolUse`, referee kind `tool_home`, builders `rake()`,
 `tongs()`, `spatula()`, `orb_part()`), physics check `tasks/kit/tooluse_phys.py`, tests `tasks/kit/tests/test_tooluse.py`.
-Prototype: T951 (rake a box forward from the back of the deck; T563's room). Generator:
+Prototypes: T951 (rake a box forward from the back of the deck; T563's room) and T952 (push a box into a bay beyond
+reach with a flat push stick, `rake(reach=0.18, tines=False)`; T565's room). Generator:
 `/data/jane-hegemon/sealed/ft-validate/_tool/gen_tool.py`; offline plan check (run it on a box, never the devbox):
 `_tool/plan_check.py <TID>`.
 
@@ -442,7 +443,9 @@ and its weight moment small (`weight_moment(g)`; the rake: 126 g, 0.15 N m). The
 2. Reach is the constraint that shapes the layout. Offline (OpenYAM, this kit's IK): a top-down grasp at deck height
    (z 0.786) reaches x <= 0.50-0.56 (y -0.25 best for the right arm), and at the post's height (0.13 above the deck)
    x 0.30-0.53; nothing reaches x >= 0.59. A rake with `reach` 0.26 (post to head) therefore pulls a part from x
-   0.62-0.72 to x ~0.54 (the hand's post runs from ~0.50 to ~0.32), and pushes one from x ~0.62 to the back (0.75).
+   0.62-0.72 to x ~0.54 (the hand's post runs from ~0.50 to ~0.32). A push needs a SHORTER tool: with `reach` 0.18
+   the post runs from ~0.34 to ~0.48 while the plate pushes a part from x ~0.59 to ~0.71 (a 0.26 rake would start
+   the post at x < 0.30, inside the arm's near limit).
    Run `plan_check.py` (it synthesises the seen poses from each validation seed's layout and runs the teacher's own
    arm choice: post grasp + the stroke's four poses + the set-down) and keep only layouts with 24/24.
 3. The tool's rest must be reachable by the same arm as the stroke (T951: the deck's right edge, post at (0.40,
