@@ -5790,6 +5790,25 @@ joint friction do nothing. The pads are on lab main as an opt-in that is off by 
 - **Still not faithful (known gaps):** part-on-fixture contact is rigid metal on metal; the part sits about 9 mm
   lower in the pads than the grasp plans; a leaning hand reads false "found"s on a real hole.
 
+**D99 implementation note 9: lighting is not a way around the realism canary (overseer ruling, Nov 23 ~23:40Z).**
+- **Finding.** T936 (two-handed drawer with a spring catch) failed the canary in a normally lit room, 9 against 5
+  pooled, while the same cabinet passed in T935's dim room. Of the 30 Era-2 tasks in the diversity ledger, 14 are
+  `dim`, 15 `normal`, 1 `variable` and none `bright` (Era 1: normal 61, dim 64, bright 28, variable 28). Family 7's
+  tasks are all dim. D60's lighting figure was a target, not a gate, so nothing stopped the drift.
+- **Ruling.** A dim room hides what the canary sees; a canary failure in ordinary or bright light is a realism gap
+  to fix. One dim re-author is allowed (T936 as T938); no more.
+- **Every canary verdict is logged with its room and lighting label** (`era2/canary-log.md`, built from the
+  records, Era 1 included), so the failure rate per lighting label is a number.
+- **Trigger for a fix.** More than two canary failures of Era-2 tasks in rooms that are not `dim` means a lighting
+  realism fix is filed for lineage 10 (what the answers call out in lit scenes, fixed in the level-4 kit and the lab
+  dressing at the boundary, with the canary re-run on the failed tasks as the test).
+- **Gate from step 2 (lineage 10).** Over the Era-2 tasks in a step's exam, `dim` is at most half; a family
+  qualifies only with at least one READY task that is not `dim`; each family has at least one `bright` or `variable`
+  task by step 2's freeze.
+- **Step 1 is not held.** Its freeze reports the lighting mix per family beside the scores. If a family enters
+  lineage 9 with dim tasks only (family 7 is the candidate), the report says so, and that family's next tasks are
+  not dim until its share is at most half.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
