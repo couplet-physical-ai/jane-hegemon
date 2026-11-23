@@ -5815,7 +5815,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 1 in-hand",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
