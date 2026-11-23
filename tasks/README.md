@@ -269,6 +269,18 @@ use).
    contract: `tasks.validate --checks 1,4,5`, `tasks.reference check`, the canary windows. Prototypes keep task.json
    `status: "prototype"`: `tasks.validate.set_pool` then writes `pool: "prototype"`, never `ready`.
 
+**Family 7 beyond the pivot (era2-f7-ft, Nov 23).** `tasks/kit/inhand.py` also has `make_turn_yaw()` (routine_cfg
+`turn {end_rgb, end_yaw_deg, tol_deg}`: pick top-down, turn the item about the vertical in the hand by its marked end's
+seen colour, set it down marked end toward `end_yaw_deg`; referee `face_up` with `toward` for the marked end and plain
+`face_up` for label up) and `make_handover()` (routine_cfg `handover`: one hand picks a flat item across its width and
+rolls it a quarter turn about its length, the other takes it across its thickness and lowers it on edge into a slot;
+referee `face_up` with `either`). Per D99 note 6 the turn or handover is the mainline; the headroom is the challenge
+`relay` (routine_cfg `relay`, a region): the item lies outside the reorientation's reach band (offline IK on the box:
+`_f7ft/relsweep.py`), so the recovery, withheld in the mainline as `kit:relay`, first sets it down within reach. T975
+and T976 (turn, relay): reference 0.33 on T975. The handover's first task (a flat box filed on edge in a 43 mm divider
+slot) is dropped: 0/6 smokes left it standing in the slot (the exchange itself held: the taker closed on 35 mm and the
+item stayed in hand); its package is kept at `_f7ft/handover-proto/`.
+
 ## Family 9: long multi-step jobs (D99; era2-multi, Nov 23)
 
 One work order, **3 to 6 ordered sub-goals across at least two families, where a later step needs an earlier one's
