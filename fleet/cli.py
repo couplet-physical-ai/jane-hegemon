@@ -109,10 +109,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--type", action="append", dest="types", help="restrict the type ladder (repeatable)")
         p.add_argument("--on-demand-ok", action="store_true", help="add on-demand rungs after spot")
         p.add_argument("--od-max-usd-h", type=float, default=None,
-                       help="with --on-demand-ok: the campaign's on-demand boxes (running ones included) cost at most "
-                            "this $/h at list price; on-demand rungs cheapest per lane first (D64 on-demand fill)")
+                       help="optional (unused since D101, no budget): with --on-demand-ok, the campaign's on-demand "
+                            "boxes (running ones included) cost at most this $/h at list price")
         p.add_argument("--od-region", action="append", dest="od_regions", choices=config.LAUNCH_REGIONS,
-                       help="with --od-max-usd-h: on-demand only in these regions (repeatable)")
+                       help="with --on-demand-ok: on-demand only in these regions (repeatable), cheapest per lane "
+                            "first (D64 on-demand fill)")
         p.add_argument("--spot-type", choices=["persistent", "one-time"], default="persistent",
                        help="persistent (stop on interruption; default) or one-time (terminate)")
         p.add_argument("--class", dest="box_class", choices=["gpu", "cpu"], default="gpu",
@@ -126,10 +127,11 @@ def build_parser() -> argparse.ArgumentParser:
     planargs(p)
     p.add_argument("--campaign")
 
-    u = sub.add_parser("up", help="launch/start boxes for a campaign (needs --approve and --max-usd)")
+    u = sub.add_parser("up", help="launch/start boxes for a campaign (needs --approve)")
     planargs(u)
     u.add_argument("--campaign", required=True)
-    u.add_argument("--max-usd", type=float, required=True)
+    u.add_argument("--max-usd", type=float, default=None,
+                   help="optional dollar ceiling for this run's estimate (D101: no budget; nothing here passes one)")
     u.add_argument("--approve", action="store_true")
     u.add_argument("--no-gate", action="store_true", help="skip the health gate (not recommended)")
 

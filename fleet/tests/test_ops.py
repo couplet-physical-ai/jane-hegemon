@@ -95,6 +95,19 @@ class QuotaPlanTest(FleetTest):
         with self.assertRaises(ops.Refused):
             ops.build_plan(6, 1, od_usd_h_cap=15.0)                           # the cap needs --on-demand-ok
 
+    def test_on_demand_fill_without_a_dollar_cap(self):
+        """D101: the fill's regions and lane-price order without any $/h cap: on-demand up to the quota headroom."""
+        head = {("us-east-1", "G", "spot"): 32, ("us-east-1", "G", "on-demand"): 56,
+                ("us-east-2", "G", "on-demand"): 64, ("us-west-2", "G", "on-demand"): 64}
+        spot = {"us-east-1": {("us-east-1d", "g7.8xlarge"): 0.69}}
+        regs = ["us-east-1", "us-east-2", "us-west-2"]
+        p = plan.make_plan(36, 4, [], head, spot, regs, None, True, od_regions=["us-east-1", "us-east-2"])
+        od = [(i["region"], i["type"]) for i in p["items"] if i.get("market") == "on-demand"]
+        self.assertEqual(len(od), 4)                    # the $15/h cap allowed 3; now only the quota headroom binds
+        self.assertNotIn("us-west-2", {r for r, _ in od})
+        self.assertNotIn("od_usd_h_cap", p)
+        self.assertEqual((p["lanes_on_demand_planned"], p["shortfall"]), (22, 8))   # 8 short: quota, not dollars
+
     def test_plan_counts_existing_running_lanes(self):
         own = [{"id": "i-own", "state": "running", "region": "us-east-2", "type": "g7e.4xlarge",
                 "lifecycle": "spot", "lanes": 4, "vcpu": 16}]
@@ -185,6 +198,16 @@ class UpTest(FleetTest):
         self.assertEqual(len(self.aws.ops("run-instances")), 2)
         self.assertEqual(r["launched"], [])
         self.assertEqual(r["result"], "partial")
+
+    def test_no_max_usd_is_no_dollar_check(self):
+        # D101 (no budget): `up` without --max-usd launches, and the fallback walks on to the pricey AZ
+        self.aws.prices["us-east-2"] = [("us-east-2a", "g7e.4xlarge", 2.0), ("us-east-2b", "g7e.4xlarge", 2.1),
+                                        ("us-east-2c", "g7e.4xlarge", 9.0)]
+        self.aws.fail[("run-instances", ("us-east-2a", "g7e.4xlarge"))] = ["InsufficientInstanceCapacity"]
+        self.aws.fail[("run-instances", ("us-east-2b", "g7e.4xlarge"))] = ["InsufficientInstanceCapacity"]
+        r = self.up(max_usd=None)
+        self.assertEqual(len(self.aws.ops("run-instances")), 3)
+        self.assertEqual(len(r["launched"]), 1)
 
     def test_gate_fails_when_autooff_not_tag(self):
         self.ssh.probe["*"] = probe_out(source="boot")

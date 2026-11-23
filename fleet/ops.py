@@ -215,12 +215,12 @@ def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=F
     with ThreadPoolExecutor(max_workers=len(regions)) as ex:
         spot = dict(zip(regions, ex.map(lambda r: quota.spot_prices(r, types), regions)))
     own = [b for b in own_view(st, tagged or [], campaign) if config.box_class(b["type"]) == cls]
-    if od_usd_h_cap is not None and (cls != "gpu" or not allow_od):
-        raise Refused("refused: --od-max-usd-h needs --on-demand-ok and --class gpu")
+    if (od_usd_h_cap is not None or od_regions) and (cls != "gpu" or not allow_od):
+        raise Refused("refused: --od-region / --od-max-usd-h need --on-demand-ok and --class gpu")
     p = planner.make_plan(lanes, hours, own, head, spot, regions, types, allow_od, spot_type,
                           guests=guest_spare(st) if cls == "gpu" else [], cpu_per_lane=cpu_per_lane,
-                          **({"od_usd_h_cap": float(od_usd_h_cap), "od_regions": od_regions}
-                             if od_usd_h_cap is not None else {}))
+                          **({"od_usd_h_cap": float(od_usd_h_cap)} if od_usd_h_cap is not None else {}),
+                          **({"od_regions": od_regions} if od_regions else {}))
     p["quota"] = qrows
     p["campaign"] = campaign
     p["ebs_usd_h_per_box"] = EBS_USD_H
@@ -279,7 +279,7 @@ def _next_slot(st: dict, campaign: str) -> int:
 def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rungs, nonce, spot, budget,
                 cpu_per_lane=None):
     """Walk AZs of the planned rung, then later rungs, until one launch succeeds. A fallback that would
-    push the run's estimate over --max-usd is skipped."""
+    push the run's estimate over an optional --max-usd is skipped (none since D101: no budget)."""
     for ri in range(item["rung"], len(rungs)):
         region, itype, market = rungs[ri]
         k = (region, config.instance_class(itype), market)
@@ -289,7 +289,8 @@ def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rung
         subnets = dict(config.REGION_CFG[region]["subnets"])
         for ai, (az, price) in enumerate(planner.az_order(region, itype, market, spot.get(region, {}))):
             usd_h = price or config.od_price(region, itype) or 0
-            if (budget["usd_h"] + usd_h + ebs_usd_h(itype)) * budget["hours"] > budget["max_usd"]:
+            if budget["max_usd"] is not None and \
+                    (budget["usd_h"] + usd_h + ebs_usd_h(itype)) * budget["hours"] > budget["max_usd"]:
                 log(f"  skip {az} {itype}: ${usd_h}/h would exceed --max-usd {budget['max_usd']}")
                 continue
             with state.locked() as st:
@@ -374,8 +375,8 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
            allow_od=False, gate=True, cls="gpu", cpu_per_lane=None, od_usd_h_cap=None, od_regions=None) -> dict:
     if not approve:
         raise Refused("refused: `up` launches GPU boxes; it needs --approve (Felipe's go for this run)")
-    if max_usd is None or max_usd <= 0:
-        raise Refused("refused: `up` needs --max-usd")
+    if max_usd is not None and max_usd <= 0:   # optional since D101 (no budget): absent = no dollar check
+        raise Refused("refused: --max-usd must be > 0 when given")
     if not CAMPAIGN_RE.match(campaign or ""):
         raise Refused("refused: --campaign must match [a-z0-9][a-z0-9-]{0,23}")
     if hours <= 0:
@@ -391,17 +392,19 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
     acts = [i for i in p["items"] if i["action"] in ("start", "launch")]
     n_cpu = sum(1 for i in acts if config.is_cpu_type(i["type"]))
     est = p["est_usd"] + (len(acts) - n_cpu) * EBS_USD_H * hours + n_cpu * CPU_EBS_USD_H * hours
-    if est > max_usd:
+    if max_usd is not None and est > max_usd:
         raise Refused(f"refused: plan costs ~${est:.2f} for {hours} h > --max-usd {max_usd}")
     if not acts:
         return {"plan": p, "boxes": [], "result": "nothing to do" if p["shortfall"] == 0 else "no headroom"}
     with state.locked() as s:
         s["campaigns"][campaign] = {"created": s["campaigns"].get(campaign, {}).get("created", int(_now())),
                                    "hours": hours, "end": int(_now() + hours * 3600), "lanes": lanes,
-                                   "max_usd": max_usd}
+                                   **({"max_usd": max_usd} if max_usd is not None else {})}
         if cls == "cpu":
             s["campaigns"][campaign].update(box_class="cpu", cpu_per_lane=cpu_per_lane or config.CPU_PER_LANE)
-    rungs = planner.ladder(regions or config.LAUNCH_REGIONS, types, allow_od)
+    # the plan's own ladder (its items' `rung` indexes into it): the on-demand fill's regions and lane-price order
+    od_fill = od_usd_h_cap is not None or bool(od_regions)
+    rungs = planner.ladder(regions or config.LAUNCH_REGIONS, types, allow_od, od_regions or None, od_by_lane_price=od_fill)
     live_head = {tuple(k.split("|")): v for k, v in p["headroom_before"].items()}
     exhausted: set = set()
     nonce = format(int(_now()) % 46656, "x")
