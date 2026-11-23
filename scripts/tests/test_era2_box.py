@@ -19,6 +19,7 @@ E = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(E)
 
 US1, US2, POOL, NOTREADY, L1 = "i-us1", "i-us2", "i-pool", "i-down", "i-l1"
+FINAL, SMALL, PBOX = "i-final", "i-small", "i-p5"
 
 
 def status(ts):
@@ -29,7 +30,10 @@ def status(ts):
                                 box(US2, "jh-era2-f1-ft", "g7.8xlarge", "us-east-1", 6),
                                 box(POOL, "jh-era2-pool", "g6e.8xlarge", "ap-northeast-1", 8),
                                 box(NOTREADY, "jh-era2-f1-known", "g7.8xlarge", "us-east-2", 6, "stopping", False),
-                                box(L1, "jh-l1", "g7.8xlarge", "us-east-2", 6)]}
+                                box(L1, "jh-l1", "g7.8xlarge", "us-east-2", 6),
+                                box(FINAL, "jh-era2-final", "g7.8xlarge", "us-east-1", 6),
+                                box(SMALL, "jh-era2-pool", "g7e.2xlarge", "us-east-1", 2),
+                                box(PBOX, "jh-era2-pprobe", "p5.4xlarge", "us-east-1", 4)]}
 
 
 def git(d, *a):
@@ -125,6 +129,22 @@ class Capacity(Base):
 
 
 class Rules(Base):
+    def test_final_box_takes_final_bookings_only(self):
+        rc, out = self.book("a", FINAL, 2)
+        self.assertEqual(rc, 2)
+        self.assertIn("--final bookings only", out)
+        self.assertEqual(self.book("a", FINAL, 4, "--final")[0], 0)
+
+    def test_class_labels(self):
+        st = status(int(time.time()))
+        lab = {b["id"]: E.box_class(b) for b in st["boxes"]}
+        self.assertEqual(lab[FINAL], "final only")
+        self.assertEqual(lab[US1], "scoring class")
+        self.assertEqual(lab[SMALL], "iteration only (not scoring class)")
+        self.assertEqual(lab[POOL], "iteration only (not scoring class)")
+        self.assertEqual(lab[PBOX], "physics-only, never a record")
+        self.assertEqual(self.book("a", SMALL, 2, "--final")[0], 2)      # a US g7e.2xlarge is not scoring class
+
     def test_final_refused_on_pool_allowed_on_us(self):
         rc, out = self.book("a", POOL, 2, "--final")
         self.assertEqual(rc, 2)

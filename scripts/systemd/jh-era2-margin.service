@@ -1,0 +1,11 @@
+[Unit]
+Description=jane-hegemon D102: us-east-1 margin tripwire (terminates jh-era2-final when lineage 8 needs the margin)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/src/jane-hegemon
+Environment=AWS_PROFILE=exowatt-sso AWS_PAGER= GIT_TERMINAL_PROMPT=0 OMP_NUM_THREADS=1
+CPUQuota=20%
+MemoryMax=256M
+Nice=5
+ExecStart=/usr/bin/timeout 150 /usr/bin/python3 %h/src/jane-hegemon/scripts/era2_margin_watch.py
