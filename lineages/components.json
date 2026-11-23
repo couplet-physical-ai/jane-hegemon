@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-23T11:50:22Z",
+ "built_at": "2026-11-23T17:02:54Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 54,
-  "components": 128,
+  "candidates": 57,
+  "components": 134,
   "promising": 23,
   "untested": 2
  },
@@ -3704,6 +3704,67 @@
     "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/recipe",
     "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library"
    ]
+  },
+  {
+   "id": "g1-24e52c9ffeb41b3c",
+   "label": "planner-searched-geometry-for-never-worked-groups",
+   "lineage": 8,
+   "gen": 1,
+   "components": [
+    "l8/g1/planner-searched-geometry-for-never-worked-groups/crystallizer-skill",
+    "l8/g1/planner-searched-geometry-for-never-worked-groups/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-b91946183cbce709",
+   "label": "combo-name-the-item-day-and-night-cross-procedure-checks",
+   "lineage": 8,
+   "gen": 1,
+   "components": [
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/crystallizer-skill",
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/realtime-skill",
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l5/g1/hybrid-start-library-2/start-library",
+    "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill",
+    "l5/g1/combo-name-the-item-and-floor-notes/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g1-e1787556e91e96dc",
+   "label": "hybrid-start-library-2",
+   "lineage": 8,
+   "gen": 1,
+   "components": [
+    "l8/g1/hybrid-start-library-2/start-library"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l5/g1/combo-name-the-item-and-floor-notes/start-library",
+    "l5/g1/combo-hand-checker-geometry-generic-half/start-library",
+    "l5/g1/hybrid-start-library-2/start-library",
+    "l6/g1/base2-not-sure-budget-so-fixes-ship/start-library",
+    "l7/g2/own-label-hand-head-on-gpu-sure-or-silent-rides-the-rehearsa/start-library",
+    "l7/g2/generic-causes-typed-by-evidence-one-procedure-out/start-library",
+    "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library",
+    "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library"
+   ]
   }
  ],
  "components": [
@@ -6700,6 +6761,147 @@
     "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/crystallizer-skill",
     "l7/g4/home-open-groups-get-geometry-first-few-situation-keep-rule/recipe"
    ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l8/g1/planner-searched-geometry-for-never-worked-groups/crystallizer-skill",
+   "candidate": "g1-24e52c9ffeb41b3c",
+   "label": "planner-searched-geometry-for-never-worked-groups",
+   "lineage": 8,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Ask the planner before the digital twin",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l8/g1/planner-searched-geometry-for-never-worked-groups/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 84,
+    "removed": 35
+   }
+  },
+  {
+   "id": "l8/g1/planner-searched-geometry-for-never-worked-groups/start-library",
+   "candidate": "g1-24e52c9ffeb41b3c",
+   "label": "planner-searched-geometry-for-never-worked-groups",
+   "lineage": 8,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l8/g1/planner-searched-geometry-for-never-worked-groups/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/crystallizer-skill",
+   "candidate": "g1-b91946183cbce709",
+   "label": "combo-name-the-item-day-and-night-cross-procedure-checks",
+   "lineage": 8,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "The generic half: every answer changes something",
+    "When the routine names what is wrong with the item",
+    "Check a generic skill on a procedure it was not written from",
+    "When nothing worked: change the geometry",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/realtime-skill",
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 96,
+    "removed": 41
+   }
+  },
+  {
+   "id": "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/realtime-skill",
+   "candidate": "g1-b91946183cbce709",
+   "label": "combo-name-the-item-day-and-night-cross-procedure-checks",
+   "lineage": 8,
+   "gen": 1,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "How to decide",
+    "Shift summary (shift end)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/crystallizer-skill",
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/start-library"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 14,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/start-library",
+   "candidate": "g1-b91946183cbce709",
+   "label": "combo-name-the-item-day-and-night-cross-procedure-checks",
+   "lineage": 8,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/crystallizer-skill",
+    "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 1,
+    "removed": 0
+   }
+  },
+  {
+   "id": "l8/g1/hybrid-start-library-2/start-library",
+   "candidate": "g1-e1787556e91e96dc",
+   "label": "hybrid-start-library-2",
+   "lineage": 8,
+   "gen": 1,
+   "area": "start-library",
+   "file": "start-library.json",
+   "layer": "start-library",
+   "sections": [],
+   "tags": [],
+   "bundle": [],
    "promising": null,
    "changed": {
     "added": 1,
