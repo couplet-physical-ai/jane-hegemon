@@ -5783,7 +5783,10 @@ joint friction do nothing. The pads are on lab main as an opt-in that is off by 
   the rigid run-to-run range; (3) final records of every task entering lineage 10, including tasks carried over from
   lineage 9, confirmed on the new default (a 12-episode confirmation per carried task; a clear difference means new
   records); (4) the lifetime chart gets a marker at the lineage where the default changes, because scores before and
-  after it are on different contact physics.
+  after it are on different contact physics. (5) (overseer, ~23:20Z) the part-in-pad offset is fixed in the same change: the
+  part sits about 9 mm lower in the pads than the grasp plans, which is a model error, and it lands together with
+  the pad switch so that contact physics changes once, not twice. The parity run of (1) is made on pads plus the
+  offset fix.
 - **Still not faithful (known gaps):** part-on-fixture contact is rigid metal on metal; the part sits about 9 mm
   lower in the pads than the grasp plans; a leaning hand reads false "found"s on a real hole.
 
