@@ -128,6 +128,24 @@ class Math(unittest.TestCase):
         S[2, 3] = 0.835   # resting on the ridges, not seated
         self.assertFalse(LH.in_slot_ok(S, c))
 
+    def test_face_up_toward_and_either(self):
+        """T975's marked end facing out (`toward`), T976's box on either long edge (`either`); the plain form unchanged."""
+        import numpy as np
+
+        from tasks.kit.inhand import face_up_ok
+        th = math.radians(170)   # turned about Z: +X now points nearly -X
+        T = np.eye(4)
+        T[:3, :3] = [[math.cos(th), -math.sin(th), 0], [math.sin(th), math.cos(th), 0], [0, 0, 1]]
+        self.assertTrue(face_up_ok(T, [1, 0, 0], 35, [-1, 0, 0]))
+        self.assertFalse(face_up_ok(T, [1, 0, 0], 5, [-1, 0, 0]))
+        self.assertFalse(face_up_ok(np.eye(4), [1, 0, 0], 35, [-1, 0, 0]))
+        R = np.eye(4)   # on its long edge: item +Y down
+        R[:3, :3] = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]])
+        self.assertFalse(face_up_ok(R, [0, 1, 0], 15))
+        self.assertTrue(face_up_ok(R, [0, 1, 0], 15, either=True))
+        self.assertFalse(face_up_ok(np.eye(4), [0, 1, 0], 15, either=True))   # lying flat
+        self.assertTrue(face_up_ok(np.eye(4), [0, 0, 1], 15, None, False))
+
 
 @unittest.skipUnless(HAVE_NP and HAVE_PXR, "pxr/numpy not installed (the Orb venv has them)")
 class Build(unittest.TestCase):
