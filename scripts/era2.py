@@ -133,6 +133,35 @@ def status_block(s: dict, ref: dict | None = None, prev: dict | None = None) -> 
             f"K {_x(e1.get('K'))}{prev_txt}.\n")
 
 
+def final_families(run: Path, exam: dict | None) -> dict | None:
+    """D99: the final reported per family (an era-2 exam, after the final): the champion's and the seed's held-out
+    arms (evals/final-champ-heldout.json, final-seed-heldout.json), the sealed tokens' families from the Vault's
+    release (stage/families.py released_families). None before the final or for an Era-1 exam."""
+    if not FAM.era2(exam):
+        return None
+    rel = FAM.released_families(run)
+    out = {}
+    for arm, f in (("champion", "final-champ-heldout.json"), ("seed", "final-seed-heldout.json")):
+        rows = jload(run / "evals" / f)
+        if rows:
+            out[arm] = FAM.summary(rows, exam, rel)
+    return out or None
+
+
+def final_line(ff: dict) -> str:
+    """STATUS's ended block: the held-out O/K/F per family, champion vs seed."""
+    c, s = ff.get("champion") or {}, ff.get("seed") or {}
+    fams = sorted(set((c.get("families") or {})) | set((s.get("families") or {})), key=int)
+
+    def one(f: str) -> str:
+        a, b = (c.get("families") or {}).get(f) or {}, (s.get("families") or {}).get(f) or {}
+        return (f"{(a or b).get('name', f)} O {_x(a.get('O'))} (K {_x(a.get('K'))}, F {_x(a.get('F'))}) vs the seed "
+                f"{_x(b.get('O'))}")
+    h, hs = c.get("headline") or {}, s.get("headline") or {}
+    return (f"- **Era 2 held-out by family** (the final; D99): O {_x(h.get('O'))} vs the seed {_x(hs.get('O'))}; "
+            + "; ".join(one(f) for f in fams) + ".\n")
+
+
 def era1_prev(runs_root: Path, m: int, exam_n: dict) -> dict | None:
     """The Era-1 line of lineage m's current champion (state.json championRuns) on lineage n's retained
     pick-and-place scenarios."""

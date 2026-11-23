@@ -981,6 +981,9 @@ def ft_summary(run: Path, exam: dict) -> dict | None:
         try:
             e2 = {"era2": _famod().summary(st.get("championRuns") or [], exam),
                   "era1_prev": _e2mod().era1_prev(run.parent, int(m.group(1)) - 1, exam) if m else None}
+            ff = _e2mod().final_families(run, exam)   # after the final: held-out per family (released tokens)
+            if ff:
+                e2["era2_final"] = ff
         except Exception:  # noqa: BLE001 - reporting only
             e2 = {}
     return {**e2, "dev_tasks": len(ft.get("dev") or []), "heldout_tasks": int(d.get("heldout") or 0), "R": ft.get("reps"),
@@ -3484,7 +3487,8 @@ class Driver:
                       + (f"F_ref (D83 frozen reference, same dev cells) {_f(fts['f_ref'])}: F − F_ref "
                          f"{_d(fts.get('f_champion'), fts['f_ref']) or '-'}. " if fts.get("f_ref") is not None else "")
                       + (f"**Caveat: {fts['caveat']}.** " if fts.get("caveat") else "")
-                      + f"{trend_line(table) if table else ''}\n")
+                      + f"{trend_line(table) if table else ''}\n"
+                      + (_e2mod().final_line(fts["era2_final"]) if fts.get("era2_final") else ""))
         text = (f"\n## Ended — {human(self.w.now())}: {'ADOPTED' if ended.get('adopted') else 'not adopted'}\n\n{mark}\n"
                 f"Recorded by the lineage driver (`scripts/lineages.py`, checkout `{ended.get('checkout')}`).\n\n"
                 + ftline +
