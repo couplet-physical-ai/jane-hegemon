@@ -257,7 +257,10 @@ class GatePieces(unittest.TestCase):
 
     def test_rust_skill_marker(self):
         self.assertTrue(JL.is_rust_skill(RUST_SKILL.read_text()))
-        self.assertFalse(JL.is_rust_skill((REPO / "jane" / "skills" / "crystallizer" / "SKILL.md").read_text()))
+        # a Python-library crystallizer skill (lineage 7's seed; jane/'s own is the Rust one since 709f3ab)
+        py_skill = REPO / "pack" / "test" / "fixtures" / "jane-l7-seed" / "skills" / "crystallizer" / "SKILL.md"
+        self.assertFalse(JL.is_rust_skill(py_skill.read_text()))
+        self.assertFalse(JL.is_rust_skill("# Crystallizer\n\nlibrary: rust\n"))   # outside front matter: no marker
         self.assertFalse(hits(RUST_SKILL.read_text().split("\n---\n", 1)[1].replace("digital twin", "")))
 
     def test_unsure_hold_fact_reaches_jane(self):
