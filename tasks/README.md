@@ -451,12 +451,13 @@ reach with a flat push stick, `rake(reach=0.18, tines=False)`; T565's room). Gen
 `/data/jane-hegemon/sealed/ft-validate/_tool/gen_tool.py`; offline plan check (run it on a box, never the devbox):
 `_tool/plan_check.py <TID>`.
 
-| tool | built | faithful on the GPU world? |
+| tool | built | faithful on the GPU world? (Nov 23 runs) |
 |---|---|---|
-| rake / pusher (rigid) | builder + teacher (pull and push) + T951 | yes in principle: one rigid body, the effect is head-on-part contact, the grip is the gripper's own contact and friction. Grip stability: see "the grip" below |
-| spring tongs / tweezers | builder + `tooluse_phys.py` case | two leaves on a revolute joint with a stiffness drive (the spring); the GPU check decides whether the spring acts on maximal joints (damping-only drives do not, lab gpu-campaign.md section 4) or only as an articulation |
+| rake (pull) | builder + teacher + T951 | **yes**: one rigid body held only by the pads; the box moves by head-on-box contact. Teacher 3/3 reg cells (pool-1 smoke); reference check 0.33 (8/24) |
+| push stick (push) | `rake(reach=0.18, tines=False)` + T952 | **yes**, same mechanism. Teacher 3/3 reg cells (smoke) |
+| spring tongs / tweezers | builder + `tooluse_phys.py` | **the spring is real**: two leaves on a revolute joint with a stiffness drive rest 12.0 deg open, close to 4.65 deg under a 1 N squeeze (spring law 4.67), reopen to 12.01 deg, as a maximal joint and as an articulation alike (pool-3, g7e.2xlarge). No teacher yet: the gripper squeezing the leaves' pads and the tips' hold on a small part are the next check |
 | spatula / scoop (rigid parts) | builder only | not tried: a 1 mm blade edge under a 2-3 mm part is at PhysX's 1 mm contact offset; needs its own check before a task |
-| screwdriver + screw | `tooluse_phys.py` case | the coupling is real: PhysX's rack-and-pinion joint couples a revolute (the screw turning) and a prismatic (it advancing); the lab's steel cabinet uses exactly this for its lock cam and passed on GPU (Isaac 6.1, `assets/equipment/cabinet_tall_1/validation/isaac61_gpufull.txt`). Not modelled: thread friction (the coupled screw back-drives under a push). No teacher yet (the wrist must turn the driver in strokes and re-grip) |
+| screwdriver + screw | `tooluse_phys.py` | **not faithful enough: left out.** PhysX's rack-and-pinion joint (revolute + prismatic, the lab cabinet's cam coupling) couples turn and advance, but at driver speeds it drifts: 0.0033 mm/deg against a 0.0042 pitch (-20 %), up to 9.6 mm of slip over 32 turns; a 1 N push back-drives it 7100 deg (no thread friction, no self-locking); 0.002 N m did not move it at all. A screw task needs a slow, wrist-turned driver and a friction model first |
 | caliper | not built | the lab's P3: a one-hand beam pinch droops 7-15 deg under 0.16-0.21 N m (gpu-campaign.md): needs the two-hand carry first |
 | scissors | not built | NO-GO: cutting is not simulable faithfully (no fracture in rigid PhysX) |
 
@@ -468,7 +469,12 @@ much stiffer. So **every tool's handle is a flat post whose thin side runs along
 rake's grip post: 16 mm along the shaft, 44 mm across, 50 mm tall), and the kit's top-down grasp closes across the
 thin side, i.e. along the shaft. Then the stroke's own force is along the closing axis (form closure: the far pad
 pushes) and the head's load and the tool's weight make moments about an axis in the pads' plane. Keep the tool light
-and its weight moment small (`weight_moment(g)`; the rake: 126 g, 0.15 N m). The probe mode measures it (below).
+and its weight moment small (`weight_moment(g)`; the rake: 126 g, 0.15 N m). **Measured** (probe mode, GPU, the
+rake held by its post): pressing the head into the deck up to 4.8 N and 6.8 N of tip load (wrist reading, 10-frame
+mean; about 1.2-1.8 N m about the grip) turned the rake in the grip by at most 3.9 and 2.0 deg, with 1.2-1.8 deg
+left after the press; the pull itself turned it 0.1 deg (one box) and none more than the press had (two boxes,
+0.9 kg). It never reached the probe's 20 deg stop: the post-along-the-shaft grasp carries the tip moment. Hold a
+tool's working load under about 5 N at a 0.26 m reach until a probe shows more.
 
 **Authoring 4 + 2 family-5 tasks quickly** (step 2 needs 3 direct-known + 3 first-time per family):
 1. Copy a READY task's admitted room exactly (gen_tool.py `T951()` is the template: it copies T563, drops the hero
@@ -494,13 +500,19 @@ and its weight moment small (`weight_moment(g)`; the rake: 126 g, 0.15 N m). The
    that a plain re-run cannot replace: today `kit:find_tool` (the tool is not on its rest: look over `tool.search`,
    take it where it lies, lay it back on its rest) and `kit:reach_behind` (something stands right behind the part:
    set the head down behind it and bring both). Both are restored by REPLAN_TO_OBSERVED (`tooluse.BRANCHES`): whether
-   the frozen library picks it is what the reference check measures; never tune on its per-cell outcomes. More
+   the frozen library picks it is what the reference check measures; never tune on its per-cell outcomes (T951:
+   nominal 8/8, both challenge blocks 0/8, mean 0.33: the reference retried the mainline three times and stopped).
+   More
    tool-specific recoveries worth building next: the tool turned in the grip (set it down square and regrasp), the
    part slid past the head's end (re-approach from the other side), the part turned against the head (a corner
    push to square it), the tool lying the wrong way round on its rest (turn it with a set-down and regrasp).
 6. Score with the part's `in_region` + `upright` + `at_rest` + `not_lifted` (the part is never carried: the effect
    is the tool's) and the tool's `tool_home` (`grip_at` = a point between the pads, in the tool's frame).
-7. Build (`buildall.sh`: build, realism levels 2-4, check), then on a pool box: a smoke (`_tool/smoke.py`), the
+7. **Keep the admitted room's clutter.** T951's first canary window failed against the dressed control (4 of 6
+   answers: "tidier and more evenly lit", "almost rendered"; dressed control 1): its generator had removed the
+   deck's job tray and cotton ties to clear the stroke. The ties are visual only and needed no removal; move dressing
+   out of the stroke's line instead of deleting it, and keep the deck as busy as the admitted task's.
+8. Build (`buildall.sh`: build, realism levels 2-4, check), then on a pool box: a smoke (`_tool/smoke.py`), the
    reference check early (on the challenge cells first), the canary windows; the READY records on a US g7.8xlarge
    (BOXES.md). Prototypes keep `status: "prototype"`.
 
