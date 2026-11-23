@@ -5042,7 +5042,7 @@
    "title": "Seat the locating pin in the assembly jig",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "dropped",
+   "status": "ready",
    "verbs": [
     "insert"
    ],
