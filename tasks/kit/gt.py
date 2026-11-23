@@ -133,6 +133,9 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
             elif kind == "in_slot":   # D99 family 8 (tasks.kit.labhandle)
                 from .labhandle import in_slot_ok   # noqa: PLC0415
                 ok = in_slot_ok(T, c)
+            elif kind in _ERA2_KINDS:   # D99 families 2 and 4 (tasks.kit.particles / tasks.kit.deformable): server GT
+                ok, nums = _era2_check(bench, c, cache)
+                objs.setdefault("_era2", {})[name] = nums
             elif kind == "not_lifted":
                 ref = np.asarray(((kit or {}).get("layout", {}).get("items", {}).get(obj) or {}).get("at") or c["at"], float)
                 zmax = max(float(T[2, 3]), float((track or {}).get(obj, -math.inf)))
@@ -144,6 +147,18 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
             objs.setdefault("_errors", {})[name] = repr(e)
         checks.append([name, bool(ok)])
     return {"success": bool(checks) and all(v for _, v in checks), "checks": checks, "objects": objs}
+
+
+_ERA2_KINDS = ("mass_in_vessel", "mass_delivered", "spill_below", "cloth_in_region", "draped_off", "hung_on", "fold",
+               "cable_seated")
+
+
+def _era2_check(bench, c: dict, cache: dict):
+    if c["kind"] in ("mass_in_vessel", "mass_delivered", "spill_below"):
+        from .particles import gt_ok   # noqa: PLC0415
+    else:
+        from .deformable import gt_ok   # noqa: PLC0415
+    return gt_ok(bench, c, cache.setdefault("_era2", {}))
 
 
 def _joint_ok(bench, c: dict) -> bool:

@@ -221,6 +221,10 @@ class Reporting(unittest.TestCase):
             s = FAM.summary(rows, ex)
             txt = E2.status_block(s, {"per_family": {"1": {"f_ref": 0.1}}}, {"lineage": 8, "K": 0.9, "scenarios": 1})
             self.assertIn("| insertion and assembly | - | 0.000 | - | 0.100 | - | 0 | 1 |", txt)
+            # D99 note 7: one line under the family table says what a family score measures
+            self.assertIn("| 0 | 1 |\n\n" + E2.FAMILY_SCORE_NOTE + "\n\n- **Era-1 line**", txt)
+            self.assertEqual(E2.FAMILY_SCORE_NOTE, "A family score measures Jane's decisions and recoveries on top of a "
+                                                   "scripted motion, not Jane inventing the motion (D99 notes 6-7).")
             # D99 note 5: the direct-known tasks' mean reference score per family (aggregates only)
             repo = run / "repo"
             (repo / "pack" / "exams").mkdir(parents=True)
@@ -263,6 +267,7 @@ class FinalPerFamily(unittest.TestCase):
             self.assertEqual(ff["champion"]["families"]["7"]["F"], 1.0)
             self.assertEqual(ff["seed"]["families"]["7"]["F"], 0.0)
             line = E2.final_line(ff)
+            self.assertIn(E2.FAMILY_SCORE_NOTE, line)                       # D99 note 7
             self.assertIn("in-hand reorienting O - (K -, F 1.000) vs the seed -", line)
             self.assertIn("pick-and-place O - (K 1.000, F -)", line)
             self.assertIsNone(E2.final_families(run, {"task": "P4a"}))
@@ -308,6 +313,66 @@ class DirectKnownMachinery(unittest.TestCase):
 
 
 class PlanStep(unittest.TestCase):
+    def test_plan_lanes_reads_the_capacity_plan(self):
+        """D101 addendum 1: the plan's default lanes = lanes_target of the step lineage's capacity plan (lineage 9's own;
+        lineage 8 and 10 by inheritance), 70 without any plan."""
+        self.assertEqual([E2.plan_lanes(n) for n in (3, 5, 8, 9, 10)], [70, 80, 80, 80, 80])
+
+    def test_step_exam_dollar_terms_at_the_top_time_terms_unchanged(self):
+        """D101 addendum 1, ruling 2: an Era-2 step exam carries each training key's dollar term at the top of its
+        validator's range and the time terms unchanged; the Era-1 exam it came from is untouched."""
+        import copy
+        import tempfile
+        from night import trainset as TS
+        from night.run import night_rule
+        from scripts.tests.test_lineages import EXAM2
+        from vla import key as VK
+        from vlm import key as MK
+        from vlm import night as VN
+        e8 = json.loads((E2.REPO / "pack/exams/lineage-8.json").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            td = Path(d) / "tasks"
+            exam_m = json.loads(json.dumps(EXAM2))
+            exam_m["night"] = {**(exam_m.get("night") or {}), "gpu_train": e8["night"]["gpu_train"],
+                               "vlm_refresh": e8["night"]["vlm_refresh"]}
+            exam_m.update(vla=e8["vla"], vlm=e8["vlm"])
+            ftfakes.make_tasks(td, 2, first=401)
+            frozen = copy.deepcopy(exam_m)
+            out = E2.plan_step(1, 9, exam_m, td, {}, set())
+            e, r = out["exam"], out["report"]
+            self.assertEqual(exam_m, frozen)                                       # the Era-1 exam is untouched
+            self.assertEqual(r["lanes"], 80)                                       # lineage 9's plan target
+            self.assertEqual((e["night"]["gpu_train"]["max_usd_per_night"], e["night"]["vlm_refresh"]["max_usd"],
+                              e["vla"]["train"]["max_usd_per_candidate"], e["vlm"]["train"]["max_usd_per_candidate"]),
+                             (TS.KEY_BOUNDS["max_usd_per_night"][1], VN.KEY_BOUNDS["max_usd"][1],
+                              VK.KEY_BOUNDS["train.max_usd_per_candidate"][1], MK.KEY_BOUNDS["train.max_usd_per_candidate"][1]))
+            self.assertEqual((e["night"]["gpu_train"]["max_usd_per_night"], e["night"]["vlm_refresh"]["max_usd"],
+                              e["vla"]["train"]["max_usd_per_candidate"], e["vlm"]["train"]["max_usd_per_candidate"]),
+                             (50.0, 5.0, 50.0, 60.0))
+            for blk, ks in ((e["night"]["gpu_train"], ("max_min", "max_job_min")), (e["night"]["vlm_refresh"], ("max_min",)),
+                            (e["vla"]["train"], ("max_gpu_min",)), (e["vlm"]["train"], ("max_minutes",))):
+                src = {id(e["night"]["gpu_train"]): e8["night"]["gpu_train"], id(e["night"]["vlm_refresh"]): e8["night"]["vlm_refresh"],
+                       id(e["vla"]["train"]): e8["vla"]["train"], id(e["vlm"]["train"]): e8["vlm"]["train"]}[id(blk)]
+                self.assertEqual({k: blk[k] for k in ks}, {k: src[k] for k in ks})
+            self.assertEqual(sorted(k for k in e["era2"]["dollar_terms"] if k != "_doc"),
+                             ["night.gpu_train.max_usd_per_night", "night.vlm_refresh.max_usd",
+                              "vla.train.max_usd_per_candidate", "vlm.train.max_usd_per_candidate"])
+            self.assertTrue(all("only the time term binds" in v["_doc"] for v in e["era2"]["dollar_terms"].values()
+                                if isinstance(v, dict)))
+            self.assertIn("only the time term binds", e["night"]["vlm_refresh"]["_doc"])
+            self.assertIn("only the time term binds", e["vla"]["_doc"])
+            self.assertIn("only the time term binds", e["vlm"]["_doc"])
+            # every frozen validator takes the step exam's keys
+            TS.check_key(e["night"]["gpu_train"])
+            self.assertEqual(VN.check_key(e["night"]["vlm_refresh"]), {"max_min": 10, "max_usd": 5.0})
+            self.assertEqual(VK.check_key(e["vla"])["train"]["max_usd_per_candidate"], 50.0)
+            self.assertEqual(MK.check_key(e["vlm"])["train"]["max_usd_per_candidate"], 60.0)
+            self.assertEqual(night_rule(e["night"])["gpu_train"]["max_usd_per_night"], 50.0)
+            self.assertIn("dollar_terms", r)
+            self.assertIn(E2.FAMILY_SCORE_NOTE, e["_doc"])                 # D99 note 7, humans only
+        # lineage 8's own exam file still carries its frozen values
+        self.assertEqual((e8["night"]["gpu_train"]["max_usd_per_night"], e8["vla"]["train"]["max_usd_per_candidate"]), (2.5, 15))
+
     def test_plan_step1_on_a_synthetic_pool(self):
         import tempfile
         from scripts.tests.test_lineages import EXAM2

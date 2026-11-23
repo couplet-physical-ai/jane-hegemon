@@ -1,0 +1,579 @@
+{
+ "id": "T912",
+ "title": "Plug the shore-power plug insert into its keyed shroud",
+ "family": 1,
+ "origin": "era2-direct",
+ "setting": "Ship's chandlery stockroom, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a black metal plug insert of a shore-power connector with an orange key rib standing on the deck, a white moulded terminal panel with a dark grey keyed shroud screwed to the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of sail tape, a bundle of cable ties and a pick list on the deck's far half; steel shelving of boxed marine hardware, coils of rope on a pallet, a stand of rope reels, cartons of life jackets, a pallet of cartons of antifouling paint, a cutting bench with a pegboard of tools and an order board around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving.",
+ "objects": [
+  "plug insert: black powder-coated die-cast zinc body 34 x 14 x 34 mm with an orange polarising key rib on one end (3 mm proud, from 5 mm above its pin face to its top) and an orange latch on top at that end, two terminal screws on top, 0.12 kg",
+  "(v:snug) the same plug cast 0.25 mm oversize: 0.15 mm clearance in the shroud",
+  "keyed shroud: dark grey, a 34.4 x 14.4 mm opening 18 mm deep with a 1.5 mm lead-in and a keyway notch at its right-hand end (an orange mark beside it), on a white terminal panel"
+ ],
+ "goal": "The plug is fully home in the shroud (its pin face on the shroud's floor, its key rib in the keyway, square and upright), at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:flipped",
+   "what": "the plug stands the other way round, its key rib away from the shroud's keyway: it has to be turned end for end (half a turn) before it goes in; the wrong way round its rib stops on the shroud's rim."
+  },
+  {
+   "condition": "v:snug",
+   "what": "the plug is a snug one: 0.15 mm clearance instead of 0.4 mm, so it wedges when it goes in off-axis; it has to be pressed home, and pressed again if it stops short."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:flipped",
+  "v:snug"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:flipped": "isaac",
+  "v:snug": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T912.routine:Routine",
+ "gt": "tasks.T912.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Chandlery stockroom, wire rack: the black plug insert of a shore-power connector (about 34 x 14 mm and 34 mm tall, an orange key rib on one end) is standing on the top deck. Plug it all the way into the dark grey shroud on the white terminal panel at the right end of the deck, its orange key in the shroud's keyway (the end with the orange mark), down on the shroud's floor, and let go of it.",
+ "station_label": "Exowatt Austin ship's chandlery stockroom, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "plug": {
+    "at": [
+     0.45,
+     -0.02,
+     0.803
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "plug_snug": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:flipped": {
+    "items": {
+     "plug": {
+      "at": [
+       0.45,
+       -0.02,
+       0.803
+      ],
+      "yaw_deg": 180,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 12
+     }
+    }
+   },
+   "v:snug": {
+    "items": {
+     "plug": {
+      "absent": true
+     },
+     "plug_snug": {
+      "absent": false,
+      "at": [
+       0.45,
+       -0.02,
+       0.803
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 12
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "plug",
+   "size": [
+    0.034,
+    0.014,
+    0.034
+   ],
+   "mass": 0.12,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.455,
+    -0.02
+   ],
+   "half": [
+    0.08,
+    0.08
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.002,
+    0.002
+   ],
+   "surface_z": 0.814,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.05,
+    0.05
+   ],
+   "surface_z": 0.814
+  },
+  "fit": {
+   "name": "shroud",
+   "part": [
+    0.034,
+    0.014,
+    0.034
+   ],
+   "clearance": 0.0004,
+   "depth": 0.018,
+   "chamfer": 0.0015,
+   "wall": 0.01,
+   "base": 0.006,
+   "symmetry_deg": 360.0,
+   "key": {
+    "end": 1,
+    "y": 0.003,
+    "w": 0.004,
+    "t": 0.003,
+    "z0": 0.005,
+    "clear": 0.0012,
+    "mark_rgb": [
+     217,
+     104,
+     31
+    ]
+   },
+   "mouth": [
+    0.42,
+    -0.34,
+    0.814
+   ],
+   "mouth_yaw_deg": 0.0,
+   "approach_m": 0.004,
+   "enter_m": 0.001,
+   "loose_m": 0.0015,
+   "follow_m": 0.012,
+   "press_over_m": 0.0005,
+   "cam_tol_m": 0.004,
+   "presses": 2,
+   "press_step_m": 0.001,
+   "targets": {
+    "v:snug": "plug_snug"
+   }
+  },
+  "grip_depth": 0.01,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "top_band": 0.004,
+  "movable": [
+   "plug_snug"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "plug_seated",
+    "kind": "inserted",
+    "object": "plug",
+    "fit": "routine_cfg",
+    "seat_tol_m": 0.001,
+    "max_tilt_deg": 2.0,
+    "yaw_tol_deg": 3.0,
+    "lat_tol_m": 0.0005,
+    "conditions": [
+     "nominal",
+     "v:flipped"
+    ]
+   },
+   {
+    "name": "plug_at_rest",
+    "kind": "at_rest",
+    "object": "plug",
+    "conditions": [
+     "nominal",
+     "v:flipped"
+    ]
+   },
+   {
+    "name": "plug_released",
+    "kind": "released",
+    "object": "plug",
+    "conditions": [
+     "nominal",
+     "v:flipped"
+    ]
+   },
+   {
+    "name": "snug_plug_seated",
+    "kind": "inserted",
+    "object": "plug_snug",
+    "fit": {
+     "name": "shroud",
+     "part": [
+      0.03425,
+      0.01425,
+      0.034
+     ],
+     "clearance": 0.00015,
+     "depth": 0.018,
+     "chamfer": 0.0015,
+     "wall": 0.01,
+     "base": 0.006,
+     "symmetry_deg": 360.0,
+     "key": {
+      "end": 1,
+      "y": 0.003,
+      "w": 0.004,
+      "t": 0.003,
+      "z0": 0.005,
+      "clear": 0.0012,
+      "mark_rgb": [
+       217,
+       104,
+       31
+      ]
+     },
+     "mouth": [
+      0.42,
+      -0.34,
+      0.814
+     ],
+     "mouth_yaw_deg": 0.0,
+     "approach_m": 0.004,
+     "enter_m": 0.001,
+     "loose_m": 0.0015,
+     "follow_m": 0.012,
+     "press_over_m": 0.0005,
+     "cam_tol_m": 0.004,
+     "presses": 2,
+     "press_step_m": 0.001
+    },
+    "seat_tol_m": 0.001,
+    "max_tilt_deg": 2.0,
+    "yaw_tol_deg": 3.0,
+    "lat_tol_m": 0.0005,
+    "conditions": [
+     "v:snug"
+    ]
+   },
+   {
+    "name": "snug_plug_at_rest",
+    "kind": "at_rest",
+    "object": "plug_snug",
+    "conditions": [
+     "v:snug"
+    ]
+   },
+   {
+    "name": "snug_plug_released",
+    "kind": "released",
+    "object": "plug_snug",
+    "conditions": [
+     "v:snug"
+    ]
+   }
+  ]
+ },
+ "insertion": {
+  "items": [
+   "plug",
+   "plug_snug",
+   "stock_rack"
+  ],
+  "contact_offset": 0.001,
+  "rest_offset": 0.0,
+  "fits": {
+   "plug": "0.4 mm clearance, keyed",
+   "plug_snug": "0.15 mm clearance, keyed"
+  },
+  "physics_check": "tasks/kit/insertion-check.json (tasks/kit/insertion_phys.py on Isaac, insertion_mj.py on MuJoCo)"
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.05,
+   -0.75,
+   1.2
+  ],
+  "target": [
+   0.44,
+   -0.2,
+   0.82
+  ],
+  "hfov_deg": 45
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c3c6c2"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#e9e6dc",
+    "#1f3a5f",
+    "#2c5d8f",
+    "#b3322c"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#7d8288"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#84837e"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e8e6de",
+    "#e2ddd0",
+    "#2a2c30",
+    "#2a2a2a"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a8322c",
+    "#d9661f",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#26282c",
+    "#3b3f44",
+    "#e6e4dc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#9aa0a6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 8
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -1.6,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "authored_for": 9,
+ "scene_sha256": {
+  "mjcf": "ff190a162ea1a5c0c76e249a13ac8ecd759e689a08cfa96f138c4f037e69e088",
+  "usd": "1c4228c16a666ab7e8617382d9711d0916ae94be14a0c9ad2d45dac98f031ac6",
+  "isaac": "6c1a041eb094bc1b0981a55f18ad77cdf218439b418f0d96334aee9afaa87ed8",
+  "realism": "45045060b29b28891ba6185dc2b16def1879dec2c592ebcebff8f252034d3b6d",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "2db771aeb568cea9671abd503d3a5188235770e9dc07c1c2ed9e438990ce3a95",
+  "realism4": "ef8fa77980578ce97abce797038b33fd057011449dd45449848a30f8b86fcb03"
+ }
+}

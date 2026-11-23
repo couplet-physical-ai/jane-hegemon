@@ -1,0 +1,540 @@
+{
+ "id": "T942",
+ "title": "Press the instrument lead into the cable clip",
+ "setting": "Music shop back room, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a loose orange instrument lead and a nylon cable clip screwed to the deck, a grey tote on a stand to the left, two lower decks of boxed stock, a coil of instrument cable, a bundle of cable ties and a repair ticket on the deck's far half; stacked speaker cabinets with an amp head, instrument hard cases stood on end, steel shelving of boxed stock, drum cases, a pallet of keyboard cartons, a repair bench with a pegboard and a ticket board around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows behind the cabinets.",
+ "objects": [
+  "instrument lead: orange PVC instrument (guitar) lead, 9 mm, 280 mm of it loose on the deck, about 25 g, it bends but holds a gentle curve",
+  "cable clip: natural nylon saddle clip screwed to the deck, slot 14 mm wide and 18 mm deep"
+ ],
+ "goal": "The instrument lead sits down in the cable clip's slot (at least two of its 10 mm sections inside the slot) and the hand has let go.",
+ "challenges": [
+  {
+   "condition": "v:far",
+   "what": "the lead lies about 13 cm from the clip, beyond where it is usually left: the robot must look wider to find it, then carry it further"
+  },
+  {
+   "condition": "v:skewed",
+   "what": "the lead lies turned about 15 degrees to the slot: the hand turns it square to the slot as it carries it"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:far",
+  "v:skewed"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:far": "isaac",
+  "v:skewed": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T942.routine:Routine",
+ "gt": "tasks.T942.gt:score",
+ "horizon_s": 120.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Music shop back room, wire rack: the orange instrument lead is lying loose on the top deck. Press it down into the nylon cable clip next to it so it is held in the slot, and let go.",
+ "station_label": "Exowatt Austin music shop back room, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "lead": {
+    "at": [
+     0.5,
+     0.035,
+     0.786
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ]
+   },
+   "lead_skewed": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:far": {
+    "items": {
+     "lead": {
+      "at": [
+       0.5,
+       0.17,
+       0.786
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ]
+     }
+    }
+   },
+   "v:skewed": {
+    "items": {
+     "lead": {
+      "absent": true
+     },
+     "lead_skewed": {
+      "absent": false,
+      "at": [
+       0.5,
+       0.04,
+       0.786
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ]
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "lead",
+   "size": [
+    0.02,
+    0.009,
+    0.009
+   ],
+   "mass": 0.025,
+   "mu": 0.7,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.5,
+    0.06
+   ],
+   "half": [
+    0.17,
+    0.09
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.5,
+    -0.03
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786
+  },
+  "cable": {
+   "arm": "auto",
+   "grasp_x": 0.46,
+   "diameter": 0.009,
+   "slot": {
+    "center": [
+     0.5,
+     -0.03,
+     0.79
+    ],
+    "yaw_deg": 0,
+    "len": 0.02
+   },
+   "ahead": 0.04,
+   "lift": 0.04,
+   "torque": 1.0,
+   "tip_clear": 0.001,
+   "seat_clear": 0.006,
+   "open": 0.02
+  },
+  "retries": 1,
+  "wide_m": 0.06,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "lead_in_the_clip",
+    "kind": "cable_seated",
+    "cable": "lead",
+    "conditions": [
+     "nominal",
+     "v:far"
+    ],
+    "slot": {
+     "center": [
+      0.5,
+      -0.03,
+      0.799
+     ],
+     "half": [
+      0.016,
+      0.007,
+      0.011
+     ]
+    },
+    "min_links": 2
+   },
+   {
+    "name": "skewed_lead_in_the_clip",
+    "kind": "cable_seated",
+    "cable": "lead_skewed",
+    "conditions": [
+     "v:skewed"
+    ],
+    "slot": {
+     "center": [
+      0.5,
+      -0.03,
+      0.799
+     ],
+     "half": [
+      0.016,
+      0.007,
+      0.011
+     ]
+    },
+    "min_links": 2
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.0,
+   -0.6,
+   1.2
+  ],
+  "target": [
+   0.5,
+   0.0,
+   0.82
+  ],
+  "hfov_deg": 40
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#bdb8ad"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#1c1c1e",
+    "#202124",
+    "#1f2a36",
+    "#1d1d1f"
+   ],
+   "roughness": 0.65,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#3b3b3e",
+    "#2a2c30"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5a3b28",
+    "#3a2a22"
+   ],
+   "roughness": 0.55,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#9aa0a5",
+    "#c9ccce",
+    "#b59a4a"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3b5f8a",
+    "#3a3d42"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#76726a"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e8e3d6",
+    "#1e1f22"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#c9452f",
+    "#2c5d8f",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    -0.1,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 8
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    0.4,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 11,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 4,
+ "deformables": {
+  "cables": [
+   {
+    "name": "lead",
+    "path": [
+     [
+      -0.14,
+      0.0,
+      0.004999999999999999
+     ],
+     [
+      0.14,
+      0.0,
+      0.004999999999999999
+     ]
+    ],
+    "length": 0.28,
+    "diameter": 0.009,
+    "ei": 0.00025,
+    "seg": 0.01,
+    "mass_per_m": 0.09,
+    "mu": [
+     0.7,
+     0.6
+    ],
+    "look": "pvc_orange",
+    "at": [
+     0.5,
+     0.035,
+     0.786
+    ]
+   },
+   {
+    "name": "lead_skewed",
+    "path": [
+     [
+      -0.14,
+      0.0,
+      0.004999999999999999
+     ],
+     [
+      0.14,
+      0.0,
+      0.004999999999999999
+     ]
+    ],
+    "length": 0.28,
+    "diameter": 0.009,
+    "ei": 0.00025,
+    "seg": 0.01,
+    "mass_per_m": 0.09,
+    "mu": [
+     0.7,
+     0.6
+    ],
+    "look": "pvc_orange",
+    "at": [
+     0.5,
+     0.04,
+     0.786
+    ],
+    "path_yaw_deg": 15.0
+   }
+  ],
+  "note": "9 mm PVC charger lead as 28 capsules (10 mm) on D6 joints: translations and twist locked (the chain), the two bends driven (EI 2.5e-4 N m2 -> 4.4e-4 N m/deg, damping 10 %), no limits"
+ },
+ "pool": "prototype",
+ "status": "prototype",
+ "era": 2,
+ "scene_sha256": {
+  "mjcf": "384ac268eab5765e4e2563b1399258d1f7d6c03e0ced60d0722fd97913e85779",
+  "usd": "d0025eaf5d7048d460b8ac08d54de2aee5d2b4636c7412141c5388dc47a951ac",
+  "isaac": "a0cb151047aae1d9fda303f7be1b41c2df0660a9c7749d56d52ef99d7b01f396",
+  "realism": "9aa81367c8673646acd840bf595f06d34d58ecd7578f58c06723b8d8213b4a39",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "6f751808762a8e7d918f0b2b202d68bcd9c32d4da56b7b18082218830ef1b39f",
+  "realism4": "48af60f93dad9ceb7982227c78167f8f21e872cb5caf26387f86459f8bd283c2"
+ }
+}
