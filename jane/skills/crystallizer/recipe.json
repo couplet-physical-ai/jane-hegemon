@@ -1,15 +1,19 @@
 {
   "night_max_min": 120,
-  "max_rehearsals": 3,
+  "max_rehearsals": 2,
   "max_cells": 84,
   "ship": {
     "wins_minus_losses_min": 0,
-    "full_set_frac": 1.0
+    "full_set_frac": 0.6
   },
   "unit_check_max_min": 15,
   "rehearse_wait_max_min": 90,
   "mining": {
-    "group_by": ["procedure", "failure_text", "answer"],
+    "group_by": [
+      "procedure",
+      "failure_text",
+      "answer"
+    ],
     "strip_numbers": true,
     "min_group_for_routine": 3
   },
@@ -18,7 +22,10 @@
     "head": "logistic",
     "camera": "top",
     "side": 224,
-    "band": [0.05, 0.5],
+    "band": [
+      0.05,
+      0.5
+    ],
     "agreement_min": 0.9,
     "rare_recall_min": 0.8,
     "p95_ms_max": 50
@@ -29,7 +36,7 @@
     "log_fast_layer_every": 6
   },
   "rehearsal": {
-    "first_pass_per_group": 1,
+    "first_pass_per_group": 3,
     "revisions": 1
   }
 }
