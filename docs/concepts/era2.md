@@ -1,0 +1,102 @@
+# Era 2: ten task families (D99)
+
+Lineages 1 to 8 trained and tested one family, pick-and-place. From Era 2 every lineage's train, dev, guard, held-out
+and first-time sets cover all of Collin's task families
+([D99 and its addendum 1](../decisions/index.md)). This page is the loop side: how a family is recorded, scored, reported and rotated.
+
+| id | family | id | family |
+|---|---|---|---|
+| 0 | pick-and-place | 5 | tool use |
+| 1 | insertion and assembly | 6 | wiping and cleaning |
+| 2 | pouring and scooping | 7 | in-hand reorienting |
+| 3 | articulated objects | 8 | precise lab handling |
+| 4 | soft and deformable | 9 | long multi-step jobs |
+
+## The keys
+
+Everything Era 2 is keyed on exam keys that no Era-1 exam has, so lineage 8's exam and its digest (`d87bbb958f745d2d`)
+never move.
+
+- **task.json `family`**: an int 0-9; absent means 0 (pick-and-place). A task's exam spec (`first_time.tasks[TID]`,
+  `graduated.tasks[TID]`) carries it too (the driver copies it from task.json). The base task P4a is family
+  `task_family` (0).
+- **`era: 2`** turns the rest on. **`families`** lists the families present in the lineage.
+- **`era2_step: {"n": k, "end_after_gen": 1}`** marks a ramp-step lineage (L9 to L11).
+- **`era2`** holds the parameters:
+  - `known_cap`: known tasks per family (7; the base task counts in its family);
+  - `ft_split`: first-time tasks per family, `{"dev": 2, "heldout": 1}`;
+  - `targets`: the step's sizes per family;
+  - `reserve`: the tasks rotated out of the known set (they never come back on their own);
+  - `reps_cut`: present when the plan cut the dev reps to fit the wall time.
+- **`graduated.tasks[TID].origin: "era2-direct"`** marks a direct-known task: it is authored straight into the known
+  set (train, dev and guard from fresh offsets +0) with no first-time history. Everything that handles graduated
+  tasks takes it unchanged: the seeds (`stage/firsttime.py graduated_*`), the seed check, D90's train repair and the
+  night's train-set check. Its package lives in `tasks/` like any graduated task.
+
+`stage/families.py` is the Python side (`family_of`, `families`, `summary`, `rotate`, `strata_draw`, `check_exam`).
+`pack/families.ts` is the pack's side (the dossier).
+
+## Scoring and reporting
+
+**The promotion statistic is unchanged:** O = ½ K + ½ F, the scenario mean over every scenario. Families are
+reporting, not gates. A new family starts near zero; that is the new yardstick, not a regression.
+
+| where | what | source |
+|---|---|---|
+| `lineage.log` | one line per scored arm: `gen N <tag> (<split>, <candidate>): Era 2 O .. (K .., F ..); family mean O ..; <family> O .. K .. F ..; ...; Era-1 line (pick-and-place, n retained scenarios) K ..` | `stage/round.py era2_report` |
+| `events.jsonl` `first-time` | additive `era: 2`, `era2 {O, K, F}`, `family_mean_O`, `families {"<f>": {name, K, F, O, k_scenarios, f_scenarios}}`, `era1 {K, scenarios, of}` | the same |
+| `events.jsonl` `generation-verdict` | the same additive fields for the champion after the verdict | `scripts/lineages.py verdicts` |
+| `lineages/lineage-N/STATUS.md` | an "Era 2" table in the first-time block (with F_ref per family) and the Era-1 line, also computed on lineage N−1's champion rows | `scripts/lineages.py write_ft_status` |
+| the dossier | "Era 2 by task family": the champion's K, F and O per family and the Era-1 line; aggregates only, no task id, Veil-clean | `pack/families.ts era2Dossier` |
+| the D83 reference | `per_family` in `reference/results/lineage-N.json` (F_ref per family) | `stage/refarm.py per_family` |
+
+- **The headline "Era 2"** is O, K and F over every scenario (the promotion statistic), plus the unweighted mean of
+  the families' O.
+- **The Era-1 line** is pick-and-place only: the scenario mean of the retained pick-and-place known scenarios (the
+  base task's kept conditions and the family-0 graduated tasks). The same statistic on lineage 8's rows over the
+  identical scenario ids gives the exact comparison:
+  `python3 scripts/era2.py era1 --lineage 8 --exam pack/exams/lineage-9.json`.
+- **Sealed tokens stay opaque.** A first-time held-out token has no family before the Vault's release at the final.
+  Its family is then derived from the released package (`RUN/heldout/ft-cells.json` names the scenario, and
+  `RUN/heldout/tasks/<TID>/task.json` the family; `families.released_families`).
+
+## The Vault's draw
+
+In an era-2 exam the first-time split is **family-stratified**: every family present holds out `ft_split.heldout`
+tasks (at least one), its sealed carried tasks first.
+- One `random.Random(split_seed)` runs over the families in ascending order.
+- The sealed mapping keeps the strata, so the release re-checks the draw from the seed.
+- The repo's digest and the exam record counts only.
+- Without `era: 2` the draw is D44's, unchanged.
+
+## The ramp and the boundary
+
+**Step exams.** `scripts/era2.py plan --step k` writes a step's exam from the previous lineage's, the READY Era-2
+tasks, the retained pick-and-place set and the first-time pool. Hegemon runs it at the boundary; it is a dry run
+unless `--write`. For step 1 it does the pick-and-place retirement:
+- P4a is cut to 6 conditions (nominal, then v1/v2 alternately in a seeded order, never by a score);
+- 6 graduated pick-and-place tasks are kept, room- and verb-balanced, chosen from lineage 8's graduated and
+  first-time-dev tasks; the rest go to `era2.reserve`;
+- 3 pick-and-place first-time tasks come from the ready pool, room-balanced.
+
+Every other family takes its READY tasks:
+- a task marked `origin: "era2-direct"` goes into the known set;
+- a task marked `origin: "first-time"` goes into the first-time set;
+- unmarked tasks fill the first-time set first.
+
+What is missing is reported as the step's shortfall: never faked, the step waits.
+
+The plan also reports the dev cells per library and the estimated wall time. Above `--max-hours` (10) a library pair,
+it cuts the dev reps first (coverage before precision), down to 2.
+
+**The driver at a boundary into an era-2 exam** (`scripts/lineages.py`):
+- *Rotation* (`era2_rotate`): the known set is capped per family. Exam n's own graduated tasks stay first, then the
+  tasks graduating at this boundary, then the newest. The rest join `era2.reserve`.
+- *Join* (`era2_pool`): the ready pool joins by family, up to each family's first-time target. D88's per-room cap
+  still applies (counted across families); its total cap does not. A family the exam does not list never joins.
+
+**The step's end** (`end_rule`, with `era2_step`): the lineage ends at gen `end_after_gen`'s verdict.
+- *Promoted:* the final runs.
+- *Retained:* there is no final.
+- *Either way*, the driver writes lineage n+1's seed override (D84's mechanism): the step's champion and its first
+  shipped night library, adopted or not.

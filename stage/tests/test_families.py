@@ -185,6 +185,25 @@ class RoundReport(unittest.TestCase):
             self.assertNotIn("T911", json.dumps(ev))
 
 
+class RefArm(unittest.TestCase):
+    def test_f_ref_per_family_only_in_era2(self):
+        from stage import refarm as RA
+        rows = [{"scenario": "T911/nominal/reg", "rep": 0, "valid": True, "success": False},
+                {"scenario": "T913/nominal/reg", "rep": 0, "valid": True, "success": True},
+                {"scenario": "T913/nominal/reg", "rep": 1, "valid": False, "success": False},
+                {"scenario": "T914/nominal/hard", "rep": 0, "valid": True, "success": True}]
+        runs = RA.runscores(rows)
+        pf = RA.per_family(runs, era2_exam())
+        self.assertEqual(pf["1"], {"name": "insertion and assembly", "f_ref": 0.0, "scenarios": 1, "cells": 1, "valid": 1})
+        self.assertEqual(pf["3"]["f_ref"], 1.0)
+        self.assertEqual(pf["0"]["f_ref"], 1.0)
+        self.assertEqual(RA.per_family(runs, L8), {})
+        res = RA.summarize(9, {**era2_exam(), "lab_commit": "x"}, rows, {"id": "ref"})
+        self.assertIn("per_family", res)
+        self.assertNotIn("per_family", RA.summarize(8, L8, [{"scenario": "T506/nominal/reg", "rep": 0, "valid": True,
+                                                            "success": True}], {"id": "ref"}))
+
+
 class StratifiedDraw(unittest.TestCase):
     def test_every_family_holds_out_one(self):
         strata = {"T911": 1, "T912": 1, "T913": 1, "T921": 3, "T922": 3, "T923": 3, "T931": 0, "T932": 0, "T933": 0}

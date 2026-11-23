@@ -26,7 +26,7 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `spend` | `phase, usd, total` | core `spend.jsonl` |
 | `stop` | `reason` | core loop |
 | `final` | `criteria, adopt`; with first-time tasks (D44) `criteria.dev_parts`, `criteria.heldout_parts`, `arms.*.parts`, `comparisons {dev, heldout}` | core `final.json` |
-| `first-time` **new** (D44) | `candidate, split, arm, F, K, O, ft_scenarios, ft_cells, ft_valid` (+ `gen`) | `stage/round.py` `ft_event`, one per scored arm (`events.jsonl`) |
+| `first-time` **new** (D44) | `candidate, split, arm, F, K, O, ft_scenarios, ft_cells, ft_valid` (+ `gen`); with `era: 2` (D99) also `era, era2 {O, K, F}, family_mean_O, families {"<f>": {name, K, F, O, k_scenarios, f_scenarios}}, era1 {K, scenarios, of}` ([Era 2](era2.md)) | `stage/round.py` `ft_event`, one per scored arm (`events.jsonl`) |
 | `first-time-reference` **new** (D83) | `side: system, actor: lineages, f_ref, f_champion, f_gen0, cells, valid, reference` (`ref-r1rs-2c7c6cb5`), `summary` ([below](#f_ref-the-frozen-reference-d83)) | `scripts/lineages.py` `ft_ref_event`, once per F_ref result (`/data/jane-hegemon/reference/results/lineage-N.json`) into lineage N's `events.jsonl`; lineage 6+ (lineage 5 once) |
 | `exam-diagnostic` | `findings[{kind, severity, cell?, observed, evidence[]}]` | none in the core: pack detectors |
 | `proposal-drafted` | `domain, proposal id, evidence` | core ledger (teacher side) |

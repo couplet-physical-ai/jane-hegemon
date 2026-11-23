@@ -28,6 +28,7 @@ nav:
       - "Data diversity (D60)": concepts/diversity.md
       - "The look skill (VLM, D61)": concepts/vlm-skill.md
       - "The multi-scene set (D68)": concepts/multiscene.md
+      - "Era 2: task families (D99)": concepts/era2.md
       - Observability: concepts/observability.md
       - Lessons carried from Ender: concepts/lessons.md
   - Infra:

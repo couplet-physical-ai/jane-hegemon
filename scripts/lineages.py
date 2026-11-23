@@ -544,6 +544,7 @@ def patch_summary(text: str) -> str:
 
 def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
     e = dict(exam_m)
+    e.pop("era2_step", None)   # D99: a ramp step is a hand-written exam (scripts/era2.py plan); a copy runs normally
     moved = next_owned_seeds(exam_m)
     if moved:
         e.update(moved)
@@ -614,7 +615,10 @@ def ft_drawn(exam: dict) -> bool:
 
 
 def _task_spec(tj: dict) -> dict:
-    return {"conditions": list(tj["conditions"]), "profiles": list(tj["profiles"]), "backend": dict(tj.get("backend") or {})}
+    """A task's exam spec from its task.json (or another spec); D99: its `family` when it has one (an Era-1 task has
+    none, so its spec is exactly as before)."""
+    return {"conditions": list(tj["conditions"]), "profiles": list(tj["profiles"]), "backend": dict(tj.get("backend") or {}),
+            **({"family": tj["family"]} if "family" in tj else {})}
 
 
 def exam_task_ids(exam: dict) -> set[str]:
@@ -659,6 +663,20 @@ def _trmod():
         spec = importlib.util.spec_from_file_location("jh_trainrepair", Path(__file__).resolve().with_name("trainrepair.py"))
         mod = importlib.util.module_from_spec(spec)
         sys.modules["jh_trainrepair"] = mod
+        spec.loader.exec_module(mod)
+    return mod
+
+
+def _e2mod():
+    """scripts/era2.py next to this driver (D99 Era 2: the step rule, the known cap's rotation, the family-balanced
+    join, the per-family reporting)."""
+    import importlib.util   # noqa: PLC0415
+    import sys   # noqa: PLC0415
+    mod = sys.modules.get("jh_era2")
+    if mod is None:
+        spec = importlib.util.spec_from_file_location("jh_era2", Path(__file__).resolve().with_name("era2.py"))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["jh_era2"] = mod
         spec.loader.exec_module(mod)
     return mod
 
@@ -828,6 +846,13 @@ def ft_draw_cfg(exam_n: dict, exam_m: dict) -> dict:
     return dict(((exam_n.get("first_time") or {}).get("draw")) or ((exam_m.get("first_time") or {}).get("draw")) or {})
 
 
+def _famod():
+    """stage/families.py of the checkout this driver runs from (D99 Era 2; stdlib only)."""
+    _ftmod()
+    from stage import families  # noqa: PLC0415
+    return families
+
+
 def _ftmod():
     """stage/firsttime.py of the checkout this driver runs from (stdlib only; the same code the freeze's Vault draw uses)."""
     import sys   # noqa: PLC0415
@@ -951,7 +976,14 @@ def ft_summary(run: Path, exam: dict) -> dict | None:
     ref = ft_ref(int(m.group(1))) if m else None
     rf = ({"f_ref": ref["f_ref"], "f_ref_cells": ref.get("cells"), "f_ref_valid": ref.get("valid"),
            "f_ref_at": ref.get("at")} if ref else {})
-    return {"dev_tasks": len(ft.get("dev") or []), "heldout_tasks": int(d.get("heldout") or 0), "R": ft.get("reps"),
+    e2 = {}
+    if _famod().era2(exam):   # D99: per-family O/K/F of the current champion, the Era-1 line (and lineage n-1's)
+        try:
+            e2 = {"era2": _famod().summary(st.get("championRuns") or [], exam),
+                  "era1_prev": _e2mod().era1_prev(run.parent, int(m.group(1)) - 1, exam) if m else None}
+        except Exception:  # noqa: BLE001 - reporting only
+            e2 = {}
+    return {**e2, "dev_tasks": len(ft.get("dev") or []), "heldout_tasks": int(d.get("heldout") or 0), "R": ft.get("reps"),
             "f_gen0": ft_f(g0), "f_champion": ft_f(st.get("championRuns") or []), "gen": st.get("gen"),
             "champion": (st.get("champion") or {}).get("id"),
             "f_heldout": part("champ-heldout"), "f_heldout_seed": part("seed-heldout"),
@@ -1623,6 +1655,12 @@ class Driver:
         tick ends lineage n and the boundary starts lineage n+1. Else nothing. Fires once."""
         rp = DRIVER_DIR / f"end-rule-lineage-{n}.json"
         rule = jload(rp)
+        if not rule and not d.get("end_rule"):   # D99: an era-2 step exam carries its own end rule (era2_step)
+            try:
+                rule = _e2mod().step_rule(jload(LIVE / f"pack/exams/lineage-{n}.json"))
+            except Exception as e:  # noqa: BLE001 - a malformed key is said, never fatal
+                self.say(f"lineage {n}: era2_step unreadable ({type(e).__name__}: {e}); no step end rule")
+                rule = None
         if not rule or d.get("end_rule"):
             return None
         run = RUNS / f"lineage-{n}"
@@ -1630,6 +1668,8 @@ class Driver:
         rec = jload(run / "gens" / f"gen-{g}" / "record.json")
         if not rec:
             return None
+        if rule.get("mode") == "era2-step":   # D99: the step ends at gen g's verdict, promoted (final) or not
+            return self.end_rule_retained(n, g, d, unit, rule)
         if rec.get("winner"):
             d["end_rule"] = {"at": iso(self.w.now()), "result": f"gen {g} promoted {rec['winner']}: lineage {n} continues"}
             self.save_dj(n, d)
@@ -1701,8 +1741,14 @@ class Driver:
                 pick, k = Path(q), i
                 break
         files = {f: t for f, t in (champ.get("files") or {}).items() if f in HARNESS_FILES and isinstance(t, str)}
+        era2 = rule.get("mode") == "era2-step"
+        tagd = "D99 era-2 step" if era2 else "D84"
+        if era2:
+            rec = jload(run / "gens" / f"gen-{g}" / "record.json", {}) or {}
+            if rec.get("winner") and champ.get("id") != rec["winner"]:   # the state lags the verdict: not yet
+                return None
         if pick is None or not files:
-            d["end_rule"] = {"at": iso(self.w.now()), "result": f"D84 not fired: champion {champ.get('id')} has "
+            d["end_rule"] = {"at": iso(self.w.now()), "result": f"{tagd} not fired: champion {champ.get('id')} has "
                              f"{'no library on disk' if pick is None else 'no harness files'}; lineage {n} continues"}
             self.save_dj(n, d)
             self.did(d["end_rule"]["result"])
@@ -1714,12 +1760,19 @@ class Driver:
             patch[rel] = str(hdir / rel)
         sha = files_sha_full(pick)[:16]
         night = f"night-{k} library" if k is not None else "round's input library (no night shipped)"
-        label = f"lineage {n} champion {champ.get('id')} \"{champ.get('label', '')}\" + its {night} `{sha}` (D84)"
-        why = (f"D84 end rule (pre-registered {rule.get('note', '')}): lineage {n} gen {g} retained the champion -> "
-               f"lineage {n} ends at this verdict; lineage {n + 1} starts at once on {label}")
+        label = f"lineage {n} champion {champ.get('id')} \"{champ.get('label', '')}\" + its {night} `{sha}` ({'D99' if era2 else 'D84'})"
+        if era2:   # D99 seed carry: the step's champion + its first shipped night library, adopted or not
+            promoted = bool((jload(run / "gens" / f"gen-{g}" / "record.json", {}) or {}).get("winner"))
+            why = (f"D99 era-2 step end rule ({rule.get('note', '')}): lineage {n} gen {g} "
+                   f"{'promoted' if promoted else 'retained'} the champion -> lineage {n} ends at this verdict"
+                   f"{' (the final runs: it promoted)' if promoted else ''}; lineage {n + 1} seeds from {label}, "
+                   "adopted or not")
+        else:
+            why = (f"D84 end rule (pre-registered {rule.get('note', '')}): lineage {n} gen {g} retained the champion -> "
+                   f"lineage {n} ends at this verdict; lineage {n + 1} starts at once on {label}")
         ov = {"library": str(pick), "library_sha": sha,
-              "requires_exam_key": RUST_KEY if is_rust_library(pick) else "digest_paths",
-              "label": label, "desc": why[:900], "by": "hegemon (D84 end rule)", "harness_patch": patch}
+              "requires_exam_key": RUST_KEY if is_rust_library(pick) else ("era" if era2 else "digest_paths"),
+              "label": label, "desc": why[:900], "by": f"hegemon ({tagd} end rule)", "harness_patch": patch}
         self.w.write(override_path(n + 1), json.dumps(ov, indent=1) + "\n")
         self.w.write(run / "END-REQUEST", why + "\n")
         d["end_rule"] = {"at": iso(self.w.now()), "result": "fired", "why": why,
@@ -1728,11 +1781,11 @@ class Driver:
         r = self.w.sh(["systemctl", "--user", "stop", unit], 240)
         self.w.append(run / "change-ledger.jsonl", json.dumps({
             "schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "note",
-            "subject": f"lineage {n} end rule (D84)", "generation": g, "summary": why[:600]}) + "\n")
+            "subject": f"lineage {n} end rule ({tagd})", "generation": g, "summary": why[:600]}) + "\n")
         self.event(n, {"event": "lineage-end-rule", "gen": g, "fired": True, "summary": why[:500]})
-        self.did(f"D84 end rule fired: {why[:300]} (unit stop rc {r.returncode})",
+        self.did(f"{tagd} end rule fired: {why[:300]} (unit stop rc {r.returncode})",
                  f"lineage {n} ends at the next tick; lineage {n + 1} starts from the override")
-        return f"lineage {n}: D84 end rule fired at gen {g}; ending"
+        return f"lineage {n}: {tagd} end rule fired at gen {g}; ending"
 
     def pack_restart(self, n: int, d: dict, unit: str) -> str | None:
         """A one-shot operator request, driver/pack-restart-lineage-<n>.json {gen, why} (Nov 20: D62 declared
@@ -2313,6 +2366,8 @@ class Driver:
         if prior:   # a lineage that both drew and carried over cannot happen (D50 pops the block); kept for safety
             own = merged.get("first_time") or {}
             merged["first_time"] = {**own, "tasks": {**prior, **(own.get("tasks") or {})}}
+        if _famod().era2(exam_n):   # D99: the known cap per family, newest in, oldest out to the reserve
+            merged = self.era2_rotate(m, n, exam_m, exam_n, merged, grad, b)
         merged = self.d90_repair(m, n, exam_m, merged, grad, b)   # D90 (lineage 8+): train cells only
         if not b.get("graduation"):
             def mutate(repo):
@@ -2423,6 +2478,47 @@ class Driver:
             b["d88"] = {"joined": joined, "deferred": deferred}
         return {t: pool[t] for t in joined}
 
+    def era2_rotate(self, m: int, n: int, exam_m: dict, exam_n: dict, merged: dict, grad: dict | None, b: dict) -> dict:
+        """D99: lineage n's known set (an era-2 exam) capped per family (scripts/era2.py rotate_graduation: exam n's own
+        graduated tasks stay, then this boundary's graduating first-time tasks, then the newest; the rest join
+        era2.reserve). Logged once per boundary and result: driver.log, lineage m's ledger, an event."""
+        out, info = _e2mod().rotate_graduation(exam_m, exam_n, merged, grad, n)
+        key = {"kept": info["kept"], "retired": info["retired"]}
+        if b.get("era2_rotation") != key:
+            summary = (f"D99 at the {m} -> {n} boundary: the known set capped at {info['cap']} per family (the base task "
+                       f"counts in its family): {len(info['kept'])} graduated task(s) kept; {len(info['retired'])} "
+                       f"rotated out to the reserve (era2.reserve){': ' + ', '.join(info['retired']) if info['retired'] else ''}")
+            self.say(summary)
+            t = iso(self.w.now())
+            self.w.append(DRIVER_DIR / "driver.log", f"{t} {summary}\n")
+            self.w.append(run_dir(m) / "change-ledger.jsonl", json.dumps(
+                {"schemaVersion": 1, "ts": t, "side": "teacher", "actor": "lineages", "kind": "note",
+                 "subject": "era2-rotation", "summary": summary}) + "\n")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+            b["era2_rotation"] = key
+        return out
+
+    def era2_pool(self, m: int, n: int, merged: dict, pool: dict, b: dict) -> dict:
+        """D99: the ready pool's family-balanced join into an era-2 exam (scripts/era2.py pool_join: each family up to its
+        first-time target, D88's room-balanced selection and per-room cap across families; D88's total cap does not
+        apply). Logged once per boundary and result."""
+        joined, info = _e2mod().pool_join(pool, getattr(self, "pool_rooms", {}) or {}, merged, d88_select)
+        key = {f: v["joined"] for f, v in info.items()}
+        if b.get("era2_pool") != key:
+            summary = (f"D99 at the {m} -> {n} boundary: the ready pool joins by family (up to each family's first-time "
+                       f"target, <= {D88_PER_ROOM} per room): " + "; ".join(
+                           f"family {f}: {len(v['joined'])} of {v['need']} needed ({v['left']} left ready)"
+                           for f, v in info.items()))
+            self.say(summary)
+            t = iso(self.w.now())
+            self.w.append(DRIVER_DIR / "driver.log", f"{t} {summary}\n")
+            self.w.append(run_dir(m) / "change-ledger.jsonl", json.dumps(
+                {"schemaVersion": 1, "ts": t, "side": "teacher", "actor": "lineages", "kind": "note",
+                 "subject": "first-time", "summary": summary}) + "\n")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
+            b["era2_pool"] = key
+        return joined
+
     def d90_repair(self, m: int, n: int, exam_m: dict, merged: dict, grad: dict, b: dict) -> dict:
         """D90: lineage n >= 8's train block without the train cells unreachable by construction (scripts/trainrepair.py:
         lineage m's dead train cells by their records in lineages m-1..m, and lineage n's jam train seeds the offline pose
@@ -2517,7 +2613,7 @@ class Driver:
             self.say(f"the {m} -> {n} boundary leaves {len(later)} ready task(s) authored for a later lineage in the "
                      f"pool: {later}")
             b["pool_later"] = later
-        pool = self.d88_cap(m, n, merged, pool, b)
+        pool = self.era2_pool(m, n, merged, pool, b) if _famod().era2(merged) else self.d88_cap(m, n, merged, pool, b)
         if pool:
             own = merged.get("first_time") or {}
             merged = {**merged, "first_time": {**own, "tasks": {**pool, **(own.get("tasks") or {})}}}
@@ -3164,11 +3260,14 @@ class Driver:
         done = [r for r in rows if r["decided"]]
         if not done or d.get("verdict_gen") == done[-1]["gen"]:
             return
+        exam = jload(LIVE / f"pack/exams/lineage-{n}.json")
         for r in done:
             if r["gen"] > int(d.get("verdict_event_gen", -1)):
                 self.event(n, {"event": "generation-verdict", "side": "teacher", "actor": "lineages", "gen": r["gen"],
                                "decision": r["decision"], "class": r["class"], "candidates": r["candidates"],
-                               "summary": r["line"]})
+                               "summary": r["line"],
+                               # D99 (an era-2 exam): the champion's per-family O/K/F after this verdict (additive)
+                               **_e2mod().verdict_fields(run_dir(n), exam, r["gen"])})
                 d["verdict_event_gen"] = r["gen"]
         self.save_dj(n, d)
         try:
@@ -3290,7 +3389,8 @@ class Driver:
                  + (f"- **{s['fallback']} fallback: {s.get('fallback_note', '')}.** This lineage's first-time block "
                     f"was formed from {s.get('dev_tasks', 0) + s.get('heldout_tasks', 0)} tasks, one short of 4 (D72); "
                     f"tol_F {s.get('tol_f')}, 80 %-power MDE of F {s.get('mde80_f')} (wider than a 4-task batch).\n"
-                    if s.get("fallback") else "") + f"{c}\n")
+                    if s.get("fallback") else "")
+                 + (_e2mod().status_block(s["era2"], ft_ref(n), s.get("era1_prev")) if s.get("era2") else "") + f"{c}\n")
         p = repo / rel
         cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
         cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \
