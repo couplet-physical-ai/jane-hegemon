@@ -115,6 +115,66 @@ class FirstTimeVault(Base):
         self.assertNotEqual(rc, 0)
 
 
+class StratifiedDraw(Base):
+    """D99 (an era-2 exam): the first-time split is family-stratified: every family present holds out one task (the
+    exam's era2.ft_split.heldout), the draw is re-checked from the sealed seed at the release, and the repo's records
+    carry counts only (no TID, no family per task or token)."""
+    ft_draw = FirstTimeVault.ft_draw
+
+    def setUp(self):
+        super().setUp()
+        self.tasks_dir = self.tmp / "tasks"
+        self.exam = self.tmp / "lineage-t3.json"
+        self.tasks = ftfakes.make_tasks(self.tasks_dir, 9)
+        self.fam = {t: [0, 1, 3][i // 3] for i, t in enumerate(sorted(self.tasks))}
+        for t, f in self.fam.items():   # task.json `family` (D99)
+            tj = json.loads((self.tasks_dir / t / "task.json").read_text())
+            (self.tasks_dir / t / "task.json").write_text(json.dumps({**tj, "family": f}, indent=1))
+        e = json.loads(EXAM3.read_text())
+        e["first_time"] = ftfakes.ft_block({t: {**s, "family": self.fam[t]} for t, s in self.tasks.items()})
+        e.update(era=2, families=[0, 1, 3], era2={"known_cap": 7, "ft_split": {"dev": 2, "heldout": 1}})
+        self.exam.write_text(json.dumps(e))
+
+    def test_one_heldout_per_family_and_release_rechecks(self):
+        rc, out, err = self.ft_draw()
+        self.assertEqual(rc, 0, err)
+        e = json.loads(self.exam.read_text())["first_time"]
+        held = sorted(set(self.tasks) - set(e["dev"]))
+        self.assertEqual(sorted(self.fam[t] for t in held), [0, 1, 3])
+        self.assertEqual(e["split_draw"]["families"], 3)
+        self.assertIn("family-stratified", e["split_draw"]["method"])
+        dig = json.loads((self.dig / "lineage-t3.ft.json").read_text())
+        self.assertIn("family-stratified", dig["split_method"])
+        for t in held:
+            self.assertNotIn(t, out)
+            self.assertNotIn(t, (self.dig / "lineage-t3.ft.json").read_text())
+        self.draw("t3")
+        run = self.run_dir()
+        old = time.time() - 60
+        os.utime(run / "ADOPTION-RULE.md", (old, old))
+        rc, _, err = self.cli("register-rule", "--lineage", "t3", "--rule", str(run / "ADOPTION-RULE.md"))
+        self.assertEqual(rc, 0, err)
+        self.start_final(run)
+        rc, _, err = self.cli("ft-release", "--lineage", "t3", "--run", str(run))
+        self.assertEqual(rc, 0, err)                              # _open re-checked the stratified draw from the seed
+        from stage import families as FAM
+        fams = FAM.released_families(run)
+        self.assertEqual(len(fams), 3 * 4)
+        self.assertEqual(sorted(set(fams.values())), [0, 1, 3])
+
+    def test_era1_exam_draws_as_before(self):
+        e = json.loads(self.exam.read_text())
+        for k in ("era", "families", "era2"):
+            e.pop(k)
+        self.exam.write_text(json.dumps(e))
+        rc, _, err = self.ft_draw()
+        self.assertEqual(rc, 0, err)
+        sealed = json.loads(self.store.decrypt(self.world.secrets[ftv.secret_id("t3")],
+                                               self.world.objects[ftv.blob_key("t3")][0]))
+        self.assertNotIn("strata", sealed)
+        self.assertEqual(ftv.split_draw(sealed["tasks"], 4, sealed["split_seed"]), sorted(sealed["heldout"]))
+
+
 FALLBACK = {"heldout_frac": 0.4, "min_heldout": 2, "min_tasks": 4,
             "fallback": {"min_tasks": 3, "min_dev": 1, "sealed_carried": "heldout"}}
 

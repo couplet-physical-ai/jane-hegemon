@@ -5466,3 +5466,30 @@ mechanics, and no threshold changes mid-lineage.
   start now. Step 1 (lineage 9 gen 0) is planned for ~Nov 24 evening UTC.
 - Wave 2 (tool use, wiping, multi-step) → step 2, ~Nov 25.
 - Wave 3 (particles and deformables) → step 3, ~Nov 26. Its feasibility check starts now, as it is the long pole.
+
+**D99 addendum 1: size (overseer ruling, Nov 23 ~18:15Z; written before any Era-2 task exists).**
+- **The scale:** Felipe's example keeps the scale at today's or larger, never smaller. The steady state is therefore
+  about **10 tasks per family, ~100 in total: 7 known + 3 first-time per family** (2 first-time dev + 1 sealed
+  first-time held-out). Pick-and-place stays at 7 + 3 (P4a cut to 6 conditions + 6 graduated pick-and-place tasks,
+  room- and verb-balanced; 3 first-time tasks from the existing pool).
+- **The known cap per family is 7** (newest in, oldest out to the reserve).
+- **Growth:** a step's first-time tasks graduate into known at the next boundary (up to +3 per step). Any shortfall
+  to the step's target is authored direct-known ("era2-direct").
+- **The ramp schedule is unchanged**; only the sizes change:
+
+| family | step 1 (L9) | step 2 (L10) | step 3 (L11) | L12 (steady) |
+|---|---|---|---|---|
+| 0 pick-and-place | 7 + 3 | 7 + 3 | 7 + 3 | 7 + 3 |
+| 1, 3, 7, 8 (each) | 3 + 3 | 5 + 3 | 7 + 3 | 7 + 3 |
+| 5, 6, 9 (each) | – | 3 + 3 | 5 + 3 | 7 + 3 |
+| 2, 4 (each) | – | – | 3 + 3 | 7 + 3 |
+| **total** | 34 | 60 | 86 | 100 |
+
+- **Fleet limits:** if a generation would run past ~24 h, or sustained burn past $55/h, cut seeds per cell (dev reps,
+  the first-time R) first, never tasks. Coverage comes before precision.
+  - The pack's power plan (stage/firsttime.py plan_power) computes R per lineage. Each step's exam records the reps
+    chosen and the resulting tolerances; the rule template states them.
+  - A step whose planned dev wall time exceeds ~10 h per library pair has its reps cut at its freeze, recorded in
+    its exam and rule.
+- **Authoring load:** step 1 has 24 new tasks (the pick-and-place set already exists), step 2 ~30, step 3 ~35, and
+  L12 ~40 first-time tasks per lineage from then on (the family-balanced trickle).

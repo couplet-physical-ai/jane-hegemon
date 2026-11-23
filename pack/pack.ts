@@ -24,6 +24,7 @@ import { examDigest } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
+import { type Era2Exam, era2Dossier } from "./families.ts";
 import { type Classification, classify, combinationNeed, componentsDossier, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -2752,7 +2753,9 @@ export default function janePack(): Pack {
       const plan = context.domain?.name === "harness"
         ? requiredPlan(context.generation, context.champion.files, context.runDir, false, context.champion.id) : null;
       const text = await dossier(context, regression, plan && context.runDir ? carriedRounds(context.runDir, context.generation,
-        [...plan.carry.drafts.map((d) => d.round), ...(plan.carry.merges ?? []).map((m) => m.round)]) : undefined);
+        [...plan.carry.drafts.map((d) => d.round), ...(plan.carry.merges ?? []).map((m) => m.round)]) : undefined)
+        // D99 (exam `era: 2` only): per-family aggregates of the champion's dev runs
+        + era2Dossier(context.championRuns, examFile as Era2Exam).map((l) => `\n${l}`).join("");
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
