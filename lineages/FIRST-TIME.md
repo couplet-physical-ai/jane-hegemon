@@ -143,9 +143,9 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 205 | 202.25 (203) | 5.89 (11) | 14.20 (70) | 8.00 (12) | 3.64 (4) | 6.61 (14) |
+| (a) every task ever authored | 207 | 204.25 (205) | 5.88 (11) | 14.28 (70) | 7.95 (12) | 3.64 (4) | 6.85 (15) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
-| (c) the ready pool | 37 | 37.00 (37) | 5.06 (6) | 3.56 (6) | 4.80 (5) | 2.78 (3) | 4.32 (5) |
+| (c) the ready pool | 39 | 39.00 (39) | 5.05 (6) | 3.68 (6) | 4.81 (5) | 2.76 (3) | 5.08 (7) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
@@ -169,11 +169,11 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 | batch: L9 trickle 4 | 3 | 3.00 (3) | 3.79 (4) | 1.96 (2) | 1.89 (2) | 1.00 (1) | 3.00 (3) |
 | batch: L9 trickle 5 | 2 | 2.00 (2) | 1.00 (1) | 1.00 (1) | 2.00 (2) | 2.00 (2) | 1.00 (1) |
 | batch: L10 trickle 1 | 0 | none yet | none yet | none yet | none yet | none yet | none yet |
-| batch: E2 step 1 insertion | 3 | 3.00 (3) | 1.00 (1) | 3.00 (3) | 3.00 (3) | 1.89 (2) | 1.00 (1) |
+| batch: E2 step 1 insertion | 4 | 4.00 (4) | 1.00 (1) | 2.83 (3) | 2.83 (3) | 1.75 (2) | 1.75 (2) |
 | batch: Era2 wave 1 prototypes | 3 | 3.00 (3) | 4.00 (4) | 4.00 (4) | 1.89 (2) | 1.89 (2) | 3.00 (3) |
 | batch: E2 step 2 multi-step | 2 | 2.00 (2) | 2.00 (2) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: Era2 step 3 prototypes | 4 | 4.00 (4) | 3.79 (4) | 6.73 (7) | 4.00 (4) | 2.83 (3) | 1.75 (2) |
-| batch: E2 step 1 in-hand | 4 | 4.00 (4) | 2.00 (2) | 1.75 (2) | 2.00 (2) | 1.00 (1) | 1.75 (2) |
+| batch: E2 step 1 in-hand | 5 | 5.00 (5) | 2.00 (2) | 1.96 (2) | 1.96 (2) | 1.00 (1) | 1.96 (2) |
 | batch: Era2 step 2 wiping prototypes | 2 | 2.00 (2) | 1.00 (1) | 4.00 (4) | 1.00 (1) | 2.00 (2) | 2.00 (2) |
 | batch: Era2 step 2 tool use | 2 | 2.00 (2) | 2.00 (2) | 2.83 (3) | 2.00 (2) | 1.00 (1) | 2.00 (2) |
 | batch: E2 step 1 articulated | 2 | 2.00 (2) | 1.00 (1) | 2.00 (2) | 1.00 (1) | 2.00 (2) | 1.00 (1) |
