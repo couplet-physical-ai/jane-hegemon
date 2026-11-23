@@ -86,6 +86,20 @@ Every other family takes its READY tasks:
 
 What is missing is reported as the step's shortfall: never faked, the step waits.
 
+**The step minimum** (D99 note 5 ruling 3; `stage/families.py ENTRY_MIN`, `STEP_MIN_FAMILIES`):
+- a new family (not family 0, not in the previous exam's `families`) enters a step exam only with at least
+  **1 direct-known and 2 first-time** READY tasks (train, a dev first-time task and a sealed one); it takes up to its
+  targets (3 + 3 at step 1). A new family without a marked direct-known task keeps one unmarked task for its known
+  set when its first-time minimum still holds;
+- a family below the minimum is left out of `families` (and `era2.targets`), with a line in the report:
+  `family 3 (articulated): 1 direct-known, 1 first-time READY: below the minimum 1 + 2, held to the next step`;
+- the report ends with `step exam ready: yes/no (N of M new families qualify; needs >= 2)`. `plan --write` refuses
+  (exit 3) when it is not ready; the dry run always prints;
+- a held family is new again at step k+1 (it is not in step k's exam), so step k+1's plan picks it up with that
+  step's own families, under the same minimum. A family that entered stays, whatever is ready.
+- With 1 + 2 the Vault's stratified draw holds out 1 and leaves 1 dev; the boundary's join (`era2_pool`) may still
+  fill the family up to its target from the ready pool.
+
 **Admission bars** (D99 note 5 ruling 1). The D83 reference check runs on every Era-2 task:
 - first-time tasks and every other task: reference mean **<= 0.60** (D83, unchanged);
 - direct-known tasks (task.json `"origin": "era2-direct"`, authored for lineage >= 9): reference mean **<= 0.90**.

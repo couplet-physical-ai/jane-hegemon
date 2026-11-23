@@ -23,6 +23,9 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   `"origin": "era2-direct"` goes into the known set straight away (fresh offsets +0.., no first-time history), one
   marked `"origin": "first-time"` into the first-time set; unmarked ones fill the first-time set first, then the known
   set, in a seeded order; what is missing is reported as the step's shortfall (D99: never faked, the step waits);
+  a NEW family (not 0, not in lineage m's families) enters only with >= 1 direct-known + 2 first-time READY tasks
+  (D99 note 5 ruling 3, stage/families.py ENTRY_MIN), else it is held to the next step (reported); the exam is
+  ready with >= STEP_MIN_FAMILIES (2) qualifying new families, and --write refuses (exit 3) when it is not;
 - the exam: lineage m's with `era: 2`, `families`, `task_family: 0`, `era2_step` {n, end_after_gen: 1}, `era2`
   {known_cap, ft_split, targets, reserve}, `sense_touch` (the wrist sensor's faults per profile, compiled from
   stage/variants/touch.toml: reg none, hard as the cameras and gripper sensors are), the base task's seeds moved to fresh offsets (next_owned_seeds; when no page
@@ -453,7 +456,9 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
             win = L.next_window(0, w, FT.STRIDE)
             offs[split] = [win[0], win[1]]
     room_used: dict[str, int] = {}
-    for f in fams:
+    fams_m = set(FAM.families(exam_m)) if FAM.era2(exam_m) else set()
+    held: dict[str, dict] = {}
+    for f in list(fams):
         want_k = int(tg[f]["known"]) - (1 if f == 0 else 0) - (len(keep0) if f == 0 else 0)
         want_f = int(tg[f]["first_time"])
         pool = sorted(by_fam.get(f, []))
@@ -461,18 +466,31 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         marked_f = [t for t in pool if ready[t].get("origin") == "first-time"]
         free = [t for t in pool if t not in marked_d and t not in marked_f]
         random.Random(f"{seed}/family-{f}").shuffle(free)
+        new_f = f != 0 and f not in fams_m   # D99 note 5 ruling 3: a new family enters only at the minimum
+        need = {k: min(v, int(tg[f][k])) for k, v in FAM.ENTRY_MIN.items()} if new_f else {"known": 0, "first_time": 0}
         # first-time: the marked ones first, then unmarked, each room-balanced (D88's selection; its per-room cap
-        # counts across families)
-        joined = []
+        # counts across families). A new family without a marked direct-known task keeps one unmarked task for its
+        # known set when its first-time minimum still holds.
+        joined, used_here = [], dict(room_used)
         for group in (marked_f, free):
+            cap = want_f - len(joined)
+            if group is free and new_f and len(marked_d) < need["known"]:
+                cap = min(cap, max(need["first_time"] - len(joined), len(free) - (need["known"] - len(marked_d))))
             rmap = {t: L.d88_room(ready[t]) for t in group}
-            got, _left = L.d88_select(rmap, room_used, want_f - len(joined)) if want_f > len(joined) and rmap else ([], [])
+            got, _left = L.d88_select(rmap, used_here, cap) if cap > 0 and rmap else ([], [])
             for t in got:
-                room_used[rmap[t]] = room_used.get(rmap[t], 0) + 1
-                ft_new[t] = {**L._task_spec(ready[t]), "family": f}
+                used_here[rmap[t]] = used_here.get(rmap[t], 0) + 1
             joined += got
         free = [t for t in free if t not in joined]
         direct = (marked_d + free)[:max(0, want_k)] if f != 0 else marked_d[:max(0, want_k)]
+        if new_f and (len(direct) < need["known"] or len(joined) < need["first_time"]):
+            fams.remove(f)
+            held[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "direct": len(direct),
+                            "first_time": len(joined), "ready": len(pool), "min": need}
+            continue
+        room_used = used_here
+        for t in joined:
+            ft_new[t] = {**L._task_spec(ready[t]), "family": f}
         for t in direct:
             known_new[t] = {**L._task_spec(ready[t]), "family": f, "origin": FAM.ORIGIN_DIRECT, "authored_for": n,
                             "offsets": dict(offs)}
@@ -491,6 +509,11 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                 "kept_rooms": sorted({rooms[t] for t in keep0}), "kept_verbs": sorted({verbs[t] for t in keep0}),
                 "candidates": len(cand), "candidate_rooms": len(set(rooms.values())),
                 "candidate_verbs": len(set(verbs.values()))} if f == 0 else {})}
+    new_all = [f for f in sorted(tg) if f != 0 and f not in fams_m]
+    qual = [f for f in new_all if str(f) not in held]
+    report.update({"families": fams, "targets": {str(f): tg[f] for f in fams}, "held": held,
+                   "new_families": new_all, "qualifying": qual, "min_families": FAM.STEP_MIN_FAMILIES,
+                   "ready": len(qual) >= min(FAM.STEP_MIN_FAMILIES, len(new_all))})
     # the exam
     e = json.loads(json.dumps(exam_m))
     for k in ("first_time_carry",):
@@ -596,6 +619,9 @@ def text_report(r: dict) -> str:
             out.append(f"    direct-known: {', '.join(v['direct'])}")
         if v.get("first_time_tasks"):
             out.append(f"    first-time: {', '.join(v['first_time_tasks'])}")
+    for f, h in (r.get("held") or {}).items():
+        out.append(f"  family {f} ({h['short']}): {h['direct']} direct-known, {h['first_time']} first-time READY: below "
+                   f"the minimum {h['min']['known']} + {h['min']['first_time']}, held to the next step")
     out.append(f"  shortfall (the step waits for these; never faked): {r['shortfall'] or 'none'}")
     c = r.get("cells_per_library") or {}
     out.append(f"  dev cells per library: {c.get('total')} (known {c.get('known')}, first-time {c.get('first_time')} at R "
@@ -614,6 +640,9 @@ def text_report(r: dict) -> str:
                    f"{v['seeds']} seeds {v['min']}-{v['max']}) compiled by {v['by']}")
     if r.get("problems"):
         out.append(f"  exam problems: {r['problems']}")
+    if "ready" in r:
+        out.append(f"step exam ready: {'yes' if r['ready'] else 'no'} ({len(r['qualifying'])} of {len(r['new_families'])} "
+                   f"new families qualify; needs >= {min(r['min_families'], len(r['new_families']))})")
     return "\n".join(out)
 
 
@@ -657,6 +686,9 @@ def main(argv: list[str] | None = None) -> int:
                     targets=json.loads(a.targets) if a.targets else None)
     print(json.dumps(out["report"], indent=1) if a.json else text_report(out["report"]))
     if a.write:
+        if not out["report"].get("ready", True):
+            print("refused: the step exam is not ready (D99 note 5 ruling 3); nothing written", file=sys.stderr)
+            return 3
         dst = exams / f"lineage-{n}.json"
         if dst.exists():
             print(f"refused: {dst} exists (a hand-written exam is never overwritten)", file=sys.stderr)

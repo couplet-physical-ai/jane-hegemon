@@ -51,6 +51,11 @@ STEP_TARGETS = {
     2: {0: (7, 3), 1: (5, 3), 3: (5, 3), 7: (5, 3), 8: (5, 3), 5: (3, 3), 6: (3, 3), 9: (3, 3)},
     3: {0: (7, 3), 1: (7, 3), 3: (7, 3), 7: (7, 3), 8: (7, 3), 5: (5, 3), 6: (5, 3), 9: (5, 3), 2: (3, 3), 4: (3, 3)},
 }
+# D99 note 5 ruling 3: a new family (not family 0, not in the previous exam's families) enters a step exam only with at
+# least this many READY tasks (train, a dev first-time task and a sealed one); the step exam is ready when at least
+# STEP_MIN_FAMILIES new families qualify. A family below the minimum is held to the next step.
+ENTRY_MIN = {"known": 1, "first_time": 2}
+STEP_MIN_FAMILIES = 2
 STRATIFIED_METHOD = ("family-stratified (D99, era 2): rng = random.Random(split_seed); for each family in ascending "
                      "order, its tasks carried sealed are held out first and rng.sample(sorted(its other TIDs), k - "
                      "carried) the rest, k = min(n_family, max(ft_split.heldout, carried))")

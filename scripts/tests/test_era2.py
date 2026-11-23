@@ -317,7 +317,10 @@ class PlanStep(unittest.TestCase):
             out = E2.plan_step(1, 9, exam_m, td, {}, set(grad), lanes=70, max_hours=10.0)
             e, r = out["exam"], out["report"]
             self.assertEqual(e["era"], 2)
-            self.assertEqual(e["families"], [0, 1, 3, 7, 8])
+            self.assertEqual(e["families"], [0, 1, 3, 7])         # family 8 has no READY task: held (ruling 3)
+            self.assertEqual(sorted(e["era2"]["targets"]), ["0", "1", "3", "7"])
+            self.assertEqual(r["held"]["8"]["direct"] + r["held"]["8"]["first_time"], 0)
+            self.assertEqual((r["ready"], r["qualifying"], r["new_families"]), (True, [1, 3, 7], [1, 3, 7, 8]))
             self.assertEqual(e["era2_step"], {"n": 1, "end_after_gen": 1})
             self.assertEqual(len(e["conditions"]), 6)
             self.assertEqual(e["conditions"][0], "nominal")
@@ -331,8 +334,7 @@ class PlanStep(unittest.TestCase):
             self.assertTrue(direct)
             self.assertTrue(all(e["graduated"]["tasks"][t]["offsets"]["dev"][0] == 0 for t in direct))
             self.assertEqual(r["per_family"]["0"]["first_time"], 3)
-            self.assertIn("8", r["shortfall"])                       # no precise-lab-handling task is ready
-            self.assertEqual(r["shortfall"]["8"], {"known": 3, "first_time": 3})
+            self.assertNotIn("8", r["shortfall"])                    # a held family is not a shortfall of this step
             self.assertGreater(r["cells_per_library"]["total"], 0)
             self.assertEqual(FAM.check_exam(e), [])
             again = E2.plan_step(1, 9, exam_m, td, {}, set(grad), lanes=70, max_hours=10.0)
@@ -341,6 +343,112 @@ class PlanStep(unittest.TestCase):
             self.assertEqual(cut["exam"]["dev_reps"]["default"], 2)  # coverage before precision: reps cut, tasks kept
             self.assertEqual(cut["exam"]["era2"]["reps_cut"]["from"], 6)
             self.assertEqual(sorted(cut["exam"]["graduated"]["tasks"]), sorted(e["graduated"]["tasks"]))
+
+
+class StepMinimum(unittest.TestCase):
+    """D99 note 5 ruling 3: a new family enters a step exam only with >= 1 direct-known and >= 2 first-time READY tasks
+    (up to its targets); the exam is ready when >= 2 new families qualify; a held family joins at the next step."""
+
+    def world(self, d: Path, fam_tasks: dict[int, tuple[int, int, int]]):
+        """fam_tasks: family -> (direct-known, first-time, unmarked) READY tasks. -> (exam_m, tasks dir, used)."""
+        from scripts.tests.test_lineages import EXAM2
+        td = d / "tasks"
+        exam_m = json.loads(json.dumps(EXAM2))
+        exam_m["conditions"] = ["nominal", "v1:a", "v1:b", "v2:a", "v2:b", "v2:c", "v2:d"]
+        exam_m["dev_reps"] = {"default": 6}
+        grad = ftfakes.make_tasks(td, 6, first=401)
+        exam_m["graduated"] = {"tasks": {t: {**s, "from_lineage": 7, "offsets": {"dev": [0, 5], "guard": [0, 3],
+                                                                                  "train": [0, 1]}}
+                                         for t, s in grad.items()}}
+        nxt = 501
+        for f, (nd, nf, nu) in sorted(fam_tasks.items()):
+            k = nd + nf + nu
+            made = sorted(ftfakes.make_tasks(td, k, first=nxt)) if k else []
+            nxt += k + 1
+            for i, t in enumerate(made):
+                tj = json.loads((td / t / "task.json").read_text())
+                extra = {"family": f} if f else {}
+                if i < nd:
+                    extra["origin"] = "era2-direct"
+                elif i < nd + nf:
+                    extra["origin"] = "first-time"
+                (td / t / "task.json").write_text(json.dumps({**tj, "pool": "ready", "room": f"r{nxt % 7}-{i}", **extra}))
+        return exam_m, td, set(grad)
+
+    def test_held_family_and_the_ready_line(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            exam_m, td, used = self.world(Path(d), {0: (0, 3, 0), 1: (1, 2, 0), 3: (1, 1, 0), 7: (0, 3, 0), 8: (3, 4, 0)})
+            out = E2.plan_step(1, 9, exam_m, td, {}, used, lanes=70, max_hours=10.0)
+            e, r = out["exam"], out["report"]
+            self.assertEqual(e["families"], [0, 1, 8])
+            self.assertEqual(sorted(r["held"]), ["3", "7"])
+            self.assertEqual((r["held"]["3"]["direct"], r["held"]["3"]["first_time"]), (1, 1))
+            fam = {t: s.get("family", 0) for t, s in e["graduated"]["tasks"].items()}
+            ftf = {t: s.get("family", 0) for t, s in e["first_time"]["tasks"].items()}
+            self.assertEqual(sorted(fam.values()).count(1), 1)       # 1 + 2 enters as it is
+            self.assertEqual(sorted(ftf.values()).count(1), 2)
+            self.assertEqual(sorted(fam.values()).count(8), 3)       # up to the targets: 3 + 3 of 3 + 4
+            self.assertEqual(sorted(ftf.values()).count(8), 3)
+            self.assertNotIn(3, fam.values())
+            self.assertNotIn(3, ftf.values())
+            self.assertNotIn(7, ftf.values())
+            self.assertTrue(r["ready"])
+            self.assertEqual(FAM.check_exam(e), [])
+            txt = E2.text_report(r)
+            self.assertIn("family 3 (articulated): 1 direct-known, 1 first-time READY: below the minimum 1 + 2, held "
+                          "to the next step", txt)
+            self.assertIn("family 7 (in-hand): 0 direct-known, 3 first-time READY: below the minimum 1 + 2", txt)
+            self.assertTrue(txt.endswith("step exam ready: yes (2 of 4 new families qualify; needs >= 2)"), txt)
+            # the Vault's stratified draw on the 1 + 2 family: 1 held out, 1 dev; family 8: 1 held out, 2 dev
+            strata = FAM.strata_of(e, e["first_time"]["tasks"])
+            held = FAM.strata_draw(strata, FAM.params(e)["ft_split"]["heldout"], 12345)
+            self.assertEqual(sorted(strata[t] for t in held), [0, 1, 8])
+            self.assertEqual(sorted(strata[t] for t in strata if t not in held), [0, 0, 1, 8, 8])
+            # the step after: family 3 (now 1 + 2) is picked up with step 2's own families
+            nf = sorted(ftfakes.make_tasks(td, 1, first=523))[0]
+            tj = json.loads((td / nf / "task.json").read_text())
+            (td / nf / "task.json").write_text(json.dumps({**tj, "pool": "ready", "room": "rz", "family": 3,
+                                                           "origin": "first-time"}))
+            used2 = used | set(e["graduated"]["tasks"]) | set(e["first_time"]["tasks"])
+            nxt_t = ftfakes.make_tasks(td, 6, first=530)   # T5xx: authored for lineage 5, no D83 record needed
+            for i, t in enumerate(sorted(nxt_t)):
+                tj = json.loads((td / t / "task.json").read_text())
+                (td / t / "task.json").write_text(json.dumps({**tj, "pool": "ready", "room": f"s{i}", "family": 5,
+                                                              "origin": "era2-direct" if i < 2 else "first-time"}))
+            out2 = E2.plan_step(2, 10, e, td, {}, used2, lanes=70, max_hours=10.0)
+            e2, r2 = out2["exam"], out2["report"]
+            self.assertIn(3, e2["families"])
+            self.assertIn(5, e2["families"])
+            self.assertEqual(r2["new_families"], [3, 5, 6, 7, 9])    # 1 and 8 entered at step 1: not new
+            self.assertEqual(r2["qualifying"], [3, 5])
+            self.assertIn(1, e2["families"])                          # an entered family stays, whatever is ready
+            self.assertTrue(r2["ready"])
+
+    def test_not_ready_refuses_write_and_unmarked_split(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            exam_m, td, used = self.world(Path(d), {0: (0, 3, 0), 1: (1, 2, 0), 3: (0, 0, 3)})
+            out = E2.plan_step(1, 9, exam_m, td, {}, used, lanes=70, max_hours=10.0)
+            r = out["report"]
+            # three unmarked family-3 tasks: 2 first-time + 1 known (the minimum), not 3 first-time and no known
+            self.assertEqual((r["per_family"]["3"]["known"], r["per_family"]["3"]["first_time"]), (1, 2))
+            self.assertTrue(r["ready"])
+            exam_m, td, used = self.world(Path(d) / "b", {0: (0, 3, 0), 1: (1, 2, 0), 3: (1, 0, 0)})
+            r = E2.plan_step(1, 9, exam_m, td, {}, used, lanes=70, max_hours=10.0)["report"]
+            self.assertFalse(r["ready"])
+            self.assertTrue(E2.text_report(r).endswith("step exam ready: no (1 of 4 new families qualify; needs >= 2)"))
+            exams = Path(d) / "exams"
+            exams.mkdir()
+            (exams / "lineage-8.json").write_text(json.dumps(exam_m))
+            with mock.patch.object(E2, "REPO", Path(d)), mock.patch.object(E2, "used_ids", lambda *_a: used):
+                (Path(d) / "pack").mkdir()
+                (Path(d) / "pack" / "exams").symlink_to(exams)
+                args = ["plan", "--step", "1", "--tasks-dir", str(td)]
+                self.assertEqual(E2.main(args), 0)                    # the dry run always prints, exit 0
+                self.assertEqual(E2.main(args + ["--write"]), 3)      # not ready: refused
+                self.assertFalse((exams / "lineage-9.json").exists())
 
 
 if __name__ == "__main__":
