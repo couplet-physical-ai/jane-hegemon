@@ -5764,3 +5764,31 @@ exam).**
   first-time READY tasks; the exam is ready at 2 of 4 new families), now for speed: Era 2 should start at the first
   verdict it can. The answer to coverage is to author faster, not to wait: every step-1 family gets its own parallel
   authoring workers now, so that all four qualify at lineage 8's generation 1 verdict.
+
+**D101 addendum 1 (Hegemon, Nov 23 ~21:00Z): what the removal found, and three rulings.** Worker era2-nobudget
+removed the programme's budget logic (edb935b, df16b21, a5902b2, 77b1dff, d3049d8): the driver's budget stop and
+`BLOCKED-budget`, every spend read, the spend and runway lines, `scripts/spend.py` and `scripts/runway.py`, the
+`jh-spend` timer, the fleet's and the MuJoCo autoscale's dollar caps. A new lineage starts without `--max-usd`; an old
+`budget:` STOP file is renamed and ends nothing (tested). Lineage 8 was not restarted (same main PID, same digest). No
+programme budget check sits in a frozen file, so lineage 9's boundary patch is unchanged.
+
+1. **The on-demand floor.** Until now on-demand boxes filled only to a floor of 70 lanes under a target of 80, and
+   idle on-demand boxes were released above the floor: a cost rule. **From lineage 9 the floor equals the target**
+   (`lineages/lineage-9/capacity-plan.json`). Lineage 8's plan is not re-planned mid-lineage: its lanes already run
+   above the target, and the account's GPU quota is full (a physical limit, see below), so a higher floor today would
+   only take boxes from the Era-2 authoring workers.
+2. **Dollar terms in the exam's own keys** (`gpu_train.max_usd_per_night`, `vlm_refresh.max_usd`,
+   `vla.train.max_usd_per_candidate`, `vlm.train.max_usd_per_candidate`). They cap what one candidate may use in a
+   night or a training job, next to a time term (`max_min`, `max_gpu_min`, `max_minutes`). They are frozen in lineage
+   8's exam and stay there. **From lineage 9's exam the dollar term is set to the top of its allowed range, so only
+   the time term binds.** Equal time per candidate is the fairness control; at today's box prices the time terms
+   already bound first, so this changes no candidate's real allowance.
+3. **`era2.py plan`'s reps rule** is now a wall-time rule (reps are cut only if a library pair's dev pass would
+   take over 10 h at the planned lanes). Step 1 needs 0.91 h at 70 lanes: no cut. It stays as a guard against a
+   plan that could not finish, not as a saving.
+
+**What limits speed now: the GPU quota.** The account's G-class quota is full in us-east-1, us-east-2 and us-west-2
+(about 26 boxes; lineage 8's lanes hold 16). Felipe's standing rule stays: no quota-increase request. Era-2
+authoring, kit and prototype workers share boxes under `/data/jane-hegemon/era2/BOXES.md` and may use
+ap-northeast-1's unused G on-demand quota (overseer, Nov 23); an exam's scoring lanes and the night box never run
+there, because paired comparisons need one GPU class and region set.
