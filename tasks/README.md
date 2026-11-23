@@ -419,6 +419,11 @@ outside them).
   patch force from the contact report p50 7.2 N at 8 N. A steady press works TODAY on the GPU world: the hold uses a
   window mean, never a single frame. Coverage does not depend on the press between 3 and 12 N; it depends on where the
   pad goes (below).
+- Re-measured on era2-contact's compliant finger pads (lab 936e765, task.json `"finger_pads": "compliant"`, the full
+  raster): 3 / 8 / 12 N -> 2.91-2.95 / 7.70-7.71 / 11.48-11.58 N held, frame std 0.29-0.42 / 0.86-1.40 / 1.43-2.07 N,
+  coverage 0.996 / 0.993 / 0.902 (geometry 1.000 / 0.994 / 0.930). Little change from the rigid pads: in a wipe the
+  sponge's own compliant pad already carries the contact; what is left frame to frame is the slide's stick-slip. 12 N
+  wipes worse (the pad lags and twists more: 1.7-1.9 mm, 2.6-5 degrees in the grip): wipe at 3-8 N.
 - The arm yields: 8 N needs the command 19-35 mm past the first touch (default `max_depth` 30 mm was too short at
   x 0.52: the kit passes 70 mm), and the pad lags the commanded slide by 20-40 mm under the pad's friction (rows came
   up short at their far end until the kit added `tail_m` 35 mm).
@@ -433,6 +438,11 @@ outside them).
   (the pan is now 200 mm wide, lanes stay within `lane_x`), and 1-2 of 30 still leave the bench at 0.5-1 m: a 0.15 g
   rigid piece caught between the blade and the deck or the pan's lip is launched by the contact solver. NOT faithful;
   a piece of 1-3 g (pellets, nuts, swarf chips) is the next thing to try, not a clamp on the solver.
+
+**The teacher check (T961, 24 validation cells, pool-2, lab b281fac).** nominal 8 / 8 (reg and hard); v:edge 2 / 8 and
+v:blocked 2 / 8: the kit could not set the standing 160 mm box aside ("no grasp and release" at the aside spot), and the
+old clear_area then let attempt 2 wipe over the box (fixed: the step now fails). A blocking item must be one the kit's
+set-aside handles: <= ~10 cm tall, a free aside spot within the wiping arm's reach (T559's short carton is the model).
 
 **Authoring 4 + 2 tasks quickly.**
 1. Copy a READY task of an admitted room (gen_wipe.py's `load` / `write`: room, stock, dressing, finishes and light rig
