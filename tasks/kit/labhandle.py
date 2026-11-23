@@ -21,6 +21,10 @@
   over the item (the pole camera's oblique view puts a 20 mm item's centre 2-4 mm off, which a +-4 mm lead-in or a
   +-3 mm centring cannot absorb); the grasp is then centred on what the wrist camera saw. It is a look-again branch:
   withheld in the mainline (the robot grasps where the pole camera saw it) unless the supervisor's decision restores it.
+- `keyed_slot_orb(...)` (authoring): a holder with ONE chamfered slot for a ribbed cassette (a box with a full-height
+  rib on one end face): the slot is the body + clearance with a notch for the rib at its +x end, so the cassette goes in
+  one way round only (turned end for end, the rib meets the slot's end wall and it stands proud). `keyed_slot_center`
+  gives the body's seated centre (the gt slot) and the perceived top-face centre (body + rib) the release aims at.
 Not built yet (honest list): weighing on the balance (lab_autonomy.balance is the lab's own P2 routine on a lab-equip
 balance with its behaviour model; a kit wrapper for a task stage needs that asset in the setting and its tare/read
 protocol), dosing (particles, step 3), caps and septa. No limits anywhere.
@@ -73,6 +77,51 @@ def rack_orb(name: str, center, floor_z: float, rows: int, cols: int, inner: flo
             box([X, rs, rs], [cx, y, floor_z + depth], rpy=(45, 0, 0))
     head = f"# {comment}\n" if comment else ""
     return head + f'part "{name}" {{\n  mu_static = 0.35  mu_dynamic = 0.3  restitution = 0.05\n' + "\n".join(L) + "\n}\n"
+
+
+def keyed_slot_orb(name: str, center, floor_z: float, length: float, width: float, depth: float, key_len: float,
+                   key_w: float, clear: float = 0.001, wall: float = 0.010, color: str = "#f2f1ec", base: float = 0.004,
+                   ridge: bool = True, comment: str = "") -> str:
+    """Orb part text of a one-slot keyed holder (absolute stage coordinates, slot along +x, the key notch at +x; instance
+    at [0, 0, 0], body = "static"). center: the slot's body centre (where the cassette body's centre seats); floor_z: the
+    slot's floor (the base plate's top). Every wall and ridge is a box collider; ridges as rack_orb (45-degree bars whose
+    diagonal is the wall's thickness: a chamfered mouth)."""
+    cx, cy = float(center[0]), float(center[1])
+    Lc, Wc = length + 2 * clear, width + 2 * clear
+    nl, nw = key_len + clear, key_w + 2 * clear
+    x0, x1 = -Lc / 2 - wall, Lc / 2 + nl + wall
+    walls = [  # (x0, x1, y0, y1, along) local to the body centre
+        (x0, x1, Wc / 2, Wc / 2 + wall, "x"), (x0, x1, -Wc / 2 - wall, -Wc / 2, "x"),
+        (x0, -Lc / 2, -Wc / 2, Wc / 2, "y"), (Lc / 2 + nl, x1, -Wc / 2, Wc / 2, "y"),
+        (Lc / 2, Lc / 2 + nl, nw / 2, Wc / 2, "x"), (Lc / 2, Lc / 2 + nl, -Wc / 2, -nw / 2, "x")]
+    L = []
+
+    def box(s, a, rpy=None):
+        r = f" rpy = [{rpy[0]}, {rpy[1]}, {rpy[2]}] deg" if rpy else ""
+        g = f'size = [{s[0]:.5f}, {s[1]:.5f}, {s[2]:.5f}] m at = [{a[0]:.5f}, {a[1]:.5f}, {a[2]:.5f}] m' + r
+        L.append(f'  visual "box" {{ {g} color = "{color}" }}')
+        L.append(f'  collision "box" {{ {g} }}')
+
+    box([x1 - x0, Wc + 2 * wall, base], [cx + (x0 + x1) / 2, cy, floor_z - base / 2])
+    for (a0, a1, b0, b1, along) in walls:
+        sx, sy = a1 - a0, b1 - b0
+        ax, ay = cx + (a0 + a1) / 2, cy + (b0 + b1) / 2
+        box([sx, sy, depth], [ax, ay, floor_z + depth / 2])
+        if ridge:
+            if along == "x":
+                rs = sy / math.sqrt(2.0)
+                box([sx, rs, rs], [ax, ay, floor_z + depth], rpy=(45, 0, 0))
+            else:
+                rs = sx / math.sqrt(2.0)
+                box([rs, sy, rs], [ax, ay, floor_z + depth], rpy=(0, 45, 0))
+    head = f"# {comment}\n" if comment else ""
+    return head + f'part "{name}" {{\n  mu_static = 0.35  mu_dynamic = 0.3  restitution = 0.05\n' + "\n".join(L) + "\n}\n"
+
+
+def keyed_slot_center(center, key_len: float) -> tuple[list[float], list[float]]:
+    """(the body's seated centre = the gt slot, the body + rib top face's centre = the release target), slot along +x."""
+    cx, cy = float(center[0]), float(center[1])
+    return [round(cx, 5), round(cy, 5)], [round(cx + key_len / 2, 5), round(cy, 5)]
 
 
 def in_slot_ok(T, c: dict) -> bool:
