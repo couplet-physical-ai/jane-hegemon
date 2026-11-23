@@ -5129,7 +5129,7 @@
    "family": "precise-lab-handling",
    "batch": "Era2 wave 1 prototypes",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "insert"
    ],
