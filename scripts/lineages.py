@@ -36,6 +36,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -683,6 +684,36 @@ def _e2mod():
         sys.modules["jh_era2"] = mod
         spec.loader.exec_module(mod)
     return mod
+
+
+TOUCH_GRAFT_TIMEOUT_S = 3600   # D99 note 4: the touch graft's code gate (build, clippy, tests, replay) at most
+
+
+def touch_needed(exam: dict | None) -> bool:
+    """D99 note 4: an exam with `era` >= 2 needs a seed library that carries the touch wire (jane-lib #12: the wrist
+    requests in jl-core, jl-py's binding, bridge.py's route to sup.touch.call). Lineages 1-8's exams have no `era`."""
+    try:
+        return int((exam or {}).get("era") or 0) >= 2
+    except (TypeError, ValueError):
+        return False
+
+
+def _jtmod():
+    """scripts/jltouch.py next to this driver (D99 note 4: the touch wire grafted onto an evolved library package)."""
+    import importlib.util   # noqa: PLC0415
+    import sys   # noqa: PLC0415
+    mod = sys.modules.get("jh_jltouch")
+    if mod is None:
+        spec = importlib.util.spec_from_file_location("jh_jltouch", Path(__file__).resolve().with_name("jltouch.py"))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["jh_jltouch"] = mod
+        spec.loader.exec_module(mod)
+    return mod
+
+
+def touch_status_path(n: int) -> Path:
+    """driver/touch-graft-lineage-n.json: the touch graft of lineage n's seed (read by LAST.md)."""
+    return DRIVER_DIR / f"touch-graft-lineage-{n}.json"
 
 
 def d88_room(tj: dict) -> str:
@@ -1376,6 +1407,10 @@ class Driver:
         if isinstance(pr, dict) and pr.get("tasks"):
             lines.append(f"POOL: the {pr.get('boundary')} join refused {', '.join(sorted(pr['tasks']))} (D83: no passing "
                          f"reference record; they stay in the pool) at {pr.get('at')}")
+        for f in sorted(DRIVER_DIR.glob("touch-graft-lineage-*.json")):   # D99 note 4: an era-2 seed's touch graft
+            tg = jload(f)
+            if isinstance(tg, dict) and tg.get("status") != "verified":
+                lines.append(f"TOUCH: {tg.get('line') or f}")
         if lines:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
@@ -2785,6 +2820,73 @@ class Driver:
         out["use"] = not why
         return out
 
+    def touch_graft(self, m: int, n: int, pick: Path, exam_n: dict) -> dict:
+        """D99 note 4: lineage n's exam is era >= 2, so its Rust seed library must carry the touch wire. A library that
+        already carries it is used as is. Otherwise scripts/jltouch.py grafts it (the wire patch, bridge.py's route,
+        the night's code gate) into libs/jl-touch-<base sha8>; a graft already there for the same base (gate passed,
+        sha unchanged) is reused. FAIL CLOSED: no graft, no Era-2 freeze: the boundary is Blocked with the reason
+        (driver.log, LAST.md BLOCKED, a seed-blocked event) and retried hourly. The box check and the behaviour
+        identity (jltouch.py verify, on one of our boxes) cannot run here: until the graft's manifest says ok, LAST.md
+        carries a TOUCH line with the command. -> {dir, base, base_sha, library_sha, manifest, verified, text}."""
+        jt = _jtmod()
+        w = jt.has_wire(pick)
+        base = files_sha_full(pick)
+        if w["rust"] and w["bridge"]:
+            return {"dir": str(pick), "present": True, "base_sha": base[:8], "verified": None,
+                    "text": "the library already carries the touch wire"}
+        out = jt.out_dir(pick, LIBS)
+        mp = out.with_name(out.name + ".json")
+
+        def usable(man) -> bool:
+            return (isinstance(man, dict) and man.get("format") == jt.FORMAT and bool((man.get("gate") or {}).get("ok"))
+                    and (man.get("base") or {}).get("library_sha256") == base and out.is_dir()
+                    and files_sha_full(out) == man.get("library_sha256"))
+
+        man = jload(mp)
+        reused = usable(man)
+        if not reused:
+            if self.w.dry:
+                self.w.out(f"  WOULD graft the touch wire onto {pick} -> {out} (scripts/jltouch.py graft)")
+                return {"dir": str(pick), "dry": True, "text": "dry run: not grafted"}
+            fd, tmp = tempfile.mkstemp(prefix=f"jltouch-exam-{n}-", suffix=".json")
+            with os.fdopen(fd, "w") as f:
+                json.dump(exam_n, f)
+            try:
+                self.say(f"lineage {n}: era-2 exam (D99 note 4): grafting the touch wire onto the seed `{base[:8]}` "
+                         f"({pick}) -> {out}")
+                r = self.w.sh(["python3", str(Path(__file__).resolve().with_name("jltouch.py")), "graft", "--seed",
+                               str(pick), "--out", str(out), "--exam", tmp, "--force"], TOUCH_GRAFT_TIMEOUT_S)
+            finally:
+                Path(tmp).unlink(missing_ok=True)
+            man = jload(mp)
+            if not usable(man):
+                tail = " | ".join(x for x in (r.stderr or r.stdout or "").strip().splitlines()[-4:])[-800:]
+                why = (f"lineage {n}'s exam is era {exam_n.get('era')} (D99 note 4): its seed library must carry the "
+                       f"touch wire, and the graft of `{base[:8]}` ({pick}) failed (rc {r.returncode}): "
+                       f"{tail or 'no output'}. No Era-2 freeze without it. Hegemon: fix the wire patch for this "
+                       f"library or pick another seed; `python3 scripts/jltouch.py check --seed {pick}` says why")
+                self.say(f"TOUCH GRAFT FAILED: {why}")
+                self.w.write(touch_status_path(n), json.dumps({"status": "failed", "base": str(pick), "at":
+                                                               iso(self.w.now()), "line": why[:600]}, indent=1) + "\n")
+                self.seed_block(m, n, why)
+        verified = bool(man.get("ok"))
+        ident = man.get("identity") or {}
+        n_id = sum((c or {}).get("identical", 0) for r_ in (ident.get("logs") or {}).values() for c in r_.values())
+        n_all = sum((c or {}).get("n", 0) for r_ in (ident.get("logs") or {}).values() for c in r_.values())
+        text = (f"jltouch {man.get('build_id')}, {'reused' if reused else 'grafted now'}, code gate passed; box "
+                + (f"identity {n_id}/{n_all} answers identical on {(man.get('box') or {}).get('name')}" if verified
+                   else "check and behaviour identity NOT run yet"))
+        line = (f"lineage {n}'s seed `{man.get('library_sha')}` = `{base[:8]}` + the touch wire ({text})"
+                + ("" if verified else f"; run `python3 scripts/jltouch.py verify --seed {out} --box i-... "
+                                       f"--id-logs <train shift logs> --prepare` on one of our boxes"))
+        self.w.write(touch_status_path(n), json.dumps({"status": "verified" if verified else "gate-only", "base": str(pick),
+                                                       "graft": str(out), "at": iso(self.w.now()), "line": line},
+                                                      indent=1) + "\n")
+        self.say(f"lineage {n}: {line}")
+        self.event(n, {"event": "note", "side": "teacher", "actor": "lineages", "summary": f"D99 note 4: {line}"[:600]})
+        return {"dir": str(out), "base": str(pick), "base_sha": base[:8], "library_sha": man.get("library_sha"),
+                "manifest": str(mp), "verified": verified, "reused": reused, "text": text}
+
     def seed_block(self, m: int, n: int, why: str) -> None:
         """A seed that disagrees with lineage n's exam: a `seed-blocked` event in lineage n's events (once per reason;
         the driver retries hourly) and BLOCKED with the reason."""
@@ -2804,6 +2906,8 @@ class Driver:
         exam_n = self.exam_for_seed(m, n) if exam_n is None else exam_n
         ov = self.read_override(n, exam_n)
         basis = {"override": ov["file_sha256"] if ov else None, "rust_key": exam_has(exam_n, RUST_KEY)}
+        if touch_needed(exam_n):   # D99 note 4 (era-2 exams only: an Era-1 basis is unchanged)
+            basis["touch"] = _jtmod().WIRE_SHA[:12]
         if b.get("seed") and (run_dir(n) / "seed-library").exists() and b["seed"].get("basis", basis) == basis:
             return b["seed"]
         rm = run_dir(m)
@@ -2850,6 +2954,13 @@ class Driver:
                      ("used" if ov["use"] else "IGNORED: " + "; ".join(ov["reasons"])))
         if not pick.is_dir():
             self.block(m, f"seed library {pick} is missing")
+        touch = None
+        if touch_needed(exam_n) and is_rust_library(pick):   # D99 note 4: the boundary's chosen library + the graft
+            touch = self.touch_graft(m, n, pick, exam_n)   # Blocked (fail closed) when it cannot be grafted
+            if touch.get("dir") and Path(touch["dir"]) != pick:
+                why = f"{why}; touch wire grafted onto `{files_sha(pick)}` ({touch['text']})"
+                label = f"{label} + touch wire"
+                pick = Path(touch["dir"])
         sha = files_sha(pick)
         main_h = {f: self.show_main(f"jane/{f}") or "" for f in HARNESS_FILES}
         eff_h = {**main_h, **{f: t for f, t in patch.items() if f in HARNESS_FILES}}
@@ -2891,6 +3002,8 @@ class Driver:
         if ov:
             seed["override"] = {"file": ov["file"], "file_sha256": ov["file_sha256"], "used": ov["use"],
                                 "reasons": ov["reasons"], "by": ov["doc"].get("by")}
+        if touch:
+            seed["touch"] = {k: v for k, v in touch.items() if k != "text"}
         dst = run_dir(n) / "seed-library"
         self.w.copy_library(pick, dst)
         if not self.w.dry and files_sha(dst) != sha:
@@ -3205,7 +3318,10 @@ class Driver:
             (LIVE / "jane/skills/crystallizer/SKILL.md")
         rust_lib = is_rust_library(run / "seed-library")
         rust_skill = is_rust_skill(skill.read_text(errors="replace") if skill.is_file() else "")
-        if (key and rust_lib and rust_skill) or (not key and not rust_lib and not rust_skill):
+        # D99 note 4: an era-2 exam's Rust seed must carry the touch wire (the exam may have gained `era` after the seed
+        # step); an Era-1 exam never looks
+        touch_ok = not (touch_needed(exam) and rust_lib and not all(_jtmod().has_wire(run / "seed-library").values()))
+        if touch_ok and ((key and rust_lib and rust_skill) or (not key and not rust_lib and not rust_skill)):
             return seed
         m = int(d.get("previous") or n - 1)
         dm = self.dj(m)
@@ -3223,8 +3339,9 @@ class Driver:
         self.save_dj(n, d)
         self.event(n, {"event": "note", "side": "teacher", "actor": "lineages",
                        "summary": f"lineage {n}: seed decided again at the start (the frozen exam "
-                                  f"{'carries' if key else 'has no'} `{RUST_KEY}`): {new['desc'][:300]}; the rule's seed "
-                                  "line was written before and names the earlier seed"})
+                                  f"{'carries' if key else 'has no'} `{RUST_KEY}`"
+                                  f"{'' if touch_ok else ' and is era 2 without the touch wire'}): {new['desc'][:300]}; "
+                                  "the rule's seed line was written before and names the earlier seed"})
         return new
 
     def ft_progress(self, n: int, d: dict, st: dict) -> None:
