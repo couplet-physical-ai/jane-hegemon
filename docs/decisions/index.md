@@ -5713,6 +5713,27 @@ exam).**
     budget, Nov 23 ~20:50Z; the rule did not change.)
 - **Brief:** `/data/jane-hegemon/briefs/era2-step1-authoring.md`.
 
+**D99 implementation note 6: where an Era-2 task's headroom comes from (Hegemon, Nov 23 ~21:05Z).** A correction to
+how note 5 and my authoring briefs read the prototype results.
+
+- **Finding (worker era2-f3-known, in `tasks.validate.champion_specs`):** the reference check runs the task's own
+  scripted routine as the mainline. The frozen library only decides what happens after a failed run. So the
+  reference "opens the drawer" (T931, 0.96), "stands the carton up" (T971, 1.0) and "seats the pin" (T911, 0.75)
+  because the task's routine does it and a plain re-run fixes most first failures. A new hinge teacher opened its
+  first cells under the reference for the same reason. I had read those scores as "the skill is already in Jane's
+  library" and asked authors for new skills. That was wrong: a new teacher or a new family gives no headroom alone.
+- **Rule (unchanged from the first-time contract, now stated for Era 2):** headroom is a challenge whose recovery is
+  a withheld branch that a plain re-run cannot replace and that the frozen library does not pick. T981's 0.58 is the
+  pattern: an occupied first cell the library never noticed.
+- **Rulings.** The family's basic motion stays in the task's mainline, and the nominal condition is plain: Jane
+  decides, she does not compose arcs, regrasps or insertions, and the basic skill belongs in train. The challenge
+  sits in the two non-nominal conditions. Its recovery should be family-specific where possible (hold the door with
+  the second hand, clear the swing first, back out and re-align, turn the part round, move a racked neighbour), so
+  that a new family teaches a new decision and not only a new motion. The bars of note 5 stay.
+- **What this means for the claim.** An Era-2 family score measures Jane's decisions in that family's situations on
+  top of a scripted motion, exactly as Era 1 measured them for pick-and-place. It does not measure Jane inventing
+  the motion. The docs and reports say so.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
