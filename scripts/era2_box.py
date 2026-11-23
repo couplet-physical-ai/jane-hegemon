@@ -322,9 +322,12 @@ def _git(*args: str) -> subprocess.CompletedProcess:
 
 
 def task_lab_need(tid: str) -> tuple[str, str]:
-    """(commit, why) for a task: task.json `lab_commit` when it records one; else particle/deformable families (2, 4):
+    """(commit, why) for a task (TID: ./tasks/TID, i.e. your worktree, then this checkout's; or a task dir path): task.json `lab_commit` when it records one; else particle/deformable families (2, 4):
     FAMILY_LAB; else any Era-2 task (has `family`): eb78b70."""
-    tj = REPO / "tasks" / tid / "task.json"
+    cands = [Path(tid) / "task.json"] if "/" in tid else [Path.cwd() / "tasks" / tid / "task.json",
+                                                          REPO / "tasks" / tid / "task.json"]
+    tj = next((c for c in cands if c.is_file()), cands[-1])
+    tid = tj.parent.name
     try:
         t = json.loads(tj.read_text())
     except (OSError, ValueError):

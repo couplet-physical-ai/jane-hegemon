@@ -230,6 +230,7 @@ class Lab(Base):
             self.assertEqual(E.task_lab_need("T999")[0], "abc1234")
             with self.assertRaises(E.Refused):
                 E.task_lab_need("T301")
+            self.assertEqual(E.task_lab_need(str(root / "tasks" / "T941"))[0], "d8ce01a")   # a task dir path
         finally:
             E.REPO = old
 
