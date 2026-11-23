@@ -5649,7 +5649,7 @@
    "family": "articulated",
    "batch": "E2 step 1 articulated",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "open/close"
    ],
