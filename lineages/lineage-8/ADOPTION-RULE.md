@@ -1,14 +1,14 @@
 # Lineage 8 adoption rule (Hegemon ↔ Jane)
 
-Pre-registered 2026-11-23T09:45:20Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 8.
-Exam digest `b2b0a0e9b7889c90` (pack `jane`, domain `harness`; `pack/exams/lineage-8.json`, `pack/promotion.json`,
+Pre-registered 2026-11-23T11:49:02Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 8.
+Exam digest `d87bbb958f745d2d` (pack `jane`, domain `harness`; `pack/exams/lineage-8.json`, `pack/promotion.json`,
 `pack/scoring.json`, `stage/variants/*.toml`, `veil/vocabulary.txt` and the frozen paths listed in `pack/pack.ts`
 `frozenFiles`, including the router, the MuJoCo gate verdicts and the MuJoCo world code; digested by repo-relative
 path, so it is the same in any checkout, D29). Held-out sets drawn and sealed by the Vault: digest `206033d4491f0789/da9da403892e2beb`
 (42 opaque scenario tokens × 4 reps; ids and seeds are not written here). Repo commit
-`208aaa8`, hegemon core `4c960f8`.
+`8c073b9`, hegemon core `4c960f8`.
 
-**Seed:** lineage 7's seed harness (jane/ on main) with settings.json, skills/crystallizer/SKILL.md, skills/crystallizer/recipe.json, skills/realtime/SKILL.md from lineage 7's seed harness patch, library `2a51ad46` (lineage 7 was not adopted, so its seed library; from `/data/jane-hegemon/runs/lineage-7/seed-library`). **Budget:** `--max-usd 4567` (GPU + tokens, all of lineage 8 including final); the
+**Seed:** harness `g1-338a32324d4277b0` "never-worked-groups-change-geometry-sure-or-silent" (lineage 7's adopted champion), library `21ad94f6` (night 0 is the first of its nights that shipped a new library; from `/data/jane-hegemon/libs/rounds/lineage-7/g1-338a32324d4277b0`). **Budget:** `--max-usd 4512` (GPU + tokens, all of lineage 8 including final); the
 honest-total budget stop (D38) applies as well.
 
 Applied mechanically to `final.json` (the one held-out touch: the champion on dev, guard and held-out and the gen-0
@@ -386,7 +386,7 @@ night ships less often, and the layouts are new. Compare only within one exam di
 
 ## Stops
 
-`STOP` file, `--max-usd 4567`, the honest budget stop (D38), plateau 3 generations without a promotion, the bar,
+`STOP` file, `--max-usd 4512`, the honest budget stop (D38), plateau 3 generations without a promotion, the bar,
 or 8 generations.
 
 If adopted: the next lineage starts from the champion's harness and its night's library (the first of the champion's
