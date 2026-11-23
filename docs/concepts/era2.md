@@ -103,3 +103,9 @@ it cuts the dev reps first (coverage before precision), down to 2.
 - *Retained:* there is no final.
 - *Either way*, the driver writes lineage n+1's seed override (D84's mechanism): the step's champion and its first
   shipped night library, adopted or not.
+
+## Lab capability: families 2 and 4
+
+The step-3 feasibility check for particles and deformables (pour, scoop, cloth, cable) is in
+[Era 2: particles & deformables](era2-particles-deformables.md). It gives a go/no-go per sub-family, the step time on
+the lanes' GPU, determinism, 5-minute stability, the render verdict and the build plan.
