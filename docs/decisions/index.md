@@ -5287,3 +5287,18 @@ Vault release, so it changes nothing in any round or non-final eval.
    stands either way, because they are scored at lineage 7's final by this rerun.
 
 **Cost:** ≤ $25, on lanes shared with lineage 8.
+
+**D97 addendum (overseer, Nov 23 ~10:20Z; written before any first-time held-out cell has a result): F_ref on the
+sealed tasks, measurement only.**
+- **The reference arm:** D83's frozen reference (`/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5`, compiled as in
+  stage/refarm.py, candidate `reference`, L2 off) also runs on the same 170 first-time held-out cells (34 tokens × 5
+  reps).
+- **Result:** F_ref,held-out, the same statistic as F (scenario mean of per-scenario L2-off success).
+- **Where it goes:** `/data/jane-hegemon/reference/results/lineage-7-heldout.json`, lane events under
+  `reference/runs/`.
+- **Never** in runs/lineage-7's records, `final.json`, the adoption rule, the gate or the dossier. It only reports
+  the gap F − F_ref on the tasks no candidate ever saw.
+- **The first sealed check of the F ≥ 0.90 target (D44):**
+  - the champion's first-time held-out F (mean of its two nights);
+  - the seed's;
+  - F_ref,held-out.
