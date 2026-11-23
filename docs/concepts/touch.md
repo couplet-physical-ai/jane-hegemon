@@ -74,6 +74,11 @@ The same calls on the library's typed wire: `sup.touch.call({"op": "move_until_c
   same sensor). Hard: bias +-1 N / +-0.02 N*m per axis; drift 0.5-1.0 N (0.01-0.02 N*m) a minute from the policy start;
   noise 0.2 N / 0.005 N*m a frame; single-frame spikes 0.05/s of 2-8 N (0.05-0.2 N*m); dropouts 0.5/min of 0.8-1.2 s;
   lag 1-2 frames. All in the hand frame (a tare removes bias and the drift so far in its pose).
+  - **Sources (verified Nov 23 against the published sheets):** noise and bias are sourced (Robotiq FT 300-S: 0.1 N /
+    0.005 N*m signal noise, 1 N contact threshold, 100 Hz; UR5e e-Series: precision +-3.5 N / +-0.2 N*m). Drift, spike,
+    dropout and lag magnitudes are stated assumptions: ATI documents uncompensated thermal drift that varies per unit
+    but gives no rate, and Robotiq rates its sensor immune to EMI, so spikes model mechanical transients. The
+    citations and the reasoning per value are in `stage/variants/touch.toml`'s header.
   - **Dropout = the last value held** (ok stays True; the reading's force, torque, spread and own time stamp repeat;
     only the hand's rotation, from the encoders, is current), as a streaming driver's client behaves when packets stop.
   - **The moves see it.** The controls layer reads the wrist only through `WristSensor.read`, and every move uses
