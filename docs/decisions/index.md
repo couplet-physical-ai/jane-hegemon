@@ -5810,7 +5810,7 @@ joint friction do nothing. The pads are on lab main as an opt-in that is off by 
   not dim until its share is at most half.
 
 **D99 implementation note 10: the lit-room trigger fired; the realism fix for lineage 10 is filed, and it is about
-the objects more than the light (Hegemon, Nov 24 ~00:00Z).** The canary log (8ed2702, `era2/canary-log.md`, 269
+the objects more than the light (Hegemon, Nov 23 ~23:20Z).** The canary log (8ed2702, `era2/canary-log.md`, 269
 windows with a verdict, 85% of all known) gives the numbers note 9 asked for.
 - **Trigger.** Three Era-2 tasks failed their two-window verdict in normally lit rooms (T913, T936, T982), and
   three more failed their only window so far (T915, T951, T916). More than two: the fix is filed.
@@ -5865,7 +5865,7 @@ windows with a verdict, 85% of all known) gives the numbers note 9 asked for.
   the shared boxes after lineage 9's freeze; only step-1 final runs come before them.
 
 **D99 implementation note 12: the limits audit found no enforced limit in a model, a sim server or shared motion
-code (Hegemon, Nov 24 ~00:10Z; audit `era2/limits-audit.md`, read-only, 30 findings).** The overseer asked for it
+code (Hegemon, Nov 23 ~23:35Z; audit `era2/limits-audit.md`, read-only, 30 findings).** The overseer asked for it
 after two authoring reports said "joint 2 overheated" (T921) and "tripped its joint limits" (T922).
 - **Result.** Violations: 0. Every joint in every model is unlimited (no position range, no drive force or speed
   ceiling); the lane's server adds nothing. Both reports are the same controls-layer monitor in the lab
@@ -5889,6 +5889,11 @@ after two authoring reports said "joint 2 overheated" (T921) and "tripped its jo
   can stop the arm"); `tasks/kit/stage.py:18` is corrected (the cable hook does author locked joints); the Era-2
   pour's `go()` gets the same pre-check of a planned move that the planned path has, so a far reach is refused
   before it starts instead of tripping in mid-pour.
+- **Overseer (Nov 23 ~23:40Z):** agreed. Felipe's rule stands as written: no torque ceiling and no end stops go
+  into the model. The vendor figures (28 N m peak, the mechanical stop angles, a vendor heat constant if one exists)
+  are kept in the model files as reference data that nothing enforces, and the three gaps stay on the known-gaps
+  list. Raised with Felipe; nothing changes unless he says so. The reference data and the doc rewording land after
+  lineage 9's freeze, because kit files carry the kit hash of the READY records.
 - **Not settled:** the engine's default ceilings on link velocity (not authored, so PhysX defaults apply) need a
   live box to read; the pad worker checks it during its parity run.
 
