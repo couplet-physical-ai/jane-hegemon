@@ -144,3 +144,16 @@ Family 4 (cloth and cable; copies of T941 / T942):
 For each: build (`python3 -m tasks.kit.build <TID>`, then the realism levels to 4), run tasks/validate.py checks
 1, 4, 5 (the teacher at 1.0 on every cell), the D83 reference check, and two canary windows; add the ledger entry
 (`family`: "pouring-scooping" or "soft-deformable").
+
+## Prototype status (era2-p-kit, Nov 23 ~22:10Z; one g7.8xlarge, i-0958755e4a7345a8f, lab 687fe6d)
+
+| task | teacher, reg seeds (latest smokes) | D83 reference (24 cells) | canary |
+|---|---|---|---|
+| T942 lead into a clip | nominal 2/2, v:far 2/2, v:skewed 1/2 (smoke d); the 24-cell check 1 runs | **0.42, pass** (nominal 1.0, v:far 0.0, v:skewed 0.25) | W1 pass (T 3/6 vs dressed 3/6, control C1 21:54Z, blind review); W2 from 22:36Z |
+| T921 seed pour | nominal 0.94, v:short 0.96 (lentils, repour), v:far 0.48 (joint 2 thermal trip on the far repour; holds shortened, not re-run) | not run | not run |
+| T941 towel off a rail | nominal 1.0, v:low 0.80, v:slid 0.31 (smoke e) | not run | not run |
+| T922 tea pour | 1 of 3: 97 g of 150 in the beaker from y 0.06; at y -0.02 the right arm's approach tripped joint 2/3 capacity (tumbler moved; not re-run) | not run | not run |
+
+T941's two conditions (a longer pull, a lower hang) are generic: they give no headroom under Addendum 2 (the
+reference runs the routine itself). Its next design: v:slipped (the towel slid off the rail's end onto the deck: re-drape
+it over the rail, then take it off) or a pinch that misses at the taught height (`regrasp`).
