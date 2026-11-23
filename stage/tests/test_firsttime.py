@@ -180,6 +180,20 @@ class Compiler(Base):
             self.assertNotIn("T905", FT.bundle_tids(self.e, self.tmp / "run"))   # not before the Vault's release
             (self.tmp / "run" / "vault-ft-release.json").write_text("{}")
             self.assertIn("T905", FT.bundle_tids(self.e, self.tmp / "run"))
+            # D97: stage.round's entry point sets JH_RUN_DIR, so the lane bundle (stage.box.bundle_task_dirs) carries
+            # the released package at the final; before D97 nothing set it and the final's F cells ran without it
+            from stage import box as B, round as R  # noqa: PLC0415
+            ex = self.tmp / "exam.json"
+            ex.write_text(json.dumps(self.e))
+            with mock.patch.dict(os.environ, {"JH_EXAM": str(ex)}):
+                os.environ.pop("JH_RUN_DIR", None)
+                self.assertNotIn("T905", B.bundle_task_dirs())
+                with mock.patch.object(R, "do_eval", return_value=[]):
+                    R.main(["eval", "--run", str(self.tmp / "run"), "--cand-id", "x", "--cand-dir", str(self.tmp),
+                            "--split", "heldout", "--tag", "t", "--scenarios", str(ex)])
+                self.assertEqual(os.environ.get("JH_RUN_DIR"), str((self.tmp / "run").resolve()))
+                self.assertIn("T905", B.bundle_task_dirs())
+                os.environ.pop("JH_RUN_DIR", None)
         finally:
             os.environ.pop("JH_TASKS_DIR", None)
 

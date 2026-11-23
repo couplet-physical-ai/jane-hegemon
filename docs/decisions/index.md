@@ -5247,3 +5247,43 @@ night/run.py at their conformance gate, so it applies from gen 5's rounds and li
 - 6b3f is judged on night 1, which is running under the same 3G scope.
 - If night 1 also dies at the scope cap, 6b3f is unmeasured (all nights voided). Its idea is then carried like 9bda's:
   into lineage 7 gen 5 if the lineage continues, else into lineage 8 gen 1.
+
+## D97: lineage 7's final never scored its first-time held-out; operator rerun of those cells only (Hegemon, Nov 23 ~10:05Z, pre-registered before any first-time held-out cell has a result)
+
+**Facts (final 05:11-09:27Z, `runs/lineage-7/final.json`):**
+- **Ran normally:** dev, guard and known held-out. Known held-out: 42 tokens × 4 reps, 168 cells an arm, all valid.
+  Champion 0.827 vs seed 0.827; delta 0, lower −0.012.
+- **Never scored:** first-time held-out, 34 tokens × 5 reps = 170 cells in each of the three arms (champion nights 0
+  and 1, seed). Every one was invalid with `batch error: KeyError('T5xx')`.
+  - **Why:** the lanes' bundle never carried the Vault-released packages. `stage/box.py bundle_task_dirs` adds them
+    only with `JH_RUN_DIR` set, and nothing set it. This is a latent D44 defect; this is the first final with
+    first-time held-out since it was written.
+- **So the verdict was not a measurement:** `heldout_score` and `heldout_parts` failed on NaN, and the lineage was
+  "not adopted" on them. The other criteria passed: dev gain lower +0.003, guard, dev parts, and both pack gates.
+- **The boundary ran on that verdict:**
+  - lineage 8 started 09:45Z (exam `b2b0a0e9b7889c90`) on lineage 7's seed (`2a51ad46` + the lineage 6 champion
+    harness);
+  - lineage 7's eight first-time held-out tasks graduated into lineage 8's known set.
+
+**The fix** (stage/round.py): `main` sets `JH_RUN_DIR` to `--run`, plus a regression test. It is inert before a
+Vault release, so it changes nothing in any round or non-final eval.
+
+**Ruling:**
+1. **Rerun exactly those 510 cells** on the fixed rig:
+   - the same tokens, seeds, libraries and harnesses;
+   - no other cell rerun: dev, guard and known held-out stand.
+   - **Not a second held-out touch:** no first-time held-out outcome exists.
+2. **Merge and recompute:**
+   - each arm's first-time rows are replaced in its cache; the originals are kept beside it as `.void-rig-*`;
+   - the core's `final` recomputes `final.json`. Every arm is cached, so no new cell runs.
+   - The pre-registered adoption rule applies unchanged, with an event and a change-ledger row.
+3. **Not adopted:** nothing changes; lineage 8 continues as is.
+4. **Adopted:**
+   - lineage 8 is restarted from gen 0 on the adopted seed: g1-338a's harness plus its first shipped night library,
+     per the rule's "If adopted";
+   - otherwise the same exam, pool, draw and D90 repairs;
+   - its gen-0 work so far is discarded and logged.
+5. **Lineage 8 is not held meanwhile** (D52). The graduation of T501, T502, T503, T511, T519, T523, T526 and T535
+   stands either way, because they are scored at lineage 7's final by this rerun.
+
+**Cost:** ≤ $25, on lanes shared with lineage 8.

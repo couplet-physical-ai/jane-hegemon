@@ -1905,6 +1905,10 @@ def main(argv=None) -> int:
         print(base_library())
         return 0
     run = Path(a.run).resolve()
+    # D97: the run dir for stage.box.bundle_task_dirs (a Vault-released first-time-held-out package rides in the lane
+    # bundle only with JH_RUN_DIR set; nothing set it, so lineage 7's final ran its F tokens on lanes without the
+    # packages: KeyError on every cell). Before the release (every round and non-final eval) it changes nothing.
+    os.environ.setdefault("JH_RUN_DIR", str(run))
     if a.cmd == "round":
         st = do_round(run, a.cand_id, Path(a.cand_dir), a.fake)
         if st.get("done"):   # D83 (lineage 6+, JH_REFERENCE_ARM): F_ref's arm, detached, right after gen 0's round
