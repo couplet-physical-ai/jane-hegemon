@@ -326,23 +326,39 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
 
 # ------------------------------------------------------------------------------------------------ force
 FORCE = {
-    "status": "opt-in (fit.force), off in T911",
+    "status": "opt-in (fit.force), off in T911 and every task (D99 note 5: force-searched fits are not in step 1)",
     "what": ("Wrist force/torque sensing and the guarded move / spiral search are physical-ai-lab eb78b70+ "
              "(lab_autonomy.force_moves, wrist.read). InsertFit.force_insert uses them when routine_cfg fit.force is "
-             "true: tare over the mouth, a guarded descent stopping at 10 N (GPU finger-pad chatter is 2-5 N per frame), "
-             "a spiral search at 4 N when it stops short, a loose release, the press. Off by default: the position + "
-             "proprioception path is the validated teacher (T911 learnability 21/24)."),
-    "gpu_smoke": ("Nov 23, T911 on Isaac, lab eb78b70. No deliberate miss: 6/6 seated (the lead-in caught the part; "
-                  "the guarded descent reached the bottom without a 10 N stop). A deliberate 4.5 mm miss: the 10 N stop "
-                  "came 10-16 mm of commanded travel past the touch (TCP stiffness ~1 N/mm); the spiral (pitch 1 mm, "
-                  "radius 7 mm, 4 N) found a sink in 3/6 (one false: 0.3 mm from the touch, the part turning in the "
-                  "two-pad grip under the edge load), ended without one in 3/6, and 0/6 seated. The edge-loaded part "
-                  "turns about the pads' normal, so the spiral then drags a tilted part. Not yet a working search."),
+             "true: an optional firmer squeeze (force_grip_torque), tare over the mouth (lifted force_lift_m clear of the "
+             "fixture), a guarded descent stopping at force_stop_n on the low-passed reading for guard_confirm frames "
+             "(lab a205e38+; an older tree stops on one frame), a spiral search (spiral_force_n, pitch, radius, speed, "
+             "tilt) when the hand stopped less than half the depth below the mouth, a loose release, the press."),
+    "world": ("Rigid finger pads make every pad contact bounce on the GPU world (40-70 N one-tick impulses every 4-5 "
+              "ticks; the wrist reading swings 2-5 N per frame). physical-ai-lab 936e765: the cell's finger_pads variant "
+              "'compliant' (k 3e4 N/m, c 250 N*s/m per contact point) brings the frame std to ~1.0 N at 5/10/20 N; a task "
+              "selects it with task.json finger_pads: compliant (robots/docs/contact.md; docs/concepts/touch.md)."),
+    "recommended": {"force": True, "force_lift_m": 0.016, "force_stop_n": 5.0, "guard_confirm": 3, "guard_alpha": 0.5,
+                    "guard_speed": 0.005, "force_grip_torque": 1.6, "force_grip_depth_m": 0.038, "spiral_force_n": 4.0,
+                    "spiral_pitch_m": 0.0007, "spiral_radius_m": 0.0065, "spiral_speed": 0.005, "spiral_drop_m": 0.001},
+    "gpu_search": ('Nov 23 (era2-contact), T911 jig on the GPU world, compliant pads, the recommended config, a deliberate '
+                   'miss along +x, 6 tries per cell: seated (found, false found) at 0.5 / 0.2 mm clearance: 2 mm 6/6 (4, 0) '
+                   '/ 6/6 (6, 0); 3 mm 5/6 (6, 1) / 6/6 (4, 0); 4.5 mm 3/6 (2, 0) / 2/6 (3, 1); 4.5 mm with the hard-profile'
+                   ' wrist faults 3/6 (3, 0); tilt 0.06 rad 2/3 (all 3 finds false: the lean itself sinks the hand 1.4-2.3 '
+                   'mm). Guarded descent + search 11-33 s. No stop in free air (shortest descent 7.4 mm, to the jig); the 60'
+                   ' N stop never acted. A failed 4.5 mm search: the spiral never sinks and the loose release leaves the pin'
+                   ' on the jig top, where it falls over.'),
+    "rigid_pads_same_controls": ("4.5 mm miss, 0.5 mm clearance: 5/6 seated, but 3 of the 5 slid in during the guarded "
+                                 "descent (the hand sank 29 mm, ~12 mm past a firmly held pin): the bouncing rigid grip "
+                                 "lets the part shift; a real rubber-padded grip does not, so the compliant-pad numbers "
+                                 "are the faithful ones."),
+    "gpu_smoke_before": ("Nov 23 (era2-insert), lab eb78b70, rigid pads, 10 N per-frame stop, 4 N spiral r 7 mm: from a "
+                         "deliberate 4.5 mm miss 0/6 seated (10 N stop) and 2/6 (3 N stop); the edge-loaded part turned in "
+                         "the two-pad grip; 3 of 6 low-threshold stops fired before the part touched the jig."),
     "cells_needing_force": {
         "nominal": "no: the 3 mm lead-in captures the residual position error (<= ~0.5 mm after the correction)",
         "v:misaligned": "no: squaring is a yaw correction at the release; the lead-in captures the rest",
         "v:tight": ("not in sim today (7/8 with position + proprioception); a real cell would use the guarded "
                     "descent and a search: a held part off-axis at 0.2 mm clearance wedges"),
-        "a start outside the lead-in": "yes: only a search finds the hole, and the spiral does not work yet (above)",
+        "a start outside the lead-in": ("works up to ~3 mm off (11/12 + 12/12 above); at 4.5 mm (1.25 mm past the lead-in) half the searches fail"),
     },
 }
