@@ -1035,7 +1035,18 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
            if isinstance(crystal.get("l1_errors"), dict) else {}),
         # D76 (lineage 4+, exam key `vlm`): a VLM arm's cell says whether its look skill was there; no other row has it
         **({"look": look_row(res, lp)} if vlm_cell else {}),
+        # D99 family 9 (tasks.kit.multistep): a multi-goal task's partial credit (sub-goals reached in order), reported
+        # beside the all-or-nothing success; no other task's row has it
+        **({"subgoals": subgoals_row(res)} if valid and subgoals_row(res) else {}),
     }
+
+
+def subgoals_row(res: dict | None) -> dict | None:
+    """{of, in_order, reached, frac} of a multi-goal referee's score (gt.subgoals), else None."""
+    sg = ((res or {}).get("gt") or {}).get("subgoals") if isinstance((res or {}).get("gt"), dict) else None
+    if not isinstance(sg, dict) or not sg.get("of"):
+        return None
+    return {k: sg.get(k) for k in ("of", "in_order", "reached", "frac")}
 
 
 def append_event(path: str | os.PathLike | None, ev: dict) -> None:

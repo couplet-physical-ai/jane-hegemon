@@ -233,7 +233,20 @@ def per_family(rows: list[dict], exam: dict | None, released: dict[str, int] | N
         k, fv = _smean(kn), _smean(ft)
         out[str(f)] = {"name": FAMILIES[f], "K": _r4(k), "F": _r4(fv), "O": _r4(_o(k, fv)),
                        "k_scenarios": len({r["scenarioId"] for r in kn}), "f_scenarios": len({r["scenarioId"] for r in ft})}
+        pv = _pmean(groups[f])
+        if pv is not None:   # D99 family 9: the scenario mean of the sub-goals reached in order (never in O, K or F)
+            out[str(f)]["P"] = _r4(pv)
     return out
+
+
+def _pmean(rows: list[dict]) -> float | None:
+    """Scenario mean of metrics.subgoal_frac over the valid rows that carry it (multi-goal tasks only), else None."""
+    by: dict[str, list[float]] = {}
+    for r in rows:
+        v = (r.get("metrics") or {}).get("subgoal_frac")
+        if r.get("valid") and v is not None:
+            by.setdefault(r["scenarioId"], []).append(float(v))
+    return sum(sum(v) / len(v) for v in by.values()) / len(by) if by else None
 
 
 def era1_scenarios(exam: dict | None, tasks_dir: Path | None = None) -> list[str]:
@@ -280,7 +293,8 @@ def line(s: dict, head: str = "") -> str:
     """The lineage.log line of an Era-2 summary: `<head> Era 2 O .. (K .., F ..); family mean O ..; <family> O/K/F ..;
     Era-1 line (pick-and-place, retained scenarios) K ..`."""
     h = s["headline"]
-    fams = "; ".join(f"{SHORT[int(f)]} O {_x(v['O'])} K {_x(v['K'])} F {_x(v['F'])}" for f, v in s["families"].items())
+    fams = "; ".join(f"{SHORT[int(f)]} O {_x(v['O'])} K {_x(v['K'])} F {_x(v['F'])}"
+                     + (f" sub-goals {_x(v['P'])}" if v.get("P") is not None else "") for f, v in s["families"].items())
     e1 = s.get("era1") or {}
     return (f"{head}Era 2 O {_x(h['O'])} (K {_x(h['K'])}, F {_x(h['F'])}); family mean O {_x(s.get('family_mean_O'))}; "
             f"{fams}; Era-1 line (pick-and-place, {e1.get('scenarios', 0)} retained scenarios) K {_x(e1.get('K'))}")
