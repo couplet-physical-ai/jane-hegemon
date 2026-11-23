@@ -5899,6 +5899,73 @@
     "none"
    ],
    "source": "tasks/T982/task.json"
+  },
+  {
+   "task": "T983",
+   "title": "Centre the sample pot on the balance pan",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 1 lab handling",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "jar",
+     "colour": "white, red lid",
+     "material": "HDPE plastic",
+     "state": "closed; centred on a balance pan within 3 mm"
+    },
+    {
+     "class": "jar",
+     "colour": "white, navy lid",
+     "material": "HDPE plastic",
+     "state": "the last sample left on the pan (v:leftover), set aside first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "none"
+   ],
+   "source": "tasks/T983/task.json"
+  },
+  {
+   "task": "T984",
+   "title": "Sort the two sample tubes into their racks by cap colour",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 1 lab handling",
+   "lineage": 9,
+   "status": "pending",
+   "verbs": [
+    "sort",
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "vial",
+     "colour": "white, red cap",
+     "material": "HDPE plastic",
+     "state": "standing; into the red-tag rack"
+    },
+    {
+     "class": "vial",
+     "colour": "white, navy cap",
+     "material": "HDPE plastic",
+     "state": "standing; into the blue-tag rack"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "none"
+   ],
+   "source": "tasks/T984/task.json"
   }
  ]
 }

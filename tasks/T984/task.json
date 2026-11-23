@@ -1,0 +1,632 @@
+{
+ "id": "T984",
+ "title": "Sort the two sample tubes into their racks by cap colour",
+ "setting": "Spice importer's store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), two white sample tubes, one with a red cap and one with a green cap, on the deck, two white tube racks with red and green tags on the deck's right half, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of sack labels, a bundle of bag ties and a pick list on the deck's far half; pallets of jute sacks of peppercorns and paper sacks of paprika, steel shelving of mixed cartons and tins, plywood tea chests, a pallet of cartons of cinnamon, star anise and cloves, a platform scale with a sack on it, a sack trolley, empty pallets and an order board around it.",
+ "lighting": "Night: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the chests and the walls in shadow.",
+ "objects": [
+  "red tube: white HDPE sample tube 20 mm x 60 mm with a red screw cap and a printed sample label, 22 g, standing on the deck",
+  "green tube: the same tube with a green screw cap, standing on the deck",
+  "racks: two white moulded 1 x 4 tube racks (22 mm cells, 30 mm pitch, 30 mm deep, chamfered walls), the nearer one with a red tag, the further one with a green tag",
+  "(v:crowded) tubes already in each rack's second cell"
+ ],
+ "goal": "The red-cap tube stands seated in the first cell of the red-tag rack and the green-cap tube in the first cell of the green-tag rack, both upright, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:missorted",
+   "what": "the green-cap tube already sits in the red-tag rack's first cell: the robot must notice it and move it to the green-tag rack before seating the red one"
+  },
+  {
+   "condition": "v:crowded",
+   "what": "each rack's second cell already holds a tube: each tube goes into its 1 mm-clearance first cell with the fingers clear of the racked neighbour"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:missorted",
+  "v:crowded"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:missorted": "isaac",
+  "v:crowded": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T984.routine:Routine",
+ "gt": "tasks.T984.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Spice importer's store, rack top deck: two sample tubes are standing on the deck (white, about 20 mm across and 60 mm tall), one with a red cap and one with a green cap. Sort them: the red-cap tube goes in the rack with the red tag, the green-cap tube in the rack with the green tag, each in the rack's first cell from the left, upright and all the way down. A tube found in the wrong rack goes to its own rack first.",
+ "station_label": "Exowatt Austin spice importer's store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "tube_red": {
+    "at": [
+     0.45,
+     0.13,
+     0.816
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 30
+   },
+   "tube_green": {
+    "at": [
+     0.45,
+     0.05,
+     0.816
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 30
+   },
+   "occ_red": {
+    "absent": true
+   },
+   "occ_green": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:missorted": {
+    "items": {
+     "tube_green": {
+      "at": [
+       0.4,
+       -0.055,
+       0.82
+      ],
+      "yaw_deg": 0
+     }
+    }
+   },
+   "v:crowded": {
+    "items": {
+     "occ_red": {
+      "absent": false,
+      "at": [
+       0.4,
+       -0.085,
+       0.82
+      ],
+      "yaw_deg": 0
+     },
+     "occ_green": {
+      "absent": false,
+      "at": [
+       0.47,
+       -0.085,
+       0.82
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "tube_red",
+     "size": [
+      0.02,
+      0.02,
+      0.06
+     ],
+     "mass": 0.022,
+     "mu": 0.45,
+     "faces": [
+      2
+     ],
+     "colour": "red"
+    },
+    "pick": {
+     "center": [
+      0.45,
+      0.09
+     ],
+     "half": [
+      0.07,
+      0.09
+     ],
+     "surface_z": 0.786
+    },
+    "place": {
+     "center": [
+      0.4,
+      -0.055
+     ],
+     "half": [
+      0.001,
+      0.001
+     ],
+     "surface_z": 0.79,
+     "drop_clear": 0.033
+    },
+    "place_check": {
+     "center": [
+      0.4,
+      -0.055
+     ],
+     "half": [
+      0.013,
+      0.013
+     ],
+     "surface_z": 0.79
+    },
+    "say": "the red-cap tube into the red-tag rack"
+   },
+   {
+    "target": {
+     "name": "tube_green",
+     "size": [
+      0.02,
+      0.02,
+      0.06
+     ],
+     "mass": 0.022,
+     "mu": 0.45,
+     "faces": [
+      2
+     ],
+     "colour": "green"
+    },
+    "pick": {
+     "center": [
+      0.45,
+      0.09
+     ],
+     "half": [
+      0.07,
+      0.09
+     ],
+     "surface_z": 0.786
+    },
+    "place": {
+     "center": [
+      0.47,
+      -0.055
+     ],
+     "half": [
+      0.001,
+      0.001
+     ],
+     "surface_z": 0.79,
+     "drop_clear": 0.033
+    },
+    "place_check": {
+     "center": [
+      0.47,
+      -0.055
+     ],
+     "half": [
+      0.013,
+      0.013
+     ],
+     "surface_z": 0.79
+    },
+    "say": "the green-cap tube into the green-tag rack"
+   }
+  ],
+  "target": {
+   "name": "tube_red",
+   "size": [
+    0.02,
+    0.02,
+    0.06
+   ],
+   "mass": 0.022,
+   "mu": 0.45,
+   "faces": [
+    2
+   ],
+   "colour": "red"
+  },
+  "pick": {
+   "center": [
+    0.45,
+    0.09
+   ],
+   "half": [
+    0.07,
+    0.09
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.4,
+    -0.055
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.033
+  },
+  "colours": {
+   "red": [
+    221,
+    127,
+    51
+   ],
+   "green": [
+    180,
+    220,
+    100
+   ]
+  },
+  "precise": {
+   "widen": 0.03,
+   "max_shift_m": 0.015,
+   "verify_colour": true,
+   "cell": true
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": [
+   "tube_green",
+   "occ_red",
+   "occ_green"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "red_tube_in_the_red_rack_first_cell",
+    "kind": "in_slot",
+    "floor_z": 0.79,
+    "height": 0.06,
+    "tol_xy": 0.003,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6,
+    "object": "tube_red",
+    "slots": [
+     [
+      0.4,
+      -0.055
+     ]
+    ]
+   },
+   {
+    "name": "green_tube_in_the_green_rack_first_cell",
+    "kind": "in_slot",
+    "floor_z": 0.79,
+    "height": 0.06,
+    "tol_xy": 0.003,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6,
+    "object": "tube_green",
+    "slots": [
+     [
+      0.47,
+      -0.055
+     ]
+    ]
+   },
+   {
+    "name": "red_tube_at_rest",
+    "kind": "at_rest",
+    "object": "tube_red"
+   },
+   {
+    "name": "green_tube_at_rest",
+    "kind": "at_rest",
+    "object": "tube_green"
+   },
+   {
+    "name": "tubes_released",
+    "kind": "released",
+    "object": "tube_green",
+    "opening_min": 0.016
+   },
+   {
+    "name": "racked_red_left_in_its_cell",
+    "kind": "not_moved",
+    "object": "occ_red",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded"
+    ]
+   },
+   {
+    "name": "racked_green_left_in_its_cell",
+    "kind": "not_moved",
+    "object": "occ_green",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "rack_red",
+    "rack_green"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "tube_red",
+    "tube_green",
+    "occ_red",
+    "occ_green"
+   ],
+   "of_color": [
+    "#efefea"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#c8bca6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e6dfcf",
+    "#c9a46e",
+    "#ddd4bf",
+    "#b8935f",
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42",
+    "#8d9093"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#736c63",
+    "#8a3a22"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#b59a6e"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#c98a1f",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#a8322c",
+    "#5a1f2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    -0.45,
+    1.0,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 8,
+ "pool": "pending",
+ "origin": "era2-direct",
+ "scene_sha256": {
+  "mjcf": "6b411052e5a94b244a10b154d55dc7ddb29baca28295c217f77597718659f073",
+  "usd": "953f7f1eab7e0b4fd427dffa00f465a36a5457d6c4b8ef9d89acbe9d62d523d6",
+  "isaac": "1cc4373128b91463b3952bf415f0f2f81914720eb8943c3b31ce2d806a66b755",
+  "realism": "87f1d542e3af8ca7b88eff0a20c58d167467c736698745c3c579c453205db521",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "c0fc29ff0dffa5b25d0ef07c42a58331dc8231f2c044ac64b41ba9918861d351",
+  "realism4": "7ed5e51dc9b79b4cee0e8ab5ea63926c2a6c6250b717f3a8c8a0f9cff8d3c78c"
+ }
+}

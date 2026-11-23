@@ -1,0 +1,546 @@
+{
+ "id": "T983",
+ "title": "Centre the sample pot on the balance pan",
+ "setting": "Spice importer's store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a white sample pot with a red lid on the deck, a grey precision balance with a round stainless pan on the deck's right half, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of sack labels, a bundle of bag ties and a pick list on the deck's far half; pallets of jute sacks of peppercorns and paper sacks of paprika, steel shelving of mixed cartons and tins, plywood tea chests, a pallet of cartons of cinnamon, star anise and cloves, a platform scale with a sack on it, a sack trolley, empty pallets and an order board around it.",
+ "lighting": "Night: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the chests and the walls in shadow.",
+ "objects": [
+  "pot: square white HDPE sample jar 45 x 45 x 55 mm with a red screw lid and a printed sample label, 80 g, standing on the deck",
+  "balance: grey precision balance 200 x 180 x 60 mm with a round stainless pan 120 mm across, display and keys on the front, on the deck",
+  "(v:lineup) two more sample pots with navy and green lids in front of and behind the red one, 30 mm apart",
+  "(v:leftover) the last sample's pot (navy lid) still standing on the pan, to go in the grey returns bin"
+ ],
+ "goal": "The red-lid sample pot stands on the balance pan with its centre within 3 mm of the pan's centre, upright, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:lineup",
+   "what": "two look-alike pots with other lids stand either side of the red one, 30 mm apart: the robot must take the red one and keep its fingers clear of the others"
+  },
+  {
+   "condition": "v:leftover",
+   "what": "the last sample's pot is still on the pan: the robot must notice it and put it in the returns bin before centring the red one"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:lineup",
+  "v:leftover"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:lineup": "isaac",
+  "v:leftover": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T983.routine:Routine",
+ "gt": "tasks.T983.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Spice importer's store, rack top deck: the sample pot with the red lid (square white jar, about 45 mm across and 55 mm tall) is standing on the deck. Weigh-in: set it down upright on the round pan of the balance on the right, centred on the pan (within 3 mm of its centre), and let go. The pan must hold only this pot: anything already on it goes in the grey returns bin.",
+ "station_label": "Exowatt Austin spice importer's store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "pot": {
+    "at": [
+     0.44,
+     0.045,
+     0.8135
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.006
+    ],
+    "jitter_yaw_deg": 25
+   },
+   "pot_b": {
+    "absent": true
+   },
+   "pot_c": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:lineup": {
+    "items": {
+     "pot": {
+      "at": [
+       0.44,
+       0.045,
+       0.8135
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.004,
+       0.004
+      ],
+      "jitter_yaw_deg": 6
+     },
+     "pot_b": {
+      "absent": false,
+      "at": [
+       0.365,
+       0.045,
+       0.8135
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.003,
+       0.003
+      ],
+      "jitter_yaw_deg": 6
+     },
+     "pot_c": {
+      "absent": false,
+      "at": [
+       0.515,
+       0.045,
+       0.8135
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.003,
+       0.003
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   },
+   "v:leftover": {
+    "items": {
+     "pot_b": {
+      "absent": false,
+      "at": [
+       0.486,
+       -0.10400000000000001,
+       0.8835
+      ],
+      "yaw_deg": 20,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 15
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "pot",
+   "size": [
+    0.045,
+    0.045,
+    0.055
+   ],
+   "mass": 0.08,
+   "mu": 0.5,
+   "faces": [
+    2
+   ],
+   "colour": "red"
+  },
+  "colours": {
+   "red": [
+    221,
+    127,
+    51
+   ],
+   "navy": [
+    146,
+    126,
+    74
+   ],
+   "green": [
+    180,
+    220,
+    100
+   ]
+  },
+  "pick": {
+   "center": [
+    0.44,
+    0.049999999999999996
+   ],
+   "half": [
+    0.11,
+    0.045
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.48,
+    -0.1
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.8560000000000001,
+   "drop_clear": 0.004,
+   "clear": "aside"
+  },
+  "place_check": {
+   "center": [
+    0.48,
+    -0.1
+   ],
+   "half": [
+    0.055,
+    0.055
+   ],
+   "surface_z": 0.8560000000000001
+  },
+  "aside": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.01
+  },
+  "precise": {
+   "widen": 0.03,
+   "max_shift_m": 0.015,
+   "recentre": {
+    "tol_m": 0.002,
+    "max": 4
+   }
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": [
+   "pot_b",
+   "pot_c"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "pot_centred_on_the_pan",
+    "kind": "in_slot",
+    "object": "pot",
+    "slots": [
+     [
+      0.48,
+      -0.1
+     ]
+    ],
+    "floor_z": 0.8560000000000001,
+    "height": 0.055,
+    "tol_xy": 0.003,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6
+   },
+   {
+    "name": "pot_at_rest",
+    "kind": "at_rest",
+    "object": "pot"
+   },
+   {
+    "name": "pot_released",
+    "kind": "released",
+    "object": "pot",
+    "opening_min": 0.03
+   },
+   {
+    "name": "last_pot_off_the_pan",
+    "kind": "left_start",
+    "object": "pot_b",
+    "min_m": 0.07,
+    "conditions": [
+     "v:leftover"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "pot",
+    "pot_b",
+    "pot_c"
+   ],
+   "of_color": [
+    "#efeee8"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "balance"
+   ],
+   "of_color": [
+    "#d8d9d4",
+    "#c9cbc6"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.2
+  },
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#c8bca6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e6dfcf",
+    "#c9a46e",
+    "#ddd4bf",
+    "#b8935f",
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42",
+    "#8d9093"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#736c63",
+    "#8a3a22"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#b59a6e"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#c98a1f",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#a8322c",
+    "#5a1f2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    -0.45,
+    1.0,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 8,
+ "pool": "pending",
+ "origin": "era2-direct",
+ "scene_sha256": {
+  "mjcf": "fecf5d780f1840f42128de149184127c1baf67ac61864e6bae591ff25474d9e2",
+  "usd": "3d6328b3ebd54496912d6a377232859e20a4f2d12a4959fae987313af9d12e2e",
+  "isaac": "63975acc9e732b29e517b1e896baa81d237ab86128af1216d956ebcedb5abcff",
+  "realism": "9aeeb13ea6f04a8dde8caaf6f3d908dea06e1f34d732b6bcd43b5ef150ca78cd",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "009c918fa33763f2b8278d132bdf515e8811f79a34199e43ba59f3a816f13019",
+  "realism4": "d0a1e41ce768334e68a0e4fafda60e7d0293f26ef6fc587a3d4f8a2be5986128"
+ }
+}
