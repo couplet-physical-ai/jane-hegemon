@@ -214,6 +214,19 @@ capacity), ssh 18 s, cloud-init done 44 s, ready 46 s after launch; `down` termi
 box launched with `--hours 0.05` was powered off by its own `jh-autooff.timer` at the tag deadline and terminated
 (`Client.InstanceInitiatedShutdown`). Log: `/data/jane-hegemon/fleet/cpu-smoke-20261116T2325Z.log`.
 
+### The shared Era-2 CPU box (`jh-era2-cpu`, D102)
+
+One c7a/c7i.16xlarge (64 x86 cores, spot persistent, us-east-1/2) for workers' NEW sweeps and test suites, off the
+devbox. Workers reach it only through `scripts/era2_cpu.py run --worker W --cores N -- <cmd>` (rsync of their worktree
+to the same path, a `systemd-run --scope` with CPUQuota/MemoryMax, core accounting under flock in
+`/data/jane-hegemon/era2/cpu-runs.json`, a refused-path list for sealed/Vault/exam material; tests
+`scripts/tests/test_era2_cpu.py`). Each run writes `~/.jane-hegemon/jobs/era2cpu-*.pid`, so the probe counts it as a
+controller job and the idle sweep never stops the box under a run. Idle time is per campaign
+(`config.IDLE_MINUTES_BY_CAMPAIGN`): 30 min for `jh-era2-cpu`, `IDLE_MINUTES` (15) for every other campaign
+(`tests/test_cpu.py test_era2_cpu_box_idle_30_minutes_and_busy_under_a_scope`). Measured parity with the devbox
+(aarch64): kit build scene_sha256, realism check output, plan/reach sweep output and suite results identical
+(era2/BOXES.md "The shared CPU box").
+
 ## Shared tenancy
 
 Decision D18 (Nov 16, 2026, Felipe): *"our GPUs are shared — it's OK to share as long as we are still getting

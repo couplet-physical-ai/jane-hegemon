@@ -470,6 +470,30 @@ class CpuLifecycleTest(CpuFleetTest):
         rec = state.load()["boxes"][d["InstanceId"]]
         self.assertFalse(rec["active"])
 
+    def test_era2_cpu_box_idle_30_minutes_and_busy_under_a_scope(self):
+        """The shared Era-2 CPU box (jh-era2-cpu, scripts/era2_cpu.py): a worker's scope writes a controller job pid
+        (~/.jane-hegemon/jobs/era2cpu-*.pid), so even a 1-core run keeps it busy; with none it stops after 30 min,
+        not 15. Every other campaign keeps IDLE_MINUTES."""
+        d = self.own_box(campaign="jh-era2-cpu", itype="c7a.16xlarge", sir_type="persistent")
+        self.assertEqual(config.idle_minutes("jh-era2-cpu"), 30)
+        self.assertEqual(config.idle_minutes("jh-l1"), config.IDLE_MINUTES)
+        self.assertEqual(config.idle_minutes(None), config.IDLE_MINUTES)
+        t = [1_800_000_000]
+        ops._now = lambda: t[0]
+        try:
+            self.ssh.probe["*"] = cpu_probe(uptime=7200, jobs=1, busy_vcpu=1.0, ours_vcpu=1.0, ncpu=64)
+            self.assertEqual(ops.cmd_idle_sweep(prefix="jh-era2-")["results"][0]["result"], "busy")
+            self.ssh.probe["*"] = cpu_probe(uptime=7200, ncpu=64)
+            ops.cmd_idle_sweep(prefix="jh-era2-")
+            t[0] += 16 * 60
+            self.assertIn("idle 16 min (< 30)", ops.cmd_idle_sweep(prefix="jh-era2-")["results"][0]["result"])
+            t[0] += 15 * 60
+            self.assertEqual(ops.cmd_idle_sweep(prefix="jh-era2-")["results"][0]["result"], "stopped")
+        finally:
+            ops._now = time.time
+        self.assertEqual([c[1] for c in self.aws.mutating()], ["stop-instances"])
+        self.assertTrue(state.load()["boxes"][d["InstanceId"]]["active"])
+
     def test_extend_verifies_through_the_autooff_symlink(self):
         self.own_cpu_box()
         now = 1_800_000_000

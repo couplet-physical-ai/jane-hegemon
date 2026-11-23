@@ -908,8 +908,8 @@ def cmd_idle_sweep(dry_run=False, campaign=None, prefix=None) -> dict:
                              "(it auto-offs at its shutoff tag)")
         elif not act["idle"]:
             row["result"] = "busy"
-        elif now - idle_since < config.IDLE_MINUTES * 60 or uptime < config.IDLE_MINUTES * 60:
-            row["result"] = f"idle {round((now - idle_since) / 60)} min (< {config.IDLE_MINUTES})"
+        elif now - idle_since < (im := config.idle_minutes(b.get("campaign"))) * 60 or uptime < im * 60:
+            row["result"] = f"idle {round((now - idle_since) / 60)} min (< {im})"
         elif dry_run:
             row["result"] = "would stop (dry run)"
         else:
