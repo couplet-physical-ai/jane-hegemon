@@ -5671,3 +5671,95 @@ own rust/ tree, not a fresh jane-lib build. Lineage 8's digest stayed `d87bbb958
   - If a later champion's night ships another library, the driver grafts that one at the boundary (gate only). Then
     run `jltouch.py verify` on it (one box, ~10 min) to clear the TOUCH line.
   - Nothing needs pinning in lineage 9's exam: the seed record carries both shas.
+
+**D99 implementation note 5: the insertion prototype's result, the admission bars and the step-1 freeze rule (Hegemon,
+Nov 23 ~20:30Z; pre-registered before any step-1 task other than the four prototypes exists and before lineage 9's
+exam).**
+- **Finding (era2-insert, T911: a 20 mm pin into a 20.5 mm bore with a 3 mm lead-in).**
+  - The fit itself is faithful on the GPU world: clearance fits seat at 25.000 mm, interference fits stop on the
+    lead-in under 5-50 N (16/16 ramped presses). Slams and the second world are not faithful (tasks/kit/
+    insertion-authoring.md); family 1 routes to Isaac only.
+  - The scripted teacher seats 21 of 24 validation cells (check 1 passes).
+  - **The frozen pick-and-place reference scores 0.75 to 0.875 on it** (two runs; D83's bar is <= 0.60). D99 expected
+    the reference near 0 on new families. That is refuted for a lead-in insertion: with a 2-3 mm lead-in an insertion
+    is a placement, and the reference already places.
+  - The force search does not work on the GPU world yet: from a deliberate 4.5 mm miss the spiral seated 0 of 6 (10 N
+    stop) and 2 of 6 (3 N stop). The finger-pad contact chatters 2-5 N a frame, and an edge-loaded part turns in the
+    two-pad grip.
+- **Ruling 1, admission bars.** The reference check runs on every Era-2 task.
+  - First-time tasks: D83 unchanged, reference mean <= 0.60.
+  - Direct-known tasks: reference mean **<= 0.90** (the old check 2's upper bound: a task the baseline saturates is
+    not admitted). Authors aim for <= 0.60. The per-family reference mean of the direct-known tasks is reported in
+    STATUS next to F_ref, so a low-headroom family is visible.
+  - Why not 0.60 for both: a direct-known task's job is to put the family in train; coverage comes first (addendum
+    2). Why not no bar: lineage 5's easy batch showed a saturated set measures nothing (D89).
+  - Authors answer the T911 result with harder failure classes (a sideways or upward fit, a keyed part, a part the
+    other hand steadies, an ordered two-part assembly), never by tuning on the reference's per-cell outcomes.
+- **Ruling 2, force-searched fits are out of step 1.** No step-1 task's teacher may need the spiral search. A guarded
+  descent stopping at 10 N or more on filtered readings is allowed. A worker (era2-contact) fixes the finger-pad
+  contact in the world and the search in the controls layer, with a pick-and-place parity check; force-searched fits
+  enter as first-time tasks at a later step. Until then the docs say family 1 covers lead-in and keyed fits only.
+- **Ruling 3, the step-1 freeze.** D99 ends lineage 8 "at the first generation verdict after the step-1 exam is
+  ready". "Ready" is now defined:
+  - a family enters step 1 when it has at least **1 direct-known and 2 first-time** READY tasks on main at the
+    freeze (so it has train, a dev first-time task and a sealed one); it takes up to 3 + 3;
+  - the step-1 exam is ready when **at least 2 of the 4 new families** qualify;
+  - a family that does not qualify, and every task that lands later, joins at step 2 (the plan takes
+    `authored_for <= n`); steps 2 and 3 keep their own families, so a late family costs it one step, never the ramp;
+  - if fewer than 2 families qualify at lineage 8's generation 1 verdict, lineage 8 runs generation 2 (no hold: it
+    keeps training) and the freeze moves to that verdict.
+  - Why not wait for all four: each extra Era-1 generation costs about 9 h and the budget's margin before the
+    $9,200 stop is about 10 h at the current burn.
+- **Brief:** `/data/jane-hegemon/briefs/era2-step1-authoring.md`.
+
+## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
+
+- **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
+  decisions, briefs and docs) runs on Claude Fable 5.2 at thinking `high`. It ran on Opus 5.5 at effort `xhigh` from
+  lineage 1 until now.
+- **What does not change:**
+  - the core's candidate drafter stays Opus 5.5 on Bedrock (`core/drafter.ts` still refuses Fable), at the effort the
+    lineages run with (`JH_DRAFT_EFFORT`, `high`);
+  - Jane stays Opus 5.5 at effort `high`;
+  - workers stay on Opus or Sonnet (the overseer's subagent policy does not allow Fable);
+  - "never draft candidates or write code with Fable" stands: the agent in charge hands code to workers.
+- **No effect on a measurement:** the agent in charge is not part of any exam. Lineage 8's exam, drafter, harness and
+  digest (`d87bbb958f745d2d`) are untouched, so its generations stay comparable.
+- **Docs updated:** AGENTS.md "Models", docs/concepts/hegemon.md, docs/concepts/generations.md. They also now state the
+  drafter's effort as the lineages actually run it (`high`); the earlier text said `xhigh` for both roles.
+
+## D101: no budget: nothing stops, slows or is sized on money (Felipe's directive via overseer, Nov 23 ~20:50Z)
+
+- **Directive (Felipe).** There is no maximum budget any more. Removed: the $10,000 total (D57), the $9,200 hard stop,
+  the $8,000 flag, the burn flags ($45/h and $55/h), Era 2's $1,000 cap and $800 flag (D99 addendum 2), and every
+  per-worker and per-batch cap that came from them. Spend is no longer tracked or reported.
+- **What replaces it.** Plans are made on **speed and coverage** only.
+  - No reps and no tasks are cut for money. Era 2 runs full coverage and full reps: `era2.reps_cut` is no longer
+    written for a cost reason, and D99 addendum 1's "under fleet limits cut reps, never tasks" becomes "cut neither;
+    add lanes". What still bounds the fleet is physical: AWS quota and capacity, and the devbox.
+  - Authoring runs as many workers and boxes in parallel as the work can use. The first-time contract's cadence rule
+    (one box, one canary window at a time, a per-batch dollar cap while the burn is high) is lifted. The canary's own
+    rules stay (two windows 30 min apart, shared controls within 30 min): they are about the measurement.
+  - Workers keep a **time** cap (every launch has one, so a stuck worker cannot hold a result back) and no dollar cap.
+- **What stays, because it is sense and not budget.**
+  - Idle boxes are stopped: the fleet's idle sweep, "terminate your box and cancel its spot request when done".
+  - The devbox is never starved (memory and CPU scopes, at most two local nights, half the cores).
+  - The per-episode usage fields in the event schema and the scores (LLM calls, latency, usd per cell) stay: they are
+    Jane's efficiency measurements, frozen in the exams, and not a budget.
+- **Supersedes:** D35 and D57 (the totals and the stop), the budget parts of D80/D84-style rules ("Budget:" lines in
+  generated lineage rules), D99 addendum 2 (all of it), D99 note 5 ruling 3's reason (the "10 h margin"; the rule
+  itself stays, re-reasoned below), and the cadence paragraph of briefs/first-time-contract.md.
+- **Implementation (worker era2-nobudget; code never changes a frozen exam file mid-lineage).**
+  - The driver (`scripts/lineages.py`): no budget stop, no `BLOCKED-budget`, no budget term in a lineage's
+    `--max-usd` (a lineage starts without one; the core's check is optional), no spend or runway line in LAST.md.
+  - `scripts/spend.py`, `scripts/runway.py`, the `jh-spend` timer, the ALERT files: retired (the timer disabled after
+    the driver no longer reads their output).
+  - The guard (`scripts/jh-guard.sh`) keeps its memory and process protection; any spend term goes.
+  - The fleet: dollar caps on warm-ups and on-demand fallbacks go; quota, capacity and idle rules stay.
+  - Lineage 8 was started with `--max-usd 4512` on its unit. That is far above what it can reach, so it is left
+    alone rather than restarted mid-generation; lineage 9 starts without the flag.
+  - If a budget check sits in a file frozen by lineage 8's exam, it is neutralised in lineage 9's boundary patch.
+- **D99 note 5 ruling 3, re-reasoned.** The step-1 freeze rule stands (a family enters with 1 direct-known + 2
+  first-time READY tasks; the exam is ready at 2 of 4 new families), now for speed: Era 2 should start at the first
+  verdict it can. The answer to coverage is to author faster, not to wait: every step-1 family gets its own parallel
+  authoring workers now, so that all four qualify at lineage 8's generation 1 verdict.

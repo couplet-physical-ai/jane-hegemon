@@ -243,7 +243,16 @@ use).
    walls' chamfers capture +-6 mm (the pole camera puts a 20 mm vial's centre ~3 mm off; 4 mm walls failed every
    cell). Release target 4 mm into the cell (`drop_clear` = depth - 0.004), grasp the top 6 mm (`grip_depth` 0.006) so
    the fingers stay above racked neighbours; `spots` + `spots_any` for "the first free cell".
-5. Build (`buildall.sh` pattern: build, realism levels 2-4, check), smoke one seed per cell on the box, then the
+5. What the prototypes taught (Nov 23 numbers): a straight drawer pull is NOT first-time material: the frozen
+   reference (D83) opened T931's drawer 23/24 (bar 0.6), because a top-down grasp plus a straight line is already in
+   Jane's library. Family-3 tasks need what the library lacks: a hinged lid or door (an arc about the hinge), a latch
+   or detent to beat first, a two-hand hold-and-pull, or a drawer whose handle must be found among others. Family 7's
+   pivot reaches only a narrow band of poses (an offline sweep: `_fama/ro_sweep.py` on the box, IK only, both lying
+   faces): lay the item where the sweep is green and keep yaw jitter <= 6 degrees. Family 8: T981's teacher seated the
+   vial 22/24 (two vials, released off-centre along the finger pads, wedged 15-20 degrees tilted in the chamfered
+   mouth, 21 mm proud); closing
+   that gap needs a wrist look over the cell before release, or a guarded insertion (floor/touch.py, force_moves).
+6. Build (`buildall.sh` pattern: build, realism levels 2-4, check), smoke one seed per cell on the box, then the
    contract: `tasks.validate --checks 1,4,5`, `tasks.reference check`, the canary windows. Prototypes keep task.json
    `status: "prototype"`: `tasks.validate.set_pool` then writes `pool: "prototype"`, never `ready`.
 

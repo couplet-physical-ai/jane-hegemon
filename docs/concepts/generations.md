@@ -2,7 +2,7 @@
 
 ## A generation with K candidates
 
-1. Hegemon drafts K harness candidates (Opus 5.5 `xhigh`; surgical, one mechanism each, weakest
+1. Hegemon drafts K harness candidates (the core's drafter: Opus 5.5, effort `high` as the lineages run; surgical, one mechanism each, weakest
    category first: the L20/L21 lesson).
 2. Lint (allowlist, Veil vocabulary, exam leaks), at most 2 repair rounds.
 3. **Screen** (cheap tier): each candidate dreams on a small train slice and runs a short dev slice at

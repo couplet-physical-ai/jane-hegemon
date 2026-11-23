@@ -278,16 +278,23 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
 
 # ------------------------------------------------------------------------------------------------ force
 FORCE = {
-    "status": "stub",
-    "what": ("Wrist force/torque sensing and the spiral/tilt search primitive come from robots/lab_autonomy "
-             "(era2-force). Until they land on physical-ai-lab main this teacher uses position-only moves plus "
-             "proprioception (measured joints): a held descent into the lead-in, a loose release, and a position press "
-             "to the seated height. No force is read and nothing guards on force."),
+    "status": "opt-in (fit.force), off in T911",
+    "what": ("Wrist force/torque sensing and the guarded move / spiral search are physical-ai-lab eb78b70+ "
+             "(lab_autonomy.force_moves, wrist.read). InsertFit.force_insert uses them when routine_cfg fit.force is "
+             "true: tare over the mouth, a guarded descent stopping at 10 N (GPU finger-pad chatter is 2-5 N per frame), "
+             "a spiral search at 4 N when it stops short, a loose release, the press. Off by default: the position + "
+             "proprioception path is the validated teacher (T911 learnability 21/24)."),
+    "gpu_smoke": ("Nov 23, T911 on Isaac, lab eb78b70. No deliberate miss: 6/6 seated (the lead-in caught the part; "
+                  "the guarded descent reached the bottom without a 10 N stop). A deliberate 4.5 mm miss: the 10 N stop "
+                  "came 10-16 mm of commanded travel past the touch (TCP stiffness ~1 N/mm); the spiral (pitch 1 mm, "
+                  "radius 7 mm, 4 N) found a sink in 3/6 (one false: 0.3 mm from the touch, the part turning in the "
+                  "two-pad grip under the edge load), ended without one in 3/6, and 0/6 seated. The edge-loaded part "
+                  "turns about the pads' normal, so the spiral then drags a tilted part. Not yet a working search."),
     "cells_needing_force": {
-        "nominal": "no: the chamfer (2 mm) captures the position error of a squared pick (<= ~1.5 mm measured)",
-        "v:misaligned": "no: squaring is a yaw correction at the release; the chamfer captures the rest",
-        "v:tight": ("yes: 0.2 mm clearance plus a part held off-axis wedges in the hole; a guarded descent (stop at a "
-                    "contact force) and a spiral/tilt search are what a real cell would use; position-only, the "
-                    "teacher can only release in the chamfer and press"),
+        "nominal": "no: the 3 mm lead-in captures the residual position error (<= ~0.5 mm after the correction)",
+        "v:misaligned": "no: squaring is a yaw correction at the release; the lead-in captures the rest",
+        "v:tight": ("not in sim today (7/8 with position + proprioception); a real cell would use the guarded "
+                    "descent and a search: a held part off-axis at 0.2 mm clearance wedges"),
+        "a start outside the lead-in": "yes: only a search finds the hole, and the spiral does not work yet (above)",
     },
 }

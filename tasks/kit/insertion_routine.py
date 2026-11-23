@@ -30,6 +30,10 @@ its centre and yaw; top-down across its faces; a grasp that closed on nothing is
 6. look: the pole camera over the mouth; seated when the part's top is within `cam_tol_m` of the seated top height.
    Otherwise (the reseat branch, withheld in the mainline as `kit:reseat`): press again `press_step_m` deeper, up to
    `presses` presses.
+In the mainline (the Jev supervisor's), the wrist-camera look is itself withheld as `kit:look_again` when the pole
+camera sees the part turned more than `turned_deg` (15) off the hole's axes (v:misaligned's challenge), so the
+mainline then squares it from the pole camera's yaw alone; REPLAN_TO_OBSERVED restores it.
+`fit.force` (opt-in, physical-ai-lab eb78b70+): the force-guided insertion (force_insert) replaces steps 3-4.
 No limits anywhere: nothing clamps a joint, a speed, a force or the workspace.
 """
 from __future__ import annotations
@@ -132,6 +136,13 @@ class InsertFit(PickPlace):
         fc = self.fit_cfg()
         if key != "pick" or fc is None or it is None or getattr(self, "_in_wrist", False) or not fc.get("wrist_look", True):
             return cs, it
+        # a part turned well off the hole's axes (v:misaligned) is the challenge: its closer look is the look-again
+        # branch, withheld in the mainline (the supervisor's decision restores it); a part near square is looked at always
+        sym = math.radians(float(self.fit().symmetry_deg))
+        dev = abs((it.yaw - math.radians(float(fc.get("mouth_yaw_deg", 0.0))) + sym / 2) % sym - sym / 2)
+        if math.degrees(dev) > float(fc.get("turned_deg", 15.0)) and \
+                not self._allowed("look_again", "the part stands turned: from the pole camera its corners are uncertain"):
+            return cs, it
         self._in_wrist, res0 = True, self.HM_RES
         try:
             self.HM_RES = float(fc.get("wrist_hm_res", 0.001))
@@ -207,6 +218,14 @@ class InsertFit(PickPlace):
             return r
         self.ex.settle(0.15)
         off = self._correct_xy(side, pose, "over the hole", ck_d)
+        if fc.get("force"):   # opt-in: the wrist force reading (physical-ai-lab eb78b70+, lab_autonomy.force_moves)
+            if fc.get("force_miss_m"):   # a deliberate lateral miss along +x (exercises the spiral search; tests only)
+                self.linear(side, pose.translated(dx=float(off[0]) + float(fc["force_miss_m"]), dy=float(off[1])),
+                            holding=True, label="miss on purpose", ck=ck_d)
+                self.ex.settle(0.15)
+            fr = self.force_insert(side, it, fc)
+            if fr is not None:
+                return fr
         # 2. held descent into the chamfer: leading face from approach_m above to enter_m below the mouth
         mouth_z = float(self.mouth_world()[2])
         tips_in = mouth_z - float(fc.get("enter_m", 0.001)) + (f.part[2] - g)
@@ -234,6 +253,65 @@ class InsertFit(PickPlace):
         self.held = None
         # 4. press
         return self.press(side, yaw, it, over=float(fc.get("press_over_m", 0.0005)))
+
+    def force_insert(self, side: str, it: Cuboid, fc: dict) -> StepResult | None:
+        """The force-guided insertion (`fit.force`: true; the controls layer's force moves, lab_autonomy.force_moves).
+        The part hangs `approach_m` over the mouth, still and touching nothing: tare the wrist. A guarded descent
+        (stop at `force_stop_n`, 10 N: GPU finger-pad contact chatters 2-5 N per frame, so lower per-frame stops are
+        unreliable) over the approach + the full depth + 1 mm: stopping within `seat_slack_m` of the full depth means
+        the part bottomed in the hole. An earlier stop is the part on the lead-in or the fixture's top: a spiral search
+        (press `spiral_force_n` along -z, spiral out to `spiral_radius_m`, found when the hand sinks `spiral_drop_m` for
+        3 frames), then a loose release and a follow down. Then the hand opens, and the press and the look follow as in
+        the position path. None = the force reading is not there (an older lab tree): the position path
+        runs instead."""
+        try:
+            from lab_autonomy import force_moves as FM   # noqa: PLC0415
+        except ImportError:
+            self.note("force_unavailable")
+            return None
+        f = self.fit()
+        ex = self.ex
+        down = (0.0, 0.0, -1.0)
+        stop = float(fc.get("force_stop_n", 10.0))
+        approach = float(fc.get("approach_m", 0.004))
+        sensor = FM.sensor_for(ex)
+        try:
+            sensor.tare(ex, side)
+        except Exception as e:  # noqa: BLE001 - no wrist reading on this server
+            self.note("force_unavailable", why=repr(e)[:200])
+            return None
+        self.caption("into the hole, feeling for it")
+        g = FM.guarded_move(ex, side, down, force=stop, speed=float(fc.get("guard_speed", 0.005)),
+                            max_travel=approach + f.depth + 0.001, tare=False, sensor=sensor)
+        travel = float(g.info.get("travel", 0.0))
+        rec = {"guard1": {"ok": g.ok, "reason": g.reason, "travel_mm": round(1e3 * travel, 2),
+                          "force_n": round(float(g.info.get("force", 0.0)), 2)}}
+        bottom = approach + f.depth
+        slack = float(fc.get("seat_slack_m", 0.0015))
+        if g.ok and travel < bottom - slack:   # stopped early: on the lead-in or the top: search for the hole
+            sp = FM.spiral_search(ex, side, down, force=float(fc.get("spiral_force_n", 4.0)),
+                                  pitch=float(fc.get("spiral_pitch_m", 0.0005)),
+                                  max_radius=float(fc.get("spiral_radius_m", 0.004)),
+                                  drop=float(fc.get("spiral_drop_m", 0.0015)), tare=False, sensor=sensor)
+            rec["spiral"] = {k: (round(float(v), 4) if isinstance(v, float) else v) for k, v in sp.info.items()
+                             if k in ("found", "sink", "path_len", "force_mean", "force_std", "frames")}
+            rec["spiral"]["offset_mm"] = [round(1e3 * float(v), 2) for v in sp.info.get("offset", [0, 0, 0])]
+            rec["spiral"]["reason"] = sp.reason
+        self.note("force_insert", **rec)
+        self.ex.settle(0.2)
+        self.caption("release")
+        if "spiral" in rec:   # the part found the hole's lead-in off the axis: a loose release lets the lead-in centre
+            # it while the hand follows it down (as in the position path)
+            self.ex.gripper(side, self.true_width(it) / 2 + float(fc.get("loose_m", 0.0015)), max_time=0.6)
+            self.ex.settle(0.4)
+            q = np.asarray(getattr(self.bench.refresh(), side).q, float)
+            self.linear(side, self.models[side].tcp_pose(q).translated(dz=-float(fc.get("follow_m", 0.022))),
+                        label="guide it down", ck=self._free_ck(side))
+            self.ex.settle(0.3)
+        self.ex.gripper(side, self.open_q(it), max_time=0.8)
+        self.ex.settle(0.3)
+        self.held = None
+        return self.press(side, getattr(self, "fit_yaw", 0.0), it, over=float(fc.get("press_over_m", 0.0005)))
 
     def _correct_xy(self, side: str, target, label: str, ck: dict, tol: float = 0.0007) -> np.ndarray:
         """Proprioceptive settle-and-correct: the hand's measured TCP (forward kinematics of the measured joints)
