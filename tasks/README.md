@@ -342,6 +342,72 @@ the order must change (the drawer blocked by a carton in front of it: clear the 
    chain sits below the single tasks. Measure it as soon as the teacher works.
 7. Ids T991-T999 (`family` 9, ledger family `long-multi-step`, `authored_for` 10); claim rooms in
    /data/jane-hegemon/era2/rooms-step2.txt.
+## Era 2 family 6: wiping and cleaning (era2-wipe, Nov 23; step 2, lineage 10)
+
+Kit module `tasks/kit/wiping.py`; lab op `world.wiped` (physical-ai-lab `robots/lab_autonomy/wipe_cover.py`, lab commit
+f4037bb or later; an older lab tree answers nothing and the `wiped` check fails closed). Prototypes: T961 (wipe a taped
+area of a rack deck with a sponge on a handle, T565's room) and T962 (sweep 30 green coffee beans into a dustpan with a
+bench scraper, T559's room); generator `/data/jane-hegemon/sealed/ft-validate/_wipe/gen_wipe.py`.
+
+**Ground truth from real contact.** The wiper and the surface are marked in the setting layer (task.json `wiping`, the
+build adds `customData exowatt:wipe` and a PhysX contact report on the wiper; reporting only). The lab server's gate sees
+the marks and, every physics step (240 Hz), turns the contact points between the wiper's colliders and the surface's
+into a patch (their convex hull on the surface's face, clipped where the points' separation says the pad has lifted)
+and its normal force (sum of |impulse . normal| / dt). Each 5 mm cell of a marked region counts the steps it lay inside
+a patch at or above each force level (0.25 N steps). `wiped {surface, region, min_force_n, min_steps, min_coverage}`
+is the share of cells pressed at >= `min_force_n` for >= `min_steps` steps. A stage without marks: no setting, no
+schema, no per-step work (lineage 8 unchanged).
+
+**Package keys.**
+
+    "wiping": {"wipers": [{"item": "sponge", "pad_compliance": {"stiffness": 3000, "damping": 30, "mu_static": 0.7, "mu_dynamic": 0.6}}],
+               "surface": {"prim": "/World/Setting/stock_rack", "z": 0.786, "cell": 0.005,
+                           "regions": {"area": {"center": [x, y], "half": [hx, hy]}}},     # stage frame = the prim's frame
+               "pieces": ["bean_01", ...]}                                                  # sweep tasks (bookkeeping only)
+    "routine": "tasks.<TID>.routine:Routine"   with   Routine = tasks.kit.wiping.make_wipe()  (or make_sweep())
+    "routine_cfg": {"target": {"name": "sponge", "size": [handle x, handle y, full height], "faces": [2], ...},
+                    "pick" / "place" / "place_check": the wiper's stand (as the kit's PickPlace),
+                    "wipe": {"region", "surface_z", "axis": "y", "pad": [along handle, across], "force_n": 8, "speed": 0.02,
+                             "hover_m": 0.015, "over_m": 0.006, "total_h", "clear": true, "by_condition": {cond: {center, half}}},
+                    "sweep": {"rows": [[[x, y0], [x, y1]], ...], "by_condition": {cond: rows}, "surface_z", "contact_h": 0.003,
+                              "total_h", "yaw_deg": [0, 180]}, "spill": {"center", "half", "surface_z"}}
+    "gt_cfg": {"checks": [{"kind": "wiped", ...}, {"kind": "pieces_in", "prefix": "bean_", "region", "min_frac": 0.9},
+                          {"kind": "pieces_out", "prefix": "bean_", "region", "max_count": 1}, ...]}
+
+**The teachers.** `Wipe`: the kit's pick of the wiper by its handle (the item master = the handle's footprint x the
+wiper's full height, `faces: [2]`), then a boustrophedon raster (`raster()`: rows 0.8 x the pad's width apart, each
+pass `over_m` past the edges), each row one `force_moves.force_hold_move` (guarded approach, the press held at
+`force_n` on the low-passed wrist reading, the slide, lift-off) with the hand turned so the stroke runs across the
+fingers (the grip's stiff direction), then the kit's release on the stand. `Sweep`: the same pick of a scraper block,
+straight position-controlled strokes `contact_h` over the support from behind the pieces into the pan, then (with a
+`spill` region) the pole camera's look for pieces still lying there and a re-sweep through them.
+
+**Where the headroom is (Addendum 2: READ THIS).** The reference check runs the task's OWN teacher as the mainline;
+the frozen library only decides after a failed run. A wipe or a sweep gives no headroom by itself, and the nominal
+condition stays plain (the family's basic motion is not withheld). Put the challenge in the two non-nominal
+conditions, each a recovery a plain re-run cannot replace and the library does not pick:
+- an item stands on the area: set it aside first (`wipe.clear`, withheld branch `kit:clear_area`; T961 v:blocked);
+- pieces left on the spill or spread wider than one pass: look and sweep again through them (`kit:resweep`; T962
+  v:spread);
+- not built yet, good next ones: a patch missed (the area's far corner out of one arm's reach: wipe it with the other
+  hand, or look and wipe that patch only); the pad slipped in the grip (a slick handle: regrasp); debris spilled outside
+  the pan (sweep again from the other side); a sloped or upright panel (the press along the panel's normal).
+A re-run of the whole teacher re-wipes the area (coverage only grows) and re-sweeps the same rows: design the
+condition so that the re-run fails the same way (the blocking item stays where it is; the pieces outside the rows stay
+outside them).
+
+**Authoring 4 + 2 tasks quickly.**
+1. Copy a READY task of an admitted room (gen_wipe.py's `load` / `write`: room, stock, dressing, finishes and light rig
+   as admitted), add the wiper as a dynamic part (a pad block with the handle on top: the lowest collider is the pad and
+   gets the compliant contact; 50-100 g), the marked region as 0.4 mm tape visuals on the support, and the stand.
+2. Region: within x 0.42-0.56 and |y| <= 0.15 of the bench, on a support at deck height; 140 x 150 mm takes two rows of a
+   90 mm pad. Keep the area clear of the wiper's stand by >= 10 cm (the release plans around it).
+3. Referee: `min_force_n` 2 N, `min_steps` 3 (a single-step spike of the GPU contact wipes nothing), `min_coverage`
+   0.85; the wiper back on its stand, released, at rest.
+4. Sweep: 20-40 pieces (see the cost line below), each a 10 x 7 x 5 mm box of 0.15 g; the pan's floor 2 mm thick with
+   its lip toward the spill; strokes run toward the pan along the robot's y (across the bench).
+5. Build with `_wipe/buildall.sh`, smoke one seed per cell on the pool, then `tasks.validate --checks 1,4,5`,
+   `tasks.reference check` (early, on the challenge cells), the canary windows; final records on a US g7.8xlarge.
 
 ## The diversity ledger (D60)
 

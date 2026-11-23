@@ -1,0 +1,1336 @@
+{
+ "id": "T962",
+ "title": "Sweep the spilled green beans into the dustpan",
+ "setting": "Coffee roaster's green-bean store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a spill of green coffee beans on the deck liner in front, a grey steel dustpan lying open toward the spill on the deck's right end, a beech bench scraper standing on its rubber edge on the left, an empty stand to the left, two lower decks of boxed stock, a roll of bag labels, a bundle of bag ties and a roast sheet on the deck's far half; pallets of jute sacks of green coffee, steel shelving of boxed bags, valves and filters, a pallet of cartons of empty coffee bags, a platform scale with a sack on it, a sack trolley, a stack of empty pallets and a roast schedule board around it.",
+ "lighting": "Night: the store's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the shelving and the walls in shadow.",
+ "objects": [
+  "green coffee beans: 30 beans, about 10 x 7 x 5 mm and 0.15 g each, spilled over about 90 x 80 mm of the deck liner",
+  "bench scraper: a beech block with a black rubber edge, 130 x 20 x 40 mm, with a 100 x 20 x 25 mm grip ridge on top, 90 g, standing on its edge",
+  "dustpan: grey steel, 150 x 120 mm floor 2 mm thick, open toward the spill, walls 25 mm on the other three sides"
+ ],
+ "goal": "At least 90 % of the beans lie in the dustpan and at most one is left in the spill; the scraper is back where it stood, released.",
+ "challenges": [
+  {
+   "condition": "v:spread",
+   "what": "the beans are spread over a wider patch (about 150 x 90 mm): one pass of the scraper leaves the outer ones on the deck; the robot has to look again and sweep through the beans still lying there"
+  },
+  {
+   "condition": "v:strays",
+   "what": "a few beans rolled off to the side of the spill, beside the scraper's usual pass: after the pass the robot has to see them and sweep them in with another pass of their own"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:spread",
+  "v:strays"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:spread": "isaac",
+  "v:strays": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T962.routine:Routine",
+ "gt": "tasks.T962.gt:score",
+ "horizon_s": 300.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Coffee roaster's green-bean store, wire rack: a handful of green coffee beans spilled on the top deck. Sweep them into the grey dustpan on the right end of the deck with the beech bench scraper (it stands on its rubber edge on the left of the deck), then stand the scraper back where it was.",
+ "station_label": "Exowatt Austin coffee roaster's green-bean store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "scraper": {
+    "at": [
+     0.5,
+     0.1,
+     0.819
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 8
+   },
+   "bean_01": {
+    "at": [
+     0.4308,
+     -0.0597,
+     0.789
+    ],
+    "yaw_deg": 112,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_02": {
+    "at": [
+     0.4372,
+     -0.0767,
+     0.789
+    ],
+    "yaw_deg": 87,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_03": {
+    "at": [
+     0.486,
+     -0.0521,
+     0.789
+    ],
+    "yaw_deg": 66,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_04": {
+    "at": [
+     0.4127,
+     -0.037,
+     0.789
+    ],
+    "yaw_deg": 10,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_05": {
+    "at": [
+     0.4343,
+     -0.0722,
+     0.789
+    ],
+    "yaw_deg": 74,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_06": {
+    "at": [
+     0.4132,
+     -0.0985,
+     0.789
+    ],
+    "yaw_deg": 46,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_07": {
+    "at": [
+     0.4168,
+     -0.0621,
+     0.789
+    ],
+    "yaw_deg": 95,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_08": {
+    "at": [
+     0.4877,
+     -0.076,
+     0.789
+    ],
+    "yaw_deg": 78,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_09": {
+    "at": [
+     0.4625,
+     -0.0672,
+     0.789
+    ],
+    "yaw_deg": 97,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_10": {
+    "at": [
+     0.4853,
+     -0.0823,
+     0.789
+    ],
+    "yaw_deg": 51,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_11": {
+    "at": [
+     0.4872,
+     -0.0816,
+     0.789
+    ],
+    "yaw_deg": 153,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_12": {
+    "at": [
+     0.4146,
+     -0.0501,
+     0.789
+    ],
+    "yaw_deg": 162,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_13": {
+    "at": [
+     0.4409,
+     -0.068,
+     0.789
+    ],
+    "yaw_deg": 94,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_14": {
+    "at": [
+     0.4474,
+     -0.1022,
+     0.789
+    ],
+    "yaw_deg": 101,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_15": {
+    "at": [
+     0.4614,
+     -0.0466,
+     0.789
+    ],
+    "yaw_deg": 80,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_16": {
+    "at": [
+     0.419,
+     -0.0517,
+     0.789
+    ],
+    "yaw_deg": 40,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_17": {
+    "at": [
+     0.442,
+     -0.0858,
+     0.789
+    ],
+    "yaw_deg": 108,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_18": {
+    "at": [
+     0.4881,
+     -0.1018,
+     0.789
+    ],
+    "yaw_deg": 62,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_19": {
+    "at": [
+     0.4795,
+     -0.0806,
+     0.789
+    ],
+    "yaw_deg": 137,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_20": {
+    "at": [
+     0.4265,
+     -0.0677,
+     0.789
+    ],
+    "yaw_deg": 42,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_21": {
+    "at": [
+     0.4868,
+     -0.0475,
+     0.789
+    ],
+    "yaw_deg": 125,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_22": {
+    "at": [
+     0.4261,
+     -0.0436,
+     0.789
+    ],
+    "yaw_deg": 6,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_23": {
+    "at": [
+     0.4116,
+     -0.0488,
+     0.789
+    ],
+    "yaw_deg": 59,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_24": {
+    "at": [
+     0.4606,
+     -0.0361,
+     0.789
+    ],
+    "yaw_deg": 61,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_25": {
+    "at": [
+     0.4191,
+     -0.0714,
+     0.789
+    ],
+    "yaw_deg": 127,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_26": {
+    "at": [
+     0.4261,
+     -0.0864,
+     0.789
+    ],
+    "yaw_deg": 18,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_27": {
+    "at": [
+     0.488,
+     -0.052,
+     0.789
+    ],
+    "yaw_deg": 90,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_28": {
+    "at": [
+     0.4836,
+     -0.0665,
+     0.789
+    ],
+    "yaw_deg": 175,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_29": {
+    "at": [
+     0.4823,
+     -0.0738,
+     0.789
+    ],
+    "yaw_deg": 19,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   },
+   "bean_30": {
+    "at": [
+     0.4666,
+     -0.0994,
+     0.789
+    ],
+    "yaw_deg": 146,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 90
+   }
+  },
+  "conditions": {
+   "v:spread": {
+    "items": {
+     "bean_01": {
+      "at": [
+       0.4174,
+       -0.0597,
+       0.789
+      ],
+      "yaw_deg": 112,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_02": {
+      "at": [
+       0.4282,
+       -0.0767,
+       0.789
+      ],
+      "yaw_deg": 87,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_03": {
+      "at": [
+       0.5112,
+       -0.0521,
+       0.789
+      ],
+      "yaw_deg": 66,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_04": {
+      "at": [
+       0.3866,
+       -0.037,
+       0.789
+      ],
+      "yaw_deg": 10,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_05": {
+      "at": [
+       0.4233,
+       -0.0722,
+       0.789
+      ],
+      "yaw_deg": 74,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_06": {
+      "at": [
+       0.3874,
+       -0.0985,
+       0.789
+      ],
+      "yaw_deg": 46,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_07": {
+      "at": [
+       0.3936,
+       -0.0621,
+       0.789
+      ],
+      "yaw_deg": 95,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_08": {
+      "at": [
+       0.5141,
+       -0.076,
+       0.789
+      ],
+      "yaw_deg": 78,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_09": {
+      "at": [
+       0.4713,
+       -0.0672,
+       0.789
+      ],
+      "yaw_deg": 97,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_10": {
+      "at": [
+       0.51,
+       -0.0823,
+       0.789
+      ],
+      "yaw_deg": 51,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_11": {
+      "at": [
+       0.5132,
+       -0.0816,
+       0.789
+      ],
+      "yaw_deg": 153,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_12": {
+      "at": [
+       0.3898,
+       -0.0501,
+       0.789
+      ],
+      "yaw_deg": 162,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_13": {
+      "at": [
+       0.4345,
+       -0.068,
+       0.789
+      ],
+      "yaw_deg": 94,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_14": {
+      "at": [
+       0.4456,
+       -0.1022,
+       0.789
+      ],
+      "yaw_deg": 101,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_15": {
+      "at": [
+       0.4694,
+       -0.0466,
+       0.789
+      ],
+      "yaw_deg": 80,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_16": {
+      "at": [
+       0.3973,
+       -0.0517,
+       0.789
+      ],
+      "yaw_deg": 40,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_17": {
+      "at": [
+       0.4364,
+       -0.0858,
+       0.789
+      ],
+      "yaw_deg": 108,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_18": {
+      "at": [
+       0.5148,
+       -0.1018,
+       0.789
+      ],
+      "yaw_deg": 62,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_19": {
+      "at": [
+       0.5001,
+       -0.0806,
+       0.789
+      ],
+      "yaw_deg": 137,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_20": {
+      "at": [
+       0.41,
+       -0.0677,
+       0.789
+      ],
+      "yaw_deg": 42,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_21": {
+      "at": [
+       0.5126,
+       -0.0475,
+       0.789
+      ],
+      "yaw_deg": 125,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_22": {
+      "at": [
+       0.4094,
+       -0.0436,
+       0.789
+      ],
+      "yaw_deg": 6,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_23": {
+      "at": [
+       0.3847,
+       -0.0488,
+       0.789
+      ],
+      "yaw_deg": 59,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_24": {
+      "at": [
+       0.468,
+       -0.0361,
+       0.789
+      ],
+      "yaw_deg": 61,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_25": {
+      "at": [
+       0.3975,
+       -0.0714,
+       0.789
+      ],
+      "yaw_deg": 127,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_26": {
+      "at": [
+       0.4094,
+       -0.0864,
+       0.789
+      ],
+      "yaw_deg": 18,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_27": {
+      "at": [
+       0.5146,
+       -0.052,
+       0.789
+      ],
+      "yaw_deg": 90,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_28": {
+      "at": [
+       0.5071,
+       -0.0665,
+       0.789
+      ],
+      "yaw_deg": 175,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_29": {
+      "at": [
+       0.5049,
+       -0.0738,
+       0.789
+      ],
+      "yaw_deg": 19,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_30": {
+      "at": [
+       0.4782,
+       -0.0994,
+       0.789
+      ],
+      "yaw_deg": 146,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     }
+    }
+   },
+   "v:strays": {
+    "items": {
+     "bean_01": {
+      "at": [
+       0.5284,
+       -0.0597,
+       0.789
+      ],
+      "yaw_deg": 112,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_02": {
+      "at": [
+       0.537,
+       -0.0767,
+       0.789
+      ],
+      "yaw_deg": 87,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_03": {
+      "at": [
+       0.5282,
+       -0.0521,
+       0.789
+      ],
+      "yaw_deg": 66,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_04": {
+      "at": [
+       0.5342,
+       -0.037,
+       0.789
+      ],
+      "yaw_deg": 10,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     },
+     "bean_05": {
+      "at": [
+       0.5317,
+       -0.0722,
+       0.789
+      ],
+      "yaw_deg": 74,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 90
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "scraper",
+   "size": [
+    0.1,
+    0.02,
+    0.065
+   ],
+   "mass": 0.09,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.5,
+    0.1
+   ],
+   "half": [
+    0.08,
+    0.08
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.5,
+    0.1
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.004
+  },
+  "place_check": {
+   "center": [
+    0.5,
+    0.1
+   ],
+   "half": [
+    0.08,
+    0.08
+   ],
+   "surface_z": 0.786
+  },
+  "grip_depth": 0.018,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.08,
+  "look_height": 0.3,
+  "movable": [],
+  "sweep": {
+   "surface_z": 0.786,
+   "contact_h": 0.003,
+   "total_h": 0.065,
+   "yaw_deg": [
+    0.0,
+    180.0
+   ],
+   "rows": [
+    [
+     [
+      0.45,
+      -0.012
+     ],
+     [
+      0.45,
+      -0.27
+     ]
+    ],
+    [
+     [
+      0.45,
+      -0.012
+     ],
+     [
+      0.45,
+      -0.27
+     ]
+    ]
+   ],
+   "resweeps": 2,
+   "lane_m": 0.11,
+   "behind_m": 0.025,
+   "end_x": [
+    0.43,
+    0.47
+   ]
+  },
+  "spill": {
+   "center": [
+    0.47000000000000003,
+    -0.07
+   ],
+   "half": [
+    0.11,
+    0.075
+   ],
+   "surface_z": 0.786
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "beans_in_the_dustpan",
+    "kind": "pieces_in",
+    "prefix": "bean_",
+    "region": {
+     "center": [
+      0.45,
+      -0.25,
+      0.796
+     ],
+     "half": [
+      0.074,
+      0.06,
+      0.02
+     ]
+    },
+    "min_frac": 0.9
+   },
+   {
+    "name": "spill_cleared",
+    "kind": "pieces_out",
+    "prefix": "bean_",
+    "region": {
+     "center": [
+      0.47000000000000003,
+      -0.07,
+      0.796
+     ],
+     "half": [
+      0.11,
+      0.075,
+      0.02
+     ]
+    },
+    "max_count": 1
+   },
+   {
+    "name": "scraper_back",
+    "kind": "in_region",
+    "object": "scraper",
+    "region": {
+     "center": [
+      0.5,
+      0.1,
+      0.8185
+     ],
+     "half": [
+      0.05,
+      0.05,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "scraper_released",
+    "kind": "released",
+    "object": "scraper"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.47,
+   -0.15,
+   0.8
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c9bfae"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8f7048",
+    "#a3845a",
+    "#94764d"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#74706a",
+    "#5e4a33"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#2e6b3a",
+    "#a8322c",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#5a1f2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "wiping": {
+  "pieces": [
+   "bean_01",
+   "bean_02",
+   "bean_03",
+   "bean_04",
+   "bean_05",
+   "bean_06",
+   "bean_07",
+   "bean_08",
+   "bean_09",
+   "bean_10",
+   "bean_11",
+   "bean_12",
+   "bean_13",
+   "bean_14",
+   "bean_15",
+   "bean_16",
+   "bean_17",
+   "bean_18",
+   "bean_19",
+   "bean_20",
+   "bean_21",
+   "bean_22",
+   "bean_23",
+   "bean_24",
+   "bean_25",
+   "bean_26",
+   "bean_27",
+   "bean_28",
+   "bean_29",
+   "bean_30"
+  ]
+ },
+ "family": 6,
+ "pool": "prototype",
+ "status": "prototype",
+ "scene_sha256": {
+  "mjcf": "6ac33db73b8cbd4093e34ca0ec72770457b2a7197d75600832bfc1048947a9ad",
+  "usd": "2462f65c84a8fc0462815d986ef8684ae87b7e7c006fa571fd9c02b80158c400",
+  "isaac": "6c0665679aa10b3afd9a640278d42f93dda5712a9d99b5d97d76ba16b80fb491",
+  "realism": "494fe78b49c67dee9dec3649d82c901246f47349185be90c459448d58ca31bb8",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "fdad43fde19773473499a9b1a91527b1b8f78f042a3dc40d3aaef508fd2b317d",
+  "realism4": "66c883aa75eaa1a2848c471155bf8eab84703aeff17de82cf41f0cc3313013a2"
+ }
+}
