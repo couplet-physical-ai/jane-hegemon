@@ -43,7 +43,7 @@
   0
  ],
  "lab_commit": "cce64b7",
- "heldout_tokens_file": "",
+ "heldout_tokens_file": "vault/digests/lineage-8.tokens.json",
  "seed_scheme": {
   "kind": "per-cell",
   "stride": 20,
@@ -1813,51 +1813,7 @@
      "v:tipped": "isaac"
     }
    },
-   "T520": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T521": {
-    "conditions": [
-     "nominal",
-     "v:snag"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:snag": "isaac"
-    }
-   },
    "T522": {
-    "conditions": [
-     "nominal",
-     "v:jam",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:jam": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T530": {
     "conditions": [
      "nominal",
      "v:jam",
@@ -1931,34 +1887,6 @@
      "v:stacked": "isaac"
     }
    },
-   "T541": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T543": {
-    "conditions": [
-     "nominal",
-     "v:snag"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:snag": "isaac"
-    }
-   },
    "T544": {
     "conditions": [
      "nominal",
@@ -2003,48 +1931,6 @@
      "v:snag": "isaac"
     }
    },
-   "T556": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
-   "T557": {
-    "conditions": [
-     "nominal",
-     "v:tipped"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:tipped": "isaac"
-    }
-   },
-   "T558": {
-    "conditions": [
-     "nominal",
-     "v:stacked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:stacked": "isaac"
-    }
-   },
    "T559": {
     "conditions": [
      "nominal",
@@ -2061,6 +1947,56 @@
      "v:stacked": "isaac"
     }
    }
-  }
+  },
+  "dev": [
+   "T506",
+   "T507",
+   "T510",
+   "T522",
+   "T531",
+   "T537",
+   "T538",
+   "T540",
+   "T544",
+   "T545",
+   "T553",
+   "T559"
+  ],
+  "reps": 7,
+  "heldout_reps": 7,
+  "plan": {
+   "R": 7,
+   "heldout_reps": 7,
+   "k_f": 58,
+   "k_f_heldout": 34,
+   "sd": 0.215,
+   "ft_dev_cells_per_library": 522,
+   "known_dev_cells_per_library": 1442,
+   "cost_frac": 0.362,
+   "budget_frac": 0.4,
+   "over_budget": false,
+   "se_k": 0.0058,
+   "se_f": 0.0107,
+   "se_o": 0.0061,
+   "tol_k": 0.0148,
+   "tol_f": 0.0273,
+   "se_k_heldout": 0.0071,
+   "se_f_heldout": 0.0139,
+   "tol_k_heldout": 0.0181,
+   "tol_f_heldout": 0.0357,
+   "mde80_f": 0.0227,
+   "mde80_o": 0.0129,
+   "z_ni": 2.56,
+   "formula": "tol = z_ni x SE; SE_F = sd / sqrt(R k_F); SE_O = 0.5 sqrt(SE_K^2 + SE_F^2)"
+  },
+  "split_draw": {
+   "n": 20,
+   "heldout": 8,
+   "dev": 12,
+   "seed_sha256": "1bc007a923e6a282d38b2f70f90c9ca2224b383db56c62008c91475eabd99b9c",
+   "vault": "10d867b3a509a853/e96377fb9b7a8b9b",
+   "method": "random.Random(split_seed).sample(sorted(validated TIDs), heldout); the seed is sealed, published at the final's release"
+  },
+  "heldout_tokens_file": "vault/digests/lineage-8.ft-tokens.json"
  }
 }
