@@ -5535,3 +5535,31 @@ spec `family`, absent = 0). Lineage 8's digest stayed `d87bbb958f745d2d` after e
     - **Seeds:** P4a's dev seeds have no fresh page left after lineage 8 (`stage/exam.py SPLIT_PAGES`). Lineage 9
       needs a pre-registered boundary patch for a new dev page before its freeze; the plan says so and keeps lineage
       8's seeds in the dry-run exam.
+
+**D99 implementation note 2: fresh P4a seed pages for lineage 9 (era2-fixups worker, Nov 23 ~18:40Z; the patch
+`lineages/lineage-9/boundary.patch`, commits `89d4ee9` + `82d1f79`, with `200233e` and `381d8c9`).** Note 1's seed
+blocker, solved the D81 way: a pre-registered boundary patch, not applied on main.
+- **The pages:** dev 966000-966999 and 967000-967999, guard 968000-968999, appended to `stage/exam.py SPLIT_PAGES`
+  after `SEALED` (so lineage 5's patch, which wrote the D81 pages and the docstring, still reads as applied). The
+  driver's `scripts/lineages.py SEED_PAGES` carries them.
+- **Why they are needed:** lineages 5-8 used dev +0..+11 of the D81 pages 963000-964999, and +12..+17 would cross D41's
+  smoke offsets +16..+19. Guard has +12..+15 of 965000-965999 left for lineage 9 and nothing after it.
+- **Why they are fresh:**
+  - 0 seeds in 966000-969999 in `seeds/used.json` at lineage 8's freeze (2,240 seeds), and 0 in a fresh `stage.seedcheck` scan of
+    every exam and run dir after lineage 8's runs (2,539 seeds; written to /tmp, not over `seeds/used.json`). The
+    step-1 exam's 71 dev/guard seeds overlap that union in 0.
+  - 0 dev, dev-on, guard or train seeds of lineages 1-8's exams in them.
+  - Disjoint from FORBIDDEN, parity 962000-962999, train 940100-940999, robo-novel's sealed block 900000-959999, the
+    Vault's held-out block 970000-979999 and the D81 pages. Each page compiles for its own split only.
+- **Lineage 9:** `scripts/era2.py plan --step 1` (P4a at 6 conditions × reg/hard) now takes dev 966000 +0..+5 (47
+  seeds, 966000-966225) and guard 965000 +12..+15 (24 seeds, 965012-965215). The plan says which compiler takes them:
+  dev only with lineage 9's pending patch (applied to a copy), guard main's. A seed no compiler takes is an exam
+  problem. Next exhaustion: dev at lineage 13, guard at lineage 14.
+- **Digest:** lineage 8's stays `d87bbb958f745d2d` on main. At the boundary the patch moves the digest HEAD recomputes
+  for ended lineages, as D98's note says of any boundary patch.
+- **Tests:** `scripts/tests/test_boundary_patch9.py`. The patch applies to main (or, after the boundary, is applied);
+  lineages 5 and 8's patches still read as applied on top of it; the pages are disjoint as above; the step-1 dry run
+  resolves inside them. Checked on a patched copy too.
+- **Also fixed:** six tests that read jane/ as a fixture or required "applies" of an applied patch, after the 7 -> 8
+  boundary (709f3ab, 80e516b). They now read `pack/test/fixtures/jane-l7-seed/` (jane/ at 709f3ab^) or test "applied
+  or applies". No behaviour changed.
