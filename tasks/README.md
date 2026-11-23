@@ -408,6 +408,70 @@ outside them).
    its lip toward the spill; strokes run toward the pan along the robot's y (across the bench).
 5. Build with `_wipe/buildall.sh`, smoke one seed per cell on the pool, then `tasks.validate --checks 1,4,5`,
    `tasks.reference check` (early, on the challenge cells), the canary windows; final records on a US g7.8xlarge.
+## Era 2 family 5: tool use (era2-tool, Nov 23; step 2 = lineage 10)
+
+Kit module `tasks/kit/tooluse.py` (teacher `make_tooluse()` / `ToolUse`, referee kind `tool_home`, builders `rake()`,
+`tongs()`, `spatula()`, `orb_part()`), physics check `tasks/kit/tooluse_phys.py`, tests `tasks/kit/tests/test_tooluse.py`.
+Prototype: T951 (rake a box forward from the back of the deck; T563's room). Generator:
+`/data/jane-hegemon/sealed/ft-validate/_tool/gen_tool.py`; offline plan check (run it on a box, never the devbox):
+`_tool/plan_check.py <TID>`.
+
+| tool | built | faithful on the GPU world? |
+|---|---|---|
+| rake / pusher (rigid) | builder + teacher (pull and push) + T951 | yes in principle: one rigid body, the effect is head-on-part contact, the grip is the gripper's own contact and friction. Grip stability: see "the grip" below |
+| spring tongs / tweezers | builder + `tooluse_phys.py` case | two leaves on a revolute joint with a stiffness drive (the spring); the GPU check decides whether the spring acts on maximal joints (damping-only drives do not, lab gpu-campaign.md section 4) or only as an articulation |
+| spatula / scoop (rigid parts) | builder only | not tried: a 1 mm blade edge under a 2-3 mm part is at PhysX's 1 mm contact offset; needs its own check before a task |
+| screwdriver + screw | `tooluse_phys.py` case | the coupling is real: PhysX's rack-and-pinion joint couples a revolute (the screw turning) and a prismatic (it advancing); the lab's steel cabinet uses exactly this for its lock cam and passed on GPU (Isaac 6.1, `assets/equipment/cabinet_tall_1/validation/isaac61_gpufull.txt`). Not modelled: thread friction (the coupled screw back-drives under a push). No teacher yet (the wrist must turn the driver in strokes and re-grip) |
+| caliper | not built | the lab's P3: a one-hand beam pinch droops 7-15 deg under 0.16-0.21 N m (gpu-campaign.md): needs the two-hand carry first |
+| scissors | not built | NO-GO: cutting is not simulable faithfully (no fracture in rigid PhysX) |
+
+**The grip (the hard part).** Two flat pads hold a handle by their squeeze (about 23 N at the 0.8 N m feed-forward)
+and friction. A moment about the axis through both pads (the closing axis) is carried only by friction torsion over
+the small contact patch: that is how era2-insert's pin turned under an edge load and the lab's caliper drooped. A moment
+about an axis in the pads' plane tilts the handle between the pads and must push a finger open against the squeeze:
+much stiffer. So **every tool's handle is a flat post whose thin side runs along the tool's working direction** (the
+rake's grip post: 16 mm along the shaft, 44 mm across, 50 mm tall), and the kit's top-down grasp closes across the
+thin side, i.e. along the shaft. Then the stroke's own force is along the closing axis (form closure: the far pad
+pushes) and the head's load and the tool's weight make moments about an axis in the pads' plane. Keep the tool light
+and its weight moment small (`weight_moment(g)`; the rake: 126 g, 0.15 N m). The probe mode measures it (below).
+
+**Authoring 4 + 2 family-5 tasks quickly** (step 2 needs 3 direct-known + 3 first-time per family):
+1. Copy a READY task's admitted room exactly (gen_tool.py `T951()` is the template: it copies T563, drops the hero
+   parts and the deck clutter in the stroke's line, adds the tool, the part, the staging tape). Claim the room in
+   `/data/jane-hegemon/era2/rooms-step2.txt` (D88: at most 4 tasks per room per boundary across families).
+2. Reach is the constraint that shapes the layout. Offline (OpenYAM, this kit's IK): a top-down grasp at deck height
+   (z 0.786) reaches x <= 0.50-0.56 (y -0.25 best for the right arm), and at the post's height (0.13 above the deck)
+   x 0.30-0.53; nothing reaches x >= 0.59. A rake with `reach` 0.26 (post to head) therefore pulls a part from x
+   0.62-0.72 to x ~0.54 (the hand's post runs from ~0.50 to ~0.32), and pushes one from x ~0.62 to the back (0.75).
+   Run `plan_check.py` (it synthesises the seen poses from each validation seed's layout and runs the teacher's own
+   arm choice: post grasp + the stroke's four poses + the set-down) and keep only layouts with 24/24.
+3. The tool's rest must be reachable by the same arm as the stroke (T951: the deck's right edge, post at (0.40,
+   -0.31), the right arm). Keep the deck clear under the stroke and the carry (straight lines with the tool: the shaft
+   and head are not in the planner's attached model). Every collider is a box (box-mesh looks, D87), with a printed tag.
+4. Heights: the head plate must cover the part's face and the shaft must clear everything the head goes over
+   (`head_h` 0.07: shaft underside 7.8 cm + 8 mm clearance; T951's blocker is 6.5 cm tall, its part 3.5 cm, so the
+   pole camera still splits them at a 3 cm step).
+5. **Headroom (step-1 brief, Addendum 2): the reference check runs the task's OWN routine as the mainline.** The tool
+   stroke itself is the family's basic skill and is never withheld, so the nominal condition gives no headroom by
+   design. The two non-nominal conditions each need a challenge whose recovery is a withheld, tool-specific branch
+   that a plain re-run cannot replace: today `kit:find_tool` (the tool is not on its rest: look over `tool.search`,
+   take it where it lies, lay it back on its rest) and `kit:reach_behind` (something stands right behind the part:
+   set the head down behind it and bring both). Both are restored by REPLAN_TO_OBSERVED (`tooluse.BRANCHES`): whether
+   the frozen library picks it is what the reference check measures; never tune on its per-cell outcomes. More
+   tool-specific recoveries worth building next: the tool turned in the grip (set it down square and regrasp), the
+   part slid past the head's end (re-approach from the other side), the part turned against the head (a corner
+   push to square it), the tool lying the wrong way round on its rest (turn it with a set-down and regrasp).
+6. Score with the part's `in_region` + `upright` + `at_rest` + `not_lifted` (the part is never carried: the effect
+   is the tool's) and the tool's `tool_home` (`grip_at` = a point between the pads, in the tool's frame).
+7. Build (`buildall.sh`: build, realism levels 2-4, check), then on a pool box: a smoke (`_tool/smoke.py`), the
+   reference check early (on the challenge cells first), the canary windows; the READY records on a US g7.8xlarge
+   (BOXES.md). Prototypes keep `status: "prototype"`.
+
+**Probe mode (measurement only, never in a validated task).** `routine_cfg.tool.probe = {"steps": 25}` makes the
+teacher, after it has picked the tool up, tare the wrist sensor in the air and press the head down onto the support in
+1 mm steps, recording per step the wrist load (10-frame mean) and the tool's turn in the grip (the simulator's tool
+pose against the hand's FK: a measurement, read only by this probe), then once more after the stroke (`grip_probe`
+notes in the episode log). It reads simulator state, so it lives only in a scratch probe package.
 
 ## The diversity ledger (D60)
 

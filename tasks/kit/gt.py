@@ -25,6 +25,8 @@ Kinds (all in the task's stage frame: Z up, metres):
 - in_slot (tasks.kit.labhandle): the object seated upright in one of `slots` (a vial in a rack cell);
 - wiped / pieces_in / pieces_out (tasks.kit.wiping, D99 family 6): the share of a marked region wiped (the server's
   world.wiped coverage from the contact trace above a force), loose pieces inside / left in a region;
+- tool_home (tasks.kit.tooluse): a hand tool back on its rest: its origin in `region` (centre, half), its yaw within
+  yaw_tol_deg of yaw_deg, flat, at rest and released (the fingers measured at `grip_at`, its handle, in its frame);
 - not_lifted: the object was never lifted: its highest point over the episode (the origin's stage z, sampled at 10 Hz by
   the referee's own monitor, tasks.kit.register; without a monitor, its z now) at most max_rise_m (5 mm) above where
   the layout put it (a slide: pushed along its support, never carried).
@@ -151,6 +153,10 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
                     ok = n > 0 and k >= need
                 else:
                     ok = k <= int(c.get("max_count", 0))
+            elif kind == "tool_home":   # D99 family 5 (tasks.kit.tooluse): the tool back on its rest, let go
+                from .tooluse import tool_home_ok   # noqa: PLC0415
+                g = np.asarray(T, float) @ np.array([*map(float, c.get("grip_at", [0.0, 0.0, 0.09])), 1.0])
+                ok = tool_home_ok(T, ps, c, _released(bench, (np.linalg.inv(S_W) @ g)[:3], float(c.get("opening_min", 0.03))))
             elif kind == "not_lifted":
                 ref = np.asarray(((kit or {}).get("layout", {}).get("items", {}).get(obj) or {}).get("at") or c["at"], float)
                 zmax = max(float(T[2, 3]), float((track or {}).get(obj, -math.inf)))
