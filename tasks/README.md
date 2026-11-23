@@ -480,7 +480,7 @@ reach with a flat push stick, `rake(reach=0.18, tines=False)`; T565's room). Gen
 | tool | built | faithful on the GPU world? (Nov 23 runs) |
 |---|---|---|
 | rake (pull) | builder + teacher + T951 | **yes**: one rigid body held only by the pads; the box moves by head-on-box contact. Teacher 3/3 reg cells (pool-1 smoke); reference check 0.33 (8/24) |
-| push stick (push) | `rake(reach=0.18, tines=False)` + T952 | **yes**, same mechanism. Teacher 3/3 reg cells (smoke) |
+| push stick (push) | `rake(reach=0.18, tines=False)` + T952 | **yes**, same mechanism. Teacher 3/3 reg cells (smoke); reference check 0.33 (8/24) |
 | spring tongs / tweezers | builder + `tooluse_phys.py` | **the spring is real**: two leaves on a revolute joint with a stiffness drive rest 12.0 deg open, close to 4.65 deg under a 1 N squeeze (spring law 4.67), reopen to 12.01 deg, as a maximal joint and as an articulation alike (pool-3, g7e.2xlarge). No teacher yet: the gripper squeezing the leaves' pads and the tips' hold on a small part are the next check |
 | spatula / scoop (rigid parts) | builder only | not tried: a 1 mm blade edge under a 2-3 mm part is at PhysX's 1 mm contact offset; needs its own check before a task |
 | screwdriver + screw | `tooluse_phys.py` | **not faithful enough: left out.** PhysX's rack-and-pinion joint (revolute + prismatic, the lab cabinet's cam coupling) couples turn and advance, but at driver speeds it drifts: 0.0033 mm/deg against a 0.0042 pitch (-20 %), up to 9.6 mm of slip over 32 turns; a 1 N push back-drives it 7100 deg (no thread friction, no self-locking); 0.002 N m did not move it at all. A screw task needs a slow, wrist-turned driver and a friction model first |
@@ -535,7 +535,8 @@ tool's working load under about 5 N at a 0.26 m reach until a probe shows more.
 6. Score with the part's `in_region` + `upright` + `at_rest` + `not_lifted` (the part is never carried: the effect
    is the tool's) and the tool's `tool_home` (`grip_at` = a point between the pads, in the tool's frame).
 7. **Keep the admitted room's clutter.** T951's first canary window failed against the dressed control (4 of 6
-   answers: "tidier and more evenly lit", "almost rendered"; dressed control 1): its generator had removed the
+   answers: "tidier and more evenly lit", "almost rendered"; dressed control 1), T952's 5 of 6 ("rendered or simulated"):
+   both generators had removed the
    deck's job tray and cotton ties to clear the stroke. The ties are visual only and needed no removal; move dressing
    out of the stroke's line instead of deleting it, and keep the deck as busy as the admitted task's.
 8. Build (`buildall.sh`: build, realism levels 2-4, check), then on a pool box: a smoke (`_tool/smoke.py`), the
