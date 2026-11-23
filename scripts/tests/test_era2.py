@@ -221,6 +221,10 @@ class Reporting(unittest.TestCase):
             s = FAM.summary(rows, ex)
             txt = E2.status_block(s, {"per_family": {"1": {"f_ref": 0.1}}}, {"lineage": 8, "K": 0.9, "scenarios": 1})
             self.assertIn("| insertion and assembly | - | 0.000 | - | 0.100 | - | 0 | 1 |", txt)
+            # D99 note 7: one line under the family table says what a family score measures
+            self.assertIn("| 0 | 1 |\n\n" + E2.FAMILY_SCORE_NOTE + "\n\n- **Era-1 line**", txt)
+            self.assertEqual(E2.FAMILY_SCORE_NOTE, "A family score measures Jane's decisions and recoveries on top of a "
+                                                   "scripted motion, not Jane inventing the motion (D99 notes 6-7).")
             # D99 note 5: the direct-known tasks' mean reference score per family (aggregates only)
             repo = run / "repo"
             (repo / "pack" / "exams").mkdir(parents=True)
@@ -263,6 +267,7 @@ class FinalPerFamily(unittest.TestCase):
             self.assertEqual(ff["champion"]["families"]["7"]["F"], 1.0)
             self.assertEqual(ff["seed"]["families"]["7"]["F"], 0.0)
             line = E2.final_line(ff)
+            self.assertIn(E2.FAMILY_SCORE_NOTE, line)                       # D99 note 7
             self.assertIn("in-hand reorienting O - (K -, F 1.000) vs the seed -", line)
             self.assertIn("pick-and-place O - (K 1.000, F -)", line)
             self.assertIsNone(E2.final_families(run, {"task": "P4a"}))
@@ -364,6 +369,7 @@ class PlanStep(unittest.TestCase):
             self.assertEqual(MK.check_key(e["vlm"])["train"]["max_usd_per_candidate"], 60.0)
             self.assertEqual(night_rule(e["night"])["gpu_train"]["max_usd_per_night"], 50.0)
             self.assertIn("dollar_terms", r)
+            self.assertIn(E2.FAMILY_SCORE_NOTE, e["_doc"])                 # D99 note 7, humans only
         # lineage 8's own exam file still carries its frozen values
         self.assertEqual((e8["night"]["gpu_train"]["max_usd_per_night"], e8["vla"]["train"]["max_usd_per_candidate"]), (2.5, 15))
 

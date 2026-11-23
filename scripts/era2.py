@@ -76,6 +76,10 @@ DOLLAR_TERMS = ((("night", "gpu_train"), "max_usd_per_night", "night.trainset", 
                 (("vlm", "train"), "max_usd_per_candidate", "vlm.key", "train.max_usd_per_candidate", ("max_minutes",)))
 DOLLAR_DOC = "D101 addendum 1: only the time term binds"
 NO_BOUND_FACTOR = 20              # a key whose validator has no upper bound: 20x the old value
+# D99 note 7 (overseer): printed under every Era-2 family score (STATUS, the held-out-by-family line) and in the step
+# exam's _doc. Humans only: never in Jane's workspace or the dossier (pack.ts reads neither STATUS nor the exam's _doc).
+FAMILY_SCORE_NOTE = ("A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane "
+                     "inventing the motion (D99 notes 6-7).")
 
 
 def _lineages():
@@ -228,7 +232,7 @@ def status_block(s: dict, ref: dict | None = None, prev: dict | None = None, dir
             f"{_x(s.get('family_mean_O'))}. Families are reporting, not gates.\n\n"
             "| family | K | F | O | F_ref (D83) | direct-known reference mean (scored/tasks; admitted <= 0.90) | known "
             "scenarios | first-time scenarios |\n|---|---|---|---|---|---|---|---|\n"
-            + rows + f"\n- **Era-1 line** (pick-and-place only, the {e1.get('scenarios', 0)} retained scenarios): "
+            + rows + f"\n{FAMILY_SCORE_NOTE}\n\n- **Era-1 line** (pick-and-place only, the {e1.get('scenarios', 0)} retained scenarios): "
             f"K {_x(e1.get('K'))}{prev_txt}.\n")
 
 
@@ -258,7 +262,7 @@ def final_line(ff: dict) -> str:
                 f"{_x(b.get('O'))}")
     h, hs = c.get("headline") or {}, s.get("headline") or {}
     return (f"- **Era 2 held-out by family** (the final; D99): O {_x(h.get('O'))} vs the seed {_x(hs.get('O'))}; "
-            + "; ".join(one(f) for f in fams) + ".\n")
+            + "; ".join(one(f) for f in fams) + f".\n  {FAMILY_SCORE_NOTE}\n")
 
 
 def era1_prev(runs_root: Path, m: int, exam_n: dict) -> dict | None:
@@ -715,7 +719,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                  f"{len(ft_new)} first-time tasks (the Vault's draw is family-stratified, "
                  f"{params['ft_split']['heldout']} held out per family). The lineage ends at gen 1's verdict "
                  f"(era2_step; final if promoted); lineage {n + 1} seeds from its champion and its first shipped night "
-                 f"library, adopted or not."
+                 f"library, adopted or not. {FAMILY_SCORE_NOTE}"
                  + (" D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges "
                     "(era2.dollar_terms); only the time terms bind." if report["dollar_terms"] else ""))
     report["problems"] = FAM.check_exam(e)
