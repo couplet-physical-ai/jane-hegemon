@@ -5734,6 +5734,35 @@ how note 5 and my authoring briefs read the prototype results.
   top of a scripted motion, exactly as Era 1 measured them for pick-and-place. It does not measure Jane inventing
   the motion. The docs and reports say so.
 
+**D99 implementation note 7: from lineage 12, a first-time task runs on its family's generic routine (overseer
+ruling, Nov 23 ~21:15Z; pre-registered now, before any Era-2 exam exists).**
+
+- **Wording, from now (ruling 1).** Wherever an Era-2 family score appears (STATUS, reports, the Ansible console, a
+  deck), it is described as: Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the
+  motion. `docs/concepts/era2.md` carries the sentence; STATUS prints it under the family table.
+- **The rule (ruling 2).** In the step lineages 9 to 11 a task's mainline is a routine written for that task (note
+  6). **From lineage 12, the first lineage after the ramp, a first-time task's mainline is its family's one generic
+  routine**, configured only by what the task package declares about the scene (the parts, the fixture, the goal),
+  with no task-specific code path, branch or constant tuned to that task. A first-time score then also tests
+  whether the family's motion transfers to a task it was not written for.
+  - "Generic" is checkable: the routine lives in the kit (`tasks/kit/<family module>`), is frozen with the exam, and
+    a first-time task's package contains no routine code of its own. The first-time contract gets a check for it
+    (check 6) before lineage 12's batch is authored.
+  - A family's generic routine may be improved between lineages like any kit code, on train and dev evidence only,
+    never on a first-time task's outcomes (D85's leak rule applies).
+  - Direct-known tasks and tasks already in train may keep a task-specific routine. They measure what they always
+    measured.
+- **What does not change in steps 1 to 3:** the bars of note 5, the headroom rule of note 6, the freeze rule, the
+  ramp. Nothing here slows step 1.
+- **Reporting from lineage 12:** F is reported in two lines for one lineage, "first-time on the generic routine" and,
+  for first-time tasks carried from the ramp, "first-time on a task routine", so the change of yardstick is visible
+  and is not read as a regression. Family 0 (pick-and-place) already runs on one generic routine (the kit's
+  `PickPlace`); it is the reference for what "generic" means.
+- **Expected effect, stated before the data:** first-time scores fall at lineage 12, most in the families whose
+  motion is least uniform (articulated, tool use, soft and deformable). The teacher's own pass rate on a new task
+  (contract check 1) will fall too; a first-time task the generic routine cannot do at all on its plain condition
+  is not admitted, it is a finding for the routine.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
