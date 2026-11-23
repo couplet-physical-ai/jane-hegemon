@@ -549,5 +549,260 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "157a8f05cc17b93575677bee1da08a44f4024ee21483177ae8ee66c3f939bf67",
   "realism4": "9f6551ef4500e3b7e21b1847bf4c08786dfa8e16812d31186aa14d0cec8c1d2b"
- }
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.9,
+   "bar_rule": "D99 note 5 ruling 1 (direct-known, <= 0.90)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T933/nominal/reg": 1.0,
+    "T933/nominal/hard": 1.0,
+    "T933/v:blocked/reg": 0.0,
+    "T933/v:blocked/hard": 0.0,
+    "T933/v:blocked_part/reg": 0.0,
+    "T933/v:blocked_part/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T933/reference/20261123T2209Z",
+   "box": "jh-jh-era2-f3-known-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-23T22:21Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-23T22:50Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T933/nominal/reg": 1.0,
+    "T933/nominal/hard": 1.0,
+    "T933/v:blocked/reg": 1.0,
+    "T933/v:blocked/hard": 1.0,
+    "T933/v:blocked_part/reg": 1.0,
+    "T933/v:blocked_part/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "1452f9e8454a1b76",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T933/20261123T2207Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "unreviewed"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "unreviewed",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 3,
+    "questioning": [
+     "nominal-hard-16",
+     "v-blocked-reg-16",
+     "v-blocked_part-reg-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3k/controls/C2-20261123T2231Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": false,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.9931,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 8,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 80.5,
+     "min": 50.2,
+     "max": 93.7,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "unreviewed",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T933/canary/20261123T2207Z/task",
+    "at": "2026-11-23T22:44Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3k/controls/C2-20261123T2231Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T933/canary/20261123T2207Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3k/controls/C2-20261123T2231Z/control",
+      "at": "2026-11-23T22:44Z",
+      "reality_questions": 3,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "unreviewed",
+      "usd": 2.9931,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3k/controls/C2-20261123T2231Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.033,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "unreviewed",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 3,
+    "questioning": [
+     "nominal-hard-16",
+     "v-blocked-reg-16",
+     "v-blocked_part-reg-16"
+    ],
+    "control_reality_questions": 2,
+    "control_questioning": [
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3k/controls/C2-20261123T2231Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": false,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.5582,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 8,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 11,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 80.5,
+     "min": 50.2,
+     "max": 93.7,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "unreviewed",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T933/canary/20261123T2207Z/task",
+    "at": "2026-11-23T22:44Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3k/controls/C2-20261123T2231Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T933/canary/20261123T2207Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3k/controls/C2-20261123T2231Z/control-dressed",
+      "at": "2026-11-23T22:44Z",
+      "reality_questions": 3,
+      "control_reality_questions": 2,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "unreviewed",
+      "usd": 3.5582,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3k/controls/C2-20261123T2231Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.033,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "unreviewed",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "passed": false,
+  "dropped": null,
+  "pending": "canary window not reviewed yet"
+ },
+ "pool": "pending"
 }
