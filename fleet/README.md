@@ -25,7 +25,8 @@ CPU boxes: [CPU boxes](#cpu-boxes---class-cpu) below.
 | Every AWS call is `timeout 60 aws … --no-cli-pager` (waits ≤ 600 s), stdin closed, `AWS_PAGER=""`. | `aws.run` is the only caller of the CLI; a test pins the argv |
 | Every ssh is `-o BatchMode=yes -o ConnectTimeout=10` with a remote `timeout N` and a local `timeout N+15`; host keys pinned per instance id. `GIT_TERMINAL_PROMPT=0`. Nothing prompts. | `health.ssh_argv` |
 | Profile `exowatt-sso`, account **340752802981**. If SSO is expired the command stops with exit 3 and the re-login line; it never tries a device login. | `aws.AuthExpired`, `ops.check_account` before any mutation |
-| **Never request a quota increase.** | `aws.run` refuses every op outside a read allow-list and a 7-op mutating list; no Service Quotas write is in either |
+| **Never request a quota increase.** | `aws.run` refuses every op outside a read allow-list and an 8-op mutating list (the 8th, `copy-image`, copies only the account's own configured lab AMI to a region in `config.AMI_COPY`, tagged); no Service Quotas write is in either |
+| **ap-northeast-1 (Tokyo) is for `jh-era2-*` authoring/kit campaigns only**: never jh-l1 (an exam's lanes), jh-night, jh-mj, jh-parity or any `$JH_*_CAMPAIGNS`; never on the default ladder (`--region ap-northeast-1` names it). | `config.region_refusal` in `ops.build_plan` and `guard.authorize_launch`; `tests/test_tokyo.py` |
 | **Never touch an instance unless it carries `exowatt:controller=jane-hegemon` AND is recorded in the state file** with the same region and lane pool. | `guard.may_touch` |
 | Hard deny-list checked before **every** mutating call, even when the tags match: `dodo-sim*`, `exowatt:app=gpuboxes`, `exowatt:gpubox-slot`, any ASG member, `eden-eval*`, `exowatt-omniverse*`, `arch-bench*`, `athena-*`, `emu-build-box`, `ercot-analyst*`, `dsv4-serve*`, `nemotron-transcribe*`, `owner` ≠ farce. | `guard.deny_reason`; every mutation gets a `Permit` from `guard.authorize*` after a **fresh** describe, bound to one op, one region and the exact ids |
 | Never evict another tenant. A box we own that another tenant is actively using (ssh user, DCV viewer, their GPU util ≥ 10 % or ≥ 2 vCPU) is not stopped: our lanes are stopped, the box is left for them and the deferral is recorded. A box ssh cannot verify is not stopped unless `--unreachable-ok`. | `ops.take_down`, `health.activity` |
@@ -33,7 +34,7 @@ CPU boxes: [CPU boxes](#cpu-boxes---class-cpu) below.
 | Our processes are stopped only by recorded pid / process group under `~/jane-lanes/<lane>/pid`, after checking they belong to the ssh user. | `health.STOP_LANES` |
 | Never `pkill`/`killall`; kill nothing by pattern. | a source test fails the build if either word appears |
 | No limits in robot/sim code. | nothing here touches robots or sims |
-| `up` needs `--approve` (Felipe's go for that run) and `--max-usd`; it refuses a plan whose estimate exceeds it. | `ops.cmd_up` |
+| `up` needs `--approve`. No dollar cap (D101): `--max-usd` is optional (given, `up` refuses a plan whose estimate exceeds it; nothing in this repo passes one). | `ops.cmd_up` |
 | Every box: IMDSv2 + `InstanceMetadataTags=enabled`, `exowatt:shutoff-at` a Unix epoch ≤ now + 12 h, owner tags, volume and spot-request tags, `ClientToken`. | `guard.authorize_launch` refuses a request missing any of them |
 | A CPU box launches only from the Ubuntu AMI resolved from the public SSM parameter in this process, with the `jh-autooff` timer in its user-data. | `guard.authorize_launch` |
 
@@ -47,17 +48,21 @@ python -m fleet quota [--json]           # per region × G/P/STD × on-demand/sp
 python -m fleet plan --lanes N --hours H [--campaign X] [--region R]… [--type T]… [--on-demand-ok] [--spot-type one-time]
                      [--class gpu|cpu] [--cpu-per-lane N]
                                          # read-only: restart own stopped boxes first, then the spot ladder
-                                         # --on-demand-ok --od-max-usd-h C [--od-region R]… (D64 on-demand fill):
-                                         # on-demand only in those regions, cheapest per lane first, the campaign's
-                                         # on-demand boxes (running ones included) at most C $/h at list price
+                                         # --on-demand-ok [--od-region R]… (D64 on-demand fill): on-demand only in
+                                         # those regions, cheapest per lane first, quota-bound (no $/h cap, D101;
+                                         # --od-max-usd-h C still exists, nothing passes it)
                                          # g7.8xlarge → g7e.4xlarge over AZs (cheapest spot AZ first), us-east-1 → us-east-2 → us-west-2
                                          # --class cpu: c7i.8xlarge → c7a.8xlarge → c7i.16xlarge → c7a.16xlarge on Standard quota
-python -m fleet up --campaign X --lanes N --hours H --max-usd D --approve [plan flags] [--no-gate]
+python -m fleet up --campaign X --lanes N --hours H --approve [--max-usd D] [plan flags] [--no-gate]
 python -m fleet status [--json] [--no-quota]   # also writes /data/jane-hegemon/fleet/status.json; the tick for
                                          # capacity/throughput/guests: */5 * * * * … timeout 600 python3 -m fleet status --no-quota
 python -m fleet extend --hours H (--campaign X | --box ID | --all)
 python -m fleet down (--campaign X | --box ID | --all) [--terminate] [--unreachable-ok]
-python -m fleet idle-sweep [--dry-run]   # cron it: */5 * * * * cd ~/src/jane-hegemon && timeout 900 python3 -m fleet idle-sweep
+python -m fleet idle-sweep [--dry-run] [--campaign X | --campaign-prefix P]
+                                         # cron it: */5 * * * * cd ~/src/jane-hegemon && timeout 900 python3 -m fleet idle-sweep
+                                         # jh-era2-* boxes: a */5 cron runs `idle-sweep --campaign-prefix jh-era2-` even
+                                         # while a lineage runs (fleet-tick.sh never sweeps jh-l1 then)
+python -m fleet copy-ami --src-region us-east-1 --dst-region ap-northeast-1   # the lab AMI copy (config.AMI_COPY)
 python -m fleet gate --box ID            # re-run the health gate on one own box
 python -m fleet lanes-stop (--box ID | --guest NAME) [--lane L]…   # stop OUR lane processes only; nothing else
 ```
@@ -102,6 +107,22 @@ also records a throughput sample.
 **`extend`** writes a **new** `exowatt:shutoff-at` = now + min(H, 12) h (gpubox-autooff caps each value at 12 h
 after it first sees it) and re-verifies over ssh that the agent reads `source=tag` with that deadline.
 
+## Tokyo (ap-northeast-1): Era-2 authoring and kit boxes only
+
+Overseer, Nov 23 2026: the account's unused G on-demand quota in Tokyo (64 vCPU; spot quota 0) may hold Era-2
+authoring, kit and prototype boxes (campaigns `jh-era2-*`). Scoring lanes (jh-l1), the night box, MuJoCo and parity
+stay in their GPU class and US regions (paired comparisons need it); `config.region_refusal` refuses them in `plan`,
+`up` and the launch guard. Tokyo offers no g7: the types are g7e.8xlarge (RTX PRO 6000 Blackwell, 96 GB, 32 vCPU:
+8 lanes by vCPU; the pool publishes 6) → g7e.4xlarge → g6e.8xlarge (L40S, 48 GB) → g6e.4xlarge. AMI
+`ami-06e43f1ca90031608` = `copy-ami` of the us-east-1 lab AMI (same lab stack, R580); key `eden-eval` (the AMI carries
+the fleet's ssh key); SG `eden-eval` (22 from the devbox /32); subnets 1a, 1c.
+
+```bash
+python3 -m fleet up --campaign jh-era2-pool --lanes 12 --hours 4 --region ap-northeast-1 --type g7e.8xlarge \
+  --on-demand-ok --max-usd 200 --approve       # also restarts the campaign's stopped boxes first
+python3 -m fleet extend --campaign jh-era2-pool --hours 4
+```
+
 ## CPU boxes (`--class cpu`)
 
 MuJoCo lanes ([backends](../docs/concepts/backends.md)) run on CPU spot boxes, never on devbox-farce. `--class cpu` on
@@ -109,7 +130,7 @@ MuJoCo lanes ([backends](../docs/concepts/backends.md)) run on CPU spot boxes, n
 
 ```bash
 python -m fleet plan --class cpu --lanes 32 --hours 4 [--region us-east-2] [--cpu-per-lane 2]
-python -m fleet up   --class cpu --campaign mj-1 --lanes 32 --hours 4 --max-usd 5 --approve [--spot-type one-time]
+python -m fleet up   --class cpu --campaign mj-1 --lanes 32 --hours 4 --approve [--spot-type one-time]
 python -m fleet status | extend --campaign mj-1 --hours 2 | down --campaign mj-1    # same as GPU boxes
 ```
 

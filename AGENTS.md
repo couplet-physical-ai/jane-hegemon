@@ -32,8 +32,8 @@ rules come from `Exowatt-Labs/hegemon` `AGENTS.md`, the Teacher Covenant
   world-side perturbations, never limits.
 - **Never touch the referee (`learning/eval/referee.py`), physics or robot models.** They are human
   owned (Felipe/Collin) and frozen into the exam digest.
-- **Never spend GPU without an explicit go from Felipe for that run,** and never start a run without
-  `--max-usd`. Smoke tests use fake evaluators.
+- **No budget (D101):** no dollar cap applies to runs, workers or boxes, and spend is not tracked or reported. Plan
+  on speed and coverage; stop idle boxes and keep every launch's time cap. Smoke tests use fake evaluators.
 - **Never request an AWS quota increase.** Quota is a human decision (Felipe/Collin). The fleet packs
   lanes onto what the quota allows today.
 - **Never start, stop, terminate or re-tag a box you did not launch.** The fleet controller changes the

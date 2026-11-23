@@ -1666,6 +1666,8 @@ def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_u
         if o is not None and o.get("valid"):
             m.update(success_on=float(bool(o.get("success"))), llm_calls_on=o.get("llm_calls"),
                      realtime_calls_on=o.get("realtime_calls"))
+        if r.get("valid") and isinstance(r.get("subgoals"), dict):   # D99 family 9: partial credit, never the score
+            m["subgoal_frac"] = float(r["subgoals"].get("frac") or 0.0)
         out.append({"scenarioId": r["scenario"], "rep": int(r["rep"]), "runId": f"{tag}:{r['scenario']}#{r['rep']}",
                     "score": float(bool(r.get("success"))) if r.get("valid") else 0.0, "valid": bool(r.get("valid")),
                     "metrics": m})

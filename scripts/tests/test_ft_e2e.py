@@ -256,7 +256,7 @@ class FallbackBoundaryEndToEnd(Sandbox):
         (self.src / "pack/exams/lineage-4.json").write_text(json.dumps(merged, indent=1) + "\n")
         tpl = (self.src / "pack/ADOPTION-RULE.lineage-3.md").read_text()
         (self.src / "pack/ADOPTION-RULE.lineage-4.md").write_text(
-            L.generated_rule(tpl, 3, 4, e3, merged, 100000, "the sandbox budget", "the sandbox seed"))
+            L.generated_rule(tpl, 3, 4, e3, merged, "the sandbox seed"))
         sh(["git", "add", "-A"], self.src, self.env)
         sh(["git", "commit", "-q", "-m", "sandbox: the 3 -> 4 boundary (D72)"], self.src, self.env)
         sh(["git", "push", "-q", "origin", "main"], self.src, self.env)

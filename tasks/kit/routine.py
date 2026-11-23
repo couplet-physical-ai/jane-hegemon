@@ -203,7 +203,7 @@ class PickPlace(Transfer):
         ok = (k[:, 0] >= 0) & (k[:, 1] >= 0) & (k[:, 0] < n[0]) & (k[:, 1] < n[1])
         k, zz = k[ok], above[ok, 2]
         krgb = argb[ok] if argb is not None else None
-        kxy = above[ok, :2] if self.ro_cfg() is not None else None   # the top face's points (reorient's top-end cue)
+        kxy = above[ok, :2] if self.wants_top_pts() else None   # the top face's points (reorient's top-end cue)
         kid = k[:, 0] * n[1] + k[:, 1]
         hm = np.full(n, -np.inf)
         np.maximum.at(hm, (k[:, 0], k[:, 1]), zz)
@@ -660,6 +660,11 @@ class PickPlace(Transfer):
         return max(left, key=lambda c: c.cells) if left else None
 
     # ------------------------------------------------------------------ an item lying on its side (routine_cfg reorient)
+    def wants_top_pts(self) -> bool:
+        """Keep each cuboid's top-face points with their colours (extra top_pts): reorient's top-end cue (a subclass may
+        ask for them too: insertion's key mark)."""
+        return self.ro_cfg() is not None
+
     def ro_cfg(self) -> dict | None:
         """routine_cfg `reorient` (opt-in): its dict ({} or true = defaults), None when absent, null or false."""
         ro = self.rc.get("reorient")

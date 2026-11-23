@@ -129,6 +129,25 @@ def valid_shutoff(epoch: int, now: float | None = None) -> bool:
     return now < epoch <= now + config.MAX_HOURS * 3600 + 60
 
 
+def authorize_copy_image(src_region: str, src_ami: str, dst_region: str, args: list[str]) -> aws.Permit:
+    """`copy-image` of the account's own lab AMI only: the configured AMI of `src_region`, to a destination listed in
+    config.AMI_COPY, with the controller/owner tags on the new image and its snapshot."""
+    if dst_region not in config.AMI_COPY.get(src_region, ()):
+        raise aws.GuardError(f"refused: no lab AMI copy {src_region} -> {dst_region} in config.AMI_COPY")
+    if src_ami != config.REGION_CFG.get(src_region, {}).get("ami"):
+        raise aws.GuardError(f"refused: {src_ami} is not the {src_region} lab AMI")
+    imgs = (aws.run("ec2", "describe-images", ["--image-ids", src_ami], region=src_region) or {}).get("Images") or []
+    if not imgs or imgs[0].get("OwnerId") != config.ACCOUNT_ID or imgs[0].get("State") != "available":
+        raise aws.GuardError(f"refused: {src_ami} is not an available image owned by {config.ACCOUNT_ID}")
+    joined = " ".join(args)
+    for need in (f"Key={config.CONTROLLER_KEY},Value={config.CONTROLLER}", f"Key=owner,Value={config.OWNER}",
+                 "ResourceType=image", "ResourceType=snapshot"):
+        if need not in joined:
+            raise aws.GuardError(f"refused: copy-image without {need} in its tag specifications")
+    return aws.Permit(aws.Permit._KEY, "copy-image", dst_region, frozenset({src_ami}),
+                      f"copy lab AMI {src_ami} {src_region} -> {dst_region}")
+
+
 def authorize_launch(region: str, request: dict) -> aws.Permit:
     """A launch is allowed only with our AMI, our tags, IMDS tags on and a ≤12 h epoch shutoff."""
     cfg = config.REGION_CFG.get(region, {})
@@ -161,6 +180,9 @@ def authorize_launch(region: str, request: dict) -> aws.Permit:
         raise aws.GuardError("refused: launch needs Name, lane-pool and launch-token tags")
     if name_denied(it["Name"]):
         raise aws.GuardError(f"refused: name {it['Name']} is on the deny-list")
+    why = config.region_refusal(region, it.get(config.POOL_KEY))
+    if why:
+        raise aws.GuardError(f"refused: {why}")
     if any(g["name"] == it["Name"] for g in config.guest_pool()):
         raise aws.GuardError(f"refused: name {it['Name']} is a guest-pool box")
     try:

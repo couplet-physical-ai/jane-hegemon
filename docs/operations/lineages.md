@@ -1,8 +1,9 @@
 # The lineage driver
 
-Felipe's standing order: **the loop never stops.** When a lineage ends (plateau, budget, its generations or the bar),
-its final runs if it promoted anything, and the next lineage is frozen and started right away, then the next, through
-crashes. The only stops are a real hard blocker and the total budget (D35: $5,000; $10,000 from Nov 18, D57).
+Felipe's standing order: **the loop never stops.** When a lineage ends (plateau, its generations or the bar), its
+final runs if it promoted anything, and the next lineage is frozen and started right away, then the next, through
+crashes. The only stop is a real hard blocker. There is no budget (D101, Nov 23; it superseded D35/D57's total and
+stop): nothing stops, holds or is sized on money, and spend is not tracked or reported.
 
 `scripts/lineages.py` does this as the systemd user unit `jane-lineages.service` (`scripts/systemd/`). It makes one
 decision a minute and is cheap: every long thing it starts (a lineage, a final, a freeze, an archive sync) is a
@@ -19,13 +20,13 @@ the highest lineage has `ended.json`, the driver is **between lineages** and pre
 | running | `jane-lineage-N` is active | waits; records the unit's arguments and checkout in `driver.json` (once per invocation) |
 | final running | `jane-lineage-N-final` is active | waits for `final.json` |
 | helper active | another `jane-lineage-N-*` unit (e.g. `jane-lineage-2-boundary`) or `jh-freeze-lineage-N` | waits: that tool owns the restart |
-| budget STOP | `RUN/STOP` starts with `budget:` (written by `scripts/spend.py` at the honest budget stop) and the unit is not running | **a real end with no next lineage**: final if promoted, `ended.json` (`budget_stop: true`), STATUS, archive, then `runs/BLOCKED-budget` (see Two budgets) |
+| retired budget STOP | `RUN/STOP` starts with `budget:` (the retired spend tracker's; nothing writes it since D101) | **set aside, never an end**: renamed `STOP.retired-budget-<UTC>` (a change-ledger row and a `note` event), running or not; a core that stopped on it is resumed with its recorded arguments |
 | STOP | any other `RUN/STOP` exists and the unit is not running | **nothing.** The STOP's owner restarts or ends the lineage. The driver never deletes a STOP |
 | STOP lifted | a STOP the driver saw is gone, or the last stop line is `STOP file: …` and `STOP` is gone | waits 15 min for its owner (who usually restarts by hand), then resumes or restarts with the same arguments |
 | crashed | the unit exited without a stop line (a `hegemon: …` error, a kill, an OOM, a failed start) | restarts the same lineage (see Crashes) |
-| real end | the last stop line is `plateau: …`, `budget: …`, `bar … met` or `ran N generation(s)` with `state.gen` at the pre-registered total | final if promoted, then `ended.json` (see Ending a lineage) |
+| real end | the last stop line is `plateau: …`, `bar … met` or `ran N generation(s)` with `state.gen` at the pre-registered total | final if promoted, then `ended.json` (see Ending a lineage). The core's own `budget: $X >= $Y` (an old `--max-usd`) is no end since D101: resumed without `--max-usd` |
 | not started | frozen (rule in the run dir) but no `state.json` and no `lineage.log` | verifies the digest, starts it |
-| between lineages | the highest lineage has `ended.json` | exam, rule, seed, budget, pull, freeze, start (see The next lineage) |
+| between lineages | the highest lineage has `ended.json` | exam, rule, seed, pull, freeze, start (see The next lineage) |
 
 The outcome of a run is read from `lineage.log`, after the last start marker (the driver's `lineages: start|restart|
 resume` lines, `boundary-restart: restarted`, `started jane-lineage-N ->`, and the log size when the driver first saw
@@ -35,9 +36,11 @@ fewer) is resumed, not ended. Nothing is decided in the first 2 min after the lo
 
 ### Crashes
 
-A crash restart is `scripts/lineage.sh start N --generations <rule total − state.gen> --candidates K --max-usd D
---bar B` with K, D, B from the unit's last `ExecStart`. If the driver never saw it run, D is the latest operator
-change in the change ledger (`change-applied`, subject `max-usd`, "--max-usd A -> B"), else the rule's `--max-usd`.
+A crash restart is `scripts/lineage.sh start N --generations <rule total − state.gen> --candidates K [--max-usd D]
+--bar B` with K, D, B from the unit's last `ExecStart`. `--max-usd` is passed only for a lineage that ran with one
+(lineage 8: 4512, far above what it can reach; D101 leaves it rather than restart it); lineages from 9 on start
+without it, and the core then checks no spend. If the driver never saw it run, D is the latest operator change in the
+change ledger (`change-applied`, subject `max-usd`, "--max-usd A -> B"), else the rule's `--max-usd`, else none.
 The core resumes: `state.json`, the generation record, a drafted generation's candidates (hegemon#12) and every
 cached arm. It resumes only from the checkout the lineage froze in, so before any restart the driver checks that
 the lineage's recorded checkout is `~/src/jane-hegemon` and that `cli.ts domains` there gives the frozen digest
@@ -64,36 +67,13 @@ generation it was stuck in, or ends. A crashed final is resumed the same way (th
 6. **Archive.** `scripts/archive.sh sync --reason lineage-N-end` as the transient unit `jh-archive-lineage-N-end`,
    when the script exists (the permanent S3 archive; its absence is tolerated).
 
-### Two budgets
+### No budget (D101)
 
-Felipe's budget ($10,000 from Nov 18, D57; was $5,000) is for the whole effort, and it is enforced at two levels:
+There is no budget stop and no spend line. `LAST.md` is: state, last action, next step, the archive line. An old
+`runs/BLOCKED-budget`, an old `ended.json` `budget_stop` or an old `budget:` STOP ends and blocks nothing.
+`/data/jane-hegemon/spend/` stays as history ([Spend](spend.md), retired).
 
-- **The core's `--max-usd`** (`remaining − $150`, set at each start) counts only the lineage's own `spend.jsonl`,
-  which prices cells, not boxes, and undercounts the real cost 2–3.5× ([Spend](spend.md)). It is effectively
-  **non-binding**. When it does trip (`budget: $X >= $Y` with no `RUN/STOP`), the lineage ends as a normal real end
-  and the boundary decides from `spend.py remaining` whether a next lineage starts.
-- **The honest stop** is `scripts/spend.py` (every 15 min): when the honest total reaches **$9,200** (budget −
-  `JH_BUDGET_STOP_RESERVE_USD`, default 8 % = $800: the generations in flight plus a final; was $4,600 of $5,000) it writes
-  `RUN/STOP` for the active lineage: `budget: honest total $X of $10000 crossed $9200 (scripts/spend.py <as_of>); the
-  generation in flight finishes, then the lineage ends`. The core stops at the next generation boundary. Once the unit
-  is inactive the driver ends the lineage (final if it promoted anything, `ended.json` with `budget_stop: true`,
-  STATUS with "Next: none", the adopted harness if the final adopted, the archive sync), writes `runs/BLOCKED-budget`
-  and starts nothing. `LAST.md` line 1 is then `BLOCKED: budget: …` on every tick until a human raises the budget
-  and removes `runs/BLOCKED-budget`.
-
-`LAST.md` shows the honest total on every tick (`- spend (honest, scripts/spend.py as of …): $T of $10,000; remaining
-$R; budget stop at $9,200 [ALERT-8000, BUDGET-STOP]`, read from `/data/jane-hegemon/spend/total.json`), so Hegemon
-sees the money on its heartbeats. When `total.json` is over 1 h old the line reads `- spend: STALE since <as_of>`
-(spend.py needs the same AWS SSO as the archive) with the last numbers.
-
-The line after it is the **runway** (`total.json` `runway.line`, [Spend: burn and runway](spend.md#burn-and-runway)):
-`- runway: 8.4 days at $42/h (6 h burn; fleet $38/h, LLM $4/h) → hard stop ~Nov 27 3 PM ET; $8,000 alert in 6.9
-days (24 h burn …; fleet run-rate now …)`, with `(STALE: as of …)` when `total.json` is over 1 h old, and no line
-at all while `spend.py` writes no runway. Each lineage's `STATUS.md` carries both lines in a `Spend and runway`
-block, rewritten in the same commit as the first-time block every generation. `[ALERT-BURN45]` among the spend
-line's flags means the 6 h burn passed $45/h.
-
-The next line is the archive (`scripts/archive.sh` files in `/data/jane-hegemon/archive/`): `- archive: ok, last
+The last line is the archive (`scripts/archive.sh` files in `/data/jane-hegemon/archive/`): `- archive: ok, last
 sync <time> (<reason>)` (the last `sync done` in `archive.log`, else `INDEX.json` `updated`); `- archive: auth
 failing since <time>` while `STALLED` exists; and once `STALLED-1H` exists, **line 1** of `LAST.md` (line 2 when the
 driver is `BLOCKED`) becomes:
@@ -122,17 +102,15 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
      exists; `stage/round.py` `base_library()` uses it as every round's starting library. Lineages 1 and 2 have none,
      so they keep r1 from the frozen lab tree (`stage/tests/test_base_library.py`).
    - Fixed before any number of lineage N+1 exists, and written into its rule.
-3. **Budget.** `--max-usd` = `scripts/spend.py remaining` ([Spend](spend.md): boxes, LLM, drafter) − **$150** final
-   reserve. Only when `spend.py` is absent: the total budget (`JH_TOTAL_USD`, $10,000) − Σ the core's `spend.jsonl` over every lineage. A `spend.py`
-   that fails blocks the boundary (never a weaker number). **≤ $300: lineage N+1 is not started**; the driver writes
-   `runs/BLOCKED-budget` and stops looping. That is the hard stop; remove the file (after raising the budget) to resume.
+3. **No budget** (D101). Nothing is read about money; lineage N+1 gets no `--max-usd`.
 4. **Exam.** A hand-written `pack/exams/lineage-(N+1).json` on origin/main wins (Hegemon writes lineage 3's, with
    the D30–D34 keys). Only if it is missing: a copy of `lineage-N.json` (same instrument and seeds) with
    `heldout_tokens_file` cleared, so the Vault draws a fresh held-out set at the freeze. Committed and pushed.
-5. **Rule template.** A hand-written `pack/ADOPTION-RULE.lineage-(N+1).md` wins (it may use `{{SEED}}` and
-   `{{MAX_USD}}`, which `freeze.sh` fills from the driver). Otherwise it is generated from lineage N's: the lineage
-   number, a "what changed" block (the exam diff, the exam's `_doc` when it changed, the seed and the budget), and
-   the `--max-usd` line. History ("Lineage 1 showed…") is not renumbered. Committed and pushed.
+5. **Rule template.** A hand-written `pack/ADOPTION-RULE.lineage-(N+1).md` wins (it may use `{{SEED}}`, which
+   `freeze.sh` fills from the driver; an old `{{MAX_USD}}` is filled with "none (D101: no budget)"). Otherwise it is
+   generated from lineage N's: the lineage number and a "what changed" block (the exam diff, the exam's `_doc` when it
+   changed, the seed); lineage N's budget sentences (`**Budget:** …`, `--max-usd …`, the honest budget stop) are
+   dropped. History ("Lineage 1 showed…") is not renumbered. Committed and pushed.
 6. **Live checkout.** `~/src/jane-hegemon` gets `git pull --ff-only` here and **only** here, when no `jane-lineage-*`
    or `jh-freeze-*` unit is active. Allowed dirt: untracked `.pi/` and `xclaim.pid`, and the Vault records a final
    leaves (`vault/digests/lineage-N.{json,log.jsonl}`), which are committed first (then `pull --rebase`). Anything
@@ -148,9 +126,9 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
    is retried after a fresh pull; anything else (a seed overlap included) blocks for an hour.
 9. **Start.** The digest in the run dir's rule, the `lineage N+1 frozen: exam …` line and `cli.ts domains` in the
    live checkout must agree, the checkout must be clean, and the seed library must still have its recorded sha.
-   Then `scripts/lineage.sh start N+1 --generations 8 --candidates 3 --max-usd <budget> --bar 0.95`, `systemctl
+   Then `scripts/lineage.sh start N+1 --generations 8 --candidates 3 --bar 0.95` (no `--max-usd`, D101), `systemctl
    --user enable --now jh-archive-boundary@lineage-(N+1).path` (if the template is installed), a `note` event, and
-   `lineages/lineage-(N+1)/STATUS.md` (checkout, commit, exam, Vault, rule, seed, changes, budget), pushed.
+   `lineages/lineage-(N+1)/STATUS.md` (checkout, commit, exam, Vault, rule, seed, changes), pushed.
 
 ### Two checkouts
 
@@ -165,16 +143,16 @@ pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main eve
 
 | file | written by | what |
 |---|---|---|
-| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the honest spend total and remaining, the runway (days left at the 6 h burn), the archive's state; `BLOCKED: …` on line 1 when blocked, `STALLED: …` when the archive cannot authenticate for over 1 h. Hegemon reads it on its heartbeats |
+| `/data/jane-hegemon/driver/LAST.md` | every tick | state, last action and time, next step, the archive's state (no spend or runway line since D101); `BLOCKED: …` on line 1 when blocked, `STALLED: …` when the archive cannot authenticate for over 1 h. Hegemon reads it on its heartbeats |
 | `/data/jane-hegemon/driver/driver.log` | on change | one line per state change or action |
 | `/data/jane-hegemon/driver/BLOCKED` | a blocked tick | the first blocking reason (cleared on progress) |
-| `runs/lineage-N/driver.json` | the driver | invocation (id, arguments, log offset), `args`, `checkout`, `restarts[]`, `final_starts[]`, `boundary{…}` (lineage N → N+1 steps), `planned`/`start_argv`/`commit`/`examDigest`/`seed`/`budget` for lineages it started |
+| `runs/lineage-N/driver.json` | the driver | invocation (id, arguments, log offset), `args`, `checkout`, `restarts[]`, `final_starts[]`, `boundary{…}` (lineage N → N+1 steps), `planned`/`start_argv`/`commit`/`examDigest`/`seed` for lineages it started (`budget` in lineages started before D101) |
 | `runs/lineage-N/ended.json` | a real end | the outcome (above) |
 | `runs/lineage-N/BLOCKED` | 5 crashes in 2 h, or 5 failed finals | reason + log tail |
 | `runs/lineage-N/END-REQUEST` | `lineages.py end` | an operator's end, consumed by the driver |
 | `runs/lineage-N/seed-library/`, `seed-library.json` | the boundary | the lineage's base library and why |
 | `runs/lineage-N/freeze.log` | the freeze unit | `freeze.sh` output and the driver's attempt markers |
-| `runs/BLOCKED-budget` | the boundary, or a budget-STOP end | the hard stop: the budget is spent |
+| `runs/BLOCKED-budget` | nothing since D101 | history only: ignored |
 | `runs/lineage-N/capacity.json` | the driver at the start of N ≥ 4 (D63), or the operator | the capacity plan: `planned_lanes` (capacity_check, the warm pool), `nights_max` (the night cap) |
 | `/data/jane-hegemon/driver/warm-off` | the operator | pauses the D63 warm pool (no `fleet up`) |
 
@@ -217,7 +195,8 @@ systemctl --user daemon-reload && systemctl --user enable --now jane-lineages
 
 Tests: `timeout 300 python3 -m unittest discover -s scripts/tests` (a fake world: fake units, `lineage.sh` and
 `freeze.sh`, real git against a local bare origin: STOP, crash backoff and BLOCKED, real end with and without a
-promotion, adoption, the boundary, a hand-written exam, the budget stop, a dirty checkout, a digest mismatch).
+promotion, adoption, the boundary, a hand-written exam, retired budget files ending nothing (D101), a dirty
+checkout, a digest mismatch).
 
 ### Voiding a round, and carrying it (D92)
 
@@ -413,9 +392,9 @@ first). None is an exam key, so no digest moves. Why each is measurement-neutral
   `nights_max` = planned // the pool a full pass fits in within 90 min.
 - **Lineage 4 today:** 10 lanes a night, 60 needed, 60 reachable (48 running + 12), `nights_max` 6.
 - **On-demand fill (D64).** With an `on_demand` block in `lineages/lineage-N/capacity-plan.json` (lineage 4:
-  `{"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}`) the plan aims at
-  `lanes_target`: spot first (`lanes_spot`), then on-demand G in those regions (`lanes_on_demand`, list price
-  `usd_h_on_demand` ≤ `usd_h_cap_extra` $/h), within today's on-demand quota headroom. `planned_lanes` =
+  `{"lanes_target": 80, "regions": ["us-east-1", "us-east-2"], "lanes_floor": 70}`) the plan aims at
+  `lanes_target`: spot first (`lanes_spot`), then on-demand G in those regions (`lanes_on_demand`), within today's
+  on-demand quota headroom. No dollar cap (D101): an old block's `usd_h_cap_extra` is ignored. `planned_lanes` =
   `lanes_spot` + `lanes_on_demand`, which `capacity_check.py` reads unchanged. Tokyo stays out (no lab AMI or
   snapshot there, and every L2 call would cross the Pacific twice through the gateway tunnel).
 - **Read it yourself:** `python3 scripts/capacity_plan.py N` (read-only; `--no-fleet` skips AWS).
@@ -425,14 +404,13 @@ first). None is an exam key, so no digest moves. Why each is measurement-neutral
 **The warm pool.**
 - **When it acts.** While lineage N ≥ 4 runs (generations, drafting, between generations) and the campaign's live
   ready lanes (fleet `status.json`) fall below `planned_lanes`.
-- **What it does.** It starts `jh-warm-lineage-N` (`fleet up --campaign … --lanes <planned> --hours 4 --max-usd
-  <(planned × $0.75 + usd_h_cap_extra) × 4> --approve`; spot, the fleet's own rules), at most once per 30 min, and
-  emits a `warm-pool` event. With the on-demand fill it adds `--on-demand-ok --od-max-usd-h <usd_h_cap_extra>
-  --od-region …`: spot first, then on-demand, cheapest per lane first, the campaign's on-demand boxes (running ones
-  included) never above the cap. Its log is `/data/jane-hegemon/fleet/warm.log`.
-- **When it holds.** Past the D57 alert line, with a STOP armed, when `status.json` is older than 15 min, with
-  `driver/warm-off`, or with `JH_WARM_POOL=0` in the driver's environment.
-- **On-demand goes first (D64).** Past the alert line, with a STOP armed, when the live lanes exceed the plan (an
-  operator lowered it), and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of
+- **What it does.** It starts `jh-warm-lineage-N` (`fleet up --campaign … --lanes <planned> --hours 4 --approve`;
+  spot, the fleet's own rules; no `--max-usd`, D101), at most once per 30 min, and emits a `warm-pool` event. With
+  the on-demand fill (capacity.json `od_regions`) it adds `--on-demand-ok --od-region …`: spot first, then on-demand,
+  cheapest per lane first, bound by the quota headroom only. Its log is `/data/jane-hegemon/fleet/warm.log`.
+- **When it holds.** With a STOP armed, when `status.json` is older than 15 min, with `driver/warm-off`, or with
+  `JH_WARM_POOL=0` in the driver's environment. Never on money (D101).
+- **On-demand goes first (D64).** With a STOP armed, when the live lanes exceed the plan (or its on-demand floor
+  `od_floor`), and when the lineage ends, the driver stops the campaign's on-demand boxes that run none of
   our lanes, newest first (`fleet down --box`, unit `jh-warm-release-N-<id>`, at most every 10 min; a `warm-pool`
   event with `release`). A box with our lanes is left for a later pass, so no episode is cut.

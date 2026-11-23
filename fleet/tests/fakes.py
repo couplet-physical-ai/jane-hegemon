@@ -95,6 +95,13 @@ class FakeAws:
         return out
 
     # -- handlers
+    def h_describe_images(self, args, region):
+        ids = self._vals(args, "--image-ids")
+        return {"Images": [self.images[i] for i in ids if i in getattr(self, "images", {})]}
+
+    def h_copy_image(self, args, region):
+        return {"ImageId": "ami-0copy0000000000"}
+
     def h_get_caller_identity(self, args, region):
         return {"Account": self.account, "Arn": "arn:aws:sts::x:assumed-role/test"}
 

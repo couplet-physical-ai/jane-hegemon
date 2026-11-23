@@ -340,9 +340,269 @@ def make_articulated():
     return Articulated
 
 
-def __getattr__(name):   # tasks.kit.articulated:Articulated (lazy: the lab tree only on the box)
+# ------------------------------------------------------------------------------------------------ the hinge teacher (pure)
+def hinge_angle(axis_pt, axis, closed, seen) -> float:
+    """Signed angle (rad, right-handed about `axis`) that turns the closed handle position into the seen one, both
+    projected on the plane normal to the hinge axis through `axis_pt` (all in one frame)."""
+    import numpy as np   # noqa: PLC0415
+    a = np.asarray(axis, float)
+    a = a / np.linalg.norm(a)
+    v0 = np.asarray(closed, float) - np.asarray(axis_pt, float)
+    v1 = np.asarray(seen, float) - np.asarray(axis_pt, float)
+    v0 = v0 - np.dot(v0, a) * a
+    v1 = v1 - np.dot(v1, a) * a
+    return float(math.atan2(float(np.dot(a, np.cross(v0, v1))), float(np.dot(v0, v1))))
+
+
+def turn_about(T, axis_pt, axis, th):
+    """A 4x4 pose turned by `th` (rad) about the line through `axis_pt` along `axis` (Rodrigues)."""
+    import numpy as np   # noqa: PLC0415
+    a = np.asarray(axis, float)
+    a = a / np.linalg.norm(a)
+    K = np.array([[0.0, -a[2], a[1]], [a[2], 0.0, -a[0]], [-a[1], a[0], 0.0]])
+    R = np.eye(3) + math.sin(th) * K + (1 - math.cos(th)) * (K @ K)
+    B = np.asarray(axis_pt, float)
+    T = np.asarray(T, float)
+    out = np.eye(4)
+    out[:3, :3] = R @ T[:3, :3]
+    out[:3, 3] = B + R @ (T[:3, 3] - B)
+    return out
+
+
+def make_hinged():
+    """The hinge teacher's routine class (built lazily: tasks.kit.routine needs the lab tree).
+
+    A hinged door or lid is turned by its handle along its own arc: the pole camera finds the handle bar, one arm grasps
+    it top-down (the fingers closing across the bar, as for a drawer), and the grasp pose is then turned about the hinge
+    axis in straight-line steps of `step_deg` (the hand turns with the door, so the bar keeps its pose in the fingers
+    and nothing fights the hinge), to `goal_deg` (+ `over_deg`, the arm's give) from the closed pose; the hand opens,
+    goes straight up, the arms park round the door's new pose, and the pole camera reads the handle's new position as
+    an angle about the hinge. A turn the arm cannot finish in one grasp goes as far as it reaches; the next attempt
+    grasps the handle where it is and turns the rest (the teacher's regrasp; withheld in the mainline). The same
+    routine closes a door (`goal_deg` below the seen angle: the turn goes the other way, `over_deg` into the stop).
+    No force sensing: a position-controlled arc; the hinge's drag is small against the arm (`load_kg` = the capacity
+    check's payload). No limits anywhere.
+
+    routine_cfg:
+        "target": {"name": <the door body>, "size": [bar length, bar depth, bar top above the pick support], "mass",
+                   "mu", "faces": [2]},
+        "pick": the region the handle is looked for in (every pose it can have between the start and the goal),
+        "hinged": {"axis_pt": [x, y, z] (stage: a point on the hinge axis), "axis": [dx, dy, dz] (stage, right-handed,
+                   + opens: the articulated spec's dir), "closed": [x, y, z] (taught: the handle bar's top centre when
+                   closed), "goal_deg", "over_deg" (3), "tol_deg" (6), "step_deg" (6), "min_turn_deg" (8: a shorter
+                   reachable turn is not tried), "arms" (["left", "right"]: the arms that may hold the handle, e.g.
+                   only the one on the door's outer side), "load_kg" (2.0), "retreat_m" (0.08),
+                   "door": {"width", "height", "thick", "bottom_z"} (optional: the leaf as an obstacle for the park,
+                   from the hinge out along the closed leaf's direction "leaf_dir" [dx, dy] stage)}"""
+    import numpy as np   # noqa: PLC0415
+    from lab_autonomy.executor import StepResult   # noqa: PLC0415
+    PickPlace = _routine_base()
+    from .routine import Cuboid   # noqa: PLC0415
+
+    class Hinged(PickPlace):
+        def hc(self) -> dict:
+            return self.rc["hinged"]
+
+        def _axis(self):
+            a = self.world_T_stage[:3, :3] @ np.asarray(self.hc()["axis"], float)
+            return a / np.linalg.norm(a)
+
+        def _axis_pt(self):
+            return self.to_world(self.hc()["axis_pt"])
+
+        def angle_of(self, it) -> float:
+            """The door's opening (rad) from the seen handle: its top centre against the taught closed one."""
+            return hinge_angle(self._axis_pt(), self._axis(), self.to_world(self.hc()["closed"]), it.center)
+
+        def withhold(self, report) -> list[str]:
+            self.mainline, self.report_fn = True, report
+            return ["kit:look_again", "kit:regrasp"]
+
+        def leaf(self, ang: float):
+            """The door leaf at opening `ang` as a perceived-style cuboid (world), for the park's collision check."""
+            d = self.hc().get("door")
+            if not d:
+                return None
+            u0 = self.world_T_stage[:3, :3] @ np.asarray([*d["leaf_dir"][:2], 0.0], float)
+            T = np.eye(4)
+            T[:3, 3] = u0 / np.linalg.norm(u0)
+            u = turn_about(T, np.zeros(3), self._axis(), ang)[:3, 3]
+            top = float(self.to_world([0.0, 0.0, float(d["bottom_z"]) + float(d["height"])])[2])
+            c = self._axis_pt()[:2] + u[:2] * float(d["width"]) / 2
+            return Cuboid(np.array([c[0], c[1], top]), float(d["width"]), float(d["thick"]), float(d["height"]),
+                          float(math.atan2(u[1], u[0])), 999, region="door")
+
+        def outer_ok(self, side: str, ang: float) -> bool:
+            """The arm holding the handle stays on the door's outer side: its base at least `side_margin_m` in front of
+            the leaf's plane at opening `ang` (an arm on the inner side would reach through the leaf). Always true
+            without `outer` (the closed leaf's outer face normal, stage xy)."""
+            hc = self.hc()
+            if not hc.get("outer"):
+                return True
+            n0 = self.world_T_stage[:3, :3] @ np.asarray([*hc["outer"][:2], 0.0], float)
+            T = np.eye(4)
+            T[:3, 3] = n0 / np.linalg.norm(n0)
+            n = turn_about(T, np.zeros(3), self._axis(), ang)[:3, 3]
+            base = np.asarray(self.desc.arms[side].base_pose[:2], float)
+            return float(np.dot(base - self._axis_pt()[:2], n[:2])) >= float(hc.get("side_margin_m", 0.05))
+
+        def swing_plan(self, side: str, it, delta: float, ang: float = 0.0):
+            """The grasp with the longest reachable turn (up to `delta` rad from opening `ang`): (gp, arc poses,
+            reached rad) or None."""
+            hc = self.hc()
+            step = math.radians(float(hc.get("step_deg", 6.0)))
+            n = max(1, int(math.ceil(abs(delta) / step)))
+            ck = {**self._ck(side, finger_q=self.open_q(it)), "ignore_env": "fingers"}
+            ck.pop("dynamic", None)
+            B, a = self._axis_pt(), self._axis()
+            best = None
+            if not self.outer_ok(side, ang):
+                self.note("swing_plan", side=side, inner_side=True, angle_deg=round(math.degrees(ang), 1))
+                return None
+            for flip in (False, True):
+                gp = self.plan_grasp(side, it, flip)
+                if gp is None:
+                    self.note("swing_plan", side=side, flip=flip, grasp=False)
+                    continue
+                q, arc = gp[1], []
+                for k in range(1, n + 1):
+                    if not self.outer_ok(side, ang + delta * k / n):
+                        break
+                    pk = self._about(gp[0], B, a, delta * k / n)
+                    q = self.planners[side].ik(pk, q, collision_kwargs=ck, restarts=4)
+                    if q is None:
+                        break
+                    arc.append(pk)
+                got = delta * len(arc) / n
+                self.note("swing_plan", side=side, flip=flip, steps=len(arc), of=n, reached_deg=round(math.degrees(got), 1))
+                if best is None or abs(got) > abs(best[2]) + 1e-9:
+                    best = (gp, arc, got)
+                if len(arc) == n:
+                    break
+            return best
+
+        def swing_step(self, side: str, it, gp, arc) -> StepResult:
+            pose, q, pre, qp, yaw = gp
+            oq = self.open_q(it)
+            self.caption("handle: approach", cam=f"wrist_{side[0]}")
+            self.ex.gripper(side, oq, max_time=0.8)
+            r = self.plan_and_go(side, qp, label="pre-grasp handle", ck=self._ck(side, finger_q=oq))
+            if not r.ok:
+                return r
+            ck_d = {**self._ck(side, finger_q=oq), "ignore_env": "fingers"}
+            ck_d.pop("dynamic", None)
+            r = self.linear(side, pose, label="descend to handle", ck=ck_d)
+            if not r.ok:
+                return r
+            self.ex.settle(0.1)
+            half = self.true_width(it) / 2
+            self.caption("handle: close")
+            gr = self.ex.gripper(side, max(0.0, half - self.GRIP_PRELOAD), torque=self._grip_torque(), max_time=2.5,
+                                 speed=0.02)
+            pos = float(gr.info.get("position", 0.0))
+            self.note("close_handle", side=side, finger=round(pos, 4), expect=round(half, 4))
+            if pos < half - self.GRIP_PRELOAD - 0.002:
+                self.ex.gripper(side, oq, max_time=0.6)
+                self.linear(side, pre, label="retreat (missed)", ck=ck_d)
+                return StepResult(False, f"grasp missed: fingers closed to {2e3 * pos:.0f} mm (handle {2e3 * half:.0f} mm)")
+            self.caption("swing the door on its hinge")
+            load = float(self.hc().get("load_kg", 2.0))
+            r = StepResult(True, "")
+            for k, pk in enumerate(arc):
+                r = self.linear(side, pk, label=f"swing {k + 1}/{len(arc)}", ck=ck_d, payload=load)
+                if not r.ok:
+                    break
+            self.ex.settle(0.3)
+            self.caption("release")
+            self.ex.gripper(side, oq, max_time=0.8)
+            self.ex.settle(0.3)
+            up = float(self.hc().get("retreat_m", 0.08))
+            tcp = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
+            self.linear(side, tcp.translated(dz=up), label="retreat from handle", ck=ck_d)
+            return r
+
+        def _grip_torque(self) -> float:
+            from lab_autonomy.capacity import GRIPPER   # noqa: PLC0415
+            return GRIPPER.feedforward_torque
+
+        def run_step(self, action) -> dict:
+            hc = self.hc()
+            goal = math.radians(float(hc["goal_deg"]))
+            over = math.radians(float(hc.get("over_deg", 3.0)))
+            tol = math.radians(float(hc.get("tol_deg", 6.0)))
+            tol_hi = math.radians(float(hc.get("tol_hi_deg", hc.get("tol_deg", 6.0))))
+            min_turn = math.radians(float(hc.get("min_turn_deg", 8.0)))
+            arms = list(hc.get("arms") or ("left", "right"))
+            retries = 1 if self.mainline else int(self.cfg.get("retries", 3))
+            verdict = {"success": False, "reason": "", "attempts": 0}
+            for attempt in range(1, retries + 1):
+                verdict["attempts"] = attempt
+                cs, it = self.look("pick")
+                if it is None:
+                    verdict["reason"] = "handle not seen by the pole camera"
+                    if not self._allowed("look_again", verdict["reason"]):
+                        break
+                    cs, it = self.wrist_look("pick", float(self.rc.get("wide_m", 0.04)))
+                    if it is None:
+                        break
+                ang = self.angle_of(it)
+                self.note("handle_seen", attempt=attempt, item=it.as_dict(), angle_deg=round(math.degrees(ang), 1))
+                if goal - tol <= ang <= goal + tol_hi:
+                    verdict = {"success": True, "reason": "", "attempts": attempt, "angle_deg": round(math.degrees(ang), 1)}
+                    break
+                sgn = 1.0 if goal > ang else -1.0
+                delta = goal + sgn * over - ang
+                self.obstacles = []
+                best = None
+                for s in sorted(arms, key=lambda s: abs(self.desc.arms[s].base_pose[1] - it.center[1])):
+                    p = self.swing_plan(s, it, delta, ang)
+                    if p is not None and (best is None or abs(p[2]) > abs(best[1][2]) + 1e-9):
+                        best = (s, p)
+                    if best is not None and len(best[1][1]) and abs(best[1][2]) >= abs(delta) - 1e-6:
+                        break
+                if best is None or abs(best[1][2]) < min(min_turn, abs(delta)) - 1e-6:
+                    verdict["reason"] = "no arm reaches the handle and its turn about the hinge"
+                    break
+                side, (gp, arc, got) = best
+                verdict["arm"] = side
+                self.note("swing", side=side, from_deg=round(math.degrees(ang), 1), turn_deg=round(math.degrees(got), 1),
+                          want_deg=round(math.degrees(delta), 1))
+                r = self.swing_step(side, it, gp, arc)
+                lf = self.leaf(ang + got)
+                self.obstacles = [lf] if lf is not None else []
+                self.park()
+                self.obstacles = []
+                if not r.ok:
+                    verdict["reason"] = r.reason
+                    self.note("swing_failed", reason=r.reason)
+                    if attempt < retries and self._allowed("regrasp", r.reason):
+                        continue
+                    break
+                cs, it2 = self.look("pick")
+                got_ang = self.angle_of(it2) if it2 is not None else None
+                self.note("verify_angle", angle_deg=None if got_ang is None else round(math.degrees(got_ang), 1),
+                          goal_deg=round(math.degrees(goal), 1))
+                if got_ang is not None and goal - tol <= got_ang <= goal + tol_hi:
+                    verdict = {"success": True, "reason": "", "arm": side, "attempts": attempt,
+                               "angle_deg": round(math.degrees(got_ang), 1)}
+                    break
+                verdict["reason"] = ("the door is not turned far enough on its hinge (pole camera)" if got_ang is not None
+                                     else "handle not seen after the turn")
+                if attempt < retries and self._allowed("regrasp", verdict["reason"]):
+                    continue
+                break
+            return verdict
+
+    return Hinged
+
+
+def __getattr__(name):   # tasks.kit.articulated:Articulated / Hinged (lazy: the lab tree only on the box)
     if name == "Articulated":
         cls = make_articulated()
         globals()["Articulated"] = cls
+        return cls
+    if name == "Hinged":
+        cls = make_hinged()
+        globals()["Hinged"] = cls
         return cls
     raise AttributeError(name)

@@ -104,15 +104,16 @@ def build_parser() -> argparse.ArgumentParser:
     def planargs(p):
         p.add_argument("--lanes", type=int, required=True)
         p.add_argument("--hours", type=float, required=True)
-        p.add_argument("--region", action="append", choices=config.LAUNCH_REGIONS,
+        p.add_argument("--region", action="append", choices=config.LAUNCH_REGIONS + list(config.CAMPAIGN_REGIONS),
                        help="restrict the ladder to these regions (repeatable, keeps order)")
         p.add_argument("--type", action="append", dest="types", help="restrict the type ladder (repeatable)")
         p.add_argument("--on-demand-ok", action="store_true", help="add on-demand rungs after spot")
         p.add_argument("--od-max-usd-h", type=float, default=None,
-                       help="with --on-demand-ok: the campaign's on-demand boxes (running ones included) cost at most "
-                            "this $/h at list price; on-demand rungs cheapest per lane first (D64 on-demand fill)")
-        p.add_argument("--od-region", action="append", dest="od_regions", choices=config.LAUNCH_REGIONS,
-                       help="with --od-max-usd-h: on-demand only in these regions (repeatable)")
+                       help="optional (unused since D101, no budget): with --on-demand-ok, the campaign's on-demand "
+                            "boxes (running ones included) cost at most this $/h at list price")
+        p.add_argument("--od-region", action="append", dest="od_regions", choices=config.LAUNCH_REGIONS + list(config.CAMPAIGN_REGIONS),
+                       help="with --on-demand-ok: on-demand only in these regions (repeatable), cheapest per lane "
+                            "first (D64 on-demand fill)")
         p.add_argument("--spot-type", choices=["persistent", "one-time"], default="persistent",
                        help="persistent (stop on interruption; default) or one-time (terminate)")
         p.add_argument("--class", dest="box_class", choices=["gpu", "cpu"], default="gpu",
@@ -126,10 +127,11 @@ def build_parser() -> argparse.ArgumentParser:
     planargs(p)
     p.add_argument("--campaign")
 
-    u = sub.add_parser("up", help="launch/start boxes for a campaign (needs --approve and --max-usd)")
+    u = sub.add_parser("up", help="launch/start boxes for a campaign (needs --approve)")
     planargs(u)
     u.add_argument("--campaign", required=True)
-    u.add_argument("--max-usd", type=float, required=True)
+    u.add_argument("--max-usd", type=float, default=None,
+                   help="optional dollar ceiling for this run's estimate (D101: no budget; nothing here passes one)")
     u.add_argument("--approve", action="store_true")
     u.add_argument("--no-gate", action="store_true", help="skip the health gate (not recommended)")
 
@@ -158,6 +160,11 @@ def build_parser() -> argparse.ArgumentParser:
     i = sub.add_parser("idle-sweep", help="stop own boxes idle ≥ 15 min, no work from anyone (run every few minutes)")
     i.add_argument("--dry-run", action="store_true")
     i.add_argument("--campaign", help="only this campaign's boxes")
+    i.add_argument("--campaign-prefix", help="only campaigns whose name starts with this (e.g. jh-era2-)")
+
+    ca = sub.add_parser("copy-ami", help="copy the account's lab AMI to a region in config.AMI_COPY (tagged)")
+    ca.add_argument("--src-region", default="us-east-1")
+    ca.add_argument("--dst-region", required=True)
 
     g = sub.add_parser("gate", help="re-run the health gate on one own box")
     g.add_argument("--box", required=True)
@@ -214,7 +221,9 @@ def main(argv=None) -> int:
             if any(str(x["result"]).startswith(("refused", "deferred")) for x in r["results"]):
                 return EXIT_REFUSED
         elif args.cmd == "idle-sweep":
-            print(json.dumps(ops.cmd_idle_sweep(args.dry_run, args.campaign), indent=2))
+            print(json.dumps(ops.cmd_idle_sweep(args.dry_run, args.campaign, args.campaign_prefix), indent=2))
+        elif args.cmd == "copy-ami":
+            print(json.dumps(ops.cmd_copy_ami(args.src_region, args.dst_region), indent=2))
         elif args.cmd == "lanes-stop":
             r = ops.cmd_lanes_stop(args.box, args.guest, args.lanes)
             print(json.dumps(r, indent=2))

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run a Hegemon <-> Jane lineage under systemd --user (never a shell: a lineage outlives sessions).
 #
-#   scripts/lineage.sh start N [--generations G] [--candidates K] [--max-usd D] [--bar B]   (resumable: same N resumes)
+#   scripts/lineage.sh start N [--generations G] [--candidates K] [--max-usd D] [--bar B]   (resumable: same N resumes;
+#                                      --max-usd only to resume a lineage started with one: D101, no budget)
 #   scripts/lineage.sh status N        unit state, last log lines, state.json summary, spend
 #   scripts/lineage.sh stop N REASON   writes RUN/STOP (the core stops before the next generation; a running round
 #                                      finishes its current arm); `systemctl --user stop` only if you must
@@ -15,7 +16,7 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 CORE=${HEGEMON_CORE:-$HOME/src/hegemon/core/cli.ts}
 RUN=/data/jane-hegemon/runs/lineage-$N
 UNIT=jane-lineage-$N
-GENS=8; K=3; USD=3000; BAR=0.95
+GENS=8; K=3; USD=; BAR=0.95   # USD: no default since D101 (no budget): without --max-usd the core checks no spend
 while [ $# -gt 0 ]; do
   case $1 in
     --generations) GENS=$2; shift 2 ;;
@@ -33,13 +34,16 @@ PATH="$HOME/.pi/agent/bin:$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH
 # the lineage's slice: the devbox no-starve caps (4 cores / 8 GB) hold for the unit AND every night scope together
 SLICE="jh-lineage-$N.slice"
 ENVS=(--setenv=JH_EXAM="$EXAM" --setenv=AWS_PROFILE=exowatt-sso --setenv=AWS_REGION=us-east-1 --setenv=AWS_PAGER= --setenv=GIT_TERMINAL_PROMPT=0
-      --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}" --setenv=JH_MAX_USD="$USD"
+      --setenv=PATH="$PATH" --setenv=HOME="$HOME" --setenv=JH_PYTHON="${JH_PYTHON:-python3}"
       # the box bundle (floor/ veil/ jane/) is the commit this lineage runs from, never a moving origin/main: other
       # workers' commits must not reach a running lineage's boxes (stage/box.py want_src / sync_src, mjlanes)
       --setenv=JH_SRC_REF="${JH_SRC_REF:-$(git -C "$REPO" rev-parse HEAD)}"
       # each night's own memory slice (Nov 18, overseer; night/sandbox.py memory_scope): every sandbox launch is a
       # transient scope with this MemoryMax inside the lineage's slice, so a night can only ever kill itself
       --setenv=JH_NIGHT_SLICE="$SLICE" --setenv=JH_NIGHT_MEMORY_MAX="${JH_NIGHT_MEMORY_MAX:-3G}")
+# D101: --max-usd only for a restart of a lineage that ran with one (lineage 8); a new lineage passes none
+USDARGS=()
+if [ -n "$USD" ]; then ENVS+=(--setenv=JH_MAX_USD="$USD"); USDARGS=(--max-usd "$USD"); fi
 # the lab commit the boxes run is THIS lineage's exam's `lab_commit` (Nov 19 apparatus fix: stage/exam.py, frozen, reads
 # lab_commit from pack/exam.json = lineage 1's cb81121, so lineage 4's boxes ran cb81121 although its exam pins cce64b7;
 # lab_commit() honours JH_LAB_COMMIT first). Lineages 1-3 pin cb81121: unchanged for them.
@@ -99,7 +103,7 @@ case $cmd in
       -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
       node "$CORE" run --pack "$REPO/pack" --domain harness --out "$RUN" --generations "$GENS" --candidates "$K" \
-        --drafter bedrock --effort "${JH_DRAFT_EFFORT:-high}" --max-usd "$USD" --bar "$BAR"
+        --drafter bedrock --effort "${JH_DRAFT_EFFORT:-high}" "${USDARGS[@]}" --bar "$BAR"
     echo "started $UNIT -> $RUN (log $RUN/lineage.log)" ;;
   status)
     timeout 10 systemctl --user --no-pager status "$UNIT" 2>/dev/null | head -5 || true

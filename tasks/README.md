@@ -256,6 +256,61 @@ use).
    contract: `tasks.validate --checks 1,4,5`, `tasks.reference check`, the canary windows. Prototypes keep task.json
    `status: "prototype"`: `tasks.validate.set_pool` then writes `pool: "prototype"`, never `ready`.
 
+## Family 9: long multi-step jobs (D99; era2-multi, Nov 23)
+
+One work order, **3 to 6 ordered sub-goals across at least two families, where a later step needs an earlier one's
+result** (the drawer must be open before the part comes out; it is closed only after). Three placements in a row are
+not a long job. Kit module: `tasks/kit/multistep.py`; prototypes T991 (open the drawer, take the carton out to the kit
+tray, close the drawer) and T992 (open the drawer, put the carton from the deck in it, close it).
+
+| piece | where | what |
+|---|---|---|
+| referee | `gt.py`: `from tasks.kit.multistep import score` | `gt_cfg.goals`: ordered `[{name, at?, checks?}]` (below) |
+| event trace | `tasks.kit.register` -> `multistep.monitor_class` | for a task with `gt_cfg.goals` only: the goals' objects' stage poses and joint coordinates (machine.list) every `gt_cfg.trace_dt_s` (0.2 s) of sim time, read from the simulator by the referee's monitor |
+| teacher | `routine.py`: `Routine = make_chain()` | `routine_cfg.chain.stages`: `[{name, routine, cfg}]`, `retry` (1) |
+| partial credit | `gt.subgoals` -> lane row `subgoals` -> RunScore `metrics.subgoal_frac` -> per-family `P` | never in success, O, K or F |
+
+**Goals.** `checks` = any kit check kinds, read from the world at the end (all_of). `at` = one predicate on the trace
+(`joint` min/max, `in_region` with an optional `frame` object, `left_start`, `in_slot`, `upright`, `face_up`; `"not":
+true` negates); goal i's time is the first sample at or after goal i-1's at which it holds, so "closed after the part came
+out" is checked, not "closed at the end". A goal is reached when its `at` matched in sequence and its `checks` hold.
+Success = every goal (all-or-nothing, comparable with every task). `subgoals = {of, reached, in_order, frac, times,
+goals}`; `checks` = one `[goal, reached]` per goal, so the lab judge's `progress.parts_done_in_order` and
+`failure_mode` (`gt_fail:<first goal missed>`) come for free (no frozen file changes). The last goal needs end checks;
+`multistep.check_cfg` lists authoring errors. Without a trace a goal with `at` is never assumed reached.
+
+**Stages.** Each stage is an existing family teacher through its public entry point, with its own whole routine_cfg:
+`tasks.kit.articulated:make_articulated` (the drawer pull; the same teacher pushes a drawer shut with `dir` reversed and
+`closed_xy` = the handle at the opening the pull leaves), `tasks.kit.routine:PickPlace` (any pick and place, `spots`,
+`insert`, `slide` ...), `tasks.kit.inhand:make_reorient_up` (the pivot), a READY task's own `Routine`. A `make_*` factory
+is called. `movable` becomes the union of every stage's targets (a part one stage moves is never in another stage's
+collision map). Each stage's own pole-camera check decides it; a failed stage is retried once (teacher), and in the
+mainline that in-run retry is withheld as `kit:restage`: the supervisor's attempt loop re-runs the chain, which skips
+the stages already done and resumes at the first one not done. Stages share the bench; every stage builds its own
+planners (a few seconds each at episode start).
+
+**Authoring 4 + 2 jobs quickly.**
+1. Pick a chain whose every stage is a READY (or teacher-validated) task's skill, in that task's admitted room, and
+   whose order is forced by the world: something inside a drawer or lidded box, a part that must be stood up before it
+   fits, a rack cell that must be emptied first, a drawer closed on what was put in. Cross at least two families.
+   Copy the room's task exactly as admitted (room, stock, dressing, light) and add only the job's parts
+   (`gen_multi.py` in `sealed/ft-validate/_multi/` is the generator for T991/T992: copies T931, adds a box-mesh carton,
+   writes task.json, routine.py, gt.py).
+2. Copy each stage's cfg from the READY task it comes from (its validated pick/place regions, grip depth, pull goal).
+   Only what the earlier stage changes is new: a pick region where the previous stage leaves the part (inside the
+   opened drawer: surface_z = the drawer floor, the region inside its walls), a `closed_xy` from the open pose.
+3. Parts that ride another body (a carton in a drawer) are laid out with `rel` to it, so `v:ajar`-style conditions move
+   them together.
+4. Conditions: nominal + 2 that change one stage each (a start state, a load, a turned part). Every condition must leave
+   the chain solvable by the teacher (contract check 1 on every cell).
+5. horizon and timeouts: `horizon_s` 480 (only learned policies read it), `episode_timeout_s` 3600 (the lane's
+   default; raise it only for jobs whose teacher runs past ~25 min of wall time).
+6. Reference check early: a chain of stages the frozen reference already does (drawer pull 0.96, stand-up 1.0) scores
+   about the product of their rates; the whole-chain mainline has no in-run retry (`kit:restage`), so a 3-4 stage
+   chain sits below the single tasks. Measure it as soon as the teacher works.
+7. Ids T991-T999 (`family` 9, ledger family `long-multi-step`, `authored_for` 10); claim rooms in
+   /data/jane-hegemon/era2/rooms-step2.txt.
+
 ## The diversity ledger (D60)
 
 `diversity-ledger.json` holds one entry per task ever authored (P4a included): its verbs, the objects acted on, the

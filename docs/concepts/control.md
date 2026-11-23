@@ -5,7 +5,7 @@ part (the Veil decides), and whether Hegemon can change it (the domain kind deci
 
 | part | owner | Jane can see it? | Hegemon can change it? |
 |---|---|---|---|
-| Objective, bar, budget, go for GPU spend | **Felipe** | no | no |
+| Objective, bar, and whether a budget exists (none since D101) | **Felipe** | no | no |
 | Referee (`learning/eval/referee.py`), physics, robot models (no limits, ever) | **human** (Felipe/Collin) | no | no: frozen into the exam digest |
 | arch-bench CLI and lanes | **Collin** (harness of record) | no | only through published CLI; PRs reviewed |
 | Scenario library (task × scene × materials state × event timeline) | **Hegemon** `scenarios` (additive) | as "work orders", veiled | yes, between lineages |
@@ -30,8 +30,8 @@ part (the Veil decides), and whether Hegemon can change it (the domain kind deci
 - **Frozen means digested.** The referee, physics and robot models are frozen into the exam digest
   (`examDigest`: splits + reps, every instrument domain's files, every frozen path's bytes). Every
   generation recomputes it and fails on drift: an out-of-band edit is caught, not just forbidden.
-- **The human-owned row is short on purpose.** Felipe owns the objective, the bar, the budget and every
-  go for GPU spend. Felipe and Collin own the referee, physics and the robot models, which never get
+- **The human-owned row is short on purpose.** Felipe owns the objective, the bar and whether there is a
+  budget (none since D101, Nov 23). Felipe and Collin own the referee, physics and the robot models, which never get
   limits. Collin owns arch-bench, the harness of record for all robot eval and training; Hegemon calls
   it only through its published CLI.
 - **Hegemon's fleet power is bounded three ways:** the quota as it is today (it never asks for more),

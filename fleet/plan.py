@@ -11,9 +11,13 @@ def ladder(regions=None, types=None, allow_od: bool = False, od_regions=None,
     cheapest per lane first (list price / lanes per box), not region then type."""
     regions = [r for r in (regions or config.LAUNCH_REGIONS) if "ami" in config.REGION_CFG.get(r, {})]
     types = types or config.LAUNCH_TYPES
-    rungs = [(r, t, "spot") for r in regions for t in types]
+    def offered(r, t):   # a region that lists its types (Tokyo: no g7) launches only those
+        rt = config.REGION_CFG[r].get("types")
+        return rt is None or t in rt
+    rungs = [(r, t, "spot") for r in regions for t in types if offered(r, t)]
     if allow_od:
-        od = [(r, t, "on-demand") for r in regions for t in types if od_regions is None or r in od_regions]
+        od = [(r, t, "on-demand") for r in regions for t in types
+              if offered(r, t) and (od_regions is None or r in od_regions)]
         if od_by_lane_price:
             od = [x for _, x in sorted(enumerate(od), key=lambda ix: (
                 config.od_price(ix[1][0], ix[1][1]) / max(1, config.lanes_for(ix[1][1])), ix[0]))]
@@ -40,10 +44,12 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
     class, market): vCPU}; spot_by_region: {region: {(az, type): usd_h}}; guests: guest-pool boxes with spare
     capacity [{name, region, lanes_free}] — used before anything is started or launched (no AWS action).
     cpu_per_lane: vCPU per lane on CPU box types (config.CPU_PER_LANE when None); GPU types ignore it.
-    od_usd_h_cap (D64 on-demand fill, with allow_od): the campaign's on-demand boxes, the running ones included, never
-    cost more than this $/h at list price; on-demand rungs then go cheapest per lane first, only in `od_regions`
-    (None: every ladder region). None: on-demand as before (uncapped, region then type)."""
+    od_regions (D64 on-demand fill, with allow_od): on-demand rungs only in these regions, cheapest per lane first.
+    od_usd_h_cap: an optional $/h ceiling on the campaign's on-demand boxes (running ones included) at list price; no
+    caller in this repo passes one since D101 (no budget). Neither: on-demand as before (every region, region then
+    type)."""
     head = dict(headroom)
+    od_fill = od_usd_h_cap is not None or od_regions is not None   # D64 on-demand fill (regions, lane-price order)
     items, have = [], 0
     od_used = 0.0
     for b in own:
@@ -87,10 +93,11 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
             items.append({"action": "skip-start", "id": b["id"], "region": b["region"], "type": b["type"],
                           "market": b["lifecycle"], "why": f"no {k[1]} {k[2]} headroom in {k[0]}"})
             continue
-        if b["lifecycle"] == "on-demand" and od_usd_h_cap is not None:
+        if b["lifecycle"] == "on-demand" and od_fill:
             if not allow_od or (od_regions is not None and b["region"] not in od_regions) or not od_ok(b["region"], b["type"]):
                 items.append({"action": "skip-start", "id": b["id"], "region": b["region"], "type": b["type"],
-                              "market": b["lifecycle"], "why": f"over the on-demand cap ${od_usd_h_cap:g}/h"})
+                              "market": b["lifecycle"], "why": "on-demand outside the fill's regions" if
+                              od_usd_h_cap is None else f"over the on-demand cap ${od_usd_h_cap:g}/h"})
                 continue
             od_used += config.od_price(b["region"], b["type"])
         head[k] -= config.type_info(b["type"])[0]
@@ -102,8 +109,7 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
         need -= n
 
     # 2. launch new boxes down the ladder
-    rungs = ladder(regions, types, allow_od, od_regions if od_usd_h_cap is not None else None,
-                   od_by_lane_price=od_usd_h_cap is not None)
+    rungs = ladder(regions, types, allow_od, od_regions, od_by_lane_price=od_fill)
     while need > 0:
         chosen = None
         for rung in rungs:
@@ -131,8 +137,8 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
     acts = [i for i in items if i["action"] in ("start", "launch")]
     usd_h = round(sum(i["usd_h"] or 0 for i in acts), 3)
     extra = {}
-    if od_usd_h_cap is not None:   # D64: what the on-demand fill adds and holds (GPU plans without it keep their shape)
-        extra = {"od_usd_h_cap": od_usd_h_cap, "od_usd_h": round(od_used, 3),
+    if od_fill:   # D64: what the on-demand fill adds and holds (GPU plans without it keep their shape)
+        extra = {**({"od_usd_h_cap": od_usd_h_cap} if od_usd_h_cap is not None else {}), "od_usd_h": round(od_used, 3),
                  "lanes_on_demand_planned": sum(i["lanes"] for i in acts if i["market"] == "on-demand"),
                  "lanes_on_demand_existing": sum(b.get("lanes") or config.lanes_for(b["type"], b.get("vcpu"))
                                                  for b in own if b["state"] in config.RUNNING_STATES

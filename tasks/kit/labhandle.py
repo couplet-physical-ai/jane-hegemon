@@ -17,6 +17,14 @@
 - The teacher is the kit's PickPlace with `place.spots` = the cells in order (the first free one), `hm_res` 0.002, a
   grasp on the top 6 mm (`grip_depth`: the fingers stay above racked neighbours' tops) and a release target 4 mm into
   the cell (`drop_clear` = depth - 4 mm; the descent's 20 mm contact tail may take it further down).
+- `PrecisePickPlace` (routine_cfg `precise`: {widen, max_shift_m}): before the grasp, a wrist-camera look straight down
+  over the item (the pole camera's oblique view puts a 20 mm item's centre 2-4 mm off, which a +-4 mm lead-in or a
+  +-3 mm centring cannot absorb); the grasp is then centred on what the wrist camera saw. It is a look-again branch:
+  withheld in the mainline (the robot grasps where the pole camera saw it) unless the supervisor's decision restores it.
+- `keyed_slot_orb(...)` (authoring): a holder with ONE chamfered slot for a ribbed cassette (a box with a full-height
+  rib on one end face): the slot is the body + clearance with a notch for the rib at its +x end, so the cassette goes in
+  one way round only (turned end for end, the rib meets the slot's end wall and it stands proud). `keyed_slot_center`
+  gives the body's seated centre (the gt slot) and the perceived top-face centre (body + rib) the release aims at.
 Not built yet (honest list): weighing on the balance (lab_autonomy.balance is the lab's own P2 routine on a lab-equip
 balance with its behaviour model; a kit wrapper for a task stage needs that asset in the setting and its tare/read
 protocol), dosing (particles, step 3), caps and septa. No limits anywhere.
@@ -71,6 +79,51 @@ def rack_orb(name: str, center, floor_z: float, rows: int, cols: int, inner: flo
     return head + f'part "{name}" {{\n  mu_static = 0.35  mu_dynamic = 0.3  restitution = 0.05\n' + "\n".join(L) + "\n}\n"
 
 
+def keyed_slot_orb(name: str, center, floor_z: float, length: float, width: float, depth: float, key_len: float,
+                   key_w: float, clear: float = 0.001, wall: float = 0.010, color: str = "#f2f1ec", base: float = 0.004,
+                   ridge: bool = True, comment: str = "") -> str:
+    """Orb part text of a one-slot keyed holder (absolute stage coordinates, slot along +x, the key notch at +x; instance
+    at [0, 0, 0], body = "static"). center: the slot's body centre (where the cassette body's centre seats); floor_z: the
+    slot's floor (the base plate's top). Every wall and ridge is a box collider; ridges as rack_orb (45-degree bars whose
+    diagonal is the wall's thickness: a chamfered mouth)."""
+    cx, cy = float(center[0]), float(center[1])
+    Lc, Wc = length + 2 * clear, width + 2 * clear
+    nl, nw = key_len + clear, key_w + 2 * clear
+    x0, x1 = -Lc / 2 - wall, Lc / 2 + nl + wall
+    walls = [  # (x0, x1, y0, y1, along) local to the body centre
+        (x0, x1, Wc / 2, Wc / 2 + wall, "x"), (x0, x1, -Wc / 2 - wall, -Wc / 2, "x"),
+        (x0, -Lc / 2, -Wc / 2, Wc / 2, "y"), (Lc / 2 + nl, x1, -Wc / 2, Wc / 2, "y"),
+        (Lc / 2, Lc / 2 + nl, nw / 2, Wc / 2, "x"), (Lc / 2, Lc / 2 + nl, -Wc / 2, -nw / 2, "x")]
+    L = []
+
+    def box(s, a, rpy=None):
+        r = f" rpy = [{rpy[0]}, {rpy[1]}, {rpy[2]}] deg" if rpy else ""
+        g = f'size = [{s[0]:.5f}, {s[1]:.5f}, {s[2]:.5f}] m at = [{a[0]:.5f}, {a[1]:.5f}, {a[2]:.5f}] m' + r
+        L.append(f'  visual "box" {{ {g} color = "{color}" }}')
+        L.append(f'  collision "box" {{ {g} }}')
+
+    box([x1 - x0, Wc + 2 * wall, base], [cx + (x0 + x1) / 2, cy, floor_z - base / 2])
+    for (a0, a1, b0, b1, along) in walls:
+        sx, sy = a1 - a0, b1 - b0
+        ax, ay = cx + (a0 + a1) / 2, cy + (b0 + b1) / 2
+        box([sx, sy, depth], [ax, ay, floor_z + depth / 2])
+        if ridge:
+            if along == "x":
+                rs = sy / math.sqrt(2.0)
+                box([sx, rs, rs], [ax, ay, floor_z + depth], rpy=(45, 0, 0))
+            else:
+                rs = sx / math.sqrt(2.0)
+                box([rs, sy, rs], [ax, ay, floor_z + depth], rpy=(0, 45, 0))
+    head = f"# {comment}\n" if comment else ""
+    return head + f'part "{name}" {{\n  mu_static = 0.35  mu_dynamic = 0.3  restitution = 0.05\n' + "\n".join(L) + "\n}\n"
+
+
+def keyed_slot_center(center, key_len: float) -> tuple[list[float], list[float]]:
+    """(the body's seated centre = the gt slot, the body + rib top face's centre = the release target), slot along +x."""
+    cx, cy = float(center[0]), float(center[1])
+    return [round(cx, 5), round(cy, 5)], [round(cx + key_len / 2, 5), round(cy, 5)]
+
+
 def in_slot_ok(T, c: dict) -> bool:
     import numpy as np   # noqa: PLC0415 - box side (the referee)
     T = np.asarray(T, float)
@@ -82,3 +135,53 @@ def in_slot_ok(T, c: dict) -> bool:
         return False
     tol = float(c.get("tol_xy", 0.003))
     return any(math.hypot(p[0] - s[0], p[1] - s[1]) <= tol for s in c["slots"])
+
+
+_PRECISE: list = []
+
+
+def _precise_class():
+    if _PRECISE:
+        return _PRECISE[0]
+    from tasks.kit.routine import PickPlace   # noqa: PLC0415 - box side (lab_autonomy)
+
+    class PrecisePickPlace(PickPlace):
+        """The kit's pick and place with a wrist look straight down over the item before the grasp (routine_cfg
+        `precise`); everything else is PickPlace."""
+
+        def choose_arm(self, it, flip: bool = False, key: str = "place"):
+            pc = self.rc.get("precise")
+            if pc and key == "place" and getattr(it, "region", "") == "pick" and getattr(self, "_refined", None) is not it:
+                self.refine(it, pc)
+            return super().choose_arm(it, flip, key)
+
+        def refine(self, it, pc: dict) -> None:
+            import numpy as np   # noqa: PLC0415
+
+            self._refined = it
+            if not self._allowed("look_again", "the item's centre is seen only obliquely by the pole camera"):
+                return
+            cs, _ = self.wrist_look("pick", float(pc.get("widen", 0.03)), np.asarray(it.center[:2], float))
+            best = None
+            for c in cs:
+                if not math.isfinite(self.match(c)):
+                    continue
+                d = float(np.linalg.norm(np.asarray(c.center[:2]) - np.asarray(it.center[:2])))
+                if d <= float(pc.get("max_shift_m", 0.015)) and (best is None or d < best[0]):
+                    best = (d, c)
+            if best is None:
+                self.note("precise_look", found=False, pole=it.as_dict())
+                return
+            c = best[1]
+            self.note("precise_look", found=True, shift_mm=round(1e3 * best[0], 1), pole=it.as_dict(), wrist=c.as_dict())
+            it.center = np.asarray(c.center, float)
+            it.yaw, it.major, it.minor = c.yaw, c.major, c.minor
+
+    _PRECISE.append(PrecisePickPlace)
+    return PrecisePickPlace
+
+
+def __getattr__(name: str):   # lazy: the authoring side imports this module without lab_autonomy
+    if name == "PrecisePickPlace":
+        return _precise_class()
+    raise AttributeError(name)

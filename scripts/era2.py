@@ -33,7 +33,9 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   conditions;
 - the wall time: dev cells per library (known L2 off + on, first-time dev at the plan's R) x 5.45 Isaac lane-min a cell
   (scripts/capacity_plan.py ISAAC_CELL_MIN) x 2 libraries / lanes. Above --max-hours a library pair, the dev reps are
-  cut first (coverage before precision, addendum 1), down to 2; the cut is recorded in the exam (era2.reps_cut).
+  cut first (coverage before precision, addendum 1), down to 2; the cut is recorded in the exam (era2.reps_cut). A
+  wall-time rule, never a cost rule (D101): the report also gives `lanes_for_full_reps`, the lane count that runs the
+  full reps within --max-hours a library pair (adding lanes is the answer D101 prefers to cutting reps).
 """
 from __future__ import annotations
 
@@ -376,6 +378,28 @@ def wall_hours(cells: int, lanes: int) -> float:
     return 2 * cells * ISAAC_CELL_MIN / max(1, lanes) / 60
 
 
+def dev_lane_minutes(exam: dict, ft_dev: dict[str, dict], R: int, cell_min: dict | None) -> float:
+    """Isaac lane-minutes per library with each dev cell at its family's lane-minutes (`era2.cell_min` {"<family>":
+    min}; a family not named takes ISAAC_CELL_MIN). D99 family 9's long jobs run several times a pick-and-place cell's
+    wall time (tasks/README.md "Family 9"), so a flat 5.45 would under-plan a step that has them."""
+    w = lambda f: float((cell_min or {}).get(str(f), ISAAC_CELL_MIN))   # noqa: E731
+    g = (exam.get("graduated") or {}).get("tasks") or {}
+    dr = exam.get("dev_reps") or {}
+    reg = set(((dr.get("regression") or {}).get("scenarios")) or ())
+    n_on_k = len(exam.get("dev_on_reps") or [0])
+    tot = 0.0
+    scen = [f"{exam['task']}/{c}/{p}" for c in exam["conditions"] for p in exam["profiles"]] + FT.graduated_scenarios(exam)
+    for s in scen:
+        t = s.split("/", 1)[0]
+        f = int(exam.get("task_family") or 0) if t == exam["task"] else int(FAM.spec_family(g.get(t)) or 0)
+        off = (int(dr["regression"]["reps"]) if s in reg else int(dr["default"])) if dr else int(exam["reps"])
+        tot += (off + n_on_k) * w(f)
+    n_on = len((exam.get("first_time") or {}).get("dev_on_reps") or exam.get("dev_on_reps") or [0])
+    for t, sp in ft_dev.items():
+        tot += len(FT.task_scenarios(t, sp)) * (R + n_on) * w(sp.get("family") or 0)
+    return tot
+
+
 def frozen_compiler(n: int, repo: Path = REPO):
     """stage/exam.py as lineage n will compile it: main's, with lineage n's pending boundary patch applied to a temp copy
     when there is one that still applies (D81: the driver applies it at the boundary, before the freeze). -> (module,
@@ -438,8 +462,11 @@ def seed_pages(n: int, exam: dict, repo: Path = REPO) -> dict:
 
 def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, used: set[str], *,
               lanes: int = DEFAULT_LANES, max_hours: float = 10.0, p4a_conditions: int = DEFAULT_P4A_CONDITIONS,
-              known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None) -> dict:
-    """The step exam (lineage n) from lineage m's exam, the task packages and the ready pool. -> {exam, report}."""
+              known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None,
+              cell_min: dict | None = None) -> dict:
+    """The step exam (lineage n) from lineage m's exam, the task packages and the ready pool. -> {exam, report}.
+    cell_min: {"<family>": Isaac lane-minutes a cell} for families slower than ISAAC_CELL_MIN (written to era2.cell_min
+    and used for the wall time; absent = every cell at ISAAC_CELL_MIN, as before)."""
     L = _lineages()
     m = n - 1
     tg = {int(f): v for f, v in (targets or {}).items()} if targets else FAM.targets(step=step)
@@ -570,7 +597,8 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         e.pop("first_time")
     e.update({"era": 2, "families": fams, "task_family": 0,
               "era2_step": {"n": step, "end_after_gen": 1},
-              "era2": {**params, "targets": {str(f): tg[f] for f in fams}, "reserve": reserve}})
+              "era2": {**params, "targets": {str(f): tg[f] for f in fams}, "reserve": reserve,
+                       **({"cell_min": {str(k): float(v) for k, v in cell_min.items()}} if cell_min else {})}})
     # the wrist sensor's faults per profile (stage/variants/touch.toml; floor/touchfaults.py, stage/touchspec.py): in the
     # exam file, so in its digest; reg is none, hard perturbs the wrist as it does the cameras and the gripper sensors
     st = TF.load_profiles()
@@ -587,9 +615,16 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         plan = FT.plan_power({**ex, "first_time": {**(ex.get("first_time") or {}), "tasks": ft_new}},
                              sorted(dev_split), held) if dev_split else {"R": 0}
         c = dev_cells_per_library(ex, dev_split, int(plan["R"]))
+        if cell_min:   # per-family lane-minutes (era2.cell_min)
+            mins = dev_lane_minutes(ex, dev_split, int(plan["R"]), cell_min)
+            return {"R": int(plan["R"]), "cells": c, "hours_per_library_pair": round(2 * mins / max(1, lanes) / 60, 2),
+                    "lane_hours_per_library_pair": round(2 * mins / 60, 1), "lane_min": round(mins, 1)}
         return {"R": int(plan["R"]), "cells": c, "hours_per_library_pair": round(wall_hours(c["total"], lanes), 2),
                 "lane_hours_per_library_pair": round(wall_hours(c["total"], 1), 1)}
     before = measure(e)
+    # D101: the lanes that run the full reps within max_hours a library pair (the alternative to any cut below)
+    lanes_full = max(1, -(-int(round(before["lane_hours_per_library_pair"] * 60 if cell_min else
+                                       wall_hours(before["cells"]["total"], 1) * 60)) // max(1, int(round(max_hours * 60)))))
     cut = None
     m_ = before
     while m_["hours_per_library_pair"] > max_hours and int((e.get("dev_reps") or {}).get("default") or 0) > MIN_DEV_REPS:
@@ -607,9 +642,10 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                                    "lane_hours_per_library_pair": round(wall_hours(ref_c["total"], 1), 1)} if ref_c else None)
     report.update({"cells_per_library": m_["cells"], "R": m_["R"], "hours_per_library_pair": m_["hours_per_library_pair"],
                    "lane_hours_per_library_pair": m_["lane_hours_per_library_pair"],
-                   "lanes": lanes, "max_hours": max_hours, "reps_cut": cut,
+                   "lanes": lanes, "max_hours": max_hours, "reps_cut": cut, "lanes_for_full_reps": lanes_full,
                    **({"before_cut": before} if cut else {}),
-                   "assumption": f"{ISAAC_CELL_MIN} Isaac lane-min a cell (lineage 3 gen 0); new families may be slower"})
+                   "assumption": f"{ISAAC_CELL_MIN} Isaac lane-min a cell (lineage 3 gen 0); new families may be slower"
+                                 + (f"; per family {cell_min}" if cell_min else "")})
     e["_doc"] = (f"Lineage-{n} exam: D99 Era 2 step {step} (written by scripts/era2.py plan from lineage {m}'s exam). "
                  f"Families {fams}; P4a cut to {len(conds)} conditions; {len(keep0)} graduated pick-and-place tasks "
                  f"kept (room- and verb-balanced, seed {ERA2_SEED}); {len(known_new)} direct-known tasks; "
@@ -659,6 +695,9 @@ def text_report(r: dict) -> str:
                f"{r.get('R')}); est. {r.get('hours_per_library_pair')} h per library pair at {r.get('lanes')} lanes "
                f"({r.get('lane_hours_per_library_pair')} lane-h; {r.get('assumption')})"
                + (f"; reps cut: {r['reps_cut']}" if r.get("reps_cut") else ""))
+    if r.get("lanes_for_full_reps"):
+        out.append(f"  full reps within {r.get('max_hours')} h a library pair need {r['lanes_for_full_reps']} lanes "
+                   f"(planned {r.get('lanes')}; D101: add lanes rather than cut reps)")
     pv = r.get("previous_lineage")
     if pv:
         out.append(f"  for scale, lineage {pv['lineage']}: {pv['cells_per_library']['total']} dev cells per library, est. "
@@ -692,6 +731,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ft-dev", type=int, default=None)
     p.add_argument("--ft-heldout", type=int, default=None)
     p.add_argument("--targets", default=None, help='JSON {"<family>": {"known": k, "first_time": f}}')
+    p.add_argument("--cell-min", default=None, help='JSON {"<family>": Isaac lane-min a cell} (era2.cell_min; '
+                                                    'family 9 long jobs, tasks/README.md)')
     p.add_argument("--write", action="store_true", help="write pack/exams/lineage-<n>.json (never over an existing one)")
     p.add_argument("--json", action="store_true")
     e1 = sub.add_parser("era1")
@@ -714,7 +755,8 @@ def main(argv: list[str] | None = None) -> int:
                  "heldout": a.ft_heldout if a.ft_heldout is not None else FAM.DEFAULT_FT_SPLIT["heldout"]}
     out = plan_step(a.step, n, exam_m, Path(a.tasks_dir), ledger, used_ids(exams, n - 1), lanes=a.lanes,
                     max_hours=a.max_hours, p4a_conditions=a.p4a_conditions, known_cap=a.known_cap, ft_split=split,
-                    targets=json.loads(a.targets) if a.targets else None)
+                    targets=json.loads(a.targets) if a.targets else None,
+                    cell_min=json.loads(a.cell_min) if a.cell_min else None)
     print(json.dumps(out["report"], indent=1) if a.json else text_report(out["report"]))
     if a.write:
         if not out["report"].get("ready", True):

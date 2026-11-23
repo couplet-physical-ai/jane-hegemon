@@ -14,16 +14,18 @@ unit `jane-lineages.service` (scripts/systemd/) runs `lineages.py run` forever. 
 
 States of the active lineage (the lowest runs/lineage-N with ADOPTION-RULE.md, no ended.json and no started successor):
   running      unit jane-lineage-N (or -final, or a helper jane-lineage-N-*) is active: wait
-  STOP         RUN/STOP exists: do nothing (its owner restarts; the driver never deletes a STOP)
-  budget STOP  RUN/STOP says `budget: ...` (scripts/spend.py: the honest total reached budget - reserve) and the unit
-               is inactive: ended (final if promoted, ended.json, STATUS, archive), then runs/BLOCKED-budget, no next
+  STOP         RUN/STOP exists: do nothing (its owner restarts; the driver never deletes a STOP). Exception: a
+               retired `budget: ...` STOP (the spend tracker's, gone since D101) has no owner: the driver renames it
+               to STOP.retired-budget-<time> and the lineage goes on
   crashed      exited without a stop line: restart with the same arguments (backoff; 5 in 2 h -> RUN/BLOCKED, hourly)
-  ended        a real stop (plateau / budget / bar / its generations): final if promoted, ended.json, next lineage
+  ended        a real stop (plateau / bar / its generations): final if promoted, ended.json, next lineage. The core's
+               own `budget: ...` stop (an old --max-usd) is no end since D101: resumed without --max-usd
   not started  frozen but never started: verify the digest, start
-Between lineages (the highest lineage has ended.json): exam, rule, seed, budget, live checkout pull, freeze, start.
+Between lineages (the highest lineage has ended.json): exam, rule, seed, live checkout pull, freeze, start.
+No budget (D101): nothing here stops, holds or sizes anything on money; a new lineage starts without --max-usd.
 
 Files: RUN/driver.json, RUN/ended.json, RUN/BLOCKED, RUN/seed-library{,.json}, RUN/freeze.log; $JH_ROOT/driver/
-{LAST.md, driver.log, BLOCKED}; $JH_ROOT/runs/BLOCKED-budget (the one hard stop: the budget is spent).
+{LAST.md, driver.log, BLOCKED}. An old $JH_ROOT/runs/BLOCKED-budget is ignored (D101).
 """
 from __future__ import annotations
 
@@ -31,7 +33,6 @@ import argparse
 import calendar
 import hashlib
 import json
-import math
 import os
 import re
 import shutil
@@ -64,22 +65,16 @@ SCRATCH = Path(os.environ.get("JH_DRIVER_CHECKOUT", str(ROOT / "driver-checkout"
 REMOTE = os.environ.get("JH_REMOTE_URL", "https://github.com/Exowatt-Labs/jane-hegemon.git")
 CORE = Path(os.environ.get("HEGEMON_CORE", str(HOME / "src/hegemon/core/cli.ts")))
 LIBS = Path(os.environ.get("JH_LIBS", str(ROOT / "libs")))
-TOTAL_USD = float(os.environ.get("JH_TOTAL_USD", "10000"))   # Felipe: $5,000 (D35), $10,000 from Nov 18 (D57)
-SPEND_DIR = Path(os.environ.get("JH_SPEND_DIR", str(ROOT / "spend")))   # scripts/spend.py outputs (total.json)
-SPEND_STALE_S = 3600             # spend.py needs the same AWS SSO as the archive: an hour without a run is loud
 ARCHIVE_DIR = Path(os.environ.get("JH_ARCHIVE_DIR", str(ROOT / "archive")))   # scripts/archive.sh state
-BUDGET_STOP = "budget:"          # RUN/STOP text written by scripts/spend.py at the honest budget stop
+RETIRED_BUDGET = "budget:"       # D101: an old spend-tracker RUN/STOP or the core's own --max-usd stop: never an end
 FLEET_DIR = Path(os.environ.get("FLEET_DIR", str(ROOT / "fleet")))   # the fleet controller's status.json
 # D83: F_ref, the frozen reference's first-time dev score per lineage (stage/refarm.py writes it; only this driver reads it)
 REF_RESULTS = Path(os.environ.get("JH_REFERENCE_RESULTS", str(ROOT / "reference" / "results")))
 SPEED_FROM = 4                   # D63: the capacity plan and the warm pool act on lineage 4 and later only
 WARM_EVERY_S = 1800              # D63 warm pool: at most one `fleet up` per lineage per 30 min
-WARM_USD_PER_LANE_H = 0.75       # its --max-usd: planned lanes x this x WARM_HOURS (g7.8xlarge spot ~$4.5/h / 6 lanes)
 WARM_HOURS = 4
 WARM_OD_RELEASE_EVERY_S = 600    # D64: the on-demand release (lineage end, a hold, a shrink) acts at most every 10 min
 STATUS_FRESH_S = 900             # fleet status.json older than this: the warm pool does nothing
-FINAL_RESERVE_USD = 150.0
-MIN_START_USD = 300.0
 POLL_S = 60
 CRASH_WINDOW_S, CRASH_LIMIT, BLOCKED_RETRY_S = 7200, 5, 3600
 STOP_LIFTED_GRACE_S = 900       # a STOP's owner (e.g. boundary-restart.sh) removes it, pulls, then restarts
@@ -101,7 +96,7 @@ CONSUMED_HARNESS_FILES = {"start-library.json"}
 def adoptable_files(files: dict) -> dict:
     """A champion's harness files as jane/ on main takes them (the consumed files left out, D78)."""
     return {k: v for k, v in (files or {}).items() if k not in CONSUMED_HARNESS_FILES}
-REAL_END = ("budget:", "plateau:", "bar ", "ran ")
+REAL_END = ("plateau:", "bar ", "ran ")   # D101: "budget:" is no end any more
 MARKER = re.compile(r"(?m)^(?:\S+ lineages: (?:start|restart|resume)\b.*|\S+ boundary-restart: restarted\b.*"
                     r"|started jane-lineage-\d+ -> .*)$")
 GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "/bin/true"}
@@ -117,40 +112,6 @@ def parse_iso(s: str) -> float:
 
 def human(t: float) -> str:
     return time.strftime("%b %-d, %H:%MZ", time.gmtime(t))
-
-
-def spend_line(now: float) -> str:
-    """The honest total for LAST.md (scripts/spend.py total.json, refreshed every 15 min by jh-spend.timer)."""
-    t = jload(SPEND_DIR / "total.json")
-    if not isinstance(t, dict) or "total" not in t:
-        return f"- spend (honest, scripts/spend.py): no {SPEND_DIR / 'total.json'} yet"
-    at = t.get("as_of") or "?"
-    try:
-        age = now - parse_iso(at)
-    except (TypeError, ValueError):
-        age = None
-    flags = sorted(p.name for p in SPEND_DIR.glob("ALERT-*")) + (["BUDGET-STOP"] if (SPEND_DIR / "BUDGET-STOP").exists() else [])
-    money = (f"${float(t['total']):,.2f} of ${float(t.get('budget', TOTAL_USD)):,.0f}; remaining "
-             f"${float(t.get('remaining', TOTAL_USD - float(t['total']))):,.2f}; budget stop at "
-             f"${float(t.get('stop_at', 0.92 * TOTAL_USD)):,.0f}" + (f" [{', '.join(flags)}]" if flags else ""))
-    if age is None or age > SPEND_STALE_S:
-        return f"- spend: STALE since {at} (spend.py needs AWS SSO too); last honest total {money}"
-    return f"- spend (honest, scripts/spend.py as of {at}): {money}"
-
-
-def runway_line(now: float) -> str | None:
-    """Days left at the current burn, next to the spend line (total.json `runway.line`, scripts/runway.py): `- runway:
-    8.4 days at $42/h (6 h burn; fleet $38/h, LLM $4/h) → hard stop ~Nov 27 3 PM ET; $8,000 alert in 6.9 days`.
-    None while spend.py writes no runway (additive: the spend line stands alone)."""
-    t = jload(SPEND_DIR / "total.json")
-    rw = t.get("runway") if isinstance(t, dict) else None
-    if not isinstance(rw, dict) or not isinstance(rw.get("line"), str):
-        return None
-    try:
-        stale = now - parse_iso(t.get("as_of")) > SPEND_STALE_S
-    except (TypeError, ValueError):
-        stale = True
-    return f"- runway: {rw['line']}" + (f" (STALE: as of {t.get('as_of')})" if stale else "")
 
 
 def archive_status() -> tuple[str | None, str]:
@@ -1150,12 +1111,21 @@ def trend_line(text: str) -> str:
 INTRO_OPEN, INTRO_CLOSE = "<!-- lineages.py: what changed -->", "<!-- /lineages.py -->"
 
 
-def generated_rule(template: str, m: int, n: int, exam_m: dict, exam_n: dict, max_usd: float, budget_note: str,
-                   seed_desc: str) -> str:
-    """Lineage n's rule template from lineage m's: the number, what changed (the exam diff), the seed, the budget."""
+def strip_budget(t: str) -> str:
+    """D101 (no budget): a rule template's budget sentences out: the `**Budget:** ...` sentence (up to its paragraph's
+    end or the next bold label), and `--max-usd N` / `{{MAX_USD}}` and the honest budget stop in the Stops list."""
+    t = re.sub(r" ?\*\*Budget:\*\*.*?(?=(?: \*\*[A-Z][^*]*:\*\*| \(Generated from|\n\n|$))", "", t, flags=re.S)
+    t = re.sub(r"`--max-usd (?:\{\{MAX_USD\}\}|\d+(?:\.\d+)?)`(?: \(GPU \+ tokens[^)]*\))?,? ?", "", t)
+    t = re.sub(r"the honest(?:-total)? budget stop \(D38\),? ?", "", t)
+    return t
+
+
+def generated_rule(template: str, m: int, n: int, exam_m: dict, exam_n: dict, seed_desc: str) -> str:
+    """Lineage n's rule template from lineage m's: the number, what changed (the exam diff), the seed. No budget
+    (D101): lineage m's budget sentences are dropped (strip_budget)."""
     t = re.sub(rf"\b([Ll]ineage) {m}\b", rf"\g<1> {n}", template)
     t = t.replace(f"lineage-{m}.json", f"lineage-{n}.json")
-    t = re.sub(r"--max-usd \d+(?:\.\d+)?", f"--max-usd {max_usd:.0f}", t)
+    t = strip_budget(t)
     t = t.replace("Pre-registered {{REGISTERED_AT}} by Hegemon,",
                   "Pre-registered {{REGISTERED_AT}} by Hegemon (the lineage driver, `scripts/lineages.py`),")
     diff = exam_diff(exam_m, exam_n)
@@ -1166,8 +1136,8 @@ def generated_rule(template: str, m: int, n: int, exam_m: dict, exam_n: dict, ma
             intro += f"The exam's own notes (`_doc`): {exam_n['_doc']}\n\n"
     else:
         intro = f"Lineage {n} runs lineage {m}'s instrument unchanged (same task, conditions, profiles, reps and seeds). "
-    intro += (f"The Vault draws a fresh held-out set. **Seed:** {seed_desc}. **Budget:** {budget_note}. (Generated from "
-              f"lineage {m}'s rule by the lineage driver at the lineage-{m} boundary.)")
+    intro += (f"The Vault draws a fresh held-out set. **Seed:** {seed_desc}. No budget (D101). "
+              f"(Generated from lineage {m}'s rule by the lineage driver at the lineage-{m} boundary.)")
     block = f"{INTRO_OPEN}\n{intro}\n{INTRO_CLOSE}"
     if INTRO_OPEN in t and INTRO_CLOSE in t:
         t = t[:t.index(INTRO_OPEN)] + block + t[t.index(INTRO_CLOSE) + len(INTRO_CLOSE):]
@@ -1260,21 +1230,6 @@ class World:
         m = re.search(r"^pack jane: exam ([0-9a-f]{16}) ", r.stdout, re.M)
         return m.group(1) if m else None
 
-    def spend_remaining(self) -> tuple[float, str]:
-        """`scripts/spend.py remaining` (the honest total: boxes, LLM, drafter); only when it is absent, the total
-        budget minus the core's spend.jsonl of every lineage. A spend.py that fails blocks (never a weaker number)."""
-        for repo in (LIVE, SCRATCH):
-            sp = repo / "scripts/spend.py"
-            if sp.exists():
-                r = self.sh(["python3", str(sp), "remaining"], 900, cwd=repo, env={"AWS_PROFILE": "exowatt-sso"},
-                            mutating=False)
-                nums = re.findall(r"-?\d+(?:\.\d+)?", r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else []
-                if r.returncode == 0 and nums:
-                    return float(nums[-1]), "`scripts/spend.py remaining`"
-                raise Blocked(f"{sp} remaining failed (rc {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
-        spent = sum(core_spend(run_dir(n)) for n in lineage_numbers())
-        return round(TOTAL_USD - spent, 2), f"${TOTAL_USD:.0f} − Σ core spend.jsonl of all lineages (spend.py absent)"
-
     def archive_sync(self, m: int) -> str:
         sh_ = LIVE / "scripts/archive.sh"
         if not sh_.exists():
@@ -1301,27 +1256,26 @@ class World:
         """D63: the campaign's spot-reachable Isaac lanes today (`fleet plan`, read-only, from the live checkout)."""
         return _capacity_plan().fleet_reach(campaign, lanes, cwd=LIVE)
 
-    def warm_up(self, n: int, campaign: str, lanes: int, max_usd: int, od: dict | None = None) -> str:
+    def warm_up(self, n: int, campaign: str, lanes: int, od: dict | None = None) -> str:
         """D63 warm pool: `fleet up` of the lineage's campaign to its planned lanes, as a transient unit (spot only, the
         fleet's own rules: own tag-owned boxes, shutoff-at, health gate; never a quota request). `od` (D64 on-demand
-        fill): {usd_h_cap, regions}: spot first, then on-demand G in those regions, the campaign's on-demand boxes at
-        most usd_h_cap $/h at list price."""
+        fill): {regions}: spot first, then on-demand G in those regions within the quota headroom. No dollar cap
+        (D101)."""
         unit = f"jh-warm-lineage-{n}"
         log = FLEET_DIR / "warm.log"
-        odargs = ["--on-demand-ok", "--od-max-usd-h", f"{float(od['usd_h_cap']):g}",
-                  *[x for reg in od.get("regions") or () for x in ("--od-region", reg)]] if od else []
+        odargs = ["--on-demand-ok", *[x for reg in od.get("regions") or () for x in ("--od-region", reg)]] if od else []
         r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", f"--working-directory={LIVE}",
                      "-p", "CPUQuota=100%", "-p", "MemoryMax=1G", "-p", "Nice=10",
                      f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
                      f"--setenv=PATH={os.environ.get('PATH', '')}", f"--setenv=HOME={HOME}",
                      "--setenv=AWS_PROFILE=exowatt-sso", "--setenv=AWS_PAGER=", "--setenv=GIT_TERMINAL_PROMPT=0",
                      "timeout", "2400", "python3", "-m", "fleet", "up", "--campaign", campaign, "--lanes", str(lanes),
-                     "--hours", str(WARM_HOURS), "--max-usd", str(max_usd), "--approve", *odargs], 60)
+                     "--hours", str(WARM_HOURS), "--approve", *odargs], 60)
         return f"started {unit}" if r.returncode == 0 else f"{unit} failed to start: {(r.stderr or r.stdout)[-300:]}"
 
-    def fleet_reach_od(self, campaign: str, lanes: int, cap: float, regions) -> tuple:
+    def fleet_reach_od(self, campaign: str, lanes: int, regions) -> tuple:
         """D64: (spot lanes, {lanes_on_demand, usd_h_on_demand}, source) toward `lanes` (`fleet plan`, read-only)."""
-        return _capacity_plan().fleet_reach_od(campaign, lanes, cap, tuple(regions), cwd=LIVE)
+        return _capacity_plan().fleet_reach_od(campaign, lanes, tuple(regions), cwd=LIVE)
 
     def fleet_down_box(self, n: int, box_id: str) -> str:
         """D64: stop one of the campaign's on-demand boxes (`fleet down --box`: the fleet's guard and its D18 rules; a
@@ -1398,8 +1352,7 @@ class Driver:
         if self.w.dry:
             stalled, arch = archive_status()
             self.w.out((f"BLOCKED: {blocked}\n" if blocked else "") + (f"{stalled}\n" if stalled else "")
-                       + f"STATE: {state}\nNEXT: {self.next or '—'}\n" + spend_line(t) + "\n"
-                       + (f"{runway_line(t)}\n" if runway_line(t) else "") + arch)
+                       + f"STATE: {state}\nNEXT: {self.next or '—'}\n" + arch)
             return
         if blocked and not (DRIVER_DIR / "BLOCKED").exists():
             self.w.write(DRIVER_DIR / "BLOCKED", f"{iso(t)} {blocked}\n")
@@ -1428,7 +1381,7 @@ class Driver:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
                   f"- checked: {iso(t)}", f"- state: {state}", f"- last action: {last_action} ({last_at})",
-                  f"- next: {self.next or '—'}", spend_line(t), *filter(None, [runway_line(t)]), arch, "",
+                  f"- next: {self.next or '—'}", arch, "",
                   "Pause the loop: `systemctl --user stop jane-lineages`. Docs: docs/operations/lineages.md."]
         self.w.write(DRIVER_DIR / "LAST.md", "\n".join(lines) + "\n")
         if self.action:
@@ -1471,12 +1424,7 @@ class Driver:
     def tick(self) -> int:
         """One decision. Returns the seconds to sleep."""
         self.action, self.next = "", ""
-        if (RUNS / "BLOCKED-budget").exists():
-            txt = (RUNS / "BLOCKED-budget").read_text().strip()
-            self.next = "a human raises the budget or removes runs/BLOCKED-budget"
-            self.last_md("stopped: the budget is spent", blocked=f"budget: {txt}")
-            return 600
-        kind, n = active_lineage()
+        kind, n = active_lineage()   # D101: an old runs/BLOCKED-budget holds nothing
         try:
             if kind == "none":
                 self.next = "freeze a lineage by hand (scripts/freeze.sh N)"
@@ -1511,7 +1459,9 @@ class Driver:
         if running:
             self.capture(n, d, unit)
         if self.assume is None and running:
-            st = jload(run / "state.json", {}) or {}
+            if (run / "STOP").exists() and (run / "STOP").read_text(errors="replace").strip().startswith(RETIRED_BUDGET):
+                self.retire_budget_stop(n, d, (run / "STOP").read_text(errors="replace").strip())   # D101: before the
+            st = jload(run / "state.json", {}) or {}                                              # core reads it
             if (run / "BLOCKED").exists() and st.get("gen", 0) > int(d.get("blocked_gen", -1)):
                 self.unblock(run / "BLOCKED")
             self.post_start(n, d)
@@ -1543,8 +1493,8 @@ class Driver:
         if (run / "STOP").exists() and self.assume not in ("crash", "stop-lifted") and \
                 not (self.assume or "").startswith("stopped:"):
             txt = (run / "STOP").read_text().strip()
-            if txt.startswith(BUDGET_STOP):   # the honest budget stop (scripts/spend.py): a real end, no next lineage
-                return self.end(n, txt, budget_stop=True)
+            if txt.startswith(RETIRED_BUDGET):   # D101: the retired spend tracker's STOP has no owner: set it aside
+                return self.retire_budget_stop(n, d, txt)
             changed = d.pop("stop_absent_since", None) is not None
             if not d.get("stop_seen"):
                 d["stop_seen"] = iso(self.w.now())
@@ -1578,6 +1528,13 @@ class Driver:
         target = rule_generations(self.rule_text(n))
         if kind == "stop" and why.startswith("ran ") and int(st.get("gen", 0)) < target:
             return self.restart(n, d, "resume", f"{why}, but gen {st.get('gen', 0)} < {target} pre-registered")
+        if kind == "stop" and why.startswith(f"STOP file: {RETIRED_BUDGET}"):   # D101: a retired budget STOP (set
+            return self.restart(n, d, "resume", f"{why[:200]} (D101: no budget; its STOP was set aside)")   # aside)
+        if kind == "stop" and why.startswith(RETIRED_BUDGET):   # D101: the core's own --max-usd stop is no end:
+            d.setdefault("args", {})["max_usd"] = None          # resume without --max-usd
+            d["no_max_usd"] = iso(self.w.now())
+            self.save_dj(n, d)
+            return self.restart(n, d, "resume", f"{why[:200]} (D101: no budget; resumed without --max-usd)")
         if kind == "stop" and is_real_end(why):
             return self.end(n, why)
         if kind == "stop" and why.startswith("STOP file"):
@@ -1659,12 +1616,10 @@ class Driver:
         st = jload(run / "state.json", {}) or {}
         target = rule_generations(self.rule_text(n))
         args = {**DEFAULTS, **(d.get("args") or {})}
-        if "max_usd" not in args:   # never seen running by the driver: an operator's recorded change, else the rule
-            usd = ledger_max_usd(run)
+        if "max_usd" not in args and not d.get("no_max_usd"):   # never seen running by the driver: an operator's
+            usd = ledger_max_usd(run)                               # recorded change, else the rule's; else none (D101)
             lit = re.search(r"--max-usd (\d+(?:\.\d+)?)", self.rule_text(n))
-            if usd is None and not lit:
-                raise Blocked(f"lineage {n}: no recorded --max-usd to restart with (driver.json args, the rule)")
-            args["max_usd"] = usd if usd is not None else float(lit.group(1))
+            args["max_usd"] = usd if usd is not None else (float(lit.group(1)) if lit else None)
         gens = max(1, target - int(st.get("gen", 0)))
         # the core resumes only from the checkout the lineage froze in, with its exam digest: else BLOCKED, never a
         # restart from another directory
@@ -1673,8 +1628,10 @@ class Driver:
         want, live = st.get("examDigest"), self.w.core_digest(n)
         if want and live != want:
             raise Blocked(f"lineage {n} froze exam {want} but {LIVE} gives {live}: not restarting")
+        # D101: a lineage that ran with --max-usd keeps its recorded value on a restart (lineage 8); none -> no flag
+        usd = [] if args.get("max_usd") is None else ["--max-usd", f"{float(args['max_usd']):g}"]
         argv = ["start", str(n), "--generations", str(gens), "--candidates", str(args["candidates"]),
-                "--max-usd", f"{args['max_usd']:g}", "--bar", f"{args['bar']:g}"]
+                *usd, "--bar", f"{args['bar']:g}"]
         self.require_quiet(f"restart lineage {n}")
         self.w.append(run / "lineage.log", f"{iso(t)} lineages: {'restart' if kind == 'crash' else 'resume'} lineage {n} "
                                            f"({kind}: {why[:300]}) -> lineage.sh {' '.join(argv)}\n")
@@ -1893,12 +1850,11 @@ class Driver:
         self.did(f"{why} (unit stop rc {r.returncode})", f"the next tick restarts lineage {n}")
         return f"lineage {n}: restarted for the live pack at gen {g + 1}"
 
-    def end(self, n: int, reason: str, budget_stop: bool = False) -> str:
+    def end(self, n: int, reason: str) -> str:
         run = run_dir(n)
         st = jload(run / "state.json", {}) or {}
         promos = st.get("promotions") or []
         d = self.dj(n)
-        budget_stop = budget_stop or bool(d.get("budget_stop"))
         final = jload(run / "final.json")
         if promos and final is None:
             t = self.w.now()
@@ -1919,8 +1875,6 @@ class Driver:
             fs.append(t)
             d["final_starts"] = fs[-20:]
             d["end_reason"] = reason
-            if budget_stop:
-                d["budget_stop"] = True
             self.save_dj(n, d)
             self.event(n, {"event": "stop", "reason": reason})
             self.did(f"lineage {n} ended ({reason}); {len(promos)} promotion(s): final started (rc {r.returncode})",
@@ -1938,8 +1892,6 @@ class Driver:
                  "champion": (st.get("champion") or {}).get("id"), "promotions": promos, "adopted": adopted,
                  "final": summary, "spend_usd": spend, "examDigest": st.get("examDigest"),
                  "checkout": d.get("checkout", str(LIVE))}
-        if budget_stop:
-            ended["budget_stop"] = True
         if not final:
             led = run / "change-ledger.jsonl"
             have = led.exists() and any('"lineage-not-adopted"' in ln or '"lineage-adopted"' in ln
@@ -1955,7 +1907,7 @@ class Driver:
         if not d.get("final_starts"):
             self.event(n, {"event": "stop", "reason": reason})
         self.event(n, {"event": "note", "side": "system", "actor": "lineages",
-                       "summary": f"lineage {n} ended: {reason}; {'ADOPTED' if adopted else 'not adopted'}; ${spend:.2f}"})
+                       "summary": f"lineage {n} ended: {reason}; {'ADOPTED' if adopted else 'not adopted'}"})
         self.release_on_demand(n, d, "lineage ended")   # D64: on-demand boxes go first (lineage 4+, idle ones)
         self.w.write(run / "ended.json", json.dumps(ended, indent=1) + "\n")
         if self.w.dry:
@@ -1963,9 +1915,8 @@ class Driver:
         if (run / "END-REQUEST").exists():
             self.w.remove(run / "END-REQUEST")
         self.unblock(run / "BLOCKED")
-        self.did(f"lineage {n} ended ({reason}): {'ADOPTED' if adopted else 'not adopted'}, ${spend:.2f}",
-                 "STATUS, archive sync, then runs/BLOCKED-budget (no next lineage)" if budget_stop
-                 else f"freeze and start lineage {n + 1}")
+        self.did(f"lineage {n} ended ({reason}): {'ADOPTED' if adopted else 'not adopted'}",
+                 f"freeze and start lineage {n + 1}")
         return f"lineage {n}: ended"
 
     @staticmethod
@@ -2081,45 +2032,29 @@ class Driver:
         return out
 
     def boundary(self, m: int) -> str:
-        ended = jload(run_dir(m) / "ended.json", {}) or self.virtual_ended.get(m) or {}
-        if ended.get("budget_stop"):
-            return self.gated(m, "boundary_blocked", lambda: self.budget_end(m, ended))
-        return self.gated(m, "boundary_blocked", lambda: self.boundary_steps(m))
+        return self.gated(m, "boundary_blocked", lambda: self.boundary_steps(m))   # D101: an old budget_stop ends
+                                                                                    # nothing: the next lineage starts
 
-    def budget_end(self, m: int, ended: dict) -> str:
-        """Lineage m ended on the honest budget STOP: its STATUS, the adopted harness (if the final adopted), the
-        archive's end-of-lineage sync, then runs/BLOCKED-budget. No exam, rule, seed, freeze or start."""
-        dm = self.dj(m)
-        dm.pop("boundary_blocked", None)
-        b = dm.setdefault("boundary", {})
-        save = lambda: self.save_dj(m, dm)  # noqa: E731
-        self.require_quiet(f"budget end of lineage {m}")
-        if not b.get("status_ended"):
-            self.commit_push(f"lineage {m} STATUS: ended ({ended.get('reason', '?')[:60]}; "
-                             f"{'adopted' if ended.get('adopted') else 'not adopted'}); budget spent, no next lineage",
-                             lambda repo: self.status_ended(repo, m, ended))
-            b["status_ended"] = iso(self.w.now())
-            save()
-        champ = (jload(run_dir(m) / "state.json", {}) or {}).get("champion") or {}
-        if ended.get("adopted") and not b.get("harness_commit"):
-            files = adoptable_files(champ.get("files") or {})
-            if not set(HARNESS_FILES) <= set(files) <= set(HARNESS_FILES) | OPTIONAL_HARNESS_FILES:
-                self.block(m, f"lineage {m}'s champion {champ.get('id')} does not carry the 4 harness files")
-            sha = self.commit_push(f"lineage {m} adopted: champion {champ.get('id')} \"{champ.get('label', '')}\" "
-                                   "harness into jane/ (budget spent: no next lineage)",
-                                   lambda repo: self.write_harness(repo, files))
-            b["harness_commit"] = sha or "unchanged"
-            save()
-        if not b.get("archive"):
-            b["archive"] = self.w.archive_sync(m)
-            save()
-        why = (f"{iso(self.w.now())} lineage {m} ended on the honest budget stop ({ended.get('reason', '?')}); "
-               f"lineage {m + 1} not started\n")
-        self.w.write(RUNS / "BLOCKED-budget", why)
-        self.did(f"budget spent: lineage {m} ended on the budget STOP; lineage {m + 1} not started (runs/BLOCKED-budget)",
-                 "nothing (hard stop): a human raises the budget or removes runs/BLOCKED-budget")
-        raise Blocked(f"budget: lineage {m} ended on the honest budget stop ({ended.get('reason', '?')[:200]}); "
-                      "the loop stops (runs/BLOCKED-budget)")
+    def retire_budget_stop(self, n: int, d: dict, txt: str) -> str:
+        """D101 (no budget): RUN/STOP `budget: ...` was the retired spend tracker's (nothing writes it any more) and has
+        no owner. Renamed to STOP.retired-budget-<UTC> (kept), noted in the change ledger and events; the lineage goes
+        on: a running core never sees it, a stopped one is resumed by the normal STOP-lifted path."""
+        run = run_dir(n)
+        dest = run / f"STOP.retired-budget-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime(self.w.now()))}"
+        if self.w.dry:
+            self.say(f"  WOULD rename {run / 'STOP'} -> {dest.name} (D101: a retired budget STOP)")
+        else:
+            (run / "STOP").rename(dest)
+            row = {"schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "note",
+                   "subject": "budget", "summary": f"D101 (no budget): retired budget STOP set aside as {dest.name}: "
+                                                   f"{txt[:200]}"}
+            self.w.append(run / "change-ledger.jsonl", json.dumps(row) + "\n")
+            self.event(n, {"event": "note", "side": "system", "actor": "lineages", "summary": row["summary"]})
+        d.pop("stop_seen", None)          # no owner to wait for: no STOP-lifted grace
+        d.pop("stop_absent_since", None)
+        self.save_dj(n, d)
+        self.did(f"lineage {n}: retired budget STOP set aside ({dest.name}); D101: no budget", f"watch jane-lineage-{n}")
+        return f"lineage {n}: retired budget STOP set aside (D101)"
 
     def boundary_steps(self, m: int) -> str:
         n = m + 1
@@ -2181,22 +2116,9 @@ class Driver:
                                    lambda repo: self.write_harness(repo, files))
             b["harness_commit"] = sha or "unchanged"
             save()
-        # 3. the seed library and the budget (both go into the rule)
+        # 3. the seed library (it goes into the rule). No budget (D101): no spend read, no --max-usd
         seed = self.seed(m, n, ended, st, b)
         save()
-        remaining, source = self.w.spend_remaining()
-        max_usd = float(int(remaining - FINAL_RESERVE_USD))
-        b["budget"] = {"remaining": remaining, "source": source, "max_usd": max_usd, "at": iso(self.w.now())}
-        save()
-        if max_usd <= MIN_START_USD:
-            self.w.write(RUNS / "BLOCKED-budget",
-                         f"{iso(self.w.now())} lineage {n} not started: remaining ${remaining:.2f} ({source}) − "
-                         f"${FINAL_RESERVE_USD:.0f} final reserve = ${max_usd:.0f} <= ${MIN_START_USD:.0f}\n")
-            self.did(f"budget spent: lineage {n} not started (remaining ${remaining:.2f})", "nothing (hard stop)")
-            raise Blocked(f"budget: remaining ${remaining:.2f} − ${FINAL_RESERVE_USD:.0f} reserve <= ${MIN_START_USD:.0f}; "
-                          "the loop stops (runs/BLOCKED-budget)")
-        budget_note = (f"`--max-usd {max_usd:.0f}` = ${remaining:,.2f} remaining of the ${TOTAL_USD:,.0f} programme "
-                       f"budget ({source}) − a ${FINAL_RESERVE_USD:.0f} reserve for the final")
         # 3b. D81: lineage n's pre-registered boundary patch (frozen files) lands now: lineage m has ended, n is not frozen
         self.boundary_patch(m, n, b)
         save()
@@ -2228,18 +2150,12 @@ class Driver:
                     break
             if tpl is None:
                 self.block(m, "no ADOPTION-RULE template on origin/main")
-            text = generated_rule(tpl, k, n, exam_m, exam_n, max_usd, budget_note, seed["desc"])
-            self.commit_push(f"lineage {n} ADOPTION-RULE template (generated from lineage {k}'s: exam diff, seed, budget)",
+            text = generated_rule(tpl, k, n, exam_m, exam_n, seed["desc"])
+            self.commit_push(f"lineage {n} ADOPTION-RULE template (generated from lineage {k}'s: exam diff, seed)",
                              lambda repo: self.write_text_file(repo, f"pack/ADOPTION-RULE.lineage-{n}.md", text))
             b["rule"] = "generated"
         else:
-            b.setdefault("rule", "hand-written")
-            tpl_n = self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") or ""
-            lit = re.search(r"--max-usd (\d+(?:\.\d+)?)", tpl_n)
-            if lit and "{{MAX_USD}}" not in tpl_n and float(lit.group(1)) < max_usd:
-                max_usd = float(lit.group(1))
-                b["budget"]["max_usd"] = max_usd
-                b["budget"]["capped_by_rule"] = True
+            b.setdefault("rule", "hand-written")   # D101: a `--max-usd` in it is not passed to the start
         save()
         # 6. the live checkout: pull at the boundary (nothing runs), then the archive's end-of-lineage sync
         commit = self.live_sync()
@@ -2251,15 +2167,15 @@ class Driver:
         # 7. freeze lineage n in the live checkout (the digest depends on the checkout path)
         dn = self.dj(n)
         dn.update({"planned": {"generations": rule_generations(self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") or ""),
-                               "candidates": DEFAULTS["candidates"], "max_usd": max_usd, "bar": DEFAULTS["bar"]},
-                   "checkout": str(LIVE), "seed": seed, "budget": b["budget"], "previous": m})
+                               "candidates": DEFAULTS["candidates"], "bar": DEFAULTS["bar"]},
+                   "checkout": str(LIVE), "seed": seed, "previous": m})
         if not self.w.dry:
             rn.mkdir(parents=True, exist_ok=True)
         self.save_dj(n, dn)
         attempts = b.setdefault("freeze_attempts", 0)
         for attempt in range(3):
             self.w.append(rn / "freeze.log", f"{iso(self.w.now())} lineages: freeze lineage {n} (attempt {attempts + attempt + 1})\n")
-            rc = self.w.freeze(n, {"JH_SEED_DESC": seed["desc"], "JH_FREEZE_MAX_USD": f"{max_usd:.0f}"}, rn / "freeze.log")
+            rc = self.w.freeze(n, {"JH_SEED_DESC": seed["desc"], "JH_FREEZE_MAX_USD": NO_MAX_USD}, rn / "freeze.log")
             tail = self.tail(rn / "freeze.log", 15)
             if rc == 0:
                 break
@@ -2272,13 +2188,13 @@ class Driver:
             raise Blocked(f"scripts/freeze.sh {n} failed (rc {rc}); freeze.log: {tail[-400:]}")
         b.update({"freeze_rc": 0, "frozen": iso(self.w.now()), "freeze_attempts": attempts + attempt + 1})
         save()
-        self.did(f"lineage {n} frozen from {LIVE} (seed: {seed['desc'][:120]}; --max-usd {max_usd:.0f})",
+        self.did(f"lineage {n} frozen from {LIVE} (seed: {seed['desc'][:120]}; no --max-usd, D101)",
                  f"verify the digest and start lineage {n}")
         if self.w.dry:
             self.say(f"  (dry run: lineage {n} would now be frozen; then: verify the exam digest (rule == freeze.log == "
                      f"`cli.ts domains` in {LIVE}), lineage.sh start {n} --generations "
-                     f"{dn['planned']['generations']} --candidates {dn['planned']['candidates']} --max-usd "
-                     f"{max_usd:.0f} --bar {dn['planned']['bar']:g}, enable jh-archive-boundary@lineage-{n}.path, "
+                     f"{dn['planned']['generations']} --candidates {dn['planned']['candidates']} "
+                     f"--bar {dn['planned']['bar']:g}, enable jh-archive-boundary@lineage-{n}.path, "
                      f"push lineages/lineage-{n}/STATUS.md)")
             return f"boundary {m} -> {n}: (dry run) would freeze and start lineage {n}"
         return self.start(n)
@@ -3082,20 +2998,14 @@ class Driver:
                 self.block(n, f"lineage {n} seed-harness {got} != recorded {seed.get('harness_files_sha')}")
         elif hd.exists():
             self.block(n, f"lineage {n} has a seed-harness/ its seed-library.json does not record")
-        plan = d.get("planned") or {}
-        if not plan.get("max_usd"):
-            remaining, source = self.w.spend_remaining()
-            plan = {**DEFAULTS, "generations": rule_generations(rule), "max_usd": float(int(remaining - FINAL_RESERVE_USD))}
-            d["budget"] = {"remaining": remaining, "source": source, "max_usd": plan["max_usd"]}
-        if plan["max_usd"] <= MIN_START_USD:
-            self.w.write(RUNS / "BLOCKED-budget", f"{iso(self.w.now())} lineage {n} not started: --max-usd {plan['max_usd']}\n")
-            raise Blocked(f"budget: --max-usd {plan['max_usd']:.0f} <= {MIN_START_USD:.0f}")
+        plan = d.get("planned") or {**DEFAULTS, "generations": rule_generations(rule)}
+        # D101 (no budget): a lineage starts without --max-usd (the core's check is optional: core/loop.ts maxUsd)
         argv = ["start", str(n), "--generations", str(plan.get("generations", 8)), "--candidates",
-                str(plan.get("candidates", 3)), "--max-usd", f"{plan['max_usd']:.0f}", "--bar", f"{plan.get('bar', 0.95):g}"]
+                str(plan.get("candidates", 3)), "--bar", f"{plan.get('bar', 0.95):g}"]
         t = self.w.now()
         commit = self.w.git(LIVE, "rev-parse", "--short", "HEAD", mutating=False).stdout.strip()
         d.update({"args": {"generations": plan.get("generations", 8), "candidates": plan.get("candidates", 3),
-                           "max_usd": plan["max_usd"], "bar": plan.get("bar", 0.95)},
+                           "max_usd": None, "bar": plan.get("bar", 0.95)},
                   "start_argv": argv, "checkout": str(LIVE), "commit": commit, "examDigest": want,
                   "invocation": {"id": "", "log_offset": 0}})
         self.save_dj(n, d)
@@ -3155,9 +3065,7 @@ class Driver:
         need = cp.build(exam, candidates, None, mc, od=od)
         odr = None
         if od:
-            reach, odr, src = self.w.fleet_reach_od(cp.CAMPAIGN, need["lanes_target"],
-                                                    float(od.get("usd_h_cap_extra") or 0),
-                                                    od.get("regions") or cp.OD_REGIONS)
+            reach, odr, src = self.w.fleet_reach_od(cp.CAMPAIGN, need["lanes_target"], od.get("regions") or cp.OD_REGIONS)
         else:
             reach, src = self.w.fleet_reach(cp.CAMPAIGN, need["lanes_needed"])
         if reach is None:   # fall back to what runs now (never more than the fleet showed)
@@ -3210,22 +3118,22 @@ class Driver:
     def keep_warm(self, n: int, d: dict) -> None:
         """D63 warm pool: while lineage n >= 4 runs (generations, drafting, between generations), keep its campaign at
         RUN/capacity.json planned_lanes: when the fleet's live ready lanes fall short, one `fleet up` (spot, the
-        fleet's own rules) at most every 30 min. Holds (launches nothing) past the budget alert line (D57: total.json
-        `alert`), with a STOP armed, on a stale fleet status, with driver/warm-off or JH_WARM_POOL=0. Never raises.
-        D64 on-demand fill (capacity.json `usd_h_cap_extra` > 0): the `fleet up` adds on-demand G in `od_regions` after
-        spot, within that $/h; on-demand boxes go first: past the alert line, with a STOP armed, or when the live lanes
-        exceed the plan, the campaign's idle on-demand boxes are stopped (release_on_demand)."""
+        fleet's own rules) at most every 30 min. Holds (launches nothing) with a STOP armed, on a stale fleet status,
+        with driver/warm-off or JH_WARM_POOL=0. Never raises. No dollar cap or spend hold (D101).
+        D64 on-demand fill (capacity.json `od_regions`): the `fleet up` adds on-demand G in `od_regions` after spot
+        (quota-bound); on-demand boxes go first: with a STOP armed, or when the live lanes exceed the plan (or its
+        on-demand floor), the campaign's idle on-demand boxes (no lanes of ours) are stopped (release_on_demand)."""
         try:
             if n < SPEED_FROM or os.environ.get("JH_WARM_POOL", "1") == "0" or (DRIVER_DIR / "warm-off").exists():
                 return
             run = run_dir(n)
             plan = jload(run / "capacity.json", {}) or {}
             want, camp = int(plan.get("planned_lanes") or 0), str(plan.get("campaign") or "jh-l1")
-            od_cap = float(plan.get("usd_h_cap_extra") or 0)
+            od_fill = od_on(plan)
             # overseer, Nov 19: with `od_floor` on-demand only while the live lanes are under it (the lane minimum)
-            od_floor = int(plan["od_floor"]) if od_cap > 0 and plan.get("od_floor") is not None else None
+            od_floor = int(plan["od_floor"]) if od_fill and plan.get("od_floor") is not None else None
             if (run / "STOP").exists():
-                if od_cap > 0:
+                if od_fill:
                     self.release_on_demand(n, d, "a STOP is armed")
                 return
             if want <= 0:
@@ -3235,42 +3143,31 @@ class Driver:
                 return
             have = _capacity_plan().live_lanes(st, camp)
             w = d.setdefault("warm", {})
-            alert = bool((jload(SPEND_DIR / "total.json", {}) or {}).get("alert"))
             keep = want if od_floor is None else min(want, od_floor)
-            if od_cap > 0 and (alert or have > keep):
-                self.release_on_demand(n, d, "past the budget alert line" if alert else (
-                    f"{have} live lanes over the plan's {want}" if od_floor is None else
-                    f"{have} live lanes over the on-demand floor {keep}"), keep=None if alert else keep)
+            if od_fill and have > keep:
+                self.release_on_demand(n, d, f"{have} live lanes over the plan's {want}" if od_floor is None else
+                                       f"{have} live lanes over the on-demand floor {keep}", keep=keep)
             if have >= want:
                 if w.get("short"):
                     w.pop("short", None)
                     self.save_dj(n, d)
                 return
-            if alert:
-                if not w.get("held"):
-                    w["held"] = iso(self.w.now())
-                    self.save_dj(n, d)
-                    self.say(f"warm pool: lineage {n} {have} of {want} lanes; past the budget alert line, nothing launched")
-                return
             if w.get("last_up") and self.w.now() - parse_iso(w["last_up"]) < WARM_EVERY_S:
                 return
             if self.w.unit_active(f"jh-warm-lineage-{n}"):
                 return
-            od = {"usd_h_cap": od_cap, "regions": list(plan.get("od_regions") or _capacity_plan().OD_REGIONS)} \
-                if od_cap > 0 else None
+            od = {"regions": list(plan.get("od_regions") or _capacity_plan().OD_REGIONS)} if od_fill else None
             if od and od_floor is not None and have >= od_floor:
                 od = None                               # spot keeps the floor: spot only toward the plan
             up_to = want if not od or od_floor is None else min(want, od_floor)
-            max_usd = int(math.ceil((up_to * WARM_USD_PER_LANE_H + (od_cap if od else 0)) * WARM_HOURS))
-            msg = self.w.warm_up(n, camp, up_to, max_usd, od) if od else self.w.warm_up(n, camp, up_to, max_usd)
+            msg = self.w.warm_up(n, camp, up_to, od) if od else self.w.warm_up(n, camp, up_to)
             w.update(last_up=iso(self.w.now()), short=True, live=have, planned=want, result=msg,
                      **({"up_to": up_to} if up_to != want else {}))
             self.save_dj(n, d)
             self.event(n, {"event": "warm-pool", "side": "system", "actor": "lineages", "campaign": camp,
-                           "lanes_live": have, "lanes_planned": want, "max_usd": max_usd,
-                           **({"usd_h_cap_extra": od_cap} if od else {}),
+                           "lanes_live": have, "lanes_planned": want,
                            "summary": f"warm pool: {camp} {have} of {want} planned lanes live; fleet up to {up_to} "
-                                      f"{'(spot, then on-demand <= $%g/h) ' % od_cap if od else ''}({msg})"})
+                                      f"{'(spot, then on-demand) ' if od else ''}({msg})"})
             self.did(f"warm pool: lineage {n} {camp} {have} of {want} lanes live; fleet up to {up_to} ({msg})")
         except Exception as e:  # noqa: BLE001 - the warm pool never breaks the driver
             self.say(f"warm pool: lineage {n}: skipped ({e!r})")
@@ -3285,7 +3182,7 @@ class Driver:
             if n < SPEED_FROM:
                 return out
             plan = jload(run_dir(n) / "capacity.json", {}) or {}
-            if float(plan.get("usd_h_cap_extra") or 0) <= 0:
+            if not od_on(plan):
                 return out
             w = d.setdefault("warm", {})
             if w.get("last_release") and self.w.now() - parse_iso(w["last_release"]) < WARM_OD_RELEASE_EVERY_S:
@@ -3381,7 +3278,7 @@ class Driver:
         try:
             self.commit_push(f"lineage {n} gen {gen}: first-time score F (champion {_f(s.get('f_champion')) or '-'}, "
                              f"seed gen 0 {_f(s.get('f_gen0')) or '-'})",
-                             lambda repo: self.write_ft_status(repo, n, s) + self.write_spend_status(repo, n))
+                             lambda repo: self.write_ft_status(repo, n, s))
         except Blocked as e:
             self.say(f"first-time status for lineage {n} gen {gen} not pushed yet: {e}")
             return
@@ -3560,26 +3457,6 @@ class Driver:
             out.append(ftrel)
         return out
 
-    def write_spend_status(self, repo: Path | None, n: int) -> list[str]:
-        """The honest spend and the runway (LAST.md's two lines) as a block in lineage n's STATUS.md, refreshed with
-        the first-time block every generation. Nothing when spend.py has no total yet."""
-        rel = f"lineages/lineage-{n}/STATUS.md"
-        if repo is None:
-            return [rel]
-        t = self.w.now()
-        if not isinstance(jload(SPEND_DIR / "total.json"), dict):
-            return []
-        o, c = "<!-- lineages.py: spend -->", "<!-- /lineages.py: spend -->"
-        block = (f"{o}\n## Spend and runway (all lineages; updated every generation by the driver)\n\n"
-                 + spend_line(t) + "\n" + (f"{runway_line(t)}\n" if runway_line(t) else "") + f"{c}\n")
-        p = repo / rel
-        cur = p.read_text() if p.exists() else f"# Lineage {n} — status\n"
-        cur = (cur[:cur.index(o)] + block + cur[cur.index(c) + len(c) + 1:]) if o in cur and c in cur else \
-            cur.rstrip("\n") + "\n\n" + block
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(cur)
-        return [rel]
-
     def post_start(self, n: int, d: dict) -> None:
         """After a driver start: the archive boundary path unit and lineages/lineage-n/STATUS.md (retried until done)."""
         if not d.get("started_at") or self.w.dry:
@@ -3647,10 +3524,7 @@ class Driver:
                 + ftline +
                 f"- **Stop**: `{ended.get('reason')}` after gen {ended.get('gen')}.\n"
                 f"- **Promotions**: {pr}.\n- **Final**: {ended.get('final')}.\n"
-                f"- **Spend** (core ledger): ${ended.get('spend_usd', 0):,.2f}.\n"
-                + ("- **Next**: none: the honest budget stop (`scripts/spend.py`); `runs/BLOCKED-budget` holds the "
-                   "loop until a human raises the budget.\n" if ended.get("budget_stop") else
-                   f"- **Next**: lineage {m + 1}, frozen and started by the driver.\n"))
+                f"- **Next**: lineage {m + 1}, frozen and started by the driver.\n")
         if repo is None:
             self.say(f"  WOULD append to {rel}:" + "".join("\n    | " + ln for ln in text.splitlines()))
             return [rel]
@@ -3682,7 +3556,6 @@ class Driver:
         em = jload(repo / f"pack/exams/lineage-{prev}.json") or {}
         en = jload(repo / f"pack/exams/lineage-{n}.json") or {}
         diff = "; ".join(exam_diff(em, en)) or "none (same instrument and seeds; fresh Vault draw)"
-        b = d.get("budget") or {}
         text = (f"# Lineage {n} — status\n\n"
                 f"Started {human(parse_iso(d['started_at']))} "
                 f"by the lineage driver (`scripts/lineages.py`) from checkout `{d.get('checkout')}` @ `{d.get('commit')}` "
@@ -3693,12 +3566,19 @@ class Driver:
                 f"(`{str(vd.get('plaintext_sha256', ''))[:16]}/{str(vd.get('ciphertext_sha256', ''))[:16]}`) |\n"
                 f"| Rule | `ADOPTION-RULE.md` sha256 `{rsha}…`, registered {rat} |\n"
                 f"| Seed | {seed.get('desc', 'jane/ + the base library')} |\n"
-                f"| Changes from lineage {prev} | {diff} |\n"
-                f"| Budget | `--max-usd {d.get('args', {}).get('max_usd', 0):.0f}`: ${b.get('remaining', 0):,.2f} remaining "
-                f"({b.get('source', '?')}) − ${FINAL_RESERVE_USD:.0f} final reserve |\n")
+                f"| Changes from lineage {prev} | {diff} |\n")
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text if not p.exists() else p.read_text().rstrip("\n") + "\n\n" + text)
         return [rel]
+
+
+NO_MAX_USD = "none (D101: no budget)"   # fills an old template's {{MAX_USD}} placeholder (scripts/freeze.sh)
+
+
+def od_on(plan: dict) -> bool:
+    """D64 on-demand fill is on in a capacity.json: its `od_regions` (written with the pre-registered `on_demand`
+    block), or an old plan's `usd_h_cap_extra` > 0. The $/h figure is no cap any more (D101)."""
+    return bool(plan.get("od_regions")) or float(plan.get("usd_h_cap_extra") or 0) > 0
 
 
 CAP_EVENT_FIELDS = ("campaign", "planned_lanes", "lanes_needed", "lanes_per_night", "lanes_per_night_min",

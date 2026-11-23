@@ -329,7 +329,12 @@ class DirectBar(Base):
 
     def test_rejudge_moves_a_d83_record_to_the_direct_bar(self):
         td = self.tmp / "repo" / "tasks" / "T911"
-        old = json.loads((td / "task.json").read_text())["validation"]["reference"]
+        t0 = json.loads((td / "task.json").read_text())
+        old = t0["validation"]["reference"]
+        if "rejudged" in old:   # the real T911 record, already rejudged on main: put it back at its D83 bar first
+            old = {**{k: v for k, v in old.items() if k != "rejudged"}, "bar": old["rejudged"]["from_bar"], "pass": False}
+            t0["validation"]["reference"] = old
+            (td / "task.json").write_text(json.dumps(t0, indent=1) + "\n")
         self.assertEqual((old["bar"], old["pass"], old["mean"]), (0.6, False, 0.75))   # the real T911 record
         self.t911(origin="era2-direct")
         rec = R.rejudge("T911")

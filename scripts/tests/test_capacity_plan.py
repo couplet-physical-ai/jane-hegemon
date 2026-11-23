@@ -82,13 +82,13 @@ class Plan(unittest.TestCase):
         od = {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}
         p = CP.build(EXAM4, 3, 60, od=od, od_reach={"lanes_on_demand": 18, "usd_h_on_demand": 12.258})
         self.assertEqual((p["lanes_target"], p["lanes_spot"], p["lanes_on_demand"], p["planned_lanes"]), (80, 60, 18, 78))
-        self.assertEqual((p["usd_h_cap_extra"], p["usd_h_on_demand"], p["od_regions"]), (15.0, 12.258,
-                                                                                         ["us-east-1", "us-east-2"]))
+        self.assertEqual((p["usd_h_on_demand"], p["od_regions"]), (12.258, ["us-east-1", "us-east-2"]))
+        self.assertNotIn("usd_h_cap_extra", p)                                                       # D101: no $ cap
         self.assertEqual((p["lanes_needed"], p["nights_max"]), (30, 6))
         p = CP.build(EXAM4, 3, 76, od=od, od_reach={"lanes_on_demand": 18, "usd_h_on_demand": 12.258})
         self.assertEqual((p["lanes_spot"], p["lanes_on_demand"], p["planned_lanes"]), (76, 4, 80))   # never past target
         p = CP.build(EXAM4, 3, 42, od={**od, "usd_h_cap_extra": 0}, od_reach={"lanes_on_demand": 18})
-        self.assertEqual((p["lanes_on_demand"], p["planned_lanes"]), (0, 42))                       # no cap: spot only
+        self.assertEqual((p["lanes_on_demand"], p["planned_lanes"]), (18, 60))      # D101: a $ figure turns nothing off
         self.assertNotIn("lanes_on_demand", CP.build(EXAM4, 3, 60))                                 # D63 plan unchanged
 
     def test_od_boxes_newest_first(self):
@@ -120,11 +120,11 @@ class Driver(TL.World_):
         (ex / "lineage-3.json").write_text(json.dumps(EXAM4))
         self.ups: list[tuple] = []
         self.w.fleet_reach = lambda camp, lanes: (54, "fake fleet plan")
-        self.w.warm_up = lambda n, camp, lanes, usd, od=None: self.ups.append(
-            (n, camp, lanes, usd) + ((od,) if od else ())) or "started (fake)"
+        self.w.warm_up = lambda n, camp, lanes, od=None: self.ups.append(
+            (n, camp, lanes) + ((od,) if od else ())) or "started (fake)"
         self.downs: list[tuple] = []
         self.w.fleet_down_box = lambda n, box_id: self.downs.append((n, box_id)) or "started (fake)"
-        self.w.fleet_reach_od = lambda camp, lanes, cap, regions: (60, {"lanes_on_demand": 18, "usd_h_on_demand": 12.26},
+        self.w.fleet_reach_od = lambda camp, lanes, regions: (60, {"lanes_on_demand": 18, "usd_h_on_demand": 12.26},
                                                                    "fake fleet plan (od)")
 
     def tearDown(self):
@@ -173,7 +173,7 @@ class Driver(TL.World_):
         self.status(48)
         d = {}
         self.d.keep_warm(4, d)
-        self.assertEqual(self.ups, [(4, "jh-l1", 60, 180)])
+        self.assertEqual(self.ups, [(4, "jh-l1", 60)])                 # D101: no --max-usd
         ev = [json.loads(x) for x in (self.runs / "lineage-4/events.jsonl").read_text().splitlines()]
         self.assertEqual([(e["event"], e["lanes_live"], e["lanes_planned"]) for e in ev], [("warm-pool", 48, 60)])
         self.w.t += 600
@@ -191,13 +191,15 @@ class Driver(TL.World_):
         self.d.keep_warm(4, {})                                 # at plan: nothing
         self.status(48, age=L.STATUS_FRESH_S + 60)
         self.d.keep_warm(4, {})                                 # stale status: nothing
+        self.assertEqual(self.ups, [])
         self.status(48)
         (self.tmp / "spend").mkdir(parents=True, exist_ok=True)
         (self.tmp / "spend/total.json").write_text(json.dumps({"alert": True, "total": 8100}))
         d = {}
-        self.d.keep_warm(4, d)                                  # past the budget alert line: hold
-        self.assertIn("held", d["warm"])
-        (self.tmp / "spend/total.json").write_text(json.dumps({"alert": False}))
+        self.d.keep_warm(4, d)                                  # D101: an old spend alert holds nothing
+        self.assertNotIn("held", d["warm"])
+        self.assertEqual(self.ups, [(4, "jh-l1", 60)])
+        self.ups.clear()
         (self.runs / "lineage-4/STOP").write_text("x")
         self.d.keep_warm(4, {})                                 # a STOP armed: nothing
         (self.runs / "lineage-4/STOP").unlink()
@@ -228,8 +230,8 @@ class Driver(TL.World_):
             {"on_demand": {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1", "us-east-2"]}}))
         d = {}
         cap = self.d.capacity_at_start(4, d, 3)
-        self.assertEqual((cap["planned_lanes"], cap["lanes_spot"], cap["lanes_on_demand"], cap["usd_h_cap_extra"]),
-                         (78, 60, 18, 15.0))
+        self.assertEqual((cap["planned_lanes"], cap["lanes_spot"], cap["lanes_on_demand"], cap["od_regions"]),
+                         (78, 60, 18, ["us-east-1", "us-east-2"]))
         self.assertEqual(d["capacity"]["lanes_on_demand"], 18)
 
     def test_a_lineage_without_its_own_plan_inherits_the_last_one(self):
@@ -240,7 +242,7 @@ class Driver(TL.World_):
         (self.live / "lineages/lineage-4/capacity-plan.json").write_text(json.dumps(
             {"on_demand": {"lanes_target": 80, "usd_h_cap_extra": 15, "regions": ["us-east-1"], "lanes_floor": 70}}))
         cap = self.d.capacity_at_start(5, {}, 3)
-        self.assertEqual((cap["usd_h_cap_extra"], cap["od_floor"]), (15.0, 70))
+        self.assertEqual((cap["od_regions"], cap["od_floor"]), (["us-east-1"], 70))
         self.assertEqual(cap["plan_from"], "lineages/lineage-4/capacity-plan.json")
         self.assertEqual(L.pre_capacity_plan(3), ({}, None, None))
 
@@ -269,8 +271,7 @@ class Driver(TL.World_):
         self.od_plan()
         self.od_status(60, [])
         self.d.keep_warm(4, {})
-        self.assertEqual(self.ups, [(4, "jh-l1", 78, int(-(-(78 * L.WARM_USD_PER_LANE_H + 15) * L.WARM_HOURS // 1)),
-                                     {"usd_h_cap": 15.0, "regions": ["us-east-1", "us-east-2"]})])
+        self.assertEqual(self.ups, [(4, "jh-l1", 78, {"regions": ["us-east-1", "us-east-2"]})])   # D101: no $ cap
         self.assertEqual(self.downs, [])
 
     def test_on_demand_goes_first_on_a_shrink_a_hold_and_a_stop(self):
@@ -289,12 +290,11 @@ class Driver(TL.World_):
         (self.tmp / "spend").mkdir(parents=True, exist_ok=True)
         (self.tmp / "spend/total.json").write_text(json.dumps({"alert": True, "total": 8100}))
         d = {}
-        self.d.keep_warm(4, d)                                                  # past the alert: every idle od box goes
-        self.assertEqual(sorted(self.downs), [(4, "od1"), (4, "od2")])
-        self.assertIn("held", d["warm"])
-        self.assertEqual(self.ups, [])
-        (self.tmp / "spend/total.json").write_text(json.dumps({"alert": False}))
-        self.downs.clear()
+        self.d.keep_warm(4, d)                                  # D101: an old spend alert releases and holds nothing
+        self.assertEqual(self.downs, [])
+        self.assertNotIn("held", d["warm"])
+        self.assertEqual(len(self.ups), 1)                                      # 72 live < 78: topped up
+        self.ups.clear()
         (self.runs / "lineage-4/STOP").write_text("x")
         self.d.keep_warm(4, {})                                                 # a STOP armed: released, nothing up
         self.assertEqual(sorted(self.downs), [(4, "od1"), (4, "od2")])
@@ -321,13 +321,13 @@ class Driver(TL.World_):
         self.d.keep_warm(4, {})
         self.assertEqual(len(self.ups), 1)
         self.assertEqual(self.ups[0][2], 70)
-        self.assertEqual(self.ups[0][4], {"usd_h_cap": 15.0, "regions": ["us-east-1"]})
+        self.assertEqual(self.ups[0][3], {"regions": ["us-east-1"]})
         # at or over the floor: spot only toward the plan
         self.ups.clear()
         self.od_status(72, [])
         self.d.keep_warm(4, {})
         self.assertEqual(self.ups[0][2], 80)
-        self.assertEqual(len(self.ups[0]), 4)                                   # no on-demand argument
+        self.assertEqual(len(self.ups[0]), 3)                                   # no on-demand argument
         # spot keeps the floor: idle on-demand boxes go (the floor kept)
         self.ups.clear()
         self.od_status(72, [("od1", 0), ("od2", 0)])                            # 84 live

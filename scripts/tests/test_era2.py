@@ -7,6 +7,7 @@ direct-known tasks in D90's train repair and the seed check, and `era2.py plan -
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 import unittest
@@ -358,6 +359,9 @@ class PlanStep(unittest.TestCase):
             cut = E2.plan_step(1, 9, exam_m, td, {}, set(grad), lanes=1, max_hours=1.0)
             self.assertEqual(cut["exam"]["dev_reps"]["default"], 2)  # coverage before precision: reps cut, tasks kept
             self.assertEqual(cut["exam"]["era2"]["reps_cut"]["from"], 6)
+            lh = E2.wall_hours(cut["report"]["before_cut"]["cells"]["total"], 1)
+            self.assertEqual(cut["report"]["lanes_for_full_reps"], math.ceil(round(lh * 60) / 60))   # D101: lanes, not cuts
+            self.assertLessEqual(E2.wall_hours(cut["report"]["before_cut"]["cells"]["total"], cut["report"]["lanes_for_full_reps"]), 1.0 + 1e-9)
             self.assertEqual(sorted(cut["exam"]["graduated"]["tasks"]), sorted(e["graduated"]["tasks"]))
 
 
@@ -469,3 +473,20 @@ class StepMinimum(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CellMinutes(unittest.TestCase):
+    """era2.cell_min (family 9 long jobs): the wall plan weights each dev cell by its family's lane-minutes; absent,
+    the plan is the flat ISAAC_CELL_MIN one."""
+
+    def test_weighted_minutes(self):
+        sp = {"conditions": ["nominal", "v:a"], "profiles": ["reg", "hard"]}
+        ex = {"task": "P4a", "task_family": 0, "conditions": ["nominal"], "profiles": ["reg", "hard"], "reps": 4,
+              "dev_reps": {"default": 2}, "dev_on_reps": [0],
+              "graduated": {"tasks": {"T501": {**sp, "family": 0}, "T991": {**sp, "family": 9}}}}
+        flat = E2.dev_lane_minutes(ex, {"T992": {**sp, "family": 9}}, 2, None)
+        cells = E2.dev_cells_per_library(ex, {"T992": {**sp, "family": 9}}, 2)["total"]
+        self.assertAlmostEqual(flat, cells * E2.ISAAC_CELL_MIN)
+        w = E2.dev_lane_minutes(ex, {"T992": {**sp, "family": 9}}, 2, {"9": 25.0})
+        # P4a 2 scenarios x 3 + T501 4 x 3 at 5.45; T991 4 x 3 + T992 4 x (2 + 1) at 25
+        self.assertAlmostEqual(w, (6 + 12) * E2.ISAAC_CELL_MIN + (12 + 12) * 25.0)

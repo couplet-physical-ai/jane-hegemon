@@ -5,9 +5,12 @@ import math
 import unittest
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:   # CI and the plain devbox python have no numpy: the geometry tests need it (skipped, not an error)
+    raise unittest.SkipTest("numpy not installed")
 
-from tasks.kit import insertion as I
+from tasks.kit import insertion as I  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -101,3 +104,28 @@ class TestBuildHook(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestKeyed(unittest.TestCase):
+    """A keyed (polarised) fit: the keyway notch is void at its end and nowhere else; the rib fits it, turned 180
+    degrees it stands on solid wall top."""
+    F = I.fit_of({"part": [0.030, 0.012, 0.028], "clearance": 0.0004, "depth": 0.018, "chamfer": 0.0015, "wall": 0.010,
+                  "key": {"end": 1, "y": 0.003, "w": 0.004, "t": 0.003, "z0": 0.005, "clear": 0.0012}})
+
+    def test_keyway(self):
+        f = self.F
+        self.assertEqual(f.symmetry_deg, 360.0)
+        rib = I.key_rib_box(f)
+        X, _ = f.hole
+        for z in np.linspace(-f.depth + 1e-4, -1e-4, 7):
+            for dy in (-0.0019, 0.0, 0.0019):   # the rib's full width (4 mm) inside the 5.2 mm notch
+                for dx in (0.0002, 0.0015, 0.0031):
+                    self.assertFalse(I.solid_at(f, [X / 2 + dx, rib["at"][1] + dy, z]))
+            # the other end, where a part turned 180 degrees would put its rib, is wall
+            self.assertTrue(I.solid_at(f, [-(X / 2 + 0.0015), -rib["at"][1], z]))
+            # beside the notch the end wall is intact
+            self.assertTrue(I.solid_at(f, [X / 2 + 0.0015, rib["at"][1] - 0.0035, z]))
+        # the notch is closed behind (t + clear deep)
+        self.assertTrue(I.solid_at(f, [X / 2 + 0.003 + 0.0012 + 0.0005, rib["at"][1], -0.009]))
+        # an unkeyed fit is unchanged by the key code
+        self.assertEqual(I.socket_boxes(I.CONNECTOR), I.socket_boxes(I.CONNECTOR.with_clearance(I.CONNECTOR.clearance)))

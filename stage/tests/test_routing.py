@@ -490,19 +490,15 @@ class RoutedJobs(unittest.TestCase):
             mj = mjlanes.MjFleetView(refresh=False).boxes()
         self.assertEqual([(b["id"], b["lanes_fit"]) for b in mj], [("i-c1", 16)])
 
-    def test_autoscale_needs_the_operator_file_and_keeps_the_budget(self):
-        self.write_fleet([("i-c9", "jh-mj", "c7i.8xlarge")])       # ~$0.8 spent so far (0.5 accrued + 1 h at 0.3)
+    def test_autoscale_needs_the_operator_file_and_no_budget(self):
+        self.write_fleet([("i-c9", "jh-mj", "c7i.8xlarge")])
         fv = mjlanes.MjFleetView(refresh=False)
         fd = Path(os.environ["FLEET_DIR"])
         with mock.patch.object(mjlanes.subprocess, "Popen") as popen:
             self.assertEqual(fv.want(12, now=self.clock()), "no-file")
             popen.assert_not_called()
             (fd / "mj-autoscale.json").write_text(json.dumps({"campaign": "jh-mj", "lanes": 16, "hours": 4,
-                                                              "max_usd": 5, "max_usd_total": 5.5}))
-            self.assertEqual(fv.want(12, now=self.clock()), "budget")      # 0.8 + 5 > 5.5
-            popen.assert_not_called()
-            (fd / "mj-autoscale.json").write_text(json.dumps({"campaign": "jh-mj", "lanes": 16, "hours": 4,
-                                                              "max_usd": 5, "max_usd_total": 40}))
+                                                              "max_usd": 5, "max_usd_total": 0.1}))   # D101: ignored
             popen.return_value.poll.return_value = 0
             popen.return_value.wait.return_value = 0
             popen.return_value.pid = 99
@@ -511,10 +507,9 @@ class RoutedJobs(unittest.TestCase):
                 argv = popen.call_args[0][0]
                 self.assertEqual(argv[:4], ["timeout", "2400", sys.executable, "-m"])
                 self.assertEqual(argv[4:], ["fleet", "up", "--class", "cpu", "--campaign", "jh-mj", "--lanes", "16",
-                                            "--hours", "4.0", "--max-usd", "5.0", "--approve"])
+                                            "--hours", "4.0", "--approve"])
                 self.assertEqual(fv.want(12, now=self.clock() + 60), "recent")          # one `up` per 20 min
                 self.assertEqual(popen.call_count, 1)
-        self.assertAlmostEqual(mjlanes.campaign_spend("jh-mj", self.clock()), 0.8, places=3)
 
     def test_dispatch_asks_the_mujoco_view_for_boxes(self):
         asked = []
