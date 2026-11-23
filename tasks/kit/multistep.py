@@ -107,7 +107,8 @@ def trace_names(meta: dict) -> tuple[list[str], list[tuple[str, str]]]:
 
 # ------------------------------------------------------------------------------------------------ predicates (pure)
 def _quat_R(q):
-    w, x, y, z = (float(v) for v in q)
+    """Rotation of a pose7 quaternion as Pose.to_list writes it: [qx, qy, qz, qw] (identity [0, 0, 0, 1])."""
+    x, y, z, w = (float(v) for v in q)
     n = math.sqrt(w * w + x * x + y * y + z * z) or 1.0
     w, x, y, z = w / n, x / n, y / n, z / n
     return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
@@ -116,7 +117,7 @@ def _quat_R(q):
 
 
 def _T(pose7):
-    """[x, y, z, qw, qx, qy, qz] -> 4x4 nested lists."""
+    """[x, y, z, qx, qy, qz, qw] (Pose.to_list) -> 4x4 nested lists."""
     R = _quat_R(pose7[3:7])
     return [[*R[0], pose7[0]], [*R[1], pose7[1]], [*R[2], pose7[2]], [0.0, 0.0, 0.0, 1.0]]
 
