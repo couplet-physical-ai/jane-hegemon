@@ -5,7 +5,7 @@ dicts qwen_vl_utils.fetch_image understands: {"image": "data:image/jpeg;base64,.
 uploads it content-addressed under sagemaker/vlm/serverless-probe/, and submits ONE job.
 
     python -m vlm.sm.serverless_probe build DATASET_DIR OUT_DIR [--train 64 --val 16]   # local only, no AWS
-    python -m vlm.sm.serverless_probe go DATASET_DIR OUT_DIR --model qwen3-5-4b [--wait-min 60] [--max-usd 3]
+    python -m vlm.sm.serverless_probe go DATASET_DIR OUT_DIR --model qwen3-5-4b [--wait-min 60] [--max-usd X]
 
 Row: {"messages": [{"role": "user", "content": "<image>" x len(cams) + "\\n" + vlm.key.prompt(q, ctx, cams)},
                    {"role": "assistant", "content": <the target's argmax letter>}],
@@ -148,7 +148,8 @@ def main(argv=None) -> int:
     ap.add_argument("--val", type=int, default=16)
     ap.add_argument("--model", default="qwen3-5-4b", choices=sorted(C.SERVERLESS_MODELS))
     ap.add_argument("--wait-min", type=float, default=60)
-    ap.add_argument("--max-usd", type=float, default=3.0)
+    ap.add_argument("--max-usd", type=float, default=None,
+                    help="optional dollar cap on the job's worst case (default: none, D101; --wait-min still bounds it)")
     ap.add_argument("--attempt", type=int, default=0)
     a = ap.parse_args(argv)
     built = build(a.dataset, a.out, a.train, a.val)
@@ -173,7 +174,7 @@ def main(argv=None) -> int:
     if m.get("hub_version") and rec["version"] != m["hub_version"]:
         print(f"note: hub is at {rec['version']}, pinned {m['hub_version']}", file=sys.stderr)
     plan = S.plan_serverless(run=RUN, candidate=a.model, campaign=C.CAMPAIGN_SMOKE, recipe=rec, train=ups["train"],
-                             validation=ups["validation"], config=PROBE_CFG, key={"train": {}}, attempt=a.attempt,
+                             validation=ups["validation"], config=PROBE_CFG, key={"train": {"max_usd_per_candidate": None}}, attempt=a.attempt,
                              model=a.model, est_tokens=sum(f["est_tokens"] for f in built["files"].values()),
                              max_usd=a.max_usd)
     out = Path(a.out)
