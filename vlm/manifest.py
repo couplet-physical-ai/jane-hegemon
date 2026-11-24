@@ -13,7 +13,9 @@ Dataset dir (vlm/data.py writes it; nothing in it is a link or a special file):
     manifest.json                    written by vlm/data.py from build_manifest (+ counts, diversity, config sha)
 
 Refused (LeakError, fail closed): a link, a special file or any other name in the dir; an image whose bytes are not
-its name; an example whose cell is not a train cell of the exam (night.trainset.cell_problem), whose cell path is not
+its name; an example whose cell is not a train cell of the exam (night.trainset.cell_problem; an older lineage's base-task
+cell is judged for its train block on its own lineage's exam and here only for its seed and kept condition:
+archived_cell_problem), whose cell path is not
 a run's train shift dir (or has a split word, or is under /data/jane-hegemon/sealed or the Vault), whose task is P1
 or a first-time task; a held-back cell's example in train.jsonl or a train cell's in holdback.jsonl; one scene
 (scenario#seed: rehearsals replay a day's scenes) in both splits; an example
@@ -117,7 +119,57 @@ def _ms_cell_problem(cell: str, rec: dict, exam: dict) -> str | None:
     return f"{cell}: {why}" if why else None
 
 
-def _cell_problem(cell: str, rec: dict, exam: dict) -> str | None:
+EXAMS_DIR = Path(__file__).resolve().parents[1] / "pack" / "exams"
+LINEAGE1_EXAM = EXAMS_DIR.parent / "exam.json"      # lineage 1 ran on the original exam file (no lineage-1.json)
+_EXAM_CACHE: dict = {}
+
+
+def own_exam(lineage: str, exams_dir=None) -> dict | None:
+    """The exam lineage `lineage` ran on: <exams_dir>/<lineage>.json (lineage 1: pack/exam.json, or <exams_dir>/exam.json
+    for a test dir); None when unknown or unreadable. Cached by (path, mtime, size)."""
+    d = Path(exams_dir) if exams_dir is not None else EXAMS_DIR
+    p = d / f"{lineage}.json"
+    if not p.is_file() and lineage == "lineage-1":
+        p = LINEAGE1_EXAM if d == EXAMS_DIR else d / "exam.json"
+    try:
+        st = p.stat()
+        k = (str(p), st.st_mtime_ns, st.st_size)
+        if k not in _EXAM_CACHE:
+            _EXAM_CACHE[k] = json.loads(p.read_text())
+        e = _EXAM_CACHE[k]
+    except (OSError, ValueError):
+        return None
+    return e if isinstance(e, dict) else None
+
+
+def _unblocked(exam: dict) -> dict:
+    """The exam without its per-scenario train blocks: cell_problem then checks only the seed (train split, no dev, guard,
+    parity or held-out seed, no forbidden block, not the Vault's held-out block), the token, the task and whether the
+    condition and profile are kept."""
+    return {**exam, "seed_scheme": {}, "seeds": {k: v for k, v in (exam.get("seeds") or {}).items() if k != "train"}}
+
+
+def archived_cell_problem(cell: dict, exam: dict, own: dict | None) -> str | None:
+    """A base-task train cell of an older lineage against the current `exam` (l10-vlm-cells; the D106 sweep's skew 1).
+    Era 2 step 1 (scripts/era2.py) cut the base task's conditions and re-indexed the kept ones, so the per-scenario
+    train block (stage/exam.py's per-cell scheme: block = condition index x profiles + profile index) moved for every
+    kept condition but nominal. An older cell's train block is a fact of the exam it ran on, so it is judged there.
+    Admitted iff cell_problem(exam) passes, or: its own lineage's exam (`own`) passes it in full AND the current exam
+    passes its seed (split, forbidden blocks, Vault block) and still has its task, condition and profile. A cut
+    condition stays refused. Never admits what cell_problem(exam) refuses for a seed. -> None or why not."""
+    why = cell_problem(cell, exam)
+    if why is None or own is None or own == exam:
+        return why
+    task = str(cell.get("scenario")).split("/")[0]
+    if task != exam.get("task") or task != own.get("task") or FT.tid_of(str(cell.get("scenario"))):
+        return why
+    if cell_problem(cell, _unblocked(exam)) is not None:   # a seed, a token, a cut condition: refused as before
+        return why
+    o = cell_problem(cell, own)
+    return f"{why}; and on its own lineage's exam: {o}" if o else None
+
+
+def _cell_problem(cell: str, rec: dict, exam: dict, exams_dir=None) -> str | None:
     if isinstance(cell, str) and MS_CELL.match(cell):
         return _ms_cell_problem(cell, rec, exam)
     why = cell_path_problem(cell, rec.get("dir"))
@@ -125,7 +177,8 @@ def _cell_problem(cell: str, rec: dict, exam: dict) -> str | None:
         return why
     if rec.get("split") != "train":
         return f"{cell}: split {rec.get('split')!r}"
-    why = cell_problem({"scenario": rec.get("scenario"), "seed": rec.get("seed")}, exam)
+    c = {"scenario": rec.get("scenario"), "seed": rec.get("seed")}
+    why = cell_problem(c, exam) and archived_cell_problem(c, exam, own_exam(cell.split("/", 1)[0], exams_dir))
     if why:
         return f"{cell}: {why}"
     task = str(rec.get("scenario")).split("/")[0]
@@ -232,7 +285,8 @@ def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None, b
 
 
 def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict | None = None,
-                   holdback_mod: int | None = None, runs_root=RUNS_ROOT, ms_holdout_scenes=None) -> dict:
+                   holdback_mod: int | None = None, runs_root=RUNS_ROOT, ms_holdout_scenes=None,
+                   exams_dir=None) -> dict:
     """Check a written dataset dir and its examples -> the manifest ({"schema", "files": {rel: {sha256, bytes}},
     "cells": {cell: {lineage, split, seed, task, scenario, phase, holdback, n, check}}, "holdback_mod", "checks"}),
     or LeakError. `examples` must be exactly the dir's train.jsonl + holdback.jsonl rows; `cells` = vlm/data.py scan
@@ -247,7 +301,7 @@ def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict | 
     out_cells = {}
     for name in sorted({e.get("cell") for e in examples}):
         rec = dict((cells or {}).get(name) or _spec_record(name, runs_root))
-        why = _cell_problem(name, rec, exam)
+        why = _cell_problem(name, rec, exam, exams_dir)
         if why:
             raise LeakError(why)
         n = sum(1 for e in examples if e.get("cell") == name)
@@ -270,7 +324,7 @@ def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict | 
     return out
 
 
-def verify(dataset_dir, manifest: dict, exam: dict) -> None:
+def verify(dataset_dir, manifest: dict, exam: dict, exams_dir=None) -> None:
     """The dataset dir is exactly the manifest (every file re-hashed, nothing added or missing, no link, no absolute
     or '..' path), every cell still passes the checks for `exam`, and no held-back cell's example is in train.jsonl
     (nor a train cell's in holdback.jsonl). -> None, or LeakError."""
@@ -289,7 +343,7 @@ def verify(dataset_dir, manifest: dict, exam: dict) -> None:
         raise LeakError(f"dataset changed since its manifest (added {extra}, removed {gone}, changed {diff})")
     cells = manifest.get("cells") or {}
     for name, rec in cells.items():
-        why = _cell_problem(name, rec, exam)
+        why = _cell_problem(name, rec, exam, exams_dir)
         if why:
             raise LeakError(why)
     _check_splits({s: _read_split(dataset, s) for s in SPLITS}, cells, got, manifest.get("holdback_mod"),

@@ -5,3 +5,9 @@
 # The crystallizer rehearses on the lab's digital twin, like a real lab would (architecture: "twin
 # outside the rehearsal tool" is forbidden; inside it, it is the tool's name).
 jane/skills/crystallizer/	digital twin
+#
+# D110 ruling 1 (lineage 10): Jane's night report (a pseudo path; the report is never shown back to her) may name the
+# rehearsal rig as the skill does, "the digital twin" or "the twin"; night/run.py report_allow blanks these before the
+# night-output check reports words. Her library is linted as an input (no exemption there; D110 ruling 5).
+night-output:	digital twin
+night-output:	twin

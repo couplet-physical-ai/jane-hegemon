@@ -178,6 +178,8 @@ def cell_check(run: Path, cdir: Path, exam: dict, own_exam: dict | None, sealed_
         return None, (f"spec phase {fl.get('phase')!r}", rel)
     cell = {"scenario": fl.get("scenario"), "seed": fl.get("cell_seed", jh.get("seed"))}
     why = TS.cell_problem(cell, exam)
+    if why and own_exam is not None:   # an older lineage's train block is judged on its own exam (l10-vlm-cells)
+        why = M.archived_cell_problem(cell, exam, own_exam)
     if why:
         return None, ("cell_problem (exam)", f"{rel}: {why}")
     if own_exam is None:
@@ -886,7 +888,7 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
     cell_recs = {c["cell"]: c for c in cells}
     cell_recs.update(ms_cells)
     man = M.build_manifest(dest, rows["train"] + rows["holdback"], exam, cells=cell_recs,
-                           holdback_mod=sel["holdback_mod"], ms_holdout_scenes=ms_holdout_scenes)
+                           holdback_mod=sel["holdback_mod"], ms_holdout_scenes=ms_holdout_scenes, exams_dir=exams_dir)
     man.update(counts=_counts(sel), diversity=div, data_diversity=DJ.public(div["train"]),
                config_sha256=K.config_sha(cfg), dropped=sel["dropped"], refused=dict(sorted(refused.items())),
                skipped=dict(sorted(skipped.items())), holdback_fallback_cells=sel["holdback_fallback_cells"])
@@ -896,7 +898,7 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
         man["multiscene"] = ms_info
     text = json.dumps(man, indent=1, sort_keys=True) + "\n"
     _write_atomic(dest / "manifest.json", text.encode())
-    M.verify(dest, man, exam)
+    M.verify(dest, man, exam, exams_dir)
     return {"dest": str(dest), "manifest_sha256": hashlib.sha256(text.encode()).hexdigest(), "counts": man["counts"],
             "refused": man["refused"], "skipped": man["skipped"], "dropped": man["dropped"],
             "frames": len(set(by_path.values())), "bytes": total, "wall_s": round(time.time() - t0, 1),
