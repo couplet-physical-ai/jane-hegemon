@@ -39,6 +39,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -52,6 +53,11 @@ PHASE = "dev-off"
 SPLIT = "dev"
 ENV = "JH_REFERENCE_ARM"            # scripts/lineage.sh, lineage >= 6: the reference dir
 ENV_LANES = "JH_REFERENCE_ARM_LANES"
+# Operator key (Nov 24, lineage 9: the arm sat at 79/128 because generation 1 kept every jh-l1 lane busy): the arm runs
+# ONLY on the lanes era2_box.py bookings hold on shared Era-2 boxes, "i-a:3,i-b:2" or "@FILE" (JSON {box: lanes}),
+# as an ordinary (not speculative) job on the boxes' additional lab tree. Accepted only here, for a work dir under
+# ROOT/reference/runs (stage.lanes refuses it anywhere else). The job id is unchanged, so the run resumes the state.
+ENV_BOXES = "JH_REFERENCE_ARM_BOXES"
 FROM_LINEAGE = 6
 LANES_IN_LINEAGE = 16
 LANES_ONE_OFF = 8
@@ -119,6 +125,8 @@ def job_for(n: int, exam: dict, specs: list[dict], lib: Path, harness: Path, wor
            "speculative": {"promote_file": None, "cancel_file": str(work / "STOP")}}
     if os.environ.get("JH_REHEARSE_BOXES"):   # scripts/rehearse.py: on its own booked lanes (never a lineage's box), so
         job.pop("speculative")              # it need not wait for every lineage's queue to empty (D64's fleet-wide yield)
+    elif os.environ.get(ENV_BOXES):         # operator key: the arm on its own booked Era-2 lanes (stage.lanes)
+        job["cancel_file"] = job.pop("speculative")["cancel_file"]
     if exam.get("lab_commit"):
         job["lab_commit"] = str(exam["lab_commit"])
         if os.environ.get("JH_REHEARSE_LAB_COMMIT"):   # scripts/rehearse.py only: refused on a lineage run (raises)
@@ -266,6 +274,10 @@ def run(n: int, exam_path: str | None = None, ref: str | None = None, max_lanes:
         cl = RC.maybe_trim(cl, work, exam)
     specs = compile_specs(exam, cl, lib, har)
     work.mkdir(parents=True, exist_ok=True)
+    if os.environ.get(ENV_BOXES) and not fake and runner is None:
+        from stage import lanes as L  # noqa: PLC0415
+        L.allow_reference_boxes(work)   # raises for a work dir outside ROOT/reference/runs
+        log(f"lineage {n}: on booked lanes only ({ENV_BOXES}={os.environ[ENV_BOXES]})")
     job = job_for(n, exam, specs, lib, har, work)
     jdump(work / "job.json", {k: v for k, v in job.items() if k != "cells"} | {"n_cells": len(specs)})
     t0 = time.time()
@@ -309,6 +321,41 @@ def _alive(pid: int) -> bool:
         return False
 
 
+# Lineage 10+ (brief era2-freeze-l10 A2): the arm runs in its own transient user unit, so a pack restart (which stops
+# the lineage unit's cgroup) does not kill it, and a round after a restart re-adopts it: a live unit is left alone, a
+# dead arm without a result is started again (at most RESPAWN_MAX times; it re-runs its cells). Lineages 6-9 unchanged.
+UNIT_FROM_LINEAGE = 10
+RESPAWN_MAX = 3
+
+
+def unit_name(n: int) -> str:
+    return f"jh-refarm-lineage-{n}"
+
+
+def boxes_file(n: int) -> Path:
+    """Addendum 2 (lineage 10+: the arm may not starve): the operator file ROOT/driver/refarm-boxes-lineage-<n>.json
+    ({box id: lanes} of era2_box.py bookings on Era-2 scoring-class boxes holding lineage n's lab tree beside their
+    READY tree). When it exists at spawn, the arm's unit gets JH_REFERENCE_ARM_BOXES=@<file> (stage.lanes: the arm
+    runs only on those booked lanes, not speculative). Absent: the arm runs on the lineage's lanes as before."""
+    return ROOT / "driver" / f"refarm-boxes-lineage-{int(n)}.json"
+
+
+def _unit_active(unit: str) -> bool:
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-active", unit], capture_output=True, text=True, timeout=30,
+                           stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.stdout.strip() in ("active", "activating", "reloading")
+
+
+def _unit_argv(n: int, argv: list[str], env: dict, logf: Path) -> list[str]:
+    sets = [f"--setenv={k}={v}" for k, v in sorted(env.items()) if "\n" not in v and k and "=" not in k]
+    return ["systemd-run", "--user", f"--unit={unit_name(n)}", "--collect", "--quiet", f"--working-directory={REPO}",
+            "-p", "CPUQuota=100%", "-p", "MemoryMax=4G", f"--property=StandardOutput=append:{logf}",
+            f"--property=StandardError=append:{logf}", *sets, "--", *argv]
+
+
 def spawn(n: int, exam_path: str, ref: str | None = None, max_lanes: int | None = None,
           popen=subprocess.Popen) -> int | None:
     """A detached `run` for lineage n (its own session and log; stdin/stdout never the caller's), unless the result
@@ -324,11 +371,28 @@ def spawn(n: int, exam_path: str, ref: str | None = None, max_lanes: int | None 
         old = 0
     if old and _alive(old):
         return None
+    use_unit = n >= UNIT_FROM_LINEAGE and popen is subprocess.Popen and os.environ.get("JH_REFARM_UNIT", "1") != "0" \
+        and shutil.which("systemd-run") is not None
+    if n >= UNIT_FROM_LINEAGE and _unit_active(unit_name(n)):   # re-adopt: the arm's unit outlived a pack restart
+        return None
     lanes = int(max_lanes or os.environ.get(ENV_LANES) or LANES_IN_LINEAGE)
     argv = ["timeout", str(48 * 3600), sys.executable, "-m", "stage.refarm", "run", "--lineage", str(n), "--exam",
             str(exam_path), "--max-lanes", str(lanes)] + (["--ref", str(ref)] if ref else [])
     env = {k: v for k, v in os.environ.items() if k not in ("JH_GEN",)}
     env["PYTHONPATH"] = ":".join(filter(None, [str(REPO), env.get("PYTHONPATH")]))
+    if n >= UNIT_FROM_LINEAGE and not env.get(ENV_BOXES) and boxes_file(n).is_file():
+        env[ENV_BOXES] = f"@{boxes_file(n)}"   # Addendum 2: the arm on its own booked lanes
+    if use_unit:
+        r = subprocess.run(_unit_argv(n, argv, env, work / "refarm.log"), capture_output=True, text=True, timeout=60,
+                           stdin=subprocess.DEVNULL)
+        if r.returncode:
+            raise OSError(f"systemd-run {unit_name(n)} rc {r.returncode}: {(r.stderr or r.stdout)[-200:]}")
+        q = subprocess.run(["systemctl", "--user", "show", "-p", "MainPID", "--value", unit_name(n)], capture_output=True,
+                           text=True, timeout=30, stdin=subprocess.DEVNULL)
+        pid = int((q.stdout or "0").strip() or 0)
+        pf.write_text(f"{pid} {iso()} {unit_name(n)}\n")
+        _ev(work, {"event": "reference-arm-spawned", "lineage": n, "pid": pid, "unit": unit_name(n), "max_lanes": lanes})
+        return pid
     with open(work / "refarm.log", "a") as lf:
         p = popen(argv, cwd=str(REPO), env=env, stdin=subprocess.DEVNULL, stdout=lf, stderr=lf, start_new_session=True,
                   close_fds=True)
@@ -348,8 +412,15 @@ def maybe_spawn(run: Path, gen: str | None, fake: bool = False, popen=subprocess
     try:
         ref = os.environ.get(ENV)
         n = lineage_of(run)
-        if not ref or fake or str(gen) != "0" or n is None or n < FROM_LINEAGE:
+        if not ref or fake or n is None or n < FROM_LINEAGE:
             return None
+        if str(gen) != "0":   # lineage 10+: a round after gen 0 re-adopts a dead arm (its unit gone, no result)
+            if n < UNIT_FROM_LINEAGE or results_path(n).exists() or not (work_dir(n) / "pid").exists():
+                return None
+            ev = work_dir(n) / "events.jsonl"
+            spawned = ev.read_text().count('"reference-arm-spawned"') if ev.exists() else 0
+            if spawned >= RESPAWN_MAX:
+                return None
         return spawn(n, os.environ.get("JH_EXAM", ""), ref, popen=popen)
     except Exception as e:  # noqa: BLE001 - the reporting arm never fails a round
         log(f"spawn skipped: {type(e).__name__}: {e}")

@@ -1,6 +1,6 @@
 """Build a task's scene from its OrbLang source: MJCF + USD (Orb seams) and the Isaac setting layer the episodes run on.
 
-    python3 -m tasks.kit.build T301 [--orb /path/to/orb]
+    python3 -m tasks.kit.build <TID> [--orb /path/to/orb]
 
 1. `orb validate`, `orb apply --seam mujoco --seam usd`, `orb ir` in tasks/<TID>/ -> build/{mujoco/scene.xml, usd/scene.usda,
    ir.json} (git-ignored, as orb/lab-p4a; sim/README.md).

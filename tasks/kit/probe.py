@@ -2,7 +2,7 @@
 asserted by serve_lab), connect, list the props, settle 2 s, read every robot camera, report prop drift and the PhysX
 scene, save the camera frames. The kit's feasibility check (tasks/README.md) and a debugging aid.
 
-    python -m tasks.kit.probe --task-dir ~/jh/srcs/<c>/tasks/T301 --condition nominal --seed 960016 --out DIR --port 8890 \
+    python -m tasks.kit.probe --task-dir ~/jh/srcs/<c>/tasks/<TID> --condition nominal --seed 960016 --out DIR --port 8890 \
         [--level 1|2|3] [--review]
 
 --level writes the stage at that dressing level whatever task.json says (a design aid: level 1 and 2 of the same seed

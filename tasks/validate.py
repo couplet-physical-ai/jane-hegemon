@@ -108,6 +108,18 @@ def champion_specs(td: Path, t: dict, lib: Path | None = None, harness: Path | N
 
 
 # ------------------------------------------------------------------------------------------------ the box
+def boot_export() -> str:
+    """D109 rule 4 (admission records under lineage 10's `lane_boot` key): JH_LANE_BOOT=paused in this process makes the
+    box's batch export LAB_BOOT=paused (the lab's learning/eval/batch.py boot_args: the server boots paused; every
+    result.json then says lane_boot / boot_steps). Unset: "" (the command exactly as before)."""
+    v = os.environ.get("JH_LANE_BOOT") or ""
+    if not v:
+        return ""
+    if v != "paused":
+        raise SystemExit(f"JH_LANE_BOOT={v!r}: want 'paused' or unset")
+    return f"; export LAB_BOOT={v}"
+
+
 class Boxed:
     """Our bundle (with this task's package), the champion's library and harness, and a kit batch run on one box."""
 
@@ -116,6 +128,13 @@ class Boxed:
         self.B, self.run, self.t, self.td = B, run, t, td
         self.box = B.own_box(box_id)
         self.commit = (B.ready_info(self.box) or {}).get("lab_commit") or json.loads(L3_EXAM.read_text())["lab_commit"]
+        want = os.environ.get("JH_VALIDATE_LAB")   # D109 rule 4: re-record on the lineage-10 lab tree beside the box's own
+        if want:
+            rc, out, _ = B.bash(self.box, f"test -f ~/jh/lab/{want}/.jh-snapshot.json && echo HAVE || echo MISSING", 40)
+            if "HAVE" not in out:
+                raise SystemExit(f"JH_VALIDATE_LAB={want}: no lab tree ~/jh/lab/{want} on {self.box.name} (add it as an "
+                                 "additional tree first, box-share line; never re-prepare a shared box)")
+            self.commit = want
         self.content = None
 
     def bundle(self) -> str:
@@ -158,7 +177,7 @@ class Boxed:
             raise RuntimeError(f"mkdir {rdir}: {err[-200:]}")
         if B.rsync(box, str(local / "plan.json"), f"{rdir}/plan.json", 120) != 0:
             raise RuntimeError("rsync plan")
-        cmd = (f"{B.env_prelude(self.commit, self.content)}; timeout {budget_s} python -u -m tasks.kit.batch "
+        cmd = (f"{B.env_prelude(self.commit, self.content)}{boot_export()}; timeout {budget_s} python -u -m tasks.kit.batch "
                f"--plan ~/{rdir}/plan.json --out ~/{rdir}/out --lanes {lanes} --port0 {port0} --episode-timeout 2400")
         start = (f"nohup setsid bash -c {shlex.quote(cmd)} > ~/{rdir}/batch.log 2>&1 < /dev/null & "
                  f"echo $! > ~/{rdir}/batch.pid; echo started")

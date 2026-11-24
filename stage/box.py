@@ -289,7 +289,16 @@ def _build_lab(commit: str, out: Path) -> Path:
 
 
 def bundle_task_dirs() -> dict:
-    """{TID: package dir} the runner's bundle may carry: stage.firsttime.bundle_tids of the runner's exam (JH_EXAM; a
+    """{TID: package dir} the runner's bundle carries: task_package_dirs(), or none under the exam key
+    `task_packages: per_cell` (D108 rule 7, lineage 10+: each lane gets its own cells' package, stage/cellpkg.py)."""
+    from . import cellpkg as CP   # noqa: PLC0415
+    if CP.on():
+        return {}
+    return task_package_dirs()
+
+
+def task_package_dirs() -> dict:
+    """{TID: package dir} a box may receive: stage.firsttime.bundle_tids of the runner's exam (JH_EXAM; a
     Vault-released held-out package from JH_RUN_DIR/heldout/tasks). Never the whole tasks/ dir. {} without a first_time
     block (lineages 1-2, lineage 3 before Hegemon adds the block) or without stage.firsttime."""
     p = os.environ.get("JH_EXAM")
@@ -320,13 +329,18 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
     in_repo = {t: f"tasks/{t}" for t, d in tdirs.items() if Path(d).resolve() == (REPO / "tasks" / t).resolve()}
     outside = {t: Path(d) for t, d in tdirs.items() if t not in in_repo}
     paths = (*SRC_PATHS, *KIT_PATHS, *sorted(in_repo.values()))
+    from . import cellpkg as CP   # noqa: PLC0415
+    # D108 rule 7 (exam task_packages): the kit's tests (a fixture task package, ids in test data) and authoring notes
+    # (*.md) stay off the box; without the key the bundle is exactly as before
+    kit_lean = CP.on()
     if src_dir:
         src_dir = Path(src_dir)
         for rel in paths:
             s = src_dir / rel
             if s.is_dir():
                 shutil.copytree(s, out / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests", "build",
-                                                                           ".orb", "orb.state.json"))
+                                                                           ".orb", "orb.state.json",
+                                                                           *(("*.md",) if kit_lean and rel.startswith("tasks/") else ())))
             elif s.is_file():
                 (out / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(s, out / rel)
@@ -336,8 +350,9 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
         have = run(["git", "-C", str(REPO), "ls-tree", "--name-only", full, "--", *paths], 30).stdout.split()
         if have:
             tar = out.parent / f"{out.name}.tar"
+            lean = [":(exclude)tasks/kit/tests", ":(exclude,glob)tasks/kit/**/*.md"] if kit_lean else []
             with open(tar, "wb") as f:
-                p = subprocess.run(["timeout", "120", "git", "-C", str(REPO), "archive", "--format=tar", full, "--", *have],
+                p = subprocess.run(["timeout", "120", "git", "-C", str(REPO), "archive", "--format=tar", full, "--", *have, *lean],
                                    stdout=f, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=150)
             if p.returncode != 0:
                 raise RuntimeError(f"git archive {ref}: {p.stderr.decode(errors='replace')[-300:]}")
@@ -411,7 +426,7 @@ def _put_imports(box: Box, content: str, rec: dict) -> None:
         raise RuntimeError(f"{box.name}: {p} rc={rc} {err[-200:]}")
 
 
-def sync_src(box: Box, ref: str | None = None) -> str:
+def sync_src(box: Box, ref: str | None = None, lab_commit: str | None = None) -> str:
     """Install our bundle at `ref` as ~/jh/srcs/<content>/ and import-check its own modules there (in the box's lab
     env); the record IMPORTS.json {version, lab_commit, imports, ts} is what job_import_problem reads for it. Never
     touches ~/jh/src or READY.json (an older runner's). Returns the version."""
@@ -422,7 +437,8 @@ def sync_src(box: Box, ref: str | None = None) -> str:
         _put_bundle(box, sdir, content)
     finally:
         shutil.rmtree(sdir, ignore_errors=True)
-    commit = (ready_info(box) or {}).get("lab_commit") or exam.lab_commit()
+    # lab_commit: the reference arm on a booked box's additional lab tree (stage.lanes JH_REFERENCE_ARM_BOXES)
+    commit = lab_commit or (ready_info(box) or {}).get("lab_commit") or exam.lab_commit()
     rc, out, err = bash(box, f"{env_prelude(commit, content)}\ntimeout 600 python - <<'PYEOF'\n{import_py(BUNDLE_MODS)}PYEOF\n", 660)
     imports = json.loads(_marked(out, "IMPORTS") or "{}")
     if not imports:
@@ -899,6 +915,11 @@ def prepare(box: Box, commit: str | None = None, src_ref: str | None = None, src
         bash(box, f"rm -f /dev/shm/jh_env_{name}", 20)
         rep["jev_check"] = out.strip()[-300:]
     rep["ready"] = box_ready(rep["imports"], rep["pydeps"])
+    from . import cellpkg as CP   # noqa: PLC0415
+    if CP.on():   # D108 rule 12 (exam task_packages): a prepared box holds no sealed task, else it is not ready
+        ok, why = CP.sealed_gate(box)
+        rep["sealed"] = why
+        rep["ready"] = rep["ready"] and ok
     rep["wall_s"] = round(time.time() - t0, 1)
     rep["ts"] = int(time.time())
     if rep["imports"]:   # the bundle's own record (its imports were checked in it), then the box's

@@ -28,7 +28,7 @@ class OwnKeyFree(unittest.TestCase):
         self.assertIn("key", t["routine_cfg"]["fit"])   # the task's own dict is not changed
 
     def test_kit_schema_keys_unchanged(self):
-        for tid in ("T911", "T912", "T913", "T915", "T916"):
+        for tid in ("T911", "T912", "T913", "T916"):
             p = TASKS / tid / "task.json"
             if not p.exists():
                 continue

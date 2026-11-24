@@ -42,6 +42,8 @@ import sys
 import time
 from pathlib import Path
 
+from stage import viewspec as VS
+
 REPO = Path(__file__).resolve().parents[1]
 FLEET_STATUS = Path(os.environ.get("JH_FLEET_STATUS", "/data/jane-hegemon/fleet/status.json"))
 BOX_TIMEOUT_S = 120
@@ -85,10 +87,14 @@ def expected(exam: dict) -> dict:
     from stage import touchspec as TS  # noqa: PLC0415 - D99: an Era-2 exam adds floor.touch to every floor cell
     if TS.era(exam) >= 2:
         hooks |= {TS.TOUCH_HOOK}
+    if VS.view(exam) == "narrow":   # D108 rule 3: a narrow exam adds floor.view to every library cell
+        hooks |= {VS.VIEW_HOOK}
     rec = vla.get("record") or {}
     return {
         "lab_commit": str(exam.get("lab_commit") or ""),
         "hooks_allowed": sorted(hooks),
+        # D108 rule 3 (lineage 10+): only with the key, so a lineage without it reports exactly as before
+        **({"library_view": "narrow"} if VS.view(exam) == "narrow" else {}),
         "lab_dressing": R.exam_lab_dressing(exam),
         "lab_lighting": R.exam_lab_lighting(exam),
         "camera_model": R.exam_camera_model(exam),
@@ -97,10 +103,13 @@ def expected(exam: dict) -> dict:
         "vla_record": {"hz": rec.get("hz"), "px": rec.get("px")} if rec.get("train_cells") else None,
         "blowup": exam.get("blowup"),
         "backend": exam.get("backend", "isaac"),
+        **__import__("stage.bootconf", fromlist=["expected"]).expected(exam),   # D109 rule 2: only with the key lane_boot
         "reflex_key": (exam.get("veil") or {}).get("reflex_key"),
         "night_library": night.get("library"),
         "night_gpu_train": night.get("gpu_train"),
         "world": world_values(exam),
+        # D108 rule 7 (lineage 10+): only with the key, so a lineage without it reports exactly as before
+        **({"task_packages": exam["task_packages"]} if exam.get("task_packages") else {}),
     }
 
 
@@ -193,6 +202,9 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
     chk("round job lab_commit", exp["lab_commit"], lambda: str(R.EXAM.get("lab_commit") or X.lab_commit()))
     chk("round job blowup", exp["blowup"], lambda: R.exam_job_keys(R.EXAM).get("blowup", R.EXAM.get("blowup")))
     chk("round job backend", exp["backend"], lambda: R.EXAM.get("backend", "isaac"))
+    from stage import bootconf as BC  # noqa: PLC0415 - D109 rule 2: rows only with the key `lane_boot`
+    for name, want, fn in BC.host_checks(exp):
+        chk(name, want, fn)
     from stage import box as B  # noqa: PLC0415
     from night import jlbuild as JL  # noqa: PLC0415
     want_lib = JL.check_key(exp["night_library"]) if exp["night_library"] else None
@@ -258,8 +270,10 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
         ("compiled job lab_commit", exp["lab_commit"], lambda: dev().get("lab_commit")),
         ("compiled job blowup", exp["blowup"], lambda: dev().get("blowup")),
         ("compiled job backend", exp["backend"], lambda: dev().get("backend")),
+        *__import__("stage.bootconf", fromlist=["compiled_rows"]).compiled_rows(exp, dev),   # D109 rule 2, key only
         ("compiled hooks within the exam's", True,
          lambda: all(set(c.get("hooks") or []) <= allowed for c in dev()["cells"] + day()["cells"])),
+
         ("compiled P4a lab_dressing", exp["lab_dressing"],
          lambda: next((c.get("lab_dressing") for c in dev()["cells"] if c.get("task") == task), None)),
         ("compiled P4a lab_lighting", exp["lab_lighting"],
@@ -268,6 +282,11 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
          lambda: (lambda r: {"hz": r.get("hz"), "px": r.get("px")} if r else None)(
              (day()["cells"][0].get("floor") or {}).get("vla_record"))),
     ]
+    if exp.get("library_view"):   # D108 rule 3: every library cell carries the exam's view (crystal.view + floor.view first)
+        rows += [("compiled library view", {exp["library_view"]},
+                  lambda: {("narrow" if (c["crystal"].get("view") == "narrow" and
+                                         (c.get("hooks") or [""])[0] == VS.VIEW_HOOK) else "wide")
+                           for c in dev()["cells"] + day()["cells"] if isinstance(c.get("crystal"), dict)})]
     if ft:
         def kit():
             return next(((c.get("params") or {}).get("kit") or {} for c in dev()["cells"] if c.get("task") != task), {})
@@ -332,7 +351,7 @@ import json, os, glob, hashlib, subprocess, sys
 P = json.loads(sys.argv[1])
 H = os.path.expanduser("~")
 out = {"ready_lab": None, "lab_rev": None, "running_labs": [], "lanes": 0, "lane_labs": {}, "lane_srcs": {},
-       "hooks": {}, "dressing": {}, "lighting": {}, "camera": {}, "kit_restore": {}, "kit_dressing": {},
+       "hooks": {}, "dressing": {}, "lighting": {}, "camera": {}, "kit_restore": {}, "kit_dressing": {}, "library_view": {},
        "task_sha_bad": [], "vla_record": {}, "dress_batch_missing": 0, "layer_id": None, "errors": []}
 def bump(d, k):
     k = json.dumps(k, sort_keys=True) if not isinstance(k, str) else k
@@ -391,6 +410,9 @@ for plan in glob.glob(H + "/jh/runs/*/*/plan.json"):
                 continue
             for h in e.get("hooks") or []:
                 bump(out["hooks"], h)
+            if isinstance(e.get("crystal"), dict):   # D108 rule 3: the library view each lineage episode runs with
+                bump(out["library_view"], "narrow" if (e["crystal"].get("view") == "narrow" and
+                                                       (e.get("hooks") or [""])[0] == "floor.view:make_hook") else "wide")
             if e.get("task") == "P4a":
                 bump(out["dressing"], e.get("lab_dressing"))
                 bump(out["lighting"], e.get("lab_lighting"))
@@ -492,7 +514,14 @@ def probe_box(b: dict, params: dict) -> dict:
     line = next((x for x in out.splitlines() if x.startswith("CONFORMANCE ")), None)
     if rc != 0 or line is None:
         return {"box": bx.name, "unreachable": f"rc {rc}: {(err or out)[-200:]}"}
-    return {"box": bx.name, **json.loads(line[len("CONFORMANCE "):])}
+    rep = {"box": bx.name, **json.loads(line[len("CONFORMANCE "):])}
+    if params.get("task_packages"):   # D108 rule 7: every task package on the box against the live lanes' own cells
+        from stage import cellpkg as CP  # noqa: PLC0415
+        try:
+            rep["cellscan"] = CP.scan(bx)
+        except Exception as e:  # noqa: BLE001 - a box that cannot be scanned is not conformant
+            rep["cellscan"] = {"error": f"{e!r}"[:200]}
+    return rep
 
 
 def box_checks(rep: dict, exp: dict, want_src: str | None) -> list[dict]:
@@ -522,6 +551,16 @@ def box_checks(rep: dict, exp: dict, want_src: str | None) -> list[dict]:
             isinstance(have, dict) and all(have.get(k) == w[k] for k in WORLD_KEYS))
         row("running servers' LAB_RESQUEEZE", sorted(ok_env), rep.get("world_env"),
             set(rep.get("world_env") or {}) <= ok_env)
+    if exp.get("task_packages"):   # D108 rule 7: no package on the box but a live lane's own task in its cells dir
+        from stage import cellpkg as CP  # noqa: PLC0415
+        cs = rep.get("cellscan") or {"error": "not scanned"}
+        bad = [f"error: {cs['error']}"] if cs.get("error") else CP.outside(cs)
+        row("task packages outside the running cells (task_packages per_cell)", [], bad[:40] + ([f"... {len(bad)} in all"]
+            if len(bad) > 40 else []), not bad)
+        dead = sorted(k for k, v in (cs.get("runs") or {}).items() if not v.get("live"))
+        if dead:   # finished lanes' run dirs (their specs carry work orders): a warning; `stage.cellpkg purge` clears them
+            rows.append({"where": name, "key": "finished lanes' run dirs on the box (task_packages per_cell)", "want": [],
+                         "have": dead[:20] + ([f"... {len(dead)} in all"] if len(dead) > 20 else []), "ok": None})
     if not rep.get("lanes"):
         return rows
     if w:
@@ -536,6 +575,10 @@ def box_checks(rep: dict, exp: dict, want_src: str | None) -> list[dict]:
         row("lineage lanes' bundle", {want_src: rep["lanes"]}, rep.get("lane_srcs"),
             set(rep.get("lane_srcs") or {}) == {want_src})
     row("hooks", exp["hooks_allowed"], rep.get("hooks"), set(rep.get("hooks") or {}) <= set(exp["hooks_allowed"]))
+    lv = rep.get("library_view") or {}
+    if exp.get("library_view") or "narrow" in lv:   # D108 rule 3: a lane whose view is not the exam's (only with the key)
+        row("lineage lanes' library view", exp.get("library_view") or "wide", lv,
+            set(lv) <= {exp.get("library_view") or "wide"})
     if rep.get("dressing"):
         want = exp["lab_dressing"] or "null"
         row("P4a lab_dressing", want, rep["dressing"], set(rep["dressing"]) == {want})
@@ -592,12 +635,16 @@ def check(run: Path, tag: str, boxes: bool = True, exam_path: str | None = None)
         n = lineage_of(run)
         params = {"lab": exp["lab_commit"], "since": since, "marker": f"/runs/lineage-{n}/" if n else str(run),
                   "src": want_src, "dressing": exp["lab_dressing"], "task_shas": task_json_shas(exam),
-                  "world": exp["world"]}
+                  "world": exp["world"],
+                  **({"task_packages": exp["task_packages"]} if exp.get("task_packages") else {})}
         bl = campaign_boxes(run)
         with cf.ThreadPoolExecutor(max(1, min(12, len(bl)))) as ex:
             reps = list(ex.map(lambda b: probe_box(b, params), bl))
         for r in reps:
             rows += box_checks(r, exp, want_src)
+        if exp.get("lane_boot"):   # D109 rule 2 (stage/bootconf.py): one more bounded probe per box, only with the key
+            from stage import bootconf as BC  # noqa: PLC0415
+            rows += BC.box_rows(bl, exp, params)
     bad = [r for r in rows if r["ok"] is False]
     warn = [r for r in rows if r["ok"] is None]
     out = {"ts": iso(), "tag": tag, "run": str(run), "exam": str(ep), "expected": exp, "bundle": want_src,
@@ -624,6 +671,7 @@ def summary(rep: dict) -> str:
 
 # rows that describe the apparatus NOW (repairable) vs lanes and nights that already ran (history)
 STATE_KEYS = ("READY.json lab_commit", "lab tree REVISION", "running episodes' lab", "dressing layer id in the box bundle")
+STATE_KEYS += ("lab tree boot flag (learning/eval/batch.py boot_args)", "running servers' boot (LAB_BOOT -> --mode)")   # D109
 
 
 def live_rows(rep: dict) -> list[dict]:

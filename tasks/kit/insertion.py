@@ -326,7 +326,7 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
 
 # ------------------------------------------------------------------------------------------------ force
 FORCE = {
-    "status": "opt-in (fit.force), off in T911 and every task (D99 note 5: force-searched fits are not in step 1)",
+    "status": "opt-in (fit.force), off in every task (D99 note 5: force-searched fits are not in step 1)",
     "what": ("Wrist force/torque sensing and the guarded move / spiral search are physical-ai-lab eb78b70+ "
              "(lab_autonomy.force_moves, wrist.read). InsertFit.force_insert uses them when routine_cfg fit.force is "
              "true: an optional firmer squeeze (force_grip_torque), tare over the mouth (lifted force_lift_m clear of the "
@@ -340,7 +340,7 @@ FORCE = {
     "recommended": {"force": True, "force_lift_m": 0.016, "force_stop_n": 5.0, "guard_confirm": 3, "guard_alpha": 0.5,
                     "guard_speed": 0.005, "force_grip_torque": 1.6, "force_grip_depth_m": 0.038, "spiral_force_n": 4.0,
                     "spiral_pitch_m": 0.0007, "spiral_radius_m": 0.0065, "spiral_speed": 0.005, "spiral_drop_m": 0.001},
-    "gpu_search": ('Nov 23 (era2-contact), T911 jig on the GPU world, compliant pads, the recommended config, a deliberate '
+    "gpu_search": ('Nov 23 (era2-contact), an insertion jig on the GPU world, compliant pads, the recommended config, a deliberate '
                    'miss along +x, 6 tries per cell: seated (found, false found) at 0.5 / 0.2 mm clearance: 2 mm 6/6 (4, 0) '
                    '/ 6/6 (6, 0); 3 mm 5/6 (6, 1) / 6/6 (4, 0); 4.5 mm 3/6 (2, 0) / 2/6 (3, 1); 4.5 mm with the hard-profile'
                    ' wrist faults 3/6 (3, 0); tilt 0.06 rad 2/3 (all 3 finds false: the lean itself sinks the hand 1.4-2.3 '

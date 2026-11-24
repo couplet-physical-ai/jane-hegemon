@@ -48,7 +48,7 @@ def _wrap(a: float) -> float:
 class KeyedFit(InsertFit):
     # This class's `fit.key` is its own rib block {w, d, lift, slot_w, slot_d}, not the insertion kit's keyed fit
     # {end, y, w, t, ...} (60a926b). The kit's keyed path (InsertFit.key_cfg, insertion.fit_of's key, the top-face points)
-    # stays off here, exactly as when T914's records were made (kit before 60a926b): rib_cfg is this class's accessor.
+    # stays off here, exactly as when the step-1 records were made (kit before 60a926b): rib_cfg is this class's accessor.
     def rib_cfg(self) -> dict:
         return (self.fit_cfg() or {}).get("key") or {}
 

@@ -33,6 +33,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -157,10 +158,56 @@ def lane_dir(name: str) -> str:
     return f"$HOME/{CELLS}/{name}"
 
 
-def put(box, name: str, specs: list[dict], ref: str | None = None, allowed: dict | None = None) -> dict:
-    """Send the lane's packages to ~/jh/cells/<lane>/tasks/ (0700) before the lane starts. -> what was sent
-    {tids, bytes, s, task_json_sha256}. Refuses a task the exam does not allow on a box."""
+_TGZ: dict = {}
+
+
+def package_tgz(tids: list[str], allowed: dict, ref: str | None = None) -> tuple[bytes, dict, int]:
+    """One tar.gz of the lane's packages (members <TID>/..., dirs 0700, files 0600 or 0700, IGNORE left out), cached per
+    staged dir (an in-repo package's staged copy is per commit, so never changes). -> (data, task.json sha256s, raw
+    bytes)."""
+    import fnmatch
+    import io
+    key = tuple((t, str(staged(t, allowed[t], ref))) for t in tids)
+    if key in _TGZ:
+        return _TGZ[key]
+    buf, shas, raw = io.BytesIO(), {}, 0
+
+    def keep(ti: tarfile.TarInfo):
+        if any(fnmatch.fnmatch(part, pat) for part in Path(ti.name).parts for pat in IGNORE):
+            return None
+        ti.uid = ti.gid = 0
+        ti.uname = ti.gname = ""
+        ti.mode = 0o700 if ti.isdir() or ti.mode & 0o100 else 0o600
+        return ti
+    with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=6) as tf:
+        for t, src in key:
+            shas[t] = task_sha(Path(src))
+            raw += sum(p.stat().st_size for p in Path(src).rglob("*") if p.is_file())
+            tf.add(src, arcname=t, filter=keep)
+    out = (buf.getvalue(), shas, raw)
+    if all(Path(src).resolve() != (REPO / "tasks" / t).resolve() for t, src in key):
+        _TGZ[key] = out
+    return out
+
+
+def _ssh_bytes(box, remote: str, data: bytes, timeout: int) -> tuple[int, str, str]:
+    """B.ssh with binary stdin (the package tarball). Tests: B.set_ssh_runner sees stdin = "<N bytes tar.gz>"."""
     from stage import box as B   # noqa: PLC0415
+    if B._ssh_runner is not None:
+        return B._ssh_runner(box, remote, timeout, f"<{len(data)} bytes tar.gz>")
+    try:
+        p = subprocess.run(box.argv(remote, timeout), input=data, capture_output=True, timeout=timeout + 30,
+                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except subprocess.TimeoutExpired:
+        return 124, "", "local timeout"
+    return p.returncode, p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace")
+
+
+def put(box, name: str, specs: list[dict], ref: str | None = None, allowed: dict | None = None) -> dict:
+    """Send the lane's packages to ~/jh/cells/<lane>/tasks/ (0700) before the lane starts: ONE ssh with the tar.gz on
+    stdin (mkdir + unpack). Measured to ap-northeast-1 (ssh round trip 2.0 s): mkdir ssh + rsync 6.4 s, this 3.5-4.0 s;
+    the package inside the launch script's heredoc was slower (6.8 s: bash reads a piped script byte by byte).
+    -> {tids, bytes (raw), gz, s, task_json_sha256}. Refuses a task the exam does not allow on a box."""
     t0 = time.time()
     tids = lane_tids(specs)
     allowed = allowed if allowed is not None else allowed_dirs()
@@ -168,29 +215,35 @@ def put(box, name: str, specs: list[dict], ref: str | None = None, allowed: dict
     if bad:
         raise CellPkgError(f"lane {name}: task(s) {bad} not allowed on a box by the exam (stage.firsttime.bundle_tids)")
     d = lane_dir(name)
-    rc, _, err = B.bash(box, f"umask 077; mkdir -p $HOME/{CELLS} && chmod 700 $HOME/{CELLS} && rm -rf {d} && "
-                             f"mkdir -p {d}/tasks && echo ok", 30)
-    if rc != 0:
-        raise CellPkgError(f"{box.name}: mkdir {d} rc={rc} {err[-200:]}")
-    sent, shas = 0, {}
-    for t in tids:
-        src = staged(t, allowed[t], ref)
-        shas[t] = task_sha(src)
-        sent += sum(p.stat().st_size for p in src.rglob("*") if p.is_file())
-        ex = [x for p in IGNORE for x in ("--exclude", p)]
-        rc = B.rsync(box, f"{src}/", f"{CELLS}/{name}/tasks/{t}/", 600, extra=["-z", "--delete", "--chmod=Du=rwx,Dgo=,Fu=rw,Fgo=", *ex])
-        if rc != 0:
-            B.bash(box, f"rm -rf {d}", 30)
-            raise CellPkgError(f"{box.name}: rsync package {t} -> {d} rc={rc}")
-    return {"tids": tids, "bytes": sent, "s": round(time.time() - t0, 2), "task_json_sha256": shas}
+    data, shas, raw = package_tgz(tids, allowed, ref)
+    remote = "bash -c " + shlex.quote(
+        f"umask 077; mkdir -p $HOME/{CELLS} && chmod 700 $HOME/{CELLS} && rm -rf {d} && mkdir -p {d}/tasks && "
+        f"timeout 300 tar -xzf - -C {d}/tasks --no-same-owner && echo ok || {{ rm -rf {d}; exit 1; }}")
+    rc, out, err = _ssh_bytes(box, remote, data, 600)
+    if rc != 0 or "ok" not in out:
+        raise CellPkgError(f"{box.name}: package {tids} -> {d} rc={rc} {(err or out)[-200:]}")
+    return {"tids": tids, "bytes": raw, "gz": len(data), "s": round(time.time() - t0, 2), "task_json_sha256": shas}
 
 
-def lane_lines(name: str, lab_commit: str | None) -> str:
+def lane_lines(name: str, lab_commit: str | None, src_content: str | None = None) -> str:
     """lane.sh lines (after the env): the lane's tasks root, and the package (+ the lane's episode stages) removed
-    however the lane ends (normal exit, TERM from the runner's stop, HUP, INT)."""
+    however the lane ends (normal exit, TERM from the runner's stop, HUP, INT).
+
+    The lane's `tasks` Python package is ~/jh/cells/<lane>/tasks (first on PYTHONPATH): the cell's package dir +
+    symlinks to every non-task entry of the bundle's tasks/ (__init__.py, kit, ...). Task code is imported as
+    `tasks.<TID>.routine` and a task's USD names the kit's textures as `../../kit/...`, so both must resolve beside
+    the package (smoke Nov 24: without this, ModuleNotFoundError tasks.<TID> and missing dressing textures).
+    `tasks.kit.ROOT` resolves the symlink to the bundle's tasks/ (no packages under the key)."""
+    from stage import box as B   # noqa: PLC0415
     d = lane_dir(name)
+    src = B.src_home(src_content) if src_content is not None else "$HOME/jh/src"
     gen = f" $HOME/jh/lab/{lab_commit}/learning/eval/_gen/{name}" if lab_commit and re.match(r"^[A-Za-z0-9._-]+$", lab_commit) else ""
     return (f"# D108 rule 7 (exam task_packages): this lane's task package only; removed when the lane ends\n"
+            f"if [ -d {d}/tasks ]; then   # a lane with a package (P4a-only lanes have none)\n"
+            f"  for x in {src}/tasks/* {src}/tasks/.[!.]*; do n=${{x##*/}}; case $n in T[0-9][0-9][0-9]|'*'|'.[!.]*') ;; "
+            f"*) [ -e \"$x\" ] && ln -sfn \"$x\" {d}/tasks/\"$n\";; esac; done\n"
+            f"  export PYTHONPATH={d}${{PYTHONPATH:+:$PYTHONPATH}}\n"
+            f"fi\n"
             f"export JH_TASKS_DIRS={d}/tasks\n"
             f"gone() {{ rm -rf {d}{gen}; }}\n"
             "trap gone EXIT\ntrap 'gone; exit 143' TERM\ntrap 'gone; exit 129' HUP\ntrap 'gone; exit 130' INT\n")

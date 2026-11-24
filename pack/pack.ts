@@ -53,6 +53,9 @@ interface ExamFile {
   seed_scheme?: { kind: string; stride?: number };
   nights?: number;
   lab_commit: string;
+  /** lineage 10+ (D109 rule 2): every lane boots its server paused (stage/round.py exam_job_keys -> lane.sh LAB_BOOT);
+   * with it the champion repeat also covers the guard (D109 rule 6, measurement only). Absent: lineages 1-9 exactly. */
+  lane_boot?: "paused";
   // lineage 3+ (D30-D32); absent in lineages 1-2, which keeps their behaviour, lint, objective and digest unchanged
   blowup?: "invalid";
   veil?: { reflex_key?: string; camera_model?: string; lab_dressing?: string; lab_lighting?: string };
@@ -183,6 +186,14 @@ export function partsFor(exam: Pick<ExamFile, "first_time">): Record<string, { w
 
 /** Hegemon core `Pack.frozenRoots` for the exam: only when the exam opts in (absent = legacy absolute-path digest, which
  * keeps lineages 1-2 byte-identical). */
+/** D109 rule 6: under the exam key `lane_boot` the champion repeat also scores the guard (its own tag, measurement only). */
+export function guardRepeatOn(examFile: { lane_boot?: string }): boolean {
+  return examFile.lane_boot === "paused";
+}
+
+/** The guard repeat's tag (evals/<tag>.json, which the core never reads). */
+export const guardRepeatTag = (gen: number): string => `${repeatTag(gen)}-guard`;
+
 export function frozenRootsFor(examFile: Pick<ExamFile, "digest_paths">, labDir: string): Record<string, string> | undefined {
   return examFile.digest_paths === "relative" ? { repo: REPO, lab: labDir } : undefined;
 }
@@ -3211,6 +3222,43 @@ export default function janePack(): Pack {
     });
     repeats.set(generation, p);
   };
+  // D109 rule 6 (exam lane_boot, lineage 10+; measurement only): once the generation's champion repeat (dev) is done,
+  // the same champion is scored again on the exam's guard split under its own tag (evals/g<K>-champ-repeat-guard.json,
+  // never read by the core or the gate). Off when the generation's champion repeat is off, and without the key.
+  const guardRepeats = new Map<number, Promise<void>>();
+  const championRepeatGuard = (runDir: string, champion: CandidateRef, generation: number): void => {
+    if (!guardRepeatOn(examFile) || guardRepeats.has(generation) || generation < 1) return;
+    const dev = repeats.get(generation);
+    if (!dev) return;
+    const tag = guardRepeatTag(generation);
+    const p = (async () => {
+      await dev;
+      const cache = join(runDir, "evals", `${tag}.json`);
+      if (existsSync(cache)) return;
+      const t0 = Date.now();
+      await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, split: "guard",
+        why: "D109 rule 6: the champion repeat also covers the guard (exam lane_boot)" });
+      const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
+      await writeFile(scenFile, JSON.stringify({ scenarios: exam.guard, reps: exam.reps }));
+      const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "guard", "--tag", tag, "--scenarios", scenFile, ...(fake ? ["--fake"] : [])],
+        join(runDir, "rounds", champion.id, `${tag}.log`), generation);
+      const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
+      await mkdir(join(runDir, "evals"), { recursive: true });
+      await writeFile(`${cache}.tmp`, JSON.stringify(runs));
+      await rename(`${cache}.tmp`, cache);
+      await event(runDir, { event: "champion-repeat", gen: generation, state: "finished", champion: champion.id, tag, split: "guard",
+        n: runs.length, valid: runs.filter((r) => r.valid).length, wall_s: Math.round((Date.now() - t0) / 1000) });
+    })().catch(async (e) => {
+      console.error(`champion repeat (guard) gen ${generation}: ${e instanceof Error ? e.message : String(e)} (measurement only)`);
+      try {
+        await event(runDir, { event: "champion-repeat", gen: generation, state: "failed", champion: champion.id, tag, split: "guard",
+          reason: String(e).slice(0, 300) });
+      } catch {
+        // reporting only
+      }
+    });
+    guardRepeats.set(generation, p);
+  };
 
   const pack: Pack = {
     name: "jane",
@@ -3284,6 +3332,7 @@ export default function janePack(): Pack {
       await timingEvent(runDir, { event: "draft-finished", gen: generation, k: candidates.length });
       await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
       championRepeat(runDir, champion, generation, candidates.map((c) => c.id));   // D105 item 1: off without the switch
+      championRepeatGuard(runDir, champion, generation);   // D109 rule 6: its guard, only with the exam key lane_boot
       watchVerdict(runDir, generation);   // D105: the generation's per-night report, once its verdict is written
       const results = await Promise.allSettled(candidates.map((c) => ensureRound(c, runDir, generation)));
       results.forEach((r, i) => {

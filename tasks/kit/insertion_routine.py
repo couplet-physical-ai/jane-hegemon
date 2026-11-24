@@ -99,7 +99,7 @@ class InsertFit(PickPlace):
             if rec.get("known"):
                 sgn = s2
         self.key_dir = (sgn * e)[:2]
-        # the wrist camera's top face includes the rib's top (smoke, T912/T913: the seen centre sat 0.8-1.9 mm toward
+        # the wrist camera's top face includes the rib's top (smoke, two insertion tasks: the seen centre sat 0.8-1.9 mm toward
         # the key end, t/2 = 1.5-1.75 mm), so the body's centre is half the rib back from it
         t = float(k["t"]) if k.get("centre_shift", True) else 0.0
         cen = c.center.copy()
@@ -227,7 +227,7 @@ class InsertFit(PickPlace):
     def at_grasp(self, side: str, pose, ck: dict) -> None:
         """Before the fingers close on the part: the proprioceptive settle-and-correct (as over the hole). The arm's
         steady error at the grasp is otherwise carried into the hand as an offset of the part along the pads, and a part
-        that is turned end for end on the way (a keyed part, v:flipped) brings it to the hole doubled (smoke, T912/T913:
+        that is turned end for end on the way (a keyed part, v:flipped) brings it to the hole doubled (smoke, two insertion tasks:
         2-3 mm short in x at the grasp, the part then 2.3-4 mm off the hole's axis along its length)."""
         if self.fit_cfg() is not None and self.fit_cfg().get("grasp_correct", bool(self.key_cfg())):
             self._correct_xy(side, pose, "at the grasp", ck)

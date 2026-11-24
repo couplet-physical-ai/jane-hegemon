@@ -1,0 +1,119 @@
+D109 rule 2 (lane servers boot paused) for lineages/lineage-10/BOUNDARY.md: worker jh-paused-boot, Nov 24 2026.
+NOT for the driver (it applies only boundary.patch) and NOT applied to main by this worker: Hegemon / era2-freeze-l10
+apply it by hand (git apply --check, then git apply) once rule 2's verdict is in. Base: BOUNDARY.md at main 721c018.
+Everything above the first --- line is ignored by git apply.
+
+--- a/lineages/lineage-10/BOUNDARY.md	2026-11-24 11:56:19.280371209 +0000
++++ b/lineages/lineage-10/BOUNDARY.md	2026-11-24 11:56:19.281439242 +0000
+@@ -221,6 +221,83 @@
+   alias, see the handoff) and the D46 night-clock mismatch. Jane's 9 "simulated clock" remarks in lineages 7-8 are
+   all about her own night `date` against her work, none about the floor (`era2/veil-scrub-clock.md`).
+ 
++## D109 rule 2: lane servers boot paused (jh-paused-boot, Nov 24; overseer: approved for lineage 10 under `world-l10`)
++
++Every lineage-10 lane server boots paused (openyam_bench `--mode paused`), so the physics runs only the steps an
++episode asks for and every run of a cell starts the policy from the same state (t0 = 0.5 s = 120 steps, the episode's
++own settle). Today's servers free-run in realtime between boot and the episode's `sim.pause()`, so the policy starts
++at a wall-clock-dependent step (0.60 to 0.85 s measured) and a marginal cell is a coin. **One mark**: the overseer
++approved it under the same `world-l10` marker as the new contact physics (D109 rule 7); the marker's label above
++names both. Proofs and numbers: `/data/jane-hegemon/diag/paused-boot.md`.
++
++- **Lab pin: `ff45e74`** (physical-ai-lab branch `world-l10-paused-boot`, on 0c2757a; jh-id-close made no lab commit,
++  so this is lineage 10's one descendant pin). Default-identical: without `LAB_BOOT=paused` in the lane's
++  environment the serve command is byte-identical to 0c2757a's (`learning/eval/batch.py` `boot_args`; any other value
++  raises). With it: `--mode paused`, and result.json gains `lane_boot`, `boot_steps` (0), `t0`, `t0_steps`. Records
++  made on 0c2757a stay records of that world. Boxes need `python3 -m stage prepare --box <id> --lab-commit ff45e74`
++  (or the tree added beside 0c2757a: 3 files differ).
++- **Branch `l10-paused-boot`** (jane-hegemon; orchestration files only, nothing frozen): exam key
++  `"lane_boot": "paused"` -> the round's jobs (`stage/round.py` `exam_job_keys`), one line `export LAB_BOOT=paused`
++  in every lane.sh (`stage/lanes.py`), the lane's row refuses a result that does not report the asked boot
++  (`apparatus: lane boot`, retried like a lost box), the round's use-time check after every arm (`boot_check`), the
++  conformance rows above (`stage/bootconf.py`; the live server row is in STATE_KEYS, so the in-round gate repairs it
++  by re-staging like the other box rows), and D109 rule 6: under the key the champion repeat also scores the guard
++  (`pack/pack.ts` `championRepeatGuard`, tag `g<K>-champ-repeat-guard`, measurement only, about 16 lane-hours a
++  generation). Without the key: lineage 9's digest acde8da4dc8fe2ab and bundle ca90db728 unchanged, lane scripts
++  byte-identical (tests `stage/tests/test_lane_boot.py`, `pack/test/guardrepeat.test.ts`).
++- **Merge:** in P2 with `l10-narrow` and `l10-cell-bundle` (after them; "The order on the night" step 3). It merges
++  cleanly on main and on each of d105-gate, l10-conformance, l10-narrow, l10-cell-bundle, l10-tenant-rule,
++  l10-jane-fallback, l10-vlm-cells, l10-veil-scrub (169 tests pass on main + d105 + narrow + cell-bundle + it).
++- **The exam rebuilt at the cut-off (P3), if rule 2 ships:** `"lab_commit": "ff45e74"` (descendant of 0c2757a:
++  `set_lab_pin` accepts it; `era2.py plan --step 2 --allow-short --lab-commit ff45e74`), `"lane_boot": "paused"`, and
++  the marker naming both changes (D109 rule 7):
++  `"world_marker": {"id": "world-l10", "label": "new contact physics; lane servers boot paused: pick-and-place about 0.04 to 0.07 easier (81 against 77 and 72 of 96)", "refs": ["D99", "D103", "D109"], "detail": "compliant finger pads, the re-squeeze fix, the arm's recorded torque ceilings, and every lane server booted paused so each run of a cell starts from the same state (lab ff45e74 = 0c2757a + the D109 boot flag). Pick-and-place is not comparable across this marker. The gain comes from removing a simulator artefact (the rigid pads' force chatter), so the new world is more faithful, not easier by design.", "values": {"finger_pads": "compliant", "actuators": "recorded", "LAB_RESQUEEZE": "1"}}`.
++  Every lane box then needs the ff45e74 tree (`stage prepare --lab-commit ff45e74`, or the tree beside 0c2757a: 3
++  files differ). Gate rows at generation 0 (stage/bootconf.py): host `round job lane_boot`, `compiled job lane_boot`,
++  `lab tree boot flag (host /data/jane-hegemon/lab/ff45e74 ...)`; box `lab tree boot flag`, `running servers' boot
++  (LAB_BOOT -> --mode)`, `lineage lanes' boot (lane.sh)`, `lineage lanes' episodes' boot (result.json)`; the old lab
++  rows then read ff45e74.
++- **Who boots paused under the key:** every lineage lane (day, nights' rehearsal lanes, dev, guard, held-out, train
++  cells, the champion repeat and its guard), through all four batch modules (learning.eval, tasks.kit, veil.dressing,
++  veil.lighting: they share learning/eval/batch.py `Server`), and stage/libeval jobs of an exam with the key.
++  **Not by the key:** `tasks.validate` / `tasks.reference` / `era2_jane_smoke` (no lineage exam): the operator sets
++  `JH_LANE_BOOT=paused` (and `JH_VALIDATE_LAB=ff45e74` for the lab tree); MuJoCo lanes already boot paused
++  (sim/mujoco/serve.py); the particle shader warm, praxis-data recording and robots/tools servers run no lane episode.
++- **Proofs (D109 rule 3), all on lab ff45e74 with the key:** the same cell 8 times (fresh server each, loaded
++  boxes) gave the same outcome every time on 5 cells of 4 families (T461 v:jam P&P kit 8/8, T917 marginal
++  insertion 8/8, T932 articulated 8/8, T972 in-hand 8/8, T911 with lineage 9's seed library 8/8); today's boot on the
++  same cells flips (T461 v:jam 1/4). Cells with Jane on work paused (T919 v:reversed, 8/8 valid, Jane reached in 6).
++  The scene is at rest at the policy start (arms 1e-4 rad/s as today, props 0.000 mm drift); no longer settle is
++  needed and a paused episode costs no lane time (131 s against 139 s). Static rehearsal stages + conformance rows
++  PASS with the key; a lane on a pin without the flag fails closed (rows invalid, `apparatus: lane boot`).
++  Outcome rates do not shift: the records of 4 tasks on 0c2757a (T917, T937, T938, T953; 84 cells) 66/84 under
++  today's boot, 65/84 paused (8 cells up, 9 down); T917 paused and standard side by side on one box: 18/24 each.
++  Two standard runs of the same 12 T937 cells agree on 7; paused runs of the same cells agree on all.
++- **What stays non-repeatable by nature:** cells with Jane on (what Jane and Jev answer), and a tiny remainder: a
++  cell takes one of two trajectories (peak 4e-3 rad, never a different outcome in 98 paused runs). Its source is the camera
++  read (a stale or still-accumulating frame at the policy start changes the plan in its last bits), not the contact
++  solver; enhancedDeterminism does not remove it. A render-side fix is a separate world decision (diag file, "The
++  remainder").
++
++### Re-runs with the key before the freeze (D109 rule 4), and their lane time
++
++All on lab ff45e74 with `LAB_BOOT=paused`, US g7.8xlarge era2 boxes with the ff45e74 tree, a box-share line, and
++`python3 -m stage purge-packages --box <id> --sealed-of pack/exams/lineage-9.json --verify` passed first. Lane time per
++cell (measured today): scripted teacher ~150 s, reference ~120 s, with a fresh server each.
++
++1. **Every READY task entering lineage 10's exam, its admission cells** (teacher checks 1 + the D83 reference; the
++   task must still meet its bar, else it leaves the exam with that reason):
++   `cd <worktree with l10-paused-boot merged>; JH_LANE_BOOT=paused JH_VALIDATE_LAB=ff45e74 python3 -m tasks.validate <TID> --box <id> --checks 1 --lanes 6 --port0 <P>`
++   then `JH_LANE_BOOT=paused JH_VALIDATE_LAB=ff45e74 python3 -m tasks.reference check <TID> --box <id> --lanes 6 --port0 <P>`.
++   24 + 24 cells: **about 1.8 lane-hours per task** (20 tasks: 36 lane-hours, 3 h on 12 lanes).
++2. **D107 rule 7, carried sealed tasks on fresh seeds:** the same `tasks.reference` path on >= 24 fresh-seed cells per
++   task, with the two env variables: **about 0.8 lane-hours per task**.
++3. **Pick-and-place parity (D109 rule 4):** `lineages/lineage-10/paused-boot-tools/pnp.py` (era2-actuator's pnp.py +
++   `PNP_LAB_BOOT=paused`), both arms on one box, 96 P4a cells per arm:
++   `PNP_LAB_BOOT=paused PNP_REPO=$PWD PNP_NSEED=8 PNP_OUT=<out> python3 lineages/lineage-10/paused-boot-tools/pnp.py run L10paused --tree ff45e74 --lanes 3 --port0 <P> --box <id>`
++   against the recorded arms (A1 77, A2 72, B 81 of 96: era2-world-l10's `parity/summary-ref.json`): **about 4
++   lane-hours** (96 cells x ~150 s).
++
+ ## The order on the night
+ 
+ Rewritten by era2-freeze-l10 (Nov 24, ~11:10Z), line by line what happens; the working log with every result is
+@@ -290,9 +367,14 @@
+ ## Every lineage-10 report carries
+ 
+ - "Jane's camera feed is noisier and softer than the real camera's." (D99 notes 20, 21, 23)
+-- Pick-and-place is **not comparable across the `world-l10` marker**: "new physics: pick-and-place about 0.04
+-  to 0.07 easier (81 against 77 and 72 of 96)". Generation 0's measure of lineage 9's champion on the new world
+-  replaces this estimate. (note 22)
++- Pick-and-place is **not comparable across the `world-l10` marker**: "new contact physics; lane servers boot
++  paused: pick-and-place about 0.04 to 0.07 easier (81 against 77 and 72 of 96)" (with D109 rule 2; without it the
++  old label). Generation 0's measure of lineage 9's champion on the new world replaces this estimate. (note 22, D109
++  rule 7)
++- With D109 rule 2, next to the first paired result (rule 5): "From this lineage every run of a cell starts from the
++  same state, so a marginal cell is a fixed outcome for its seed, not a coin. The noise moved from the run to the
++  seed, where the exam already draws it: a score is not more true per cell, but two arms on the same cells now differ
++  only where their behaviour differs."
+ - "The gain comes from removing a simulator artefact (the rigid pads' force chatter), so the new world is more
+   faithful, not easier by design." (overseer, Nov 24 07:06Z)
+ 
+@@ -304,7 +386,8 @@
+    follow-on authors may add more before the cut-off.
+ 3. T915: withdrawn (D99 note 24; `era2.withdrawn`), whatever the Vault's carry or the final's release brings.
+ 4. The lineages.py commit (world marker, libscan hook, sealed purge, the final's pin): P1, in Hegemon's window.
+-5. Open: which keys ship (per_cell: the rehearsal; lane_boot: jh-paused-boot's proofs, D109 rule 3).
++5. Open: which keys ship (per_cell: the rehearsal; lane_boot: jh-paused-boot's proofs, D109 rule 3: all passed by
++   12:00Z, see "D109 rule 2" above; the rule-4 re-records under the key are still to run).
+ 
+ ## Known small builder fault (not fixed)
+ 

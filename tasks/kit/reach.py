@@ -1,7 +1,7 @@
 """Offline reach check of a task layout (no server): the routine's own models, collision map and IK on the episode
 stage, for authoring (is the home pose clear, can an arm grasp the item and release it at the place region?).
 
-    python -m tasks.kit.reach --task-dir tasks/T301 --condition nominal --seed 960016 [--out DIR]
+    python -m tasks.kit.reach --task-dir tasks/<TID> --condition nominal --seed 960016 [--out DIR]
 """
 from __future__ import annotations
 

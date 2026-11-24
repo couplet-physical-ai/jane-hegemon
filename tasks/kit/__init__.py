@@ -1,7 +1,7 @@
 """The first-time task kit: one episode spec per (task, condition, profile, seed), from the task's own package.
 
     from tasks.kit import base_episode
-    spec = base_episode(Path("tasks/T301"), "v:occluded", "hard", 960056)
+    spec = base_episode(Path("tasks/<TID>"), "v:occluded", "hard", 960056)
 
 `base_episode` is the interface stage/ftexam.py (ft-plumbing) compiles first-time cells with (the contract,
 /data/jane-hegemon/briefs/first-time-contract.md "Interface: kit <-> compile"): deterministic, side-effect free, reads

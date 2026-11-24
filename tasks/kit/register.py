@@ -20,6 +20,15 @@ Called by `python -m tasks.kit.batch` (the lane's batch, from the spec's `batch_
   routine's challenge handling withheld), and the decision taken (RETRY_STAGE / REGRASP / REPLAN_TO_OBSERVED / ...) is
   handed to the routine for its next attempt (`on_decision`). The supervisor's P4a-only behaviour is unchanged.
 Idempotent; nothing changes for P4a or any other registered task.
+
+The narrow registration (D108 rule 3; `register(only=[<the cell's task>], narrow=True)`, from tasks.kit.episode when
+the spec says `crystal.view == "narrow"`, exam key `library_view`): the episode process holds the cell's own task only
+(TASKS, gt_checks, station cams, the supervisor's kit names, the floor texts), and no list of task ids anywhere:
+S.DEFAULTS["retry_tasks"] is left as the lab has it; each supervisor's own cfg gets the lab's list + KIT_KIND, whose
+membership test answers for a registered kit task by its kind; S.TASK_TEXT becomes a table whose keys are the lab's
+procedures and KIT_KIND (a lookup or store by the cell's id goes to KIT_KIND, so the frozen floor and supervisor code
+that looks the order up by id finds the cell's order, and the library's `TASK_TEXT.get(sup.task)` with the kind token
+finds the same). Without `narrow` everything is as above.
 """
 from __future__ import annotations
 
@@ -33,6 +42,69 @@ from . import ROOT, load, task_dirs
 from .stage import write_stage
 
 _DONE: dict = {}
+KIT_KIND = "kit"          # floor/view.py KIT: the kind token of every kit task in the library's view
+_NARROW: dict = {"names": set()}
+
+
+class _KindList(list):
+    """retry_tasks under the narrow registration: the lab's procedures + KIT_KIND; a registered kit task is in it when
+    its kind is (no task id is ever stored in it)."""
+
+    def __contains__(self, x) -> bool:
+        return list.__contains__(self, KIT_KIND if x in _NARROW["names"] else x)
+
+
+class _Orders(dict):
+    """S.TASK_TEXT under the narrow registration: keyed by the lab's procedures and KIT_KIND; a registered kit task's
+    id reads and writes the KIT_KIND entry."""
+
+    @staticmethod
+    def _k(k):
+        return KIT_KIND if k in _NARROW["names"] else k
+
+    def __getitem__(self, k):
+        return dict.__getitem__(self, self._k(k))
+
+    def __setitem__(self, k, v):
+        dict.__setitem__(self, self._k(k), v)
+
+    def __contains__(self, k) -> bool:
+        return dict.__contains__(self, self._k(k))
+
+    def __delitem__(self, k):
+        dict.__delitem__(self, self._k(k))
+
+    def get(self, k, default=None):
+        return dict.get(self, self._k(k), default)
+
+    def setdefault(self, k, default=None):
+        return dict.setdefault(self, self._k(k), default)
+
+    def pop(self, k, *default):
+        return dict.pop(self, self._k(k), *default)
+
+
+def _narrow_supervisor(names: set) -> None:
+    """The narrow registration's supervisor side (see the module doc). Idempotent."""
+    try:
+        from learning.vla.jev import supervisor as S
+    except Exception:  # noqa: BLE001 - not in the lab env
+        return
+    _NARROW["names"] |= set(names)
+    if not isinstance(S.TASK_TEXT, _Orders):
+        S.TASK_TEXT = _Orders(S.TASK_TEXT)
+    J = S.JevSupervisor
+    if getattr(J, "_kind_retry", False):
+        return
+    orig_init = J.__init__
+
+    def __init__(self, spec, *a, **k):
+        orig_init(self, spec, *a, **k)
+        rt = self.cfg.get("retry_tasks")
+        if isinstance(rt, list) and not isinstance(rt, _KindList):
+            self.cfg["retry_tasks"] = _KindList([*rt, *([] if KIT_KIND in rt else [KIT_KIND])])
+
+    J.__init__, J._kind_retry = __init__, True
 
 
 def _roots() -> list[Path]:
@@ -175,16 +247,19 @@ def _station_cams_patch(metas: dict) -> None:
     phase.station_cams = station_cams
 
 
-def _supervisor_patch(names: set) -> None:
+def _supervisor_patch(names: set, narrow: bool = False) -> None:
     """Kit tasks in the Jev supervisor (and so in floor's FloorSupervisor, a subclass): see the module doc."""
     try:
         from learning.vla.jev import supervisor as S
     except Exception:  # noqa: BLE001 - not in the lab env
         return
-    rt = S.DEFAULTS.setdefault("retry_tasks", [])
-    for n in sorted(names):
-        if n not in rt:
-            rt.append(n)
+    if narrow:
+        _narrow_supervisor(names)
+    else:
+        rt = S.DEFAULTS.setdefault("retry_tasks", [])
+        for n in sorted(names):
+            if n not in rt:
+                rt.append(n)
     J = S.JevSupervisor
     if getattr(J, "_kit_patched", False):
         J._kit_names |= set(names)
@@ -232,17 +307,21 @@ def _floor_text_patch(metas: dict) -> None:
             S.TASK_TEXT[tid] = m["work_order"]
 
 
-def register(roots: list[Path] | None = None) -> list[str]:
-    """Register every task package found (tasks/T\\d{3}/task.json); returns the ids. Idempotent."""
+def register(roots: list[Path] | None = None, only: list[str] | None = None, narrow: bool = False) -> list[str]:
+    """Register every task package found (tasks/T\\d{3}/task.json); returns the ids. Idempotent. `only`: register just
+    these ids (the first package found for each); `narrow`: the narrow registration (module doc)."""
     from learning.eval import tasks as T
 
     KitTask = _DONE.get("cls") or make_spec_class()
     _DONE["cls"] = KitTask
     metas, out = {}, []
+    want = None if only is None else {str(t) for t in only}
     for root in (roots or _roots()):
         if not Path(root).is_dir():
             continue
         for td in task_dirs(root):
+            if want is not None and (td.name not in want or td.name in metas):
+                continue
             m = load(td)
             tid = m["id"]
             T.TASKS[tid] = KitTask(
@@ -256,7 +335,7 @@ def register(roots: list[Path] | None = None) -> list[str]:
             out.append(tid)
     _gt_checks_patch(T, set(out))
     _station_cams_patch(metas)
-    _supervisor_patch(set(out))
+    _supervisor_patch(set(out), narrow=narrow)
     _floor_text_patch(metas)
     return out
 

@@ -340,7 +340,7 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
         job["vlm_skill"] = vlmspec.job_look(look)
     if job_extra:   # D64 (JH_DEV_SPECULATE): `speculative` {promote_file, cancel_file}; lane scheduling only, never a spec
         job.update(job_extra)
-    return lanes.run_job(job)
+    return boot_check(job, lanes.run_job(job))
 
 
 def cold_exposure_guard(split: str, cells: list[dict], exam: dict | None = None) -> None:
@@ -357,8 +357,51 @@ def cold_exposure_guard(split: str, cells: list[dict], exam: dict | None = None)
 
 def exam_job_keys(exam: dict) -> dict:
     """Lineage-3 job keys from the exam file; {} when absent (lineages 1-2: the job is unchanged).
-    `blowup: "invalid"`: a physics blow-up is apparatus (invalid, no retry), never the robot's failure (D30)."""
-    return {"blowup": exam["blowup"]} if exam.get("blowup") else {}
+    `blowup: "invalid"`: a physics blow-up is apparatus (invalid, no retry), never the robot's failure (D30).
+    `lane_boot: "paused"` (lineage 10+, D109 rule 2): every lane of the job exports LAB_BOOT=paused (stage/lanes.py
+    launch_script), so the lab's lane server boots paused; absent: the job is unchanged."""
+    out = {"blowup": exam["blowup"]} if exam.get("blowup") else {}
+    boot = exam_lane_boot(exam)
+    if boot:
+        out["lane_boot"] = boot
+    return out
+
+
+LANE_BOOTS = ("paused",)   # D109 rule 2: the lab's learning/eval/batch.py boot_args accepts exactly these
+
+
+def exam_lane_boot(exam: dict) -> str | None:
+    """The exam's `lane_boot` (D109 rule 2), or None when absent (lineages 1-9: the server's own default boot, a
+    wall-clock free run until the episode pauses it). Anything else fails closed."""
+    v = exam.get("lane_boot")
+    if v is None:
+        return None
+    if v not in LANE_BOOTS:
+        raise ValueError(f"exam lane_boot {v!r}: want one of {list(LANE_BOOTS)} or absent")
+    return str(v)
+
+
+def boot_check(job: dict, rows: list[dict], events_path: str | os.PathLike | None = None) -> list[dict]:
+    """D109 rule 2, at use time: under the key every valid cell of an arm must report the boot it asked for (result.json
+    `lane_boot`, and `boot_steps` 0: no physics step before the episode paused the server). A valid row that does not is
+    made invalid (apparatus, never the robot's outcome) and the arm's event says how many. Without the key: the rows
+    as they are (the same list), no event."""
+    want = job.get("lane_boot")
+    if not want or not rows:
+        return rows
+    from stage import lanes  # noqa: PLC0415
+    out, bad, seen = [], 0, {}
+    for r in rows:
+        got = lanes.boot_problem(want, r)
+        seen[str(r.get("lane_boot"))] = seen.get(str(r.get("lane_boot")), 0) + 1
+        if got and r.get("valid"):
+            bad += 1
+            r = {**r, "valid": False, "success": False, "strict": False, "invalid_reason": f"{lanes.BOOT_INVALID}: {got}"}
+        out.append(r)
+    lanes.append_event(events_path or job.get("events_path"),
+                       {"event": "lane-boot", "job": job.get("id"), "asked": want, "cells": len(rows), "reported": seen,
+                        "made_invalid": bad, "ts": time.time()})
+    return out
 
 
 REPEAT_HOOK = "floor.escalation:make_hook"
@@ -502,12 +545,13 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
 def _look(exam: dict, specs: list[dict], look: dict | None) -> list[dict]:
     """D61: last, stage/vlmspec.py: a VLM candidate's look skill on every cell (hook floor.vlm). Without the exam key
     `vlm` or a look skill: the specs as they are (the same list). Then D99: exam `era >= 2` adds floor.touch (the
-    wrist force reading and force moves, stage/touchspec.py); without the key, the same list."""
-    from stage import touchspec  # noqa: PLC0415
+    wrist force reading and force moves, stage/touchspec.py); without the key, the same list. Last, D108: exam
+    `library_view: "narrow"` gives every library cell the narrow view (stage/viewspec.py); without it, the same list."""
+    from stage import touchspec, viewspec  # noqa: PLC0415
     if look is None or not exam.get("vlm"):
-        return touchspec.apply(exam, specs)
+        return viewspec.apply(exam, touchspec.apply(exam, specs))
     from stage import vlmspec  # noqa: PLC0415
-    return touchspec.apply(exam, vlmspec.apply(exam, specs, look))
+    return viewspec.apply(exam, touchspec.apply(exam, vlmspec.apply(exam, specs, look)))
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))

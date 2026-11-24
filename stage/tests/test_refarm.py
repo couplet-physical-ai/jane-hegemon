@@ -181,6 +181,48 @@ class Spawn(Base):
         self.assertNotIn("JH_GEN", p.kw["env"])
         self.assertNotEqual(p.kw["stdout"], None)
 
+    def test_lineage_10_runs_in_its_own_unit_and_is_readopted_after_a_restart(self):
+        """brief era2-freeze-l10 A2: the arm lives in its own user unit (a pack restart cannot kill it); a round after
+        gen 0 leaves a live unit alone and starts a dead arm without a result again, at most RESPAWN_MAX times."""
+        os.environ[RA.ENV] = str(self.ref)
+        run10, run9 = self.tmp / "runs" / "lineage-10", self.tmp / "runs" / "lineage-9"
+        argv = RA._unit_argv(10, ["timeout", "9", "python3"], {"JH_EXAM": "/x.json", "BAD": "a\nb"}, Path("/l.log"))
+        self.assertEqual(argv[:4], ["systemd-run", "--user", "--unit=jh-refarm-lineage-10", "--collect"])
+        self.assertIn("--setenv=JH_EXAM=/x.json", argv)
+        self.assertFalse(any(x.startswith("--setenv=BAD") for x in argv))
+        self.assertEqual(argv[argv.index("--") + 1:], ["timeout", "9", "python3"])
+        with mock.patch.object(RA, "_unit_active", lambda unit: False):
+            self.assertIsNone(RA.maybe_spawn(run10, "1", popen=Spawn.P))      # never spawned: gen 1 does not start it
+            self.assertIsNone(RA.maybe_spawn(run9, "1", popen=Spawn.P))       # lineage 9: unchanged
+            RA.maybe_spawn(run10, "0", popen=Spawn.P)
+            self.assertEqual(len(Spawn.calls), 1)
+            with mock.patch.object(RA, "_alive", lambda pid: False):         # the pack restart killed it
+                RA.maybe_spawn(run10, "1", popen=Spawn.P)
+                RA.maybe_spawn(run10, "2", popen=Spawn.P)
+                self.assertEqual(len(Spawn.calls), RA.RESPAWN_MAX)
+                self.assertIsNone(RA.maybe_spawn(run10, "3", popen=Spawn.P))  # capped
+        with mock.patch.object(RA, "_unit_active", lambda unit: True), mock.patch.object(RA, "_alive", lambda pid: False):
+            (RA.work_dir(10) / "events.jsonl").write_text("")
+            self.assertIsNone(RA.maybe_spawn(run10, "1", popen=Spawn.P))      # its unit is alive: re-adopted
+        self.assertEqual(len(Spawn.calls), RA.RESPAWN_MAX)
+
+    def test_lineage_10_takes_its_booked_lanes_from_the_operator_file(self):
+        """Addendum 2: driver/refarm-boxes-lineage-<n>.json present at spawn -> JH_REFERENCE_ARM_BOXES=@file in the
+        arm's environment (lineage 10+ only); absent -> the environment as before."""
+        os.environ[RA.ENV] = str(self.ref)
+        os.environ.pop(RA.ENV_BOXES, None)
+        with mock.patch.object(RA, "ROOT", self.tmp), mock.patch.object(RA, "_unit_active", lambda unit: False):
+            RA.maybe_spawn(self.tmp / "runs" / "lineage-10", "0", popen=Spawn.P)
+            self.assertNotIn(RA.ENV_BOXES, Spawn.calls[-1].kw["env"])
+            (self.tmp / "driver").mkdir(exist_ok=True)
+            for n in (9, 11):
+                (self.tmp / "driver" / f"refarm-boxes-lineage-{n}.json").write_text('{"i-a": 3}')
+            RA.maybe_spawn(self.tmp / "runs" / "lineage-9", "0", popen=Spawn.P)
+            self.assertNotIn(RA.ENV_BOXES, Spawn.calls[-1].kw["env"])              # lineage 9: unchanged
+            RA.maybe_spawn(self.tmp / "runs" / "lineage-11", "0", popen=Spawn.P)
+            self.assertEqual(Spawn.calls[-1].kw["env"][RA.ENV_BOXES],
+                             f"@{self.tmp / 'driver' / 'refarm-boxes-lineage-11.json'}")
+
     def test_spawn_is_idempotent(self):
         os.environ[RA.ENV] = str(self.ref)
         run6 = self.tmp / "runs" / "lineage-6"

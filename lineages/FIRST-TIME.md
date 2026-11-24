@@ -17,7 +17,7 @@ Jane meets the unknown, not one task set.
 | 6 | 11 / 8 (R 2) | 0.812 (cage-heavy, box heroes only) | 0.812 (gen 2, `g0-jane-harness-seed`) (cage-heavy, box heroes only) | 0.385 (96/96 cells; F − F_ref +0.427 champion, +0.427 seed) |  |  | **room-concentrated batch: 7 of 11 dev tasks (and 4 of 8 held-out) in one room, the electrical stores cage at night; every hero is a box mesh (the object axis is capped at boxes: procedural non-carton heroes fail the dressed canary, D87 tests authored props)**. driver-written (scripts/lineages.py) |
 | 7 | 12 / 8 (R 5) | 0.960 | 0.971 (gen 4, `g1-338a32324d4277b0`) | 0.479 (240/240 cells; F − F_ref +0.492 champion, +0.481 seed) | 0.909 (seed 0.879) | **≥ 0.90** | driver-written (scripts/lineages.py) |
 | 8 | 12 / 8 (R 7) | 0.851 | 0.851 (gen 1, `g0-jane-harness-seed`) |  |  |  | driver-written (scripts/lineages.py) |
-| 9 | 6 / 4 (R 4) | 0.715 | 0.715 (gen 0, `g0-jane-harness-seed`) |  |  |  | driver-written (scripts/lineages.py) |
+| 9 | 6 / 4 (R 4) | 0.715 | 0.715 (gen 0, `g0-jane-harness-seed`) | 0.328 (128/128 cells; F − F_ref +0.387 champion, +0.387 seed) |  |  | driver-written (scripts/lineages.py) |
 
 **F_ref (D83): the fixed yardstick.** F is scored on each lineage's own batch, so it moves with the batch. F_ref is
 the frozen reference library (`/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5`: r1-rs `2c7c6cb5` + lineage 4's seed
@@ -146,7 +146,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 |---|---|---|---|---|---|---|---|
 | (a) every task ever authored | 247 | 244.24 (245) | 6.51 (11) | 17.69 (76) | 7.55 (12) | 3.74 (4) | 9.63 (21) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
-| (c) the ready pool | 66 | 66.00 (66) | 6.68 (10) | 7.30 (17) | 4.78 (6) | 3.19 (4) | 11.87 (16) |
+| (c) the ready pool | 67 | 67.00 (67) | 6.83 (10) | 7.42 (17) | 4.75 (6) | 3.21 (4) | 12.11 (16) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
