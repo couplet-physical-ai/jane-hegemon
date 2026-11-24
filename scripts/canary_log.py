@@ -48,6 +48,11 @@ ARMS = (("task", "task"), ("dressed", "control_dressed"), ("undressed", "control
 ARM_COLS = ("calls", "refused", "refusal_rate", "lost", "lost_rate", "refused_by_q", "worst_probe")
 COLS = COLS + ("attempts_max",) + tuple(f"{a}_{c}" for a, _ in ARMS for c in ARM_COLS) + \
     ("second_pass_calls", "void_10pct")
+COLS = COLS + ("look",)
+# look experiments (D99 notes 10-11, worker era2-realism): canary windows of DEV-SET tasks on a new look key (and the
+# same window's re-ask of the task's recorded old-look frames, for a paired comparison). They are not admission
+# records: their rows carry `look` (the key, or "recorded" for the old-look re-ask) and never enter the aggregates above.
+LOOK_LEDGER = Path(os.environ.get("JH_LOOK_LEDGER", "/data/jane-hegemon/sealed/ft-validate/_realism/look-windows.jsonl"))
 # what the blind answers call out in lit scenes: (name, pattern); counted once per answer sentence
 CALLOUTS = [
     ("rendered / CG look", r"render|computer[- ]generated|\bCG\b|CGI|3D model|game engine|video ?game"),
@@ -234,11 +239,56 @@ def collect(repo: Path = REPO, ftv: Path = FTV) -> dict:
     for r in rows:
         r.update(refusal_cells(r))
     rows.sort(key=lambda r: (r["task"], r["at"], r["window"]))
-    return {"rows": rows, "problems": problems, "sealed": sealed_wins, "ledger": led, "batch_order": order,
+    for r in rows:
+        r["look"] = "recorded"
+    look_rows = look_windows(public, led)
+    return {"rows": rows, "look_rows": look_rows, "problems": problems, "sealed": sealed_wins, "ledger": led, "batch_order": order,
             "sealed_ledger_readable": sidx is not None}
 
 
 _arm_cache: dict[str, dict | None] = {}
+
+
+def look_windows(public: dict, led: dict, path: Path = LOOK_LEDGER) -> list[dict]:
+    """The look-experiment ledger (kind window / pooled rows) -> tsv-shaped rows with `look` (public tasks only)."""
+    if not path.is_file():
+        return []
+    wins, pooled = [], {}
+    for line in path.read_text().splitlines():
+        try:
+            x = json.loads(line)
+        except ValueError:
+            continue
+        if x.get("kind") == "window":
+            wins.append(x)
+        elif x.get("kind") == "pooled":
+            for w in x.get("windows") or []:
+                pooled[(Path(w).name, x.get("arm_dir"))] = x.get("outcome")
+    last = {}
+    for x in wins:   # a re-verdict of the same window and arm replaces the earlier row
+        last[(Path(x["wdir"]).name, x["arm_dir"])] = x
+    out = []
+    for (wname, arm_dir), x in sorted(last.items()):
+        tid = x.get("tid")
+        if tid not in public:
+            continue
+        tj, e = public[tid], led.get(tid, {})
+        objs = e.get("objects") or []
+        fam = tj.get("family")
+        out.append({"task": tid, "era": 2 if (fam is not None or e.get("family")) else 1,
+                    "family": FAMILIES.get(fam) if isinstance(fam, int) else (e.get("family") or "pick-and-place"),
+                    "batch": e.get("batch") or "?",
+                    "room": re.sub(r"\s+", " ", str(tj.get("room") or re.split(r"[,:]", str(tj.get("setting") or ""),
+                                                                                maxsplit=1)[0])).strip().lower() or "?",
+                    "lighting_label": e.get("lighting_label") or "?",
+                    "lighting": re.sub(r"\s+", " ", str(tj.get("lighting") or ""))[:80].replace("\t", " "),
+                    "hero_kind": ("box" if BOX.search(str(objs[0].get("class", ""))) else "non-box") if objs else "?",
+                    "window": wname, "at": x.get("at") or "", "task_k": x.get("T"), "task_n": x.get("probes"),
+                    "control_k": x.get("C"), "control_n": x.get("probes"), "window_verdict": x.get("window") or "?",
+                    "pooled_verdict": pooled.get((wname, arm_dir), "?"), "status": e.get("status") or tj.get("pool") or "?",
+                    "record": x.get("wdir", "") + "/" + arm_dir,
+                    "look": x.get("look") if x.get("arm") == "new" else "recorded"})
+    return out
 
 
 def arm_dirs(r: dict) -> dict:
@@ -539,9 +589,45 @@ def markdown(c: dict) -> str:
           f"sealed or held out; verdicts are not recorded outside their sealed dirs. By lighting label"
           f"{'' if c['sealed_ledger_readable'] else ' (sealed supplement not readable: ?)'}: "
           + (", ".join(f"{k} {v}" for k, v in sorted(sl.items())) or "none") + "."]
+    L += look_markdown(c.get("look_rows") or [])
     if c["problems"]:
         L += ["", f"## Malformed records ({len(c['problems'])})", ""] + [f"- {p}" for p in c["problems"]]
     return "\n".join(L) + "\n"
+
+
+def look_markdown(lr: list[dict]) -> list[str]:
+    """The look-experiment section: per task and look, the windows and the pooled verdict; and the pooled failure
+    rate per look x hero kind in rooms that are not dim."""
+    if not lr:
+        return []
+    L = ["", "## Look experiments (D99 notes 10-11; dev-set tasks only, not admission records)", "",
+         "Canary windows on a new look key, each with the same window's re-ask of the task's own recorded (old-look) "
+         "probe frames against the same dressed control (`look` = recorded). Two windows >= 30 min apart pool under "
+         "D86's rule. Rows: `canary-log.tsv` with `look` set.", "",
+         "| task | hero | lighting | room | look | windows (task k/n vs control k/n, verdict) | pooled |",
+         "|---|---|---|---|---|---|---|"]
+    by = defaultdict(list)
+    for r in lr:
+        by[(r["task"], r["look"])].append(r)
+    for (t, lk), rs in sorted(by.items()):
+        r0 = rs[0]
+        ws = "; ".join(f"{r['window']}: {r['task_k']}/{r['task_n']} vs {r['control_k']}/{r['control_n']} "
+                       f"{r['window_verdict']}" for r in sorted(rs, key=lambda r: r["at"]))
+        pv = next((r["pooled_verdict"] for r in rs if r["pooled_verdict"] != "?"), "?")
+        L.append(f"| {t} | {r0['hero_kind']} | {r0['lighting_label']} | {r0['room']} | {lk} | {ws} | {pv} |")
+    agg = defaultdict(lambda: [0, 0])
+    for (t, lk), rs in by.items():
+        pv = next((r["pooled_verdict"] for r in rs if r["pooled_verdict"] in ("pass", "fail")), None)
+        if pv is None:
+            continue
+        lit = "dim" if rs[0]["lighting_label"] == "dim" else "not dim"
+        k = (lk, rs[0]["hero_kind"], lit)
+        agg[k][1] += 1
+        agg[k][0] += pv == "fail"
+    if agg:
+        L += ["", "Pooled failures by look, hero kind and lighting: " + "; ".join(
+            f"{lk} {h} {lit} {_pct(f, n)}" for (lk, h, lit), (f, n) in sorted(agg.items())) + "."]
+    return L
 
 
 def main(argv=None) -> int:
@@ -554,7 +640,7 @@ def main(argv=None) -> int:
     if a.cmd == "build":
         out = Path(a.out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        (out / "canary-log.tsv").write_text(tsv(c["rows"]))
+        (out / "canary-log.tsv").write_text(tsv(c["rows"] + (c.get("look_rows") or [])))
         (out / "canary-log.md").write_text(markdown(c))
         print(f"wrote {out}/canary-log.tsv ({len(c['rows'])} windows) and canary-log.md")
     if a.check or not a.cmd:
