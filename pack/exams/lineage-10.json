@@ -875,6 +875,23 @@
    }
   },
   "tasks": {
+   "T915": {
+    "conditions": [
+     "nominal",
+     "v:short",
+     "v:stub"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:short": "isaac",
+     "v:stub": "isaac"
+    },
+    "family": 1
+   },
    "T549": {
     "conditions": [
      "nominal",
