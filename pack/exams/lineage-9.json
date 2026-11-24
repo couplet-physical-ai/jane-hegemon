@@ -195,10 +195,6 @@
     "library": "hybrid-rs",
     "library_sha": "f881c6c47fa3d3c6"
    }
-  },
-  "required": {
-   "choice": "hybrid-rs-2",
-   "gen": 1
   }
  },
  "graduated": {
