@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-23T17:02:54Z",
+ "built_at": "2026-11-24T04:50:07Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -3715,8 +3715,73 @@
     "l8/g1/planner-searched-geometry-for-never-worked-groups/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.027,
+    "ciO": [
+     -0.034,
+     -0.02
+    ],
+    "lowerO": -0.033,
+    "dK": -0.008,
+    "ciK": [
+     -0.014,
+     -0.003
+    ],
+    "lowerK": -0.012,
+    "dF": -0.046,
+    "ciF": [
+     -0.059,
+     -0.032
+    ],
+    "lowerF": -0.057,
+    "gates": [
+     "F non-inferiority"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": 0.025,
+      "n": 54
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": -0.042,
+      "n": 24
+     },
+     "object": {
+      "d": 0.062,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.014,
+      "n": 1044
+     },
+     "person": {
+      "d": 0,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.263,
+    "nCalls": 215
    },
    "kind": "new"
   },
@@ -3731,8 +3796,78 @@
     "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     true
+    ],
+    "outOfTime": [
+     true,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.032,
+    "ciO": [
+     -0.04,
+     -0.025
+    ],
+    "lowerO": -0.039,
+    "dK": -0.02,
+    "ciK": [
+     -0.026,
+     -0.015
+    ],
+    "lowerK": -0.025,
+    "dF": -0.044,
+    "ciF": [
+     -0.059,
+     -0.03
+    ],
+    "lowerF": -0.057,
+    "gates": [
+     "K non-inferiority",
+     "F non-inferiority"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.058,
+      "n": 54
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 24
+     },
+     "object": {
+      "d": -0.01,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.021,
+      "n": 1044
+     },
+     "person": {
+      "d": -0.062,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.363,
+    "nCalls": 215
    },
    "kind": "combination",
    "includes": [
@@ -3751,8 +3886,77 @@
     "l8/g1/hybrid-start-library-2/start-library"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     false
+    ],
+    "outOfTime": [
+     false,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.028,
+    "ciO": [
+     -0.035,
+     -0.021
+    ],
+    "lowerO": -0.034,
+    "dK": -0.009,
+    "ciK": [
+     -0.014,
+     -0.004
+    ],
+    "lowerK": -0.013,
+    "dF": -0.047,
+    "ciF": [
+     -0.06,
+     -0.034
+    ],
+    "lowerF": -0.057,
+    "gates": [
+     "F non-inferiority"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.008,
+      "n": 35
+     },
+     "moved/reach": {
+      "d": -0.033,
+      "n": 54
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 24
+     },
+     "object": {
+      "d": 0.073,
+      "n": 28
+     },
+     "other tasks": {
+      "d": -0.013,
+      "n": 1044
+     },
+     "person": {
+      "d": 0.021,
+      "n": 24
+     },
+     "stall": {
+      "d": 0,
+      "n": 14
+     }
+    },
+    "dCalls": 0.263,
+    "nCalls": 215
    },
    "kind": "combination",
    "includes": [
