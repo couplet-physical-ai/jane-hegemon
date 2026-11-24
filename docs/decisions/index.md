@@ -6765,3 +6765,15 @@ under the no-leak rule (D85), whether or not it has been used.
     Those 23 ids may enter an exam only as known tasks. The exam builder refuses any first-time or held-out
     task whose id appears in a frames set, a trainset or a model's training manifest that the exam names (check
     added at the lineage-10 boundary).
+11. **Overseer rulings, 08:00Z.** (a) Old task packages are purged from every lane box at every boundary and after
+    every final, starting as soon as the purge command exists and has listed what it would remove; it never touches
+    a bundle a live lane uses. (b) At lineage 11 both are mandatory together: per-cell packages and a sandbox
+    around each episode, so a library in one lane cannot read the next lane's cell.
+
+**D107 rule 7 (overseer, 08:00Z): carried sealed tasks are re-checked on fresh seeds at the lineage-10 freeze.**
+T915's reference record was 12 of 12, yet it stalls in about half the cells at other seeds: the record was lucky in
+its seeds. So before lineage 10's exam is frozen, the scripted reference of every sealed task carried from
+lineage 9 is run again on the lineage-10 world at seeds its record never used, at least 24 cells per task, and
+judged by its family's bar as written (note 5). A task that fails leaves lineage 10's sealed set with that
+reason; nothing is tuned to keep it. The fresh-seed rate is recorded beside the old one. From lineage 10, an
+admission record is only accepted with seeds drawn at admission time, never chosen by the author.
