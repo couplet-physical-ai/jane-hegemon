@@ -677,6 +677,23 @@ class Lineage10Freeze(unittest.TestCase):
             self.assertEqual(info["emptied"], ["T916"])
             self.assertIn("no condition with a recorded win", out["era2"]["reserve"]["T916"]["why"])
 
+    def test_undecided_cut_cuts_unlisted_and_open_conditions(self):
+        """D111 at the cut-off (--undecided cut): every condition without a recorded win is cut, including a task the
+        records table does not list at all (e.g. lineage m's first_time_carry, which trim_first_time may draw)."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "c.json"
+            f.write_text(json.dumps({"tasks": {"T801": {"conditions": {
+                "nominal": {"status": "win", "why": "w"}, "v:a": {"status": "needs_smoke", "why": "no win yet"}}}}}))
+            specs = {"T801": {"conditions": ["nominal", "v:a"]}, "T802": {"conditions": ["nominal", "v:b"]}}
+            keep = E2.conditions_cut(E2.read_conditions_table(f, "keep"), specs)
+            self.assertEqual(keep, {})
+            cut = E2.conditions_cut(E2.read_conditions_table(f, "cut"), specs)
+            self.assertEqual(sorted(cut), ["T801", "T802"])
+            self.assertEqual(sorted(cut["T801"]), ["v:a"])
+            self.assertEqual(sorted(cut["T802"]), ["nominal", "v:b"])
+            self.assertIn("not in the records table", cut["T802"]["nominal"])
+
     def test_sealed_cuts_file_applies_at_graduation_and_logs_counts_only(self):
         import tempfile
         from unittest import mock
