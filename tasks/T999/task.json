@@ -224,7 +224,18 @@
        "drop_clear": 0.008,
        "item_yaw_deg": [
         0
-       ]
+       ],
+       "spots": [
+        [
+         0.515,
+         -0.04
+        ],
+        [
+         0.515,
+         -0.1
+        ]
+       ],
+       "spots_any": true
       },
       "place_check": {
        "center": [
@@ -313,14 +324,25 @@
         -0.1
        ],
        "half": [
-        0.01,
+        0.012,
         0.012
        ],
        "surface_z": 0.802,
        "drop_clear": 0.008,
        "item_yaw_deg": [
         0
-       ]
+       ],
+       "spots": [
+        [
+         0.515,
+         -0.1
+        ],
+        [
+         0.515,
+         -0.04
+        ]
+       ],
+       "spots_any": true
       },
       "place_check": {
        "center": [
@@ -328,8 +350,8 @@
         -0.1
        ],
        "half": [
-        0.05,
-        0.026
+        0.03,
+        0.028
        ],
        "surface_z": 0.802
       },
@@ -864,7 +886,7 @@
   "isaac": "078c06c76a54fd0e31cb819d61a9c53ff8a56c1f97fa8fd5ae04c7c52e131b17",
   "realism": "0fd5b92b37b0e4872c226b5d4d1e75ac5cd16a0595430eebb1b341083791b54c",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "21c4c91d285b038a542efc185147dcebd5b0bbc1ffc26ab8090471e6745d7c2f",
+  "realism3": "9706e1cc8b8f92d0733babe6ae7ab6dbadcfa6c3485d7a53c43d46d14690f4e5",
   "realism4": "b95961fd5850075f4429c0b292681baec27a7dbf4e9081e1398d014db40b96ae"
  }
 }
