@@ -663,6 +663,51 @@ def sealed_tids(exam_path: str | None = None, tids_file: str | None = None) -> l
     return ids
 
 
+_SEALED_ALL: dict = {}
+
+
+def sealed_all(exam_path: str | None = None) -> list[str]:
+    """D108 rule 12 at a lane box (lineage 10+, under the key): every task any lineage exam held out (each exam's
+    committed revisions, as sealed_tids) that no exam ever examined (first-time dev or graduated in any exam file).
+    Cached per process."""
+    exam_path = exam_path or os.environ.get("JH_EXAM") or ""
+    if exam_path in _SEALED_ALL:
+        return _SEALED_ALL[exam_path]
+    out, examined = set(), set()
+    exams = sorted((REPO / "pack" / "exams").glob("lineage-*.json"))
+    if exam_path and Path(exam_path).exists():
+        exams.append(Path(exam_path))
+    for ex in exams:
+        try:
+            out |= set(sealed_tids(exam_path=str(ex)))
+        except CellPkgError:
+            pass
+        try:   # a task some lineage examined (first-time dev, or graduated = known) is not sealed any more
+            e = json.loads(ex.read_text())
+            examined |= set(((e.get("first_time") or {}).get("dev")) or []) | set(((e.get("graduated") or {}).get("tasks")) or {})
+        except (OSError, ValueError):
+            pass
+    out -= examined
+    _SEALED_ALL[exam_path] = sorted(out)
+    return _SEALED_ALL[exam_path]
+
+
+def sealed_gate(box) -> tuple[bool, str]:
+    """Before a lane box runs a cell under the key: remove every sealed task's dirs and files there (a live process on
+    one refuses: nothing is removed and the box sits out), then a --verify listing must show none. -> (ok, why)."""
+    ids = sealed_all()
+    if not ids:
+        return True, "no sealed task"
+    rep = sealed(box, ids, False, True)
+    if rep.get("refused"):
+        return False, f"REFUSED: {rep['refused']}"
+    left = sealed(box, ids, True, True).get("hits") or []
+    if left:
+        return False, f"{len(left)} sealed dir(s)/file(s) still on the box after the purge"
+    n = sum(1 for h in rep.get("hits") or [] if h.get("do") == "REMOVED")
+    return True, f"verified: none of {len(ids)} sealed task(s) on the box ({n} removed now)"
+
+
 def sealed(box, tids: list[str], verify: bool, lane_box: bool) -> dict:
     """D108 rule 12: remove (or with verify, only find) every dir or file on the box named by a sealed task (its
     packages in any bundle or cells dir, episode / run dirs, lane run dirs whose plan or specs name it, episode stages
@@ -772,7 +817,14 @@ def cli(cmd: str, box_id: str | None, campaign: str | None, runs_age_h: float = 
     if campaign and campaign.startswith(("jh-night", "jh-mj", "jh-parity")):
         print(f"refused: {campaign} (never the night, MuJoCo or parity boxes)", file=sys.stderr)
         return 2
-    boxes = [B.resolve(box_id)] if box_id else campaign_boxes(campaign or "")
+    if campaign == "*":   # --all: every running box of ours (lane and authoring), never night / MuJoCo / parity
+        from fleet import state as fstate   # noqa: PLC0415
+        st = fstate.load()
+        boxes = [B.own_box(i, st) for i, r in sorted((st.get("boxes") or {}).items())
+                 if r.get("active", True) and r.get("state") == "running" and r.get("ip")
+                 and not str(r.get("campaign") or "").startswith(("jh-night", "jh-mj", "jh-parity"))]
+    else:
+        boxes = [B.resolve(box_id)] if box_id else campaign_boxes(campaign or "")
     authoring = [bx.name for bx in boxes if str((bx.extra or {}).get("campaign") or campaign or "").startswith("jh-era2-")]
     if cmd == "purge" and not dry and authoring and not allow_authoring and not sealed_ids:   # authors' validation bundles live there
         print(f"refused: {authoring} are authoring boxes (jh-era2-*): --dry-run, or --authoring (Hegemon's go, a "
@@ -871,6 +923,8 @@ def add_args(pp, purge_args: bool) -> None:
     g = pp.add_mutually_exclusive_group(required=True)
     g.add_argument("--box")
     g.add_argument("--campaign")
+    g.add_argument("--all", dest="campaign", action="store_const", const="*",
+                   help="every running box of ours, lane and authoring (never night / MuJoCo / parity)")
     if purge_args:
         pp.add_argument("--dry-run", action="store_true", help="only list what would go")
         pp.add_argument("--runs-age-h", type=float, default=6.0, help="run dirs / stages of gone lanes older than this")
