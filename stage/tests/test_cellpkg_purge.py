@@ -241,3 +241,15 @@ class Sealed(unittest.TestCase):
         self.assertEqual(CP.sealed_tids(tids_file=str(f)), ["T901", "T902"])
         ids = CP.sealed_tids(exam_path=str(Path(CP.REPO) / "pack/exams/lineage-9.json"))
         self.assertEqual(len(ids), 4)          # lineage 9's held-out (never printed)
+
+
+class FreezeHook(unittest.TestCase):
+    def test_sealed_purge_patch_applies(self):
+        """lineages/lineage-10/sealed-purge.patch (D108 rule 12's freeze hook; scripts/lineages.py is applied by hand at
+        the boundary) still applies to this tree."""
+        patch = Path(CP.REPO) / "lineages" / "lineage-10" / "sealed-purge.patch"
+        if not patch.exists():
+            self.skipTest("no patch in this tree")
+        r = subprocess.run(["git", "-C", str(CP.REPO), "apply", "--check", str(patch)], capture_output=True, text=True,
+                           timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)

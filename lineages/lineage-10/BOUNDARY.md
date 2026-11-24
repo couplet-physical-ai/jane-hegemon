@@ -11,7 +11,7 @@ Auto-applied (no human step):
 
 | step | what it reads | lineage 10 |
 |---|---|---|
-| 3b `boundary_patch` (l. 2651) | `lineages/lineage-10/boundary.patch` and only that name (`BOUNDARY_PATCH`, l. 442) | the l10-vlm-cells diff (vlm/ only). Applied on main, committed, then frozen. |
+| 3b `boundary_patch` (l. 2651) | `lineages/lineage-10/boundary.patch` and only that name (`BOUNDARY_PATCH`, l. 442) | the l10-vlm-cells diff (vlm/) + D108 rule 3's night order (veil/logs.py, jh-id-close, main 50386df). Applied on main, committed, then frozen. |
 | 4 the exam (l. 2420) | `pack/exams/lineage-10.json` if it exists; ELSE a copy of lineage 9's (`generated_exam`, l. 513) | **must be hand-written before lineage 9 ends** (see step 4 below): a copy keeps lab `b069f37`, the old world |
 | 4b `graduate` (l. 2735) | lineage 9's graduated + first-time-dev tasks (`graduation_plan`, l. 775), the Vault's ft-carry, era2 rotate + trim (`scripts/era2.py` `rotate_graduation`, `trim_first_time`) | merges into the hand-written exam (dry run below) |
 | 5 rule template (l. 2446) | `pack/ADOPTION-RULE.lineage-10.md` if it exists; else generated from lineage 9's | **must be hand-written** (the D105 paragraph is not in a generated one) |
@@ -50,6 +50,42 @@ The dry-built exam's values (scratch, `/data/jane-hegemon/scratch/jh-l10-patch/l
 | camera model (feed) | none (usb-v1) | none (usb-v1) |
 | canary | v2 (no key) | v2 (no key) |
 | camera paragraph | jane/AGENT.md as is | unchanged (harness file, not touched) |
+
+## D108 rule 3: the narrow view of the cell (jh-id-close, Nov 24; NOT optional)
+
+The library gets a kind token instead of the task id and a facade instead of the supervisor; the episode process holds
+only its own cell's task; night orders carry no task id. All in jane-hegemon, **no lab commit: the lab pin stays
+0c2757a** (step-2 authors' records stay valid; `era2.py set_lab_pin` is not involved). **No graft**: lineage 9's seed
+library 4e311201 runs unchanged.
+
+- **Exam key** (hand-written `pack/exams/lineage-10.json`): `"library_view": "narrow"`. Absent = lineage 9's wide view,
+  byte for byte (tests on the branch). Kind tokens: `"P4a"` (pick-and-place, the token the seed library already
+  tests) and `"kit"` (every kit task, any family).
+- **Code: branch `l10-narrow`** (origin; non-frozen files; kept OFF main while lineage 9 runs because the conformance
+  rows run in lineage 9's gate too): `floor/view.py` (hook `floor.view:make_hook`, first in every library cell's
+  hooks; wraps the lab's `crystal.load_library` in the episode process: `make()` gets a CellView (task = kind, stask,
+  bench, wide, touch, look, ccfg), decide/default_decide get the kind, run/pre/accept callables get the view;
+  `hook_results.view` = {view, kind}), `stage/viewspec.py` (the key -> `crystal.view` + the hook; last step of
+  `stage/round.py exam_hooks`), `tasks/kit/episode.py` + `tasks/kit/register.py` (narrow registration: only the
+  cell's task in TASKS / texts / cams / kit names; `retry_tasks` by kind on the supervisor's own cfg, never ids in
+  `S.DEFAULTS`; `S.TASK_TEXT` keyed by procedures + "kit"), `stage/conformance.py` (rows below),
+  `scripts/viewreplay.py` (decision identity), `lineages/lineage-10/narrow-tools/viewsmoke.py` (the smoke).
+  **Merge it onto main at the boundary, before generation 0's freeze** (no conflict with main at 50386df).
+- **Frozen part**: the veil/logs.py hunk of `boundary.patch` (applied by the driver): a shift whose spec says
+  `crystal.view: narrow` gets order.json `station` = "<lab>, bench N, <the task's station label>" (Veil-clean, never
+  naming the task, else "the work cell"; P4a keeps "P4a station") and `procedure` = the kind. Every other shift
+  byte-identical. Digest effect: none beyond the vlm hunks (lineage 9's exam with the whole patch: 2d9873ba, the same
+  as the vlm hunks alone). Tests: `scripts.tests.test_l10_boundary`, `scripts.tests.test_l10_narrow_order`.
+- **Conformance** (branch): host row `compiled library view` = {narrow}; box row `lineage lanes' library view`: a
+  lineage lane running the wide view when the exam says narrow fails generation 0's gate. `hooks_allowed` gains
+  `floor.view:make_hook` under the key.
+- **The scan** (`scripts/libscan.py`, main): reads the exam's `library_view`; under narrow the three `sup.task`
+  allow-list entries no longer apply (seed 4e311201: 28 -> 24 allow-listed lines, clean).
+- **Not closed by the view**: the cell's own id by introspection of what the library holds, the box's disk (other
+  tasks' packages: D108 rule 7, worker jh-cell-bundle, branch `l10-cell-bundle`; if that does not land, the scan),
+  the lane's environment and the exam file on the box (the scan, D108 rule 1).
+- **The rehearsal** (jh-rehearse) of lineage 10 must run: main + `boundary.patch` + `origin/l10-narrow` merged + the
+  exam key. Proofs and numbers: `/data/jane-hegemon/era2/handoff-jh-id-close.md`.
 
 ## The order on the night
 

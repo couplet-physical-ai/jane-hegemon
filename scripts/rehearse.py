@@ -676,7 +676,10 @@ class Rehearsal:
         self.table.put("gen1-day-start", "the drafted candidate's round: day shift started, then the rehearsal stops it",
                        (f"{g1day[0].get('candidate')}: day arm of {g1day[0].get('n')} cells started; stopped ({why})"
                         if g1day else f"not reached (core unit {unit_state}; {'; '.join(err[-2:])})"), 0, bool(g1day))
-        self.table.put("core", "hegemon core run (gen 0 + gen 1 start), real", f"unit ended {unit_state}; {why or 'cap'}",
+        self.table.put("core", "hegemon core run (gen 0 + gen 1 start), real; the lineage's speed levers except "
+                       "JH_TAIL_DUP=0 and JH_DEV_SPECULATE=0 (no duplicate or speculative lanes on shared boxes); the "
+                       "in-round conformance gate off (JH_CONFORMANCE=0: its repair re-stages boxes; the read-only check "
+                       "runs as conformance-*); F_ref as its own stage", f"unit ended {unit_state}; {why or 'cap'}",
                        wall, not err or bool(g1day), {"errors": err[-5:]})
 
     def night_gate(self) -> None:

@@ -87,6 +87,19 @@ class Knobs(unittest.TestCase):
             os.environ.pop("JH_REHEARSE_BOXES", None)
 
 
+class L2Margin(unittest.TestCase):
+    def test_a_rehearsal_leaves_the_last_l2_slots_to_the_lineages(self):
+        from stage import lanes as L
+        with tempfile.TemporaryDirectory() as td:
+            led = L.Ledger(Path(td) / "lanes.json", Path(td) / "l2.json", cap=14)
+            for i in range(2):   # a lineage's two L2-on lanes
+                self.assertIsNotNone(led.reserve("lin", f"a{i}", "box-a", True, 6, ["c"]))
+            with mock.patch.dict(os.environ, {"JH_REHEARSE_BOXES": "@x", "JH_REHEARSE_OUT": td}):
+                self.assertIsNone(led.reserve("reh", "r0", "box-b", True, 6, ["c"]))      # 14 - 2 < margin 12
+                self.assertIsNotNone(led.reserve("reh", "r1", "box-b", False, 6, ["c"]))  # L2-off: no margin
+            self.assertIsNotNone(led.reserve("lin", "a2", "box-a", True, 6, ["c"]))       # the lineage still gets it
+
+
 class HeldOut(unittest.TestCase):
     def test_a_rehearsal_never_releases_heldout(self):
         from stage import round as R

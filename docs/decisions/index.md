@@ -6778,11 +6778,25 @@ judged by its family's bar as written (note 5). A task that fails leaves lineage
 reason; nothing is tuned to keep it. The fresh-seed rate is recorded beside the old one. From lineage 10, an
 admission record is only accepted with seeds drawn at admission time, never chosen by the author.
 
-**D108 rule 12 (overseer, 08:15Z; in force now): a freeze purges every box of the tasks it seals.** A freeze or
-re-freeze that seals tasks removes their packages, run folders and stage files from every box: lane boxes and
-authoring boxes alike, and from any box started later before it runs a cell. The freeze is not done until a
-listing of every running box shows none left. Why: at 08:05Z the four sealed tasks of lineage 9 were found
-unencrypted in authors' old validation bundles on four authoring boxes; lineage 9's freeze had removed the plain
-copies from the repo and the data disk, not from the boxes. No lineage lane ran on those boxes. They were purged
-the same hour, and the record of every process that ran Jane's code beside them is in
-`/data/jane-hegemon/era2/l10-narrow-coord.md`.
+**D108 rule 12 (overseer, 08:04Z Nov 24; in force now): a freeze purges every box of the tasks it seals.** A
+freeze or re-freeze that seals tasks removes their packages, run folders and stage files from every box: lane
+boxes and authoring boxes alike, and from any box started later before it runs a cell. The freeze is not done
+until a listing of every running box shows none left.
+
+- **Why.** At 07:55Z the four sealed tasks of lineage 9 were found unencrypted in authors' old validation bundles
+  on four authoring boxes (one held all four, one three, two one each). Lineage 9's freeze had removed the plain
+  copies from the repo and the data disk, not from the boxes. Lineage 9's 14 lane boxes held none.
+- **Purged 08:07Z to 08:15Z.** 47 items removed on the four boxes; the check afterwards found no package left on
+  any of the 8 running authoring boxes or the 14 lane boxes.
+- **Who ran Jane's code beside them** (`/data/jane-hegemon/era2/l10-narrow-coord.md`, 08:20Z). No lineage lane and
+  no night rehearsal. Three libraries: lineage 9's seed (authors' smokes, the freeze smoke), lineage 4's seed
+  (parity and validation runs), and the hand-written first library (installed; validation). None was written by a
+  night of a running lineage. The scan finds no read of a tasks folder or of a file outside the library in any of
+  the three. It does flag the two older ones, on lines that are older copies of lines already reviewed in the
+  seed (the task id used to pick a module, build stamps, the lab's own imports); read by hand, cleared, named
+  here as the allow-list rule requires. So: on disk, no reader.
+- **Not known:** when the packages arrived on each box, so the window checked is everything on record. Smokes
+  delete their box-side folders when they end, so their list comes from the devbox's records.
+- **Still on boxes, to fix at the 9 to 10 boundary:** every bundle, lineage 9's lane bundle included, carries three
+  kit files (one note, two tests) whose text names a sealed task's id. Text, not a package. The bundle will leave
+  out tests and notes; changing it now would change lineage 9's bundle.
