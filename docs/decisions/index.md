@@ -6971,3 +6971,25 @@ invalid, no missing hook, no empty trace.
 - **The checker module gets a neutral name at lineage 11 (replaces ruling 6's first half).** The old name stays as an
   alias so code Jane wrote against it still runs; the alias is dropped once the library scan shows no shipped
   library uses it.
+
+**D99 implementation note 26: a task whose every challenge is settled by the library's reflex does not count toward
+a family's minimum; family 8 waits for step 3 (Hegemon, Nov 24 ~10:10Z).**
+
+- **Found** by the family-8 author (`/data/jane-hegemon/era2/handoff-era2-f8-s2.md`, findings-step2.md): Jane's
+  library settles the family's usual challenges by itself with one fixed reflex (something already in the target
+  place, something stacked on the item). In T981 and T984 every challenge cell is won with no call to Jane. Only
+  the one-way keyed cassette that must be turned end for end reaches Jane every time (T988).
+- **Ruling 1.** A family's minimum (1 direct-known + 2 first-time) counts only tasks with at least one challenge
+  condition where Jane is called before a success, shown in a Jane-on record on the lineage's world. This is D108
+  rule 9's proviso applied to the count; the plan command checks it from the task's record, not by hand.
+- **Ruling 2.** A task without such a condition still passes D111 (its conditions are won, by the library) and may
+  sit in an exam as an extra of a family that qualifies without it. Its score is reported, with the line "won by
+  the library's reflex, no decision by Jane".
+- **Ruling 3. Family 8 does not enter lineage 10.** Counted: 1 first-time (T988), 0 direct-known. T981, T984 and
+  T988 stay READY and enter with the family at step 3. No follow-on author is started for lineage 10: the family's
+  canary record at step 2 is one pass in five, and the lanes go to the freeze's records first.
+- **Ruling 4. Step 3 for family 8 is built around orientation decisions** (a keyed part that must be turned), the
+  one kind of challenge the reflex cannot settle. The same check goes to every family's step-3 brief: the author
+  shows the Jane call on the first smoke, before any teacher record.
+- **Also recorded:** T987's centring tolerance was loosened from 3 to 4 mm after its smoke (tuned to the smoke); the
+  task was dropped on the canary, so nothing rests on it. A task tuned that way would not have been admitted.
