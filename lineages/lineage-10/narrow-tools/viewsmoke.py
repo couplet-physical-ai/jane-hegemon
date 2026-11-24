@@ -53,7 +53,7 @@ def exams(lab: str) -> dict:
     return {"off": e, "on": on}
 
 
-def compile_arms(lab: str, worker: str) -> tuple[list[dict], list[dict]]:
+def compile_arms(lab: str, worker: str, tasks: list[str] | None = None, p4a: bool = True) -> tuple[list[dict], list[dict]]:
     import tasks.kit as K
     from stage import exam as X
     from stage import ftexam
@@ -62,6 +62,8 @@ def compile_arms(lab: str, worker: str) -> tuple[list[dict], list[dict]]:
     kit_specs, p4a_specs = [], []
     for arm, ex in exams(lab).items():
         for tid, cond, l2 in KIT:
+            if tasks and tid not in tasks:
+                continue
             t = K.load(REPO / "tasks" / tid)
             cells = [{"scenario": f"{tid}/{cond}/{p}", "seed": K.seed_for(t, cond, p, o), "rep": o - 16}
                      for p in ("reg", "hard") for o in (16, 17)]
@@ -69,7 +71,7 @@ def compile_arms(lab: str, worker: str) -> tuple[list[dict], list[dict]]:
                                          candidate=f"view-{arm}-{worker}", validation=True, tasks_root=REPO / "tasks")
             sp = R.exam_hooks(ex, sp)
             kit_specs += [{**s, "view_arm": arm} for s in V.dressed(t, sp)]
-        for sc, l2 in P4A:
+        for sc, l2 in (P4A if p4a else []):
             cells = [{"scenario": f"{sc}/{p}", "seed": sd, "rep": i} for p in ("reg", "hard")
                      for i, sd in enumerate(P4A_SEEDS[:1])] + [{"scenario": f"{sc}/reg", "seed": P4A_SEEDS[1], "rep": 1},
                                                               {"scenario": f"{sc}/hard", "seed": P4A_SEEDS[1], "rep": 1}]
@@ -130,13 +132,13 @@ def wait_plans(box, rd: Path, subs: dict, budget: int) -> None:
 def run(a) -> None:
     from stage import box as B
     from stage import lanes as LN
-    kit_specs, p4a_specs = compile_arms(a.lab, a.worker)
+    kit_specs, p4a_specs = compile_arms(a.lab, a.worker, a.tasks, not a.no_p4a)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     SEALED.mkdir(parents=True, exist_ok=True)
     rd = SEALED / f"jh-id-close-view-{stamp}"
     rd.mkdir(parents=True)
     os.chmod(rd, 0o700)
-    tids = sorted({t for t, _c, _l in KIT})
+    tids = sorted({t for t, _c, _l in KIT if not a.tasks or t in a.tasks})
     (rd / "meta.json").write_text(json.dumps({
         "box": a.box, "lab": a.lab, "lanes": a.lanes, "port0": a.port0, "kit": len(kit_specs), "p4a": len(p4a_specs),
         "library": str(LIB), "harness": str(HARNESS), "exam": str(EXAM_P), "tasks": tids,
@@ -181,6 +183,8 @@ def run(a) -> None:
     half = max(1, a.lanes // 2)
     for group in (("kit", kit_specs), ("p4a", p4a_specs)):
         g, specs = group
+        if not specs:
+            continue
         if a.lanes % 2:   # an odd lane count: the arms one after the other, each on every lane
             for arm in ("off", "on"):
                 sp = [s for s in specs if s["view_arm"] == arm]
@@ -263,6 +267,8 @@ def main() -> None:
             p.add_argument("--lanes", type=int, default=4)
             p.add_argument("--port0", type=int, required=True)
             p.add_argument("--budget", type=int, default=4800)
+            p.add_argument("--tasks", type=lambda x: x.split(","), default=None, help="kit tasks only these (a rerun)")
+            p.add_argument("--no-p4a", action="store_true")
     t = sub.add_parser("table")
     t.add_argument("rd")
     a = ap.parse_args()
