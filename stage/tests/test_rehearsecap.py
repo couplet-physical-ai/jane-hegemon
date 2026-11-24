@@ -87,6 +87,16 @@ class Knobs(unittest.TestCase):
             os.environ.pop("JH_REHEARSE_BOXES", None)
 
 
+class HeldOut(unittest.TestCase):
+    def test_a_rehearsal_never_releases_heldout(self):
+        from stage import round as R
+        with mock.patch.dict(os.environ, {"JH_REHEARSE_OUT": "/tmp/x"}):
+            with self.assertRaises(RC.RehearsalRefused):
+                R.heldout_cells(Path("/tmp/run"), ["H1"], False)
+            with self.assertRaises(RC.RehearsalRefused):
+                R.ft_heldout_cells(Path("/tmp/run"), ["F1"], False)
+
+
 class Trim(unittest.TestCase):
     def cells(self):
         out = []

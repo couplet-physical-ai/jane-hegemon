@@ -1890,6 +1890,9 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
 def heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
     """Token -> {scenario, seeds} from the Vault's release (final only). Rows keep the TOKEN as scenario id. First-time
     held-out tokens (F..., D44) come from the Vault's first-time release (packages into RUN/heldout/tasks/)."""
+    if os.environ.get("JH_REHEARSE_OUT"):   # scripts/rehearse.py (D106): a rehearsal never releases a held-out cell
+        from stage import rehearsecap as RC  # noqa: PLC0415
+        raise RC.RehearsalRefused("a rehearsal never releases held-out cells (the Vault is never read)")
     ft = [t for t in tokens if FT.is_ft_token(t)]
     if ft:
         known = [t for t in tokens if not FT.is_ft_token(t)]
@@ -1915,6 +1918,9 @@ def fake_vault() -> bool:
 
 def ft_heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
     """First-time held-out cells from RUN/heldout/ft-cells.json (`vault ft-release`, inside the final only)."""
+    if os.environ.get("JH_REHEARSE_OUT"):   # scripts/rehearse.py (D106): a rehearsal never releases a held-out cell
+        from stage import rehearsecap as RC  # noqa: PLC0415
+        raise RC.RehearsalRefused("a rehearsal never releases held-out cells (the Vault is never read)")
     path = run / "heldout" / "ft-cells.json"
     if fake and not path.exists() and not fake_vault():
         tids = sorted((FT.block(EXAM) or {}).get("tasks") or {}) or ["T399"]
