@@ -23,6 +23,10 @@
 \.orb\b
 \bgenesis\b
 \bomniverse
+# the scene description the runtime exposes (D110 ruling 4, lineage 10)
+\busd\b
+\bpxr\b
+/World/
 \brender
 \bheadless\b
 \btime[ _-]?scale

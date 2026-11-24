@@ -374,6 +374,11 @@ def failure_kind(reason: str) -> str:
 @dataclass
 class ShiftClock:
     start: dt.datetime
+    lead: float = 0.0   # D110 ruling 3 (exam veil.shift_times "staggered"): the order was open this long before t=0
+
+    def opened(self) -> str:
+        """When the order was opened: `lead` seconds before the robot's own t=0 (its first motion, its log)."""
+        return (self.start - dt.timedelta(seconds=self.lead)).strftime("%H:%M:%S")
 
     def at(self, t) -> str | None:
         if t is None:
@@ -417,11 +422,69 @@ def shift_log(text: str, clock: ShiftClock) -> str:
 
 DEFAULT_ASK = "Pick up the white ball from the dish, then place the ball in the alumina boat"
 
+SHIFT_TIMES = ("grid", "staggered")
+
+
+def exam_shift_times(path: str | os.PathLike | None = None) -> str:
+    """D110 ruling 3: the lineage exam's `veil.shift_times` (JH_EXAM, else pack/exam.json). "grid" (absent, lineages
+    1-9): every order starts on its slot's exact minute, as before. "staggered" (lineage 10+): see stagger()."""
+    p = Path(path or os.environ.get("JH_EXAM") or Path(__file__).resolve().parents[1] / "pack" / "exam.json")
+    try:
+        v = (json.loads(p.read_text()).get("veil") or {}).get("shift_times", "grid")
+    except (OSError, ValueError):
+        return "grid"
+    if v not in SHIFT_TIMES:
+        raise VeilError(f"exam veil.shift_times {v!r}: one of {', '.join(SHIFT_TIMES)}")
+    return v
+
+
+def _u(name: str, tag: str) -> float:
+    """A number in [0, 1) drawn from the order's own id: the same on every render of the same night."""
+    return int(hashlib.sha256(f"{name}|{tag}".encode()).hexdigest()[:13], 16) / float(1 << 52)
+
+
+def robot_s(s: "Shift") -> float:
+    """How long the robot worked on the order (its log's t=0 to its last attempt's end): the order's `end`."""
+    r = s.result
+    hr = r.get("hook_results") or {}
+    atts = (hr.get("crystal") or hr.get("jev") or {}).get("attempts") or []
+    try:
+        return float(max([a.get("t1") or 0 for a in atts] + [r.get("policy_end_s") or 0]))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def stagger(items: list[tuple[str, int, dt.datetime, float]]) -> dict[str, tuple[dt.datetime, float]]:
+    """D110 ruling 3: plausible lab times for one night's orders, as a lab's own log would show the same work.
+    items = [(name, bench, slot start, robot seconds)] -> {name: (the robot's t=0, lead seconds)}.
+
+    Per bench, in slot order (ties by a number drawn from the name): the order is opened 15 s to 8 min after its
+    slot's minute (never on the exact grid; whole seconds, so no shown duration changes), and never before the
+    bench's previous order has ended plus a gap of 12 s to 2 min; the robot starts `lead` = 4 to 42 s after the order is opened. So no two
+    orders on one bench overlap or share a second, and the first attempt is not always one second after the start.
+    Everything inside an order (its attempts, calls, log lines, how long each took) moves by the same amount."""
+    out: dict[str, tuple[dt.datetime, float]] = {}
+    by_bench: dict[int, list] = defaultdict(list)
+    for name, bench, start, dur in items:
+        by_bench[bench].append((start, _u(name, "order"), name, max(0.0, float(dur or 0))))
+    for bench, rows in by_bench.items():
+        prev_end = None
+        for start, _, name, dur in sorted(rows):
+            opened = start + dt.timedelta(seconds=15 + int(465 * _u(name, "offset")))
+            if prev_end is not None:   # whole seconds: every time inside the order moves by a whole number of seconds,
+                after = prev_end + dt.timedelta(seconds=12 + int(108 * _u(name, "gap")))   # so no shown duration changes
+                opened = max(opened, after + dt.timedelta(microseconds=-after.microsecond % 1_000_000))
+            lead = float(4 + int(38 * _u(name, "lead")))
+            t0 = opened + dt.timedelta(seconds=lead)
+            out[name] = (t0, lead)
+            prev_end = t0 + dt.timedelta(seconds=dur)
+    return out
+
 
 def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.date | None = None,
                     subdir: str = "shiftlogs", lab: str = "Miami lab", benches: int = 1, slot_min: int = 0,
                     first_start: str = "07:00", train_min: int = TRAIN_MIN_DEFAULT, max_frames: int = 400,
-                    reflex_key: str | None = None) -> dict:
+                    reflex_key: str | None = None, shift_times: str | None = None) -> dict:
     """Veil every shift under `roots` into `<workspace>/<subdir>/`. -> {orders: [{wo, name, cell, outcome, ...}], ...}
     Raises SplitError (before writing anything) if any shift is not train material.
 
@@ -446,6 +509,7 @@ def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.da
     h0, m0 = (int(x) for x in first_start.split(":"))
     seen: Counter = Counter()
     orders, all_rows = [], []
+    plan = []
     for i, (wo, s) in enumerate(keyed):
         seen[wo] += 1
         name = wo if seen[wo] == 1 else f"{wo}-{seen[wo]}"
@@ -455,7 +519,11 @@ def build_shiftlogs(roots: list, w: VeilWriter, wos: WorkOrderMap, *, day: dt.da
         else:
             bench, slot = (2, 0) if benches <= 1 else (1 + i % benches, i // benches)
             start = dt.datetime.combine(day, dt.time(h0, m0)) + dt.timedelta(minutes=slot * slot_min)
-        clock = ShiftClock(start)
+        plan.append((wo, s, name, bench, start))
+    times = (shift_times or exam_shift_times()) == "staggered"   # D110 ruling 3; "grid": as before, byte for byte
+    when = stagger([(name, bench, start, robot_s(s)) for _, s, name, bench, start in plan]) if times else {}
+    for wo, s, name, bench, start in plan:
+        clock = ShiftClock(*when[name]) if name in when else ShiftClock(start)
         orders.append(_one_shift(s, name, wo, bench, clock, w, f"{subdir}/{name}", lab, max_frames, all_rows, reflex_key))
     w.jsonl(f"{subdir}/calls.jsonl", all_rows, keep=("dir",))
     w.text(f"{subdir}/digest.md", digest(orders, all_rows, day))
@@ -586,7 +654,10 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
     help_ = defaultdict(dict)
     for (kind, by), n in sorted(asked.items()):
         help_[kind][by] = n
-    order = {"work_order": name, "station": f"{lab}, bench {bench}, {s.task} station", "procedure": s.task,
+    station, procedure = f"{lab}, bench {bench}, {s.task} station", s.task
+    if (s.spec.get("crystal") or {}).get("view") == "narrow":   # D108 rule 3 (exam library_view, lineage 10+)
+        station, procedure = narrow_station(s, lab, bench)
+    order = {"work_order": name, "station": station, "procedure": procedure,
              "asked": params.get("prompt") or DEFAULT_ASK, "date": clock.start.date().isoformat(),
              "start": clock.at(0), "end": clock.at(t_end), "outcome": out,
              "routine_says": r.get("robot_reason") or ("done" if r.get("success_robot") else ""),
@@ -596,6 +667,8 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
     summary = fl.get("summary") or fl.get("shift_summary")
     if summary:
         order["shift_summary"] = summary
+    if clock.lead:   # D110 ruling 3: the order opens before the robot's first motion (stagger)
+        order["start"] = clock.opened()
     lib_err = library_errors(h)
     if lib_err is not None:   # D56 (lineage 4+): the library's own error counter; absent before (order.json unchanged)
         order["library_errors"] = lib_err
@@ -604,6 +677,24 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
             "date": order["date"], "start": order["start"], "end": order["end"], "attempts": len(atts),
             "questions": dict(help_), "dir": str(s.dir),
             **({"library_errors": lib_err} if lib_err is not None else {})}
+
+
+STATION_FALLBACK = "the work cell"   # floor.escalation FT_STATION_FALLBACK
+
+
+def narrow_station(s: Shift, lab: str, bench: int) -> tuple[str, str]:
+    """D108 rule 3 (exam `library_view: "narrow"`, the cell's spec `crystal.view`): the order names its station by the
+    station's label and its procedure by the kind token the library is given (floor/view.py): a lab procedure keeps
+    its name (P4a: "P4a station", procedure "P4a"), every kit task is procedure "kit" at "<lab>, bench N, <label>",
+    the label being the task's own station_label (spec ft_station) when it passes the Veil and does not name the
+    task, else "the work cell". Never the task id."""
+    if re.fullmatch(r"P\d[a-z]?", s.task):
+        return f"{lab}, bench {bench}, {s.task} station", s.task
+    label = str(s.spec.get("ft_station") or "").strip()
+    if not label or lint(label, where="station label") or re.search(rf"(?<![A-Za-z0-9]){re.escape(s.task)}(?![0-9])",
+                                                                   label, re.IGNORECASE):
+        label = STATION_FALLBACK
+    return f"{lab}, bench {bench}, {label}", "kit"
 
 
 def library_errors(h: dict) -> dict | None:

@@ -49,5 +49,15 @@
       "run": "/data/jane-hegemon/runs/lineage-9"
     }
   ],
-  "releases": []
+  "releases": [
+    {
+      "ts": "2026-11-24T19:02:56.639870Z",
+      "run": "/data/jane-hegemon/runs/lineage-9",
+      "rule_sha256": "33989fc7dfd0fd8258cee1ec890f51bf608ef0d740025e2965feb00d214dfec4",
+      "final_started": "2026-11-24T17:28:31.167Z",
+      "tokens": 12,
+      "cells": 48,
+      "ciphertext_sha256": "f21f827c3a709992e69975a1871b812d18bf18660498d57d41a509461322ce30"
+    }
+  ]
 }
