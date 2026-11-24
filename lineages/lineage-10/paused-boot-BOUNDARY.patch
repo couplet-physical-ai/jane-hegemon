@@ -62,7 +62,7 @@ Everything above the first --- line is ignored by git apply.
 +  today's boot, 65/84 paused (8 cells up, 9 down); T917 paused and standard side by side on one box: 18/24 each.
 +  Two standard runs of the same 12 T937 cells agree on 7; paused runs of the same cells agree on all.
 +- **What stays non-repeatable by nature:** cells with Jane on (what Jane and Jev answer), and a tiny remainder: a
-+  cell takes one of two trajectories (peak 4e-3 rad, never a different outcome in 75 runs). Its source is the camera
++  cell takes one of two trajectories (peak 4e-3 rad, never a different outcome in 98 paused runs). Its source is the camera
 +  read (a stale or still-accumulating frame at the policy start changes the plan in its last bits), not the contact
 +  solver; enhancedDeterminism does not remove it. A render-side fix is a separate world decision (diag file, "The
 +  remainder").
