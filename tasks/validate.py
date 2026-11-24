@@ -838,7 +838,7 @@ def combine_windows(prev: dict | None, rel: dict, pooled: bool = False, rule: st
                    if "instrument_degraded" in r else {}),
                 **({"frames_luma_median": (r.get("frames_luma") or {}).get("median"),
                     "instrument_blind": r.get("instrument_blind")} if "frames_luma" in r else {}),
-                **({k: r.get(k) for k in ("canary_rule", "lineage", "attempts_max", "void", "void_arms", "arms")}
+                **({k: r.get(k) for k in ("canary_rule", "lineage", "attempts_max", "void", "void_arms", "arms", "draw")}
                    if "canary_rule" in r else {})}
     wins = [w for w in ((prev or {}).get("windows") or ([compact(prev)] if prev and prev.get("dir") else []))
             if w.get("dir") != rel.get("dir")]
@@ -916,20 +916,89 @@ def dressed_control_probes(n: int = N_PROBES) -> list[tuple[str, Path]]:
     return out
 
 
-def task_probes(t: dict, run: Path, n: int = N_PROBES) -> list[tuple[str, Path]]:
+def task_probes(t: dict, run: Path, n: int = N_PROBES, skip: frozenset[str] = frozenset()) -> list[tuple[str, Path]]:
     """n probes: every scenario's first validation episode (+16), then +17 of the scenarios in order, from the
-    champion run (the frames the Jane stack saw: veiled camera model, the profile's sensing faults)."""
+    champion run (the frames the Jane stack saw: veiled camera model, the profile's sensing faults). `skip`: probe
+    names (episodes) never to draw (D99 note 14: a void window's; empty = the draw as it always was)."""
     out = []
     for off in OFFSETS:
         for c in t["conditions"]:
             for p in t["profiles"]:
                 if len(out) >= n:
                     return out
+                if f"{c.replace(':', '-')}-{p}-{off}" in skip:
+                    continue
                 seed = K.seed_for(t, c, p, off)
                 hits = [h for d in frame_dirs(t, run) for h in sorted(d.glob(f"*/*/*/s{seed}/crystal_frames"))]
                 if hits:
                     out.append((f"{c.replace(':', '-')}-{p}-{off}", hits[0]))
     return out
+
+
+# D99 note 14 (Hegemon, Nov 24; with rule void-v1, tasks authored for lineage >= 10): the window that replaces a void
+# window draws EVERY task probe frame set afresh: the probe sets of every earlier void window of this lineage are taken
+# out of task_probes' fixed order (validation offsets +16..+19, scenario by scenario), and the next N_PROBES episodes in
+# that order are drawn. A new episode = a new seed, so new frames (pick_frames' instants are taken from the new
+# episode). Nothing depends on what the instrument answered: the whole void window is skipped, never one set. With no
+# void window the draw is task_probes' as before (a normal second window re-asks the same frames). The 12 control frame
+# sets never change. The draw is pinned in <window>/draw.json, so a re-run or re-review of a window keeps its frames.
+DRAW_RULE = "fresh-after-void v1"
+
+
+def window_probe_names(w: dict) -> list[str]:
+    """A recorded window's task probe names: its `draw` record, else its task dir's reality-questions.json, else its
+    probe dirs."""
+    names = list(((w.get("draw") or {}).get("probes")) or [])
+    d = Path(w.get("dir") or "")
+    if not names and w.get("dir") and (d / "reality-questions.json").is_file():
+        names = [r["probe"] for r in json.loads((d / "reality-questions.json").read_text()).get("probes") or []]
+    if not names and w.get("dir") and d.is_dir():
+        names = sorted(x.name for x in d.iterdir() if x.is_dir())
+    return names
+
+
+def void_windows(prev: dict | None, lineage: int | None, this_dir: str) -> list[dict]:
+    """The void windows of this lineage recorded in a task's validation.canary (either branch; one entry per dir, time
+    order), this window excluded."""
+    p = prev or {}
+    seen: dict[str, dict] = {}
+    for br in (p.get("vs_dressed") or {}, p.get("vs_undressed") or {}, p):
+        for w in br.get("windows") or []:
+            if w.get("window") == VOID and w.get("lineage") in (None, lineage) and w.get("dir") != this_dir:
+                seen.setdefault(w.get("dir"), w)
+    return sorted(seen.values(), key=lambda w: w.get("at") or "")
+
+
+def last_window(prev: dict | None, lineage: int | None, this_dir: str) -> dict | None:
+    p = prev or {}
+    wins = [w for br in (p.get("vs_dressed") or {}, p.get("vs_undressed") or {}, p) for w in br.get("windows") or []
+            if w.get("lineage") in (None, lineage) and w.get("dir") != this_dir]
+    return max(wins, key=lambda w: w.get("at") or "", default=None)
+
+
+def window_draw(t: dict, run: Path, prev: dict | None, lineage: int | None, cbase: Path,
+                n: int = N_PROBES) -> tuple[list[tuple[str, Path]], dict]:
+    """void-v1 (D99 note 14): this window's task probe sets and its draw record (pinned in cbase/draw.json)."""
+    this_dir = str(cbase / "task")
+    pin = cbase / "draw.json"
+    if pin.is_file():   # a re-run or re-review keeps the frames the window was asked on
+        rec = json.loads(pin.read_text())
+        return [(x["probe"], Path(x["source"])) for x in rec["sources"]], {k: rec[k] for k in rec if k != "sources"}
+    voids = void_windows(prev, lineage, this_dir)
+    skip = frozenset(x for w in voids for x in window_probe_names(w))
+    probes = task_probes(t, run, n, skip)
+    asked = {x.parent.name for x in (cbase / "task").glob("*/canary.json")}
+    if asked and asked != {name for name, _ in probes}:   # a window asked before draw.json existed keeps its sets
+        probes = [x for x in task_probes(t, run, 4 * n * n) if x[0] in asked]
+    last = last_window(prev, lineage, this_dir)
+    rec = {"rule": DRAW_RULE, "fresh": bool(voids), "probes": [name for name, _ in probes],
+           "replaces": last.get("dir") if last and last.get("window") == VOID else None,
+           "skipped_void_windows": [w.get("dir") for w in voids], "skipped_probes": sorted(skip)}
+    if len(probes) >= PROBES_MIN:
+        cbase.mkdir(parents=True, exist_ok=True)
+        pin.write_text(json.dumps({**rec, "sources": [{"probe": nm, "source": str(src)} for nm, src in probes]},
+                                  indent=1) + "\n")
+    return probes, rec
 
 
 def frame_dirs(t: dict, run: Path) -> list[Path]:
@@ -1204,13 +1273,18 @@ def main(argv: list[str] | None = None) -> int:
             while (cbase.parent / f"{run.name}-w{k}").exists():
                 k += 1
             cbase = cbase.parent / f"{run.name}-w{k}"
-        probes = task_probes(t, run)
+        crule = canary_rule_of(t)   # D99 note 13: None (lineage <= 9, the D69/D86 path) or "void-v1"
+        lineage = t.get("authored_for") if crule else None
+        prev = (json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary") or {}
+        if crule:   # D99 note 14: after a void window, every task probe set is drawn afresh
+            probes, draw = window_draw(t, run, prev, lineage, cbase)
+        else:
+            probes, draw = task_probes(t, run), None
         if len(probes) < PROBES_MIN:
             raise SystemExit(f"{len(probes)} probe frame sets in {run}/champion (need {PROBES_MIN}: run check 2 first)")
         # a window asked before the dressed control existed keeps its one control (never a late call into an old window)
         old_window = any((cbase / "task").glob("*/canary.json")) and not (cbase / "control-dressed").is_dir()
         dressed = bool(DRESSED_CONTROL) and not old_window
-        crule = canary_rule_of(t)   # D99 note 13: None (lineage <= 9, the D69/D86 path) or "void-v1"
         rerun = crule != CANARY_RULE_VOID
         doc = canary_probes(probes, cbase / "task", rerun_empty=rerun)
         doc["frames_luma"] = frames_luma(cbase / "task", doc)   # D77: the task arm's exposure, measured on its own frames
@@ -1233,20 +1307,18 @@ def main(argv: list[str] | None = None) -> int:
             cdir, ddir = cbase / "control", cbase / "control-dressed"
         pooled = pooled_admission(t["id"])
         shared = {"control_shared_from": str(share)} if share is not None else {}
-        prev = (json.loads((td / "task.json").read_text()).get("validation") or {}).get("canary") or {}
-        lineage = t.get("authored_for") if crule else None
         vrec = window_arms_record(cbase / "task", doc, (ddir, ddoc) if ddoc is not None else None, (cdir, cdoc),
                                   canary_version_of(doc)) if crule else None
         rel = {**relative_verdict(doc, cdoc, cdir), "dir": str(cbase / "task"), "at": at, **shared}
         if vrec is not None:
-            rel = apply_void(rel, vrec, lineage)
+            rel = {**apply_void(rel, vrec, lineage), "draw": draw}
         vs_u = {**rel, **combine_windows(prev.get("vs_undressed") or prev, rel, pooled, crule, lineage)}
         vs_d = prev.get("vs_dressed")
         if ddoc is not None:
             rel_d = {**relative_verdict(doc, ddoc, ddir), "dir": str(cbase / "task"), "at": at,
                      "control_frames": DRESSED_CONTROL, **shared}
             if vrec is not None:
-                rel_d = apply_void(rel_d, vrec, lineage)
+                rel_d = {**apply_void(rel_d, vrec, lineage), "draw": draw}
             vs_d = {**rel_d, **combine_windows(vs_d, rel_d, pooled, crule, lineage)}
         outcome = (vs_d or {}).get("outcome") or "no dressed-control verdict"
         v3 = check_veil(td, t, run, None, None)

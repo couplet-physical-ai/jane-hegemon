@@ -129,6 +129,11 @@ mid-sentence `end_turn`, so the canary calls Bedrock directly when it can, which
 
 ### Void windows (from lineage 10)
 
+In plain words: a void window is one where the canary model refused to answer too often for its answers to be
+read. More than one answer in ten was lost in at least one of its three arms (the task's frames, the dressed control,
+the undressed control). Such a window says nothing about the scene, good or bad. So it counts neither way, nobody reads
+its doubt counts, and a later window is asked in its place, on new frames of the task.
+
 D99 note 13 changes what a window the instrument could not read means. It applies to tasks authored for lineage 10
 and later (task.json `authored_for` ≥ 10; every verdict records `canary_rule: "void-v1"`). Lineage 9's verdicts were
 made under D69/D86 and the T572 precedent, and they stand.
@@ -146,6 +151,17 @@ made under D69/D86 and the T572 precedent, and they stand.
   for that lineage (`pool: "not measurable"`): not admitted, not dropped, no mark against the scene. It may be asked
   again at the next lineage.
 - A D77 instrument-blind window stays blind (its fix is the scene's light), even when it is also over 10 %.
+- **Fresh draw (D99 note 14).** The window that replaces a void window draws every task probe set afresh, never only
+  the refused one. `tasks.validate.task_probes` takes probe sets in a fixed order: validation offsets +16, then +17,
+  +18 and +19, scenario by scenario, first N_PROBES = 6 found. `window_draw` drops every probe set (episode) of every
+  earlier void window of the same lineage from that order and takes the next 6. With six scenarios, the first window
+  asks the +16 episodes, the replacement of a void first window the +17 episodes, and a second replacement the +18
+  episodes. A new episode is a new seed, so every frame (and the instants `pick_frames` takes from it) is new. The 12
+  control frame sets never change. The draw is recorded in the window (`draw`: `fresh`, `probes`, `replaces` = the void
+  window's dir, `skipped_void_windows`) and pinned in `<window>/draw.json`, so a re-run or re-review keeps its frames.
+  A window that does not follow a void window is drawn as before; a normal second window after a usable replacement
+  re-asks the replacement's frames. `scripts/canary_log.py` shows `canary_rule`, `draw` and `replaces` per window and a
+  "Void and replacement windows" section.
 
 ### Canary v3 (lineage 10)
 
