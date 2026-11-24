@@ -335,6 +335,16 @@ test("path 4, void (clock injected): short after the rerun and past the bound ->
   }
 });
 
+test("path 5, the core's screen failed (it then evaluates every candidate anyway): the candidate's fresh evaluate settles the repeat; the gate applies", async () => {
+  const { run, janePack, cands, g0, ev, ctx } = await lineage("noscreen", ["g1-3333333333333333"]);
+  const fresh = janePack();   // no screen call at all in this process
+  const g1 = valid(await ev(fresh, cands[0], `g1-${cands[0].id}-dev`));   // returns only once the repeat is settled
+  assert.ok(events(run).some((e) => e.event === "champion-repeat" && e.state === "accepted"));
+  perfectRepeat(run);
+  const reasons = fresh.gate!(g1, g0, ctx as never) as string[];
+  assert.ok(reasons.some((r) => /^vs the same-generation champion \(D105\)/.test(r)), reasons.join(" | "));
+});
+
 test("guard (D109 rule 6) and the final: the guard repeat never feeds a verdict and never blocks; the final and guard gate calls are untouched", async () => {
   const { run, pack, seed, cands, g0 } = await lineage("guard", ["g1-1111111111111111"]);
   await pack.screen!(cands, seed, 1);
