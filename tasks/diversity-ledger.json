@@ -6628,7 +6628,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "push/slide",
     "open/close"
@@ -6693,7 +6693,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "open/close",
     "push/slide"
