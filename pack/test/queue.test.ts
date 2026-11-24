@@ -87,7 +87,7 @@ test("without a first_choice the listing order decides; labels never", async () 
   assert.equal(JSON.parse(readFileSync(join(run, "rounds", "g1-aaaaaaaaaaaaaaaa", "deferred.json"), "utf8")).origin.choice, 2);
 });
 
-test("first in, first out across generations: a carried idea is tested before the new first choice; one with no slot waits (dossier, record), never dropped", async () => {
+test("across generations (Hegemon's ruling, Nov 24): the new draft named first_choice is tested ahead of the queue; the queued keep their order; one with no slot waits (dossier, record), never dropped", async () => {
   const { run, pack, seed } = await setup("fifo");
   const harness = pack.domains.find((x: { name: string }) => x.name === "harness");
   const g1 = generation(run, 1, [
@@ -115,24 +115,26 @@ test("first in, first out across generations: a carried idea is tested before th
   ]);
   await pack.screen!(g2, seed, 2);
   const q2 = JSON.parse(readFileSync(join(run, "candidate-queue.json"), "utf8"));
-  assert.deepEqual(q2.tested, [byRound["g1-bbbbbbbbbbbbbbbb"]]);   // the oldest idea first (B: choice 2 of gen 1)
+  assert.deepEqual(q2.tested, ["g2-dddddddddddddddd"]);   // the drafter's named first choice (a new draft) goes first
+  assert.equal(q2.choice.from, "new");
+  assert.equal(q2.choice.fallback, null);
   assert.deepEqual(q2.queue.map((x: { origin: { round: string } }) => x.origin.round),
-    ["g1-cccccccccccccccc", "g2-dddddddddddddddd"]);   // C keeps its gen-1 place, ahead of D
-  // generation 3 with only ONE carry slot (JH_CANDIDATES 3: null + 1 carry + the drafter's): C is carried, D waits
+    ["g1-bbbbbbbbbbbbbbbb", "g1-cccccccccccccccc"]);   // B and C stay queued, in their gen-1 order
+  // generation 3 with only ONE carry slot (JH_CANDIDATES 3: null + 1 carry + the drafter's): B is carried, C waits
   process.env.JH_CANDIDATES = "3";
   try {
     const req3 = pack.requiredDrafts!({ generation: 3, domain: harness, champion: SEEDF, runDir: run }) as { label: string; rationale: string }[];
-    assert.deepEqual(req3.map((r) => r.label), ["null-candidate", "carried-idea C"]);
+    assert.deepEqual(req3.map((r) => r.label), ["null-candidate", "carried-idea B"]);
     const c3 = JSON.parse(readFileSync(join(run, "gens", "gen-3", "carries.json"), "utf8"));
-    assert.deepEqual(c3.waiting.map((w: { round: string }) => w.round), ["g2-dddddddddddddddd"]);
+    assert.deepEqual(c3.waiting.map((w: { round: string }) => w.round), [byRound["g1-cccccccccccccccc"]]);
     // the dossier's D122 paragraph names it (testedDossier with plan.carry.waiting; the sections after the core dossier
     // appear with the novelty dossier on, as in a live lineage: its text is checked in the last test)
     // the core's generation 3 runs C (carried); generation 4 offers D again (not carried in 3): never dropped
     const c3id = Object.keys(c3.carried)[0];
     generation(run, 3, [{ id: "g3-0000000000000000", label: "null-candidate", required: true, line: "" },
-      { id: c3id, label: "carried-idea C", required: true, line: "When C, do C.", rationale: req3[1].rationale }]);
+      { id: c3id, label: "carried-idea B", required: true, line: "When B, do B.", rationale: req3[1].rationale }]);
     const req4 = pack.requiredDrafts!({ generation: 4, domain: harness, champion: SEEDF, runDir: run }) as { label: string }[];
-    assert.ok(req4.some((r) => r.label === "carried-idea D"), req4.map((r) => r.label).join(", "));
+    assert.ok(req4.some((r) => r.label === "carried-idea C"), req4.map((r) => r.label).join(", "));
   } finally {
     process.env.JH_CANDIDATES = "4";
   }

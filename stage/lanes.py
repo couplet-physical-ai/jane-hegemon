@@ -2194,6 +2194,9 @@ class JobRun:
                 b = boxes[bid]
                 if bid == ln["box"] or b.get("starved") or self.bad_box.get(bid, 0) > self.now():
                     continue
+                if self.kinds and k in self.kinds and self._box_kind(b) != self.kinds[k]:
+                    continue   # D122 addendum item 8 (gpu_kinds only; era2-l11-gate-review2): a duplicate on the other
+                    # kind could only be refused (_scored) and would spend the cell's attempt when its lane is lost
                 if int(b.get("lanes_fit") or 0) - max(held.get(bid, 0), int(b.get("lanes_ours") or 0)) <= 0:
                     continue
                 try:

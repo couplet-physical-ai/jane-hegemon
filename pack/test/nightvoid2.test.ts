@@ -138,3 +138,21 @@ test("review item 8a: a screen that throws tests nothing (no rows, the deferred 
   assert.equal(v?.rule, "D122/D113 (nothing tested: the screen failed)");
   assert.deepEqual(v?.carry.ids.sort(), [CAND, CAND2].sort());
 });
+
+test("era2-l11-gate-review2 (item 2a): carried once. A candidate a void already carried whose dev arm falls short again is not carried a second time (a round that always crashes cannot void every generation); a first-time short arm is carried as before", async () => {
+  const { run, pack, seed, cands, ev, coreGate } = await lineage("again");
+  const meta = join(run, "gens", "gen-1", "cands", CAND, "candidate.json");
+  writeFileSync(meta, JSON.stringify({ id: CAND, label: "carried-c1", changed: ["settings.json"],
+    rationale: "Carried by the operator (D92): g0-2222222222222222 was voided for a rig defect (the generation was void), its mechanism never measured." }));
+  await pack.screen!(cands, seed, 1);
+  const nul = await ev(cands[0], `g1-${NULL}-dev`);
+  writeFileSync(join(run, "evals", `g1-${NULL}-dev.json`), JSON.stringify(nul));
+  coreGate(nul);
+  assert.equal(coreGate([]), null);   // its round crashed: no dev rows, the core never gates it
+  const why = await pack.voidGeneration!({ generation: 1, runDir: run, candidates: [NULL, CAND] });
+  assert.match(String(why), /no verdict on g1-2222222222222222/);
+  const v = readVoid(run, 1);
+  assert.deepEqual(v?.carry.ids, []);
+  assert.match(v?.carry.skipped.find((s) => s.id === CAND)?.why ?? "", /carried once \(D113 rule 8\), not again/);
+  assert.equal(existsSync(join(run, "rounds", CAND, "instrument-void.json")), false);
+});

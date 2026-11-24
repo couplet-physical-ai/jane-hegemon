@@ -218,8 +218,8 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
         chk(name, want, fn)
     if (exam.get("champion_repeat") or {}).get("gate"):   # D113: the gate fails closed only on a core with the hook
         chk(CORE_VOID_KEY, True, core_void_hook)   # (the boundary checklist: a mismatch = lineage n is not started)
-    if exam.get("night_gate") is not None or exam.get("gpu_kinds") is not None:   # lineage 11+ only (era2-l11-gate-fix)
-        from stage import l11keys as LK  # noqa: PLC0415
+    from stage import l11keys as LK  # noqa: PLC0415 - lineage 11+ only (era2-l11-gate-fix; review2: any of the keys)
+    if LK.any_key(exam):
         for name, want, fn in LK.host_checks(exam):
             chk(name, want, fn)
     from stage import box as B  # noqa: PLC0415

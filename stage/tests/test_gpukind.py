@@ -253,6 +253,69 @@ class Routing(unittest.TestCase):
         self.assertFalse(any(c["status"] == "done" for c in jr.cells.values()))
 
 
+class TailDuplicateKind(unittest.TestCase):
+    """era2-l11-gate-review2: JH_TAIL_DUP (on for lineage 4+) launched a tail duplicate on ANY box with a free lane. A
+    6000-mapped cell's duplicate landed on a 4500 box; when the 6000 box was lost the duplicate was adopted, its row
+    refused ("gpu kind: ran on ...") and the cell's attempt spent (scratch run: 1 of 635 cells final invalid). A duplicate
+    now goes only to a box of the cell's kind; without the key nothing changes (test_speed_lanes)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-gk-dup-"))
+        self.env = mock.patch.dict(os.environ, {"FLEET_DIR": str(self.tmp / "fleet"), "JH_STAGE_DIR": str(self.tmp / "stage"),
+                                                "JH_TAIL_DUP": "1"})
+        self.env.start()
+        self.t = [1_800_000_000.0]
+        self.cpl = lanes.CELLS_PER_LANE
+        lanes.CELLS_PER_LANE = 1
+
+    def tearDown(self):
+        lanes.CELLS_PER_LANE = self.cpl
+        self.env.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _tail(self, boxes):
+        ex = {"gpu_kinds": KEY}
+        c = next(spec("nominal", 960000 + i) for i in range(200) if GK.kind_of_cell(ex, "P4a/nominal/reg", 960000 + i, 0, False) == "6000")
+        job = {"id": "run11-c1-dev-off-dup", "run_dir": str(self.tmp / "run"), "phase": "dev-off", "l2_on": False, "cells": [c],
+               "out_dir": str(self.tmp / "out"), "events_path": str(self.tmp / "run" / "events.jsonl"), "candidate": "c1",
+               "split": "dev", "max_attempts": 2, "lab_commit": "cb81121", **GK.job_keys(ex)}
+        fleet = FakeFleet(boxes)
+        ops = FakeOps(lambda: self.t[0])
+        gpu = {b["id"]: (M45 if b["type"] == "g7.8xlarge" else M60) for b in boxes}
+        ops.gpu = lambda b: gpu.get(b)
+        jr = lanes.JobRun(job, fleet=fleet, ops=ops, sleep=lambda s: self.t.__setitem__(0, self.t[0] + 60), now=lambda: self.t[0])
+        jr.resume()
+        bx = {x["id"]: x for x in fleet.boxes()}
+        jr.dispatch(bx)
+        jr.poll(bx)
+        jr.tail_dups(bx)
+        return jr, fleet, ops, c["cell_key"]
+
+    def test_no_duplicate_on_the_other_kind(self):
+        b60, b45 = {**box(2, 1), "type": "g7e.4xlarge"}, {**box(1, 4), "type": "g7.8xlarge"}
+        jr, fleet, ops, k = self._tail([b60, b45])
+        self.assertEqual(jr.lanes[jr.cells[k]["lane"]]["box"], "i-2")   # the original on the 6000 box
+        self.assertEqual(jr.dups, {})                                     # the free 4500 box takes no duplicate
+        fleet.drop("i-2")                                                 # its box is lost: the cell waits for its kind
+        fleet._boxes["i-3"] = {**box(3, 1), "type": "g7e.4xlarge"}       # a relaunched 6000 box
+        ops.gpu = lambda b: M60 if b in ("i-2", "i-3") else M45
+        rows = jr.run()
+        self.assertTrue(rows[0]["valid"], rows[0].get("invalid_reason"))
+        self.assertEqual((rows[0]["box_id"], rows[0]["attempts"]), ("i-3", 1))
+        self.assertFalse(any(bid == "i-1" for _, bid, _, _ in ops.launched))
+
+    def test_duplicate_on_its_own_kind_is_adopted(self):
+        boxes = [{**box(2, 1), "type": "g7e.4xlarge"}, {**box(1, 4), "type": "g7.8xlarge"}, {**box(3, 1), "type": "g7e.4xlarge"}]
+        jr, fleet, ops, k = self._tail(boxes)
+        orig = jr.lanes[jr.cells[k]["lane"]]["box"]
+        self.assertEqual([d["box"] for d in jr.dups.values()], [{"i-2": "i-3", "i-3": "i-2"}[orig]])
+        fleet.drop(orig)
+        rows = jr.run()
+        self.assertTrue(rows[0]["valid"])
+        self.assertEqual(rows[0]["gpu"], M60)
+        self.assertEqual(rows[0]["attempts"], 1)
+
+
 class LaneWeights(unittest.TestCase):
     """Review note to item 1: lanes' lane weights read pack/exam.json (lineage 1's); a lineage-11 job carries its own."""
 
@@ -287,6 +350,24 @@ class FromGen(unittest.TestCase):
         self.assertTrue(LK.from_gen_problems({**base, "night_gate": {"sigma_n": 0.02, "from_gen": 3}}))
         self.assertTrue(LK.from_gen_problems({**base, "champion_repeat": {"from_gen": 1}}))   # no gate
         self.assertEqual(LK.from_gen_problems({**base, "night_gate": {"sigma_n": 0.02, "from_gen": 1}}), [])
+
+    def test_key_set(self):
+        """era2-l11-gate-review2 item 6: the pack loads a partial D122 key set and silently runs an old or other gate; the
+        conformance row refuses every single-key omission; lineages 1-10 carry none of the keys (no row at all)."""
+        full = {"night_gate": {"sigma_n": 0.02}, "null_candidate": {"from_gen": 1}, "candidates_tested": 1,
+                "night_counts": {"candidate": 10, "champion_g0": 10, "null": 2}, "regression_gate": {"max_lost_per_28": 3},
+                "champion_repeat": {"gate": True, "from_gen": 1}}
+        self.assertEqual(LK.key_set_problems(full), [])
+        for k in (*LK.D122_KEYS, "regression_gate"):
+            ex = {x: v for x, v in full.items() if x != k}
+            self.assertTrue(LK.key_set_problems(ex), k)
+            self.assertTrue(any(name.startswith("D122 key set") for name, _, _ in LK.host_checks(ex)) or k == "regression_gate"
+                            or not LK.any_key(ex), k)
+        self.assertTrue(LK.key_set_problems({**full, "regression_gate": {"max_lost_per_28": 1}}))
+        for f in [REPO / "pack" / "exam.json"] + [REPO / "pack" / "exams" / f"lineage-{n}.json" for n in range(2, 11)]:
+            ex, n = json.loads(f.read_text()), f.name
+            self.assertFalse(LK.any_key(ex), n)
+            self.assertEqual((LK.key_set_problems(ex), LK.host_checks(ex)), ([], []), n)
 
 
 REAL_JOB_SCRIPT = r"""

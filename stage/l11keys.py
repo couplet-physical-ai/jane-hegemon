@@ -44,9 +44,37 @@ def from_gen_problems(exam: dict) -> list[str]:
     return out
 
 
+D122_KEYS = ("night_gate", "null_candidate", "candidates_tested", "night_counts")
+
+
+def any_key(exam: dict) -> bool:
+    """Does the exam carry any lineage-11 gate key (D122 or the GPU map)? None of them in lineages 1-10."""
+    return any(exam.get(k) is not None for k in (*D122_KEYS, "gpu_kinds"))
+
+
+def key_set_problems(exam: dict) -> list[str]:
+    """era2-l11-gate-review2 (item 6): D122's design is one unit. The pack loads an exam that carries only part of it and
+    then runs, silently, an old or another gate: without night_gate the old gate (no night term) on 10-night arms;
+    without null_candidate a 10-night baseline with no null; without candidates_tested every draft tested (D122: 'any of
+    three' 13.8 / 6.0 / 20.5 %); without night_counts a 10-night null; regression allowance below 3 per 28 fails an
+    identical harness 19 % of the time at 10 / 12 nights (D119). [] when none of the keys is present (lineages 1-10)."""
+    have = [k for k in D122_KEYS if exam.get(k) is not None]
+    if not have:
+        return []
+    out = [f"{k} missing (the exam carries {', '.join(have)}: D122 is one design)" for k in D122_KEYS if k not in have]
+    per28 = (exam.get("regression_gate") or {}).get("max_lost_per_28")
+    if not isinstance(per28, (int, float)) or isinstance(per28, bool) or per28 < 3:
+        out.append(f"regression_gate.max_lost_per_28 {per28!r}: want >= 3 with the night gate (D119; 1 per 28 fails an "
+                   "identical harness about 19 % of the time at 10 / 12 nights)")
+    return out
+
+
 def host_checks(exam: dict) -> list[tuple]:
-    """(name, want, fn) rows, only with the keys: the from_gen agreement, and the lane job's GPU kind map = the exam's."""
+    """(name, want, fn) rows, only with the keys: the D122 key set, the from_gen agreement, the lane job's GPU kind map."""
     rows: list[tuple] = []
+    if any(exam.get(k) is not None for k in D122_KEYS):
+        rows.append(("D122 key set complete (night_gate, null_candidate, candidates_tested, night_counts; regression 3 per "
+                     "28): no partial set runs an old gate", [], lambda: key_set_problems(exam)))
     if exam.get("night_gate") is not None:
         rows.append(("night_gate / null_candidate / champion_repeat from_gen agree (D122, D113: no generation on the old "
                      "gate)", [], lambda: from_gen_problems(exam)))
