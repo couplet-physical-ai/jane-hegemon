@@ -116,6 +116,18 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
    leaves (`vault/digests/lineage-N.{json,log.jsonl}`), which are committed first (then `pull --rebase`). Anything
    else blocks.
 7. **Archive** sync of lineage N (above).
+7b. **Boundary checklist** (D104), printed in the driver log and in every dry tick, before the freeze:
+   - **Generation 1's required candidates** on the new exam and seed, asked of the pack itself
+     (`Pack.requiredDrafts` via `node`, nothing re-implemented): `generation 1 required candidates: none`, or each one
+     with its start library and whether the seed library descends from it (by the records: the touch graft's base,
+     each lineage's `seed-library.json`, the `round.json` whose `library_outs` it is). "DESCENDS" means that candidate
+     throws away the seed's learned library (D104).
+   - **Generation 0's conformance check against the new exam**: the host rows of `stage/conformance.py`
+     (`host_checks`: the round's exam readers and its compile path via `compiled_checks`; no box, nothing launched),
+     in the environment `lineage.sh` gives the core (`JH_EXAM`, `JH_LAB_COMMIT`, `JH_BASE_LIBRARY`), each row
+     want/have. A mismatch blocks the boundary (no freeze, no start; a dry tick says `CONFORMANCE: …`); the same
+     check runs again just before every driver start. The check failing to run is said and fails open (the core's
+     own gate still runs at generation 0); `JH_CONFORMANCE=0` turns it off.
 8. **Freeze.** `scripts/freeze.sh N+1` in the live checkout, as the transient unit `jh-freeze-lineage-(N+1)` (log
    `runs/lineage-(N+1)/freeze.log`). When the exam sets `seed_check` (lineage 3+, D40) it first refuses (exit 3) a
    lineage whose dev / guard seeds were ever used: earlier exams, the train block, every run dir under
@@ -138,6 +150,38 @@ resumed and finalled from **one** path: the live checkout `~/src/jane-hegemon` (
 harness) are made in its scratch clone `/data/jane-hegemon/driver-checkout`, reset to origin/main before each, and
 pushed. The unit runs `lineages.py` from that clone; it re-reads origin/main every 10 min and restarts itself (exit,
 `Restart=always`) when the driver changed.
+
+### Re-entering a boundary (D104)
+
+A boundary is re-entrant. Its exam-building steps (graduation, era-2 rotation and trim, the pool join, D90, the carry)
+run once: lineage m's `driver.json` `boundary.exam_final` records that they finished, and once the Vault has drawn
+lineage N+1 (`vault/digests/lineage-(N+1).ft.json` or `.json` on main, or the exam's own `first_time.split_draw`
+with its `lineage-(N+1).ft-tokens.json`) the exam's task lists are never recomputed: after the first-time split
+`first_time.tasks` is the dev list and the held-out tasks are git-removed, so a recompute would read the split exam
+as an unbuilt one (D104: the ready pool's held-out tasks "joined" again and the exam would have been rewritten).
+A re-entered boundary therefore does exactly: live sync, checklist, freeze, start.
+
+### Re-freezing a lineage before its first verdict (`refreeze`)
+
+When lineage N's exam or rule must change after its freeze and before any generation verdict (D104), stop the
+lineage, then:
+
+```bash
+systemctl --user stop jane-lineage-N           # the unit must be inactive (the driver may keep running)
+timeout 3000 python3 scripts/lineages.py refreeze N --why "D1xx: what changed and why" --dry-run   # read it
+timeout 3000 python3 scripts/lineages.py refreeze N --why "D1xx: what changed and why" [--tag d1xx]
+```
+
+It refuses while `jane-lineage-N` (or a helper, or its freeze) is active, when lineage N-1 has not ended, when lineage
+N+1 exists, when lineage N has a `gens/gen-*/record.json`, or when `driver/HOLD-boundary` exists. Under the driver's
+tick lock (`driver/tick.lock`; the loop skips its ticks meanwhile) it moves lineage N's started files (the run dir's
+`ADOPTION-RULE.md`, `state.json`, `lineage.log`, `rounds/`, `gens/`, `evals/`, `conformance/`, `capacity.json`,
+`seed/`, its `driver.json` and the full `events.jsonl`) into `runs/lineage-N/_void-<tag>/`, keeps
+`change-ledger.jsonl`, `freeze.log`, the seed dirs (`seed-library*`, `seed-harness*`) and the events from before the
+last freeze, keeps only the boundary's keys in `driver.json` (planned, checkout, seed, previous), pops lineage N-1's
+boundary freeze fields (`frozen`, `freeze_rc`, `live_commit`, …; copy `driver.json.void-<tag>`), writes a ledger
+note, and runs the boundary: live sync, checklist, freeze. It does not start the lineage: the driver's next tick
+verifies the digest and starts it. Same Vault draws (a lineage is drawn once), same seed.
 
 ## Files
 
@@ -226,6 +270,21 @@ pack reads the ruling when n drafts, with no restart (a lineage process started 
 JH_EXAM=pack/exams/lineage-N.json timeout 300 node scripts/carry-dryrun.ts /data/jane-hegemon/runs/lineage-N <n> \
   [--champion <cand-id>] [--dossier-out /tmp/merge-dossier.md]
 ```
+
+### Restarting a lineage for the live pack (`pack-restart-lineage-<n>.json`)
+
+A running lineage loaded the pack and the core at its start. To have generation g+1 draft with the live checkout's
+pack, write `driver/pack-restart-lineage-<n>.json` `{"gen": g, "why": "..."}`. At generation g's verdict
+(`gens/gen-<g>/record.json`) the driver stops the unit once, moves generation g+1's draft so far (dossier, drafted
+candidates; nothing scored) to `gens/gen-<g+1>.void-pack-<HHMMZ>`, and the next tick resumes the lineage from its
+state. Only while generation g+1 has no `rounds/g<g+1>-*` (else it is skipped and recorded); never repeated
+(`driver.json` `pack_restart`).
+
+**`{"gen": 0}`** (D104): generation 0 writes no `record.json`. The core writes `state.json` once, after the seed's dev
+and guard arms are complete, and drafts generation 1 at once in the same process (about 5 minutes to its first
+round; lineage 8: 16:56:34 to 17:02:32). So the restart fires at the first tick (60 s) that sees `state.json` while
+no `g1-*` round exists; the core resumes from `state.json` (generation 0 is never re-run) and drafts generation 1
+with the live pack. Write the file any time while generation 0 is still measuring (before `state.json` exists).
 
 ## The box bundle is pinned to the lineage's commit
 
