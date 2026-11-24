@@ -400,7 +400,7 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
     hours_eff = min(hours, config.MAX_HOURS)
     if hours > config.MAX_HOURS:
         log(f"note: shutoff-at is capped at {config.MAX_HOURS} h; keep the campaign alive with `extend`")
-    types = class_types(cls, types)
+    types = class_types(cls, types or campaign_types(campaign, cls))   # D114: the plan, ladder and prices alike
     check_account()
     st, rec = _sync()
     p = build_plan(lanes, hours, campaign, regions, types, allow_od, spot_type, st, rec["tagged"], cls, cpu_per_lane,
