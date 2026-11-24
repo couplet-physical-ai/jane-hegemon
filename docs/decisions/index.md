@@ -6041,6 +6041,37 @@ again; fixed at lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2
 - **Not confused with note 16.** The arm's own position error under load (about 2.7 mm at T985's grasp) is a
   separate effect; the pad worker's report gives both numbers apart.
 
+**D99 implementation note 18: the camera feed measured against the real camera; alone it closes none of the
+canary gap, and Jane's brief describes the old feed (Hegemon, Nov 24 ~01:25Z; worker era2-feed, jh 63be60f,
+2ecd05c, 3dd6b09, lab 81932b2; `lineages/lineage-10/feed.md`).**
+- **The real camera** on all three views is a Sony IMX678 behind an M12 lens, sent as MJPEG. No frame of our own
+  cell exists; the evidence is two public recordings of the same arm pair with the same camera kit, measured
+  through the same re-encoding.
+- **What was wrong with the feed Jane has seen since lineage 1 (`usb-v1`):** 3 times too noisy and 2 times too
+  soft, blacks lifted, almost no clipping, one warm cast everywhere. The new feed `imx678-v1` matches the real
+  numbers on noise, edges, overshoot, the compression grid, black level and clipping, and white balance. It is
+  behind a new key (`veil.camera_model`), selected by lineage 10's boundary patch; nothing before uses it.
+- **Pick-and-place guard (24 paired cells):** frozen reference 22 on the old feed against 20 on the new;
+  teacher 21 against 20. Inside the run-to-run range (3 flips). It joins the assembled parity run of note 8.
+- **Feed-alone canary (7 dev tasks, old objects, two windows pooled):** old feed 72 of 84 doubting against the
+  control's 7 of 12; new feed 82 of 84 against the control's 10 of 12. **The feed alone closes none of the gap,
+  and under the new feed even the control is doubted.**
+- **Why, most likely.** Jane's brief (jane/AGENT.md) tells her the camera views are "soft, a little grainy,
+  slightly tinted, darker in the corners". That is the old feed's look, not the real camera's. Most answers
+  under the new feed cite that sentence: the views no longer match what she was told. The brief must describe
+  the camera she really has.
+- **Measurement ordered (not an acceptance).** One truthful camera paragraph, written only from the measured
+  properties of the real camera, one version, not iterated against the canary, its plan filed before the first
+  call (`sealed/ft-validate/_feed/agent-arm-plan.md`). Three arms on the same instants, canary v2, dev set only:
+  old feed + old paragraph, new feed + old paragraph, new feed + new paragraph, each with its own control. The
+  number that matters first: whether the control stops being doubted. The paragraph ships as a lineage-10
+  patch to Jane's brief (the brief is frozen on main) and only together with the new feed; it changes what Jane
+  is told, so it is inside the assembled parity run and the lifetime-chart marker.
+- **Follows for lineage 10:** dressed control frames, the canary records of every entering task, and the night,
+  VLM and VLA data are rebuilt under the new feed (one recorder still calls the old feed directly: fixed with
+  the assembly). The look's acceptance (note 11, held-out, separate worker) runs on the assembled look: new
+  objects, new feed, and the brief paragraph that ships.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
