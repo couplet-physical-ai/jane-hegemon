@@ -7033,7 +7033,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7060,7 +7060,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7107,6 +7107,32 @@
     "end_for_end"
    ],
    "source": "tasks/T978/task.json"
+  },
+  {
+   "task": "T811",
+   "title": "Put the auger's keyed drive stub away in its holder block",
+   "batch": "E2 step 2 insertion",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "pin",
+     "colour": "yellow zinc, white mark over its key rib",
+     "material": "steel",
+     "state": "keyed drive stub, enters its holder block's bore at one turn only; standing on the deck with its rib toward the keyway (nominal) or half a turn away (v:reversed), or found left in the holder half a turn away, standing proud on its rib (v:proud: taken out, turned, put back)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "turn",
+   "challenge_recoveries": [
+    "turn"
+   ],
+   "source": "tasks/T811/task.json",
+   "family": "insertion-assembly"
   }
  ]
 }

@@ -531,7 +531,7 @@ def read_conditions_table(path: Path | None, undecided: str = "keep") -> dict:
     "why": ...}}}}} -> {"conds": {TID: {condition: "win" | "cut: why" | "open: why"}}, "counts": {TID: True|False}}.
     undecided="cut" treats a condition with no recorded win yet as cut (D111 at the cut-off, if Hegemon so rules);
     "keep" (the dry builds) keeps it and lists it. Sealed tasks never appear here."""
-    out: dict = {"conds": {}, "counts": {}}
+    out: dict = {"conds": {}, "counts": {}, "undecided": undecided}
     if not path:
         return out
     d = json.loads(Path(path).read_text())
@@ -559,13 +559,18 @@ def conditions_cut(table: dict, specs: dict[str, dict]) -> dict[str, dict[str, s
     record a win for (ruling 5). A condition the table leaves open stays (listed by open_conditions; Hegemon rules at
     the cut-off, read_conditions_table(undecided="cut")). table: read_conditions_table()."""
     conds = (table or {}).get("conds") or {}
-    out: dict[str, dict[str, str]] = {}
+    strict = (table or {}).get("undecided") == "cut"   # the cut-off: a condition the table does not record a win for
+    out: dict[str, dict[str, str]] = {}                # (or does not list at all) is cut (D111: no win, no entry)
     for t, sp in sorted(specs.items()):
         row = conds.get(t) or {}
         for c in sp.get("conditions") or []:
             v = row.get(c)
             if v and v.startswith("cut: "):
                 out.setdefault(t, {})[c] = f"D111: no recorded win on the lineage's world ({v[5:]})"
+            elif strict and v != "win":
+                out.setdefault(t, {})[c] = ("D111: no recorded win on the lineage's world by the cut-off "
+                                            "(not in the records table)" if v is None else
+                                            f"D111: no recorded win on the lineage's world by the cut-off ({v[6:]})")
             elif t in D111_NOMINAL_ONLY and c != "nominal" and v != "win":
                 out.setdefault(t, {})[c] = "D111 ruling 5: carried with its plain condition only (no recorded win)"
     return out
@@ -1049,7 +1054,9 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                            **({"lighting_override": sorted(lighting_missed)} if lighting_missed else {})}
     if wd:
         x["withdrawn"] = {t: str(w) for t, w in sorted(wd.items())}
-    specs = {**{t: L._task_spec(sp) for t, sp in grad_m.items()},
+    carry_m = ((exam_m.get("first_time_carry") or {}).get("tasks") or {})   # trim_first_time may draw these at the
+    specs = {**{t: L._task_spec(sp) for t, sp in carry_m.items() if isinstance(sp, dict)},   # boundary: D111 covers them
+             **{t: L._task_spec(sp) for t, sp in grad_m.items()},
              **{t: L._task_spec(sp) for t, sp in ((ft_m.get("tasks") or {}) if ft_m else {}).items()
                 if t in (ft_m.get("dev") or [])},
              **e["graduated"]["tasks"], **((e.get("first_time") or {}).get("tasks") or {})}
