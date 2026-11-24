@@ -1,5 +1,6 @@
 """Lineage 10's boundary patch (lineages/lineage-10/boundary.patch, D81; lineages/lineage-10/BOUNDARY.md): it still
-applies to this checkout (or is already applied), it touches vlm/ only (the l10-vlm-cells diff), and none of the
+applies to this checkout (or is already applied), it touches vlm/ (the l10-vlm-cells diff) and veil/logs.py (D108
+rule 3's night order, scripts.tests.test_l10_narrow_order) only, and none of the
 lineage-10 look/feed work is in it (D99 notes 21, 23: the imx678 feed, the camera paragraph, canary v3, render levels
 are not in lineage 10). A main change that breaks the patch fails here, not at 01:00Z.
 
@@ -31,9 +32,11 @@ class L10Boundary(unittest.TestCase):
         self.assertTrue(fwd.returncode == 0 or rev.returncode == 0,
                         f"lineages/lineage-10/boundary.patch neither applies nor is applied: {fwd.stderr[-400:]}")
 
-    def test_patch_is_the_vlm_cells_change_only(self):
+    def test_patch_is_the_vlm_cells_change_and_the_narrow_order(self):
+        # the l10-vlm-cells diff (vlm/) + D108 rule 3's night order (veil/logs.py, jh-id-close: the station by its
+        # label, the procedure by the kind token, for a shift whose spec says crystal.view narrow)
         fs = files(PATCH.read_text())
-        self.assertEqual(fs, ["vlm/data.py", "vlm/manifest.py", "vlm/tests/test_archived_cells.py"])
+        self.assertEqual(fs, ["veil/logs.py", "vlm/data.py", "vlm/manifest.py", "vlm/tests/test_archived_cells.py"])
         self.assertFalse(set(fs) & set(NOT_IN_L10))
 
     def test_no_other_file_is_named_boundary_patch_material(self):
