@@ -166,6 +166,11 @@ def rehearsal_tag() -> str | None:
     return (os.environ.get("JH_REHEARSE_OUT") or "?") if os.environ.get("JH_REHEARSE_BOXES") else None
 
 
+# scripts/rehearse.py (D106): a rehearsal takes an L2-on slot only while this many of the fleet-wide cap stay free, so a
+# running lineage always wins the gateway's L2-on slots (Nov 24: lineage 9 hit the cap of 44 while a rehearsal held 2)
+REHEARSE_L2_MARGIN = int(os.environ.get("JH_REHEARSE_L2_MARGIN") or 12)
+
+
 def lane_counts(e: dict) -> bool:
     tag = rehearsal_tag()
     return tag is None or e.get("rehearsal") == tag
@@ -234,6 +239,8 @@ class Ledger:
                 return None
             if l2_on and len(l2["lanes"]) >= l2["cap"]:
                 return None
+            if l2_on and rehearsal_tag() is not None and len(l2["lanes"]) >= l2["cap"] - REHEARSE_L2_MARGIN:
+                return None   # a rehearsal's L2-on lane leaves the last slots of the fleet-wide cap to the lineages
             used = {e.get("port") for e in on_box}
             # Nov 17: a port reused right after its lane was released hit "network server failed to start" (the old
             # server still bound): ports cool down for PORT_COOLDOWN_S on their box before reuse
