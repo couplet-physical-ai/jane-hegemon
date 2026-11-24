@@ -712,6 +712,9 @@
     },
     "family": 7
    }
+  },
+  "power": {
+   "budget_frac": 0.5
   }
  },
  "era": 2,
@@ -806,39 +809,6 @@
    "T974": "D99 notes 9+25, Hegemon's dim ruling (Nov 24 11:58Z): family 7 over half dim counting its sealed carried tasks; a carried public dim task with no challenge condition left (D111), highest id first"
   },
   "conditions_cut": {
-   "T520": {
-    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
-   },
-   "T521": {
-    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:snag": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
-   },
-   "T530": {
-    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:jam": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
-   },
-   "T541": {
-    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
-   },
-   "T543": {
-    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:snag": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
-   },
-   "T556": {
-    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
-   },
-   "T557": {
-    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:tipped": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
-   },
-   "T558": {
-    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
-    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
-   },
    "T911": {
     "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
     "v:misaligned": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
