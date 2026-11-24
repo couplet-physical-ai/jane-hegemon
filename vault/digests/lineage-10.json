@@ -1,0 +1,37 @@
+{
+  "lineage": "10",
+  "tokens": [
+    "H10-13a26169",
+    "H10-1c598a2e",
+    "H10-1e58fa65",
+    "H10-25eee48d",
+    "H10-26ee2894",
+    "H10-2dd4b00a",
+    "H10-50a6a67e",
+    "H10-54a7344f",
+    "H10-bd6759b1",
+    "H10-d3711117",
+    "H10-dfc51d82",
+    "H10-e19d8b7f"
+  ],
+  "reps": 4,
+  "n_cells": 48,
+  "scenario_count": 12,
+  "plaintext_sha256": "14682f3d46dc7235ea6cfb27949cbb18dfe6c4e4b10b1bfa4edcef27904b8965",
+  "ciphertext_sha256": "a03f4d02fd0e7be4a00790229a337ba1604bb553793f53e53a9f4922ef9badc5",
+  "s3_uri": "s3://exowatt-ml-models-340752802981/jane-hegemon/vault/lineage-10/heldout.enc",
+  "secret_id": "jane-hegemon/vault/lineage-10",
+  "drawn_at": "2026-11-24T20:20:10.868454Z",
+  "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
+  "rule_registrations": [
+    {
+      "sha256": "fbbd5cf2829fd5b4ddafe7a2fe274a5f9f19fe428981bfcca5015c1fca7b7025",
+      "mtime": "2026-11-24T20:20:21.035178Z",
+      "mtime_ns": 1795551621035178536,
+      "ts": "2026-11-24T20:20:21.097951Z",
+      "ts_ns": 1795551621097950976,
+      "run": "/data/jane-hegemon/runs/lineage-10"
+    }
+  ],
+  "releases": []
+}
