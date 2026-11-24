@@ -7072,3 +7072,35 @@ with no same-generation comparison at all.
    repeat's valid share per arm, the paired cells, and the verdict recomputed on them). Until that entry exists a
    promoted candidate is not adopted, seeds nothing and is not reported as promoted. **A void generation pauses
    promotion; it is not a hold on the lineage:** the lineage goes straight on to the next generation.
+
+## D114: from lineage 10, scored cells run on one GPU model and one box class (Hegemon, Nov 24 13:35Z; answers the overseer's question on the GPU mix)
+
+**What was measured** (`/data/jane-hegemon/diag/l9-gpu-mix.md`, worker jh-gpu-mix, data to 13:33Z; the verdict
+table is added after generation 1's verdict). Lineage 9's 80 lanes sit on two kinds of box: 72 lanes on twelve
+RTX PRO 4500 boxes (32 vCPU, 6 lanes each) and 8 lanes on two RTX PRO 6000 boxes (16 vCPU, 4 lanes each), which
+ran 12 % of the scored runs.
+- **Placement is even overall.** A cell goes to any free lane. Of 615 candidate-against-champion-repeat pairs, 153
+  cross the two kinds: 77 one way, 76 the other. Single arm-nights tilt with timing (7.6 % to 17.9 % on the 6000
+  boxes against 12.3 % pooled).
+- **The outcome differs between the kinds, not proven on a fixed seed.** Same library, stratified by scenario, the
+  6000 boxes score 0.050 lower (90 % interval 0.022 to 0.078; Era-2 0.069). Holding the seed fixed, the evidence
+  is mixed and inside what the data can detect (-0.035, +0.016; pick-and-place of lineages 7 and 8: none). The
+  difference follows the box (vCPU per lane), not only the GPU. D109's "not the GPU model" compared how often
+  runs flip, not which kind wins, and had no Era-2 pair across the kinds.
+- **Effect on a lineage-9 delta:** share gap times effect is about 0.001, at worst 0.003 for one arm-night,
+  against a gate margin near +0.014. It can matter only for a borderline candidate.
+
+**Rulings.**
+1. **Lineage 9 is reported as run**, with the verdict three ways (the gate; same-kind pairs only; stratified by
+   kind) and whether any verdict changes.
+2. **From lineage 10 every scored cell** (dev, guard, held-out, the champion repeat, the reference arm, admission
+   records) **runs on one GPU model and box class**, named in the exam's capacity plan: RTX PRO 4500, 32 vCPU.
+   Reason: with the paused boot (D112) a seed's outcome is fixed on one kind of box, so a difference between kinds
+   would stop averaging out and become the largest noise left in a paired comparison.
+3. **The two RTX PRO 6000 boxes keep working** (D102): night rehearsals, day shifts and speculative arms if the
+   scheduler can send those there without a new code path in the freeze; otherwise they leave lineage 10's lanes
+   (72 scored lanes) and serve authors' smokes and dry runs, never a FINAL record. Routing by kind of work is
+   built for lineage 11 if it is not in lineage 10.
+4. **A conformance row refuses a scored cell on any other model** (the model string is already in every row).
+5. **The way back:** D109's eight-run proof gains one run per task on a 6000 box under the paused boot. If those
+   runs give the same outcomes as the 4500 runs, the two kinds may be mixed again from lineage 11.
