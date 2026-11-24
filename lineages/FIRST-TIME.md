@@ -139,11 +139,11 @@ common values give k) and, in brackets, the number of distinct values. Computed 
 in `tasks/diversity-ledger.json` plus the sealed held-out supplement, never from a scored result; aggregate numbers only.
 Each task weighs 1 (`task` is therefore the task count); a task needing two verbs counts under both; `object` counts
 the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 12, lighting
-4, recovery 20.
+4, recovery 21.
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 218 | 215.24 (216) | 6.11 (11) | 16.16 (74) | 7.79 (12) | 3.62 (4) | 7.47 (18) |
+| (a) every task ever authored | 236 | 233.24 (234) | 6.58 (11) | 17.53 (76) | 7.68 (12) | 3.71 (4) | 8.72 (19) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
 | (c) the ready pool | 50 | 50.00 (50) | 5.98 (8) | 5.36 (11) | 4.60 (5) | 2.69 (3) | 8.05 (11) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
@@ -171,14 +171,16 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 | batch: L10 trickle 1 | 0 | none yet | none yet | none yet | none yet | none yet | none yet |
 | batch: E2 step 1 insertion | 6 | 6.00 (6) | 2.22 (3) | 3.78 (4) | 2.75 (3) | 2.38 (3) | 3.46 (4) |
 | batch: Era2 wave 1 prototypes | 3 | 3.00 (3) | 4.00 (4) | 4.00 (4) | 1.89 (2) | 1.89 (2) | 3.00 (3) |
-| batch: E2 step 2 multi-step | 2 | 2.00 (2) | 2.00 (2) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
+| batch: E2 step 2 multi-step | 6 | 6.00 (6) | 2.75 (3) | 2.87 (3) | 1.89 (2) | 1.89 (2) | 3.78 (4) |
 | batch: Era2 step 3 prototypes | 4 | 4.00 (4) | 3.79 (4) | 6.73 (7) | 4.00 (4) | 2.83 (3) | 1.75 (2) |
 | batch: E2 step 1 in-hand | 5 | 5.00 (5) | 2.00 (2) | 1.96 (2) | 1.96 (2) | 1.00 (1) | 1.96 (2) |
-| batch: Era2 step 2 wiping prototypes | 2 | 2.00 (2) | 1.00 (1) | 4.00 (4) | 1.00 (1) | 2.00 (2) | 2.00 (2) |
-| batch: Era2 step 2 tool use | 2 | 2.00 (2) | 2.00 (2) | 2.83 (3) | 2.00 (2) | 1.00 (1) | 2.00 (2) |
+| batch: Era2 step 2 wiping prototypes | 5 | 5.00 (5) | 1.00 (1) | 5.45 (6) | 2.59 (3) | 2.59 (3) | 1.96 (2) |
+| batch: Era2 step 2 tool use | 8 | 8.00 (8) | 2.00 (2) | 2.83 (3) | 2.65 (3) | 1.94 (2) | 2.00 (2) |
 | batch: E2 step 1 articulated | 6 | 6.00 (6) | 2.50 (3) | 5.75 (6) | 2.75 (3) | 1.89 (2) | 3.00 (3) |
 | batch: E2 step 1 lab handling | 4 | 4.00 (4) | 2.59 (3) | 2.83 (3) | 2.00 (2) | 2.00 (2) | 1.75 (2) |
-| batch: E2 step 2 lab handling | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
+| batch: E2 step 2 lab handling | 2 | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) |
+| batch: E2 step 2 insertion | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
+| batch: E2 step 2 articulated | 3 | 3.00 (3) | 1.96 (2) | 3.46 (4) | 3.00 (3) | 1.89 (2) | 1.00 (1) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).

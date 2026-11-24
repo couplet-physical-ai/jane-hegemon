@@ -126,7 +126,7 @@ T984 against their check-1 records). Rule (fixed before the runs): clearly diffe
 | T932 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
 | T933 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
 | T935 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
-| T937 | 9/12 | 9/12 (era2-freeze-l9) | 3 / 3 | 0 | ok | 0 / 0 | 0 / 11 (rJ4) | 0 / 0 | 0 / 0 | gt_fail:seal_box_in_the_tray 3 |
+| T937 | 9/12 | 9/12 (era2-freeze-l9) | 3 / 3 | 0 | ok | 1 / 0 (rJ4) | 12 / 11 (rJ4) | 0 / 0 | 0 / 0 | gt_fail:seal_box_in_the_tray 3 (corrected by era2-f3-s2: drawer pull stalls at 85 mm x2, no reach x1; the box flat in the drawer, never placed) |
 | T972 | 10/12 | 10/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | gt_fail:bag_box_in_the_kit_tray 2 |
 | T973 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
 | T974 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
@@ -150,9 +150,14 @@ its peak rating); the log never carried a trip in these runs. "Frames over the m
   **compliant pads are the cause** (the plug leaves the socket at the release); the re-squeeze fix plays no part; the
   ceiling with rigid pads loses 1 or 2 hard cells of 4 against b069f37's 4 of 4, which these few cells cannot tell
   from noise. Per D99 note 8 (3) T915 needs new records on this world; it is not re-authored here.
-- **T937 and the wrist monitor:** 9 of 12 in both worlds (3 worse, 3 better, all failures the box tipping in the tray,
-  its known defect). At b069f37, 11 of 12 cells had frames over the wrist monitor's 7 N m peak rating on the right J4,
-  but none had the 3 consecutive frames that stop the arm; on world-l10 no cell went over it at all.
+- **T937 and the wrist monitor (corrected by era2-f3-s2, Nov 24 07:30Z; recount of confirm-20261124T050438Z with this
+  page's own method, and an independent 12-cell re-record on 0c2757a, sealed/ft-validate/T937/smoke-20261124T070227Z):**
+  9 of 12 in both worlds (8 of 12 in the re-record). The failures are NOT the box tipping in the tray: every failing cell
+  has the seal box flat and still in the drawer; the loaded drawer's pull stalls at 83-85 mm of its 100 mm goal (the box
+  slides back in the drawer and meets the front top rail), or no arm reaches both a grasp and a release. The right wrist
+  (J4) goes over the monitor's 7 N m peak rating in 12 of 12 cells on world-l10 (11 of 12 at b069f37); one cell on
+  world-l10 had the 3 consecutive frames that count as a monitor trip (3 in the re-record), none at b069f37; no log line
+  carried a trip. The earlier "no cell went over it at all" was wrong.
 - **T914** gained 3 cells (11 against 8 at b069f37; its record had 10).
 - **14 of 15 tasks are not clearly different**; T915 is the one that needs new records on this world.
 

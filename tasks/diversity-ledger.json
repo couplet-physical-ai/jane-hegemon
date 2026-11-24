@@ -35,7 +35,8 @@
   "E2 step 1 articulated",
   "E2 step 1 lab handling",
   "E2 step 2 lab handling",
-  "E2 step 2 insertion"
+  "E2 step 2 insertion",
+  "E2 step 2 articulated"
  ],
  "vocabulary": {
   "verbs": {
@@ -132,7 +133,8 @@
    "E2 step 1 articulated": "D99 Era 2 step 1, family 3 articulated (era2-f3-known direct-known T932-T934, era2-f3-ft first-time T935-T937; Nov 23): hinged doors swung on their arc (tasks.kit.articulated make_hinged), latches and two-hand pulls, each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); authored_for 9",
    "E2 step 1 lab handling": "Era 2 step 1, family 8 precise lab handling, first-time tasks (D99; era2-f8-ft, from Nov 23 20:25Z): T981 graduated from prototype, then T985 (a ribbed cassette into a keyed holder that takes it one way round; tasks/kit/labhandle.py keyed_slot_orb), authored_for 9",
    "E2 step 2 lab handling": "D99 Era 2 step 2, family 8 precise lab handling (era2-f8-s2; Nov 24): first-time and direct-known tasks in already admitted lit rooms (the lighting gate, D99 note 9), records on lab 0c2757a; kit tasks/kit/labhandle.py",
-   "E2 step 2 insertion": "D99 Era 2 step 2, family 1 insertion and assembly (era2-f1-s2; Nov 24): T911's lineage-10 successor T917 (fit.grasp_correct) and first-time tasks in already admitted rooms, records on lab 0c2757a; new kit file tasks/kit/fits_l10.py (default-off keys: fit.stall_check, fit.inch_m, fit.lead_mark)"
+   "E2 step 2 insertion": "D99 Era 2 step 2, family 1 insertion and assembly (era2-f1-s2; Nov 24): T911's lineage-10 successor T917 (fit.grasp_correct) and first-time tasks in already admitted rooms, records on lab 0c2757a; new kit file tasks/kit/fits_l10.py (default-off keys: fit.stall_check, fit.inch_m, fit.lead_mark)",
+   "E2 step 2 articulated": "Era 2 step 2 (lineage 10), family 3 articulated, first-time (era2-f3-s2, Nov 24): new mechanisms on the lineage-10 world (lab 0c2757a): close and lock a drawer, a slide gate set to a printed mark, a bolt then a hinged door; lit rooms first (variable, normal); box-mesh and steel-prop heroes; recovery unlatch (withheld)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -6072,8 +6074,8 @@
    "title": "Hold the spring catch and open the notions drawer",
    "family": "articulated",
    "batch": "E2 step 1 articulated",
-   "lineage": 9,
-   "status": "dropped",
+   "lineage": 10,
+   "status": "pending",
    "verbs": [
     "push/slide",
     "open/close"
@@ -6465,6 +6467,423 @@
    ],
    "source": "tasks/T917/task.json",
    "family": "insertion-assembly"
+  },
+  {
+   "task": "T953",
+   "title": "Draw the tack box forward with the deck rake",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "rake",
+     "colour": "black head, walnut grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, brick band",
+     "material": "printed board",
+     "state": "at the back of the deck, out of reach; drawn forward with the rake, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, teal band",
+     "material": "printed board",
+     "state": "standing right behind the first box (v:blocked), comes forward with it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "find_tool",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T953/task.json"
+  },
+  {
+   "task": "T954",
+   "title": "Push the yarn-label box into the dispatch bay with the push stick",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "grey plate, red grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, navy band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, rust band",
+     "material": "printed board",
+     "state": "lying right in front of the first box (v:in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "reach_behind",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T954/task.json"
+  },
+  {
+   "task": "T955",
+   "title": "Rake the book-corner box forward with the shelf rake",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "rake",
+     "colour": "black head, green grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "at the back of the deck, out of reach; drawn forward with the rake, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, maroon band",
+     "material": "printed board",
+     "state": "standing right behind the first box (v:blocked), comes forward with it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "find_tool",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T955/task.json"
+  },
+  {
+   "task": "T956",
+   "title": "Push the caddy-tin box into the order bay with the push stick",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "grey plate, blue grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, dark green band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, rust band",
+     "material": "printed board",
+     "state": "lying right in front of the first box (v:in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "reach_behind",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T956/task.json"
+  },
+  {
+   "task": "T957",
+   "title": "Rake the fence-staple box forward with the shelf rake",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "rake",
+     "colour": "black head, ash grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, dark green band",
+     "material": "printed board",
+     "state": "at the back of the deck, out of reach; drawn forward with the rake, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, mustard band",
+     "material": "printed board",
+     "state": "standing right behind the first box (v:blocked), comes forward with it"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "find_tool",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T957/task.json"
+  },
+  {
+   "task": "T958",
+   "title": "Push the drench-gun box into the order bay with the push stick",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "black plate, yellow grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, blue band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, maroon band",
+     "material": "printed board",
+     "state": "lying right in front of the first box (v:in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "reach_behind",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T958/task.json"
+  },
+  {
+   "task": "T987",
+   "title": "Centre the parts pot on the counting scale's pan",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 2 lab handling",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "jar",
+     "colour": "white, red lid",
+     "material": "HDPE plastic",
+     "state": "closed; from a parts bin, centred on a counting scale's pan within 4 mm"
+    },
+    {
+     "class": "jar",
+     "colour": "white, green lid",
+     "material": "HDPE plastic",
+     "state": "an empty pot stacked on it (v:stacked), set on the table first"
+    },
+    {
+     "class": "jar",
+     "colour": "white, navy lid",
+     "material": "HDPE plastic",
+     "state": "the last kit's pot left on the pan (v:leftover), set on the table first"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack",
+    "look_again"
+   ],
+   "source": "tasks/T987/task.json"
+  },
+  {
+   "task": "T939",
+   "title": "Shut the notions drawer and bolt it",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "push/slide",
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "left open; pushed shut by its handle"
+    },
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "drawn back, then shot home into the keeper on the drawer front (lock); shot with the drawer out it stops the drawer and is drawn back first (v:shot, v:ajar)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T939/task.json"
+  },
+  {
+   "task": "T934",
+   "title": "Set the hopper's outlet gate to its mark",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "gate",
+     "colour": "galvanised grey, black knob, red index line",
+     "material": "steel",
+     "state": "closed slide gate of a sample hopper slid sideways to a printed mark (50-70 mm)"
+    },
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "drawn back (nominal); pinning the gate shut (v:pinned) or half drawn in its way (v:half), drawn back first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T934/task.json"
+  },
+  {
+   "task": "T930",
+   "title": "Draw the bolt and swing the parts cabinet door open",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "open/close",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "door",
+     "colour": "grey, chrome handle",
+     "material": "steel",
+     "state": "closed cabinet door on a vertical hinge swung open past 80 degrees, hand over hand"
+    },
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "drawn back (nominal); locking the door (v:bolted) or half drawn with its tip in the keeper (v:half), drawn back first"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T930/task.json"
+  },
+  {
+   "task": "T999",
+   "title": "Put the clip and gimp-pin cartons away in the notions drawer and close it",
+   "family": "long-multi-step",
+   "batch": "E2 step 2 multi-step",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "open/close",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer of a bench cabinet on a prismatic slide"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft, white printed label",
+     "material": "cardboard",
+     "state": "on the deck in front of the kit tray"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "in the kit tray (v:stacked: on the clip carton; v:missing: on the deck's left end)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "alternate",
+   "challenge_recoveries": [
+    "unstack",
+    "alternate"
+   ],
+   "source": "tasks/T999/task.json"
   }
  ]
 }

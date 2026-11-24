@@ -1,0 +1,45 @@
+--- a/scripts/lineages.py
++++ b/scripts/lineages.py
+@@ -1661,6 +1661,7 @@
+             self.ft_progress(n, d, st)
+             self.verdicts(n, d, st)
+             self.task_diversity(n, d)
++            self.libscan(n, d)
+             self.components_ledger(n, d)
+             self.capacity_refresh(n, d)
+             self.keep_warm(n, d)
+@@ -3848,6 +3849,34 @@
+         p.write_text(cur)
+         return [rel]
+ 
++    def libscan(self, n: int, d: dict) -> None:
++        """D108 rule 1: every night library that ships is scanned (scripts/libscan.py --library, read-only) before the
++        generation's scores are read; one `libscan` event per shipped library (exit 0 clean, 3 a/b hit, 4 c) into
++        events.jsonl and the table in RUN/libscan/<round>.txt. Never fatal, never stops the lineage."""
++        if self.w.dry:
++            return
++        try:
++            import sys
++            run, root = run_dir(n), Path(__file__).resolve().parents[1]
++            exam = root / "pack" / "exams" / f"lineage-{n}.json"
++            done = set(d.get("libscan_done") or [])
++            for nj in sorted(run.glob("rounds/*/night/night.json")):
++                r = json.loads(nj.read_text())
++                key = nj.parent.parent.name
++                if key in done or not r.get("shipped") or not Path(str(r.get("library_out") or "")).is_dir():
++                    continue
++                (run / "libscan").mkdir(exist_ok=True)
++                p = subprocess.run(["timeout", "600", sys.executable, str(root / "scripts" / "libscan.py"), "--library",
++                                    r["library_out"], "--exam", str(exam), "--json", str(run / "libscan" / f"{key}.json")],
++                                   capture_output=True, text=True, timeout=660)
++                (run / "libscan" / f"{key}.txt").write_text(p.stdout + p.stderr)
++                self.event(n, {"event": "libscan", "round": key, "library": r["library_out"], "exit": p.returncode})
++                done.add(key)
++            d["libscan_done"] = sorted(done)
++            self.save_dj(n, d)
++        except Exception as e:  # noqa: BLE001 - the scan is read-only reporting
++            self.say(f"libscan for lineage {n}: {type(e).__name__}: {e}")
++
+     def task_diversity(self, n: int, d: dict) -> None:
+         """D60: when the task ledger's aggregates change (tasks/diversity-ledger.json on origin/main, merged with the
+         sealed held-out supplement), one `task-diversity` event (aggregate effective numbers per axis, no task id or

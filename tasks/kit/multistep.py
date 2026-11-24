@@ -370,6 +370,23 @@ CHAIN_BRANCHES = {"restage": ("RETRY_STAGE", "REGRASP", "REPLAN_TO_OBSERVED"),
                   "redo": ("REPLAN_TO_OBSERVED",), "alternate": ("REPLAN_TO_OBSERVED",)}
 
 
+# routine_cfg chain.job_reason (opt-in, default off; era2-f9-s2b, lineage 10): when a chain branch was withheld in the
+# mainline, the failed step reports what the job sees (the part is not where this step takes it from; an earlier step's
+# result does not serve this one) instead of the stage's own motion-level text. The stage's text names a pick-and-place
+# failure the library already has a reflex for; the job-level fact is a decision about the job (another place, an
+# earlier step again). Only the reported text changes: no motion, branch or check does.
+JOB_REASON = {"alternate": "the part for this step of the job is not where the step takes it from",
+              "redo": "an earlier step's result does not serve this step of the job"}
+
+
+def job_reason(chain_cfg: dict, fired: str | None, reason: str) -> str:
+    """The failed step's reason: the job-level text of the withheld chain branch `fired` when routine_cfg
+    chain.job_reason is on, else the stage's own `reason` (unchanged)."""
+    if fired and (chain_cfg or {}).get("job_reason") and fired in JOB_REASON:
+        return JOB_REASON[fired]
+    return reason
+
+
 def make_chain():
     from .routine import PickPlace   # noqa: PLC0415 - the lab tree (box side)
 
@@ -480,8 +497,11 @@ def make_chain():
             if v.get("success"):
                 return v
             why = str(v.get("reason") or "")
+            fired = None   # a chain branch withheld in the mainline (chain.job_reason reports it)
             rd = st.get("redo")
-            if rd and self._when(rd, why) and self._branch("redo", f"step {i + 1}: {why}: redo {rd['stage']}"):
+            if rd and self._when(rd, why) and not self._branch("redo", f"step {i + 1}: {why}: redo {rd['stage']}"):
+                fired = "redo"
+            elif rd and self._when(rd, why):
                 j = self.stage_names.index(rd["stage"])
                 r = self._run_sub(self._variant(rd["stage"], "redo", rd.get("cfg") or {}), rd["stage"], ex, "redo")
                 if r.get("success"):
@@ -494,6 +514,7 @@ def make_chain():
                 if not self._when(alt, why):
                     continue
                 if not self._branch("alternate", f"step {i + 1}: {why}: {alt.get('name', k)}"):
+                    fired = fired or "alternate"
                     break
                 v = self._run_sub(self._variant(name, f"alt{k}", alt.get("cfg") or {}), name, ex, alt.get("name") or f"alt{k}")
                 if v.get("success"):
@@ -501,6 +522,8 @@ def make_chain():
                 why = str(v.get("reason") or "")
             if int(self.chain_cfg.get("retry", 1)) > 0 and self._branch("restage", f"step {i + 1} failed: {why}"):
                 v = self._run_sub(sub, name, ex, "retry")
+            if not v.get("success") and fired:
+                v = {**v, "reason": job_reason(self.chain_cfg, fired, str(v.get("reason") or ""))}
             return v
 
         def run(self, ex) -> dict:

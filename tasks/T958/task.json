@@ -1,0 +1,585 @@
+{
+ "id": "T958",
+ "title": "Push the drench-gun box into the order bay with the push stick",
+ "setting": "Farm-supply store barn at dusk, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a cream drench-gun box with a blue band in the middle of the deck, yellow tape marking an order bay at the back of the deck, the store's push stick (black plate, yellow grip) lying on its rest along the deck's right edge, a grey returns bin with the order slip in it at the deck's left-back corner beside the tote, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of baler twine and a bundle of bag ties on the deck's far half; pallets of paper sacks of layer feed and horse feed, steel shelving of boxed farm supplies, a pallet of coils of fencing wire, cartons of mineral lick blocks, a bundle of timber fence posts, a hand pallet truck, plywood-lined walls with two high windows and an order board around it.",
+ "lighting": "Normal working light with dusk daylight: two 4000 K fluorescent troffers over the rack and the aisle, and the last blue daylight of dusk coming in through two high windows in the back wall, so the back of the barn is a little cooler than the rack.",
+ "objects": [
+  "push stick: flat black plastic push plate (110 mm wide) on a bare aluminium channel, a yellow lacquered grip post with a printed asset tag, 220 mm long, 125 g, lying along the deck's right edge on its rest",
+  "drench-gun box: cream printed board box of a livestock drench gun with a blue band and a product label on top, 90 x 70 x 50 mm, 0.4 kg, in the middle of the deck",
+  "(v:in_front) glove box: flat white printed board box of calving gloves with a maroon band, 100 x 70 x 20 mm, 0.15 kg, right in front of the drench-gun box"
+ ],
+ "goal": "The drench-gun box has been pushed with the push stick into the taped dispatch bay at the back of the deck, upright, never lifted; the push stick lies back on its rest along the deck's right edge, flat and let go.",
+ "challenges": [
+  {
+   "condition": "v:tool_moved",
+   "what": "the push stick is not on its rest: someone left it on the deck's left half, turned about 20 degrees; it must be found there, used, and laid back on its rest"
+  },
+  {
+   "condition": "v:in_front",
+   "what": "a flat box of calving gloves lies right in front of the drench-gun box, leaving no room to set the push plate down there; the plate goes down in front of it and both go back"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tool_moved",
+  "v:in_front"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tool_moved": "isaac",
+  "v:in_front": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T958.routine:Routine",
+ "gt": "tasks.T958.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Farm-supply store barn, wire rack: the drench-gun box (cream with a blue band, about 90 x 70 x 50 mm) goes into the yellow-taped order bay at the back of the top deck, too far back to set it down by hand. Push it there with the push stick (black plate, yellow grip, kept on its rest along the deck's right edge). Do not lift the box. Then lay the push stick back on its rest and let go of it.",
+ "station_label": "Exowatt Austin farm-supply store barn, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "push_stick": {
+    "at": [
+     0.4,
+     -0.31,
+     0.7865
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 2
+   },
+   "drench_box": {
+    "at": [
+     0.585,
+     -0.11,
+     0.811
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 6
+   },
+   "glove_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:tool_moved": {
+    "items": {
+     "push_stick": {
+      "at": [
+       0.37,
+       0.05,
+       0.7865
+      ],
+      "yaw_deg": 20,
+      "jitter_xy": [
+       0.008,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   },
+   "v:in_front": {
+    "items": {
+     "drench_box": {
+      "at": [
+       0.6,
+       -0.11,
+       0.811
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.004,
+       0.01
+      ],
+      "jitter_yaw_deg": 4
+     },
+     "glove_box": {
+      "absent": false,
+      "at": [
+       0.52,
+       -0.11,
+       0.796
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.003,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "drench_box",
+   "size": [
+    0.07,
+    0.09,
+    0.05
+   ],
+   "mass": 0.4,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.58,
+    -0.11
+   ],
+   "half": [
+    0.08,
+    0.1
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.71,
+    -0.11
+   ],
+   "half": [
+    0.07,
+    0.09
+   ],
+   "surface_z": 0.786
+  },
+  "tool": {
+   "name": "push_stick",
+   "mode": "push",
+   "home": {
+    "center": [
+     0.4,
+     -0.31
+    ],
+    "half": [
+     0.05,
+     0.05
+    ],
+    "surface_z": 0.786,
+    "yaw_deg": 0
+   },
+   "post": [
+    0.044,
+    0.016,
+    0.128
+   ],
+   "reach": 0.18,
+   "head_t": 0.006,
+   "head_w": 0.11,
+   "face_pull": 0.177,
+   "face_push": 0.183,
+   "grip_depth": 0.025,
+   "clear_m": 0.008,
+   "behind_m": 0.025,
+   "over_m": 0.0,
+   "lift_m": 0.06,
+   "mass": 0.1249,
+   "mu": 0.6,
+   "goal_xy": [
+    0.705,
+    -0.11
+   ],
+   "search": {
+    "center": [
+     0.47,
+     0.06
+    ],
+    "half": [
+     0.16,
+     0.13
+    ],
+    "surface_z": 0.786
+   }
+  },
+  "item_sizes": {
+   "glove_box": [
+    0.07,
+    0.1,
+    0.02
+   ]
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": [
+   "push_stick",
+   "glove_box"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "box_in_dispatch_bay",
+    "kind": "in_region",
+    "object": "drench_box",
+    "region": {
+     "center": [
+      0.71,
+      -0.11,
+      0.811
+     ],
+     "half": [
+      0.07,
+      0.09,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "box_upright",
+    "kind": "upright",
+    "object": "drench_box",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "box_at_rest",
+    "kind": "at_rest",
+    "object": "drench_box"
+   },
+   {
+    "name": "box_never_lifted",
+    "kind": "not_lifted",
+    "object": "drench_box",
+    "max_rise_m": 0.01
+   },
+   {
+    "name": "push_stick_back_on_its_rest",
+    "kind": "tool_home",
+    "object": "push_stick",
+    "region": {
+     "center": [
+      0.4,
+      -0.31,
+      0.786
+     ],
+     "half": [
+      0.03,
+      0.03,
+      0.02
+     ]
+    },
+    "yaw_deg": 0,
+    "yaw_tol_deg": 12,
+    "max_tilt_deg": 8,
+    "grip_at": [
+     0.0,
+     0.0,
+     0.108
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.8,
+   1.4
+  ],
+  "target": [
+   0.6,
+   -0.12,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "push_stick"
+   ],
+   "of_color": [
+    "#aeb3b8"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed",
+   "texture_m": 0.08
+  },
+  {
+   "items": [
+    "push_stick"
+   ],
+   "of_color": [
+    "#2a2c2e"
+   ],
+   "roughness": 0.55,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "push_stick"
+   ],
+   "of_color": [
+    "#b8862e"
+   ],
+   "roughness": 0.35,
+   "clearcoat": 0.3,
+   "texture": "wood",
+   "texture_m": 0.06
+  },
+  {
+   "items": [
+    "push_stick"
+   ],
+   "of_color": [
+    "#1c1c1c"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b39b78",
+    "#a8865a",
+    "#9b7b4f",
+    "#7a6a52"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#3f5878"
+   ],
+   "roughness": 0.08,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e4dcc6",
+    "#dcd3bb",
+    "#e8e0cc",
+    "#ded5bf",
+    "#e8e3d6",
+    "#e2ddd0",
+    "#b48a58"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#9aa0a3",
+    "#5d6164"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#2b4f7a"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e786d"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#2e6b3a",
+    "#a8322c",
+    "#e3b81f",
+    "#5b3f7a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    1.6,
+    2.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "origin": "first-time",
+ "family": 5,
+ "pool": "prototype",
+ "status": "prototype",
+ "scene_sha256": {
+  "mjcf": "71cf3844233951b29a8b6b755149c0985ae90769c6c4440268b9ebc71aa477ca",
+  "usd": "73cd041f7f5c30281409e38fe368ecc866931dcec27b1167f57afe5eb70d496e",
+  "isaac": "4aea8e79063f8be5fde21b37688779cef468d2ce8bf9b8c9987020b555982aac",
+  "realism": "777ce6c33e58c3f61da32b8b3dadcf4d4c1fe8b9d955c16855bc67af195853e2",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "bf16c69beb96f5b89bf0ad0047e0c42c43cd00e258abdc8c73f502b42e5c8b80",
+  "realism4": "a11a0f178a4385fc67f5acfc600cac1cfe772e6347e4b35519ad2d775460c0a8"
+ }
+}
