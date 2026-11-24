@@ -278,6 +278,18 @@ class RemoteBits(unittest.TestCase):
         import inspect
         self.assertIn('tree_lock(self.id, "system")', inspect.getsource(self.R.Host.sync_system))
 
+    def test_usr_sync_skips_kernel_headers_and_forces_type_changes(self):
+        """Nov 24: a /usr/src/linux-headers-* symlink clash failed `night.remote check` once on the night box."""
+        fh = FakeHost(self.tmp)
+        fh.host.ready.pop("stamp", None)
+        fh.host._sync_system("stamp-x", log=lambda *_a: None)
+        usr = next(a for a, _d, _t in fh.calls if "rsync" in a and "/usr/" in a)
+        self.assertIn("--force", usr)
+        self.assertIn("--exclude=/src/linux-headers-*", usr)
+        self.assertLess(usr.index("--exclude=/src/linux-headers-*"), usr.index("/usr/"))
+        etc = next(a for a, _d, _t in fh.calls if "rsync" in a and "/usr/" not in a)
+        self.assertNotIn("--exclude=/src/linux-headers-*", etc)
+
     def test_push_paths_relative_sources(self):
         fh = FakeHost(self.tmp)
         base = self.tmp / "floor" / "n-1"
