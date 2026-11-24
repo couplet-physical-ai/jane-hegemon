@@ -21,7 +21,8 @@ function rewrite(dir: string): void {
     else if (e.endsWith(".json")) writeFileSync(p, readFileSync(p, "utf8").replaceAll("/data/jane-hegemon", ROOT));
   }
 }
-cpSync(FIX, ROOT, { recursive: true });
+cpSync(join(FIX, "libs"), join(ROOT, "libs"), { recursive: true });
+cpSync(join(FIX, "run-dirs"), join(ROOT, "runs"), { recursive: true });   // "runs/" is git-ignored: kept as run-dirs/
 rewrite(ROOT);
 
 const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
