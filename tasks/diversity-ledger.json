@@ -6132,6 +6132,46 @@
     "hold"
    ],
    "source": "tasks/T938/task.json"
+  },
+  {
+   "task": "T937",
+   "title": "Take the keg-seal box out of the notions drawer",
+   "family": "articulated",
+   "batch": "E2 step 1 articulated",
+   "lineage": 9,
+   "status": "ready",
+   "verbs": [
+    "open/close",
+    "push/slide",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "barrel bolt on the cabinet's left: drawn back (nominal); locking the drawer, slid back first (v:bolted; v:half: left half drawn)"
+    },
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer of a bench cabinet pulled open to reach the box inside"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "small box of keg seals lifted out of the open drawer into a dispatch tray"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T937/task.json"
   }
  ]
 }
