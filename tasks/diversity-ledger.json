@@ -6190,7 +6190,7 @@
    "family": "long-multi-step",
    "batch": "E2 step 2 multi-step",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "place",
     "insert"
@@ -6236,7 +6236,7 @@
    "family": "long-multi-step",
    "batch": "E2 step 2 multi-step",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "place",
     "open/close"
@@ -6469,7 +6469,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6509,7 +6509,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6819,7 +6819,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 2 lab handling",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "insert"
    ],
@@ -6852,7 +6852,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 2 lab handling",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
