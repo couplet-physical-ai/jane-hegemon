@@ -5897,6 +5897,41 @@ after two authoring reports said "joint 2 overheated" (T921) and "tripped its jo
 - **Not settled:** the engine's default ceilings on link velocity (not authored, so PhysX defaults apply) need a
   live box to read; the pad worker checks it during its parity run.
 
+**D99 implementation note 13: from lineage 10, a canary window the instrument could not read is void, not a strike
+against the task (overseer, Nov 24 ~00:25Z; written before any use, and not fitted to T938).**
+- **What happened.** T938's two windows both came back `inconclusive (instrument-degraded)`: the canary model
+  refused one probe set's frames (stop reason `refusal`, category `cyber`, the safeguard D69 found; 129 refused
+  calls on that set, normal brightness and size). The doubt counts were fine (pooled 5 against 7). By the T572
+  precedent two degraded windows mean "not admitted", and T938 stays out of lineage 9 on that rule. The rule
+  punishes a task for a fault of the instrument, so it changes, for lineage 10 on, as follows.
+- **1. The same re-asks for every arm, a fixed count.** Task, dressed control and undressed control get exactly
+  D69's `ATTEMPTS` = 7 calls per question, by the same code path, and nothing else: no manual re-ask, no second
+  pass for one arm. The count is recorded in every window record. (The number is D69's of Nov 19; it is not
+  changed here.)
+- **2. The refusal rate is logged per window.** Per window and per arm: calls, refused calls, answers lost, the
+  lost rate, and the same split by question and by probe set. It goes into the window record and into the canary
+  log (`era2/canary-log.tsv`).
+- **3. Over the threshold = void.** A window in which any arm's lost rate is above `LOST_MAX` = 10 % (D69's
+  number, unchanged) is **void**: neither a pass nor a fail, whatever its doubt counts say, in both directions (a
+  degraded fail is void too). A void window is not one of the task's two windows; a later window replaces it.
+- **The bound, so that voids cannot become re-rolls.** At most **two void windows per task per lineage**. After
+  that the task is recorded `not measurable (instrument)` for that lineage: not admitted, not dropped, no mark
+  against the scene, and it may be asked again at the next lineage. A replacement window is asked like any other
+  (new control run, blind review, D86 pooling of the two usable windows); nobody reads a void window's doubt
+  counts to decide whether to ask again: the replacement is automatic.
+- **What it replaces.** The T572 precedent (two degraded windows = not admitted and not validated again), from
+  lineage 10 on. Lineage 9's verdicts were made under the old rule and stand: T938 is not admitted to lineage 9.
+  It is asked again on lineage 10's world like any other task, where every record is re-made anyway.
+- **Not decided here, measured first.** T938 lost the same probe set in both windows, so a replacement window
+  may lose it again. Whether a replacement should draw fresh frames for a refused set is not ruled: choosing
+  frames by what the instrument will answer could bias the count. The worker measures on every stored window
+  (not on T938 alone) whether refusals cluster by probe set and whether a refused-then-answered probe doubts more
+  or less often than the rest; a rule on re-drawing, if any, is a separate note.
+- **Scope.** Apparatus only: questions, framing, model, classifier, the pooled pass rule and the thresholds are
+  unchanged. `veil/*` stays frozen (the count already lives there); the change is in `tasks/validate.py` (window
+  status, the bound) and `scripts/canary_log.py` (the rates), landed after lineage 9's freeze so that no lineage-9
+  verdict is computed under two rules.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
