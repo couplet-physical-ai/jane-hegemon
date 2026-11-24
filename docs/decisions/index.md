@@ -7513,3 +7513,12 @@ its start library).
 7. **The component ledger:** lineage 9's three generation-1 components get a new status "confounded: night luck
    (D120)" (patch prepared, tests 11 of 11; applied by the freeze worker when it can land without racing a
    freeze). Lineage 5 to 8's entries are not changed: none of their verdicts flips.
+
+**D121 addendum (overseer, Nov 24 18:22Z): lineage 11 does not accept 51 % power.** D121 is upheld. Item 6 (d) is
+replaced: lineage 11's nights per arm and null nights are sized so that the gate, with the night-variance term,
+has **power of at least 75 % at a true +0.02 while an identical harness is promoted at most 10 % of the time**.
+There is no budget limit (D101) and all spare GPU is to be used (D102): the count is limited only by what the
+night box, the RTX PRO 6000 boxes (D114: non-scored work) and the lineage's lanes can run inside a generation.
+The night count, the null-night count, the cells and night slots they need, and the generation length that
+follows are part of lineage 11's freeze design (worker jh-l11-nights), fixed before its freeze and never from
+lineage 11's own results. Weak nights are still never re-run or dropped.
