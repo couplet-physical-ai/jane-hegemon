@@ -66,12 +66,28 @@ class PushDigest(unittest.TestCase):
         self.assertIn("MISMATCH", out)
         self.assertIn("tell Hegemon", out)
 
+    def test_a_superseded_lineage_1_or_a_refreeze_is_not_active(self):
+        self.lineage(1, "1111111111111111")                   # never ended (as the real lineage 1)
+        self.lineage(8, "d87bbb958f745d2d", ended=True)
+        (self.runs / "lineage-9").mkdir()                      # re-freezing: no ADOPTION-RULE.md for now
+        rc, out = self.run_()
+        self.assertEqual(rc, 0)
+        self.assertIn("no active lineage", out)
+
     def test_no_active_lineage_no_check(self):
         self.lineage(8, "d87bbb958f745d2d", ended=True)
         rc, out = self.run_()
         self.assertEqual(rc, 0)
         self.assertIn("no active lineage", out)
         self.assertEqual(len(out.splitlines()), 1)
+
+    def test_explicit_digest_without_exam_takes_the_active_lineage(self):
+        self.lineage(9, "3e916a01b933ca60")
+        rc, out = self.run_("--expect", "3e916a01b933ca60")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("lineage-9 (given) exam digest 3e916a01b933ca60: match", out)
+        rc, out = self.run_("--expect", "d87bbb958f745d2d")
+        self.assertEqual(rc, 3)
 
     def test_explicit_digest_still_works(self):
         rc, out = self.run_("--expect", "d87bbb958f745d2d", "--exam", "lineage-8")

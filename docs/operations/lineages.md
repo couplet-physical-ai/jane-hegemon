@@ -129,8 +129,12 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
      data readers call them (D106: `night.framesextra` populate's admission of the `night.frames_extra` set, the
      trainset's per-cell rule on every day-shift train cell, `vlm.data.multiscene_examples`, the `vla` key; a
      `LeakError` there is what stopped lineage 9's first night). A mismatch blocks the boundary (no freeze, no start; a dry tick says `CONFORMANCE: …`); the same
-     check runs again just before every driver start. The check failing to run is said and fails open (the core's
-     own gate still runs at generation 0); `JH_CONFORMANCE=0` turns it off.
+     checks run again just before every driver start.
+   - A checklist row that cannot run (the pack, the conformance module or a use-time reader fails to load or run)
+     says `CHECKLIST FAILED TO RUN: …` and blocks exactly like a mismatch (no freeze into an unchecked exam).
+     `JH_BOUNDARY_CHECKLIST=0` (or the core's `JH_CONFORMANCE=0` for generation 0's checks) in the driver's
+     environment is the operator's switch to go on without it; the log says OFF. The pack is run with the core
+     beside it (`HEGEMON_CORE`, `~/src/hegemon`), whatever the checkout's parent holds.
 8. **Freeze.** `scripts/freeze.sh N+1` in the live checkout, as the transient unit `jh-freeze-lineage-(N+1)` (log
    `runs/lineage-(N+1)/freeze.log`). When the exam sets `seed_check` (lineage 3+, D40) it first refuses (exit 3) a
    lineage whose dev / guard seeds were ever used: earlier exams, the train block, every run dir under

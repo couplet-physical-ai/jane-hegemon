@@ -7,7 +7,7 @@ The active lineage: the highest runs/lineage-N with ADOPTION-RULE.md that has st
 not ended (no ended.json). Its rule's `Exam digest` line is recomputed with this checkout's pack/exams/lineage-N.json
 (`node <core>/cli.ts domains --pack pack`); one line says match or MISMATCH. An era-2 exam also gets
 `scripts/era2.py check-ready --exam` (about 10 s). No active lineage: no digest check, said in one line.
---expect/--exam: an explicit digest and exam name instead (the old push.sh arguments).
+--expect/--exam: an explicit digest (and exam name; default: the active lineage's) instead (the old push.sh arguments).
 Exit 0 match / nothing to check, 3 mismatch or check-ready FAIL (the push is done: tell Hegemon now).
 Environment: JH_RUNS (default /data/jane-hegemon/runs), HEGEMON_CORE (default ~/src/hegemon/core/cli.ts).
 """
@@ -26,19 +26,18 @@ CORE = Path(os.environ.get("HEGEMON_CORE", str(Path.home() / "src/hegemon/core/c
 
 
 def active_lineage(runs: Path) -> tuple[int, str | None] | None:
-    """(N, the rule's exam digest) of the highest started, not-ended lineage, or None."""
-    best = None
-    for p in runs.glob("lineage-*"):
-        m = re.fullmatch(r"lineage-(\d+)", p.name)
-        if not m or not p.is_dir() or not (p / "ADOPTION-RULE.md").exists() or (p / "ended.json").exists():
-            continue
-        if not ((p / "state.json").exists() or (p / "lineage.log").exists()):
-            continue
-        n = int(m.group(1))
-        if best is None or n > best[0]:
+    """(N, the rule's exam digest) of the active lineage, or None: walking down from the highest runs/lineage-N with
+    ADOPTION-RULE.md, the first one that started (state.json or lineage.log) and has not ended; an ended one stops the
+    walk (everything below it is over: lineage 1 never got an ended.json). A frozen, unstarted lineage is skipped."""
+    ns = sorted((int(m.group(1)), p) for p in runs.glob("lineage-*")
+                if (m := re.fullmatch(r"lineage-(\d+)", p.name)) and p.is_dir() and (p / "ADOPTION-RULE.md").exists())
+    for n, p in reversed(ns):
+        if (p / "ended.json").exists():
+            return None
+        if (p / "state.json").exists() or (p / "lineage.log").exists():
             d = re.search(r"Exam digest `([0-9a-f]{16})`", (p / "ADOPTION-RULE.md").read_text(errors="replace"))
-            best = (n, d.group(1) if d else None)
-    return best
+            return n, d.group(1) if d else None
+    return None
 
 
 def core_line(repo: Path, exam: Path) -> str:
@@ -55,8 +54,13 @@ def main(argv=None) -> int:
     ap.add_argument("--exam")
     a = ap.parse_args(argv)
     repo = Path(a.repo).resolve()
-    if a.expect:
-        name, want = a.exam or "lineage-8", a.expect
+    if a.expect:   # an explicit digest; its exam: --exam, else the active lineage's
+        act = None if a.exam else active_lineage(Path(a.runs))
+        if not a.exam and act is None:
+            print(f"== a digest {a.expect} was given but no --exam and no active lineage under {a.runs}: MISMATCH: "
+                  "tell Hegemon now")
+            return 3
+        name, want = a.exam or f"lineage-{act[0]}", a.expect
         who = f"{name} (given)"
     else:
         act = active_lineage(Path(a.runs))

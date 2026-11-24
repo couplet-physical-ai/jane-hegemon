@@ -148,7 +148,9 @@ class World_(unittest.TestCase):
                                          SCRATCH=t / "scratch", REMOTE=str(self.origin), LIBS=self.libs,
                                          ARCHIVE_DIR=t / "archive", REF_RESULTS=t / "refresults")
         self.patch.start()
-        self.env = mock.patch.dict(os.environ, GIT)
+        # the boundary checklist (D104/D106) runs the real pack / stage code, which this fake live checkout lacks:
+        # off here (tested in test_d104_boundary.py), as an operator would turn it off
+        self.env = mock.patch.dict(os.environ, {**GIT, "JH_BOUNDARY_CHECKLIST": "0"})
         self.env.start()
         self.w = FakeWorld()
         self.d = L.Driver(self.w)

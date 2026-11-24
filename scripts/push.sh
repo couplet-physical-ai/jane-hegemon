@@ -47,7 +47,7 @@ done
 
 D="$top/scripts/push_digest.py"; [ -f "$D" ] || D="$LIVE/scripts/push_digest.py"
 if [ -n "$EXPECT" ]; then
-  timeout 300 python3 "$D" --repo "$top" --expect "$EXPECT" --exam "${EXAM:-lineage-8}"
+  timeout 300 python3 "$D" --repo "$top" --expect "$EXPECT" ${EXAM:+--exam "$EXAM"}
 else
   timeout 300 python3 "$D" --repo "$top"
 fi

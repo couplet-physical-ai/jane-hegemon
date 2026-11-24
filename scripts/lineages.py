@@ -2532,9 +2532,13 @@ class Driver:
             cf.write_text(json.dumps(champ))
             empty = Path(td) / "run"   # a fresh lineage: no generation of its own, nothing carried yet
             empty.mkdir()
-            r = self.w.sh(["node", "--input-type=module", "-e", REQUIRED_JS], 180, cwd=repo, mutating=False,
-                          env={"JH_EXAM": str(exam_path), "JH_REQ_PACK": str(repo / "pack/pack.ts"),
-                               "JH_REQ_CHAMPION": str(cf), "JH_REQ_RUN": str(empty)})
+            # the pack imports the core as ../../hegemon/core: lay the checkout and the core (lineage.sh's HEGEMON_CORE,
+            # ~/src/hegemon) side by side, whatever the checkout's own parent holds (the driver checkout's has none)
+            (Path(td) / "jh").symlink_to(repo)
+            (Path(td) / "hegemon").symlink_to(CORE.resolve().parent.parent)
+            r = self.w.sh(["node", "--preserve-symlinks", "--input-type=module", "-e", REQUIRED_JS], 180, cwd=repo,
+                          mutating=False, env={"JH_EXAM": str(exam_path), "JH_REQ_PACK": str(Path(td) / "jh/pack/pack.ts"),
+                                               "JH_REQ_CHAMPION": str(cf), "JH_REQ_RUN": str(empty)})
         m_ = re.search(r"^JH-REQUIRED (.*)$", r.stdout or "", re.M)
         if r.returncode or not m_:
             return None, f"rc {r.returncode}: {((r.stderr or r.stdout) or '').strip()[-300:]}"
@@ -2572,25 +2576,35 @@ class Driver:
                             "have": f"could not run ({host_err[:200]})"})
         return rows, ""
 
+    def checklist_failed(self, what: str) -> None:
+        """A checklist row that could not run (D104/D106, Hegemon): said loudly; at a real boundary or start it stops
+        (Blocked, retried hourly); JH_BOUNDARY_CHECKLIST=0 is the operator's switch to go on without it."""
+        self.say(f"CHECKLIST FAILED TO RUN: {what}")
+        if not self.w.dry:
+            raise Blocked(f"boundary checklist FAILED TO RUN: {what}; not freezing or starting into an unchecked exam "
+                          "(fix it, or JH_BOUNDARY_CHECKLIST=0 in the driver's environment to go on without it)")
+
     def conformance_gate(self, n: int, repo: Path, exam_path: Path, when: str) -> None:
-        """The host rows printed want/have; a mismatch: the driver does not start lineage n into it (Blocked; a dry run
-        says so in one line). The check failing to run is said and fails open: the core's own gate still runs at
-        generation 0. JH_CONFORMANCE=0 (the core's switch) turns it off here too."""
-        if os.environ.get("JH_CONFORMANCE") == "0":
-            self.say(f"exam conformance host rows ({when}): off (JH_CONFORMANCE=0)")
+        """Generation 0's checks on lineage n's exam (conformance host rows + the night's use-time checks) printed
+        want/have. A mismatch: the driver neither freezes nor starts lineage n into it (Blocked; a dry run says
+        `CONFORMANCE: ...`); a check that cannot run: FAILED TO RUN, the same. JH_CONFORMANCE=0 (the core's switch) or
+        JH_BOUNDARY_CHECKLIST=0 turn it off, said in one line."""
+        if os.environ.get("JH_CONFORMANCE") == "0" or os.environ.get("JH_BOUNDARY_CHECKLIST") == "0":
+            self.say(f"generation 0 checks ({when}): OFF (JH_CONFORMANCE=0 or JH_BOUNDARY_CHECKLIST=0)")
             return
         rows, err = self.conformance_rows(n, repo, exam_path)
         if rows is None:
-            self.say(f"exam conformance host rows ({when}): could not run ({err}); the core's gate at generation 0 "
-                     "still checks")
+            self.checklist_failed(f"generation 0 checks of lineage {n} ({when}): {err}")
             return
         bad = [x for x in rows if x.get("ok") is False]
         unrun = [x for x in rows if x.get("ok") is None]
         self.say(f"exam conformance host rows and the night's use-time checks ({when}, lineage {n}): "
-                 f"{len(rows) - len(bad) - len(unrun)} of {len(rows)} ok" + (f", {len(unrun)} NOT RUN" if unrun else ""))
+                 f"{len(rows) - len(bad) - len(unrun)} of {len(rows)} ok"
+                 + (f", {len(unrun)} FAILED TO RUN" if unrun else ""))
         for x in rows:
-            self.say(f"  {'ok      ' if x.get('ok') else 'NOT RUN ' if x.get('ok') is None else 'MISMATCH'} {x.get('key')}: want "
-                     f"{json.dumps(x.get('want'), default=str)[:100]} | have {json.dumps(x.get('have'), default=str)[:140]}")
+            self.say(f"  {'ok      ' if x.get('ok') else 'FAILED TO RUN' if x.get('ok') is None else 'MISMATCH'} "
+                     f"{x.get('key')}: want {json.dumps(x.get('want'), default=str)[:100]} | have "
+                     f"{json.dumps(x.get('have'), default=str)[:140]}")
         if bad:
             why = (f"lineage {n}'s exam fails {len(bad)} generation-0 check(s) (conformance host rows / the night's "
                    f"use-time checks, {when}): "
@@ -2601,29 +2615,37 @@ class Driver:
                 self.say(f"CONFORMANCE: {why}")
             else:
                 raise Blocked(why)
+        if unrun:
+            self.checklist_failed(f"lineage {n} ({when}): " + "; ".join(
+                f"{x.get('key')}: {str(x.get('have'))[:120]}" for x in unrun[:4]))
 
     def boundary_checklist(self, m: int, n: int, seed: dict) -> None:
-        """D104 (process miss of the 8 -> 9 proof), before the freeze: what generation 1 of lineage n will be forced to
-        contain (the pack's own requiredDrafts on the new exam and seed; each start library and whether the seed library
-        descends from it), and the exam-conformance host rows (a mismatch: no freeze, no start). Printed in a dry tick."""
+        """D104/D106, before the freeze: what generation 1 of lineage n will be forced to contain (the pack's own
+        requiredDrafts on the new exam and seed; each start library and whether the seed library descends from it), then
+        generation 0's checks (conformance host rows, the night's use-time checks). A mismatch or a row that cannot run:
+        no freeze (Blocked at a real boundary; said in a dry tick). JH_BOUNDARY_CHECKLIST=0: off, said in one line."""
+        if os.environ.get("JH_BOUNDARY_CHECKLIST") == "0":
+            self.say(f"boundary checklist {m} -> {n}: OFF (JH_BOUNDARY_CHECKLIST=0)")
+            return
         try:
             repo, exam_path, note = self.checklist_repo(n)
-        except Exception as e:  # noqa: BLE001 - the checklist reports; it never breaks the boundary itself
-            self.say(f"boundary checklist {m} -> {n}: could not prepare ({type(e).__name__}: {e})")
+        except Exception as e:  # noqa: BLE001
+            self.checklist_failed(f"boundary checklist {m} -> {n}: could not prepare ({type(e).__name__}: {e})")
             return
         self.say(f"boundary checklist {m} -> {n} ({note}):")
         try:
             drafts, err = self.gen1_required(n, repo, exam_path, seed)
             exam = json.loads(exam_path.read_text())
-            lines = required_lines(drafts, exam, seed) if drafts is not None else \
-                [f"generation 1 required candidates: could not ask the pack ({err})"]
+            lines = required_lines(drafts, exam, seed) if drafts is not None else []
         except Exception as e:  # noqa: BLE001
-            lines = [f"generation 1 required candidates: could not ask the pack ({type(e).__name__}: {e})"]
+            drafts, err, lines = None, f"{type(e).__name__}: {e}", []
         for ln in lines:
             self.say(f"  {ln}")
-        if not self.w.dry:
+        if not self.w.dry and lines:
             self.w.append(DRIVER_DIR / "driver.log", f"{iso(self.w.now())} boundary {m} -> {n}: " + " ".join(
                 x.strip() for x in lines) + "\n")
+        if drafts is None:
+            self.checklist_failed(f"generation 1 required candidates of lineage {n}: could not ask the pack ({err[:300]})")
         self.conformance_gate(n, repo, exam_path, "before the freeze")
 
     def boundary_patch(self, m: int, n: int, b: dict) -> None:
