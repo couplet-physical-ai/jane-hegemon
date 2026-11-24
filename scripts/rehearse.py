@@ -446,7 +446,27 @@ class Rehearsal:
         m = re.search(r"^READY (\S+)", r.stdout or "", re.M)
         return m.group(1) if m and m.group(1) != "None" else None
 
+    def stop_lanes(self) -> None:
+        """Every lane this rehearsal still holds in the fleet ledger (tagged with its OUT): stopped on its box
+        (`fleet lanes-stop`: our lane processes only) and its reservation reaped. A stopped core leaves its lane jobs
+        running on the boxes otherwise."""
+        try:
+            led = json.loads((JH / "fleet" / "stage-lanes.json").read_text())
+        except (OSError, ValueError):
+            return
+        mine = [(k, v["box"]) for k, v in (led.get("lanes") or {}).items() if v.get("rehearsal") == str(self.out)]
+        for lane, box in mine:
+            self.sh(["python3", "-m", "fleet", "lanes-stop", "--box", box, "--lane", lane], 120,
+                    env={"AWS_PROFILE": os.environ.get("AWS_PROFILE", "exowatt-sso")})
+        if mine:
+            self.reap()
+            say(f"stopped {len(mine)} lane(s) still running: {[m[0] for m in mine]}")
+
     def release(self) -> None:
+        try:
+            self.stop_lanes()
+        except Exception as e:  # noqa: BLE001 - the bookings are released whatever happens here
+            say(f"stopping lanes failed: {e!r}")
         for b in self.bookings:
             pid = self.holders.get(b)
             if pid:
