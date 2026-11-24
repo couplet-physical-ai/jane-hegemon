@@ -246,6 +246,42 @@ to the exam or the digest.
   /data/jane-hegemon/reference/ref-r1rs-2c7c6cb5` in a unit of the same name; same job id, it resumes its state).
 - **Fallback** if this code were not on main: the operator procedure of `/data/jane-hegemon/diag/l9-reference.md`.
 
+## D114 hand-over: the two RTX PRO 6000 boxes leave lineage 10's lanes (by hand; era2-freeze-l10 chose D114 option b)
+
+From lineage 10 every scored cell runs on RTX PRO 4500 g7.8xlarge (D114 rule 2). The lanes scheduler cannot send only
+some kinds of work to a box (routing by kind of work is lineage 11), so lineage 9's two RTX PRO 6000 boxes
+(jh-jh-l1-1 i-076da6f53950cf624, jh-jh-l1-5 i-09888443a3871c7f9, g7e.4xlarge, 4 lanes each) leave the lineage's
+campaign. `lineages/lineage-10/capacity-plan.json` = 72 lanes (12 x g7.8xlarge), the GPU named. They never sit idle
+(D114 rule 6): they go to the Era-2 pool.
+
+1. **As soon as lineage 9 has ended** (jane-lineage-9 inactive; its final's lanes done), ideally before lineage 10's
+   first lanes, Hegemon or the hand-over worker he names, from the live checkout:
+   `cd ~/src/jane-hegemon && AWS_PROFILE=exowatt-sso timeout 1200 python3 lineages/lineage-10/d114-tools/handover.py`
+   (dry run: every check), then the same with `--apply`. It refuses while lineage 9 runs or any of our lanes runs
+   on either box (if lineage 10's gen 0 already put lanes there, wait for them to finish: never kill a scored lane).
+   It writes `$FLEET_DIR/launch-types.json` = `{"jh-l1": ["g7.8xlarge"]}` (the warm pool never launches a g7e box into
+   jh-l1 again) and moves both boxes to campaign `jh-era2-pool6k` (lane-pool tag + fleet state record under the
+   fleet lock, through the fleet's own guard). Nothing is stopped, started or killed.
+2. **Right after** (the Era-2 hand-over worker): one line each in `/data/jane-hegemon/era2/box-share.txt` and
+   `/data/jane-hegemon/era2/BOXES.md` ("jh-era2-pool6k: jh-jh-l1-1 + jh-jh-l1-5, us-east-2 g7e.4xlarge RTX PRO 6000,
+   4 lanes each: iteration only (era2_box.py refuses --final), first D114's way-back test, then authors' smokes, dry
+   runs and rehearsals; never a FINAL record, never an exam lane"); lab trees:
+   `python3 -m stage prepare --box <id> --lab-commit 0c2757a` then `--lab-commit ff45e74` (READY = ff45e74; with
+   `JH_EXAM=pack/exams/lineage-10.json` in the environment so the bundle is lean); then
+   `JH_EXAM=$PWD/pack/exams/lineage-10.json python3 -m stage purge-packages --box <id> --authoring --sealed-of
+   pack/exams/lineage-10.json --verify` must exit 0 before any cell (D108 rule 12).
+3. **First job: D114 rule 5's way-back test** during lineage 10's generation 0: one run per task of D109's eight-run
+   proof on a 6000 box under the paused boot, the same cells and seeds as the 4500 runs (diag/paused-boot.md table
+   "(a) + (b)": T461 v:jam hard 960063, T917 nominal reg 960017, T932 nominal reg 960000, T972 nominal reg 960000,
+   T911 nominal reg s960000 with library 4e311201), runner `/data/jane-hegemon/scratch/jh-paused-boot/pb_run.py`
+   (build / libspecs / setup / enqueue / lane with LAB_BOOT=paused), compare with `pb_cmp.py` and
+   `lineages/lineage-10/paused-boot-tools/counts.py`. Same outcomes -> the kinds may mix again from lineage 11.
+   Until it has passed, the reference arm and the D112 re-records stay on RTX PRO 4500 boxes.
+4. An idle 6000 lane for more than 30 minutes is a fault to report (D114 rule 6).
+- Conformance (D114 rule 4): a row that refuses a scored cell on another model needs per-cell validity in
+  stage/lanes.py (a dispatch path) and goes to lineage 11; in lineage 10 rule 2 is held by the capacity plan, the
+  campaign move and launch-types.json.
+
 ## The order on the night
 
 Rewritten by era2-freeze-l10 (Nov 24, ~11:10Z), line by line what happens; the working log with every result is
