@@ -914,6 +914,11 @@ def prepare(box: Box, commit: str | None = None, src_ref: str | None = None, src
         bash(box, f"rm -f /dev/shm/jh_env_{name}", 20)
         rep["jev_check"] = out.strip()[-300:]
     rep["ready"] = box_ready(rep["imports"], rep["pydeps"])
+    from . import cellpkg as CP   # noqa: PLC0415
+    if CP.on():   # D108 rule 12 (exam task_packages): a prepared box holds no sealed task, else it is not ready
+        ok, why = CP.sealed_gate(box)
+        rep["sealed"] = why
+        rep["ready"] = rep["ready"] and ok
     rep["wall_s"] = round(time.time() - t0, 1)
     rep["ts"] = int(time.time())
     if rep["imports"]:   # the bundle's own record (its imports were checked in it), then the box's

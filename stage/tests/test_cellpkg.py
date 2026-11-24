@@ -537,3 +537,38 @@ class PutReal(Env):
         self.assertEqual(oct((home / "jh/cells").stat().st_mode & 0o777), "0o700")
         self.assertEqual(oct((d / "tasks/T001/task.json").stat().st_mode & 0o777), "0o600")
         self.assertEqual(info["tids"], ["T001"])
+
+
+class PrepareGate(Env):
+    """stage prepare: under the key the sealed purge + --verify decides READY.json's ready; without the key no call."""
+
+    def run_prepare(self, verdict):
+        bx = B.Box(id="i-1", ip="10.0.0.1", name="jh-1")
+        ssh_calls = []
+
+        def ssh(b, remote, timeout, stdin):
+            ssh_calls.append(stdin or remote)
+            return 0, "ok\nIMPORTS={}\nGPU=x\nHYDRATED=yes\n", ""
+        B.set_ssh_runner(ssh)
+        B.set_rsync_runner(lambda argv, t: 0)
+        with mock.patch.object(B, "build_lab", return_value=self.tmp), \
+                mock.patch.object(B, "build_src", return_value=(self.tmp / "nosrc", "c0:x")), \
+                mock.patch.object(B, "_put_bundle"), mock.patch.object(B, "install_harness"), \
+                mock.patch.object(B, "hydrate", return_value="done"), mock.patch.object(B, "_put_imports"), \
+                mock.patch.object(B, "box_ready", return_value=True), \
+                mock.patch.object(CP, "sealed_gate", return_value=(verdict, "why")) as g:
+            (self.tmp / ".jh-snapshot.json").write_text(json.dumps({"repo_commit": "c1"}))
+            rep = B.prepare(bx, "c1")
+        return rep, g.call_count
+
+    def test_key(self):
+        self.exam(True)
+        rep, n = self.run_prepare(False)
+        self.assertEqual((rep["ready"], rep["sealed"], n), (False, "why", 1))
+        rep, n = self.run_prepare(True)
+        self.assertTrue(rep["ready"])
+
+    def test_no_key(self):
+        self.exam(False)
+        rep, n = self.run_prepare(False)
+        self.assertEqual((rep["ready"], "sealed" in rep, n), (True, False, 0))
