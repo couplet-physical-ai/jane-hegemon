@@ -49,6 +49,9 @@ ARM_COLS = ("calls", "refused", "refusal_rate", "lost", "lost_rate", "refused_by
 COLS = COLS + ("attempts_max",) + tuple(f"{a}_{c}" for a, _ in ARMS for c in ARM_COLS) + \
     ("second_pass_calls", "void_10pct")
 COLS = COLS + ("look",)
+# D99 notes 13-14 (rule void-v1, tasks authored for lineage >= 10): the window's rule, its draw ("fresh" = every task
+# probe set drawn anew after a void window, "as-before" = task_probes' usual draw) and the void window it replaces
+COLS = COLS + ("canary_rule", "draw", "replaces")
 # look experiments (D99 notes 10-11, worker era2-realism): canary windows of DEV-SET tasks on a new look key (and the
 # same window's re-ask of the task's recorded old-look frames, for a paired comparison). They are not admission
 # records: their rows carry `look` (the key, or "recorded" for the old-look re-ask) and never enter the aggregates above.
@@ -152,7 +155,7 @@ def record_windows(canary: dict) -> tuple[list[dict], str, list[str]]:
         out.append({"window": _wid(w.get("dir")), "dir": w.get("dir"), "control_run": crun,
                     "at": w.get("at") or b.get("at") or "",
                     "task_k": k, "task_n": n, "control_k": ck,
-                    "control_n": (c or {}).get("n") or n, "window_verdict": verdict})
+                    "control_n": (c or {}).get("n") or n, "window_verdict": verdict, **void_cells(w)})
     pooled = None
     if isinstance(b.get("pooled"), list) and b["pooled"]:
         pooled = _verdict(b["pooled"][-1])
@@ -164,6 +167,16 @@ def record_windows(canary: dict) -> tuple[list[dict], str, list[str]]:
     if pooled == "?":
         probs.append("no pooled verdict / outcome")
     return out, pooled, probs
+
+
+def void_cells(w: dict) -> dict:
+    """D99 notes 13-14: a void-v1 window's rule, draw and the void window it replaces (empty for older rules)."""
+    if not w.get("canary_rule") and not w.get("draw"):
+        return {}
+    d = w.get("draw") or {}
+    return {"canary_rule": w.get("canary_rule"), "void_arms": ",".join(w.get("void_arms") or []) or None,
+            "draw": ("fresh" if d.get("fresh") else "as-before") if d else None,
+            "replaces": _wid(d["replaces"]) if d.get("replaces") else None}
 
 
 def disk_windows(tid_dir: Path) -> list[dict]:
@@ -187,9 +200,11 @@ def disk_windows(tid_dir: Path) -> list[dict]:
         except OSError:
             cbase = w
         crun = cbase / "control-dressed" if (cbase / "control-dressed").is_dir() else cbase / "control"
+        dr = jload(w / "draw.json")
         out.append({"window": w.name, "dir": str(w / "task"), "control_run": str(crun), "at": at,
                     "task_k": t["k"], "task_n": t["n"],
-                    "control_k": (c or {}).get("k"), "control_n": (c or {}).get("n"), "window_verdict": "?"})
+                    "control_k": (c or {}).get("k"), "control_n": (c or {}).get("n"), "window_verdict": "?",
+                    **(void_cells({"draw": dr}) if isinstance(dr, dict) else {})})
     return out
 
 
@@ -583,6 +598,7 @@ def markdown(c: dict) -> str:
           "- Not counted: the canary instrument experiments under the authors' dirs (`_ft7/ab`, `_plook`, ...) and the "
           "shared control runs; they are not task canaries."]
     L += refusals_md(rows)
+    L += void_md(rows)
     sl = Counter(w["lighting_label"] for w in c["sealed"])
     L += ["", "## Tasks without a public package (counts only)", "",
           f"{len(c['sealed'])} canary window(s) of {len({w['task_key'] for w in c['sealed']})} task(s) whose package is "
@@ -593,6 +609,24 @@ def markdown(c: dict) -> str:
     if c["problems"]:
         L += ["", f"## Malformed records ({len(c['problems'])})", ""] + [f"- {p}" for p in c["problems"]]
     return "\n".join(L) + "\n"
+
+
+def void_md(rows: list[dict]) -> list[str]:
+    """The md's void and replacement windows (D99 notes 13-14, rule void-v1; tasks authored for lineage >= 10)."""
+    vr = [r for r in rows if r.get("canary_rule") or r.get("draw")]
+    L = ["", "## Void and replacement windows (D99 notes 13-14, rule void-v1)", "",
+         "Tasks authored for lineage 10 or later. A window in which any arm lost more than 10 % of its answers is "
+         "`void`: no verdict, replaced by a later window that draws every task probe set afresh (`fresh`); the 12 "
+         "control sets never change. A third void window in a lineage: `not measurable (instrument)`.", ""]
+    if not vr:
+        return L + ["No void-v1 window recorded yet."]
+    L += ["| task | window | at | verdict | arms over 10 % | draw | replaces | pooled |", "|---|---|---|---|---|---|---|---|"]
+    for r in vr:
+        L.append(f"| {r['task']} | {r['window']} | {r['at']} | {r['window_verdict']} | {r.get('void_arms') or '-'} | "
+                 f"{r.get('draw') or '-'} | {r.get('replaces') or '-'} | {r.get('pooled_verdict') or '?'} |")
+    nv = sum(r["window_verdict"] == "void" for r in vr)
+    nf = sum(r.get("draw") == "fresh" for r in vr)
+    return L + ["", f"{nv} void window(s); {nf} window(s) drawn afresh after a void."]
 
 
 def look_markdown(lr: list[dict]) -> list[str]:
