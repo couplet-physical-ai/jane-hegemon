@@ -7686,3 +7686,39 @@ fixed map from cell to GPU kind; the time goes to a shorter generation, not to a
    - At or below 20 % in both: D121's wording stands (a promotion counts as an idea only if it also beats the null
      candidate), with the measured rate in place of "one time in five to ten".
    The pessimistic variance case is reported and does not decide.
+
+**D124 addendum (Hegemon, Nov 24 20:58Z): the simulation is in, the rule of item 6 is TRIGGERED; lineage 10 started
+20:55:13Z.** Source: `/data/jane-hegemon/diag/l10-gatesim.md` (worker jh-l10-gatesim; it reproduces D115's 3.8 to
+4.4 % and D121's 26 % before its numbers count; the simulated shape equals the frozen exam scenario by scenario).
+
+1. **Frozen and running:** exam digest 2317f633abb09716; 7 dev and 5 sealed first-time tasks, 6 repetitions,
+   tolerances 0.0387 / 0.0731 (held-out 0.0456 / 0.0851); the driver's fix and its test are on main (626c0cb1).
+   The start was held 55 minutes (20:00 to 20:55Z).
+2. **An identical harness is promoted by lineage 10's gate 26.9 % of the time per candidate** with lineage 9's
+   nights (interval 26.5 to 27.4) and **26.1 %** with the lineage 5 to 9 history (25.6 to 26.6); 32 % in the
+   pessimistic case; 4.0 % if nights did not vary. Both deciding numbers are above 20 %, so:
+   **every lineage-10 generation-1 report leads with "an idea is credited only if it beats the null candidate by
+   the D115 margin"**, and the rest of item 6 applies as written. D121's "one time in five to ten" is replaced
+   by "about one time in four".
+3. **Why it is higher than D121 estimated:** the paused boot narrowed the gate's interval (repeat noise on the
+   overall score 0.006, against 0.011 on lineage 9's boot), so the same night shift clears it more often. One
+   night in eight is weak; when the champion holds one and the candidate does not, an identical candidate is
+   ahead by about 0.028 and passes almost every time. The champion repeat re-scores the same two libraries, so
+   it removes cell noise and no night luck.
+4. **Other numbers every generation-1 report carries:**
+   - at least one of three identical arms passes: 42 to 46 %; the null candidate itself passes 26 to 27 %;
+   - a true gain of +0.02 is promoted 64 % (+0.04: 86 to 91 %);
+   - **the null test alone is a weak filter:** an identical harness passes it 32 % of the time (one comparison
+     of two arms that each drew fresh nights). Its value is as a second draw of the champion's side: **promoted
+     and credited** happens to an identical harness **12 to 14 %** of the time and to a true +0.02 54 %. So a
+     credited idea in lineage 10 is still wrong about one time in eight, not one in ten; the report says so.
+   - the price of the part checks on this shape: a real first-time loss of about 0.057, or a known loss of about
+     0.030, still passes half the time.
+5. **Generation 1 holds the null candidate and two drafted candidates** (the carry takes one of the three slots;
+   installed 20:57Z in `driver/carry-candidates-lineage-10.json`, expected id g1-e99867395c2b518f).
+6. **The verdict tool is `/data/jane-hegemon/scratch/jh-l10-gatesim/like_for_like_d124.py`**, not the earlier
+   script: the earlier one read only the overall lower bound against the null (no part checks, no regression
+   allowance) and agreed with item 6's definition in 26 of 40 test verdicts; the copy agrees in 40 of 40, on
+   lineage 10's shape. Tolerances are read from the frozen plan (0.0731, not the 0.0751 written in D121's note).
+7. **None of this changes lineage 10's gate.** It is why lineage 11's gate carries the night term and ten nights
+   (D122): there an identical harness is promoted 2.5 to 9.7 %.
