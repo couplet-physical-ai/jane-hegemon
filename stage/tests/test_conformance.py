@@ -281,5 +281,81 @@ class TouchHook(unittest.TestCase):
         self.assertEqual(exp["hooks_allowed"], ["floor.liberrors:make_hook", "floor.vla:make_hook", "floor.vlm:make_hook"])
 
 
+
+class LibraryView(unittest.TestCase):
+    """D108 rule 3: exam `library_view: "narrow"` (stage/viewspec.py). The host's compiled cells and every lineage lane
+    on a box must run the exam's view: a lane running the wide view under a narrow exam fails generation 0's gate."""
+    EX9 = REPO / "pack" / "exams" / "lineage-9.json"
+
+    def compiled(self, exam_path: Path) -> dict:
+        code = ("import json; from stage import conformance as CF; p,e=CF.load_exam(%r); x=CF.expected(e); "
+                "print(json.dumps([(n, w == f()) for n,w,f in CF.compiled_checks(e,x)]))" % str(exam_path))
+        out = subprocess.run(["python3", "-c", code], cwd=REPO, capture_output=True, text=True, timeout=300,
+                             env={**os.environ, "JH_EXAM": str(exam_path)}, check=True).stdout
+        return dict(json.loads(out.strip().splitlines()[-1]))
+
+    def test_lineage9_is_wide_and_unchanged(self):
+        exp = C.expected(json.loads(self.EX9.read_text()))
+        self.assertEqual(exp["library_view"], "wide")
+        self.assertNotIn("floor.view:make_hook", exp["hooks_allowed"])
+        rows = self.compiled(self.EX9)
+        self.assertTrue(rows["compiled library view"])
+        self.assertTrue(rows["compiled hooks within the exam's"])
+
+    def test_narrow_exam_compiles_narrow(self):
+        e = json.loads(self.EX9.read_text())
+        e["library_view"] = "narrow"
+        d = Path(tempfile.mkdtemp())
+        try:
+            p = d / "lineage-10.json"
+            p.write_text(json.dumps(e))
+            self.assertIn("floor.view:make_hook", C.expected(e)["hooks_allowed"])
+            rows = self.compiled(p)
+            self.assertTrue(rows["compiled library view"])
+            self.assertTrue(rows["compiled hooks within the exam's"])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_box_row(self):
+        e = json.loads(self.EX9.read_text())
+        e["library_view"] = "narrow"
+        exp = C.expected(e)
+        base = {"box": "b", "ready_lab": exp["lab_commit"], "lab_rev": exp["lab_commit"], "running_labs": [],
+                "lanes": 2, "lane_labs": {exp["lab_commit"]: 2}, "hooks": {}}
+        bad = {r["key"] for r in C.box_checks({**base, "library_view": {"wide": 1, "narrow": 3}}, exp, None)
+               if r["ok"] is False}
+        self.assertIn("lineage lanes' library view", bad)
+        ok = {r["key"] for r in C.box_checks({**base, "library_view": {"narrow": 4}}, exp, None) if r["ok"] is False}
+        self.assertNotIn("lineage lanes' library view", ok)
+        exp9 = C.expected(json.loads(self.EX9.read_text()))
+        keys = {r["key"] for r in C.box_checks({**base, "lane_labs": {exp9["lab_commit"]: 2}}, exp9, None)}
+        self.assertNotIn("lineage lanes' library view", keys)   # lineage 9: no row unless a lane reports a view
+        bad9 = {r["key"] for r in C.box_checks({**base, "lane_labs": {exp9["lab_commit"]: 2},
+                                                 "library_view": {"narrow": 1}}, exp9, None) if r["ok"] is False}
+        self.assertIn("lineage lanes' library view", bad9)
+
+    def test_probe_counts_views(self):
+        home = Path(tempfile.mkdtemp())
+        try:
+            (home / "jh").mkdir()
+            (home / "jh/READY.json").write_text(json.dumps({"lab_commit": "0c2757a"}))
+            lane = home / "jh/runs/jh-x/jh-x-001"
+            lane.mkdir(parents=True)
+            (lane / "lane.sh").write_text("cd $HOME/jh/lab/0c2757a || exit 7\n")
+            jh = {"harness_dir": "/runs/lineage-10/x"}
+            eps = [{"task": "T981", "jh": jh, "hooks": ["floor.view:make_hook", "floor.liberrors:make_hook"],
+                    "crystal": {"library": "x", "view": "narrow"}},
+                   {"task": "P4a", "jh": jh, "hooks": ["floor.vla:make_hook"], "crystal": {"library": "x"}}]
+            (lane / "plan.json").write_text(json.dumps({"episodes": eps}))
+            params = {"lab": "0c2757a", "since": time.time() - 3600, "marker": "/runs/lineage-10/", "src": None,
+                      "dressing": None, "task_shas": {}}
+            p = subprocess.run(["timeout", "60", "python3", "-", json.dumps(params)], input=C.BOX_PY, text=True,
+                               capture_output=True, env={**os.environ, "HOME": str(home)}, timeout=90)
+            r = json.loads(next(x for x in p.stdout.splitlines() if x.startswith("CONFORMANCE "))[len("CONFORMANCE "):])
+            self.assertEqual(r["library_view"], {"narrow": 1, "wide": 1})
+        finally:
+            shutil.rmtree(home, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()
