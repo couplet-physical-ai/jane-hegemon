@@ -864,5 +864,12 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "records_lab": {
+  "lab_commit": "checks cb81121, reference eb78b70",
+  "checks_box": "i-0da9f3b455e002e92 (g7.8xlarge, us-east-2, lab cb81121)",
+  "reference_box": "i-0b6f6c627b23768eb (g7.8xlarge, us-east-2, lab eb78b70)",
+  "inert": "cb81121..eb78b70 adds force/wrist modules and particle tools this task never imports (no wrist.read, no force move), a 3-line serve_lab hook and the chaos hand exit fix (Hegemon ruling Nov 23 ~22:35Z)",
+  "confirmed": "confirmed at b069f37 (= lab main; i-0da9f3b455e002e92, g7.8xlarge us-east-2), kit a57dfc9: 11/12 vs 10/12 at cb81121 on the same seeds (nominal, v:reversed, v:quarter x reg, hard x offsets 16, 17); non-gating. Before a57dfc9 the same 12 at 936e765 (pool-2) went 0/12, all exceptions (KeyError 'y', fit.key schema clash with 60a926b; fixed in a57dfc9)"
+ }
 }
