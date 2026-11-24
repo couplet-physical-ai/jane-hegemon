@@ -7289,3 +7289,22 @@ candidate promoted more than 10 %, or failing the first-time check more than 1 %
 is exactly that the new first-time contact tasks flip like T937; the sealed final still catches a bad promotion,
 but a good candidate failed by noise is lost progress. Reported beside it and not deciding: low, mid, and a
 "ceiling" row (measured tasks at the upper end of their 90 % interval, pick-and-place and in-hand at 3 %).
+
+## D118: Felipe's rulings on the three open asks; all three are closed (Nov 24 16:29Z, through the overseer)
+
+1. **The controls layer's heat and torque monitors stay as stops.** A motor that overheats shuts the arm down, as
+   on the real arm. This is the controls layer, so it is consistent with D103 (no limits in the simulator or the
+   model; limits live only in controls). Consequences: a task must be winnable inside the trips; a wrist trip in a
+   scored cell is a real loss, not a rig fault, and is never voided; Jane learning to pace a second sweep is a
+   legitimate skill. **T964 stays a prototype** unless it is redesigned so that its recovery fits the heat budget.
+   Authors keep the rule "a teacher record with a controls trip is not a win" (D111).
+2. **No footage, motor version or stall test from the real cell is coming.** The canary stays the realism check,
+   and the torque ceilings of D103 stay as the model's reference data. The notes that waited for real-cell
+   evidence (pad damping, note 24; scene look, note 23) go ahead on the canary and our own measurements.
+3. **Jane's fallback route is not pursued: no new IAM role.** Lanes reach the model through the gateway only; a
+   gateway outage voids the cells it hits (nine minutes on Nov 24, no cell lost). Branch `l10-jane-fallback` and
+   its `lineages/lineage-10/jane-route.md` are closed as not pursued; the "needs Felipe" section of lineage 10's
+   BOUNDARY.md is void and is reworded with the next change to that file. Reports keep the line "the gateway is a
+   single point of failure; an outage voids cells".
+4. **Standing rule:** no question goes to Felipe. Hegemon decides; a decision that is genuinely on the fence goes
+   to the overseer as a decision with its alternative, not as a question.
