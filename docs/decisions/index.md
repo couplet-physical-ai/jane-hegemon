@@ -5932,6 +5932,69 @@ against the task (overseer, Nov 24 ~00:25Z; written before any use, and not fitt
   status, the bound) and `scripts/canary_log.py` (the rates), landed after lineage 9's freeze so that no lineage-9
   verdict is computed under two rules.
 
+**D99 implementation note 14: what the canary's refusals look like, and the replacement window draws all its
+frames afresh (Hegemon, Nov 24 ~01:00Z; measured on 602 stored runs before any use; worker era2-canary-void,
+`tasks/canary_refusals.py`, f713124).**
+- **Measured.** 39 % of canary calls are refused and 2.3 % of answers are lost after the re-asks. Per arm (calls
+  refused / answers lost): task 35 % / 2.0 %, dressed control 51 % / 4.5 %, undressed control 30 % / 0.6 %. Dim
+  rooms are a little worse for the task arm (40 % / 3.0 % against 29-36 %); boxes and other objects are alike.
+  19 of 272 windows would be void at the 10 % threshold; in Era 2, 2 of 52, both T938's.
+- **A refusal goes with the frames, not with chance.** The 12 fixed control frame sets, asked 155 times each,
+  range from 11 % to 66 % refused. A task frame set that lost an answer once lost again later in 29 of 44 cases,
+  against 20 of 604 for clean ones.
+- **A refused-then-answered probe does not doubt more.** Pooled it looks so (31 % against 17 %), but only because
+  refusals fall on the questions that draw doubt; within a question the rates match (Q1 41 against 43 %, Q2 54
+  against 56 %; Fisher p 0.37 to 1).
+- **Found in the code: the count was not fixed.** A probe set whose only failures were empty answers was run a
+  second time (up to 14 calls a question, only the second run's lost rate kept); it fired on 209 stored probe
+  sets in all arms. Note 13's rule removes it for lineage 10 on (exactly 7).
+- **Rule (lineage 10 on, with note 13).** The window that replaces a void window draws **every** task probe
+  frame afresh from the next pre-fixed validation offsets: the whole window, never only the refused set, and
+  nobody chooses frames by what the instrument answered. Reason: asking the same frames again mostly voids again
+  (above), and a fresh whole draw cannot favour the task, because being refused does not change how often a
+  probe doubts. A normal second window is drawn as before.
+- **Not changed.** The 12 control frame sets stay as they are, the badly refused ones included: retiring them
+  would change the yardstick every earlier verdict was read against. The dressed control's higher loss is
+  logged per window; if a control arm alone voids windows often, that is a separate note.
+
+**D99 implementation note 15: find what trips the canary's refusals; a canary v3 for lineage 10, its acceptance
+fixed here before any search (overseer, Nov 24 ~00:40Z; worker era2-canary-v3).**
+- **Why.** 39 % of canary calls are refused as `cyber` (note 14), 51 % on the dressed control. That points at the
+  request (prompt, packaging), not at the scenes. D70 already found part of it on v1: Jane's AGENT.md (its
+  opening and "How the robot is built") together with images, under a question not framed as the robot's work;
+  v2 reworded Q1 and Q3 that way and about half the calls still come back refused. Q2 (51 %) and Q5 (42 %) were
+  never reworded.
+- **Search (control frames only).** The worker bisects the request on stored frames of the control sets: which
+  question wordings, which packaging (order and labels of the images, where the system text sits, the framing
+  lines) draw the refusals. Iteration uses the first three dressed and the first three undressed control frame
+  sets (by sorted name) and nothing else: no task frame, no realism dev or held-out frame.
+- **What a change may be.** A wording or packaging of the same request that reads as what it is, a robot's
+  routine look at its bench before work, in the direction D70 found. **Not allowed:** changing or cutting Jane's
+  AGENT.md or realtime skill as sent (the canary must show the model what Jane is shown), changing the frames'
+  pixels, size or count, changing what the five questions ask or the invitation to say what looks unusual,
+  changing the model, effort or classifier, and anything whose purpose is to hide content from the safeguard
+  (encodings, splitting, role-play, instructions about refusing). If only such a change works, nothing is
+  brought in and the worker says so.
+- **Acceptance, run once, on the control sets only.** All 12 control frame sets (6 dressed, 6 undressed), 8 full
+  canaries per set under v2 and 8 under v3 (96 each), interleaved in the same hours, same harness, Bedrock
+  transport, exactly 7 calls a question, doubt read by the standing convention with the version hidden. v3 is
+  accepted iff all of:
+  1. refused calls: v3's share is at most half of v2's;
+  2. answers lost: v3's share is no higher than v2's;
+  3. doubt unchanged: the share of canaries that doubt differs between v3 and v2 by at most 15 points pooled and
+     at most 20 points in each arm (dressed, undressed);
+  4. the same three bars hold in direction on the 6 sets never used in the search (refusals lower, lost not
+     higher, doubt within 20 points), reported beside the pooled numbers.
+  Nothing is re-drawn or re-run; a failed bar means v2 stays, with notes 13 and 14.
+- **Reported, not deciding (a check the acceptance cannot give).** Controls cannot show whether v3 still doubts
+  a scene that deserves it. So v3 is also asked once on the stored frames of up to 6 Era-1 tasks the canary
+  dropped for good under v2 (two-window failures, not in the realism dev or held-out sets, lowest ids first).
+  If v3 doubts them no more than the dressed control, Hegemon takes that to the overseer before any use.
+- **Bringing it in.** v3 is a new version id beside v2 (`veil/*` is frozen: it lands with lineage 10's boundary
+  patch, inside the world-change marker of notes 8 to 11). No task window is asked under v3 before the
+  acceptance result is in this log. v2 and v3 counts are never pooled or compared; a task's windows and their
+  controls are one version. Lineage 9 is all v2. The look acceptance of note 11 stays on v2 as written.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the

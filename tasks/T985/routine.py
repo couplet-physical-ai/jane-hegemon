@@ -7,14 +7,28 @@ Challenges, each a withheld branch in the mainline (the robot stops and reports;
 - kit:reorient (v:turned): the cassette stands the wrong way round, so it must be turned more than a quarter round on
   the way; the mainline stops before the grasp.
 - kit:look_again (v:occupied): a spent cassette is still seated in the holder; the kit's place_leftover / move_aside
-  sets it on the shelf first (`place.clear`)."""
+  sets it on the shelf first (`place.clear`).
+The plain placement, as a careful operator does it (all of it in the nominal mainline; era2-f8-ft-2, Nov 24): the arm's
+steady error under load is read proprioceptively (forward kinematics of the measured joints against the commanded TCP)
+and commanded away twice: at the grasp, with the open hand around the cassette before the fingers close (otherwise the
+error, ~2.7 mm toward the robot on the final box, is carried into the hand as an offset of the cassette along the pads),
+and over the holder's mouth before the descent (and again at the release height); each reading 0.3 s after the
+last move (v2: a reading taken 0.15 s after a move chased the move's tail), and the last 3 cm into the mouth slowly (a
+quarter of the contact caps; v2: the stroke speed overshot up to 7.6 mm toward the notch mid-descent in 6 of 24 cells of
+the v1 final run, the kit's contact timing still 5.6 mm). Without it an unturned cassette came
+down ~4 mm toward the notch end (the grasp and release errors add; a half turn makes them cancel), its far bottom edge
+landed on the notch shoulder, the hand pushed it down, it pivoted in the pads and fell back rib end up against the near
+wall. The check after the release merges the top-face blobs at the seated height (the pole camera splits a seated
+cassette's 12 mm top face in two between the holder's walls) and says seated only when that top is level with the seated
+height and nothing in the holder stands proud of it."""
 import math
 
 import numpy as np
 
 from lab_autonomy.executor import StepResult
-from lab_autonomy.transfer import PAD_X, TIP_BELOW_TCP, _pose, _rot_down
-from tasks.kit.routine import PickPlace
+from lab_autonomy.capacity import CAPS, check_trajectory
+from lab_autonomy.transfer import PAD_X, TIP_BELOW_TCP, _pose, _rot_down, smooth_path_time
+from tasks.kit.routine import Cuboid, PickPlace
 
 
 class Routine(PickPlace):
@@ -131,6 +145,90 @@ class Routine(PickPlace):
                 self.note("release_unreachable", side=side, flip=fl)
         return None, None
 
+    # ------------------------------------------------------------------ the arm's steady error (proprioception)
+    def _correct_xy(self, side, target, label, ck, off0=None, tol=0.0007):
+        """Settle, then the hand's measured TCP (forward kinematics of the measured joints) against the commanded
+        `target`; a residual over `tol` in x-y is commanded away (twice at most). `off0`: the x-y offset already in the
+        command. Returns the offset in use (the robot's own reading, never ground truth)."""
+        off = np.zeros(3) if off0 is None else np.array(off0, float)
+        for k in range(3):
+            self.ex.settle(float(self.rc["keyed"].get("read_settle_s", 0.3)))   # a steady reading, not the move's tail
+            q = np.asarray(getattr(self.bench.refresh(), side).q, float)
+            act = np.asarray(self.models[side].tcp_pose(q).position, float)
+            err = np.asarray(target.position, float) - act
+            err[2] = 0.0
+            self.note("xy_error", at=label, k=k, err_mm=[round(1e3 * float(v), 2) for v in err[:2]])
+            if math.hypot(float(err[0]), float(err[1])) < tol or k == 2:
+                break
+            off = off + err
+            r = self.linear(side, target.translated(dx=float(off[0]), dy=float(off[1])), holding=self.held is not None,
+                            label=f"{label}: correct", ck=ck)
+            if not r.ok:
+                break
+        return off
+
+    def slow_linear(self, side, target, *, label, ck, scale=0.25):
+        """A straight TCP line timed at `scale` of the contact caps (the kit's contact timing still ran the 3 cm into the
+        mouth in 0.54 s and the hand overshot 5.6 mm toward the notch mid-descent, v2 smoke): the careful last few cm into
+        a tight fit. Timing only: the same planner path, the same capacity check, nothing clamped."""
+        q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
+        pl = self.planners[side]
+        path = pl.cartesian(q0, target, step=0.004, **ck)
+        if path is None:
+            self.note("linear_failed", label=label, side=side, status=getattr(pl, "last_status", ""))
+            return StepResult(False, f"no straight-line path ({label})")
+        traj = smooth_path_time(path, CAPS.vmax_slow * scale, CAPS.amax_slow * scale * scale)
+        theta0 = self.ex.monitors[side].theta if self.ex else None
+        rep = check_trajectory(self.models[side], traj, payload_mass=self.mass if self.held is not None else 0.0, theta0=theta0)
+        self.note("linear", label=label, side=side, waypoints=len(path), duration=round(float(traj.duration), 2),
+                  capacity_ok=rep.ok, timing=f"slow x{scale}")
+        if not rep.ok:
+            return StepResult(False, f"capacity check failed ({label}): {rep.detail}")
+        return self.ex.follow(side, traj)
+
+    def at_grasp(self, side, pose, ck):
+        """The open hand around the cassette, before the fingers close: command the arm's steady error away, so the
+        cassette sits in the pads where the release plans it."""
+        self._correct_xy(side, pose, "at the grasp", ck)
+
+    # ------------------------------------------------------------------ the check after the release
+    def verify_place(self):
+        """Seated: the cassette's top face (its blobs merged: the pole camera can split a 12 mm top face standing
+        between the holder's walls) level with the seated height within 4 mm, at least 3/4 of its length along the
+        slot, and nothing in the holder standing proud of it (a cassette leaning on a wall or riding a shoulder)."""
+        self._no_colour = True
+        try:
+            cs, it = PickPlace.look(self, "place_check" if "place_check" in self.cur else "place")
+        finally:
+            self._no_colour = False
+        H = float(self.size[2])
+        tol = float(self.rc["keyed"].get("seated_tol_m", 0.004))
+        blobs = [c for c in cs if c.cells >= 12]
+        level = [c for c in blobs if abs(c.height - H) <= tol]
+        proud = [c for c in blobs if c.height > H + tol]
+        got = None
+        if level and not proud:
+            psi = math.radians(float(self.rc["keyed"]["key_yaw_deg"]))
+            u = np.array([math.cos(psi), math.sin(psi)])
+            w = np.array([-u[1], u[0]])
+            lo, hi, a_lo, a_hi = [], [], [], []
+            for c in level:
+                ax = abs(math.cos(c.yaw - psi))
+                half_u = 0.5 * (c.major * ax + c.minor * math.sqrt(max(0.0, 1 - ax * ax)))
+                half_w = 0.5 * (c.minor * ax + c.major * math.sqrt(max(0.0, 1 - ax * ax)))
+                s, t = float(c.center[:2] @ u), float(c.center[:2] @ w)
+                lo.append(s - half_u), hi.append(s + half_u), a_lo.append(t - half_w), a_hi.append(t + half_w)
+            L, Wd = max(hi) - min(lo), max(a_hi) - min(a_lo)
+            size = sorted(self.size[:2], reverse=True)
+            if L >= 0.75 * size[0] and Wd <= size[1] + 0.012:   # a top face read a few degrees off the slot's
+                # axis projects up to ~21 mm across (2 seated cells of the v1 final run read 20.2 and 20.8 mm)
+                mid = u * (max(hi) + min(lo)) / 2 + w * (max(a_hi) + min(a_lo)) / 2
+                got = Cuboid(np.array([mid[0], mid[1], max(c.center[2] for c in level)]), float(L), float(Wd),
+                             float(max(c.height for c in level)), psi, int(sum(c.cells for c in level)), region="place_check")
+        self.note("seated_check", ok=got is not None, level=len(level), proud=[c.as_dict() for c in proud],
+                  item=None if got is None else got.as_dict())
+        return got is not None, got
+
     def run_step(self, action):
         v = super().run_step(action)
         if getattr(self, "_turn_withheld", None) and not v.get("success"):
@@ -164,9 +262,20 @@ class Routine(PickPlace):
             return r
         ck_d = {**self._ck(side, holding=True), "ignore_env": "fingers"}
         ck_d.pop("dynamic", None)
-        r = self.linear(side, pose, holding=True, label="descend into the mouth", ck=ck_d, stroke=True)
+        # over the mouth (the cassette's bottom planned 3 cm above its release height, clear of the walls), settle and
+        # command the arm's steady error away; descend with that correction; correct again at the release height
+        over = pose.translated(dz=float(self.rc["keyed"].get("hover_m", 0.03)))
+        r = self.linear(side, over, holding=True, label="over the mouth", ck=ck_d)
         if not r.ok:
             return r
+        off = self._correct_xy(side, over, "over the mouth", ck_d)
+        # the last 3 cm slowly (v1's stroke speed overshot up to 7.6 mm toward the notch mid-descent, the kit's contact
+        # timing still 5.6 mm)
+        r = self.slow_linear(side, pose.translated(dx=float(off[0]), dy=float(off[1])), label="descend into the mouth",
+                             ck=ck_d, scale=float(self.rc["keyed"].get("descent_scale", 0.25)))
+        if not r.ok:
+            return r
+        self._correct_xy(side, pose, "at the release", ck_d, off0=off)
         self.ex.settle(0.1)
         self.caption("release")
         oq = self.open_q(it)

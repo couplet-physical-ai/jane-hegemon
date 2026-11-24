@@ -164,7 +164,7 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
         if realism3_sha(task_dir) != sha.get("realism3"):
             raise ValueError(f"{t['id']}: isaac/realism3.usda does not match task.json scene_sha256.realism3 "
                              f"(rebuild: python3 -m tasks.kit.realism.level3 {t['id']})")
-    if int(t.get("dressing_level") or 1) == 4:   # level 4: the light and carton-mesh layer as pinned
+    if int(t.get("dressing_level") or 1) in (4, 7):   # level 4: the light and carton-mesh layer as pinned (level 7 too)
         from .realism.level4 import realism4_sha   # noqa: PLC0415
         if realism4_sha(task_dir) != sha.get("realism4"):
             raise ValueError(f"{t['id']}: isaac/realism4.usda does not match task.json scene_sha256.realism4 "
@@ -174,7 +174,12 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
         if realism5_sha(task_dir) != sha.get("realism5"):
             raise ValueError(f"{t['id']}: isaac/realism5.usda does not match task.json scene_sha256.realism5 "
                              f"(rebuild: python3 -m tasks.kit.realism.level5 {t['id']})")
-    if int(t.get("dressing_level") or 1) >= 6:   # D87: level 6 (level 4 + an authored hero) as pinned
+    if int(t.get("dressing_level") or 1) == 7:   # D99 notes 10-11: level 7 (level 4 + worn, finished objects) as pinned
+        from .realism.level7 import realism7_sha   # noqa: PLC0415
+        if realism7_sha(task_dir) != sha.get("realism7"):
+            raise ValueError(f"{t['id']}: isaac/realism7.usda does not match task.json scene_sha256.realism7 "
+                             f"(rebuild: python3 -m tasks.kit.realism.level7 {t['id']})")
+    if int(t.get("dressing_level") or 1) == 6:   # D87: level 6 (level 4 + an authored hero) as pinned
         from .realism.level6 import realism6_sha   # noqa: PLC0415
         if realism6_sha(task_dir) != sha.get("realism6"):
             raise ValueError(f"{t['id']}: isaac/realism6.usda does not match task.json scene_sha256.realism6 "

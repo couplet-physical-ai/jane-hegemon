@@ -170,6 +170,20 @@ D99 note 9: a dim room hides what the realism canary sees, so lighting is never 
   - From step 2 the plan holds a family that fails rule B or C and refuses the step on rule A, naming the tasks.
   - Family 0 is reported, never held. A task without a ledger label is counted but gets no B/C verdict (the ledger
     check flags it).
+- **The lineage-10 look (D99 notes 10-11).** Levels 2-4 dressed the room and replaced cartons by photographed
+  cartons, but every other object the kit builds (heroes, jigs, fixtures, drawers, racks, vials, tools) kept one flat
+  colour and machine-sharp edges, and everything inside a work region was left untouched. Dressing level 7
+  (`tasks/kit/realism/level7.py`, key `kit7-…`, see `tasks/kit/realism/README.md`) gives each of them a real
+  material at its own scale (mean colour kept), rounded worn edges, grime where it collects and the labels real
+  fixtures carry, and puts the paperwork of the work on the bench. It goes over level 4 only under its own key, so
+  lineages 8 and 9 are untouched. Look experiments are logged in the canary log with `look` set (dev-set tasks only;
+  acceptance is decided on a held-out set). What makes a kit-built object look made, for authors:
+  - one flat colour per part, the same on every face and every copy;
+  - machine-sharp box edges;
+  - nothing printed (no part label, lot sticker, stamp or asset tag);
+  - no dirt at edges, corners and seams, no handling marks;
+  - a bare, tidy bench with nothing of the work done at it;
+  - and light shows all of this: never use a dim room to hide it.
 
 ## Known gaps (overseer ruling, Nov 23)
 

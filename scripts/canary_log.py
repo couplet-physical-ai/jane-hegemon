@@ -29,6 +29,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from tasks import canary_refusals as CR  # noqa: E402  (stdlib only: the per-call records, D69 / D99 note 13)
 FTV = Path(os.environ.get("JH_FT_VALIDATE", "/data/jane-hegemon/sealed/ft-validate"))
 SEALED_LEDGER = Path(os.environ.get("JH_DIVERSITY_SEALED", "/data/jane-hegemon/sealed/diversity/heldout.json"))
 OUT = Path("/data/jane-hegemon/era2")
@@ -40,6 +43,16 @@ LABELS = ("normal", "dim", "bright", "variable")
 BOX = re.compile(r"\b(box|carton|case)\b")
 COLS = ("task", "era", "family", "batch", "room", "lighting_label", "lighting", "hero_kind", "window", "at",
         "task_k", "task_n", "control_k", "control_n", "window_verdict", "pooled_verdict", "status", "record")
+# D99 note 13: per window and per arm (task, dressed control, undressed control), from the stored per-call records
+ARMS = (("task", "task"), ("dressed", "control_dressed"), ("undressed", "control"))
+ARM_COLS = ("calls", "refused", "refusal_rate", "lost", "lost_rate", "refused_by_q", "worst_probe")
+COLS = COLS + ("attempts_max",) + tuple(f"{a}_{c}" for a, _ in ARMS for c in ARM_COLS) + \
+    ("second_pass_calls", "void_10pct")
+COLS = COLS + ("look",)
+# look experiments (D99 notes 10-11, worker era2-realism): canary windows of DEV-SET tasks on a new look key (and the
+# same window's re-ask of the task's recorded old-look frames, for a paired comparison). They are not admission
+# records: their rows carry `look` (the key, or "recorded" for the old-look re-ask) and never enter the aggregates above.
+LOOK_LEDGER = Path(os.environ.get("JH_LOOK_LEDGER", "/data/jane-hegemon/sealed/ft-validate/_realism/look-windows.jsonl"))
 # what the blind answers call out in lit scenes: (name, pattern); counted once per answer sentence
 CALLOUTS = [
     ("rendered / CG look", r"render|computer[- ]generated|\bCG\b|CGI|3D model|game engine|video ?game"),
@@ -97,8 +110,8 @@ def _verdict(w: dict) -> str:
     for k in ("verdict_v2", "verdict", "verdict_v1"):
         if isinstance(w.get(k), bool):
             return "pass" if w[k] else "fail"
-    if isinstance(v, str) and v.split(" ")[0] in ("inconclusive", "pending"):
-        return v.split(" ")[0]   # a recorded non-verdict (instrument degraded, second window not run)
+    if isinstance(v, str) and v.split(" ")[0] in ("inconclusive", "pending", "void"):
+        return v.split(" ")[0]   # a recorded non-verdict (instrument degraded, second window not run, D99 note 13 void)
     return "?"
 
 
@@ -136,15 +149,17 @@ def record_windows(canary: dict) -> tuple[list[dict], str, list[str]]:
         verdict = _verdict(w)
         if verdict == "?":
             probs.append(f"window {_wid(w.get('dir'))}: no verdict")
-        out.append({"window": _wid(w.get("dir")), "dir": w.get("dir"), "at": w.get("at") or b.get("at") or "",
+        out.append({"window": _wid(w.get("dir")), "dir": w.get("dir"), "control_run": crun,
+                    "at": w.get("at") or b.get("at") or "",
                     "task_k": k, "task_n": n, "control_k": ck,
                     "control_n": (c or {}).get("n") or n, "window_verdict": verdict})
     pooled = None
     if isinstance(b.get("pooled"), list) and b["pooled"]:
         pooled = _verdict(b["pooled"][-1])
     if pooled in (None, "?"):
-        pooled = str(canary.get("outcome") or b.get("outcome") or "").split(" ")[0]
-        if pooled not in ("pass", "fail", "inconclusive", "pending"):
+        pooled = str(canary.get("outcome") or b.get("outcome") or "")
+        pooled = "not-measurable" if pooled.startswith("not measurable") else pooled.split(" ")[0]   # D99 note 13
+        if pooled not in ("pass", "fail", "inconclusive", "pending", "not-measurable"):
             pooled = _verdict(b) if len(out) == 1 else "?"
     if pooled == "?":
         probs.append("no pooled verdict / outcome")
@@ -166,7 +181,14 @@ def disk_windows(tid_dir: Path) -> list[dict]:
                 at = wt.read_text().split()[0]
             except (OSError, IndexError):
                 pass
-        out.append({"window": w.name, "dir": str(w / "task"), "at": at, "task_k": t["k"], "task_n": t["n"],
+        share = w / "control-shared-from.txt"
+        try:
+            cbase = Path(share.read_text().strip()) if share.is_file() else w
+        except OSError:
+            cbase = w
+        crun = cbase / "control-dressed" if (cbase / "control-dressed").is_dir() else cbase / "control"
+        out.append({"window": w.name, "dir": str(w / "task"), "control_run": str(crun), "at": at,
+                    "task_k": t["k"], "task_n": t["n"],
                     "control_k": (c or {}).get("k"), "control_n": (c or {}).get("n"), "window_verdict": "?"})
     return out
 
@@ -214,9 +236,103 @@ def collect(repo: Path = REPO, ftv: Path = FTV) -> dict:
         for w in disk_windows(d):
             lab = (sidx or {}).get(d.name, {}).get("lighting_label") or "?"
             sealed_wins.append({"lighting_label": lab, "task_key": d.name})
+    for r in rows:
+        r.update(refusal_cells(r))
     rows.sort(key=lambda r: (r["task"], r["at"], r["window"]))
-    return {"rows": rows, "problems": problems, "sealed": sealed_wins, "ledger": led, "batch_order": order,
+    for r in rows:
+        r["look"] = "recorded"
+    look_rows = look_windows(public, led)
+    return {"rows": rows, "look_rows": look_rows, "problems": problems, "sealed": sealed_wins, "ledger": led, "batch_order": order,
             "sealed_ledger_readable": sidx is not None}
+
+
+_arm_cache: dict[str, dict | None] = {}
+
+
+def look_windows(public: dict, led: dict, path: Path = LOOK_LEDGER) -> list[dict]:
+    """The look-experiment ledger (kind window / pooled rows) -> tsv-shaped rows with `look` (public tasks only)."""
+    if not path.is_file():
+        return []
+    wins, pooled = [], {}
+    for line in path.read_text().splitlines():
+        try:
+            x = json.loads(line)
+        except ValueError:
+            continue
+        if x.get("kind") == "window":
+            wins.append(x)
+        elif x.get("kind") == "pooled":
+            for w in x.get("windows") or []:
+                pooled[(Path(w).name, x.get("arm_dir"))] = x.get("outcome")
+    last = {}
+    for x in wins:   # a re-verdict of the same window and arm replaces the earlier row
+        last[(Path(x["wdir"]).name, x["arm_dir"])] = x
+    out = []
+    for (wname, arm_dir), x in sorted(last.items()):
+        tid = x.get("tid")
+        if tid not in public:
+            continue
+        tj, e = public[tid], led.get(tid, {})
+        objs = e.get("objects") or []
+        fam = tj.get("family")
+        out.append({"task": tid, "era": 2 if (fam is not None or e.get("family")) else 1,
+                    "family": FAMILIES.get(fam) if isinstance(fam, int) else (e.get("family") or "pick-and-place"),
+                    "batch": e.get("batch") or "?",
+                    "room": re.sub(r"\s+", " ", str(tj.get("room") or re.split(r"[,:]", str(tj.get("setting") or ""),
+                                                                                maxsplit=1)[0])).strip().lower() or "?",
+                    "lighting_label": e.get("lighting_label") or "?",
+                    "lighting": re.sub(r"\s+", " ", str(tj.get("lighting") or ""))[:80].replace("\t", " "),
+                    "hero_kind": ("box" if BOX.search(str(objs[0].get("class", ""))) else "non-box") if objs else "?",
+                    "window": wname, "at": x.get("at") or "", "task_k": x.get("T"), "task_n": x.get("probes"),
+                    "control_k": x.get("C"), "control_n": x.get("probes"), "window_verdict": x.get("window") or "?",
+                    "pooled_verdict": pooled.get((wname, arm_dir), "?"), "status": e.get("status") or tj.get("pool") or "?",
+                    "record": x.get("wdir", "") + "/" + arm_dir,
+                    "look": x.get("look") if x.get("arm") == "new" else "recorded"})
+    return out
+
+
+def arm_dirs(r: dict) -> dict:
+    """A window row -> {task, control_dressed, control} dirs (None when not known)."""
+    c = Path(r["control_run"]) if r.get("control_run") else None
+    dressed = c if c is not None and c.name == "control-dressed" else None
+    und = (c.parent / "control") if dressed is not None else c
+    return {"task": Path(r["dir"]) if r.get("dir") else None, "control_dressed": dressed, "control": und}
+
+
+def arm_record(d: Path | None) -> dict | None:
+    if d is None:
+        return None
+    k = str(d)
+    if k not in _arm_cache:
+        _arm_cache[k] = CR.arm_refusals(d)
+    return _arm_cache[k]
+
+
+def refusal_cells(r: dict) -> dict:
+    """D99 note 13 columns for one window row (arms read from their per-call records; '-' when not stored)."""
+    out: dict = {"_arms": {}}
+    dirs = arm_dirs(r)
+    att, second, void = set(), 0, False
+    for short, key in ARMS:
+        a = arm_record(dirs[key])
+        out["_arms"][key] = (str(dirs[key]), a) if a else None
+        if not a:
+            continue
+        if a.get("attempts_max"):
+            att.add(str(a["attempts_max"]))
+        second += a.get("second_pass_calls") or 0
+        void = void or a["lost_rate"] > CR.LOST_MAX
+        out.update({f"{short}_calls": a["calls"], f"{short}_refused": a["refused_calls"],
+                    f"{short}_refusal_rate": a["refusal_rate"], f"{short}_lost": a["lost"],
+                    f"{short}_lost_rate": a["lost_rate"],
+                    f"{short}_refused_by_q": "/".join(str(q["refused_calls"]) for q in a["by_question"]),
+                    f"{short}_worst_probe": (f"{a['worst_probe']} ({a['by_probe'][a['worst_probe']]['refused_calls']})"
+                                             if a.get("worst_probe") else None)})
+    if out["_arms"].get("task"):
+        out["attempts_max"] = ",".join(sorted(att)) or None
+        out["second_pass_calls"] = second
+        out["void_10pct"] = "void" if void else "ok"
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ aggregates
@@ -282,6 +398,96 @@ def callouts(rows: list[dict]) -> list[tuple[str, int, str]]:
                                 q = re.sub(r"[*_`]+", "", s[i:j]).strip()
                                 quote[name] = re.sub(r"\s+", " ", q)
     return [(n, c, quote.get(n, "")) for n, c in cnt.most_common()]
+
+
+def refusals_md(rows: list[dict]) -> list[str]:
+    """The md's "Refusals" section (D99 note 13): arms with per-call records only; a control run shared by several
+    windows counts once in the arm totals."""
+    def per_call(a):
+        return a and a.get("answers") and a.get("tries_recorded") == a["answers"]
+
+    def agg():
+        return {"runs": 0, "calls": 0, "refused": 0, "answers": 0, "lost": 0, "over": 0}
+
+    def add(g, a):
+        g["runs"] += 1
+        g["calls"] += a["calls"]
+        g["refused"] += a["refused_calls"]
+        g["answers"] += a["answers"]
+        g["lost"] += a["lost"]
+        g["over"] += a["lost_rate"] > CR.LOST_MAX
+
+    def cells(g):
+        return (f"{g['runs']} | {g['calls']} | {_pct(g['refused'], g['calls'])} | {g['answers']} | "
+                f"{_pct(g['lost'], g['answers'])} | {g['over']}")
+
+    names = {"task": "task", "control_dressed": "dressed control", "control": "undressed control"}
+    arm, seen = {k: agg() for k in names}, set()
+    byq: dict = defaultdict(lambda: {k: agg() for k in names})
+    lab, obj = defaultdict(agg), defaultdict(agg)
+    void = {"windows": 0, "any": 0, **{k: 0 for k in names}}
+    void2 = dict(void)
+    for r in rows:
+        arms = r.get("_arms") or {}
+        if not all(per_call((arms.get(k) or (None, None))[1]) for k in ("task",)):
+            continue
+        for v, era_ok in ((void, True), (void2, r["era"] == 2)):
+            if not era_ok:
+                continue
+            v["windows"] += 1
+            over = [k for k in names if per_call((arms.get(k) or (None, None))[1]) and arms[k][1]["lost_rate"] > CR.LOST_MAX]
+            v["any"] += bool(over)
+            for k in over:
+                v[k] += 1
+        t = arms["task"][1]
+        add(lab[r["lighting_label"]], t)
+        add(obj[r["hero_kind"]], t)
+        for k in names:
+            x = arms.get(k)
+            if not x or not per_call(x[1]) or x[0] in seen:
+                continue
+            seen.add(x[0])
+            add(arm[k], x[1])
+            for q in x[1]["by_question"]:
+                g = byq[q["q"]][k]
+                g["runs"] += 1
+                g["calls"] += q["calls"]
+                g["refused"] += q["refused_calls"]
+                g["answers"] += q["answers"]
+                g["lost"] += q["lost"]
+                g["over"] += q["lost_rate"] > CR.LOST_MAX
+    tot = agg()
+    for g in arm.values():
+        for k in tot:
+            tot[k] += g[k]
+    head = "| runs | calls | refused calls | answers | answers lost | runs over 10 % |"
+    L = ["", "## Refusals (D69, D99 note 13)", "",
+         "From the stored per-call records (`answers[].tries` in each probe's canary.json; the windows whose task arm "
+         "has them). A refused call is one the canary model stopped with `stop_reason: refusal` (the cyber safeguard); "
+         "an answer is lost when all its calls (at most 7) came back refused, empty or cut. A control run shared by "
+         "several windows counts once here. The old empty-answer second pass (a probe re-run once) is not counted in "
+         "these totals; its calls are in the tsv's `second_pass_calls`.", "",
+         "| arm " + head, "|---|---|---|---|---|---|---|"]
+    for k, nm in names.items():
+        L.append(f"| {nm} | {cells(arm[k])} |")
+    L.append(f"| **all** | {cells(tot)} |")
+    L += ["", "### Task arm by room lighting label", "", "| lighting " + head, "|---|---|---|---|---|---|---|"]
+    for k in sorted(lab, key=lambda x: (x not in LABELS, LABELS.index(x) if x in LABELS else 0, x)):
+        L.append(f"| {k} | {cells(lab[k])} |")
+    L += ["", "### Task arm by object class (hero kind)", "", "| hero " + head, "|---|---|---|---|---|---|---|"]
+    for k in sorted(obj):
+        L.append(f"| {k} | {cells(obj[k])} |")
+    L += ["", "### By question (refused calls / calls; answers lost / answers)", "",
+          "| question | task | dressed control | undressed control |", "|---|---|---|---|"]
+    for q in sorted(byq):
+        L.append(f"| Q{q} | " + " | ".join(f"{_pct(byq[q][k]['refused'], byq[q][k]['calls'])}; lost "
+                                          f"{_pct(byq[q][k]['lost'], byq[q][k]['answers'])}" for k in names) + " |")
+    L += ["", "### Windows that would be void at the 10 % threshold (any arm's lost rate > 10 %)", "",
+          "| windows | void (any arm) | task arm over | dressed over | undressed over |", "|---|---|---|---|---|"]
+    for nm, v in (("all", void), ("Era 2", void2)):
+        L.append(f"| {nm}: {v['windows']} | {_pct(v['any'], v['windows'])} | {v['task']} | {v['control_dressed']} | "
+                 f"{v['control']} |")
+    return L
 
 
 # ------------------------------------------------------------------------------------------------ outputs
@@ -376,15 +582,52 @@ def markdown(c: dict) -> str:
           f"(Era 1 {len({r['task'] for r in era[1]})}, Era 2 {len({r['task'] for r in era[2]})}).",
           "- Not counted: the canary instrument experiments under the authors' dirs (`_ft7/ab`, `_plook`, ...) and the "
           "shared control runs; they are not task canaries."]
+    L += refusals_md(rows)
     sl = Counter(w["lighting_label"] for w in c["sealed"])
     L += ["", "## Tasks without a public package (counts only)", "",
           f"{len(c['sealed'])} canary window(s) of {len({w['task_key'] for w in c['sealed']})} task(s) whose package is "
           f"sealed or held out; verdicts are not recorded outside their sealed dirs. By lighting label"
           f"{'' if c['sealed_ledger_readable'] else ' (sealed supplement not readable: ?)'}: "
           + (", ".join(f"{k} {v}" for k, v in sorted(sl.items())) or "none") + "."]
+    L += look_markdown(c.get("look_rows") or [])
     if c["problems"]:
         L += ["", f"## Malformed records ({len(c['problems'])})", ""] + [f"- {p}" for p in c["problems"]]
     return "\n".join(L) + "\n"
+
+
+def look_markdown(lr: list[dict]) -> list[str]:
+    """The look-experiment section: per task and look, the windows and the pooled verdict; and the pooled failure
+    rate per look x hero kind in rooms that are not dim."""
+    if not lr:
+        return []
+    L = ["", "## Look experiments (D99 notes 10-11; dev-set tasks only, not admission records)", "",
+         "Canary windows on a new look key, each with the same window's re-ask of the task's own recorded (old-look) "
+         "probe frames against the same dressed control (`look` = recorded). Two windows >= 30 min apart pool under "
+         "D86's rule. Rows: `canary-log.tsv` with `look` set.", "",
+         "| task | hero | lighting | room | look | windows (task k/n vs control k/n, verdict) | pooled |",
+         "|---|---|---|---|---|---|---|"]
+    by = defaultdict(list)
+    for r in lr:
+        by[(r["task"], r["look"])].append(r)
+    for (t, lk), rs in sorted(by.items()):
+        r0 = rs[0]
+        ws = "; ".join(f"{r['window']}: {r['task_k']}/{r['task_n']} vs {r['control_k']}/{r['control_n']} "
+                       f"{r['window_verdict']}" for r in sorted(rs, key=lambda r: r["at"]))
+        pv = next((r["pooled_verdict"] for r in rs if r["pooled_verdict"] != "?"), "?")
+        L.append(f"| {t} | {r0['hero_kind']} | {r0['lighting_label']} | {r0['room']} | {lk} | {ws} | {pv} |")
+    agg = defaultdict(lambda: [0, 0])
+    for (t, lk), rs in by.items():
+        pv = next((r["pooled_verdict"] for r in rs if r["pooled_verdict"] in ("pass", "fail")), None)
+        if pv is None:
+            continue
+        lit = "dim" if rs[0]["lighting_label"] == "dim" else "not dim"
+        k = (lk, rs[0]["hero_kind"], lit)
+        agg[k][1] += 1
+        agg[k][0] += pv == "fail"
+    if agg:
+        L += ["", "Pooled failures by look, hero kind and lighting: " + "; ".join(
+            f"{lk} {h} {lit} {_pct(f, n)}" for (lk, h, lit), (f, n) in sorted(agg.items())) + "."]
+    return L
 
 
 def main(argv=None) -> int:
@@ -397,7 +640,7 @@ def main(argv=None) -> int:
     if a.cmd == "build":
         out = Path(a.out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        (out / "canary-log.tsv").write_text(tsv(c["rows"]))
+        (out / "canary-log.tsv").write_text(tsv(c["rows"] + (c.get("look_rows") or [])))
         (out / "canary-log.md").write_text(markdown(c))
         print(f"wrote {out}/canary-log.tsv ({len(c['rows'])} windows) and canary-log.md")
     if a.check or not a.cmd:

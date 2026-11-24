@@ -78,7 +78,7 @@ def dressed(t: dict, specs: list[dict]) -> list[dict]:
     if int(t.get("dressing_level") or 1) < 3:
         return specs
     from stage.round import kit_dressing   # noqa: PLC0415
-    from tasks.kit.realism.level6 import task_key   # noqa: PLC0415  (levels 3-6)
+    from tasks.kit.realism.level7 import task_key   # noqa: PLC0415  (levels 3-7)
     return kit_dressing(specs, task_key(t))
 
 
