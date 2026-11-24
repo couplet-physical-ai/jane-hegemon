@@ -232,5 +232,27 @@ class Gate(unittest.TestCase):
         self.assertFalse((self.run_dir / C.FAILED).exists())
 
 
+class TouchHook(unittest.TestCase):
+    """D99: an Era-2 exam adds floor.touch:make_hook to every floor cell (stage/touchspec.py); expected() allows it
+    (lineage 9's gen-0 gate held on 'compiled hooks within the exam's'). An Era-1 exam is unchanged."""
+    EX8 = REPO / "pack" / "exams" / "lineage-8.json"
+    EX9 = REPO / "pack" / "exams" / "lineage-9.json"
+
+    def test_era2_allows_touch_and_compiled_hooks_pass(self):
+        exp = C.expected(json.loads(self.EX9.read_text()))
+        self.assertIn("floor.touch:make_hook", exp["hooks_allowed"])
+        code = ("import json; from stage import conformance as CF; p,e=CF.load_exam(%r); x=CF.expected(e); "
+                "print(json.dumps([(n, w == f()) for n,w,f in CF.compiled_checks(e,x)]))" % str(self.EX9))
+        out = subprocess.run(["python3", "-c", code], cwd=REPO, capture_output=True, text=True, timeout=300,
+                             env={**os.environ, "JH_EXAM": str(self.EX9)}, check=True).stdout
+        rows = dict(json.loads(out.strip().splitlines()[-1]))
+        self.assertTrue(rows["compiled hooks within the exam's"])
+
+    def test_era1_unchanged(self):
+        exp = C.expected(json.loads(self.EX8.read_text()))
+        self.assertNotIn("floor.touch:make_hook", exp["hooks_allowed"])
+        self.assertEqual(exp["hooks_allowed"], ["floor.liberrors:make_hook", "floor.vla:make_hook", "floor.vlm:make_hook"])
+
+
 if __name__ == "__main__":
     unittest.main()
