@@ -413,30 +413,23 @@ class Rehearsal:
         say(f"lanes: {self.boxes} (campaigns {sorted(self.campaigns)}, bookings {self.bookings})")
 
     def hold(self, box: str, n: int, want: str) -> str | None:
-        """A booking held by a live `era2_box.py run ... -- sleep` (its own session): it lasts while the holder lives
-        (era2_box HARD_S, 6 h), so a rehearsal longer than a plain booking's 120 min keeps its lanes; release() ends it
-        by the holder's exact process group. -> the booking id, or None (refused; the reason in _last_hold_out)."""
-        logp = self.out / f"hold-{box}.log"
-        lf = open(logp, "w")
-        pr = subprocess.Popen(["python3", str(HERE / "scripts/era2_box.py"), "run", "--worker", self.a.worker, "--box", box,
-                               "--lanes", str(n), "--minutes", "120", "--lab-commit", want, "--purpose",
-                               f"jh-rehearse: whole-generation rehearsal of {self.exam_path.name} (D106; stage.lanes ports "
-                               "8900+)", "--", "sleep", str(4 * 3600)], cwd=str(HERE), stdin=subprocess.DEVNULL,
-                              stdout=lf, stderr=lf, start_new_session=True,
-                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
-        for _ in range(60):
-            time.sleep(3)
-            txt = logp.read_text(errors="replace")
-            m = re.search(r"\b(b\d{4}-[0-9a-f]{4})\b", txt)
-            if pr.poll() is not None:
-                self._last_hold_out = txt
-                return None
-            if m:
-                self.holders[m.group(1)] = pr.pid
-                return m.group(1)
-        self._last_hold_out = logp.read_text(errors="replace")
-        os.killpg(pr.pid, signal.SIGTERM)
-        return None
+        """A booking held by this rehearsal's own process (`era2_box.py book --hold-pid <this pid> --hold-ledger <OUT>`,
+        jh-booking-renew): renewed while this process lives (at most era2_box HARD_S, 12 h), ended 10 min after it is
+        gone, kept as `overrun` while a lane tagged with this OUT still runs on the box; release() ends it at once. (Was
+        a `run ... -- sleep 4h` holder: it let the lanes go after 4 h while the rehearsal ran on.) -> the booking id, or
+        None (refused; the reason in _last_hold_out)."""
+        r = self.sh(["python3", HERE / "scripts/era2_box.py", "book", "--worker", self.a.worker, "--box", box,
+                     "--lanes", str(n), "--minutes", "120", "--lab-commit", want, "--hold-pid", str(os.getpid()),
+                     "--hold-ledger", str(self.out), "--purpose",
+                     f"jh-rehearse: whole-generation rehearsal of {self.exam_path.name} (D106; stage.lanes ports 8900+)"],
+                    600, cwd=HERE)
+        txt = (r.stdout or "") + (r.stderr or "")
+        (self.out / f"hold-{box}.log").write_text(txt)
+        m = re.search(r"\bbooked (b\d{4}-[0-9a-f]{4})\b", r.stdout or "")
+        if r.returncode or not m:
+            self._last_hold_out = txt
+            return None
+        return m.group(1)
 
     def ready_lab(self, b: dict) -> str | None:
         code = ("import json, sys\nfrom stage import box as B\nb = json.loads(sys.argv[1])\n"

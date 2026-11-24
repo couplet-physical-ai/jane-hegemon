@@ -232,8 +232,12 @@ to the exam or the digest.
   scoring-class boxes holding lineage 10's lab tree (`~/jh/lab/ff45e74`) beside their READY tree. The result
   (`/data/jane-hegemon/reference/results/lineage-10.json`) is due before generation 1's verdict.
 - **What the operator does before generation 0's round ends (best: before lineage 10 starts):**
-  1. book lanes on such boxes (`python3 scripts/era2_box.py book --worker hegemon --box <id> --lanes <n> --minutes 120
-     --lab-commit ff45e74 --purpose "lineage 10 reference arm"`, then `extend` until the result exists). The ff45e74 tree is
+  1. book lanes on such boxes, **held by the arm's unit** (jh-booking-renew, Nov 24: a plain booking ends 120 min after
+     its start, before generation 0's round is over): `python3 scripts/era2_box.py book --worker hegemon --box <id>
+     --lanes <n> --minutes 120 --hold-unit jh-refarm-lineage-10 --hold-ledger /data/jane-hegemon/reference/runs/lineage-10
+     --lab-commit ff45e74 --purpose "lineage 10 reference arm"`. It is renewed on every bookings call while it waits for
+     the unit to start and while the unit runs (at most 12 h after the booking), ends 10 min after the unit is gone, and is
+     kept as `overrun` (`list`) while an arm lane still runs on the box. No `extend` needed. The ff45e74 tree is
      beside READY on the US g7.8xlarge Era-2 boxes (RTX PRO 4500, D114: f3-s2-1, f1-known-1, f3-known-2, f7-known-1,
      f7-s2-1, f6-s2-1 at the time of writing; `scripts/era2_box.py list` shows "scoring class"). Never the Tokyo pool
      (L40S) and never the RTX PRO 6000 boxes until D114's way-back test has passed. Size: lineage 9's arm ran 49 cells in 33 min on 4 lanes; lineage 10's first-time dev block
@@ -445,7 +449,8 @@ Rewritten by era2-freeze-l10 (Nov 24 ~14:00Z); the working log with every result
 2. **The cut-off** (Hegemon writes the minute in box-share.txt: lineage 9's last generation-1 night has ended).
    Tasks READY on main and with rows in era2-l10-records' `l10-conditions.json` then are the exam's (strict D111: a
    task without a row is cut whole).
-3. **P3, one script** (`/data/jane-hegemon/scratch/era2-freeze-l10/p3.sh`; the handoff has the exact call), after
+3. **P3, one script** (its code part is on main since 14:31Z: 9bd09885 = night.remote + veil-scrub + boundary.patch +
+   l10-gate-closed 15fbabfd, full suite green first; what is left is the exam + rule push) (`/data/jane-hegemon/scratch/era2-freeze-l10/p3.sh`; the handoff has the exact call), after
    three signals: the cut-off minute, Hegemon's D112 rule-1 call (dry3 PASSED -> `--paused`), jh-gate-review's verdict
    line in freeze-l10.md (SHIP -> `--gate ship`, else `--gate interim`):
    - code push: night.remote /usr sync (b84635b) + `l10-veil-scrub` (7368b38) + the folded `boundary.patch` (0f2fa12)
@@ -464,7 +469,11 @@ Rewritten by era2-freeze-l10 (Nov 24 ~14:00Z); the working log with every result
    exam (lineage 9's known + first-time dev; its sealed carried tasks by the Vault; T915 and T974 withdrawn; D111
    cuts re-applied); keeps the hand-written rule; live sync + checklist; the freeze (Vault draw, digest); the D108
    rule-12 sealed purge over every running box (rc != 0 blocks the start, retried hourly); the rule-7 jh-l1
-   old-bundle purge (per_cell); start; the world marker. The reference arm spawns after generation 0's round.
+   old-bundle purge (per_cell: lineage 9's c29d50327 / cecb91a8b-style full bundles go; never blocks); start; the world
+   marker; then generation 0's in-round conformance gate (so the purge runs BEFORE the per_cell row is read). Whatever
+   the purge left (a bundle written within 30 min of a running job) reads as the per_cell row = HISTORY:
+   CONFORMANCE-REVIEW, never a hold (stage/tests/test_conformance.py PerCellRowIsHistory). The boundary checklist
+   reads host rows only (no box rows). The reference arm spawns after generation 0's round.
 6. **By hand at the boundary (Hegemon or the worker he names); none of them holds the lineage:**
    - D114 hand-over (section above): `lineages/lineage-10/d114-tools/handover.py --apply` as soon as lineage 9 has
      ended (writes `launch-types.json`, moves jh-l1-1 / jh-l1-5 to jh-era2-pool6k); then their lab trees, purge
@@ -473,8 +482,12 @@ Rewritten by era2-freeze-l10 (Nov 24 ~14:00Z); the working log with every result
      `/data/jane-hegemon/driver/refarm-boxes-lineage-10.json` before generation 0's round ends.
    - P4: `l10-tenant-rule` (dry run 10:58Z clean: 8 of 8 Era-2 boxes DEFER -> "busy (ours)"):
      `timeout 900 python3 scripts/tenant_dryrun.py --prefix jh-era2-` from a worktree at the branch, then merge.
-   - The core update: `~/src/hegemon` to hegemon `78d374e5` (PR #18, merged 14:06Z) after lineage 9's final ends and
-     before lineage 10 starts, then the pack suites against it (D113 section).
+   - **The core update (a named hand step; the start waits for it):** `~/src/hegemon` to hegemon `78d374e5` (PR #18,
+     merged 14:06Z) after lineage 9's final ends, then the pack suites against it (D113 section). Enforced: with
+     `champion_repeat.gate` in the exam, stage/conformance.py has a host row "hegemon core records a void generation"
+     (HEGEMON_CORE's core/pack.ts exports VOID_GENERATION_HOOK = true; main 5325c86c); the driver's boundary checklist
+     does not start lineage 10 on a mismatch and retries hourly. So the boundary cannot start lineage 10 on core
+     4c960f8; the start follows the core step within the hourly retry.
    - jh-gen-label's fix list ("gen 0" in state.json/LAST.md during generation 1) when it arrives.
    - Read lineage 10's first rt dir (D110 section) and the first `libscan` events.
 

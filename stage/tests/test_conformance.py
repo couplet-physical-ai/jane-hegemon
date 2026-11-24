@@ -46,6 +46,41 @@ class Host(unittest.TestCase):
         self.assertFalse(host_row(rows, "JH_EXAM is lineage-4.json")["ok"])
 
 
+class PerCellRowIsHistory(unittest.TestCase):
+    """Hegemon 14:42Z (lineage 10's start): the per_cell row (old task bundles left on a box: lineage 9's on jh-l1, other
+    workers' on shared boxes) is HISTORY: it goes to CONFORMANCE-REVIEW and never holds the round; the live apparatus
+    rows (READY / lab tree / running labs / dressing layer / boot) stay the only box rows that repair, drain or hold."""
+
+    def test_per_cell_row_is_not_a_live_row(self):
+        key = "task packages outside the running cells (task_packages per_cell)"
+        rep = {"mismatches": [{"where": "jh-jh-l1-3", "key": key, "want": [], "have": ["jh/srcs/cecb91a8b/tasks/T533"]}]}
+        self.assertEqual(C.live_rows(rep), [])
+        self.assertEqual([m["key"] for m in C.history_rows(rep)], [key])
+        self.assertNotIn(key, C.STATE_KEYS)
+
+
+class CoreVoidHook(unittest.TestCase):
+    """D113 (Hegemon 14:22Z): lineage 10 never starts on a core without the void-generation hook while its exam has the
+    champion-repeat gate (a host row: the boundary checklist blocks on a mismatch); no row without the key."""
+
+    def core(self, d: Path, text: str) -> dict:
+        (d / "core").mkdir(exist_ok=True)
+        (d / "core" / "pack.ts").write_text(text)
+        return {"HEGEMON_CORE": str(d / "core" / "cli.ts"), "JH_EXAM": str(EX4), "JH_LAB_COMMIT": "cce64b7"}
+
+    def test_row_only_with_the_gate_key_and_it_reads_the_core(self):
+        import tempfile
+        gated = {**EXAM4, "champion_repeat": {"gate": True, "from_gen": 1}}
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.dict(os.environ, self.core(Path(td), "export const X = 1;\n")):
+                self.assertFalse(any(r["key"] == C.CORE_VOID_KEY for r in C.host_checks(EX4, EXAM4, None)))
+                self.assertFalse(host_row(C.host_checks(EX4, gated, None), C.CORE_VOID_KEY)["ok"])   # old core
+            with mock.patch.dict(os.environ, self.core(Path(td), "export const VOID_GENERATION_HOOK = true;\n")):
+                self.assertTrue(host_row(C.host_checks(EX4, gated, None), C.CORE_VOID_KEY)["ok"])
+            with mock.patch.dict(os.environ, {"HEGEMON_CORE": str(Path(td) / "none" / "cli.ts")}):
+                self.assertFalse(host_row(C.host_checks(EX4, gated, None), C.CORE_VOID_KEY)["ok"])  # unreadable: not ok
+
+
 class BoxRows(unittest.TestCase):
     EXP = None
 
