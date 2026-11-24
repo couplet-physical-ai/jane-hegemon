@@ -165,6 +165,15 @@ each a min-jerk joint trajectory through `Executor.follow` with the controls mon
 - No PhysX instability under the ceiling at any load: no blow-up, no oscillation, and the arm settles or keeps falling
   smoothly.
 
+**Pick-and-place parity** (scripted P4a, 6 conditions x reg/hard x 2 validation seeds = 24 cells per arm, same boxes and
+seeds):
+
+- Ideal: 22/24 (strict 18). Recorded: 20/24 (strict 16).
+- Paired flips: 2 ideal-only, 0 recorded-only. Both are missing_object cells. One of them, s962436, also flips within
+  each variant when repeated. Overall, 3 of the 23 repeated cells disagree with themselves, so the gap is within noise.
+- Both variants: 0 torque trips, 0 thermal trips, 0 pre-check refusals, 0 stalls.
+- Peak torque is 0.49 of the monitor's peak in both (J2 at most about 20 N m): the ceiling never binds in pick-and-place.
+
 **Routines** (scripted teacher, validation offsets 16-19, nominal x reg/hard = 8 cells per task per arm, one g6e box):
 
 | task | ideal | recorded | flips (ideal-only / recorded-only) | monitor trips (cells) | peak J2 / J4 |
