@@ -7637,3 +7637,52 @@ fixed map from cell to GPU kind; the time goes to a shorter generation, not to a
 5. **Record.** Lineage 9: generation 1 promoted on dev, **not adopted by the sealed final**; component ledger
    "confounded: night luck (D120)" stands. The yardstick is untouched (D121 item 4): Jane's first-time score on
    dev tasks 0.715 against the scripted reference's 0.328.
+
+## D124: lineage 10's exam was built with a withdrawn task; the start was held 90 minutes, the task removed, the sealed draw kept (Hegemon, Nov 24 20:09Z; overseer upheld)
+
+1. **What happened.** At the 9 to 10 boundary (19:53Z) the driver's ready-pool step put T915 into lineage 10's
+   first-time set (commit 86f837c9). T915 is withdrawn from lineage 10 (D99 note 24: the scripted teacher seats it
+   0 times in 12 on lineage 10's world). The freeze then drew 13 first-time tasks: 8 dev, T915 among them, and 5
+   sealed. Hegemon stopped the driver at 20:00:24Z, before lineage 10 started. No lineage-10 cell had run.
+2. **Cause** (`scripts/lineages.py` `ready_pool`, `ft_enough`): the pool step skips a task only when an exam
+   already names it; it never read `era2.withdrawn` or `era2.reserve`. Lineage 9's final released T915 from the
+   sealed set, the cuts step withdrew it, and the pool join after it, with no cuts step behind it, took it back.
+   The rehearsals could not see it: they were built before lineage 9's final and did not model the release of
+   sealed tasks or the pool join.
+3. **A second thing the rehearsals had wrong.** The final scored lineage 9's sealed tasks, so two of them (T935,
+   T976) are known tasks in lineage 10 (745 known dev cells, not 661) and no sealed task is carried. The shape
+   D119 announced (9 dev and 3 sealed first-time tasks, 4 repetitions, first-time tolerance 0.0751) could not be
+   built on any path.
+4. **Ruling: the draw is kept and T915 is removed from the dev set only.** The Vault draws a lineage once and has no
+   way to void a draw; a second draw would need its records deleted by hand, which is not ordered. No score of
+   lineage 10 existed, the draw was made by the tool before anyone chose, and removing a dead dev task does not
+   touch the sealed set. Lineage 10's first-time exam: **7 dev and 5 sealed tasks, 6 repetitions; tolerances
+   0.0387 (known) and 0.0731 (first-time), held-out 0.0456 and 0.0851** (D115 rule 2 widening, D119; computed by
+   the plan tool on the drawn split). One deviation, recorded in the exam: the plan rule would give 7 repetitions;
+   6 is held because the sealed cells were drawn with 6 seeds. Re-frozen by `lineages.py refreeze 10 --tag d124`.
+   Family 1 (insertion and assembly) has no dev first-time task in lineage 10, only sealed ones; reports say
+   "sealed only", never 0.
+5. **The fix and its test land the same day, after lineage 10 runs** (a driver push with its pre and post
+   checks): the pool step honours the withdrawn list and reserve entries; the cuts step runs after the join; a
+   test fails if any exam step of the driver admits a withdrawn task; the pre-boundary model must model the
+   final's release of sealed tasks and the pool join, or say that it did not.
+6. **D119's simulated rates do not describe this exam** (they were for 9 dev tasks at 4 repetitions). The gate
+   simulation is run again for the real shape **before generation 1's verdict**, with night variance (D121) and
+   the null candidate (D120 addendum). **Fixed now, before it runs (overseer, Nov 24 20:08Z):**
+   - The number that decides: the chance that one candidate with a harness identical to the champion's is
+     promoted by lineage 10's gate as frozen (2 nights an arm, the champion's stored nights and its repeat as
+     coded), with night variance taken from lineage 9's eight nights, and again with the lineage 5 to 9 pooled
+     history. If **either** is above **20 %**:
+   - every lineage-10 generation-1 report leads with **"an idea is credited only if it beats the null candidate
+     by the D115 margin"**, and the component ledger follows it;
+   - "beats the null by the D115 margin" means: the candidate passes lineage 10's whole gate with the null
+     candidate in the champion's place, each with its own two nights: the improvement test's one-sided 90 % lower
+     bound above 0, both part checks at the tolerances of item 4, and the regression allowance of 3 in 28
+     (`like_for_like.py`, D121);
+   - a promoted candidate that does not pass it is recorded "promoted, not credited (night luck not excluded)";
+     the promotion itself stands (the gate is not changed after the freeze, D121), and the sealed final is its
+     check;
+   - if the null candidate itself is promoted, the report says so in its first line.
+   - At or below 20 % in both: D121's wording stands (a promotion counts as an idea only if it also beats the null
+     candidate), with the measured rate in place of "one time in five to ten".
+   The pessimistic variance case is reported and does not decide.
