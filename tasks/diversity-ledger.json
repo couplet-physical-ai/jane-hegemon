@@ -98,7 +98,8 @@
    "unlatch": "kit:unlatch: draw back a bolt or latch that holds an articulated part shut, then open it (D99 family 3)",
    "hold": "kit:hold: hold a part (a spring catch, a door) with the second hand while the first works (D99 family 3)",
    "alternate": "kit:alternate: the part is not where the job's step takes it from: take it from the second place the work order names (D99 family 9, tasks/kit/multistep.py)",
-   "end_for_end": "kit:end_for_end: a lying item's marked end points the way no hand can stand it up from: pick it up, turn it half round in the hand, set it down lying at a rest, then stand it up there (D99 family 7, tasks/kit/inhand2.py EndForEnd)"
+   "end_for_end": "kit:end_for_end: a lying item's marked end points the way no hand can stand it up from: pick it up, turn it half round in the hand, set it down lying at a rest, then stand it up there (D99 family 7, tasks/kit/inhand2.py EndForEnd)",
+   "take_out": "kit:unstack in a drawer teacher (T830): an item standing in an open drawer that is too tall to pass under the carcass's front top rail is lifted out and set aside before the drawer is pushed shut (D99 family 3)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -7159,6 +7160,40 @@
    ],
    "source": "tasks/T812/task.json",
    "family": "insertion-assembly"
+  },
+  {
+   "task": "T830",
+   "title": "Shut the drawer of the timber parts cabinet",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "dropped",
+   "verbs": [
+    "open/close",
+    "push/slide",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "drawer",
+     "colour": "oak, black iron handle",
+     "material": "oak front, plywood box",
+     "state": "left open about 120 mm; pushed shut by its handle"
+    },
+    {
+     "class": "carton",
+     "colour": "white, dark green band",
+     "material": "corrugated board",
+     "state": "standing in the open drawer, taller than the gap under the top rail (v:tall, v:tall_side): lifted out into the returns bin first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "take_out",
+   "challenge_recoveries": [
+    "take_out"
+   ],
+   "source": "tasks/T830/task.json"
   }
  ]
 }
