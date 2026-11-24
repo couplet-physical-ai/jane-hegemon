@@ -1,0 +1,50 @@
+world-l10 lifetime marker: Driver.world_marker beside era_marker in start_steps (D99 notes 20, 22; lineages/lineage-10/world.md)
+NOT the boundary patch (the driver never applies this file): scripts/lineages.py is not frozen in any digest and is
+owned by the driver's worker. Apply by hand at the 9 -> 10 boundary, before lineage 10 starts (it restarts the driver):
+  git apply --check lineages/lineage-10/world-marker.patch && git apply lineages/lineage-10/world-marker.patch
+It writes one `lifetime-marker` event (marker world_marker.id, label, refs, detail; gen 0) at lineage n's start when
+lineage n's exam has a `world_marker` whose id differs from lineage n-1's, and only once (not already in its events).
+Never blocks a start. Prepared by jh-l10-patch against main 34dbc84 (git apply --check passed); tested for syntax
+and apply only, not run.
+Everything above the first `diff --git` line is ignored by git apply.
+
+diff --git a/scripts/lineages.py b/scripts/lineages.py
+--- a/scripts/lineages.py
++++ b/scripts/lineages.py
+@@ -3492,6 +3492,7 @@
+                        "summary": f"lineage {n} started by the lineage driver from {LIVE} @ {commit}: "
+                                   f"lineage.sh {' '.join(argv)}; seed: {seed.get('desc', 'jane/ + base library')}"})
+         self.era_marker(n, want)
++        self.world_marker(n, want)
+         if cap:
+             self.event(n, {"event": "capacity-plan", "side": "system", "actor": "lineages", "examDigest": want,
+                            **{k: cap.get(k) for k in CAP_EVENT_FIELDS},
+@@ -3530,6 +3531,28 @@
+         except Exception as e:  # noqa: BLE001 - a marker never blocks a start
+             self.say(f"lineage {n}: era marker not written: {type(e).__name__}: {e}")
+ 
++    def world_marker(self, n: int, digest: str) -> None:
++        """D99 notes 20 and 22: a world change at a boundary (lineage 10: `world-l10`, the physics layer) places one
++        Ansible lifetime-chart marker at gen 0 of the first lineage whose exam names it (`world_marker` {id, label, refs,
++        detail}), the same way era_marker does. Only when lineage n-1's exam names another id (or none) and the marker
++        is not in lineage n's events yet. Never blocks a start: any failure is a driver.log line."""
++        try:
++            wm = (jload(LIVE / "pack" / "exams" / f"lineage-{n}.json", {}) or {}).get("world_marker") or {}
++            prev = (jload(LIVE / "pack" / "exams" / f"lineage-{n - 1}.json", {}) or {}).get("world_marker") or {}
++            mid = str(wm.get("id") or "")
++            if not mid or mid == str(prev.get("id") or ""):
++                return
++            p = run_dir(n) / "events.jsonl"
++            if p.exists() and f'"marker": "{mid}"' in p.read_text():
++                return
++            self.event(n, {"event": "lifetime-marker", "side": "system", "actor": "lineages", "examDigest": digest,
++                           "marker": mid, "label": str(wm.get("label") or mid), "lineage": f"lineage-{n}", "gen": 0,
++                           "refs": list(wm.get("refs") or []), "detail": str(wm.get("detail") or ""),
++                           "source": f"pack/exams/lineage-{n}.json world_marker; scripts/lineages.py world_marker",
++                           "summary": f"lifetime marker {mid}: lineage {n} gen 0"})
++        except Exception as e:  # noqa: BLE001 - a marker never blocks a start
++            self.say(f"lineage {n}: world marker not written: {type(e).__name__}: {e}")
++
+     # ---- D63: the capacity plan at a lineage's start and the warm pool while it runs (lineage 4+ only)
+     def capacity_at_start(self, n: int, d: dict, candidates: int) -> dict | None:
+         """RUN/capacity.json from the plan (scripts/capacity_plan.py): what the nights need, what spot reaches today,
