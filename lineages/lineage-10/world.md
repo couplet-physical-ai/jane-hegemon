@@ -103,10 +103,10 @@ Actuators ideal vs recorded with the other two changes off (era2-actuator, 24 ce
 re-squeeze fix never engages in pick-and-place (a part is squeezed once).
 
 **The scripted teacher on the graduated pick-and-place tasks (report only):** T306 T461 T501 T531 T535 T538, every condition x reg/hard, parity seeds 962800 + 5 j, 28 cells per arm in 4 slices of
-7, each slice's three arms side by side on one block's box after its P4a cells. In so far (05:45Z): slices K01 and K67,
-14 cells per arm: A1 13, A2 13, B 13 (strict 13 each), 0 flips in any pair, 0 trips, refusals or not-arrived; peak J2
-24.5 / 24.2 / 24.1 N m. Slices K45 and K23 were still running at hand-off (`summary-teacher.json` after
-`wl.py verdict`).
+7, each slice's three arms side by side on one block's box after its P4a cells. In so far (06:00Z): slices K01, K45 and K67, 21 cells per arm: A1 20, A2 20, B 20 (strict 20 each; the one failure in
+every arm is the same cell, `shampoo_box_in_the_order_tray`), 0 flips in any pair, 0 trips, refusals or not-arrived;
+peak J2 24.5 / 24.2 / 24.1 N m. Slice K23 (7 cells per arm) was still running at hand-off (`summary-teacher.json`
+after `wl.py verdict`).
 
 Data: `scratch/era2-world-l10/parity/<block>/<arm>-<part>`, `summary-ref.json`, `summary-teacher.json`; driver `wl.py`.
 
@@ -127,15 +127,15 @@ T984 against their check-1 records). Rule (fixed before the runs): clearly diffe
 | T933 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
 | T935 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
 | T937 | 9/12 | 9/12 (era2-freeze-l9) | 3 / 3 | 0 | ok | 0 / 0 | 0 / 11 (rJ4) | 0 / 0 | 0 / 0 | gt_fail:seal_box_in_the_tray 3 |
-| T972 | not run | | | | | | | | | |
-| T973 | not run | | | | | | | | | |
-| T974 | not run | | | | | | | | | |
-| T975 | not run | | | | | | | | | |
+| T972 | 10/12 | 10/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | gt_fail:bag_box_in_the_kit_tray 2 |
+| T973 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
+| T974 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
+| T975 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
 | T976 | 12/12 | 12/12 (era2-freeze-l9) | 0 / 0 | 0 | ok | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | - |
 | T981 | 12/12 | 11/12 (record) | 0 / 1 | 0 | ok | 0 / n/a | 0 / n/a | 0 / n/a | 0 / n/a | - |
 | T984 | 12/12 | 11/12 (record) | 0 / 1 | 0 | ok | 0 / n/a | 0 / n/a | 0 / n/a | 0 / n/a | - |
 
-Runs: confirm-20261124T045527Z (i-0da9f3b455e002e92, 6 lanes); confirm-20261124T050438Z (i-01f0af9d255c97fdd, 4 lanes); confirm-20261124T050528Z (i-02a0d2ff1bd584d05, 4 lanes)
+Runs: confirm-20261124T045527Z (i-0da9f3b455e002e92, 6 lanes); confirm-20261124T050438Z (i-01f0af9d255c97fdd, 4 lanes); confirm-20261124T050528Z (i-02a0d2ff1bd584d05, 4 lanes); confirm-20261124T052658Z (i-0afe3a3e70e9b5abb, 6 lanes)
 
 "Monitor torque trips" counts the monitor's own rule from each cell's 30 Hz executor trace (3 consecutive frames over
 its peak rating); the log never carried a trip in these runs. "Frames over the monitor's peak" counts cells with any.
@@ -154,7 +154,7 @@ its peak rating); the log never carried a trip in these runs. "Frames over the m
   its known defect). At b069f37, 11 of 12 cells had frames over the wrist monitor's 7 N m peak rating on the right J4,
   but none had the 3 consecutive frames that stop the arm; on world-l10 no cell went over it at all.
 - **T914** gained 3 cells (11 against 8 at b069f37; its record had 10).
-- T972 T973 T974 T975: RUNNING (block K23's box) at the time of writing; see the handoff.
+- **14 of 15 tasks are not clearly different**; T915 is the one that needs new records on this world.
 
 ## Re-checks on the assembled world (iteration class, pool-1 g6e.8xlarge, tree 0c2757a)
 
