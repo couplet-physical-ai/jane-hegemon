@@ -7080,6 +7080,33 @@
     "end_for_end"
    ],
    "source": "tasks/T871/task.json"
+  },
+  {
+   "task": "T978",
+   "title": "Stand the ink box up blue end on top in the re-file tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 2 in-hand",
+   "lineage": 10,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, blue end, plum label",
+     "material": "printed board",
+     "state": "ink box, closed, lying on its side; its marked end toward the robot (v:facing, v:facing_left)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "end_for_end",
+   "challenge_recoveries": [
+    "end_for_end"
+   ],
+   "source": "tasks/T978/task.json"
   }
  ]
 }
