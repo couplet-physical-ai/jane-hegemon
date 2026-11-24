@@ -34,7 +34,8 @@
   "Era2 step 2 tool use",
   "E2 step 1 articulated",
   "E2 step 1 lab handling",
-  "E2 step 2 lab handling"
+  "E2 step 2 lab handling",
+  "E2 step 2 insertion"
  ],
  "vocabulary": {
   "verbs": {
@@ -93,7 +94,8 @@
    "turn_round": "kit:turn_round: lift a standing item a little and turn it half round about its vertical so it can be worked from the other side",
    "clear_landing": "kit:clear_landing: move an item off the spot where the worked item will land or be set, first",
    "unlatch": "kit:unlatch: draw back a bolt or latch that holds an articulated part shut, then open it (D99 family 3)",
-   "hold": "kit:hold: hold a part (a spring catch, a door) with the second hand while the first works (D99 family 3)"
+   "hold": "kit:hold: hold a part (a spring catch, a door) with the second hand while the first works (D99 family 3)",
+   "alternate": "kit:alternate: the part is not where the job's step takes it from: take it from the second place the work order names (D99 family 9, tasks/kit/multistep.py)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -129,7 +131,8 @@
    "Era2 step 2 tool use": "D99 family 5 (tool use) kit prototypes for step 2 (lineage 10), worker era2-tool, Nov 23",
    "E2 step 1 articulated": "D99 Era 2 step 1, family 3 articulated (era2-f3-known direct-known T932-T934, era2-f3-ft first-time T935-T937; Nov 23): hinged doors swung on their arc (tasks.kit.articulated make_hinged), latches and two-hand pulls, each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); authored_for 9",
    "E2 step 1 lab handling": "Era 2 step 1, family 8 precise lab handling, first-time tasks (D99; era2-f8-ft, from Nov 23 20:25Z): T981 graduated from prototype, then T985 (a ribbed cassette into a keyed holder that takes it one way round; tasks/kit/labhandle.py keyed_slot_orb), authored_for 9",
-   "E2 step 2 lab handling": "D99 Era 2 step 2, family 8 precise lab handling (era2-f8-s2; Nov 24): first-time and direct-known tasks in already admitted lit rooms (the lighting gate, D99 note 9), records on lab 0c2757a; kit tasks/kit/labhandle.py"
+   "E2 step 2 lab handling": "D99 Era 2 step 2, family 8 precise lab handling (era2-f8-s2; Nov 24): first-time and direct-known tasks in already admitted lit rooms (the lighting gate, D99 note 9), records on lab 0c2757a; kit tasks/kit/labhandle.py",
+   "E2 step 2 insertion": "D99 Era 2 step 2, family 1 insertion and assembly (era2-f1-s2; Nov 24): T911's lineage-10 successor T917 (fit.grasp_correct) and first-time tasks in already admitted rooms, records on lab 0c2757a; new kit file tasks/kit/fits_l10.py (default-off keys: fit.stall_check, fit.inch_m, fit.lead_mark)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -5464,38 +5467,6 @@
    "source": "tasks/T975/task.json"
   },
   {
-   "task": "T961",
-   "title": "Wipe the taped area of the rack deck with the scrub sponge",
-   "family": "wiping-cleaning",
-   "batch": "Era2 step 2 wiping prototypes",
-   "lineage": 10,
-   "status": "pending",
-   "verbs": [
-    "wipe"
-   ],
-   "objects": [
-    {
-     "class": "sponge",
-     "colour": "yellow, green scouring layer, grey handle",
-     "material": "foam on a moulded plastic handle",
-     "state": "standing in its tray; pressed and slid over the taped area, then put back"
-    },
-    {
-     "class": "carton",
-     "colour": "white, orange end",
-     "material": "printed board",
-     "state": "left standing in the taped area (v:blocked; v:edge: on its back corner, turned): set aside first"
-    }
-   ],
-   "scene_type": "warehouse",
-   "lighting_label": "normal",
-   "challenge_recovery": "clear_area",
-   "challenge_recoveries": [
-    "clear_area"
-   ],
-   "source": "tasks/T961/task.json"
-  },
-  {
    "task": "T962",
    "title": "Sweep the spilled green beans into the dustpan",
    "family": "wiping-cleaning",
@@ -6207,6 +6178,293 @@
     "none"
    ],
    "source": "tasks/T986/task.json"
+  },
+  {
+   "task": "T993",
+   "title": "Clear the foam tray and kit the controller set in order",
+   "family": "long-multi-step",
+   "batch": "E2 step 2 multi-step",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "place",
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "kit case",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "boxed proximity sensor, closed, in the parts bin (v:stacked: the timer box on top of it)"
+    },
+    {
+     "class": "kit case",
+     "colour": "white, orange band",
+     "material": "printed board",
+     "state": "boxed timer relay, closed, on the table between the bin and the tray (v:stacked: on the sensor box in the bin)"
+    },
+    {
+     "class": "kit case",
+     "colour": "white, grey band, red reject tag",
+     "material": "printed board",
+     "state": "boxed contactor sent back by inspection, left in the big square cutout"
+    },
+    {
+     "class": "kit case",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "boxed fuse holder, closed, on the table in front of the bin (v:missing: left in the parts bin)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack",
+    "alternate"
+   ],
+   "source": "tasks/T993/task.json"
+  },
+  {
+   "task": "T994",
+   "title": "Clear the drawer's path, put the clip carton away in it and close it",
+   "family": "long-multi-step",
+   "batch": "E2 step 2 multi-step",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "place",
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer of a bench cabinet on a prismatic slide (v:taken: a tin of tacks already in its front)"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft, white printed label",
+     "material": "cardboard",
+     "state": "on the deck in front of the kit tray (v:moved: dropped in the kit tray)"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft, white printed label",
+     "material": "cardboard",
+     "state": "boxed roll of piping cord standing in front of the drawer, in its path"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "alternate",
+   "challenge_recoveries": [
+    "alternate",
+    "look_again"
+   ],
+   "source": "tasks/T994/task.json"
+  },
+  {
+   "task": "T998",
+   "title": "Re-kit the cooling set in order",
+   "family": "long-multi-step",
+   "batch": "E2 step 2 multi-step",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "kit case",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "boxed cooling fan, closed, in the parts bin (v:jam: dropped crooked on the big cutout's lip)"
+    },
+    {
+     "class": "kit case",
+     "colour": "white, grey band, red reject tag",
+     "material": "printed board",
+     "state": "boxed relay sent back by inspection, left in the rectangular cutout"
+    },
+    {
+     "class": "kit case",
+     "colour": "white, red band",
+     "material": "printed board",
+     "state": "boxed relay, closed, on the table between the bin and the tray"
+    },
+    {
+     "class": "kit case",
+     "colour": "white, blue band",
+     "material": "printed board",
+     "state": "boxed fuse holder, closed, on the table in front of the bin (v:missing: left in the parts bin)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reseat",
+   "challenge_recoveries": [
+    "reseat",
+    "alternate"
+   ],
+   "source": "tasks/T998/task.json"
+  },
+  {
+   "task": "T961",
+   "title": "Wipe the taped area of the rack deck with the scrub sponge",
+   "family": "wiping-cleaning",
+   "batch": "Era2 step 2 wiping prototypes",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft, green top band",
+     "material": "printed board",
+     "state": "left standing in the taped area (v:blocked; v:edge: on its back right corner, turned): set aside first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "clear_area",
+   "challenge_recoveries": [
+    "clear_area"
+   ],
+   "source": "tasks/T961/task.json"
+  },
+  {
+   "task": "T963",
+   "title": "Wipe the taped patch at the front of the rack deck with the scrub sponge",
+   "family": "wiping-cleaning",
+   "batch": "Era2 step 2 wiping prototypes",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
+    },
+    {
+     "class": "carton",
+     "colour": "white, rust-red top band",
+     "material": "printed board",
+     "state": "left standing in the taped patch (v:blocked; v:edge: on its far right corner, turned): set aside first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "clear_area",
+   "challenge_recoveries": [
+    "clear_area"
+   ],
+   "source": "tasks/T963/task.json"
+  },
+  {
+   "task": "T965",
+   "title": "Wipe the taped area of the rack deck clean with the scrub sponge",
+   "family": "wiping-cleaning",
+   "batch": "Era2 step 2 wiping prototypes",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
+    },
+    {
+     "class": "box",
+     "colour": "buff, blue top band",
+     "material": "printed board",
+     "state": "left standing in the taped area (v:blocked; v:edge: on its back right corner, turned): set aside first"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "clear_area",
+   "challenge_recoveries": [
+    "clear_area"
+   ],
+   "source": "tasks/T965/task.json"
+  },
+  {
+   "task": "T964",
+   "title": "Sweep the spilled tea cubes into the dustpan",
+   "family": "wiping-cleaning",
+   "batch": "Era2 step 2 wiping prototypes",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "scraper",
+     "colour": "beech, black rubber edge",
+     "material": "wood and rubber",
+     "state": "standing on its edge; held and pushed along the deck"
+    },
+    {
+     "class": "tea cubes",
+     "colour": "brown paper",
+     "material": "paper-wrapped pressed tea (20 loose rigid pieces, 2 g)",
+     "state": "spilled on the deck liner (v:spread: wider; v:strays: four beside the pass); swept into the dustpan"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "resweep",
+   "challenge_recoveries": [
+    "resweep"
+   ],
+   "source": "tasks/T964/task.json"
+  },
+  {
+   "task": "T917",
+   "title": "Seat the locating pin in the assembly jig",
+   "batch": "E2 step 2 insertion",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "pin",
+     "colour": "ground steel, blue gauge dot",
+     "material": "steel",
+     "state": "standing on its end on the deck; turned ~40 degrees (v:misaligned); 0.3 mm oversize, 0.2 mm clearance (v:tight)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "reseat"
+   ],
+   "source": "tasks/T917/task.json",
+   "family": "insertion-assembly"
   }
  ]
 }

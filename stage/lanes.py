@@ -159,6 +159,34 @@ def runner_alive(r: dict | None) -> bool:
     return r.get("start") is None or _proc_start(int(r["pid"])) == r.get("start")
 
 
+def rehearsal_tag() -> str | None:
+    """scripts/rehearse.py only (D106): the rehearsal's --out while JH_REHEARSE_BOXES is set, else None. A rehearsal on
+    shared era2 boxes counts only its own ledger lanes against its booking (other tenants' lanes are theirs: era2_box.py
+    bookings keep the box within capacity); without the knob every count is as before."""
+    return (os.environ.get("JH_REHEARSE_OUT") or "?") if os.environ.get("JH_REHEARSE_BOXES") else None
+
+
+def lane_counts(e: dict) -> bool:
+    tag = rehearsal_tag()
+    return tag is None or e.get("rehearsal") == tag
+
+
+def rehearsal_boxes() -> dict[str, int] | None:
+    """JH_REHEARSE_BOXES: "i-a:4,i-b:2", or "@FILE" (a JSON {box: lanes} re-read on every call, so the rehearsal can
+    add a booking while its arms run). Refused outside a rehearsal (raises)."""
+    v = os.environ.get("JH_REHEARSE_BOXES", "")
+    if not v:
+        return None
+    from stage import rehearsecap as RC  # noqa: PLC0415
+    RC.guard(None, "JH_REHEARSE_BOXES")
+    if v.startswith("@"):
+        try:
+            return {str(k): int(n) for k, n in json.loads(Path(v[1:]).read_text()).items()}
+        except (OSError, ValueError):
+            return {}
+    return {k.strip(): int(n) for k, n in (x.split(":") for x in v.split(",") if x)}
+
+
 class Ledger:
     """Per-box lane accounting + the fleet-wide L2-on cap. Lock order: stage-lanes.json, then l2on.json."""
 
@@ -198,10 +226,11 @@ class Ledger:
         the old count exactly, and its ledger entry has no `w`."""
         with self.both() as (led, l2):
             on_box = [e for e in led["lanes"].values() if e.get("box") == box_id]
+            mine = [e for e in on_box if lane_counts(e)]   # a rehearsal: only its own lanes (else on_box, as before)
             w = max(1, int(weight))
-            if sum(int(e.get("w", 1)) for e in on_box) + w > capacity:
+            if sum(int(e.get("w", 1)) for e in mine) + w > capacity:
                 return None
-            if w > 1 and particle_cap is not None and sum(1 for e in on_box if int(e.get("w", 1)) > 1) >= particle_cap:
+            if w > 1 and particle_cap is not None and sum(1 for e in mine if int(e.get("w", 1)) > 1) >= particle_cap:
                 return None
             if l2_on and len(l2["lanes"]) >= l2["cap"]:
                 return None
@@ -220,6 +249,8 @@ class Ledger:
                 ent["dup"] = True
             if w != 1:
                 ent["w"] = w
+            if rehearsal_tag() is not None:
+                ent["rehearsal"] = rehearsal_tag()
             led["lanes"][name] = ent
             if l2_on:
                 l2["lanes"][name] = {"job": job_id, "box": box_id, "ts": ent["ts"], "runner": ent["runner"]}
@@ -314,11 +345,16 @@ class FleetView:
         now = time.time()
         out = []
         camps = {c for c in (self.campaigns or os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1")).split(",") if c}
+        # scripts/rehearse.py only (D106): JH_REHEARSE_BOXES="i-a:4,i-b:2" = the lanes its era2_box.py bookings hold on
+        # shared boxes; only these boxes, at most that many lanes each. Refused outside a rehearsal (raises)
+        only = rehearsal_boxes()
         for b in st.get("boxes") or []:
+            if only is not None and b.get("id") not in only:
+                continue
             rec = (fs.get("boxes") or {}).get(b.get("id")) or {}
             if not rec or not rec.get("active", True):
                 continue
-            if "*" not in camps and (rec.get("campaign") or b.get("campaign")) not in camps:
+            if only is None and "*" not in camps and (rec.get("campaign") or b.get("campaign")) not in camps:
                 continue
             if fconfig.box_class(b.get("type") or rec.get("type")) != self.box_class:
                 continue
@@ -331,9 +367,11 @@ class FleetView:
                 fit = rec.get("lanes_fit") if rec.get("capacity_ts") and now - rec["capacity_ts"] <= CAPACITY_FRESH_S else None
             if fit is None:
                 fit = rec.get("lanes") or fconfig.lanes_for(b.get("type") or "")
+            if only is not None:
+                fit = min(int(fit), only[b["id"]])
             out.append({"id": b["id"], "ip": rec.get("ip") or b.get("ip"), "name": b.get("name") or b["id"],
                         "type": b.get("type"), "region": b.get("region"), "usd_h": b.get("usd_h") or rec.get("usd_h") or 0.0,
-                        "lanes_fit": int(fit), "lanes_ours": int(cap.get("lanes_ours") or 0) if fresh else 0,
+                        "lanes_fit": int(fit), "lanes_ours": int(cap.get("lanes_ours") or 0) if fresh and only is None else 0,
                         "starved": bool((b.get("throughput") or {}).get("starved")) and bool(b.get("tenants")),
                         "tenants": list(b.get("tenants") or []), "role": "own"})
         return out
@@ -1550,6 +1588,8 @@ class JobRun:
         held: dict[str, int] = {}
         pheld: dict[str, int] = {}   # Era 2: lanes of weight > 1 per box (stage/laneweight.py's cap)
         for e in led.get("lanes", {}).values():
+            if not lane_counts(e):
+                continue
             held[e.get("box")] = held.get(e.get("box"), 0) + int(e.get("w", 1))
             if int(e.get("w", 1)) > 1:
                 pheld[e.get("box")] = pheld.get(e.get("box"), 0) + 1
@@ -1745,7 +1785,8 @@ class JobRun:
         led, _ = self.ledger.snapshot()
         held: dict[str, int] = {}
         for e in led.get("lanes", {}).values():
-            held[e.get("box")] = held.get(e.get("box"), 0) + int(e.get("w", 1))
+            if lane_counts(e):
+                held[e.get("box")] = held.get(e.get("box"), 0) + int(e.get("w", 1))
         for k in running:
             ln = self.lanes.get(self.cells[k]["lane"] or "")
             if k in have or ln is None or self.cells[k]["lost"] + 1 >= MAX_LOST:

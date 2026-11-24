@@ -119,6 +119,9 @@ def job_for(n: int, exam: dict, specs: list[dict], lib: Path, harness: Path, wor
            "speculative": {"promote_file": None, "cancel_file": str(work / "STOP")}}
     if exam.get("lab_commit"):
         job["lab_commit"] = str(exam["lab_commit"])
+        if os.environ.get("JH_REHEARSE_LAB_COMMIT"):   # scripts/rehearse.py only: refused on a lineage run (raises)
+            from stage import rehearsecap as RC  # noqa: PLC0415
+            job["lab_commit"] = RC.lab_commit(job["lab_commit"], work)
     routing = rehearsalroute.routing_for(exam, PHASE)
     if routing:
         job["routing"] = routing
@@ -253,8 +256,13 @@ def run(n: int, exam_path: str | None = None, ref: str | None = None, max_lanes:
     vr = TR.verify(rp, pinned=not fake)
     lib, har = TR.staged(rp)
     cl = cells(exam)
-    specs = compile_specs(exam, cl, lib, har)
     work = work_dir(n)
+    if os.environ.get("JH_REHEARSE_CAP"):   # scripts/rehearse.py only (D106): a coverage subset; refused on a lineage run
+        from stage import rehearsecap as RC  # noqa: PLC0415
+        if results_dir() == ROOT / "reference" / "results":
+            raise RC.RehearsalRefused("JH_REHEARSE_CAP with the lineages' own F_ref results dir: set JH_REFERENCE_RESULTS")
+        cl = RC.maybe_trim(cl, work, exam)
+    specs = compile_specs(exam, cl, lib, har)
     work.mkdir(parents=True, exist_ok=True)
     job = job_for(n, exam, specs, lib, har, work)
     jdump(work / "job.json", {k: v for k, v in job.items() if k != "cells"} | {"n_cells": len(specs)})

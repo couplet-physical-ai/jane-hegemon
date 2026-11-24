@@ -295,6 +295,19 @@ export function vlmConfigProblems(text: string, key: VlmKey | undefined, refresh
   return [msg ? (msg.startsWith(VLM_CONFIG) ? msg : `${VLM_CONFIG}: ${msg}`) : `${VLM_CONFIG}: the check did not run`];
 }
 
+/** scripts/rehearse.py (JH_REHEARSE_CAP): {dev, guard} complete-arm counts under the rehearsal's cell cap. Throws when
+ * the helper refuses (a lineage run dir, no rehearsal marker) or fails: a rehearsal never runs on a guessed count. */
+export function rehearseExpected(): { dev: number; guard: number } {
+  const r = spawnSync(PY, ["-m", "stage.rehearsecap", "expected"], {
+    cwd: REPO, encoding: "utf8", timeout: 120_000,
+    env: { ...process.env, PYTHONPATH: [REPO, process.env.PYTHONPATH].filter(Boolean).join(":") },
+  });
+  const last = (r.stdout ?? "").trim().split("\n").pop() ?? "";
+  if (r.status !== 0 || !last.startsWith("{")) throw new Error(`JH_REHEARSE_CAP: stage.rehearsecap expected failed: ${(r.stderr || r.stdout || "").trim().slice(-400)}`);
+  const e = JSON.parse(last) as { dev: number; guard: number };
+  return { dev: e.dev, guard: e.guard };
+}
+
 /** D59: a candidate's vla/config.json against the exam key (vla/key.py check_config, the one schema): [] or the problem. */
 export function vlaConfigProblems(text: string, key: VlaKey | undefined): string[] {
   const r = spawnSync(PY, ["-m", "vla.key", "check-config"], {
@@ -2990,6 +3003,9 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
 export default function janePack(): Pack {
   const examFile = loadExamFile();
   const exam = buildExam(examFile);
+  // scripts/rehearse.py only (D106 whole-generation rehearsal): under its cell cap the core expects the capped counts of
+  // gen 0's dev and guard arms (stage/rehearsecap.py, which refuses to act outside a rehearsal). Unset: nothing changes.
+  if (process.env.JH_REHEARSE_CAP) Object.assign(exam, { expected: rehearseExpected() });
   const promotion = promotionFor(examFile, JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8")));
   const regression = regressionGateFor(examFile);
   const ftL2On = ftL2OnGateFor(examFile as { gates?: { first_time_l2on?: Partial<FtL2OnGate> } });   // D80, lineage 5+

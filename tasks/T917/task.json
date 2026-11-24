@@ -1,0 +1,599 @@
+{
+ "id": "T917",
+ "title": "Seat the locating pin in the assembly jig",
+ "family": 1,
+ "origin": "era2-direct",
+ "setting": "Electrical stores cage at night, wire stock rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a yellow label holder strip with printed bin labels along its front), a square ground-steel locating pin with a blue gauge dot standing on the deck, a steel panel-assembly jig with a square chamfered bore on a painted base plate bolted to the deck's right end, an empty stand to the left, two lower decks of boxed stock, a spool of black wire, a wire bundle and a pick list on the deck's far half; tall orange-beamed racks of boxed breakers, a cable reel and a chain-link cage wall around it.",
+ "lighting": "Night: the aisle lights are off; one 4000 K troffer over the rack at low output, a narrow LED strip under the back rack's top beam, the exit sign's red glow. Dim, with deep shadow under the decks.",
+ "objects": [
+  "locating pin: square ground-steel pin with a blue gauge dot on its top end, 20 x 20 x 50 mm, 0.16 kg",
+  "(v:tight) the same pin ground 0.3 mm oversize (20.3 mm): 0.2 mm clearance in the bore",
+  "assembly jig: steel block 70 x 70 x 31 mm on a painted base plate, a square bore 20.5 mm across and 25 mm deep with a 3 mm lead-in chamfer"
+ ],
+ "goal": "The pin is fully seated in the jig's bore (its end on the bore's floor, square to the bore, upright), at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:misaligned",
+   "what": "the pin stands turned about 40 degrees from the jig's axes and off its usual spot: it has to be squared to the bore before it can go in (a square pin only enters within about 1.4 degrees)."
+  },
+  {
+   "condition": "v:tight",
+   "what": "the pin is a tight one: 0.2 mm clearance in the bore instead of 0.5 mm, so it wedges when it goes in off-axis; it has to be pressed home, and pressed again if it stops short."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:misaligned",
+  "v:tight"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:misaligned": "isaac",
+  "v:tight": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T917.routine:Routine",
+ "gt": "tasks.T917.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Electrical stores, stock rack: the square steel locating pin (blue dot on its top, about 20 mm square and 50 mm long) is standing on the top deck. Seat it all the way into the square bore of the steel assembly jig on the right end of the deck: square to the bore, down on the bore's floor, and let go of it.",
+ "station_label": "Exowatt Austin electrical stores, wire stock rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "pin": {
+    "at": [
+     0.46,
+     0.0,
+     0.811
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "pin_tight": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:misaligned": {
+    "items": {
+     "pin": {
+      "at": [
+       0.47,
+       0.03,
+       0.811
+      ],
+      "yaw_deg": 40,
+      "jitter_xy": [
+       0.008,
+       0.008
+      ],
+      "jitter_yaw_deg": 3
+     }
+    }
+   },
+   "v:tight": {
+    "items": {
+     "pin": {
+      "absent": true
+     },
+     "pin_tight": {
+      "absent": false,
+      "at": [
+       0.46,
+       0.0,
+       0.811
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 12
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "pin",
+   "size": [
+    0.02,
+    0.02,
+    0.05
+   ],
+   "mass": 0.157,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.465,
+    0.01
+   ],
+   "half": [
+    0.08,
+    0.08
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.002,
+    0.002
+   ],
+   "surface_z": 0.821,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0,
+    90
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.05,
+    0.05
+   ],
+   "surface_z": 0.821
+  },
+  "fit": {
+   "name": "bore",
+   "part": [
+    0.02,
+    0.02,
+    0.05
+   ],
+   "clearance": 0.0005,
+   "depth": 0.025,
+   "chamfer": 0.003,
+   "wall": 0.025,
+   "base": 0.006,
+   "symmetry_deg": 90.0,
+   "mouth": [
+    0.42,
+    -0.34,
+    0.821
+   ],
+   "mouth_yaw_deg": 0.0,
+   "approach_m": 0.004,
+   "enter_m": 0.0025,
+   "press_over_m": 0.0005,
+   "cam_tol_m": 0.004,
+   "presses": 2,
+   "press_step_m": 0.001,
+   "targets": {
+    "v:tight": "pin_tight"
+   },
+   "loose_m": 0.0015,
+   "follow_m": 0.022,
+   "grasp_correct": true
+  },
+  "grip_depth": 0.015,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "top_band": 0.004,
+  "movable": [
+   "pin_tight"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "pin_seated",
+    "kind": "inserted",
+    "object": "pin",
+    "fit": "routine_cfg",
+    "seat_tol_m": 0.001,
+    "max_tilt_deg": 2.0,
+    "yaw_tol_deg": 3.0,
+    "lat_tol_m": 0.0005,
+    "conditions": [
+     "nominal",
+     "v:misaligned"
+    ]
+   },
+   {
+    "name": "pin_at_rest",
+    "kind": "at_rest",
+    "object": "pin",
+    "conditions": [
+     "nominal",
+     "v:misaligned"
+    ]
+   },
+   {
+    "name": "pin_released",
+    "kind": "released",
+    "object": "pin",
+    "conditions": [
+     "nominal",
+     "v:misaligned"
+    ]
+   },
+   {
+    "name": "tight_pin_seated",
+    "kind": "inserted",
+    "object": "pin_tight",
+    "fit": {
+     "name": "bore",
+     "part": [
+      0.0203,
+      0.0203,
+      0.05
+     ],
+     "clearance": 0.0002,
+     "depth": 0.025,
+     "chamfer": 0.003,
+     "wall": 0.025,
+     "base": 0.006,
+     "symmetry_deg": 90.0,
+     "mouth": [
+      0.42,
+      -0.34,
+      0.821
+     ],
+     "mouth_yaw_deg": 0.0,
+     "approach_m": 0.004,
+     "enter_m": 0.001,
+     "press_over_m": 0.0005,
+     "cam_tol_m": 0.004,
+     "presses": 2,
+     "press_step_m": 0.001,
+     "targets": {
+      "v:tight": "pin_tight"
+     }
+    },
+    "seat_tol_m": 0.001,
+    "max_tilt_deg": 2.0,
+    "yaw_tol_deg": 3.0,
+    "lat_tol_m": 0.0005,
+    "conditions": [
+     "v:tight"
+    ]
+   },
+   {
+    "name": "tight_pin_at_rest",
+    "kind": "at_rest",
+    "object": "pin_tight",
+    "conditions": [
+     "v:tight"
+    ]
+   },
+   {
+    "name": "tight_pin_released",
+    "kind": "released",
+    "object": "pin_tight",
+    "conditions": [
+     "v:tight"
+    ]
+   }
+  ]
+ },
+ "insertion": {
+  "items": [
+   "pin",
+   "pin_tight",
+   "stock_rack"
+  ],
+  "contact_offset": 0.001,
+  "rest_offset": 0.0,
+  "fits": {
+   "pin": "0.5 mm clearance",
+   "pin_tight": "0.2 mm clearance"
+  },
+  "physics_check": "tasks/kit/insertion-check.json (tasks/kit/insertion_phys.py on Isaac, insertion_mj.py on MuJoCo)"
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.05,
+   -0.75,
+   1.2
+  ],
+  "target": [
+   0.44,
+   -0.2,
+   0.82
+  ],
+  "hfov_deg": 45
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#a9aeb2",
+    "#b4b9bd"
+   ],
+   "roughness": 0.2,
+   "metallic": 0.9,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#4a5560"
+   ],
+   "roughness": 0.55,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a",
+    "#2c5d8f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#202124"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a4825a",
+    "#5a5d61"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#3a4a5a",
+    "#8a8f94"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#d9b81f",
+    "#e3a21f",
+    "#c0392b",
+    "#2e6b3a",
+    "#7a5a3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#a9aaa5"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#6f6d68"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#6b7075"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.95,
+    0.35,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_FuseBox_01",
+   "at": [
+    1.97,
+    -0.9,
+    1.2
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.6,
+    1.5,
+    0.0
+   ],
+   "yaw_deg": -20
+  },
+  {
+   "asset": "office:SM_MonitorPC",
+   "at": [
+    0.2,
+    2.5,
+    0.75
+   ],
+   "yaw_deg": -90,
+   "scale": 0.6
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 1,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "authored_for": 10,
+ "supersedes": "T911",
+ "notes": "Supersedes T911 for lineage 10 (era2-f1-s2, Nov 24; Hegemon's ruling: T911 itself untouched). Same scene, room, conditions and fits; one routine change: routine_cfg.fit.grasp_correct = true, InsertFit.at_grasp's proprioceptive settle-and-correct before the fingers close, which until now ran only for keyed fits. The arm's steady error at the grasp stayed in the hand as a 2.6-2.8 mm offset along the pads when the hand turned ~180 degrees (era2-pads srchA: 5 of 6 search failures). Records on lab 0c2757a.",
+ "scene_sha256": {
+  "mjcf": "a5eeb219cbe2dc08ca72255a4dcc2dabba84b0d43d29029d908dc0e478cb3608",
+  "usd": "3112b6b016f44d176b0cb314b655cc9863e5b9d193ab7548e85820589126c638",
+  "isaac": "7ec9e884f7bac764d096db7cb501a273a189c6605ca8961bf105dcfef605c5f4",
+  "realism": "22e26bf8c1bd6f1e0761a99aab8e21d58b5c5c27e4f34158146f39f085e84697",
+  "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60",
+  "realism3": "6fabd1e77753cd4ed256a17bb46adb8697551c3cee74480abb13c648b057b326",
+  "realism4": "192c6972db3cc42b1dce2a58b7311c737a2a49cfa691831e21faeda0437b7ee5"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 0.75,
+   "per_scenario": {
+    "T917/nominal/reg": 0.75,
+    "T917/nominal/hard": 0.75,
+    "T917/v:misaligned/reg": 1.0,
+    "T917/v:misaligned/hard": 0.75,
+    "T917/v:tight/reg": 0.25,
+    "T917/v:tight/hard": 0.75
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "b64f0702a34b44b5",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T917/20261124T0704Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T07:46Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 15,
+   "mean": 0.625,
+   "bar": 0.9,
+   "bar_rule": "D99 note 5 ruling 1 (direct-known, <= 0.90)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T917/nominal/reg": 0.75,
+    "T917/nominal/hard": 0.5,
+    "T917/v:misaligned/reg": 0.75,
+    "T917/v:misaligned/hard": 0.5,
+    "T917/v:tight/reg": 0.75,
+    "T917/v:tight/hard": 0.5
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T917/reference/20261124T0727Z",
+   "box": "jh-jh-era2-f3-known-2",
+   "lanes": 4,
+   "decision": "D83",
+   "at": "2026-11-24T07:46Z"
+  }
+ },
+ "records_lab": "0c2757a (records by era2-f1-s2: checks 1,4,5 and the D83 reference on i-03196db510fe40fcf jh-jh-era2-f3-known-2, g7.8xlarge us-east-2)",
+ "jane_smoke": {
+  "run": "/data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f1-s2-20261124T073732Z",
+  "lab": "0c2757a",
+  "box": "i-0da9f3b455e002e92 (jh-jh-era2-f1-known-1, g7.8xlarge us-east-2)",
+  "v:misaligned": "n 4: won with Jane calls 1, won with 0 calls 2, lost with calls 0, lost with 0 calls 1: reaches Jane",
+  "v:tight": "n 4: won with Jane calls 0, won with 0 calls 1, lost with calls 0, lost with 0 calls 3: does not reach Jane (the library's L1 RETRY_STAGE / REPLAN_TO_OBSERVED answer it)"
+ }
+}

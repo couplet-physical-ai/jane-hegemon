@@ -813,6 +813,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     library_out = Path(library_out) if library_out else out_dir / "library"
     k_in = (lib_versions(library_in) or [0])[-1]
     cap_min = int(min(240, max(5, float(recipe_value(recipe, "night_max_min")))))
+    if os.environ.get("JH_REHEARSE_NIGHT_MIN"):   # scripts/rehearse.py only (D106): refused on a lineage run (raises)
+        from stage import rehearsecap as RC  # noqa: PLC0415
+        cap_min = RC.night_min(cap_min, round_dir)
     max_reh = int(min(5, max(1, int(recipe_value(recipe, "max_rehearsals")))))
     max_cells = int(min(168, max(1, int(recipe_value(recipe, "max_cells")))))
     lib_sha_in = files_sha(library_in)
