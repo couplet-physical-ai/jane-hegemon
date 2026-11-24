@@ -7197,3 +7197,19 @@ test 13.3 % and fails first-time non-inferiority 9.6 % on lineage 9's shape and 
    night libraries of each arm are treated as fixed (night-to-night variance, D27); the renderer remainder
    (0 flips in 98 paused runs, bound about 3 % per pair); the narrow interval of rule 1 if the exam froze with two.
 7. At the 10 to 11 boundary the `first_time.power` keys are looked at again (the driver carries them forward).
+
+**D111 addendum (overseer, Nov 24 15:22Z): a task is never dropped for a missing record.** Lineage 10's strict build
+cut eight unseen first-time pick-and-place tasks (T520, T521, T530, T541, T543, T556, T557, T558: the pool lineage 9
+carried in `first_time_carry`) because the conditions table had no row for them. Nobody had run them on the new
+world: the records were not queued ("not needed", Nov 24 11:48Z), which was Hegemon's fault, not the tasks'. Rules:
+
+1. "No row" is not "no win". A condition is cut under D111 only on a run that did not win. A task without a row at
+   a build is recorded (from a stored run on the same physics if one exists, else run) before it can be cut.
+2. For these eight the records are made now under the paused boot, after the D107 cut-off. That is allowed: the
+   cut-off exists so that no lineage waits for authoring, and these are carried tasks that were READY long before
+   it; nothing is held for them. Rows that exist at the one rebuild before the freeze are used; the build's own
+   rules decide where a task goes (the pool, or the family's first-time draw); nobody hand-picks.
+3. A task still without a record at the freeze stays in the pool as record-pending, or is listed for the 10 to 11
+   boundary with its merge command. It does not vanish from the exam files.
+4. From lineage 11 the freeze brief queues records for every task named in any key of the previous exam, the
+   carry pool included, and the build fails on a named task without a row instead of cutting it.
