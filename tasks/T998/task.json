@@ -1,0 +1,919 @@
+{
+ "id": "T998",
+ "title": "Re-kit the cooling set in order",
+ "setting": "Kitting table on an assembly floor: grey laminate table across the bench's front with a pegboard upright, a blue parts bin front centre-right holding a boxed 70 mm cooling fan (white box, blue band), a boxed relay (white box, red band) on the table between the bin and the tray, a boxed fuse holder (white box, blue band) on the table in front of the bin, and a black foam kitting tray to the bench's right with three labelled cutouts (a rejected relay box with a red tag left in the rectangular one); an articulated LED task lamp clamped to the table over the tray.",
+ "lighting": "A bright cool-white LED task lamp clamped to the table, its head 36 cm over the tray (hot spot and glare on the tray), the shop's ceiling panels far above, little fill.",
+ "objects": [
+  "fan box: white printed board box of a 70 mm cooling fan with a blue band and a part label, 72 x 72 x 30 mm, 0.1 kg, in the blue parts bin (in v:jam dropped crooked on the big cutout's lip)",
+  "reject box: the last set's boxed relay sent back by inspection, white printed board box with a grey band and a red reject tag, 70 x 50 x 45 mm, 0.12 kg, left in the rectangular cutout",
+  "relay box: white printed board box of a relay with a red band and a part label, 60 x 40 x 25 mm, 0.08 kg, on the table between the bin and the tray",
+  "fuse box: white printed board box of a fuse holder with a blue band and a part label, 34 x 34 x 32 mm, 0.05 kg, on the table in front of the parts bin (in v:missing left in the parts bin)",
+  "foam kitting tray: big square cutout 88 x 88 mm (the fan box's), rectangular cutout 82 x 62 mm (the relay box's) and small square cutout 45 x 45 mm (the fuse box's), all 15 mm deep"
+ ],
+ "goal": "In this order: the fan box seated flat and square in the big square cutout; then the rejected relay box out of the rectangular cutout and in the parts bin; then the new relay box seated flat in the rectangular cutout; then the fuse box seated flat in the small square cutout; at the end every box at rest and released.",
+ "challenges": [
+  {
+   "condition": "v:jam",
+   "what": "the fan box was dropped onto the tray crooked by the last shift: it hangs tilted on the big cutout's lip, not seated; the first step has to notice it, lift it off the lip, square it and seat it (the kit's reseat) before the rest of the job"
+  },
+  {
+   "condition": "v:missing",
+   "what": "the fuse box is not on the table in front of the bin when its turn comes: it was left in the parts bin, the second place the work order names; it is taken from there (kit:alternate), after the bin has had the rejected box put in it"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:jam",
+  "v:missing"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:jam": "isaac",
+  "v:missing": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T998.routine:Routine",
+ "gt": "tasks.T998.gt:score",
+ "horizon_s": 480.0,
+ "episode_timeout_s": 3600,
+ "work_order": "Covering the Miami assembly floor today, kitting table 4: re-kit the cooling set, in this order. First seat the boxed 70 mm cooling fan (white box with a blue band, about 72 x 72 x 30 mm) from the blue parts bin flat and square in the big square cutout of the black foam tray. Then take the rejected relay box (red tag, about 70 x 50 x 45 mm) out of the rectangular cutout and put it in the emptied parts bin for returns. Then the new boxed relay (white box with a red band, about 60 x 40 x 25 mm) from the table next to the tray goes in the rectangular cutout. Last, the boxed fuse holder (white box with a blue band, about 34 x 34 x 32 mm) goes in the small square cutout; it is on the table in front of the bin, or else still in the parts bin.",
+ "station_label": "Exowatt Miami assembly floor, kitting table 4",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "fan_box": {
+    "at": [
+     0.47,
+     -0.06,
+     0.79
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 20
+   },
+   "relay_box": {
+    "at": [
+     0.555,
+     -0.25,
+     0.7725
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 12
+   },
+   "reject_box": {
+    "at": [
+     0.245,
+     -0.33,
+     0.8075
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.003,
+     0.003
+    ],
+    "jitter_yaw_deg": 4
+   },
+   "fuse_box": {
+    "at": [
+     0.24,
+     -0.12,
+     0.776
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 12
+   }
+  },
+  "conditions": {
+   "v:jam": {
+    "items": {
+     "fan_box": {
+      "at": [
+       0.42,
+       -0.33,
+       0.821
+      ],
+      "yaw_deg": 30,
+      "rpy_deg": [
+       0,
+       8,
+       0
+      ],
+      "jitter_xy": [
+       0.004,
+       0.004
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   },
+   "v:missing": {
+    "items": {
+     "fuse_box": {
+      "at": [
+       0.52,
+       -0.07,
+       0.791
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.008,
+       0.01
+      ],
+      "jitter_yaw_deg": 12
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "chain": {
+   "stages": [
+    {
+     "name": "fan_seated",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "target": {
+       "name": "fan_box",
+       "size": [
+        0.072,
+        0.072,
+        0.03
+       ],
+       "mass": 0.1,
+       "mu": 0.5,
+       "faces": [
+        2
+       ]
+      },
+      "say": "the boxed fan seated in the big square cutout",
+      "pick": {
+       "center": [
+        0.44,
+        -0.07
+       ],
+       "half": [
+        0.13,
+        0.09
+       ],
+       "surface_z": 0.775
+      },
+      "place": {
+       "center": [
+        0.42,
+        -0.33
+       ],
+       "half": [
+        0.004,
+        0.004
+       ],
+       "surface_z": 0.785,
+       "drop_clear": 0.004,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.42,
+        -0.33
+       ],
+       "half": [
+        0.036,
+        0.036
+       ],
+       "surface_z": 0.785
+      },
+      "insert": {
+       "yaw_deg": 0,
+       "seat_tol_m": 0.012,
+       "pos_tol_m": 0.015,
+       "yaw_tol_deg": 8,
+       "look_widen_m": 0.05
+      },
+      "grip_depth": 0.012,
+      "retries": 2,
+      "wide_m": 0.05,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "edge_m": 0.008,
+      "item_sizes": {
+       "fan_box": [
+        0.072,
+        0.072,
+        0.03
+       ],
+       "relay_box": [
+        0.06,
+        0.04,
+        0.025
+       ],
+       "reject_box": [
+        0.07,
+        0.05,
+        0.045
+       ],
+       "fuse_box": [
+        0.034,
+        0.034,
+        0.032
+       ]
+      },
+      "movable": [
+       "reject_box",
+       "fuse_box"
+      ]
+     }
+    },
+    {
+     "name": "reject_to_bin",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "target": {
+       "name": "reject_box",
+       "size": [
+        0.07,
+        0.05,
+        0.045
+       ],
+       "mass": 0.12,
+       "mu": 0.5,
+       "faces": [
+        2
+       ]
+      },
+      "say": "the rejected relay box out of the rectangular cutout into the parts bin",
+      "pick": {
+       "center": [
+        0.245,
+        -0.33
+       ],
+       "half": [
+        0.045,
+        0.04
+       ],
+       "surface_z": 0.785
+      },
+      "place": {
+       "center": [
+        0.4,
+        -0.07
+       ],
+       "half": [
+        0.006,
+        0.006
+       ],
+       "surface_z": 0.775,
+       "drop_clear": 0.008,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.4,
+        -0.07
+       ],
+       "half": [
+        0.055,
+        0.05
+       ],
+       "surface_z": 0.775
+      },
+      "grip_depth": 0.012,
+      "retries": 2,
+      "wide_m": 0.05,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "edge_m": 0.008,
+      "item_sizes": {
+       "fan_box": [
+        0.072,
+        0.072,
+        0.03
+       ],
+       "relay_box": [
+        0.06,
+        0.04,
+        0.025
+       ],
+       "reject_box": [
+        0.07,
+        0.05,
+        0.045
+       ],
+       "fuse_box": [
+        0.034,
+        0.034,
+        0.032
+       ]
+      },
+      "movable": [
+       "fuse_box",
+       "fan_box"
+      ]
+     }
+    },
+    {
+     "name": "relay_to_cutout",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "target": {
+       "name": "relay_box",
+       "size": [
+        0.06,
+        0.04,
+        0.025
+       ],
+       "mass": 0.08,
+       "mu": 0.5,
+       "faces": [
+        2
+       ]
+      },
+      "say": "the boxed relay into the rectangular cutout",
+      "pick": {
+       "center": [
+        0.555,
+        -0.25
+       ],
+       "half": [
+        0.06,
+        0.06
+       ],
+       "surface_z": 0.76
+      },
+      "place": {
+       "center": [
+        0.245,
+        -0.33
+       ],
+       "half": [
+        0.004,
+        0.004
+       ],
+       "surface_z": 0.8,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.245,
+        -0.33
+       ],
+       "half": [
+        0.048,
+        0.038
+       ],
+       "surface_z": 0.785
+      },
+      "grip_depth": 0.012,
+      "retries": 2,
+      "wide_m": 0.05,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "edge_m": 0.008,
+      "item_sizes": {
+       "fan_box": [
+        0.072,
+        0.072,
+        0.03
+       ],
+       "relay_box": [
+        0.06,
+        0.04,
+        0.025
+       ],
+       "reject_box": [
+        0.07,
+        0.05,
+        0.045
+       ],
+       "fuse_box": [
+        0.034,
+        0.034,
+        0.032
+       ]
+      },
+      "movable": [
+       "reject_box",
+       "fan_box"
+      ]
+     }
+    },
+    {
+     "name": "fuse_to_cutout",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "target": {
+       "name": "fuse_box",
+       "size": [
+        0.034,
+        0.034,
+        0.032
+       ],
+       "mass": 0.05,
+       "mu": 0.5,
+       "faces": [
+        2
+       ]
+      },
+      "say": "the boxed fuse holder into the small square cutout",
+      "pick": {
+       "center": [
+        0.24,
+        -0.12
+       ],
+       "half": [
+        0.04,
+        0.04
+       ],
+       "surface_z": 0.76
+      },
+      "place": {
+       "center": [
+        0.33,
+        -0.33
+       ],
+       "half": [
+        0.003,
+        0.003
+       ],
+       "surface_z": 0.8,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.33,
+        -0.33
+       ],
+       "half": [
+        0.022,
+        0.022
+       ],
+       "surface_z": 0.785
+      },
+      "grip_depth": 0.012,
+      "retries": 2,
+      "wide_m": 0.05,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "edge_m": 0.008,
+      "item_sizes": {
+       "fan_box": [
+        0.072,
+        0.072,
+        0.03
+       ],
+       "relay_box": [
+        0.06,
+        0.04,
+        0.025
+       ],
+       "reject_box": [
+        0.07,
+        0.05,
+        0.045
+       ],
+       "fuse_box": [
+        0.034,
+        0.034,
+        0.032
+       ]
+      },
+      "movable": [
+       "reject_box",
+       "fan_box"
+      ]
+     },
+     "alternates": [
+      {
+       "name": "from_parts_bin",
+       "cfg": {
+        "pick": {
+         "center": [
+          0.5,
+          -0.07
+         ],
+         "half": [
+          0.07,
+          0.08
+         ],
+         "surface_z": 0.775
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "retry": 1
+  },
+  "movable": [
+   "fan_box",
+   "relay_box",
+   "reject_box",
+   "fuse_box"
+  ]
+ },
+ "gt_cfg": {
+  "goals": [
+   {
+    "name": "fan_box_seated_in_its_cutout",
+    "at": {
+     "kind": "in_region",
+     "object": "fan_box",
+     "region": {
+      "center": [
+       0.42,
+       -0.33,
+       0.8
+      ],
+      "half": [
+       0.013,
+       0.013,
+       0.006
+      ]
+     }
+    },
+    "checks": [
+     {
+      "kind": "in_region",
+      "object": "fan_box",
+      "region": {
+       "center": [
+        0.42,
+        -0.33,
+        0.8
+       ],
+       "half": [
+        0.013,
+        0.013,
+        0.006
+       ]
+      },
+      "name": "fan_box_seated"
+     },
+     {
+      "name": "fan_box_flat",
+      "kind": "upright",
+      "object": "fan_box",
+      "max_tilt_deg": 4
+     },
+     {
+      "name": "fan_box_released",
+      "kind": "released",
+      "object": "fan_box"
+     }
+    ]
+   },
+   {
+    "name": "reject_box_in_the_bin",
+    "at": {
+     "kind": "in_region",
+     "object": "reject_box",
+     "region": {
+      "center": [
+       0.44,
+       -0.07,
+       0.7975
+      ],
+      "half": [
+       0.125,
+       0.085,
+       0.02
+      ]
+     }
+    },
+    "checks": [
+     {
+      "kind": "in_region",
+      "object": "reject_box",
+      "region": {
+       "center": [
+        0.44,
+        -0.07,
+        0.7975
+       ],
+       "half": [
+        0.125,
+        0.085,
+        0.02
+       ]
+      },
+      "name": "reject_box_in_bin"
+     },
+     {
+      "name": "reject_box_released",
+      "kind": "released",
+      "object": "reject_box"
+     }
+    ]
+   },
+   {
+    "name": "relay_box_in_its_cutout",
+    "at": {
+     "kind": "in_region",
+     "object": "relay_box",
+     "region": {
+      "center": [
+       0.245,
+       -0.33,
+       0.7975
+      ],
+      "half": [
+       0.014,
+       0.014,
+       0.006
+      ]
+     }
+    },
+    "checks": [
+     {
+      "kind": "in_region",
+      "object": "relay_box",
+      "region": {
+       "center": [
+        0.245,
+        -0.33,
+        0.7975
+       ],
+       "half": [
+        0.014,
+        0.014,
+        0.006
+       ]
+      },
+      "name": "relay_box_in_cutout"
+     },
+     {
+      "name": "relay_box_flat",
+      "kind": "upright",
+      "object": "relay_box",
+      "max_tilt_deg": 8
+     },
+     {
+      "name": "relay_box_released",
+      "kind": "released",
+      "object": "relay_box"
+     }
+    ]
+   },
+   {
+    "name": "fuse_box_in_its_cutout",
+    "at": {
+     "kind": "in_region",
+     "object": "fuse_box",
+     "region": {
+      "center": [
+       0.33,
+       -0.33,
+       0.801
+      ],
+      "half": [
+       0.008,
+       0.008,
+       0.006
+      ]
+     }
+    },
+    "checks": [
+     {
+      "kind": "in_region",
+      "object": "fuse_box",
+      "region": {
+       "center": [
+        0.33,
+        -0.33,
+        0.801
+       ],
+       "half": [
+        0.008,
+        0.008,
+        0.006
+       ]
+      },
+      "name": "fuse_box_in_cutout"
+     },
+     {
+      "name": "fuse_box_flat",
+      "kind": "upright",
+      "object": "fuse_box",
+      "max_tilt_deg": 6
+     },
+     {
+      "name": "fuse_box_at_rest",
+      "kind": "at_rest",
+      "object": "fuse_box"
+     },
+     {
+      "name": "fuse_box_released",
+      "kind": "released",
+      "object": "fuse_box"
+     },
+     {
+      "name": "fan_box_at_rest",
+      "kind": "at_rest",
+      "object": "fan_box"
+     },
+     {
+      "name": "relay_box_at_rest",
+      "kind": "at_rest",
+      "object": "relay_box"
+     }
+    ]
+   }
+  ],
+  "trace_dt_s": 0.2
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.4,
+   -1.2,
+   1.6
+  ],
+  "target": [
+   0.38,
+   -0.2,
+   0.8
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#2a64a8",
+    "#22558f"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#5b5f63"
+   ],
+   "roughness": 0.95,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#a3a097"
+   ],
+   "roughness": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8b9096",
+    "#9aa0a6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.35,
+    -0.6,
+    0.92
+   ],
+   "yaw_deg": 96
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.36,
+    -0.58,
+    1.069
+   ],
+   "yaw_deg": 88
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.45,
+    0.05,
+    0.92
+   ],
+   "yaw_deg": -4
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    0.95,
+    1.0,
+    0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0.282
+   ],
+   "yaw_deg": 3
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    0.9,
+    -1.0,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.3,
+    1.2,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_FileCabinet_01",
+   "at": [
+    2.0,
+    -1.6,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.3,
+    0.47,
+    0.76
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "authored_for": 10,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "pool": "prototype",
+ "family": 9,
+ "origin": "first-time",
+ "status": "prototype",
+ "scene_sha256": {
+  "mjcf": "b27d7fa4d3b6764f962bf83ab1022ed648c5beccf614f7cb520d6e2825d63e5e",
+  "usd": "65522a88b6bbbbcd8daaef9601deeabc18e119415fb19a88e0303cf50ce7a37e",
+  "isaac": "a26fdfac4728c8b95b2c06936f47a202407aba2b52018df45d4aee67fa5f9cb1",
+  "realism": "623c9176f6cff4541f1f747c10968510f9dd53032b564f065880af56781d7d16",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "83a1bed0ca07e5ce8cd440fb7fb7248b3db002e8e05bbf796e75b01ea8c3e1c6",
+  "realism4": "8a72bd5714228b22ff62e6d3f14836daf094cecd1aa552e7a376763a66c4dfd6"
+ }
+}
