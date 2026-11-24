@@ -321,6 +321,12 @@ class Release(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()) as out:
                     W.main([])
                     W.main([])                                   # same attempt: no second release
+                    # Nov 24: the hold waits for the stop: none while i-f1 is still running in the fleet status
+                    self.assertFalse((root / "fleet" / "lineage-hold.json").exists())
+                    st2 = json.loads((root / "fleet" / "status.json").read_text())
+                    st2["boxes"] = [x for x in st2["boxes"] if x["id"] != "i-f1"]   # terminated: gone from the status
+                    (root / "fleet" / "status.json").write_text(json.dumps(st2))
+                    W.main([])
             finally:
                 W.DATA = old
                 W.fleet_terminate, W.aws, W.terminate_final = orig
@@ -334,6 +340,7 @@ class Release(unittest.TestCase):
             hold = json.loads((root / "fleet" / "lineage-hold.json").read_text())["holds"]
             self.assertEqual((hold[0]["region"], hold[0]["market"]), ("us-east-2", "on-demand"))
             self.assertIn("near-floor-held", out.getvalue())
+            self.assertIn("hold recorded for the lineage: i-f1", out.getvalue())
 
 
 class Source2(unittest.TestCase):
@@ -357,24 +364,75 @@ class ActiveLineage(unittest.TestCase):
         import json
         with tempfile.TemporaryDirectory() as d:
             runs = Path(d)
-            for n, ended, started in ((8, True, True), (9, False, True), (10, False, False)):
+            (runs / "lineage-1").mkdir()
+            for f in ("ADOPTION-RULE.md", "lineage.log"):            # superseded, never ended (as the real lineage 1)
+                (runs / "lineage-1" / f).write_text("x")
+            for n, ended in ((8, True), (9, False)):
                 r = runs / f"lineage-{n}"
                 r.mkdir()
                 (r / "ADOPTION-RULE.md").write_text("x")
+                (r / "lineage.log").write_text("x")
                 (r / "capacity.json").write_text(json.dumps({"od_floor": 70 + 10 * (n - 8), "lanes_target": 80}))
                 if ended:
                     (r / "ended.json").write_text("{}")
-                if started:
-                    (r / "lineage.log").write_text("x")
-            self.assertEqual(W.active_lineage(runs), 9)
-            self.assertTrue(str(W.paths(9)["capacity"]).endswith("lineage-9/capacity.json"))
-            cap = json.loads((runs / "lineage-9" / "capacity.json").read_text())
-            trip, why = W.decide(fleet(80), cap, "", "", NOW, lineage=9)
-            self.assertTrue(trip)
-            self.assertEqual(why, "lineage 9 live lanes 80 < floor 80 + 6")
-            self.assertIn("lineage 9 at 80 of 80", W.plan(fleet(80), cap, {}, [], {}, NOW, lineage=9)["msg"])
-            (runs / "lineage-9" / "ended.json").write_text("{}")   # a boundary: the newest planned floor
-            self.assertEqual(W.active_lineage(runs), 10)
-            for n in (9, 10):
-                (runs / f"lineage-{n}" / "capacity.json").unlink()
-            self.assertEqual(W.active_lineage(runs), 8)
+            old = W.DATA
+            W.DATA = runs.parent
+            try:
+                self.assertEqual(W.active_lineage(runs), 9)
+                cap = W.capacity_of(9, runs)
+                trip, why = W.decide(fleet(80), cap, "", "", NOW, lineage=9)
+                self.assertTrue(trip)
+                self.assertEqual(why, "lineage 9 live lanes 80 < floor 80 + 6")
+                self.assertIn("lineage 9 at 80 of 80", W.plan(fleet(80), cap, {}, [], {}, NOW, lineage=9)["msg"])
+                # a re-freeze: lineage 9's ADOPTION-RULE.md and capacity.json moved aside, its seed stays
+                for f in ("ADOPTION-RULE.md", "capacity.json", "lineage.log"):
+                    (runs / "lineage-9" / f).unlink()
+                (runs / "lineage-9" / "seed-library.json").write_text("{}")
+                self.assertEqual(W.active_lineage(runs), 9)
+                self.assertEqual(W.capacity_of(9, runs)["od_floor"], 70)   # lineage 8's floor until 9 plans its own
+                (runs / "lineage-10").mkdir()                              # an empty dir is no run
+                self.assertEqual(W.active_lineage(runs), 9)
+            finally:
+                W.DATA = old
+
+
+class MarginFloor(unittest.TestCase):
+    def test_the_plans_margin_floor_wins_over_the_fill_floor(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            pf = Path(d) / "capacity-plan.json"
+            cap = {"od_floor": 80, "lanes_target": 80}
+            self.assertEqual(W.margin_capacity(cap, pf), cap)                       # no plan file: as before
+            pf.write_text(json.dumps({"on_demand": {"lanes_target": 80, "lanes_floor": 80}}))
+            self.assertEqual(W.margin_capacity(cap, pf), cap)                       # no margin_floor: as before
+            pf.write_text(json.dumps({"on_demand": {"lanes_target": 80, "lanes_floor": 80, "margin_floor": 70}}))
+            m = W.margin_capacity(cap, pf)
+            self.assertEqual((m["od_floor"], m["od_floor_fill"]), (70, 80))
+            self.assertEqual(W.decide(fleet(80), m, "", "", NOW, lineage=9), (False, "ok: lineage 9 live lanes 80 >= floor 70 + 6"))
+            self.assertEqual(W.margin_capacity({}, pf), {})                         # no capacity.json: no floor invented
+
+    def test_lineage_9s_plan_carries_it(self):
+        import json
+        plan = json.loads((Path(__file__).resolve().parents[2] / "lineages/lineage-9/capacity-plan.json").read_text())
+        self.assertEqual(plan["on_demand"]["margin_floor"], 70)
+        self.assertEqual(plan["on_demand"]["lanes_floor"], 80)
+
+
+class PendingHolds(unittest.TestCase):
+    """Nov 24 01:12Z: a release deferred by the fleet's tenant rule left a 35-min hold on a box that never stopped."""
+
+    def test_hold_only_on_a_real_stop_deferral_logged_with_its_reason(self):
+        rel = {"box": "i-a", "region": "us-east-2", "market": "on-demand", "vcpu": 32, "ts": NOW - 60}
+        st = {"boxes": [{"id": "i-a", "state": "running"}]}
+        log = ("[01:12:12Z] down i-a: deferred: another tenant is working (other tenant CPU 8.1 vCPU); stopped 0 of our "
+               "lane process(es)\n")
+        keep, conf, dfr = W.settle_pending([rel], st, NOW, log)
+        self.assertEqual((len(keep), conf, dfr), (1, [], []))                      # within 6 min: wait
+        keep, conf, dfr = W.settle_pending([rel], st, NOW + W.RELEASE_EVERY_S, log)
+        self.assertEqual((keep, conf), ([], []))
+        self.assertIn("another tenant is working (other tenant CPU 8.1 vCPU)", dfr[0]["reason"])
+        for s_ in ("stopped", "shutting-down", "terminated"):
+            keep, conf, dfr = W.settle_pending([rel], {"boxes": [{"id": "i-a", "state": s_}]}, NOW, "")
+            self.assertEqual((keep, dfr, conf[0]["state"]), ([], [], s_))
+        keep, conf, dfr = W.settle_pending([rel], {"boxes": []}, NOW, "")
+        self.assertEqual(conf[0]["state"], "gone from the fleet status")

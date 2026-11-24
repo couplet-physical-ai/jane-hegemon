@@ -65,20 +65,38 @@ PROFILE = os.environ.get("AWS_PROFILE", "exowatt-sso")
 
 def active_lineage(runs: Path | None = None) -> int:
     """The lineage the watch protects (Nov 24: it was hard-coded to lineage 8 after lineage 9 started, whose floor is
-    higher): the highest runs/lineage-N with ADOPTION-RULE.md that started (state.json or lineage.log) and has not ended;
-    else (a boundary) the highest with a capacity.json that has not ended, else the highest with a capacity.json (the
-    previous lineage's floor until the next one plans its own); else 8."""
+    higher): the newest lineage, i.e. the highest runs/lineage-N that holds a run (ADOPTION-RULE.md, seed-library.json
+    or capacity.json): running, frozen, or being re-frozen (its ADOPTION-RULE.md moved aside). A superseded old run dir
+    (lineage 1 never got an ended.json) never wins over a newer one. No run dir: 8."""
     runs = runs or DATA / "runs"
-    ns = sorted((int(m.group(1)), p) for p in runs.glob("lineage-*")
-                if (m := re.fullmatch(r"lineage-(\d+)", p.name)) and p.is_dir())
-    for ok in (lambda p: (p / "ADOPTION-RULE.md").exists() and not (p / "ended.json").exists()
-               and ((p / "state.json").exists() or (p / "lineage.log").exists()),
-               lambda p: (p / "capacity.json").exists() and not (p / "ended.json").exists(),
-               lambda p: (p / "capacity.json").exists()):
-        hit = [n for n, p in ns if ok(p)]
-        if hit:
-            return hit[-1]
-    return 8
+    ns = [int(m.group(1)) for p in runs.glob("lineage-*")
+          if (m := re.fullmatch(r"lineage-(\d+)", p.name)) and p.is_dir()
+          and any((p / f).exists() for f in ("ADOPTION-RULE.md", "seed-library.json", "capacity.json"))]
+    return max(ns) if ns else 8
+
+
+def capacity_of(n: int, runs: Path | None = None) -> dict:
+    """runs/lineage-n/capacity.json, else (frozen, not started yet: the start writes it) the newest earlier lineage's:
+    the floor in force until lineage n plans its own."""
+    runs = runs or DATA / "runs"
+    for k in range(n, 0, -1):
+        c = jload(runs / f"lineage-{k}" / "capacity.json", {})
+        if c:
+            return c
+    return {}
+
+
+def margin_capacity(capacity: dict, plan_file: Path) -> dict:
+    """capacity.json with D102's floor: the lineage's pre-registered plan (lineages/lineage-N/capacity-plan.json)
+    `on_demand.margin_floor` when it has one (lineage 9: the on-demand fill goes to the target 80, od_floor 80, while
+    D102's margin keeps lineage 8's floor 70), else capacity.json's od_floor as before."""
+    try:
+        mf = (json.loads(plan_file.read_text()).get("on_demand") or {}).get("margin_floor")
+    except (OSError, ValueError, AttributeError):
+        mf = None
+    if mf is None or not capacity:
+        return capacity
+    return {**capacity, "od_floor": int(mf), "od_floor_fill": capacity.get("od_floor")}
 
 
 def paths(lineage: int = 8) -> dict:
@@ -264,6 +282,31 @@ def plan(status: dict, capacity: dict, warm: dict, bookings: list, st: dict, now
     return res
 
 
+GONE_STATES = ("stopping", "stopped", "shutting-down", "terminated")
+
+
+def settle_pending(pending: list, status: dict, now: float, log_text: str) -> tuple[list, list, list]:
+    """Releases waiting for proof (Nov 24 01:12Z: a release DEFERRED by the fleet's tenant rule left a 35-min hold on a
+    box that never stopped). -> (still pending, confirmed: the box is gone from the fleet status or stopping/stopped/
+    terminated -> its hold is recorded now, deferred: still up RELEASE_EVERY_S after the release -> no hold, logged
+    with the fleet's reason from its `down` output). Pure."""
+    states = {b.get("id"): b.get("state") for b in status.get("boxes") or []}
+    keep, confirmed, deferred = [], [], []
+    for r in pending or []:
+        st = states.get(r["box"])
+        if st is None or st in GONE_STATES:
+            confirmed.append({**r, "state": st or "gone from the fleet status"})
+        elif now - float(r.get("ts") or 0) >= RELEASE_EVERY_S:
+            m = None
+            for m in re.finditer(rf"{re.escape(r['box'])}[^\n]*?: deferred: ([^\n]*)", log_text or ""):
+                pass
+            deferred.append({**r, "state": st, "reason": m.group(1).strip()[:200] if m else "no deferral reason found in "
+                             "the fleet's down output (the box is still up)"})
+        else:
+            keep.append(r)
+    return keep, confirmed, deferred
+
+
 def add_hold(data: dict, rel: dict, now: float) -> dict:
     """fleet/lineage-hold.json after a release: the freed vCPU (region, G, market) stay out of every jh-era2-* plan
     (fleet.quota.lineage_holds) for HOLD_S, long enough for the driver's warm pool to retry (WARM_EVERY_S 30 min).
@@ -418,11 +461,12 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     n = active_lineage()
     P = paths(n)
+    pre: list[str] = []
     st = jload(P["state"], {})
     offsets = st.setdefault("offsets", {})
     new = read_new(P["warm"], offsets) + read_new(P["lineage_log"], offsets)
     status = jload(P["status"], {})
-    cap = jload(P["capacity"], {})
+    cap = margin_capacity(capacity_of(n), REPO / "lineages" / f"lineage-{n}" / "capacity-plan.json")
     try:
         last = P["last"].read_text()
     except OSError:
@@ -445,11 +489,24 @@ def main(argv=None) -> int:
         if still and not lr.get("lifted"):
             lr["lifted"] = True
             st["excluded"] = sorted(set(st.get("excluded") or []) | set(still))[-20:]
+    if st.get("pending_holds") and (not status.get("ts") or now - float(status["ts"]) <= STALE_S):
+        st["pending_holds"], confirmed, deferred = settle_pending(st["pending_holds"], status, now, tail_text(P["log"]))
+        for r in confirmed:
+            if not a.dry_run:
+                hold = add_hold(jload(P["hold"], {}), r, now)
+                tmp = P["hold"].with_suffix(".tmp")
+                tmp.write_text(json.dumps(hold, indent=1))
+                tmp.replace(P["hold"])
+            pre.append(f"{stamp} hold recorded for the lineage: {r['box']} ({r['region']} {r['market']}, "
+                       f"{r.get('vcpu')} vCPU) is {r['state']} (released {r.get('at')})")
+        for r in deferred:
+            pre.append(f"{stamp} deferred: {r['box']} ({r['region']} {r['market']}) still {r['state']} "
+                       f"{int((now - float(r['ts'])) / 60)} min after its release ({r['reason']}); no hold recorded")
     bookings = live_bookings(P["bookings"], now)
     p = plan(status, cap, warm, bookings, st, now, lineage=n)
     trip, why = decide(status, cap, new, last, now, lineage=n)
     boxes = final_boxes(status)
-    lines = [f"{stamp} lineage-first [{p['branch']}]: {p['msg']}"]
+    lines = pre + [f"{stamp} lineage-first [{p['branch']}]: {p['msg']}"]
     if p["note"] and st.get("noted") != warm.get("sig"):
         lines.append(f"{stamp} {p['note']}")
         if not a.dry_run:
@@ -475,10 +532,7 @@ def main(argv=None) -> int:
                     f"{r['market']}, {bk}) is terminated now: {r['why']}. The lineage wins (D102); a final run lost "
                     "this way is re-run.\n")
         ended = end_bookings(P["bookings"], r["box"], now)
-        hold = add_hold(jload(P["hold"], {}), r, now)
-        tmp = P["hold"].with_suffix(".tmp")
-        tmp.write_text(json.dumps(hold, indent=1))
-        tmp.replace(P["hold"])
+        st.setdefault("pending_holds", []).append({**r, "ts": now, "at": stamp})   # the hold waits for the stop
         msg = fleet_terminate(r["box"], P["log"])
         released.append(r["box"])
         lines.append(f"{stamp} released {r['box']} ({r['campaign']} {r['region']} {r['market']}; bookings ended "

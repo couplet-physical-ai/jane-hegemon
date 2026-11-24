@@ -134,11 +134,22 @@ class ReenteredBoundary(D104World):
         self.assertEqual(git(self.live, "rev-parse", "HEAD").strip(), self.head0)   # the live sync
         self.assertEqual(len(self.freezes()), 1)
         self.assertEqual(self.started, [9])
-        self.assertIn("boundary checklist 8 -> 9", out)
+        self.assertIn("boundary checklist 8 -> 9: OFF", out)
         b = json.loads((self.r8 / "driver.json").read_text())["boundary"]
         self.assertEqual(b["freeze_rc"], 0)
         self.assertEqual(b["live_commit"], self.head0[:7])
         self.assertNotIn("exam_final", b)                                   # skipped steps record nothing new
+
+    def test_a_checklist_that_cannot_run_stops_the_freeze(self):
+        """Hegemon 06:41Z: a checklist row that cannot run says FAILED TO RUN and, at a real boundary, stops the freeze
+        (this fake live checkout has no pack or stage code to run)."""
+        with mock.patch.dict(os.environ, {"JH_BOUNDARY_CHECKLIST": "1"}):
+            self.d.tick()
+        out = "\n".join(self.said)
+        self.assertIn("CHECKLIST FAILED TO RUN: generation 1 required candidates of lineage 9", out)
+        self.assertEqual(self.freezes(), [])
+        self.assertEqual(self.started, [])
+        self.assertIn("FAILED TO RUN", self.last_md())
 
     def test_dry_tick_says_the_same(self):
         git(self.live, "fetch", "-q", "origin")   # a dry run reads origin/main without a scratch clone
@@ -315,6 +326,15 @@ class PackRestartGen0(TL.World_):
 class Checklist(TL.World_):
     """Generation 1's required candidates (the pack's own requiredDrafts) and the conformance host rows."""
 
+    def setUp(self):
+        super().setUp()
+        self.on = mock.patch.dict(os.environ, {"JH_BOUNDARY_CHECKLIST": "1"})
+        self.on.start()
+
+    def tearDown(self):
+        self.on.stop()   # before World_'s own environment patch (patch.dict restores a snapshot)
+        super().tearDown()
+
     def test_descent_follows_the_records_of_d104(self):
         """Lineage 9's seed `4e311201` = the touch graft on lineage 8's seed `21ad94f6` = lineage 7's champion's night
         library, whose round started from hybrid-rs-2 (`f881c6c4`): it descends from hybrid-rs-2, not from hybrid-rs."""
@@ -358,6 +378,25 @@ class Checklist(TL.World_):
         self.assertIsNotNone(rows, err)
         self.assertTrue(any(r["key"].startswith("compiled hooks") for r in rows))
         self.assertEqual([r["key"] for r in rows if not r["ok"]], [])
+        # D106: the night's use-time checks with the real sets the exam names (the 06:23Z stop: frames_extra LeakError)
+        use = {r["key"].split(" (")[0]: r for r in rows if r["where"] == "use-time"}
+        self.assertEqual(sorted(use), ["night.frames_extra", "night.gpu_train trainset", "vla key",
+                                       "vlm data multiscene_set"])
+        self.assertIn("left out", use["night.frames_extra"]["have"])
+
+    def test_a_night_stop_is_a_mismatch(self):
+        """The use-time snippet turns the night's own LeakError into a failing row, an ImportError into 'not run'."""
+        snip = L.USETIME_PY.replace("from night import framesextra as FX",
+                                    "from data.multiscene import leak as ML0; raise ML0.LeakError('P4a/v2:x/reg: not a known scenario')")
+        snip = snip.replace("from vla import key as VK", "import no_such_module_jh")
+        r = subprocess.run(["python3", "-c", snip, str(REPO / "pack/exams/lineage-9.json")], cwd=REPO, capture_output=True,
+                           text=True, timeout=300, env={**os.environ, "PYTHONPATH": str(REPO),
+                                                        "JH_EXAM": str(REPO / "pack/exams/lineage-9.json")})
+        rows = json.loads(r.stdout.split("JH-USETIME ", 1)[1])
+        by = {x["key"].split(" (")[0]: x for x in rows}
+        self.assertIs(by["night.frames_extra"]["ok"], False)
+        self.assertIn("LeakError", by["night.frames_extra"]["have"])
+        self.assertIsNone(by["vla key"]["ok"])
 
     def test_a_mismatch_blocks_the_start_and_a_dry_run_says_so(self):
         bad = [{"where": "host", "key": "compiled hooks within the exam's", "want": True, "have": False, "ok": False}]
@@ -371,9 +410,34 @@ class Checklist(TL.World_):
             self.d.conformance_gate(9, REPO, REPO / "pack/exams/lineage-9.json", "before the freeze")
             self.assertTrue(any(s.startswith("CONFORMANCE: ") for s in said))
 
-    def test_the_check_failing_to_run_fails_open(self):
+    def test_a_check_that_cannot_run_blocks_and_a_dry_run_says_so(self):
         with mock.patch.object(self.d, "conformance_rows", return_value=(None, "rc 1: ImportError")):
-            self.d.conformance_gate(9, REPO, REPO / "pack/exams/lineage-9.json", "before the start")
-        with mock.patch.dict(os.environ, {"JH_CONFORMANCE": "0"}), \
-                mock.patch.object(self.d, "conformance_rows", side_effect=AssertionError("not called")):
-            self.d.conformance_gate(9, REPO, REPO / "pack/exams/lineage-9.json", "before the start")
+            with self.assertRaises(L.Blocked) as cm:
+                self.d.conformance_gate(9, REPO, REPO / "pack/exams/lineage-9.json", "before the start")
+            self.assertIn("FAILED TO RUN", str(cm.exception))
+        unrun = [{"where": "use-time", "key": "vla key", "want": "ok", "have": "ImportError", "ok": None}]
+        with mock.patch.object(self.d, "conformance_rows", return_value=(unrun, "")):
+            with self.assertRaises(L.Blocked):
+                self.d.conformance_gate(9, REPO, REPO / "pack/exams/lineage-9.json", "before the start")
+            said = []
+            self.w.out = said.append
+            self.w.dry = True
+            self.d.conformance_gate(9, REPO, REPO / "pack/exams/lineage-9.json", "before the freeze")
+            self.assertTrue(any(s.startswith("CHECKLIST FAILED TO RUN") for s in said))
+        for var in ("JH_CONFORMANCE", "JH_BOUNDARY_CHECKLIST"):
+            with mock.patch.dict(os.environ, {var: "0"}), \
+                    mock.patch.object(self.d, "conformance_rows", side_effect=AssertionError("not called")):
+                self.d.conformance_gate(9, REPO, REPO / "pack/exams/lineage-9.json", "before the start")
+
+    def test_the_pack_answers_from_a_checkout_without_a_hegemon_sibling(self):
+        """06:41Z: in /data/jane-hegemon/driver-checkout the pack's ../../hegemon/core import did not resolve."""
+        lone = self.tmp / "nosibling" / "jh"   # a real pack/ (so node's realpath stays here), the rest linked
+        lone.mkdir(parents=True)
+        shutil.copytree(REPO / "pack", lone / "pack", ignore=shutil.ignore_patterns("test", "node_modules"))
+        for p in REPO.iterdir():
+            if p.name not in ("pack", ".git"):
+                (lone / p.name).symlink_to(p)
+        self.assertFalse((lone.parent.parent / "hegemon").exists())
+        got, err = self.d.gen1_required(9, lone, REPO / "pack/exams/lineage-8.json", {"harness_dir": None})
+        self.assertIsNotNone(got, err)
+        self.assertEqual([x["start"] for x in got], ["hybrid-rs-2"])

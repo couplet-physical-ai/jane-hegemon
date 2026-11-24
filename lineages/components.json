@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-24T05:40:38Z",
+ "built_at": "2026-11-24T06:52:58Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -12,7 +12,7 @@
   "candidates": 57,
   "components": 134,
   "promising": 23,
-  "untested": 2
+  "untested": 8
  },
  "candidates": [
   {
@@ -1299,7 +1299,8 @@
      }
     },
     "dCalls": -0.085,
-    "nCalls": 53
+    "nCalls": 53,
+    "startOffset": "all 3 candidates of the generation started from the start library c501d0ad; the champion's cells ran on its library 2c7c6cb5 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "new"
   },
@@ -1382,7 +1383,8 @@
      }
     },
     "dCalls": -0.075,
-    "nCalls": 53
+    "nCalls": 53,
+    "startOffset": "all 3 candidates of the generation started from the start library c501d0ad; the champion's cells ran on its library 2c7c6cb5 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "new"
   },
@@ -1468,7 +1470,8 @@
      }
     },
     "dCalls": 0.415,
-    "nCalls": 53
+    "nCalls": 53,
+    "startOffset": "all 3 candidates of the generation started from the start library c501d0ad; the champion's cells ran on its library 2c7c6cb5 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "new"
   },
@@ -1554,7 +1557,8 @@
      }
     },
     "dCalls": -0.132,
-    "nCalls": 53
+    "nCalls": 53,
+    "startOffset": "started from the start library c501d0ad; the champion's cells ran on its library 2c7c6cb5"
    },
    "kind": "combination",
    "includes": [
@@ -1643,7 +1647,8 @@
      }
     },
     "dCalls": -0.075,
-    "nCalls": 53
+    "nCalls": 53,
+    "startOffset": "started from the start library c501d0ad; the champion's cells ran on its library 2c7c6cb5"
    },
    "kind": "new"
   },
@@ -1810,7 +1815,8 @@
      }
     },
     "dCalls": 0.143,
-    "nCalls": 70
+    "nCalls": 70,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library c501d0ad (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "new"
   },
@@ -1892,7 +1898,8 @@
      }
     },
     "dCalls": 0.314,
-    "nCalls": 70
+    "nCalls": 70,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library c501d0ad (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "new"
   },
@@ -1972,7 +1979,8 @@
      }
     },
     "dCalls": 0.014,
-    "nCalls": 70
+    "nCalls": 70,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library c501d0ad (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "new"
   },
@@ -2318,7 +2326,8 @@
      }
     },
     "dCalls": 0.238,
-    "nCalls": 86
+    "nCalls": 86,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -2402,7 +2411,8 @@
      }
     },
     "dCalls": 0.151,
-    "nCalls": 86
+    "nCalls": 86,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "new"
   },
@@ -2478,7 +2488,8 @@
      }
     },
     "dCalls": 0.25,
-    "nCalls": 86
+    "nCalls": 86,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -2566,7 +2577,8 @@
      }
     },
     "dCalls": 0.308,
-    "nCalls": 86
+    "nCalls": 86,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -2653,7 +2665,8 @@
      }
     },
     "dCalls": 0.18,
-    "nCalls": 86
+    "nCalls": 86,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -2737,7 +2750,8 @@
      }
     },
     "dCalls": 0.314,
-    "nCalls": 86
+    "nCalls": 86,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -2822,7 +2836,8 @@
      }
     },
     "dCalls": -0.127,
-    "nCalls": 134
+    "nCalls": 134,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -2906,7 +2921,8 @@
      }
     },
     "dCalls": 0.306,
-    "nCalls": 134
+    "nCalls": 134,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -2988,7 +3004,8 @@
      }
     },
     "dCalls": 0.25,
-    "nCalls": 134
+    "nCalls": 134,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 2a51ad46 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -3715,7 +3732,7 @@
     "l8/g1/planner-searched-geometry-for-never-worked-groups/start-library"
    ],
    "effect": {
-    "status": "measured",
+    "status": "not-measured",
     "verdict": "not promoted",
     "nights": [
      false,
@@ -3723,65 +3740,20 @@
     ],
     "champion": "g0-jane-harness-seed",
     "promoted": false,
-    "dO": -0.027,
-    "ciO": [
-     -0.034,
-     -0.02
-    ],
-    "lowerO": -0.033,
-    "dK": -0.008,
-    "ciK": [
-     -0.014,
-     -0.003
-    ],
-    "lowerK": -0.012,
-    "dF": -0.046,
-    "ciF": [
-     -0.059,
-     -0.032
-    ],
-    "lowerF": -0.057,
-    "gates": [
-     "F non-inferiority"
-    ],
-    "regressionFailed": false,
-    "guardFailed": false,
-    "categories": {
-     "camera/light": {
-      "d": 0.008,
-      "n": 35
-     },
-     "moved/reach": {
-      "d": 0.025,
-      "n": 54
-     },
-     "nominal": {
-      "d": 0,
-      "n": 2
-     },
-     "nudge": {
-      "d": -0.042,
-      "n": 24
-     },
-     "object": {
-      "d": 0.062,
-      "n": 28
-     },
-     "other tasks": {
-      "d": -0.014,
-      "n": 1044
-     },
-     "person": {
-      "d": 0,
-      "n": 24
-     },
-     "stall": {
-      "d": 0,
-      "n": 14
-     }
+    "recorded": {
+     "dO": -0.027,
+     "ciO": [
+      -0.034,
+      -0.02
+     ],
+     "dK": -0.008,
+     "dF": -0.046,
+     "verdict": "not promoted"
     },
-    "dCalls": 0.263,
-    "nCalls": 215
+    "cause": "start-library reset (D104)",
+    "note": "ran on the raw start library f881c6c4 (reset, D104); its two drafted ideas were not measured",
+    "carried": "lineage 9 gen 1",
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 21ad94f6 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "new"
   },
@@ -3796,7 +3768,7 @@
     "l8/g1/combo-name-the-item-day-and-night-cross-procedure-checks/start-library"
    ],
    "effect": {
-    "status": "measured",
+    "status": "not-measured",
     "verdict": "not promoted",
     "nights": [
      false,
@@ -3808,66 +3780,20 @@
     ],
     "champion": "g0-jane-harness-seed",
     "promoted": false,
-    "dO": -0.032,
-    "ciO": [
-     -0.04,
-     -0.025
-    ],
-    "lowerO": -0.039,
-    "dK": -0.02,
-    "ciK": [
-     -0.026,
-     -0.015
-    ],
-    "lowerK": -0.025,
-    "dF": -0.044,
-    "ciF": [
-     -0.059,
-     -0.03
-    ],
-    "lowerF": -0.057,
-    "gates": [
-     "K non-inferiority",
-     "F non-inferiority"
-    ],
-    "regressionFailed": false,
-    "guardFailed": false,
-    "categories": {
-     "camera/light": {
-      "d": 0.008,
-      "n": 35
-     },
-     "moved/reach": {
-      "d": -0.058,
-      "n": 54
-     },
-     "nominal": {
-      "d": 0,
-      "n": 2
-     },
-     "nudge": {
-      "d": 0,
-      "n": 24
-     },
-     "object": {
-      "d": -0.01,
-      "n": 28
-     },
-     "other tasks": {
-      "d": -0.021,
-      "n": 1044
-     },
-     "person": {
-      "d": -0.062,
-      "n": 24
-     },
-     "stall": {
-      "d": 0,
-      "n": 14
-     }
+    "recorded": {
+     "dO": -0.032,
+     "ciO": [
+      -0.04,
+      -0.025
+     ],
+     "dK": -0.02,
+     "dF": -0.044,
+     "verdict": "not promoted"
     },
-    "dCalls": 0.363,
-    "nCalls": 215
+    "cause": "start-library reset (D104)",
+    "note": "ran on the raw start library f881c6c4 (reset, D104); its two drafted ideas were not measured",
+    "carried": "lineage 9 gen 1",
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 21ad94f6 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
@@ -3886,7 +3812,7 @@
     "l8/g1/hybrid-start-library-2/start-library"
    ],
    "effect": {
-    "status": "measured",
+    "status": "not-measured",
     "verdict": "not promoted",
     "nights": [
      true,
@@ -3898,65 +3824,20 @@
     ],
     "champion": "g0-jane-harness-seed",
     "promoted": false,
-    "dO": -0.028,
-    "ciO": [
-     -0.035,
-     -0.021
-    ],
-    "lowerO": -0.034,
-    "dK": -0.009,
-    "ciK": [
-     -0.014,
-     -0.004
-    ],
-    "lowerK": -0.013,
-    "dF": -0.047,
-    "ciF": [
-     -0.06,
-     -0.034
-    ],
-    "lowerF": -0.057,
-    "gates": [
-     "F non-inferiority"
-    ],
-    "regressionFailed": false,
-    "guardFailed": false,
-    "categories": {
-     "camera/light": {
-      "d": 0.008,
-      "n": 35
-     },
-     "moved/reach": {
-      "d": -0.033,
-      "n": 54
-     },
-     "nominal": {
-      "d": 0,
-      "n": 2
-     },
-     "nudge": {
-      "d": 0,
-      "n": 24
-     },
-     "object": {
-      "d": 0.073,
-      "n": 28
-     },
-     "other tasks": {
-      "d": -0.013,
-      "n": 1044
-     },
-     "person": {
-      "d": 0.021,
-      "n": 24
-     },
-     "stall": {
-      "d": 0,
-      "n": 14
-     }
+    "recorded": {
+     "dO": -0.028,
+     "ciO": [
+      -0.035,
+      -0.021
+     ],
+     "dK": -0.009,
+     "dF": -0.047,
+     "verdict": "not promoted"
     },
-    "dCalls": 0.263,
-    "nCalls": 215
+    "cause": "start-library reset (D104)",
+    "note": "ran on the raw start library f881c6c4 (reset, D104); its two drafted ideas were not measured. This candidate is the reset itself: lineage 8's seed library already descends from hybrid-rs-2",
+    "retry": false,
+    "startOffset": "all 3 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 21ad94f6 (D104: a shared start-library offset: compare them with each other, not with the champion)"
    },
    "kind": "combination",
    "includes": [
