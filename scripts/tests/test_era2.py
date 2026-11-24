@@ -315,8 +315,9 @@ class DirectKnownMachinery(unittest.TestCase):
 class PlanStep(unittest.TestCase):
     def test_plan_lanes_reads_the_capacity_plan(self):
         """D101 addendum 1: the plan's default lanes = lanes_target of the step lineage's capacity plan (lineage 9's own;
-        lineage 8 and 10 by inheritance), 70 without any plan."""
-        self.assertEqual([E2.plan_lanes(n) for n in (3, 5, 8, 9, 10)], [70, 80, 80, 80, 80])
+        lineage 8 by inheritance; lineage 10's own since D114: 72 lanes, the two RTX PRO 6000 boxes out), 70 without
+        any plan."""
+        self.assertEqual([E2.plan_lanes(n) for n in (3, 5, 8, 9, 10)], [70, 80, 80, 80, 72])
 
     def test_step_exam_dollar_terms_at_the_top_time_terms_unchanged(self):
         """D101 addendum 1, ruling 2: an Era-2 step exam carries each training key's dollar term at the top of its
