@@ -6503,3 +6503,41 @@ to the raw library, this time also losing the wrist reading that Era 2's tasks n
 5. **Process miss:** the 8 to 9 boundary proof checked tasks, seeds, parity and a smoke at generation 0, but
    not what generation 1's draft would be required to contain. The boundary checklist gains: "print the
    required candidates of generation 1 on the new exam and seed".
+
+**D104 result (Nov 24 05:40Z).** Lineage 9 was re-frozen at 05:38:57Z (exam `3e916a01b933ca60`, same Vault
+draws, rule `4ebc8c2951c17359`) and started at 05:39:37Z. The driver's boundary turned out not to be
+re-enterable after the first-time split (a dry run showed it would add four ready tasks to the first-time
+batch and rewrite the exam), so Hegemon ran the driver's freeze step by hand
+(`/data/jane-hegemon/scratch/d104-refreeze.py`, the same unit, limits and environment) and restored the
+driver's state for the start. The diagnosis also showed that the pack's orchestration file is not part of the
+digest, so the rule could have been corrected there without a re-freeze; the exam edit was the faster certain
+route at that minute. Would lineage 8's verdict have changed without the reset? Most likely not: with the
+reset removed the three deltas are about +0.004, -0.002 and -0.003, none with a lower bound above zero. One
+candidate's shipped night alone clears the gates by +0.0014, less than the champion's own repeat spread.
+The same reset happened at generation 1 of lineages 6 and 7 (cost about 0.01 each; lineage 7's promotion was
+made in spite of it).
+
+## D105: the champion is scored in the same generation as its candidates; verdicts are reported per night with the repeat noise (overseer, Hegemon, Nov 24 ~05:50Z)
+
+**Why.** A candidate is compared with the champion's generation-0 cells (same cells and seeds, paired). A
+retained champion is never measured again, so a shift of the rig between generations would bias every verdict
+of a lineage. Lineage 8 showed no such shift (under 0.005 between Nov 23 12:00Z and Nov 24 04:00Z, read off
+arms that happened to run side by side), but nothing guarantees that, and nothing measured it on purpose.
+
+**Decision.**
+1. **Lineage 9 (frozen, rule registered): measurement only.** From generation 1, the champion (its harness and
+   library, unchanged) is scored again on the same dev cells, on the same lanes and in the same hours as the
+   candidates. The gate keeps using what the registered rule says. Every verdict is reported with the drift
+   (same-generation champion against its generation-0 cells, with an interval) and with the champion's repeat
+   noise. A drift beyond the repeat noise marks the generation's verdict "unsafe: rig drift" in the report, and
+   Hegemon decides before anything is adopted on it.
+2. **Lineage 10 on: the gate itself** compares each candidate with the champion scored in the same generation.
+   It lands with the 9 to 10 boundary and is written into lineage 10's rule before the freeze.
+3. **Per-night reporting, at once (reporting only):** a candidate's score is shown per night with the library
+   each night ran on, not only as the mean. A night that kept its input library measures that library, not the
+   candidate's learning; in lineage 8 that difference was the whole result.
+4. **A shared base is measured on its own.** When several candidates of a generation share a base (a start
+   library, a carried component), the report gives each candidate's difference from the base-only candidate
+   beside its difference from the champion.
+5. **Lane time** of the champion repeat (one more library's dev cells per generation) is measured in lineage 9
+   and reported; it is accepted as the price of a verdict that can be trusted.
