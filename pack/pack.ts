@@ -1279,8 +1279,8 @@ export function candidatesTestedOf(exam: { candidates_tested?: unknown }): numbe
   return k as number;
 }
 /** The dossier's paragraph on one tested candidate per generation (D122 item 2). */
-export function testedDossier(k: number, waiting: { round: string; gen: number; label: string; origin?: QueueOrigin }[] = [],
-  queue: { label: string; gen: number; rationale?: string }[] = [], generation?: number): string[] {
+export function testedDossier(k: number, waiting: { round: string; gen: number; label: string; origin?: QueueOrigin; note?: string }[] = [],
+  queue: { label: string; gen: number; rationale?: string; note?: string }[] = [], generation?: number): string[] {
   const age = (g: number) => (generation === undefined ? `since generation ${g}`
     : `queued since generation ${g}, ${generation - g} generation${generation - g === 1 ? "" : "s"} ago`);
   return ["", `## ${k === 1 ? "One candidate is" : `${k} candidates are`} tested in this generation (D122)`, "",
@@ -1292,10 +1292,10 @@ export function testedDossier(k: number, waiting: { round: string; gen: number; 
       "candidate not tested is kept unchanged in one queue, oldest first, and offered again in the next generation, rebased " +
       "onto the champion of that time; none is dropped.",
     ...(queue.length ? ["", `Queued ideas in this generation, oldest first (${queue.length}; each takes one of its slots):`,
-      ...queue.map((q, i) => `${i + 1}. ${q.label} (${age(q.gen)})${q.rationale ? `: ${q.rationale}` : ""}`)] : []),
+      ...queue.map((q, i) => `${i + 1}. ${q.label} (${age(q.gen)}${q.note ? `; ${q.note}` : ""})${q.rationale ? `: ${q.rationale}` : ""}`)] : []),
     ...(waiting.length ? ["", `${waiting.length} kept idea${waiting.length === 1 ? " has" : "s have"} no slot in this generation and ` +
       `wait${waiting.length === 1 ? "s" : ""} in the queue for the next one, in this order: ` +
-      `${waiting.map((w) => `${w.label} (${age(w.origin?.gen ?? w.gen)})`).join(", ")}.`] : [])];
+      `${waiting.map((w) => `${w.label} (${age(w.origin?.gen ?? w.gen)}${w.note ? `; ${w.note}` : ""})`).join(", ")}.`] : [])];
 }
 /** A queued idea's own words for the dossier (D122 ruling): its first rationale without the carry paragraphs the pack put
  * in front of it, candidate ids replaced, then safeSummary (no Veil word, task id or reserved number; at most 300 chars). */
@@ -1613,7 +1613,7 @@ export interface CarryRuling { round: string; gen: number; reason: string; carry
   /** D122 (exam candidates_tested): a drafted candidate deferred untested (rounds/<id>/deferred.json), its drafter rank;
    * `origin` (era2-l11-gate-fix): where the idea entered the queue (its first round, generation and the drafter's choice
    * order there), kept when a carried candidate is deferred again, so the queue is first in, first out */
-  deferred?: { rank: number; origin?: QueueOrigin } }
+  deferred?: { rank: number; origin?: QueueOrigin; note?: string } }
 
 /** era2-l11-gate-fix (review item 8b/c): an idea's place in the persisted queue of deferred candidates. */
 export interface QueueOrigin { round: string; gen: number; choice: number }
@@ -1658,7 +1658,7 @@ export function deferredRulings(rounds: string): CarryRuling[] {
     const m = /^g(\d+)-[0-9A-Za-z-]+$/.exec(id);
     const p = join(rounds, id, "deferred.json");
     if (!m || !existsSync(p)) continue;
-    let v: { rank?: unknown; carry?: { gen?: unknown; why?: unknown }; origin?: { round?: unknown; gen?: unknown; choice?: unknown } };
+    let v: { rank?: unknown; carry?: { gen?: unknown; why?: unknown }; origin?: { round?: unknown; gen?: unknown; choice?: unknown }; note?: unknown };
     try {
       v = JSON.parse(readFileSync(p, "utf8")) as typeof v;
     } catch {
@@ -1671,12 +1671,24 @@ export function deferredRulings(rounds: string): CarryRuling[] {
     const origin: QueueOrigin = o && typeof o.round === "string" && Number.isInteger(o.gen) && Number.isInteger(o.choice)
       ? { round: o.round, gen: o.gen as number, choice: o.choice as number } : { round: id, gen: Number(m[1]), choice: rank };
     out.push({ round: id, gen: Number(m[1]), reason: "deferred untested: one candidate per generation (D122)",
-      carryGen: v.carry.gen as number, why: String(v.carry.why ?? ""), deferred: { rank, origin } });
+      carryGen: v.carry.gen as number, why: String(v.carry.why ?? ""),
+      deferred: { rank, origin, ...(typeof v.note === "string" && v.note ? { note: v.note } : {}) } });
   }
   // first in, first out: by the generation the idea entered the queue, then the drafter's choice order there
   return out.sort((a, b) => queueOrder(a.deferred?.origin, b.deferred?.origin) || a.round.localeCompare(b.round));
 }
 const queueOrder = (a?: QueueOrigin, b?: QueueOrigin): number => (a?.gen ?? 0) - (b?.gen ?? 0) || (a?.choice ?? 0) - (b?.choice ?? 0);
+/** A queue origin's choice that sorts after every drafter choice of its generation (Hegemon, Nov 24 23:11Z: twice void). */
+export const QUEUE_END = 100000;
+/** D113 rule 8: is `generation` a void rerun? The void generation and the rounds its void carried (void.json carry.ids). */
+export function voidRerunOf(runDir: string, generation: number): { gen: number; rounds: Set<string> } | null {
+  if (!runDir || !existsSync(join(runDir, "gens"))) return null;
+  for (const g of readdirSync(join(runDir, "gens")).filter((d) => /^gen-\d+$/.test(d))) {
+    const v = readVoid(runDir, Number(g.slice(4)));
+    if (v && v.carry?.gen === generation && (v.carry.ids?.length ?? 0) > 0) return { gen: Number(g.slice(4)), rounds: new Set(v.carry.ids) };
+  }
+  return null;
+}
 /** The rationale's first words of a deferred candidate carried by D122 (carriedBefore knows it by them). */
 export const deferredRationalePrefix = (round: string): string => `Carried by the pack (D122): ${round} was drafted and deferred untested`;
 
@@ -1786,7 +1798,7 @@ export interface CarryOutcome {
   /** in order of round id; each is a DraftedCandidate the core validates and lints like a draft */
   drafts: (DraftedCandidate & { round: string; gen: number; merged?: string[]; operator?: OperatorCarryNote;
     /** D122: deferred untested in generation `gen` (one candidate per generation), not voided */
-    deferred?: boolean; origin?: QueueOrigin })[];
+    deferred?: boolean; origin?: QueueOrigin; note?: string })[];
   /** rulings for this generation that could not be carried because the current champion changed a file differently
    * (D92 addendum 2: and no clean 3-way merge, and no merge slot: opts.merge off, or a second such ruling) */
   conflicts: { round: string; gen: number; label: string; files: string[] }[];
@@ -1796,7 +1808,7 @@ export interface CarryOutcome {
    * hunks, which the drafter rebuilds as a merge in its first slot (at most one a generation) */
   merges?: MergeSlot[];
   /** era2-l11-gate-fix (D122 queue): deferred ideas with no slot in this generation; they stay queued, never dropped */
-  waiting?: { round: string; gen: number; label: string; origin?: QueueOrigin }[];
+  waiting?: { round: string; gen: number; label: string; origin?: QueueOrigin; note?: string }[];
 }
 
 /** D92 addendum: the candidates generation `generation` carries after a rig defect voided them (instrument-void.json
@@ -1873,7 +1885,8 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
     if (!Object.keys(files).some((p) => files[p] !== champion[p])) { skip("it changes nothing against the current champion"); continue; }
     if (out.drafts.length >= slots) {
       if (r.deferred) {   // era2-l11-gate-fix: never dropped: it waits in the queue for the next generation's slots
-        out.waiting = [...(out.waiting ?? []), { round: r.round, gen: r.gen, label, ...(r.deferred.origin ? { origin: r.deferred.origin } : {}) }];
+        out.waiting = [...(out.waiting ?? []), { round: r.round, gen: r.gen, label, ...(r.deferred.origin ? { origin: r.deferred.origin } : {}),
+          ...(r.deferred.note ? { note: r.deferred.note } : {}) }];
         skip(`queued: no slot left in this generation (${Math.max(0, slots)} for carries); it stays in the queue, first in, first out`);
         continue;
       }
@@ -1890,7 +1903,7 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
       ? meta.combines as string[] : undefined;
     // the core has no label rule beyond non-empty (core/drafter.ts), so the label is not truncated
     out.drafts.push({ label: `carried-${opts.queue ? label.replace(/^(carried-)+/, "") : label}`, rationale, files, round: r.round, gen: r.gen,
-      ...(r.deferred ? { deferred: true, ...(r.deferred.origin ? { origin: r.deferred.origin } : {}) } : {}),
+      ...(r.deferred ? { deferred: true, ...(r.deferred.origin ? { origin: r.deferred.origin } : {}), ...(r.deferred.note ? { note: r.deferred.note } : {}) } : {}),
       ...(opts.fields && combines ? { fields: { combines } } : {}), ...(merged ? { merged } : {}) });
   }
   operatorCarries(generation, champion, runDir, slots, out, opts);   // D104 addendum: the operator's carry file
@@ -3724,7 +3737,21 @@ export default function janePack(): Pack {
       else if (existsSync(join(rd, "deferred.json"))) skipped.push({ id, why: "deferred untested (D122): already carried" });
       else if (existsSync(join(rd, "no-change.json"))) skipped.push({ id, why: "no change (D28): nothing of its own to measure" });
       else if (existsSync(join(rd, "instrument-void.json"))) skipped.push({ id, why: "an operator's instrument-void ruling governs it" });
-      else if (opts.noCarry?.has(id)) skipped.push({ id, why: opts.noCarry.get(id) as string });
+      else if (opts.noCarry?.has(id)) {
+        // Hegemon (Nov 24 23:11Z): voided twice in a row, it is not tested a third time; with the queue (candidates_tested)
+        // it goes to the END of the queue (origin: this generation, after every choice), the reason shown in the dossier
+        const why = opts.noCarry.get(id) as string;
+        if (candidatesTested !== null) {
+          const note = `its test ended without a verdict in two generations in a row (generations ${gen - 1} and ${gen} were void); ` +
+            "it waits at the end of the queue";
+          mkdirSync(rd, { recursive: true });
+          writeFileSync(join(rd, "deferred.json"), `${JSON.stringify({ gen, rank: QUEUE_END, origin: { round: id, gen, choice: QUEUE_END },
+            rule: "D113 rule 8 + carried once (Hegemon, Nov 24 23:11Z)", note,
+            carry: { gen: gen + 1, why: `voided twice in a row (generations ${gen - 1} and ${gen}): to the end of the queue` },
+            ts: new Date().toISOString() }, null, 1)}\n`);
+          skipped.push({ id, why: `${why}; to the END of the queue (rounds/${id}/deferred.json), not tested a third time in a row` });
+        } else skipped.push({ id, why });
+      }
       else carry.push(id);
     }
     const at = new Date().toISOString();
@@ -3921,10 +3948,17 @@ export default function janePack(): Pack {
     const own = origins.own.map((id) => candidates.find((c) => c.id === id)).filter((c): c is CandidateRef => Boolean(c) && c?.id !== nid)
       .map((c) => ({ id: c.id, label: c.label, first_choice: metaOf(c).first_choice }));
     const queued = ordered.filter((c) => !ownIds.has(c.id)).map((c) => ({ id: c.id, label: c.label }));
-    const pick = resolveFirstChoice(own, queued);
+    // Hegemon (Nov 24 23:11Z): in a void rerun (D113 rule 8: the void generation is run again whole) the candidate the void
+    // carried is tested first; the first_choice ruling applies only to generations in which the drafter drafts
+    const vr = voidRerunOf(runDir, generation);
+    const vpick = vr ? ordered.find((c) => vr.rounds.has(origins.get(c.id)?.round ?? "")) : undefined;
+    const pick: FirstChoice | null = vr && vpick ? { id: vpick.id, from: "queued", named: null,
+      fallback: `void rerun (D113 rule 8): generation ${vr.gen} was void; the candidate it tested is run again first` }
+      : resolveFirstChoice(own, queued);
     const others = pick ? [...ordered.filter((c) => c.id === pick.id), ...ordered.filter((c) => c.id !== pick.id)] : ordered;
     const choice = pick ? { id: pick.id, label: candidates.find((c) => c.id === pick.id)?.label ?? "", from: pick.from,
       age_generations: pick.from === "new" ? 0 : Math.max(0, generation - (origins.get(pick.id)?.gen ?? generation)),
+      ...(vr && vpick ? { void_generation: vr.gen } : {}),
       ...(origins.get(pick.id) ? { origin: origins.get(pick.id) } : {}), named: pick.named ?? null, fallback: pick.fallback } : null;
     const out = new Set<string>();
     others.slice(k).forEach((c) => {
@@ -4146,7 +4180,8 @@ export default function janePack(): Pack {
           ? testedDossier(candidatesTestedOf(examFile as { candidates_tested?: unknown }) as number, plan?.carry.waiting ?? [],
             // the D122 ruling: the queued ideas of this generation, oldest first, with their own words (no ids)
             (plan?.carry.drafts ?? []).map((d) => ({ d, o: d.origin ?? { round: d.round, gen: d.gen, choice: -1 } }))
-              .sort((a, b) => queueOrder(a.o, b.o)).map(({ d, o }) => ({ label: d.label, gen: o.gen, rationale: queueSummary(d.rationale) })),
+              .sort((a, b) => queueOrder(a.o, b.o)).map(({ d, o }) => ({ label: d.label, gen: o.gen, rationale: queueSummary(d.rationale),
+                ...(d.note ? { note: d.note } : {}) })),
             context.generation) : [])
           .map((l) => `\n${l}`).join("")}`;
     },

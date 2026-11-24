@@ -356,9 +356,12 @@ class FromGen(unittest.TestCase):
         conformance row refuses every single-key omission; lineages 1-10 carry none of the keys (no row at all)."""
         full = {"night_gate": {"sigma_n": 0.02}, "null_candidate": {"from_gen": 1}, "candidates_tested": 1,
                 "night_counts": {"candidate": 10, "champion_g0": 10, "null": 2}, "regression_gate": {"max_lost_per_28": 3},
-                "champion_repeat": {"gate": True, "from_gen": 1}}
+                "champion_repeat": {"gate": True, "from_gen": 1}, "shared_claims": True}
         self.assertEqual(LK.key_set_problems(full), [])
-        for k in (*LK.D122_KEYS, "regression_gate"):
+        self.assertEqual(LK.key_set_problems({**full, "shared_claims": False}), [])   # stated false: the old lock
+        self.assertTrue(LK.key_set_problems({**full, "shared_claims": None}))
+        self.assertTrue(LK.key_set_problems({**full, "shared_claims": "yes"}))
+        for k in (*LK.D122_KEYS, "regression_gate", "shared_claims"):
             ex = {x: v for x, v in full.items() if x != k}
             self.assertTrue(LK.key_set_problems(ex), k)
             self.assertTrue(any(name.startswith("D122 key set") for name, _, _ in LK.host_checks(ex)) or k == "regression_gate"

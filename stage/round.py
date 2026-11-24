@@ -588,7 +588,13 @@ def shared_cells(run: Path, key: str, cells: list[dict], runner, deadline: float
 
     `deadline` (epoch s; a hard-capped night's rehearsal, D42): the lock is waited for only until then (another night
     may hold it running its own missing baseline cells); at the deadline the cells still missing end as cut rows
-    without running. None: wait for the lock as long as it takes (lineages 1-2, as before)."""
+    without running. None: wait for the lock as long as it takes (lineages 1-2, as before).
+
+    Exam key `shared_claims` (jh-night-repeat, lineage 11+): shared_cells_claimed instead, where the lock is never held
+    while cells run. Without the key: exactly the code below."""
+    sc = shared_claims()
+    if sc is not None:
+        return shared_cells_claimed(run, key, cells, runner, deadline=deadline, stale_s=sc["stale_s"])
     import fcntl  # noqa: PLC0415
 
     d = run / "shared"
@@ -617,6 +623,167 @@ def shared_cells(run: Path, key: str, cells: list[dict], runner, deadline: float
                 (transient if r.get("cutoff") else have)[cell_key(r)] = r
             jdump(path, have)
     return [have.get(cell_key(c)) or transient[cell_key(c)] for c in cells if cell_key(c) in have or cell_key(c) in transient]
+
+
+SHARED_CLAIM_STALE_S = 180.0   # exam shared_claims: a claim whose owner stopped refreshing it this long ago is taken over
+SHARED_CLAIM_BEAT_S = 30.0     # how often a running claimant refreshes its claims (at most stale_s / 3)
+SHARED_POLL_S = 2.0            # how often a call waiting for another call's cells looks at the cache again
+SHARED_BUSY_WHY = "night deadline: the shared baseline was busy until the night ended"
+
+
+def shared_claims(exam: dict | None = None) -> dict | None:
+    """jh-night-repeat (exam `shared_claims`, lineage 11+): true or {"stale_s": 30-3600} -> {"stale_s": s}; absent or
+    false -> None (shared_cells exactly as before: one flock held while the missing cells run).
+
+    Why: with the old lock every night from one start library queues its rehearsal's baseline leg behind the other
+    nights' whole lane jobs, and a night late in that queue loses its rehearsal to the hard cap (D42). Lineage 8 g1:
+    a 15-order rehearsal's baseline leg waited 82 min for the lock (its new leg took 17), and g1-e178 night 1 had 15
+    baseline cells cut "the shared baseline was busy until the night ended"; both nights kept their start library and
+    were weak (diag/night-repeat.md)."""
+    v = (EXAM if exam is None else exam).get("shared_claims")
+    if v is None or v is False:
+        return None
+    if v is True:
+        return {"stale_s": SHARED_CLAIM_STALE_S}
+    if isinstance(v, dict) and set(v) <= {"stale_s", "_doc"}:
+        try:
+            s = float(v.get("stale_s", SHARED_CLAIM_STALE_S))
+        except (TypeError, ValueError):
+            s = -1.0
+        if 30.0 <= s <= 3600.0:
+            return {"stale_s": s}
+    raise SystemExit(f"exam shared_claims must be true or {{stale_s: 30-3600}}: {v!r}")
+
+
+def shared_cells_claimed(run: Path, key: str, cells: list[dict], runner, deadline: float | None = None,
+                         stale_s: float = SHARED_CLAIM_STALE_S, beat_s: float | None = None,
+                         poll_s: float | None = None) -> list[dict]:
+    """shared_cells under exam `shared_claims`: the same cache run/shared/<key>.json and the same answer, but the lock
+    (run/shared/<key>.lock) is held only to read and write the cache and the claims file run/shared/<key>.claims.json,
+    never while cells run.
+
+    - A call claims the cells it needs that are neither cached nor claimed by another live call, runs only those
+      (one runner call, outside the lock) and refreshes its claims every beat_s while they run.
+    - A cell another live call has claimed is never run here: this call waits for that cell's row to land in the cache
+      (it lands when the claimant's runner returns: the wait ends with the claimant's job, never a queue of jobs).
+    - A claim released without a cached row (the claimant's row was a cut row, or its runner raised) or gone stale
+      (not refreshed for stale_s, or its pid is gone on this host) is claimed again and the cell runs here.
+    - A cut row (`cutoff`) is this call's answer only, never cached (as before). A cell the runner returns no row for
+      is left out of the answer (as before).
+    - `deadline` (epoch s): no claim is taken at or after it; waiting ends there, and the cells still missing end as cut
+      rows ("the shared baseline was busy until the night ended", as before). None: wait as long as it takes."""
+    import socket  # noqa: PLC0415
+    import uuid  # noqa: PLC0415
+
+    d = run / "shared"
+    d.mkdir(parents=True, exist_ok=True)
+    path, cpath, lpath = d / f"{key}.json", d / f"{key}.claims.json", d / f"{key}.lock"
+    beat_s = float(beat_s) if beat_s else min(SHARED_CLAIM_BEAT_S, stale_s / 3.0)
+    poll_s = float(poll_s) if poll_s else SHARED_POLL_S
+    me = {"owner": uuid.uuid4().hex[:16], "pid": os.getpid(), "host": socket.gethostname()}
+    want = {cell_key(c): c for c in cells}
+    transient: dict = {}   # this call's cut rows
+    dropped: set = set()   # cells this call's runner returned no row for
+    have: dict = {}
+
+    @contextlib.contextmanager
+    def locked():
+        with open(lpath, "a") as lk:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lk, fcntl.LOCK_UN)
+
+    def read(p: Path) -> dict:
+        try:
+            v = json.loads(p.read_text())
+        except (OSError, ValueError):
+            return {}
+        return v if isinstance(v, dict) else {}
+
+    def live_other(cl: dict | None, now: float) -> bool:
+        if not isinstance(cl, dict) or cl.get("owner") == me["owner"]:
+            return False
+        if now - float(cl.get("ts") or 0) > stale_s:
+            return False
+        if cl.get("host") == me["host"]:
+            try:
+                os.kill(int(cl["pid"]), 0)
+            except ProcessLookupError:
+                return False
+            except (PermissionError, KeyError, TypeError, ValueError):
+                pass
+        return True
+
+    def run_mine(mine: list[str]) -> None:
+        stop = threading.Event()
+
+        def beat():
+            while not stop.wait(beat_s):
+                with locked():
+                    cl = read(cpath)
+                    for k in mine:
+                        if (cl.get(k) or {}).get("owner") == me["owner"]:
+                            cl[k]["ts"] = time.time()
+                    jdump(cpath, cl)
+
+        t = threading.Thread(target=beat, daemon=True, name=f"claims-{key}")
+        t.start()
+        rows = None
+        try:
+            rows = list(runner([want[k] for k in mine]))
+        finally:
+            stop.set()
+            t.join()
+            with locked():
+                cache, cl = read(path), read(cpath)
+                got = set()
+                for r in rows or []:
+                    k = cell_key(r)
+                    if k not in want:
+                        continue
+                    got.add(k)
+                    if r.get("cutoff"):
+                        transient[k] = r
+                    elif k not in cache:
+                        # the first cached row stays: a claimant taken over as stale that still returns never
+                        # replaces the row the cache (and every call that read it) already answered with
+                        cache[k] = r
+                for k in mine:
+                    if (cl.get(k) or {}).get("owner") == me["owner"]:
+                        cl.pop(k)
+                if rows is not None:
+                    dropped.update(k for k in mine if k not in got)
+                    jdump(path, cache)
+                jdump(cpath, cl)
+
+    while True:
+        now = time.time()
+        mine: list[str] = []
+        with locked():
+            have = read(path)
+            claims = read(cpath)
+            todo = [k for k in want if k not in have and k not in transient and k not in dropped]
+            if not todo:
+                break
+            if deadline is not None and now >= deadline:
+                for k in todo:
+                    transient[k] = cut_row(want[k], SHARED_BUSY_WHY)
+                break
+            mine = [k for k in todo if not live_other(claims.get(k), now)]
+            if mine:
+                for k in mine:
+                    claims[k] = {**me, "ts": now}
+                jdump(cpath, claims)
+        if mine:
+            run_mine(mine)
+            continue
+        wait = poll_s if deadline is None else min(poll_s, max(0.05, deadline - time.time()))
+        time.sleep(wait)
+    # one row per element of `cells`, in its order (a cell listed twice answers twice), exactly as shared_cells
+    return [have.get(cell_key(c)) or transient[cell_key(c)] for c in cells
+            if cell_key(c) in have or cell_key(c) in transient]
 
 
 def null_round(run: Path, cand_id: str) -> bool:
@@ -728,9 +895,18 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     until = (lambda: None) if deadline is None else (lambda: max(60.0, float(deadline) - time.time()))  # noqa: E731
     if shared:
         out = run / "shared" / shared
+
+        def shared_extra(miss: list[dict]) -> dict | None:
+            """exam shared_claims: claimed jobs run at once in one out dir, so each keeps its own lane state dir
+            (lanes.JobRun `lanes_dir`, named by its cells); without the key: job_extra as before."""
+            if shared_claims() is None:
+                return job_extra
+            return {**(job_extra or {}), "lanes_dir": "_lanes-" + sha8(*sorted(cell_key(c) for c in miss))}
+
         rows = shared_cells(run, shared, cells, lambda miss: run_cells(run, cand_id, phase, split, miss, lib_pkg, l2_on,
                                                                        cand_dir, fake, out, until(), tags=tags,
-                                                                       **({"job_extra": job_extra} if job_extra else {})),
+                                                                       **({"job_extra": jx} if (jx := shared_extra(miss))
+                                                                          else {})),
                             deadline=deadline)
         (rd / "shifts").mkdir(parents=True, exist_ok=True)
         link = rd / "shifts" / (cache_name or phase)

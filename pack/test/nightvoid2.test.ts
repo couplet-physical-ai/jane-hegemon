@@ -156,3 +156,35 @@ test("era2-l11-gate-review2 (item 2a): carried once. A candidate a void already 
   assert.match(v?.carry.skipped.find((s) => s.id === CAND)?.why ?? "", /carried once \(D113 rule 8\), not again/);
   assert.equal(existsSync(join(run, "rounds", CAND, "instrument-void.json")), false);
 });
+
+test("Hegemon (Nov 24 23:11Z): voided twice in a row, the candidate goes to the END of the queue (reason in the record and the dossier); the next generation is a normal drafting generation", async () => {
+  const { run, pack, seed, cands, ev, coreGate } = await lineage("twice", [NULL, CAND, CAND2]);
+  writeFileSync(join(run, "gens", "gen-1", "cands", CAND, "candidate.json"), JSON.stringify({ id: CAND, label: "carried-c1", changed: ["settings.json"],
+    rationale: "Carried by the operator (D92): g0-2222222222222222 was voided for a rig defect (the generation was void), its mechanism never measured." }));
+  await pack.screen!(cands, seed, 1);   // CAND tested (the first new draft), CAND2 queued
+  assert.ok(existsSync(join(run, "rounds", CAND2, "deferred.json")));
+  const nul = await ev(cands[0], `g1-${NULL}-dev`);
+  writeFileSync(join(run, "evals", `g1-${NULL}-dev.json`), JSON.stringify(nul));
+  coreGate(nul);
+  const why = await pack.voidGeneration!({ generation: 1, runDir: run, candidates: [NULL, CAND, CAND2] });
+  assert.match(String(why), /no verdict on g1-2222222222222222/);
+  const v = readVoid(run, 1);
+  assert.deepEqual(v?.carry.ids, []);   // nothing carried: the next generation is no void rerun
+  assert.match(v?.carry.skipped.find((s) => s.id === CAND)?.why ?? "", /to the END of the queue/);
+  const d = JSON.parse(readFileSync(join(run, "rounds", CAND, "deferred.json"), "utf8"));
+  assert.deepEqual([d.origin.gen, d.origin.choice > 1000, d.carry.gen], [1, true, 2]);
+  const { voidCarriedInto } = await import("../repeatgate.ts");
+  assert.equal(voidCarriedInto(run, 2), false);
+  const harness = pack.domains[0];
+  const req2 = pack.requiredDrafts!({ generation: 2, domain: harness, champion: seed.files, runDir: run }) as { label: string; note?: string }[];
+  // a normal drafting generation (one carry slot, the drafter keeps its own): the older queued idea first, c1 waits at the end
+  assert.deepEqual(req2.map((r) => r.label), ["null-candidate", "carried-c2"]);
+  const waiting = JSON.parse(readFileSync(join(run, "gens", "gen-2", "carries.json"), "utf8")).waiting as { round: string; note?: string; gen: number;
+    label: string; origin?: { round: string; gen: number; choice: number } }[];
+  assert.deepEqual(waiting.map((w) => w.round), [CAND]);
+  assert.match(waiting[0].note ?? "", /two generations in a row .* end of the queue/);
+  const { testedDossier, veilHits } = await import("../pack.ts");
+  const text = testedDossier(1, waiting, [{ label: "carried-c2", gen: 1 }], 2).join("\n");
+  assert.match(text, /carried-c1 \(queued since generation 1, 1 generation ago; its test ended without a verdict in two generations in a row/);
+  assert.deepEqual(veilHits("pack/dossier", text), []);
+});
