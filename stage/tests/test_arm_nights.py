@@ -101,12 +101,27 @@ class NightBoxCap(unittest.TestCase):
             with mock.patch.dict(os.environ, {**env, "JH_NIGHT_REMOTE": "1"}, clear=True):
                 with mock.patch.object(R, "EXAM", {**R.EXAM}):
                     self.assertEqual(R.night_cap(tmp), 32)   # no key: the capacity plan alone, as before
-                with mock.patch.object(R, "EXAM", {**R.EXAM, "night_slots": {"per_box": 6}}), \
-                        mock.patch.object(R, "night_boxes", lambda: 2):
-                    self.assertEqual(R.night_cap(tmp), 12)
-                with mock.patch.object(R, "EXAM", {**R.EXAM, "night_slots": {"per_box": 6}}), \
-                        mock.patch.object(R, "night_boxes", lambda: 0):
-                    self.assertEqual(R.night_cap(tmp), 6)   # a lost box queues nights, never stops them
+                # era2-l11-gate-fix (review item 13): the fleet count itself, never mocked: the fleet state file
+                # (FLEET_DIR) holds two running arm64 boxes of the night campaign, plus boxes that must not count (another
+                # campaign, an amd64 type, stopped, inactive, no ip)
+                fleet = tmp / "fleet"
+                fleet.mkdir()
+                box = lambda i, **kw: {"campaign": "jh-night", "state": "running", "ip": f"10.0.0.{i}", "type": "m8g.4xlarge",  # noqa: E731
+                                       "active": True, **kw}
+                boxes = {"i-1": box(1), "i-2": box(2), "i-3": box(3, campaign="jh-l1"), "i-4": box(4, type="m7i.4xlarge"),
+                         "i-5": box(5, state="stopped"), "i-6": box(6, active=False), "i-7": box(7, ip="")}
+                (fleet / "state.json").write_text(json.dumps({"boxes": boxes}))
+                with mock.patch.dict(os.environ, {"FLEET_DIR": str(fleet), "JH_NIGHT_CAMPAIGN": "jh-night"}):
+                    self.assertEqual(R.night_boxes(), 2)
+                    with mock.patch.object(R, "EXAM", {**R.EXAM, "night_slots": {"per_box": 6}}):
+                        self.assertEqual(R.night_cap(tmp), 12)
+                    (fleet / "state.json").write_text(json.dumps({"boxes": {"i-3": boxes["i-3"]}}))
+                    self.assertEqual(R.night_boxes(), 0)
+                    with mock.patch.object(R, "EXAM", {**R.EXAM, "night_slots": {"per_box": 6}}):
+                        self.assertEqual(R.night_cap(tmp), 6)   # a lost box queues nights, never stops them
+                    (fleet / "state.json").write_text("{not json")
+                    with mock.patch.object(R, "EXAM", {**R.EXAM, "night_slots": {"per_box": 6}}):
+                        self.assertEqual(R.night_cap(tmp), 6)   # unreadable: one box (errs low, never high)
             with mock.patch.dict(os.environ, {**env, "JH_NIGHT_REMOTE": "0"}, clear=True), \
                     mock.patch.object(R, "EXAM", {**R.EXAM, "night_slots": {"per_box": 6}}):
                 self.assertEqual(R.night_cap(tmp), 32)   # no remote nights: the key does not apply

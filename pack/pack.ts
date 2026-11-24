@@ -967,6 +967,14 @@ export const COMBINES_FIELD_DOC = "only for a combination (D62): a JSON list of 
   "(l<lineage>/g<gen>/<label>/<area>), at least two candidates. For each one, change at least one of the files its " +
   "components changed; rewording and merging their lines is fine. Leave the field out for a new mechanism.";
 
+/** era2-l11-gate-fix (D122 item 2, exam candidates_tested only): the drafter names the candidate it wants tested first in
+ * an explicit field; labels never rank. Veil-clean (pack/test/queue.test.ts). */
+export const FIRST_CHOICE_FIELD_DOC = "yes on the one candidate of yours you want measured first in this generation; " +
+  "leave the field out on the others. Without it your candidates keep the order you list them.";
+/** Does a candidate.json declare the drafter's first choice (first_choice: yes / true)? */
+export const firstChoiceOf = (meta: { first_choice?: unknown } | null | undefined): boolean =>
+  meta?.first_choice === true || (typeof meta?.first_choice === "string" && /^(yes|true|1|first)$/i.test(meta.first_choice.trim()));
+
 /** D62: what the D51 near-duplicate checks skip for a combination or an ablation (indices into this draft). */
 export interface NovelExemption { kind: "combination" | "ablation"; exemptPrior: boolean; exemptSameDraft: number[] }
 
@@ -1083,7 +1091,7 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
     // the base to stack on (overseer, Nov 19); fails open to none. D104: never a base the seed library already contains
     let skip = led && opts.startKey ? containedBases(led, pri, opts.startKey, seedLibraryDir()).skip : undefined;
     if (led && opts.baseInChampion) {   // D122 (exam ledger_base_in_champion): nor one the champion already contains
-      skip = new Set([...(skip ?? []), ...championContainedBases(led, pri, champion, skip).skip]);
+      skip = new Set([...(skip ?? []), ...championContainedBases(led, pri, champion, skip, championChainIds(lastSeedRunDir())).skip]);
     }
     baseLines = stackBaseLines(led, pri, champion, skip);
   } catch {
@@ -1237,12 +1245,16 @@ export function candidatesTestedOf(exam: { candidates_tested?: unknown }): numbe
   return k as number;
 }
 /** The dossier's paragraph on one tested candidate per generation (D122 item 2). */
-export function testedDossier(k: number): string[] {
+export function testedDossier(k: number, waiting: { round: string; gen: number; label: string }[] = []): string[] {
   return ["", `## ${k === 1 ? "One candidate is" : `${k} candidates are`} tested in this generation (D122)`, "",
     `Only ${k === 1 ? "the first candidate" : `the first ${k} candidates`} of this generation (after the null candidate) run their day, nights and ` +
-      "development cells now. Carried candidates come first, oldest first; then yours, in the order you list them, so " +
-      "list your first choice first. Every other candidate is kept unchanged and carried into the next generation, " +
-      "rebased onto the champion of that time."];
+      "development cells now. The candidates kept from earlier generations form one queue, first in, first out: they come " +
+      "first, the oldest idea first. Then yours: the one you mark with the field first_choice (yes) first, the others in " +
+      "the order you list them. Every other candidate is kept unchanged and carried into a later generation, rebased onto " +
+      "the champion of that time; none is dropped.",
+    ...(waiting.length ? ["", `${waiting.length} kept idea${waiting.length === 1 ? " has" : "s have"} no slot in this generation and ` +
+      `wait${waiting.length === 1 ? "s" : ""} in the queue for the next one, in this order: ` +
+      `${waiting.map((w) => `${w.label} (generation ${w.gen})`).join(", ")}.`] : [])];
 }
 /** The dossier's paragraph (the null takes the first slot; Veil-clean, checked by pack/test/nullcand.test.ts). */
 export function nullDossier(count: number): string[] {
@@ -1384,6 +1396,46 @@ export function seedLibraryDir(runDir?: string, env: NodeJS.ProcessEnv = process
 export function _setSeedRunDir(runDir: string | null): void {
   seedRunDir = runDir;
 }
+/** The run dir a generation last named (for helpers called without one), or null. */
+export const lastSeedRunDir = (): string | null => seedRunDir;
+
+/** era2-l11-gate-fix (review item 10): the current champion's real ancestry, "lineage-N/<id>" for every candidate
+ * PROMOTED in this lineage (state.json promotions) and, following the seed's recorded harness chain
+ * (seed-library.json `from_lineage` and the champion id it names), every promotion of each lineage it seeds from. Content
+ * containment never makes an ancestor. Bounded (each lineage once); a lineage without records ends the chain. */
+export function championChainIds(runDir: string | null, runsRoot?: string): Set<string> {
+  const out = new Set<string>();
+  if (!runDir) return out;
+  const root = runsRoot ?? dirname(resolve(runDir));
+  const seen = new Set<string>();
+  let lin: string | null = basename(resolve(runDir));
+  let dir: string = resolve(runDir);
+  for (let i = 0; lin && i < 64 && !seen.has(lin); i += 1) {
+    seen.add(lin);
+    try {
+      const st = JSON.parse(readFileSync(join(dir, "state.json"), "utf8")) as { promotions?: { id?: string }[] };
+      for (const p of st.promotions ?? []) if (typeof p.id === "string") out.add(`${lin}/${p.id}`);
+    } catch {
+      // no state yet (a lineage that has not run a generation)
+    }
+    let next: string | null = null;
+    try {
+      const sl = JSON.parse(readFileSync(join(dir, "seed-library.json"), "utf8")) as { from_lineage?: unknown; label?: unknown; harness?: unknown };
+      if (Number.isInteger(sl.from_lineage)) {
+        next = `lineage-${sl.from_lineage as number}`;
+        // the champion the seed names (its label / harness: "lineage 9 champion g1-1e6933dc7fcfa331 ...")
+        for (const t of [sl.label, sl.harness]) {
+          for (const m of String(t ?? "").matchAll(/\bg\d+-[0-9a-f]{16}\b/g)) out.add(`${next}/${m[0]}`);
+        }
+      }
+    } catch {
+      // no recorded seed: the chain ends here
+    }
+    lin = next;
+    if (next) dir = join(root, next);
+  }
+  return out;
+}
 
 /** D104: the exam choices the lineage's seed library already descends from (choice -> the chain that shows it, for the
  * log). {} without a seed library on disk (lineages seeded before the driver wrote one, the offline smoke). */
@@ -1509,15 +1561,24 @@ export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, c
 
 /** An instrument-void ruling that asks for a carry. `gen`: the voided candidate's generation (its id g<gen>-...). */
 export interface CarryRuling { round: string; gen: number; reason: string; carryGen: number; why: string;
-  /** D122 (exam candidates_tested): a drafted candidate deferred untested (rounds/<id>/deferred.json), its drafter rank */
-  deferred?: { rank: number } }
+  /** D122 (exam candidates_tested): a drafted candidate deferred untested (rounds/<id>/deferred.json), its drafter rank;
+   * `origin` (era2-l11-gate-fix): where the idea entered the queue (its first round, generation and the drafter's choice
+   * order there), kept when a carried candidate is deferred again, so the queue is first in, first out */
+  deferred?: { rank: number; origin?: QueueOrigin } }
 
-/** Every ruling under <runDir>/rounds that has a `carry` with an integer gen (sorted by round id). */
-export function carryRulings(runDir: string): CarryRuling[] {
+/** era2-l11-gate-fix (review item 8b/c): an idea's place in the persisted queue of deferred candidates. */
+export interface QueueOrigin { round: string; gen: number; choice: number }
+
+/** Every ruling under <runDir>/rounds that has a `carry` with an integer gen (sorted by round id; `numeric`
+ * (era2-l11-gate-fix, exam candidates_tested only): by the round's generation as a number, then id, so g10-... never
+ * sorts before g2-...). */
+export function carryRulings(runDir: string, opts: { numeric?: boolean } = {}): CarryRuling[] {
   const rounds = join(runDir, "rounds");
   if (!existsSync(rounds)) return [];
   const out: CarryRuling[] = [];
-  for (const id of readdirSync(rounds).sort()) {
+  const ids = readdirSync(rounds).sort();
+  if (opts.numeric) ids.sort((a, b) => (Number(/^g(\d+)-/.exec(a)?.[1] ?? 0) - Number(/^g(\d+)-/.exec(b)?.[1] ?? 0)) || a.localeCompare(b));
+  for (const id of ids) {
     const m = /^g(\d+)-[0-9A-Za-z-]+$/.exec(id);
     const p = join(rounds, id, "instrument-void.json");
     if (!m || !existsSync(p)) continue;
@@ -1548,7 +1609,7 @@ export function deferredRulings(rounds: string): CarryRuling[] {
     const m = /^g(\d+)-[0-9A-Za-z-]+$/.exec(id);
     const p = join(rounds, id, "deferred.json");
     if (!m || !existsSync(p)) continue;
-    let v: { rank?: unknown; carry?: { gen?: unknown; why?: unknown } };
+    let v: { rank?: unknown; carry?: { gen?: unknown; why?: unknown }; origin?: { round?: unknown; gen?: unknown; choice?: unknown } };
     try {
       v = JSON.parse(readFileSync(p, "utf8")) as typeof v;
     } catch {
@@ -1556,11 +1617,17 @@ export function deferredRulings(rounds: string): CarryRuling[] {
       continue;
     }
     if (!v?.carry || !Number.isInteger(v.carry.gen)) continue;
+    const rank = Number.isInteger(v.rank) ? (v.rank as number) : 0;
+    const o = v.origin;
+    const origin: QueueOrigin = o && typeof o.round === "string" && Number.isInteger(o.gen) && Number.isInteger(o.choice)
+      ? { round: o.round, gen: o.gen as number, choice: o.choice as number } : { round: id, gen: Number(m[1]), choice: rank };
     out.push({ round: id, gen: Number(m[1]), reason: "deferred untested: one candidate per generation (D122)",
-      carryGen: v.carry.gen as number, why: String(v.carry.why ?? ""), deferred: { rank: Number.isInteger(v.rank) ? (v.rank as number) : 0 } });
+      carryGen: v.carry.gen as number, why: String(v.carry.why ?? ""), deferred: { rank, origin } });
   }
-  return out.sort((a, b) => a.gen - b.gen || (a.deferred?.rank ?? 0) - (b.deferred?.rank ?? 0) || a.round.localeCompare(b.round));
+  // first in, first out: by the generation the idea entered the queue, then the drafter's choice order there
+  return out.sort((a, b) => queueOrder(a.deferred?.origin, b.deferred?.origin) || a.round.localeCompare(b.round));
 }
+const queueOrder = (a?: QueueOrigin, b?: QueueOrigin): number => (a?.gen ?? 0) - (b?.gen ?? 0) || (a?.choice ?? 0) - (b?.choice ?? 0);
 /** The rationale's first words of a deferred candidate carried by D122 (carriedBefore knows it by them). */
 export const deferredRationalePrefix = (round: string): string => `Carried by the pack (D122): ${round} was drafted and deferred untested`;
 
@@ -1670,7 +1737,7 @@ export interface CarryOutcome {
   /** in order of round id; each is a DraftedCandidate the core validates and lints like a draft */
   drafts: (DraftedCandidate & { round: string; gen: number; merged?: string[]; operator?: OperatorCarryNote;
     /** D122: deferred untested in generation `gen` (one candidate per generation), not voided */
-    deferred?: boolean })[];
+    deferred?: boolean; origin?: QueueOrigin })[];
   /** rulings for this generation that could not be carried because the current champion changed a file differently
    * (D92 addendum 2: and no clean 3-way merge, and no merge slot: opts.merge off, or a second such ruling) */
   conflicts: { round: string; gen: number; label: string; files: string[] }[];
@@ -1679,6 +1746,8 @@ export interface CarryOutcome {
   /** D92 addendum 2 (only with opts.merge, only when there is one): the carry whose conflicting files have conflicting
    * hunks, which the drafter rebuilds as a merge in its first slot (at most one a generation) */
   merges?: MergeSlot[];
+  /** era2-l11-gate-fix (D122 queue): deferred ideas with no slot in this generation; they stay queued, never dropped */
+  waiting?: { round: string; gen: number; label: string }[];
 }
 
 /** D92 addendum: the candidates generation `generation` carries after a rig defect voided them (instrument-void.json
@@ -1694,9 +1763,16 @@ export interface CarryOutcome {
  * such ruling becomes `merges` (the drafter's merge slot; no draft); without it, or for a second one, a soft ask as
  * before. */
 export function carriedDrafts(generation: number, champion: Files, runDir: string, slots: number,
-  opts: { fields?: boolean; log?: boolean; merge?: boolean; championId?: string; drafterSlot?: boolean } = {}): CarryOutcome {
+  opts: { fields?: boolean; log?: boolean; merge?: boolean; championId?: string; drafterSlot?: boolean;
+    /** era2-l11-gate-fix (exam candidates_tested only): rulings by numeric generation; one `carried-` prefix on a label */
+    queue?: boolean } = {}): CarryOutcome {
   const out: CarryOutcome = { drafts: [], conflicts: [], skipped: [] };
-  for (const r of carryRulings(runDir).filter((x) => x.carryGen === generation)) {
+  // era2-l11-gate-fix (review item 8b): a deferred idea (D122) that did not fit an earlier generation's slots stays in the
+  // queue (offered again every generation until carried), never dropped; D92 rulings as before
+  const rulings = carryRulings(runDir, opts.queue ? { numeric: true } : {})
+    .filter((x) => x.carryGen === generation || (x.deferred !== undefined && x.carryGen < generation
+      && !carriedBefore(runDir, x.round, generation)));
+  for (const r of rulings) {
     const skip = (why: string) => {
       out.skipped.push({ round: r.round, why });
       if (opts.log !== false) console.error(`carry: generation ${generation} does not carry ${r.round}: ${why}`);
@@ -1747,6 +1823,11 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
     }
     if (!Object.keys(files).some((p) => files[p] !== champion[p])) { skip("it changes nothing against the current champion"); continue; }
     if (out.drafts.length >= slots) {
+      if (r.deferred) {   // era2-l11-gate-fix: never dropped: it waits in the queue for the next generation's slots
+        out.waiting = [...(out.waiting ?? []), { round: r.round, gen: r.gen, label }];
+        skip(`queued: no slot left in this generation (${Math.max(0, slots)} for carries); it stays in the queue, first in, first out`);
+        continue;
+      }
       skip(opts.drafterSlot === false ? `no slot left (${Math.max(0, slots)} for carries: D113 rule 8, every slot of the generation)`
         : `no slot left (the drafter keeps at least one; ${Math.max(0, slots)} for carries)`);
       continue;
@@ -1759,7 +1840,8 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
     const combines = Array.isArray(meta.combines) && meta.combines.length && meta.combines.every((x) => typeof x === "string")
       ? meta.combines as string[] : undefined;
     // the core has no label rule beyond non-empty (core/drafter.ts), so the label is not truncated
-    out.drafts.push({ label: `carried-${label}`, rationale, files, round: r.round, gen: r.gen, ...(r.deferred ? { deferred: true } : {}),
+    out.drafts.push({ label: `carried-${opts.queue ? label.replace(/^(carried-)+/, "") : label}`, rationale, files, round: r.round, gen: r.gen,
+      ...(r.deferred ? { deferred: true, ...(r.deferred.origin ? { origin: r.deferred.origin } : {}) } : {}),
       ...(opts.fields && combines ? { fields: { combines } } : {}), ...(merged ? { merged } : {}) });
   }
   operatorCarries(generation, champion, runDir, slots, out, opts);   // D104 addendum: the operator's carry file
@@ -2693,7 +2775,8 @@ export function containedBases(led: Ledger, prior: PriorCandidate[], key: StartL
  * same file of the champion, each removed line absent from it) is in the champion: never the base to stack on, and the
  * dossier never calls it "not in the champion". Returns the skip set and one note for each such candidate that would
  * otherwise have been the base (followed down the stackBase chain, as D104's containedBases). */
-export function championContainedBases(led: Ledger, prior: PriorCandidate[], champion: Files, skip0: ReadonlySet<string> = new Set()): ContainedBases {
+export function championContainedBases(led: Ledger, prior: PriorCandidate[], champion: Files, skip0: ReadonlySet<string> = new Set(),
+  chain: ReadonlySet<string> = new Set()): ContainedBases {
   const champLines = new Map<string, Set<string>>();
   const linesOf = (path: string): Set<string> => {
     if (!champLines.has(path)) champLines.set(path, new Set(normLines(champion[path] ?? "")));
@@ -2710,10 +2793,12 @@ export function championContainedBases(led: Ledger, prior: PriorCandidate[], cha
     }
     return cs.size;
   };
-  // the champion's ancestors: prior candidates all of whose changed lines the champion has; what they declared they
-  // combine (candidate.json `combines`: candidate ids or component ids) is in the champion too, even where the text
-  // was carried into another skill's own words (a Rust library's crystallizer, D56)
-  const ancestors = prior.filter((p) => inChampion(p) > 0);
+  // the champion's ancestors (era2-l11-gate-fix, review item 10): ONLY the candidates promoted in this lineage's chain or
+  // the seed's recorded harness chain (`chain`, championChainIds: "lineage-N/<id>"); content containment never makes an
+  // ancestor (a rejected near-copy of the champion is no ancestor, and its `combines` declaration counts for nothing).
+  // What a real ancestor declared it combines (candidate ids or component ids) is in the champion too, even where the
+  // text was carried into another skill's own words (a Rust library's crystallizer, D56)
+  const ancestors = prior.filter((p) => chain.has(`${p.lineage}/${p.id}`));
   const declared = new Map<string, string>();
   for (const a of ancestors) for (const x of a.combines ?? []) if (!declared.has(x)) declared.set(x, a.id);
   const skip = new Set<string>();
@@ -2730,7 +2815,7 @@ export function championContainedBases(led: Ledger, prior: PriorCandidate[], cha
     skip.add(b.id);
     notes.push(`${b.id} "${b.label}" (lineage ${b.lineage}, gen ${b.gen}: ΔO ${f3(b.effect.dO)}) is already in the current ` +
       `champion: ${n ? `all ${n} of its changed lines are in the champion's files` : `the champion's own ancestor ${by} ` +
-        "combined it (its declaration), and the champion has all of that ancestor's changed lines"}. It is not a base to ` +
+        "combined it (its declaration), and that ancestor was promoted on the way to the current champion"}. It is not a base to ` +
       "stack on; start from the champion's files, and do not re-draft its components.");
   }
   return { skip, notes };
@@ -2763,7 +2848,7 @@ export function componentsSection(runDir: string, champion: Files, allowed: stri
     }
     if (inChampionCheck) {   // D122 (exam ledger_base_in_champion): a base the champion already contains is no base
       try {
-        const cc = championContainedBases(led, pri, champion, contained?.skip);
+        const cc = championContainedBases(led, pri, champion, contained?.skip, championChainIds(runDir, runsRoot));
         contained = { skip: new Set([...(contained?.skip ?? []), ...cc.skip]), notes: [...(contained?.notes ?? []), ...cc.notes],
           ...(contained?.carriedNow ? { carriedNow: contained.carriedNow } : {}) };
       } catch {
@@ -3311,7 +3396,8 @@ export default function janePack(): Pack {
     const carry: CarryOutcome = runDir
       ? carriedDrafts(generation, champion, runDir, draftCount() - (voidRerun ? 0 : 1) - (startLibrary.draft ? 1 : 0) - (nullDraft ? 1 : 0),
         { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}),
-          ...(voidRerun ? { drafterSlot: false } : {}) })
+          ...(voidRerun ? { drafterSlot: false } : {}), ...(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
+            ? { queue: true } : {}) })
       : { drafts: [], conflicts: [], skipped: [] };
     return { startLibrary, carry, nullDraft, taken: (nullDraft ? 1 : 0) + (startLibrary.draft ? 1 : 0) + carry.drafts.length, descends };
   };
@@ -3709,32 +3795,96 @@ export default function janePack(): Pack {
       "not judged by the core: fewer than 90 % of its expected dev cells valid"})`).join("; ")} (D113 for n nights: a generation ` +
       "that judged its tested candidate on too little is void, never champion retained)" };
   };
+  /** era2-l11-gate-fix (review items 8b/8c; exam candidates_tested): the queue order of generation `generation`'s
+   * candidates (the null excluded). The deferred ideas form ONE persisted queue, first in, first out: a carried candidate
+   * keeps the place its idea took when it entered the queue (gens/gen-K/carries.json, written when requiredDrafts
+   * carries it: its origin round, generation and choice order); an operator's other required draft (D78) comes after the
+   * carries; then the drafter's own drafts of this generation: the one it marked first_choice first, the others in the
+   * order it listed them (drafted.json). Label text never ranks (a `carried-` label means nothing here). */
+  const queueOrigins = (runDir: string, candidates: CandidateRef[], generation: number): Map<string, QueueOrigin> => {
+    const gdir = join(runDir, "gens", `gen-${generation}`);
+    const readJ = <T,>(p: string, d: T): T => {
+      try {
+        return JSON.parse(readFileSync(p, "utf8")) as T;
+      } catch {
+        return d;
+      }
+    };
+    const carried = readJ<{ carried?: Record<string, QueueOrigin> }>(join(gdir, "carries.json"), {}).carried ?? {};
+    const req = new Set((readJ<{ candidates?: { id?: string; kept?: boolean }[] }>(join(gdir, "required.json"), {}).candidates ?? [])
+      .filter((c) => c.kept && c.id).map((c) => c.id as string));
+    const order = readJ<{ ids?: string[] }>(join(gdir, "drafted.json"), {}).ids ?? candidates.map((c) => c.id);
+    const own = order.filter((id) => !req.has(id) && !(id in carried));
+    const marked = own.filter((id) => {
+      const c = candidates.find((x) => x.id === id);
+      return c ? firstChoiceOf(readJ<{ first_choice?: unknown }>(join(c.dir, "candidate.json"), {})) : false;
+    });
+    const first = marked.length === 1 ? marked[0] : null;
+    if (marked.length > 1) console.error(`D122: generation ${generation}: ${marked.length} drafts say first_choice; the listing order decides`);
+    const out = new Map<string, QueueOrigin>();
+    candidates.forEach((c, i) => {
+      if (c.id in carried) out.set(c.id, carried[c.id]);
+      else if (req.has(c.id)) out.set(c.id, { round: c.id, gen: generation, choice: -1 });
+      else {
+        const j = own.indexOf(c.id);
+        out.set(c.id, { round: c.id, gen: generation, choice: c.id === first ? 0 : j >= 0 ? 1 + j : 1000 + i });
+      }
+    });
+    return out;
+  };
   /** D122 (exam candidates_tested k): the ids screen does NOT start this generation (deferred, each with its
-   * rounds/<id>/deferred.json written once). Tested: the null (never counted), then the first k others in the core's
-   * order (the D92/D122 carries come before the drafter's drafts, oldest first; the drafter's first choice is its first
-   * slot). Empty without the key. */
+   * rounds/<id>/deferred.json written once, carrying its queue origin). Tested: the null (never counted), then the first
+   * k others in queue order (queueOrigins). The queue itself is persisted in the run dir (candidate-queue.json, and
+   * gens/gen-K/queue.json as the generation's record). Empty without the key. */
   const testedSplit = (runDir: string, candidates: CandidateRef[], generation: number): Set<string> => {
     const k = candidatesTested;
     if (k === null) return new Set();
     const nid = nullIdOf(runDir, generation);
-    const others = candidates.filter((c) => c.id !== nid);
+    const origins = queueOrigins(runDir, candidates, generation);
+    const idx = new Map(candidates.map((c, i) => [c.id, i] as const));
+    const others = candidates.filter((c) => c.id !== nid)
+      .sort((a, b) => queueOrder(origins.get(a.id), origins.get(b.id)) || (idx.get(a.id) ?? 0) - (idx.get(b.id) ?? 0));
     const out = new Set<string>();
-    const drafted = others.filter((c) => !/^carried-/.test(c.label));
     others.slice(k).forEach((c) => {
       out.add(c.id);
       const f = join(runDir, "rounds", c.id, "deferred.json");
       if (existsSync(f)) return;
       mkdirSync(dirname(f), { recursive: true });
-      const rank = Math.max(0, drafted.findIndex((d) => d.id === c.id));
-      writeFileSync(f, `${JSON.stringify({ gen: generation, rank, rule: "D122 item 2 (one candidate per generation)",
+      const origin = origins.get(c.id) ?? { round: c.id, gen: generation, choice: 1000 };
+      writeFileSync(f, `${JSON.stringify({ gen: generation, rank: origin.choice, origin, rule: "D122 item 2 (one candidate per generation)",
         carry: { gen: generation + 1, why: `deferred untested in generation ${generation}: one candidate per generation (D122)` },
         ts: new Date().toISOString() }, null, 1)}\n`);
     });
+    writeQueue(runDir, generation, others.slice(0, k).map((c) => c.id), [...out]);
     if (out.size) {
       console.error(`D122: generation ${generation} tests ${others.slice(0, k).map((c) => c.id).join(", ") || "none"}` +
         `${nid ? ` (and the null ${nid})` : ""}; deferred to generation ${generation + 1}: ${[...out].join(", ")}`);
     }
     return out;
+  };
+  /** The persisted queue (first in, first out) after generation `generation`'s split: every deferred idea not yet carried,
+   * in queue order, in <runDir>/candidate-queue.json, and the generation's record gens/gen-K/queue.json (tested, deferred
+   * now, the queue, and the ideas that had no carry slot in this generation: never dropped, said in the record and the
+   * next dossier). */
+  const writeQueue = (runDir: string, generation: number, tested: string[], deferredNow: string[]): void => {
+    try {
+      const rounds = join(runDir, "rounds");
+      const queue = (existsSync(rounds) ? deferredRulings(rounds) : []).filter((r) => !carriedBefore(runDir, r.round, generation + 1))
+        .map((r) => ({ round: r.round, origin: r.deferred?.origin ?? null, carry_gen: r.carryGen }));
+      let waiting: unknown[] = [];
+      try {
+        waiting = (JSON.parse(readFileSync(join(runDir, "gens", `gen-${generation}`, "carries.json"), "utf8")) as { waiting?: unknown[] }).waiting ?? [];
+      } catch {
+        // no carries this generation
+      }
+      const rec = { gen: generation, rule: "D122 item 2 (era2-l11-gate-fix: one persisted queue, first in, first out; never dropped)",
+        tested, deferred_now: deferredNow, queue, waiting_no_slot_this_gen: waiting, at: new Date().toISOString() };
+      writeFileSync(join(runDir, "candidate-queue.json"), `${JSON.stringify(rec, null, 1)}\n`);
+      mkdirSync(join(runDir, "gens", `gen-${generation}`), { recursive: true });
+      writeFileSync(join(runDir, "gens", `gen-${generation}`, "queue.json"), `${JSON.stringify(rec, null, 1)}\n`);
+    } catch (e) {
+      console.error(`D122 queue record gen ${generation}: ${e instanceof Error ? e.message : String(e)} (reporting only)`);
+    }
   };
   const janeNightGate = (cand: RunScore[], inc: RunScore[], context: GateContext, g: NightGate): string[] => {
     const m = /^g(\d+)-(.+)-dev$/.exec((cand[0]?.runId ?? "").split(":")[0]);
@@ -3909,7 +4059,8 @@ export default function janePack(): Pack {
         `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}` +
         `${(plan?.nullDraft ? nullDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}` +
         `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
-          ? testedDossier(candidatesTestedOf(examFile as { candidates_tested?: unknown }) as number) : []).map((l) => `\n${l}`).join("")}`;
+          ? testedDossier(candidatesTestedOf(examFile as { candidates_tested?: unknown }) as number, plan?.carry.waiting ?? []) : [])
+          .map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain, meta?: { label?: string; rationale?: string; fields?: Record<string, unknown> }) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
@@ -3945,8 +4096,10 @@ export default function janePack(): Pack {
     // D62 addendum (overseer, Nov 20; hegemon core 8d70284 Pack.draftFields): a harness candidate declares the earlier
     // candidates it stacks, so the lint recognises a combination by reference instead of by verbatim lines
     // D92 addendum 2: `merges` declares the merge slot's candidate (the carried id it merges onto the champion)
-    draftFields: (domain: Domain): Record<string, string> => (noveltyOn() && domain?.name === "harness" && !fake ? {
+    draftFields: (domain: Domain): Record<string, string> => ({ ...(noveltyOn() && domain?.name === "harness" && !fake ? {
       combines: COMBINES_FIELD_DOC, merges: MERGES_FIELD_DOC } : {}),
+      // era2-l11-gate-fix (exam candidates_tested only): the drafter's explicit first choice (ranks; a label never does)
+      ...(candidatesTested !== null && domain?.name === "harness" && !fake ? { first_choice: FIRST_CHOICE_FIELD_DOC } : {}) }),
     // D78 (hegemon core Pack.requiredDrafts): the operator's own candidate in a generation, before the drafter's
     // D92 addendum: then the candidates a rig defect voided that the operator ruled to carry into this generation
     requiredDrafts: (rctx: { generation: number; domain: Domain; champion: Files; runDir: string }): DraftedCandidate[] => {
@@ -3968,7 +4121,21 @@ export default function janePack(): Pack {
       } else if (startLibraryOn(examFile) && examFile.start_library?.required && rctx.generation >= examFile.start_library.required.gen) {
         console.error(`D78: no required start-library candidate in generation ${rctx.generation}: ${why}`);
       }
-      for (const { round, gen: _g, merged, operator, deferred: dfr, ...d } of plan.carry.drafts) {
+      if (candidatesTested !== null && rctx.runDir) {   // era2-l11-gate-fix: each carried id's queue origin (testedSplit reads it)
+        const carried: Record<string, QueueOrigin> = {};
+        for (const d of plan.carry.drafts) {
+          const files = Object.fromEntries(Object.entries(d.files).filter(([p, t]) => rctx.champion[p] !== t));
+          carried[candidateId(rctx.generation, files)] = d.origin ?? { round: d.round, gen: d.gen, choice: -1 };
+        }
+        try {
+          mkdirSync(join(rctx.runDir, "gens", `gen-${rctx.generation}`), { recursive: true });
+          writeFileSync(join(rctx.runDir, "gens", `gen-${rctx.generation}`, "carries.json"), `${JSON.stringify({ gen: rctx.generation,
+            carried, waiting: plan.carry.waiting ?? [] }, null, 1)}\n`);
+        } catch (e) {
+          console.error(`D122 carries record gen ${rctx.generation}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      for (const { round, gen: _g, merged, operator, deferred: dfr, origin: _o, ...d } of plan.carry.drafts) {
         pendRequired("carry", d.label, d.files, rctx.champion);
         console.error(operator
           ? `D104: generation ${rctx.generation} carries "${d.label}" (operator carry of ${round}: ${operator.why}` +
