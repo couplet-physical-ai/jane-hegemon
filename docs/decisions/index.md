@@ -5995,6 +5995,35 @@ fixed here before any search (overseer, Nov 24 ~00:40Z; worker era2-canary-v3).*
   acceptance result is in this log. v2 and v3 counts are never pooled or compared; a task's windows and their
   controls are one version. Lineage 9 is all v2. The look acceptance of note 11 stays on v2 as written.
 
+**D99 implementation note 16: the arm must give under load as the real arm does; measured, then modelled, at
+lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2-sag).**
+- **The finding.** T985's routine missed by 4 to 7 mm because the simulated arm, carrying the part, sat about
+  2.7 mm off its commanded position at the grasp and about 1.5 mm off at the release (read from its own joints;
+  the camera was within 1 mm). How far an arm gives under load is physics of the arm: its servo stiffness, the
+  give in its gears and links, and backlash. If the model gives differently from the real arm, routines learn
+  the wrong corrections.
+- **Ruling (overseer).** Reproducing the real arm's give under load is physics, not a safety limit, so Felipe's
+  rule (note 12) allows it. It goes into the model at lineage 10's world change, with the pads (notes 8, 10, 11),
+  under the same one parity run and the same lifetime-chart marker. Nothing lineage 9 freezes changes.
+- **Measure first, both sides.** (1) The simulated arm: deflection at the tool under known loads (0, 0.25, 0.5,
+  1 kg) at near, middle and far reach, per joint and at the tool, and which servo gains the lane's server
+  really runs. (2) The real arm: only figures that are on record. Known tonight from `openyam-bench/specs`: the
+  real controller's joint gains are recorded (kp 40/65/65/25/12/12 N m/rad on the vendor's controller), the
+  simulated hold gains noted there are about ten times stiffer, backlash is not published by the motor vendor
+  (the spec sheet's 10 to 30 arcmin is an inference for the gear class, not a figure), and friction was never
+  measured.
+- **Model only what is on record.** A servo stiffness the real controller is recorded to run may be modelled. A
+  figure nobody measured (backlash, gear and link give, friction) is **not invented and not tuned to make a
+  task pass**: it is listed as a known gap, with the measurement that would close it (a load-deflection test
+  on the real arm: weights at the tool, dial gauge or camera, loading and unloading to show the backlash loop),
+  written so that whoever has the arm can run it in an hour.
+- **One assembled world.** Each physics change of lineage 10 (pads and part offset, the arm's give) is prepared
+  behind its own key with its own measurement; the parity run of note 8 (at least 96 pick-and-place cells per
+  arm) is run once on the assembled world, and each change's own effect is reported from its component runs.
+  A stiffness change moves every routine's reach accuracy, so the carried READY tasks' 12-episode confirmations
+  are part of it; a routine that only worked because the arm was too stiff is reported, and re-made on the new
+  world, never patched by stiffening the arm again.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
