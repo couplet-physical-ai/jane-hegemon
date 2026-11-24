@@ -7277,3 +7277,15 @@ paused-boot flip rates (`/data/jane-hegemon/diag/l10-noise-paused.md`, due about
    the price already stated in D115 rule 2: a real first-time loss of up to about 0.07 would pass.
 6. **Lineage 11, first in line:** the trace of why one seed on one box still differs under the paused boot (the
    camera renderer is the suspect), ahead of the pad-damping fix and the scene look.
+
+**D117 amendment (overseer, Nov 24 16:16Z; before the first simulation run): the HIGH-CONTACT scenario decides, not
+the mid one.** Rule 2 above is replaced. The deciding row is: measured tasks at their measured paused rate; every
+first-time task of the contact families (insertion, articulated, tool use) that has no paused measurement with
+Jane's library at T937's measured paused flip rate (16 of 144 pairs, 11.1 %, or T937's updated figure if more of
+its pairs are measured by the worker's final run); unmeasured known tasks of those families at the mean of the
+measured paused rates; pick-and-place and in-hand at 0. Lineage 10's exam as frozen, generations after 0 with the
+champion repeat, point estimates, at least 4000 simulated generations. The trigger is unchanged (identical
+candidate promoted more than 10 %, or failing the first-time check more than 1 %). Reason: the risk named in D116
+is exactly that the new first-time contact tasks flip like T937; the sealed final still catches a bad promotion,
+but a good candidate failed by noise is lost progress. Reported beside it and not deciding: low, mid, and a
+"ceiling" row (measured tasks at the upper end of their 90 % interval, pick-and-place and in-hand at 3 %).
