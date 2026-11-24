@@ -3367,6 +3367,7 @@ export default function janePack(): Pack {
       await dev;
       const cache = join(runDir, "evals", `${tag}.json`);
       if (existsSync(cache)) return;
+      if (repeatGate && readVoid(runDir, generation)) return;   // D113 rule 3: a void generation measures nothing more
       const t0 = Date.now();
       await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, split: "guard",
         why: "D109 rule 6: the champion repeat also covers the guard (exam lane_boot)" });

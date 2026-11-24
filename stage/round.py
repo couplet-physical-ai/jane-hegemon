@@ -1913,7 +1913,8 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
         xk = {"job_extra": {"lanes_first": True}} if lanes_first else {}   # D105: the champion repeat, first in line
         off_cells = dev_off_cells(scenarios, reps)
         on_cells = cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0]))
-        if spec.get("cells") is not None:   # D113 rule 3: the champion repeat's one rerun runs only its missing cells
+        rerun = spec.get("cells") is not None   # D113 rule 3: the champion repeat's one rerun runs only its missing cells
+        if rerun:
             only = {str(x) for x in spec["cells"]}
             off_cells = [c for c in off_cells if f"{c['scenario']}#{c['rep']}" in only]
             on_cells = [c for c in on_cells if f"{c['scenario']}#{c['rep']}" in only]
@@ -1921,8 +1922,8 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
             offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", off_cells, lib, False,
                               cand_dir, fake, sfx(f"{tag}-off", k), night=nk(k), **xk) for k, lib in libs]
             ons = [ex.submit(arm, run, cand_id, f"{tag}-on", "dev", on_cells, lib,
-                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk) if on_cells else None
-                   for k, lib in libs]   # (no on cell left to rerun: no empty lane job)
+                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk) if on_cells or not rerun else None
+                   for k, lib in libs]   # (a rerun with no on cell left: no empty lane job)
             return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() if f else [] for f in ons], tag))
     if split in ("guard", "heldout"):
         cells = guard_cells(scenarios, reps) if split == "guard" else heldout_cells(run, scenarios, fake)
