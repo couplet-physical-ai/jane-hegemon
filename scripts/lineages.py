@@ -180,6 +180,33 @@ OVERRIDE_REQUIRED = {"library", "library_sha", "requires_exam_key", "label", "de
 VERDICT_SOFT_GATES = ("first-time L2-on success",)   # pack/components.ts BASE_SOFT_GATES (D75 addendum, D80)
 
 
+def gen_void(run: Path, g: int) -> str | None:
+    """D113 rule 3 (lineage 10+, pack/repeatgate.ts): generation g's void cause, or None. The core's record.json `void`
+    (hegemon core with Pack.voidGeneration), else the pack's own gens/gen-g/void.json (an older core records the same
+    generation as champion retained; the pack's record still says void)."""
+    rec = jload(run / "gens" / f"gen-{g}" / "record.json", {}) or {}
+    if rec.get("void"):
+        return str(rec["void"])
+    v = jload(run / "gens" / f"gen-{g}" / "void.json", {}) or {}
+    return str(v.get("cause") or "void (D113 rule 3)") if v.get("void") is True else None
+
+
+def void_lines(runs: Path | None = None) -> list[str]:
+    """D113 rule 11 (lineage 10+): one LAST.md line per void generation of a lineage that has not ended, shown until
+    the next generation's verdict, so Hegemon looks at the rig before that generation finishes. The pack writes the
+    event (`generation-void`) and void.json; without a void.json (every lineage before 10) nothing."""
+    out = []
+    for f in sorted((runs or RUNS).glob("lineage-*/gens/gen-*/void.json")):
+        run, v = f.parent.parent.parent, jload(f)
+        g = v.get("gen") if isinstance(v, dict) and v.get("void") is True else None
+        if not isinstance(g, int) or (run / "ended.json").exists() or (run / "gens" / f"gen-{g + 1}" / "record.json").exists():
+            continue
+        again = " (the SECOND void in a row)" if gen_void(run, g - 1) else ""
+        out.append(f"VOID: {run.name} gen {g}{again} (D113 rule 3): {str(v.get('cause') or '')[:200]}; no verdict, its "
+                   f"candidates run again in gen {g + 1}; look at the rig before gen {g + 1} finishes (D113 rule 11)")
+    return out
+
+
 def verdict_rows(run: Path) -> list[dict]:
     """[{gen, decided, decision, class, line, candidates}] from gens/gen-*/record.json and components.json (effects)."""
     led = jload(run / "components.json", {}) or {}
@@ -205,6 +232,12 @@ def verdict_rows(run: Path) -> list[dict]:
                           "significant, gate-blocked" if sig_blocked else "not promoted",
                           "dO": e.get("dO", obj.get("delta")), "ciO": e.get("ciO", obj.get("ci90")), "lowerO": lower,
                           "dK": e.get("dK"), "dF": e.get("dF"), "gates": gates})
+        void = gen_void(run, g)
+        if void:   # D113 rule 3: no verdict: nobody promoted, the champion not retained, the plateau count unchanged
+            out.append({"gen": g, "decided": True, "decision": "void", "class": "void", "candidates": cands,
+                        "line": f"gen {g}: **void** (D113 rule 3): {void[:300]}; no promotion, the champion is not "
+                                "retained, the plateau count does not move; its candidates go to the next generation"})
+            continue
         decision = "promoted" if rec.get("winner") else "retained"
         blocked = [x for x in cands if x["class"] == "significant, gate-blocked"]
         klass = "promoted" if rec.get("winner") else ("significant, gate-blocked" if blocked else "retained")
@@ -1608,6 +1641,7 @@ class Driver:
             rc = jload(f)
             if isinstance(rc, dict) and rc.get("at") and t - parse_iso(rc["at"]) < 24 * 3600:
                 lines += [f"REPEAT: lineage {rc.get('lineage')}: {x}" for x in rc.get("lines") or []]
+        lines += void_lines()   # D113 rule 11: a void generation (the pack's gens/gen-K/void.json); Hegemon reads it here
         if lines:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
@@ -1928,6 +1962,16 @@ class Driver:
         run = RUNS / f"lineage-{n}"
         g = int(rule["gen"])
         rec = jload(run / "gens" / f"gen-{g}" / "record.json")
+        # D113 rule 3: a void generation is no verdict and never ends a lineage: the rule applies at the first generation
+        # from `gen` on whose verdict is not void (the lineage goes straight on; its generations cap still ends it)
+        while rec and gen_void(run, g):
+            if not (d.get("end_rule_void") or {}).get(str(g)):
+                d.setdefault("end_rule_void", {})[str(g)] = iso(self.w.now())
+                self.save_dj(n, d)
+                self.did(f"end rule: lineage {n} gen {g} is void (D113 rule 3: {gen_void(run, g)[:200]}); the rule "
+                         f"applies at gen {g + 1}'s verdict instead")
+            g += 1
+            rec = jload(run / "gens" / f"gen-{g}" / "record.json")
         if not rec:
             return None
         if rule.get("mode") == "era2-step":   # D99: the step ends at gen g's verdict, promoted (final) or not
