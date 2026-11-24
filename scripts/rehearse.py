@@ -153,7 +153,20 @@ class Rehearsal:
             env["JH_LAB_COMMIT"] = self.lab
         env["JH_BASE_LIBRARY"] = str(self.out / "seed-library")
         env["JH_SEED_HARNESS"] = str(self.out / "seed-harness")
+        env["JH_SRC_REF"] = self.src_ref()
         return env
+
+    def src_ref(self) -> str:
+        """The box bundle's commit for every process of the run (core, F_ref, conformance), as a lineage pins its own
+        (docs: the box bundle is pinned to the lineage's commit): the checkout's HEAD when the rehearsal first ran,
+        kept in OUT/src-ref so a resumed rehearsal never mixes bundles."""
+        p = self.out / "src-ref"
+        if p.exists():
+            return p.read_text().strip()
+        ref = self.sh(["git", "rev-parse", "HEAD"], 30).stdout.strip()
+        if self.out.exists() and ref:
+            p.write_text(ref + "\n")
+        return ref
 
     def lane_env(self) -> dict:
         env = {"JH_REHEARSE_CAP": str(self.a.cap), "JH_REHEARSE_BOXES": f"@{self.out / 'boxes.json'}",
@@ -211,10 +224,14 @@ class Rehearsal:
                         env={**self.py_env(), **extra})
             dig[k] = (r.stdout.strip().splitlines() or [f"rc {r.returncode} {r.stderr[-200:]}"])[0]
         ok = all("exam " in v for v in dig.values())
+        dirty = self.sh(["git", "status", "--porcelain", "--untracked-files=no"], 30).stdout.strip()
+        dig["src_ref"] = self.src_ref() + (" (checkout DIRTY: the boxes run this commit's bundle, the devbox the "
+                                           "working tree)" if dirty else "")
         sub = (f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not lineage "
                f"{self.n}'s; " if self.sub else "")
         self.table.put("preflight", f"{sub}marker, scratch seed copies, no Vault/sealed/runs path",
-                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']}", time.time() - t0, ok, dig)
+                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']} | box bundle at {dig['src_ref']}",
+                       time.time() - t0, ok, dig)
 
     def required(self) -> None:
         """Generation 1's required candidates (the pack's requiredDrafts on the exam and the seed: D78/D104/D92)."""
@@ -479,7 +496,6 @@ class Rehearsal:
         path = f"{Path.home()}/.pi/agent/bin:{Path.home()}/.local/bin:{Path.home()}/.cargo/bin:/usr/local/bin:{os.environ.get('PATH', '')}"
         env = {**self.py_env(), **self.lane_env(), "AWS_PROFILE": "exowatt-sso", "AWS_REGION": "us-east-1", "AWS_PAGER": "",
                "GIT_TERMINAL_PROMPT": "0", "PATH": path, "HOME": str(Path.home()), "JH_PYTHON": "python3",
-               "JH_SRC_REF": self.sh(["git", "rev-parse", "HEAD"], 30).stdout.strip(),
                "JH_NIGHT_SLICE": "jh-rehearse.slice", "JH_NIGHT_MEMORY_MAX": "3G", "JH_CONFORMANCE": "0",
                "JH_REFERENCE_ARM": "", "JH_TIMING_EVENTS": "1", "JH_DEV_PER_NIGHT": "1", "JH_GUARD_WITH_DEV": "1",
                "JH_NIGHT_SLOTS": "0", "JH_REHEARSAL_FIRST": "1", "JH_TAIL_PACK": "1", "JH_TAIL_DUP": "0",
@@ -773,6 +789,12 @@ def main(argv=None) -> int:
     ap.add_argument("--stage", nargs="*", default=None, choices=ALL)
     ap.add_argument("--resume", action="store_true", help="skip stages already in OUT/stages.json with ok")
     a = ap.parse_args(argv)
+
+    def _term(signum, _frame):   # systemctl stop / timeout: release the bookings and write the table (finally below)
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, _term)
+    signal.signal(signal.SIGHUP, _term)
     R = Rehearsal(a)
     stages = a.stage or ALL
     R.preflight() if "preflight" in stages or not R.table else None
