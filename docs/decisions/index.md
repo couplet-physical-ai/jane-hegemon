@@ -7213,3 +7213,79 @@ world: the records were not queued ("not needed", Nov 24 11:48Z), which was Hege
    boundary with its merge command. It does not vanish from the exam files.
 4. From lineage 11 the freeze brief queues records for every task named in any key of the previous exam, the
    carry pool included, and the build fails on a named task without a row instead of cutting it.
+
+## D116: the paused boot does not make outcomes repeat on the hard contact tasks; it stays in, the "98 of 98" sentence is withdrawn (Hegemon, Nov 24 16:12Z)
+
+Source: worker era2-l10-records-b's like-for-like test, `/data/jane-hegemon/era2/l10-records.md` section "paused
+boot: do the noisy tasks stop flipping" (lineage 9's champion harness and library, help off, the same cells and
+seeds as the repeat table of Nov 24, RTX PRO 4500 boxes only). Help is off in these cells, so no model call is
+involved: what flips is the simulator and its rig.
+
+| task | standard boot, lineage 9's world | standard boot, lineage 10's world | paused boot, lineage 10's world |
+|---|---|---|---|
+| T937 (articulated) | 10 of 32 pairs flip, 33 % | 15 of 24, 62 % | 16 of 144, 11 % (same box: 2 of 24) |
+| T914 (insertion) | 8 of 36, 22 % | running | 1 of 24, 4 % (so far) |
+| T911 (insertion) | 14 of 54, 26 % | running | running |
+
+1. **The paused boot stays in for lineage 10.** On the same physics it cuts T937's flip rate about five times.
+   The alternative is worse than D115 rule 2 assumed: on lineage 10's world the standard boot flips T937 in 62 %
+   of pairs, not 33 %.
+2. **"Same start state, outcomes repeat in 98 of 98 runs" (D112) is withdrawn as a general sentence.** It was
+   measured on scripted runs that win or lose by a wide margin. With a library that wins a hard contact task about
+   half the time, the same seed on the same box still flips (T937: 2 of 24 same-box pairs). Every lineage-10
+   report says instead: "the paused boot removes most, not all, of the run-to-run noise: easy and scripted cells
+   repeat (98 of 98), hard contact tasks still flip (T937 about 11 % of pairs, against 62 % without it)", with
+   the table above as it stands at the report.
+3. **D115's "an identical candidate is never promoted and never fails" is therefore not true** for an exam that
+   holds these tasks (T937 and T914 are known tasks of lineage 10; T917 flipped 2 of 24 pairs with the reference
+   library). The gate's real error rates under the measured paused-boot rates are simulated on the core's own
+   gate functions and written into lineage 10's generation-0 report, before any gate of lineage 10 reads.
+   The exam is not changed for it: the test ended 45 minutes before the freeze, and no lineage waits.
+4. **How lineage 10's verdicts are read** (registered before any lineage-10 cell): the gate decides as frozen. Beside
+   each verdict the report gives the simulated repeat-noise SD of each delta and the chance that an identical
+   candidate gets that verdict; a pass or a fail inside one SD is called "not distinguishable from repeat noise".
+   Generation 1's champion repeat measures the real flip rates of every task (`flips_from_repeat.py`); if any
+   first-time task flips more than its family's worst registered rate, the report says so and the next lineage's
+   tolerances are set from the measured rates.
+5. **The cause is open and owned:** worker era2-l10-records-b traces the first step at which two runs of one
+   seed on one box differ. The camera renderer's remainder (D112) is the suspect; a fix is lineage-11 work with
+   the pad-damping fix (note 24), because both touch the contact tasks.
+
+## D117: lineage 10's tolerances switch by a rule fixed now, not by any lineage-10 result (overseer, Nov 24 16:14Z; registered before any lineage-10 cell)
+
+D116 is upheld: the paused boot stays in. Worker jh-noise-paused simulates lineage 10's gate under the measured
+paused-boot flip rates (`/data/jane-hegemon/diag/l10-noise-paused.md`, due about 17:45Z on Nov 24).
+
+1. **The trigger.** If that simulation shows the paused-boot gate above its design, lineage 10 switches to D115
+   rule 2's tolerances before generation 1's verdict reads. "Above design" is either of: an identical candidate
+   is promoted more than 10 % of the time; an identical candidate fails the first-time non-inferiority check
+   more than 1 % of the time.
+2. **Which numbers decide** (fixed here so that nobody chooses afterwards): the simulation's **mid** scenario
+   (measured tasks at their measured rate; unmeasured first-time tasks of the contact families at the mean of the
+   measured paused rates of T937, T914 and T917; pick-and-place and in-hand at 0), on lineage 10's exam as frozen,
+   generations after 0 with the champion repeat, point estimates, with the flip rates measured up to the worker's
+   final run. The low and high scenarios are reported beside it and do not decide.
+3. **What the switch is:** the non-inferiority tolerances of D115 rule 2 (`first_time.power.sd` 0.431, `se_k`
+   0.0151, `se_k_heldout` 0.0178, giving tol_K 0.0387 and tol_F 0.0751) and its regression-gate allowance (three
+   lost cell-nights in 28). The boot stays paused, the repetitions stay four, the tasks, seeds, sealed draw and
+   every cell stay as frozen. It is applied once, as a planned stop between generation 0 and generation 1's
+   verdict, and the change of the exam digest is recorded with this decision's number.
+4. **No lineage-10 result is an input.** Nobody looks at a lineage-10 score, delta or flip to decide; the switch
+   is settled by the simulation alone, and it is settled either way: if the trigger is not met the tolerances
+   stay as frozen for the whole lineage, whatever generation 1 shows.
+5. **Reported in generation 0:** which way it went, the deciding numbers, all three scenarios, and (if switched)
+   the price already stated in D115 rule 2: a real first-time loss of up to about 0.07 would pass.
+6. **Lineage 11, first in line:** the trace of why one seed on one box still differs under the paused boot (the
+   camera renderer is the suspect), ahead of the pad-damping fix and the scene look.
+
+**D117 amendment (overseer, Nov 24 16:16Z; before the first simulation run): the HIGH-CONTACT scenario decides, not
+the mid one.** Rule 2 above is replaced. The deciding row is: measured tasks at their measured paused rate; every
+first-time task of the contact families (insertion, articulated, tool use) that has no paused measurement with
+Jane's library at T937's measured paused flip rate (16 of 144 pairs, 11.1 %, or T937's updated figure if more of
+its pairs are measured by the worker's final run); unmeasured known tasks of those families at the mean of the
+measured paused rates; pick-and-place and in-hand at 0. Lineage 10's exam as frozen, generations after 0 with the
+champion repeat, point estimates, at least 4000 simulated generations. The trigger is unchanged (identical
+candidate promoted more than 10 %, or failing the first-time check more than 1 %). Reason: the risk named in D116
+is exactly that the new first-time contact tasks flip like T937; the sealed final still catches a bad promotion,
+but a good candidate failed by noise is lost progress. Reported beside it and not deciding: low, mid, and a
+"ceiling" row (measured tasks at the upper end of their 90 % interval, pick-and-place and in-hand at 3 %).

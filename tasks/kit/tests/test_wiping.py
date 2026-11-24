@@ -117,7 +117,7 @@ class Packages(unittest.TestCase):
         for d in sorted(ROOT.glob("T96?")):
             t = json.loads((d / "task.json").read_text())
             self.assertEqual(t["family"], 6)
-            self.assertEqual(t["authored_for"], 10)
+            self.assertIn(t["authored_for"], (10, 11))   # T966 (c186945c) is authored for lineage 11
             self.assertIn(t.get("pool"), ("prototype", "ready", "dropped", "pending"))
             if t.get("wiping"):
                 w = t["wiping"]
