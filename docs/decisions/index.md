@@ -7722,3 +7722,47 @@ fixed map from cell to GPU kind; the time goes to a shorter generation, not to a
    lineage 10's shape. Tolerances are read from the frozen plan (0.0731, not the 0.0751 written in D121's note).
 7. **None of this changes lineage 10's gate.** It is why lineage 11's gate carries the night term and ten nights
    (D122): there an identical harness is promoted 2.5 to 9.7 %.
+
+## D125: lineage 11 resumes an early night once when it ends below the bar (overseer and Hegemon ruling, Nov 24 23:15Z; jh-night-resume)
+
+**Case.** Lineage 9's champion night 0 (D120 to D122): Jane ended her own session at 46 minutes after one rehearsal
+went 3-0 against a ship floor of 2, with 74 minutes and one of two rehearsals left. The library was weak (dev 0.702
+against 0.745 to 0.771 for its seven same-start peers) and that night made a promotion out of night luck.
+`diag/night-repeat.md` (jh-night-repeat) section 7: a night ends when Jane's phi exits by itself or at the cap;
+no code makes it use its time; `ship_check` reads only the last completed rehearsal.
+
+**Ruling.** Exam key `night.resume_once = {"min_last_wins": W, "min_left_min": M}`, lineage 11 only (absent: the
+night byte for byte as before; lineage 10 runs without it). The driver decides (`night/run.py`, `night/resume.py`),
+never Jane's files:
+1. **When.** Jane's session ends by itself (rc 0; not stopped at the cap, not killed: a crash or an OOM kill is an
+   instrument matter, D95), a rehearsal is unused, at least M minutes of the cap are left, and the last completed
+   rehearsal's **wins - losses** (the number the ship rule reads; majorities under rerun_discordant) is below W, or no
+   rehearsal completed. A rehearsal still running at her end is waited for (bounded by the cap) and the rule read
+   after it.
+2. **How.** Once, never twice: `phi -p --continue` (her own argv plus `--continue`: the same session file in her
+   `--session-dir`, the same workspace, spool and night notes; checked on the night runtime's phi 1.4.0-exo.39),
+   with one fixed message on stdin, `night/resume-note.txt`, filled with numbers only (minutes left, the end time the
+   README printed, rehearsals left, the last rehearsal's wins and losses, which she has already seen) and linted
+   (VeilError on a hit). The cap does not move. The night box: `RemoteIsolation.agent_again` (same box, the first
+   part's `.agent` files moved aside, the first part's relay kept).
+3. **Shipping.** Unchanged (the last completed rehearsal decides), except: **a resume never turns a shipping night
+   into a no-ship night.** When that decision fails (the resumed part's rehearsal was cut by the cap and none
+   finished after the first: then the first still decides; or it finished and failed a check) and the rehearsal that
+   decided before the resume passes every check again on its own snapshot (bar, coverage, defer gate, new version,
+   code gate verify, house style, size, look pointer, unit test), that library ships (`night.json`
+   `resume.fallback`). A resumed part that passes with fewer wins than the first still ships (the last decides).
+   "Never adds a no-ship" in the report was an argument (more time can only add a ship); the fallback makes it a
+   guarantee.
+4. **W at the freeze** from data fixed before it: half the median last-rehearsal wins - losses of the previous Era-2
+   lineages' shipped nights, rounded down, at least the ship floor. Lineage 9: 3, 16 x5, 17 x2, median 16, W = 8;
+   with lineage 10's generation 0 (11, 11): median 16, W = 8. M = 30. One-liner: docs/operations/lineages.md.
+5. **Records.** One `note` event per resumed night (`side: system, actor: night`, summary and `resume {...}`), the
+   `night.json` `resume` record (resumed, at_min, before / after / decided_by W-L, fallback), `dream-finished`
+   `resumed`; `scratch/jh-night-resume/night_markers.py` has a resume column.
+
+**On the recorded nights** (`night/resumereplay.py`, the decision point rebuilt from night.json, phi.jsonl's session
+start and the recipe; M = 30, W = each lineage's own floor rule: lineage 5 3, lineages 6-8 2, lineage 9 8): it fires on
+**6 of the 66** nights of lineages 5-9: lineage 9's champion night 0 (3 - 0, 72 minutes and a rehearsal left) and 5
+early no-ship nights (lineage 5 g2-637d n0, lineage 6 g1-e178 n0, g2-ac2c n0 and n1, lineage 7 g1-3f4e n0), none of
+the 7 good lineage-9 nights, no shipped good night. The report's 7 counted lineage 6's champion night 1 (SIGKILLed at
+9 minutes, rc -9), which this rule does not resume (item 1). Lineage 10's two generation-0 nights: not fired.
