@@ -34,7 +34,8 @@
   "Era2 step 2 tool use",
   "E2 step 1 articulated",
   "E2 step 1 lab handling",
-  "E2 step 2 lab handling"
+  "E2 step 2 lab handling",
+  "E2 step 2 insertion"
  ],
  "vocabulary": {
   "verbs": {
@@ -130,7 +131,8 @@
    "Era2 step 2 tool use": "D99 family 5 (tool use) kit prototypes for step 2 (lineage 10), worker era2-tool, Nov 23",
    "E2 step 1 articulated": "D99 Era 2 step 1, family 3 articulated (era2-f3-known direct-known T932-T934, era2-f3-ft first-time T935-T937; Nov 23): hinged doors swung on their arc (tasks.kit.articulated make_hinged), latches and two-hand pulls, each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); authored_for 9",
    "E2 step 1 lab handling": "Era 2 step 1, family 8 precise lab handling, first-time tasks (D99; era2-f8-ft, from Nov 23 20:25Z): T981 graduated from prototype, then T985 (a ribbed cassette into a keyed holder that takes it one way round; tasks/kit/labhandle.py keyed_slot_orb), authored_for 9",
-   "E2 step 2 lab handling": "D99 Era 2 step 2, family 8 precise lab handling (era2-f8-s2; Nov 24): first-time and direct-known tasks in already admitted lit rooms (the lighting gate, D99 note 9), records on lab 0c2757a; kit tasks/kit/labhandle.py"
+   "E2 step 2 lab handling": "D99 Era 2 step 2, family 8 precise lab handling (era2-f8-s2; Nov 24): first-time and direct-known tasks in already admitted lit rooms (the lighting gate, D99 note 9), records on lab 0c2757a; kit tasks/kit/labhandle.py",
+   "E2 step 2 insertion": "D99 Era 2 step 2, family 1 insertion and assembly (era2-f1-s2; Nov 24): T911's lineage-10 successor T917 (fit.grasp_correct) and first-time tasks in already admitted rooms, records on lab 0c2757a; new kit file tasks/kit/fits_l10.py (default-off keys: fit.stall_check, fit.inch_m, fit.lead_mark)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -6436,6 +6438,33 @@
     "resweep"
    ],
    "source": "tasks/T964/task.json"
+  },
+  {
+   "task": "T917",
+   "title": "Seat the locating pin in the assembly jig",
+   "batch": "E2 step 2 insertion",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "pin",
+     "colour": "ground steel, blue gauge dot",
+     "material": "steel",
+     "state": "standing on its end on the deck; turned ~40 degrees (v:misaligned); 0.3 mm oversize, 0.2 mm clearance (v:tight)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "dim",
+   "challenge_recovery": "look_again",
+   "challenge_recoveries": [
+    "look_again",
+    "reseat"
+   ],
+   "source": "tasks/T917/task.json",
+   "family": "insertion-assembly"
   }
  ]
 }
