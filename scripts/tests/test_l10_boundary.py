@@ -44,7 +44,9 @@ class L10Boundary(unittest.TestCase):
         self.assertTrue((L10 / "feed-imx678.patch").is_file())
         self.assertTrue((L10 / "feed-imx678.patch").read_text().startswith("NOT in lineage 10"))
         for p in L10.glob("*.patch"):
-            if p.name != "boundary.patch":
+            # veil-scrub.patch (D110, applied by hand after boundary.patch) also touches veil/logs.py, in other hunks;
+            # night.tests.test_veil_scrub proves it applies on top of boundary.patch
+            if p.name not in ("boundary.patch", "veil-scrub.patch"):
                 self.assertFalse(set(files(p.read_text())) & set(files(PATCH.read_text())), p.name)
 
 

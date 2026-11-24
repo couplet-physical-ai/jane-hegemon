@@ -468,6 +468,13 @@ def _flock(path: Path):
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
+def _host_paths(out: Path, tc: Path) -> None:
+    """D110 ruling 2: where the toolchain and zig came from on the host, beside the runtime dir (never inside it: the
+    runtime is Jane's /opt/rust, and KEY.json there names no host path)."""
+    out.with_name(out.name + ".host.json").write_text(json.dumps({"toolchain_dir": str(tc), "zig": str(zig_dir())},
+                                                                  indent=1))
+
+
 def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=None) -> Path:
     """The Rust runtime for a key and a seed library, staged once (idempotent, flock + tmp dir + rename) as
     <root>/rust-<key12>/ {toolchain/, zig/, bin/cargo-zigbuild, vendor/, clippy/clippy.toml, replay.py, warm/, KEY.json}.
@@ -519,8 +526,8 @@ def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=
         log(f"jl runtime {k}: toolchain + zig in place in {time.time() - t0:.0f} s")
         if donor is not None and warm_ok:
             (tmp / "KEY.json").write_text(json.dumps({"key": key, "runtime": k, "rt_version": RT_VERSION,
-                                                      "lock_sha256": lock_sha, "toolchain_dir": str(tc),
-                                                      "zig": str(zig_dir()), "linked_from": donor.name}, indent=1))
+                                                      "lock_sha256": lock_sha, "linked_from": donor.name}, indent=1))
+            _host_paths(out, tc)
             _run(["chmod", "-R", "a+rX,go-w", str(tmp / "replay.py"), str(tmp / "KEY.json"), str(tmp / "cargo-config.toml"),
                   str(tmp / "clippy")],
                  timeout=60, check=True)
@@ -541,9 +548,9 @@ def stage_runtime(key: dict, seed_lib: Path, root: Path, log=print, warm_runner=
             log(f"jl runtime {k}: vendored {len(list((tmp / 'vendor').iterdir()))} crates")
         (tmp / "KEY.json").write_text(json.dumps({"key": key, "runtime": k, "rt_version": RT_VERSION,
                                                   "lock_sha256": hashlib.sha256(lock).hexdigest(),
-                                                  "toolchain_dir": str(tc), "zig": str(zig_dir()),
                                                   **({"linked_from": donor.name} if donor is not None else {})},
                                                  indent=1))
+        _host_paths(out, tc)
         _run(["chmod", "-R", "a+rX,go-w", str(tmp)], timeout=600, check=True)
         if out.exists():
             shutil.rmtree(out)
@@ -718,7 +725,42 @@ GATE_WORDS = {
     "clippy": "the code does not pass the lab's code checks (clippy at the lab's settings)",
     "test": "the library's own tests do not pass (cargo test on the whole workspace)",
     "replay": "the library fails the decision replay on today's shift logs",
+    "style": "the library does not follow the lab's house style for shipped code",   # D110 ruling 5 (night.ship_style)
 }
+
+# D110 ruling 5 (exam night.ship_style "refuse", lineage 10+): the text files of a library that ships; the one allowed
+# phrase is the checker module's name (night/run.py lint_tree, VEIL_DEBT.md item 1)
+STYLE_SUFFIXES = (".rs", ".toml", ".py", ".md", ".json", ".txt")
+STYLE_ALLOW = ("learning.novel.judges",)
+
+
+def style_lines(lib: Path, limit: int = 20) -> list[str]:
+    """D110 ruling 5: `<file>:<line>` of every line of the library's text files (the rust workspace, the loaders and
+    any notes; build output and caches excluded) that carries a word of the Veil's vocabulary or an outside path. The
+    words themselves are never returned (the gate's text must not teach the list). [] = clean."""
+    from veil.logs import hits
+    lib = Path(lib)
+    out = []
+    for p in sorted(lib.rglob("*")):
+        rel = p.relative_to(lib)
+        if not p.is_file() or p.suffix not in STYLE_SUFFIXES or {"target", "__pycache__", ".git"} & set(rel.parts):
+            continue
+        for i, line in enumerate(p.read_text(errors="replace").splitlines(), 1):
+            for a in STYLE_ALLOW:
+                line = line.replace(a, "")
+            if hits(line):
+                out.append(f"{rel.as_posix()}:{i}")
+                if len(out) >= limit:
+                    return out
+    return out
+
+
+def style_text(lines: list[str]) -> str:
+    """Jane's words for a style refusal: where, never which word."""
+    more = "" if len(lines) < 20 else " (and more)"
+    return (f"{len(lines)} line(s) use wording the lab does not allow in shipped code: " + ", ".join(lines[:8])
+            + (f", +{len(lines) - 8}" if len(lines) > 8 else "") + more
+            + ". Reword or remove those lines (comments included) and offer the library again.")
 
 
 def tests_cap(recipe: dict | None) -> float:
@@ -777,7 +819,7 @@ def tests_text(tf: dict, err: str) -> str:
 
 
 def run_gate(lib: Path, box: GateBox, key: dict, log=print, base: Path | None = None,
-             tests_max_s: float = TESTS_MAX_S) -> dict:
+             tests_max_s: float = TESTS_MAX_S, style: bool = False) -> dict:
     """The code gate on a library dir (see the module doc). -> {ok, failed: None|build|clippy|test|replay, text (floor
     language, for Jane and the report), steps: [{step, ok, wall_s, ...}], module, artifact: host path, sources_sha256,
     glibc_max, tests: {...}, replay: {...}}. Never raises for the library's own faults; raises only when the rig itself
@@ -808,6 +850,11 @@ def run_gate(lib: Path, box: GateBox, key: dict, log=print, base: Path | None = 
     box.reset_work()
     if not (lib / LIB_RUST / "Cargo.toml").is_file():
         return fail("build", f"there is no {LIB_RUST}/Cargo.toml in the library")
+    if style:   # D110 ruling 5 (exam night.ship_style): a vocabulary word in what would ship; before any build
+        sl = style_lines(lib)
+        if sl:
+            steps.append({"step": "style", "rc": 1, "ok": False, "wall_s": 0.0, "lines": len(sl)})
+            return fail("style", style_text(sl))
     res["sources_sha256"] = sources_sha(lib / LIB_RUST)
     work_lib.mkdir(parents=True)
     _copy_fresh(lib / LIB_RUST, work_lib / LIB_RUST)
@@ -976,6 +1023,7 @@ class CodeGate:
     box_for: object
     base: Path | None = None     # the night's input library (the lab's crates must stay as they are there)
     tests_max_s: float = TESTS_MAX_S   # the recipe's tests_max_s (tests_cap)
+    style: bool = False          # D110 ruling 5: exam night.ship_style "refuse" (absent: the gate as before)
     on_event: object = None
     log: object = print
     runs: list = field(default_factory=list)
@@ -986,7 +1034,7 @@ class CodeGate:
             t0 = time.time()
             try:
                 g = run_gate(Path(snap), self.box_for(n), self.key, log=self.log, base=self.base,
-                             tests_max_s=self.tests_max_s)
+                             tests_max_s=self.tests_max_s, **({"style": True} if self.style else {}))
             except Exception as e:  # noqa: BLE001 - the rig broke, not the library: an error, not a refusal
                 g = {"ok": False, "failed": None, "error": f"{type(e).__name__}: {e}"[:300], "steps": [],
                      "text": "the code checks could not run (the rig failed); this does not count against you"}
