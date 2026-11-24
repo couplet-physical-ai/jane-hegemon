@@ -7066,3 +7066,9 @@ with no same-generation comparison at all.
    generation against 185 min, before every candidate; nights unchanged) and by unit tests, not yet on shared
    lanes. A dry run of one generation after generation 0 with the key is made before the freeze if a box is free;
    if not, the key still ships, lineage 10's generation 1 is watched, and the report says it was not rehearsed.
+7. **Overseer, 13:03Z: D113 upheld, with an interim.** If rules 2 to 4 are not built by lineage 10's
+   freeze, lineage 10 ships with the lanes order alone and this rule: **no promotion is final until Hegemon has
+   checked the same-generation repeat by hand against rules 2 and 3 and written the check into this log** (the
+   repeat's valid share per arm, the paired cells, and the verdict recomputed on them). Until that entry exists a
+   promoted candidate is not adopted, seeds nothing and is not reported as promoted. **A void generation pauses
+   promotion; it is not a hold on the lineage:** the lineage goes straight on to the next generation.
