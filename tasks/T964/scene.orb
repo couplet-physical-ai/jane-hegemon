@@ -180,6 +180,8 @@ part "stock_rack" {
   visual "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.5520, -0.2500, 0.7985] m color = "#5b6167" }   # dustpan side
   collision "box" { size = [0.0040, 0.1240, 0.0250] m at = [0.5520, -0.2500, 0.7985] m }
   visual "box" { size = [0.0300, 0.0900, 0.0120] m at = [0.4500, -0.3600, 0.8060] m color = "#2a2c30" }   # dustpan handle
+  visual "box" { size = [0.2000, 0.0251, 0.0020] m at = [0.4500, -0.1775, 0.7860] m rpy = [-4.57, 0, 0] deg color = "#5b6167" }   # dustpan front lip (bevelled)
+  collision "box" { size = [0.2000, 0.0251, 0.0020] m at = [0.4500, -0.1775, 0.7860] m rpy = [-4.57, 0, 0] deg }
 }
 
 # Bench scraper: a black rubber-edged beech block, 130 x 20 x 40 mm, with a 100 x 20 x 25 mm beech grip ridge on
