@@ -1,0 +1,572 @@
+{
+ "id": "T811",
+ "title": "Put the auger's keyed drive stub away in its holder block",
+ "family": 1,
+ "origin": "first-time",
+ "setting": "Farm-supply store barn at dusk, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), the grain auger's spare drive stub (a yellow-zinc square shank with a key rib along one face and a white paint mark on its top) and its holder block, a cast block painted implement green with a square bore and a keyway notch in one wall, screwed to a plywood plate on the deck's right end with a paper part tag taped on its front, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of baler twine, a bundle of bag ties and an order slip on the deck's far half; pallets of paper sacks of layer feed and horse feed, steel shelving of boxed farm supplies, a pallet of coils of fencing wire, cartons of mineral lick blocks, a bundle of timber fence posts, a hand pallet truck, plywood-lined walls with two high windows and an order board around it.",
+ "lighting": "Normal working light with dusk daylight: two 4000 K fluorescent troffers over the rack and the aisle, and the last blue daylight of dusk coming in through two high windows in the back wall, so the back of the barn is a little cooler than the rack.",
+ "objects": [
+  "drive stub: yellow-zinc plated steel square shank 20 x 20 x 50 mm with a key rib 6 x 6 mm along one face (from its top end down, the bottom 14 mm plain), a white paint mark on its top end over the rib, 0.17 kg",
+  "holder block: cast block painted implement green, 60.5 x 60.5 x 31 mm, on a plywood plate, a square bore 20.5 mm across and 25 mm deep with a 3 mm lead-in, a keyway notch 7 mm wide and 7 mm deep in its back wall (white index mark)"
+ ],
+ "goal": "The drive stub is fully seated in the holder block's bore with its rib in the keyway (its end on the bore's floor, upright), at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:reversed",
+   "what": "the stub stands on the deck with its rib facing the robot, the opposite way from the keyway: squared to the bore as it stands, it goes in 14 mm and stops proud on its rib. It has to be turned half a turn to its rib (and, if it already stopped proud, taken back out of the bore, turned and put in again)."
+  },
+  {
+   "condition": "v:proud",
+   "what": "the stub was left in the holder the wrong way round: it stands in the bore's mouth with its rib facing the robot, resting on its rib about 36 mm proud. It has to be taken out, turned half a turn to its rib and put back in; put back as it was found, it stops proud again."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:reversed",
+  "v:proud"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:reversed": "isaac",
+  "v:proud": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T811.routine:Routine",
+ "gt": "tasks.T811.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Farm-supply barn store, wire rack: put the grain auger's spare drive stub away. The drive stub (a yellow-zinc square shank about 20 mm across and 50 mm long with a key rib along one side, a white paint mark on its top over the rib) is on the rack's top deck. Fit it all the way into the square bore of the green holder block on the plywood plate at the right end of the deck, its rib in the bore's keyway notch (white mark on the block), down on the bore's floor, and let go of it.",
+ "station_label": "Exowatt Austin farm-supply store barn, wire rack, auger parts holder",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "drive_stub": {
+    "at": [
+     0.46,
+     0.0,
+     0.811
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 10
+   }
+  },
+  "conditions": {
+   "v:reversed": {
+    "items": {
+     "drive_stub": {
+      "at": [
+       0.46,
+       0.0,
+       0.811
+      ],
+      "yaw_deg": 180,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   },
+   "v:proud": {
+    "items": {
+     "drive_stub": {
+      "at": [
+       0.42,
+       -0.34,
+       0.833
+      ],
+      "yaw_deg": 180,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "drive_stub",
+   "size": [
+    0.026,
+    0.02,
+    0.05
+   ],
+   "mass": 0.1672,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.465,
+    0.01
+   ],
+   "half": [
+    0.08,
+    0.08
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.002,
+    0.002
+   ],
+   "surface_z": 0.821,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.05,
+    0.05
+   ],
+   "surface_z": 0.821
+  },
+  "fit": {
+   "name": "keyway bore",
+   "part": [
+    0.02,
+    0.02,
+    0.05
+   ],
+   "clearance": 0.0005,
+   "depth": 0.025,
+   "chamfer": 0.003,
+   "wall": 0.02,
+   "base": 0.006,
+   "symmetry_deg": 360.0,
+   "mouth": [
+    0.42,
+    -0.34,
+    0.821
+   ],
+   "mouth_yaw_deg": 0.0,
+   "key": {
+    "w": 0.006,
+    "d": 0.006,
+    "lift": 0.014,
+    "slot_w": 0.007,
+    "slot_d": 0.007
+   },
+   "approach_m": 0.004,
+   "enter_m": 0.0025,
+   "press_over_m": 0.0005,
+   "cam_tol_m": 0.004,
+   "presses": 2,
+   "press_step_m": 0.001,
+   "loose_m": 0.0015,
+   "follow_m": 0.022,
+   "turned_deg": 400
+  },
+  "grip_depth": 0.015,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "top_band": 0.004
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "drive_stub_seated",
+    "kind": "inserted",
+    "object": "drive_stub",
+    "fit": "routine_cfg",
+    "seat_tol_m": 0.001,
+    "max_tilt_deg": 2.0,
+    "yaw_tol_deg": 3.0,
+    "lat_tol_m": 0.0005
+   },
+   {
+    "name": "drive_stub_at_rest",
+    "kind": "at_rest",
+    "object": "drive_stub"
+   },
+   {
+    "name": "drive_stub_released",
+    "kind": "released",
+    "object": "drive_stub"
+   }
+  ]
+ },
+ "insertion": {
+  "items": [
+   "drive_stub",
+   "stock_rack"
+  ],
+  "contact_offset": 0.001,
+  "rest_offset": 0.0,
+  "fits": {
+   "drive_stub": "0.5 mm clearance shank, 1.0 mm rib in its keyway; enters at one turn only"
+  },
+  "physics_check": "tasks/kit/fits-check.json (tasks/kit/fits_phys.py on Isaac)"
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.05,
+   -0.75,
+   1.2
+  ],
+  "target": [
+   0.44,
+   -0.2,
+   0.82
+  ],
+  "hfov_deg": 45
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b39b78",
+    "#a8865a",
+    "#9b7b4f",
+    "#7a6a52"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#3f5878"
+   ],
+   "roughness": 0.08,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e4dcc6",
+    "#dcd3bb",
+    "#e8e0cc",
+    "#ded5bf",
+    "#e8e3d6",
+    "#e2ddd0",
+    "#b48a58"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#9aa0a3",
+    "#5d6164"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#2b4f7a"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e786d"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#2e6b3a",
+    "#a8322c",
+    "#e3b81f",
+    "#5b3f7a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#a8975a",
+    "#9c8b52",
+    "#8a7d4e"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#356b3c"
+   ],
+   "roughness": 0.55,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#8d9093"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#e9e5da"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    1.6,
+    2.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "authored_for": 10,
+ "notes": "era2-f1-s2b (Nov 24): KeyedFit (tasks/kit/fits_routine.py, unchanged), the vertical keyed fit that seats on lab 0c2757a (T914, T919); a family-1 first-time task for lineage 10 in a variable room. Differs from T919: another part and key (6 x 6 mm rib from 14 mm up, 7 x 7 mm keyway) and the v:proud decision (found left in the holder turned).",
+ "scene_sha256": {
+  "mjcf": "84f951ed85a137e97611639f4355b17a180bef37e9d82042dafd249859c8169c",
+  "usd": "001310e6987b518b6d436859356e4ca3c81ed540303cd44bcab627b65a27a3b0",
+  "isaac": "145c61600e6bd24bae98142320fb871633018d74a5f10ea921b624ee2305b824",
+  "realism": "c663b6abd692e918713c6bc96da028230beb8a6c1e1b953db5978849bc970c29",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "91a3173a2c3c369544440f161a5934dbe382897ff975b6ff0d5f97b8a96bb5ba",
+  "realism4": "0e54cfc1acc25f9f1c5408558f03670f1643c813cdb5b56b3f02bd59ecc8cdf0"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T811/nominal/reg": 1.0,
+    "T811/nominal/hard": 1.0,
+    "T811/v:reversed/reg": 1.0,
+    "T811/v:reversed/hard": 1.0,
+    "T811/v:proud/reg": 1.0,
+    "T811/v:proud/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "fba9db8e7c82129e",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T811/20261124T1036Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T11:32Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T811/nominal/reg": 1.0,
+    "T811/nominal/hard": 1.0,
+    "T811/v:reversed/reg": 0.0,
+    "T811/v:reversed/hard": 0.0,
+    "T811/v:proud/reg": 0.0,
+    "T811/v:proud/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T811/reference/20261124T1058Z",
+   "box": "jh-jh-era2-f1-known-1",
+   "lanes": 4,
+   "decision": "D83",
+   "at": "2026-11-24T11:32Z"
+  }
+ },
+ "records_lab": "0c2757a, standard boot (lane_boot not paused; D109 re-run under the paused key is the freeze worker's), records by era2-f1-s2b: checks 1,4,5 and the D83 reference on i-0da9f3b455e002e92 jh-jh-era2-f1-known-1, g7.8xlarge us-east-2 (an earlier run 20261124T1006Z on f7-known-1 was cut by the box's 10:25Z stop: VOID, never resumed)",
+ "jane_smoke": {
+  "run": "/data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f1-s2b-20261124T113236Z",
+  "lab": "0c2757a",
+  "box": "i-0da9f3b455e002e92 (jh-jh-era2-f1-known-1, g7.8xlarge us-east-2)",
+  "v:reversed": "n 4: won with Jane calls 1, won with 0 calls 0, lost with calls 2, lost with 0 calls 1; Jane decided in 3: reaches Jane",
+  "v:proud": "n 4: won with Jane calls 1, won with 0 calls 0, lost with calls 1, lost with 0 calls 2; Jane decided in 2: reaches Jane"
+ },
+ "monitor": "wrist 7 N m monitor (frames over peak, trips.py): 0 cells of 24 teacher, 0 of 24 reference, 0 of 8 Jane-on; no torque/heat trip, pre-check refusal or timed-out move"
+}
