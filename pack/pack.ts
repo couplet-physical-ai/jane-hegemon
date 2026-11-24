@@ -3713,7 +3713,7 @@ export default function janePack(): Pack {
     }
   };
   const recordVoid = async (runDir: string, gen: number, ids: string[], s: Extract<Settled, { kind: "void" }>,
-    opts: { rule?: string; drift?: boolean } = {}): Promise<VoidRecord> => {
+    opts: { rule?: string; drift?: boolean; noCarry?: Map<string, string> } = {}): Promise<VoidRecord> => {
     repeatAborts.get(gen)?.abort();   // nothing of this generation's repeat is read any more
     const carry: string[] = [];
     const skipped: { id: string; why: string }[] = [];
@@ -3724,6 +3724,7 @@ export default function janePack(): Pack {
       else if (existsSync(join(rd, "deferred.json"))) skipped.push({ id, why: "deferred untested (D122): already carried" });
       else if (existsSync(join(rd, "no-change.json"))) skipped.push({ id, why: "no change (D28): nothing of its own to measure" });
       else if (existsSync(join(rd, "instrument-void.json"))) skipped.push({ id, why: "an operator's instrument-void ruling governs it" });
+      else if (opts.noCarry?.has(id)) skipped.push({ id, why: opts.noCarry.get(id) as string });
       else carry.push(id);
     }
     const at = new Date().toISOString();
@@ -3835,13 +3836,26 @@ export default function janePack(): Pack {
    * retained, the plateau count unchanged, every candidate carried: D113 rules 3 and 8), never "champion retained". */
   const nightJudged = new Set<string>();
   const nightNotJudged = new Map<string, string>();
-  const unjudgedVoid = (runDir: string, gen: number, ids: string[]): { cause: string; drift: boolean } | undefined => {
+  const unjudgedVoid = (runDir: string, gen: number, ids: string[]): { cause: string; drift: boolean; noCarry: Map<string, string> } | undefined => {
     const nid = nullIdOf(runDir, gen);
     const tested = ids.filter((id) => id !== nid && !existsSync(join(runDir, "rounds", id, "deferred.json"))
       && !existsSync(join(runDir, "rounds", id, "no-change.json")));
     const missing = tested.filter((id) => !nightJudged.has(`${runDir}#${gen}#${id}`));
     if (!missing.length) return undefined;
-    return { drift: false, cause: `no verdict on ${missing.map((id) => `${id} (${nightNotJudged.get(`${runDir}#${gen}#${id}`) ??
+    // era2-l11-gate-review2 (item 2a): "carried once". A candidate whose dev arm fell short again after a void carried it
+    // (its own round ending with too few rows, e.g. a harness that crashes the round) is not carried a second time: else
+    // it voids every generation it is tested in, and voids move neither the plateau nor the end rule
+    const noCarry = new Map<string, string>();
+    for (const id of missing.filter((x) => !nightNotJudged.has(`${runDir}#${gen}#${x}`))) {
+      try {
+        const r = String((JSON.parse(readFileSync(join(runDir, "gens", `gen-${gen}`, "cands", id, "candidate.json"), "utf8")) as
+          { rationale?: unknown }).rationale ?? "");
+        if (r.startsWith("Carried by the operator (D92): ")) noCarry.set(id, "no verdict again after a void carried it: carried once (D113 rule 8), not again");
+      } catch {
+        // no candidate record: carried as before
+      }
+    }
+    return { drift: false, noCarry, cause: `no verdict on ${missing.map((id) => `${id} (${nightNotJudged.get(`${runDir}#${gen}#${id}`) ??
       "not judged by the core: fewer than 90 % of its expected dev cells valid"})`).join("; ")} (D113 for n nights: a generation ` +
       "that judged its tested candidate on too little is void, never champion retained)" };
   };
@@ -4270,7 +4284,8 @@ export default function janePack(): Pack {
           const now = Date.now();
           await recordVoid(c.runDir, c.generation, c.candidates, { kind: "void", rows: s.rows, cause: nv.cause,
             lastArmAt: lastArmAt(c.runDir, c.candidates) ?? now, deadline: now, rerunCells: 0 },
-          { rule: "D122/D113 (pooled baseline)", drift: nv.drift });
+          { rule: "D122/D113 (pooled baseline)", drift: nv.drift,
+            ...("noCarry" in nv && nv.noCarry instanceof Map ? { noCarry: nv.noCarry as Map<string, string> } : {}) });
           materializeVoidCarries(c.runDir);
           return `D122/D113: ${nv.cause}`;
         }
