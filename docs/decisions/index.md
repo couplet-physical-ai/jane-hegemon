@@ -6110,6 +6110,36 @@ canary gap, and Jane's brief describes the old feed (Hegemon, Nov 24 ~01:25Z; wo
   the assembly). The look's acceptance (note 11, held-out, separate worker) runs on the assembled look: new
   objects, new feed, and the brief paragraph that ships.
 
+**D99 implementation note 19: canary v3 passed its four bars and is NOT adopted; lineage 10's canary stays v2
+with the void rule (Hegemon, Nov 24 ~02:00Z; worker era2-canary-v3, e6a603b, 36e51c3,
+`lineages/lineage-10/canary-v3.md`).**
+- **The trigger.** The model's refusals come when Jane's brief section "How the robot is built" (with "Rules")
+  is read together with the frames and a question asks about the bench or how her work is set up. Image order,
+  labels and framing made no difference. Every rewording that cut refusals cut doubt with it.
+- **v3** keeps the five questions word for word but asks the least-refused one first and the other four as
+  follow-up turns after Jane's own first answer, without sending the frames again.
+- **Acceptance (note 15, run once, 96 + 96 control canaries, read blind): all four bars pass.** Refused calls
+  15.4 % against 43.3 %; lost answers 8 against 13 of 480; control doubt 48 against 59 of 96 (inside the 15
+  points allowed); the same direction on the six sets the search never saw.
+- **Why it is not adopted.**
+  1. **It sees less.** On five tasks the canary had dropped (all dim rooms), v3 doubts 16 of 30 where v2, asked
+     fresh on the same frames, doubts 26 of 30. A canary that halves its refusals by also losing a third of its
+     doubt on scenes known to be bad is a weaker instrument, not a cleaner one. The four later answers each see
+     Jane's first answer, so they are no longer five separate looks at the scene.
+  2. **It does not help where the problem is.** On those dim frames v3 is refused as often as v2 (43 % against
+     41 %) and loses more answers (9 against 3 of 150).
+  3. **The ground moves at lineage 10 anyway.** The trigger involves Jane's brief and the frames; note 18 changes
+     both (new feed, new camera paragraph). An acceptance run on today's brief and the old feed's controls does
+     not carry over.
+- **Kept.** The patch stays in the tree as `lineages/lineage-10/canary-v3.patch`, outside the boundary patch,
+  unused; `v3` is not in the gated versions. The refusal problem is handled at lineage 10 by notes 13 and 14
+  (void windows, fixed 7 calls, fresh replacement draws). After the lineage-10 world is assembled, refusal and
+  lost rates of v2 are measured once on the new control frames and logged; a new packaging search is opened
+  only if they are worse than today's, and then with the dropped-task sensitivity check as a pre-registered
+  bar (task doubt within 10 points of v2's), not report-only.
+- **No change to Jane's brief for the canary's sake.** The section that triggers refusals tells Jane true things
+  she needs; it is not reworded to please a classifier.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
