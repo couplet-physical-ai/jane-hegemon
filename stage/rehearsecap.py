@@ -9,6 +9,8 @@ an exam key, never in the exam digest, OFF unless the rehearsal sets them, and r
     JH_REHEARSE_LAB_COMMIT=SHA   the lanes' job runs this lab tree instead of the exam's (Hegemon, Nov 24: only when no
                                  spare box holds the exam's lab; printed as a substitution on the first line of the table)
     JH_REHEARSE_NIGHT_MIN=M      the night's wall cap (night/run.py cap_min) at most M minutes
+    JH_REHEARSE_NIGHTS=K         the round's nights (stage/round.py n_nights) at most K (D106: one whole night)
+    JH_REHEARSE_BOXES=@FILE      stage.lanes uses only the booked boxes and counts only the rehearsal's own lanes
 
 Each knob raises (plain message) when the run dir is under /data/jane-hegemon/runs or the marker is missing, so a live
 lineage can never run shrunk or on a substituted lab. `python3 -m stage.rehearsecap expected` prints the counts the
@@ -23,7 +25,7 @@ from pathlib import Path
 
 RUNS = Path("/data/jane-hegemon/runs")
 MARKER = "REHEARSAL.json"
-KNOBS = ("JH_REHEARSE_CAP", "JH_REHEARSE_LAB_COMMIT", "JH_REHEARSE_NIGHT_MIN")
+KNOBS = ("JH_REHEARSE_CAP", "JH_REHEARSE_LAB_COMMIT", "JH_REHEARSE_NIGHT_MIN", "JH_REHEARSE_NIGHTS", "JH_REHEARSE_BOXES")
 
 
 class RehearsalRefused(RuntimeError):
@@ -74,6 +76,15 @@ def night_min(cap_min: int, round_dir: Path | None = None) -> int:
         return cap_min
     guard(round_dir, "JH_REHEARSE_NIGHT_MIN")
     return max(5, min(int(cap_min), int(v)))
+
+
+def nights(n: int) -> int:
+    """The round's nights under JH_REHEARSE_NIGHTS (at most the exam's own count)."""
+    v = os.environ.get("JH_REHEARSE_NIGHTS", "").strip()
+    if not v:
+        return n
+    guard(None, "JH_REHEARSE_NIGHTS")
+    return max(1, min(int(n), int(v)))
 
 
 # ------------------------------------------------------------------------------------------------ the coverage subset

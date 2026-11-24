@@ -757,7 +757,11 @@ def nightk(k: int, n: int) -> int | None:
 def n_nights() -> int:
     """Independent nights per candidate round (exam `nights`, D27; lineage 1: 1). Each night learns from the same day
     log; every dev / guard / held-out cell is scored as the mean over the nights' libraries."""
-    return max(1, int(EXAM.get("nights") or 1))
+    n = max(1, int(EXAM.get("nights") or 1))
+    if os.environ.get("JH_REHEARSE_NIGHTS"):   # scripts/rehearse.py only (D106: one night); refused outside a rehearsal
+        from stage import rehearsecap as RC  # noqa: PLC0415
+        n = RC.nights(n)
+    return n
 
 
 SLOT_POLL_S = float(os.environ.get("JH_NIGHT_SLOT_POLL_S", "30"))

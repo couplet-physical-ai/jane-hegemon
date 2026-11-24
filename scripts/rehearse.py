@@ -158,7 +158,7 @@ class Rehearsal:
     def lane_env(self) -> dict:
         env = {"JH_REHEARSE_CAP": str(self.a.cap), "JH_REHEARSE_BOXES": f"@{self.out / 'boxes.json'}",
                "JH_LANE_CAMPAIGNS": ",".join(sorted(self.campaigns)), "JH_TRAIN_CAMPAIGNS": ",".join(sorted(self.campaigns)),
-               "JH_REHEARSE_NIGHT_MIN": str(self.a.night_min)}
+               "JH_REHEARSE_NIGHT_MIN": str(self.a.night_min), "JH_REHEARSE_NIGHTS": str(self.a.nights)}
         if self.sub:
             env["JH_REHEARSE_LAB_COMMIT"] = self.sub
         return env
@@ -489,7 +489,7 @@ class Rehearsal:
             env["JH_SEED_LABEL"] = str(json.loads((self.out / "seed-library.json").read_text()).get("label") or "")
         sets = [f"--setenv={k}={v}" for k, v in env.items()]
         argv = ["systemd-run", "--user", f"--unit={unit}", "--collect", "--slice=jh-rehearse.slice",
-                f"--working-directory={farm / 'jh'}", *sets, "-p", "CPUQuota=150%", "-p", "MemoryMax=8G",
+                f"--working-directory={farm / 'jh'}", *sets, "-p", "CPUQuota=300%", "-p", "MemoryMax=8G",
                 "-p", "OOMPolicy=continue", f"--property=StandardOutput=append:{self.run / 'core.log'}",
                 f"--property=StandardError=append:{self.run / 'core.log'}",
                 "node", "--preserve-symlinks", "--preserve-symlinks-main", str(farm / "hegemon/core/cli.ts"), "run",
@@ -497,7 +497,7 @@ class Rehearsal:
                 "--candidates", str(self.a.candidates), "--drafter", "bedrock", "--effort", "high", "--bar", "0.95"]
         active = self.sh(["systemctl", "--user", "is-active", unit], 20).stdout.strip() == "active"
         if not active:
-            self.sh(["systemctl", "--user", "set-property", "jh-rehearse.slice", "CPUQuota=150%", "MemoryMax=8G"], 30)
+            self.sh(["systemctl", "--user", "set-property", "jh-rehearse.slice", "CPUQuota=300%", "MemoryMax=8G"], 30)
             r = self.sh(argv, 60)
             if r.returncode:
                 raise RuntimeError(f"systemd-run: {r.stderr[-300:]}")
@@ -600,7 +600,9 @@ class Rehearsal:
             nev = sorted({e.get("event") for e in ev if any(k in str(e.get("event")) for k in ("dream", "night", "gpu", "frames", "vlm", "jl", "train", "ship", "rehearsal"))})
             lib = Path(n.get("library_out") or "")
             ok = lib.exists() and any(lib.rglob("*"))
-            self.table.put("gen0-night", f"Jane's real night (devbox sandbox, slice 8G), wall cap ≤{self.a.night_min} min; "
+            nx = int(self.exam.get("nights") or 1)
+            self.table.put("gen0-night", f"Jane's real night (devbox sandbox, slice 8G), {min(nx, self.a.nights)} of the exam's {nx} "
+                           f"nights, wall cap ≤{self.a.night_min} min; "
                            f"rehearsal arms {cap}", f"shipped {n.get('shipped')}, library_out {lib.name} "
                            f"({'present' if ok else 'MISSING'}), rehearsal {n.get('rehearsal')}, wall {n.get('wall_s')} s; "
                            f"events {nev}", float(n.get("wall_s") or 0), ok, {"night": {k: n.get(k) for k in ('shipped', 'rehearsal', 'usage')}})
@@ -760,6 +762,7 @@ def main(argv=None) -> int:
     ap.add_argument("--lab-commit", default=None, help="run the lanes on this lab tree instead of the exam's (printed)")
     ap.add_argument("--cap", type=int, default=24)
     ap.add_argument("--night-min", type=int, default=25)
+    ap.add_argument("--nights", type=int, default=1, help="the round's nights, at most the exam's (D106: one night)")
     ap.add_argument("--candidates", type=int, default=1)
     ap.add_argument("--refarm-lanes", type=int, default=1)
     ap.add_argument("--refarm-cap", type=int, default=8, help="F_ref's cell cap (one per first-time task first)")
