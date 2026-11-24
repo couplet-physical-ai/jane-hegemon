@@ -1,0 +1,115 @@
+diff --git a/scripts/lineages.py b/scripts/lineages.py
+index 74e012cc..e7788f06 100644
+--- a/scripts/lineages.py
++++ b/scripts/lineages.py
+@@ -180,6 +180,17 @@ OVERRIDE_REQUIRED = {"library", "library_sha", "requires_exam_key", "label", "de
+ VERDICT_SOFT_GATES = ("first-time L2-on success",)   # pack/components.ts BASE_SOFT_GATES (D75 addendum, D80)
+ 
+ 
++def gen_void(run: Path, g: int) -> str | None:
++    """D113 rule 3 (lineage 10+, pack/repeatgate.ts): generation g's void cause, or None. The core's record.json `void`
++    (hegemon core with Pack.voidGeneration), else the pack's own gens/gen-g/void.json (an older core records the same
++    generation as champion retained; the pack's record still says void)."""
++    rec = jload(run / "gens" / f"gen-{g}" / "record.json", {}) or {}
++    if rec.get("void"):
++        return str(rec["void"])
++    v = jload(run / "gens" / f"gen-{g}" / "void.json", {}) or {}
++    return str(v.get("cause") or "void (D113 rule 3)") if v.get("void") is True else None
++
++
+ def verdict_rows(run: Path) -> list[dict]:
+     """[{gen, decided, decision, class, line, candidates}] from gens/gen-*/record.json and components.json (effects)."""
+     led = jload(run / "components.json", {}) or {}
+@@ -205,6 +216,12 @@ def verdict_rows(run: Path) -> list[dict]:
+                           "significant, gate-blocked" if sig_blocked else "not promoted",
+                           "dO": e.get("dO", obj.get("delta")), "ciO": e.get("ciO", obj.get("ci90")), "lowerO": lower,
+                           "dK": e.get("dK"), "dF": e.get("dF"), "gates": gates})
++        void = gen_void(run, g)
++        if void:   # D113 rule 3: no verdict: nobody promoted, the champion not retained, the plateau count unchanged
++            out.append({"gen": g, "decided": True, "decision": "void", "class": "void", "candidates": cands,
++                        "line": f"gen {g}: **void** (D113 rule 3): {void[:300]}; no promotion, the champion is not "
++                                "retained, the plateau count does not move; its candidates go to the next generation"})
++            continue
+         decision = "promoted" if rec.get("winner") else "retained"
+         blocked = [x for x in cands if x["class"] == "significant, gate-blocked"]
+         klass = "promoted" if rec.get("winner") else ("significant, gate-blocked" if blocked else "retained")
+@@ -1928,6 +1945,16 @@ class Driver:
+         run = RUNS / f"lineage-{n}"
+         g = int(rule["gen"])
+         rec = jload(run / "gens" / f"gen-{g}" / "record.json")
++        # D113 rule 3: a void generation is no verdict and never ends a lineage: the rule applies at the first generation
++        # from `gen` on whose verdict is not void (the lineage goes straight on; its generations cap still ends it)
++        while rec and gen_void(run, g):
++            if not (d.get("end_rule_void") or {}).get(str(g)):
++                d.setdefault("end_rule_void", {})[str(g)] = iso(self.w.now())
++                self.save_dj(n, d)
++                self.did(f"end rule: lineage {n} gen {g} is void (D113 rule 3: {gen_void(run, g)[:200]}); the rule "
++                         f"applies at gen {g + 1}'s verdict instead")
++            g += 1
++            rec = jload(run / "gens" / f"gen-{g}" / "record.json")
+         if not rec:
+             return None
+         if rule.get("mode") == "era2-step":   # D99: the step ends at gen g's verdict, promoted (final) or not
+diff --git a/scripts/tests/test_void_gen.py b/scripts/tests/test_void_gen.py
+new file mode 100644
+index 00000000..73065352
+--- /dev/null
++++ b/scripts/tests/test_void_gen.py
+@@ -0,0 +1,57 @@
++"""D113 rule 3 (lineage 10+, branch l10-gate-closed; driver patch lineages/lineage-10/gate-closed-driver.patch): a void
++generation is no verdict. The era-2 step end rule (end_after_gen) does not fire on it and applies at the next generation's
++verdict instead (the lineage goes straight on); the verdict rows say void, never "champion retained". Either flavour of
++record: the core's `void` (hegemon core with Pack.voidGeneration) or, with an older core, the pack's gens/gen-K/void.json."""
++from __future__ import annotations
++
++import json
++
++from scripts import lineages as L
++from scripts.tests.test_era2 import Era2EndRule
++
++
++class VoidGeneration(Era2EndRule):
++    def void(self, g: int, core: bool = True):
++        gd = self.run9 / "gens" / f"gen-{g}"
++        gd.mkdir(parents=True, exist_ok=True)
++        rec = {"gen": g, "winner": None, "at": "2026-11-24T20:00:00Z", "candidates": []}
++        if core:
++            rec["void"] = "D113 rule 3: the same-generation champion repeat was short"
++        (gd / "record.json").write_text(json.dumps(rec))
++        (gd / "void.json").write_text(json.dumps({"gen": g, "void": True, "cause": "the same-generation champion repeat was short"}))
++
++    def test_a_void_end_gen_does_not_end_the_lineage_the_next_verdict_does(self):
++        for core in (True, False):
++            with self.subTest(core=core):
++                for p in (self.run9 / "gens").glob("gen-*/*.json"):
++                    p.unlink()
++                if L.override_path(10).exists():
++                    L.override_path(10).unlink()
++                if (self.run9 / "END-REQUEST").exists():
++                    (self.run9 / "END-REQUEST").unlink()
++                self.stops.clear()
++                self.state("g0-jane-harness-seed")
++                self.void(1, core)
++                d: dict = {}
++                self.assertIsNone(self.d.end_rule(9, d, "jane-lineage-9"))   # gen 1 void: no end, nothing stopped
++                self.assertEqual(self.stops, [])
++                self.assertFalse(L.override_path(10).exists())
++                self.assertIn("1", d.get("end_rule_void", {}))
++                (self.run9 / "gens" / "gen-2").mkdir(parents=True, exist_ok=True)
++                (self.run9 / "gens" / "gen-2" / "record.json").write_text(json.dumps({"gen": 2, "winner": None}))
++                out = self.d.end_rule(9, d, "jane-lineage-9")              # gen 2's verdict: the step ends there
++                self.assertIn("fired at gen 2", out)
++                self.assertEqual(self.stops, ["jane-lineage-9"])
++
++    def test_verdict_rows_say_void(self):
++        self.void(1)
++        rows = L.verdict_rows(self.run9)
++        self.assertEqual([(r["gen"], r["decision"], r["class"]) for r in rows], [(1, "void", "void")])
++        self.assertIn("**void** (D113 rule 3)", rows[0]["line"])
++        self.assertNotIn("retained by", rows[0]["line"])
++        self.assertIsNone(L.gen_void(self.run9, 2))
++
++
++if __name__ == "__main__":
++    import unittest
++    unittest.main()
