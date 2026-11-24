@@ -193,6 +193,9 @@ export const repeatFamilyOn = (exam: Pick<ExamFile, "escalation_triggers">): boo
 
 /** D45: the bench cameras' sensor model v2 (veil/camera2.py, run by floor/escalation.py) is on in this exam. */
 export const cameraV2On = (exam: Pick<ExamFile, "veil">): boolean => exam.veil?.camera_model === "usb-v2";
+/** D99 notes 10-11 (lineage 10+): the real cell's camera and MJPEG (veil/camera3.py "imx678-v1", run by floor/escalation.py
+ * after lineages/lineage-10/boundary.patch) is what every frame passes through in a lineage whose exam turns it on. */
+export const cameraImx678On = (exam: Pick<ExamFile, "veil">): boolean => exam.veil?.camera_model === "imx678-v1";
 
 /** D48: the lab dressing layer (veil/dressing/layers/<name>, id "<name>-<sha8>") that every P4a cell's server stage
  * sublayers; its files plus the code that applies it (veil/dressing/__init__.py, veil/dressing/batch.py). [] when the
@@ -2582,9 +2585,11 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     // (pack.ts, stage/round.py, stage/lanes.py) is not frozen: fixing a runner bug mid-lineage must not change the exam.
     ...["floor/hook.py", "floor/faults.py", "floor/realtime.py", "veil/core.py", "veil/camera.py", "stage/exam.py", "jane/AGENT.md"].map((p) => join(REPO, p)),
     // D32: the repeat-family trigger is on Jane's L2 path only in a lineage whose exam turns it on
-    ...(repeatFamilyOn(examFile) || cameraV2On(examFile) ? [join(REPO, "floor/escalation.py")] : []),
+    ...(repeatFamilyOn(examFile) || cameraV2On(examFile) || cameraImx678On(examFile) ? [join(REPO, "floor/escalation.py")] : []),
     // D45: the camera model v2 is what every frame passes through in a lineage whose exam turns it on
     ...(cameraV2On(examFile) ? [join(REPO, "veil/camera2.py")] : []),
+    // D99 notes 10-11: the IMX678 feed model, in a lineage whose exam turns it on
+    ...(cameraImx678On(examFile) ? [join(REPO, "veil/camera3.py")] : []),
     // D48: the lab dressing every P4a frame is rendered with, in a lineage whose exam turns it on
     ...labDressingFiles(examFile),
     // D54: the lab lighting (light overs + renderer settings) every P4a frame is rendered with, when the exam turns it on

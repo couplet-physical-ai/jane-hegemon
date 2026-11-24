@@ -60,6 +60,19 @@ class CameraKey(unittest.TestCase):
         e2 = {k: v for k, v in e.items() if k != "escalation_triggers"}
         self.assertEqual(R.exam_hooks(e2, copy.deepcopy(self.specs))[0]["hooks"], [R.REPEAT_HOOK])
 
+    def test_imx678_key_reaches_every_cell(self):
+        """D99 notes 10-11 (lineage 10+): veil.camera_model imx678-v1 reaches every cell the same way as usb-v2 (the
+        hook floor.escalation runs veil/camera3.py once lineages/lineage-10/boundary.patch is applied)."""
+        e = {**L3, "veil": {**(L3.get("veil") or {}), "camera_model": "imx678-v1"}}
+        self.assertEqual(R.exam_camera_model(e), "imx678-v1")
+        out = R.exam_hooks(e, copy.deepcopy(self.specs))
+        for s, s0 in zip(out, self.specs):
+            self.assertEqual(s["floor"]["camera"], {"model": "imx678-v1"})
+            self.assertEqual(s["hooks"], [R.REPEAT_HOOK])
+            self.assertEqual({k: v for k, v in s["floor"].items() if k != "camera"}, s0["floor"])
+        e2 = {k: v for k, v in e.items() if k != "escalation_triggers"}
+        self.assertEqual(R.exam_hooks(e2, copy.deepcopy(self.specs))[0]["hooks"], [R.REPEAT_HOOK])
+
     def test_lineage3_without_the_key_keeps_v1(self):
         e = {**L3, "veil": {k: v for k, v in (L3.get("veil") or {}).items() if k != "camera_model"}}
         out = R.exam_hooks(e, copy.deepcopy(self.specs))

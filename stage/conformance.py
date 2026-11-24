@@ -80,7 +80,7 @@ def expected(exam: dict) -> dict:
     vla = exam.get("vla") or {}
     base = R.LIBERR_HOOK if R.exam_library_rust(exam) else (
         R.REPEAT_HOOK if "repeat_family" in (exam.get("escalation_triggers") or ()) or
-        R.exam_camera_model(exam) == "usb-v2" else "floor.hook:make_hook")
+        R.exam_camera_model(exam) in R.HOOK_CAMERAS else "floor.hook:make_hook")
     hooks = {base} | ({"floor.vla:make_hook"} if vla else set()) | ({"floor.vlm:make_hook"} if exam.get("vlm") else set())
     rec = vla.get("record") or {}
     return {

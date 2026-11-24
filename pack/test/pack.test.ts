@@ -160,6 +160,19 @@ test("D45: an exam with veil.camera_model usb-v2 freezes veil/camera2.py and flo
   assert.equal(cameraV2On({ veil: { camera_model: "usb-v1" } }), false);
 });
 
+test("D99 notes 10-11: an exam with veil.camera_model imx678-v1 freezes veil/camera3.py and floor/escalation.py; lineage 2 freezes neither", async () => {
+  const { frozenFiles, loadExamFile, REPO, cameraImx678On } = await import("../pack.ts");
+  const { join, dirname, relative } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const l2 = loadExamFile(join(dirname(fileURLToPath(import.meta.url)), "..", "exams", "lineage-2.json"));
+  const base = frozenFiles(l2, "/lab").map((p) => relative(REPO, p));
+  assert.ok(!base.includes("veil/camera3.py"));
+  assert.equal(cameraImx678On(l2), false);
+  const v3 = frozenFiles({ ...l2, veil: { camera_model: "imx678-v1" } }, "/lab").map((p) => relative(REPO, p));
+  assert.deepEqual(v3.filter((p) => !base.includes(p)).sort(), ["floor/escalation.py", "veil/camera3.py"]);
+  assert.equal(cameraImx678On({ veil: { camera_model: "usb-v2" } }), false);
+});
+
 test("D48: an exam with veil.lab_dressing freezes the layer's files and the code that applies it; lineages 2-3 freeze neither", async () => {
   const { frozenFiles, loadExamFile, REPO, labDressingFiles } = await import("../pack.ts");
   const { join, dirname, relative } = await import("node:path");

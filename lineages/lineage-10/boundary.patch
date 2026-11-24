@@ -1,0 +1,96 @@
+D99 notes 10-11: floor/escalation.py runs veil/camera3.py ("imx678-v1", the real cell's Anvil IMX678 camera and its MJPEG) when the exam selects it (era2-feed)
+
+Pre-registered by worker era2-feed for Hegemon on Nov 24 (D99 implementation notes 10 and 11: the lineage-10 look has a
+feed track; this is it). floor/escalation.py is frozen into every lineage whose exam has escalation triggers or a camera
+model, so this diff lands only at the 9 -> 10 boundary: scripts/lineages.py Driver.boundary_patch applies it on
+origin/main after lineage 9 ended and before lineage 10's exam is frozen (git apply --check first; already applied ->
+nothing; does not apply -> BLOCKED with git's reason). It changes nothing unless an exam says
+`"veil": {"camera_model": "imx678-v1"}`: stage/round.py exam_hooks then puts floor.camera.model on every cell (known
+and first-time alike) and routes the cell to floor.escalation (as for usb-v2, D45), and pack.ts freezes
+veil/camera3.py and floor/escalation.py into that lineage's digest. With any other model the hook is byte-identical
+(usb-v1: floor.hook's veil/camera.py; usb-v2: veil/camera2.py). A frame camera3 fails on goes through v1 and is
+counted in hook_results["crystal"]["camera"]["v2_errors"], exactly as v2's. veil/camera3.py, its tests
+(veil/tests/test_camera3.py), the key (stage/round.py CAMERA_MODELS, HOOK_CAMERAS), conformance and pack.ts are on main
+already; only the frozen hook waits for the boundary. On main lineage 8's exam digest stays d87bbb958f745d2d until
+the boundary; after it, an ended lineage verifies at its pre-patch commit (D98 digest note: any boundary patch moves it).
+Everything above the first `diff --git` line is ignored by git apply.
+
+diff --git a/floor/escalation.py b/floor/escalation.py
+index 01d8705..5f5222f 100644
+--- a/floor/escalation.py
++++ b/floor/escalation.py
+@@ -56,6 +56,9 @@ The bench cameras' sensor model v2 (D45, lineage 3+). The spec's floor.camera.mo
+ veil/camera2.py on the raw frames instead of veil/camera.py, at the same point (before any sensing fault), keyed the
+ same way (cell key, camera, frame index); a frame v2 fails on goes through v1 instead (never raw) and is counted:
+ hook_results["crystal"]["camera"] = {model, v2_errors}, only when v2 is on. Any other model: FloorSupervisor's.
++From lineage 10 (D99 notes 10-11, applied at the 9 -> 10 boundary from lineages/lineage-10/boundary.patch) the same
++holds for "imx678-v1": veil/camera3.py, the real cell's Anvil IMX678 camera and its MJPEG, with the same v1 fallback
++and count (hook_results["crystal"]["camera"] = {model, v2_errors}: frames the model failed on).
+ 
+ It is a separate module, not an edit of floor/hook.py, because hook.py / realtime.py are frozen into the lineage-2
+ exam digest.
+@@ -67,6 +70,7 @@ import logging
+ import re
+ 
+ from veil import camera2 as CAM2   # numpy / PIL only inside apply(): importable everywhere (the box's import check)
++from veil import camera3 as CAM3   # the same (lineage 10+, D99 notes 10-11)
+ from veil.core import lint, scrub_obj, scrub_text
+ from veil.logs import failure_kind
+ 
+@@ -223,13 +227,14 @@ class RepeatFloorSupervisor(H.FloorSupervisor):
+     def after_policy(self, ctx, ex, stask) -> dict:
+         out = super().after_policy(ctx, ex, stask)
+         out.update(self.l1_counts())
+-        if self.camera_model == CAM2.MODEL:
+-            out["camera"] = {"model": CAM2.MODEL, "v2_errors": int(self.__dict__.get("cam2_errors", 0))}
++        if self.camera_model in (CAM2.MODEL, CAM3.MODEL):
++            out["camera"] = {"model": self.camera_model, "v2_errors": int(self.__dict__.get("cam2_errors", 0))}
+         return out
+ 
+     # ------------------------------------------------------------------ the camera model v2 (D45)
+     def _camera(self, frames: dict, tr: float) -> dict:
+-        if self.camera_model != CAM2.MODEL or not frames:
++        cam = {CAM2.MODEL: CAM2, CAM3.MODEL: CAM3}.get(self.camera_model)
++        if cam is None or not frames:
+             return super()._camera(frames, tr)
+         from veil.camera import apply as v1  # noqa: PLC0415 - the fallback for a frame v2 fails on
+ 
+@@ -237,7 +242,7 @@ class RepeatFloorSupervisor(H.FloorSupervisor):
+         out = {}
+         for c, rgb in frames.items():
+             try:
+-                out[c] = CAM2.apply(rgb, c, self._cam_key, idx)
++                out[c] = cam.apply(rgb, c, self._cam_key, idx)
+             except Exception as e:  # noqa: BLE001 - reported once per camera, counted, the frame goes through v1
+                 self.__dict__["cam2_errors"] = self.__dict__.get("cam2_errors", 0) + 1
+                 if ("cam2", c) not in self._warned:
+diff --git a/floor/tests/test_escalation.py b/floor/tests/test_escalation.py
+index bfab1b4..256d1e1 100644
+--- a/floor/tests/test_escalation.py
++++ b/floor/tests/test_escalation.py
+@@ -482,6 +482,25 @@ class CameraV2(unittest.TestCase):
+         self.assertEqual(h.cam2_errors, 3)
+         self.assertTrue(np.array_equal(fr["top"], camera.apply(raw["top"], "top", h._cam_key, idx)))
+ 
++    def test_imx678_on_key(self):
++        """D99 notes 10-11 (lineage 10+): "imx678-v1" runs veil/camera3.py the same way, with the same fallback."""
++        import numpy as np
++
++        from unittest import mock
++
++        from veil import camera, camera3
++
++        h, fr, raw, _ = self.frames("imx678-v1")
++        idx = int(round(h._t_rel() * 30))
++        for c in raw:
++            self.assertTrue(np.array_equal(fr[c], camera3.apply(raw[c], c, h._cam_key, idx)), c)
++        self.assertEqual(h.after_policy(self.ctx, self.ex, None)["camera"], {"model": "imx678-v1", "v2_errors": 0})
++        with mock.patch("veil.camera3.apply", side_effect=RuntimeError("boom")):
++            h, fr, raw, _ = self.frames("imx678-v1")
++        idx = int(round(h._t_rel() * 30))
++        self.assertEqual(h.cam2_errors, 3)
++        self.assertTrue(np.array_equal(fr["top"], camera.apply(raw["top"], "top", h._cam_key, idx)))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

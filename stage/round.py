@@ -367,7 +367,10 @@ def exam_library_rust(exam: dict) -> bool:
     return bool(((exam.get("night") or {}).get("library") or {}).get("lang") == "rust")
 
 
-CAMERA_MODELS = ("usb-v1", "usb-v2")   # veil/camera.py (lineages 1-2, the hook's default), veil/camera2.py (D45)
+CAMERA_MODELS = ("usb-v1", "usb-v2", "imx678-v1")   # veil/camera.py (lineages 1-2, the hook's default), veil/camera2.py
+# (D45), veil/camera3.py (the real cell's Anvil IMX678 camera and its MJPEG, D99 notes 10-11, lineage 10+: run by
+# floor/escalation.py only after lineages/lineage-10/boundary.patch)
+HOOK_CAMERAS = ("usb-v2", "imx678-v1")   # the models floor.escalation runs (the spec carries floor.camera.model)
 
 
 def exam_camera_model(exam: dict) -> str | None:
@@ -488,7 +491,7 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     from stage.exam import HOOK  # noqa: PLC0415
     hook = LIBERR_HOOK if liberr else REPEAT_HOOK
     out = [{**s, "hooks": [hook if h in (HOOK, REPEAT_HOOK) else h for h in s.get("hooks") or []]} for s in specs]
-    if cam == "usb-v2":
+    if cam in HOOK_CAMERAS:
         out = [{**s, "floor": {**(s.get("floor") or {}), "camera": {"model": cam}}} if "floor" in s else s for s in out]
     return _look(exam, vlaspec.apply(exam, out, skill), look)
 
