@@ -93,8 +93,16 @@ def _calls(r, view, keys):
     for k in keys:
         fn = out.get(k)
         if callable(fn):
-            out[k] = (lambda f: (lambda _sup, *a, **kw: f(view, *a, **kw)))(fn)
+            out[k] = _bound(fn, view)
     return out
+
+
+def _bound(fn, view):
+    def call(_sup, *a, **kw):
+        return fn(view, *a, **kw)
+
+    call.__wrapped__ = fn   # the library's own callable (what it returned), for comparisons
+    return call
 
 
 class LibView:
