@@ -6276,7 +6276,7 @@
    "family": "long-multi-step",
    "batch": "E2 step 2 multi-step",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "insert",
     "place"
