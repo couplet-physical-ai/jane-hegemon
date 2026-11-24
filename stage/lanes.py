@@ -103,6 +103,10 @@ def ledger_path() -> Path:
 
 
 def l2on_path() -> Path:
+    # JH_CHAMP_REPEAT_BOXES (stage/repeatfinish.py): the finisher's L2-on lanes count against a cap file of its own in its
+    # work dir (l2on.json + l2on-cap.json there), never against fleet/l2on.json that a live lineage reads and writes
+    if _REPEAT_WORK is not None and os.environ.get(REPEAT_BOXES):
+        return Path(_REPEAT_WORK) / "l2on.json"
     return fleet_dir() / "l2on.json"
 
 
@@ -181,6 +185,14 @@ REHEARSE_L2_MARGIN = int(os.environ.get("JH_REHEARSE_L2_MARGIN") or 12)
 # ordinary rows (no rehearsal tag anywhere).
 REF_ARM_BOXES = "JH_REFERENCE_ARM_BOXES"
 _REF_ARM_WORK: str | None = None
+# Operator key for finishing a CUT champion repeat (D105; overseer's order Nov 24) outside its lineage: JH_CHAMP_REPEAT_BOXES
+# ="@FILE" (JSON {box: lanes}, an explicit file only). Honoured only after stage.repeatfinish called
+# allow_repeat_boxes(work, tag) for a work dir under /data/jane-hegemon/reference/runs and a tag ending `champ-repeat`;
+# anywhere else it raises. Same behaviour as the reference arm's key (booked lanes only, the box's additional lab tree,
+# no yield / rebalance / duplicate / fleet-wide waiting mark), plus: its L2-on lanes use the work dir's own cap file
+# (l2on_path), never fleet/l2on.json.
+REPEAT_BOXES = "JH_CHAMP_REPEAT_BOXES"
+_REPEAT_WORK: str | None = None
 
 
 class ReferenceBoxesRefused(RuntimeError):
@@ -200,8 +212,37 @@ def allow_reference_boxes(work) -> None:
     _REF_ARM_WORK = str(w)
 
 
+def allow_repeat_boxes(work, tag: str) -> None:
+    """stage.repeatfinish only: let JH_CHAMP_REPEAT_BOXES act in this process for a cut champion repeat's work dir."""
+    global _REPEAT_WORK
+    root = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
+    w = Path(work).resolve()
+    ref_runs, runs = (root / "reference" / "runs").resolve(), (root / "runs").resolve()
+    if ref_runs not in w.parents or w == runs or runs in w.parents:
+        raise ReferenceBoxesRefused(f"{REPEAT_BOXES}: work dir {w} is not under {ref_runs}")
+    if not str(tag).endswith("champ-repeat"):
+        raise ReferenceBoxesRefused(f"{REPEAT_BOXES}: tag {tag!r} is not a champion repeat (…champ-repeat)")
+    v = os.environ.get(REPEAT_BOXES, "")
+    if not v.startswith("@") or not Path(v[1:]).is_file():
+        raise ReferenceBoxesRefused(f"{REPEAT_BOXES} must be @<file> with {{box: lanes}} (got {v!r})")
+    try:
+        boxes = {str(k): int(n) for k, n in json.loads(Path(v[1:]).read_text()).items()}
+    except (OSError, ValueError, AttributeError) as e:
+        raise ReferenceBoxesRefused(f"{REPEAT_BOXES}: {v[1:]} is not a {{box: lanes}} JSON: {e}") from None
+    if not boxes or any(n < 1 for n in boxes.values()):
+        raise ReferenceBoxesRefused(f"{REPEAT_BOXES}: {v[1:]} names no lanes")
+    if os.environ.get("JH_REHEARSE_BOXES") or os.environ.get(REF_ARM_BOXES):
+        raise ReferenceBoxesRefused(f"{REPEAT_BOXES} with JH_REHEARSE_BOXES or {REF_ARM_BOXES}")
+    _REPEAT_WORK = str(w)
+
+
 def reference_tag() -> str | None:
-    """'refarm:<work>' while the reference arm runs on its booked boxes (JH_REFERENCE_ARM_BOXES), else None."""
+    """'refarm:<work>' while the reference arm runs on its booked boxes (JH_REFERENCE_ARM_BOXES), 'champrepeat:<work>'
+    while a cut champion repeat is finished on its booked boxes (JH_CHAMP_REPEAT_BOXES), else None."""
+    if os.environ.get(REPEAT_BOXES):
+        if _REPEAT_WORK is None:
+            raise ReferenceBoxesRefused(f"{REPEAT_BOXES} is set outside stage.repeatfinish")
+        return f"champrepeat:{_REPEAT_WORK}"
     if not os.environ.get(REF_ARM_BOXES):
         return None
     if _REF_ARM_WORK is None:
@@ -210,7 +251,7 @@ def reference_tag() -> str | None:
 
 
 def reference_boxes() -> dict[str, int] | None:
-    v = os.environ.get(REF_ARM_BOXES, "")
+    v = os.environ.get(REPEAT_BOXES, "") or os.environ.get(REF_ARM_BOXES, "")
     if not v:
         return None
     reference_tag()   # raises outside the reference arm
