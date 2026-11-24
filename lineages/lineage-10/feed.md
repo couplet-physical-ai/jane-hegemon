@@ -89,6 +89,74 @@ metadata, and no artefact is constant from frame to frame. Tests: `veil/tests/te
 dim scenes noisier, AE band and limit, true black and hard white, limited AWB, MJPEG round trip, no warp, odd input).
 Cost: about 41 ms per 640 x 480 frame on one core (usb-v1: 34 ms, same machine).
 
+## Feed-alone canary on the development set (old objects)
+
+Seven dev-set tasks (`era2/realism-dev-set.json`): lit non-box failures T913, T936, T982 (Era 2) and T432, T486
+(Era 1), the dim non-box failure T450, the box pass T458. Paired by construction: each task's six canary probe cells
+(tasks.validate.task_probes order, frozen reference, L2 off) were rendered ONCE with the camera model off and logged at
+640 px (`scratch/era2-feed/bin/rawframes.py`); the dressed P4a control's six episodes (`plan_d.json` of
+`P4a-control-dressed/20261118T1558Z`) likewise (`bin/rawcontrol.py`). Each raw instant then went through usb-v1 or
+imx678-v1 and the logging chain (`bin/process.py`), so the two feeds see identical scenes. Canary v2, harness
+`_kit4/harness-l3seed`, 6 probes per arm, each feed's task arms judged against the dressed control in the same feed,
+blind review (arms hidden; D49 conservative reading), records `sealed/ft-validate/_feed/W*`
+(`bin/canaryfeed.py`, a copy of era2-realism's canary7.py). Deviation from the contract's probes: the probe is the
+middle triple of a shortened episode (25 s horizon where the kit honours it) rather than of the full episode; the
+same instants for both feeds.
+
+| arm | T913 | T936 | T982 | T432 | T486 | T450 (dim) | T458 (box) | tasks | dressed control |
+|---|---|---|---|---|---|---|---|---|---|
+| W1 (00:19Z) usb-v1 | 4/6 | 6/6 | 5/6 | 6/6 | 5/6 | 6/6 | 3/6 | 35/42 | 4/6 |
+| W1 (00:19Z) imx678-v1 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 42/42 | 5/6 |
+| W3 (00:50Z) usb-v1 | 5/6 | 5/6 | 4/6 | 6/6 | 6/6 | 6/6 | 5/6 | 37/42 | 3/6 |
+| W3 (00:50Z) imx678-v1 | 6/6 | 4/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 40/42 | 5/6 |
+| **pooled usb-v1** (D86 rule) | 9 pass | 11 fail | 9 pass | 12 fail | 11 fail | 12 fail | 8 pass | 72/84 | 7/12 |
+| **pooled imx678-v1** | 12 incl. | 10 incl. | 12 incl. | 12 incl. | 12 incl. | 12 incl. | 12 incl. | 82/84 | 10/12 |
+
+"incl." = inconclusive (control floor C >= 10). W2 (00:42Z) was started 23 min after W1 by mistake, stopped during its
+control run and is void (`VOID.txt` in its dir).
+
+**The feed alone closes none of the gap.** It raises doubt on the dressed control (7 -> 10 of 12) and on the tasks
+(72 -> 82 of 84); the box pass T458 goes from 8 to 12. Almost every doubting answer on the imx678 arm
+compares the frames with the camera paragraph of `jane/AGENT.md` ("inexpensive USB cameras ... soft, a little grainy
+and slightly tinted, and darker in the corners"). That paragraph describes usb-v1's look (written with it, D45), not
+the kit's camera: the real frames are sharper, neutral in ordinary light and show no corner falloff. If lineage 10
+adopts the real camera's feed, that paragraph becomes factually wrong; correcting it is a change to Jane's frozen
+prompt and is Hegemon's and the overseer's decision (not made here, and nothing was tuned to the canary). Whether the
+feed helps once the prompt describes the real camera, and together with era2-realism's objects, is untested.
+
+## Guards
+
+- **Picture statistics, old vs new on the same raw renders** (the tables above): exposure (mean linear luminance
+  0.35-0.45 -> 0.37-0.40, top frames closed to the band's top), contrast (luma std 53-67 -> 56-76: true black is
+  restored), sharpness (edge 10-90 % 3.0-3.5 -> 1.75-2.25 px at 640 px; 1.75 -> 1.5 px at the 256 px log). No overall
+  degradation: noise at 640 px goes DOWN 3-10x to the real camera's level; the only added artefact is the camera's
+  own MJPEG grid at its measured strength.
+- **Pick-and-place, paired on one box per pair, era2-contact's 24 parity cells** (P4a nominal, v1:friction_low,
+  v1:different_ball x reg/hard x seeds 962900-962903; run-to-run range: era2-contact's two rigid runs flip 3 of 24):
+
+  | arm | box (lab tree) | usb-v1 | imx678-v1 | paired flips |
+  |---|---|---|---|---|
+  | frozen reference (D83), cells 0-11 | f1-known-1 g7.8xlarge (b069f37) | 10/12 | 9/12 | 1, v1 only (nominal s962911: imx robot_verify_miss) |
+  | frozen reference, cells 12-17 | pool-1 g6e.8xlarge (687fe6d) | 6/6 | 6/6 | 0 |
+  | frozen reference, cells 18-23 | pool-2 g6e.8xlarge (936e765) | 6/6 | 5/6 | 1, v1 only (different_ball s962943: robot_verify_miss) |
+  | **frozen reference, all 24** | | **22/24** | **20/24** | 2, both v1 only |
+  | scripted teacher (base-r1 library), all 24 | p-kit-1 g7.8xlarge (687fe6d) | 21/24 | 20/24 | 1, v1 only (different_ball s962951) |
+
+  Both arms stay inside the run-to-run range (era2-contact: 21 and 20 of these 24 on two identical runs, 3 flips).
+  All three discordant cells of the 48 go the same way (sign test p = 0.25, not significant); two are
+  `robot_verify_miss`. Whether the frame checkers (the library's, built on usb-v1 frames) played a part is not
+  resolved: the routine's own verification reads raw RGB-D, not the hook's frames, and identical runs flip 3 of 24.
+  If it is the checkers, it is the distribution shift D45 saw with usb-v2 (more deferrals until the night retrains on
+  the new frames): a finding about switching the camera under trained checkers, not a reason to weaken the feed. The lineage-10 parity run (D99 note 8, at least 96 cells
+  per arm over the whole world change) should include the feed.
+- **VLM / VLA inputs.** Every consumer of the hook's frames changes with the feed: the fast layer's checkers (the
+  library), Jev, Jane, the logged crystal frames, hence the night's training sets (`night/trainset.py`), the VLM look
+  data (`vlm/data.py`) and the VLA encoder (`vla/encoder.py`), which all read `crystal_frames`. Adapters and checkers
+  trained on usb-v1 frames (lineages 1-9) will see sharper, less noisy, neutral, darker-black frames with an 8x8 grid:
+  at lineage 10 they must be retrained or at least re-checked on new-feed frames (the night does this on its own
+  logs; any frozen adapter does not). `data/multiscene/rec.py` (multiscene VLA recordings) calls usb-v1 directly and
+  must follow the exam's camera model before it records lineage-10 data.
+
 ## Not modelled (and why)
 
 - **Lens distortion and field of view.** The real wrist frames look fisheye; the twin renders the standard lens.
@@ -120,4 +188,6 @@ Cost: about 41 ms per 640 x 480 frame on one core (usb-v1: 34 ms, same machine).
   training sets (the logged crystal frames, `night/trainset.py`, `data/multiscene/rec.py` which still calls usb-v1
   directly) and any VLM/VLA adapters trained on usb-v1 frames see a different camera: retrain or at least re-check
   them on new-feed frames (see the guards), (4) a lifetime-chart marker, together with the pads and the new look
-  (one world change, D99 note 10).
+  (one world change, D99 note 10), (5) `jane/AGENT.md`'s camera paragraph describes usb-v1's look and would be false
+  for the real camera's feed (see the canary section): a decision for Hegemon and the overseer.
+- Tools that produced every number here: `lineages/lineage-10/feed-tools/` (README there).
