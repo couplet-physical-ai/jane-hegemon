@@ -37,10 +37,17 @@ class KeyTest(unittest.TestCase):
                 R.exam_job_keys({"lane_boot": bad})
 
     def test_lineage_exams_have_no_key(self):
-        """Lineages 1-9's exam files: no key, so their jobs, lanes and rows are as before (absent = today)."""
+        """Lineages 1-9's exam files: no key, so their jobs, lanes and rows are as before (absent = today). Lineage 10's
+        carries it (D112 rule 1, Hegemon Nov 24 14:42Z: the paused boot is in) and its jobs get it."""
         for p in sorted((R.REPO / "pack" / "exams").glob("lineage-*.json")):
-            self.assertNotIn("lane_boot", json.loads(p.read_text()), p.name)
-            self.assertNotIn("lane_boot", R.exam_job_keys(json.loads(p.read_text())), p.name)
+            n = int(p.stem.split("-")[1])
+            e = json.loads(p.read_text())
+            if n <= 9:
+                self.assertNotIn("lane_boot", e, p.name)
+                self.assertNotIn("lane_boot", R.exam_job_keys(e), p.name)
+            elif n == 10:
+                self.assertEqual(e.get("lane_boot"), "paused", p.name)
+                self.assertEqual(R.exam_job_keys(e).get("lane_boot"), "paused", p.name)
 
     def test_launch_script(self):
         off = lanes.launch_script(lane())
