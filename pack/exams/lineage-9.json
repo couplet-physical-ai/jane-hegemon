@@ -28,7 +28,7 @@
   0
  ],
  "lab_commit": "b069f37",
- "heldout_tokens_file": "",
+ "heldout_tokens_file": "vault/digests/lineage-9.tokens.json",
  "seed_scheme": {
   "kind": "per-cell",
   "stride": 20,
@@ -670,21 +670,6 @@
     },
     "family": 0
    },
-   "T580": {
-    "conditions": [
-     "nominal",
-     "v:snag"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:snag": "isaac"
-    },
-    "family": 0
-   },
    "T914": {
     "conditions": [
      "nominal",
@@ -699,23 +684,6 @@
      "nominal": "isaac",
      "v:reversed": "isaac",
      "v:quarter": "isaac"
-    },
-    "family": 1
-   },
-   "T915": {
-    "conditions": [
-     "nominal",
-     "v:short",
-     "v:stub"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:short": "isaac",
-     "v:stub": "isaac"
     },
     "family": 1
    },
@@ -735,23 +703,6 @@
      "v:tip": "isaac"
     },
     "family": 1
-   },
-   "T935": {
-    "conditions": [
-     "nominal",
-     "v:bolted",
-     "v:half"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:bolted": "isaac",
-     "v:half": "isaac"
-    },
-    "family": 3
    },
    "T937": {
     "conditions": [
@@ -786,25 +737,54 @@
      "v:left_turned": "isaac"
     },
     "family": 7
-   },
-   "T976": {
-    "conditions": [
-     "nominal",
-     "v:left",
-     "v:left_across"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:left": "isaac",
-     "v:left_across": "isaac"
-    },
-    "family": 7
    }
-  }
+  },
+  "dev": [
+   "T533",
+   "T576",
+   "T914",
+   "T916",
+   "T937",
+   "T975"
+  ],
+  "reps": 4,
+  "heldout_reps": 4,
+  "plan": {
+   "R": 4,
+   "heldout_reps": 4,
+   "k_f": 32,
+   "k_f_heldout": 22,
+   "sd": 0.215,
+   "ft_dev_cells_per_library": 192,
+   "known_dev_cells_per_library": 507,
+   "cost_frac": 0.3787,
+   "budget_frac": 0.4,
+   "over_budget": false,
+   "se_k": 0.0097,
+   "se_f": 0.019,
+   "se_o": 0.0107,
+   "tol_k": 0.0249,
+   "tol_f": 0.0486,
+   "se_k_heldout": 0.0119,
+   "se_f_heldout": 0.0229,
+   "tol_k_heldout": 0.0305,
+   "tol_f_heldout": 0.0587,
+   "mde80_f": 0.0403,
+   "mde80_o": 0.0227,
+   "z_ni": 2.56,
+   "formula": "tol = z_ni x SE; SE_F = sd / sqrt(R k_F); SE_O = 0.5 sqrt(SE_K^2 + SE_F^2)"
+  },
+  "split_draw": {
+   "n": 10,
+   "heldout": 4,
+   "dev": 6,
+   "seed_sha256": "0e6462354a2d713d32df8093938bfe0be93abd43b5c0c7ca506873fc8ac278b5",
+   "vault": "d0476d34fd4a06f4/ab2eec614addf693",
+   "method": "family-stratified (D99): every family present holds out 1 task(s) (carried sealed ones first), one random.Random(split_seed) over the families in ascending order; the seed is sealed, published at the final's release",
+   "families": 4,
+   "heldout_per_family": 1
+  },
+  "heldout_tokens_file": "vault/digests/lineage-9.ft-tokens.json"
  },
  "era": 2,
  "families": [
