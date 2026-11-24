@@ -37,7 +37,8 @@
   "E2 step 2 lab handling",
   "E2 step 2 insertion",
   "E2 step 2 articulated",
-  "E2 step 2 in-hand"
+  "E2 step 2 in-hand",
+  "E2 step 3 wiping"
  ],
  "vocabulary": {
   "verbs": {
@@ -139,7 +140,8 @@
    "E2 step 2 lab handling": "D99 Era 2 step 2, family 8 precise lab handling (era2-f8-s2; Nov 24): first-time and direct-known tasks in already admitted lit rooms (the lighting gate, D99 note 9), records on lab 0c2757a; kit tasks/kit/labhandle.py",
    "E2 step 2 insertion": "D99 Era 2 step 2, family 1 insertion and assembly (era2-f1-s2; Nov 24): T911's lineage-10 successor T917 (fit.grasp_correct) and first-time tasks in already admitted rooms, records on lab 0c2757a; new kit file tasks/kit/fits_l10.py (default-off keys: fit.stall_check, fit.inch_m, fit.lead_mark)",
    "E2 step 2 articulated": "Era 2 step 2 (lineage 10), family 3 articulated, first-time (era2-f3-s2, Nov 24): new mechanisms on the lineage-10 world (lab 0c2757a): close and lock a drawer, a slide gate set to a printed mark, a bolt then a hinged door; lit rooms first (variable, normal); box-mesh and steel-prop heroes; recovery unlatch (withheld)",
-   "E2 step 2 in-hand": "Era 2 step 2, family 7 in-hand reorienting, first-time (era2-f7-s2, Nov 24; lineage 10): lit rooms only (lineage 9's family-7 tasks are all dim); the challenge reaches Jane: a facing stop that never latches, restored by REGRASP only (tasks/kit/inhand2.py)"
+   "E2 step 2 in-hand": "Era 2 step 2, family 7 in-hand reorienting, first-time (era2-f7-s2, Nov 24; lineage 10): lit rooms only (lineage 9's family-7 tasks are all dim); the challenge reaches Jane: a facing stop that never latches, restored by REGRASP only (tasks/kit/inhand2.py)",
+   "E2 step 3 wiping": "Era 2 step 3 (lineage 11), family 6 wiping and cleaning, first-time (era2-f6-s3, Nov 24): T961's admitted room and deck with a decision other than clearing the area (the wiper is not in its tray: kit:find_tool, kept in the task's own routine file); records on lab 0c2757a"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -7275,6 +7277,32 @@
     "reorient"
    ],
    "source": "tasks/T890/task.json"
+  },
+  {
+   "task": "T966",
+   "title": "Wipe the taped area of the rack deck and put the sponge back in its tray",
+   "family": "wiping-cleaning",
+   "batch": "E2 step 3 wiping",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "kept in its tray on the deck's right end (v:sponge_moved: left standing on the deck's left half); pressed and slid over the taped area, then put back in its tray"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "find_tool",
+   "challenge_recoveries": [
+    "find_tool"
+   ],
+   "source": "tasks/T966/task.json"
   }
  ]
 }
