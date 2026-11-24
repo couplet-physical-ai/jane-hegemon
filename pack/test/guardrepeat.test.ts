@@ -28,6 +28,8 @@ test("D109 rule 6 (offline pack): guardRepeatOn only with lane_boot paused; its 
   assert.equal(guardRepeatOn({}), false);
   assert.equal(guardRepeatOn({ lane_boot: "paused" }), true);
   assert.equal(guardRepeatOn({ lane_boot: "realtime" }), false);
+  assert.equal(guardRepeatOn({ champion_repeat: { guard: true } }), true);   // without the boot key (D112 rule 1)
+  assert.equal(guardRepeatOn({ champion_repeat: { gate: true } }), false);
   assert.equal(guardRepeatTag(3), "g3-champ-repeat-guard");
 });
 
