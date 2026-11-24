@@ -195,3 +195,35 @@ test("without candidates_tested nothing of this runs: no queue record, no choice
     process.env.JH_EXAM = prev;
   }
 });
+
+test("void rerun (Hegemon, Nov 24 23:11Z; D113 rule 8 outranks first_choice): the candidate the void carried is tested first, ahead of older queued ideas; the queue is untouched", async () => {
+  const { run, pack, harness, byRound } = await twoGens("voidrerun", "yes");   // gen 2 tested D; B and C (gen 1) queued
+  const { materializeVoidCarries } = await import("../repeatgate.ts");
+  const at = new Date().toISOString();
+  writeFileSync(join(run, "gens", "gen-2", "void.json"), JSON.stringify({ gen: 2, void: true, rule: "D122/D113 (pooled baseline)",
+    cause: "no verdict on g2-dddddddddddddddd (test)", repeat: { tag: "g2-champ-repeat", found: true, valid: 0, expected: 0, need: 0,
+      rerun: { tag: "x", ran: false, cells: 0 } }, last_arm_at: at, deadline: at, decided_at: at, candidates: ["g2-dddddddddddddddd"],
+    carry: { gen: 3, ids: ["g2-dddddddddddddddd"], skipped: [] } }));
+  materializeVoidCarries(run);
+  const req3 = pack.requiredDrafts!({ generation: 3, domain: harness, champion: SEEDF, runDir: run }) as { label: string; rationale: string }[];
+  assert.deepEqual(req3.map((r) => r.label).sort(), ["carried-idea B", "carried-idea D", "null-candidate"]);   // C: no slot, waits
+  const c3 = JSON.parse(readFileSync(join(run, "gens", "gen-3", "carries.json"), "utf8")) as { carried: Record<string, { round: string }> };
+  const id3 = (round: string) => Object.keys(c3.carried).find((id) => c3.carried[id].round === round) as string;
+  const line = (label: string) => `When ${label.slice(-1)}, do ${label.slice(-1)}.`;
+  // the drafter drafts nothing in a void rerun (every slot is a carry)
+  await pack.screen!(generation(run, 3, [{ id: "g3-0000000000000000", label: "null-candidate", required: true, line: "" },
+    ...req3.filter((r) => r.label !== "null-candidate").map((r) => {
+      const round = r.label === "carried-idea D" ? "g2-dddddddddddddddd" : "g1-bbbbbbbbbbbbbbbb";
+      return { id: id3(round), label: r.label, required: true, line: line(r.label), rationale: r.rationale };
+    })]), { id: "g0-seed", label: "seed", dir: join(run, "seed"), files: SEEDF }, 3);
+  const q3 = JSON.parse(readFileSync(join(run, "gens", "gen-3", "queue.json"), "utf8"));
+  assert.deepEqual(q3.tested, [id3("g2-dddddddddddddddd")]);
+  assert.match(q3.choice.fallback, /^void rerun \(D113 rule 8\): generation 2 was void/);
+  assert.equal(q3.choice.void_generation, 2);
+  // the queue untouched: B (offered, not tested: deferred again with its gen-1 place) and C (waiting) keep their order
+  assert.equal(existsSync(join(run, "rounds", id3("g1-bbbbbbbbbbbbbbbb"), "deferred.json")), true);
+  const dB = JSON.parse(readFileSync(join(run, "rounds", id3("g1-bbbbbbbbbbbbbbbb"), "deferred.json"), "utf8"));
+  assert.deepEqual([dB.origin.round, dB.origin.gen], ["g1-bbbbbbbbbbbbbbbb", 1]);
+  assert.deepEqual((JSON.parse(readFileSync(join(run, "gens", "gen-3", "carries.json"), "utf8")).waiting as { round: string }[]).map((w) => w.round),
+    [byRound["g1-cccccccccccccccc"]]);
+});
