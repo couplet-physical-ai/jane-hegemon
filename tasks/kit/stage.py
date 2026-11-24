@@ -78,7 +78,7 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     if lvl < 3:
         return out
     want = (task.get("realism") or {}).get("l3_key" if lvl == 3 else "l4_key" if lvl == 4 else "l5_key" if lvl == 5
-                                           else "l7_key" if lvl == 7 else "l6_key")
+                                           else "l7_key" if lvl == 7 else "l8_key" if lvl == 8 else "l6_key")
     got = (kit or {}).get("dressing")
     if not want or got != want:
         raise ValueError(f"{task['id']}: dressing_level {lvl} runs only under the exam key tasks_kit.dressing {want!r} "
@@ -89,12 +89,13 @@ def sublayers(task: dict, setting: Path, kit: dict | None = None) -> str:
     out = f"        @{realism3.resolve()}@,\n" + out
     if lvl < 4:
         return out
-    if lvl == 7:   # D99 notes 10-11 (lineage 10): level 7 = level 4 + worn, finished objects, over the level-4 layer
+    if lvl in (7, 8):   # D99 notes 10-11 (lineage 10): level 7 = level 4 + worn, finished objects, over the level-4
+        # layer; level 8 (D99 note 20, tasks.kit.realism.level8) = level 7's layers + the sensor's linear response
         realism4 = Path(setting).parent / "realism4.usda"
         realism7 = Path(setting).parent / "realism7.usda"
         for f, mod in ((realism4, "level4"), (realism7, "level7")):
             if not f.exists():
-                raise ValueError(f"{task['id']}: dressing_level 7 needs {f} (python3 -m tasks.kit.realism.{mod} {task['id']})")
+                raise ValueError(f"{task['id']}: dressing_level {lvl} needs {f} (python3 -m tasks.kit.realism.{mod} {task['id']})")
         return f"        @{realism7.resolve()}@,\n        @{realism4.resolve()}@,\n" + out
     if lvl >= 6:   # D87: level 6 contains level 4 (its light and cartons) and the authored hero, over the level-3 layer
         realism6 = Path(setting).parent / "realism6.usda"
@@ -182,6 +183,9 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     lights = []
     st = setting.read_text()
     cld, var = _level4_root(task, cld, st, kit.get("seed", 0))
+    if int(task.get("dressing_level") or 1) == 8:   # D99 note 20: the camera's response is the sensor's (linear tone
+        from .realism import level8   # noqa: PLC0415  operator instead of lab-world's ACES); levels 1-7 unchanged
+        cld = level8.apply_root(cld)
     if task.get("particles"):   # D99 family 2: a liquid asks the lab server for its canaried surface look (render only)
         from .particles import look_layer_data   # noqa: PLC0415
         lk = look_layer_data(task)

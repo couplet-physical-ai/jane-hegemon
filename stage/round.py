@@ -440,9 +440,9 @@ def exam_kit_dressing(exam: dict) -> str | None:
     k = (exam.get("tasks_kit") or {}).get("dressing")
     if k is None:
         return None
-    from tasks.kit.realism import level3, level4, level5, level6, level7  # noqa: PLC0415
+    from tasks.kit.realism import level3, level4, level5, level6, level7, level8  # noqa: PLC0415
 
-    if k not in (level3.key(), level4.key(), level5.key(), level6.key()) and k != level7.key():
+    if k not in (level3.key(), level4.key(), level5.key(), level6.key()) and k not in (level7.key(), level8.key()):
         raise ValueError(f"exam tasks_kit.dressing {k!r} is not this checkout's level-3 key {level3.key()!r}, "
                          f"level-4 key {level4.key()!r}, level-5 key {level5.key()!r} or level-6 key {level6.key()!r}")
     return k

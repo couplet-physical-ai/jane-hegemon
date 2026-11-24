@@ -164,7 +164,7 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
         if realism3_sha(task_dir) != sha.get("realism3"):
             raise ValueError(f"{t['id']}: isaac/realism3.usda does not match task.json scene_sha256.realism3 "
                              f"(rebuild: python3 -m tasks.kit.realism.level3 {t['id']})")
-    if int(t.get("dressing_level") or 1) in (4, 7):   # level 4: the light and carton-mesh layer as pinned (level 7 too)
+    if int(t.get("dressing_level") or 1) in (4, 7, 8):   # level 4: the light and carton-mesh layer as pinned (7, 8 too)
         from .realism.level4 import realism4_sha   # noqa: PLC0415
         if realism4_sha(task_dir) != sha.get("realism4"):
             raise ValueError(f"{t['id']}: isaac/realism4.usda does not match task.json scene_sha256.realism4 "
@@ -174,7 +174,8 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
         if realism5_sha(task_dir) != sha.get("realism5"):
             raise ValueError(f"{t['id']}: isaac/realism5.usda does not match task.json scene_sha256.realism5 "
                              f"(rebuild: python3 -m tasks.kit.realism.level5 {t['id']})")
-    if int(t.get("dressing_level") or 1) == 7:   # D99 notes 10-11: level 7 (level 4 + worn, finished objects) as pinned
+    if int(t.get("dressing_level") or 1) in (7, 8):   # D99 notes 10-11: level 7 (level 4 + worn, finished objects) as
+        # pinned; level 8 (D99 note 20) composes the same level-7 layer
         from .realism.level7 import realism7_sha   # noqa: PLC0415
         if realism7_sha(task_dir) != sha.get("realism7"):
             raise ValueError(f"{t['id']}: isaac/realism7.usda does not match task.json scene_sha256.realism7 "
