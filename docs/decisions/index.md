@@ -7133,3 +7133,28 @@ invalid by the boot, the code gate and the ship gate produced their rows), not o
 night that ran out its time cap is not a paused-boot failure if its time per rehearsal order matches a
 standard-boot night on the same number of lanes. Where possible that one night is run again with a longer cap
 before the call; the call does not wait for it.
+
+**D112 rule 1 call (Hegemon, Nov 24 14:40Z): the paused boot is IN for lineage 10.** The rehearsal of a whole
+generation under the key (`lane_boot: "paused"`, lab `ff45e74`, 6 lanes on one RTX PRO 4500 box) ended 14:31Z and
+passed on the terms of the addendum above:
+
+- day 24 of 24 valid; dev help-off 24 of 24, dev help-on 24 of 24, guard 24 of 24 valid; every lane server asked for
+  paused and reported paused, in every arm; no cell made invalid by the boot;
+- the night ran paused (rehearsal 18 + 18 orders, none invalid), its code gate passed and its ship test was written;
+  it did not ship a library because its 45-minute cap ran out with two re-runs left. Time per rehearsal order was
+  127 s against 97 s for the standard-boot rehearsal, which is not like for like (6 lanes on one box against 6 lanes
+  over three boxes); on one box the controlled measure is 131 s paused against 139 s standard per episode. The
+  night is being run again with a 90-minute cap; its result goes into lineage 10's report and does not reopen this call;
+- generation 0's record was written, the core's comparison and the pack's gate ran on it, the drafter drafted three
+  candidates, and generation 1's day started paused.
+
+Not rehearsed, and said so in lineage 10's reports: (1) a generation-1 verdict under the key, and with it the D113
+gate on real lanes (the rehearsal stops at generation 1's day); (2) the reference arm under the key (the rehearsal
+tool did not start it; it uses the same lane path as the dev help-off arm, and it is a measurement, not a gate);
+(3) more than 6 lanes on more than one box class (lineage 10 scores on one class, D114).
+
+Why in, beyond the pass: without the key, run-to-run noise alone gives an identical candidate a 14 % chance at the
+improvement gate and a 7 to 9 % chance of failing the first-time check (the final repeat table, Nov 24). The key
+removes that at its source. If the key fails on lineage 10's real lanes (boot gate rows not ok at the start), the
+lineage does not run the plain gate on the standard boot: the fallback is the noise-aware gate being prepared as
+the "paused boot out" variant (overseer, Nov 24), applied by Hegemon at that restart and recorded here.
