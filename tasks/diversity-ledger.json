@@ -7140,7 +7140,7 @@
    "title": "Put the deck winch's keyed drive pin away in its holder block",
    "batch": "E2 step 2 insertion",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
