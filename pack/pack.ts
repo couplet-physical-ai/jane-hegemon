@@ -27,6 +27,7 @@ import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fstee
 import { type Era2Exam, era2Dossier } from "./families.ts";
 import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
 import { compare, selectionGate } from "../../hegemon/core/stats.ts";
+import { coreVoidHook, gateRows, lastArmAt, materializeVoidCarries, readVoid, repeatRows, rerunTag, type Settled, settleRepeat, voidCarriedInto, voidPath, type VoidRecord } from "./repeatgate.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -88,8 +89,10 @@ interface ExamFile {
   start_library?: StartLibraryKey;
   /** lineage 10+ (D105 item 2, pre-registered): the champion is scored again in every generation from `from_gen` (default
    * 1) on the candidates' dev cells, interleaved with their dev arms; `gate: true` makes selection also require the
-   * candidate to pass the statistic against that same-generation score. Absent: lineages 1-9 exactly as before. */
-  champion_repeat?: { gate?: boolean; from_gen?: number; guard?: boolean };
+   * candidate to pass the statistic against that same-generation score. Absent: lineages 1-9 exactly as before.
+   * `lanes: "first"` (lineage 10+): the repeat's dev arms go first among scored arms for lanes and L2-on slots
+   * (stage/lanes.py `lanes_first`; a night's rehearsal stays ahead). Absent: the repeat competes as an ordinary arm. */
+  champion_repeat?: { gate?: boolean; from_gen?: number; guard?: boolean; lanes?: "first" };
 }
 
 /** D78: exam `start_library` (stage/startlib.py check_key has the schema). library_sha "" = not yet built. */
@@ -190,6 +193,16 @@ export function partsFor(exam: Pick<ExamFile, "first_time">): Record<string, { w
 export function guardRepeatOn(examFile: { lane_boot?: string; champion_repeat?: { guard?: boolean } }): boolean {
   // D109 rule 6 does not depend on the boot: champion_repeat.guard turns it on without lane_boot (D112 rule 1's fallback)
   return examFile.lane_boot === "paused" || examFile.champion_repeat?.guard === true;
+}
+
+/** D105 (exam champion_repeat.lanes = "first", lineage 10+): stage.round eval's extra arguments for the champion repeat:
+ * ["--lanes-first"] (its dev arms first among scored arms, stage/lanes.py `lanes_first`), else [] (as before). Any other
+ * value is refused when the pack loads. */
+export function repeatLaneArgs(examFile: { champion_repeat?: { lanes?: unknown } }): string[] {
+  const v = examFile.champion_repeat?.lanes;
+  if (v === undefined) return [];
+  if (v !== "first") throw new Error(`exam champion_repeat.lanes ${JSON.stringify(v)}: want "first" (or no key)`);
+  return ["--lanes-first"];
 }
 
 /** The guard repeat's tag (evals/<tag>.json, which the core never reads). */
@@ -560,16 +573,21 @@ export function ftL2OnGateFor(examFile: { gates?: { first_time_l2on?: Partial<Ft
 
 /** D105 item 2 (exam champion_repeat.gate, lineage 10+): selection also requires the candidate to pass the core's own
  * statistic (compare + selectionGate, the registered rule) against the champion scored again in the same generation
- * (evals/g<K>-champ-repeat.json, K from the candidate's run ids). Fail closed: no repeat, no selection. */
-export function janeRepeatGate(cand: RunScore[], runDir: string, fromGen: number, rule: PromotionRule): string[] {
+ * (evals/g<K>-champ-repeat.json, K from the candidate's run ids). D113: closed (pack/repeatgate.ts gateRows): the repeat
+ * counts only with the core's arm bar (rule 2; its cells not valid replaced by the one rerun's, rule 3); a void
+ * generation fails every candidate with its cause; rows it cannot find, or a short repeat with no void decided, throw
+ * (rule 4: it never judges without the repeat, never skips, never falls back to the generation-0 cells). */
+export function janeRepeatGate(cand: RunScore[], runDir: string | null, fromGen: number, rule: PromotionRule, exam: Pack["exam"]): string[] {
   const gen = Number(/^g(\d+)-/.exec(cand[0]?.runId ?? "")?.[1] ?? Number.NaN);
-  if (!Number.isInteger(gen) || gen < fromGen) return [];
-  let rep: RunScore[];
-  try {
-    rep = (JSON.parse(readFileSync(join(runDir, "evals", `${repeatTag(gen)}.json`), "utf8")) as RunScore[]).filter((r) => r.valid);
-  } catch {
-    return [`the same-generation champion (${repeatTag(gen)}) was not measured: no selection (D105)`];
+  // D113 rule 4 (jh-gate-review): a run id with no generation must not skip the comparison (it used to return [])
+  if (!Number.isInteger(gen)) {
+    throw new Error(`D113 rule 4: the selection gate cannot tell the generation of the candidate's rows (run id ` +
+      `${JSON.stringify(cand[0]?.runId ?? null)}): it does not judge without the same-generation champion`);
   }
+  if (gen < fromGen) return [];
+  const got = gateRows(runDir, gen, exam);
+  if ("void" in got) return [`generation ${gen} is void (D113 rule 3): ${got.void.cause}: no selection`];
+  const rep = got.rows;
   try {
     const g = selectionGate(compare(cand, rep, rule), rule);
     return g.reasons.map((r) => `vs the same-generation champion (D105): ${r}`);
@@ -1545,7 +1563,7 @@ export interface CarryOutcome {
  * such ruling becomes `merges` (the drafter's merge slot; no draft); without it, or for a second one, a soft ask as
  * before. */
 export function carriedDrafts(generation: number, champion: Files, runDir: string, slots: number,
-  opts: { fields?: boolean; log?: boolean; merge?: boolean; championId?: string } = {}): CarryOutcome {
+  opts: { fields?: boolean; log?: boolean; merge?: boolean; championId?: string; drafterSlot?: boolean } = {}): CarryOutcome {
   const out: CarryOutcome = { drafts: [], conflicts: [], skipped: [] };
   for (const r of carryRulings(runDir).filter((x) => x.carryGen === generation)) {
     const skip = (why: string) => {
@@ -1597,7 +1615,11 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
       } else files = rb.files;
     }
     if (!Object.keys(files).some((p) => files[p] !== champion[p])) { skip("it changes nothing against the current champion"); continue; }
-    if (out.drafts.length >= slots) { skip(`no slot left (the drafter keeps at least one; ${Math.max(0, slots)} for carries)`); continue; }
+    if (out.drafts.length >= slots) {
+      skip(opts.drafterSlot === false ? `no slot left (${Math.max(0, slots)} for carries: D113 rule 8, every slot of the generation)`
+        : `no slot left (the drafter keeps at least one; ${Math.max(0, slots)} for carries)`);
+      continue;
+    }
     const rationale = `${carryRationalePrefix(r.round)} (${shortReason(r.reason)}), its mechanism never measured. Unchanged ` +
       `from generation ${r.gen} except ${merged ? `3-way merged onto champion ${championId}, no conflicting hunks ` +
         `(${merged.join(", ")}; every other file rebased)` : "rebased onto the current champion"}.` +
@@ -2757,7 +2779,7 @@ function genOfTag(tag: string): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
-function runPy(args: string[], logPath: string, gen?: number): Promise<string> {
+function runPy(args: string[], logPath: string, gen?: number, signal?: AbortSignal): Promise<string> {
   return new Promise((resolvePromise, reject) => {
     const env: Record<string, string | undefined> = { ...process.env, PYTHONPATH: [REPO, process.env.PYTHONPATH].filter(Boolean).join(":") };
     if (gen !== undefined) env.JH_GEN = String(gen);
@@ -2775,6 +2797,8 @@ function runPy(args: string[], logPath: string, gen?: number): Promise<string> {
     child.stderr.on("data", log);
     // A Jane round is hours long; the round driver bounds every step itself. This is the last-resort cap.
     const cap = setTimeout(() => child.kill("SIGTERM"), Number(process.env.JH_ROUND_CAP_S ?? 36 * 3600) * 1000);
+    // D113 rule 3 only (the champion repeat of a generation found void at the bound): stop the run (stage keeps its arms)
+    if (signal) signal.addEventListener("abort", () => child.kill("SIGTERM"), { once: true });
     child.on("error", reject);
     child.on("close", (code) => {
       clearTimeout(cap);
@@ -3073,13 +3097,18 @@ export default function janePack(): Pack {
   // (the novelty lint's lineages, never JH_FAKE); elsewhere the soft ask as before
   const requiredPlan = (generation: number, champion: Files, runDir: string, log: boolean, championId?: string) => {
     if (runDir) _setSeedRunDir(runDir);
+    if (runDir && examFile.champion_repeat?.gate) materializeVoidCarries(runDir);   // D113 rule 3 (gate key only)
+    // D113 rule 8 (gate key only): the generation after a void one is that generation run again whole: its carries take
+    // every slot, the drafter's included (the drafter drafts again in the generation after); else D92's count - 1
+    const voidRerun = Boolean(runDir && examFile.champion_repeat?.gate && voidCarriedInto(runDir, generation));
     const startLibrary: { draft: DraftedCandidate | null; why: string } = startLibraryOn(examFile)
       ? requiredStartLibrary(examFile, generation, champion, runDir) : { draft: null, why: "no start libraries in this exam" };
     // D104: the choices the lineage's library already descends from (the dossier's reset paragraph, the lint)
     const descends = startLibraryOn(examFile) ? seedDescendsFrom(examFile.start_library, seedLibraryDir(runDir)) : {};
     const carry: CarryOutcome = runDir
-      ? carriedDrafts(generation, champion, runDir, draftCount() - 1 - (startLibrary.draft ? 1 : 0),
-        { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}) })
+      ? carriedDrafts(generation, champion, runDir, draftCount() - (voidRerun ? 0 : 1) - (startLibrary.draft ? 1 : 0),
+        { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}),
+          ...(voidRerun ? { drafterSlot: false } : {}) })
       : { drafts: [], conflicts: [], skipped: [] };
     return { startLibrary, carry, taken: (startLibrary.draft ? 1 : 0) + carry.drafts.length, descends };
   };
@@ -3187,14 +3216,24 @@ export default function janePack(): Pack {
   // operator's switch; with gate: true the selection gate needs it (janeRepeatGate), so a candidate's dev evaluate waits for it
   const repeatGateFrom: number | null = examFile.champion_repeat ? Math.max(1, Number(examFile.champion_repeat.from_gen ?? 1)) : null;
   const repeatGate = Boolean(examFile.champion_repeat?.gate);
+  const repeatLanes = repeatLaneArgs(examFile);   // [] without champion_repeat.lanes: the old eval arguments exactly
   let lastRunDir: string | null = null;
   const REPEAT_POLL_MS = Number(process.env.JH_REPEAT_POLL_S ?? 60) * 1000;
+  // D113 (gate on only): the repeat runs of a generation in flight in this process, and their stop switch
+  const repeatRunning = new Set<number>();
+  const repeatAborts = new Map<number, AbortController>();
+  const repeatSignal = (generation: number): AbortSignal | undefined => {
+    if (!repeatGate) return undefined;
+    if (!repeatAborts.has(generation)) repeatAborts.set(generation, new AbortController());
+    return repeatAborts.get(generation)?.signal;
+  };
   const championRepeat = (runDir: string, champion: CandidateRef, generation: number, ids: string[]): void => {
     if (repeats.has(generation) || generation < 1) return;
     const sw = repeatGateFrom !== null ? { fromGen: repeatGateFrom, why: "exam champion_repeat (D105 item 2, pre-registered)", path: "" }
       : championRepeatSwitch(runDir);
     if (!sw || generation < sw.fromGen) return;
     const tag = repeatTag(generation);
+    if (repeatGate) repeatRunning.add(generation);
     const p = (async () => {
       const cache = join(runDir, "evals", `${tag}.json`);
       if (!existsSync(cache)) {
@@ -3203,8 +3242,9 @@ export default function janePack(): Pack {
         await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, why: sw.why });
         const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
         await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps }));
-        const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile, ...(fake ? ["--fake"] : [])],
-          join(runDir, "rounds", champion.id, `${tag}.log`), generation);
+        const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile,
+          ...repeatLanes, ...(fake ? ["--fake"] : [])], join(runDir, "rounds", champion.id, `${tag}.log`), generation,
+          repeatSignal(generation));
         const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
         await mkdir(join(runDir, "evals"), { recursive: true });
         await writeFile(`${cache}.tmp`, JSON.stringify(runs));
@@ -3220,8 +3260,112 @@ export default function janePack(): Pack {
       } catch {
         // reporting only
       }
-    });
+    }).finally(() => repeatRunning.delete(generation));
     repeats.set(generation, p);
+  };
+  // D113 rules 2-3 (exam champion_repeat.gate, gen >= from_gen; pack/repeatgate.ts settleRepeat): before the gate reads
+  // the repeat, wait for it, bounded 6 h after the last candidate's dev arm finished; a short or missing repeat has its
+  // missing cells run once more; still short: the generation is void (gens/gen-K/void.json, a `generation-void` event, a
+  // lineage.log line; Pack.voidGeneration hands the cause to the core). Once per generation and process; a restarted
+  // process settles again from disk (the arms are cached; a void already decided is read back).
+  const settles = new Map<string, Promise<Settled>>();
+  const genIds = (runDir: string, gen: number): string[] => {
+    try {
+      return (JSON.parse(readFileSync(join(runDir, "gens", `gen-${gen}`, "drafted.json"), "utf8")) as { ids?: string[] }).ids ?? [];
+    } catch {
+      return [];
+    }
+  };
+  const repeatChampion = (runDir: string, gen: number): CandidateRef => ({ id: championOf(runDir, gen) ?? "", label: "champion",
+    dir: championDirOf(runDir, gen), files: {} });
+  const runRerun = async (runDir: string, champion: CandidateRef, gen: number, cells: string[]): Promise<void> => {
+    const tag = rerunTag(gen);
+    try {
+      const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
+      await mkdir(dirname(scenFile), { recursive: true });
+      await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, cells }));
+      const why = `D113 rule 3: the same-generation champion repeat is short; its ${cells.length} cells that are not valid run once more`;
+      await event(runDir, { event: "champion-repeat", gen, state: "rerun-started", champion: champion.id, tag, cells: cells.length, why });
+      await appendFile(join(runDir, "lineage.log"), `${new Date().toISOString()} gen ${gen} champion repeat rerun (D113 rule 3): ` +
+        `${cells.length} cells not valid run once more under ${tag}\n`);
+      const t0 = Date.now();
+      const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile,
+        ...repeatLanes, ...(fake ? ["--fake"] : [])], join(runDir, "rounds", champion.id, `${tag}.log`), gen, repeatSignal(gen));
+      const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
+      const cache = join(runDir, "evals", `${tag}.json`);
+      await mkdir(join(runDir, "evals"), { recursive: true });
+      await writeFile(`${cache}.tmp`, JSON.stringify(runs));
+      await rename(`${cache}.tmp`, cache);
+      await event(runDir, { event: "champion-repeat", gen, state: "rerun-finished", champion: champion.id, tag, n: runs.length,
+        valid: runs.filter((r) => r.valid).length, wall_s: Math.round((Date.now() - t0) / 1000) });
+    } catch (e) {
+      console.error(`champion repeat rerun gen ${gen}: ${e instanceof Error ? e.message : String(e)}`);
+      try {
+        await event(runDir, { event: "champion-repeat", gen, state: "rerun-failed", champion: champion.id, tag, reason: String(e).slice(0, 300) });
+      } catch {
+        // reporting only
+      }
+    }
+  };
+  const recordVoid = async (runDir: string, gen: number, ids: string[], s: Extract<Settled, { kind: "void" }>): Promise<VoidRecord> => {
+    repeatAborts.get(gen)?.abort();   // nothing of this generation's repeat is read any more
+    const carry: string[] = [];
+    const skipped: { id: string; why: string }[] = [];
+    for (const id of ids) {
+      const rd = join(runDir, "rounds", id);
+      if (existsSync(join(rd, "no-change.json"))) skipped.push({ id, why: "no change (D28): nothing of its own to measure" });
+      else if (existsSync(join(rd, "instrument-void.json"))) skipped.push({ id, why: "an operator's instrument-void ruling governs it" });
+      else carry.push(id);
+    }
+    const at = new Date().toISOString();
+    const rec: VoidRecord = { gen, void: true, rule: "D113 rule 3", cause: s.cause,
+      repeat: { tag: repeatTag(gen), found: s.rows.found, valid: s.rows.valid, expected: s.rows.expected, need: Math.ceil(0.9 * s.rows.expected),
+        rerun: { tag: rerunTag(gen), ran: s.rows.rerun, cells: s.rerunCells } },
+      last_arm_at: new Date(s.lastArmAt).toISOString(), deadline: new Date(s.deadline).toISOString(), decided_at: at,
+      candidates: ids, carry: { gen: gen + 1, ids: carry, skipped }, core_records_void: coreVoidHook() };
+    await mkdir(dirname(voidPath(runDir, gen)), { recursive: true });
+    await writeFile(`${voidPath(runDir, gen)}.tmp`, `${JSON.stringify(rec, null, 1)}\n`);
+    await rename(`${voidPath(runDir, gen)}.tmp`, voidPath(runDir, gen));
+    await appendFile(join(runDir, "lineage.log"), `${at} gen ${gen} VOID (D113 rule 3): ${s.cause}; no promotion, the champion is not ` +
+      `recorded as retained, the plateau count does not move${coreVoidHook() ? "" : " (NOT honoured by this hegemon core: it has no " +
+        "Pack.voidGeneration and records the generation as champion retained)"}; carried to generation ${gen + 1}: ` +
+      `${carry.join(", ") || "none"}${skipped.length ? `; not carried: ${skipped.map((x) => `${x.id} (${x.why})`).join(", ")}` : ""}\n`);
+    await event(runDir, { event: "generation-void", gen, rule: "D113 rule 3", cause: s.cause, repeat: rec.repeat, deadline: rec.deadline,
+      carry: rec.carry, core_records_void: rec.core_records_void });
+    return rec;
+  };
+  const settleGen = (runDir: string, gen: number): Promise<Settled> => {
+    const k = `${runDir}#${gen}`;
+    const had = settles.get(k);
+    if (had) return had;
+    const p = (async (): Promise<Settled> => {
+      const ids = genIds(runDir, gen);
+      await Promise.allSettled(ids.map((id) => started.get(id) ?? Promise.resolve("")));   // every round of the generation
+      const champion = repeatChampion(runDir, gen);
+      const v = readVoid(runDir, gen);
+      if (v) return { kind: "void", rows: repeatRows(runDir, gen, exam), cause: v.cause, lastArmAt: Date.parse(v.last_arm_at),
+        deadline: Date.parse(v.deadline), rerunCells: v.repeat.rerun.cells };
+      if (!repeats.has(gen)) championRepeat(runDir, champion, gen, ids);
+      const s = await settleRepeat({
+        rows: () => repeatRows(runDir, gen, exam),
+        lastArmAt: () => lastArmAt(runDir, ids),
+        running: () => (repeatRunning.has(gen) ? repeats.get(gen) ?? null : null),
+        resume: () => {
+          repeats.delete(gen);
+          championRepeat(runDir, champion, gen, ids);
+          return repeats.get(gen) ?? Promise.resolve();
+        },
+        rerun: (cells) => runRerun(runDir, champion, gen, cells),
+      });
+      if (s.kind === "void") await recordVoid(runDir, gen, ids, s);
+      else if (s.kind === "ok") {
+        await event(runDir, { event: "champion-repeat", gen, state: "accepted", champion: champion.id, tag: repeatTag(gen),
+          valid: s.rows.valid, expected: s.rows.expected, rerun: s.rows.rerun, why: "D113 rule 2: >= 90 % of the expected cells valid" });
+      }
+      return s;
+    })();
+    settles.set(k, p);
+    return p;
   };
   // D109 rule 6 (exam lane_boot, lineage 10+; measurement only): once the generation's champion repeat (dev) is done,
   // the same champion is scored again on the exam's guard split under its own tag (evals/g<K>-champ-repeat-guard.json,
@@ -3236,13 +3380,14 @@ export default function janePack(): Pack {
       await dev;
       const cache = join(runDir, "evals", `${tag}.json`);
       if (existsSync(cache)) return;
+      if (repeatGate && readVoid(runDir, generation)) return;   // D113 rule 3: a void generation measures nothing more
       const t0 = Date.now();
       await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, split: "guard",
         why: "D109 rule 6: the champion repeat also covers the guard (exam lane_boot)" });
       const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
       await writeFile(scenFile, JSON.stringify({ scenarios: exam.guard, reps: exam.reps }));
       const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "guard", "--tag", tag, "--scenarios", scenFile, ...(fake ? ["--fake"] : [])],
-        join(runDir, "rounds", champion.id, `${tag}.log`), generation);
+        join(runDir, "rounds", champion.id, `${tag}.log`), generation, repeatSignal(generation));   // D113: stopped by a void
       const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
       await mkdir(join(runDir, "evals"), { recursive: true });
       await writeFile(`${cache}.tmp`, JSON.stringify(runs));
@@ -3317,11 +3462,8 @@ export default function janePack(): Pack {
       if (isRoundDev && gen >= 1) watchVerdict(runDir, gen);
       // D105 item 2 (exam champion_repeat.gate): the gate reads the same-generation champion: wait for it
       lastRunDir = runDir;
-      if (isRoundDev && repeatGate && repeatGateFrom !== null && gen >= repeatGateFrom) {
-        if (!repeats.has(gen)) championRepeat(runDir, { id: championOf(runDir, gen) ?? "", label: "champion",
-          dir: championDirOf(runDir, gen), files: {} }, gen, [candidate.id]);
-        await repeats.get(gen);
-      }
+      // D113 rules 2-3: settled (bounded wait, one rerun of missing cells, else void) before the core gates this arm
+      if (isRoundDev && repeatGate && repeatGateFrom !== null && gen >= repeatGateFrom) await settleGen(runDir, gen);
       return runs;
     },
 
@@ -3332,6 +3474,7 @@ export default function janePack(): Pack {
       await digest();
       await timingEvent(runDir, { event: "draft-finished", gen: generation, k: candidates.length });
       await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
+      if (repeatGate) lastRunDir = runDir;   // D113 rule 4: the gate knows the run even when every dev arm is cached
       championRepeat(runDir, champion, generation, candidates.map((c) => c.id));   // D105 item 1: off without the switch
       championRepeatGuard(runDir, champion, generation);   // D109 rule 6: its guard (exam lane_boot or champion_repeat.guard)
       watchVerdict(runDir, generation);   // D105: the generation's per-night report, once its verdict is written
@@ -3339,6 +3482,9 @@ export default function janePack(): Pack {
       results.forEach((r, i) => {
         if (r.status === "rejected") void event(runDir, { event: "candidate-rejected", gen: generation, candidate: candidates[i].id, reason: String(r.reason).slice(0, 300) });
       });
+      // D113 rules 2-3: every round (and so every dev arm) has ended: settle the repeat before the core gates anyone (a
+      // restarted process with every dev arm cached settles here too; normally the repeat is done and this returns at once)
+      if (repeatGate && repeatGateFrom !== null && generation >= repeatGateFrom) await settleGen(runDir, generation);
       // D28: a round whose nights all kept the champion's library, with every scored file equal to the champion's,
       // wrote rounds/<id>/no-change.json and ran no dev: screen it out (the core records it, never as a score)
       return dropNoChange(runDir, candidates.map((c) => c.id));
@@ -3442,11 +3588,28 @@ export default function janePack(): Pack {
       }
       return out;
     },
+    // D113 rule 4: under the gate key every dev selection call of a generation >= from_gen goes through janeRepeatGate, with
+    // or without a run directory in this process (none: it throws), never skipped
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => [...janeGate(cand, inc, context, { regression, ftL2On }),
-      ...(repeatGate && repeatGateFrom !== null && context.phase === "selection" && context.split === "dev" && lastRunDir
-        ? janeRepeatGate(cand, lastRunDir, repeatGateFrom, rule) : [])],
+      ...(repeatGate && repeatGateFrom !== null && context.phase === "selection" && context.split === "dev"
+        ? janeRepeatGate(cand, lastRunDir, repeatGateFrom, rule, exam) : [])],
     scriptedDraft,
+    // D113 rule 3 (gate key only; hegemon core Pack.voidGeneration): a void generation is no verdict
+    ...(repeatGate && repeatGateFrom !== null ? {
+      voidGeneration: async (c: { generation: number; runDir: string; candidates: string[] }): Promise<string | null> => {
+        if (c.generation < (repeatGateFrom as number)) return null;
+        lastRunDir = c.runDir;
+        const s = await settleGen(c.runDir, c.generation);
+        if (s.kind !== "void") return null;
+        materializeVoidCarries(c.runDir);
+        return `D113 rule 3: ${s.cause}`;
+      } } : {}),
   };
+  if (repeatGate && repeatGateFrom !== null) {
+    console.error(`D113: the selection gate reads the same-generation champion closed from generation ${repeatGateFrom} (rules 2-4); ` +
+      (coreVoidHook() ? "this hegemon core records a void generation (Pack.voidGeneration)"
+        : "this hegemon core has NO Pack.voidGeneration: a void generation would be recorded as champion retained and move the streak (D113 rule 3 needs hegemon PR #18, Pack.voidGeneration)"));
+  }
   return pack;
 }
 

@@ -1812,11 +1812,15 @@ def instrument_void(run: Path, rd: Path, cand_id: str, tag: str, rows: list[dict
             for r in rows]
 
 
-def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
-    """RunScores of one arm; with a frozen first-time block (D44) every run carries `part` (known | first_time)."""
+def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool,
+            lanes_first: bool = False) -> list[dict]:
+    """RunScores of one arm; with a frozen first-time block (D44) every run carries `part` (known | first_time).
+    `lanes_first` (--lanes-first; the pack passes it only for the champion repeat under the exam key
+    champion_repeat.lanes = "first", D105): a re-score's dev arms get the lane-job key `lanes_first` (stage/lanes.py:
+    first among scored arms; scheduling only, never a spec). False: as before."""
     t0 = time.time()
     timing_event(run, "stage-started", "eval", cand_id, split=split, tag=tag)
-    rows = _do_eval(run, cand_id, cand_dir, split, tag, scen_file, fake)
+    rows = _do_eval(run, cand_id, cand_dir, split, tag, scen_file, fake, **({"lanes_first": True} if lanes_first else {}))
     timing_event(run, "stage-finished", "eval", cand_id, split=split, tag=tag, wall_s=round(time.time() - t0, 1))
     if FT.frozen(EXAM):
         rows = FT.tag_parts(EXAM, rows)
@@ -1866,7 +1870,8 @@ def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict], ex
                 "ft_valid": sum(1 for r in ft if r.get("valid")), **(extra or {})})
 
 
-def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool) -> list[dict]:
+def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool,
+             lanes_first: bool = False) -> list[dict]:
     spec = json.loads(scen_file.read_text())
     scenarios, reps = spec["scenarios"], int(spec["reps"])
     rd = run / "rounds" / cand_id
@@ -1905,12 +1910,21 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
     nk = lambda k: nightk(k, len(libs_all))  # noqa: E731 - arms keep their night's own name and index
     libs = [(k, libs_all[k]) for k in keep]
     if split == "dev":  # champion re-score / final dev: same cells, the libraries its own nights produced
+        xk = {"job_extra": {"lanes_first": True}} if lanes_first else {}   # D105: the champion repeat, first in line
+        off_cells = dev_off_cells(scenarios, reps)
+        on_cells = cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0]))
+        rerun = spec.get("cells") is not None   # D113 rule 3: the champion repeat's one rerun runs only its missing cells
+        if rerun:
+            only = {str(x) for x in spec["cells"]}
+            off_cells = [c for c in off_cells if f"{c['scenario']}#{c['rep']}" in only]
+            on_cells = [c for c in on_cells if f"{c['scenario']}#{c['rep']}" in only]
         with cf.ThreadPoolExecutor(2 * len(libs)) as ex:
-            offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", dev_off_cells(scenarios, reps), lib, False,
-                              cand_dir, fake, sfx(f"{tag}-off", k), night=nk(k)) for k, lib in libs]
-            ons = [ex.submit(arm, run, cand_id, f"{tag}-on", "dev", cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0])), lib,
-                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k)) for k, lib in libs]
-            return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() for f in ons], tag))
+            offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", off_cells, lib, False,
+                              cand_dir, fake, sfx(f"{tag}-off", k), night=nk(k), **xk) for k, lib in libs]
+            ons = [ex.submit(arm, run, cand_id, f"{tag}-on", "dev", on_cells, lib,
+                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk) if on_cells or not rerun else None
+                   for k, lib in libs]   # (a rerun with no on cell left: no empty lane job)
+            return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() if f else [] for f in ons], tag))
     if split in ("guard", "heldout"):
         cells = guard_cells(scenarios, reps) if split == "guard" else heldout_cells(run, scenarios, fake)
         if split == "guard":   # D63: an arm gen 0's round ran early is used only for exactly these cells
@@ -1989,6 +2003,8 @@ def main(argv=None) -> int:
     ap.add_argument("--tag")
     ap.add_argument("--scenarios")
     ap.add_argument("--fake", action="store_true")
+    ap.add_argument("--lanes-first", action="store_true",
+                    help="eval only: the dev arms' lane jobs go first among scored arms (the champion repeat, D105)")
     a = ap.parse_args(argv)
     if a.cmd == "base":
         print(base_library())
@@ -2008,7 +2024,8 @@ def main(argv=None) -> int:
                 log(f"reference arm not started: {type(e).__name__}: {e}")
         print(json.dumps({"done": st.get("done"), "library_out": st.get("library_out")}))
         return 0
-    rows = do_eval(run, a.cand_id, Path(a.cand_dir), a.split, a.tag, Path(a.scenarios), a.fake)
+    rows = do_eval(run, a.cand_id, Path(a.cand_dir), a.split, a.tag, Path(a.scenarios), a.fake,
+                   **({"lanes_first": True} if a.lanes_first else {}))
     print(json.dumps(rows))
     return 0
 
