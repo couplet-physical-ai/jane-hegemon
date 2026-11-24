@@ -229,6 +229,18 @@ class Routing(unittest.TestCase):
         self.assertFalse(any(jr.cells[k]["status"] == "done" for k in six))   # queued, never ended
         self.assertTrue(all(jr.cells[k]["status"] == "done" for k, v in jr.kinds.items() if v == "4500"))   # no 4500 lane
 
+    def test_a_fleet_outage_ends_nothing(self):
+        """No lane of any kind (every box gone): the job waits as before; the clock starts only once another kind is back."""
+        cells = [spec("nominal", 960000 + i) for i in range(12)]
+        jr = lanes.JobRun({"id": "j", "cells": cells, "out_dir": str(self.tmp / "o"), "split": "dev", "phase": "dev-off",
+                           "l2_on": False, **GK.job_keys({"gpu_kinds": {**KEY, "max_wait_min": 1}})},
+                          fleet=FakeFleet([]), ops=FakeOps(lambda: self.t[0]), now=lambda: self.t[0])
+        for _ in range(5):
+            jr.dispatch({})
+            self.t[0] += 3600
+        self.assertFalse(any(c["status"] == "done" for c in jr.cells.values()))
+        self.assertEqual(jr.kind_gone, {})
+
     def test_a_rehearsal_job_never_ends_on_the_wait_limit(self):
         cells = [spec("nominal", 960000 + i) for i in range(6)]
         jr = lanes.JobRun({"id": "j", "cells": cells, "out_dir": str(self.tmp / "o"), "split": "train", "phase": "rehearse",
@@ -248,7 +260,9 @@ class LaneWeights(unittest.TestCase):
         l10 = json.loads((REPO / "pack" / "exams" / "lineage-10.json").read_text())
         self.assertEqual(LW.job_keys(l10), {})
         self.assertEqual(GK.job_keys(l10), {})
-        l11 = {**l10, "gpu_kinds": L11, "families": sorted(set(l10["families"]) | {2})}
+        self.assertEqual(LW.job_keys({**l10, "gpu_kinds": L11}), {})   # the GPU map alone does not switch weights on
+        l11 = {**l10, "gpu_kinds": L11, "families": sorted(set(l10["families"]) | {2}),
+               "era2": {**l10["era2"], "lane_weight": {"2": 2, "4": 2}}}
         lx = LW.job_keys(l11)["lane_exam"]
         self.assertEqual(lx["families"], l11["families"])
         cells = [spec("nominal", 960000)]
@@ -330,7 +344,7 @@ class RealJobThroughRunCells(unittest.TestCase):
             line = next((x for x in p.stdout.splitlines() if x.startswith("RESULT ")), None)
             self.assertIsNotNone(line, p.stderr[-3000:])
             out = json.loads(line[len("RESULT "):])
-            self.assertTrue(all("gpu_kinds" in k and "lane_exam" in k for k in out["keys"]))
+            self.assertTrue(all("gpu_kinds" in k and "lane_exam" not in k for k in out["keys"]))
             dev = out["dev"]
             self.assertEqual(dev["valid"], 30, json.dumps(dev)[:3000] + p.stderr[-2000:])
             self.assertEqual(set(dev["kinds"].values()), {"4500", "6000"})

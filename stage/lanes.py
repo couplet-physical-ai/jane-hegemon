@@ -1489,8 +1489,9 @@ class JobRun:
 
     def _kind_waits(self, boxes: dict, present: set[str]) -> None:
         """D122 addendum item 2 (exam gpu_kinds.max_wait_min): a map-routed scored cell whose kind has had NO lane (no box
-        of the kind usable or busy) for longer than the wait limit ends as an invalid row "gpu kind unavailable": never
-        run on the other kind. Only queued cells (never a running one); the arm's 90 % bar (the core, D113) then decides
+        of the kind usable or busy) while another kind has one, for longer than the wait limit, ends as an invalid row
+        "gpu kind unavailable": never run on the other kind. With no lane of any kind (the whole fleet down) nothing ends:
+        the job waits as before. Only queued cells (never a running one); the arm's 90 % bar (the core, D113) then decides
         whether the arm, and so the generation, is void. A job that names its kind (a night's rehearsal) waits inside its
         own time cap instead (addendum item 4). Without the key: nothing."""
         if not self.kinds or self.job.get("gpu_kind") or not self._is_scored_arm():
@@ -1499,6 +1500,9 @@ class JobRun:
         todo = [k for k in self.order if self.cells[k]["status"] == "todo" and k in self.kinds]
         want = {self.kinds[k] for k in todo}
         now = self.now()
+        if not present:   # no lane of ANY kind: a fleet outage, not a missing kind: wait as before (the job's own cap)
+            self.kind_gone.clear()
+            return
         for kind in list(self.kind_gone):
             if kind in present or kind not in want:
                 self.kind_gone.pop(kind, None)
