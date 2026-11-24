@@ -15,7 +15,7 @@ Started Nov 23, 09:45Z by the lineage driver (`scripts/lineages.py`) from checko
 <!-- lineages.py: first-time -->
 ## First-time score F (D44; updated every generation by the driver)
 
-- After gen 0: champion `g0-jane-harness-seed` F dev **0.851**; the seed's gen-0 F dev 0.851 (12 first-time-dev task(s) x R 7, 8 sealed for the final). Aggregate only: no task or scenario.
+- After gen 1: champion `g0-jane-harness-seed` F dev **0.851**; the seed's gen-0 F dev 0.851 (12 first-time-dev task(s) x R 7, 8 sealed for the final). Aggregate only: no task or scenario.
 <!-- /lineages.py: first-time -->
 
 <!-- lineages.py: spend -->
