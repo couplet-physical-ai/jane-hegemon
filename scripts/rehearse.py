@@ -169,7 +169,9 @@ class Rehearsal:
         return ref
 
     def lane_env(self) -> dict:
-        env = {"JH_REHEARSE_CAP": str(self.a.cap), "JH_REHEARSE_BOXES": f"@{self.out / 'boxes.json'}",
+        own = self.a.lanes_campaign and not self.boxes   # an own campaign (jh-era2-rehearse): its boxes, all lanes,
+        env = {"JH_REHEARSE_CAP": str(self.a.cap),     # stage.lanes prepares them to the job's lab (never a shared box)
+               **({} if own else {"JH_REHEARSE_BOXES": f"@{self.out / 'boxes.json'}"}),
                "JH_LANE_CAMPAIGNS": ",".join(sorted(self.campaigns)), "JH_TRAIN_CAMPAIGNS": ",".join(sorted(self.campaigns)),
                "JH_REHEARSE_NIGHT_MIN": str(self.a.night_min), "JH_REHEARSE_NIGHTS": str(self.a.nights)}
         if self.sub:
@@ -861,6 +863,10 @@ def main(argv=None) -> int:
     stages = a.stage or ALL
     R.preflight() if "preflight" in stages or not R.table else None
     if a.lanes_campaign:
+        if not a.lanes_campaign.startswith("jh-era2-rehearse"):
+            raise SystemExit(f"refused: --lanes-campaign {a.lanes_campaign}: only the rehearsal's own jh-era2-rehearse* "
+                             "campaign (stage.lanes prepares its boxes to the exam's lab); never jh-l1 / jh-night / "
+                             "jh-mj / jh-parity, and a shared author's box only through --book / --boxes")
         R.campaigns.add(a.lanes_campaign)
     lanes_needed = any(s in stages for s in ("refarm", "core", "conformance-g0", "conformance-g1"))
     if lanes_needed and (a.boxes or a.book):
