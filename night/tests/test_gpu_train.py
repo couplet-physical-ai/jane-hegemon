@@ -14,6 +14,7 @@ import tempfile
 import time
 import types
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from night import gpu as GT
@@ -606,8 +607,12 @@ class Lineage3Unchanged(unittest.TestCase):
         cls.golden = json.loads(G3.GOLDEN.read_text())
 
     def test_lineage3_and_4_nights(self):
-        for n in (3, 4):
-            got = G3.capture(n)
+        # the night reads the lineage's exam from JH_EXAM (night/run.py exam_file: touch_doc); a shell with an era-2 exam
+        # exported (e.g. lineage 9's) would add D99's wrist paragraph to a lineage-3 README: the golden is pre-era-2
+        env = {k: v for k, v in os.environ.items() if k != "JH_EXAM"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            got3, got4 = G3.capture(3), G3.capture(4)
+        for n, got in ((3, got3), (4, got4)):
             for name, want in self.golden.items():
                 for k in want:
                     self.assertEqual(got[name][k], want[k], f"lineage {n} {name}: {k}")
