@@ -465,7 +465,11 @@ Rewritten by era2-freeze-l10 (Nov 24 ~14:00Z); the working log with every result
    exam (lineage 9's known + first-time dev; its sealed carried tasks by the Vault; T915 and T974 withdrawn; D111
    cuts re-applied); keeps the hand-written rule; live sync + checklist; the freeze (Vault draw, digest); the D108
    rule-12 sealed purge over every running box (rc != 0 blocks the start, retried hourly); the rule-7 jh-l1
-   old-bundle purge (per_cell); start; the world marker. The reference arm spawns after generation 0's round.
+   old-bundle purge (per_cell: lineage 9's c29d50327 / cecb91a8b-style full bundles go; never blocks); start; the world
+   marker; then generation 0's in-round conformance gate (so the purge runs BEFORE the per_cell row is read). Whatever
+   the purge left (a bundle written within 30 min of a running job) reads as the per_cell row = HISTORY:
+   CONFORMANCE-REVIEW, never a hold (stage/tests/test_conformance.py PerCellRowIsHistory). The boundary checklist
+   reads host rows only (no box rows). The reference arm spawns after generation 0's round.
 6. **By hand at the boundary (Hegemon or the worker he names); none of them holds the lineage:**
    - D114 hand-over (section above): `lineages/lineage-10/d114-tools/handover.py --apply` as soon as lineage 9 has
      ended (writes `launch-types.json`, moves jh-l1-1 / jh-l1-5 to jh-era2-pool6k); then their lab trees, purge

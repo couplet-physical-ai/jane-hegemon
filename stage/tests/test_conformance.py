@@ -46,6 +46,19 @@ class Host(unittest.TestCase):
         self.assertFalse(host_row(rows, "JH_EXAM is lineage-4.json")["ok"])
 
 
+class PerCellRowIsHistory(unittest.TestCase):
+    """Hegemon 14:42Z (lineage 10's start): the per_cell row (old task bundles left on a box: lineage 9's on jh-l1, other
+    workers' on shared boxes) is HISTORY: it goes to CONFORMANCE-REVIEW and never holds the round; the live apparatus
+    rows (READY / lab tree / running labs / dressing layer / boot) stay the only box rows that repair, drain or hold."""
+
+    def test_per_cell_row_is_not_a_live_row(self):
+        key = "task packages outside the running cells (task_packages per_cell)"
+        rep = {"mismatches": [{"where": "jh-jh-l1-3", "key": key, "want": [], "have": ["jh/srcs/cecb91a8b/tasks/T533"]}]}
+        self.assertEqual(C.live_rows(rep), [])
+        self.assertEqual([m["key"] for m in C.history_rows(rep)], [key])
+        self.assertNotIn(key, C.STATE_KEYS)
+
+
 class CoreVoidHook(unittest.TestCase):
     """D113 (Hegemon 14:22Z): lineage 10 never starts on a core without the void-generation hook while its exam has the
     champion-repeat gate (a host row: the boundary checklist blocks on a mismatch); no row without the key."""
