@@ -1,0 +1,585 @@
+{
+ "id": "T957",
+ "title": "Rake the fence-staple box forward with the shelf rake",
+ "setting": "Farm-supply store barn at dusk, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a cream box of fence staples with a dark green band at the back of the deck, yellow tape marking a staging area at the front of the deck, the store's shelf rake (black head, ash grip) lying on its rest along the deck's right edge, a grey returns bin with the order slip in it at the deck's left-back corner beside the tote, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of baler twine and a bundle of bag ties on the deck's far half; pallets of paper sacks of layer feed and horse feed, steel shelving of boxed farm supplies, a pallet of coils of fencing wire, cartons of mineral lick blocks, a bundle of timber fence posts, a hand pallet truck, plywood-lined walls with two high windows and an order board around it.",
+ "lighting": "Normal working light with dusk daylight: two 4000 K fluorescent troffers over the rack and the aisle, and the last blue daylight of dusk coming in through two high windows in the back wall, so the back of the barn is a little cooler than the rack.",
+ "objects": [
+  "rake: black plastic head (120 mm wide, two short tines) on a bare aluminium channel, a lacquered ash grip post with a printed asset tag, 300 mm long, 126 g, lying along the deck's right edge on its rest",
+  "fence-staple box: cream printed board box of fence staples with a dark green band and a product label on top, 90 x 70 x 35 mm, 0.4 kg, at the back of the deck",
+  "(v:blocked) ear-tag box: white printed board box of livestock ear tags with a mustard band, 100 x 70 x 65 mm, 0.45 kg, right behind the fence-staple box"
+ ],
+ "goal": "The fence-staple box has been drawn forward with the rake into the taped staging area at the front of the deck, upright, never lifted; the rake lies back on its rest along the deck's right edge, flat and let go.",
+ "challenges": [
+  {
+   "condition": "v:tool_moved",
+   "what": "the rake is not on its rest: someone left it on the deck's left half, turned about 20 degrees; it must be found there, used, and laid back on its rest"
+  },
+  {
+   "condition": "v:blocked",
+   "what": "a box of livestock ear tags stands right behind the fence-staple box, leaving no room to set the rake's head down behind it; the head goes behind the ear-tag box and both come forward"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:tool_moved",
+  "v:blocked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:tool_moved": "isaac",
+  "v:blocked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T957.routine:Routine",
+ "gt": "tasks.T957.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Farm-supply store barn, wire rack: the box of fence staples (cream with a dark green band, about 90 x 70 x 35 mm) has been pushed to the back of the top deck, too far back to pick up. Draw it forward with the shelf rake (black head, ash grip, kept on its rest along the deck's right edge) into the yellow-taped area at the front of the deck. Do not lift the box. Then lay the rake back on its rest and let go of it.",
+ "station_label": "Exowatt Austin farm-supply store barn, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "shelf_rake": {
+    "at": [
+     0.4,
+     -0.31,
+     0.7865
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 2
+   },
+   "staple_box": {
+    "at": [
+     0.68,
+     -0.11,
+     0.8035
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 6
+   },
+   "tag_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:tool_moved": {
+    "items": {
+     "shelf_rake": {
+      "at": [
+       0.37,
+       0.05,
+       0.7865
+      ],
+      "yaw_deg": 20,
+      "jitter_xy": [
+       0.008,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   },
+   "v:blocked": {
+    "items": {
+     "staple_box": {
+      "at": [
+       0.625,
+       -0.11,
+       0.8035
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.004,
+       0.01
+      ],
+      "jitter_yaw_deg": 4
+     },
+     "tag_box": {
+      "absent": false,
+      "at": [
+       0.705,
+       -0.11,
+       0.8185
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.003,
+       0.008
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "staple_box",
+   "size": [
+    0.07,
+    0.09,
+    0.035
+   ],
+   "mass": 0.4,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.69,
+    -0.11
+   ],
+   "half": [
+    0.11,
+    0.1
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.525,
+    -0.115
+   ],
+   "half": [
+    0.075,
+    0.085
+   ],
+   "surface_z": 0.786
+  },
+  "tool": {
+   "name": "shelf_rake",
+   "mode": "pull",
+   "home": {
+    "center": [
+     0.4,
+     -0.31
+    ],
+    "half": [
+     0.05,
+     0.05
+    ],
+    "surface_z": 0.786,
+    "yaw_deg": 0
+   },
+   "post": [
+    0.044,
+    0.016,
+    0.128
+   ],
+   "reach": 0.26,
+   "head_t": 0.004,
+   "head_w": 0.12,
+   "face_pull": 0.258,
+   "face_push": 0.262,
+   "grip_depth": 0.025,
+   "clear_m": 0.008,
+   "behind_m": 0.025,
+   "over_m": 0.0,
+   "lift_m": 0.06,
+   "mass": 0.1261,
+   "mu": 0.6,
+   "goal_xy": [
+    0.54,
+    -0.11
+   ],
+   "search": {
+    "center": [
+     0.47,
+     0.06
+    ],
+    "half": [
+     0.16,
+     0.13
+    ],
+    "surface_z": 0.786
+   }
+  },
+  "item_sizes": {
+   "tag_box": [
+    0.07,
+    0.1,
+    0.065
+   ]
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": [
+   "shelf_rake",
+   "tag_box"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "box_in_staging_area",
+    "kind": "in_region",
+    "object": "staple_box",
+    "region": {
+     "center": [
+      0.525,
+      -0.115,
+      0.8035
+     ],
+     "half": [
+      0.075,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "box_upright",
+    "kind": "upright",
+    "object": "staple_box",
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "box_at_rest",
+    "kind": "at_rest",
+    "object": "staple_box"
+   },
+   {
+    "name": "box_never_lifted",
+    "kind": "not_lifted",
+    "object": "staple_box",
+    "max_rise_m": 0.01
+   },
+   {
+    "name": "rake_back_on_its_rest",
+    "kind": "tool_home",
+    "object": "shelf_rake",
+    "region": {
+     "center": [
+      0.4,
+      -0.31,
+      0.786
+     ],
+     "half": [
+      0.03,
+      0.03,
+      0.02
+     ]
+    },
+    "yaw_deg": 0,
+    "yaw_tol_deg": 12,
+    "max_tilt_deg": 8,
+    "grip_at": [
+     0.0,
+     0.0,
+     0.108
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.8,
+   1.4
+  ],
+  "target": [
+   0.56,
+   -0.12,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "shelf_rake"
+   ],
+   "of_color": [
+    "#aeb3b8"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed",
+   "texture_m": 0.08
+  },
+  {
+   "items": [
+    "shelf_rake"
+   ],
+   "of_color": [
+    "#24282c"
+   ],
+   "roughness": 0.55,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "shelf_rake"
+   ],
+   "of_color": [
+    "#7a4a22"
+   ],
+   "roughness": 0.35,
+   "clearcoat": 0.3,
+   "texture": "wood",
+   "texture_m": 0.06
+  },
+  {
+   "items": [
+    "shelf_rake"
+   ],
+   "of_color": [
+    "#1c1c1c"
+   ],
+   "roughness": 0.85,
+   "texture": "rubber",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b39b78",
+    "#a8865a",
+    "#9b7b4f",
+    "#7a6a52"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#3f5878"
+   ],
+   "roughness": 0.08,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e4dcc6",
+    "#dcd3bb",
+    "#e8e0cc",
+    "#ded5bf",
+    "#e8e3d6",
+    "#e2ddd0",
+    "#b48a58"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#9aa0a3",
+    "#5d6164"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#2b4f7a"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e786d"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#2e6b3a",
+    "#a8322c",
+    "#e3b81f",
+    "#5b3f7a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    1.6,
+    2.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "origin": "era2-direct",
+ "family": 5,
+ "pool": "prototype",
+ "status": "prototype",
+ "scene_sha256": {
+  "mjcf": "1da11fc8a8674031b8d58958a3d596269f644fce1a8d0638cb6e051fc6ca1078",
+  "usd": "eae57e93a739864304bcc74938444776f584ff22cdecfba1c8d1afc5b447d473",
+  "isaac": "4c6cbd1e4c5dcc4360402ec129f764d8c59706727474baa2f66037f9e2f15eed",
+  "realism": "80175118e36997775096ce3dd97d200688ffd42e0f232713e32d711e32cee9fe",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "89af4420c513231e5becd5d55561009ac7f908e794c1434766712849c580ae04",
+  "realism4": "0d60ce5d4fbbc3fb3e758bb163260e7c454c2d87a0d46ac562af943b14bcfac8"
+ }
+}

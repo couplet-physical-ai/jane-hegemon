@@ -587,6 +587,31 @@ tool's working load under about 5 N at a 0.26 m reach until a probe shows more.
    reference check early (on the challenge cells first), the canary windows; the READY records on a US g7.8xlarge
    (BOXES.md). Prototypes keep `status: "prototype"`.
 
+**Step 2 on lineage 10's world (era2-f5-s2, Nov 24, lab `0c2757a`: compliant pads, actuators as recorded).**
+- **The grip, re-measured** (probe package T959, 4 cells, f7-known-1 g7.8xlarge; `grip_probe` notes): the rake now turns
+  in the grip by up to **5.2-5.4 deg at 3.5 N** and 4.9-5.1 deg at 5.7-6.6 N of head load (nominal), 3.6 deg at 8.4 N and
+  **9.0 deg at only 3.1 N** in one v:blocked cell (the pads opened 0.6 mm), with 1.4-6.0 deg left after unloading.
+  On the old world: at most 3.9 deg at 6.8 N. The soft pads let the handle rock about 1.5-2.3x more, and most of the
+  turn comes in the first 1-2 mm of press (2-3 N). The tasks still succeed (the head's working face is 7 cm tall), but
+  keep loads under ~5 N and expect a few degrees of tilt. A tool tilted in the grip is the next decision condition.
+- **Torque ceiling** (D103, 28 N m J1-J3, 10 N m J4-J6): peak |tau| over the probe cells: right J2 16.2-17.8 N m, J3
+  9.9, J4 2.3 (left arm parked: J3 9.5); `peak_torque_ratio_max` 0.41-0.45; no capacity trip, no pre-check refusal.
+  The planner's own peak ratios for the stroke: J2 0.45-0.49.
+- **tooluse_phys on 0c2757a:** tongs unchanged and faithful (4.65 / 4.70 deg squeezed vs 4.67, reopen 12.01-12.02);
+  the screw coupling unchanged and not faithful (0.002 N m: no motion; 0.01 N m: 11450 deg / -38 mm; a 1 N push
+  back-drives 7130 deg).
+- **Push mode with a blocker in front:** the blocker must be clearly LOWER than the part (part 50 mm, blocker 20 mm).
+  A 30 mm blocker in front of a 40 mm part merges with it in the pole camera ("the part is not found") and a 60 mm one
+  hides the part at the verify. Pull mode with a 65 mm blocker behind a 35 mm part: the head's `above` pose beyond the
+  blocker is out of reach in about 1 cell in 4 (T953 v:blocked 6/8 teacher); moving the pair 1.5 cm nearer puts the
+  part inside the staging region's perception and a 55 mm blocker merges: both worse.
+- Tasks: T953 (rake, T568's skylight room, direct), T954 (push stick, T575's dusk room, first-time), T955 (rake, T558's
+  room, first-time), T956 (push stick, T569's late-afternoon room, direct), T957 (rake, T553's dusk barn, direct),
+  T958 (push stick, T553's barn, first-time); generator `_tool/gen_s2.py` (`make()` is the template), ledger
+  `_tool/ledger_s2.py`. The deck's tray and ties are MOVED out of the stroke (`redeck()`), never removed.
+- **The Jane-on smoke** (`scripts/era2_jane_smoke.py`, lineage 9's seed champion, L2 on): both challenge branches
+  (`kit:find_tool`, `kit:reach_behind`) reach Jane: one realtime call per cell, Jane answers REPLAN_TO_OBSERVED.
+
 **Probe mode (measurement only, never in a validated task).** `routine_cfg.tool.probe = {"steps": 25}` makes the
 teacher, after it has picked the tool up, tare the wrist sensor in the air and press the head down onto the support in
 1 mm steps, recording per step the wrist load (10-frame mean) and the tool's turn in the grip (the simulator's tool

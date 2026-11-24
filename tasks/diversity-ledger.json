@@ -6465,6 +6465,246 @@
    ],
    "source": "tasks/T917/task.json",
    "family": "insertion-assembly"
+  },
+  {
+   "task": "T953",
+   "title": "Draw the tack box forward with the deck rake",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "rake",
+     "colour": "black head, walnut grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, brick band",
+     "material": "printed board",
+     "state": "at the back of the deck, out of reach; drawn forward with the rake, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, teal band",
+     "material": "printed board",
+     "state": "standing right behind the first box (v:blocked), comes forward with it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "find_tool",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T953/task.json"
+  },
+  {
+   "task": "T954",
+   "title": "Push the yarn-label box into the dispatch bay with the push stick",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "grey plate, red grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, navy band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, rust band",
+     "material": "printed board",
+     "state": "lying right in front of the first box (v:in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "reach_behind",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T954/task.json"
+  },
+  {
+   "task": "T955",
+   "title": "Rake the book-corner box forward with the shelf rake",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "rake",
+     "colour": "black head, green grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "at the back of the deck, out of reach; drawn forward with the rake, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, maroon band",
+     "material": "printed board",
+     "state": "standing right behind the first box (v:blocked), comes forward with it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "find_tool",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T955/task.json"
+  },
+  {
+   "task": "T956",
+   "title": "Push the caddy-tin box into the order bay with the push stick",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "grey plate, blue grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, dark green band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, rust band",
+     "material": "printed board",
+     "state": "lying right in front of the first box (v:in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "reach_behind",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T956/task.json"
+  },
+  {
+   "task": "T957",
+   "title": "Rake the fence-staple box forward with the shelf rake",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "rake",
+     "colour": "black head, ash grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, dark green band",
+     "material": "printed board",
+     "state": "at the back of the deck, out of reach; drawn forward with the rake, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, mustard band",
+     "material": "printed board",
+     "state": "standing right behind the first box (v:blocked), comes forward with it"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "find_tool",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T957/task.json"
+  },
+  {
+   "task": "T958",
+   "title": "Push the drench-gun box into the order bay with the push stick",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "black plate, yellow grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, blue band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, maroon band",
+     "material": "printed board",
+     "state": "lying right in front of the first box (v:in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "reach_behind",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T958/task.json"
   }
  ]
 }
