@@ -100,3 +100,53 @@ test("component ledger: a round marked null-candidate.json is 'null candidate' (
     rmSync(run, { recursive: true, force: true });
   }
 });
+
+// ---- D122 item 2: one candidate tested per generation (exam candidates_tested)
+import { candidatesTestedOf, carriedBefore, carriedDrafts, carryRulings, deferredRationalePrefix, testedDossier } from "../pack.ts";
+
+test("candidates_tested: absent = every candidate (today); malformed throws; the dossier paragraph is Veil-clean", () => {
+  assert.equal(candidatesTestedOf({}), null);
+  assert.equal(candidatesTestedOf({ candidates_tested: 1 }), 1);
+  assert.throws(() => candidatesTestedOf({ candidates_tested: 0 }), /integer >= 1/);
+  assert.throws(() => candidatesTestedOf({ candidates_tested: "1" }), /integer >= 1/);
+  for (const t of testedDossier(1)) assert.deepEqual(veilHits("pack/dossier", t), [], t);
+  assert.match(testedDossier(1).join("\n"), /list your first choice first/);
+});
+
+test("a deferred candidate (rounds/<id>/deferred.json) is carried into the next generation once, oldest first then rank; its ledger status says so", () => {
+  const run = mkdtempSync(join(tmpdir(), "jh-deferred-"));
+  try {
+    const put = (dir: string, files: Files) => {
+      for (const [p, t] of Object.entries(files)) {
+        mkdirSync(join(dir, p, ".."), { recursive: true });
+        writeFileSync(join(dir, p), t);
+      }
+    };
+    put(join(run, "seed"), { ...BASE, "candidate.json": "{}" });
+    mkdirSync(join(run, "gens", "gen-1"), { recursive: true });
+    writeFileSync(join(run, "gens", "gen-1", "record.json"), JSON.stringify({ gen: 1, championBefore: "g0-seed", candidates: [] }));
+    put(join(run, "gens", "gen-0", "cands", "g0-seed"), { ...BASE, "candidate.json": JSON.stringify({ id: "g0-seed", label: "seed" }) });
+    const SK = "skills/crystallizer/SKILL.md";
+    for (const [id, rank, extra] of [["g1-bbbb", 1, "B"], ["g1-aaaa", 0, "A"]] as const) {
+      put(join(run, "gens", "gen-1", "cands", id), { ...BASE, [SK]: `${BASE[SK]}\nWhen ${extra} happens, do ${extra}.\n`,
+        "candidate.json": JSON.stringify({ id, label: `idea ${extra}`, rationale: `mechanism ${extra}`, changed: [SK] }) });
+      put(join(run, "rounds", id), { "deferred.json": JSON.stringify({ gen: 1, rank: 1 - rank + 1, carry: { gen: 2, why: "x" } }) });
+    }
+    // ranks: g1-bbbb rank 1 -> written 1; g1-aaaa rank 0 -> written 2: the order follows the written rank
+    const rs = carryRulings(run);
+    assert.deepEqual(rs.map((r) => [r.round, r.carryGen, r.deferred?.rank]), [["g1-bbbb", 2, 1], ["g1-aaaa", 2, 2]]);
+    const c = carriedDrafts(2, BASE, run, 2, { log: false, championId: "g0-seed" });
+    assert.deepEqual(c.drafts.map((d) => [d.round, d.deferred]), [["g1-bbbb", true], ["g1-aaaa", true]]);
+    assert.ok(c.drafts[0].rationale.startsWith(`${deferredRationalePrefix("g1-bbbb")} (one candidate per generation; the drafter's choice #2 of generation 1)`),
+      c.drafts[0].rationale);
+    assert.doesNotMatch(c.drafts[0].rationale, /rig defect/);
+    assert.deepEqual(carriedDrafts(3, BASE, run, 2, { log: false }).drafts, []);   // only the generation it names
+    // once carried (a generation-2 candidate with the prefix), never again
+    put(join(run, "gens", "gen-2", "cands", "g2-bbbb"), { ...BASE, "candidate.json": JSON.stringify({ rationale: c.drafts[0].rationale }) });
+    assert.equal(carriedBefore(run, "g1-bbbb", 3), true);
+    assert.equal(candidateEffect(run, 1, "g1-aaaa").status, "screened");
+    assert.match(candidateEffect(run, 1, "g1-aaaa").note as string, /deferred untested \(D122/);
+  } finally {
+    rmSync(run, { recursive: true, force: true });
+  }
+});

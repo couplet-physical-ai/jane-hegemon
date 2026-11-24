@@ -307,6 +307,8 @@ export function candidateEffect(runDir: string, gen: number, id: string, verdict
   if (laneStarvedGens(runDir).has(gen)) e.laneStarved = true;
   if (existsSync(join(rounds, "null-candidate.json")))   // D122: the pack's marker (rounds/<id>/null-candidate.json)
     return { ...e, status: "null candidate", note: "the champion's files unchanged, re-run as the generation's control: credits no idea" };
+  if (existsSync(join(rounds, "deferred.json")))   // D122: one candidate per generation; this one was carried untested
+    return { ...e, status: "screened", note: "deferred untested (D122: one candidate per generation): carried into the next generation" };
   if (existsSync(join(rounds, "instrument-void.json")))
     return { ...e, status: "voided", note: "round voided for an instrument defect: never measured" };
   const invalid = existsSync(rounds) ? readdirSync(rounds).find((f) => /^[a-z0-9_]+-invalid\.json$/.test(f)) : undefined;
