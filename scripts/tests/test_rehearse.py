@@ -58,6 +58,13 @@ class TableRule(unittest.TestCase):
             self.assertEqual(r.report(), 1)
             self.assertIn("| gen0-day |", (out / "TABLE.md").read_text())
 
+    def test_night_gate_without_a_night_is_a_fail_row(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = RH.Rehearsal(args(Path(td)))
+            r.table = RH.Table(Path(td))
+            r.night_gate()
+            self.assertIs(r.table.get("night-gate")["ok"], False)
+
     def test_substitution_first_line(self):
         with tempfile.TemporaryDirectory() as td:
             r = RH.Rehearsal(args(Path(td), lab_commit="0c2757a"))

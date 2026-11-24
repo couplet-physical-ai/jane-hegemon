@@ -64,6 +64,15 @@ class Knobs(unittest.TestCase):
         self.assertEqual(RC.cap(run), 8)
         self.assertEqual(RC.night_min(120, run / "rounds" / "g0-x"), 20)
         self.assertEqual(RC.night_min(10, run), 10)   # never longer than the recipe's own cap
+        os.environ["JH_REHEARSE_NIGHTS"] = "1"
+        self.assertEqual(RC.nights(2), 1)
+        self.assertEqual(RC.nights(1), 1)
+
+    def test_nights_refused_without_marker(self):
+        self.assertEqual(RC.nights(2), 2)
+        os.environ.update(JH_REHEARSE_NIGHTS="1", JH_REHEARSE_OUT=str(self.out))
+        with self.assertRaises(RC.RehearsalRefused):
+            RC.nights(2)
 
     def test_lanes_box_knob_refused_outside_a_rehearsal(self):
         from stage import lanes as L
@@ -76,6 +85,16 @@ class Knobs(unittest.TestCase):
                     fv.boxes()
         finally:
             os.environ.pop("JH_REHEARSE_BOXES", None)
+
+
+class HeldOut(unittest.TestCase):
+    def test_a_rehearsal_never_releases_heldout(self):
+        from stage import round as R
+        with mock.patch.dict(os.environ, {"JH_REHEARSE_OUT": "/tmp/x"}):
+            with self.assertRaises(RC.RehearsalRefused):
+                R.heldout_cells(Path("/tmp/run"), ["H1"], False)
+            with self.assertRaises(RC.RehearsalRefused):
+                R.ft_heldout_cells(Path("/tmp/run"), ["F1"], False)
 
 
 class Trim(unittest.TestCase):

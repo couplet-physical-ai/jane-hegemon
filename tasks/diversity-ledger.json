@@ -5816,8 +5816,8 @@
    "title": "Seat the sample cassette in its keyed holder",
    "family": "precise-lab-handling",
    "batch": "E2 step 1 lab handling",
-   "lineage": 9,
-   "status": "dropped",
+   "lineage": 10,
+   "status": "pending",
    "verbs": [
     "insert"
    ],
@@ -6154,7 +6154,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 2 lab handling",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "insert"
    ],

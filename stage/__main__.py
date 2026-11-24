@@ -10,6 +10,11 @@
     python -m stage run-job JOB.json                      rows JSON on stdout (last line); events to job.events_path
     python -m stage status [--reap] [--json]              our lanes per box (ledger), L2-on reservations vs the cap
     python -m stage smoke --box i-... [--hook floor|crystal] [--out DIR]   1 episode: P4a nominal reg, train 940100, L2 off
+    python -m stage purge-packages (--box i-... | --campaign C) [--dry-run] [--runs-age-h 6] [--keep c...] [--keep-want] [-v]
+                            D108 rules 7, 11: task packages, episode stages and run dirs no live lane, process, reserved
+                            lane or active job uses (stage/cellpkg.py); at every boundary and after every final.
+                            --dry-run only lists; refused for real on jh-era2-* (authoring) boxes
+    python -m stage scan-packages (--box i-... | --campaign C)   every task package on the box vs the live lanes' cells
 
 Exit codes: 0 ok, 2 refused (sealed seed, forbidden task/condition, not our box), 1 error.
 """
@@ -136,6 +141,9 @@ def main(argv=None) -> int:
     sm.add_argument("--hook", choices=["floor", "crystal"], default="floor")
     sm.add_argument("--lib")
     sm.add_argument("--out")
+    from . import cellpkg as _CP
+    for name in ("purge-packages", "scan-packages"):   # D108 rules 7, 11 (stage/cellpkg.py)
+        _CP.add_args(sub.add_parser(name), name == "purge-packages")
     a = ap.parse_args(argv)
 
     from . import exam
@@ -178,6 +186,9 @@ def main(argv=None) -> int:
             return 0
         if a.cmd == "smoke":
             return _smoke(a)
+        if a.cmd in ("purge-packages", "scan-packages"):
+            from . import cellpkg as CP
+            return CP.run_args(a.cmd.split("-")[0], a)
     except exam.Refused as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2

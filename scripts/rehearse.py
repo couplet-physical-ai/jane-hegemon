@@ -46,7 +46,7 @@ FORBIDDEN = (JH / "vault", JH / "sealed", JH / "runs", JH / "driver")
 LAB_KEYS = ("READY.json lab_commit", "lab tree REVISION", "running episodes' lab", "lineage lanes' lab",
             "lab_commit (stage.exam.lab_commit, frozen)", "round job lab_commit", "compiled job lab_commit",
             "night runtime lab_commit (night.sandbox)")
-ALL = ["preflight", "required", "conformance-g0", "usetime", "refarm", "core", "pack-side", "conformance-g1"]
+ALL = ["preflight", "required", "conformance-g0", "usetime", "refarm", "core", "night-gate", "pack-side", "conformance-g1"]
 
 
 def now() -> str:
@@ -153,12 +153,27 @@ class Rehearsal:
             env["JH_LAB_COMMIT"] = self.lab
         env["JH_BASE_LIBRARY"] = str(self.out / "seed-library")
         env["JH_SEED_HARNESS"] = str(self.out / "seed-harness")
+        env["JH_SRC_REF"] = self.src_ref()
         return env
 
+    def src_ref(self) -> str:
+        """The box bundle's commit for every process of the run (core, F_ref, conformance), as a lineage pins its own
+        (docs: the box bundle is pinned to the lineage's commit): the checkout's HEAD when the rehearsal first ran,
+        kept in OUT/src-ref so a resumed rehearsal never mixes bundles."""
+        p = self.out / "src-ref"
+        if p.exists():
+            return p.read_text().strip()
+        ref = self.sh(["git", "rev-parse", "HEAD"], 30).stdout.strip()
+        if self.out.exists() and ref:
+            p.write_text(ref + "\n")
+        return ref
+
     def lane_env(self) -> dict:
-        env = {"JH_REHEARSE_CAP": str(self.a.cap), "JH_REHEARSE_BOXES": f"@{self.out / 'boxes.json'}",
+        own = self.a.lanes_campaign and not self.boxes   # an own campaign (jh-era2-rehearse): its boxes, all lanes,
+        env = {"JH_REHEARSE_CAP": str(self.a.cap),     # stage.lanes prepares them to the job's lab (never a shared box)
+               **({} if own else {"JH_REHEARSE_BOXES": f"@{self.out / 'boxes.json'}"}),
                "JH_LANE_CAMPAIGNS": ",".join(sorted(self.campaigns)), "JH_TRAIN_CAMPAIGNS": ",".join(sorted(self.campaigns)),
-               "JH_REHEARSE_NIGHT_MIN": str(self.a.night_min)}
+               "JH_REHEARSE_NIGHT_MIN": str(self.a.night_min), "JH_REHEARSE_NIGHTS": str(self.a.nights)}
         if self.sub:
             env["JH_REHEARSE_LAB_COMMIT"] = self.sub
         return env
@@ -211,10 +226,14 @@ class Rehearsal:
                         env={**self.py_env(), **extra})
             dig[k] = (r.stdout.strip().splitlines() or [f"rc {r.returncode} {r.stderr[-200:]}"])[0]
         ok = all("exam " in v for v in dig.values())
+        dirty = self.sh(["git", "status", "--porcelain", "--untracked-files=no"], 30).stdout.strip()
+        dig["src_ref"] = self.src_ref() + (" (checkout DIRTY: the boxes run this commit's bundle, the devbox the "
+                                           "working tree)" if dirty else "")
         sub = (f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not lineage "
                f"{self.n}'s; " if self.sub else "")
         self.table.put("preflight", f"{sub}marker, scratch seed copies, no Vault/sealed/runs path",
-                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']}", time.time() - t0, ok, dig)
+                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']} | box bundle at {dig['src_ref']}",
+                       time.time() - t0, ok, dig)
 
     def required(self) -> None:
         """Generation 1's required candidates (the pack's requiredDrafts on the exam and the seed: D78/D104/D92)."""
@@ -479,7 +498,6 @@ class Rehearsal:
         path = f"{Path.home()}/.pi/agent/bin:{Path.home()}/.local/bin:{Path.home()}/.cargo/bin:/usr/local/bin:{os.environ.get('PATH', '')}"
         env = {**self.py_env(), **self.lane_env(), "AWS_PROFILE": "exowatt-sso", "AWS_REGION": "us-east-1", "AWS_PAGER": "",
                "GIT_TERMINAL_PROMPT": "0", "PATH": path, "HOME": str(Path.home()), "JH_PYTHON": "python3",
-               "JH_SRC_REF": self.sh(["git", "rev-parse", "HEAD"], 30).stdout.strip(),
                "JH_NIGHT_SLICE": "jh-rehearse.slice", "JH_NIGHT_MEMORY_MAX": "3G", "JH_CONFORMANCE": "0",
                "JH_REFERENCE_ARM": "", "JH_TIMING_EVENTS": "1", "JH_DEV_PER_NIGHT": "1", "JH_GUARD_WITH_DEV": "1",
                "JH_NIGHT_SLOTS": "0", "JH_REHEARSAL_FIRST": "1", "JH_TAIL_PACK": "1", "JH_TAIL_DUP": "0",
@@ -489,7 +507,7 @@ class Rehearsal:
             env["JH_SEED_LABEL"] = str(json.loads((self.out / "seed-library.json").read_text()).get("label") or "")
         sets = [f"--setenv={k}={v}" for k, v in env.items()]
         argv = ["systemd-run", "--user", f"--unit={unit}", "--collect", "--slice=jh-rehearse.slice",
-                f"--working-directory={farm / 'jh'}", *sets, "-p", "CPUQuota=150%", "-p", "MemoryMax=8G",
+                f"--working-directory={farm / 'jh'}", *sets, "-p", "CPUQuota=300%", "-p", "MemoryMax=8G",
                 "-p", "OOMPolicy=continue", f"--property=StandardOutput=append:{self.run / 'core.log'}",
                 f"--property=StandardError=append:{self.run / 'core.log'}",
                 "node", "--preserve-symlinks", "--preserve-symlinks-main", str(farm / "hegemon/core/cli.ts"), "run",
@@ -497,7 +515,7 @@ class Rehearsal:
                 "--candidates", str(self.a.candidates), "--drafter", "bedrock", "--effort", "high", "--bar", "0.95"]
         active = self.sh(["systemctl", "--user", "is-active", unit], 20).stdout.strip() == "active"
         if not active:
-            self.sh(["systemctl", "--user", "set-property", "jh-rehearse.slice", "CPUQuota=150%", "MemoryMax=8G"], 30)
+            self.sh(["systemctl", "--user", "set-property", "jh-rehearse.slice", "CPUQuota=300%", "MemoryMax=8G"], 30)
             r = self.sh(argv, 60)
             if r.returncode:
                 raise RuntimeError(f"systemd-run: {r.stderr[-300:]}")
@@ -597,13 +615,28 @@ class Rehearsal:
         nj = rd / "night" / "night.json"
         if nj.exists():
             n = json.loads(nj.read_text())
-            nev = sorted({e.get("event") for e in ev if any(k in str(e.get("event")) for k in ("dream", "night", "gpu", "frames", "vlm", "jl", "train", "ship", "rehearsal"))})
             lib = Path(n.get("library_out") or "")
             ok = lib.exists() and any(lib.rglob("*"))
-            self.table.put("gen0-night", f"Jane's real night (devbox sandbox, slice 8G), wall cap ≤{self.a.night_min} min; "
-                           f"rehearsal arms {cap}", f"shipped {n.get('shipped')}, library_out {lib.name} "
-                           f"({'present' if ok else 'MISSING'}), rehearsal {n.get('rehearsal')}, wall {n.get('wall_s')} s; "
-                           f"events {nev}", float(n.get("wall_s") or 0), ok, {"night": {k: n.get(k) for k in ('shipped', 'rehearsal', 'usage')}})
+            ts = rd / "night" / "train" / "trainset.json"
+            snap = json.loads(ts.read_text()) if ts.exists() else {}
+            g = n.get("gpu_train") or {}
+            ran = {"workspace": f"{n.get('orders')} orders, {n.get('shift_rows')} rows",
+                   "trainset snapshot": f"{len(snap.get('files') or [])} files" if snap else "MISSING",
+                   "frames_extra stations": "populated" if snap.get("stations") else
+                   ("MISSING" if (self.exam.get("night") or {}).get("frames_extra") else "no key"),
+                   "rehearsals": len(n.get("rehearsals") or []), "gpu jobs": g.get("jobs_run", 0),
+                   "code gate runs": (n.get("code") or {}).get("n", 0), "ship": f"{n.get('shipped')} ({n.get('ship_reason')})"}
+            nev = "; ".join(f"{k} {v}" for k, v in ran.items())
+            if not snap or ran["frames_extra stations"] == "MISSING":
+                ok = False
+            nx = int(self.exam.get("nights") or 1)
+            self.table.put("gen0-night", f"Jane's real night (devbox sandbox, slice 8G), {min(nx, self.a.nights)} of the exam's {nx} "
+                           f"nights, wall cap ≤{self.a.night_min} min; "
+                           f"rehearsal arms {cap}", f"library_out {lib.name} ({'present' if lib.exists() else 'MISSING'}), "
+                           f"wall {n.get('wall_s')} s; {nev}" + ("; NOT exercised by Jane tonight: " + ", ".join(
+                               k for k in ("rehearsals", "gpu jobs", "code gate runs") if not ran[k]) if not all(
+                               ran[k] for k in ("rehearsals", "gpu jobs", "code gate runs")) else ""),
+                           float(n.get("wall_s") or 0), ok, {"night": {k: n.get(k) for k in ('shipped', 'rehearsal', 'usage')}})
         else:
             self.table.put("gen0-night", "Jane's real night", f"no night.json ({'; '.join(err[-2:]) or 'not reached'})", 0, False)
         arm_row("gen0-dev-off", "dev-off", f"dev L2 off on the night's library, {cap}")
@@ -646,17 +679,64 @@ class Rehearsal:
         self.table.put("core", "hegemon core run (gen 0 + gen 1 start), real", f"unit ended {unit_state}; {why or 'cap'}",
                        wall, not err or bool(g1day), {"errors": err[-5:]})
 
+    def night_gate(self) -> None:
+        """The night's code gate (night.jlbuild gate: Rust build, clippy, tests, replay on the day's shift logs) on the
+        night's library_out, run directly when Jane's night ran none (a night that rehearses nothing never gates; under a
+        short cap Jane declines to rehearse). Its sandbox work dir is under /data/floor (night.sandbox refuses
+        /data/jane-hegemon binds), removed afterwards."""
+        t0 = time.time()
+        rd = self.run / "rounds" / "g0-jane-harness-seed"
+        nj = rd / "night" / "night.json"
+        if not nj.exists():
+            self.table.put("night-gate", "night.jlbuild gate on the night's library", "no night.json", 0, False)
+            return
+        n = json.loads(nj.read_text())
+        if not (self.exam.get("night") or {}).get("library"):
+            self.table.put("night-gate", "night.jlbuild gate", "the exam has no Rust library key", 0, None,
+                           {"reason": "no night.library"})
+            return
+        runs = int((n.get("code") or {}).get("n") or 0)
+        if runs:
+            self.table.put("night-gate", "the night's own code gate (in Jane's night)", f"{runs} gate run(s), "
+                           f"{(n.get('code') or {}).get('passed')} passed", 0, bool((n.get("code") or {}).get("passed")))
+            return
+        g = Path("/data/floor") / f"jh-{self.out.name}-gate"
+        shutil.rmtree(g, ignore_errors=True)
+        g.mkdir(parents=True)
+        shutil.copytree(n["library_out"], g / "lib", symlinks=True)
+        shutil.copytree(self.out / "seed-library", g / "base", symlinks=True)
+        logs = rd / "night" / "workspace" / "shiftlogs"
+        shutil.copytree(logs, g / "shiftlogs", symlinks=True) if logs.is_dir() else (g / "shiftlogs").mkdir()
+        r = self.sh(["systemd-run", "--user", "--scope", "-q", "--slice=jh-rehearse.slice", "-p", "CPUQuota=300%",
+                     "-p", "MemoryMax=4G", "python3", "-m", "night.jlbuild", "gate", "--lib", g / "lib", "--logs",
+                     g / "shiftlogs", "--out", g / "out", "--exam", self.exam_path, "--base", g / "base"], 1500,
+                    env={**self.py_env(), "PATH": f"{Path.home()}/.cargo/bin:/usr/local/bin:/usr/bin:/bin"})
+        gj = g / "out" / "gate.json"
+        res = json.loads(gj.read_text()) if gj.exists() else {}
+        shutil.copy2(gj, self.out / "night-gate.json") if gj.exists() else None
+        steps = ", ".join(f"{s.get('step')} {'ok' if s.get('ok') else 'FAIL'}" for s in res.get("steps") or [])
+        shutil.rmtree(g, ignore_errors=True)
+        self.table.put("night-gate", "night.jlbuild gate run directly on the night's library_out (Jane's night ran no "
+                       "gate: she did not rehearse)", (f"gate {'ok' if res.get('ok') else 'FAILED'}: {steps}" if res else
+                                                     f"no gate.json (rc {r.returncode}: {(r.stderr or r.stdout)[-240:]})"),
+                       time.time() - t0, bool(res.get("ok")))
+
     # ------------------------------------------------------------------------------------------------ the pack side
     PACK_JS = r"""
 import { readFileSync, existsSync } from "node:fs";
 const pack = (await import(process.env.JH_RH_PACK)).default();
-const { compare, selectionGate } = await import(process.env.JH_RH_STATS);
+const { compare, selectionGate, DEFAULT_PROMOTION } = await import(process.env.JH_RH_STATS);
 const runs = JSON.parse(readFileSync(process.env.JH_RH_DEV, "utf8")).filter((r) => r.valid);
-const cmp = compare(runs, runs, pack.promotion);
-const gate = selectionGate(cmp, pack.promotion);
-const extra = pack.gate ? pack.gate(runs, runs, { phase: "selection", split: "dev", rule: pack.promotion }) : [];
+const rule = { ...DEFAULT_PROMOTION, ...(pack.promotion ?? {}) };
+const cmp = compare(runs, runs, rule);
+const gate = selectionGate(cmp, rule);
+const extra = pack.gate ? pack.gate(runs, runs, { phase: "selection", split: "dev", rule }) : [];
+const { era2Dossier } = await import(process.env.JH_RH_FAMILIES);
+const exam = JSON.parse(readFileSync(process.env.JH_EXAM, "utf8"));
+const fam = era2Dossier(runs, exam);
 console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objective, parts: cmp.parts ?? null,
-  passed: gate.passed && extra.length === 0, reasons: [...gate.reasons, ...extra] }));
+  passed: gate.passed && extra.length === 0, reasons: [...gate.reasons, ...extra],
+  families: fam.filter((l) => l.startsWith("| ") && !l.startsWith("| family") ), era2: fam.length > 0 }));
 """
 
     def pack_side(self) -> None:
@@ -673,6 +753,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
         r = self.sh(["node", "--preserve-symlinks", "--input-type=module", "-e", self.PACK_JS], 240, cwd=farm / "jh",
                     env={**self.py_env(), "JH_RH_PACK": str(farm / "jh/pack/pack.ts"),
                          "JH_RH_STATS": str(farm / "hegemon/core/stats.ts"), "JH_RH_DEV": str(dev),
+                         "JH_RH_FAMILIES": str(farm / "jh/pack/families.ts"),
                          "JH_REHEARSE_CAP": str(self.a.cap)})
         m = re.search(r"^JH-PACK (.*)$", r.stdout or "", re.M)
         parts = []
@@ -683,11 +764,11 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
         else:
             p = json.loads(m.group(1))
             parts.append(f"self-paired compare on {p['n']} runs: objective {p['objective'].get('cand')} (delta "
-                         f"{p['objective'].get('delta')}), gate {'pass' if p['passed'] else 'fail: ' + '; '.join(map(str, p['reasons']))[:200]}")
-        log_txt = (self.run / "lineage.log").read_text(errors="replace") if (self.run / "lineage.log").exists() else ""
-        fam = [x for x in log_txt.splitlines() if "g0-dev (dev" in x]
-        parts.append(f"per-family lines in lineage.log: {len(fam)}" + (f" ({fam[-1][fam[-1].find('g0-dev'):][:160]})" if fam else ""))
-        ok = ok and bool(fam) if self.exam.get("era") else ok
+                         f"{p['objective'].get('delta')}); gate ran: {'pass' if p['passed'] else 'fail (a self-pair has delta 0: expected): ' + '; '.join(map(str, p['reasons']))[:160]}")
+            parts.append(f"per-family rows (families.ts era2Dossier): {len(p['families'])}" +
+                         (f" ({' / '.join(x.strip('| ').split(' | ')[0] + ' O ' + x.strip('| ').split(' | ')[3] for x in p['families'])})"[:400] if p["families"] else ""))
+            if self.exam.get("era") and not p["families"]:
+                ok = False
         dz = self.run / "gens" / "gen-1" / "dossier.md"
         if dz.exists():
             t = dz.read_text(errors="replace")
@@ -718,7 +799,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
         rows = self.table.rows if self.table else []
         order = {s: i for i, s in enumerate(["preflight", "required", "conformance-g0", "usetime", "conformance-g0-boxes",
                                              "refarm", "gen0-day",
-                                             "gen0-night", "gen0-dev-off", "gen0-dev-on", "gen0-guard", "gen0-state",
+                                             "gen0-night", "night-gate", "gen0-dev-off", "gen0-dev-on", "gen0-guard", "gen0-state",
                                              "pack-side", "gen1-required", "gen1-draft", "gen1-day-start",
                                              "conformance-g1", "core"])}
         rows = sorted(rows, key=lambda r: order.get(r["stage"], 99))
@@ -759,7 +840,9 @@ def main(argv=None) -> int:
     ap.add_argument("--wait-lanes", type=int, default=45, help="with --book: minutes to wait for --min-lanes")
     ap.add_argument("--lab-commit", default=None, help="run the lanes on this lab tree instead of the exam's (printed)")
     ap.add_argument("--cap", type=int, default=24)
-    ap.add_argument("--night-min", type=int, default=25)
+    ap.add_argument("--night-min", type=int, default=60,
+                    help="the night's wall cap (min); at 25 Jane declined to rehearse (lineage 9 rehearsal, Nov 24)")
+    ap.add_argument("--nights", type=int, default=1, help="the round's nights, at most the exam's (D106: one night)")
     ap.add_argument("--candidates", type=int, default=1)
     ap.add_argument("--refarm-lanes", type=int, default=1)
     ap.add_argument("--refarm-cap", type=int, default=8, help="F_ref's cell cap (one per first-time task first)")
@@ -770,10 +853,20 @@ def main(argv=None) -> int:
     ap.add_argument("--stage", nargs="*", default=None, choices=ALL)
     ap.add_argument("--resume", action="store_true", help="skip stages already in OUT/stages.json with ok")
     a = ap.parse_args(argv)
+
+    def _term(signum, _frame):   # systemctl stop / timeout: release the bookings and write the table (finally below)
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, _term)
+    signal.signal(signal.SIGHUP, _term)
     R = Rehearsal(a)
     stages = a.stage or ALL
     R.preflight() if "preflight" in stages or not R.table else None
     if a.lanes_campaign:
+        if not a.lanes_campaign.startswith("jh-era2-rehearse"):
+            raise SystemExit(f"refused: --lanes-campaign {a.lanes_campaign}: only the rehearsal's own jh-era2-rehearse* "
+                             "campaign (stage.lanes prepares its boxes to the exam's lab); never jh-l1 / jh-night / "
+                             "jh-mj / jh-parity, and a shared author's box only through --book / --boxes")
         R.campaigns.add(a.lanes_campaign)
     lanes_needed = any(s in stages for s in ("refarm", "core", "conformance-g0", "conformance-g1"))
     if lanes_needed and (a.boxes or a.book):
@@ -801,6 +894,11 @@ def main(argv=None) -> int:
                     R.table.put("core", "hegemon core run", f"raised {type(e).__name__}: {e}"[:300], 0, False)
             else:
                 R.table.put("core", "hegemon core run", "no lanes booked", 0, None, {"reason": "no lanes (--book/--boxes)"})
+        if "night-gate" in stages and not done("night-gate"):
+            try:
+                R.night_gate()
+            except Exception as e:  # noqa: BLE001
+                R.table.put("night-gate", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
         if ref is not None:
             R.refarm_result(ref, 1800 if "core" not in stages else 900)
         if "pack-side" in stages and not done("pack-side"):

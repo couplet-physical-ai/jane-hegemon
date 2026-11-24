@@ -331,3 +331,44 @@ index 0000000..02dc317
 +        for c in cells:
 +            self.assertTrue(EX.SPLITS["train"][0] <= c["seed"] <= EX.SPLITS["train"][1], c)
 +            self.assertFalse(VC.SEED_LO <= c["seed"] <= VC.SEED_HI, c)
+diff --git a/veil/logs.py b/veil/logs.py
+index c4268b8..b881a31 100644
+--- a/veil/logs.py
++++ b/veil/logs.py
+@@ -586,7 +586,10 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
+     help_ = defaultdict(dict)
+     for (kind, by), n in sorted(asked.items()):
+         help_[kind][by] = n
+-    order = {"work_order": name, "station": f"{lab}, bench {bench}, {s.task} station", "procedure": s.task,
++    station, procedure = f"{lab}, bench {bench}, {s.task} station", s.task
++    if (s.spec.get("crystal") or {}).get("view") == "narrow":   # D108 rule 3 (exam library_view, lineage 10+)
++        station, procedure = narrow_station(s, lab, bench)
++    order = {"work_order": name, "station": station, "procedure": procedure,
+              "asked": params.get("prompt") or DEFAULT_ASK, "date": clock.start.date().isoformat(),
+              "start": clock.at(0), "end": clock.at(t_end), "outcome": out,
+              "routine_says": r.get("robot_reason") or ("done" if r.get("success_robot") else ""),
+@@ -606,6 +609,24 @@ def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: V
+             **({"library_errors": lib_err} if lib_err is not None else {})}
+ 
+ 
++STATION_FALLBACK = "the work cell"   # floor.escalation FT_STATION_FALLBACK
++
++
++def narrow_station(s: Shift, lab: str, bench: int) -> tuple[str, str]:
++    """D108 rule 3 (exam `library_view: "narrow"`, the cell's spec `crystal.view`): the order names its station by the
++    station's label and its procedure by the kind token the library is given (floor/view.py): a lab procedure keeps
++    its name (P4a: "P4a station", procedure "P4a"), every kit task is procedure "kit" at "<lab>, bench N, <label>",
++    the label being the task's own station_label (spec ft_station) when it passes the Veil and does not name the
++    task, else "the work cell". Never the task id."""
++    if re.fullmatch(r"P\d[a-z]?", s.task):
++        return f"{lab}, bench {bench}, {s.task} station", s.task
++    label = str(s.spec.get("ft_station") or "").strip()
++    if not label or lint(label, where="station label") or re.search(rf"(?<![A-Za-z0-9]){re.escape(s.task)}(?![0-9])",
++                                                                   label, re.IGNORECASE):
++        label = STATION_FALLBACK
++    return f"{lab}, bench {bench}, {label}", "kit"
++
++
+ def library_errors(h: dict) -> dict | None:
+     """{total, by_kind} from the hook's l1_errors (floor.liberrors, D56), or None when the shift has no count (every
+     library without take_errors). A kind name the Veil would not pass is counted as "other"."""
