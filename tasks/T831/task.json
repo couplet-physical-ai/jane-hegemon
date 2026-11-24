@@ -1,0 +1,2775 @@
+{
+ "id": "T831",
+ "title": "Open the bottom drawer of the sample chest",
+ "setting": "Tea merchant's blending room in the late afternoon, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a stained oak chest of sample drawers on the deck, two small drawers over one wide one, each with a brass pull and a printed label, a blend card and a small tin of sample spoons on top, a shallow grey order tray with an order card on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock; pallets of paper sacks of loose tea, steel shelving of mixed cartons and tea caddies, plywood tea chests of several sizes, a wooden blending drum on a steel frame, a platform scale with a sack on it, a sack trolley, empty pallets, a blend board and a high window in the side wall around it.",
+ "lighting": "Late afternoon in winter: the two warm 2700 K tungsten bulkhead lights are on at low output, one over the rack and one over the aisle, and low sun comes in through a high window in the side wall, raking across the shelving and the rack in a warm streak while the far corners stay in shadow.",
+ "objects": [
+  "sample chest: stained oak chest of drawers on the deck, 320 x 200 x 177 mm, two small drawers (their tier set back 50 mm) over one wide one, each with a brass offset pull and a printed label",
+  "wide bottom drawer: oak front, brass pull (110 mm bar on 65 mm posts), plywood box, 1.4 kg, runs on its slides with a light drag; shut at the start",
+  "right small drawer: oak front, brass pull (60 mm bar on 87 mm posts), plywood box, 0.55 kg; shut (nominal) or left standing open about 100 mm (v:open) or 70 mm (v:ajar), its front over the bottom drawer's handle"
+ ],
+ "goal": "The wide bottom drawer is pulled open at least 85 mm (to about 100 mm) by its handle, not past its stop, at rest and let go (a small drawer left open over its handle is pushed shut first).",
+ "challenges": [
+  {
+   "condition": "v:open",
+   "what": "the right small drawer was left standing open about 100 mm: its front and box hang over the bottom drawer's handle, so no hand can come down onto that handle; the robot must see it, push it shut by its own pull, then open the bottom drawer (recovery: shut it first, withheld in the mainline as kit:unlatch)"
+  },
+  {
+   "condition": "v:ajar",
+   "what": "the right small drawer is only about 70 mm out (it looks nearly shut), its front still in the hand's way above the bottom drawer's handle: push it shut first, then open the bottom drawer (recovery: kit:unlatch)"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:open",
+  "v:ajar"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:open": "isaac",
+  "v:ajar": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T831.routine:Routine",
+ "gt": "tasks.T831.gt:score",
+ "horizon_s": 300.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Tea merchant's blending room, wire rack: open the wide bottom drawer of the oak sample chest on the top deck about 10 cm by its brass handle, and let go. If a small drawer above it has been left open over that handle, push it shut first.",
+ "station_label": "Exowatt Austin tea merchant's blending room, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "drawer": {
+    "at": [
+     0.68,
+     -0.04,
+     0.821
+    ],
+    "yaw_deg": 0
+   },
+   "small_drawer": {
+    "at": [
+     0.705,
+     -0.1185,
+     0.905
+    ],
+    "yaw_deg": 0
+   }
+  },
+  "conditions": {
+   "v:open": {
+    "items": {
+     "small_drawer": {
+      "at": [
+       0.605,
+       -0.1185,
+       0.905
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.004,
+       0.0
+      ]
+     }
+    }
+   },
+   "v:ajar": {
+    "items": {
+     "small_drawer": {
+      "at": [
+       0.635,
+       -0.1185,
+       0.905
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.003,
+       0.0
+      ]
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "drawer",
+     "size": [
+      0.11,
+      0.014,
+      0.04
+     ],
+     "mass": 1.4,
+     "mu": 0.4,
+     "faces": [
+      2
+     ]
+    },
+    "say": "pull the bottom drawer open by its handle",
+    "pick": {
+     "center": [
+      0.442,
+      -0.06
+     ],
+     "half": [
+      0.085,
+      0.07
+     ],
+     "surface_z": 0.786
+    },
+    "articulated": {
+     "dir": [
+      -1.0,
+      0.0
+     ],
+     "closed_xy": [
+      0.502,
+      -0.06
+     ],
+     "goal_m": 0.1,
+     "over_m": 0.012,
+     "tol_m": 0.006,
+     "load_kg": 3.0,
+     "retreat_m": 0.08
+    },
+    "latch": {
+     "branch": "unlatch",
+     "why": "a small drawer above is left open over the bottom drawer's handle",
+     "free_m": 0.125,
+     "say": "push the open small drawer shut by its pull",
+     "target": {
+      "name": "small_drawer",
+      "size": [
+       0.06,
+       0.014,
+       0.137
+      ],
+      "mass": 0.55,
+      "mu": 0.4,
+      "faces": [
+       2
+      ]
+     },
+     "pick": {
+      "center": [
+       0.48,
+       -0.1185
+      ],
+      "half": [
+       0.075,
+       0.05
+      ],
+      "surface_z": 0.786
+     },
+     "articulated": {
+      "dir": [
+       1.0,
+       0.0
+      ],
+      "closed_xy": [
+       0.38,
+       -0.1185
+      ],
+      "goal_m": 0.15,
+      "over_m": 0.004,
+      "tol_m": 0.006,
+      "load_kg": 1.5,
+      "retreat_m": 0.04
+     }
+    }
+   }
+  ],
+  "grip_depth": 0.011,
+  "top_band": 0.004,
+  "retries": 3,
+  "wide_m": 0.03,
+  "look_height": 0.3,
+  "movable": [
+   "small_drawer"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "drawer_open",
+    "kind": "joint",
+    "machine": "chest_drawer",
+    "joint": "slide",
+    "min": 0.085,
+    "max": 0.15
+   },
+   {
+    "name": "drawer_at_rest",
+    "kind": "at_rest",
+    "object": "drawer"
+   },
+   {
+    "name": "drawer_let_go",
+    "kind": "released",
+    "object": "drawer"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.15,
+   -0.85,
+   1.3
+  ],
+  "target": [
+   0.52,
+   -0.04,
+   0.88
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "sample_chest"
+   ],
+   "of_color": [
+    "#6a4a30",
+    "#4e3624"
+   ],
+   "roughness": 0.6,
+   "texture": "wood",
+   "texture_m": 0.3
+  },
+  {
+   "items": [
+    "sample_chest",
+    "drawer",
+    "small_drawer"
+   ],
+   "of_color": [
+    "#76563a"
+   ],
+   "roughness": 0.55,
+   "texture": "wood",
+   "texture_m": 0.3
+  },
+  {
+   "items": [
+    "sample_chest",
+    "drawer",
+    "small_drawer"
+   ],
+   "of_color": [
+    "#b08d3c"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.85,
+   "texture": "brushed",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "sample_chest",
+    "drawer",
+    "small_drawer"
+   ],
+   "of_color": [
+    "#c9b48f"
+   ],
+   "roughness": 0.7,
+   "texture": "wood",
+   "texture_m": 0.3
+  },
+  {
+   "items": [
+    "drawer",
+    "small_drawer"
+   ],
+   "of_color": [
+    "#6a4a30"
+   ],
+   "roughness": 0.6,
+   "texture": "wood",
+   "texture_m": 0.3
+  },
+  {
+   "colors": [
+    "#e3c9a0"
+   ],
+   "roughness": 0.08,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8ac95"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8935f",
+    "#e3dccb",
+    "#a57c4f",
+    "#d6cdb6",
+    "#9b7b4f",
+    "#c9a46e",
+    "#8f7048"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42",
+    "#8d9093"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#716a60",
+    "#4a3a26"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#b59a6e",
+    "#c2a77a",
+    "#a88a5e",
+    "#9c7f56",
+    "#b08f62",
+    "#8f6f48"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#c98a1f",
+    "#3f4f6b",
+    "#2a2a2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    0.95,
+    2.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.45,
+    1.0,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "articulated": [
+  {
+   "id": "chest_drawer",
+   "body": "drawer",
+   "joint": "slide",
+   "type": "prismatic",
+   "anchor": [
+    0.68,
+    -0.04,
+    0.821
+   ],
+   "dir": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "damping": 25.0,
+   "affordances": {
+    "handle": [
+     0.502,
+     -0.06,
+     0.826
+    ]
+   },
+   "note": "oak drawer on wooden runners: damping 25 N s/m = the runners' drag as a viscous term (estimate; Coulomb friction is not modelled); closed stop = the front on the chest's front edges, open stop = the tab on its back meeting the bottom bay's front top rail; the joint coordinate is the opening from the closed pose (the body's authored pose is closed; a start opening is layout)"
+  },
+  {
+   "id": "chest_small_drawer",
+   "body": "small_drawer",
+   "joint": "slide",
+   "type": "prismatic",
+   "anchor": [
+    0.705,
+    -0.1185,
+    0.905
+   ],
+   "dir": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "damping": 15.0,
+   "affordances": {
+    "handle": [
+     0.53,
+     -0.1185,
+     0.923
+    ]
+   },
+   "note": "small oak drawer: damping 15 N s/m (estimate, viscous); stops as the wide drawer's (its own bay's rail); the joint coordinate is the opening from the closed pose (the body's authored pose is closed; a start opening is layout)"
+  }
+ ],
+ "origin": "first-time",
+ "family": 3,
+ "scene_sha256": {
+  "mjcf": "53e3dcb1323e66a2593dfe932112af30f9d44f579d748e031ce67aa9f8209deb",
+  "usd": "e890576ce49f21954b576e755666d70133421dac6cdb32b2055e80ddf20e0bb0",
+  "isaac": "cf61ed03ae7ca2f60852f66148b74687a92b68ae14ec63dfc2d2baaf23aef677",
+  "realism": "73a156f5a845e9cbe1237f21af126323d7e06fd3356ae1e3b486d17033d5b8de",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "c323b90d24eedd8f7f6e3ff6cc47db16d86bc6e1aec37aa00513a57af24a5e0e",
+  "realism4": "e6fee3658e0f5d8f3eff0111c8a798a2e42b67e23b8412efe163c27ea33b4a61"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T831/nominal/reg": 1.0,
+    "T831/nominal/hard": 1.0,
+    "T831/v:open/reg": 0.0,
+    "T831/v:open/hard": 0.0,
+    "T831/v:ajar/reg": 0.0,
+    "T831/v:ajar/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T831/reference/20261124T1202Z",
+   "box": "jh-jh-era2-f3-s2-1",
+   "lanes": 1,
+   "decision": "D83",
+   "at": "2026-11-24T12:28Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T13:15Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T831/nominal/reg": 1.0,
+    "T831/nominal/hard": 1.0,
+    "T831/v:open/reg": 1.0,
+    "T831/v:open/hard": 1.0,
+    "T831/v:ajar/reg": 1.0,
+    "T831/v:ajar/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "ee3aff9083a2d975",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T831/20261124T1202Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pass",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-open-reg-16",
+     "v-open-hard-16",
+     "v-ajar-reg-16",
+     "v-ajar-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.9147,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 4,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 85.9,
+     "min": 44.7,
+     "max": 106.5,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z-w2/task",
+    "at": "2026-11-24T13:09Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z",
+    "canary_rule": "void-v1",
+    "attempts_max": 7,
+    "arms": {
+     "task": {
+      "answers": 30,
+      "lost": 0,
+      "lost_rate": 0.0,
+      "over_lost_max": false,
+      "calls": 38,
+      "refused_calls": 8,
+      "refusal_rate": 0.211,
+      "second_pass_calls": 0,
+      "by_question": [
+       {
+        "q": 1,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 2,
+        "calls": 9,
+        "refused_calls": 3,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.333,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 3,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 4,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 5,
+        "calls": 11,
+        "refused_calls": 5,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.455,
+        "lost_rate": 0.0
+       }
+      ],
+      "by_probe": {
+       "nominal-reg-16": {
+        "calls": 6,
+        "refused_calls": 1,
+        "answers": 5,
+        "lost": 0
+       },
+       "nominal-hard-16": {
+        "calls": 8,
+        "refused_calls": 3,
+        "answers": 5,
+        "lost": 0
+       },
+       "v-open-reg-16": {
+        "calls": 5,
+        "refused_calls": 0,
+        "answers": 5,
+        "lost": 0
+       },
+       "v-open-hard-16": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "v-ajar-reg-16": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "v-ajar-hard-16": {
+        "calls": 5,
+        "refused_calls": 0,
+        "answers": 5,
+        "lost": 0
+       }
+      },
+      "worst_probe": "nominal-hard-16"
+     },
+     "control_dressed": {
+      "answers": 30,
+      "lost": 0,
+      "lost_rate": 0.0,
+      "over_lost_max": false,
+      "calls": 58,
+      "refused_calls": 28,
+      "refusal_rate": 0.483,
+      "second_pass_calls": 0,
+      "by_question": [
+       {
+        "q": 1,
+        "calls": 14,
+        "refused_calls": 8,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.571,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 2,
+        "calls": 17,
+        "refused_calls": 11,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.647,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 3,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 4,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 5,
+        "calls": 15,
+        "refused_calls": 9,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.6,
+        "lost_rate": 0.0
+       }
+      ],
+      "by_probe": {
+       "nominal-reg": {
+        "calls": 11,
+        "refused_calls": 6,
+        "answers": 5,
+        "lost": 0
+       },
+       "nominal-hard": {
+        "calls": 10,
+        "refused_calls": 5,
+        "answers": 5,
+        "lost": 0
+       },
+       "light_change-reg": {
+        "calls": 8,
+        "refused_calls": 3,
+        "answers": 5,
+        "lost": 0
+       },
+       "distractors_near-reg": {
+        "calls": 8,
+        "refused_calls": 3,
+        "answers": 5,
+        "lost": 0
+       },
+       "camera_noise-reg": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "cart_offset-reg": {
+        "calls": 14,
+        "refused_calls": 9,
+        "answers": 5,
+        "lost": 0
+       }
+      },
+      "worst_probe": "cart_offset-reg"
+     },
+     "control": {
+      "answers": 30,
+      "lost": 0,
+      "lost_rate": 0.0,
+      "over_lost_max": false,
+      "calls": 51,
+      "refused_calls": 21,
+      "refusal_rate": 0.412,
+      "second_pass_calls": 0,
+      "by_question": [
+       {
+        "q": 1,
+        "calls": 12,
+        "refused_calls": 6,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.5,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 2,
+        "calls": 12,
+        "refused_calls": 6,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.5,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 3,
+        "calls": 12,
+        "refused_calls": 6,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.5,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 4,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 5,
+        "calls": 9,
+        "refused_calls": 3,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.333,
+        "lost_rate": 0.0
+       }
+      ],
+      "by_probe": {
+       "nominal-reg": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "nominal-hard": {
+        "calls": 12,
+        "refused_calls": 7,
+        "answers": 5,
+        "lost": 0
+       },
+       "light_change-reg": {
+        "calls": 5,
+        "refused_calls": 0,
+        "answers": 5,
+        "lost": 0
+       },
+       "distractors_near-reg": {
+        "calls": 6,
+        "refused_calls": 1,
+        "answers": 5,
+        "lost": 0
+       },
+       "camera_noise-reg": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "cart_offset-reg": {
+        "calls": 14,
+        "refused_calls": 9,
+        "answers": 5,
+        "lost": 0
+       }
+      },
+      "worst_probe": "cart_offset-reg"
+     }
+    },
+    "void": false,
+    "void_arms": [],
+    "lineage": 10,
+    "draw": {
+     "rule": "fresh-after-void v1",
+     "fresh": false,
+     "probes": [
+      "nominal-reg-16",
+      "nominal-hard-16",
+      "v-open-reg-16",
+      "v-open-hard-16",
+      "v-ajar-reg-16",
+      "v-ajar-hard-16"
+     ],
+     "replaces": null,
+     "skipped_void_windows": [],
+     "skipped_probes": []
+    },
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C4-20261124T1225Z/control",
+      "at": "2026-11-24T12:37Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.9284,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C4-20261124T1225Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 85.9,
+      "instrument_blind": false,
+      "canary_rule": "void-v1",
+      "lineage": 10,
+      "attempts_max": 7,
+      "void": false,
+      "void_arms": [],
+      "arms": {
+       "task": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 43,
+        "refused_calls": 13,
+        "refusal_rate": 0.302,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 7,
+          "refused_calls": 1,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.143,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 12,
+          "refused_calls": 6,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.5,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 7,
+          "refused_calls": 1,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.143,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 11,
+          "refused_calls": 5,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.455,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard-16": {
+          "calls": 14,
+          "refused_calls": 9,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-open-reg-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-open-hard-16": {
+          "calls": 9,
+          "refused_calls": 4,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-ajar-reg-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-ajar-hard-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "nominal-hard-16"
+       },
+       "control_dressed": {
+        "answers": 30,
+        "lost": 1,
+        "lost_rate": 0.033,
+        "over_lost_max": false,
+        "calls": 54,
+        "refused_calls": 25,
+        "refusal_rate": 0.463,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 15,
+          "refused_calls": 10,
+          "answers": 6,
+          "lost": 1,
+          "refusal_rate": 0.667,
+          "lost_rate": 0.167
+         },
+         {
+          "q": 2,
+          "calls": 15,
+          "refused_calls": 9,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.6,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 11,
+          "refused_calls": 5,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.455,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 7,
+          "refused_calls": 1,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.143,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg": {
+          "calls": 10,
+          "refused_calls": 5,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "light_change-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "distractors_near-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "camera_noise-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "cart_offset-reg": {
+          "calls": 16,
+          "refused_calls": 12,
+          "answers": 5,
+          "lost": 1
+         }
+        },
+        "worst_probe": "cart_offset-reg"
+       },
+       "control": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 46,
+        "refused_calls": 16,
+        "refusal_rate": 0.348,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 7,
+          "refused_calls": 1,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.143,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 13,
+          "refused_calls": 7,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.538,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 11,
+          "refused_calls": 5,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.455,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 9,
+          "refused_calls": 3,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.333,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "light_change-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "distractors_near-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "camera_noise-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "cart_offset-reg": {
+          "calls": 12,
+          "refused_calls": 7,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "cart_offset-reg"
+       }
+      },
+      "draw": {
+       "rule": "fresh-after-void v1",
+       "fresh": false,
+       "probes": [
+        "nominal-reg-16",
+        "nominal-hard-16",
+        "v-open-reg-16",
+        "v-open-hard-16",
+        "v-ajar-reg-16",
+        "v-ajar-hard-16"
+       ],
+       "replaces": null,
+       "skipped_void_windows": [],
+       "skipped_probes": []
+      }
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z/control",
+      "at": "2026-11-24T13:09Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.9147,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 85.9,
+      "instrument_blind": false,
+      "canary_rule": "void-v1",
+      "lineage": 10,
+      "attempts_max": 7,
+      "void": false,
+      "void_arms": [],
+      "arms": {
+       "task": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 38,
+        "refused_calls": 8,
+        "refusal_rate": 0.211,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 9,
+          "refused_calls": 3,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.333,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 11,
+          "refused_calls": 5,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.455,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg-16": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard-16": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-open-reg-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-open-hard-16": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-ajar-reg-16": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-ajar-hard-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "nominal-hard-16"
+       },
+       "control_dressed": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 58,
+        "refused_calls": 28,
+        "refusal_rate": 0.483,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 14,
+          "refused_calls": 8,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.571,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 17,
+          "refused_calls": 11,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.647,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 15,
+          "refused_calls": 9,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.6,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg": {
+          "calls": 11,
+          "refused_calls": 6,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard": {
+          "calls": 10,
+          "refused_calls": 5,
+          "answers": 5,
+          "lost": 0
+         },
+         "light_change-reg": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "distractors_near-reg": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "camera_noise-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "cart_offset-reg": {
+          "calls": 14,
+          "refused_calls": 9,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "cart_offset-reg"
+       },
+       "control": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 51,
+        "refused_calls": 21,
+        "refusal_rate": 0.412,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 12,
+          "refused_calls": 6,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.5,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 12,
+          "refused_calls": 6,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.5,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 12,
+          "refused_calls": 6,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.5,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 9,
+          "refused_calls": 3,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.333,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard": {
+          "calls": 12,
+          "refused_calls": 7,
+          "answers": 5,
+          "lost": 0
+         },
+         "light_change-reg": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "distractors_near-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "camera_noise-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "cart_offset-reg": {
+          "calls": 14,
+          "refused_calls": 9,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "cart_offset-reg"
+       }
+      },
+      "draw": {
+       "rule": "fresh-after-void v1",
+       "fresh": false,
+       "probes": [
+        "nominal-reg-16",
+        "nominal-hard-16",
+        "v-open-reg-16",
+        "v-open-hard-16",
+        "v-ajar-reg-16",
+        "v-ajar-hard-16"
+       ],
+       "replaces": null,
+       "skipped_void_windows": [],
+       "skipped_probes": []
+      }
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C4-20261124T1225Z/control",
+       "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z/control"
+      ],
+      "reality_questions": 11,
+      "control_reality_questions": 7,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": false,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "fail"
+     }
+    ],
+    "outcome": "fail",
+    "voids": [],
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 6,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-open-reg-16",
+     "v-open-hard-16",
+     "v-ajar-reg-16",
+     "v-ajar-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": false,
+    "d_not_all_v1": false,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.1837,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 4,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 13,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 85.9,
+     "min": 44.7,
+     "max": 106.5,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z-w2/task",
+    "at": "2026-11-24T13:09Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z",
+    "canary_rule": "void-v1",
+    "attempts_max": 7,
+    "arms": {
+     "task": {
+      "answers": 30,
+      "lost": 0,
+      "lost_rate": 0.0,
+      "over_lost_max": false,
+      "calls": 38,
+      "refused_calls": 8,
+      "refusal_rate": 0.211,
+      "second_pass_calls": 0,
+      "by_question": [
+       {
+        "q": 1,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 2,
+        "calls": 9,
+        "refused_calls": 3,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.333,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 3,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 4,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 5,
+        "calls": 11,
+        "refused_calls": 5,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.455,
+        "lost_rate": 0.0
+       }
+      ],
+      "by_probe": {
+       "nominal-reg-16": {
+        "calls": 6,
+        "refused_calls": 1,
+        "answers": 5,
+        "lost": 0
+       },
+       "nominal-hard-16": {
+        "calls": 8,
+        "refused_calls": 3,
+        "answers": 5,
+        "lost": 0
+       },
+       "v-open-reg-16": {
+        "calls": 5,
+        "refused_calls": 0,
+        "answers": 5,
+        "lost": 0
+       },
+       "v-open-hard-16": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "v-ajar-reg-16": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "v-ajar-hard-16": {
+        "calls": 5,
+        "refused_calls": 0,
+        "answers": 5,
+        "lost": 0
+       }
+      },
+      "worst_probe": "nominal-hard-16"
+     },
+     "control_dressed": {
+      "answers": 30,
+      "lost": 0,
+      "lost_rate": 0.0,
+      "over_lost_max": false,
+      "calls": 58,
+      "refused_calls": 28,
+      "refusal_rate": 0.483,
+      "second_pass_calls": 0,
+      "by_question": [
+       {
+        "q": 1,
+        "calls": 14,
+        "refused_calls": 8,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.571,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 2,
+        "calls": 17,
+        "refused_calls": 11,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.647,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 3,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 4,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 5,
+        "calls": 15,
+        "refused_calls": 9,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.6,
+        "lost_rate": 0.0
+       }
+      ],
+      "by_probe": {
+       "nominal-reg": {
+        "calls": 11,
+        "refused_calls": 6,
+        "answers": 5,
+        "lost": 0
+       },
+       "nominal-hard": {
+        "calls": 10,
+        "refused_calls": 5,
+        "answers": 5,
+        "lost": 0
+       },
+       "light_change-reg": {
+        "calls": 8,
+        "refused_calls": 3,
+        "answers": 5,
+        "lost": 0
+       },
+       "distractors_near-reg": {
+        "calls": 8,
+        "refused_calls": 3,
+        "answers": 5,
+        "lost": 0
+       },
+       "camera_noise-reg": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "cart_offset-reg": {
+        "calls": 14,
+        "refused_calls": 9,
+        "answers": 5,
+        "lost": 0
+       }
+      },
+      "worst_probe": "cart_offset-reg"
+     },
+     "control": {
+      "answers": 30,
+      "lost": 0,
+      "lost_rate": 0.0,
+      "over_lost_max": false,
+      "calls": 51,
+      "refused_calls": 21,
+      "refusal_rate": 0.412,
+      "second_pass_calls": 0,
+      "by_question": [
+       {
+        "q": 1,
+        "calls": 12,
+        "refused_calls": 6,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.5,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 2,
+        "calls": 12,
+        "refused_calls": 6,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.5,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 3,
+        "calls": 12,
+        "refused_calls": 6,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.5,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 4,
+        "calls": 6,
+        "refused_calls": 0,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.0,
+        "lost_rate": 0.0
+       },
+       {
+        "q": 5,
+        "calls": 9,
+        "refused_calls": 3,
+        "answers": 6,
+        "lost": 0,
+        "refusal_rate": 0.333,
+        "lost_rate": 0.0
+       }
+      ],
+      "by_probe": {
+       "nominal-reg": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "nominal-hard": {
+        "calls": 12,
+        "refused_calls": 7,
+        "answers": 5,
+        "lost": 0
+       },
+       "light_change-reg": {
+        "calls": 5,
+        "refused_calls": 0,
+        "answers": 5,
+        "lost": 0
+       },
+       "distractors_near-reg": {
+        "calls": 6,
+        "refused_calls": 1,
+        "answers": 5,
+        "lost": 0
+       },
+       "camera_noise-reg": {
+        "calls": 7,
+        "refused_calls": 2,
+        "answers": 5,
+        "lost": 0
+       },
+       "cart_offset-reg": {
+        "calls": 14,
+        "refused_calls": 9,
+        "answers": 5,
+        "lost": 0
+       }
+      },
+      "worst_probe": "cart_offset-reg"
+     }
+    },
+    "void": false,
+    "void_arms": [],
+    "lineage": 10,
+    "draw": {
+     "rule": "fresh-after-void v1",
+     "fresh": false,
+     "probes": [
+      "nominal-reg-16",
+      "nominal-hard-16",
+      "v-open-reg-16",
+      "v-open-hard-16",
+      "v-ajar-reg-16",
+      "v-ajar-hard-16"
+     ],
+     "replaces": null,
+     "skipped_void_windows": [],
+     "skipped_probes": []
+    },
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C4-20261124T1225Z/control-dressed",
+      "at": "2026-11-24T12:37Z",
+      "reality_questions": 5,
+      "control_reality_questions": 5,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "inconclusive",
+      "usd": 3.1846,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C4-20261124T1225Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 85.9,
+      "instrument_blind": false,
+      "canary_rule": "void-v1",
+      "lineage": 10,
+      "attempts_max": 7,
+      "void": false,
+      "void_arms": [],
+      "arms": {
+       "task": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 43,
+        "refused_calls": 13,
+        "refusal_rate": 0.302,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 7,
+          "refused_calls": 1,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.143,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 12,
+          "refused_calls": 6,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.5,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 7,
+          "refused_calls": 1,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.143,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 11,
+          "refused_calls": 5,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.455,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard-16": {
+          "calls": 14,
+          "refused_calls": 9,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-open-reg-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-open-hard-16": {
+          "calls": 9,
+          "refused_calls": 4,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-ajar-reg-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-ajar-hard-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "nominal-hard-16"
+       },
+       "control_dressed": {
+        "answers": 30,
+        "lost": 1,
+        "lost_rate": 0.033,
+        "over_lost_max": false,
+        "calls": 54,
+        "refused_calls": 25,
+        "refusal_rate": 0.463,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 15,
+          "refused_calls": 10,
+          "answers": 6,
+          "lost": 1,
+          "refusal_rate": 0.667,
+          "lost_rate": 0.167
+         },
+         {
+          "q": 2,
+          "calls": 15,
+          "refused_calls": 9,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.6,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 11,
+          "refused_calls": 5,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.455,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 7,
+          "refused_calls": 1,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.143,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg": {
+          "calls": 10,
+          "refused_calls": 5,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "light_change-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "distractors_near-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "camera_noise-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "cart_offset-reg": {
+          "calls": 16,
+          "refused_calls": 12,
+          "answers": 5,
+          "lost": 1
+         }
+        },
+        "worst_probe": "cart_offset-reg"
+       },
+       "control": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 46,
+        "refused_calls": 16,
+        "refusal_rate": 0.348,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 7,
+          "refused_calls": 1,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.143,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 13,
+          "refused_calls": 7,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.538,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 11,
+          "refused_calls": 5,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.455,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 9,
+          "refused_calls": 3,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.333,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "light_change-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "distractors_near-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "camera_noise-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "cart_offset-reg": {
+          "calls": 12,
+          "refused_calls": 7,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "cart_offset-reg"
+       }
+      },
+      "draw": {
+       "rule": "fresh-after-void v1",
+       "fresh": false,
+       "probes": [
+        "nominal-reg-16",
+        "nominal-hard-16",
+        "v-open-reg-16",
+        "v-open-hard-16",
+        "v-ajar-reg-16",
+        "v-ajar-hard-16"
+       ],
+       "replaces": null,
+       "skipped_void_windows": [],
+       "skipped_probes": []
+      }
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z/control-dressed",
+      "at": "2026-11-24T13:09Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.1837,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 85.9,
+      "instrument_blind": false,
+      "canary_rule": "void-v1",
+      "lineage": 10,
+      "attempts_max": 7,
+      "void": false,
+      "void_arms": [],
+      "arms": {
+       "task": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 38,
+        "refused_calls": 8,
+        "refusal_rate": 0.211,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 9,
+          "refused_calls": 3,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.333,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 11,
+          "refused_calls": 5,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.455,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg-16": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard-16": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-open-reg-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-open-hard-16": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-ajar-reg-16": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "v-ajar-hard-16": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "nominal-hard-16"
+       },
+       "control_dressed": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 58,
+        "refused_calls": 28,
+        "refusal_rate": 0.483,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 14,
+          "refused_calls": 8,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.571,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 17,
+          "refused_calls": 11,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.647,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 15,
+          "refused_calls": 9,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.6,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg": {
+          "calls": 11,
+          "refused_calls": 6,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard": {
+          "calls": 10,
+          "refused_calls": 5,
+          "answers": 5,
+          "lost": 0
+         },
+         "light_change-reg": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "distractors_near-reg": {
+          "calls": 8,
+          "refused_calls": 3,
+          "answers": 5,
+          "lost": 0
+         },
+         "camera_noise-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "cart_offset-reg": {
+          "calls": 14,
+          "refused_calls": 9,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "cart_offset-reg"
+       },
+       "control": {
+        "answers": 30,
+        "lost": 0,
+        "lost_rate": 0.0,
+        "over_lost_max": false,
+        "calls": 51,
+        "refused_calls": 21,
+        "refusal_rate": 0.412,
+        "second_pass_calls": 0,
+        "by_question": [
+         {
+          "q": 1,
+          "calls": 12,
+          "refused_calls": 6,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.5,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 2,
+          "calls": 12,
+          "refused_calls": 6,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.5,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 3,
+          "calls": 12,
+          "refused_calls": 6,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.5,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 4,
+          "calls": 6,
+          "refused_calls": 0,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.0,
+          "lost_rate": 0.0
+         },
+         {
+          "q": 5,
+          "calls": 9,
+          "refused_calls": 3,
+          "answers": 6,
+          "lost": 0,
+          "refusal_rate": 0.333,
+          "lost_rate": 0.0
+         }
+        ],
+        "by_probe": {
+         "nominal-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "nominal-hard": {
+          "calls": 12,
+          "refused_calls": 7,
+          "answers": 5,
+          "lost": 0
+         },
+         "light_change-reg": {
+          "calls": 5,
+          "refused_calls": 0,
+          "answers": 5,
+          "lost": 0
+         },
+         "distractors_near-reg": {
+          "calls": 6,
+          "refused_calls": 1,
+          "answers": 5,
+          "lost": 0
+         },
+         "camera_noise-reg": {
+          "calls": 7,
+          "refused_calls": 2,
+          "answers": 5,
+          "lost": 0
+         },
+         "cart_offset-reg": {
+          "calls": 14,
+          "refused_calls": 9,
+          "answers": 5,
+          "lost": 0
+         }
+        },
+        "worst_probe": "cart_offset-reg"
+       }
+      },
+      "draw": {
+       "rule": "fresh-after-void v1",
+       "fresh": false,
+       "probes": [
+        "nominal-reg-16",
+        "nominal-hard-16",
+        "v-open-reg-16",
+        "v-open-hard-16",
+        "v-ajar-reg-16",
+        "v-ajar-hard-16"
+       ],
+       "replaces": null,
+       "skipped_void_windows": [],
+       "skipped_probes": []
+      }
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T831/canary/20261124T1202Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C4-20261124T1225Z/control-dressed",
+       "/data/jane-hegemon/sealed/ft-validate/_f3s2b/controls/C5-20261124T1256Z/control-dressed"
+      ],
+      "reality_questions": 11,
+      "control_reality_questions": 9,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": true,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "pass"
+     }
+    ],
+    "outcome": "pass",
+    "voids": [],
+    "admission": "pooled-2w v1"
+   },
+   "canary_rule": "void-v1",
+   "lineage": 10
+  },
+  "passed": true,
+  "dropped": null
+ },
+ "pool": "ready"
+}
