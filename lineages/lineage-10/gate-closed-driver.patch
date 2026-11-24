@@ -1,8 +1,8 @@
 diff --git a/scripts/lineages.py b/scripts/lineages.py
-index 74e012cc..e7788f06 100644
+index 74e012cc..0e760693 100644
 --- a/scripts/lineages.py
 +++ b/scripts/lineages.py
-@@ -180,6 +180,17 @@ OVERRIDE_REQUIRED = {"library", "library_sha", "requires_exam_key", "label", "de
+@@ -180,6 +180,33 @@ OVERRIDE_REQUIRED = {"library", "library_sha", "requires_exam_key", "label", "de
  VERDICT_SOFT_GATES = ("first-time L2-on success",)   # pack/components.ts BASE_SOFT_GATES (D75 addendum, D80)
  
  
@@ -17,10 +17,26 @@ index 74e012cc..e7788f06 100644
 +    return str(v.get("cause") or "void (D113 rule 3)") if v.get("void") is True else None
 +
 +
++def void_lines(runs: Path | None = None) -> list[str]:
++    """D113 rule 11 (lineage 10+): one LAST.md line per void generation of a lineage that has not ended, shown until
++    the next generation's verdict, so Hegemon looks at the rig before that generation finishes. The pack writes the
++    event (`generation-void`) and void.json; without a void.json (every lineage before 10) nothing."""
++    out = []
++    for f in sorted((runs or RUNS).glob("lineage-*/gens/gen-*/void.json")):
++        run, v = f.parent.parent.parent, jload(f)
++        g = v.get("gen") if isinstance(v, dict) and v.get("void") is True else None
++        if not isinstance(g, int) or (run / "ended.json").exists() or (run / "gens" / f"gen-{g + 1}" / "record.json").exists():
++            continue
++        again = " (the SECOND void in a row)" if gen_void(run, g - 1) else ""
++        out.append(f"VOID: {run.name} gen {g}{again} (D113 rule 3): {str(v.get('cause') or '')[:200]}; no verdict, its "
++                   f"candidates run again in gen {g + 1}; look at the rig before gen {g + 1} finishes (D113 rule 11)")
++    return out
++
++
  def verdict_rows(run: Path) -> list[dict]:
      """[{gen, decided, decision, class, line, candidates}] from gens/gen-*/record.json and components.json (effects)."""
      led = jload(run / "components.json", {}) or {}
-@@ -205,6 +216,12 @@ def verdict_rows(run: Path) -> list[dict]:
+@@ -205,6 +232,12 @@ def verdict_rows(run: Path) -> list[dict]:
                            "significant, gate-blocked" if sig_blocked else "not promoted",
                            "dO": e.get("dO", obj.get("delta")), "ciO": e.get("ciO", obj.get("ci90")), "lowerO": lower,
                            "dK": e.get("dK"), "dF": e.get("dF"), "gates": gates})
@@ -33,7 +49,15 @@ index 74e012cc..e7788f06 100644
          decision = "promoted" if rec.get("winner") else "retained"
          blocked = [x for x in cands if x["class"] == "significant, gate-blocked"]
          klass = "promoted" if rec.get("winner") else ("significant, gate-blocked" if blocked else "retained")
-@@ -1928,6 +1945,16 @@ class Driver:
+@@ -1608,6 +1641,7 @@ class Driver:
+             rc = jload(f)
+             if isinstance(rc, dict) and rc.get("at") and t - parse_iso(rc["at"]) < 24 * 3600:
+                 lines += [f"REPEAT: lineage {rc.get('lineage')}: {x}" for x in rc.get("lines") or []]
++        lines += void_lines()   # D113 rule 11: a void generation (the pack's gens/gen-K/void.json); Hegemon reads it here
+         if lines:
+             lines.append("")
+         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
+@@ -1928,6 +1962,16 @@ class Driver:
          run = RUNS / f"lineage-{n}"
          g = int(rule["gen"])
          rec = jload(run / "gens" / f"gen-{g}" / "record.json")
@@ -52,10 +76,10 @@ index 74e012cc..e7788f06 100644
          if rule.get("mode") == "era2-step":   # D99: the step ends at gen g's verdict, promoted (final) or not
 diff --git a/scripts/tests/test_void_gen.py b/scripts/tests/test_void_gen.py
 new file mode 100644
-index 00000000..73065352
+index 00000000..575c5b54
 --- /dev/null
 +++ b/scripts/tests/test_void_gen.py
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,96 @@
 +"""D113 rule 3 (lineage 10+, branch l10-gate-closed; driver patch lineages/lineage-10/gate-closed-driver.patch): a void
 +generation is no verdict. The era-2 step end rule (end_after_gen) does not fire on it and applies at the next generation's
 +verdict instead (the lineage goes straight on); the verdict rows say void, never "champion retained". Either flavour of
@@ -64,11 +88,17 @@ index 00000000..73065352
 +
 +import json
 +
-+from scripts import lineages as L
 +from scripts.tests.test_era2 import Era2EndRule
++# the module the test world patches (RUNS, DRIVER_DIR): `from scripts import lineages` is a second, UNPATCHED copy whose
++# override_path(10) is the live driver dir's seed-override-lineage-10.json (jh-gate-review: never touch it from a test)
++from scripts.tests.test_lineages import L
 +
 +
 +class VoidGeneration(Era2EndRule):
++    def setUp(self):
++        super().setUp()
++        self.assertTrue(str(L.DRIVER_DIR).startswith(str(self.tmp)) and str(L.RUNS).startswith(str(self.tmp)))   # never the live dirs
++
 +    def void(self, g: int, core: bool = True):
 +        gd = self.run9 / "gens" / f"gen-{g}"
 +        gd.mkdir(parents=True, exist_ok=True)
@@ -108,6 +138,39 @@ index 00000000..73065352
 +        self.assertIn("**void** (D113 rule 3)", rows[0]["line"])
 +        self.assertNotIn("retained by", rows[0]["line"])
 +        self.assertIsNone(L.gen_void(self.run9, 2))
++
++
++    def test_rule_11_last_md_says_void_until_the_next_verdict(self):
++        """D113 rule 11: Hegemon is told at the first void (LAST.md; the pack's `generation-void` event is the event)."""
++        self.assertEqual(L.void_lines(), [])   # no void.json anywhere (every lineage before 10): nothing
++        self.void(1)
++        self.d.last_md("running")
++        last = (L.DRIVER_DIR / "LAST.md").read_text()
++        self.assertIn("VOID: lineage-9 gen 1 (D113 rule 3): the same-generation champion repeat was short", last)
++        self.assertIn("before gen 2 finishes (D113 rule 11)", last)
++        g2 = self.run9 / "gens" / "gen-2"
++        g2.mkdir(parents=True, exist_ok=True)
++        (g2 / "void.json").write_text(json.dumps({"gen": 2, "void": True, "cause": "short again"}))
++        (g2 / "record.json").write_text(json.dumps({"gen": 2, "winner": None, "void": "D113 rule 3: short again"}))
++        lines = L.void_lines()   # gen 1's line ends at gen 2's record; gen 2's line says it is the second in a row
++        self.assertEqual(len(lines), 1)
++        self.assertIn("lineage-9 gen 2 (the SECOND void in a row)", lines[0])
++        (self.run9 / "gens" / "gen-3").mkdir(parents=True, exist_ok=True)
++        (self.run9 / "gens" / "gen-3" / "record.json").write_text(json.dumps({"gen": 3, "winner": None}))
++        self.assertEqual(L.void_lines(), [])
++        (self.run9 / "gens" / "gen-3" / "record.json").unlink()
++        (self.run9 / "ended.json").write_text("{}")   # an ended lineage's old void is no news
++        self.assertEqual(L.void_lines(), [])
++
++    def test_a_real_end_is_not_swallowed(self):
++        """No void file: a retained generation 1 still ends the step lineage at once (and the D113 code reads nothing)."""
++        self.state("g0-jane-harness-seed")
++        self.verdict(None)
++        d: dict = {}
++        out = self.d.end_rule(9, d, "jane-lineage-9")
++        self.assertIn("fired at gen 1", out)
++        self.assertEqual(self.stops, ["jane-lineage-9"])
++        self.assertNotIn("end_rule_void", d)
 +
 +
 +if __name__ == "__main__":

@@ -1,11 +1,20 @@
 D113 (the champion repeat first; the gate fails closed) for lineages/lineage-10/BOUNDARY.md and pack/ADOPTION-RULE.lineage-10.md:
-worker jh-gate-closed, Nov 24 2026. NOT for the driver (it applies only boundary.patch) and NOT applied to main by this
-worker: era2-freeze-l10 applies it by hand before the freeze (git apply --check, then git apply), AFTER
-lineages/lineage-10/repeat-first-BOUNDARY.patch (base: origin/main fdbfddf4's BOUNDARY.md with that patch applied, and
-origin/main's ADOPTION-RULE.lineage-10.md). The rule file is pre-registered: of the two Selection paragraphs this patch
-writes, keep exactly ONE before the freeze: the first if l10-gate-closed is merged (and hegemon PR #18 is in
-~/src/hegemon), the second (the D113 rule 7 interim) if it is not. No threshold beyond D113's 90 % and 6 h.
-Everything above the first --- line is ignored by git apply.
+worker jh-gate-closed, Nov 24 2026; ADOPTION-RULE text brought to D113 rules 8-11 by jh-gate-review (14:10Z).
+- pack/ADOPTION-RULE.lineage-10.md: applied at the final build by era2-freeze-l10's rule_variant.py
+  (`git apply --include='pack/*'`), which keeps exactly ONE Selection paragraph: `ship` (l10-gate-closed merged) or
+  `interim` (D113 rule 7). jh-gate-review's verdict: SHIP. The paragraph now says rule 8 (a void generation is run
+  again whole: all its candidates carried, every slot, the drafter's included; the drafter drafts again in the
+  generation after), rule 9 (void when the one rerun has ended short, or at 6 h, whichever first), rule 10 (the dev
+  arm; the guard repeat never voids) and rule 11 (the end applies at the first generation with a verdict). Checked:
+  applies on main's ADOPTION-RULE.lineage-10.md (blob 7685dd2) and rule_variant.py finds its markers in both modes.
+- lineages/lineage-10/BOUNDARY.md: the hunk below is HISTORICAL. era2-freeze-l10 applied it to main in 0001995a;
+  jh-gate-review then updated main's D113 section directly (rules 8-11, the driver patch on main, the core step).
+  Do not apply the BOUNDARY.md hunk again (git apply --include='pack/*' skips it).
+- The core step (hegemon PR #18, merged by jh-gate-review; see main's BOUNDARY.md D113 section and freeze-l10.md
+  "jh-gate-review"): update the core checkout ~/src/hegemon to the merge commit AFTER lineage 9's final ends and BEFORE
+  lineage 10 starts, then run the pack suites against it (node --test pack/test/*.test.ts, single worker; the
+  gate-closed e2e must print no "NOT honoured" and take its hook branch).
+Everything above the first diff line is ignored by git apply.
 
 diff --git a/lineages/lineage-10/BOUNDARY.md b/lineages/lineage-10/BOUNDARY.md
 index d788ea3..4a6fe02 100644
@@ -119,10 +128,10 @@ index d788ea3..4a6fe02 100644
  4. **The cut-off** (Hegemon: lineage 9's generation-1 nights have ended): tasks READY on main then are the exam's.
     **P3:** `l10-veil-scrub` + the folded `boundary.patch` (vlm cells + narrow night order + D110's frozen veil hunks)
 diff --git a/pack/ADOPTION-RULE.lineage-10.md b/pack/ADOPTION-RULE.lineage-10.md
-index 7685dd2..a3d0179 100644
+index 7685dd2..46c0197 100644
 --- a/pack/ADOPTION-RULE.lineage-10.md
 +++ b/pack/ADOPTION-RULE.lineage-10.md
-@@ -286,9 +286,25 @@ As in lineage 2, the candidate must pass all of these:
+@@ -286,9 +286,28 @@ As in lineage 2, the candidate must pass all of these:
    libraries are run again on every dev cell (L2 off and L2 on, `evals/g<K>-champ-repeat.json`). These arms are started
    with the generation's first candidate dev arm and run on the same lanes during the same hours, so rig drift between
    generations cannot move a candidate's verdict. A candidate passes selection only if it passes both comparisons.
@@ -133,14 +142,17 @@ index 7685dd2..a3d0179 100644
 +  same-generation score counts only when at least 90 % of the champion's expected dev cells are valid in it, the same
 +  bar a candidate's dev arm must pass; the paired comparison uses the cells valid on both sides. If, when the
 +  candidates have been scored, the repeat is missing or below that bar, its missing cells are run once more (the cells
-+  already measured are kept). If it is still below the bar after that, or 6 hours after the last candidate's dev arm
-+  finished, whichever comes first, the generation is **void**: no candidate is promoted, the champion is not recorded as
-+  retained, the plateau counter does not move, and the generation's candidates are carried into the next generation by
-+  the carry path of D92 (as many as leave the drafter one slot). The generation's record, its events and lineage.log
-+  name the void and its cause. A void generation is not a verdict for the step's end (`era2_step.end_after_gen`): the
-+  lineage goes straight on and the end applies at the next verdict. The gate never judges a candidate without the
-+  same-generation score: if it cannot find it (after a restart, a moved run directory, a stored arm), the lineage stops
-+  with the reason; it never falls back to the stored cells and never skips the comparison.
++  already measured are kept). If it is still below the bar when that one rerun has ended, or 6 hours after the last
++  candidate's dev arm finished, whichever comes first, the generation is **void**: no candidate is promoted, the
++  champion is not recorded as retained, the plateau counter does not move, and the generation is run again whole: all
++  of its candidates are carried into the next generation by the carry path of D92 and take all of its slots, the
++  drafter's included; the drafter drafts again in the generation after. The champion's guard repeat is measurement only
++  and never voids a generation. The generation's record, its events and lineage.log name the void and its cause. A void
++  generation is not a verdict for the step's end (`era2_step.end_after_gen`): the lineage goes straight on and the end
++  applies at the first generation that has a verdict; two void generations in a row stop nothing either. The gate never
++  judges a candidate without the same-generation score: if it cannot find it (after a restart, a moved run directory,
++  a stored arm), the lineage stops with the reason; it never falls back to the stored cells and never skips the
++  comparison.
 +  *If the gate code of D113 rules 2 to 4 is not in this lineage, this paragraph replaces the one above (D113 rule 7):*
 +  the repeat's arms take free lanes first and selection uses the same-generation score as written above, but no
 +  promotion is final until Hegemon has checked the same-generation repeat by hand against D113 rules 2 and 3 (the

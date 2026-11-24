@@ -59,6 +59,10 @@ test("D105 item 2 (d105-gate): the exam key runs the repeat with no switch; the 
     assert.throws(() => janeRepeatGate(g1, run, 1, rule, pack.exam), /D113 rule 4: the same-generation champion's rows .* are not there/);
     assert.throws(() => pack.gate!(g1.filter((r: { valid: boolean }) => r.valid), g0, ctx as never), /D113 rule 4/);
     assert.deepEqual(janeRepeatGate(g0, run, 1, rule, pack.exam), []);   // g0 runs: no generation >= from_gen
+    // jh-gate-review: rows whose run id names no generation do not skip the comparison (it returned [] before)
+    const anon = g1.map((r: { runId: string }) => ({ ...r, runId: r.runId.replace(/^g1-/, "x-") }));
+    assert.throws(() => janeRepeatGate(anon, run, 1, rule, pack.exam), /D113 rule 4: the selection gate cannot tell the generation/);
+    assert.throws(() => janeRepeatGate([], run, 1, rule, pack.exam), /D113 rule 4: the selection gate cannot tell the generation/);
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

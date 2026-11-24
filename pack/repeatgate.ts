@@ -112,6 +112,17 @@ export function readVoid(runDir: string, gen: number): VoidRecord | null {
   }
 }
 
+/** D113 rule 8: is `generation` the run-again of a void generation (a void record whose carry names it, with at least one
+ * candidate)? Then its carries take every slot, the drafter's included; the generation after drafts normally. */
+export function voidCarriedInto(runDir: string, generation: number): boolean {
+  const gens = join(runDir, "gens");
+  if (!runDir || !existsSync(gens)) return false;
+  return readdirSync(gens).filter((d) => /^gen-\d+$/.test(d)).some((g) => {
+    const v = readVoid(runDir, Number(g.slice(4)));
+    return v !== null && v.carry?.gen === generation && (v.carry.ids?.length ?? 0) > 0;
+  });
+}
+
 /** The clock D113 rule 3 runs on (tests and the replay inject one). `wait(ms, p)`: until `p` settles or `ms` pass. */
 export const clock = {
   now: (): number => Date.now(),

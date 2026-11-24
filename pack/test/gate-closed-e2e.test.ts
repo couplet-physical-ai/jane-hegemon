@@ -2,7 +2,8 @@
 // (`core/cli.ts run`, scripted drafter) drives the offline pack (JH_FAKE=1) under the gate key through generation 0, a
 // void generation 1 and generation 2. With a core that has Pack.voidGeneration (hegemon PR d113-void-generation) the void
 // is no verdict: record.void, no "champion retained", the streak unchanged, the loop goes straight on and generation 2
-// carries generation 1's candidates (two of three: the drafter keeps a slot). With an older core the same run shows what
+// carries all of generation 1's candidates in every slot (D113 rule 8: the drafter is not asked) and generation 3 drafts
+// normally. With an older core the same run shows what
 // is missing: the generation is recorded as champion retained and the streak moves (the lineage.log line says so).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -37,7 +38,7 @@ test("D113 rule 3 end to end: a void generation is no verdict and the lineage go
     writeFileSync(join(run, "evals", "g1-champ-repeat-r1.json"), "[]");
     let out = "";
     try {
-      runCore(2);
+      runCore(3);
     } catch (e) {
       out = String((e as { stderr?: string }).stderr ?? e);
       throw new Error(`core run failed: ${out.slice(-3000)}`);
@@ -52,23 +53,37 @@ test("D113 rule 3 end to end: a void generation is no verdict and the lineage go
     assert.equal(rec1.winner, null);
     assert.ok(rec1.candidates.every((c) => !c.gate || c.gate.some((r) => /generation 1 is void \(D113 rule 3\)/.test(r)) || c.gate.some((r) => /fewer than 90%/.test(r))));
     const ledger = readFileSync(join(run, "change-ledger.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { kind: string; generation?: number; summary: string });
-    // generation 2 carries generation 1's candidates (D92 rulings), two of three: the drafter keeps one slot
+    // D113 rule 8: generation 2 is generation 1 run again whole: all three carried (D92 rulings), every slot, the
+    // drafter's included, so the drafter is not asked at all; generation 3 drafts normally (no carry left)
     const req2 = JSON.parse(readFileSync(join(run, "gens", "gen-2", "required.json"), "utf8")) as { candidates: { label: string; kept: boolean }[] };
-    assert.equal(req2.candidates.filter((c) => c.kept && c.label.startsWith("carried-")).length, 2, JSON.stringify(req2));
+    assert.equal(req2.candidates.filter((c) => c.kept && c.label.startsWith("carried-")).length, 3, JSON.stringify(req2));
     for (const id of v.carry.ids) assert.ok(existsSync(join(run, "rounds", id, "instrument-void.json")));
+    const ids2 = (JSON.parse(readFileSync(join(run, "gens", "gen-2", "drafted.json"), "utf8")) as { ids: string[] }).ids;
+    assert.equal(ids2.length, 3);
+    assert.ok(!existsSync(join(run, "gens", "gen-2", "draft-attempts.jsonl")), "generation 2 must not ask the drafter (rule 8)");
+    assert.ok(existsSync(join(run, "gens", "gen-1", "draft-attempts.jsonl")), "the scripted drafter records its attempts");
+    const labels2 = ids2.map((id) => (JSON.parse(readFileSync(join(run, "gens", "gen-2", "cands", id, "candidate.json"), "utf8")) as { label: string }).label);
+    assert.ok(labels2.every((l) => l.startsWith("carried-")), JSON.stringify(labels2));
+    const gen3 = join(run, "gens", "gen-3");
+    assert.ok(existsSync(join(gen3, "drafted.json")), "generation 3 ran");
+    const ids3 = (JSON.parse(readFileSync(join(gen3, "drafted.json"), "utf8")) as { ids: string[] }).ids;
+    const labels3 = ids3.map((id) => (JSON.parse(readFileSync(join(gen3, "cands", id, "candidate.json"), "utf8")) as { label: string }).label);
+    assert.equal(ids3.length, 3);
+    assert.ok(labels3.every((l) => !l.startsWith("carried-")), JSON.stringify(labels3));   // the drafter drafts again
+    assert.ok(existsSync(join(gen3, "draft-attempts.jsonl")));
     const rec2 = JSON.parse(readFileSync(join(run, "gens", "gen-2", "record.json"), "utf8")) as { void?: string };
     assert.equal(rec2.void, undefined);
     assert.ok(existsSync(join(run, "evals", "g2-champ-repeat.json")));
     const state = JSON.parse(readFileSync(join(run, "state.json"), "utf8")) as { gen: number; streak: number; promotions: unknown[] };
-    assert.equal(state.gen, 2);
+    assert.equal(state.gen, 3);
     if (hook) {
       assert.match(String(rec1.void), /^D113 rule 3: the same-generation champion repeat was short/);
       assert.match(log, /gen 1 VOID \(D113 rule 3\): .*the plateau count does not move; carried to generation 2/);
       assert.doesNotMatch(log, /NOT honoured/);
       assert.ok(!ledger.some((e) => e.generation === 1 && (e.kind === "champion-retained" || e.kind === "champion-promoted")));
       assert.ok(ledger.some((e) => e.generation === 1 && e.kind === "note" && /gen 1 void/.test(e.summary)));
-      // the streak moved only by generation 2 (0 if it promoted, 1 if not): generation 1 did not count
-      assert.equal(state.streak, state.promotions.length ? 0 : 1);
+      // generation 1 did not count: with no promotion the streak is 2 (generations 2 and 3), never 3
+      if (!state.promotions.length) assert.equal(state.streak, 2);
     } else {
       assert.equal(rec1.void, undefined);
       assert.match(log, /NOT honoured by this hegemon core/);

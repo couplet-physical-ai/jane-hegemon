@@ -27,7 +27,7 @@ import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fstee
 import { type Era2Exam, era2Dossier } from "./families.ts";
 import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
 import { compare, selectionGate } from "../../hegemon/core/stats.ts";
-import { coreVoidHook, gateRows, lastArmAt, materializeVoidCarries, readVoid, repeatRows, rerunTag, type Settled, settleRepeat, voidPath, type VoidRecord } from "./repeatgate.ts";
+import { coreVoidHook, gateRows, lastArmAt, materializeVoidCarries, readVoid, repeatRows, rerunTag, type Settled, settleRepeat, voidCarriedInto, voidPath, type VoidRecord } from "./repeatgate.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -579,7 +579,12 @@ export function ftL2OnGateFor(examFile: { gates?: { first_time_l2on?: Partial<Ft
  * (rule 4: it never judges without the repeat, never skips, never falls back to the generation-0 cells). */
 export function janeRepeatGate(cand: RunScore[], runDir: string | null, fromGen: number, rule: PromotionRule, exam: Pack["exam"]): string[] {
   const gen = Number(/^g(\d+)-/.exec(cand[0]?.runId ?? "")?.[1] ?? Number.NaN);
-  if (!Number.isInteger(gen) || gen < fromGen) return [];
+  // D113 rule 4 (jh-gate-review): a run id with no generation must not skip the comparison (it used to return [])
+  if (!Number.isInteger(gen)) {
+    throw new Error(`D113 rule 4: the selection gate cannot tell the generation of the candidate's rows (run id ` +
+      `${JSON.stringify(cand[0]?.runId ?? null)}): it does not judge without the same-generation champion`);
+  }
+  if (gen < fromGen) return [];
   const got = gateRows(runDir, gen, exam);
   if ("void" in got) return [`generation ${gen} is void (D113 rule 3): ${got.void.cause}: no selection`];
   const rep = got.rows;
@@ -1558,7 +1563,7 @@ export interface CarryOutcome {
  * such ruling becomes `merges` (the drafter's merge slot; no draft); without it, or for a second one, a soft ask as
  * before. */
 export function carriedDrafts(generation: number, champion: Files, runDir: string, slots: number,
-  opts: { fields?: boolean; log?: boolean; merge?: boolean; championId?: string } = {}): CarryOutcome {
+  opts: { fields?: boolean; log?: boolean; merge?: boolean; championId?: string; drafterSlot?: boolean } = {}): CarryOutcome {
   const out: CarryOutcome = { drafts: [], conflicts: [], skipped: [] };
   for (const r of carryRulings(runDir).filter((x) => x.carryGen === generation)) {
     const skip = (why: string) => {
@@ -1610,7 +1615,11 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
       } else files = rb.files;
     }
     if (!Object.keys(files).some((p) => files[p] !== champion[p])) { skip("it changes nothing against the current champion"); continue; }
-    if (out.drafts.length >= slots) { skip(`no slot left (the drafter keeps at least one; ${Math.max(0, slots)} for carries)`); continue; }
+    if (out.drafts.length >= slots) {
+      skip(opts.drafterSlot === false ? `no slot left (${Math.max(0, slots)} for carries: D113 rule 8, every slot of the generation)`
+        : `no slot left (the drafter keeps at least one; ${Math.max(0, slots)} for carries)`);
+      continue;
+    }
     const rationale = `${carryRationalePrefix(r.round)} (${shortReason(r.reason)}), its mechanism never measured. Unchanged ` +
       `from generation ${r.gen} except ${merged ? `3-way merged onto champion ${championId}, no conflicting hunks ` +
         `(${merged.join(", ")}; every other file rebased)` : "rebased onto the current champion"}.` +
@@ -3089,13 +3098,17 @@ export default function janePack(): Pack {
   const requiredPlan = (generation: number, champion: Files, runDir: string, log: boolean, championId?: string) => {
     if (runDir) _setSeedRunDir(runDir);
     if (runDir && examFile.champion_repeat?.gate) materializeVoidCarries(runDir);   // D113 rule 3 (gate key only)
+    // D113 rule 8 (gate key only): the generation after a void one is that generation run again whole: its carries take
+    // every slot, the drafter's included (the drafter drafts again in the generation after); else D92's count - 1
+    const voidRerun = Boolean(runDir && examFile.champion_repeat?.gate && voidCarriedInto(runDir, generation));
     const startLibrary: { draft: DraftedCandidate | null; why: string } = startLibraryOn(examFile)
       ? requiredStartLibrary(examFile, generation, champion, runDir) : { draft: null, why: "no start libraries in this exam" };
     // D104: the choices the lineage's library already descends from (the dossier's reset paragraph, the lint)
     const descends = startLibraryOn(examFile) ? seedDescendsFrom(examFile.start_library, seedLibraryDir(runDir)) : {};
     const carry: CarryOutcome = runDir
-      ? carriedDrafts(generation, champion, runDir, draftCount() - 1 - (startLibrary.draft ? 1 : 0),
-        { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}) })
+      ? carriedDrafts(generation, champion, runDir, draftCount() - (voidRerun ? 0 : 1) - (startLibrary.draft ? 1 : 0),
+        { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}),
+          ...(voidRerun ? { drafterSlot: false } : {}) })
       : { drafts: [], conflicts: [], skipped: [] };
     return { startLibrary, carry, taken: (startLibrary.draft ? 1 : 0) + carry.drafts.length, descends };
   };
