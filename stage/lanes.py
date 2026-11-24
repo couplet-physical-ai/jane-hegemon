@@ -1452,7 +1452,8 @@ class JobRun:
         stage/exam.py's pack/exam.json (lineage 1's: era2-l11-gate-review item 9)."""
         self.kinds: dict[str, str] | None = None
         self.gk_exam: dict | None = None
-        self.kind_gone: dict[str, float] = {}       # kind -> since when it has had no lane (the wait limit's clock)
+        self.kind_gone: dict[str, dict] = {}        # kind -> its wait clock {since, absent_s, last, alerted} (_kind_waits)
+        self.kind_checked: float | None = None      # the last _kind_waits check (the clock adds the time between checks)
         self.box_refused: dict[str, str] = {}       # box id -> why its GPU model is not its type's kind (logged once)
         ex = GK.of_job(self.job)
         if GK.spec_of(ex) is None:
@@ -1488,39 +1489,135 @@ class JobRun:
         return k
 
     def _kind_waits(self, boxes: dict, present: set[str]) -> None:
-        """D122 addendum item 2 (exam gpu_kinds.max_wait_min): a map-routed scored cell whose kind has had NO lane (no box
-        of the kind usable or busy) while another kind has one, for longer than the wait limit, ends as an invalid row
-        "gpu kind unavailable": never run on the other kind. With no lane of any kind (the whole fleet down) nothing ends:
-        the job waits as before. Only queued cells (never a running one); the arm's 90 % bar (the core, D113) then decides
-        whether the arm, and so the generation, is void. A job that names its kind (a night's rehearsal) waits inside its
-        own time cap instead (addendum item 4). Without the key: nothing."""
+        """D122 addendum item 2, Hegemon's wait rule (Nov 24 23:40Z; replaces "ends as gpu kind unavailable after
+        max_wait_min"). A map-routed scored cell waits for its kind; it never moves to the other kind. The wait clock of a
+        kind runs only while scored cells of it wait AND no box of the kind is alive, preparing or launching
+        (`_kinds_around`); a box preparing or launching pauses the clock, a box of the kind alive with a lane (`present`)
+        resets it. At gpu_kinds.max_wait_min: an ALERT (event `gpu-kind-unavailable` {alert, waiting}, a log line and
+        runs/<lineage>/GPU-KIND-WAITING, rewritten each check, removed when a box of the kind is alive again, with a
+        `gpu-kind-returned` event) and the cells KEEP WAITING. At gpu_kinds.void_after_min (no D113 deadline covers a
+        waiting shift: GK.void_after_s), and only while another kind has a box alive (a whole-fleet outage ends nothing),
+        the waiting cells end invalid "gpu kind unavailable" (cutoff rows); D113's 90 % bar then voids the generation.
+        A job that names its kind (a night's rehearsal) waits inside its own time cap instead (addendum item 4).
+        Without the key: nothing."""
         if not self.kinds or self.job.get("gpu_kind") or not self._is_scored_arm():
             return
-        limit = GK.max_wait_s(self.gk_exam)
+        alert_s, void_s = GK.max_wait_s(self.gk_exam), GK.void_after_s(self.gk_exam)
         todo = [k for k in self.order if self.cells[k]["status"] == "todo" and k in self.kinds]
         want = {self.kinds[k] for k in todo}
-        now = self.now()
-        if not present:   # no lane of ANY kind: a fleet outage, not a missing kind: wait as before (the job's own cap)
-            self.kind_gone.clear()
-            return
+        now, prev = self.now(), self.kind_checked
+        self.kind_checked = now
+        around = set(present) | self._kinds_around(boxes)
         for kind in list(self.kind_gone):
-            if kind in present or kind not in want:
-                self.kind_gone.pop(kind, None)
-        for kind in sorted(want - present):
-            since = self.kind_gone.setdefault(kind, now)
-            if limit is None or now - since <= limit:
+            if kind in present or kind not in want:   # alive again with a lane, or nothing of it waits any more
+                self._kind_back(kind, now, returned=kind in present)
+        for kind in sorted(want - around):
+            g = self.kind_gone.setdefault(kind, {"since": now, "absent_s": 0.0, "last": now, "alerted": False})
+            if prev is not None and g["last"] == prev:   # absent at the last check too: the clock adds the interval
+                g["absent_s"] += now - prev
+            g["last"] = now
+        for kind, g in sorted(self.kind_gone.items()):
+            cells = [k for k in todo if self.kinds[k] == kind]
+            if not g["alerted"] and g["absent_s"] >= alert_s:
+                g["alerted"] = True
+                log(f"{self.id}: ALERT gpu kind {kind}: no box of the kind alive, preparing or launching for "
+                    f"{int(g['absent_s'] / 60)} min (gpu_kinds.max_wait_min {int(alert_s / 60)}); {len(cells)} cell(s) "
+                    f"keep waiting, never run on another kind")
+                with contextlib.suppress(Exception):
+                    append_event(self.job.get("events_path"), {
+                        "event": "gpu-kind-unavailable", "alert": True, "waiting": True, "job": self.id, "kind": kind,
+                        "cells": len(cells), "absent_s": round(g["absent_s"], 1), "since": iso(g["since"]), "ts": now,
+                        "max_wait_min": int(alert_s / 60), "void_after_min": int(void_s / 60)})
+            if g["alerted"]:
+                self._kind_waiting_file(kind, g, len(cells), now)
+            if g["absent_s"] < void_s or not (present - {kind}):
                 continue
-            gone = [k for k in todo if self.kinds[k] == kind]
-            why = (f"gpu kind unavailable: no lane of kind {kind} for {int((now - since) / 60)} min "
-                   f"(gpu_kinds.max_wait_min {int(limit / 60)}); never run on another kind (D122 addendum item 2)")
-            log(f"{self.id}: {why}: {len(gone)} cell(s) end invalid")
+            why = (f"gpu kind unavailable: no box of kind {kind} alive, preparing or launching for "
+                   f"{int(g['absent_s'] / 60)} min (gpu_kinds.void_after_min {int(void_s / 60)}); never run on another "
+                   f"kind (D122 addendum item 2; D113's 90 % bar decides the generation)")
+            log(f"{self.id}: {why}: {len(cells)} cell(s) end invalid")
             with contextlib.suppress(Exception):
-                append_event(self.job.get("events_path"), {"event": "gpu-kind-unavailable", "job": self.id, "kind": kind,
-                                                           "cells": len(gone), "waited_s": round(now - since, 1), "ts": now})
-            for k in gone:
+                append_event(self.job.get("events_path"), {
+                    "event": "gpu-kind-unavailable", "alert": True, "waiting": False, "ended": len(cells), "job": self.id,
+                    "kind": kind, "cells": len(cells), "absent_s": round(g["absent_s"], 1), "since": iso(g["since"]),
+                    "ts": now, "void_after_min": int(void_s / 60)})
+            for k in cells:
                 self._final_invalid(k, why)
                 self.rows[k]["cutoff"] = True
-            self.kind_gone.pop(kind, None)
+            self._kind_back(kind, now, returned=False)
+
+    def _kinds_around(self, boxes: dict) -> set[str]:
+        """The kinds with a box alive, preparing or launching (Hegemon's wait rule): every box the fleet view lists (busy,
+        free, starved, or not yet prepared for this job), plus the fleet controller's state.json records of the lane
+        campaigns (a box pending or running but not yet ready = booting or preparing) and its pending launches. A box
+        whose GPU model was refused (`box_refused`) is no box of any kind."""
+        out = {k for b in boxes.values() if (k := self._box_kind(b))}
+        camps = {c for c in (getattr(self.fleet, "campaigns", None) or os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1")).split(",") if c}
+        with contextlib.suppress(Exception):
+            st = fstate.load()
+            for bid, rec in (st.get("boxes") or {}).items():
+                if bid in self.box_refused or not rec.get("active", True) or rec.get("state") not in fconfig.RUNNING_STATES:
+                    continue
+                if "*" in camps or rec.get("campaign") in camps:
+                    k = GK.kind_of_type(self.gk_exam, rec.get("type"))
+                    if k:
+                        out.add(k)
+            for rec in (st.get("pending") or {}).values():
+                if "*" in camps or rec.get("campaign") in camps:
+                    k = GK.kind_of_type(self.gk_exam, rec.get("type"))
+                    if k:
+                        out.add(k)
+        return out
+
+    def _kind_back(self, kind: str, now: float, returned: bool) -> None:
+        """A kind's wait is over (alive again with a lane, nothing of it waits, or its cells ended): its clock goes, its
+        line in GPU-KIND-WAITING goes, and after an alert a `gpu-kind-returned` event when a box of it is alive again."""
+        g = self.kind_gone.pop(kind, None)
+        if not g:
+            return
+        if g["alerted"]:
+            self._kind_waiting_file(kind, None, 0, now)
+            if returned:
+                log(f"{self.id}: gpu kind {kind} is back after {int((now - g['since']) / 60)} min")
+                with contextlib.suppress(Exception):
+                    append_event(self.job.get("events_path"), {
+                        "event": "gpu-kind-returned", "alert": False, "waiting": False, "job": self.id, "kind": kind,
+                        "absent_s": round(g["absent_s"], 1), "since": iso(g["since"]), "ts": now})
+
+    def _kind_waiting_file(self, kind: str, g: dict | None, cells: int, now: float) -> None:
+        """runs/<lineage>/GPU-KIND-WAITING: one line per kind whose alert is up, summed over the lane jobs that wait for it
+        (their entries in GPU-KIND-WAITING.json under a lock; an entry not re-checked for 15 min is a dead runner's and is
+        dropped), rewritten at every check and removed when no entry is left. The driver's LAST.md shows it (a `GPU:`
+        line, lineages.py patch; until then the file and the event are the alert). `g` None: this job's entry goes."""
+        run = self.job.get("run_dir")
+        if not run:
+            return
+        d = Path(run)
+        with contextlib.suppress(Exception), open(d / "GPU-KIND-WAITING.lock", "a") as lk:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+            jp = d / "GPU-KIND-WAITING.json"
+            ent = read_json(jp, {}) or {}
+            key = f"{self.id}#{kind}"
+            if g is None:
+                ent.pop(key, None)
+            else:
+                ent[key] = {"kind": kind, "since": g["since"], "absent_s": g["absent_s"], "cells": cells, "checked": now}
+            ent = {k: v for k, v in ent.items() if now - float(v.get("checked") or 0) <= 900}
+            if not ent:
+                jp.unlink(missing_ok=True)
+                (d / "GPU-KIND-WAITING").unlink(missing_ok=True)
+                return
+            jp.write_text(json.dumps(ent, indent=1, sort_keys=True) + "\n")
+            lines = []
+            for kd in sorted({v["kind"] for v in ent.values()}):
+                vs = [v for v in ent.values() if v["kind"] == kd]
+                lines.append(f"gpu kind {kd}: no box alive, preparing or launching since {iso(min(v['since'] for v in vs))} "
+                             f"({int(max(v['absent_s'] for v in vs) / 60)} min absent); {sum(v['cells'] for v in vs)} "
+                             f"scored cells waiting in {len(vs)} arm job(s); last checked {iso(max(v['checked'] for v in vs))}; "
+                             f"never moved to another kind; ends at gpu_kinds.void_after_min (D122 addendum item 2)")
+            tmp = d / "GPU-KIND-WAITING.tmp"
+            tmp.write_text("\n".join(lines) + "\n")
+            tmp.replace(d / "GPU-KIND-WAITING")
 
     # persistence -----------------------------------------------------------------------------------------------
     def save(self) -> None:
@@ -1606,6 +1703,9 @@ class JobRun:
             if self.done():
                 break
             self.sleep(POLL_S)
+        if self.kinds:   # gpu_kinds only: this job's lines in GPU-KIND-WAITING go with it
+            for kind in list(self.kind_gone):
+                self._kind_back(kind, self.now(), returned=False)
         self.finish()
         return [self.rows[k] for k in self.order]
 
