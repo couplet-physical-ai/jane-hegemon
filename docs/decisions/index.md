@@ -6866,3 +6866,7 @@ worker jh-repeat on the overseer's order. Report: `/data/jane-hegemon/diag/repea
    score is not more "true" per cell; what improves is the comparison between two arms on the same cells, which
    then differs only where behaviour differs. Lineage 10's reports say this next to the first paired result.
 6. **From lineage 10 the champion repeat also covers the guard.** It adds about 16 lane-hours a generation.
+7. **Overseer, 09:30Z: rule 2 approved for lineage 10, under the same `world-l10` mark as the new physics.** One
+   break in comparability, not two; the mark's label names both changes. Rules 3 to 5 upheld. The small late
+   remainder in the GPU contact solve keeps being traced: it decides whether the same seed always gives the same
+   outcome on this simulator, and its size is reported with the proofs of rule 3.
