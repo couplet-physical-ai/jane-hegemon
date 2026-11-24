@@ -158,7 +158,7 @@ def run(a) -> None:
             os.environ.pop("JH_EXAM", None)
         else:
             os.environ["JH_EXAM"] = old
-    for f in ("floor/view.py", "stage/viewspec.py"):
+    for f in ("floor/view.py", "tasks/kit/episode.py"):   # what the box runs (stage/viewspec.py is host-side)
         if not (sdir / f).exists():
             raise SystemExit(f"the bundle has no {f}: commit the branch first")
     content = B.src_content(sver)
