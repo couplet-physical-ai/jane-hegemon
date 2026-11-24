@@ -6581,3 +6581,31 @@ cell carries the wrist-reading hook). The check was right to stop; its list was 
 this check. From the 9 to 10 boundary the driver's dry run runs the check's host rows on the next exam and
 prints generation 1's required candidates, and the boundary can be re-entered and re-frozen by one command
 with no hand steps (overseer).
+
+## D106: a stored training row from a pick-and-place condition the exam no longer has is left out, not a leak; lineage 9 is re-frozen a second time (Hegemon, Nov 24 ~06:30Z)
+
+**What happened.** Lineage 9's generation 0 ran its day shift (05:55Z to 06:20Z, 152 train cells). Its first
+night stopped at 06:23Z in the leak check on the extra hand-checker frames (D68's stored multi-scene set,
+exam key `night.frames_extra`): `P4a/v2:hand_steal_relocate/reg: not a known scenario of this exam`. Era 2's
+step-1 exam keeps six pick-and-place conditions; the stored set was built when there were more. The check
+treats every row it cannot place in the exam as a leak and stops.
+
+**Ruling.** A row whose seed passes every check (train split, no dev, guard, parity or held-out seed, no
+forbidden or Vault block, the set's own offsets) and whose only problem is that its pick-and-place condition
+is not in this exam is **left out at use time and counted**; it is never trained on. Leaving out is the safe
+direction: nothing is admitted that was refused before. Every other problem stops the night exactly as
+before, and building a new set stays as strict as it was.
+
+**Consequences.**
+- The check's files are in the exam digest, so lineage 9 is re-frozen (same Vault draws, same seed). Hegemon
+  stopped the driver at 06:25Z. The day shift's cells are voided with the run's other files and run again.
+- The night trains its hand checker on fewer extra frames than lineage 8 did; the count is reported with
+  generation 0.
+- **Third stop of this boundary, and the last one found by the lanes:** before the re-freeze a worker walks
+  every stage of one whole generation against the real exam and seed and lists what else would stop it or skew
+  a number; anything in the digest goes into this same re-freeze
+  (`/data/jane-hegemon/diag/l9-preflight-sweep.md`).
+- **Boundary rule from now on:** no freeze before one whole generation (day, night, dev, guard, reference
+  arm, verdict, generation 1's draft) has run offline on the new exam and seed, and the driver's dry run has
+  passed generation 0's conformance check and the night's use-time checks on it. The 8 to 9 proof ran smoke
+  cells, not a generation; that is why three faults reached the lanes.
