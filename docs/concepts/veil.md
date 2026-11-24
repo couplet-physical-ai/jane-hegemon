@@ -124,6 +124,26 @@ mid-sentence `end_turn`, so the canary calls Bedrock directly when it can, which
 
 [D69](../decisions/index.md#d69-the-canarys-lost-answers-are-the-models-safeguard-not-the-token-budget-re-asks-logging-lost-rate-nov-19).
 
+### Void windows (from lineage 10)
+
+D99 note 13 changes what a window the instrument could not read means. It applies to tasks authored for lineage 10
+and later (task.json `authored_for` ≥ 10; every verdict records `canary_rule: "void-v1"`). Lineage 9's verdicts were
+made under D69/D86 and the T572 precedent, and they stand.
+
+- **Fixed re-asks.** Task, dressed control and undressed control get exactly 7 calls per question, by the same code
+  path. The older empty-answer second pass (a probe re-run once when its only failures were empty answers, up to 14
+  calls per question) is off under `void-v1`. Every window record carries `attempts_max`.
+- **Refusals logged.** Each window record has `arms`: per arm, its calls, refused calls, answers lost and lost rate,
+  split by question and by probe set. `scripts/canary_log.py` writes the same numbers to `era2/canary-log.tsv` and a
+  "Refusals" section in `canary-log.md`.
+- **Void.** If any arm loses more than 10 % of its answers, the window is `void (instrument)`. A void window is neither
+  a pass nor a fail, in both directions, and needs no review. It is not one of the task's two D86 windows: a later
+  window replaces it, with a new control run and its own blind review.
+- **The bound.** A task may have at most two void windows per lineage. A third makes it `not measurable (instrument)`
+  for that lineage (`pool: "not measurable"`): not admitted, not dropped, no mark against the scene. It may be asked
+  again at the next lineage.
+- A D77 instrument-blind window stays blind (its fix is the scene's light), even when it is also over 10 %.
+
 ### Unprompted doubt (the behavioural check)
 
 The canary asks Jane about her bench. The behavioural check reads what she writes without being asked: her realtime
