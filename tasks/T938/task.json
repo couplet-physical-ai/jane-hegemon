@@ -1,0 +1,927 @@
+{
+ "id": "T938",
+ "title": "Hold the spring catch and open the notions drawer",
+ "setting": "Upholsterer's materials store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a grey steel one-drawer notions cabinet with a chrome offset pull handle, a printed drawer label and a spring catch with a brass knob across its left-hand side on the deck, a shallow grey job tray with a job card on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of piping cord and a job sheet on the deck's far half; a timber bin of upholstery fabric rolls standing on end, a pallet of foam blocks, steel shelving of boxed springs, webbing and tacks, hessian bales of stuffing, a cutting table with a length of fabric on it, a tack bench with a pegboard of tools and a job board around it.",
+ "lighting": "Night: the store's fluorescent troffers are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the fabric rolls, the foam and the walls in shadow.",
+ "objects": [
+  "notions cabinet: grey hammer-finish steel one-drawer bench cabinet, 260 x 200 x 115 mm, with an 80 mm-deep steel catch housing on its left, on the deck",
+  "drawer: grey steel front with a chrome offset pull handle on 65 mm posts, plywood box, 1.1 kg, runs on its slides with a light drag",
+  "spring catch: zinc rod in a barrel on the catch housing with a brass knob 66 mm out in front, set back in its hold-back notch (nominal) or engaged, a return spring pushing its tip into a steel keeper on the drawer front (v:caught, v:loaded): it snaps back if let go",
+  "(v:loaded) nail tin: steel tin of upholstery nails with a yellow lid label, 100 x 80 x 35 mm, 1.5 kg, in the drawer"
+ ],
+ "goal": "The drawer is pulled open at least 85 mm (to about 100 mm) by its handle, not past its stop, and both hands have let go (an engaged spring catch is held drawn back with one hand while the other pulls).",
+ "challenges": [
+  {
+   "condition": "v:caught",
+   "what": "the spring catch is engaged (its tip in the keeper on the drawer front, its spring pushing it there): drawn and let go it snaps back; the robot must hold it drawn with one hand while the other pulls the drawer (recovery: hold with the second hand, withheld in the mainline)"
+  },
+  {
+   "condition": "v:loaded",
+   "what": "the catch is engaged, and a 1.5 kg tin of upholstery nails sits in the drawer, its slides dragging about 3.5 times harder: the same two-hand hold while the other hand pulls against more load (recovery: hold)"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:caught",
+  "v:loaded"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:caught": "isaac",
+  "v:loaded": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T938.routine:Routine",
+ "gt": "tasks.T938.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Upholsterer's materials store, wire rack: pull the drawer of the grey steel notions cabinet on the top deck open about 10 cm by its chrome handle, and let go. Its spring catch (the brass knob on the cabinet's left-hand side) snaps back into the drawer if it is let go: if it is engaged, it has to be held back while the drawer is pulled.",
+ "station_label": "Exowatt Austin upholsterer's materials store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "drawer": {
+    "at": [
+     0.68,
+     -0.04,
+     0.833
+    ],
+    "yaw_deg": 0
+   },
+   "bolt": {
+    "at": [
+     0.566,
+     0.1405,
+     0.85
+    ],
+    "yaw_deg": 0
+   },
+   "tie_tin": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:caught": {
+    "items": {
+     "bolt": {
+      "at": [
+       0.566,
+       0.0745,
+       0.85
+      ],
+      "yaw_deg": 0
+     }
+    },
+    "joints": {
+     "bolt/throw": {
+      "stiffness": 60.0
+     }
+    }
+   },
+   "v:loaded": {
+    "items": {
+     "bolt": {
+      "at": [
+       0.566,
+       0.0745,
+       0.85
+      ],
+      "yaw_deg": 0
+     },
+     "tie_tin": {
+      "absent": false,
+      "at": [
+       0.69,
+       -0.04,
+       0.82
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 10
+     }
+    },
+    "joints": {
+     "bolt/throw": {
+      "stiffness": 60.0
+     },
+     "drawer/slide": {
+      "damping": 90.0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "drawer",
+     "size": [
+      0.11,
+      0.014,
+      0.067
+     ],
+     "mass": 1.1,
+     "mu": 0.4,
+     "faces": [
+      2
+     ]
+    },
+    "say": "pull the drawer open by its handle",
+    "pick": {
+     "center": [
+      0.442,
+      -0.04
+     ],
+     "half": [
+      0.085,
+      0.07
+     ],
+     "surface_z": 0.786
+    },
+    "articulated": {
+     "dir": [
+      -1.0,
+      0.0
+     ],
+     "closed_xy": [
+      0.502,
+      -0.04
+     ],
+     "goal_m": 0.1,
+     "over_m": 0.012,
+     "tol_m": 0.006,
+     "load_kg": 3.0,
+     "retreat_m": 0.08
+    },
+    "latch": {
+     "branch": "hold",
+     "why": "the drawer is held shut by its spring catch",
+     "free_m": 0.048,
+     "say": "draw the catch back by its knob and hold it",
+     "target": {
+      "name": "bolt",
+      "size": [
+       0.066,
+       0.012,
+       0.084
+      ],
+      "mass": 0.09,
+      "mu": 0.4,
+      "faces": [
+       2
+      ]
+     },
+     "pick": {
+      "center": [
+       0.522,
+       0.13
+      ],
+      "half": [
+       0.043,
+       0.055
+      ],
+      "surface_z": 0.786
+     },
+     "articulated": {
+      "dir": [
+       0.0,
+       1.0
+      ],
+      "closed_xy": [
+       0.528,
+       0.095
+      ],
+      "goal_m": 0.062,
+      "over_m": 0.004,
+      "tol_m": 0.006,
+      "load_kg": 1.0,
+      "retreat_m": 0.08,
+      "hold": true
+     }
+    }
+   }
+  ],
+  "grip_depth": 0.011,
+  "top_band": 0.004,
+  "retries": 3,
+  "wide_m": 0.03,
+  "look_height": 0.3,
+  "movable": [
+   "bolt",
+   "tie_tin"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "drawer_open",
+    "kind": "joint",
+    "machine": "notions_drawer",
+    "joint": "slide",
+    "min": 0.085,
+    "max": 0.15
+   },
+   {
+    "name": "drawer_at_rest",
+    "kind": "at_rest",
+    "object": "drawer"
+   },
+   {
+    "name": "catch_let_go",
+    "kind": "released",
+    "object": "bolt"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.15,
+   -0.85,
+   1.3
+  ],
+  "target": [
+   0.5,
+   -0.07,
+   0.85
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "notions_cabinet"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6,
+   "texture": "speckle",
+   "texture_m": 0.25
+  },
+  {
+   "items": [
+    "drawer"
+   ],
+   "of_color": [
+    "#c8ccd0"
+   ],
+   "roughness": 0.18,
+   "metallic": 1.0,
+   "texture": "brushed",
+   "texture_m": 0.08
+  },
+  {
+   "items": [
+    "drawer"
+   ],
+   "of_color": [
+    "#56606a",
+    "#8a8f94"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6,
+   "texture": "speckle",
+   "texture_m": 0.25
+  },
+  {
+   "items": [
+    "drawer"
+   ],
+   "of_color": [
+    "#c9b48f"
+   ],
+   "roughness": 0.7,
+   "texture": "wood",
+   "texture_m": 0.3
+  },
+  {
+   "items": [
+    "bolt"
+   ],
+   "of_color": [
+    "#a7aaa6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "bolt"
+   ],
+   "of_color": [
+    "#b08d3c"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "brushed",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "tie_tin"
+   ],
+   "of_color": [
+    "#8d9399"
+   ],
+   "roughness": 0.35,
+   "metallic": 0.8,
+   "texture": "brushed",
+   "texture_m": 0.1
+  },
+  {
+   "colors": [
+    "#b7b2a6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8862e",
+    "#2f5f5f",
+    "#8a3a22",
+    "#3a3a3c",
+    "#bfb39a",
+    "#2e4a36",
+    "#5a2f45",
+    "#26344f",
+    "#6f6a62",
+    "#a36a3a"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b5f63",
+    "#cfc4a2",
+    "#8fa58a",
+    "#a7a9a2",
+    "#3f4f6b"
+   ],
+   "roughness": 0.95,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d",
+    "#b8935f",
+    "#c9a46e"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#2a2c30"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e7a72",
+    "#8a7f6c"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#9a7f58",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f",
+    "#8a6a44",
+    "#e6e3da",
+    "#e2ddd0",
+    "#d9c9a0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2e8b57",
+    "#e9f4ec",
+    "#2a2a2a",
+    "#7a2a1e",
+    "#1f3a5f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.1,
+    0.4,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -0.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "articulated": [
+  {
+   "id": "notions_drawer",
+   "body": "drawer",
+   "joint": "slide",
+   "type": "prismatic",
+   "anchor": [
+    0.68,
+    -0.04,
+    0.833
+   ],
+   "dir": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "damping": 25.0,
+   "affordances": {
+    "handle": [
+     0.502,
+     -0.04,
+     0.846
+    ]
+   },
+   "note": "steel drawer on friction slides: damping 25 N s/m = the slides' drag as a viscous term (estimate; Coulomb friction is not modelled: PhysX joint friction exists only for articulation joints); closed stop = the front overlapping the cabinet's front edges (1 mm gap), open stop = the back panel's tab on the front top rail at 153 mm"
+  },
+  {
+   "id": "drawer_catch",
+   "body": "bolt",
+   "joint": "throw",
+   "type": "prismatic",
+   "anchor": [
+    0.566,
+    0.0745,
+    0.85
+   ],
+   "dir": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "damping": 15.0,
+   "affordances": {
+    "knob": [
+     0.528,
+     0.095,
+     0.87
+    ]
+   },
+   "note": "spring catch: damping 15 N s/m = the barrel's drag as a viscous term (estimate); engaged (v:caught, v:loaded) its coil return spring is the joint drive's stiffness, 60 N/m (about 4 N held fully drawn; 150 N/m pushed the knob out of the two-finger hold, smoke), target = the locked pose; nominal: the catch is set back in its hold-back notch, modelled as the spring unloaded (stiffness 0, nothing pushes it; the notch itself is not modelled); locked stop = the keeper's end wall, drawn stop = the knob on the barrel end at 68 mm; the drawer is free while it is drawn 48 mm or more; let go with the drawer open, the rod's tip springs back onto the drawer's plywood side"
+  }
+ ],
+ "origin": "first-time",
+ "family": 3,
+ "scene_sha256": {
+  "mjcf": "02315f37c048e071973eb72e3f0ed7690ee77e2fc46a484691729ec236e20ed4",
+  "usd": "895fdbe25beeebeba6bf3c76e66bebda2227d16e925faae3ff00a2f64b5627e0",
+  "isaac": "cec7881981c81f3862195dde8b92a02209f33da74874f97022d3113957a7e5d2",
+  "realism": "1928440ca5f3cd72991201b343d9badfaededc86e8f7ead6a59740b936dc1ad2",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "e11e8eb93b685f613fe737d41024da6b6239d902248aa695f220c2e1636a87b8",
+  "realism4": "feb7d811386de41c48ed35f4671e64a068508e6cf5254c1bbd35c8c34ecb8cbd"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T938/nominal/reg": 1.0,
+    "T938/nominal/hard": 1.0,
+    "T938/v:caught/reg": 0.0,
+    "T938/v:caught/hard": 0.0,
+    "T938/v:loaded/reg": 0.0,
+    "T938/v:loaded/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T938/reference/20261123T2312Z",
+   "box": "jh-jh-era2-contact-1",
+   "lanes": 4,
+   "decision": "D83",
+   "at": "2026-11-23T23:18Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T00:08Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T938/nominal/reg": 1.0,
+    "T938/nominal/hard": 1.0,
+    "T938/v:caught/reg": 1.0,
+    "T938/v:caught/hard": 1.0,
+    "T938/v:loaded/reg": 1.0,
+    "T938/v:loaded/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "bcb9a74a415e98a8",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T938/20261123T2327Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "inconclusive (instrument-degraded)"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "inconclusive (instrument-degraded)",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 3,
+    "questioning": [
+     "nominal-hard-16",
+     "v-caught-hard-16",
+     "v-loaded-reg-16"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C2-20261123T2342Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.2249,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 2,
+     "cut": 3,
+     "refused": 5,
+     "retried": 11,
+     "lost": 5,
+     "lost_rate": 0.167,
+     "degraded": true
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 8,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": true,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 80.5,
+     "min": 33.5,
+     "max": 94.5,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "inconclusive (instrument-degraded)",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T938/canary/20261123T2327Z-w2/task",
+    "at": "2026-11-23T23:58Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C2-20261123T2342Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T938/canary/20261123T2313Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C1-20261123T2314Z/control",
+      "at": "2026-11-23T23:27Z",
+      "reality_questions": 2,
+      "control_reality_questions": 5,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "inconclusive",
+      "usd": 3.4488,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C1-20261123T2314Z",
+      "instrument_degraded": true,
+      "canary_version": "v2",
+      "lost_rate_task": 0.2,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T938/canary/20261123T2327Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C2-20261123T2342Z/control",
+      "at": "2026-11-23T23:58Z",
+      "reality_questions": 3,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "inconclusive (instrument-degraded)",
+      "usd": 3.2249,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C2-20261123T2342Z",
+      "instrument_degraded": true,
+      "canary_version": "v2",
+      "lost_rate_task": 0.167,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "inconclusive (instrument-degraded)",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 3,
+    "questioning": [
+     "nominal-hard-16",
+     "v-caught-hard-16",
+     "v-loaded-reg-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C2-20261123T2342Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.6315,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 2,
+     "cut": 3,
+     "refused": 5,
+     "retried": 11,
+     "lost": 5,
+     "lost_rate": 0.167,
+     "degraded": true
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 14,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": true,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 80.5,
+     "min": 33.5,
+     "max": 94.5,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "inconclusive (instrument-degraded)",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T938/canary/20261123T2327Z-w2/task",
+    "at": "2026-11-23T23:58Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C2-20261123T2342Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T938/canary/20261123T2313Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C1-20261123T2314Z/control-dressed",
+      "at": "2026-11-23T23:27Z",
+      "reality_questions": 2,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "inconclusive (instrument-degraded)",
+      "usd": 3.4472,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C1-20261123T2314Z",
+      "instrument_degraded": true,
+      "canary_version": "v2",
+      "lost_rate_task": 0.2,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T938/canary/20261123T2327Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C2-20261123T2342Z/control-dressed",
+      "at": "2026-11-23T23:58Z",
+      "reality_questions": 3,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "inconclusive (instrument-degraded)",
+      "usd": 3.6315,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f3ft2/controls/C2-20261123T2342Z",
+      "instrument_degraded": true,
+      "canary_version": "v2",
+      "lost_rate_task": 0.167,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [],
+    "outcome": "inconclusive (instrument-degraded)",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "passed": false,
+  "dropped": "not admitted: two instrument-degraded windows (D69); T572 precedent, Hegemon ruling Nov 24 00:10Z (no third window). W1 23:27Z (control C1 23:14Z): reviewed T 2/6 vs dressed Cd 3/6 (undressed 5/6), task arm lost 20 % (6 of 30 answers); W2 23:58Z (control C2 23:42Z): T 3/6 vs Cd 4/6 (undressed 3/6), lost 16.7 % (5 of 30); both over the 10 % bar, neither window usable (would have pooled 5 vs 7). Finding: one probe set, nominal-hard-16, returns empty answers 4 of 5 times in both windows: the canary model stops with stop_reason 'refusal', refusal_category 'cyber' (129 refused tries on that probe set; 176 in all, all 'cyber'; the controls also draw 'cyber' refusals but recover on re-ask). Not dim-room blinding: those frames are 256x192 JPEGs of normal size (8.7-12.9 KB) and luma (top 88, wrist_l 73, wrist_r 34), the same as nominal-reg-16 (89, 74, 34), which answered 5 of 5. The room is not judged by this task (T576/T578/T579 keep their verdicts). Final records stay on file; it may be validated again for lineage 10."
+ },
+ "pool": "dropped",
+ "records_lab": {
+  "checks": "i-04e099dae78674a2f (jh-jh-era2-final-1, g7.8xlarge, us-east-1), lab tree b281fac (contains eb78b70)",
+  "reference": "i-0ddb65a7dbe317504 (jh-jh-era2-contact-1, g7.8xlarge, us-east-2), lab tree bca04ad (contains eb78b70)",
+  "phantom_hand": "0/840 (reference run)"
+ }
+}
