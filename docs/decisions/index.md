@@ -6714,3 +6714,9 @@ under the no-leak rule (D85), whether or not it has been used.
    run-time state. Then they count like any other task, provided a condition reaches Jane.
 6. **Reporting.** Lineage 9's and lineage 10's reports say: "until lineage 10, Jane's library could have read other
    tasks' work orders at run time; a scan of every shipped library found no such read" (or what it found).
+7. **The file channel (overseer, 07:50Z).** The narrow view closes what the library is handed; it cannot stop
+   library code from reading the box's disk, and today every lane box carries the task packages of all the exam's
+   first-time dev tasks. From lineage 10, a lane box carries only the task packages for the cells it runs: the
+   package travels with the cell and is gone when the cell ends. If that cannot land by lineage 10's freeze, the
+   scan (rule 1) covers the gap in lineage 10 and the reports say so, and per-cell packages are mandatory at
+   lineage 11. It does not slip past lineage 11.
