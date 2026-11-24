@@ -239,9 +239,11 @@ def lane_lines(name: str, lab_commit: str | None, src_content: str | None = None
     src = B.src_home(src_content) if src_content is not None else "$HOME/jh/src"
     gen = f" $HOME/jh/lab/{lab_commit}/learning/eval/_gen/{name}" if lab_commit and re.match(r"^[A-Za-z0-9._-]+$", lab_commit) else ""
     return (f"# D108 rule 7 (exam task_packages): this lane's task package only; removed when the lane ends\n"
-            f"for x in {src}/tasks/* {src}/tasks/.[!.]*; do n=${{x##*/}}; case $n in T[0-9][0-9][0-9]|'*'|'.[!.]*') ;; "
+            f"if [ -d {d}/tasks ]; then   # a lane with a package (P4a-only lanes have none)\n"
+            f"  for x in {src}/tasks/* {src}/tasks/.[!.]*; do n=${{x##*/}}; case $n in T[0-9][0-9][0-9]|'*'|'.[!.]*') ;; "
             f"*) [ -e \"$x\" ] && ln -sfn \"$x\" {d}/tasks/\"$n\";; esac; done\n"
-            f"export PYTHONPATH={d}${{PYTHONPATH:+:$PYTHONPATH}}\n"
+            f"  export PYTHONPATH={d}${{PYTHONPATH:+:$PYTHONPATH}}\n"
+            f"fi\n"
             f"export JH_TASKS_DIRS={d}/tasks\n"
             f"gone() {{ rm -rf {d}{gen}; }}\n"
             "trap gone EXIT\ntrap 'gone; exit 143' TERM\ntrap 'gone; exit 129' HUP\ntrap 'gone; exit 130' INT\n")

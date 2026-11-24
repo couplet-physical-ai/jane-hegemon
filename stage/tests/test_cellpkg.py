@@ -600,3 +600,14 @@ class LaneImports(Env):
         self.assertIn("OWN ['T001']", r.stdout)
         self.assertFalse((home / "jh/cells/lane-a").exists())          # trap EXIT
         self.assertTrue((src / "kit/realism/tex.jpg").exists())        # the bundle's kit untouched by the trap
+
+
+class LaneNoPackage(Env):
+    def test_p4a_lane_keeps_the_bundles_tasks(self):
+        home = self.tmp / "home"
+        (home / "jh/srcs/cabc/tasks").mkdir(parents=True)
+        r = subprocess.run(["timeout", "30", "bash", "-c", "export PYTHONPATH=/x\n" + CP.lane_lines("lane-p", "b069f37", "cabc")
+                            + "echo PP=$PYTHONPATH\nexit 0\n"], env={"HOME": str(home), "PATH": os.environ["PATH"]},
+                           capture_output=True, text=True)
+        self.assertIn("PP=/x\n", r.stdout)
+        self.assertEqual(r.stderr, "")
