@@ -123,11 +123,15 @@ test("lineage 2 is frozen: its instrument, frozen set, objective and lint are un
   // lineage 3: d2e8d794acc6ba20. D81: lineage 5's boundary patch (stage/exam.py SPLIT_PAGES, applied by the driver at
   // the 4 -> 5 boundary, after lineage 4 ended) moves it to 5c0f5ff916674db2. D99 note 2: lineage 9's boundary patch
   // (stage/exam.py dev pages 966000-967999, guard 968000-968999, da0ee7f at the 8 -> 9 boundary; D98's digest note)
-  // moves it to ce0b2a38c5d3b495. Any other change here is a lineage-2 drift.
+  // moves it to ce0b2a38c5d3b495. D110: lineage 10's boundary patch (cde18cb3 at the 9 -> 10 boundary) adds 3 words to
+  // veil/vocabulary.txt, the `veil` instrument domain hashed here (that file alone moves it): 29238f5c4a2356e7;
+  // ce0b2a38c5d3b495 verifies at 7d0bc680 (= cde18cb3^). Any other change here is a lineage-2 drift.
   const { readFileSync } = await import("node:fs");
   const ex = readFileSync(join(here, "..", "..", "stage", "exam.py"), "utf8");
   const d81 = ex.includes("SPLIT_PAGES");
-  assert.equal(r.fingerprint, !d81 ? "d2e8d794acc6ba20" : ex.includes("966000") ? "ce0b2a38c5d3b495" : "5c0f5ff916674db2");
+  const d110 = /^\\bpxr\\b$/m.test(readFileSync(join(here, "..", "..", "veil", "vocabulary.txt"), "utf8"));
+  assert.equal(r.fingerprint, !d81 ? "d2e8d794acc6ba20" : !ex.includes("966000") ? "5c0f5ff916674db2"
+    : d110 ? "29238f5c4a2356e7" : "ce0b2a38c5d3b495");
   assert.ok(!r.frozen.includes("floor/escalation.py"));
   assert.equal(r.objectiveIsBase, true);
   assert.equal(r.lintRepeat, 1, "repeat_family_after must stay 0 in lineage 2");

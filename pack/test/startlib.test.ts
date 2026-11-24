@@ -52,13 +52,17 @@ test("D78: lineage 3's exam digest is unchanged (e25720155a3f6551)", { skip: !ex
   //   none): e4b76ff7d4093b8b;
   // - D99 note 2: lineage 9's boundary patch (stage/exam.py pages 966000-968999, at the 8 -> 9 boundary): 7bb227ff3fccd5f0;
   // - D103 (421650e: the opt-in `actuators` key in sim/mujoco/{backend,model,serve}.py, frozen by lineage 3's `routing`;
-  //   default "ideal" = the model exactly as before): 71894d58fe17e25e without note 2's patch, 73ba584d042c6995 with it.
+  //   default "ideal" = the model exactly as before): 71894d58fe17e25e without note 2's patch, 73ba584d042c6995 with it;
+  // - D110: lineage 10's boundary patch (cde18cb3, at the 9 -> 10 boundary) adds 3 words to veil/vocabulary.txt, the `veil`
+  //   instrument domain of every exam (that file alone moves it): 1000fde6facd3673. 73ba584d042c6995 verifies at 7d0bc680
+  //   (= cde18cb3^).
   const ex = readFileSync(join(REPO, "stage", "exam.py"), "utf8");
   const touch = readFileSync(join(REPO, "stage", "round.py"), "utf8").includes("touchspec");
   const act = readFileSync(join(REPO, "sim", "mujoco", "model.py"), "utf8").includes("RECORDED_CEILING");
   const p9 = ex.includes("966000");
+  const d110 = /^\\bpxr\\b$/m.test(readFileSync(join(REPO, "veil", "vocabulary.txt"), "utf8"));
   const want = !ex.includes("SPLIT_PAGES") ? "e25720155a3f6551" : !touch ? "8f1ca15166a49c09"
-    : act ? (p9 ? "73ba584d042c6995" : "71894d58fe17e25e") : p9 ? "7bb227ff3fccd5f0" : "e4b76ff7d4093b8b";
+    : act ? (p9 ? (d110 ? "1000fde6facd3673" : "73ba584d042c6995") : "71894d58fe17e25e") : p9 ? "7bb227ff3fccd5f0" : "e4b76ff7d4093b8b";
   assert.equal((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1], want);
 });
 
