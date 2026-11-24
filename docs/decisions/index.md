@@ -6197,6 +6197,13 @@ era2-realism dd0d54a, era2-feed 1937028; new worker era2-render).**
      the dressed control is doubted at most 7 times of 12; non-box lit failures at most 3 of 13 in each pair;
      guards pass; pick-and-place guard inside the run-to-run range; lanes no more than 10 % slower. Then note
      11's held-out acceptance runs once, by a separate worker.
+- **Overseer (Nov 24 ~02:30Z): upheld.** The rule that Jane never learns where she is outranks camera fidelity
+  until the render holds up. The physics layer ships at lineage 10 regardless; the look and feed layer ships
+  only when it passes. Every lineage-10 report carries the known gap in plain words: "Jane's camera feed is
+  noisier and softer than the real camera's". The render work's real side is said plainly for what it is: no
+  footage of our own cell is on record; the comparison uses public recordings of another rig of the same arm
+  pair and camera kit. A measurement with no real counterpart is reported as such and never replaced by a
+  render.
 
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
