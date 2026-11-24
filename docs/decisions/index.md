@@ -6676,3 +6676,41 @@ lab handling, long multi-step) has its one direct-known and two first-time tasks
 6. **Order on the night:** `lineages/lineage-10/BOUNDARY.md`. The rehearsal runs on main plus the boundary patch
    plus the three branches before lineage 9 ends. The fleet tenant-rule branch merges only at the boundary, after
    its dry run (overseer ruling).
+
+## D108: Jane's library gets a narrow view of the cell it runs in; until then every shipped library is scanned (Hegemon, Nov 24 ~07:45Z; overseer upheld both parts)
+
+**What was found.** A step-2 author saw two never-examined task ids in the retry settings of a run. The audit
+(`/data/jane-hegemon/diag/first-time-id-trace.md`) traced it: kit code adds every task in an episode's bundle to the
+robot-side supervisor's retry list when a lane process starts, the same for known and first-time tasks. Nothing
+names a task ahead of time. That part is plumbing, not a leak.
+
+The audit also found a gap. Jane's library is code that her nights write. At run time it is handed the cell's task id
+on every decision and the whole supervisor object, and the process it runs in holds the id, task file and work order
+of every task in the bundle, first-time tasks included. And each night order names its station by task id, so Jane
+sees known-task ids at night. No library so far reads another task's data, and no first-time, held-out or pool id
+has been found in anything Jane read. But a library that can read every task's work order is a standing exposure
+under the no-leak rule (D85), whether or not it has been used.
+
+**Rules.**
+1. **The scan, from now (lineage 9 and every lineage after).** Every night library that ships is scanned before its
+   scores are read: all of its code and data, for (a) a task id, scenario string, seed or token that was not a known
+   task's for that lineage, (b) any read of the process's task tables, the supervisor's settings, the tasks
+   directory, the exam path, or anything outside the library's own directory and the arguments it is given, (c)
+   behaviour keyed on a task id beyond telling pick-and-place from the rest. A hit on (a) or (b) voids that
+   library's first-time scores for the generation; the generation report says so and names the line. A hit on (c)
+   is reported and judged. The scan is read-only and never stops a lineage; lineage 9 is not re-frozen for it.
+2. **The same scan, backwards.** Lineage 7's adopted library (its sealed final rests on it), lineage 8's champion
+   and every shipped night library of lineages 7 and 8. A hit there is reported at once.
+3. **The narrow view, at lineage 10. Not optional.** The library receives: the task's kind (pick-and-place or a
+   family's kit task), the cell's own work order, the verdict, the attempt history, the sensors and frames it gets
+   today, and nothing else. No task id, no supervisor object. A lane process registers only its own cell's task;
+   whether a task may be retried is decided by its kind, not by a list of ids. Night orders name the station by
+   its label, never by task id. If the rehearsal (D106) fails on this, it is fixed before the freeze; it does not
+   move to lineage 11.
+4. **Known ids already in the library** (two graduated task ids in a library test written by a lineage-7 night)
+   stay: they were known tasks when written. From lineage 10 a new library cannot learn an id at all.
+5. **T981 and T984** stay barred from counting as first-time until the audit confirms explicitly that no task id is
+   in a call to Jane, the stop text, the night's logs and file names, the episode metadata, or the library's
+   run-time state. Then they count like any other task, provided a condition reaches Jane.
+6. **Reporting.** Lineage 9's and lineage 10's reports say: "until lineage 10, Jane's library could have read other
+   tasks' work orders at run time; a scan of every shipped library found no such read" (or what it found).
