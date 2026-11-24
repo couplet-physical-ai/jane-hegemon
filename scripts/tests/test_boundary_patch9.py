@@ -133,7 +133,16 @@ class Patch9(unittest.TestCase):
         used = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon")) / "seeds" / "used.json"
         if used.is_file():                                            # the freeze's union (absent in CI's sim root)
             u = json.loads(used.read_text())
-            self.assertFalse([s for s in u.get("union") or [] if inside(s)])
+            hit = sorted({int(s) for s in u.get("union") or [] if inside(s)})
+            if int(u.get("for_lineage") or 0) <= 9:                   # the union lineage 9 was frozen against: none
+                self.assertFalse(hit)
+            else:
+                # A later freeze's union (lineage 10's, 20:48:59Z Nov 24, sources incl. "lineage-9 exam" and
+                # "runs/lineage-9") holds what lineage 9 itself drew from these pages, as it should; nothing else may
+                # be in them (47 seeds there, exactly lineage 9's own, at lineage 10's freeze)
+                own = {int(s) for v in SC.exam_seeds(json.loads((REPO / "pack/exams/lineage-9.json").read_text())).values()
+                       for s in v if inside(s)}
+                self.assertFalse([s for s in hit if s not in own])
 
 
 class Step1Seeds(unittest.TestCase):
