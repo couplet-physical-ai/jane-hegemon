@@ -629,6 +629,53 @@ def exam_task_ids(exam: dict) -> set[str]:
             | set((exam.get("first_time_carry") or {}).get("tasks") or {}))
 
 
+def exam_kept_out(exam: dict | None, n: int) -> dict[str, str]:
+    """D124: the task ids an exam keeps out of lineage n's first-time batch, TID -> why: every `era2.withdrawn` task, and
+    every `era2.reserve` entry out at or before lineage n (`out_at` <= n; an entry without a readable `out_at` counts as
+    out: a reserve task never comes back by itself, D99). Only an exam's own hand-listing can bring one back."""
+    x = (exam or {}).get("era2") or {}
+    out = {t: f"era2.withdrawn ({str(w)[:80]})" for t, w in sorted((x.get("withdrawn") or {}).items())}
+    for t, r in sorted((x.get("reserve") or {}).items()):
+        at = r.get("out_at") if isinstance(r, dict) else None
+        try:
+            past = at is None or int(at) <= n
+        except (TypeError, ValueError):
+            past = True
+        if past and t not in out:
+            out[t] = f"era2.reserve (out_at {at})"
+    return out
+
+
+def drop_kept_out(exam: dict, n: int) -> tuple[dict, dict[str, str]]:
+    """D124: lineage n's merged exam without the first-time tasks (first_time.tasks / dev, first_time_carry.tasks) that
+    exam_kept_out names; the graduated set is never touched (exam n's own graduated tasks are Hegemon's choice, D99).
+    -> (exam, {TID: why} dropped)."""
+    kept = exam_kept_out(exam, n)
+    ft = exam.get("first_time") or {}
+    car = exam.get("first_time_carry") or {}
+    gone = {t: kept[t] for t in sorted(set(ft.get("tasks") or {}) | set(car.get("tasks") or {})) if t in kept}
+    if not gone:
+        return exam, {}
+    e = json.loads(json.dumps(exam))
+    if e.get("first_time"):
+        e["first_time"]["tasks"] = {t: s for t, s in (e["first_time"].get("tasks") or {}).items() if t not in gone}
+        if isinstance(e["first_time"].get("dev"), list):
+            e["first_time"]["dev"] = [t for t in e["first_time"]["dev"] if t not in gone]
+    if e.get("first_time_carry"):
+        e["first_time_carry"]["tasks"] = {t: s for t, s in (e["first_time_carry"].get("tasks") or {}).items()
+                                         if t not in gone}
+    x = e.get("era2") or {}
+    reserve = dict(x.get("reserve") or {})
+    for t in gone:   # a withdrawn task not yet in the reserve joins it, as scripts/era2.py apply_cuts does
+        if t not in reserve:
+            sp = (ft.get("tasks") or {}).get(t) or (car.get("tasks") or {}).get(t) or {}
+            reserve[t] = {"family": int((sp.get("family") if isinstance(sp, dict) else 0) or 0), "out_at": n,
+                          "why": gone[t], "left": "first_time" if t in (ft.get("tasks") or {}) else "first_time_carry"}
+    if x or reserve:
+        e["era2"] = {**x, "reserve": dict(sorted(reserve.items()))}
+    return e, gone
+
+
 # D83 (overseer, Nov 20): a task authored for lineage >= 6 enters the ready pool's join only with a passing record of the
 # frozen reference (task.json validation.reference, written by `python3 -m tasks.reference check`). The same rule as
 # tasks/reference.py `admits` (tested equal), inline so the boundary never depends on that import.
@@ -863,7 +910,17 @@ def graduation_plan(m: int, exam_m: dict, run_m: Path) -> dict | None:
                 tasks[d.name] = {**spec, "from_lineage": m, "was": "first-time-held-out", **offsets(d.name, spec, {})}
                 released[d.name] = str(d)
     n_held = int((ft.get("split_draw") or {}).get("heldout") or 0)
-    return {"graduated": {"tasks": tasks}, "released": released, "carry": bool(n_held and not scored), "heldout": n_held}
+    out = {"graduated": {"tasks": tasks}, "released": released, "carry": bool(n_held and not scored), "heldout": n_held}
+    if n_held and not scored and not (run_m / "ended.json").exists():
+        # D124: called before lineage m has ended (a pre-boundary model, e.g. lineage 10's of 17:19Z) this plan cannot know
+        # whether m's final will score its held-out tasks: it models them as carried sealed, the driver's boundary may
+        # graduate them instead (known set, cells and the first-time split all change), and the D52 ready-pool join
+        # (ft_enough) runs after it and is not part of it. Said loudly so no model reads this as the boundary.
+        out["provisional"] = (f"PROVISIONAL: lineage {m} has not ended (no {run_m / 'ended.json'}): its {n_held} held-out "
+                              f"task(s) are modelled as carried sealed; if its final scores them they graduate into "
+                              f"lineage {m + 1}'s known set instead and are released into tasks/ (their withdrawn or "
+                              f"reserved ones then reach the ready pool); the D52 ready-pool join is not modelled here")
+    return out
 
 
 def ft_carried_block(exam_m: dict, carried: dict[str, dict]) -> dict | None:
@@ -3020,15 +3077,22 @@ class Driver:
     def ready_pool(self, n: int, exam_n: dict) -> dict[str, dict]:
         """D52: the ready pool on origin/main: every tasks/<TID>/task.json with `"pool": "ready"` (the task worker sets
         it when a task passed every check against the lab lineage n will see) that no exam up to lineage n names yet
-        (first_time, graduated, first_time_carry)."""
+        (first_time, graduated, first_time_carry). D124: never a task an exam up to lineage n keeps out (exam_kept_out:
+        era2.withdrawn, era2.reserve out at or before n): lineage 9's held-out T915, released by the final into tasks/
+        with pool "ready" and withdrawn to the reserve by the graduation's cuts, re-joined lineage 10 here (86f837c9)."""
         r = self.w.git(self.scratch_repo(), "ls-tree", "--name-only", "origin/main", "tasks/", mutating=False)
         if r.returncode:
             return {}
         used: set[str] = set()
+        kept: dict[str, str] = {}
         for k in range(1, n):
-            used |= exam_task_ids(json.loads(self.show_main(f"pack/exams/lineage-{k}.json") or "{}"))
+            ek = json.loads(self.show_main(f"pack/exams/lineage-{k}.json") or "{}")
+            used |= exam_task_ids(ek)
+            kept.update(exam_kept_out(ek, n))
         used |= exam_task_ids(exam_n)
+        kept.update(exam_kept_out(exam_n, n))
         out: dict[str, dict] = {}
+        self.pool_kept_out: dict[str, str] = {}   # D124: ready tasks an exam keeps out (never joined)
         self.pool_refused: dict[str, str] = {}
         self.pool_rooms: dict[str, str] = {}
         self.pool_later: dict[str, int] = {}   # D88 addendum: ready tasks authored for a later lineage (not joined)
@@ -3045,6 +3109,9 @@ class Driver:
             except ValueError:
                 continue
             if isinstance(tj, dict) and tj.get("pool") == "ready":
+                if tid in kept:   # D124: withdrawn or in the reserve: only an exam's own hand-listing brings it back
+                    self.pool_kept_out[tid] = kept[tid]
+                    continue
                 af = task_authored_for(tj, ledger if isinstance(ledger, dict) else {})
                 if n >= D88_FROM_LINEAGE and af is not None and af > n:   # D88 addendum: a later lineage's task
                     self.pool_later[tid] = af
@@ -3243,7 +3310,13 @@ class Driver:
             self.say(f"the {m} -> {n} boundary leaves {len(later)} ready task(s) authored for a later lineage in the "
                      f"pool: {later}")
             b["pool_later"] = later
+        kept_out = dict(sorted((getattr(self, "pool_kept_out", None) or {}).items()))
+        if kept_out and b.get("pool_kept_out") != kept_out:   # D124: logged once per boundary and set
+            self.say(f"the {m} -> {n} boundary's ready-pool join leaves out {len(kept_out)} ready task(s) an exam keeps "
+                     f"out (D124): {kept_out}")
+            b["pool_kept_out"] = kept_out
         pool = self.era2_pool(m, n, merged, pool, b) if _famod().era2(merged) else self.d88_cap(m, n, merged, pool, b)
+        pool = {t: s for t, s in pool.items() if t not in exam_kept_out(merged, n)}   # D124: the join never re-admits
         if pool:
             own = merged.get("first_time") or {}
             merged = {**merged, "first_time": {**own, "tasks": {**pool, **(own.get("tasks") or {})}}}
@@ -3252,6 +3325,13 @@ class Driver:
                                  f"its batch (D52)",
                                  lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", merged))
                 b["pool"] = {"tasks": sorted(pool), "at": iso(self.w.now())}
+        merged, gone = drop_kept_out(merged, n)   # D124: a carried (D50, D44) or listed task an exam keeps out never stays
+        if gone and b.get("kept_out_drop") != sorted(gone):
+            self.say(f"lineage {n} exam: {len(gone)} first-time task(s) an exam keeps out leave the batch (D124): {gone}")
+            self.commit_push(f"lineage {n} exam: {len(gone)} first-time task(s) an exam keeps out leave the batch (D124: "
+                             f"era2.withdrawn / era2.reserve): {sorted(gone)}",
+                             lambda repo: self.write_json_file(repo, f"pack/exams/lineage-{n}.json", merged))
+            b["kept_out_drop"] = sorted(gone)
         ftb = merged.get("first_time") or {}
         tasks = ftb.get("tasks") or {}
         sc = ftb.get("sealed_carry") if isinstance(ftb.get("sealed_carry"), dict) else None
