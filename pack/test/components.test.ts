@@ -445,7 +445,7 @@ test("D104: an annotation makes a measured loss untested (numbers kept as record
   assert.equal(e.status, "not-measured");
   assert.equal(e.dO, undefined);
   assert.deepEqual(e.recorded, { dO: -0.028, ciO: [-0.035, -0.021], dK: -0.01, dF: -0.05, verdict: "not promoted" });
-  assert.match(effectCells(e).verdict, /^not measured \(start-library reset \(D104\)\): untested, not weak: ran on the raw start library f881c6c4 .*; carried into lineage 9 gen 1 \(the record's ΔO -0\.028 measured the reset, not the idea\)$/);
+  assert.match(effectCells(e).verdict, /^not measured \(start-library reset \(D104\)\): untested, not weak; carried into lineage 9 gen 1; the record's ΔO -0\.028 measured the reset, not the idea \(ran on the raw start library f881c6c4 .*\)$/);
   // a run with one generation whose two candidates both started from a start library the champion did not
   const t = mkdtempSync(join(tmpdir(), "jh-annot-"));
   try {

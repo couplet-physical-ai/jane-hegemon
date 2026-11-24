@@ -716,9 +716,10 @@ export function effectCells(e: Effect): { k: string; f: string; cats: string; ca
   if (e.status === "not-measured")
     return { k: "untested", f: "untested", cats: "-", calls: "-", nights, verdict: e.cause === "lane-starved nights"
       ? "not measured, lane-starved: untested (lane-starved nights), deserves a fair retry"
-      : `not measured (${e.cause ?? "?"}): untested, not weak${e.note && e.recorded ? `: ${e.note}` : ""}` +
+      : `not measured (${e.cause ?? "?"}): untested, not weak` +
         `${e.carried ? `; carried into ${e.carried}` : ""}${e.retry === false ? "; not a retry" : ""}` +
-        `${e.recorded?.dO !== undefined ? ` (the record's ΔO ${sgn(e.recorded.dO)} measured the reset, not the idea)` : ""}` };
+        `${e.recorded?.dO !== undefined ? `; the record's ΔO ${sgn(e.recorded.dO)} measured the reset, not the idea` : ""}` +
+        `${e.note && e.recorded ? ` (${e.note})` : ""}` };
   if (e.status !== "measured") return { k: "-", f: "-", cats: "-", calls: "-", nights, verdict: `${e.status}${e.note ? `: ${e.note}` : ""}` };
   const cats = Object.entries(e.categories ?? {})
     .filter(([, v]) => Math.abs(v.d) >= 0.05)
