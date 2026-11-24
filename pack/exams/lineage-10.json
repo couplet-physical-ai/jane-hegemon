@@ -1,5 +1,5 @@
 {
- "_doc": "Lineage-10 exam: D99 Era 2 step 2 (written by scripts/era2.py plan from lineage 9's exam). Families [0, 1, 3, 5, 7]; P4a cut to 6 conditions; 6 graduated pick-and-place tasks kept (room- and verb-balanced, seed D99-era2-a1c5e7d2); 3 direct-known tasks; 11 first-time tasks (the Vault's draw is family-stratified, 1 held out per family). The lineage ends at gen 1's verdict (era2_step; final if promoted); lineage 11 seeds from its champion and its first shipped night library, adopted or not. A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7). D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges (era2.dollar_terms); only the time terms bind.",
+ "_doc": "Lineage-10 exam: D99 Era 2 step 2 (written by scripts/era2.py plan from lineage 9's exam). Families [0, 1, 3, 5, 7]; P4a cut to 6 conditions; 6 graduated pick-and-place tasks kept (room- and verb-balanced, seed D99-era2-a1c5e7d2); 4 direct-known tasks; 11 first-time tasks (the Vault's draw is family-stratified, 1 held out per family). The lineage ends at gen 1's verdict (era2_step; final if promoted); lineage 11 seeds from its champion and its first shipped night library, adopted or not. A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7). D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges (era2.dollar_terms); only the time terms bind.",
  "task": "P4a",
  "backend": "isaac",
  "conditions": [
@@ -27,7 +27,7 @@
  "dev_on_reps": [
   0
  ],
- "lab_commit": "0c2757a",
+ "lab_commit": "ff45e74",
  "heldout_tokens_file": "",
  "seed_scheme": {
   "kind": "per-cell",
@@ -460,6 +460,39 @@
       1
      ]
     }
+   },
+   "T871": {
+    "conditions": [
+     "nominal",
+     "v:facing",
+     "v:facing_left"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:facing": "isaac",
+     "v:facing_left": "isaac"
+    },
+    "family": 7,
+    "origin": "era2-direct",
+    "authored_for": 10,
+    "offsets": {
+     "dev": [
+      0,
+      5
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
    }
   }
  },
@@ -762,9 +795,48 @@
    ]
   },
   "withdrawn": {
-   "T915": "D99 note 24 (rule 3 applied 08:02Z): the scripted teacher seated 0 of 12 plain cells on the lineage-10 world; withdrawn from the sealed set, the socket is not loosened"
+   "T915": "D99 note 24 (rule 3 applied 08:02Z): the scripted teacher seated 0 of 12 plain cells on the lineage-10 world; withdrawn from the sealed set, the socket is not loosened",
+   "T974": "D99 notes 9+25, Hegemon's dim ruling (Nov 24 11:58Z): family 7 over half dim counting its sealed carried tasks; a carried public dim task with no challenge condition left (D111), highest id first"
   },
   "conditions_cut": {
+   "T520": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
+   "T521": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:snag": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
+   "T530": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:jam": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
+   "T541": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
+   "T543": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:snag": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
+   "T556": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
+   "T557": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:tipped": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
+   "T558": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:stacked": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
+   "T911": {
+    "nominal": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:misaligned": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)",
+    "v:tight": "D111: no recorded win on the lineage's world by the cut-off (not in the records table)"
+   },
    "T916": {
     "v:occupied": "D111: no recorded win on the lineage's world (no recorded win on 0c2757a; routine fault: carries on: fits_routine.HangFit reports kit:clear and hangs over the old part; own check passes, referee fails, no decision point (D111))",
     "v:tip": "D111: no recorded win on the lineage's world (no recorded win on 0c2757a; routine fault: carries on: fits_routine.HangFit (as v:occupied) (D111))"
@@ -833,8 +905,7 @@
     },
     "_doc": "D101 addendum 1: only the time term binds"
    }
-  },
-  "sealed_cuts_file": "/data/jane-hegemon/sealed/l10-carry-cuts.json"
+  }
  },
  "sense_touch": {
   "reg": {
@@ -895,12 +966,12 @@
  },
  "world_marker": {
   "id": "world-l10",
-  "label": "new physics: pick-and-place about 0.04 to 0.07 easier (81 against 77 and 72 of 96)",
+  "label": "new contact physics: pick-and-place about 0.04 to 0.07 easier (81 against 77 and 72 of 96)",
   "refs": [
    "D99",
    "D103"
   ],
-  "detail": "compliant finger pads, the re-squeeze fix, the arm's recorded torque ceilings (lab 0c2757a). Pick-and-place is not comparable across this marker. The gain comes from removing a simulator artefact (the rigid pads' force chatter), so the new world is more faithful, not easier by design.",
+  "detail": "compliant finger pads, the re-squeeze fix, the arm's recorded torque ceilings (lab ff45e74 = 0c2757a + the D109 boot flag, unused: lane servers boot as in lineage 9). Pick-and-place is not comparable across this marker. The gain comes from removing a simulator artefact (the rigid pads' force chatter), so the new world is more faithful, not easier by design.",
   "values": {
    "finger_pads": "compliant",
    "actuators": "recorded",

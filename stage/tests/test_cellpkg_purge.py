@@ -252,4 +252,6 @@ class FreezeHook(unittest.TestCase):
             self.skipTest("no patch in this tree")
         r = subprocess.run(["git", "-C", str(CP.REPO), "apply", "--check", str(patch)], capture_output=True, text=True,
                            timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        # applied on main by era2-freeze-l10's P1 (3d86769, with more driver changes around it): the hook is there
+        applied = "def sealed_purge(self, n: int, log: Path) -> int:" in (Path(CP.REPO) / "scripts/lineages.py").read_text()
+        self.assertTrue(r.returncode == 0 or applied, r.stderr)
