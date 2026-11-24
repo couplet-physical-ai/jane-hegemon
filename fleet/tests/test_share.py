@@ -371,3 +371,46 @@ class OwnUsers(unittest.TestCase):
         a = health.activity(p)
         self.assertEqual(a["tenants"], ["puranjay"])
         self.assertTrue(a["ours_active"])        # the ssh user's own processes are ours: never idle-swept
+
+
+class TenantRule(unittest.TestCase):
+    """l10-tenant-rule (jh-driver-fix's handoff, Nov 24 01:12Z): the ssh user's own processes outside our lane trees
+    (an Era-2 worker's jobs) are ours, not another tenant's CPU; they keep the box busy (never idle-swept)."""
+
+    def p(self, **cpu):
+        return {"apps": [], "ptys": [], "gpus": [{"util": 0}], "lanes": [], "pmon_rc": 0, "user": "ubuntu",
+                "cpu": {"busy_vcpu": 6.5, "ours_vcpu": 0.0, **cpu}}
+
+    def test_worker_cpu_is_ours_not_a_tenant(self):
+        a = health.activity(self.p(user_vcpu=6.0))
+        self.assertFalse(a["tenant_active"])
+        self.assertTrue(a["ours_active"])
+        self.assertFalse(a["idle"])
+        self.assertIn("our user's own processes 6.0 vCPU", a["why"])
+
+    def test_old_probe_and_real_tenants_unchanged(self):
+        a = health.activity(self.p())                     # a probe from before user_vcpu: as before
+        self.assertTrue(a["tenant_active"])
+        self.assertIn("other tenant CPU 6.5 vCPU", a["tenant_why"])
+        a = health.activity(self.p(user_vcpu=1.0))        # 5.5 vCPU left by others: still a tenant
+        self.assertTrue(a["tenant_active"])
+        self.assertIn("other tenant CPU 5.5 vCPU", a["tenant_why"])
+        g = health.activity({**self.p(user_vcpu=6.0), "user": "guestuser"})   # a guest box's user: not BOX_USER
+        self.assertTrue(g["tenant_active"])
+        small = health.activity(self.p(busy_vcpu=1.0, user_vcpu=1.0))         # under the threshold: idle as before
+        self.assertTrue(small["idle"])
+
+    def test_probe_counts_the_users_own_cpu(self):
+        """The real probe script on this host: a busy loop of ours outside any lane tree shows up in user_vcpu."""
+        code = "import time\nt=time.time()\nwhile time.time()-t<6: pass\n"
+        hog = subprocess.Popen([sys.executable, "-c", code])
+        try:
+            time.sleep(0.3)
+            r = subprocess.run(["timeout", "60", sys.executable, "-"], input=health.PROBE, text=True,
+                               capture_output=True, timeout=90)
+        finally:
+            hog.wait(timeout=30)
+        p = health._finish_probe(r.stdout)
+        self.assertIsNotNone(p, r.stderr[-300:])
+        self.assertGreaterEqual(p["cpu"]["user_vcpu"], 0.5)
+        self.assertLessEqual(p["cpu"]["user_vcpu"], p["cpu"]["busy_vcpu"] + 0.5)
