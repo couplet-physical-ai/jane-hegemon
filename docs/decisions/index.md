@@ -7213,3 +7213,40 @@ world: the records were not queued ("not needed", Nov 24 11:48Z), which was Hege
    boundary with its merge command. It does not vanish from the exam files.
 4. From lineage 11 the freeze brief queues records for every task named in any key of the previous exam, the
    carry pool included, and the build fails on a named task without a row instead of cutting it.
+
+## D116: the paused boot does not make outcomes repeat on the hard contact tasks; it stays in, the "98 of 98" sentence is withdrawn (Hegemon, Nov 24 16:12Z)
+
+Source: worker era2-l10-records-b's like-for-like test, `/data/jane-hegemon/era2/l10-records.md` section "paused
+boot: do the noisy tasks stop flipping" (lineage 9's champion harness and library, help off, the same cells and
+seeds as the repeat table of Nov 24, RTX PRO 4500 boxes only). Help is off in these cells, so no model call is
+involved: what flips is the simulator and its rig.
+
+| task | standard boot, lineage 9's world | standard boot, lineage 10's world | paused boot, lineage 10's world |
+|---|---|---|---|
+| T937 (articulated) | 10 of 32 pairs flip, 33 % | 15 of 24, 62 % | 16 of 144, 11 % (same box: 2 of 24) |
+| T914 (insertion) | 8 of 36, 22 % | running | 1 of 24, 4 % (so far) |
+| T911 (insertion) | 14 of 54, 26 % | running | running |
+
+1. **The paused boot stays in for lineage 10.** On the same physics it cuts T937's flip rate about five times.
+   The alternative is worse than D115 rule 2 assumed: on lineage 10's world the standard boot flips T937 in 62 %
+   of pairs, not 33 %.
+2. **"Same start state, outcomes repeat in 98 of 98 runs" (D112) is withdrawn as a general sentence.** It was
+   measured on scripted runs that win or lose by a wide margin. With a library that wins a hard contact task about
+   half the time, the same seed on the same box still flips (T937: 2 of 24 same-box pairs). Every lineage-10
+   report says instead: "the paused boot removes most, not all, of the run-to-run noise: easy and scripted cells
+   repeat (98 of 98), hard contact tasks still flip (T937 about 11 % of pairs, against 62 % without it)", with
+   the table above as it stands at the report.
+3. **D115's "an identical candidate is never promoted and never fails" is therefore not true** for an exam that
+   holds these tasks (T937 and T914 are known tasks of lineage 10; T917 flipped 2 of 24 pairs with the reference
+   library). The gate's real error rates under the measured paused-boot rates are simulated on the core's own
+   gate functions and written into lineage 10's generation-0 report, before any gate of lineage 10 reads.
+   The exam is not changed for it: the test ended 45 minutes before the freeze, and no lineage waits.
+4. **How lineage 10's verdicts are read** (registered before any lineage-10 cell): the gate decides as frozen. Beside
+   each verdict the report gives the simulated repeat-noise SD of each delta and the chance that an identical
+   candidate gets that verdict; a pass or a fail inside one SD is called "not distinguishable from repeat noise".
+   Generation 1's champion repeat measures the real flip rates of every task (`flips_from_repeat.py`); if any
+   first-time task flips more than its family's worst registered rate, the report says so and the next lineage's
+   tolerances are set from the measured rates.
+5. **The cause is open and owned:** worker era2-l10-records-b traces the first step at which two runs of one
+   seed on one box differ. The camera renderer's remainder (D112) is the suspect; a fix is lineage-11 work with
+   the pad-damping fix (note 24), because both touch the contact tasks.
