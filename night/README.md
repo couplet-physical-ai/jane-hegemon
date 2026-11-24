@@ -47,6 +47,22 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
   pairs, new, old, bound, ok, totals, unmeasured) is in `night.json` (`rehearsals[].defer`, `rehearsal.defer`); Jane's
   table shows both rates and the bound, and her README states the rule in her terms (questions the fast layer is not
   sure of, which a normal shift hands on to Jev). Without the key nothing changes. Tests: `tests/test_defer.py`.
+- Resume once. With `rule.resume_once = {"min_last_wins": W, "min_left_min": M}` (lineage 11+, ruling Nov 24 23:15Z;
+  `night/resume.py`) the driver continues Jane's session ONCE when it ended by itself (rc 0, not stopped at the cap)
+  with a rehearsal unused, at least M minutes of the cap left and the last completed rehearsal's wins - losses below W
+  (or none completed). A rehearsal still running at her end is waited for first. The resumed part is `phi -p
+  --continue` (the same session file, workspace and spool) with one fixed message on stdin (`night/resume-note.txt`:
+  minutes left, rehearsals left, the last rehearsal's own wins and losses, "keep working on the failures from today's
+  log that the library does not handle yet; rehearse again before you finish"), watched like the first part and
+  stopped at the same deadline; it is never resumed again. The ship rule is unchanged (the last completed rehearsal
+  decides), except that a resume never makes a no-ship: when that decision fails and the rehearsal that decided
+  before the resume passes every check (re-run on its own snapshot), the pre-resume library ships. `night.json`
+  `resume`: `resumed`, `why`, `at_min`, `left_min`, `rehearsals_left`, `before` / `after` / `decided_by` (n, status,
+  orders, wins, losses, sha), `fallback`, `first_rc`, `resumed_rc`, `resumed_killed`; one `note` event (`side: system,
+  actor: night, summary, resume {...}`); `dream-finished` adds `resumed`. The night box: `RemoteIsolation.agent_again`
+  (the first part's `.agent` files moved to `*.1`, no second relay). Without the key nothing changes (the night
+  record, its events and every isolation call byte for byte). Replay on recorded nights: `night/resumereplay.py`.
+  Tests: `tests/test_resume_once.py`.
 - `driver` (operator knobs): `floor_root` (default `/data/floor`), `runtime` (lab_repo, lab_commit, openyam_repo, venv,
   phi_dir, r18_weights), `wo_map` (default `<run>/veil/work-orders.json`), `train_min` (940100), `day`, `network`,
   `keep_night_dir`, `agent_cmd`/`test_cmd` (tests only).

@@ -154,6 +154,9 @@ class Isolation:
     def stop(self, proc) -> None:
         SB.stop(proc)
 
+    def agent_again(self, cmd: list[str], **kw) -> subprocess.Popen:   # night.resume_once only: the resumed part
+        return self.agent(cmd, **kw)
+
 
 class BwrapIsolation(Isolation):
     def __init__(self, rt: Path, network: bool = True, test_cmd: list[str] | None = None):
@@ -212,6 +215,17 @@ class BwrapIsolation(Isolation):
             self.sandbox.write_identity()   # a pre-D94 night.sandbox in this process: Sandbox.run's steps, stdin added
             return subprocess.Popen(self.sandbox.argv(cmd, network=self.network, timeout_s=timeout_s, env=env),
                                     stdin=fin, stdout=stdout, stderr=stderr, start_new_session=True)
+
+    def agent_again(self, cmd, *, timeout_s, stdout, stderr, env, stdin_file=None):
+        """night.resume_once only: agent() for the resumed part. The first part's gateway relay is still open (cleanup
+        closes it), so no second one; the sandbox runs exactly as in agent()."""
+        if self.network and self.relay is None:
+            self.relay = SB.GatewayRelay(self.dir / "gw").start()
+        if stdin_file is None:
+            return self.sandbox.run(cmd, timeout_s=timeout_s, network=self.network, env=env, stdout=stdout, stderr=stderr)
+        with open(stdin_file, "rb") as fin:
+            return self.sandbox.run(cmd, timeout_s=timeout_s, network=self.network, env=env, stdout=stdout,
+                                    stderr=stderr, stdin=fin)
 
     def run_tests(self, pkg: Path, test: str, module: str, timeout_s: float) -> dict:
         tdir = self.dir / "unit"
@@ -405,8 +419,15 @@ def night_rule(rule: dict | None) -> dict | None:
     if not rule:
         return None
     bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library",
-                              "rehearsal_backend", "vlm_refresh", "frames_extra", "local_end", "ship_style"})
-    gpu = lib = vr = fx = None
+                              "rehearsal_backend", "vlm_refresh", "frames_extra", "local_end", "ship_style",
+                              "resume_once"})
+    gpu = lib = vr = fx = ro = None
+    if "resume_once" in rule:   # lineage 11+ (ruling Nov 24 23:15Z): the driver resumes an early night once (night.resume)
+        from night import resume as RS
+        try:
+            ro = RS.check_key(rule["resume_once"])
+        except ValueError as e:
+            raise ValueError(f"exam {e}") from e
     if "frames_extra" in rule:   # lineage 4+ (D68): frames from other lab stations in the workspace (night.framesextra)
         from night import framesextra as FX
         try:
@@ -468,7 +489,7 @@ def night_rule(rule: dict | None) -> dict | None:
             **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {}),
             **({"library": lib} if lib is not None else {}), **({"vlm_refresh": vr} if vr is not None else {}),
             **({"frames_extra": fx} if fx is not None else {}), **({"local_end": True} if le else {}),
-            **({"ship_style": "refuse"} if ss is not None else {})}
+            **({"ship_style": "refuse"} if ss is not None else {}), **({"resume_once": ro} if ro is not None else {})}
 
 
 def ship_style(rule: dict | None) -> bool:
@@ -772,6 +793,88 @@ def lint_tree(d: Path, allow=("learning.novel.judges",)) -> dict:
         if h:
             out[str(p.relative_to(d))] = sorted({w.lower() for w in h})
     return out
+
+
+# ---------------------------------------------------------------------------------------------------- resume once
+def _reh(r) -> dict | None:
+    """A rehearsal as the resume record shows it."""
+    if r is None:
+        return None
+    return {"n": r.n, "status": r.status, "orders": len(r.orders), "wins": (r.score or {}).get("wins"),
+            "losses": (r.score or {}).get("losses"), "sha": r.sha}
+
+
+def _resume_once(cfg: dict, *, agent_rc, killed: bool, svc, services, isolation, cmd, stdin_kw, prompt, pdir, stdout,
+                 stderr, deadline: float, cap_end: float, max_reh: int, ends: str, env: dict, ev, k_in: int,
+                 t_start: float, candidate: str):
+    """night.resume_once (night/resume.py): read the rule when Jane's session has ended and, when it fires, continue
+    the same session ONCE with the fixed message, watched exactly like the first part (the services polled, stopped at
+    the same deadline). -> (the night.json `resume` record, the agent's rc, killed at the deadline)."""
+    from night import resume as RS
+
+    def poll_all():
+        svc.poll()
+        for s in services:
+            if s is not None:
+                s.poll()
+
+    def running() -> int:
+        return sum(1 for r in list(svc.done) if r.status == "running")
+
+    while not killed and agent_rc == 0 and running() and time.time() < deadline:   # her last rehearsal first
+        poll_all()
+        time.sleep(1.0)
+    pre, t_end = svc.last_ok(), time.time()
+    d = RS.decide(cfg, rc=agent_rc, killed=killed, left_s=cap_end - t_end, used=svc.used(), max_reh=max_reh,
+                  last=pre.score if pre is not None else None, running=running())
+    rec = {"resumed": False, "why": d["why"], "at_min": round((t_end - t_start) / 60.0, 1), "left_min": d["left_min"],
+           "rehearsals_left": d["unused"], "before": _reh(pre), **cfg}
+    if not d["fire"]:
+        log(f"{candidate}: not resumed ({d['why']})")
+        return rec, agent_rc, killed
+    text = RS.message(left_min=d["left_min"], ends=ends, unused=d["unused"], last=pre.score if pre is not None else None)
+    rcmd, rkw, _ = RS.argv(cmd, stdin_kw, pdir, text, prompt)
+    rec.update(resumed=True, first_rc=agent_rc, done_before=len(svc.done),
+               message_sha256=hashlib.sha256(text.encode()).hexdigest()[:16])
+    ev.emit("note", side="system", actor="night", round=k_in,
+            summary=f"night resumed once at {rec['at_min']:g} min: {d['why']}",
+            resume={k: rec[k] for k in ("at_min", "left_min", "rehearsals_left", "before", "min_last_wins", "min_left_min")})
+    log(f"{candidate}: resumed once at {rec['at_min']:g} min ({d['why']})")
+    again = getattr(isolation, "agent_again", None) or isolation.agent
+    proc = again(rcmd, timeout_s=max(60.0, deadline - time.time()) + 30, stdout=stdout, stderr=stderr, env=env, **rkw)
+    killed2 = False
+    while proc.poll() is None:
+        poll_all()
+        if time.time() > deadline:
+            killed2 = True
+            isolation.stop(proc)
+            break
+        time.sleep(1.0)
+    poll_all()
+    rc2 = proc.returncode if proc.returncode is not None else proc.wait(timeout=60)
+    rec.update(resumed_rc=rc2, resumed_killed=killed2, resumed_min=round((time.time() - t_end) / 60.0, 1))
+    return rec, rc2, killed2
+
+
+def _resume_ship(rec: dict, svc, last, decision: tuple, ship_decision) -> tuple:
+    """A resumed night's ship decision: the last completed rehearsal decides, as always; but when it does not pass and
+    the rehearsal that decided before the resume does (every check, re-run on its own snapshot), that library ships: a
+    resume never turns a shipping night into a no-ship night. Records `after` (the resumed part's last rehearsal, cut or
+    not) and `fallback`. -> (the deciding rehearsal, ok, why, k_new, tests)."""
+    ok, why, k_new, tests = decision
+    before = (rec.get("before") or {}).get("n")
+    pre = next((r for r in svc.done if before is not None and r.n == before and r.status == "ok"), None)
+    later = [r for r in svc.done[rec.get("done_before", len(svc.done)):] if r.status != "refused"]
+    rec["after"] = _reh(later[-1]) if later else None
+    rec["decided_by"] = _reh(last)
+    rec["fallback"] = False
+    if not ok and pre is not None and pre is not last:
+        pok, pwhy, pk, ptests = ship_decision(pre)
+        rec["pre_check"] = pwhy
+        if pok:
+            rec.update(fallback=True, after_reason=why, decided_by=_reh(pre))
+            return pre, pok, pwhy, pk, ptests
+    return last, ok, why, k_new, tests
 
 
 # ---------------------------------------------------------------------------------------------------- the night
@@ -1103,6 +1206,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     errf = out_dir / "agent.stderr.log"
     cmd, stdin_kw = agent_argv(drv, isolation, pdir, prompt)
     agent_rc, killed = None, False
+    resume_cfg, resume = (rule or {}).get("resume_once"), None   # night.resume_once (lineage 11+); None: never used
     t_agent = time.time()
     if key_ok:
         wait_min = float(recipe_value(recipe, "rehearse_wait_max_min"))
@@ -1130,6 +1234,13 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             if lsvc is not None:
                 lsvc.poll()
             agent_rc = proc.returncode if proc.returncode is not None else proc.wait(timeout=60)
+            if resume_cfg is not None:   # night.resume_once: an early end below the bar continues the session once
+                resume, agent_rc, killed = _resume_once(
+                    resume_cfg, agent_rc=agent_rc, killed=killed, svc=svc, services=(tsvc, lsvc), isolation=isolation,
+                    cmd=cmd, stdin_kw=stdin_kw, prompt=prompt, pdir=pdir, stdout=so, stderr=se, deadline=deadline,
+                    cap_end=night_end if night_end is not None else t_agent + cap_min * 60, max_reh=max_reh, ends=ends,
+                    env={"REHEARSE_WAIT_MIN": str(int(wait_min)), **night_tz(rule)}, ev=ev, k_in=k_in,
+                    t_start=t_start, candidate=candidate)
     agent_wall = time.time() - t_agent
     if tsvc is not None:   # D53: no new job after Jane stops; a running one ends (box time included) by the deadline
         tsvc.close()
@@ -1174,37 +1285,44 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     last = svc.last_ok()
     # the full set is the day's distinct jobs (a repeated day shift is one job; the rehearsal rig runs each job once)
     n_jobs = len({(str(c.get("scenario")), int(c.get("seed", -1))) for c in orders.values()})
-    ok, why, k_new = ship_check(last, n_jobs, recipe, k_in, rule, need_test=not lib_key)
-    if lib_key:   # D56: the shipped module must be the gate's build of exactly the rehearsed sources
-        if ok:
-            vok, vwhy = JL.ship_verify(last.snapshot, lib_key)
-            if not vok:
-                ok, why = False, vwhy
-        runs = getattr(cgate, "runs", None) or []
-        if not ok and last is None and runs and not runs[-1].get("ok"):
-            r_ = runs[-1]
-            why = (f"{why}: the last library offered failed the code checks"
-                   f"{' at ' + str(r_.get('failed')) if r_.get('failed') else ''}: {r_.get('text') or r_.get('error')}")[:900]
-    if ok and ship_style(rule):   # D110 ruling 5: the gate refused such offers already; this is the backstop
-        sl = JL.style_lines(last.snapshot)
-        if sl:
-            ok, why = False, "the library's text does not follow the lab's house style: " + ", ".join(sl[:8])
-    if ok and gpu:   # D53: the library ships to every lane box; its size is capped by the exam
-        mb = GT.tree_bytes(last.snapshot) / 1e6
-        if mb > float(gpu["max_library_mb"]):
-            ok, why = False, f"library {mb:.0f} MB over the {float(gpu['max_library_mb']):g} MB cap"
-    if ok and vlm_refresh(rule):   # D67: a library that names a look model ships only if the night's refresh made it
-        from night import lookrefresh as LR
-        pwhy = LR.pointer_problem(look_ctx["run"] if look_ctx else Path(drv.get("lineage_run") or round_dir.parents[1]),
-                                  last.snapshot)
-        if pwhy:
-            ok, why = False, pwhy
-    tests = None
-    if ok and not lib_key:
-        tests = isolation.run_tests(last.snapshot, f"test_r{k_new}.py", f"r{k_new}",
-                                    timeout_s=60 * float(recipe_value(recipe, "unit_check_max_min")))
-        if not tests["ok"]:
-            ok, why = False, f"test_r{k_new}.py failed in the sandbox (rc {tests['rc']})"
+
+    def ship_decision(last):   # the whole ship rule on one rehearsal -> (ok, why, k_new, tests)
+        ok, why, k_new = ship_check(last, n_jobs, recipe, k_in, rule, need_test=not lib_key)
+        if lib_key:   # D56: the shipped module must be the gate's build of exactly the rehearsed sources
+            if ok:
+                vok, vwhy = JL.ship_verify(last.snapshot, lib_key)
+                if not vok:
+                    ok, why = False, vwhy
+            runs = getattr(cgate, "runs", None) or []
+            if not ok and last is None and runs and not runs[-1].get("ok"):
+                r_ = runs[-1]
+                why = (f"{why}: the last library offered failed the code checks"
+                       f"{' at ' + str(r_.get('failed')) if r_.get('failed') else ''}: {r_.get('text') or r_.get('error')}")[:900]
+        if ok and ship_style(rule):   # D110 ruling 5: the gate refused such offers already; this is the backstop
+            sl = JL.style_lines(last.snapshot)
+            if sl:
+                ok, why = False, "the library's text does not follow the lab's house style: " + ", ".join(sl[:8])
+        if ok and gpu:   # D53: the library ships to every lane box; its size is capped by the exam
+            mb = GT.tree_bytes(last.snapshot) / 1e6
+            if mb > float(gpu["max_library_mb"]):
+                ok, why = False, f"library {mb:.0f} MB over the {float(gpu['max_library_mb']):g} MB cap"
+        if ok and vlm_refresh(rule):   # D67: a library that names a look model ships only if the night's refresh made it
+            from night import lookrefresh as LR
+            pwhy = LR.pointer_problem(look_ctx["run"] if look_ctx else Path(drv.get("lineage_run") or round_dir.parents[1]),
+                                      last.snapshot)
+            if pwhy:
+                ok, why = False, pwhy
+        tests = None
+        if ok and not lib_key:
+            tests = isolation.run_tests(last.snapshot, f"test_r{k_new}.py", f"r{k_new}",
+                                        timeout_s=60 * float(recipe_value(recipe, "unit_check_max_min")))
+            if not tests["ok"]:
+                ok, why = False, f"test_r{k_new}.py failed in the sandbox (rc {tests['rc']})"
+        return ok, why, k_new, tests
+
+    ok, why, k_new, tests = ship_decision(last)
+    if resume is not None and resume.get("resumed"):   # night.resume_once: never a no-ship made by the resume
+        last, ok, why, k_new, tests = _resume_ship(resume, svc, last, (ok, why, k_new, tests), ship_decision)
     final_lib = ws_copy / "lib"
     final_sha = tree_sha(final_lib) if final_lib.is_dir() else None
     if library_out.exists():
@@ -1306,6 +1424,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         extra["rehearsals_cut"] = n_cut
     if getattr(isolation, "remote", False):   # JH_NIGHT_REMOTE: the box, its memory peak, the mirror's numbers
         res["remote"] = isolation.summary()
+    if resume is not None:   # night.resume_once: resumed or not (why), at which minute, the W-L before and after
+        res["resume"] = resume
+        extra["resumed"] = bool(resume.get("resumed"))
     (out_dir / "night.json").write_text(json.dumps(res, indent=1, default=str))
     ev.emit("dream-finished", round=k_in, library_sha=lib_sha_out, rehearsal_wins=res["rehearsal"]["wins"],
             rehearsal_losses=res["rehearsal"]["losses"], shipped=res["shipped"], usd=res["usd"], wall_s=wall,
