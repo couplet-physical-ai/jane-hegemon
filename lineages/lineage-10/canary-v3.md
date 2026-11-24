@@ -2,9 +2,15 @@
 
 D99 implementation note 15. This page records the worker's search, the acceptance run and the sensitivity check
 behind `lineages/lineage-10/canary-v3.patch`. The summary is in docs/concepts/veil.md, "Canary v3 (lineage 10)".
-Scratch: `/data/jane-hegemon/scratch/era2-canary-v3` (mine.py, probe.py, fullrun.py, fullq4.py, acc.py, review.py,
-results.py, sens.py). Raw records: `runs/*.jsonl` (single calls) and `runs-full/` (full canaries). The acceptance run
-is in `sealed/ft-validate/_canary-v3/`.
+**Where things are.**
+- Scripts and raw search records: `sealed/ft-validate/_canary-v3/search/`.
+  - Scripts: mine.py, probe.py, fullrun.py, fullq4.py, acc.py, review.py, results.py, sens.py.
+  - Raw records: `runs/*.jsonl` (single calls) and `runs-full/` (full canaries).
+  - `scratch-validate-switch.diff`: the one-line second-pass switch.
+- The scripts ran from a scratch worktree, since removed: origin/main `78eff1d` with this patch and that switch
+  applied. To re-run them, re-create it: `git worktree add` + `git apply` of both.
+- The acceptance run is in `sealed/ft-validate/_canary-v3/acceptance/`. The sensitivity check is in
+  `_canary-v3/sensitivity/` (v3) and `_canary-v3/sensitivity-v2/` (the fresh v2 run).
 
 ## 1. The stored per-call records (no new calls)
 
