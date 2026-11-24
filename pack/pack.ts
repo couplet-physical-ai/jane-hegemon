@@ -3177,6 +3177,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...(repeatFamilyOn(examFile) || cameraV2On(examFile) || cameraImx678On(examFile) ? [join(REPO, "floor/escalation.py")] : []),
     // D45: the camera model v2 is what every frame passes through in a lineage whose exam turns it on
     ...(cameraV2On(examFile) ? [join(REPO, "veil/camera2.py")] : []),
+    // D122 addendum item 8: the cell -> GPU kind map is part of the measurement in a lineage whose exam has gpu_kinds
+    ...((examFile as { gpu_kinds?: unknown }).gpu_kinds ? [join(REPO, "stage/gpukind.py")] : []),
     // D99 notes 10-11: the IMX678 feed model, in a lineage whose exam turns it on
     ...(cameraImx678On(examFile) ? [join(REPO, "veil/camera3.py")] : []),
     // D48: the lab dressing every P4a frame is rendered with, in a lineage whose exam turns it on

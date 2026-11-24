@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 from stage import firsttime as FT
+from stage import gpukind as GK
 from stage import startlib as SL
 
 REPO = Path(__file__).resolve().parents[1]
@@ -723,7 +724,8 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     if shared:
         out = run / "shared" / shared
         rows = shared_cells(run, shared, cells, lambda miss: run_cells(run, cand_id, phase, split, miss, lib_pkg, l2_on,
-                                                                       cand_dir, fake, out, until(), tags=tags),
+                                                                       cand_dir, fake, out, until(), tags=tags,
+                                                                       **({"job_extra": job_extra} if job_extra else {})),
                             deadline=deadline)
         (rd / "shifts").mkdir(parents=True, exist_ok=True)
         link = rd / "shifts" / (cache_name or phase)
@@ -1069,12 +1071,16 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
             tags[str(library_pkg_dir)] = tag
             # D42 (exam night.hard_cap): the night's deadline bounds the first pass too, both arms; absent: as before
             dl = {"deadline": deadline} if deadline is not None else {}
+            # D122 addendum item 8 (exam gpu_kinds): night k's rehearsal, both legs and the shared baseline cache, on the
+            # kind the exam names for night k (the cache key carries the kind); without the key: as before
+            gk = GK.rehearsal_kind(EXAM, k)
+            gx = {"job_extra": {"gpu_kind": gk}} if gk else {}
             with cf.ThreadPoolExecutor(2) as ex:
                 a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(library_pkg_dir), False, cand_dir, False,
-                              f"rehearse-{tag}-new", **nk, **dl)
+                              f"rehearse-{tag}-new", **nk, **dl, **gx)
                 base = Path(baseline_pkg_dir)
                 b = ex.submit(arm, run, cand_id, "rehearse", "train", cells, base, False, cand_dir, False, f"rehearse-{tag}-old",
-                              f"rehearse-base-{files_sha(base)}", **nk, **dl)
+                              f"rehearse-base-{files_sha(base)}{f'-gpu{gk}' if gk else ''}", **nk, **dl, **gx)
                 return {"new": a.result(), "old": b.result()}
 
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
@@ -1137,11 +1143,13 @@ def rehearse_repeat(run: Path, cand_id: str, cand_dir: Path, cells: list[dict], 
     every repeat its own out dir and so its own lane-job id (and stay out of the diagnostics' rehearse-*-new.json
     glob). Each job is bounded by the night's deadline (lanes `timeout_s`: unfinished cells end invalid = missing)."""
     timeout_s = None if deadline is None else max(60.0, float(deadline) - time.time())
+    gk = GK.rehearsal_kind(EXAM, night_k)   # D122 addendum item 8: the night's kind (None without the key)
+    gx = {"job_extra": {"gpu_kind": gk}} if gk else {}
     with cf.ThreadPoolExecutor(2) as ex:
         a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, lib, False, cand_dir, False,
-                      f"rehearse-{tag}-new-r{i}", None, timeout_s, night_k)
+                      f"rehearse-{tag}-new-r{i}", None, timeout_s, night_k, **gx)
         b = ex.submit(arm, run, cand_id, "rehearse", "train", cells, base, False, cand_dir, False,
-                      f"rehearse-{tag}-old-r{i}", None, timeout_s, night_k)
+                      f"rehearse-{tag}-old-r{i}", None, timeout_s, night_k, **gx)
         return {"new": a.result(), "old": b.result()}
 
 

@@ -72,6 +72,7 @@ from fleet import state as fstate
 
 from . import box as B
 from . import cellpkg as CP
+from . import gpukind as GK
 from . import safekill as SK
 from . import exam
 from . import laneweight as LW
@@ -1403,6 +1404,7 @@ class JobRun:
         self.cells = {k: {"status": "todo", "attempts": 0, "lost": 0, "avoid": [], "lane": None, "started": False,
                           "pull_fail": 0} for k in self.order}
         self._weights()
+        self._kinds()
         self.rows: dict[str, dict] = {}
         self.lanes: dict[str, dict] = {}
         self.zombies: dict[str, dict] = {}
@@ -1438,6 +1440,32 @@ class JobRun:
 
     def _w(self, k: str) -> int:
         return self.cw.get(k, 1)
+
+    def _kinds(self) -> None:
+        """D122 addendum item 8 (exam gpu_kinds, lineage 11+): each cell's GPU kind. A scored arm's cells by the exam's
+        fixed map (stage/gpukind.py: scenario, seed, rep, help on/off; never the arm, night or time); a job that names
+        `gpu_kind` (a night's rehearsal legs, stage/round.py) puts every cell on it; other jobs (the day) are not routed.
+        A cell runs only on a box of its kind and waits otherwise: never moved. Without the key: None (today)."""
+        self.kinds: dict[str, str] | None = None
+        self.gk_exam: dict | None = None
+        ex = exam.exam_json()
+        if GK.spec_of(ex) is None:
+            return
+        self.gk_exam = ex
+        forced = self.job.get("gpu_kind")
+        scored = self._is_scored_arm()
+        l2 = bool(self.job.get("l2_on"))
+        self.kinds = {}
+        for k, s in self.specs.items():
+            jh = s.get("jh") or {}
+            if forced:
+                self.kinds[k] = str(forced)
+            elif scored:
+                self.kinds[k] = str(GK.kind_of_cell(ex, str(jh.get("scenario") or (s.get("floor") or {}).get("scenario")),
+                                                    int(s["seed"]), int(jh.get("rep") or 0), l2))
+
+    def _box_kind(self, b: dict) -> str | None:
+        return GK.kind_of_type(self.gk_exam, b.get("type")) if self.gk_exam is not None else None
 
     # persistence -----------------------------------------------------------------------------------------------
     def save(self) -> None:
@@ -1753,6 +1781,11 @@ class JobRun:
         meta = {"lane_s": lane_s, "usd_h": b.get("usd_h"), "lanes_on_box": slots,
                 "box": b.get("name") or b["id"], "gpu": self.ops.gpu(b["id"]) or b.get("type"), "attempts": c["attempts"]}
         row = build_row(self.specs[k], res, meta, self.job.get("blowup"), self.job.get("lane_boot"))
+        if self.kinds and k in self.kinds and row.get("valid") and not GK.gpu_matches(self.gk_exam, self.kinds[k], row.get("gpu")):
+            # D122 addendum item 8 (D114 rule 4 generalised): a row whose GPU is not its kind's is refused, never scored
+            row.update(valid=False, success=False, strict=False,
+                       invalid_reason=f"gpu kind: ran on {row.get('gpu')!r}, the map's kind is {self.kinds[k]} "
+                                      f"({GK.model_of_kind(self.gk_exam, self.kinds[k])})")
         row["box_id"] = b["id"]
         row["backend"] = self.job.get("backend") or "isaac"
         if str(row.get("invalid_reason") or "").startswith(LOOK_INVALID):   # D76: counted per cell, kept on its row
@@ -1877,8 +1910,16 @@ class JobRun:
                     continue
                 others = any(v > 0 for x, v in avail.items() if x != bid)
                 pick, rels, pw = [], set(), 1
+                bkind = self._box_kind(boxes[bid]) if self.kinds else None
                 for k in todo:
-                    if bid in self.cells[k]["avoid"] and others:
+                    if self.kinds and k in self.kinds:
+                        if self.kinds[k] != bkind:
+                            continue   # D122 addendum item 8: a cell runs only on its kind (waits otherwise)
+                        # an avoided box is passed over only when another box of the cell's kind has a free lane
+                        if bid in self.cells[k]["avoid"] and any(v > 0 for x, v in avail.items()
+                                                                 if x != bid and self._box_kind(boxes[x]) == bkind):
+                            continue
+                    elif bid in self.cells[k]["avoid"] and others:
                         continue
                     w = self._w(k)   # Era 2: a lane holds cells of one weight, and only where its slots are free
                     if w > avail[bid] or (pick and w != pw) or (w > 1 and self.pcap is not None
