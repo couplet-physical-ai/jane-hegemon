@@ -1,0 +1,1110 @@
+{
+ "id": "T964",
+ "title": "Sweep the spilled tea cubes into the dustpan",
+ "setting": "Tea merchant's blending room in the late afternoon, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a spill of small paper-wrapped pressed tea cubes on the deck liner in front, a grey steel dustpan lying open toward the spill on the deck's right end, a beech bench scraper standing on its rubber edge just in front of the dustpan, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of caddy labels, a bundle of bag ties and a blend sheet on the deck's far half; pallets of paper sacks of loose tea, steel shelving of mixed cartons and tea caddies, plywood tea chests of several sizes, a wooden blending drum on a steel frame, a platform scale with a sack on it, a sack trolley, empty pallets, a blend board and a high window in the side wall around it.",
+ "lighting": "Late afternoon in winter: the two warm 2700 K tungsten bulkhead lights are on at low output, one over the rack and one over the aisle, and low sun comes in through a high window in the side wall, raking across the shelving and the rack in a warm streak while the far corners stay in shadow.",
+ "objects": [
+  "pressed tea cubes: 20 cubes wrapped in brown paper, 12 x 12 x 8 mm and 2 g each, spilled over about 90 x 80 mm of the deck liner",
+  "bench scraper: a beech block with a black rubber edge, 130 x 20 x 40 mm, with a 100 x 20 x 25 mm grip ridge on top, 90 g, standing on its edge",
+  "dustpan: grey steel, 200 x 120 mm floor 2 mm thick, open toward the spill, walls 25 mm on the other three sides"
+ ],
+ "goal": "At least 90 % of the tea cubes lie in the dustpan and at most one is left in the spill; the scraper is back where it stood, released.",
+ "challenges": [
+  {
+   "condition": "v:spread",
+   "what": "the cubes are spread over a wider patch (about 150 x 90 mm): one pass of the scraper leaves the outer ones on the deck; the robot has to look again and sweep through the cubes still lying there"
+  },
+  {
+   "condition": "v:strays",
+   "what": "a few cubes slid off to the side of the spill, beside the scraper's usual pass: after the pass the robot has to see them and sweep them in with another pass of their own"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:spread",
+  "v:strays"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:spread": "isaac",
+  "v:strays": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T964.routine:Routine",
+ "gt": "tasks.T964.gt:score",
+ "horizon_s": 300.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Tea merchant's blending room, wire rack: a bag of pressed tea cubes split on the top deck. Sweep the cubes into the grey dustpan on the right end of the deck with the beech bench scraper (it stands on its rubber edge just in front of the dustpan), then stand the scraper back where it was.",
+ "station_label": "Exowatt Austin tea merchant's blending room, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "scraper": {
+    "at": [
+     0.56,
+     -0.15,
+     0.819
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 8
+   },
+   "cube_01": {
+    "at": [
+     0.4744,
+     -0.0697,
+     0.7905
+    ],
+    "yaw_deg": 71,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_02": {
+    "at": [
+     0.4532,
+     -0.0971,
+     0.7905
+    ],
+    "yaw_deg": 27,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_03": {
+    "at": [
+     0.4859,
+     -0.0427,
+     0.7905
+    ],
+    "yaw_deg": 88,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_04": {
+    "at": [
+     0.4493,
+     -0.0947,
+     0.7905
+    ],
+    "yaw_deg": 4,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_05": {
+    "at": [
+     0.4818,
+     -0.0946,
+     0.7905
+    ],
+    "yaw_deg": 20,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_06": {
+    "at": [
+     0.4553,
+     -0.0394,
+     0.7905
+    ],
+    "yaw_deg": 8,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_07": {
+    "at": [
+     0.4358,
+     -0.0439,
+     0.7905
+    ],
+    "yaw_deg": 44,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_08": {
+    "at": [
+     0.4514,
+     -0.0661,
+     0.7905
+    ],
+    "yaw_deg": 62,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_09": {
+    "at": [
+     0.4194,
+     -0.0526,
+     0.7905
+    ],
+    "yaw_deg": 61,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_10": {
+    "at": [
+     0.4633,
+     -0.0417,
+     0.7905
+    ],
+    "yaw_deg": 64,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_11": {
+    "at": [
+     0.4151,
+     -0.0507,
+     0.7905
+    ],
+    "yaw_deg": 87,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_12": {
+    "at": [
+     0.4365,
+     -0.0389,
+     0.7905
+    ],
+    "yaw_deg": 67,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_13": {
+    "at": [
+     0.4226,
+     -0.0648,
+     0.7905
+    ],
+    "yaw_deg": 3,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_14": {
+    "at": [
+     0.4649,
+     -0.0529,
+     0.7905
+    ],
+    "yaw_deg": 27,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_15": {
+    "at": [
+     0.4176,
+     -0.0991,
+     0.7905
+    ],
+    "yaw_deg": 43,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_16": {
+    "at": [
+     0.4746,
+     -0.0943,
+     0.7905
+    ],
+    "yaw_deg": 44,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_17": {
+    "at": [
+     0.4447,
+     -0.1016,
+     0.7905
+    ],
+    "yaw_deg": 38,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_18": {
+    "at": [
+     0.4548,
+     -0.0885,
+     0.7905
+    ],
+    "yaw_deg": 87,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_19": {
+    "at": [
+     0.4826,
+     -0.0395,
+     0.7905
+    ],
+    "yaw_deg": 11,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   },
+   "cube_20": {
+    "at": [
+     0.4187,
+     -0.0768,
+     0.7905
+    ],
+    "yaw_deg": 51,
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 45
+   }
+  },
+  "conditions": {
+   "v:spread": {
+    "items": {
+     "cube_01": {
+      "at": [
+       0.4915,
+       -0.0697,
+       0.7905
+      ],
+      "yaw_deg": 71,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_02": {
+      "at": [
+       0.4554,
+       -0.0971,
+       0.7905
+      ],
+      "yaw_deg": 27,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_03": {
+      "at": [
+       0.511,
+       -0.0427,
+       0.7905
+      ],
+      "yaw_deg": 88,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_04": {
+      "at": [
+       0.4488,
+       -0.0947,
+       0.7905
+      ],
+      "yaw_deg": 4,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_05": {
+      "at": [
+       0.5041,
+       -0.0946,
+       0.7905
+      ],
+      "yaw_deg": 20,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_06": {
+      "at": [
+       0.459,
+       -0.0394,
+       0.7905
+      ],
+      "yaw_deg": 8,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_07": {
+      "at": [
+       0.4259,
+       -0.0439,
+       0.7905
+      ],
+      "yaw_deg": 44,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_08": {
+      "at": [
+       0.4524,
+       -0.0661,
+       0.7905
+      ],
+      "yaw_deg": 62,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_09": {
+      "at": [
+       0.398,
+       -0.0526,
+       0.7905
+      ],
+      "yaw_deg": 61,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_10": {
+      "at": [
+       0.4726,
+       -0.0417,
+       0.7905
+      ],
+      "yaw_deg": 64,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_11": {
+      "at": [
+       0.3907,
+       -0.0507,
+       0.7905
+      ],
+      "yaw_deg": 87,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_12": {
+      "at": [
+       0.427,
+       -0.0389,
+       0.7905
+      ],
+      "yaw_deg": 67,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_13": {
+      "at": [
+       0.4034,
+       -0.0648,
+       0.7905
+      ],
+      "yaw_deg": 3,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_14": {
+      "at": [
+       0.4753,
+       -0.0529,
+       0.7905
+      ],
+      "yaw_deg": 27,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_15": {
+      "at": [
+       0.3949,
+       -0.0991,
+       0.7905
+      ],
+      "yaw_deg": 43,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_16": {
+      "at": [
+       0.4918,
+       -0.0943,
+       0.7905
+      ],
+      "yaw_deg": 44,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_17": {
+      "at": [
+       0.441,
+       -0.1016,
+       0.7905
+      ],
+      "yaw_deg": 38,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_18": {
+      "at": [
+       0.4582,
+       -0.0885,
+       0.7905
+      ],
+      "yaw_deg": 87,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_19": {
+      "at": [
+       0.5054,
+       -0.0395,
+       0.7905
+      ],
+      "yaw_deg": 11,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_20": {
+      "at": [
+       0.3968,
+       -0.0768,
+       0.7905
+      ],
+      "yaw_deg": 51,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     }
+    }
+   },
+   "v:strays": {
+    "items": {
+     "cube_01": {
+      "at": [
+       0.5285,
+       -0.0697,
+       0.7905
+      ],
+      "yaw_deg": 71,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_02": {
+      "at": [
+       0.5301,
+       -0.0971,
+       0.7905
+      ],
+      "yaw_deg": 27,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_03": {
+      "at": [
+       0.5203,
+       -0.0427,
+       0.7905
+      ],
+      "yaw_deg": 88,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     },
+     "cube_04": {
+      "at": [
+       0.5234,
+       -0.0947,
+       0.7905
+      ],
+      "yaw_deg": 4,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 45
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "scraper",
+   "size": [
+    0.1,
+    0.02,
+    0.065
+   ],
+   "mass": 0.09,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.56,
+    -0.15
+   ],
+   "half": [
+    0.06,
+    0.03
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.56,
+    -0.15
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.004
+  },
+  "place_check": {
+   "center": [
+    0.56,
+    -0.15
+   ],
+   "half": [
+    0.07,
+    0.03
+   ],
+   "surface_z": 0.786
+  },
+  "grip_depth": 0.018,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.08,
+  "look_height": 0.3,
+  "movable": [],
+  "sweep": {
+   "surface_z": 0.786,
+   "contact_h": 0.001,
+   "lip_y": -0.185,
+   "contact_h_pan": 0.0035,
+   "total_h": 0.065,
+   "yaw_deg": [
+    0.0,
+    180.0
+   ],
+   "rows": [
+    [
+     [
+      0.45,
+      -0.012
+     ],
+     [
+      0.45,
+      -0.245
+     ]
+    ],
+    [
+     [
+      0.45,
+      -0.012
+     ],
+     [
+      0.45,
+      -0.245
+     ]
+    ]
+   ],
+   "resweeps": 2,
+   "lane_m": 0.11,
+   "behind_m": 0.025,
+   "end_x": [
+    0.42,
+    0.48
+   ],
+   "lane_x": [
+    0.41,
+    0.5
+   ],
+   "min_h": 0.004
+  },
+  "spill": {
+   "center": [
+    0.47000000000000003,
+    -0.07
+   ],
+   "half": [
+    0.11,
+    0.075
+   ],
+   "surface_z": 0.786
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "cubes_in_the_dustpan",
+    "kind": "pieces_in",
+    "prefix": "cube_",
+    "region": {
+     "center": [
+      0.45,
+      -0.25,
+      0.796
+     ],
+     "half": [
+      0.099,
+      0.06,
+      0.02
+     ]
+    },
+    "min_frac": 0.9
+   },
+   {
+    "name": "spill_cleared",
+    "kind": "pieces_out",
+    "prefix": "cube_",
+    "region": {
+     "center": [
+      0.47000000000000003,
+      -0.07,
+      0.796
+     ],
+     "half": [
+      0.11,
+      0.075,
+      0.02
+     ]
+    },
+    "max_count": 1
+   },
+   {
+    "name": "scraper_back",
+    "kind": "in_region",
+    "object": "scraper",
+    "region": {
+     "center": [
+      0.56,
+      -0.15,
+      0.8185
+     ],
+     "half": [
+      0.05,
+      0.05,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "scraper_released",
+    "kind": "released",
+    "object": "scraper"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.47,
+   -0.15,
+   0.8
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#e3c9a0"
+   ],
+   "roughness": 0.08,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8ac95"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8935f",
+    "#e3dccb",
+    "#a57c4f",
+    "#d6cdb6",
+    "#9b7b4f",
+    "#c9a46e",
+    "#8f7048"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#c0392b",
+    "#3a3d42",
+    "#8d9093"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#716a60",
+    "#4a3a26"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#b59a6e",
+    "#c2a77a",
+    "#a88a5e",
+    "#9c7f56",
+    "#b08f62",
+    "#8f6f48"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#c98a1f",
+    "#3f4f6b",
+    "#2a2a2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    0.95,
+    2.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.45,
+    1.0,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "wiping": {
+  "pieces": [
+   "cube_01",
+   "cube_02",
+   "cube_03",
+   "cube_04",
+   "cube_05",
+   "cube_06",
+   "cube_07",
+   "cube_08",
+   "cube_09",
+   "cube_10",
+   "cube_11",
+   "cube_12",
+   "cube_13",
+   "cube_14",
+   "cube_15",
+   "cube_16",
+   "cube_17",
+   "cube_18",
+   "cube_19",
+   "cube_20"
+  ]
+ },
+ "family": 6,
+ "pool": "prototype",
+ "status": "prototype",
+ "scene_sha256": {
+  "mjcf": "5e5ead9f3a8e60525abce3bfbf9c6cf641b0a03e88d332b85f9eb2c3414046fa",
+  "usd": "4af475606b7a2664cd28e6d81bb3721a4a9c4d89fb693d68a302fd5dbecd80d1",
+  "isaac": "af18cc244baf922e967e34a5f21f6439952412904eb14a54f8d9d554294d04d6",
+  "realism": "b0359e4b7ad594a13644fd9cad42183db64ac3d908fbf17c77a436222a8f1317",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "2d8788907596f3f29d501f17b45cf06b8754c07e15876bdb9f56a0e11449d85b",
+  "realism4": "703e2f35b7eb2065624d0ec7b425f24f4251a49ff5103bd0edfd6a2bb32cb9db"
+ },
+ "origin": "first-time",
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "kit_sha": "20188c490a50b3cb",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T964/20261124T0718Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T07:27Z"
+ }
+}

@@ -1,8 +1,9 @@
-# T961 wool merchant's store (era2-wipe, D99 family 6): a wire rack's top deck in front of the bimanual OpenYAM bench
-# (../../orb/anvil-openyam, never re-authored); a scrub sponge on a handle stands in the shallow tray on the right end;
-# the taped area of the deck liner is wiped with it at a steady press, and the sponge goes back in its tray.
+# T961 wool merchant's store (era2-f6-s2, D99 family 6): a wire rack's top deck in front of the bimanual OpenYAM
+# bench (../../orb/anvil-openyam, never re-authored); a scrub sponge on a handle stands on the deck's right end, the
+# taped area of the deck liner is wiped with it at a steady press, and the sponge goes back where it stood; in the
+# challenge conditions a short carton stands in the area.
 #
-#   python3 -m tasks.kit.build T565        (tasks/README.md)
+#   python3 -m tasks.kit.build T961        (tasks/README.md)
 #
 # Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
 # Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
@@ -192,25 +193,23 @@ part "stock_rack" {
   visual "box" { size = [0.1400, 0.0190, 0.0004] m at = [0.4900, 0.0145, 0.7862] m color = "#e8c547" }   # marking tape
 }
 
-# Boxed tin of lanolin wool wash: a tall white printed board box with an orange end panel at the top and a navy
-# product label, 75 x 65 x 160 mm, 0.35 kg.
-part "lanolin_box" {
-  mass = 0.35 kg  com = [0, 0, 0] m  inertia = [0.000870, 0.000911, 0.000287, 0, 0, 0] kg*m2
+# Carton of bale tags: a flat kraft board carton with a green printed top band and a cream label, 80 x 60 x 35 mm, 0.15 kg.
+part "tag_carton" {
+  mass = 0.15 kg  com = [0, 0, 0] m  inertia = [6.031e-05, 9.531e-05, 0.000125, 0, 0, 0] kg*m2
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
-  visual "box" { size = [0.075, 0.065, 0.1312] m at = [0.0, 0.0, -0.0144] m color = "#eceae4" }   # body
-  visual "box" { size = [0.077, 0.067, 0.0288] m at = [0.0, 0.0, 0.0656] m color = "#d9681f" }   # orange end panel
-  visual "box" { size = [0.06, 0.0006, 0.056] m at = [0.0, -0.0328, -0.0128] m color = "#26344f" }   # printed label
-  visual "box" { size = [0.0413, 0.0006, 0.0112] m at = [0.0, -0.033, -0.0544] m color = "#151515" }   # barcode
-  visual "box" { size = [0.0006, 0.0488, 0.056] m at = [0.0378, 0.0, -0.0128] m color = "#26344f" }   # printed label
-  visual "box" { size = [0.0006, 0.0488, 0.056] m at = [-0.0378, 0.0, -0.0128] m color = "#f2f2ee" }   # lot panel
-  collision "box" { size = [0.075, 0.065, 0.16] m at = [0, 0, 0] m }
+  visual "box" { size = [0.0800, 0.0600, 0.0210] m at = [0.0, 0.0, -0.0070] m color = "#c9a46e" }   # body
+  visual "box" { size = [0.0820, 0.0620, 0.0140] m at = [0.0, 0.0, 0.0105] m color = "#2e4a36" }   # printed top band
+  visual "box" { size = [0.0560, 0.0006, 0.0158] m at = [0.0, -0.0303, -0.0060] m color = "#e6e1d4" }   # printed label
+  visual "box" { size = [0.0400, 0.0006, 0.0090] m at = [0.0, -0.0305, -0.0075] m color = "#151515" }   # barcode
+  visual "box" { size = [0.0006, 0.0420, 0.0158] m at = [0.0403, 0.0, -0.0060] m color = "#f2f2ee" }   # lot panel
+  collision "box" { size = [0.08, 0.06, 0.035] m at = [0, 0, 0] m }
 }
 
 # Scrub sponge on a grey moulded handle: a yellow foam block, 90 x 60 x 16 mm, with a green scouring layer
 # (4 mm) underneath, glued to a 70 x 24 x 35 mm handle; 60 g. The pad (the lowest collider) gets a compliant
 # contact at build time (tasks.kit.wiping: a foam pad sinks a few mm under the press).
 part "sponge" {
-  mass = 0.06 kg  com = [0, 0, 0.004] m  inertia = [3.31e-05, 5.56e-05, 5.85e-05, 0, 0, 0] kg*m2
+  mass = 0.06 kg  com = [0, 0, 0.004] m  inertia = [3.313e-05, 5.562e-05, 5.85e-05, 0, 0, 0] kg*m2
   mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.0
   collision "box" { size = [0.0900, 0.0600, 0.0200] m at = [0.0000, 0.0000, -0.0175] m }
   visual "box" { size = [0.0900, 0.0600, 0.0040] m at = [0.0000, 0.0000, -0.0255] m color = "#2f6b34" }   # green scouring layer
@@ -365,8 +364,8 @@ fn t961_scene() -> scene {
     instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
     instance(part.stock_rack, id = "stock_rack", at = [0, 0, 0] m, body = "static"),
     instance(part.wool_store, id = "wool_store", at = [0, 0, 0] m, body = "static"),
-    instance(part.lanolin_box, id = "lanolin_box", at = [0.49, -0.05, 0.866] m, body = "dynamic"),
-    instance(part.sponge, id = "sponge", at = [0.45, -0.30, 0.8180] m, body = "dynamic"),
+    instance(part.tag_carton, id = "tag_carton", at = [0.5, -0.06, 0.804] m, body = "dynamic"),
+    instance(part.sponge, id = "sponge", at = [0.45, -0.30, 0.818] m, body = "dynamic"),
     label = "wool merchant's store: staging rack",
   )
 }
