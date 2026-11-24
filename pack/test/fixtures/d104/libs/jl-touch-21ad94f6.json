@@ -1,0 +1,11 @@
+{
+ "format": "jl-touch-1",
+ "base": {
+  "dir": "/data/jane-hegemon/runs/lineage-8/seed-library",
+  "library_sha": "21ad94f6",
+  "library_sha256": "21ad94f6b78abe1edff81a49339713773bf93be41fd177a8a67573f83d157ade",
+  "manifest": "/data/jane-hegemon/runs/lineage-8/seed-library.json"
+ },
+ "dir": "/data/jane-hegemon/libs/jl-touch-21ad94f6",
+ "library_sha": "4e311201"
+}

@@ -25,7 +25,7 @@ import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRe
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Era2Exam, era2Dossier } from "./families.ts";
-import { type Classification, classify, combinationNeed, componentsDossier, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
+import { type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(PACK_DIR, "..");
@@ -896,7 +896,9 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
     /** D92 addendum 2: the manifest's `merges` declaration (core Pack.draftFields) */
     merges?: unknown;
     /** internal (the merge gate's look at a refused slot): no merge gate, no slot-count steering, nothing committed */
-    probe?: boolean } = {}): string[] {
+    probe?: boolean;
+    /** D104: the exam's start libraries (a base the seed library already contains is no base) */
+    startKey?: StartLibraryKey } = {}): string[] {
   const champ = championDigest(champion);
   if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) {
     draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
@@ -970,7 +972,9 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   const pri = prior();
   let baseLines: Set<string> | undefined;
   try {
-    baseLines = stackBaseLines(led, pri, champion);   // the base to stack on (overseer, Nov 19); fails open to none
+    // the base to stack on (overseer, Nov 19); fails open to none. D104: never a base the seed library already contains
+    const skip = led && opts.startKey ? containedBases(led, pri, opts.startKey, seedLibraryDir()).skip : undefined;
+    baseLines = stackBaseLines(led, pri, champion, skip);
   } catch {
     baseLines = undefined;
   }
@@ -1138,11 +1142,113 @@ export function carriedChoices(runDir: string, generation: number): Set<string> 
   return out;
 }
 
+// ---------------------------------------------------------------- D104: does the lineage's library descend from a choice?
+
+/** Two library shas name the same library: one is a prefix of the other, at least 8 hex (manifests keep 8, pins 16). */
+export const sameLibrarySha = (a: string, b: string): boolean => {
+  const x = a.toLowerCase(), y = b.toLowerCase();
+  return Math.min(x.length, y.length) >= 8 && (x.startsWith(y) || y.startsWith(x));
+};
+
+/** D104: the libraries a library dir descends from (itself first), read from what is on disk; library build.json files
+ * carry no parent, so the provenance is walked: a dir's manifest `<dir>.json` (runs/lineage-K/seed-library.json, libs/
+ * jl-seed-*.json, libs/jl-touch-*.json: its `library_sha`, then `touch.base`, `base.dir` and the `library` it was copied
+ * from) and a night's library libs/rounds/lineage-K/<cand>[.nN] (that round's round.json: `start_library.library_sha`,
+ * then `library_in`), recursively. `chain`: one "sha (where it was read)" per library found, for the log. Bounded; a
+ * missing or unreadable file ends that branch (a seed written before D104 is read the same way). */
+export function libraryAncestry(lib: string, maxNodes = 64): { shas: string[]; chain: string[] } {
+  const shas: string[] = [], chain: string[] = [];
+  const seen = new Set<string>();
+  const queue = [lib];
+  const readJ = (p: string): Record<string, unknown> | undefined => {
+    try {
+      const v = JSON.parse(readFileSync(p, "utf8")) as unknown;
+      return v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const add = (s: unknown, from: string) => {
+    if (typeof s !== "string" || !/^[0-9a-f]{8,64}$/i.test(s) || shas.some((x) => sameLibrarySha(x, s))) return;
+    shas.push(s);
+    chain.push(`${s.slice(0, 8)} (${from})`);
+  };
+  const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? v as Record<string, unknown> : {});
+  while (queue.length && seen.size < maxNodes) {
+    const p = (queue.shift() as string).replace(/\/+$/, "");
+    if (!p || seen.has(p)) continue;
+    seen.add(p);
+    const man = readJ(`${p}.json`);
+    if (man) {
+      add(man.library_sha, basename(`${p}.json`) === "seed-library.json" ? `${basename(dirname(p))} seed` : basename(`${p}.json`));
+      for (const n of [obj(man.touch).base, obj(man.base).dir, man.library]) if (typeof n === "string" && n.startsWith("/")) queue.push(n);
+    }
+    const m = /^(.*)\/libs\/rounds\/(lineage-\d+)\/([^/]+?)(\.n\d+)?$/.exec(p);
+    if (m) {
+      const r = readJ(join(m[1], "runs", m[2], "rounds", m[3], "round.json"));
+      if (r) {
+        add(obj(r.start_library).library_sha, `${m[2]} round ${m[3]} start library`);
+        if (typeof r.library_in === "string") queue.push(r.library_in);
+      }
+    }
+  }
+  return { shas, chain };
+}
+
+/** The lineage's seed library dir: RUN/seed-library (scripts/lineage.sh's JH_BASE_LIBRARY: every round's library_in
+ * unless it chooses a start library), else JH_BASE_LIBRARY, else the run dir a generation last named; null without. */
+let seedRunDir: string | null = null;
+export function seedLibraryDir(runDir?: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (runDir && existsSync(join(runDir, "seed-library.json"))) return join(runDir, "seed-library");
+  if (env.JH_BASE_LIBRARY) return resolve(env.JH_BASE_LIBRARY);
+  if (seedRunDir && existsSync(join(seedRunDir, "seed-library.json"))) return join(seedRunDir, "seed-library");
+  return null;
+}
+export function _setSeedRunDir(runDir: string | null): void {
+  seedRunDir = runDir;
+}
+
+/** D104: the exam choices the lineage's seed library already descends from (choice -> the chain that shows it, for the
+ * log). {} without a seed library on disk (lineages seeded before the driver wrote one, the offline smoke). */
+export function seedDescendsFrom(key: StartLibraryKey | undefined, seedLib: string | null): Record<string, string> {
+  if (!key || !seedLib) return {};
+  const anc = libraryAncestry(seedLib);
+  const out: Record<string, string> = {};
+  for (const [choice, rec] of Object.entries(key.choices ?? {})) {
+    const i = rec.library_sha ? anc.shas.findIndex((s) => sameLibrarySha(s, rec.library_sha)) : -1;
+    if (i >= 0) out[choice] = anc.chain.slice(0, i + 1).join(" <- ");
+  }
+  return out;
+}
+
+/** D104: the start-library designs (exam `choices.*.library`, e.g. "hybrid-rs") the seed library already contains: it
+ * descends from one of that design's packages. design -> the choice it descends from. */
+export function seedDesigns(key: StartLibraryKey | undefined, seedLib: string | null): Record<string, string> {
+  const d = seedDescendsFrom(key, seedLib);
+  const out: Record<string, string> = {};
+  for (const choice of Object.keys(d)) {
+    const design = key?.choices?.[choice]?.library;
+    if (design && !(design in out)) out[design] = choice;
+  }
+  return out;
+}
+
+/** D104 (b): a candidate's start-library.json naming a choice the lineage's library already descends from: it would
+ * throw away what the lineage learned on top of it (and, in Era 2, the wrist-reading wire). [] or the problem. */
+export function startLibraryAncestorProblems(text: string, descends: Record<string, string>): string[] {
+  const choice = startChoice(text);
+  if (!choice || !(choice in descends)) return [];
+  return [`${START_LIBRARY}: the current library already descends from "${choice}" (it is that package plus ` +
+    "what later nights learned on top of it). Choosing it starts the day, the nights and every dev arm from the raw " +
+    "package instead, throwing that learning away (D104: an earlier generation lost about 0.03 on every candidate this way). Leave " +
+    `${START_LIBRARY} out: the candidate then starts from the current library.`];
+}
+
 /** D78: the required start-library candidate for this generation, or null (with why, for the log). Only with the exam's
  * start_library.required, from its generation on, once its package is pinned and resolves, when the champion does not
- * already start from it and no earlier generation of this run carried it (no repeat). The champion's files plus
- * start-library.json, nothing else. If the package is not ready at the required generation, the first later
- * generation carries it. */
+ * already start from it, no earlier generation of this run carried it (no repeat) and (D104) the run's seed library does
+ * not already descend from it. The champion's files plus start-library.json, nothing else. If the package is not ready
+ * at the required generation, the first later generation carries it. */
 export function requiredStartLibrary(examFile: Pick<ExamFile, "start_library">, generation: number, champion: Files, runDir: string,
   notReady: (choice: string) => string | null = startLibraryNotReady): { draft: DraftedCandidate | null; why: string } {
   const key = examFile.start_library;
@@ -1153,6 +1259,9 @@ export function requiredStartLibrary(examFile: Pick<ExamFile, "start_library">, 
   if (!rec?.library_sha) return { draft: null, why: `${req.choice} not built yet (library_sha empty)` };
   if (startChoice(champion[START_LIBRARY]) === req.choice) return { draft: null, why: `the champion already starts from ${req.choice}` };
   if (carriedChoices(runDir, generation).has(req.choice)) return { draft: null, why: `an earlier generation already carried ${req.choice}` };
+  const desc = seedDescendsFrom(key, seedLibraryDir(runDir))[req.choice];
+  if (desc) return { draft: null, why: `the lineage's seed library already descends from ${req.choice} (${desc}): ` +
+    "choosing it would discard what was learned on top of it (D104)" };
   const nr = notReady(req.choice);
   if (nr) return { draft: null, why: `${req.choice} not ready: ${nr}` };
   const text = `${JSON.stringify({ start: req.choice })}\n`;
@@ -1165,10 +1274,24 @@ export function requiredStartLibrary(examFile: Pick<ExamFile, "start_library">, 
 /** The dossier lines on start libraries (only with the exam key): the slot the required candidate takes this generation,
  * or that the champion starts from one (candidates inherit it). Words that never reach Jane are kept out. */
 export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, champion: Files, draft: DraftedCandidate | null, count: number,
-  taken = 1): string[] {
+  taken = 1, descends: Record<string, string> = {}): string[] {
   if (!examFile.start_library) return [];
   const lines: string[] = [];
   const mine = startChoice(champion[START_LIBRARY]);
+  // D104: what choosing a start library does, in plain words, whenever a drafter may choose one
+  const choices = Object.entries(examFile.start_library.choices ?? {}).filter(([, r]) => r.library_sha).map(([c]) => c);
+  const ancestors = choices.filter((c) => c in descends);
+  const reset = ["", "## Choosing a start library is a reset, not an add-on (D104)", "",
+    `A candidate may name one of the start libraries on offer (${choices.map((c) => `\`${c}\``).join(", ")}) in ` +
+      `\`${START_LIBRARY}\` \`{"start": "<choice>"}\`. Its day, its nights and every dev arm then start from that ` +
+      "package INSTEAD of the current library: everything the current library learned on top of it is gone " +
+      "for that candidate, and its score measures the package, not the candidate's other changes. It is a reset, not " +
+      "something to stack a change on. " +
+      (ancestors.length ? `The current library already descends from ${ancestors.map((c) => `\`${c}\``).join(" and ")} ` +
+        `(${ancestors.map((c) => descends[c].replace(/ \([^)]*\)/g, "")).join("; ")}), so ${ancestors.length > 1 ? "those choices are" : "that choice is"} ` +
+        "refused: it would only throw the learning away (an earlier generation lost about 0.03 on every candidate " +
+        "this way). " : "") +
+      "Leave the file out unless the candidate's whole point is that the package itself beats the current library."];
   if (draft) {
     const choice = startChoice(draft.files[START_LIBRARY]) ?? "";
     lines.push("", `## One slot of this generation is already taken: the ${choice} start library (D78)`, "",
@@ -1186,15 +1309,18 @@ export function startLibraryDossier(examFile: Pick<ExamFile, "start_library">, c
         `: draft the other ${Math.max(0, count - taken)}, each a different mechanism from it and from each other. Do not draft another candidate ` +
         "that only chooses a start library.",
       "",
-      `**A retried component rides on it (overseer, Nov 19).** A candidate that retries a component the ledger lists as ` +
-        "untested, above all the hand checker's retraining on frames from other stations, carries the same " +
-        `\`${START_LIBRARY}\` \`{"start": "${choice}"}\` plus its own change, never the change alone: a checker swap on its ` +
-        "own rarely wins the night's known orders, so its night does not ship and it is never measured. On top of the start " +
-        "library, its effect is its score minus the start-library candidate's on the same cells.");
+      `**Only a retried untested component may ride on it (overseer, Nov 19; D104).** Every other candidate leaves ` +
+        `\`${START_LIBRARY}\` out and starts from the current library. A candidate that retries a component the ` +
+        "ledger lists as untested, above all the hand checker's retraining on frames from other stations, may carry the " +
+        `same \`${START_LIBRARY}\` \`{"start": "${choice}"}\` plus its own change: a checker swap on its own rarely wins ` +
+        "the night's known orders. Its effect is then its score minus the start-library candidate's on the same cells, " +
+        "not its score minus the champion's.");
   } else if (mine) {
     lines.push("", `## The champion starts from the ${mine} start library (D78)`, "",
       `The champion's \`${START_LIBRARY}\` chooses \`${mine}\`: every candidate keeps it (leave the file out), so its day ` +
         "and its nights start from that library, and your changes build on it.");
+  } else {
+    lines.push(...reset);
   }
   return lines;
 }
@@ -2108,9 +2234,48 @@ export function readDiagnosis(path = join(REPO, "lineages", "diagnosis.md")): st
   }
 }
 
+/** D104: the ledger's start-library-only candidates whose design (exam `choices.*.library`) the lineage's seed library
+ * already contains: never the base to stack on (their gain was measured against a champion without that design and is
+ * already in this lineage's library), with a note for each one that would otherwise have been the base. */
+export function containedBases(led: Ledger, prior: PriorCandidate[], key: StartLibraryKey | undefined, seedLib: string | null,
+  runsRoot: string = process.env.JH_RUNS ?? "/data/jane-hegemon/runs"): ContainedBases {
+  const designs = seedDesigns(key, seedLib);
+  const skip = new Set<string>();
+  const why = new Map<string, string>();
+  if (!Object.keys(designs).length) return { skip, notes: [] };
+  const f3 = (x?: number) => (typeof x === "number" ? `${x >= 0 ? "+" : ""}${x.toFixed(3)}` : "-");
+  for (const c of led.candidates) {
+    const comps = led.components.filter((x) => x.candidate === c.id);
+    if (!comps.length || !comps.every((x) => x.file === START_LIBRARY)) continue;
+    const p = prior.find((x) => x.id === c.id && x.lineage === `lineage-${c.lineage}`) ?? prior.find((x) => x.id === c.id);
+    const choice = startChoice(p?.files[START_LIBRARY]);
+    const design = choice ? key?.choices?.[choice]?.library : undefined;
+    if (!choice || !design || !(design in designs)) continue;
+    skip.add(c.id);
+    const run = join(runsRoot, `lineage-${c.lineage}`);
+    const then = existsSync(join(run, "seed-library.json")) ? seedDesigns(key, join(run, "seed-library")) : {};
+    const e = c.effect;
+    why.set(c.id, `${c.id} "${c.label}" (lineage ${c.lineage}, gen ${c.gen}: ΔO ${f3(e.dO)}, ΔF ${f3(e.dF)}) only chose the ` +
+      `start library \`${choice}\`. That effect was measured against lineage ${c.lineage}'s champion` +
+      `${e.champion ? ` ${e.champion}` : ""}, ${design in then ? `which already started from the ${design} design` :
+        `whose library did not contain the ${design} design (a pre-${design} champion)`}. The current seed library ` +
+      `already contains the ${design} design (it descends from \`${designs[design]}\`), so that gain is already in this ` +
+      "lineage's champion: it is not a base to stack on, and choosing its start library again is a reset (\"Choosing a " +
+      "start library is a reset\").");
+  }
+  const notes: string[] = [];
+  const seen = new Set<string>();
+  for (let b = stackBase(led); b && skip.has(b.id) && !seen.has(b.id); b = stackBase(led, seen)) {
+    seen.add(b.id);
+    notes.push(why.get(b.id) as string);
+  }
+  return { skip, notes };
+}
+
 /** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
- * ledger that cannot be built leaves a one-line note, never a failed generation. */
-export function componentsSection(runDir: string, champion: Files, allowed: string[], runsRoot?: string): string[] {
+ * ledger that cannot be built leaves a one-line note, never a failed generation. `startKey` (D104): the exam's start
+ * libraries, so a base the seed library already contains is not offered as the base. */
+export function componentsSection(runDir: string, champion: Files, allowed: string[], runsRoot?: string, startKey?: StartLibraryKey): string[] {
   let led: Ledger;
   try {
     led = ledgerFor(runsRoot, Date.now(), true);
@@ -2123,14 +2288,21 @@ export function componentsSection(runDir: string, champion: Files, allowed: stri
     // the snapshot is observability only
   }
   let baseFiles: Files | undefined;
+  let contained: ContainedBases | undefined;
   try {   // the base to stack on (overseer, Nov 19): its files in full; fails open to its changed lines only
-    const b = stackBase(led);
-    baseFiles = b ? priorCandidates(runsRoot).find((p) => p.id === b.id)?.files : undefined;
+    const pri = priorCandidates(runsRoot);
+    try {
+      contained = startKey ? containedBases(led, pri, startKey, seedLibraryDir(runDir), runsRoot) : undefined;
+    } catch {
+      contained = undefined;
+    }
+    const b = stackBase(led, contained?.skip);
+    baseFiles = b ? pri.find((p) => p.id === b.id)?.files : undefined;
   } catch {
     baseFiles = undefined;
   }
   try {
-    return componentsDossier(led, champion, allowed, baseFiles);
+    return componentsDossier(led, champion, allowed, baseFiles, contained);
   } catch {
     return ["", "## Component ledger (D62)", "", "Not available this generation (the section could not be written)."];
   }
@@ -2266,10 +2438,13 @@ export function gpuTrainDossierLine(k: GpuTrainKey): string {
  * otherwise it must be 0 (the lever does not exist in that lineage). `opts.gpuTrain` (exam `night.gpu_train`, D53):
  * recipe.json may carry `gpu_train: {max_jobs, job_max_min}`; otherwise it must not (no GPU jobs in that lineage). */
 export function lintCandidate(candidate: Files, opts: { repeatFamily?: boolean; gpuTrain?: boolean; vla?: VlaKey; vlm?: VlmKey; vlmRefresh?: VlmRefreshKey; champion?: Files;
-  startLibrary?: StartLibraryKey; rustNight?: boolean } = {}): string[] {
+  startLibrary?: StartLibraryKey; rustNight?: boolean; startLibraryDescends?: Record<string, string> } = {}): string[] {
   const problems: string[] = [];
   // D78: start-library.json names an exam choice whose package is pinned (a Rust night); refused without the key
   if (START_LIBRARY in candidate) problems.push(...startLibraryProblems(candidate[START_LIBRARY] ?? "", opts.startLibrary, Boolean(opts.rustNight)));
+  // D104: nor a choice the lineage's library already descends from (a reset that discards what was learned on it)
+  if (START_LIBRARY in candidate && opts.startLibraryDescends)
+    problems.push(...startLibraryAncestorProblems(candidate[START_LIBRARY] ?? "", opts.startLibraryDescends));
   // D61: the look skill's config exists only with the exam key and is checked by vlm/key.py
   if (VLM_CONFIG in candidate) {
     if (!opts.vlm) problems.push(`${VLM_CONFIG}: this lineage has no look skill (exam vlm)`);
@@ -2639,13 +2814,16 @@ export default function janePack(): Pack {
   // D92 addendum 2: a carry that conflicts with the champion becomes the drafter's merge slot where the merge lint runs
   // (the novelty lint's lineages, never JH_FAKE); elsewhere the soft ask as before
   const requiredPlan = (generation: number, champion: Files, runDir: string, log: boolean, championId?: string) => {
+    if (runDir) _setSeedRunDir(runDir);
     const startLibrary: { draft: DraftedCandidate | null; why: string } = startLibraryOn(examFile)
       ? requiredStartLibrary(examFile, generation, champion, runDir) : { draft: null, why: "no start libraries in this exam" };
+    // D104: the choices the lineage's library already descends from (the dossier's reset paragraph, the lint)
+    const descends = startLibraryOn(examFile) ? seedDescendsFrom(examFile.start_library, seedLibraryDir(runDir)) : {};
     const carry: CarryOutcome = runDir
       ? carriedDrafts(generation, champion, runDir, draftCount() - 1 - (startLibrary.draft ? 1 : 0),
         { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}) })
       : { drafts: [], conflicts: [], skipped: [] };
-    return { startLibrary, carry, taken: (startLibrary.draft ? 1 : 0) + carry.drafts.length };
+    return { startLibrary, carry, taken: (startLibrary.draft ? 1 : 0) + carry.drafts.length, descends };
   };
 
   const digest = async (): Promise<string> => {
@@ -2772,14 +2950,14 @@ export default function janePack(): Pack {
         + era2Dossier(context.championRuns, examFile as Era2Exam).map((l) => `\n${l}`).join("");
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
-        `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile)).map((l) => `\n${l}`).join("")}` +
+        `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile), undefined, examFile.start_library).map((l) => `\n${l}`).join("")}` +
         `${diagnosisDossier(readDiagnosis()).map((l) => `\n${l}`).join("")}` +
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
         `${(context.runDir ? timeBudgetDossier(context.runDir, 120, vlmOn(examFile) && vlmRefreshOn(examFile)
           ? (examFile.night?.vlm_refresh?.max_min ?? 10) : undefined) : []).map((l) => `\n${l}`).join("")}` +
         `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}` +
         `${(startLibraryOn(examFile) ? startLibraryDossier(examFile, context.champion.files,
-          plan?.startLibrary.draft ?? null, draftCount(), plan?.taken ?? 1) : [])
+          plan?.startLibrary.draft ?? null, draftCount(), plan?.taken ?? 1, plan?.descends ?? {}) : [])
           .map((l) => `\n${l}`).join("")}` +
         `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}`;
     },
@@ -2787,7 +2965,9 @@ export default function janePack(): Pack {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
       const other = [
         ...lintCandidate(candidate, { repeatFamily: repeatFamilyOn(examFile), gpuTrain: gpuTrainOn(examFile), vla: examFile.vla, vlm: examFile.vlm, vlmRefresh: examFile.night?.vlm_refresh, champion,
-          startLibrary: examFile.start_library, rustNight: rustNightOn(examFile) }),
+          startLibrary: examFile.start_library, rustNight: rustNightOn(examFile),
+          ...(START_LIBRARY in candidate && startLibraryOn(examFile)
+            ? { startLibraryDescends: seedDescendsFrom(examFile.start_library, seedLibraryDir()) } : {}) }),
         ...(harness && champion ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
       ];
       // D78: exactly the candidate requiredDrafts put in (once): exempt from D51 / D62 / D75 / first-time steering. D92: so
@@ -2800,6 +2980,7 @@ export default function janePack(): Pack {
             [k, Number(((examFile as unknown as Record<string, { per_gen?: number }>)[k])?.per_gen ?? 1)])),
             // D62: the component ledger (combinations / ablations are novel; one combination a generation)
             ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount(),
+            ...(examFile.start_library ? { startKey: examFile.start_library } : {}),
             // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
             // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
             commit: other.length === 0, firstTime: ftFrozen(examFile), ...(required ? { required: true } : {}),

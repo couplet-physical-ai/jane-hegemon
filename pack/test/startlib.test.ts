@@ -166,11 +166,14 @@ test("D78: the rationale and the dossier lines keep the Veil's words, task ids a
   assert.match(d, /takes one of the 3 slots: draft the other 2/);
   assert.match(d, /first-time \(F\) candidate/);
   assert.match(startLibraryDossier({ start_library: KEY() }, { ...CHAMP, [START_LIBRARY]: HYB }, null, 3).join("\n"), /every candidate keeps it/);
-  assert.match(d, /A retried component rides on it/);
+  assert.match(d, /Only a retried untested component may ride on it/);
   assert.match(d, /hand checker's retraining/);
   assert.ok(!/rides on it/.test(startLibraryDossier({ start_library: KEY() }, { ...CHAMP, [START_LIBRARY]: HYB }, null, 3).join("\n")));
   assert.deepEqual(startLibraryDossier({}, CHAMP, null, 3), []);
-  assert.deepEqual(startLibraryDossier({ start_library: KEY() }, CHAMP, null, 3), []);
+  // D104: with the key and no candidate put in, the dossier says what choosing a start library does (a reset)
+  const none = startLibraryDossier({ start_library: KEY() }, CHAMP, null, 3).join("\n");
+  assert.match(none, /Choosing a start library is a reset, not an add-on \(D104\)/);
+  assert.deepEqual(veilHits("jane/x.md", none), []);
 });
 
 test("D78 lint: the required candidate is exempt (D51 knob-only, near-duplicate, D75 base-only, balance) and is the F candidate", () => {
