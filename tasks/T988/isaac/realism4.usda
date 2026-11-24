@@ -1,0 +1,21 @@
+#usda 1.0
+(
+    doc = "T988 kit realism level 4 (tasks.kit.realism.level4, key kit4-ea4ba871, parts light+meshes): the room's image-based light, library carton meshes on cartons; render only"
+)
+
+over "World"
+{
+    over "Lights"
+    {
+        over "ambient"
+        {
+            color3f inputs:color = (0.97038, 1.00447, 1.04803)
+            float inputs:colorTemperature = 4024.4
+            bool inputs:enableColorTemperature = 1
+            float inputs:intensity = 0.53607
+            asset inputs:texture:file = @../../kit/realism/assets4/hdri/machine_shop_02_1k.hdr@
+            token inputs:texture:format = "latlong"
+        }
+    }
+}
+

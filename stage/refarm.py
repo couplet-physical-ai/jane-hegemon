@@ -117,6 +117,8 @@ def job_for(n: int, exam: dict, specs: list[dict], lib: Path, harness: Path, wor
            "backend": exam.get("backend", "isaac"), "arm": ARM,
            # D64's lowest priority, never promoted; the cancel file stops it (nothing is written)
            "speculative": {"promote_file": None, "cancel_file": str(work / "STOP")}}
+    if os.environ.get("JH_REHEARSE_BOXES"):   # scripts/rehearse.py: on its own booked lanes (never a lineage's box), so
+        job.pop("speculative")              # it need not wait for every lineage's queue to empty (D64's fleet-wide yield)
     if exam.get("lab_commit"):
         job["lab_commit"] = str(exam["lab_commit"])
         if os.environ.get("JH_REHEARSE_LAB_COMMIT"):   # scripts/rehearse.py only: refused on a lineage run (raises)

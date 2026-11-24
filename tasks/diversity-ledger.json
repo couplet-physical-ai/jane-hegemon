@@ -5819,8 +5819,8 @@
    "title": "Seat the sample cassette in its keyed holder",
    "family": "precise-lab-handling",
    "batch": "E2 step 1 lab handling",
-   "lineage": 10,
-   "status": "pending",
+   "lineage": 9,
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
@@ -6317,134 +6317,6 @@
    "source": "tasks/T998/task.json"
   },
   {
-   "task": "T961",
-   "title": "Wipe the taped area of the rack deck with the scrub sponge",
-   "family": "wiping-cleaning",
-   "batch": "Era2 step 2 wiping prototypes",
-   "lineage": 10,
-   "status": "pending",
-   "verbs": [
-    "wipe"
-   ],
-   "objects": [
-    {
-     "class": "sponge",
-     "colour": "yellow, green scouring layer, grey handle",
-     "material": "foam on a moulded plastic handle",
-     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
-    },
-    {
-     "class": "carton",
-     "colour": "kraft, green top band",
-     "material": "printed board",
-     "state": "left standing in the taped area (v:blocked; v:edge: on its back right corner, turned): set aside first"
-    }
-   ],
-   "scene_type": "warehouse",
-   "lighting_label": "normal",
-   "challenge_recovery": "clear_area",
-   "challenge_recoveries": [
-    "clear_area"
-   ],
-   "source": "tasks/T961/task.json"
-  },
-  {
-   "task": "T963",
-   "title": "Wipe the taped patch at the front of the rack deck with the scrub sponge",
-   "family": "wiping-cleaning",
-   "batch": "Era2 step 2 wiping prototypes",
-   "lineage": 10,
-   "status": "pending",
-   "verbs": [
-    "wipe"
-   ],
-   "objects": [
-    {
-     "class": "sponge",
-     "colour": "yellow, green scouring layer, grey handle",
-     "material": "foam on a moulded plastic handle",
-     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
-    },
-    {
-     "class": "carton",
-     "colour": "white, rust-red top band",
-     "material": "printed board",
-     "state": "left standing in the taped patch (v:blocked; v:edge: on its far right corner, turned): set aside first"
-    }
-   ],
-   "scene_type": "warehouse",
-   "lighting_label": "variable",
-   "challenge_recovery": "clear_area",
-   "challenge_recoveries": [
-    "clear_area"
-   ],
-   "source": "tasks/T963/task.json"
-  },
-  {
-   "task": "T965",
-   "title": "Wipe the taped area of the rack deck clean with the scrub sponge",
-   "family": "wiping-cleaning",
-   "batch": "Era2 step 2 wiping prototypes",
-   "lineage": 10,
-   "status": "pending",
-   "verbs": [
-    "wipe"
-   ],
-   "objects": [
-    {
-     "class": "sponge",
-     "colour": "yellow, green scouring layer, grey handle",
-     "material": "foam on a moulded plastic handle",
-     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
-    },
-    {
-     "class": "box",
-     "colour": "buff, blue top band",
-     "material": "printed board",
-     "state": "left standing in the taped area (v:blocked; v:edge: on its back right corner, turned): set aside first"
-    }
-   ],
-   "scene_type": "workshop",
-   "lighting_label": "variable",
-   "challenge_recovery": "clear_area",
-   "challenge_recoveries": [
-    "clear_area"
-   ],
-   "source": "tasks/T965/task.json"
-  },
-  {
-   "task": "T964",
-   "title": "Sweep the spilled tea cubes into the dustpan",
-   "family": "wiping-cleaning",
-   "batch": "Era2 step 2 wiping prototypes",
-   "lineage": 10,
-   "status": "pending",
-   "verbs": [
-    "wipe"
-   ],
-   "objects": [
-    {
-     "class": "scraper",
-     "colour": "beech, black rubber edge",
-     "material": "wood and rubber",
-     "state": "standing on its edge; held and pushed along the deck"
-    },
-    {
-     "class": "tea cubes",
-     "colour": "brown paper",
-     "material": "paper-wrapped pressed tea (20 loose rigid pieces, 2 g)",
-     "state": "spilled on the deck liner (v:spread: wider; v:strays: four beside the pass); swept into the dustpan"
-    }
-   ],
-   "scene_type": "kitchen",
-   "lighting_label": "variable",
-   "challenge_recovery": "resweep",
-   "challenge_recoveries": [
-    "resweep"
-   ],
-   "source": "tasks/T964/task.json"
-  },
-  {
    "task": "T917",
    "title": "Seat the locating pin in the assembly jig",
    "batch": "E2 step 2 insertion",
@@ -6477,7 +6349,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6517,7 +6389,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6557,7 +6429,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6717,7 +6589,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 2 lab handling",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "place"
    ],
@@ -6756,7 +6628,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "push/slide",
     "open/close"
@@ -6821,7 +6693,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "open/close",
     "push/slide"
@@ -6920,7 +6792,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -6940,6 +6812,274 @@
     "end_for_end"
    ],
    "source": "tasks/T977/task.json"
+  },
+  {
+   "task": "T988",
+   "title": "Seat the QC sample cassette in its keyed holder",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 2 lab handling",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "cassette",
+     "colour": "white, blue end cap",
+     "material": "polypropylene",
+     "state": "standing; seated one way round in a keyed 43 x 15 mm slot (turned end for end in v:turned)"
+    },
+    {
+     "class": "cassette",
+     "colour": "white, red end cap",
+     "material": "polypropylene",
+     "state": "a tested cassette left in the holder (v:occupied), stood on the table first"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient",
+    "look_again"
+   ],
+   "source": "tasks/T988/task.json"
+  },
+  {
+   "task": "T989",
+   "title": "Seat the fabric-test sample cassette in its keyed holder",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 2 lab handling",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "cassette",
+     "colour": "white, blue end cap",
+     "material": "polypropylene",
+     "state": "standing; seated one way round in a keyed 43 x 15 mm slot (turned end for end in v:turned)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T989/task.json"
+  },
+  {
+   "task": "T961",
+   "title": "Wipe the taped area of the rack deck with the scrub sponge",
+   "family": "wiping-cleaning",
+   "batch": "Era2 step 2 wiping prototypes",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft, green top band",
+     "material": "printed board",
+     "state": "left standing in the taped area (v:blocked; v:edge: on its back right corner, turned): set aside first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "clear_area",
+   "challenge_recoveries": [
+    "clear_area"
+   ],
+   "source": "tasks/T961/task.json"
+  },
+  {
+   "task": "T963",
+   "title": "Wipe the taped patch at the front of the rack deck with the scrub sponge",
+   "family": "wiping-cleaning",
+   "batch": "Era2 step 2 wiping prototypes",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
+    },
+    {
+     "class": "carton",
+     "colour": "white, rust-red top band",
+     "material": "printed board",
+     "state": "left standing in the taped patch (v:blocked; v:edge: on its far right corner, turned): set aside first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "clear_area",
+   "challenge_recoveries": [
+    "clear_area"
+   ],
+   "source": "tasks/T963/task.json"
+  },
+  {
+   "task": "T965",
+   "title": "Wipe the taped area of the rack deck clean with the scrub sponge",
+   "family": "wiping-cleaning",
+   "batch": "Era2 step 2 wiping prototypes",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "standing on the deck's right end; pressed and slid over the taped area, then put back"
+    },
+    {
+     "class": "box",
+     "colour": "buff, blue top band",
+     "material": "printed board",
+     "state": "left standing in the taped area (v:blocked; v:edge: on its back right corner, turned): set aside first"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "clear_area",
+   "challenge_recoveries": [
+    "clear_area"
+   ],
+   "source": "tasks/T965/task.json"
+  },
+  {
+   "task": "T964",
+   "title": "Sweep the spilled tea cubes into the dustpan",
+   "family": "wiping-cleaning",
+   "batch": "Era2 step 2 wiping prototypes",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "scraper",
+     "colour": "beech, black rubber edge",
+     "material": "wood and rubber",
+     "state": "standing on its edge; held and pushed along the deck"
+    },
+    {
+     "class": "tea cubes",
+     "colour": "brown paper",
+     "material": "paper-wrapped pressed tea (20 loose rigid pieces, 2 g)",
+     "state": "spilled on the deck liner (v:spread: wider; v:strays: four beside the pass); swept into the dustpan"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "resweep",
+   "challenge_recoveries": [
+    "resweep"
+   ],
+   "source": "tasks/T964/task.json"
+  },
+  {
+   "task": "T979",
+   "title": "Stand the wool wash box up green end on top in the job tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 2 in-hand",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, green end, slate label",
+     "material": "printed board",
+     "state": "wool wash box, closed, lying on its side; its marked end toward the robot (v:facing, v:facing_left)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "end_for_end",
+   "challenge_recoveries": [
+    "end_for_end"
+   ],
+   "source": "tasks/T979/task.json"
+  },
+  {
+   "task": "T870",
+   "title": "Stand the varnish box up yellow end on top in the dispatch tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 2 in-hand",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, yellow end, dark blue label",
+     "material": "printed board",
+     "state": "varnish box, closed, lying on its side; its marked end toward the robot (v:facing, v:facing_left)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "end_for_end",
+   "challenge_recoveries": [
+    "end_for_end"
+   ],
+   "source": "tasks/T870/task.json"
+  },
+  {
+   "task": "T871",
+   "title": "Stand the dye box up purple end on top in the dispatch tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 2 in-hand",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, purple end, moss green label",
+     "material": "printed board",
+     "state": "dye box, closed, lying on its side; its marked end toward the robot (v:facing, v:facing_left)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "end_for_end",
+   "challenge_recoveries": [
+    "end_for_end"
+   ],
+   "source": "tasks/T871/task.json"
   }
  ]
 }

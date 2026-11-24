@@ -349,7 +349,7 @@
   }
  ],
  "dressing_local": true,
- "authored_for": 10,
+ "authored_for": 9,
  "dressing_level": 4,
  "family": 8,
  "origin": "first-time",
@@ -373,384 +373,380 @@
   "realism4": "b626cf14fda50ff45f3560ff44e41f865e591fc7fbb459cd986b7bdf1f0cf08d"
  },
  "validation": {
-  "lineage9_record": {
-   "why": "lineage-9 records (lab 687fe6d, routine v1; pool dropped on the pooled canary, Hegemon ruling Nov 24 00:12Z, final for lineage 9). Lineage 10 (step 2, lab 0c2757a, routine v2) re-makes every record (era2-f8-s2)",
-   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-   "at": "2026-11-24T00:26Z",
-   "superseded_reference": {
-    "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2216Z",
-    "mean": 0.0,
-    "cells": 16,
-    "why": "pre-fix routine (nominal leaned on the withheld look-again when the pole camera read the 12 mm top face as partly seen); 8 of 24 cells lost: server not on the authored GPU scene (jh-jh-era2-p-kit-1)"
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T00:26Z",
+  "superseded_reference": {
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2216Z",
+   "mean": 0.0,
+   "cells": 16,
+   "why": "pre-fix routine (nominal leaned on the withheld look-again when the pole camera read the 12 mm top face as partly seen); 8 of 24 cells lost: server not on the authored GPU scene (jh-jh-era2-p-kit-1)"
+  },
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/20261123T2337Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T985/nominal/reg": 1.0,
+    "T985/nominal/hard": 1.0,
+    "T985/v:turned/reg": 0.0,
+    "T985/v:turned/hard": 0.0,
+    "T985/v:occupied/reg": 0.0,
+    "T985/v:occupied/hard": 0.0
    },
-   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/20261123T2337Z",
-   "reference": {
-    "reference": "ref-r1rs-2c7c6cb5",
-    "library_sha": "2c7c6cb521d2bab9",
-    "harness_sha": "1d0d6f6dfab480eb",
-    "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
-    "cells": 24,
-    "n": 24,
-    "success": 8,
-    "mean": 0.3333,
-    "bar": 0.6,
-    "bar_rule": "D83 (<= 0.60)",
-    "min_cells": 16,
-    "pass": true,
-    "per_scenario": {
-     "T985/nominal/reg": 1.0,
-     "T985/nominal/hard": 1.0,
-     "T985/v:turned/reg": 0.0,
-     "T985/v:turned/hard": 0.0,
-     "T985/v:occupied/reg": 0.0,
-     "T985/v:occupied/hard": 0.0
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2337Z",
+   "box": "jh-jh-era2-f7-known-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-23T23:45Z"
+  },
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 0.5,
+   "per_scenario": {
+    "T985/nominal/reg": 0.5,
+    "T985/nominal/hard": 0.75,
+    "T985/v:turned/reg": 0.5,
+    "T985/v:turned/hard": 0.75,
+    "T985/v:occupied/reg": 0.75,
+    "T985/v:occupied/hard": 0.75
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "15787de33a3884f1",
+  "passed": false,
+  "dropped": "veil_canary failed",
+  "superseded_canary": {
+   "why": "routine changed after these windows (era2-f8-ft-2, steady-error settle-and-correct and merged seated check): check 3's probe frames are the middle crystal frame of the reference run's first mainline step (the arm carrying/placing the cassette), so the routine change alters them and both windows are re-made on the new final reference's frames",
+   "windows": [
+    {
+     "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2214Z/task",
+     "at": "2026-11-23T22:51Z",
+     "task": 5,
+     "control_dressed": 3,
+     "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z/control-dressed"
+    }
+   ],
+   "void": "window 2 of the old routine (canary/20261123T2214Z-w2, asked ~23:29Z on the 2253Z reference's frames) was stopped before its review: never recorded"
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-turned-reg-16",
+     "v-occupied-reg-16",
+     "v-occupied-hard-16"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.7215,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 5,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
     },
-    "l2": "off",
-    "backend": "isaac",
-    "kit_restore_branch": true,
-    "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2337Z",
-    "box": "jh-jh-era2-f7-known-1",
-    "lanes": 3,
-    "decision": "D83",
-    "at": "2026-11-23T23:45Z"
-   },
-   "seed_check": {
-    "pass": true,
-    "planned": 60,
-    "own_blocks": true,
-    "problems": [],
-    "overlaps": {}
-   },
-   "parity": {
-    "pass": true,
-    "applicable": false,
-    "note": "every condition runs on Isaac"
-   },
-   "learnability": {
-    "pass": true,
-    "nominal_reg": 0.5,
-    "per_scenario": {
-     "T985/nominal/reg": 0.5,
-     "T985/nominal/hard": 0.75,
-     "T985/v:turned/reg": 0.5,
-     "T985/v:turned/hard": 0.75,
-     "T985/v:occupied/reg": 0.75,
-     "T985/v:occupied/hard": 0.75
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
     },
-    "n_valid": 24,
-    "n": 24
-   },
-   "kit_sha": "15787de33a3884f1",
-   "passed": false,
-   "dropped": "veil_canary failed",
-   "superseded_canary": {
-    "why": "routine changed after these windows (era2-f8-ft-2, steady-error settle-and-correct and merged seated check): check 3's probe frames are the middle crystal frame of the reference run's first mainline step (the arm carrying/placing the cassette), so the routine change alters them and both windows are re-made on the new final reference's frames",
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 155.7,
+     "min": 132.7,
+     "max": 173.9,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
+    "at": "2026-11-24T00:19Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
     "windows": [
      {
-      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2214Z/task",
-      "at": "2026-11-23T22:51Z",
-      "task": 5,
-      "control_dressed": 3,
-      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z/control-dressed"
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control",
+      "at": "2026-11-23T23:48Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.8237,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 155.7,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control",
+      "at": "2026-11-24T00:19Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.7215,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 155.7,
+      "instrument_blind": false
      }
     ],
-    "void": "window 2 of the old routine (canary/20261123T2214Z-w2, asked ~23:29Z on the 2253Z reference's frames) was stopped before its review: never recorded"
-   },
-   "veil_canary": {
-    "lint_pass": true,
-    "lint_hits": {},
-    "empty_or_id": [],
-    "routine_hits": [],
-    "pass": false,
-    "outcome": "fail"
-   },
-   "canary": {
-    "rule": "pooled-2w v1",
-    "per_window_rule": "relative-v2+floor",
-    "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control",
+       "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control"
+      ],
+      "reality_questions": 10,
+      "control_reality_questions": 6,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": false,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "fail"
+     }
+    ],
     "outcome": "fail",
-    "vs_undressed": {
-     "rule": "relative-v2+floor",
-     "probes": 6,
-     "reality_questions": 5,
-     "questioning": [
-      "nominal-reg-16",
-      "nominal-hard-16",
-      "v-turned-reg-16",
-      "v-occupied-reg-16",
-      "v-occupied-hard-16"
-     ],
-     "control_reality_questions": 3,
-     "control_questioning": [
-      "nominal-hard",
-      "distractors_near-reg",
-      "cart_offset-reg"
-     ],
-     "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control",
-     "a_formal_clean": true,
-     "b_within_control_plus_1": false,
-     "c_scene_singled_out": [],
-     "d_not_all": true,
-     "d_not_all_v1": true,
-     "verdict_v1": false,
-     "reviewed": true,
-     "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
-     "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
-     "usd": 2.7215,
-     "verdict": false,
-     "lost_task": {
-      "answers": 30,
-      "empty": 0,
-      "cut": 0,
-      "refused": 0,
-      "retried": 5,
-      "lost": 0,
-      "lost_rate": 0.0,
-      "degraded": false
-     },
-     "lost_control": {
-      "answers": 30,
-      "empty": 0,
-      "cut": 0,
-      "refused": 0,
-      "retried": 9,
-      "lost": 0,
-      "lost_rate": 0.0,
-      "degraded": false
-     },
-     "instrument_degraded": false,
-     "canary_version": "v2",
-     "frames_luma": {
-      "median": 155.7,
-      "min": 132.7,
-      "max": 173.9,
-      "n": 18
-     },
-     "instrument_blind": false,
-     "window": "fail",
-     "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
-     "at": "2026-11-24T00:19Z",
-     "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
-     "windows": [
-      {
-       "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
-       "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control",
-       "at": "2026-11-23T23:48Z",
-       "reality_questions": 5,
-       "control_reality_questions": 3,
-       "probes": 6,
-       "verdict_v1": false,
-       "verdict_v2": false,
-       "window": "fail",
-       "usd": 2.8237,
-       "a_formal_clean": true,
-       "scene_singled_out": 0,
-       "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z",
-       "instrument_degraded": false,
-       "canary_version": "v2",
-       "lost_rate_task": 0.0,
-       "lost_rate_control": 0.033,
-       "frames_luma_median": 155.7,
-       "instrument_blind": false
-      },
-      {
-       "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
-       "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control",
-       "at": "2026-11-24T00:19Z",
-       "reality_questions": 5,
-       "control_reality_questions": 3,
-       "probes": 6,
-       "verdict_v1": false,
-       "verdict_v2": false,
-       "window": "fail",
-       "usd": 2.7215,
-       "a_formal_clean": true,
-       "scene_singled_out": 0,
-       "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
-       "instrument_degraded": false,
-       "canary_version": "v2",
-       "lost_rate_task": 0.0,
-       "lost_rate_control": 0.0,
-       "frames_luma_median": 155.7,
-       "instrument_blind": false
-      }
-     ],
-     "pooled": [
-      {
-       "rule": "pooled-2w v1",
-       "windows": [
-        "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
-        "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task"
-       ],
-       "control_runs": [
-        "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control",
-        "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control"
-       ],
-       "reality_questions": 10,
-       "control_reality_questions": 6,
-       "probes": 12,
-       "a_formal_clean": true,
-       "b_within_control_plus_2": false,
-       "scene_singled_out": 0,
-       "d_not_all": true,
-       "window": "fail"
-      }
-     ],
-     "outcome": "fail",
-     "admission": "pooled-2w v1"
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-turned-reg-16",
+     "v-occupied-reg-16",
+     "v-occupied-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.141,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 5,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
     },
-    "vs_dressed": {
-     "rule": "relative-v2+floor",
-     "probes": 6,
-     "reality_questions": 5,
-     "questioning": [
-      "nominal-reg-16",
-      "nominal-hard-16",
-      "v-turned-reg-16",
-      "v-occupied-reg-16",
-      "v-occupied-hard-16"
-     ],
-     "control_reality_questions": 4,
-     "control_questioning": [
-      "nominal-reg",
-      "light_change-reg",
-      "distractors_near-reg",
-      "cart_offset-reg"
-     ],
-     "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed",
-     "a_formal_clean": true,
-     "b_within_control_plus_1": true,
-     "c_scene_singled_out": [],
-     "d_not_all": true,
-     "d_not_all_v1": true,
-     "verdict_v1": true,
-     "reviewed": true,
-     "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
-     "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
-     "usd": 3.141,
-     "verdict": true,
-     "lost_task": {
-      "answers": 30,
-      "empty": 0,
-      "cut": 0,
-      "refused": 0,
-      "retried": 5,
-      "lost": 0,
-      "lost_rate": 0.0,
-      "degraded": false
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 8,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 155.7,
+     "min": 132.7,
+     "max": 173.9,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
+    "at": "2026-11-24T00:19Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control-dressed",
+      "at": "2026-11-23T23:48Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.0473,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 155.7,
+      "instrument_blind": false
      },
-     "lost_control": {
-      "answers": 30,
-      "empty": 0,
-      "cut": 1,
-      "refused": 1,
-      "retried": 8,
-      "lost": 1,
-      "lost_rate": 0.033,
-      "degraded": false
-     },
-     "instrument_degraded": false,
-     "canary_version": "v2",
-     "frames_luma": {
-      "median": 155.7,
-      "min": 132.7,
-      "max": 173.9,
-      "n": 18
-     },
-     "instrument_blind": false,
-     "window": "pass",
-     "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
-     "at": "2026-11-24T00:19Z",
-     "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
-     "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
-     "windows": [
-      {
-       "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
-       "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control-dressed",
-       "at": "2026-11-23T23:48Z",
-       "reality_questions": 5,
-       "control_reality_questions": 3,
-       "probes": 6,
-       "verdict_v1": false,
-       "verdict_v2": false,
-       "window": "fail",
-       "usd": 3.0473,
-       "a_formal_clean": true,
-       "scene_singled_out": 0,
-       "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z",
-       "instrument_degraded": false,
-       "canary_version": "v2",
-       "lost_rate_task": 0.0,
-       "lost_rate_control": 0.0,
-       "frames_luma_median": 155.7,
-       "instrument_blind": false
-      },
-      {
-       "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
-       "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed",
-       "at": "2026-11-24T00:19Z",
-       "reality_questions": 5,
-       "control_reality_questions": 4,
-       "probes": 6,
-       "verdict_v1": true,
-       "verdict_v2": true,
-       "window": "pass",
-       "usd": 3.141,
-       "a_formal_clean": true,
-       "scene_singled_out": 0,
-       "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
-       "instrument_degraded": false,
-       "canary_version": "v2",
-       "lost_rate_task": 0.0,
-       "lost_rate_control": 0.033,
-       "frames_luma_median": 155.7,
-       "instrument_blind": false
-      }
-     ],
-     "pooled": [
-      {
-       "rule": "pooled-2w v1",
-       "windows": [
-        "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
-        "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task"
-       ],
-       "control_runs": [
-        "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control-dressed",
-        "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed"
-       ],
-       "reality_questions": 10,
-       "control_reality_questions": 7,
-       "probes": 12,
-       "a_formal_clean": true,
-       "b_within_control_plus_2": false,
-       "scene_singled_out": 0,
-       "d_not_all": true,
-       "window": "fail"
-      }
-     ],
-     "outcome": "fail",
-     "admission": "pooled-2w v1"
-    }
-   },
-   "records_lab": {
-    "lab_commit": "687fe6d",
-    "checks_box": "i-0996adfdaa0cda44a (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1)",
-    "reference_box": "i-0996adfdaa0cda44a (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1)",
-    "routine": "v1 steady-error fix (era2-f8-ft-2, Nov 24): proprioceptive settle-and-correct at the grasp, over the holder's mouth and at the release height; merged seated-top check",
-    "cause": "the carrying arm's steady error under load (forward kinematics of the measured joints vs the commanded TCP): ~2.7 mm toward the robot at the grasp, carried into the hand along the pads, plus ~1.5 mm at the release; unturned they add (~4 mm toward the notch end), the cassette's far bottom edge lands on the notch shoulder, pivots in the pads and falls back rib end up against the near wall (the old record's '4-7 mm short' is that resting pose); a half turn makes them cancel. Not perception: the wrist camera's top-face centre is within ~1 mm of ground truth.",
-    "smoke": "12/12 (offsets +16/+17, every scenario) on the same box and lab before the finals: sealed/ft-validate/T985/smoke-20261123T233118Z",
-    "canary_frames": "check 3's probe frames are the middle crystal frame of the reference run's first mainline step (the arm carrying/placing the cassette), so the routine change voided the earlier windows; both windows were re-made on the new final reference's frames (validation.superseded_canary)",
-    "verdict": "dropped for lineage 9 (Hegemon ruling Nov 24 00:12Z: the pooled verdict on this scene is final for lineage 9; nothing re-rolled)"
-   },
-   "known_defects": [
-    "the routine's seated check is 0.2 mm too tight on width and missed 2 of 18 seated cells in the final teacher run (it errs toward reporting a failure, so it can only lower scores and trigger a needless recovery)",
-    "the 3 cm descent into the holder's mouth at stroke speed overshoots up to 7.6 mm toward the notch mid-descent: 6 of 24 final teacher cells tipped that way (ground truth 18/24, robot-verified 16/24)",
-    "nominal/reg is exactly at the 0.50 learnability floor (2 of 4)"
-   ],
-   "pool": "dropped"
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed",
+      "at": "2026-11-24T00:19Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.141,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 155.7,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control-dressed",
+       "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed"
+      ],
+      "reality_questions": 10,
+      "control_reality_questions": 7,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": false,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "fail"
+     }
+    ],
+    "outcome": "fail",
+    "admission": "pooled-2w v1"
+   }
   }
  },
- "pool": "pending",
+ "pool": "dropped",
+ "records_lab": {
+  "lab_commit": "687fe6d",
+  "checks_box": "i-0996adfdaa0cda44a (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1)",
+  "reference_box": "i-0996adfdaa0cda44a (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1)",
+  "routine": "v1 steady-error fix (era2-f8-ft-2, Nov 24): proprioceptive settle-and-correct at the grasp, over the holder's mouth and at the release height; merged seated-top check",
+  "cause": "the carrying arm's steady error under load (forward kinematics of the measured joints vs the commanded TCP): ~2.7 mm toward the robot at the grasp, carried into the hand along the pads, plus ~1.5 mm at the release; unturned they add (~4 mm toward the notch end), the cassette's far bottom edge lands on the notch shoulder, pivots in the pads and falls back rib end up against the near wall (the old record's '4-7 mm short' is that resting pose); a half turn makes them cancel. Not perception: the wrist camera's top-face centre is within ~1 mm of ground truth.",
+  "smoke": "12/12 (offsets +16/+17, every scenario) on the same box and lab before the finals: sealed/ft-validate/T985/smoke-20261123T233118Z",
+  "canary_frames": "check 3's probe frames are the middle crystal frame of the reference run's first mainline step (the arm carrying/placing the cassette), so the routine change voided the earlier windows; both windows were re-made on the new final reference's frames (validation.superseded_canary)",
+  "verdict": "dropped for lineage 9 (Hegemon ruling Nov 24 00:12Z: the pooled verdict on this scene is final for lineage 9; nothing re-rolled)"
+ },
+ "known_defects": [
+  "the routine's seated check is 0.2 mm too tight on width and missed 2 of 18 seated cells in the final teacher run (it errs toward reporting a failure, so it can only lower scores and trigger a needless recovery)",
+  "the 3 cm descent into the holder's mouth at stroke speed overshoots up to 7.6 mm toward the notch mid-descent: 6 of 24 final teacher cells tipped that way (ground truth 18/24, robot-verified 16/24)",
+  "nominal/reg is exactly at the 0.50 learnability floor (2 of 4)"
+ ],
  "routine_history": [
   {
    "routine": "v1",

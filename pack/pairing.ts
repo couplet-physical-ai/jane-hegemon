@@ -302,7 +302,9 @@ export function writePairing(runDir: string, r: PairingReport): void {
 /** The operator's switch: driver/champion-repeat-lineage-<n>.json {from_gen, why} (outside the digest; JH_DRIVER_DIR,
  * else /data/jane-hegemon/driver), read at every generation's start. null: off. */
 export function championRepeatSwitch(runDir: string, env: NodeJS.ProcessEnv = process.env): { fromGen: number; why: string; path: string } | null {
-  const n = /lineage-(\d+)$/.exec(resolve(runDir || "."))?.[1];
+  // scripts/rehearse.py (OUT/run, JH_REHEARSE_OUT): the lineage it rehearses (JH_REHEARSE_LINEAGE)
+  const n = /lineage-(\d+)$/.exec(resolve(runDir || "."))?.[1]
+    ?? (env.JH_REHEARSE_OUT && /^\d+$/.test(env.JH_REHEARSE_LINEAGE ?? "") ? env.JH_REHEARSE_LINEAGE : undefined);
   if (!n) return null;
   const path = join(env.JH_DRIVER_DIR ?? "/data/jane-hegemon/driver", `champion-repeat-lineage-${n}.json`);
   const v = readJ<{ from_gen?: unknown; why?: unknown }>(path);
