@@ -76,4 +76,118 @@ would need stops on an internal gear joint, a joint limit in the model, which is
 - No stage key, no exam key: nothing in the world changed. The assembled lineage-10 world's parity run (pads, part
   offset, look; D99 notes 8, 10, 11) is unchanged by this note: it is era2-pads' `pnp.py` (frozen reference, P4a
   conditions x reg/hard x 8 seeds = 96 cells per arm, one US g7.8xlarge).
-- No torque ceiling and no limit of any kind (D99 note 12).
+- No torque ceiling and no limit of any kind (D99 note 12). Superseded for the ceiling by D103: see the next section.
+
+## Actuators as recorded (D103)
+
+Felipe's ruling D103: every physical spec of the real arm that is on record goes into the model, the motor's torque
+ceiling first. Hard stops never. Worker era2-actuator, Nov 24. The full record table, with every figure's source and
+class, is in physical-ai-lab `robots/docs/actuators.md`.
+
+**How to ask for it.** The lab cell has a variant set `actuators` (physical-ai-lab `68cf311`, then `b36dd39`; main
+`eb66b78`):
+
+- `ideal` is the default, the model as before. The composed stage is byte-identical to lab `29d1904`: the flattened
+  `lab_boat_fill`, cell and `lab_furnace_a` hashes are equal.
+- `recorded` gives each driven joint the torque its motor and driver can deliver, with the source beside each value in
+  the cell file.
+
+A kit task selects it with task.json `"actuators": "recorded"` (jane-hegemon `421650e`, `tasks/kit/stage.py`). An absent
+key leaves the stage text unchanged, and a lab pin without the variant is refused. No exam of lineage 9 or earlier sets
+it. P4a stages (the lab's own stage text) get it from the cell's default, so the assembled lineage-10 tree flips one line
+in `robots/openyam_cell.usda`. MuJoCo (the Era-1 gate) mirrors it behind `actuators="recorded"`: `sim.mujoco.model.build`,
+`MuJoCoBackend`, `serve.py --actuators`. The mirror sets each joint's `actfrcrange` with gravity compensation routed
+through the actuator, and the default is unchanged.
+
+| joint | motor | motor peak (vendor) | driver MIT torque range TMAX (vendor) | modelled |
+|---|---|---|---|---|
+| J1-J3 | Damiao DM-J4340P-2EC | 40 N m (V1.1; V1.0: 27) | 28 N m | **28 N m** |
+| J4-J6 | Damiao DM-J4310-2EC | 12.5 N m (V1.2; V1.1: 7) | 10 N m | **10 N m** |
+| gripper | DM-J4310-2EC through the rack (r 0.0174949 m/rad) | 12.5 N m | 10 N m | **571.6 N** on finger_joint1 (squeeze on a part: half) |
+
+**The ceiling bounds the whole motor torque.** The real driver bounds `kp (q* - q) + kd (dq* - dq) + feed-forward`. The
+server adds the gravity feed-forward as a separate joint force, and on the lanes' Isaac a plain drive's max force does
+not bound that force: 40 N m applied under a 28 N m cap accelerates the joint as 40. With PhysX's drive performance
+envelope applied it is bounded (28/40 = 0.706 measured). The variant uses the envelope, so the server's control law runs
+unchanged. A first build that put the feed-forward into the drive target was also bounded, but it moved where the static
+joint friction holds the empty arm (a far rest 4.4 mm low instead of about 1 mm), and was replaced. Below the ceiling the
+two variants give the same numbers: routine-style moves match to 0.01 N m and 0.1 mm, and the static table matches
+within the run-to-run spread.
+
+**Not modelled, and why.**
+
+- **The torque-speed fall-off.** PhysX's envelope gives a DC motor's droop while the motor drives (measured: J1 pushed
+  hard levels off at 5.6 rad/s). It takes the same droop off braking, which a real motor does not do: from 5.5 rad/s
+  the drive could hardly stop the joint, 5.3 to 4.0 rad/s in 12 ticks against 4.7 to 0. Its speed terms stay neutral.
+  The ceiling binds first below 2.4 rad/s on J1-J3 and 4 rad/s on J4-J6, and fast moves do go past that. Without the
+  droop the twin can still make full torque there, and the controls monitor's speed trip (above 5.86 rad/s) can still
+  fire.
+- **Heat.** No vendor time constant, thermal resistance or cut-off temperature exists. Heat stays in the controls layer
+  (its 60 s constant is an assumption).
+- **Motor hardware revision.** The wrist ceiling would be 7 N m on a 4310 V1.1. Reading `hw_ver` on one unit settles it.
+- **Feedback and command quantisation, encoder resolution.** These are recorded (MIT 16 / 12-bit ranges) but belong to
+  the sensing layer.
+- **Backlash, gear give and friction.** They are not on record (above).
+- Whether Damiao's firmware also caps the on-motor PD part at TMAX, or only at the current limit, is not published. A
+  stall test closes it.
+
+**Saturation map** (static: arm + a payload at the TCP, URDF inertials, tool pitched 45 deg; checked on Isaac).
+
+- J2 binds first at full reach: at **2.6 kg at 0.55 m** and **1.5 kg at 0.65 m**.
+- J3 binds at 4.5 kg anywhere.
+- The wrist J4 binds at **3.3 kg** with the tool pointing down.
+- The vendor's 2.0 kg payload rating (with gripper) sits just inside.
+
+Measured on Isaac, right arm far at 0.30 m, ideal against recorded:
+
+| load | J2 torque, ideal | J2 torque, recorded | tool off its command, ideal | tool off its command, recorded |
+|---|---|---|---|---|
+| none | 14.6 N m | 14.6 N m | 0.9 mm | 0.9 mm |
+| 0.5 kg | 17.7 N m | 17.6 N m | 39 mm | 39 mm |
+| 2.0 kg | 26.1 N m | 25.9 N m | 137 mm | 116 mm |
+| 3.2 kg | 32.2 N m | **28.3 N m** (the ceiling) | 199 mm | **259 mm** |
+
+The 2.0 kg rows differ within the run-to-run spread of the squeezed cube's seat; the joint torque is the same.
+
+At the static table's loads (up to 1 kg) nothing changes: J2 peaks at 20.6 N m, and the recorded variant gives 22.0 /
+40.9 / 77.4 mm at 0.25 / 0.5 / 1 kg against era2-sag's 22.4 / 41.0 / 77.6. MuJoCo matches the shape (far reach turned
+to the side, 2 kg: ideal J2 26.2 N m and 134 mm; recorded 28 N m and 280 mm; at 3 kg and above the arm falls).
+
+**In motion.** Routine-style moves, right arm, middle at 0.30 m -> far 0.55 m -> stretched 0.65 m -> near 0.25 m -> middle,
+each a min-jerk joint trajectory through `Executor.follow` with the controls monitor on (`dyn.py`):
+
+- **Empty hand.** Every number is identical between the two variants (peak J2 16.7-24.8 N m).
+- **1 kg in the hand, 1 s moves.** The ideal arm made 28.6 and 29.0 N m on J2. The recorded arm stops at 28.3 and 27.3,
+  and its worst tracking error on that stroke grows from 197 to 247 mrad. Arrival after the move is the same, because the
+  static sag dominates (47-93 mm with 1 kg).
+- **0.6 s moves.** The stretched -> near stroke trips the controls monitor's **speed** trip (J2 above its no-load 5.86
+  rad/s) under both variants. Without the torque-speed droop the twin can still be driven past the real motor's speed.
+- No PhysX instability under the ceiling at any load: no blow-up, no oscillation, and the arm settles or keeps falling
+  smoothly.
+
+**Routines** (scripted teacher, validation offsets 16-19, nominal x reg/hard = 8 cells per task per arm, one g6e box):
+
+| task | ideal | recorded | flips (ideal-only / recorded-only) | monitor trips (cells) | peak J2 / J4 |
+|---|---|---|---|---|---|
+| T937 drawer take-out | 4/8 | 3/8 | 3 / 2 | 6 / 5 | 22.3 / 7.7 N m vs 22.5 / 7.5 |
+| T975 in-hand turn | 8/8 | 8/8 | 0 / 0 | 0 / 0 | 21.0 / 2.3 |
+| T916 template on peg | 8/8 | 8/8 | 0 / 0 | 0 / 0 | 18.2 / 2.4 |
+| T921 pour, far (nominal, off 16) | 3/4 | 2/3 valid | 1 cell infra | thermal (J2 winding 1.00): 3 / 2 cells | 20.8 / 2.3 vs 28.4 / 5.6 |
+| T922 pour (nominal, off 16) | 0/4 | 0/3 valid | - | 0 / 0 | 19.9 / 2.3 both |
+
+No other cell reached the ceiling. In T921 seed 36 the recorded arm pushed J2 to the ceiling for 4 frames while it backed out against a collision; ideal made 20.8 N m there, and both runs failed the same way. T937's monitor trips are its wrist J4 near 7 N m, which is the monitor's figure; they happen
+under both variants. T922's teacher at this lab tree stops before the far approach ("no reach to the vessel", 3 of 4,
+both variants), so the 47 N m case is not reproduced here. That reading came from a cloth carry held still
+(`|dq| 0.00`), i.e. a drive pushing against something. Under the ceiling that push is 28 N m.
+
+**What the controls monitors can and cannot do now** (the monitors are unchanged, D103 ruling 3):
+
+- The **torque trip on J1-J3 at 40 N m can no longer fire**: those motors deliver at most 28. The arm sags or lags
+  instead (3.2 kg at full reach: 60 mm more sag; with 3 kg or more at full reach, MuJoCo shows the arm cannot hold and
+  falls slowly).
+- The **wrist torque trip at 7 N m still fires**: the 4310's ceiling is 10, and T937 shows it.
+- The **speed trip still fires**, because the droop is not modelled.
+- The **thermal trip still fires**: 28 N m is still 2.3 x the rated 12.
+- The **planner's pre-check** predicts torque from the model, not the sim, and is unchanged.
+- A move that cannot keep up does not fail in `Executor.follow`: the trajectory plays out on time. It shows up later as
+  a missed arrival, never as a trip.
