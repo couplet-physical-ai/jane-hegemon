@@ -6931,8 +6931,9 @@ invalid, no missing hook, no empty trace.
   routine carries on and hangs the part over the old one; its own check passes, the robot reports success, and
   Jane is never asked. The referee fails the cell. Nothing a candidate writes changes it.
 - **Both are faults in tasks we wrote and admitted.** At step 1 a challenge condition did not have to show a win.
-- **What it costs.** Known drops from 0.909 to 0.751 and first-time from 0.840 to 0.715 in generation 0: about 0.14
-  of the overall score, the same for every candidate in every generation.
+- **What it costs.** Sixteen scenarios score 0 for every candidate in every generation. Generation 0 without them:
+  overall 0.854, known 0.892, first-time 0.817 (as scored: 0.733, 0.751, 0.715). Had they been winnable and won,
+  the overall score would be up to 0.14 higher.
 - **Also found.** With realtime help on, the same cells were won 10 times and lost 21 of 280. Four to six of the
   losses are Jane's own choices (giving up, a marginal re-grasp); the rest is run-to-run noise (D109). The help-on
   arm runs one repetition only, so a help-on rate and a help-off rate of one condition are not like for like.
@@ -6943,7 +6944,7 @@ invalid, no missing hook, no empty trace.
    candidates and the gate stand. Lineage 9 ends after generation 1; a re-freeze would cost more lane time than
    the lineage has left.
 2. **Every lineage-9 score is reported twice:** as scored, and without the 16 dead scenarios (generation 0: overall
-   0.875, known 0.909, first-time 0.840), with this sentence: "sixteen of the exam's 108 dev scenarios could not be
+   0.854, known 0.892, first-time 0.817), with this sentence: "sixteen of the exam's 108 dev scenarios could not be
    won by any candidate because of faults in the tasks; they are counted in the score as written and shown
    separately." Family scores for in-hand and insertion carry the same note.
 3. **Lineage 9's sealed tasks** are checked for the same two faults when the Vault releases them at the final, by
