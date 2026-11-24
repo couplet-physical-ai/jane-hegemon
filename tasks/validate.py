@@ -128,6 +128,13 @@ class Boxed:
         self.B, self.run, self.t, self.td = B, run, t, td
         self.box = B.own_box(box_id)
         self.commit = (B.ready_info(self.box) or {}).get("lab_commit") or json.loads(L3_EXAM.read_text())["lab_commit"]
+        want = os.environ.get("JH_VALIDATE_LAB")   # D109 rule 4: re-record on the lineage-10 lab tree beside the box's own
+        if want:
+            rc, out, _ = B.bash(self.box, f"test -f ~/jh/lab/{want}/.jh-snapshot.json && echo HAVE || echo MISSING", 40)
+            if "HAVE" not in out:
+                raise SystemExit(f"JH_VALIDATE_LAB={want}: no lab tree ~/jh/lab/{want} on {self.box.name} (add it as an "
+                                 "additional tree first, box-share line; never re-prepare a shared box)")
+            self.commit = want
         self.content = None
 
     def bundle(self) -> str:

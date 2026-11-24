@@ -212,6 +212,23 @@ class ValidateTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 V.boot_export()
 
+    def test_validate_lab_override(self):
+        from stage import box as B
+        from tasks import validate as V
+        fake = B.Box(id="i-1", ip="10.0.0.1", name="b1", region="us-east-2")
+        have = {"out": "HAVE\n"}
+        with mock.patch.object(B, "own_box", return_value=fake), \
+                mock.patch.object(B, "ready_info", return_value={"lab_commit": "0c2757a"}), \
+                mock.patch.object(B, "bash", side_effect=lambda box, cmd, t=60: (0, have["out"], "")), \
+                mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("JH_VALIDATE_LAB", None)
+            self.assertEqual(V.Boxed("i-1", Path("/tmp"), {}, Path("/tmp")).commit, "0c2757a")
+            os.environ["JH_VALIDATE_LAB"] = "ff45e74"
+            self.assertEqual(V.Boxed("i-1", Path("/tmp"), {}, Path("/tmp")).commit, "ff45e74")
+            have["out"] = "MISSING\n"
+            with self.assertRaises(SystemExit):
+                V.Boxed("i-1", Path("/tmp"), {}, Path("/tmp"))
+
 
 if __name__ == "__main__":
     unittest.main()

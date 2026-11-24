@@ -143,7 +143,8 @@ def run(a) -> None:
     B.bash(box, f"rm -rf ~/{rdir} && mkdir -p ~/{rdir}", 30)
     if B.rsync(box, str(rd / "plan.json"), f"{rdir}/plan.json", 120) != 0:
         raise SystemExit("rsync plan")
-    cmd = (f"set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}; {B.env_prelude(a.lab, content)}; "
+    from tasks import validate as V   # D109 rule 3: JH_LANE_BOOT=paused -> the box's batch boots its servers paused
+    cmd = (f"set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}; {B.env_prelude(a.lab, content)}{V.boot_export()}; "
            f"timeout {a.budget} python -u -m {mod} --plan ~/{rdir}/plan.json --out ~/{rdir}/out --lanes {a.lanes} "
            f"--port0 {a.port0} --episode-timeout 2400")
     rc, out, err = B.bash(box, f"nohup setsid bash -c {shlex.quote(cmd)} > ~/{rdir}/batch.log 2>&1 < /dev/null & "
