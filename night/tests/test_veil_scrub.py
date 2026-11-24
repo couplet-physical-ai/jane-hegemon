@@ -3,8 +3,8 @@
     timeout 600 python3 -m unittest night.tests.test_veil_scrub
 
 Non-frozen code is tested here directly. The frozen part (veil/allow.txt, veil/vocabulary.txt, veil/logs.py) lives in
-lineages/lineage-10/veil-scrub.patch: it must apply to this checkout and on top of boundary.patch, it must leave
-lineage 9's digest alone until applied, and its behaviour is tested on a patched scratch copy of veil/ in a subprocess.
+lineages/lineage-10/boundary.patch (folded in from veil-scrub.patch by era2-freeze-l10: the driver applies only that
+file): it must apply to this checkout, it must leave lineage 9's digest alone until applied, and its behaviour is tested on a patched scratch copy of veil/ in a subprocess.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from night import sandbox as SB  # noqa: E402
 from veil.logs import hits  # noqa: E402
 
 L10 = REPO / "lineages" / "lineage-10"
-PATCH = L10 / "veil-scrub.patch"
+PATCH = L10 / "boundary.patch"   # D110's frozen hunks are folded into the boundary patch
 L9_DIGEST = "acde8da4dc8fe2ab"
 
 URDF = """<?xml version="1.0"?>
@@ -199,17 +199,15 @@ def _patched_veil(tmp: Path, boundary_first: bool = False) -> Path:
     root.mkdir()
     for sub in ("veil", "vlm"):
         shutil.copytree(REPO / sub, root / sub, ignore=shutil.ignore_patterns("__pycache__"))
-    if boundary_first:
-        _git("apply", str(L10 / "boundary.patch"), cwd=root)
-    _git("apply", str(PATCH), cwd=root)
+    _git("apply", "--include=veil/*", "--include=vlm/*", str(PATCH), cwd=root)   # the combined patch (boundary_first: same)
     return root
 
 
 class Patch(unittest.TestCase):
     def test_files_and_tighten_only(self):
         fs = sorted(set(re.findall(r"(?m)^diff --git a/(\S+) b/", PATCH.read_text())))
-        self.assertEqual(fs, ["veil/allow.txt", "veil/logs.py", "veil/vocabulary.txt"])
-        voc = PATCH.read_text().split("diff --git a/veil/vocabulary.txt")[1]
+        self.assertTrue({"veil/allow.txt", "veil/logs.py", "veil/vocabulary.txt"} <= set(fs), fs)
+        voc = PATCH.read_text().split("diff --git a/veil/vocabulary.txt")[1].split("\ndiff --git ")[0]
         self.assertFalse([x for x in voc.splitlines() if x.startswith("-") and not x.startswith("---")])
         for w in (r"+\busd\b", r"+\bpxr\b", "+/World/"):
             self.assertIn("\n" + w + "\n", voc)

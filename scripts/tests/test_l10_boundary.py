@@ -36,7 +36,9 @@ class L10Boundary(unittest.TestCase):
         # the l10-vlm-cells diff (vlm/) + D108 rule 3's night order (veil/logs.py, jh-id-close: the station by its
         # label, the procedure by the kind token, for a shift whose spec says crystal.view narrow)
         fs = files(PATCH.read_text())
-        self.assertEqual(fs, ["veil/logs.py", "vlm/data.py", "vlm/manifest.py", "vlm/tests/test_archived_cells.py"])
+        # + D110's frozen files (veil/allow.txt, veil/vocabulary.txt and more of veil/logs.py), folded in by era2-freeze-l10
+        self.assertEqual(fs, ["veil/allow.txt", "veil/logs.py", "veil/vocabulary.txt", "vlm/data.py", "vlm/manifest.py",
+                              "vlm/tests/test_archived_cells.py"])
         self.assertFalse(set(fs) & set(NOT_IN_L10))
 
     def test_no_other_file_is_named_boundary_patch_material(self):
@@ -44,9 +46,9 @@ class L10Boundary(unittest.TestCase):
         self.assertTrue((L10 / "feed-imx678.patch").is_file())
         self.assertTrue((L10 / "feed-imx678.patch").read_text().startswith("NOT in lineage 10"))
         for p in L10.glob("*.patch"):
-            # veil-scrub.patch (D110, applied by hand after boundary.patch) also touches veil/logs.py, in other hunks;
-            # night.tests.test_veil_scrub proves it applies on top of boundary.patch
-            if p.name not in ("boundary.patch", "veil-scrub.patch"):
+            # D110's veil-scrub.patch is folded into boundary.patch (the driver applies only that file)
+            self.assertNotEqual(p.name, "veil-scrub.patch")
+            if p.name != "boundary.patch":
                 self.assertFalse(set(files(p.read_text())) & set(files(PATCH.read_text())), p.name)
 
 
