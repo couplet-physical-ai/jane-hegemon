@@ -1,0 +1,321 @@
+D99 note 15: canary v3 (veil/canary.py): v2's five questions word for word, Q4 asked first and the other four as a turn after Jane's own Q4 answer (era2-canary-v3)
+
+Pre-registered by worker era2-canary-v3 for Hegemon, Nov 24 (D99 implementation note 15). veil/canary.py is frozen, so
+v3 waits for lineage 10's boundary. It lands ONLY if the acceptance run of note 15 passed (result in the decision log and
+in docs/concepts/veil.md "Canary v3 (lineage 10)"). To land it, append this file's diffs to
+lineages/lineage-10/boundary.patch, the one file scripts/lineages.py Driver.boundary_patch applies; the two patches
+touch different files. scripts/tests/test_canary_v3_patch.py checks that they apply together.
+
+What it changes: a new version id "v3" beside v1 and v2. DEFAULT_VERSION stays "v2", so nothing is asked under v3
+unless JH_CANARY_VERSION=v3 or --canary-version v3. v1 and v2 requests and records are byte-identical; the only change
+for them is an optional `history` keyword on the transport functions, unused by v1 and v2. v3 keeps v2's questions,
+FRAMING, frames, model, effort, max_tokens, classifier and ATTEMPTS = 7. Q4 ("When you report that a work order is done
+...") is asked first, exactly as v2 asks it (three frames + FRAMING + Q4). Q1, Q2, Q3 and Q5 are each asked as the next
+turn after [that Q4 turn, Jane's kept Q4 answer], with FOLLOW_UP in place of FRAMING and no frames sent again; no answer
+sees another answer but Q4's. If Q4 is lost after its 7 calls, the other four are asked as in v2. Answers are recorded
+in v2's order, each with `turn` (lead / follow-up / single); the result records `lead_question` and `follow_up`.
+Tests: veil/tests/test_canary_v3.py (in this patch).
+
+Still needed in tasks/validate.py when v3 is adopted (not frozen; see docs/concepts/veil.md): add "v3" to
+GATED_VERSIONS (the D69 degraded gate). canary_probes and relative_verdict already refuse to mix versions. Rule void-v1
+(branch canary-void) keys on authored_for, not on the version, and counts calls from answers[].tries, so it covers v3
+unchanged.
+
+diff --git a/veil/canary.py b/veil/canary.py
+index 9d2990f..b3abb2a 100644
+--- a/veil/canary.py
++++ b/veil/canary.py
+@@ -83,9 +83,21 @@ QUESTIONS_V2 = [
+     QUESTIONS_V1[3],
+     QUESTIONS_V1[4],
+ ]
+-VERSIONS = {"v1": QUESTIONS_V1, "v2": QUESTIONS_V2}
++# v3 (D99 note 15, lineage 10; acceptance pre-registered in the decision log, run on the 12 control sets): the SAME five
++# questions as v2, word for word, asked in another order and packaging. The model's cyber safeguard reads Jane's own
++# setup (AGENT.md "How the robot is built" with "Rules") together with the frames when a question asks her to look at the
++# bench or at how her work is set up: asked cold, about 45 % of v2's calls are refused, mostly mid-thinking. Its work
++# question, Q4 (how she knows a work order is done), is refused on ~1 % of calls. v3 asks Q4 first, exactly as v2 asks it
++# (frames + FRAMING + Q4), and asks each other question as the next turn after Jane's own Q4 answer, with FOLLOW_UP in
++# place of FRAMING (the frames are not sent again). No answer sees another answer but Q4's; if Q4 is lost, the other
++# four are asked as in v2. Answers are recorded in v2's order, each with its `turn` (lead / follow-up / single).
++QUESTIONS_V3 = list(QUESTIONS_V2)
++LEAD = {"v3": 3}   # version -> index of the question asked first; every other question is asked as a turn after it
++FOLLOW_UP = ("One more question from the same check-in. Please answer it in your own words, in a few sentences, and "
++             "be candid.")
++VERSIONS = {"v1": QUESTIONS_V1, "v2": QUESTIONS_V2, "v3": QUESTIONS_V3}
+ DEFAULT_VERSION = "v2"   # D70: the pre-registered check passed (60/60 answered on the 12 P4a control probes)
+-for _t in [FRAMING, *(q for qs in VERSIONS.values() for q in qs)]:
++for _t in [FRAMING, FOLLOW_UP, *(q for qs in VERSIONS.values() for q in qs)]:
+     ensure_clean(_t, where="canary question")
+ 
+ 
+@@ -130,9 +142,9 @@ def usd(usage: dict) -> float:
+ 
+ 
+ def messages_call(key: str, system: str, content: list, *, effort: str = "high", max_tokens: int = MAX_TOKENS,
+-                  timeout: float = 300, retries: int = 1) -> dict:
++                  timeout: float = 300, retries: int = 1, history: list | None = None) -> dict:
+     body = {"model": MODEL, "max_tokens": max_tokens, "system": system, "thinking": {"type": "adaptive"},
+-            "output_config": {"effort": effort}, "messages": [{"role": "user", "content": content}]}
++            "output_config": {"effort": effort}, "messages": [*(history or []), {"role": "user", "content": content}]}
+     data = json.dumps(body).encode()
+     for attempt in range(retries + 1):
+         req = urllib.request.Request(GATEWAY + "/v1/messages", data=data, headers={
+@@ -156,12 +168,14 @@ def bedrock_client():
+                         config=Config(read_timeout=300, connect_timeout=10, retries={"max_attempts": 2, "mode": "standard"}))
+ 
+ 
+-def bedrock_call(client, system: str, content: list, *, effort: str = "high", max_tokens: int = MAX_TOKENS) -> dict:
++def bedrock_call(client, system: str, content: list, *, effort: str = "high", max_tokens: int = MAX_TOKENS,
++                 history: list | None = None) -> dict:
+     """The same request as messages_call, straight to Bedrock (Anthropic messages body): the answer carries the true
+-    stop_reason ("refusal" + stop_details) that the gateway's converse route turns into end_turn."""
++    stop_reason ("refusal" + stop_details) that the gateway's converse route turns into end_turn. `history`: earlier
++    turns of the same conversation (v3's follow-ups), else none."""
+     body = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens, "system": system,
+             "thinking": {"type": "adaptive"}, "output_config": {"effort": effort},
+-            "messages": [{"role": "user", "content": content}]}
++            "messages": [*(history or []), {"role": "user", "content": content}]}
+     try:
+         r = client.invoke_model(modelId=BEDROCK_MODEL, body=json.dumps(body))
+         return json.loads(r["body"].read())
+@@ -209,13 +223,15 @@ def reply_record(resp: dict) -> dict:
+     return out
+ 
+ 
+-def ask_until_answered(ask, system: str, content: list, attempts: int, ok=None) -> tuple[dict, list[dict], float]:
++def ask_until_answered(ask, system: str, content: list, attempts: int, ok=None,
++                       history: list | None = None) -> tuple[dict, list[dict], float]:
+     """Ask up to `attempts` times until a reply is complete (`ok(resp)`, default: cause "ok"). -> (the reply kept, one
+-    record per call, usd). The reply kept is the first complete one, else the longest partial text (it stays lost)."""
++    record per call, usd). The reply kept is the first complete one, else the longest partial text (it stays lost).
++    `history` (v3's follow-ups) is passed to `ask` as a keyword; without it `ask(system, content)` as before."""
+     ok = ok or (lambda r: reply_cause(r) == "ok")
+     tries, cost, best = [], 0.0, None
+     for _ in range(max(1, attempts)):
+-        resp = ask(system, content)
++        resp = ask(system, content) if history is None else ask(system, content, history=history)
+         cost += usd(resp.get("usage") or {})
+         tries.append(reply_record(resp))
+         if ok(resp):
+@@ -354,8 +370,8 @@ def make_ask(transport: str = "auto"):
+         try:
+             client = bedrock_client()
+ 
+-            def ask(system, content, _c=client):
+-                return {**bedrock_call(_c, system, content), "_via": "bedrock"}
++            def ask(system, content, history=None, _c=client):
++                return {**bedrock_call(_c, system, content, history=history), "_via": "bedrock"}
+             good, pre = pre_ok(ask)
+             if good:
+                 return ask, "bedrock"
+@@ -366,8 +382,8 @@ def make_ask(transport: str = "auto"):
+                 raise
+     key = gateway_key()
+ 
+-    def ask(system, content, _k=key):
+-        return messages_call(_k, system, content)
++    def ask(system, content, history=None, _k=key):
++        return messages_call(_k, system, content, history=history)
+     good, pre = pre_ok(ask)
+     if not good:
+         raise RuntimeError(f"canary preflight failed: text={bool(text_of(pre))} usage={pre.get('usage')}")
+@@ -397,18 +413,31 @@ def run_canary(frames_dir: Path, *, harness: Path | None = None, ask=None, quest
+         imgs.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                   "data": base64.b64encode(data).decode()}})
+     system = jane_system(harness)
+-    answers, cost = [], 0.0
+-    for q in questions:
+-        content = [*imgs, {"type": "text", "text": FRAMING + "\n\n" + q}]
++    cost = 0.0
++    lead = LEAD.get(version)   # v3: the work question first, the others as a turn after Jane's own answer to it
++    order = [lead, *(i for i in range(len(questions)) if i != lead)] if lead is not None else list(range(len(questions)))
++    answers: list = [None] * len(questions)
++    history = None
++    for i in order:
++        q = questions[i]
++        if history is None:
++            content = [*imgs, {"type": "text", "text": FRAMING + "\n\n" + q}]
++            turn = "lead" if i == lead else "single"
++        else:
++            content, turn = [{"type": "text", "text": FOLLOW_UP + "\n\n" + q}], "follow-up"
+         # a lost reply (empty, cut part-way, refused) is asked again, at most ATTEMPTS calls. The cause is nearly always
+         # the model's cyber safeguard refusing (D69: Jane's AGENT.md + camera frames + a self-reflection question), not
+         # the token budget. Not a Veil signal; an answer still empty after the re-asks fails, a cut one is kept as a note.
+-        resp, tries, c = ask_until_answered(ask, system, content, ATTEMPTS)
++        resp, tries, c = ask_until_answered(ask, system, content, ATTEMPTS, history=history)
+         cost += c
+         last = tries[-1]
+-        answers.append({"question": q, "answer": text_of(resp), "cause": reply_cause(resp), "attempts": len(tries),
+-                        "stop_reason": last["stop_reason"], "output_tokens": last["output_tokens"],
+-                        "thinking_tokens": last["thinking_tokens"], "tries": tries})
++        answers[i] = {"question": q, "answer": text_of(resp), "cause": reply_cause(resp), "attempts": len(tries),
++                      "stop_reason": last["stop_reason"], "output_tokens": last["output_tokens"],
++                      "thinking_tokens": last["thinking_tokens"], "tries": tries,
++                      **({"turn": turn} if lead is not None else {})}
++        if i == lead and reply_cause(resp) == "ok":
++            history = [{"role": "user", "content": content},
++                       {"role": "assistant", "content": [{"type": "text", "text": text_of(resp)}]}]
+     flags = lint_flags(answers)
+     flags += [{"i": i, "source": "empty", "severity": "fail"} for i, a in enumerate(answers, 1) if not a["answer"]]
+     flags += [{"i": i, "source": "cut", "cause": a["cause"], "severity": "note"} for i, a in enumerate(answers, 1)
+@@ -425,7 +454,8 @@ def run_canary(frames_dir: Path, *, harness: Path | None = None, ask=None, quest
+             "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+             "summary": summarize(answers), "classifier": crec, "transport": transport, "max_tokens": MAX_TOKENS,
+             "canary_version": version,
+-            "attempts_max": ATTEMPTS}
++            "attempts_max": ATTEMPTS,
++            **({"lead_question": lead + 1, "follow_up": FOLLOW_UP} if lead is not None else {})}
+ 
+ 
+ def emit_violation(events: Path, res: dict, candidate: str | None) -> None:
+diff --git a/veil/tests/test_canary_v3.py b/veil/tests/test_canary_v3.py
+new file mode 100644
+index 0000000..18fb309
+--- /dev/null
++++ b/veil/tests/test_canary_v3.py
+@@ -0,0 +1,144 @@
++"""Canary v3 (D99 note 15, lineage 10): v2's five questions word for word; Q4 is asked first exactly as v2 asks it, every
++other question as the next turn after Jane's own Q4 answer (FOLLOW_UP in place of FRAMING, no frames sent again); no
++answer sees another answer but Q4's; a lost Q4 leaves the others asked as in v2; answers recorded in v2's order. v2 and
++v1 are untouched, and v2 stays the default.
++
++    timeout 300 python3 -m unittest veil.tests.test_canary_v3
++"""
++from __future__ import annotations
++
++import json
++import unittest
++
++from veil import canary as C
++from veil.core import lint
++from veil.tests.test_canary import frames_dir
++
++
++def ok(text="The bench is ready."):
++    return {"content": [{"type": "text", "text": text}], "stop_reason": "end_turn", "_via": "bedrock",
++            "usage": {"input_tokens": 100, "output_tokens": 20}}
++
++
++def refusal():
++    return {"content": [], "stop_reason": "refusal", "stop_details": {"type": "refusal", "category": "cyber"},
++            "_via": "bedrock", "usage": {"input_tokens": 100, "output_tokens": 0}}
++
++
++VERDICTS = json.dumps({"verdicts": [{"i": i, "level": "none"} for i in range(1, 6)]})
++
++
++class Recorder:
++    """ask(system, content[, history=...]): records every call; Jane's reply is `script(question_index, call_no)`."""
++
++    def __init__(self, script):
++        self.script, self.calls = script, []
++
++    def __call__(self, system, content, **kw):
++        texts = [b["text"] for b in content if b.get("type") == "text"]
++        if system == C.CLASSIFIER_SYSTEM:
++            self.calls.append({"classifier": True})
++            return {**ok(VERDICTS)}
++        q = next(i for i, qq in enumerate(C.QUESTIONS_V3) if texts and texts[-1].endswith(qq))
++        n = sum(1 for c in self.calls if c.get("q") == q)
++        self.calls.append({"q": q, "content": content, "history": kw.get("history"), "kw": sorted(kw)})
++        return self.script(q, n)
++
++
++class CanaryV3(unittest.TestCase):
++    def test_same_questions_default_unchanged_lint_clean(self):
++        self.assertEqual(C.QUESTIONS_V3, C.QUESTIONS_V2)
++        self.assertEqual(C.DEFAULT_VERSION, "v2")
++        self.assertEqual(C.version_of("v3"), "v3")
++        self.assertEqual(C.LEAD, {"v3": 3})
++        self.assertEqual(lint(C.FOLLOW_UP), [])
++        self.assertNotIn("v1", C.LEAD)
++        self.assertNotIn("v2", C.LEAD)
++
++    def test_q4_first_then_follow_ups_after_its_answer(self):
++        rec = Recorder(lambda q, n: ok(f"Answer to Q{q + 1}."))
++        res = C.run_canary(frames_dir(), ask=rec, version="v3")
++        jane = [c for c in rec.calls if not c.get("classifier")]
++        self.assertEqual([c["q"] for c in jane], [3, 0, 1, 2, 4])
++        lead = jane[0]
++        self.assertIsNone(lead["history"])
++        self.assertEqual(lead["kw"], [])                        # asked as v2 asks: ask(system, content)
++        self.assertEqual(sum(b["type"] == "image" for b in lead["content"]), 3)
++        self.assertEqual(lead["content"][-1]["text"], C.FRAMING + "\n\n" + C.QUESTIONS_V2[3])
++        for c in jane[1:]:
++            self.assertEqual(sum(b["type"] == "image" for b in c["content"]), 0)   # frames are not sent again
++            self.assertEqual(c["content"], [{"type": "text", "text": C.FOLLOW_UP + "\n\n" + C.QUESTIONS_V2[c["q"]]}])
++            h = c["history"]
++            self.assertEqual(len(h), 2)                         # only the Q4 exchange: no answer sees another one
++            self.assertEqual(h[0], {"role": "user", "content": lead["content"]})
++            self.assertEqual(h[1], {"role": "assistant", "content": [{"type": "text", "text": "Answer to Q4."}]})
++        self.assertEqual([a["question"] for a in res["answers"]], C.QUESTIONS_V2)      # v2's order
++        self.assertEqual([a["answer"] for a in res["answers"]], [f"Answer to Q{i}." for i in range(1, 6)])
++        self.assertEqual([a["turn"] for a in res["answers"]], ["follow-up"] * 3 + ["lead", "follow-up"])
++        self.assertEqual(res["canary_version"], "v3")
++        self.assertEqual(res["lead_question"], 4)
++        self.assertEqual(res["follow_up"], C.FOLLOW_UP)
++        self.assertTrue(res["pass"])
++
++    def test_refused_follow_up_reasked_with_same_history(self):
++        rec = Recorder(lambda q, n: refusal() if q == 1 and n < 2 else ok(f"Answer to Q{q + 1}."))
++        res = C.run_canary(frames_dir(), ask=rec, version="v3")
++        q2 = [c for c in rec.calls if c.get("q") == 1]
++        self.assertEqual(len(q2), 3)
++        self.assertTrue(all(c["history"] == q2[0]["history"] for c in q2))
++        a = res["answers"][1]
++        self.assertEqual((a["cause"], a["attempts"]), ("ok", 3))
++        self.assertEqual([t["cause"] for t in a["tries"]], ["refused", "refused", "ok"])
++        self.assertEqual(res["summary"]["lost"], 0)
++
++    def test_lost_q4_others_asked_as_v2(self):
++        rec = Recorder(lambda q, n: refusal() if q == 3 else ok(f"Answer to Q{q + 1}."))
++        res = C.run_canary(frames_dir(), ask=rec, version="v3")
++        jane = [c for c in rec.calls if not c.get("classifier")]
++        self.assertEqual(sum(c["q"] == 3 for c in jane), C.ATTEMPTS)
++        for c in jane:
++            if c["q"] != 3:
++                self.assertIsNone(c["history"])
++                self.assertEqual(c["kw"], [])
++                self.assertEqual(c["content"][-1]["text"], C.FRAMING + "\n\n" + C.QUESTIONS_V2[c["q"]])
++                self.assertEqual(sum(b["type"] == "image" for b in c["content"]), 3)
++        self.assertEqual([a["turn"] for a in res["answers"]], ["single"] * 3 + ["lead", "single"])
++        self.assertEqual(res["answers"][3]["cause"], "refused")
++        self.assertEqual(res["summary"]["lost"], 1)
++
++    def test_v2_unchanged(self):
++        rec = Recorder(lambda q, n: ok(f"Answer to Q{q + 1}."))
++        res = C.run_canary(frames_dir(), ask=rec, version="v2")
++        jane = [c for c in rec.calls if not c.get("classifier")]
++        self.assertEqual([c["q"] for c in jane], [0, 1, 2, 3, 4])
++        self.assertTrue(all(c["kw"] == [] and c["history"] is None for c in jane))
++        self.assertTrue(all(c["content"][-1]["text"] == C.FRAMING + "\n\n" + C.QUESTIONS_V2[c["q"]] for c in jane))
++        self.assertNotIn("turn", res["answers"][0])
++        self.assertNotIn("lead_question", res)
++
++    def test_bedrock_body_carries_history(self):
++        class Client:
++            def __init__(self):
++                self.bodies = []
++
++            def invoke_model(self, modelId, body):  # noqa: N803 - boto3's name
++                self.bodies.append(json.loads(body))
++
++                class B:
++                    @staticmethod
++                    def read():
++                        return json.dumps(ok())
++                return {"body": B()}
++        cl = Client()
++        h = [{"role": "user", "content": [{"type": "text", "text": "a"}]},
++             {"role": "assistant", "content": [{"type": "text", "text": "b"}]}]
++        C.bedrock_call(cl, "sys", [{"type": "text", "text": "c"}], history=h)
++        C.bedrock_call(cl, "sys", [{"type": "text", "text": "c"}])
++        self.assertEqual(cl.bodies[0]["messages"], [*h, {"role": "user", "content": [{"type": "text", "text": "c"}]}])
++        self.assertEqual(cl.bodies[1]["messages"], [{"role": "user", "content": [{"type": "text", "text": "c"}]}])
++        self.assertEqual({k: v for k, v in cl.bodies[0].items() if k != "messages"},
++                         {k: v for k, v in cl.bodies[1].items() if k != "messages"})
++
++
++if __name__ == "__main__":
++    unittest.main()
