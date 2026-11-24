@@ -3116,5 +3116,17 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "jane_smoke": {
+  "lab": "0c2757a",
+  "boot": "standard",
+  "library": "lineage 9 seed champion (runs/lineage-9/seed-harness + seed-library 4e311201), L2 on",
+  "script": "scripts/era2_jane_smoke.py",
+  "cells": "validation offsets +16,+17 x reg,hard per condition",
+  "made_by": "era2-f9-s2b (counts written from its stored run by era2-f9-s2c, scripts/era2_jane_smoke.py table)",
+  "run": "/data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f9-s2b-20261124T091415Z",
+  "box": "i-070eff6bb6e2f54d3 (jh-jh-era2-pool-1, g6e.8xlarge ap-northeast-1)",
+  "v:jam": "n 4: won with Jane calls 0, won with 0 calls 3, lost with calls 1, lost with 0 calls 0: does not reach Jane (absorbed by the library's reflex; the one cell with a call was lost)",
+  "v:missing": "n 4: won with Jane calls 4, won with 0 calls 0, lost with calls 0, lost with 0 calls 0: reaches Jane"
+ }
 }
