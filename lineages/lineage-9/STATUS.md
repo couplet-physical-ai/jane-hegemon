@@ -35,3 +35,16 @@ A family score measures Jane's decisions and recoveries on top of a scripted mot
 
 - gen 1: **promoted** g1-1e6933dc7fcfa331 "base-floor-notes-plus-release-the-routines-own-branch-first" (ΔO +0.030, ΔF -)
 <!-- /lineages.py: verdicts -->
+
+## Ended — Nov 24, 19:52Z: not adopted
+
+<!-- lineages.py: lineage-9 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out 0.955 vs the seed 0.966; dev: seed gen 0 0.715, final champion 0.738 (6 dev / 4 held-out task(s), R 4). F_ref (D83 frozen reference, same dev cells) 0.328: F − F_ref +0.410. F held-out by lineage: 7 0.909, 9 0.955; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Era 2 held-out by family** (the final; D99): O 0.920 vs the seed 0.920; pick-and-place O 0.943 (K 0.885, F 1.000) vs the seed 0.938; insertion and assembly O - (K -, F 0.833) vs the seed -; articulated objects O - (K -, F 1.000) vs the seed -; in-hand reorienting O - (K -, F 1.000) vs the seed -.
+  A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7).
+- **Stop**: `operator: D99 era-2 step end rule (D99 era 2 step 1: the lineage ends at gen 1's verdict (final if promoted)): lineage 9 gen 1 promoted the champion -> lineage 9 ends at this verdict (the final runs: it promoted); lineage 10 seeds from lineage 9 champion g1-1e6933dc7fcfa331 "base-floor-notes-plus-release-the-routines-own-branch-first" + its night-0 library `6fdeeb2689d104f5` (D99), adopted or not` after gen 1.
+- **Promotions**: gen 1 `g1-1e6933dc7fcfa331` "base-floor-notes-plus-release-the-routines-own-branch-first".
+- **Final**: not adopted by the final: dev_gain ok (delta 0.042, one-sided 90% lower 0.028 (CI90 0.024..0.059)); guard ok (0.7928 vs seed 0.7270 - 0.05); heldout_score FAIL (objective 0.9200 (known 0.885, first_time 0.955) vs seed 0.9205 (known 0.875, first_time 0.966)); heldout_categories ok ((no categories)); dev_parts ok (known delta 0.048, lower 0.042; first_time delta 0.035, lower 0.008); heldout_parts ok (known delta 0.01, lower 0; first_time delta -0.011, lower -0.028); pack_dev ok (ok); pack_heldout ok (ok).
+- **Next**: lineage 10, frozen and started by the driver.
