@@ -181,6 +181,12 @@ def run(a) -> None:
     half = max(1, a.lanes // 2)
     for group in (("kit", kit_specs), ("p4a", p4a_specs)):
         g, specs = group
+        if a.lanes % 2:   # an odd lane count: the arms one after the other, each on every lane
+            for arm in ("off", "on"):
+                sp = [s for s in specs if s["view_arm"] == arm]
+                wait_plans(box, rd, {f"{g}-{arm}": start_plan(box, rd, rdir, f"{g}-{arm}", sp, a.lab, content,
+                                                              a.lanes, a.port0, a.budget)}, a.budget)
+            continue
         subs = {}
         for i, arm in enumerate(("off", "on")):
             sp = [s for s in specs if s["view_arm"] == arm]
