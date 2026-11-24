@@ -1,5 +1,5 @@
 {
- "_doc": "Lineage-10 exam: D99 Era 2 step 2 (written by scripts/era2.py plan from lineage 9's exam). Families [0, 1, 3, 5, 7]; P4a cut to 6 conditions; 6 graduated pick-and-place tasks kept (room- and verb-balanced, seed D99-era2-a1c5e7d2); 4 direct-known tasks; 11 first-time tasks (the Vault's draw is family-stratified, 1 held out per family). The lineage ends at gen 1's verdict (era2_step; final if promoted); lineage 11 seeds from its champion and its first shipped night library, adopted or not. A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7). D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges (era2.dollar_terms); only the time terms bind.",
+ "_doc": "Lineage-10 exam: D99 Era 2 step 2 (written by scripts/era2.py plan from lineage 9's exam). Families [0, 1, 3, 5, 7]; P4a cut to 6 conditions; 6 graduated pick-and-place tasks kept (room- and verb-balanced, seed D99-era2-a1c5e7d2); 4 direct-known tasks; 12 first-time tasks (the Vault's draw is family-stratified, 1 held out per family). The lineage ends at gen 1's verdict (era2_step; final if promoted); lineage 11 seeds from its champion and its first shipped night library, adopted or not. A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7). D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges (era2.dollar_terms); only the time terms bind.",
  "task": "P4a",
  "backend": "isaac",
  "conditions": [
@@ -48,7 +48,8 @@
  "blowup": "invalid",
  "veil": {
   "reflex_key": "plan",
-  "lab_dressing": "p4a-6bdcf7b1"
+  "lab_dressing": "p4a-6bdcf7b1",
+  "shift_times": "staggered"
  },
  "escalation_triggers": [
   "repeat_family"
@@ -84,7 +85,8 @@
   },
   "library": {
    "lang": "rust"
-  }
+  },
+  "ship_style": "refuse"
  },
  "dev_reps": {
   "default": 6,
@@ -557,6 +559,23 @@
     },
     "family": 0
    },
+   "T831": {
+    "conditions": [
+     "nominal",
+     "v:open",
+     "v:ajar"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:open": "isaac",
+     "v:ajar": "isaac"
+    },
+    "family": 3
+   },
    "T919": {
     "conditions": [
      "nominal",
@@ -757,16 +776,8 @@
     "why": "superseded by T917 (its task.json `supersedes`) at the 9 -> 10 boundary: one exam never holds both"
    }
   },
-  "lighting_missed": {
-   "1": [
-    "rule C: family 1 has no bright or variable task (T917, T919)"
-   ],
-   "3": [
-    "rule C: family 3 has no bright or variable task (T934)"
-   ]
-  },
   "short_step": {
-   "why": "D107 rule 2 (dry build by era2-freeze-l10): lineage 10 starts as step 2 with the new physics whatever the count; fewer than 2 new families qualify at the cut-off",
+   "why": "D107 rule 2: one new family qualified at the cut-off; wiping, lab handling and multi-step are each one task short and wait for lineage 11; no lineage is held (D52, D107)",
    "ready": false,
    "qualifying": [
     5
@@ -788,11 +799,7 @@
     "9": [
      "below the minimum 1 + 2 (D99 notes 5, 26)"
     ]
-   },
-   "lighting_override": [
-    "1",
-    "3"
-   ]
+   }
   },
   "withdrawn": {
    "T915": "D99 note 24 (rule 3 applied 08:02Z): the scripted teacher seated 0 of 12 plain cells on the lineage-10 world; withdrawn from the sealed set, the socket is not loosened",
@@ -966,12 +973,14 @@
  },
  "world_marker": {
   "id": "world-l10",
-  "label": "new contact physics: pick-and-place about 0.04 to 0.07 easier (81 against 77 and 72 of 96)",
+  "label": "new contact physics; lane servers boot paused: pick-and-place about 0.04 to 0.07 easier (81 against 77 and 72 of 96)",
   "refs": [
    "D99",
-   "D103"
+   "D103",
+   "D109",
+   "D112"
   ],
-  "detail": "compliant finger pads, the re-squeeze fix, the arm's recorded torque ceilings (lab ff45e74 = 0c2757a + the D109 boot flag, unused: lane servers boot as in lineage 9). Pick-and-place is not comparable across this marker. The gain comes from removing a simulator artefact (the rigid pads' force chatter), so the new world is more faithful, not easier by design.",
+  "detail": "compliant finger pads, the re-squeeze fix, the arm's recorded torque ceilings, and every lane server booted paused so each run of a cell starts from the same state (lab ff45e74 = 0c2757a + the D109 boot flag). Pick-and-place is not comparable across this marker. The gain comes from removing a simulator artefact (the rigid pads' force chatter), so the new world is more faithful, not easier by design.",
   "values": {
    "finger_pads": "compliant",
    "actuators": "recorded",
@@ -980,7 +989,11 @@
  },
  "champion_repeat": {
   "gate": true,
-  "from_gen": 1
+  "from_gen": 1,
+  "guard": true,
+  "lanes": "first"
  },
- "library_view": "narrow"
+ "library_view": "narrow",
+ "lane_boot": "paused",
+ "task_packages": "per_cell"
 }
