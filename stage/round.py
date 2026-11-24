@@ -841,6 +841,20 @@ def arm_nights(run: Path, cand_id: str) -> int:
     return n
 
 
+def on_nights() -> set[int] | None:
+    """D122 item 4 (exam `lean_nights` {on_nights: [0, 1]}, lineage 11+): the night libraries whose help-on (L2-on) dev
+    cells run; the others run help-off only, and a row's help-on metrics are the means over the nights that have them.
+    None without the key: every night's help-on arm, as before. (The lean profile's known dev repetitions 6 -> 3 is the
+    exam's own dev_reps.default: no code.)"""
+    ln = EXAM.get("lean_nights")
+    if not ln:
+        return None
+    on = ln.get("on_nights") if isinstance(ln, dict) else None
+    if not isinstance(on, list) or not on or any(not isinstance(k, int) or k < 0 for k in on):
+        raise SystemExit(f"exam lean_nights.on_nights must be a non-empty list of night indexes: {ln!r}")
+    return set(on)
+
+
 SLOT_POLL_S = float(os.environ.get("JH_NIGHT_SLOT_POLL_S", "30"))
 
 
@@ -1315,8 +1329,10 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     with cf.ThreadPoolExecutor(2 * nn) as ex:
         offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]) + ft_off, lib, False,
                           cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
+        lean = on_nights()   # D122 item 4 (exam lean_nights): help-on only on these nights; None: every night
         ons = [ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on, lib,
-                         True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
+                         True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn))
+               for k, lib in enumerate(libs) if lean is None or k in lean]
         off_rows = [r for f in offs for r in f.result()]
         on_rows = [r for f in ons for r in f.result()]
     timing_event(run, "stage-finished", "dev", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
@@ -1700,8 +1716,10 @@ def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, ca
             return spec.adopt(ex, k, lib)
         off = ex.submit(arm, run, cand_id, "dev-off", "dev", cells_off, lib, False,
                         cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn))
+        lean = on_nights()   # D122 item 4 (exam lean_nights): no help-on arm on the other nights
         on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_on, lib,
-                       True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn))
+                       True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn)) \
+            if lean is None or k in lean else None
         return off, on
 
     with cf.ThreadPoolExecutor(nn) as nex, cf.ThreadPoolExecutor(3 * nn + 4) as dex:
@@ -1753,7 +1771,7 @@ def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, ca
                     gfuts.append(dex.submit(arm, run, cand_id, "g0-guard", "guard", gcells, lib, False, cand_dir, fake, name,
                                             night=nightk(k, nn)))
             off_rows = [r for k in range(nn) for r in devf[k][0].result()]
-            on_rows = [r for k in range(nn) for r in devf[k][1].result()]
+            on_rows = [r for k in range(nn) if devf[k][1] is not None for r in devf[k][1].result()]
             timing_event(run, "stage-finished", "dev", cand_id, nights=nn, wall_s=round(time.time() - t_dev, 1))
             for g in gfuts:
                 try:
@@ -1823,10 +1841,12 @@ def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str,
             m["strict"] = avg([float(r["metrics"].get("strict") or 0) for r in rs])
             lat = [r["metrics"].get("l1_ms_p95") for r in rs if r["metrics"].get("l1_ms_p95") is not None]
             m["l1_ms_p95"] = avg(lat) if lat else None
-            if all("success_on" in r["metrics"] for r in rs):
-                m["success_on"] = avg([float(r["metrics"]["success_on"]) for r in rs])
-                calls = [r["metrics"].get("llm_calls_on") for r in rs if r["metrics"].get("llm_calls_on") is not None]
-                rt = [r["metrics"].get("realtime_calls_on") for r in rs if r["metrics"].get("realtime_calls_on") is not None]
+            # D122 item 4 (exam lean_nights): the help-on metrics are the means over the nights that ran help-on cells
+            ors = [r for r in rs if "success_on" in r["metrics"]] if on_nights() is not None else rs
+            if ors and all("success_on" in r["metrics"] for r in ors):
+                m["success_on"] = avg([float(r["metrics"]["success_on"]) for r in ors])
+                calls = [r["metrics"].get("llm_calls_on") for r in ors if r["metrics"].get("llm_calls_on") is not None]
+                rt = [r["metrics"].get("realtime_calls_on") for r in ors if r["metrics"].get("realtime_calls_on") is not None]
                 m["llm_calls_on"] = avg(calls) if calls else None
                 m["realtime_calls_on"] = avg(rt) if rt else None
         out.append({"scenarioId": key[0], "rep": int(key[1]), "runId": f"{tag}:{key[0]}#{key[1]}",
@@ -1967,7 +1987,8 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
         nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
         want = set(scenarios)
         offs = [[r for r in _arm_rows(rd, "dev-off", k) if r["scenario"] in want] for k in keep]
-        ons = [[r for r in _arm_rows(rd, "dev-on", k) if r["scenario"] in want] for k in keep]
+        lean = on_nights()   # D122 item 4: only the on-nights' help-on rows count (a speculative pair's extra is ignored)
+        ons = [[r for r in _arm_rows(rd, "dev-on", k) if r["scenario"] in want] if lean is None or k in lean else [] for k in keep]
         rows = mark_regression(to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0))) if all(offs) else []
         if nc:
             event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": nc["reason"]})
@@ -1997,8 +2018,10 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
         with cf.ThreadPoolExecutor(2 * len(libs)) as ex:
             offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", off_cells, lib, False,
                               cand_dir, fake, sfx(f"{tag}-off", k), night=nk(k), **xk) for k, lib in libs]
+            lean = on_nights()   # D122 item 4: help-on only for the libraries of the exam's on-nights (None: every one)
             ons = [ex.submit(arm, run, cand_id, f"{tag}-on", "dev", on_cells, lib,
-                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk) if on_cells or not rerun else None
+                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk)
+                   if (on_cells or not rerun) and (lean is None or k in lean) else None
                    for k, lib in libs]   # (a rerun with no on cell left: no empty lane job)
             return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() if f else [] for f in ons], tag))
     if split in ("guard", "heldout"):

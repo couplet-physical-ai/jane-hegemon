@@ -127,6 +127,7 @@ const r4 = (x: number): number => Math.round(x * 10000) / 10000;
 /** secondary metrics pooled as the night-weighted mean of the stored and the null rows (per-night values of these are
  * not kept: the repeat's replacement applies to the objective's night values only) */
 const POOLED_METRICS = ["strict", "l1_ms_p95", "success_on", "llm_calls_on", "realtime_calls_on", "subgoal_frac"] as const;
+const ON_METRICS: ReadonlySet<string> = new Set(["success_on", "llm_calls_on", "realtime_calls_on"]);
 
 export interface Pooled {
   rows: RunScore[];
@@ -142,7 +143,8 @@ export interface Pooled {
  * the same-generation repeat's rows over the stored libraries at `positions` (night_scores in that order); `nul`: the
  * null candidate's dev rows ([] when the lineage has no null). A cell is in the pool only when it is valid in every
  * component. Throws when a component's rows are not one arm or the repeat does not cover `positions`. */
-export function pooledBaseline(stored: RunScore[], repeat: RunScore[], positions: number[], nul: RunScore[], tag: string): Pooled {
+export function pooledBaseline(stored: RunScore[], repeat: RunScore[], positions: number[], nul: RunScore[], tag: string,
+  onNights: number | null = null): Pooled {
   const S = armNights(stored, "the champion's stored");
   const N = armNights(nul, "the null candidate's");
   const R = armNights(repeat, "the champion repeat's");
@@ -168,7 +170,11 @@ export function pooledBaseline(stored: RunScore[], repeat: RunScore[], positions
     for (const name of POOLED_METRICS) {
       const a = fin(s.metrics?.[name]);
       const b = nr ? fin(nr.metrics?.[name]) : null;
-      if (a !== null && (N === 0 || b !== null)) metrics[name] = N === 0 ? a : (a * S + (b as number) * N) / (S + N);
+      // D122 item 4 (lean_nights): a help-on metric is the mean over the on-nights of each arm, so its weights are those
+      const on = onNights !== null && ON_METRICS.has(name);
+      const wS = on ? Math.min(S, onNights as number) : S;
+      const wN = on ? Math.min(N, onNights as number) : N;
+      if (a !== null && (N === 0 || b !== null)) metrics[name] = N === 0 ? a : (a * wS + (b as number) * wN) / (wS + wN);
     }
     if (s.metrics?.regression !== undefined) metrics.regression = s.metrics.regression;
     rows.push({ scenarioId: s.scenarioId, rep: s.rep, runId: `${tag}:${k}`, score: avg(xs), valid: true, metrics,
@@ -231,7 +237,7 @@ export interface BaselineStatus {
 /** D113 for n nights on the baseline side: the pool, its bars and the drift check. `expected`: the exam's expected dev
  * cells (the core's expectedRuns). `nulExpected` is null when the lineage has no null candidate. */
 export function baselineStatus(stored: RunScore[], repeat: RunScore[], positions: number[], nul: RunScore[] | null,
-  expected: number, rule: PromotionRule, g: NightGate, tag: string): BaselineStatus {
+  expected: number, rule: PromotionRule, g: NightGate, tag: string, onNights: number | null = null): BaselineStatus {
   const need = Math.ceil(0.9 * expected);
   if (nul !== null) {
     const v = nul.filter((r) => r.valid).length;
@@ -239,7 +245,7 @@ export function baselineStatus(stored: RunScore[], repeat: RunScore[], positions
       return { void: `the null candidate's dev arm is short: ${v} of ${expected} expected cells valid, needs ${need} (90 %)` };
     }
   }
-  const pooled = pooledBaseline(stored, repeat, positions, nul ?? [], tag);
+  const pooled = pooledBaseline(stored, repeat, positions, nul ?? [], tag, onNights);
   if (pooled.m < g.minBaselineNights) {
     return { pooled, void: `the pooled baseline has ${pooled.m} kept night libraries (${pooled.stored} stored + ${pooled.nul} null), ` +
       `below the exam's ${g.minBaselineNights}` };
@@ -305,7 +311,9 @@ export interface NightDecision {
  * eval cache evals/g<K>-<null id>-dev.json; missing: throw, rule 4), the stored rows (`inc`, the core's
  * state.championRuns) and the repeat's request (which stored nights it re-scored). Pure apart from reading. */
 export function nightGateDecision(o: { runDir: string; gen: number; id: string; nullId: string | null; cand: RunScore[];
-  inc: RunScore[]; exam: Exam; rule: PromotionRule; g: NightGate; secondary: (cand: RunScore[], base: RunScore[]) => string[] }): NightDecision {
+  inc: RunScore[]; exam: Exam; rule: PromotionRule; g: NightGate; secondary: (cand: RunScore[], base: RunScore[]) => string[];
+  /** D122 item 4 (exam lean_nights): the number of help-on nights per arm; null: every night */
+  onNights?: number | null }): NightDecision {
   const { runDir, gen, id, nullId, g } = o;
   const got = gateRows(runDir, gen, o.exam);
   if ("void" in got) {
@@ -329,7 +337,8 @@ export function nightGateDecision(o: { runDir: string; gen: number; id: string; 
     throw new Error(`D122/D113 rule 4: the champion repeat's request (${specPath}) is not there: the gate cannot tell which ` +
       "stored nights it re-scored");
   }
-  const status = baselineStatus(o.inc, got.rows, positions, nul, coreLoop.expectedRuns(o.exam, "dev"), o.rule, g, `g${gen}-pooled`);
+  const status = baselineStatus(o.inc, got.rows, positions, nul, coreLoop.expectedRuns(o.exam, "dev"), o.rule, g, `g${gen}-pooled`,
+    o.onNights ?? null);
   const base = { stored: status.pooled?.stored ?? null, nul: status.pooled?.nul ?? null, m: status.pooled?.m ?? null, positions,
     cells: status.pooled?.cells ?? null, drift: status.drift ?? null };
   if (status.void) {

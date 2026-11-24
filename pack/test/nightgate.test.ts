@@ -240,3 +240,14 @@ test("nightGateDecision: missing repeat / null / repeat request throw (rule 4); 
   const voided = runWith({ ...full, "gens/gen-1/void.json": { void: true, gen: 1, cause: "the repeat was short" } });
   assert.match(nightGateDecision(args(voided)).reasons[0], /generation 1 is void \(D113 rule 3\): the repeat was short/);
 });
+
+test("lean nights: help-on metrics pooled with the on-night weights (2 stored + 2 null), the rest with S and N", () => {
+  const stored = arm("g0-dev", SC, 1, () => Array(10).fill(1), { success_on: 0.5, strict: 0.5 });
+  const repeat = arm("g1-champ-repeat", SC, 1, () => [1, 1]);
+  const nul = arm("g1-n-dev", SC, 1, () => [1, 1], { success_on: 1, strict: 1 });
+  const p = pooledBaseline(stored, repeat, [2, 3], nul, "t", 2);
+  close(Number(p.rows[0].metrics?.success_on), (0.5 * 2 + 1 * 2) / 4);
+  close(Number(p.rows[0].metrics?.strict), (0.5 * 10 + 1 * 2) / 12);
+  const q = pooledBaseline(stored, repeat, [2, 3], nul, "t");
+  close(Number(q.rows[0].metrics?.success_on), (0.5 * 10 + 1 * 2) / 12);
+});

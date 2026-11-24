@@ -3709,7 +3709,8 @@ export default function janePack(): Pack {
       throw new Error(`D122/D113 rule 4: generation ${gen} has no null candidate the core kept (gens/gen-${gen}/required.json): ` +
         "the gate does not judge without the pooled baseline's null nights");
     }
-    const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g,
+    const lean = (examFile as { lean_nights?: { on_nights?: unknown } }).lean_nights?.on_nights;
+    const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g, onNights: Array.isArray(lean) ? lean.length : null,
       secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }) });
     if (d.void) nightVoids.set(`${runDir}#${gen}`, d.void);
     if (d.notJudged) carryUnjudged(runDir, id, gen, d.notJudged);
