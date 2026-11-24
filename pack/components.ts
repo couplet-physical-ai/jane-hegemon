@@ -152,8 +152,10 @@ function entriesOf(files: Files): Map<string, Set<string>> {
 export interface Effect {
   /** measured | pending (no verdict yet) | screened (D28: its nights changed nothing) | not-measured (night cutoff:
    * every night hit its wall cap before any rehearsal finished, so nothing could ship and dev never ran: untested, not
-   * weak) | voided (instrument defect) | invalid (D59/D61: a learned skill's training job failed) */
-  status: "measured" | "pending" | "screened" | "not-measured" | "voided" | "invalid";
+   * weak) | voided (instrument defect) | invalid (D59/D61: a learned skill's training job failed) | confounded (D120:
+   * measured, but the comparison cannot separate the idea from night luck: like-for-like effect not shown; set only by
+   * an operator annotation; never promising, never a win, never an untested retry) */
+  status: "measured" | "pending" | "screened" | "not-measured" | "voided" | "invalid" | "confounded";
   /** not-measured: why ("night cutoff", or "lane-starved nights" when an apparatus lane-capacity record covers its
    * generation) */
   cause?: string;
@@ -720,6 +722,11 @@ export function effectCells(e: Effect): { k: string; f: string; cats: string; ca
         `${e.carried ? `; carried into ${e.carried}` : ""}${e.retry === false ? "; not a retry" : ""}` +
         `${e.recorded?.dO !== undefined ? `; the record's ΔO ${sgn(e.recorded.dO)} measured the reset, not the idea` : ""}` +
         `${e.note && e.recorded ? ` (${e.note})` : ""}` };
+  if (e.status === "confounded")   // D120: the record's numbers stay visible as recorded, never as the idea's effect
+    return { k: "not shown", f: "not shown", cats: "-", calls: "-", nights, verdict: `confounded (${e.cause ?? "?"}): ` +
+      "like-for-like effect not shown, not counted as a win" +
+      `${e.recorded?.dO !== undefined ? `; the record's ΔO ${sgn(e.recorded.dO)}${e.recorded.verdict ? ` (${e.recorded.verdict})` : ""} is not the idea's` : ""}` +
+      `${e.note ? ` (${e.note})` : ""}` };
   if (e.status !== "measured") return { k: "-", f: "-", cats: "-", calls: "-", nights, verdict: `${e.status}${e.note ? `: ${e.note}` : ""}` };
   const cats = Object.entries(e.categories ?? {})
     .filter(([, v]) => Math.abs(v.d) >= 0.05)
