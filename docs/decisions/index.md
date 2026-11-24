@@ -6331,6 +6331,19 @@ world and is not changed for lineage 10 (Hegemon, Nov 24 ~08:10Z).**
   scored, its number is read beside the reference arm and flagged. No re-freeze.
 
 
+- **Result, 08:02Z (note 24 rule 3 applied): T915 fails on the lineage-10 world and is withdrawn from lineage 10's
+  sealed set.** The bar that decides is the first admission check: the scripted teacher must seat the plain case
+  in at least half its cells. It seated 0 of 12 plain cells on the new world (the two "plug already in" conditions
+  4 of 4 each). Lineage 10 carries three sealed tasks from lineage 9, not four; insertion's sealed evidence at
+  lineage 10 is then read as fewer tasks and said so. The sideways-push task T918 did not clear the bar in its
+  time-box either and waits for lineage 11.
+- **Lineage 9's own T915** (sealed, old world): repeats give 12 of 20 plain cells seated, against the recorded 6 of
+  8, and the same seed seats in one run and not in another. So that task's plain cells measure a push that works
+  about six times in ten whatever Jane decides. Lineage 9's report says so wherever T915 is scored. That one seed
+  gives two outcomes is itself a finding: episodes on the lanes are not exactly repeatable. It is being measured
+  across tasks as part of rule 7's fresh-seed re-check (same seed twice, every carried task).
+
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
