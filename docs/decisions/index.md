@@ -7522,3 +7522,85 @@ night box, the RTX PRO 6000 boxes (D114: non-scored work) and the lineage's lane
 The night count, the null-night count, the cells and night slots they need, and the generation length that
 follows are part of lineage 11's freeze design (worker jh-l11-nights), fixed before its freeze and never from
 lineage 11's own results. Weak nights are still never re-run or dropped.
+
+## D122: lineage 11's night count: one candidate per generation, 10 nights against a 12-night baseline (Hegemon, Nov 24 18:44Z; design, fixed at lineage 11's freeze)
+
+Source: `/data/jane-hegemon/diag/l11-nights.md` (worker jh-l11-nights; 20,000 simulated generations per row; the
+order is D121's addendum: power at least 75 % at a true +0.02, an identical harness promoted at most 10 %).
+
+1. **The count.** A candidate runs **10 nights**. The baseline is **12 nights**: the champion's 10 stored nights
+   plus **2 fresh nights of a true null candidate every generation**. Three variance cases (lineage 9's eight nights
+   only / the 66 nights of lineages 5 to 9 pooled / pessimistic, the weak-night rate at its upper bound):
+
+   | | lineage 9 only | pooled | pessimistic |
+   |---|---|---|---|
+   | an identical harness is promoted | 6.6 % | 2.5 % | 9.7 % |
+   | power at a true +0.02 | 81 % | 88 % | 77 % |
+
+2. **One candidate per generation.** With three candidates at this count a generation needs about 37,800 dev
+   cells, 26 to 44 hours on the lanes we have, and "any of three" cannot be held at 10 % by any count the fleet
+   runs (13.8 / 6.0 / 20.5 %). With one candidate the per-candidate and per-generation rates are the same number.
+   A generation is about 19 hours on the exam's current cells, about 13.5 hours with the lean night library (item
+   4). The price is said: the search tests one idea per generation instead of three. The three-idea generations
+   of lineages 5 to 10 promoted an identical harness about one time in four to ten and saw a true +0.02 about half
+   the time or less, so they were three weak tests; this is one test that can be believed. The drafter still
+   drafts three and names its first choice; the other two are kept as the next generations' carries unless the
+   verdict's diagnosis withdraws them.
+3. **The gate's formula.** `lower_O = ΔO − 1.2816·√(SE_cells² + σ_N²·(1/n + 1/m))`, n = 10, m = 12, with SE_cells
+   read from the core's own lower bound, computed in the pack on one pooled baseline (the core is not changed);
+   the part checks stay as D119 has them. **σ_N = 0.020**, not D121's 0.017: at 0.017 the identical-harness rate
+   stays at 8 to 13 % however many nights run. With the lean night library σ_N = 0.021.
+4. **Where the lanes go.** Scoring one night library once is at most 9 to 15 % of a night's variance: lanes go to
+   more nights, not more cells per night. The lean night library (help-on cells on two nights per arm only, known
+   dev repetitions 6 to 3) is taken if its rehearsal on lineage 10's records confirms the numbers above.
+5. **Nights are not helped along.** Weak nights are never re-run or dropped. The RTX PRO 6000 boxes add no night
+   slots, and a night's rehearsal on mixed GPU kinds can change which night ships: until D114's way-back test
+   passes, a rehearsal runs on one GPU kind only. They run, non-scored: the way-back test, authors' smokes, and
+   the **night-repeatability trial** (pinned sampling; a minimum rehearsal coverage before a night may ship). If
+   that trial removes the weak tail the count would fall to about 4 against 4, but only by a new rule at a later
+   freeze, never inside lineage 11.
+6. **Re-check before lineage 11's freeze (fixed now).** The same scripts recompute the weak-night rate, its size
+   and the core spread on the 16 Era-2 nights (lineage 9's eight plus lineage 10's eight: champion 2, null 2, two
+   candidates times 2, all from one start under the paused boot). σ_N becomes the larger of 0.020 and the new
+   Era-2 value; n and m are searched again and **only raised**. If a generation then runs past 24 hours, nothing
+   else gives: the count stays and the generation is longer.
+7. **How much rests on Era 1.** On lineage 9's eight nights alone the weak-night rate could be as high as 41 %;
+   that would need about 18 to 20 nights per arm. Lineage 10's eight nights bring that bound to 13 to 30 %. Every
+   lineage-11 report says which case its nights turned out to be.
+8. **Code, before lineage 11's freeze** (gate-critical, reviewed as such): the night term and the pooled baseline
+   in the pack's gate; the regression gate, which pairs nights by index and breaks when n differs from m; D113's
+   void and arm rules for n nights; the explicit null entry (D120 addendum); per-arm night counts in the round;
+   a cap on nights per night box; the "already in the champion" check for the base to stack on (D121, ledger).
+   Each behind an exam key that lineage 10's exam does not carry; rehearsed on lineage 9's and 10's records.
+
+**D122 addendum (overseer's ask, Hegemon's decision, Nov 24 18:48Z): the RTX PRO 6000 boxes score in lineage 11, by a
+fixed map from cell to GPU kind; the time goes to a shorter generation, not to a second candidate.**
+
+1. **Scored cells on both kinds, the bias cancelled by design.** At lineage 11's freeze every scored cell (task,
+   scenario, seed, repetition, help on or off) gets one GPU kind from a map written into the exam: a hash of the
+   cell's key, with the 6000 share equal to that kind's share of lanes (8 of 80). The map does not depend on the
+   arm, the night, the generation or the hour, so the candidate, the champion's stored nights, the null
+   candidate, the champion repeat, the reference arm, the guard and the sealed final all run a given cell on the
+   same kind. A paired difference then never compares the two kinds. This replaces D114 rule 2 from lineage 11;
+   it does not wait for D114's way-back test, which still runs and is reported.
+2. **Fail closed.** A cell runs only on its kind. If that kind has no lane, the cell waits; it is never moved to
+   the other kind, and a conformance row refuses a scored row whose GPU model is not the map's (D114 rule 4,
+   generalised). The 6000 kind has two boxes: if both are lost for longer than the exam's wait limit, the
+   generation is void for want of valid cells (D113), not silently rebalanced.
+3. **What it buys: about one tenth.** 80 lanes against 72: a generation of one candidate at 10 nights goes from
+   about 19.4 to about 17.5 hours on the current cells, 13.5 to 12.4 hours with the lean night library. It does not
+   buy a second candidate: two candidates at 10 nights need 19 hours even lean on 80 lanes, and an identical
+   harness would then be promoted in 11 to 16 % of generations in two of the three variance cases, above the 10 %
+   order. **So the time goes to the shorter generation.** A second candidate needs twice the candidate cells, which
+   only more lanes of either kind or the night-repeatability trial (D122 item 5: fewer nights needed) can give.
+4. **Rehearsals: one GPU kind per night, fixed before the night.** A night's rehearsal runs both of its legs and
+   its cached baseline on one kind; the cache key includes the kind. The kind is set by the night's index from a
+   rule in the exam, the same indexes for every arm (so each arm has the same number of nights rehearsed on each
+   kind) and in proportion to the lanes. A night never changes kind after it starts; if its kind has no lane the
+   rehearsal waits inside the night's time cap.
+5. **Not in lineage 10.** Lineage 10's two 6000 boxes leave its lanes at the boundary (D114 hand-over); its
+   scored cells and rehearsals run on RTX PRO 4500 only.
+6. **Code** (added to D122 item 8, gate-critical where it touches a scored row): the map and its exam key, routing
+   by kind in the lanes scheduler, the conformance row, the rehearsal's kind pin and cache key, the capacity plan
+   for two kinds. Proof before the freeze: the map is the same for every arm on a rehearsal generation, a cell
+   offered only the other kind waits, and the replay of lineage 9's verdict is unchanged without the key.
