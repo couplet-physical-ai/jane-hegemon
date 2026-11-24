@@ -29,7 +29,7 @@ import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLi
 import { compare, selectionGate } from "../../hegemon/core/stats.ts";
 import { coreVoidHook, gateRows, lastArmAt, materializeVoidCarries, readVoid, repeatRows, rerunTag, type Settled, settleRepeat, voidCarriedInto, voidPath, type VoidRecord } from "./repeatgate.ts";
 import { candidateId } from "../../hegemon/core/drafter.ts";
-import { armNights, type NightGate, nightGateDecision, nightGateFor, repeatPositions } from "./nightgate.ts";
+import { armNights, type NightGate, nightGateDecision, nightGateFor, nightGateFromGenProblems, nightIdsOf, repeatPositions } from "./nightgate.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -3445,8 +3445,14 @@ export default function janePack(): Pack {
   if (nightGate && !(repeatGate && repeatGateFrom !== null)) {
     throw new Error("exam night_gate needs champion_repeat.gate (D122: the same-generation repeat is part of the pooled baseline)");
   }
+  // era2-l11-gate-fix (review item 7b): no generation can run the old gate by accident (from_gen must agree)
+  const fromGenProblems = nightGateFromGenProblems(examFile as { night_gate?: unknown });
+  if (fromGenProblems.length) throw new Error(`exam night_gate refused (D122/D113): ${fromGenProblems.join("; ")}`);
   const nullFrom = nullCandidateFrom(examFile as { null_candidate?: unknown });
   const candidatesTested = candidatesTestedOf(examFile as { candidates_tested?: unknown });
+  /** era2-l11-gate-fix (review item 8a, exam candidates_tested): the pack's screen failed in this generation: nothing is
+   * tested in it (evaluate runs no candidate) and the generation is void (voidGeneration), never "test all". */
+  const screenFailedPath = (runDir: string, gen: number): string => join(runDir, "gens", `gen-${gen}`, "screen-failed.json");
   /** D120 addendum / D122: the null candidate's id in generation `gen` (the core's required.json), or null. */
   const nullIdOf = (runDir: string, gen: number): string | null => (nullFrom !== null && gen >= nullFrom ? nullIdAt(runDir, gen) : null);
   /** The champion's stored kept nights (the core's state.championRuns in state.json). */
@@ -3456,8 +3462,36 @@ export default function janePack(): Pack {
   };
   /** The stored libraries the repeat re-scores (D122, Hegemon 19:06Z: (k*g + i) mod stored; every one after a drift
    * void). null without night_gate: the repeat re-scores every kept library, as before. */
-  const repeatPositionsFor = (runDir: string, gen: number): number[] | null =>
-    nightGate ? repeatPositions(gen, storedNights(runDir), nightGate.repeatNights, Boolean(readVoid(runDir, gen - 1)?.drift)) : null;
+  /** era2-l11-gate-fix (review item 2): the night ids (original night indexes, D95) of the champion's stored nights, as
+   * stage/round.py recorded them on the stored rows (metrics.night_ids). Rows without ids (scored before the key) map
+   * position k to night k only when the champion's round has no D95 ruling; otherwise the libraries cannot be named and
+   * the repeat is refused (the generation is then void by D113 rule 3, never a shifted pool). */
+  const storedIds = (runDir: string, gen: number): number[] => {
+    const st = JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { championRuns?: RunScore[] };
+    const rows = st.championRuns ?? [];
+    const S = armNights(rows, "the champion's stored");
+    const ids = nightIdsOf(rows, "the champion's stored");
+    if (ids) {
+      if (ids.length !== S) throw new Error(`D122: the champion's stored rows carry ${ids.length} night ids for ${S} nights`);
+      return ids;
+    }
+    const champ = championOf(runDir, gen);
+    if (champ && existsSync(join(runDir, "rounds", champ, "night-void.json"))) {
+      throw new Error(`D122: the champion's stored rows carry no night ids and its round ${champ} has a D95 ruling: the ` +
+        "libraries the stored nights came from cannot be named, the repeat is not run");
+    }
+    return [...Array(S).keys()];
+  };
+  /** The stored libraries the repeat re-scores (D122, Hegemon 19:06Z: (k*g + i) mod stored; every one after a drift
+   * void, and every one in every generation with repeat_nights "all"), by stored position and by night id. null without
+   * night_gate: the repeat re-scores every kept library, as before. */
+  const repeatRequestFor = (runDir: string, gen: number): { night_positions: number[]; night_ids: number[] } | null => {
+    if (!nightGate) return null;
+    const positions = repeatPositions(gen, storedNights(runDir), nightGate.repeatNights,
+      nightGate.repeatAll || Boolean(readVoid(runDir, gen - 1)?.drift));
+    const sids = storedIds(runDir, gen);
+    return { night_positions: positions, night_ids: positions.map((p) => sids[p]) };
+  };
   const championRepeat = (runDir: string, champion: CandidateRef, generation: number, ids: string[]): void => {
     if (repeats.has(generation) || generation < 1) return;
     const sw = repeatGateFrom !== null ? { fromGen: repeatGateFrom, why: "exam champion_repeat (D105 item 2, pre-registered)", path: "" }
@@ -3472,8 +3506,8 @@ export default function janePack(): Pack {
         const t0 = Date.now();
         await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, why: sw.why });
         const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
-        const pos = repeatPositionsFor(runDir, generation);   // D122: only under night_gate
-        await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, ...(pos ? { night_positions: pos } : {}) }));
+        const pos = repeatRequestFor(runDir, generation);   // D122: only under night_gate (positions and night ids)
+        await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, ...(pos ?? {}) }));
         const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile,
           ...repeatLanes, ...(fake ? ["--fake"] : [])], join(runDir, "rounds", champion.id, `${tag}.log`), generation,
           repeatSignal(generation));
@@ -3517,8 +3551,8 @@ export default function janePack(): Pack {
     try {
       const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
       await mkdir(dirname(scenFile), { recursive: true });
-      const pos = repeatPositionsFor(runDir, gen);   // D122: the rerun scores the same stored libraries as the repeat
-      await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, cells, ...(pos ? { night_positions: pos } : {}) }));
+      const pos = repeatRequestFor(runDir, gen);   // D122: the rerun scores the same stored libraries as the repeat
+      await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, cells, ...(pos ?? {}) }));
       const why = `D113 rule 3: the same-generation champion repeat is short; its ${cells.length} cells that are not valid run once more`;
       await event(runDir, { event: "champion-repeat", gen, state: "rerun-started", champion: champion.id, tag, cells: cells.length, why });
       await appendFile(join(runDir, "lineage.log"), `${new Date().toISOString()} gen ${gen} champion repeat rerun (D113 rule 3): ` +
@@ -3659,12 +3693,21 @@ export default function janePack(): Pack {
       console.error(`night-gate record gen ${gen}: ${e instanceof Error ? e.message : String(e)} (reporting only)`);
     }
   };
-  /** D122: a candidate with too few kept nights is not judged; it is carried by D92's ruling (never judged on few). */
-  const carryUnjudged = (runDir: string, id: string, gen: number, why: string): void => {
-    const f = join(runDir, "rounds", id, "instrument-void.json");
-    if (existsSync(f) || !existsSync(join(runDir, "rounds", id))) return;
-    writeFileSync(f, `${JSON.stringify({ reason: `D122: ${why}`, by: "pack (D122 min_candidate_nights)", ts: new Date().toISOString(),
-      carry: { gen: gen + 1, why: `generation ${gen} could not judge it on enough nights (D122)` } }, null, 1)}\n`);
+  /** era2-l11-gate-fix (review item 7a): D113 for n nights. The night gate's verdicts per generation: a tested candidate
+   * (not the null, not deferred, not D28 no-change) that has none (fewer than min_candidate_nights kept nights, or a dev
+   * arm below the core's 90 % bar, which the core never gates) makes the generation VOID (no verdict, the champion not
+   * retained, the plateau count unchanged, every candidate carried: D113 rules 3 and 8), never "champion retained". */
+  const nightJudged = new Set<string>();
+  const nightNotJudged = new Map<string, string>();
+  const unjudgedVoid = (runDir: string, gen: number, ids: string[]): { cause: string; drift: boolean } | undefined => {
+    const nid = nullIdOf(runDir, gen);
+    const tested = ids.filter((id) => id !== nid && !existsSync(join(runDir, "rounds", id, "deferred.json"))
+      && !existsSync(join(runDir, "rounds", id, "no-change.json")));
+    const missing = tested.filter((id) => !nightJudged.has(`${runDir}#${gen}#${id}`));
+    if (!missing.length) return undefined;
+    return { drift: false, cause: `no verdict on ${missing.map((id) => `${id} (${nightNotJudged.get(`${runDir}#${gen}#${id}`) ??
+      "not judged by the core: fewer than 90 % of its expected dev cells valid"})`).join("; ")} (D113 for n nights: a generation ` +
+      "that judged its tested candidate on too little is void, never champion retained)" };
   };
   /** D122 (exam candidates_tested k): the ids screen does NOT start this generation (deferred, each with its
    * rounds/<id>/deferred.json written once). Tested: the null (never counted), then the first k others in the core's
@@ -3713,7 +3756,8 @@ export default function janePack(): Pack {
     const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g, onNights: Array.isArray(lean) ? lean.length : null,
       secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }) });
     if (d.void) nightVoids.set(`${runDir}#${gen}`, d.void);
-    if (d.notJudged) carryUnjudged(runDir, id, gen, d.notJudged);
+    if (d.notJudged) nightNotJudged.set(`${runDir}#${gen}#${id}`, d.notJudged);   // the hook voids the generation
+    else if (!d.void && id !== nullId) nightJudged.add(`${runDir}#${gen}#${id}`);
     nightRecord(runDir, gen, id, d.record);
     return d.reasons.map((r) => (r.startsWith("generation ") || r.startsWith("null candidate") ? r : `vs the pooled baseline (D122): ${r}`));
   };
@@ -3753,6 +3797,17 @@ export default function janePack(): Pack {
       const isRoundDev = split === "dev" && (tag === "g0-dev" || tag === `${tag.split("-")[0]}-${candidate.id}-dev`);
       await digest();
       const gen = genOfTag(tag) ?? (existsSync(join(runDir, "state.json")) ? (JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { gen: number }).gen : 0);
+      // era2-l11-gate-fix (review item 8a; exam candidates_tested only): a deferred candidate, and every candidate of a
+      // generation whose screen failed, is never tested (the core would otherwise "evaluate every candidate"): no rows,
+      // so the core judges nothing and voidGeneration voids the generation
+      if (candidatesTested !== null && isRoundDev && gen >= 1) {
+        const why = existsSync(screenFailedPath(runDir, gen)) ? "the screen of its generation failed (nothing is tested)"
+          : existsSync(join(runDir, "rounds", candidate.id, "deferred.json")) ? "deferred untested (D122)" : null;
+        if (why) {
+          await event(runDir, { event: "candidate-not-tested", gen, candidate: candidate.id, tag, reason: why });
+          return [];
+        }
+      }
       await timingEvent(runDir, null);   // process-started (JH_TIMING_EVENTS=1 only), once per core process
       if (gen === 0) await lineageStarted(runDir, candidate);
       // D63 (JH_GUARD_WITH_DEV=1, scripts/lineage.sh sets it for lineage 4+): gen 0's guard request, exactly the one the
@@ -3783,6 +3838,7 @@ export default function janePack(): Pack {
       // Not a filter: the parallel start of every candidate's Jane round (day -> night -> dev), so K rounds share
       // the fleet at once. Advisory by contract; on failure the core evaluates every candidate anyway.
       const runDir = dirname(dirname(dirname(dirname(candidates[0]?.dir ?? champion.dir))));
+      try {
       await digest();
       await timingEvent(runDir, { event: "draft-finished", gen: generation, k: candidates.length });
       await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
@@ -3804,6 +3860,22 @@ export default function janePack(): Pack {
       // D28: a round whose nights all kept the champion's library, with every scored file equal to the champion's,
       // wrote rounds/<id>/no-change.json and ran no dev: screen it out (the core records it, never as a score)
       return dropNoChange(runDir, startNow.map((c) => c.id));
+      } catch (e) {
+        // era2-l11-gate-fix (review item 8a; exam candidates_tested only): a failed screen tests nothing (evaluate
+        // returns no rows) and voids the generation (voidGeneration); without the key: rethrown exactly as before
+        if (candidatesTested !== null && generation >= 1) {
+          const cause = `the pack's screen failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 400);
+          mkdirSync(dirname(screenFailedPath(runDir, generation)), { recursive: true });
+          writeFileSync(screenFailedPath(runDir, generation), `${JSON.stringify({ gen: generation, cause, at: new Date().toISOString(),
+            rule: "era2-l11-gate-fix (D122 item 2, D113): nothing tested, the generation is void" }, null, 1)}\n`);
+          try {
+            await event(runDir, { event: "screen-failed", gen: generation, cause });
+          } catch {
+            // reporting only
+          }
+        }
+        throw e;
+      }
     },
 
     dossier: async (context: DossierContext) => {
@@ -3930,11 +4002,29 @@ export default function janePack(): Pack {
       voidGeneration: async (c: { generation: number; runDir: string; candidates: string[] }): Promise<string | null> => {
         if (c.generation < (repeatGateFrom as number)) return null;
         lastRunDir = c.runDir;
+        // era2-l11-gate-fix (review item 8a; exam candidates_tested): a generation whose screen failed tested nothing
+        if (candidatesTested !== null && existsSync(screenFailedPath(c.runDir, c.generation))) {
+          let cause = "the pack's screen failed";
+          try {
+            cause = String((JSON.parse(readFileSync(screenFailedPath(c.runDir, c.generation), "utf8")) as { cause?: string }).cause ?? cause);
+          } catch {
+            // the marker's presence is what counts
+          }
+          const now = Date.now();
+          if (!readVoid(c.runDir, c.generation)) {
+            await recordVoid(c.runDir, c.generation, c.candidates, { kind: "void", rows: repeatRows(c.runDir, c.generation, exam), cause,
+              lastArmAt: now, deadline: now, rerunCells: 0 }, { rule: "D122/D113 (nothing tested: the screen failed)" });
+          }
+          materializeVoidCarries(c.runDir);
+          return `D122/D113: ${cause}: nothing was tested`;
+        }
         const s = await settleGen(c.runDir, c.generation);
         if (s.kind !== "void") {
           // D122/D113 for n nights (exam night_gate): a baseline the gate found void (null short, pool short, too few
-          // nights, a drift trip with drift_void) is recorded as the repeat's void is
-          const nv = nightGate ? nightVoids.get(`${c.runDir}#${c.generation}`) : undefined;
+          // nights, a drift trip with drift_void) is recorded as the repeat's void is; so is a generation in which a
+          // tested candidate got no verdict (too few nights, an arm below the 90 % bar: era2-l11-gate-fix, item 7a)
+          const nv = nightGate ? (nightVoids.get(`${c.runDir}#${c.generation}`) ?? unjudgedVoid(c.runDir, c.generation, c.candidates))
+            : undefined;
           if (!nv) return null;
           const now = Date.now();
           await recordVoid(c.runDir, c.generation, c.candidates, { kind: "void", rows: s.rows, cause: nv.cause,
