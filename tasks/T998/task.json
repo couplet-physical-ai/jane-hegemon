@@ -904,10 +904,8 @@
    "meshes"
   ]
  },
- "pool": "prototype",
  "family": 9,
  "origin": "first-time",
- "status": "prototype",
  "scene_sha256": {
   "mjcf": "b27d7fa4d3b6764f962bf83ab1022ed648c5beccf614f7cb520d6e2825d63e5e",
   "usd": "65522a88b6bbbbcd8daaef9601deeabc18e119415fb19a88e0303cf50ce7a37e",
@@ -916,5 +914,67 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "83a1bed0ca07e5ce8cd440fb7fb7248b3db002e8e05bbf796e75b01ea8c3e1c6",
   "realism4": "8a72bd5714228b22ff62e6d3f14836daf094cecd1aa552e7a376763a66c4dfd6"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T998/nominal/reg": 1.0,
+    "T998/nominal/hard": 1.0,
+    "T998/v:jam/reg": 0.0,
+    "T998/v:jam/hard": 0.0,
+    "T998/v:missing/reg": 0.0,
+    "T998/v:missing/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T998/reference/20261124T0918Z",
+   "box": "jh-jh-era2-f7-known-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-24T09:42Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T09:46Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T998/nominal/reg": 1.0,
+    "T998/nominal/hard": 1.0,
+    "T998/v:jam/reg": 0.75,
+    "T998/v:jam/hard": 0.75,
+    "T998/v:missing/reg": 1.0,
+    "T998/v:missing/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "d44f696949199ab9",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T998/20261124T0916Z"
  }
 }
