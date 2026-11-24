@@ -143,7 +143,8 @@ def run(a) -> None:
     B.bash(box, f"rm -rf ~/{rdir} && mkdir -p ~/{rdir}", 30)
     if B.rsync(box, str(rd / "plan.json"), f"{rdir}/plan.json", 120) != 0:
         raise SystemExit("rsync plan")
-    cmd = (f"set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}; {B.env_prelude(a.lab, content)}; "
+    from tasks import validate as V   # D109 rule 3: JH_LANE_BOOT=paused -> the box's batch boots its servers paused
+    cmd = (f"set -a; . /dev/shm/jh_env_{name}; set +a; rm -f /dev/shm/jh_env_{name}; {B.env_prelude(a.lab, content)}{V.boot_export()}; "
            f"timeout {a.budget} python -u -m {mod} --plan ~/{rdir}/plan.json --out ~/{rdir}/out --lanes {a.lanes} "
            f"--port0 {a.port0} --episode-timeout 2400")
     rc, out, err = B.bash(box, f"nohup setsid bash -c {shlex.quote(cmd)} > ~/{rdir}/batch.log 2>&1 < /dev/null & "
@@ -161,8 +162,10 @@ def run(a) -> None:
             B.bash(box, f"P=$(cat ~/{rdir}/batch.pid); [[ \"$P\" =~ ^[0-9]+$ ]] && [ \"$P\" -gt 1 ] && kill -TERM -$P", 30)
             break
         log(f"{out.split()[-1] if out.split() else '?'}/{len(specs)} episodes")
-    B.rsync(box, f"{rdir}/", str(rd) + "/", 900, down=True,
-            extra=["--exclude", "*.mp4", "--exclude", "*.mcap", "--exclude", "_stage"])
+    rc = B.rsync(box, f"{rdir}/", str(rd) + "/", 900, down=True,
+                 extra=["--exclude", "*.mp4", "--exclude", "*.mcap", "--exclude", "_stage"])
+    if rc != 0:   # never delete the box-side copy of a run that was not copied back (Nov 24: a box stopped mid-copy)
+        raise SystemExit(f"copy back failed (rsync rc {rc}): the run stays on the box at ~/{rdir}; copy it, then remove it")
     B.bash(box, f"rm -rf ~/{rdir}", 60)
     log(f"done in {round(time.time() - t0)} s: {rd}")
     table(rd)
