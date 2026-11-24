@@ -62,6 +62,11 @@ def key_set_problems(exam: dict) -> list[str]:
     if not have:
         return []
     out = [f"{k} missing (the exam carries {', '.join(have)}: D122 is one design)" for k in D122_KEYS if k not in have]
+    if exam.get("shared_claims") is None:   # jh-lockfix-land: lineage 11 states the baseline-lock rule, true or false
+        out.append("shared_claims missing (state it: true, {stale_s: 30-3600} or false = the old lock; stage/round.py "
+                   "shared_cells)")
+    elif not isinstance(exam["shared_claims"], (bool, dict)):
+        out.append(f"shared_claims {exam['shared_claims']!r}: want true, false or {{stale_s: 30-3600}}")
     per28 = (exam.get("regression_gate") or {}).get("max_lost_per_28")
     if not isinstance(per28, (int, float)) or isinstance(per28, bool) or per28 < 3:
         out.append(f"regression_gate.max_lost_per_28 {per28!r}: want >= 3 with the night gate (D119; 1 per 28 fails an "

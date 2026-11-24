@@ -744,7 +744,12 @@ def shared_cells_claimed(run: Path, key: str, cells: list[dict], runner, deadlin
                     if k not in want:
                         continue
                     got.add(k)
-                    (transient if r.get("cutoff") else cache)[k] = r
+                    if r.get("cutoff"):
+                        transient[k] = r
+                    elif k not in cache:
+                        # the first cached row stays: a claimant taken over as stale that still returns never
+                        # replaces the row the cache (and every call that read it) already answered with
+                        cache[k] = r
                 for k in mine:
                     if (cl.get(k) or {}).get("owner") == me["owner"]:
                         cl.pop(k)

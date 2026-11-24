@@ -185,6 +185,89 @@ class Claims(Base):
                               lambda miss: [{**miss[0], "valid": True, "success": True, "by": "B"}])
         self.assertEqual([r["by"] for r in rows], ["old", "B"])   # cell 2 returned no row: left out, as before
 
+    def test_a_stale_claimant_that_returns_late_never_replaces_the_cached_row(self):
+        """jh-lockfix-land: A stops refreshing (beat_s huge) and is taken over as stale; B runs and caches the cell;
+        A's job then returns. One row for the cell in the cache (B's, the first), and A answers with that same row."""
+        out = {}
+
+        def night_a():
+            out["a"] = R.shared_cells_claimed(self.run_dir, "rehearse-base-x", self.cells[:1], self.runner("A", 2.0),
+                                              stale_s=1.0, beat_s=100.0, poll_s=0.1)
+
+        t = threading.Thread(target=night_a)
+        t.start()
+        time.sleep(0.2)
+        b = R.shared_cells_claimed(self.run_dir, "rehearse-base-x", self.cells[:1], self.runner("B", 0.1),
+                                   stale_s=1.0, poll_s=0.1)
+        t.join()
+        self.assertEqual([r["by"] for r in b], ["B"])
+        self.assertEqual([r["by"] for r in out["a"]], ["B"])
+        self.assertEqual({k: v["by"] for k, v in self.cache().items()}, {R.cell_key(self.cells[0]): "B"})
+
+    def test_three_nights_every_cell_runs_once_and_each_gets_its_rows(self):
+        """jh-lockfix-land: A holds cells 0-3 (slow), B wants 2-5, C wants 0, 5, 6 a moment later."""
+        out, ts = {}, {}
+
+        def night(tag, cells, secs, delay):
+            time.sleep(delay)
+            t0 = time.time()
+            out[tag] = R.shared_cells(self.run_dir, "rehearse-base-x", cells, self.runner(tag, secs))
+            ts[tag] = time.time() - t0
+
+        cells = self.cells + [{"scenario": "P4a/nominal/reg", "seed": 940106, "rep": 6}]
+        th = [threading.Thread(target=night, args=a) for a in
+              (("A", cells[:4], 1.5, 0.0), ("B", cells[2:6], 0.3, 0.2), ("C", [cells[0], cells[5], cells[6]], 0.1, 0.3))]
+        for t in th:
+            t.start()
+        for t in th:
+            t.join()
+        keys = [k for _, k in self.ran]
+        self.assertEqual(sorted(keys), sorted(R.cell_key(c) for c in cells))   # each of the 7 cells ran exactly once
+        self.assertEqual([r["by"] for r in out["A"]], ["A"] * 4)
+        self.assertEqual([r["by"] for r in out["B"]], ["A", "A", "B", "B"])
+        self.assertEqual([r["by"] for r in out["C"]], ["A", "B", "C"])
+        self.assertEqual(sorted(self.cache()), sorted(R.cell_key(c) for c in cells))
+        self.assertEqual(json.loads((self.run_dir / "shared" / "rehearse-base-x.claims.json").read_text()), {})
+
+    def test_the_cache_file_is_byte_equal_to_todays(self):
+        """jh-lockfix-land: the same calls in sequence (cold, a cut row, a warm partial call) write the same cache
+        file, byte for byte, with and without the key."""
+        cut = {R.cell_key(self.cells[1])}
+        calls = [(self.cells[:3], cut), (self.cells[1:5], set()), (self.cells[3:], set())]
+
+        def play(run_dir, key_on):
+            answers = []
+            with mock.patch.dict(R.EXAM, {}):
+                R.EXAM.pop("shared_claims", None)
+                if key_on:
+                    R.EXAM["shared_claims"] = True
+                self.assertEqual(R.shared_claims() is not None, key_on)
+                for cells, c in calls:
+                    answers.append(R.shared_cells(run_dir, "rehearse-base-x", cells, self.runner("X", 0.0, c)))
+            return (run_dir / "shared" / "rehearse-base-x.json").read_bytes(), answers
+
+        old = play(self.tmp / "old", False)
+        new = play(self.tmp / "new", True)
+        self.assertEqual(old[0], new[0])
+        self.assertEqual(old[1], new[1])
+
+    def test_a_claims_file_left_by_a_restarted_pack_is_taken_over(self):
+        """jh-lockfix-land: a pack restart leaves run/shared/<key>.claims.json with the old round's pid (gone on this
+        host): the new round claims the cell at once; a claim on a cell already cached is ignored."""
+        pr = __import__("subprocess").Popen(["true"])
+        pr.wait()
+        (self.run_dir / "shared").mkdir(parents=True, exist_ok=True)
+        (self.run_dir / "shared" / "rehearse-base-x.json").write_text(json.dumps(
+            {R.cell_key(self.cells[0]): {**self.cells[0], "valid": True, "success": True, "by": "old"}}))
+        (self.run_dir / "shared" / "rehearse-base-x.claims.json").write_text(json.dumps(
+            {R.cell_key(c): {"owner": "old", "pid": pr.pid, "host": socket.gethostname(), "ts": time.time()}
+             for c in self.cells[:2]}))
+        t0 = time.time()
+        rows = R.shared_cells(self.run_dir, "rehearse-base-x", self.cells[:2], self.runner("B", 0.0))
+        self.assertLess(time.time() - t0, 0.5)
+        self.assertEqual([r["by"] for r in rows], ["old", "B"])
+        self.assertEqual(self.ran, [("B", R.cell_key(self.cells[1]))])
+
     def test_one_row_per_listed_cell_as_before(self):
         cells = [self.cells[0], self.cells[1], self.cells[0]]
         rows = R.shared_cells(self.run_dir, "rehearse-base-x", cells, self.runner("B", 0.0))
