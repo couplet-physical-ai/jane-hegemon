@@ -7421,3 +7421,44 @@ and what the yardstick does and does not measure.**
    "the loop improves Jane" is stated in two parts, in the history check of lineages 5 to 8 and in every report:
    **the nights improve the library (shown: the yardstick, and skills such as the blocked door); the search over
    harness ideas improves Jane (not yet shown: no promotion so far has been separated from library carry-over).**
+
+**D120 correction (Hegemon, Nov 24 17:58Z; before any lineage-10 cell): rule 3's mechanism is wrong. It is night
+luck, not carry-over.** Checked in lineage 9's own records (`rounds/*/night/night.json`, `round.log`):
+
+| arm | night | start library | minutes | rehearsal orders won | dev score of its library |
+|---|---|---|---|---|---|
+| champion (generation 0) | first | 4e311201 | 48 | **3** | **0.702** |
+| champion (generation 0) | second | 4e311201 | 77 | 16 | 0.764 |
+| planner-searched geometry | first / second | 4e311201 | 70 / 81 | 16 / 17 | 0.745 / 0.758 |
+| naming the item with checks | first / second | 4e311201 | 61 / 121 | 16 / 16 | 0.757 / 0.756 |
+| floor notes plus release | first / second | 4e311201 | 118 / 73 | 16 / 17 | 0.758 / 0.769 |
+
+1. **All eight nights started from the same library** (lineage 9's seed, 4e311201). A candidate does not start
+   from what the champion learned, and an arm's two nights are not an early and a later one: the round runs them
+   as two independent nights on the same day log ("night x2 (independent, same day log)", stage/round.py). Rule
+   3's sentence "a candidate of the next generation starts from what the champion had already learned" is
+   withdrawn, and so are the words "carry-over", "early", "later" and "latest night" wherever D120 and its
+   addendum use them: read "night luck" and "the champion's better night".
+2. **What happened:** one night of eight came out weak (48 minutes, 3 rehearsal orders won against 16 or 17 in
+   the other seven; it did not learn the blocked door), and it was one of the champion's two. The gate compares
+   means of two nights, so the champion carried that night and every candidate beat it. With one weak night in
+   eight, the chance it falls among the champion's two is 1 in 4: this is no evidence for any idea, and also no
+   evidence that the champion's harness makes weak nights.
+3. **What stays:** the verdict stands; the promoted idea is not shown to help; the three components are marked
+   in the ledger, now as "confounded by night luck"; lineage 10's gate is not changed; the null candidate (two
+   more independent nights of the champion's harness from the same start) is the right control and is kept;
+   lineage 10's seed stays.
+4. **Rule 5 reworded for lineage 10's generation-1 report:** every arm's two nights are shown separately; each
+   candidate is compared with the null candidate if there is one, and with the champion's better night (a bound
+   that is hard on the candidate, said as such). A promotion is reported as "night luck; the idea is not shown to
+   help" when its lower bound against the null candidate (or, without one, against the champion's better night)
+   is not above zero, or when the gain sits in one night of one arm.
+5. **Rule 6 reworded for lineage 11:** re-running the champion's nights each generation redraws the luck, it
+   does not remove it. What is wanted is a comparison whose noise includes night-to-night variance: more nights
+   per arm, or the gate's interval computed over nights and not only over cells. Worker jh-night-credit designs
+   it with this mechanism.
+6. **A night is not reproducible.** Pinned: the model (claude-opus-5-5, all eight nights), the harness files
+   and prompts (by hash), the start library, the day log, the rehearsal seeds, the 120-minute cap. Not pinned:
+   the model's sampling (no temperature or seed is set), how the night spends its time (48 to 121 minutes, one or
+   two rehearsal rounds), and the simulator noise in its rehearsals. Eight nights from one library gave eight
+   different libraries.
