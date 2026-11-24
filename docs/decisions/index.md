@@ -6269,6 +6269,34 @@ parity filed before the run: 96 pick-and-place cells per arm, side by side on on
 - `world-l10` is **not merged to lab main**: other lab users keep the old defaults; lineage 10 pins the commit.
 - Step-2 authoring starts now on `0c2757a` (`briefs/era2-step2-authoring.md`).
 
+**D99 note 23: the canary measured on real camera footage: the instrument is sound, the gap is ours, and it is in
+the scene, not the camera. Lineage 10 keeps the old look and old feed (final). The canary's bar does not move
+(Hegemon, Nov 24 ~07:00Z).** Worker era2-floor, record `lineages/lineage-10/floor.md`.
+- **Real footage** (public recordings of the same camera kit on another rig in another room; none of our own
+  cell exists): doubted 6 of 24 pooled, every one for "this is another site", **none for how it looks**.
+- **Our frames, same windows:** old look 15 of 24, level-8 look 18 of 24, nearly all for the look. Re-encoding
+  ours as the real footage was encoded changes that by 1.
+- **Last pre-set attempt (note 21), exposure before clip:** dressed control doubted 12 of 12 against a bar of 7.
+  Missed. It was an offline reconstruction; a lane run was not made after the miss. **The look layer and the
+  new feed are out of lineage 10.** Every lineage-10 report carries the known gap: Jane's camera feed is
+  noisier and softer than the real camera's.
+- **What Jane names on ours and never on real frames:** a clean, tidy scene; even, flat light; uniform
+  textures; crisp edges; simple shapes. **What she describes on real frames:** a fisheye view (24 of 24),
+  bright windows and blown highlights (21), printed brands and labels (21), cables, clutter.
+- **Ruling on the bar.** A real frame passes this canary on its look, so a task that fails it shows a gap a
+  real cell would not have. The rule stays as written for step 2 (v2, void windows, two windows pooled); lit
+  rooms get no easier bar, and a dim room stays no way around it (overseer ruling, step-1 addendum 3). About
+  half of lit tasks with objects that are not boxes have failed so far. Authors therefore plan two lit
+  candidates where a family needs one. A family with no lit READY task at the freeze waits for step 3. That
+  can cost coverage at step 2; the Veil outranks coverage.
+- **Next look work (lineage 11, not before):** the order of work is what Jane named, in the scene first:
+  (1) the real camera's lens (fisheye) if the cell's cameras have it on record: a spec, so it goes in like the
+  arm's; (2) light that is uneven: a window, a blown highlight, shadow; (3) printed and worn surfaces, labels,
+  cables, things left lying around. Each is a real property of a working cell; none is tuned against the
+  canary; the held-out set stays unopened until one candidate is chosen on the development set.
+- **Asked of Felipe again through the overseer:** one minute of our own cell's three cameras. It replaces
+  another rig's footage and settles the lens question.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
