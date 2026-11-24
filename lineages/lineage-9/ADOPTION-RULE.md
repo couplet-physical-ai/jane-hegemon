@@ -1,12 +1,12 @@
 # Lineage 9 adoption rule (Hegemon ↔ Jane)
 
-Pre-registered 2026-11-24T05:38:52Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 9.
-Exam digest `3e916a01b933ca60` (pack `jane`, domain `harness`; `pack/exams/lineage-9.json`, `pack/promotion.json`,
+Pre-registered 2026-11-24T06:51:08Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 9.
+Exam digest `acde8da4dc8fe2ab` (pack `jane`, domain `harness`; `pack/exams/lineage-9.json`, `pack/promotion.json`,
 `pack/scoring.json`, `stage/variants/*.toml`, `veil/vocabulary.txt` and the frozen paths listed in `pack/pack.ts`
 `frozenFiles`, including the router, the MuJoCo gate verdicts and the MuJoCo world code; digested by repo-relative
 path, so it is the same in any checkout, D29). Held-out sets drawn and sealed by the Vault: digest `cbf18dbe68ea56cf/f21f827c3a709992`
 (12 opaque scenario tokens × 4 reps; ids and seeds are not written here). Repo commit
-`2ac3b7d`, hegemon core `4c960f8`.
+`e0410ac`, hegemon core `4c960f8`.
 
 **Seed:** lineage 8's seed harness (jane/ on main) with settings.json, skills/crystallizer/SKILL.md, skills/crystallizer/recipe.json, skills/realtime/SKILL.md from the override `seed-override-lineage-9.json`, library `4e311201` (operator seed override `/data/jane-hegemon/driver/seed-override-lineage-9.json` by hegemon (D99 era-2 step end rule): D99 era-2 step end rule (D99 step 1 (Era 2): lineage 8 ends at generation 1's verdict, the first generation verdict after the step-1 exam is ready (Era-2 tasks READY, Era-2 pack shipped, smoke green), promoted or not. Retained: no final (the held-out stays sealed), not adopted. Promoted: the unit stops (gen 2's draft is void), lineage 8's FINAL runs, adopted exactly as the final's normal test says. Either way lineage 9 seeds from lineage 8's champion: its harness and the library of its round's first night that shipped a new library (else the round's input library), adopted or not (scripts/lineages.py end_rule -> end_rule_retained; proved by scripts/tests/test_end_rule_l8.py). Written by Hegemon before gen 1's record.json exists.): lineage 8 gen 1 retained the champion -> lineage 8 ends at this verdict; lineage 9 seeds from lineage 8 champion g0-jane-harness-seed "seed" + its round's inpu; touch wire grafted onto `21ad94f6` (jltouch touch-21ad94f6-ae999b2da2b6, reused, code gate passed; box identity 10750/10750 answers identical on jh-jh-era2-jl-touch-1); from `/data/jane-hegemon/libs/jl-touch-21ad94f6`).
 
