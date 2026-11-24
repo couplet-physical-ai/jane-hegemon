@@ -7403,3 +7403,21 @@ Source: `/data/jane-hegemon/diag/l9-g1-report.md` (worker jh-g1-report; dev and 
    the standard boot (71 of 1,118 outcomes, 6 %; T937 54 %, T911 25 %, T914 19 %); no rig drift between
    generations (0.6 of one noise width); with the GPU model held fixed the gain over the re-scored champion
    falls to +0.005 to +0.010 (D114 already keeps lineage 10's scored cells on one GPU model).
+
+**D120 addendum (overseer, Nov 24 17:54Z; before any lineage-10 cell): a null candidate in lineage 10's generation 1,
+and what the yardstick does and does not measure.**
+1. **The null candidate.** If the drafter can carry it without a change to code or to the gate, one of lineage
+   10's generation-1 candidate slots holds the champion's harness unchanged, with its nights re-run from the same
+   start as the other candidates. It is the control D120 lacks. Every candidate's report shows its result against
+   the null candidate (paired on the same cells, with the gate's own lower bound) beside the gate's verdict and
+   the like-for-like line of D120 rule 5. The gate treats the null candidate like any other. **If the null
+   candidate itself is promoted, that is legitimate library carry-over and is reported as exactly that:** the
+   lineage's library improved, no idea is credited, and its ledger entry is "null candidate". If it needs code,
+   it is not forced into lineage 10: it goes to lineage 11 with the champion-measured-like-a-candidate change
+   (D120 rule 6), and lineage 10 keeps rule 5 alone.
+2. **The yardstick is not touched by D120.** The yardstick compares Jane's library with the frozen scripted
+   reference on first-time tasks (lineage 9: 0.715 against 0.328; lineage 7, sealed tasks: 0.909 against 0.447).
+   It measures the library, whatever harness produced it, so the carry-over fault cannot inflate it. From now on
+   "the loop improves Jane" is stated in two parts, in the history check of lineages 5 to 8 and in every report:
+   **the nights improve the library (shown: the yardstick, and skills such as the blocked door); the search over
+   harness ideas improves Jane (not yet shown: no promotion so far has been separated from library carry-over).**
