@@ -306,6 +306,19 @@ and T976 (turn, relay): reference 0.33 on both (nominal 8/8, the relay cells 0/1
 slot) is dropped: 0/6 smokes left it standing in the slot (the exchange itself held: the taker closed on 35 mm and the
 item stayed in hand); its package is kept at `_f7ft/handover-proto/`.
 
+**Family 7, lineage 10: a challenge that reaches Jane (era2-f7-s2, Nov 24).** In lineage 9's Jane-on smoke the
+`v:facing` cells of T972-T974 never asked Jane: FlipOver's facing stop latched, so each re-run failed with other words
+and the library answered each new failure class confidently. `tasks/kit/inhand2.py` (lineage 9's inhand.py stays as
+frozen) holds the rule: the challenge stop is a check made before any motion from what the pole camera sees, with ONE
+fixed sentence free of the library's failure keywords, that never latches (a re-run or a look again reaches the same
+stop, so the repeat trigger asks Jane at the second decision), and whose recovery only REGRASP restores (no rung of
+the library's unknown-cause ladder runs it by accident). `make_end_for_end()` (routine_cfg `end_for_end {say,
+end_yaw_deg, rest}` + a `rest` region, on top of `reorient`): the kit's pivot stands a lying box up marked end on top
+(the mainline); lying with its marked end the way no hand can pivot it from, the stop is withheld as
+`kit:end_for_end`; the recovery picks it top-down, turns it end for end in the hand, sets it down lying at the rest and
+pivots it there. `make_flip_over_l10()`: FlipOver with the same non-latching stop. T977 (Jane on, lineage 9's seed
+champion): v:facing 3 of 4 cells won after one Jane call (REGRASP), v:facing_left 4 of 4; 0 cells won or lost alone.
+
 ## Family 9: long multi-step jobs (D99; era2-multi, Nov 23)
 
 One work order, **3 to 6 ordered sub-goals across at least two families, where a later step needs an earlier one's
