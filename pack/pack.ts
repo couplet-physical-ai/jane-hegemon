@@ -1148,7 +1148,7 @@ const championDigest = (champion: Files): string => createHash("sha256").update(
 /** A required candidate requiredDrafts handed the core (D78's start library, D92's carries), until the lint has seen it
  * once (the exemption is for exactly that candidate: the same champion and exactly the same changed files and bytes;
  * for the start library: start-library.json alone). */
-export interface RequiredPending { champion: string; diff: Files; kind: "start-library" | "carry"; label: string }
+export interface RequiredPending { champion: string; diff: Files; kind: "start-library" | "carry" | "null"; label: string }
 let requiredPending: RequiredPending[] = [];
 /** The required candidates the lint accepted this generation (kept in the draft's set across the draft window). */
 let requiredSeen: { champion: string; entries: { change: Set<string>; kind: Classification | undefined; f: boolean }[] } | null = null;
@@ -1181,6 +1181,57 @@ export function _resetRequired(): void {
   requiredPending = [];
   requiredSeen = null;
   mergeSlot = null;
+}
+
+/** D120 addendum / D122 (exam key `null_candidate` {from_gen}, lineage 11+): the null candidate, a required draft first
+ * in every generation from from_gen. The core refuses a draft that changes no file (hegemon core/fairness.ts
+ * assertDomainFiles "candidate changes no files"; the core is read-only), so the null is the champion's files with ONE
+ * byte more: a trailing newline on settings.json, whose JSON content is identical (D120's route for lineage 10, made
+ * deterministic). The pack knows its id from the core's gens/gen-K/required.json (label NULL_LABEL, kept). Its round gets
+ * its own day and nights (rounds/<id>/null-candidate.json, stage/round.py) and is never screened as "no change" (D28).
+ * Under `night_gate` its nights join the baseline and it is never a candidate. */
+export const NULL_FILE = "settings.json";
+/** The null's files against the champion's: settings.json plus one trailing newline (JSON.parse-equal). */
+export function nullFiles(champion: Files): Files {
+  const t = champion[NULL_FILE];
+  if (typeof t !== "string") throw new Error(`D122 null candidate: the champion has no ${NULL_FILE}`);
+  JSON.parse(t);   // a champion whose settings.json is not JSON: fail loudly, never a null that changes content
+  return { [NULL_FILE]: `${t}\n` };
+}
+/** The null candidate's id in generation `gen` (gens/gen-K/required.json: the entry labelled NULL_LABEL the core kept),
+ * or null when there is none. */
+export function nullIdAt(runDir: string, gen: number): string | null {
+  try {
+    const r = JSON.parse(readFileSync(join(runDir, "gens", `gen-${gen}`, "required.json"), "utf8")) as
+      { candidates?: { label?: string; id?: string; kept?: boolean }[] };
+    return r.candidates?.find((c) => c.label === NULL_LABEL && c.kept === true && typeof c.id === "string")?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+export const NULL_LABEL = "null-candidate";
+export const NULL_RATIONALE =
+  "Null candidate (D120, D122), put in by the operator, not drafted: the champion's files unchanged (settings.json carries " +
+  "one more line break; its content is the same). Its day and its own " +
+  "nights run again from the same start library as every other candidate of this generation, and its nights join the " +
+  "champion's stored nights as the comparison base for the other candidates. It is never promoted and credits " +
+  "no idea: it shows how far the nights alone move the result. It takes one slot; you do not draft it.";
+export function nullCandidateFrom(exam: { null_candidate?: unknown }): number | null {
+  const k = exam.null_candidate as { from_gen?: unknown } | undefined;
+  if (k === undefined || k === null) return null;
+  if (typeof k !== "object" || Array.isArray(k)) throw new Error("exam null_candidate must be an object ({from_gen})");
+  const g = k.from_gen === undefined ? 1 : Number(k.from_gen);
+  if (!Number.isInteger(g) || g < 1) throw new Error(`exam null_candidate.from_gen ${JSON.stringify(k.from_gen)}: want an integer >= 1`);
+  return g;
+}
+/** The dossier's paragraph (the null takes the first slot; Veil-clean, checked by pack/test/nullcand.test.ts). */
+export function nullDossier(count: number): string[] {
+  return ["", "## One slot of this generation is the null candidate (D120, D122)", "",
+    `The first of the ${count} slots holds the champion's files unchanged (settings.json carries one more line break, the same ` +
+      "content), put in by the operator. Its day and its own nights " +
+      "run again from the same start library as the other candidates, and its nights join the champion's stored nights as " +
+      "the comparison base. It is never promoted and credits no idea; it only shows how far the nights alone move the result. " +
+      "Do not draft it and do not copy the champion: your slots are the others."];
 }
 
 /** D78's rationale for the hybrid start library (aggregates only; the Veil's words never appear: the lint checks it). */
@@ -3134,12 +3185,16 @@ export default function janePack(): Pack {
       ? requiredStartLibrary(examFile, generation, champion, runDir) : { draft: null, why: "no start libraries in this exam" };
     // D104: the choices the lineage's library already descends from (the dossier's reset paragraph, the lint)
     const descends = startLibraryOn(examFile) ? seedDescendsFrom(examFile.start_library, seedLibraryDir(runDir)) : {};
+    // D122: the null candidate takes the first slot of every generation from null_candidate.from_gen (a void's rerun too)
+    const nullFromGen = nullCandidateFrom(examFile as { null_candidate?: unknown });
+    const nullDraft: DraftedCandidate | null = nullFromGen !== null && generation >= nullFromGen
+      ? { label: NULL_LABEL, rationale: NULL_RATIONALE, files: { ...champion, ...nullFiles(champion) } } : null;
     const carry: CarryOutcome = runDir
-      ? carriedDrafts(generation, champion, runDir, draftCount() - (voidRerun ? 0 : 1) - (startLibrary.draft ? 1 : 0),
+      ? carriedDrafts(generation, champion, runDir, draftCount() - (voidRerun ? 0 : 1) - (startLibrary.draft ? 1 : 0) - (nullDraft ? 1 : 0),
         { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}),
           ...(voidRerun ? { drafterSlot: false } : {}) })
       : { drafts: [], conflicts: [], skipped: [] };
-    return { startLibrary, carry, taken: (startLibrary.draft ? 1 : 0) + carry.drafts.length, descends };
+    return { startLibrary, carry, nullDraft, taken: (nullDraft ? 1 : 0) + (startLibrary.draft ? 1 : 0) + carry.drafts.length, descends };
   };
 
   const digest = async (): Promise<string> => {
@@ -3174,7 +3229,15 @@ export default function janePack(): Pack {
   const ensureRound = (c: CandidateRef, runDir: string, gen?: number): Promise<string> => {
     const existing = started.get(c.id);
     if (existing) return existing;
-    const p = mkdir(join(runDir, "rounds", c.id), { recursive: true }).then(digest).then(() =>
+    // D122: the null candidate's round is marked before it starts (its own day key, never "no change"; stage/round.py)
+    const g = gen ?? Number(/^g(\d+)-/.exec(c.id)?.[1] ?? Number.NaN);
+    const isNull = Number.isInteger(g) && nullIdOf(runDir, g) === c.id;
+    const p = mkdir(join(runDir, "rounds", c.id), { recursive: true }).then(async () => {
+      if (isNull && !existsSync(join(runDir, "rounds", c.id, "null-candidate.json"))) {
+        await writeFile(join(runDir, "rounds", c.id, "null-candidate.json"), `${JSON.stringify({ gen: g, rule: "D120 addendum, D122",
+          why: "the champion's files unchanged: its own day and nights, never screened as no change" }, null, 1)}\n`);
+      }
+    }).then(digest).then(() =>
       runPy(["round", ...candArgs(c, runDir), ...(fake ? ["--fake"] : [])], join(runDir, "rounds", c.id, "round.log"), gen),
     );
     started.set(c.id, p);
@@ -3263,10 +3326,9 @@ export default function janePack(): Pack {
   if (nightGate && !(repeatGate && repeatGateFrom !== null)) {
     throw new Error("exam night_gate needs champion_repeat.gate (D122: the same-generation repeat is part of the pooled baseline)");
   }
-  const nullKey = (examFile as { null_candidate?: { from_gen?: number } }).null_candidate;
-  const nullFrom = nullKey ? Math.max(1, Number(nullKey.from_gen ?? 1)) : null;
-  /** D120 addendum / D122: the null candidate's id in generation `gen` (the core's id of an empty change), or null. */
-  const nullIdOf = (gen: number): string | null => (nullFrom !== null && gen >= nullFrom ? candidateId(gen, {}) : null);
+  const nullFrom = nullCandidateFrom(examFile as { null_candidate?: unknown });
+  /** D120 addendum / D122: the null candidate's id in generation `gen` (the core's required.json), or null. */
+  const nullIdOf = (runDir: string, gen: number): string | null => (nullFrom !== null && gen >= nullFrom ? nullIdAt(runDir, gen) : null);
   /** The champion's stored kept nights (the core's state.championRuns in state.json). */
   const storedNights = (runDir: string): number => {
     const st = JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { championRuns?: RunScore[] };
@@ -3366,7 +3428,7 @@ export default function janePack(): Pack {
     const rule = opts.rule ?? "D113 rule 3";
     for (const id of ids) {
       const rd = join(runDir, "rounds", id);
-      if (nullIdOf(gen) === id) skipped.push({ id, why: "the null candidate (D122): rebuilt in every generation" });
+      if (nullIdOf(runDir, gen) === id) skipped.push({ id, why: "the null candidate (D122): rebuilt in every generation" });
       else if (existsSync(join(rd, "no-change.json"))) skipped.push({ id, why: "no change (D28): nothing of its own to measure" });
       else if (existsSync(join(rd, "instrument-void.json"))) skipped.push({ id, why: "an operator's instrument-void ruling governs it" });
       else carry.push(id);
@@ -3492,7 +3554,12 @@ export default function janePack(): Pack {
     if (gen < (repeatGateFrom as number)) return janeGate(cand, inc, context, { regression, ftL2On });
     const runDir = lastRunDir;
     if (!runDir) throw new Error(`D122/D113 rule 4: the night gate of generation ${gen} has no run directory: it does not judge`);
-    const d = nightGateDecision({ runDir, gen, id, nullId: nullIdOf(gen), cand, inc, exam, rule, g,
+    const nullId = nullIdOf(runDir, gen);
+    if (nullFrom !== null && gen >= nullFrom && !nullId) {
+      throw new Error(`D122/D113 rule 4: generation ${gen} has no null candidate the core kept (gens/gen-${gen}/required.json): ` +
+        "the gate does not judge without the pooled baseline's null nights");
+    }
+    const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g,
       secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }) });
     if (d.void) nightVoids.set(`${runDir}#${gen}`, d.void);
     if (d.notJudged) carryUnjudged(runDir, id, gen, d.notJudged);
@@ -3611,7 +3678,8 @@ export default function janePack(): Pack {
         `${(startLibraryOn(examFile) ? startLibraryDossier(examFile, context.champion.files,
           plan?.startLibrary.draft ?? null, draftCount(), plan?.taken ?? 1, plan?.descends ?? {}) : [])
           .map((l) => `\n${l}`).join("")}` +
-        `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}`;
+        `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}` +
+        `${(plan?.nullDraft ? nullDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain, meta?: { label?: string; rationale?: string; fields?: Record<string, unknown> }) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
@@ -3655,6 +3723,12 @@ export default function janePack(): Pack {
       _resetRequired();   // a new generation
       const plan = requiredPlan(rctx.generation, rctx.champion, rctx.runDir, true);
       const out: DraftedCandidate[] = [];
+      if (plan.nullDraft) {   // D122: first, so the core evaluates it before every candidate it is a baseline for
+        pendRequired("null", plan.nullDraft.label, plan.nullDraft.files, rctx.champion);
+        console.error(`D122: generation ${rctx.generation} carries the null candidate (${candidateId(rctx.generation, nullFiles(rctx.champion))}): ` +
+          "the champion's files unchanged (settings.json + one line break, same content), its own day and nights");
+        out.push(plan.nullDraft);
+      }
       const { draft, why } = plan.startLibrary;
       if (draft) {
         pendRequired("start-library", draft.label, draft.files, rctx.champion);

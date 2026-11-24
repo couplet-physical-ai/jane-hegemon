@@ -613,7 +613,16 @@ def shared_cells(run: Path, key: str, cells: list[dict], runner, deadline: float
     return [have.get(cell_key(c)) or transient[cell_key(c)] for c in cells if cell_key(c) in have or cell_key(c) in transient]
 
 
-def day_key(cand_dir: Path, lib_pkg: Path, skills: dict | None = None, start: str | None = None) -> str:
+def null_round(run: Path, cand_id: str) -> bool:
+    """D120 addendum / D122 (exam `null_candidate`, lineage 11+): the pack marks the null candidate's round
+    (rounds/<id>/null-candidate.json) before it starts. Such a round gets its own day (day_key salt) and its own nights,
+    and is never screened as "no change" (D28): its files ARE the champion's by design. No marker: False (every round
+    of lineages 1-10)."""
+    return (run / "rounds" / cand_id / "null-candidate.json").exists()
+
+
+def day_key(cand_dir: Path, lib_pkg: Path, skills: dict | None = None, start: str | None = None,
+            salt: str | None = None) -> str:
     """What the day depends on: Jane's identity, her realtime skill, the escalation settings, the library (and, D59, the
     learned skills' trained artifacts when the candidate has any: {name: sha256}; None/{} = the key every round had;
     D78, the start library the candidate chose: its name too, so a chosen start library never shares a day with the
@@ -626,6 +635,8 @@ def day_key(cand_dir: Path, lib_pkg: Path, skills: dict | None = None, start: st
         h.update(f"\0{name}:{sha}".encode())
     if start:
         h.update(f"\0start-library:{start}".encode())
+    if salt:   # D122: the null candidate's own day (None = the key every round had)
+        h.update(f"\0null-candidate:{salt}".encode())
     return h.hexdigest()[:12]
 
 
@@ -808,6 +819,26 @@ def n_nights() -> int:
     return n
 
 
+def arm_nights(run: Path, cand_id: str) -> int:
+    """D122 item 1 (exam `night_counts` {candidate, champion_g0, null}, lineage 11+): independent nights of THIS round's
+    arm: the null candidate's round (null_round) gets `null`, generation 0's champion (the run's first round, id g0-*)
+    `champion_g0`, every other candidate `candidate`. Without the key: n_nights() for every round, as before."""
+    nc = EXAM.get("night_counts")
+    if not nc:
+        return n_nights()
+    which = "null" if null_round(run, cand_id) else ("champion_g0" if cand_id.startswith("g0-") else "candidate")
+    try:
+        n = int(nc[which])
+    except (KeyError, TypeError, ValueError):
+        raise SystemExit(f"exam night_counts has no integer {which!r}: {nc!r}") from None
+    if n < 1:
+        raise SystemExit(f"exam night_counts.{which} = {n}: want >= 1")
+    if os.environ.get("JH_REHEARSE_NIGHTS"):   # scripts/rehearse.py only (D106), as n_nights()
+        from stage import rehearsecap as RC  # noqa: PLC0415
+        n = RC.nights(n)
+    return n
+
+
 SLOT_POLL_S = float(os.environ.get("JH_NIGHT_SLOT_POLL_S", "30"))
 
 
@@ -835,7 +866,35 @@ def night_cap(run: Path) -> int | None:
         n = 0
     if devbox_nights():
         return min(n, DEVBOX_NIGHTS_MAX) if n >= 1 else DEVBOX_NIGHTS_MAX
+    box = night_box_cap()   # D122 (exam night_slots.per_box): never more nights than the night boxes hold
+    if box is not None:
+        return min(n, box) if n >= 1 else box
     return n if n >= 1 else None
+
+
+def night_boxes() -> int:
+    """The running arm64 boxes of the night campaign(s) (night/remote.py pick_host's set, without asking them)."""
+    from fleet import config as fconfig  # noqa: PLC0415
+    from fleet import state as fstate  # noqa: PLC0415
+    from night import remote as NR  # noqa: PLC0415
+    return sum(1 for rec in ((fstate.load().get("boxes") or {}).values())
+               if rec.get("campaign") in NR.campaigns() and rec.get("active", True) and rec.get("state") == "running"
+               and rec.get("ip") and fconfig.cpu_arch(rec.get("type")) == "arm64")
+
+
+def night_box_cap() -> int | None:
+    """D122 item 1 (exam `night_slots` {per_box}, lineage 11+; D92: 8 GB per remote night, 6 on a 64 GB night box): with
+    remote nights, at most per_box x the running night boxes (at least one box counted, so a lost box queues nights
+    instead of stopping them; the devbox fallback keeps its own cap). None without the key or without remote nights."""
+    per = (EXAM.get("night_slots") or {}).get("per_box") if isinstance(EXAM.get("night_slots"), dict) else None
+    if not per or os.environ.get("JH_NIGHT_REMOTE") != "1":
+        return None
+    try:
+        n = night_boxes()
+    except Exception as e:  # noqa: BLE001 - the fleet state unreadable: one box (the cap errs low, never high)
+        log(f"night slots: night boxes not countable ({e!r}); counting one")
+        n = 1
+    return int(per) * max(1, n)
 
 
 @contextlib.contextmanager
@@ -974,7 +1033,7 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
         (nd / "arms").mkdir(parents=True, exist_ok=True)
         if (rd / "arms" / "day.json").exists() and not (nd / "arms" / "day.json").exists():
             shutil.copy2(rd / "arms" / "day.json", nd / "arms" / "day.json")
-    nk = {"night": k} if n_nights() > 1 else {}
+    nk = {"night": k} if arm_nights(run, cand_id) > 1 else {}
     if fake:
         event(run, {"event": "dream-started", "candidate": cand_id, "round": 1, "library_sha": files_sha(lib_in), **nk})
         if out_pkg.exists():
@@ -1022,7 +1081,7 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
         def one_night(driver: dict | None = None) -> dict:
             return run_night(round_dir=nd, library_in=lib_in, shift_dirs=[day_dir], harness_dir=cand_dir, settings=recipe,
                              rehearse_fn=rehearse_fn, library_out=out_pkg, events_path=run / "events.jsonl",
-                             candidate=cand_id, night=k if n_nights() > 1 else None, rule=exam_night_rule(EXAM),
+                             candidate=cand_id, night=k if arm_nights(run, cand_id) > 1 else None, rule=exam_night_rule(EXAM),
                              **({"driver": driver} if driver else {}))   # no fallback: the call exactly as before
 
         def night_or_fallback() -> dict:
@@ -1146,6 +1205,8 @@ def no_change_marker(run: Path, rd: Path, cand_id: str, cand_dir: Path, libs: li
     p = rd / "no-change.json"
     if p.exists():
         return json.loads(p.read_text())
+    if null_round(run, cand_id):   # D122: the null candidate is the champion's files by design: always measured
+        return None
     nc = no_change(run, cand_id, cand_dir, libs)
     if nc is None:
         return None
@@ -1208,11 +1269,11 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     t0 = time.time()
     timing_event(run, "stage-started", "day", cand_id)
     day = arm(run, cand_id, "day", "train", train_cells(), lib_in, True, cand_dir, fake,
-              shared=f"day-{day_key(cand_dir, lib_in, {n: r['ckpt_sha256'] for n, r in skills.items() if r.get('ckpt_sha256')}, start[0] if start else None)}")
+              shared=f"day-{day_key(cand_dir, lib_in, {n: r['ckpt_sha256'] for n, r in skills.items() if r.get('ckpt_sha256')}, start[0] if start else None, cand_id if null_round(run, cand_id) else None)}")
     timing_event(run, "stage-finished", "day", cand_id, wall_s=round(time.time() - t0, 1))
     state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
     jdump(rj, state)
-    nn = n_nights()
+    nn = arm_nights(run, cand_id)   # D122: per arm with exam night_counts; else n_nights() as before
     log(f"round {cand_id}: night" + (f" x{nn} (independent, same day log)" if nn > 1 else ""))
     if speed_on("JH_DEV_PER_NIGHT") or speed_on("JH_DEV_SPECULATE") or guard_prefetch(rd, cand_id):   # D63/D64, L4+
         return _nights_and_dev(run, rd, rj, state, cand_id, cand_dir, lib_in, fake, nn, day, skill_usd, t_round)
@@ -1268,6 +1329,8 @@ def d28_settled(run: Path, cand_id: str, cand_dir: Path, lib: Path) -> bool:
     candidate's files cannot change during a round, so the D28 ruling at the end of the nights is already known."""
     if (run / "rounds" / cand_id / "no-change.json").exists():
         return False
+    if null_round(run, cand_id):   # D122: never "no change"
+        return True
     sp = run / "state.json"
     if not sp.exists():
         return True
