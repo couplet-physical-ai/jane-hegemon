@@ -5809,6 +5809,18 @@ joint friction do nothing. The pads are on lab main as an opt-in that is off by 
   lineage 9 with dim tasks only (family 7 is the candidate), the report says so, and that family's next tasks are
   not dim until its share is at most half.
 
+**D99 implementation note 25: a family that misses the bright-or-variable rule still gets its new lit tasks
+(overseer ruling, Nov 24 ~09:40Z).**
+- **Case.** At step 2, articulated objects (family 3) has no bright or variable task: the one tried, T939, failed the
+  canary. Insertion (family 1) has one new task and it is dim.
+- **Ruling.** If a family still has no bright or variable task at lineage 10's cut-off, its new tasks that are not
+  dim go into the exam anyway, and the freeze report and every lineage-10 report state the miss for that family. A
+  lit task that passed the canary improves the mix; shutting it out would make the dim skew worse.
+- **Unchanged.** The family's lineage-9 tasks stay in the exam. No dim task is added to a family that is over half
+  dim (T938 passes its contract and stays held for that reason). A dropped task is not re-dressed to pass.
+- **The exam writer** (`scripts/era2.py plan --step 2`) holds such a family today; the freeze applies this note with
+  the override D107 gave it and records which families it was used for.
+
 **D99 implementation note 10: the lit-room trigger fired; the realism fix for lineage 10 is filed, and it is about
 the objects more than the light (Hegemon, Nov 23 ~23:20Z).** The canary log (8ed2702, `era2/canary-log.md`, 269
 windows with a verdict, 85% of all known) gives the numbers note 9 asked for.
