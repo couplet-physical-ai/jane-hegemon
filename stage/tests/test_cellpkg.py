@@ -11,10 +11,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import unittest
@@ -248,10 +250,20 @@ class Launch(Env):
         ops = L.BoxOps()
         lane = lane_dict([kit_spec("T001", 960000), kit_spec("T001", 960001, prof="hard")])
         self.assertEqual(ops.launch(b, lane), 4242)
-        rs = [c for c in calls if c[0] == "rsync"]
-        self.assertEqual(len(rs), 1)
-        self.assertTrue(rs[0][1].endswith("/tasks/T001/"))
-        self.assertTrue(rs[0][2].endswith(":jh/cells/jl-dev-001/tasks/T001/"))
+        ssh = [c for c in calls if c[0] == "ssh"]
+        self.assertEqual(len(ssh), 2)                       # the package (one ssh, tar.gz on stdin), then the launch
+        self.assertIn("tar -xzf -", ssh[0][1])
+        self.assertIn("$HOME/jh/cells/jl-dev-001/tasks", ssh[0][1])
+        self.assertTrue(ssh[0][2].endswith("bytes tar.gz>"))
+        self.assertIn("JH_LANE_EOF", ssh[1][2])
+        self.assertFalse([c for c in calls if c[0] == "rsync"])
+        data, _, _ = CP.package_tgz(["T001"], CP.allowed_dirs())
+        import io
+        with tarfile.open(fileobj=io.BytesIO(data)) as tf:
+            names = tf.getnames()
+            self.assertTrue(all(n == "T001" or n.startswith("T001/") for n in names), names)
+            self.assertIn("T001/task.json", names)
+            self.assertTrue(all(m.mode & 0o077 == 0 for m in tf.getmembers()))
         script = [c[2] for c in calls if c[0] == "ssh" and "JH_LANE_EOF" in c[2]][0]
         self.assertIn("JH_TASKS_DIRS=$HOME/jh/cells/jl-dev-001/tasks", script)
         sent = [json.loads(x) for x in (self.tmp / "stage" / "cellpkg-sent.jsonl").read_text().splitlines()]
@@ -264,7 +276,7 @@ class Launch(Env):
         b = self.fake_box(calls)
         with self.assertRaises(CP.CellPkgError):
             L.BoxOps().launch(b, lane_dict([kit_spec("T003", 960000)]))
-        self.assertFalse([c for c in calls if c[0] == "rsync"])
+        self.assertFalse([c for c in calls if c[0] == "rsync" or "tar -xzf" in c[1]])
 
     def test_no_key_launch_stop_cleanup_unchanged(self):
         self.packages()
@@ -275,7 +287,7 @@ class Launch(Env):
         ops.launch(b, lane_dict([kit_spec("T001", 960000)]))
         ops.stop(b, {"jl-dev-001": "~/jh/runs/jl-dev/jl-dev-001"})
         ops.cleanup(b, "jl-dev-001")
-        self.assertFalse([c for c in calls if c[0] == "rsync"])
+        self.assertFalse([c for c in calls if c[0] == "rsync" or "tar -xzf" in c[1]])
         self.assertFalse([c for c in calls if "jh/cells" in c[1] + c[2]])
         self.assertEqual(calls[-1][1], "rm -rf ~/jane-lanes/jl-dev-001 /dev/shm/jh_env_jl-dev-001")
 
@@ -499,3 +511,29 @@ class SealedGate(Env):
         cur = json.loads(L9.read_text())
         self.assertGreaterEqual(len(ids), 4)                          # lineage 9's held-out at least (never printed)
         self.assertFalse(set(ids) & (set(cur["first_time"]["dev"]) | set(cur["graduated"]["tasks"])))
+
+
+
+class PutReal(Env):
+    def test_put_unpacks_0700_only_the_lanes_task(self):
+        """put's remote command run by a real local bash (stdin = the tarball): ~/jh/cells/<lane>/tasks/<TID>, 0700 / 0600."""
+        self.packages()
+        self.exam(True)
+        home = self.tmp / "home"
+        home.mkdir()
+        seen = []
+
+        def local(bx, remote, data, timeout):   # what ssh runs on the box: `bash -c '...'`, the tarball on stdin
+            seen.append(remote)
+            r = subprocess.run(["timeout", "60", *shlex.split(remote)], input=data, capture_output=True,
+                               env={"HOME": str(home), "PATH": os.environ["PATH"]})
+            return r.returncode, r.stdout.decode(), r.stderr.decode()
+        with mock.patch.object(CP, "_ssh_bytes", side_effect=local):
+            info = CP.put(B.Box(id="i-1", ip="10.0.0.1", name="jh-1"), "jl-dev-001", [kit_spec("T001", 960000)])
+        self.assertTrue(seen[0].startswith("bash -c "))
+        d = home / "jh/cells/jl-dev-001"
+        self.assertEqual(sorted(x.name for x in (d / "tasks").iterdir()), ["T001"])
+        self.assertEqual(oct(d.stat().st_mode & 0o777), "0o700")
+        self.assertEqual(oct((home / "jh/cells").stat().st_mode & 0o777), "0o700")
+        self.assertEqual(oct((d / "tasks/T001/task.json").stat().st_mode & 0o777), "0o600")
+        self.assertEqual(info["tids"], ["T001"])

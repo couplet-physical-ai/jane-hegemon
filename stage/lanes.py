@@ -836,7 +836,7 @@ class BoxOps:
             sent = CP.put(box, lane["name"], lane["specs"])
             lane["cellpkg"] = True
             log(f"{b.get('name')}: lane {lane['name']}: package {','.join(sent['tids'])} "
-                f"({sent['bytes'] / 1e6:.1f} MB, {sent['s']} s)")
+                f"({sent['bytes'] / 1e6:.1f} MB, {sent['gz'] / 1e6:.1f} MB gz, {sent['s']} s)")
             self._cellpkg_sent(lane, sent)
         elif CP.on():
             lane["cellpkg"] = True   # no package, but the sweep and the cleanup still run
@@ -865,7 +865,8 @@ class BoxOps:
             d.mkdir(parents=True, exist_ok=True)
             with open(d / "cellpkg-sent.jsonl", "a") as f:
                 f.write(json.dumps({"ts": int(time.time()), "lane": lane["name"], "cells": len(lane["specs"]),
-                                    "tids": sent["tids"], "bytes": sent["bytes"], "s": sent["s"], "sha_bad": bad}) + "\n")
+                                    "tids": sent["tids"], "bytes": sent["bytes"], "gz": sent.get("gz"), "s": sent["s"],
+                                    "sha_bad": bad}) + "\n")
 
     def probe(self, b: dict, lanes: dict) -> dict | None:
         """lanes {name: {run, cells: {key: rel}}} -> {hydrated, ready, lanes: {name: {pid, alive, exit, cells}}} or None."""
