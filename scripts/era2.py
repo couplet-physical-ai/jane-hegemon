@@ -583,6 +583,26 @@ def open_conditions(table: dict, specs: dict[str, dict]) -> dict[str, list[str]]
     return out
 
 
+SEALED_ROOT = "/data/jane-hegemon/sealed/"
+
+
+def sealed_cuts(path) -> dict[str, dict[str, str]]:
+    """D111 for sealed tasks (era2-l10-records B3): {TID: {condition: why}} from a file under the sealed root, named by
+    the exam's era2.sealed_cuts_file (a path, never an id). Read only when the driver's graduation brings the tasks out
+    (the Vault's ft-carry, or the final's release); a missing or unreadable file cuts nothing. Never printed."""
+    if not path or not str(path).startswith(SEALED_ROOT):
+        return {}
+    try:
+        d = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for t, cs in ((d.get("tasks") if isinstance(d, dict) else None) or {}).items():
+        if TID_RE.match(str(t)) and isinstance(cs, dict):
+            out[t] = {str(c): f"D111 (sealed record): {str(w)[:160]}" for c, w in cs.items()}
+    return out
+
+
 def apply_cuts(e: dict, n: int | None = None) -> tuple[dict, dict]:
     """Apply the exam's `era2.conditions_cut` and `era2.withdrawn` to its graduated and first-time tasks (and the carry):
     a cut condition leaves the task's `conditions` (order kept); a task left with no condition, or withdrawn, leaves
@@ -590,8 +610,11 @@ def apply_cuts(e: dict, n: int | None = None) -> tuple[dict, dict]:
     (rotate_graduation, trim_first_time), where a carried task's spec is rebuilt from lineage m's. -> (exam, info)."""
     e = json.loads(json.dumps(e))
     x = e.get("era2") or {}
-    cut = x.get("conditions_cut") or {}
+    cut = dict(x.get("conditions_cut") or {})
     wd = x.get("withdrawn") or {}
+    sealed = sealed_cuts(x.get("sealed_cuts_file"))
+    for t, cs in sealed.items():   # lineage m's sealed tasks: their D111 cuts live beside the Vault, never in the exam
+        cut[t] = {**cs, **cut.get(t, {})}
     info: dict = {"cut": {}, "withdrawn": [], "emptied": []}
     if not cut and not wd:
         return e, info
@@ -611,7 +634,9 @@ def apply_cuts(e: dict, n: int | None = None) -> tuple[dict, dict]:
             elif t in cut and isinstance(sp, dict):
                 keep = [c for c in sp.get("conditions") or [] if c not in cut[t]]
                 gone = [c for c in sp.get("conditions") or [] if c in cut[t]]
-                if gone:
+                if gone and t in sealed:   # counts only in what the driver logs
+                    info["sealed_cut"] = int(info.get("sealed_cut") or 0) + len(gone)
+                elif gone:
                     info["cut"][t] = gone
                 if not keep:
                     why = "D111: no condition with a recorded win is left"

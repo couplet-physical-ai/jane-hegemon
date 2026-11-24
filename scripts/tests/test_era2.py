@@ -677,6 +677,23 @@ class Lineage10Freeze(unittest.TestCase):
             self.assertEqual(info["emptied"], ["T916"])
             self.assertIn("no condition with a recorded win", out["era2"]["reserve"]["T916"]["why"])
 
+    def test_sealed_cuts_file_applies_at_graduation_and_logs_counts_only(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "sealed"
+            root.mkdir()
+            f = root / "cuts.json"
+            f.write_text(json.dumps({"tasks": {"T888": {"v:b": "no win in 8 cells"}}}))
+            e = {"era": 2, "families": [0, 1], "era2": {"sealed_cuts_file": str(f), "reserve": {}},
+                 "first_time": {"tasks": {"T888": {"conditions": ["nominal", "v:a", "v:b"], "family": 1}}, "dev": []}}
+            self.assertEqual(E2.apply_cuts(e, 10)[0]["first_time"]["tasks"]["T888"]["conditions"], ["nominal", "v:a", "v:b"])
+            with mock.patch.object(E2, "SEALED_ROOT", str(root) + "/"):
+                out, info = E2.apply_cuts(e, 10)
+            self.assertEqual(out["first_time"]["tasks"]["T888"]["conditions"], ["nominal", "v:a"])
+            self.assertEqual((info["cut"], info.get("sealed_cut")), ({}, 1))
+            self.assertNotIn("T888", json.dumps(info))
+
     def test_jane_reach_reads_the_record_on_the_world(self):
         tj = {"conditions": ["nominal", "v:a", "v:b"],
               "jane_smoke": {"lab": "0c2757a", "v:a": "n 4: won with Jane calls 0, won with 0 calls 4: absorbed",
