@@ -111,3 +111,19 @@ Lineage 9's sealed held-out tasks: 3 carry over (counts only; T915 is withdrawn,
 - Camera renderer remainder: each paused cell takes one of two nearly identical trajectories; no outcome flip in 98 paused runs (D112).
 - The 3 sealed carried tasks enter with their full condition lists (B3: fresh-seed re-check 24/24 each, D111 inside the Vault: no cut).
 - D114: scored cells on RTX PRO 4500 only, held by the capacity plan (72 lanes), the campaign move of the two RTX PRO 6000 boxes and launch-types.json; the conformance gate has no refusing GPU row (lineage 11).
+
+## D124: after the Vault's draw (Hegemon, Nov 24 20:11Z; jh-refreeze-10; before any lineage-10 cell)
+
+- Lineage 9's final (17:28Z) scored its held-out tasks, so at the 9 -> 10 boundary they graduated instead of being
+  carried sealed as this file's tables (built 17:19Z) assume: T935 and T976 joined the known set (745 known dev cells per
+  library, not 661), T580 rotated out to the reserve (family 0 cap 7), T915 (withdrawn) went to the reserve. The
+  "sealed carried from lineage 9" column above is therefore empty in the frozen exam.
+- The D52 ready-pool join (scripts/lineages.py ready_pool) did not read era2.withdrawn / era2.reserve and re-admitted
+  T915 (86f837c9); the Vault drew it into first-time dev. A lineage is drawn once (vault/firsttime.py), so the draw is
+  kept: T915 left first_time.tasks and first_time.dev after the draw; the sealed set, its seeds and R are unchanged.
+- Plan (plan_power on the drawn split, D115 rule 1 + D119 power keys, first_time.power.max_reps 6 because the sealed
+  cells carry 6 seeds each; the rule alone would give R 7): 12 first-time tasks = 7 dev + 5 sealed; R 6, k_F 38,
+  tol_K 0.0387, tol_F 0.0731, held-out tol_K 0.0456, tol_F 0.0851; first-time dev cells per library 304 = 0.408 of 745.
+- Family 1 has no first-time dev task, as in the designed exam: its F and O read "-" (no first-time dev cases)
+  until the final, never 0.
+- Lineage 11's boundary: drop first_time.power.max_reps with sd / budget_frac (ft_settings carries power forward).
