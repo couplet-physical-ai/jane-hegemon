@@ -7104,3 +7104,10 @@ ran 12 % of the scored runs.
 4. **A conformance row refuses a scored cell on any other model** (the model string is already in every row).
 5. **The way back:** D109's eight-run proof gains one run per task on a 6000 box under the paused boot. If those
    runs give the same outcomes as the 4500 runs, the two kinds may be mixed again from lineage 11.
+6. **Overseer, 13:38Z: D114 upheld; the two 6000 boxes never sit idle (D102).** If the scheduler cannot send
+   rehearsals, day shifts or speculative arms to them, they go to work outside the lineage from the boundary on:
+   first the way-back test of rule 5, **run during lineage 10's generation 0** (one run per task on a 6000 box
+   under the paused boot, same seeds as the 4500 proofs), then authors' smokes, dry runs and rehearsals. The
+   reference arm and the D112 re-records count as scored work under rule 2: they may use the 6000 boxes only once
+   the way-back test has shown the same outcomes; until then they stay on 4500 boxes. An idle 6000 lane for more
+   than 30 minutes is a fault to report.
