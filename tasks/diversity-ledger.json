@@ -39,7 +39,8 @@
   "E2 step 2 articulated",
   "E2 step 2 in-hand",
   "E2 step 3 wiping",
-  "E2 step 3 multi-step"
+  "E2 step 3 multi-step",
+  "E2 step 3 lab handling"
  ],
  "vocabulary": {
   "verbs": {
@@ -143,7 +144,8 @@
    "E2 step 2 articulated": "Era 2 step 2 (lineage 10), family 3 articulated, first-time (era2-f3-s2, Nov 24): new mechanisms on the lineage-10 world (lab 0c2757a): close and lock a drawer, a slide gate set to a printed mark, a bolt then a hinged door; lit rooms first (variable, normal); box-mesh and steel-prop heroes; recovery unlatch (withheld)",
    "E2 step 2 in-hand": "Era 2 step 2, family 7 in-hand reorienting, first-time (era2-f7-s2, Nov 24; lineage 10): lit rooms only (lineage 9's family-7 tasks are all dim); the challenge reaches Jane: a facing stop that never latches, restored by REGRASP only (tasks/kit/inhand2.py)",
    "E2 step 3 wiping": "Era 2 step 3 (lineage 11), family 6 wiping and cleaning, first-time (era2-f6-s3, Nov 24): T961's admitted room and deck with a decision other than clearing the area (the wiper is not in its tray: kit:find_tool, kept in the task's own routine file); records on lab 0c2757a",
-   "E2 step 3 multi-step": "Era 2 step 3, family 9 long multi-step jobs (era2-f9-s3, Nov 24, for lineage 11): T891, T890's keyed-turn job design re-staged in T988's admitted kitting room under its bright LED task lamp (authored_for 11)"
+   "E2 step 3 multi-step": "Era 2 step 3, family 9 long multi-step jobs (era2-f9-s3, Nov 24, for lineage 11): T891, T890's keyed-turn job design re-staged in T988's admitted kitting room under its bright LED task lamp (authored_for 11)",
+   "E2 step 3 lab handling": "Era 2 step 3 (lineage 11), family 8 precise lab handling (era2-f8-s3, Nov 24)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -7344,6 +7346,87 @@
     "reorient"
    ],
    "source": "tasks/T891/task.json"
+  },
+  {
+   "task": "T880",
+   "title": "Stand the encoder carton in the scan cradle, barcode end to the reader",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 3 lab handling",
+   "lineage": 11,
+   "status": "ready",
+   "verbs": [
+    "insert",
+    "reorient/stand-up"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, blue flap",
+     "material": "folding board",
+     "state": "standing; stood in a plain 53 x 15 mm slot with its barcode end at the reader (turned end for end in v:reversed)"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T880/task.json"
+  },
+  {
+   "task": "T882",
+   "title": "Stand the microfilm reel box in the scan cradle, barcode end to the reader",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 3 lab handling",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "insert",
+    "reorient/stand-up"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "grey, blue flap",
+     "material": "archival board",
+     "state": "standing; stood in a plain 53 x 15 mm slot with its barcode end at the reader (turned end for end in v:reversed)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T882/task.json"
+  },
+  {
+   "task": "T881",
+   "title": "Seat the archive film cassette in its keyed holder",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 3 lab handling",
+   "lineage": 11,
+   "status": "ready",
+   "verbs": [
+    "insert",
+    "reorient/stand-up"
+   ],
+   "objects": [
+    {
+     "class": "cassette",
+     "colour": "white, blue end cap",
+     "material": "polypropylene",
+     "state": "standing; seated one way round in a keyed 43 x 15 mm slot (turned end for end in v:turned)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T881/task.json"
   }
  ]
 }

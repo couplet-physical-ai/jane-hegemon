@@ -2594,5 +2594,17 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "jane_smoke": {
+  "lab": "0c2757a",
+  "boot": "standard",
+  "library": "lineage 9 seed champion (runs/lineage-9/seed-harness + seed-library 4e311201), L2 on",
+  "script": "scripts/era2_jane_smoke.py",
+  "cells": "validation offsets +16,+17 x reg,hard per condition",
+  "made_by": "era2-f8-s2 (09:00Z Nov 24; findings-step2.md); this block written from that run's rows.json by era2-f8-s3 (D99 note 26: the plan counts a task only from this block)",
+  "run": "/data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f8-s2-20261124T083501Z",
+  "box": "i-084fefa2de2af2f74 (jh-jh-era2-f7-s2-1, g7.8xlarge us-east-1)",
+  "v:turned": "n 4: won with Jane calls 3, won with 0 calls 0, lost with calls 1, lost with 0 calls 0: reaches Jane (L1 RETRY_STAGE, then Jane: REPLAN_TO_OBSERVED 2 of 3 won, REGRASP 1 of 1 won; the loss: robot_verify_miss)",
+  "v:occupied": "n 4: won with Jane calls 2, won with 0 calls 0, lost with calls 2, lost with 0 calls 0: reaches Jane (L1 RETRY_STAGE, then Jane REPLAN_TO_OBSERVED; the 2 losses: cassette not seated after repeated retries)"
+ }
 }
