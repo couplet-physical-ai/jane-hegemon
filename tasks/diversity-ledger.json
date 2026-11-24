@@ -7006,7 +7006,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
