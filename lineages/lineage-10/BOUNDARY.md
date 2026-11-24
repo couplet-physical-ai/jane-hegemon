@@ -341,14 +341,26 @@ D113 rules 2-4 (overseer + Hegemon, 13:01Z; rule 7 13:03Z). Only where the exam 
 10's rule); without it every path is lineage 9's byte for byte.
 
 - **Merge `l10-gate-closed` INSTEAD of `l10-repeat-first`** (it is that branch plus D113), at the same place in P2.
-  **First, in `~/src/hegemon`: hegemon PR #18** (`d113-void-generation`: optional `Pack.voidGeneration`, the exported
-  arm bar). Absent hook = the core exactly as before, so it can land any time before lineage 10 starts; lineage 9 never
-  calls it. Without it the pack still fails closed, but a void generation is recorded by the core as "champion
-  retained" and moves the streak (the pack prints that at load and in the void's lineage.log line).
-  **And the driver patch** `lineages/lineage-10/gate-closed-driver.patch` (scripts/lineages.py, applied in Hegemon's
-  window; `git apply --check` clean on main): the era-2 step end rule treats a void generation as no verdict and applies
-  at the next generation's verdict; the verdict rows say "void". Without it a void generation 1 of lineage 10 ends the
-  lineage as if the champion were retained (`end_after_gen` 1) and its carried candidates never run.
+  **jh-gate-review (Nov 24, 14:10Z): SHIP** (review `/data/jane-hegemon/diag/l10-gate-review.md`; its final branch
+  commit is named in `/data/jane-hegemon/era2/freeze-l10.md` "jh-gate-review"). It added D113 rule 8 and closed a rule-4
+  hole on the branch. Apply the rule paragraph from the branch's `gate-closed-BOUNDARY.patch` with `rule_variant.py ...
+  ship`. The BOUNDARY.md hunk of that patch is already in this file: do not apply it again.
+  **The core step (jh-gate-review, 14:06Z): hegemon PR #18 is merged on GitHub as `78d374e5e77984bfe8ec66ae6064afbf55fead79`**
+  (`d113-void-generation`: optional `Pack.voidGeneration`, the exported arm bar; tree identical to eaa907f). The local
+  core checkout `~/src/hegemon` was NOT pulled: it stays at 4c960f8, which lineage 9 runs from (unit `jane-lineage-9`:
+  `node ~/src/hegemon/core/cli.ts`; a crash restart loads that working tree; nothing pulls it automatically).
+  **Update the core checkout to `78d374e5` after lineage 9's final ends and before lineage 10 starts**
+  (`git -C ~/src/hegemon fetch -q origin && git -C ~/src/hegemon merge --ff-only 78d374e5`), then, from a worktree of
+  main with `l10-gate-closed` merged, run the pack suites against it, single worker
+  (`node --test --test-concurrency=1 pack/test/*.test.ts`): all green, and `gate-closed-e2e.test.ts` must take its hook
+  branch (no "NOT honoured" line in its run). Without the update the pack still fails closed, but a void generation is
+  recorded by the core as "champion retained" and moves the streak (the pack prints that at load and in the void's
+  lineage.log line).
+  **The driver patch is on main** (jh-gate-review, scripts/lineages.py; `gate-closed-driver.patch` on the branch is the
+  same diff): the era-2 step end rule treats a void generation as no verdict and applies at the first generation that
+  has a verdict (two voids in a row stop nothing either); the verdict rows say "void"; LAST.md carries a `VOID: lineage-N
+  gen K ...` line until generation K+1's verdict (D113 rule 11: Hegemon looks at the rig before it finishes; the event is
+  the pack's `generation-void`). Inert without a `void.json` (lineage 9 cannot have one).
 - **Exam keys:** none new. `"champion_repeat": {"gate": true, "from_gen": 1, "guard": true, "lanes": "first"}` as in
   the repeat-first section; D113's 90 % and 6 h are code constants (the 90 % is the core's own arm bar).
 - **Rule 2:** the repeat counts only with at least 90 % of the dev split's expected runs valid (hegemon `armComplete`,
@@ -360,14 +372,15 @@ D113 rules 2-4 (overseer + Hegemon, 13:01Z; rule 7 13:03Z). Only where the exam 
   (stage keeps its finished arms); stored but short -> its cells that are not valid run once more under
   `g<K>-champ-repeat-r1` (stage eval's new `cells` filter: only those cells, off and on, every kept night; stored
   cells kept). Bound: 6 h after the last candidate's dev arm finished (newest `rounds/<id>/arms/dev-*.json`). Still
-  short after the one rerun, or at the bound -> **void**: `gens/gen-K/void.json` (cause, the repeat's valid / expected /
+  short when the one rerun has ended, or at the bound, whichever comes first (D113 rule 9) -> **void**: `gens/gen-K/void.json` (cause, the repeat's valid / expected /
   needed, the rerun, last arm, deadline, the candidates to carry), event `generation-void`, a lineage.log line
   `gen K VOID (D113 rule 3): ...`, the repeat and guard-repeat runs of K stopped; every candidate's gate reason
   "generation K is void (D113 rule 3): <cause>"; `Pack.voidGeneration` hands the cause to the core: record.json
   `void`, no promotion, ledger `note` (no `champion-retained`), the streak unchanged, `state.gen` = K, and the loop
   goes straight on to K+1. The candidates (but no-change ones and any with an operator ruling) get D92 rulings
-  `rounds/<id>/instrument-void.json` `carry: {gen: K+1}`: generation K+1 carries them like any D92 carry, at most
-  count - 1 (the drafter keeps a slot). Nothing waits for an operator; the only wait is that generation's verdict, at
+  `rounds/<id>/instrument-void.json` `carry: {gen: K+1}`: generation K+1 is generation K run again whole (D113 rule 8,
+  jh-gate-review): its carries take every slot, the drafter's included, so the core does not call the drafter; the
+  generation after drafts normally (D92 carries a round once). Nothing waits for an operator; the only wait is that generation's verdict, at
   most 6 h after its last candidate's dev arm.
 - **Rule 4:** under the key every dev selection call of a generation >= from_gen goes through the D105 gate (the old
   `lastRunDir` condition is gone; the pack's screen records the run dir, so a restarted process with every dev arm
@@ -460,7 +473,8 @@ Rewritten by era2-freeze-l10 (Nov 24 ~14:00Z); the working log with every result
      `/data/jane-hegemon/driver/refarm-boxes-lineage-10.json` before generation 0's round ends.
    - P4: `l10-tenant-rule` (dry run 10:58Z clean: 8 of 8 Era-2 boxes DEFER -> "busy (ours)"):
      `timeout 900 python3 scripts/tenant_dryrun.py --prefix jh-era2-` from a worktree at the branch, then merge.
-   - A core update (hegemon PR #18), if jh-gate-review merged one, after lineage 9's final (D113 section).
+   - The core update: `~/src/hegemon` to hegemon `78d374e5` (PR #18, merged 14:06Z) after lineage 9's final ends and
+     before lineage 10 starts, then the pack suites against it (D113 section).
    - jh-gen-label's fix list ("gen 0" in state.json/LAST.md during generation 1) when it arrives.
    - Read lineage 10's first rt dir (D110 section) and the first `libscan` events.
 
