@@ -37,6 +37,31 @@ class QuotaPlanTest(FleetTest):
         self.assertEqual(p["shortfall"], 0)
         self.assertEqual(p["est_usd"], 1.8)
 
+    def test_launch_types_file_restricts_a_campaigns_ladder(self):
+        """D114: $FLEET_DIR/launch-types.json {campaign: [types]} limits the ladder of that campaign only (no --type)."""
+        from unittest import mock
+        seen = []
+        real = plan.make_plan
+
+        def spy(lanes, hours, own, head, spot, regions, types, *a, **k):
+            seen.append(list(types))
+            return real(lanes, hours, own, head, spot, regions, types, *a, **k)
+        with mock.patch.object(ops.planner, "make_plan", spy):
+            ops.build_plan(4, 1, campaign="jh-l1")
+            self.assertEqual(seen[-1], config.LAUNCH_TYPES)                       # no file: the ladder as before
+            with open(os.path.join(self.tmp, "launch-types.json"), "w") as f:
+                json.dump({"jh-l1": ["g7.8xlarge", "c7i.8xlarge"]}, f)
+            ops.build_plan(4, 1, campaign="jh-l1")
+            self.assertEqual(seen[-1], ["g7.8xlarge"])                            # never a g7e (RTX PRO 6000) rung
+            ops.build_plan(4, 1, campaign="jh-era2-x")
+            self.assertEqual(seen[-1], config.LAUNCH_TYPES)                       # other campaigns unchanged
+            ops.build_plan(4, 1, campaign="jh-l1", types=["g7e.4xlarge"])
+            self.assertEqual(seen[-1], ["g7e.4xlarge"])                           # an explicit --type wins
+            with open(os.path.join(self.tmp, "launch-types.json"), "w") as f:
+                f.write("{not json")
+            ops.build_plan(4, 1, campaign="jh-l1")
+            self.assertEqual(seen[-1], config.LAUNCH_TYPES)                       # unreadable: as before
+
     def test_lanes_per_box(self):
         self.assertEqual(config.lanes_for("g7e.4xlarge"), 4)
         self.assertEqual(config.lanes_for("g7.8xlarge"), 6)

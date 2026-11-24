@@ -10,6 +10,7 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 from . import aws, config, cpu, guard, health, inventory, plan as planner, quota, share, state
@@ -200,10 +201,21 @@ def class_types(cls: str, types=None) -> list[str]:
     return list(types)
 
 
+def campaign_types(campaign: str | None, cls: str = "gpu") -> list[str] | None:
+    """D114 (lineage 10+: scored cells on one GPU model): the operator file $FLEET_DIR/launch-types.json
+    {campaign: [types]} restricts a campaign's launch ladder when no --type is given (e.g. {"jh-l1": ["g7.8xlarge"]}:
+    the warm pool never adds an RTX PRO 6000 box to the lineage's lanes). Absent file or campaign: the ladder as before."""
+    try:
+        v = json.loads((Path(config.fleet_dir()) / "launch-types.json").read_text()).get(campaign or "")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return [str(t) for t in v if config.box_class(str(t)) == cls] or None if isinstance(v, list) else None
+
+
 def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=False,
                spot_type="persistent", st=None, tagged=None, cls="gpu", cpu_per_lane=None,
                od_usd_h_cap=None, od_regions=None) -> dict:
-    types = class_types(cls, types)
+    types = class_types(cls, types or campaign_types(campaign, cls))
     for r in regions or []:
         why = config.region_refusal(r, campaign)
         if why:

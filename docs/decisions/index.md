@@ -7104,3 +7104,25 @@ ran 12 % of the scored runs.
 4. **A conformance row refuses a scored cell on any other model** (the model string is already in every row).
 5. **The way back:** D109's eight-run proof gains one run per task on a 6000 box under the paused boot. If those
    runs give the same outcomes as the 4500 runs, the two kinds may be mixed again from lineage 11.
+6. **Overseer, 13:38Z: D114 upheld; the two 6000 boxes never sit idle (D102).** If the scheduler cannot send
+   rehearsals, day shifts or speculative arms to them, they go to work outside the lineage from the boundary on:
+   first the way-back test of rule 5, **run during lineage 10's generation 0** (one run per task on a 6000 box
+   under the paused boot, same seeds as the 4500 proofs), then authors' smokes, dry runs and rehearsals. The
+   reference arm and the D112 re-records count as scored work under rule 2: they may use the 6000 boxes only once
+   the way-back test has shown the same outcomes; until then they stay on 4500 boxes. An idle 6000 lane for more
+   than 30 minutes is a fault to report.
+
+**D113 addendum (Hegemon, Nov 24 13:46Z): three readings fixed after the gate was built** (branch
+`l10-gate-closed`, worker jh-gate-closed; it confirmed the four gaps in the code and reproduced the fail-open
+path on a copy of lineage 9's generation 1).
+8. **A void generation is run again whole.** All of its candidates are carried into the next generation and take
+   its slots, the drafter's included; the drafter drafts again in the generation after. Reason: rule 3 promises
+   that no idea is lost unmeasured, and a generation with two carried candidates and one new one would be compared
+   on a different footing from the one that was voided.
+9. **When the void is called:** after the one rerun of the missing cells has ended short, or 6 h after the last
+   candidate's arm finished, whichever comes first.
+10. **"Each arm" in rule 2** is the repeat's dev arm, counted the way the core counts a candidate's dev arm (90 %
+   of the expected runs valid). The guard repeat stays measurement only (D109 rule 6) and never voids.
+11. **The end rule does not read a void generation as a verdict.** A step lineage that ends after generation 1
+   ends after the first generation that has a verdict. Two void generations in a row stop nothing either, but
+   Hegemon is told at the first and looks at the rig before the second finishes.

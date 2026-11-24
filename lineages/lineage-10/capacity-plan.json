@@ -1,0 +1,11 @@
+{
+ "_doc": "Lineage 10's pre-registered capacity plan (D114, Nov 24 13:35Z; overseer rule 6 13:38Z). Every scored cell (dev, guard, held-out, the champion repeat, the reference arm, admission records) runs on ONE GPU model and box class: NVIDIA RTX PRO 4500 Blackwell Server Edition on g7.8xlarge (32 vCPU, 6 lanes). The lanes scheduler has no way to send only some kinds of work to a box (routing by kind of work is lineage 11), so lineage 9's two RTX PRO 6000 boxes (jh-l1-1 i-076da6f53950cf624, jh-l1-5 i-09888443a3871c7f9, g7e.4xlarge, 4 lanes each) leave lineage 10's lanes at the boundary (BOUNDARY.md 'D114 hand-over': campaign jh-l1 -> jh-era2-pool6k, authors' smokes and dry runs, never a FINAL record) and the target is 72 lanes = 12 x g7.8xlarge (lineage 9's 80 minus those 8). Spot first toward lanes_target, then on-demand G in us-east-1/us-east-2 up to lanes_floor (D64, unchanged); margin_floor as lineage 9's minus the 8 lanes. The fleet's launch ladder must not add a g7e box to jh-l1: driver/launch-types.json {\"jh-l1\": [\"g7.8xlarge\"]} (fleet plan/up read it; written at the boundary).",
+ "gpu": {"model": "NVIDIA RTX PRO 4500 Blackwell Server Edition", "type": "g7.8xlarge"},
+ "on_demand": {
+  "lanes_target": 72,
+  "regions": ["us-east-1", "us-east-2"],
+  "lanes_floor": 72,
+  "margin_floor": 62
+ },
+ "override": {}
+}

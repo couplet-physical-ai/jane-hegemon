@@ -234,8 +234,9 @@ to the exam or the digest.
 - **What the operator does before generation 0's round ends (best: before lineage 10 starts):**
   1. book lanes on such boxes (`python3 scripts/era2_box.py book --worker hegemon --box <id> --lanes <n> --minutes 120
      --lab-commit ff45e74 --purpose "lineage 10 reference arm"`, then `extend` until the result exists). The ff45e74 tree is
-     beside READY on f3-s2-1, f1-known-1, f3-known-2, f7-known-1, f7-s2-1, f6-s2-1, pool-1, pool-2 (g7.8xlarge = scoring
-     class: the f*- boxes). Size: lineage 9's arm ran 49 cells in 33 min on 4 lanes; lineage 10's first-time dev block
+     beside READY on the US g7.8xlarge Era-2 boxes (RTX PRO 4500, D114: f3-s2-1, f1-known-1, f3-known-2, f7-known-1,
+     f7-s2-1, f6-s2-1 at the time of writing; `scripts/era2_box.py list` shows "scoring class"). Never the Tokyo pool
+     (L40S) and never the RTX PRO 6000 boxes until D114's way-back test has passed. Size: lineage 9's arm ran 49 cells in 33 min on 4 lanes; lineage 10's first-time dev block
      is about 128 cells: 4 lanes for about 90 min.
   2. write `/data/jane-hegemon/driver/refarm-boxes-lineage-10.json` = `{"<box id>": <lanes>, ...}`. The spawn then
      starts the arm with `JH_REFERENCE_ARM_BOXES=@<that file>` (stage.refarm.boxes_file): only those lanes, an ordinary
@@ -246,43 +247,222 @@ to the exam or the digest.
   /data/jane-hegemon/reference/ref-r1rs-2c7c6cb5` in a unit of the same name; same job id, it resumes its state).
 - **Fallback** if this code were not on main: the operator procedure of `/data/jane-hegemon/diag/l9-reference.md`.
 
+## D114 hand-over: the two RTX PRO 6000 boxes leave lineage 10's lanes (by hand; era2-freeze-l10 chose D114 option b)
+
+From lineage 10 every scored cell runs on RTX PRO 4500 g7.8xlarge (D114 rule 2). The lanes scheduler cannot send only
+some kinds of work to a box (routing by kind of work is lineage 11), so lineage 9's two RTX PRO 6000 boxes
+(jh-jh-l1-1 i-076da6f53950cf624, jh-jh-l1-5 i-09888443a3871c7f9, g7e.4xlarge, 4 lanes each) leave the lineage's
+campaign. `lineages/lineage-10/capacity-plan.json` = 72 lanes (12 x g7.8xlarge), the GPU named. They never sit idle
+(D114 rule 6): they go to the Era-2 pool.
+
+1. **As soon as lineage 9 has ended** (jane-lineage-9 inactive; its final's lanes done), ideally before lineage 10's
+   first lanes, Hegemon or the hand-over worker he names, from the live checkout:
+   `cd ~/src/jane-hegemon && AWS_PROFILE=exowatt-sso timeout 1200 python3 lineages/lineage-10/d114-tools/handover.py`
+   (dry run: every check), then the same with `--apply`. It refuses while lineage 9 runs or any of our lanes runs
+   on either box (if lineage 10's gen 0 already put lanes there, wait for them to finish: never kill a scored lane).
+   It writes `$FLEET_DIR/launch-types.json` = `{"jh-l1": ["g7.8xlarge"]}` (the warm pool never launches a g7e box into
+   jh-l1 again) and moves both boxes to campaign `jh-era2-pool6k` (lane-pool tag + fleet state record under the
+   fleet lock, through the fleet's own guard). Nothing is stopped, started or killed.
+2. **Right after** (the Era-2 hand-over worker): one line each in `/data/jane-hegemon/era2/box-share.txt` and
+   `/data/jane-hegemon/era2/BOXES.md` ("jh-era2-pool6k: jh-jh-l1-1 + jh-jh-l1-5, us-east-2 g7e.4xlarge RTX PRO 6000,
+   4 lanes each: iteration only (era2_box.py refuses --final), first D114's way-back test, then authors' smokes, dry
+   runs and rehearsals; never a FINAL record, never an exam lane"); lab trees:
+   `python3 -m stage prepare --box <id> --lab-commit 0c2757a` then `--lab-commit ff45e74` (READY = ff45e74; with
+   `JH_EXAM=pack/exams/lineage-10.json` in the environment so the bundle is lean); then
+   `JH_EXAM=$PWD/pack/exams/lineage-10.json python3 -m stage purge-packages --box <id> --authoring --sealed-of
+   pack/exams/lineage-10.json --verify` must exit 0 before any cell (D108 rule 12).
+3. **First job: D114 rule 5's way-back test** during lineage 10's generation 0: one run per task of D109's eight-run
+   proof on a 6000 box under the paused boot, the same cells and seeds as the 4500 runs (diag/paused-boot.md table
+   "(a) + (b)": T461 v:jam hard 960063, T917 nominal reg 960017, T932 nominal reg 960000, T972 nominal reg 960000,
+   T911 nominal reg s960000 with library 4e311201), runner `/data/jane-hegemon/scratch/jh-paused-boot/pb_run.py`
+   (build / libspecs / setup / enqueue / lane with LAB_BOOT=paused), compare with `pb_cmp.py` and
+   `lineages/lineage-10/paused-boot-tools/counts.py`. Same outcomes -> the kinds may mix again from lineage 11.
+   Until it has passed, the reference arm and the D112 re-records stay on RTX PRO 4500 boxes.
+4. An idle 6000 lane for more than 30 minutes is a fault to report (D114 rule 6).
+- Conformance (D114 rule 4): a row that refuses a scored cell on another model needs per-cell validity in
+  stage/lanes.py (a dispatch path) and goes to lineage 11; in lineage 10 rule 2 is held by the capacity plan, the
+  campaign move and launch-types.json.
+
+## D105: the champion repeat gets lanes first (jh-repeat-first, Nov 24; branch `l10-repeat-first` f5047112)
+
+Overseer's order: **the champion repeat gets lanes before the candidates' remaining arms, so it always finishes first;
+it is never left to chance.** In lineage 9's generation 1 the repeat's arms (`g1-champ-repeat-off/-on`, 2 nights, 1334
+cells) were ordinary jobs among every candidate's dev arms; lineage 10's selection gate needs the file it writes
+(`evals/g<K>-champ-repeat.json`, exam `champion_repeat.gate`), so a late repeat holds every verdict.
+
+- **Exam key (P3, hand-written on top of the builder's output, beside the D105 gate):**
+  `"champion_repeat": {"gate": true, "from_gen": 1, "lanes": "first"}` (today's lineage-10 exam has the first two;
+  add `lanes`; the exam digest changes, so it goes in before the freeze). Any other value of `lanes` is refused when
+  the pack loads.
+- **What it does:** the pack adds `--lanes-first` to the repeat's `stage.round eval` (dev only; the D109 guard repeat
+  and every candidate call are unchanged); the eval puts the lane-job key `lanes_first` on the repeat's dev arms
+  (off and on, every kept night; a routed arm's MuJoCo part inherits it). `stage/lanes.py`: such a job marks itself in
+  `fleet/first-waiting.json` while it has cells and no free lane (`why` lanes) or no L2-on slot (`why` l2cap); every
+  other scored arm (dev, guard, held-out) of its backend then leaves freed lanes to it (an L2-on arm also freed L2-on
+  slots; an L2-off arm is not held back by an L2-cap wait), and starts no tail duplicate meanwhile.
+- **Order:** a night's rehearsal (JH_REHEARSAL_FIRST; the repeat yields to it like any scored arm and keeps its own
+  mark fresh meanwhile, so the candidates' arms wait too) > the champion repeat > the candidates' scored arms > a
+  speculative arm (D64; it waits for every marked job, the repeat included). Days and nights never yield to it.
+  **Bound:** an arm leaves a free lane at most YIELD_MAX_S = 90 s (after a rehearsal's own 90 s at most), so nothing
+  starves if the repeat cannot use the lane. **No preemption:** a running cell always runs to its end.
+  **Scope:** a scripts/rehearse.py rehearsal orders only its own jobs (its marks carry its tag); the reference arm on
+  its booked lanes neither marks nor yields.
+- **Absent key = lineage 9 byte for byte:** lineage 9's exam digest acde8da4dc8fe2ab and check-ready PASS from the
+  branch (`scripts/push_digest.py`); lineage 9's bundle content id c29d50327 from the branch = from main e99ceb6e (no
+  bundled file changed); specs, lane scripts and job ids unchanged (the key is a job key, never in a spec; test
+  `stage/tests/test_lanes_first.py`); no lineage exam on main has the key. The one runtime difference without the key:
+  an arm with a free lane checks that `fleet/first-waiting.json` exists (absent: nothing read).
+- **Simulation** (`lineages/lineage-10/repeat-first-tools/sim.py`: the real JobRun dispatch on lineage 9 gen 1's shape:
+  80 lanes, L2-on cap 44, three candidates' dev arms from +0/+33/+83 min, 2 nights x (559 off + 140 on) each, the repeat
+  from +22 min (2 x (559 + 108)), a night's rehearsal of 240 cells, recorded episode times): the repeat finishes at
+  **185 min without the key (163 min after its start), 96 min with it (74 min)**; the candidates at 220/250/269 min
+  without, 246/257/270 with; the night 35.5 vs 34.0 min; the generation's end 269 vs 270.5 min.
+- **Tests:** `stage/tests/test_lanes_first.py` (20: order, bound, L2-on slots, rehearsal ahead, speculative last, no
+  preemption, no duplicate, key absent, scope, reference arm, round plumbing, CLI, a small simulation),
+  `pack/test/repeat-lanes.test.ts` (4: only the repeat's eval call carries `--lanes-first`); stage suite 491 OK; pack
+  repeat/gate/guard/pairing/speed/pack 32 OK.
+- **Merge:** next on main after P2 (l10-narrow, l10-cell-bundle, l10-paused-boot are on main already); merges cleanly on
+  main e99ceb6e. Scratch merges of origin/l10-paused-boot 60e70b0 and origin/l10-refarm-lanes f8cad2b into the branch
+  (not pushed): their conflicts (pack/pack.ts, guardrepeat.test.ts; stage/lanes.py's cell-bundle hunks) are the
+  squash-merge duplicates only; resolved to the branch side, every file equals the branch (both are already on main).
+  Do not merge those two branch tips again.
+- **What the D105 gate does if the repeat is unfinished:** closed by `l10-gate-closed` (D113 section below), which
+  contains this branch: merge `l10-gate-closed` INSTEAD of `l10-repeat-first`.
+- **A later dry run must cover** (dry3 runs without this): a generation >= 1 with `lanes: "first"` in the exam, on
+  shared lanes with candidates' dev arms: the `champion-repeat finished` event before every candidate's dev
+  `arm-complete`; `lanes-waiting` events with reason "champion repeat first" on candidate arms; an L2-on slot handed
+  to the repeat at the cap; the night rehearsals' timing unchanged; and a pack restart after one candidate's dev arm
+  is cached (the gate hole above).
+
+
+## D113: the gate fails closed (jh-gate-closed, Nov 24; branch `l10-gate-closed`, contains `l10-repeat-first`)
+
+D113 rules 2-4 (overseer + Hegemon, 13:01Z; rule 7 13:03Z). Only where the exam has `champion_repeat.gate` (lineage
+10's rule); without it every path is lineage 9's byte for byte.
+
+- **Merge `l10-gate-closed` INSTEAD of `l10-repeat-first`** (it is that branch plus D113), at the same place in P2.
+  **First, in `~/src/hegemon`: hegemon PR #18** (`d113-void-generation`: optional `Pack.voidGeneration`, the exported
+  arm bar). Absent hook = the core exactly as before, so it can land any time before lineage 10 starts; lineage 9 never
+  calls it. Without it the pack still fails closed, but a void generation is recorded by the core as "champion
+  retained" and moves the streak (the pack prints that at load and in the void's lineage.log line).
+  **And the driver patch** `lineages/lineage-10/gate-closed-driver.patch` (scripts/lineages.py, applied in Hegemon's
+  window; `git apply --check` clean on main): the era-2 step end rule treats a void generation as no verdict and applies
+  at the next generation's verdict; the verdict rows say "void". Without it a void generation 1 of lineage 10 ends the
+  lineage as if the champion were retained (`end_after_gen` 1) and its carried candidates never run.
+- **Exam keys:** none new. `"champion_repeat": {"gate": true, "from_gen": 1, "guard": true, "lanes": "first"}` as in
+  the repeat-first section; D113's 90 % and 6 h are code constants (the 90 % is the core's own arm bar).
+- **Rule 2:** the repeat counts only with at least 90 % of the dev split's expected runs valid (hegemon `armComplete`,
+  the bar a candidate's dev arm passes; with an older core the same inline expression, pinned by a test); the paired
+  comparison uses the cells valid on both sides (`compare`).
+- **Rule 3:** before any candidate is gated the pack settles the repeat (`pack/repeatgate.ts` `settleRepeat`, in the
+  pack's screen once every round has ended, and before a candidate's dev evaluate returns): complete -> no wait (the
+  normal case with `lanes: "first"`); still running -> wait; ended without its file -> run once more under its own tag
+  (stage keeps its finished arms); stored but short -> its cells that are not valid run once more under
+  `g<K>-champ-repeat-r1` (stage eval's new `cells` filter: only those cells, off and on, every kept night; stored
+  cells kept). Bound: 6 h after the last candidate's dev arm finished (newest `rounds/<id>/arms/dev-*.json`). Still
+  short after the one rerun, or at the bound -> **void**: `gens/gen-K/void.json` (cause, the repeat's valid / expected /
+  needed, the rerun, last arm, deadline, the candidates to carry), event `generation-void`, a lineage.log line
+  `gen K VOID (D113 rule 3): ...`, the repeat and guard-repeat runs of K stopped; every candidate's gate reason
+  "generation K is void (D113 rule 3): <cause>"; `Pack.voidGeneration` hands the cause to the core: record.json
+  `void`, no promotion, ledger `note` (no `champion-retained`), the streak unchanged, `state.gen` = K, and the loop
+  goes straight on to K+1. The candidates (but no-change ones and any with an operator ruling) get D92 rulings
+  `rounds/<id>/instrument-void.json` `carry: {gen: K+1}`: generation K+1 carries them like any D92 carry, at most
+  count - 1 (the drafter keeps a slot). Nothing waits for an operator; the only wait is that generation's verdict, at
+  most 6 h after its last candidate's dev arm.
+- **Rule 4:** under the key every dev selection call of a generation >= from_gen goes through the D105 gate (the old
+  `lastRunDir` condition is gone; the pack's screen records the run dir, so a restarted process with every dev arm
+  cached is gated). Rows it cannot find, no run dir, or a short repeat with no void decided -> the gate throws with the
+  reason (the core stops, the driver restarts it, a repeat failure blocks visibly); never a fallback to the stored
+  generation-0 cells, never a skip.
+- **Verdict paths under the key, each tested** (`pack/test/gate-closed.test.ts` unless named): fresh generation (path
+  1); restart / resumed after a crash with cached arms, the core's screen settling from disk (path 2; reproduced on
+  9d9c51e with `gate-closed-tools/repro-d.ts`: no D105 comparison at all; here a throw before screen, the comparison
+  after it); partial repeat -> rerun of exactly its missing cells -> verdict on merged rows (path 3); void at the
+  bound with an injected clock, and a restart after the void (path 4); a carried (D92) candidate; the guard (D109 rule
+  6: the guard repeat is measurement only, its absence neither voids nor blocks; the final and the guard gate are
+  untouched); the real core through a void generation 1 and generation 2's carries (`gate-closed-e2e.test.ts`, both
+  core flavours); the driver's end rule on a void (`scripts/tests/test_void_gen.py`, in the driver patch).
+- **Replay on a copy of lineage 9's live generation 1** (`gate-closed-tools/replay_setup.py` + `replay.ts`; the
+  champion repeat as it stood at 13:35:52Z: L2-off 259 and 295 of 559 cells per night, L2-on done, so 259 of 559 cells
+  valid on both nights; the candidates' dev arms are stand-ins because their nights still run; outputs in
+  `/data/jane-hegemon/era2/gate-closed-replay/`): the rerun asked for the 300 missing cells, then void at the injected
+  bound (record `void`, streak 0, 3 rulings; generation 2 would carry 2 of the 3, the third "no slot left"); the rerun
+  completed -> the normal D105 verdict; the same copy with 9d9c51e's pack: all three candidates judged with no D105
+  comparison at all.
+- **Lineage 9 unchanged:** digest acde8da4dc8fe2ab match + check-ready PASS from the branch (`push_digest.py`);
+  bundle content id c29d50327 = main; no lineage exam on main has the gate key besides lineage 10's.
+- **Interim (D113 rule 7), only if `l10-gate-closed` is NOT merged** (then merge `l10-repeat-first` alone and keep the
+  rule's interim paragraph): nothing in the code enforces it today; text alone would let the driver act on a
+  promotion. What must wait for Hegemon's hand-check entry, read from one operator file per lineage, e.g.
+  `driver/d113-handcheck-lineage-10.json` `{"gen": {"1": {"result": "confirmed"|"overturned", "decision": "<log
+  entry>"}}}` written when the entry is in the decisions log: (1) `scripts/lineages.py` `end_rule_retained` (the era-2
+  step's seed carry, "adopted or not"): a champion promoted at a generation >= from_gen with no confirmed entry seeds
+  nothing: lineage 11's override is written from the record's `championBefore` instead; (2) `end()`: `adopted` is
+  false while any promotion lacks a confirmed entry (`ended.json` says "adoption pending the D113 hand check"), so
+  `seed()` never takes its library; the final itself may run (it is a measurement); (3) `verdict_rows` / LAST.md / the
+  reports: "promoted (pending D113 hand check)", never "promoted". The pack needs nothing for it. A void generation
+  pauses promotion only: no wait anywhere. This is a driver patch of about 30 lines in Hegemon's window; not written
+  here (the ruling asks for it only without this branch).
+- **A dry run must show** (one generation >= 1 with the key): the line `D113: ... this hegemon core records a void
+  generation (Pack.voidGeneration)` at the pack's load; `champion-repeat` `accepted` (valid/expected) before the first
+  candidate's gate log line; no `generation-void`. If a box is free, a second run with the repeat's lanes cut short
+  must show `rerun-started` with the missing cells, then either `accepted` or `generation-void` + record `void` + the
+  end rule's "applies at gen K+1's verdict" line, and generation K+1 drafting with the carried candidates.
+
 ## The order on the night
 
-Rewritten by era2-freeze-l10 (Nov 24, ~11:10Z), line by line what happens; the working log with every result is
-`/data/jane-hegemon/era2/freeze-l10.md`. **Nothing here holds a lineage**: the driver runs 9 -> 10 by itself.
+Rewritten by era2-freeze-l10 (Nov 24 ~14:00Z); the working log with every result is
+`/data/jane-hegemon/era2/freeze-l10.md`, the successor's runbook `/data/jane-hegemon/era2/handoff-era2-freeze-l10.md`.
+**Nothing here holds a lineage**: the driver runs 9 -> 10 by itself.
 
-1. **Already on main** (each push: lineage 9's digest acde8da4dc8fe2ab and check-ready PASS before and after):
-   - fd4e6db, 6b5d681 `scripts/era2.py` (plan --step 2 --allow-short, notes 25-26, D111 cuts that survive the driver's
-     graduation, era2.withdrawn, era2.sealed_cuts_file); b81c71c `l10-conformance` + `d105-gate`; 56ef4d5 era2_box.py
-     shutoff tag tied to bookings; **b09f4f0 `pack/exams/lineage-10.json` + `pack/ADOPTION-RULE.lineage-10.md`** (the
-     first version: from here on the driver can never copy lineage 9's exam). The exam is rebuilt at the cut-off.
-   - `/data/jane-hegemon/driver/night-remote-lineage-10.json` (jh-night from generation 1, as lineage 9).
-2. **P1, in Hegemon's window (restarts the driver):** `scripts/lineages.py` = the final runs with the lineage's pinned
-   JH_SRC_REF (until now `lineage.sh final` took the live HEAD) + `world-marker.patch` + `libscan-hook.patch` +
-   `sealed-purge.patch` (with test fakes and a block test). The restart also loads main's `scripts/era2.py` into the
-   driver (it caches the module): without it the boundary would rotate with the old code (no cuts after graduation).
-3. **P2, right after P1:** `l10-narrow`, `l10-cell-bundle`, `l10-paused-boot` (code only, key-gated), the reference
-   arm in its own unit (lineage 10+), the night box's /usr sync fix, the kit's last sealed-id mentions, a test fix.
-   After P1 lineage 9 reads none of it (lanes pinned 1ba3aae, final pinned, no night/ file, no runtime-key input).
-4. **The cut-off** (Hegemon: lineage 9's generation-1 nights have ended): tasks READY on main then are the exam's.
-   **P3:** `l10-veil-scrub` + the folded `boundary.patch` (vlm cells + narrow night order + D110's frozen veil hunks)
-   + the final `pack/exams/lineage-10.json` and rule (rebuilt: `era2.py plan --step 2 --allow-short` from that main,
-   B's D111 table, the keys that passed their proofs) + `FREEZE.md`.
-5. **Lineage 9's verdict at generation 1, then its final if promoted** (pinned bundle). Nothing to do.
-6. **The driver's boundary** (no human step): 3b applies `boundary.patch` and commits it; 4 graduates into the
-   hand-written exam (lineage 9's known + first-time dev; its 4 sealed tasks: the Vault's ft-carry if retained, the
-   final's release if promoted; T915 withdrawn by era2.withdrawn; D111 cuts re-applied, the sealed ones from
-   `era2.sealed_cuts_file`); 5 keeps the hand-written rule; 6 live sync + checklist; the freeze (Vault draw,
-   digest) then the D108 rule-12 sealed purge over every running box (**rc != 0 blocks the start, retried hourly**:
-   no sealed-task cell may run on any box of ours around the boundary); start; the world marker.
-7. **By hand at the boundary (Hegemon), none of them holds the lineage:**
-   - P4: `l10-tenant-rule` (dry run 10:58Z clean: 8 of 8 Era-2 boxes DEFER -> "busy (ours)", none idle);
+1. **On main before the cut-off** (each push: L9-DIGEST read, `scripts/push.sh acde8da4dc8fe2ab`, digest match,
+   check-ready PASS):
+   - `scripts/era2.py` step-2 builder (fd4e6db, 6b5d681, ff441cd strict D111, 39771acf rule C read on the family as it
+     enters); b81c71c l10-conformance + d105-gate; 56ef4d5 era2_box shutoff tag.
+   - **P1 3d86769 `scripts/lineages.py`**: the final pinned to the lineage's src_ref, world-marker, libscan hook, the
+     D108 rule-12 sealed purge after the freeze (rc != 0 blocks the start, retried hourly), the D108 rule-7 jh-l1
+     old-bundle purge once after the freeze for a per_cell exam (never blocks). e99ceb6e jh-night-fromgen.
+   - **P2 6aaa0ac** l10-narrow, l10-cell-bundle, l10-paused-boot (key-gated), the reference arm in its own unit
+     (lineage 10+), kit sealed-id lines; 36ccfd36 l10-refarm-lanes (Addendum 2) + `driver/refarm-boxes-lineage-N.json`;
+     52b25a75 guard repeat via `champion_repeat.guard`; a6f3dc4c D114 capacity plan (72 lanes) + fleet
+     `launch-types.json`; a8e318e6 D114 hand-over tool; fa094ee1 the two red tests green.
+   - `pack/exams/lineage-10.json` + rule: a valid exam has been on main since b09f4f0 (the driver can never copy
+     lineage 9's); the pre-cut-off version (4e7b839) has no lane_boot / per_cell / D110 / lanes keys.
+   - `/data/jane-hegemon/driver/night-remote-lineage-10.json` (jh-night from generation 1).
+2. **The cut-off** (Hegemon writes the minute in box-share.txt: lineage 9's last generation-1 night has ended).
+   Tasks READY on main and with rows in era2-l10-records' `l10-conditions.json` then are the exam's (strict D111: a
+   task without a row is cut whole).
+3. **P3, one script** (`/data/jane-hegemon/scratch/era2-freeze-l10/p3.sh`; the handoff has the exact call), after
+   three signals: the cut-off minute, Hegemon's D112 rule-1 call (dry3 PASSED -> `--paused`), jh-gate-review's verdict
+   line in freeze-l10.md (SHIP -> `--gate ship`, else `--gate interim`):
+   - code push: night.remote /usr sync (b84635b) + `l10-veil-scrub` (7368b38) + the folded `boundary.patch` (0f2fa12)
+     + `l10-gate-closed` (SHIP: it contains l10-repeat-first) or `l10-repeat-first` alone; the full suite green on that
+     tree first (freeze gate); then
+   - exam + rule push: `build_l10.py --pin ff45e74 --per-cell --repeat-lanes-first [--paused] --conditions
+     l10-conditions.json --undecided cut --dim-rule` + `night.ship_style "refuse"` + `veil.shift_times "staggered"`,
+     the D107 rule-2 reason, the D113 Selection paragraph (ship or rule-7 interim variant, `rule_variant.py`);
+     night_rule + static rehearsal on it; `lineages/lineage-10/FREEZE.md`.
+   - If `--paused` is not given, lineage 10 runs standard boot on the same pin ff45e74 and the key moves to lineage
+     11 (D112 rule 1): one key, nothing else changes.
+4. **Lineage 9's verdict at generation 1 (~16:30Z), then its final if promoted** (pinned bundle). If the verdict comes
+   before its champion repeat finishes, expect `driver/repeat-cut-lineage-9.json` and no `evals/g1-champ-repeat.json`:
+   the boundary needs neither.
+5. **The driver's boundary** (no human step): applies `boundary.patch` and commits it; graduates into the hand-written
+   exam (lineage 9's known + first-time dev; its sealed carried tasks by the Vault; T915 and T974 withdrawn; D111
+   cuts re-applied); keeps the hand-written rule; live sync + checklist; the freeze (Vault draw, digest); the D108
+   rule-12 sealed purge over every running box (rc != 0 blocks the start, retried hourly); the rule-7 jh-l1
+   old-bundle purge (per_cell); start; the world marker. The reference arm spawns after generation 0's round.
+6. **By hand at the boundary (Hegemon or the worker he names); none of them holds the lineage:**
+   - D114 hand-over (section above): `lineages/lineage-10/d114-tools/handover.py --apply` as soon as lineage 9 has
+     ended (writes `launch-types.json`, moves jh-l1-1 / jh-l1-5 to jh-era2-pool6k); then their lab trees, purge
+     --verify and the way-back test.
+   - Addendum 2: book reference-arm lanes on US g7.8xlarge Era-2 boxes with ~/jh/lab/ff45e74 and write
+     `/data/jane-hegemon/driver/refarm-boxes-lineage-10.json` before generation 0's round ends.
+   - P4: `l10-tenant-rule` (dry run 10:58Z clean: 8 of 8 Era-2 boxes DEFER -> "busy (ours)"):
      `timeout 900 python3 scripts/tenant_dryrun.py --prefix jh-era2-` from a worktree at the branch, then merge.
-   - If `task_packages: per_cell` ships: the jh-l1 old-bundle purge, after lineage 9's final and before lineage 10's
-     generation-0 gate: `cd ~/src/jane-hegemon && JH_EXAM=$PWD/pack/exams/lineage-10.json timeout 3600 python3 -m
-     stage purge-packages --campaign jh-l1` (no `--keep-want`). Without it the per-cell conformance row reports
-     the old bundles as history (CONFORMANCE-REVIEW); it does not hold.
-   - Read lineage 10's first rt dir (D110 section above) and the first `libscan` events.
+   - A core update (hegemon PR #18), if jh-gate-review merged one, after lineage 9's final (D113 section).
+   - jh-gen-label's fix list ("gen 0" in state.json/LAST.md during generation 1) when it arrives.
+   - Read lineage 10's first rt dir (D110 section) and the first `libscan` events.
 
 ## What lineage 10's exam looks like
 
@@ -321,15 +501,17 @@ gateway is down. Verdict: **NEEDS FELIPE, nothing built, nothing to merge.**
 - "The gain comes from removing a simulator artefact (the rigid pads' force chatter), so the new world is more
   faithful, not easier by design." (overseer, Nov 24 07:06Z)
 
-## Decisions for Hegemon (status Nov 24 ~11:10Z, era2-freeze-l10)
+## Decisions for Hegemon (status Nov 24 ~14:00Z, era2-freeze-l10)
 
-1. The short step: decided by D107 rule 2: `era2.py plan --step 2 --allow-short --why TEXT` (main fd4e6db), recorded in
-   the exam's `era2.short_step`. Settled.
-2. Families 1, 3, 7: each now has one READY first-time task (T919, T934, T977) besides lineage 9's carried tasks;
-   follow-on authors may add more before the cut-off.
-3. T915: withdrawn (D99 note 24; `era2.withdrawn`), whatever the Vault's carry or the final's release brings.
-4. The lineages.py commit (world marker, libscan hook, sealed purge, the final's pin): P1, in Hegemon's window.
-5. Open: which keys ship (per_cell: the rehearsal; lane_boot: jh-paused-boot's proofs, D109 rule 3).
+1. The short step: D107 rule 2, one new family (tool use, 5); wiping (6), lab handling (8) and multi-step (9) are
+   each one task short and wait for lineage 11. Families [0, 1, 3, 5, 7].
+2. Family 1 meets rule C through carried T916 (Hegemon's reading, era2.py 39771acf); family 3 enters on its carried
+   known tasks with T934 + T831 first-time (T831 needs era2-l10-records' rows by the cut-off).
+3. T915 and T974 withdrawn (D99 note 24; the dim ruling of 11:58Z), both in `era2.withdrawn`.
+4. lane_boot: Hegemon's D112 rule-1 call from dry3 (whole generation with the key on a dedicated box).
+5. l10-gate-closed vs l10-repeat-first + the rule-7 interim: jh-gate-review's verdict.
+6. D114: option (b) (72 lanes; the two RTX PRO 6000 boxes to the Era-2 pool); the refusing conformance row is
+   lineage 11.
 
 ## Known small builder fault (not fixed)
 
