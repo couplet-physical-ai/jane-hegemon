@@ -216,7 +216,7 @@ class Math(unittest.TestCase):
         self.assertFalse(LH.in_slot_ok(S, c))
 
     def test_face_up_toward_and_either(self):
-        """T975's marked end facing out (`toward`), T976's box on either long edge (`either`); the plain form unchanged."""
+        """T975's marked end facing out (`toward`), a held-out task's box on either long edge (`either`); the plain form unchanged."""
         import numpy as np
 
         from tasks.kit.inhand import face_up_ok

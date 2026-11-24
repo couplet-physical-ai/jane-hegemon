@@ -7,7 +7,7 @@ cables, rails and clips, the rail-cloth and cable-route teachers). The worked pr
 | task | family | what | room (copied from) |
 |---|---|---|---|
 | T921 | 2 | pour a whole-seed sample (granular) from a steel cup into a sample tub | spice importer's store (T561) |
-| T922 | 2 | pour tea (liquid, the canaried surface look) from a glass tumbler into a beaker | tea merchant's blending room (T580) |
+| T922 | 2 | pour tea (liquid, the canaried surface look) from a glass tumbler into a beaker | tea merchant's blending room |
 | T941 | 4 | take a hand towel off a rail and put it in a laundry tub | upholsterer's materials store (T563) |
 | T942 | 4 | press an instrument lead into a cable clip | music shop back room (T525) |
 
