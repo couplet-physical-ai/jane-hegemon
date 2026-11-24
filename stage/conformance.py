@@ -683,9 +683,23 @@ def gate(run: Path, gen: int | None, log=print, event=None) -> dict | None:
     with open(d / f"gen-{gen}.lock", "a") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)              # the generation's other rounds wait for the first one's check
         f = d / f"gen-{gen}.json"
-        if f.exists():
-            rep = json.loads(f.read_text())
-        else:
+        rep = json.loads(f.read_text()) if f.exists() else None
+        if rep is not None and (rep.get("ok") is False or rep.get("held")):
+            # the un-hold (Nov 24, lineage 9): FAILED is gone (Hegemon fixed the cause), so a cached failing report is
+            # stale: archived, never reused (it raised the same HOLD at every crash restart); the check runs again
+            ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+            moved = []
+            for src in (f, d / f"gen-{gen}-after-repair.json"):
+                if src.exists():
+                    dst = src.with_name(f"{src.stem}.held-{ts}.json")
+                    src.rename(dst)
+                    moved.append(dst.name)
+            note = (f"exam conformance gen {gen}: the cached report was not ok ({'held' if rep.get('held') else 'mismatch'}) "
+                    f"and {FAILED} is gone (un-held): archived as {', '.join(moved)}; the check runs again")
+            log(note)
+            ledger(run, "note", note, gen)
+            rep = None
+        if rep is None:
             try:
                 rep = check(run, f"gen-{gen}")
             except Exception as e:  # noqa: BLE001 - the checker's own failure: loud, never a silent pass
