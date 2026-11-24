@@ -289,7 +289,16 @@ def _build_lab(commit: str, out: Path) -> Path:
 
 
 def bundle_task_dirs() -> dict:
-    """{TID: package dir} the runner's bundle may carry: stage.firsttime.bundle_tids of the runner's exam (JH_EXAM; a
+    """{TID: package dir} the runner's bundle carries: task_package_dirs(), or none under the exam key
+    `task_packages: per_cell` (D108 rule 7, lineage 10+: each lane gets its own cells' package, stage/cellpkg.py)."""
+    from . import cellpkg as CP   # noqa: PLC0415
+    if CP.on():
+        return {}
+    return task_package_dirs()
+
+
+def task_package_dirs() -> dict:
+    """{TID: package dir} a box may receive: stage.firsttime.bundle_tids of the runner's exam (JH_EXAM; a
     Vault-released held-out package from JH_RUN_DIR/heldout/tasks). Never the whole tasks/ dir. {} without a first_time
     block (lineages 1-2, lineage 3 before Hegemon adds the block) or without stage.firsttime."""
     p = os.environ.get("JH_EXAM")

@@ -100,6 +100,8 @@ def expected(exam: dict) -> dict:
         "reflex_key": (exam.get("veil") or {}).get("reflex_key"),
         "night_library": night.get("library"),
         "night_gpu_train": night.get("gpu_train"),
+        # D108 rule 7 (lineage 10+): only with the key, so a lineage without it reports exactly as before
+        **({"task_packages": exam["task_packages"]} if exam.get("task_packages") else {}),
     }
 
 
@@ -390,7 +392,14 @@ def probe_box(b: dict, params: dict) -> dict:
     line = next((x for x in out.splitlines() if x.startswith("CONFORMANCE ")), None)
     if rc != 0 or line is None:
         return {"box": bx.name, "unreachable": f"rc {rc}: {(err or out)[-200:]}"}
-    return {"box": bx.name, **json.loads(line[len("CONFORMANCE "):])}
+    rep = {"box": bx.name, **json.loads(line[len("CONFORMANCE "):])}
+    if params.get("task_packages"):   # D108 rule 7: every task package on the box against the live lanes' own cells
+        from stage import cellpkg as CP  # noqa: PLC0415
+        try:
+            rep["cellscan"] = CP.scan(bx)
+        except Exception as e:  # noqa: BLE001 - a box that cannot be scanned is not conformant
+            rep["cellscan"] = {"error": f"{e!r}"[:200]}
+    return rep
 
 
 def box_checks(rep: dict, exp: dict, want_src: str | None) -> list[dict]:
@@ -412,6 +421,16 @@ def box_checks(rep: dict, exp: dict, want_src: str | None) -> list[dict]:
     row("lab tree REVISION", lab, (rep.get("lab_rev") or "")[:9], (rep.get("lab_rev") or "").startswith(lab))
     row("running episodes' lab", [lab] if rep.get("running_labs") else [], rep.get("running_labs"),
         set(rep.get("running_labs") or []) <= {lab})
+    if exp.get("task_packages"):   # D108 rule 7: no package on the box but a live lane's own task in its cells dir
+        from stage import cellpkg as CP  # noqa: PLC0415
+        cs = rep.get("cellscan") or {"error": "not scanned"}
+        bad = [f"error: {cs['error']}"] if cs.get("error") else CP.outside(cs)
+        row("task packages outside the running cells (task_packages per_cell)", [], bad[:40] + ([f"... {len(bad)} in all"]
+            if len(bad) > 40 else []), not bad)
+        dead = sorted(k for k, v in (cs.get("runs") or {}).items() if not v.get("live"))
+        if dead:   # finished lanes' run dirs (their specs carry work orders): a warning; `stage.cellpkg purge` clears them
+            rows.append({"where": name, "key": "finished lanes' run dirs on the box (task_packages per_cell)", "want": [],
+                         "have": dead[:20] + ([f"... {len(dead)} in all"] if len(dead) > 20 else []), "ok": None})
     if not rep.get("lanes"):
         return rows
     row("lineage lanes' lab", {lab: rep["lanes"]}, rep.get("lane_labs"), set(rep.get("lane_labs") or {}) == {lab})
@@ -474,7 +493,8 @@ def check(run: Path, tag: str, boxes: bool = True, exam_path: str | None = None)
     if boxes:
         n = lineage_of(run)
         params = {"lab": exp["lab_commit"], "since": since, "marker": f"/runs/lineage-{n}/" if n else str(run),
-                  "src": want_src, "dressing": exp["lab_dressing"], "task_shas": task_json_shas(exam)}
+                  "src": want_src, "dressing": exp["lab_dressing"], "task_shas": task_json_shas(exam),
+                  **({"task_packages": exp["task_packages"]} if exp.get("task_packages") else {})}
         bl = campaign_boxes(run)
         with cf.ThreadPoolExecutor(max(1, min(12, len(bl)))) as ex:
             reps = list(ex.map(lambda b: probe_box(b, params), bl))
