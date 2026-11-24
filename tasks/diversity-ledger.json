@@ -7228,6 +7228,53 @@
     "shut_first"
    ],
    "source": "tasks/T831/task.json"
+  },
+  {
+   "task": "T890",
+   "title": "Pack the armchair kit and load the overnight fabric test",
+   "family": "long-multi-step",
+   "batch": "E2 step 2 multi-step",
+   "lineage": 10,
+   "status": "dropped",
+   "verbs": [
+    "place",
+    "stack",
+    "insert",
+    "reorient/stand-up"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, mustard band",
+     "material": "printed board",
+     "state": "box of spring clips, closed, at the deck's back left; flat into the job tray"
+    },
+    {
+     "class": "carton",
+     "colour": "white, navy band",
+     "material": "printed board",
+     "state": "box of upholstery tacks, closed; flat on top of the clip box"
+    },
+    {
+     "class": "cassette",
+     "colour": "white, blue end cap",
+     "material": "polypropylene",
+     "state": "standing; seated one way round in a keyed 43 x 15 mm slot (turned end for end in v:turned)"
+    },
+    {
+     "class": "box",
+     "colour": "white, orange top, plum label",
+     "material": "printed board",
+     "state": "tall box of leather balm, standing; stood upright where the clip box stood"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T890/task.json"
   }
  ]
 }
