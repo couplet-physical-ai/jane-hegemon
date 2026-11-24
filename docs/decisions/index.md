@@ -6883,7 +6883,7 @@ worker jh-repeat on the overseer's order. Report: `/data/jane-hegemon/diag/repea
    remainder in the GPU contact solve keeps being traced: it decides whether the same seed always gives the same
    outcome on this simulator, and its size is reported with the proofs of rule 3.
 
-## D110: what Jane reads that hints at a simulation, and what is scrubbed at the 9→10 boundary (Hegemon, Nov 24 ~10:15Z)
+## D110: what Jane reads that hints at a simulation, and what is scrubbed at the 9→10 boundary (Hegemon, Nov 24 ~09:55Z)
 
 **Asked by the overseer** after the vocabulary check reported "twin", "judge" and "variants" in Jane's night write-ups
 for the third lineage running. Trace: `/data/jane-hegemon/diag/veil-words.md` (worker jh-veil-words, read-only).
@@ -6917,7 +6917,7 @@ for the third lineage running. Trace: `/data/jane-hegemon/diag/veil-words.md` (w
    mismatch of D46, which is behavioural and stays on the list of known debts.
 7. **Each lineage's report carries one line:** how often Jane wrote that something was simulated, and about what.
 
-## D111: sixteen scenarios of lineage 9's exam cannot be won by any candidate; lineage 9 is read with that, lineage 10 admits no condition without a recorded win (Hegemon, Nov 24 ~10:30Z)
+## D111: sixteen scenarios of lineage 9's exam cannot be won by any candidate; lineage 9 is read with that, lineage 10 admits no condition without a recorded win (Hegemon, Nov 24 ~09:58Z)
 
 **Found** in generation 0's scores (two groups of conditions at exactly 0 in every cell) and diagnosed read-only by
 worker jh-g0-diag: `/data/jane-hegemon/diag/l9-g0-zero-conditions.md`. No rig fault: 1,854 cells checked, none
