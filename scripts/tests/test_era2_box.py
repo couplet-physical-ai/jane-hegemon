@@ -245,6 +245,8 @@ class Lab(Base):
             (root / "tasks" / tid).mkdir(parents=True)
             (root / "tasks" / tid / "task.json").write_text(json.dumps(tj))
         old, E.REPO = E.REPO, root
+        cwd = os.getcwd()
+        os.chdir(self.tmp.name)   # task_lab_need looks in ./tasks first: a checkout now has real T931/T941/T921/T999/T301
         try:
             self.assertEqual(E.task_lab_need("T931")[0], "eb78b70")
             self.assertEqual(E.task_lab_need("T941")[0], "d8ce01a")
@@ -255,6 +257,7 @@ class Lab(Base):
             self.assertEqual(E.task_lab_need(str(root / "tasks" / "T941"))[0], "d8ce01a")   # a task dir path
         finally:
             E.REPO = old
+            os.chdir(cwd)
 
     def test_ssh_failure_fails(self):
         E._ssh_runner = lambda box, remote, timeout: (255, "", "Connection timed out")

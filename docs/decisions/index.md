@@ -7032,3 +7032,43 @@ rehearsal has not run with the key.**
    task far from its bar cannot cross it by starting from rest. Holding lineage 10 for some 90 lane-hours of
    re-runs with a foreseeable result is the coverage hold D107 forbids.
 5. **The canary is not re-asked** (it judges frames, and the key changes no frame).
+
+## D113: the champion repeat runs first, and the gate fails closed when the repeat is missing (overseer + Hegemon, Nov 24 13:01Z)
+
+**Why.** From lineage 10 the gate compares each candidate with the champion scored in the same generation (D105
+rule 2). In lineage 9's generation 1 that repeat queued with the candidates' arms behind the night rehearsals and
+could have finished after the last candidate. The overseer ordered that it is never left to chance and never
+killed silently. Reading the gate code for that order (worker jh-repeat-first) found three gaps:
+a missing repeat is scored as "champion retained" and counts toward the plateau; a partial repeat is gated on
+whatever cells it has; and after a restart of the pack, a candidate whose dev arm is already stored is judged
+with no same-generation comparison at all.
+
+**Rulings (lineage 10 on; lineage 9 is measurement only and is not touched).**
+
+1. **Lanes.** The champion repeat's arms take free lanes before the candidates' scored arms. Order: night
+   rehearsal, champion repeat, candidates' arms, speculative arm. No running cell is stopped for it; an arm holds
+   a freed lane back at most 90 s. Exam key `champion_repeat.lanes: "first"`. Order of running changes no
+   cell's content.
+2. **What the gate accepts.** A repeat counts only with at least 90 % valid cells in each arm, the same bar as a
+   candidate's arm. The paired comparison uses the cells valid on both sides.
+3. **A missing or short repeat is a rig fault, not a verdict.** The missing cells are run once more (stored cells
+   are kept). If the repeat is still short 6 h after the last candidate's arm finished, the generation is
+   **void**: nobody is promoted, the champion is *not* recorded as retained, the plateau count does not move, and
+   the generation's candidates go to the next generation through the carry path (D92), so no idea is lost
+   unmeasured. The report names the void and its cause.
+4. **The gate never judges without the repeat.** If it cannot find the repeat's rows (a restart, a moved run
+   directory, a stored arm), it stops with the reason; it does not fall back to the generation-0 cells and does
+   not skip the comparison.
+5. **If the lineage is stopped while a repeat is unfinished**, the driver records the cut with the cells done per
+   arm before the stop, and the rows stay on disk (on main since e99ceb6e). The verdict of an ending lineage is
+   not delayed for it.
+6. **Rehearsal.** Rule 1 is proven on the real dispatch code in simulation (repeat done 96 min into the
+   generation against 185 min, before every candidate; nights unchanged) and by unit tests, not yet on shared
+   lanes. A dry run of one generation after generation 0 with the key is made before the freeze if a box is free;
+   if not, the key still ships, lineage 10's generation 1 is watched, and the report says it was not rehearsed.
+7. **Overseer, 13:03Z: D113 upheld, with an interim.** If rules 2 to 4 are not built by lineage 10's
+   freeze, lineage 10 ships with the lanes order alone and this rule: **no promotion is final until Hegemon has
+   checked the same-generation repeat by hand against rules 2 and 3 and written the check into this log** (the
+   repeat's valid share per arm, the paired cells, and the verdict recomputed on them). Until that entry exists a
+   promoted candidate is not adopted, seeds nothing and is not reported as promoted. **A void generation pauses
+   promotion; it is not a hold on the lineage:** the lineage goes straight on to the next generation.

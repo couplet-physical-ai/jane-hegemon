@@ -1604,6 +1604,10 @@ class Driver:
             tg = jload(f)
             if isinstance(tg, dict) and tg.get("status") != "verified":
                 lines.append(f"TOUCH: {tg.get('line') or f}")
+        for f in sorted(DRIVER_DIR.glob("repeat-cut-lineage-*.json")):   # D105: a champion repeat a driver stop cut
+            rc = jload(f)
+            if isinstance(rc, dict) and rc.get("at") and t - parse_iso(rc["at"]) < 24 * 3600:
+                lines += [f"REPEAT: lineage {rc.get('lineage')}: {x}" for x in rc.get("lines") or []]
         if lines:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
@@ -1704,7 +1708,11 @@ class Driver:
                 return fired
             stop = " (STOP armed: it stops at the next generation boundary)" if (run / "STOP").exists() else ""
             self.next = f"wait for {unit} to exit"
-            return f"lineage {n}: running, gen {st.get('gen', '-')}{stop}"
+            # state.json `gen` counts FINISHED generations (verdicts): the one running is gen+1 (gen 0 before state.json)
+            k = int(st.get("gen", 0)) if st else None
+            gen_lbl = (f"gen {k + 1} ({k} verdict{'' if k == 1 else 's'} written)" if k is not None
+                       else "gen 0 (the seed's arms; no state.json yet)")
+            return f"lineage {n}: running, {gen_lbl}{stop}"
         if self.assume is None and self.w.unit_active(f"{unit}-final"):
             self.next = "wait for the final (final.json)"
             return f"lineage {n}: final running"
@@ -1746,6 +1754,11 @@ class Driver:
         data = (run / "lineage.log").read_bytes() if (run / "lineage.log").exists() else b""
         off = min(int((d.get("invocation") or {}).get("log_offset", 0)), len(data))   # bytes -> characters
         kind, why = classify_log(data.decode(errors="replace"), len(data[:off].decode(errors="replace")))
+        ps = d.get("pack_stop")   # restart_for_pack stopped this invocation (SIGTERM, no stop line): no crash
+        if kind == "crash" and self.assume is None and isinstance(ps, dict) and \
+                ps.get("invocation") == (d.get("invocation") or {}).get("id"):
+            kind, why = "pack", (f"the driver's planned pack restart (unit stopped at {ps.get('at')} so generation "
+                                  f"{ps.get('gen')} drafts with the live pack)")
         if self.assume == "crash":
             kind, why = "crash", "(assumed) exited without a stop line"
         elif self.assume == "stop-lifted":
@@ -1774,9 +1787,13 @@ class Driver:
                 raise Wait(f"lineage {n}: STOP lifted at {d['stop_absent_since']}; {STOP_LIFTED_GRACE_S // 60} min "
                            "grace for its owner to restart it")
             return self.restart(n, d, "resume", "its STOP was lifted and nobody restarted it")
-        if kind == "crash" and int(st.get("gen", 0)) >= target and st:
+        if kind in ("crash", "pack") and self.assume is None:   # an end rule due at this verdict ends it before any
+            fired = self.end_rule(n, d, unit)                      # restart (a Blocked restart must not swallow it)
+            if fired:
+                return fired
+        if kind in ("crash", "pack") and int(st.get("gen", 0)) >= target and st:
             return self.end(n, f"ran {target} generation(s) (crashed after the last one: {why})")
-        return self.restart(n, d, "crash", why)
+        return self.restart(n, d, "pack" if kind == "pack" else "crash", why)
 
     def capture(self, n: int, d: dict, unit: str) -> None:
         """Record the running unit's arguments, checkout and log offset (once per invocation)."""
@@ -1794,6 +1811,7 @@ class Driver:
         if src:   # the box bundle's pin: a restart reuses it, never the live checkout's HEAD (it may have moved)
             d["src_ref"] = src.group(1)
         d.setdefault("first_seen", iso(self.w.now()))
+        d.pop("pack_stop", None)
         d.pop("stop_seen", None)
         d.pop("stop_absent_since", None)
         self.save_dj(n, d)
@@ -1807,9 +1825,12 @@ class Driver:
         req = jload(DRIVER_DIR / f"night-remote-lineage-{n}.json")
         if not (isinstance(req, dict) and req.get("enabled")):
             return {}
-        g = req.get("from_gen")   # only from a generation boundary: gen from_gen-1's verdict must exist (a crash
-        if isinstance(g, int) and g >= 1 and not (run_dir(n) / "gens" / f"gen-{g - 1}" / "record.json").exists():
-            return {}             # restart mid-generation keeps the nights where that generation started them)
+        g = req.get("from_gen")   # only from a generation boundary: gen from_gen-1 must be finished (a crash
+        if isinstance(g, int) and g >= 1:   # restart mid-generation keeps the nights where that generation started them)
+            run = run_dir(n)       # generation 0 writes no record.json: its end is state.json (as pack_restart reads it)
+            done = (run / "state.json") if g == 1 else (run / "gens" / f"gen-{g - 1}" / "record.json")
+            if not done.exists():
+                return {}
         cap = run_dir(n) / "capacity.json"   # the devbox cap's nights_max (2) gives way to the plan's again
         c = jload(cap)
         if isinstance(c, dict) and c.get("nights_max_plan") and c.get("nights_max") != c["nights_max_plan"]:
@@ -1869,6 +1890,7 @@ class Driver:
         restarts.append({"t": t, "at": iso(t), "kind": kind, "why": why[:500], "argv": argv, "rc": r.returncode})
         d["restarts"] = restarts[-50:]
         d["invocation"] = {"id": "", "log_offset": 0}
+        d.pop("pack_stop", None)
         d.pop("stop_seen", None)
         d.pop("stop_absent_since", None)
         self.save_dj(n, d)
@@ -1955,6 +1977,7 @@ class Driver:
         self.w.write(run / "END-REQUEST", why + "\n")
         d["end_rule"] = {"at": iso(self.w.now()), "result": "fired", "why": why, "seed": best}
         self.save_dj(n, d)
+        self.repeat_cut(n, g, at_end=True)
         r = self.w.sh(["systemctl", "--user", "stop", unit], 240)
         self.event(n, {"event": "lineage-end-rule", "gen": g, "fired": True, "summary": why[:500]})
         self.did(f"D80 end rule fired: {why[:300]} (unit stop rc {r.returncode})",
@@ -2018,6 +2041,7 @@ class Driver:
         d["end_rule"] = {"at": iso(self.w.now()), "result": "fired", "why": why,
                          "seed": {"library": str(pick), "library_sha": sha, "night": k, "champion": champ.get("id")}}
         self.save_dj(n, d)
+        self.repeat_cut(n, g, at_end=True)
         r = self.w.sh(["systemctl", "--user", "stop", unit], 240)
         self.w.append(run / "change-ledger.jsonl", json.dumps({
             "schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "note",
@@ -2068,6 +2092,9 @@ class Driver:
             self.save_dj(n, d)
             self.did(f"end rule restart skipped: gen {g + 1} rounds already started (it keeps the pack it has)")
             return None
+        self.repeat_cut(n, g, at_end=False)
+        d["pack_stop"] = {"at": iso(self.w.now()), "gen": g + 1, "invocation": (d.get("invocation") or {}).get("id")}
+        self.save_dj(n, d)   # before the stop: the next tick restarts it as a pack restart, never as a crash
         r = self.w.sh(["systemctl", "--user", "stop", unit], 240)
         moved = ""
         if nxt.exists():
@@ -2087,6 +2114,52 @@ class Driver:
         self.event(n, {"event": "note", "side": "system", "actor": "lineages", "summary": why})
         self.did(f"{why} (unit stop rc {r.returncode})", f"the next tick restarts lineage {n}")
         return f"lineage {n}: restarted for the live pack at gen {g + 1}"
+
+    def repeat_cut(self, n: int, g: int, at_end: bool) -> None:
+        """D105 (overseer, Nov 24): a driver stop of lineage n's unit never kills a champion repeat silently. Called just
+        BEFORE the stop: every champion repeat (pack.ts championRepeat, tag g<K>-champ-repeat[-guard], K >= g) that has
+        started (rounds/<champion>/<tag>.scenarios.json) and has no evals/<tag>.json gets one record, N of M cells done
+        per arm (shifts/<tag>-<arm>/_lanes/state.json): a lineage.log line, a `note` event, driver/repeat-cut-lineage-
+        <n>.json (a REPEAT line on LAST.md for 24 h) and LAST.md at once. The partial rows stay on disk untouched; the
+        stop is never delayed for it (the verdict does not wait). Only for a lineage with the operator's switch
+        driver/champion-repeat-lineage-<n>.json or the exam key champion_repeat. Never fatal."""
+        try:
+            run = RUNS / f"lineage-{n}"
+            exam = jload(LIVE / "pack" / "exams" / f"lineage-{n}.json")
+            if not jload(DRIVER_DIR / f"champion-repeat-lineage-{n}.json") and \
+                    not (isinstance(exam, dict) and exam.get("champion_repeat")):
+                return
+            msgs = []
+            for sc in sorted(run.glob("rounds/*/g*-champ-repeat*.scenarios.json")):
+                tag = sc.name[:-len(".scenarios.json")]
+                m = re.fullmatch(r"g(\d+)-champ-repeat(?:-guard)?", tag)
+                if not m or int(m.group(1)) < g or (run / "evals" / f"{tag}.json").exists():
+                    continue
+                arms = []
+                for a in sorted((sc.parent / "shifts").glob(f"{tag}-*")):
+                    arm = a.name[len(tag) + 1:]
+                    if arm.startswith("guard"):   # g<K>-champ-repeat-guard-* is the guard tag's own
+                        continue
+                    cells = (jload(a / "_lanes" / "state.json", {}) or {}).get("cells") or {}
+                    done = sum(1 for c in cells.values() if isinstance(c, dict) and c.get("status") == "done")
+                    arms.append(f"{arm} {done}/{len(cells)}")
+                how = ("cut at the end of the lineage" if at_end else
+                       "interrupted by the driver's pack restart (the restarted unit runs only its missing cells)")
+                msgs.append(f"champion repeat of generation {m.group(1)} {how}: N of M cells done per arm: "
+                            f"{', '.join(arms) or 'no arm started'}; the partial rows stay on disk untouched in "
+                            f"{sc.parent}/shifts/{tag}-*/_lanes/state.json (evals/{tag}.json not written)")
+            if not msgs:
+                return
+            t = iso(self.w.now())
+            for msg in msgs:
+                self.w.append(run / "lineage.log", f"{t} lineages: lineage {n}: {msg}\n")
+                self.event(n, {"event": "note", "side": "system", "actor": "lineages", "summary": msg[:600]})
+            self.w.write(DRIVER_DIR / f"repeat-cut-lineage-{n}.json",
+                         json.dumps({"at": t, "lineage": n, "lines": msgs}, indent=1) + "\n")
+            self.did(f"lineage {n}: {msgs[0][:300]}")
+            self.last_md(f"lineage {n}: stopping the unit; {msgs[0]}")
+        except Exception as e:  # noqa: BLE001 - measurement only: said, never blocks the stop
+            self.say(f"lineage {n}: champion repeat record failed ({type(e).__name__}: {e})")
 
     def end(self, n: int, reason: str) -> str:
         run = run_dir(n)
