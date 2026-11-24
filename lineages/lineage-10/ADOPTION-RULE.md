@@ -1,12 +1,12 @@
 # Lineage 10 adoption rule (Hegemon ↔ Jane)
 
-Pre-registered 2026-11-24T20:20:20Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 10.
-Exam digest `89259e81d18ac8c2` (pack `jane`, domain `harness`; `pack/exams/lineage-10.json`, `pack/promotion.json`,
+Pre-registered 2026-11-24T20:49:09Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 10.
+Exam digest `2317f633abb09716` (pack `jane`, domain `harness`; `pack/exams/lineage-10.json`, `pack/promotion.json`,
 `pack/scoring.json`, `stage/variants/*.toml`, `veil/vocabulary.txt` and the frozen paths listed in `pack/pack.ts`
 `frozenFiles`, including the router, the MuJoCo gate verdicts and the MuJoCo world code; digested by repo-relative
 path, so it is the same in any checkout, D29). Held-out sets drawn and sealed by the Vault: digest `14682f3d46dc7235/a03f4d02fd0e7be4`
 (12 opaque scenario tokens × 4 reps; ids and seeds are not written here). Repo commit
-`964ea952`, hegemon core `78d374e`.
+`e9a7c3da`, hegemon core `78d374e`.
 
 **Seed:** lineage 9's seed harness (jane/ on main) with settings.json, skills/crystallizer/SKILL.md, skills/crystallizer/recipe.json, skills/realtime/SKILL.md from the override `seed-override-lineage-10.json`, library `6fdeeb26` (operator seed override `/data/jane-hegemon/driver/seed-override-lineage-10.json` by hegemon (D99 era-2 step end rule): D99 era-2 step end rule (D99 era 2 step 1: the lineage ends at gen 1's verdict (final if promoted)): lineage 9 gen 1 promoted the champion -> lineage 9 ends at this verdict (the final runs: it promoted); lineage 10 seeds from lineage 9 champion g1-1e6933dc7fcfa331 "base-floor-notes-plus-release-the-routines-own-branch-first" + its night-0 library `6fdeeb2689d104f5` (D99), adopted or not; from `/data/jane-hegemon/libs/rounds/lineage-9/g1-1e6933dc7fcfa331`); note: jane/ on main differs from it in skills/realtime/SKILL.md, skills/crystallizer/SKILL.md (changed on main since; the core seeds from jane/).
 
@@ -143,7 +143,7 @@ The Vault draws a fresh held-out set. **Seed:** lineage 9's champion at its gene
 
 **Noisy conditions** (diag/repeatability.md, lineages 7-8 same-library repeats; a flip rate is the share of cells seen both ways): in this exam P4a v1:pose_far (16.8 %), v1:nudge_boat (10.2 %), v2:camera_dropouts (12.1 %), T461 v:jam (17.5 %, if T461 keeps v:jam) and T461 nominal (9.0 %); Era 2 (jh-repeat, lineage 9's dev cells run twice, Nov 24 11:20Z): T914 13 % of repeat pairs (all its conditions). Rates measured on lineage 9's world with lineage 9's boot. Read single-cell outcomes there as noise; the paired statistic already accounts for it.
 
-**Tolerance switch (D117, overseer Nov 24 16:14Z, amended 16:16Z; registered before any lineage-10 cell).** Worker jh-noise-paused simulates this gate under the measured paused-boot flip rates (`/data/jane-hegemon/diag/l10-noise-paused.md`). The deciding row is its high-contact scenario: measured tasks at their measured paused rate; every first-time task of insertion, articulated objects and tool use without a paused measurement at T937's measured paused flip rate; unmeasured known tasks of those families at the mean of the measured paused rates; pick-and-place and in-hand at 0; this exam as frozen, generations after 0 with the champion repeat, point estimates, at least 4000 simulated generations. If there a candidate identical to the champion is promoted more than 10 % of the time, or fails the first-time non-inferiority check more than 1 % of the time, this rule switches once, as a planned stop between generation 0 and generation 1's verdict, to D115 rule 2's tolerances (`first_time.power.sd` 0.431, `se_k` 0.0151, `se_k_heldout` 0.0178: tol_K 0.0387, tol_F 0.0751) and its regression allowance (3 lost cell-nights in 28). The boot stays paused and the repetitions stay four; tasks, seeds, the sealed draw and every cell stay as frozen; the change of the exam digest is recorded under D117. No lineage-10 score, delta or flip is an input: if the trigger is not met, the tolerances stay as frozen for the whole lineage. Generation 0's report says which way it went, with the deciding numbers and the low, mid and ceiling rows beside them. **Trigger met (D119, Hegemon Nov 24 17:12Z; upheld by the overseer 17:13Z): switched before the freeze.** In the deciding high-contact scenario an identical candidate failed the first-time check 1.55 % of the time (limit 1 %), so this exam carries D115 rule 2's tolerances from the freeze on (`first_time.power.sd` 0.431, `se_k` 0.0151, `se_k_heldout` 0.0178; regression allowance 3 in 28): no mid-lineage stop. The price: a real first-time loss of up to about 0.07 passes the check on dev; the sealed final is what catches it, so a lineage-10 promotion is provisional until the sealed final (D119 addendum).
+**Tolerance switch (D117, overseer Nov 24 16:14Z, amended 16:16Z; registered before any lineage-10 cell).** Worker jh-noise-paused simulates this gate under the measured paused-boot flip rates (`/data/jane-hegemon/diag/l10-noise-paused.md`). The deciding row is its high-contact scenario: measured tasks at their measured paused rate; every first-time task of insertion, articulated objects and tool use without a paused measurement at T937's measured paused flip rate; unmeasured known tasks of those families at the mean of the measured paused rates; pick-and-place and in-hand at 0; this exam as frozen, generations after 0 with the champion repeat, point estimates, at least 4000 simulated generations. If there a candidate identical to the champion is promoted more than 10 % of the time, or fails the first-time non-inferiority check more than 1 % of the time, this rule switches once, as a planned stop between generation 0 and generation 1's verdict, to D115 rule 2's tolerances (`first_time.power.sd` 0.431, `se_k` 0.0151, `se_k_heldout` 0.0178: tol_K 0.0387, tol_F 0.0751) and its regression allowance (3 lost cell-nights in 28). The boot stays paused and the repetitions stay four; tasks, seeds, the sealed draw and every cell stay as frozen; the change of the exam digest is recorded under D117. No lineage-10 score, delta or flip is an input: if the trigger is not met, the tolerances stay as frozen for the whole lineage. Generation 0's report says which way it went, with the deciding numbers and the low, mid and ceiling rows beside them. **Trigger met (D119, Hegemon Nov 24 17:12Z; upheld by the overseer 17:13Z): switched before the freeze.** In the deciding high-contact scenario an identical candidate failed the first-time check 1.55 % of the time (limit 1 %), so this exam carries D115 rule 2's tolerances from the freeze on (`first_time.power.sd` 0.431, `se_k` 0.0151, `se_k_heldout` 0.0178; regression allowance 3 in 28): no mid-lineage stop. The price: a real first-time loss of up to about 0.07 passes the check on dev; the sealed final is what catches it, so a lineage-10 promotion is provisional until the sealed final (D119 addendum). **D124 (Hegemon, Nov 24 20:11Z; before any lineage-10 cell):** T915, withdrawn (D99 note 24), was re-admitted by the boundary's ready-pool join and drawn into first-time dev; it left the exam after the Vault's draw. The sealed draw is unchanged; R stays 6 because the sealed cells were drawn with 6 seeds each (plan_power's rule alone would give 7). Lineage 9's final scored its held-out tasks, so they joined the known set instead of the sealed side this paragraph's figures assumed: the binding first-time numbers (R, SE_F, tol_F and the held-out tolerances) are those of the First-time section below, not the tol_F 0.0751 and the four repetitions above.
 
 
 
@@ -338,10 +338,10 @@ Felipe's standing duty (Nov 18, 2026): Jane is also scored on how she does a tas
 it**. This section amends "What is measured", the statistic, selection and adoption above; everything above that it
 does not change stands.
 
-1. **The split, drawn at the freeze.** 13 new tasks passed the five validation checks (learnability,
+1. **The split, drawn at the freeze.** 12 new tasks passed the five validation checks (learnability,
    not everyone-passes / everyone-fails, Veil and camera canary, seed check, MuJoCo parity where routed). The Vault drew
-   **5 first-time-held-out** (max(2, round(0.4 n))) and **8 first-time-dev** tasks
-   (T563, T567, T831, T915, T954, T958, T978, T979) with a secret seed: `random.Random(seed).sample(sorted(TIDs), 5)`. The seed's sha256
+   **5 first-time-held-out** (max(2, round(0.4 n))) and **7 first-time-dev** tasks
+   (T563, T567, T831, T954, T958, T978, T979) with a secret seed: `random.Random(seed).sample(sorted(TIDs), 5)`. The seed's sha256
    `0fb6950221c74c0b…` is published; the seed itself is revealed at the final's release, so the draw can be checked. The
    held-out tasks' packages and cells are sealed in the Vault (first-time digest `9da68b1b663e7b0e/e47b6adc8281d692`), removed from the
    repo at the freeze and from every box bundle, and released only inside the final.
@@ -349,11 +349,11 @@ does not change stands.
    rehearsal, the library, Jane's night workspace, the drafter's dossier (aggregate F only: no task, scenario or
    per-scenario number; the core refuses a dossier that names one) or a diagnostic the drafter sees. Validation runs
    live sealed under `/data/jane-hegemon/sealed/ft-validate/` and use only the offsets +16..+19, which never score.
-3. **Cells.** First-time-dev: 44 scenarios (each task's `nominal` and challenge conditions × reg / hard)
-   × **R = 6** L2-off cells = 264 per library, plus 88 L2-on cells (rep 0), on Isaac.
+3. **Cells.** First-time-dev: 38 scenarios (each task's `nominal` and challenge conditions × reg / hard)
+   × **R = 6** L2-off cells = 228 per library, plus 76 L2-on cells (rep 0), on Isaac.
    Seeds are per (task, seed): 960000 + 20 × (condition index × 2 + profile index) + rep. First-time-held-out:
    28 sealed scenarios × 6 Vault seeds. Both nights' libraries score every cell (D27).
-   First-time dev costs 352 of 745 (47%) of the known dev cells per library.
+   First-time dev costs 304 of 745 (41%) of the known dev cells per library.
 4. **K, F, O.** K = the known score: the dev L2-off objective pre-registered above (scenario mean, 28 × 6 + 14 × 1).
    F = the first-time score: the scenario mean of L2-off referee success over the first-time-dev scenarios. The
    selection objective is **O = ½ K + ½ F** (hegemon core `rule.parts`, `known` and `first_time`, weight ½ each).
@@ -361,11 +361,11 @@ does not change stands.
    paired, scenario-stratified bootstrap, 4000 resamples, seed 7, one-sided 90 %; each part's delta comes from the
    same resamples as O's.
    - the lower bound of ΔO > 0;
-   - **non-inferiority on both parts:** the lower bound of ΔK > −0.0387 and of ΔF > −0.0679. Each
+   - **non-inferiority on both parts:** the lower bound of ΔK > −0.0387 and of ΔF > −0.0731. Each
      tolerance is 2.56 × the planned SE of that part (a truly equal candidate passes non-inferiority 90 % of the time),
-     fixed here as numbers: SE_K = 0.0151 (D115 rule 2's registered SE, D119), SE_F = sd / √(R × k_F) = 0.0265
-     (sd 0.431: lineage 2's per-scenario paired sd plus the repeat noise, D115 rule 2, switched in before the freeze by D119), SE_O = 0.0153; the 80 %-power MDE
-     of F is 0.0563 and of O 0.0324;
+     fixed here as numbers: SE_K = 0.0151 (D115 rule 2's registered SE, D119), SE_F = sd / √(R × k_F) = 0.0285
+     (sd 0.431: lineage 2's per-scenario paired sd plus the repeat noise, D115 rule 2, switched in before the freeze by D119), SE_O = 0.0161; the 80 %-power MDE
+     of F is 0.0606 and of O 0.0343;
    - every secondary gate of criterion 4 and the regression gate on the **known** part, as above; on the
      **first-time** part, the L2-on success drop (≤ 0.05) and the LLM-calls gate (≤ 1.25 × + 0.5) too;
    - the guard stays on known tasks only (guard ≥ the gen-0 incumbent − 0.05).
