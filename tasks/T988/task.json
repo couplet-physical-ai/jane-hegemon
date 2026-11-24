@@ -1,0 +1,460 @@
+{
+ "id": "T988",
+ "title": "Seat the QC sample cassette in its keyed holder",
+ "setting": "Kitting table on an assembly floor: grey laminate table across the bench's front with a pegboard upright, an empty blue parts bin front centre-right, a white QC sample cassette with a blue end cap standing on the table beside it, a white moulded cassette holder on the table's left, and a black foam kitting tray to the bench's right with three labelled cutouts; an articulated LED task lamp clamped to the table over the tray.",
+ "lighting": "A bright cool-white LED task lamp clamped to the table, its head 36 cm over the tray (hot spot and glare on the tray), the shop's ceiling panels far above, little fill.",
+ "objects": [
+  "cassette: white moulded polypropylene QC sample cassette 36 x 12 x 55 mm with a full-height key rib down one end face, a blue end cap over that end and a printed sample label, 35 g, standing on the table by the blue parts bin",
+  "(v:occupied) tested cassette: the same cassette with a red end cap, seated in the holder",
+  "cassette holder: white moulded polypropylene block with one slot 43 x 15 mm, 30 mm deep, chamfered, with a notch for the rib at its far end, on the table's left"
+ ],
+ "goal": "The cassette stands seated all the way down in the holder's slot, its rib in the notch, upright, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:turned",
+   "what": "the cassette stands turned end for end (its blue key end toward the robot): the robot must notice and turn it half round on the way so the rib meets the notch"
+  },
+  {
+   "condition": "v:occupied",
+   "what": "a tested cassette is still seated in the holder: the robot must notice it, take it out and stand it on the table before seating the new one"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:turned",
+  "v:occupied"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:turned": "isaac",
+  "v:occupied": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T988.routine:Routine",
+ "gt": "tasks.T988.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami assembly floor today, kitting table 4, incoming inspection: the white QC sample cassette with the blue end cap (about 46 mm by 12 mm and 55 mm tall, with a ridge down its blue end) is standing on the table by the blue parts bin. Seat it all the way down in the white cassette holder on the left of the table. The holder's slot takes it one way round only: the ridged blue end goes into the notch at the far end of the slot. If the holder still has a cassette in it, take that one out and stand it on the table first.",
+ "station_label": "Exowatt Miami assembly floor, kitting table 4",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "cassette": {
+    "at": [
+     0.5,
+     0.07,
+     0.7875
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "cassette_b": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:turned": {
+    "items": {
+     "cassette": {
+      "yaw_deg": 180
+     }
+    }
+   },
+   "v:occupied": {
+    "items": {
+     "cassette_b": {
+      "absent": false,
+      "at": [
+       0.43,
+       0.17,
+       0.7915
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "cassette",
+   "size": [
+    0.046,
+    0.012,
+    0.055
+   ],
+   "mass": 0.035,
+   "mu": 0.45,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.5,
+    0.07
+   ],
+   "half": [
+    0.05,
+    0.035
+   ],
+   "surface_z": 0.76
+  },
+  "place": {
+   "center": [
+    0.435,
+    0.17
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.764,
+   "drop_clear": 0.026,
+   "clear": "aside"
+  },
+  "place_check": {
+   "center": [
+    0.435,
+    0.17
+   ],
+   "half": [
+    0.025,
+    0.009
+   ],
+   "surface_z": 0.764
+  },
+  "aside": {
+   "center": [
+    0.37,
+    0.07
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.76,
+   "drop_clear": 0.004
+  },
+  "keyed": {
+   "key_rgb": [
+    31,
+    79,
+    160
+   ],
+   "key_yaw_deg": 0.0,
+   "grip_depth_seated": 0.016
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": [
+   "cassette_b"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "cassette_seated_in_the_slot",
+    "kind": "in_slot",
+    "object": "cassette",
+    "slots": [
+     [
+      0.43,
+      0.17
+     ]
+    ],
+    "floor_z": 0.764,
+    "height": 0.055,
+    "tol_xy": 0.0045,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6
+   },
+   {
+    "name": "tested_cassette_out_of_the_holder",
+    "kind": "left_start",
+    "object": "cassette_b",
+    "min_m": 0.04,
+    "conditions": [
+     "v:occupied"
+    ]
+   },
+   {
+    "name": "cassette_at_rest",
+    "kind": "at_rest",
+    "object": "cassette"
+   },
+   {
+    "name": "cassette_released",
+    "kind": "released",
+    "object": "cassette",
+    "opening_min": 0.016
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.4,
+   -1.2,
+   1.6
+  ],
+  "target": [
+   0.38,
+   -0.2,
+   0.8
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "items": [
+    "cassette_holder"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "cassette",
+    "cassette_b"
+   ],
+   "of_color": [
+    "#efefea",
+    "#1f4fa0",
+    "#a8322c"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#2a64a8",
+    "#22558f"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#5b5f63"
+   ],
+   "roughness": 0.95,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#a3a097"
+   ],
+   "roughness": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8b9096",
+    "#9aa0a6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.35,
+    -0.6,
+    0.92
+   ],
+   "yaw_deg": 96
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.36,
+    -0.58,
+    1.069
+   ],
+   "yaw_deg": 88
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.45,
+    0.05,
+    0.92
+   ],
+   "yaw_deg": -4
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    0.95,
+    1.0,
+    0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0.282
+   ],
+   "yaw_deg": 3
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    0.9,
+    -1.0,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.3,
+    1.2,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_FileCabinet_01",
+   "at": [
+    2.0,
+    -1.6,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.3,
+    0.47,
+    0.76
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 8,
+ "origin": "first-time",
+ "scene_sha256": {
+  "mjcf": "f932774ca0327ad2b85fcaf0db5a3c184ad176601e33b15c8791a56a8fa447b5",
+  "usd": "bd701e788e9fb6dd33d5e9399706b3409c3351e546797e421211205a50bd0831",
+  "isaac": "48adb2dcd40d8d9ef136a79234362c4a09cdbd27a7f348790025507283c59159",
+  "realism": "1446720700e0f6c9157aa0fa045dd06d1a084edab9b6c149d62088469bbc7fc9",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "2a3856b4b76bb397d7deed30e9ef8e3c790a94891dea355e036a52bcf069b5f6",
+  "realism4": "c50fc05db6a89f5dee2007afecd0c0f9e6b75fdaf9eb2cfbb3d55d1310e152ce"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 7,
+   "mean": 0.2917,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T988/nominal/reg": 1.0,
+    "T988/nominal/hard": 0.75,
+    "T988/v:turned/reg": 0.0,
+    "T988/v:turned/hard": 0.0,
+    "T988/v:occupied/reg": 0.0,
+    "T988/v:occupied/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T988/reference/20261124T0842Z",
+   "box": "jh-jh-era2-f6-s2-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-24T08:55Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T09:14Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T988/nominal/reg": 1.0,
+    "T988/nominal/hard": 1.0,
+    "T988/v:turned/reg": 1.0,
+    "T988/v:turned/hard": 0.75,
+    "T988/v:occupied/reg": 0.25,
+    "T988/v:occupied/hard": 0.25
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "266830734edae13b",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T988/20261124T0833Z"
+ }
+}
