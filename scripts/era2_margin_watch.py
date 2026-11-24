@@ -65,20 +65,25 @@ PROFILE = os.environ.get("AWS_PROFILE", "exowatt-sso")
 
 def active_lineage(runs: Path | None = None) -> int:
     """The lineage the watch protects (Nov 24: it was hard-coded to lineage 8 after lineage 9 started, whose floor is
-    higher): the highest runs/lineage-N with ADOPTION-RULE.md that started (state.json or lineage.log) and has not ended;
-    else (a boundary) the highest with a capacity.json that has not ended, else the highest with a capacity.json (the
-    previous lineage's floor until the next one plans its own); else 8."""
+    higher): the newest lineage, i.e. the highest runs/lineage-N that holds a run (ADOPTION-RULE.md, seed-library.json
+    or capacity.json): running, frozen, or being re-frozen (its ADOPTION-RULE.md moved aside). A superseded old run dir
+    (lineage 1 never got an ended.json) never wins over a newer one. No run dir: 8."""
     runs = runs or DATA / "runs"
-    ns = sorted((int(m.group(1)), p) for p in runs.glob("lineage-*")
-                if (m := re.fullmatch(r"lineage-(\d+)", p.name)) and p.is_dir())
-    for ok in (lambda p: (p / "ADOPTION-RULE.md").exists() and not (p / "ended.json").exists()
-               and ((p / "state.json").exists() or (p / "lineage.log").exists()),
-               lambda p: (p / "capacity.json").exists() and not (p / "ended.json").exists(),
-               lambda p: (p / "capacity.json").exists()):
-        hit = [n for n, p in ns if ok(p)]
-        if hit:
-            return hit[-1]
-    return 8
+    ns = [int(m.group(1)) for p in runs.glob("lineage-*")
+          if (m := re.fullmatch(r"lineage-(\d+)", p.name)) and p.is_dir()
+          and any((p / f).exists() for f in ("ADOPTION-RULE.md", "seed-library.json", "capacity.json"))]
+    return max(ns) if ns else 8
+
+
+def capacity_of(n: int, runs: Path | None = None) -> dict:
+    """runs/lineage-n/capacity.json, else (frozen, not started yet: the start writes it) the newest earlier lineage's:
+    the floor in force until lineage n plans its own."""
+    runs = runs or DATA / "runs"
+    for k in range(n, 0, -1):
+        c = jload(runs / f"lineage-{k}" / "capacity.json", {})
+        if c:
+            return c
+    return {}
 
 
 def margin_capacity(capacity: dict, plan_file: Path) -> dict:
@@ -461,7 +466,7 @@ def main(argv=None) -> int:
     offsets = st.setdefault("offsets", {})
     new = read_new(P["warm"], offsets) + read_new(P["lineage_log"], offsets)
     status = jload(P["status"], {})
-    cap = margin_capacity(jload(P["capacity"], {}), REPO / "lineages" / f"lineage-{n}" / "capacity-plan.json")
+    cap = margin_capacity(capacity_of(n), REPO / "lineages" / f"lineage-{n}" / "capacity-plan.json")
     try:
         last = P["last"].read_text()
     except OSError:

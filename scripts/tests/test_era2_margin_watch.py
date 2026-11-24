@@ -364,27 +364,36 @@ class ActiveLineage(unittest.TestCase):
         import json
         with tempfile.TemporaryDirectory() as d:
             runs = Path(d)
-            for n, ended, started in ((8, True, True), (9, False, True), (10, False, False)):
+            (runs / "lineage-1").mkdir()
+            for f in ("ADOPTION-RULE.md", "lineage.log"):            # superseded, never ended (as the real lineage 1)
+                (runs / "lineage-1" / f).write_text("x")
+            for n, ended in ((8, True), (9, False)):
                 r = runs / f"lineage-{n}"
                 r.mkdir()
                 (r / "ADOPTION-RULE.md").write_text("x")
+                (r / "lineage.log").write_text("x")
                 (r / "capacity.json").write_text(json.dumps({"od_floor": 70 + 10 * (n - 8), "lanes_target": 80}))
                 if ended:
                     (r / "ended.json").write_text("{}")
-                if started:
-                    (r / "lineage.log").write_text("x")
-            self.assertEqual(W.active_lineage(runs), 9)
-            self.assertTrue(str(W.paths(9)["capacity"]).endswith("lineage-9/capacity.json"))
-            cap = json.loads((runs / "lineage-9" / "capacity.json").read_text())
-            trip, why = W.decide(fleet(80), cap, "", "", NOW, lineage=9)
-            self.assertTrue(trip)
-            self.assertEqual(why, "lineage 9 live lanes 80 < floor 80 + 6")
-            self.assertIn("lineage 9 at 80 of 80", W.plan(fleet(80), cap, {}, [], {}, NOW, lineage=9)["msg"])
-            (runs / "lineage-9" / "ended.json").write_text("{}")   # a boundary: the newest planned floor
-            self.assertEqual(W.active_lineage(runs), 10)
-            for n in (9, 10):
-                (runs / f"lineage-{n}" / "capacity.json").unlink()
-            self.assertEqual(W.active_lineage(runs), 8)
+            old = W.DATA
+            W.DATA = runs.parent
+            try:
+                self.assertEqual(W.active_lineage(runs), 9)
+                cap = W.capacity_of(9, runs)
+                trip, why = W.decide(fleet(80), cap, "", "", NOW, lineage=9)
+                self.assertTrue(trip)
+                self.assertEqual(why, "lineage 9 live lanes 80 < floor 80 + 6")
+                self.assertIn("lineage 9 at 80 of 80", W.plan(fleet(80), cap, {}, [], {}, NOW, lineage=9)["msg"])
+                # a re-freeze: lineage 9's ADOPTION-RULE.md and capacity.json moved aside, its seed stays
+                for f in ("ADOPTION-RULE.md", "capacity.json", "lineage.log"):
+                    (runs / "lineage-9" / f).unlink()
+                (runs / "lineage-9" / "seed-library.json").write_text("{}")
+                self.assertEqual(W.active_lineage(runs), 9)
+                self.assertEqual(W.capacity_of(9, runs)["od_floor"], 70)   # lineage 8's floor until 9 plans its own
+                (runs / "lineage-10").mkdir()                              # an empty dir is no run
+                self.assertEqual(W.active_lineage(runs), 9)
+            finally:
+                W.DATA = old
 
 
 class MarginFloor(unittest.TestCase):
