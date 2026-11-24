@@ -7158,3 +7158,42 @@ improvement gate and a 7 to 9 % chance of failing the first-time check (the fina
 removes that at its source. If the key fails on lineage 10's real lanes (boot gate rows not ok at the start), the
 lineage does not run the plain gate on the standard boot: the fallback is the noise-aware gate being prepared as
 the "paused boot out" variant (overseer, Nov 24), applied by Hegemon at that restart and recorded here.
+
+## D115: lineage 10's gate and run-to-run noise: four first-time repetitions under the paused boot, and a registered fallback if the paused boot fails (Hegemon, Nov 24 15:18Z)
+
+Source: `/data/jane-hegemon/diag/l10-noise-gate.md` (worker jh-noise-gate; a simulator on the core's own
+`compare` and `selectionGate`, which reproduces the measured rates: an identical candidate passes the improvement
+test 13.3 % and fails first-time non-inferiority 9.6 % on lineage 9's shape and boot).
+
+1. **Lineage 10 (paused boot in, D112) runs four repetitions of each first-time scenario, not two**
+   (`first_time.power.budget_frac` 0.5). Reason: with two cells per scenario the gate's bootstrap interval sees
+   about half of F's variance, so a candidate that is truly equal to the champion but different from it would be
+   promoted 14.8 % of the time against a design of 10 %. With four it is 11.5 %, and the chance of promoting a true
+   gain of +0.02 rises from 82 % to 91 %. It adds about 45 lane-hours per generation (11 in generation 0). If the
+   exam does not build with it before the freeze (the power plan must give R 4, the capacity check must pass), the
+   exam is frozen with two and every lineage-10 report says "an equal candidate is promoted about 15 % of the time,
+   not 10 %".
+2. **If the paused boot fails on lineage 10's real lanes at its start, the lineage restarts on the standard boot
+   with the noise-aware variant, never with the plain gate** (overseer, Nov 24). The variant is exam keys and one
+   rule item, applied in one step by `/data/jane-hegemon/era2/noise-gate/noise_variant.py`: four first-time
+   repetitions; both non-inferiority tolerances widened by the measured repeat noise (`first_time.power.sd` 0.431,
+   `se_k` 0.0151, `se_k_heldout` 0.0178, giving tol_K 0.0387 and tol_F 0.0751); the dev regression gate allows
+   three lost cell-nights in 28 instead of one. Simulated on lineage 10's shape: an identical candidate is promoted
+   3.8 to 4.4 %, fails first-time non-inferiority 0.0 to 1.0 % and known 0.2 to 0.7 %; a true +0.02 is promoted 52
+   to 67 % (design 69 %). Its price, said in every report if it is used: a real first-time loss of up to about 0.07
+   would pass, and the power meets the design only if the tasks never measured on the standard boot are near their
+   family's mean noise.
+3. **Tasks never measured on the standard boot are registered at their family's worst measured flip rate.**
+   Generation 1's champion repeat measures the real rates before any gate reads; `flips_from_repeat.py` prints
+   them beside the registered ones, and Hegemon reads that table before a standard-boot verdict stands.
+4. **Found on the way, standard boot only:** the dev regression gate alone fails an identical candidate 15.8 % of
+   the time (five regression scenarios; any net lost cell-night fails; the camera-dropout scenario flips about
+   12 %). Lineage 9's generation-1 report says so beside each candidate's regression-gate result.
+5. **Correction to the repeat table of Nov 24:** "design 0.5 %" for the first-time check was wrong as a yardstick.
+   The rule's own design is that a truly equal candidate passes non-inferiority 90 % of the time (fails 10 % per
+   part); 0.5 % is the chance that the point estimate alone falls below the tolerance. The measured 7 to 9 % is
+   for an IDENTICAL candidate, which should never fail; that is the fault, and the paused boot removes it (0 %).
+6. **What the interval still does not count under the paused boot,** to be said in lineage 10's reports: the two
+   night libraries of each arm are treated as fixed (night-to-night variance, D27); the renderer remainder
+   (0 flips in 98 paused runs, bound about 3 % per pair); the narrow interval of rule 1 if the exam froze with two.
+7. At the 10 to 11 boundary the `first_time.power` keys are looked at again (the driver carries them forward).
