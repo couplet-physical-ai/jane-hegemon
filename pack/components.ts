@@ -714,8 +714,15 @@ function carriesStartLibrary(led: Ledger, c: LedgerCandidate): boolean {
   return led.components.some((x) => x.candidate === c.id && x.file === "start-library.json");
 }
 
-export function stackBase(led: Ledger): LedgerCandidate | null {
+/** D104: bases the lineage's current library already contains (pack.ts containedBases: a candidate whose only change is
+ * a start library whose design the seed library descends from): `skip` are never the base; `notes` say why for each
+ * one that would otherwise have been it. */
+export interface ContainedBases { skip: ReadonlySet<string>; notes: string[] }
+const NO_CONTAINED: ContainedBases = { skip: new Set(), notes: [] };
+
+export function stackBase(led: Ledger, skip: ReadonlySet<string> = new Set()): LedgerCandidate | null {
   const ok = led.candidates.filter((c) => {
+    if (skip.has(c.id)) return false;
     const e = c.effect;
     if (!(e.status === "measured" && !e.promoted && !e.regressionFailed && !e.guardFailed &&
       typeof e.dO === "number" && e.dO > 0 && (e.dK ?? 0) >= 0 && (e.dF ?? 0) >= 0)) return false;
@@ -735,17 +742,20 @@ export function stackBase(led: Ledger): LedgerCandidate | null {
 /** The base's changed lines as change signatures (`file:+line` / `file:-line`, changeSet's form), for the D51 lint: two
  * candidates that both stack the base share those lines by design (pack.ts noveltyProblems compares what each adds on
  * top). Empty when there is no base or its files are not among the prior candidates. */
-export function stackBaseLines(led: Ledger | undefined, prior: PriorCandidate[], champion: Files): Set<string> {
-  const b = led ? stackBase(led) : null;
+export function stackBaseLines(led: Ledger | undefined, prior: PriorCandidate[], champion: Files, skip: ReadonlySet<string> = new Set()): Set<string> {
+  const b = led ? stackBase(led, skip) : null;
   const p = b ? prior.find((x) => x.id === b.id) : undefined;
   return p ? changeSet(p.files, p.base ?? champion) : new Set();
 }
 
 /** The dossier section for the base (overseer, Nov 19), or [] without one: what it is, its measured effect, how this
  * generation builds on it, and its changed lines. */
-export function stackBaseDossier(led: Ledger, champion: Files, allowed?: string[], baseFiles?: Files): string[] {
-  const b = stackBase(led);
-  if (!b) return [];
+export function stackBaseDossier(led: Ledger, champion: Files, allowed?: string[], baseFiles?: Files,
+  contained: ContainedBases = NO_CONTAINED): string[] {
+  const b = stackBase(led, contained.skip);
+  const was = contained.notes.length ? ["", "## Earlier bases this lineage already contains (D104)", "",
+    ...contained.notes.map((n) => `- ${n}`)] : [];
+  if (!b) return was;
   const e = b.effect;
   const comps = led.components.filter((c) => c.candidate === b.id && (!allowed || allowed.includes(c.file)));
   if (!comps.length) return [];
@@ -755,6 +765,7 @@ export function stackBaseDossier(led: Ledger, champion: Files, allowed?: string[
     b.kind === "ablation" ? "an ablation" : "a new mechanism";
   const unt = [...new Set(untested(led, champion, allowed).map((c) => c.id.split("/").slice(0, 3).join("/")))];
   const lines = [
+    ...was,
     "", "## The base to stack on: the strongest partial win so far (overseer, Nov 19)", "",
     `**${b.id} "${b.label}"** (lineage ${b.lineage}, gen ${b.gen}; ${what}). Its paired dev effect against the champion ` +
       `of its generation: ΔO ${f3(e.dO)}${ci(e.ciO)}, ΔK ${f3(e.dK)}${ci(e.ciK)}, ΔF ${f3(e.dF)}${ci(e.ciF)}; nights ` +
@@ -837,10 +848,11 @@ export function diagnosisDossier(text: string | null | undefined): string[] {
 
 /** The dossier section (D62): the ledger, the rule, the requirement when it applies, and the promising components'
  * changed lines. Aggregates only. The base to stack on (overseer, Nov 19) leads it when there is one. */
-export function componentsDossier(led: Ledger, champion: Files, allowed?: string[], baseFiles?: Files): string[] {
+export function componentsDossier(led: Ledger, champion: Files, allowed?: string[], baseFiles?: Files,
+  contained: ContainedBases = NO_CONTAINED): string[] {
   const comps = led.components;
   if (!comps.length) return [];
-  const base = stackBaseDossier(led, champion, allowed, baseFiles);
+  const base = stackBaseDossier(led, champion, allowed, baseFiles, contained);
   const promising = comps.filter((c) => c.promising);
   const need = combinationNeed(led, champion, allowed);
   const lines = [

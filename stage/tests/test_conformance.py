@@ -200,6 +200,33 @@ class Gate(unittest.TestCase):
         with self.assertRaises(RuntimeError):   # the hold stays until Hegemon clears it
             self.gate(5)
 
+    def test_unhold_rechecks_instead_of_reusing_the_held_report(self):
+        """Lineage 9, Nov 24: after the cause was fixed and CONFORMANCE-FAILED removed, gate() raised the cached
+        gen-0.json's HOLD again at every crash restart. A cached report that is not ok (or held) is archived and the
+        check runs again; a cached OK report is still reused."""
+        reps = iter([self.rep("gen-0", [self.LIVE]), self.rep("a", [self.LIVE]), self.rep("b", [self.LIVE])])
+        with mock.patch.object(C, "check", side_effect=lambda r, t, **k: next(reps)), \
+                mock.patch.object(C, "campaign_boxes", return_value=[{"id": "i-1", "name": "b1"}]), \
+                mock.patch.object(C, "repair_box", return_value={"box": "b1", "error": "x"}), \
+                mock.patch.object(C, "drain_box", return_value="drained b1"):
+            with self.assertRaises(RuntimeError):
+                self.gate(0)
+        d = self.run_dir / "conformance"
+        self.assertFalse(json.loads((d / "gen-0.json").read_text())["ok"])
+        (d / "gen-0-after-repair.json").write_text("{}\n")   # remediate's re-probe report (check() writes it)
+        (self.run_dir / C.FAILED).unlink()                    # Hegemon fixed the cause: un-held
+        calls = []
+        with mock.patch.object(C, "check", side_effect=lambda r, t, **k: (calls.append(t), self.rep(t, []))[1]):
+            self.assertTrue(self.gate(0)["ok"])
+            self.assertTrue(self.gate(0)["ok"])               # the fresh OK report is reused
+        self.assertEqual(calls, ["gen-0"])
+        self.assertTrue(json.loads((d / "gen-0.json").read_text())["ok"])
+        self.assertEqual(len(list(d.glob("gen-0.held-*.json"))), 1)
+        self.assertEqual(len(list(d.glob("gen-0-after-repair.held-*.json"))), 1)
+        self.assertFalse((d / "gen-0-after-repair.json").exists())
+        led = (self.run_dir / "change-ledger.jsonl").read_text()
+        self.assertIn("un-held", led)
+
     def test_history_only_continues_without_repair(self):
         with mock.patch.object(C, "check", side_effect=lambda r, t, **k: self.rep(t, [self.HIST])), \
                 mock.patch.object(C, "campaign_boxes", return_value=[]), \
