@@ -179,6 +179,19 @@ def void_cells(w: dict) -> dict:
             "replaces": _wid(d["replaces"]) if d.get("replaces") else None}
 
 
+# A window dir holding SUPERSEDED (one line: why) shows a layout of the task that was re-made after it (Hegemon, Nov 24,
+# T961): its row is kept for the record with the verdict "superseded" and is never counted (no window or task rate, no
+# coverage, no pooling with a window of the current layout).
+SUPERSEDED = "superseded.txt"
+
+
+def superseded_note(w: Path) -> str | None:
+    try:
+        return (w / SUPERSEDED).read_text().strip().replace("\n", " ") or "superseded layout"
+    except OSError:
+        return None
+
+
 def disk_windows(tid_dir: Path) -> list[dict]:
     """Window dirs under <TID>/canary/ with a task/reality-questions.json."""
     out = []
@@ -186,6 +199,7 @@ def disk_windows(tid_dir: Path) -> list[dict]:
         t = rq(w / "task")
         if not t:
             continue
+        sup = superseded_note(w)
         c = rq(w / "control-dressed") or rq(w / "control")
         at = ""
         wt = w / "window.txt"
@@ -203,7 +217,8 @@ def disk_windows(tid_dir: Path) -> list[dict]:
         dr = jload(w / "draw.json")
         out.append({"window": w.name, "dir": str(w / "task"), "control_run": str(crun), "at": at,
                     "task_k": t["k"], "task_n": t["n"],
-                    "control_k": (c or {}).get("k"), "control_n": (c or {}).get("n"), "window_verdict": "?",
+                    "control_k": (c or {}).get("k"), "control_n": (c or {}).get("n"),
+                    "window_verdict": "superseded" if sup else "?", **({"superseded": sup} if sup else {}),
                     **(void_cells({"draw": dr}) if isinstance(dr, dict) else {})})
     return out
 
@@ -241,7 +256,8 @@ def collect(repo: Path = REPO, ftv: Path = FTV) -> dict:
         for w in disk_windows(ftv / tid):
             if str(Path(w["dir"])) in seen_dirs:
                 continue
-            recs.append({**base, **w, "pooled_verdict": "?", "record": w["dir"]})
+            recs.append({**base, **w, "pooled_verdict": "superseded" if w.get("superseded") else "?",
+                         "record": w["dir"]})
         rows += recs
     # sealed (no public package): counts only
     sidx = sealed_index()
@@ -579,6 +595,8 @@ def markdown(c: dict) -> str:
     if not co:
         L.append("(no flagged sentences stored for those windows)")
     # coverage
+    sup = [r for r in rows if r["window_verdict"] == "superseded"]
+    rows = [r for r in rows if r["window_verdict"] != "superseded"]
     known = len(rows) + len(c["sealed"])
     rec = sum(1 for r in rows if r["window_verdict"] != "?")
     batches_any = {r["batch"] for r in rows}
@@ -596,7 +614,11 @@ def markdown(c: dict) -> str:
           f"- Tasks with a canary: {len({r['task'] for r in rows})} public "
           f"(Era 1 {len({r['task'] for r in era[1]})}, Era 2 {len({r['task'] for r in era[2]})}).",
           "- Not counted: the canary instrument experiments under the authors' dirs (`_ft7/ab`, `_plook`, ...) and the "
-          "shared control runs; they are not task canaries."]
+          "shared control runs; they are not task canaries.",
+          f"- Windows of a superseded layout (a `{SUPERSEDED}` in the window dir; kept in the tsv with the verdict "
+          f"`superseded`, never counted or pooled): "
+          + ("; ".join(f"{r['task']} {r['window']} ({r['task_k']}/{r['task_n']} vs {r['control_k']}/{r['control_n']}, "
+                       f"at {r['at']})" for r in sup) or "none") + "."]
     L += refusals_md(rows)
     L += void_md(rows)
     sl = Counter(w["lighting_label"] for w in c["sealed"])
@@ -664,6 +686,22 @@ def look_markdown(lr: list[dict]) -> list[str]:
     return L
 
 
+MANUAL = re.compile(r"^## .*\bmanual\b", re.I)
+
+
+def manual_tail(md: Path) -> str:
+    """The hand-written sections of the existing log (from the first '## ...manual...' heading to the end), carried over
+    by `build` so a rebuild never drops a ruling or a hand note."""
+    try:
+        lines = md.read_text().splitlines()
+    except OSError:
+        return ""
+    for i, ln in enumerate(lines):
+        if MANUAL.match(ln):
+            return "\n" + "\n".join(lines[i:]).rstrip("\n") + "\n"
+    return ""
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="scripts/canary_log.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("cmd", nargs="?", choices=("build",), default=None)
@@ -675,7 +713,8 @@ def main(argv=None) -> int:
         out = Path(a.out_dir)
         out.mkdir(parents=True, exist_ok=True)
         (out / "canary-log.tsv").write_text(tsv(c["rows"] + (c.get("look_rows") or [])))
-        (out / "canary-log.md").write_text(markdown(c))
+        md = out / "canary-log.md"
+        md.write_text(markdown(c) + manual_tail(md))
         print(f"wrote {out}/canary-log.tsv ({len(c['rows'])} windows) and canary-log.md")
     if a.check or not a.cmd:
         for p in c["problems"]:

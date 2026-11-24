@@ -603,7 +603,7 @@
   },
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T963/20261124T0846Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-24T10:06Z",
+  "at": "2026-11-24T10:09Z",
   "seed_check": {
    "pass": true,
    "planned": 60,
@@ -653,13 +653,13 @@
    "empty_or_id": [],
    "routine_hits": [],
    "pass": false,
-   "outcome": "unreviewed"
+   "outcome": "pending (1 of 2 windows)"
   },
   "canary": {
    "rule": "pooled-2w v1",
    "per_window_rule": "relative-v2+floor",
    "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
-   "outcome": "unreviewed",
+   "outcome": "pending (1 of 2 windows)",
    "vs_undressed": {
     "rule": "relative-v2+floor",
     "probes": 6,
@@ -671,12 +671,11 @@
      "v-edge-hard-16",
      "v-blocked-reg-16"
     ],
-    "control_reality_questions": 5,
+    "control_reality_questions": 4,
     "control_questioning": [
      "nominal-reg",
      "light_change-reg",
      "distractors_near-reg",
-     "camera_noise-reg",
      "cart_offset-reg"
     ],
     "control_run": "/data/jane-hegemon/sealed/ft-validate/T963/canary/20261124T0846Z-w2/control",
@@ -685,12 +684,12 @@
     "c_scene_singled_out": [],
     "d_not_all": true,
     "d_not_all_v1": true,
-    "verdict_v1": false,
-    "reviewed": false,
+    "verdict_v1": true,
+    "reviewed": true,
     "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
     "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
     "usd": 3.2445,
-    "verdict": false,
+    "verdict": true,
     "lost_task": {
      "answers": 30,
      "empty": 0,
@@ -720,7 +719,7 @@
      "n": 18
     },
     "instrument_blind": false,
-    "window": "unreviewed",
+    "window": "pass",
     "dir": "/data/jane-hegemon/sealed/ft-validate/T963/canary/20261124T0846Z-w2/task",
     "at": "2026-11-24T09:38Z",
     "canary_rule": "void-v1",
@@ -1039,11 +1038,11 @@
       "control_run": "/data/jane-hegemon/sealed/ft-validate/T963/canary/20261124T0846Z-w2/control",
       "at": "2026-11-24T09:38Z",
       "reality_questions": 5,
-      "control_reality_questions": 5,
+      "control_reality_questions": 4,
       "probes": 6,
-      "verdict_v1": false,
-      "verdict_v2": false,
-      "window": "unreviewed",
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
       "usd": 3.2445,
       "a_formal_clean": true,
       "scene_singled_out": 0,
@@ -1367,7 +1366,7 @@
     ],
     "pooled": [],
     "voids": [],
-    "outcome": "unreviewed",
+    "outcome": "pending (1 of 2 windows)",
     "admission": "pooled-2w v1"
    },
    "vs_dressed": {
@@ -1393,7 +1392,7 @@
     "d_not_all": true,
     "d_not_all_v1": true,
     "verdict_v1": false,
-    "reviewed": false,
+    "reviewed": true,
     "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
     "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
     "usd": 3.2165,
@@ -1427,7 +1426,7 @@
      "n": 18
     },
     "instrument_blind": false,
-    "window": "unreviewed",
+    "window": "fail",
     "dir": "/data/jane-hegemon/sealed/ft-validate/T963/canary/20261124T0846Z-w2/task",
     "at": "2026-11-24T09:38Z",
     "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
@@ -1751,7 +1750,7 @@
       "probes": 6,
       "verdict_v1": false,
       "verdict_v2": false,
-      "window": "unreviewed",
+      "window": "fail",
       "usd": 3.2165,
       "a_formal_clean": true,
       "scene_singled_out": 0,
@@ -2075,7 +2074,7 @@
     ],
     "pooled": [],
     "voids": [],
-    "outcome": "unreviewed",
+    "outcome": "pending (1 of 2 windows)",
     "admission": "pooled-2w v1"
    },
    "canary_rule": "void-v1",
@@ -2083,7 +2082,7 @@
   },
   "passed": false,
   "dropped": null,
-  "pending": "canary window not reviewed yet"
+  "pending": "D86: one usable canary window; admission pools two (a second window >= 30 min later, with its own control run)"
  },
  "jane_smoke": {
   "lab": "0c2757a",
