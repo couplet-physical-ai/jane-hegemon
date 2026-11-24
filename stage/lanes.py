@@ -602,7 +602,6 @@ def launch_script(lane: dict) -> str:
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
     spec_file = lane.get("spec_file") or "spec.json"
-    boot = boot_line(lane)
     return f"""set -u
 L={run}; D=~/jane-lanes/{name}
 mkdir -p "$L" "$D"
@@ -613,7 +612,7 @@ cat > "$L/lane.sh" <<'JH_LANE_EOF'
 #!/bin/bash
 # one jane-hegemon lane (stage/lanes.py): the setsid session leader; batch + progress loop are its children
 L={run}; D=~/jane-lanes/{name}
-{keys}{env}{boot}
+{keys}{env}{boot_line(lane)}
 prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units": %s, "unit": "episode", "expected_per_h": %s, "ts": %s}}\\n' "$n" {lane["expected_per_h"]:.3f} "$(date +%s)" > "$D/progress.tmp" && mv "$D/progress.tmp" "$D/progress"; }}
 # stall watchdog: an episode whose log has not moved for STALL_S is wedged (Nov 17: a sim hung 30 min at t=30 s with a
 # 60 min episode cap). Kill that episode (the batch's own child, by exact pid); the batch re-attempts it, then scores it

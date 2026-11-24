@@ -97,16 +97,11 @@ def expected(exam: dict) -> dict:
         "vla_record": {"hz": rec.get("hz"), "px": rec.get("px")} if rec.get("train_cells") else None,
         "blowup": exam.get("blowup"),
         "backend": exam.get("backend", "isaac"),
-        **_boot_expected(exam),   # D109 rule 2 (stage/bootconf.py): only with the key `lane_boot`
+        **__import__("stage.bootconf", fromlist=["expected"]).expected(exam),   # D109 rule 2: only with the key lane_boot
         "reflex_key": (exam.get("veil") or {}).get("reflex_key"),
         "night_library": night.get("library"),
         "night_gpu_train": night.get("gpu_train"),
     }
-
-
-def _boot_expected(exam: dict) -> dict:
-    from stage import bootconf as BC  # noqa: PLC0415
-    return BC.expected(exam)
 
 
 def task_json_shas(exam: dict) -> dict:
