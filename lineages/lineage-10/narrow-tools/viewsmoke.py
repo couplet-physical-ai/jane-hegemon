@@ -224,7 +224,8 @@ def rows_of(rd: Path) -> list[dict]:
 def table(rd) -> None:
     rd = Path(rd)
     rows = rows_of(rd)
-    (rd / "rows.json").write_text(json.dumps(rows, indent=1))
+    if (rd / "meta.json").exists() and json.loads((rd / "meta.json").read_text()).get("worker") == "jh-id-close":
+        (rd / "view-rows.json").write_text(json.dumps(rows, indent=1))   # only into its own run dir
     by: dict = {}
     for x in rows:
         by.setdefault(("/".join(str(x["scenario"]).split("/")[:2]), x["l2"]), {}).setdefault(x["arm"], []).append(x)
