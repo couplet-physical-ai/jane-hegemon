@@ -1105,6 +1105,20 @@
   "kit_sha": "dd1d1061f8bdd098",
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T964/20261124T0815Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-24T08:23Z"
+  "at": "2026-11-24T09:03Z",
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T964/nominal/reg": 1.0,
+    "T964/nominal/hard": 1.0,
+    "T964/v:spread/reg": 1.0,
+    "T964/v:spread/hard": 1.0,
+    "T964/v:strays/reg": 1.0,
+    "T964/v:strays/hard": 1.0
+   },
+   "n_valid": 22,
+   "n": 24
+  }
  }
 }
