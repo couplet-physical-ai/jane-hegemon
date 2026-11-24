@@ -6705,6 +6705,45 @@
     "reach_behind"
    ],
    "source": "tasks/T958/task.json"
+  },
+  {
+   "task": "T987",
+   "title": "Centre the parts pot on the counting scale's pan",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 2 lab handling",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "jar",
+     "colour": "white, red lid",
+     "material": "HDPE plastic",
+     "state": "closed; from a parts bin, centred on a counting scale's pan within 4 mm"
+    },
+    {
+     "class": "jar",
+     "colour": "white, green lid",
+     "material": "HDPE plastic",
+     "state": "an empty pot stacked on it (v:stacked), set on the table first"
+    },
+    {
+     "class": "jar",
+     "colour": "white, navy lid",
+     "material": "HDPE plastic",
+     "state": "the last kit's pot left on the pan (v:leftover), set on the table first"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "unstack",
+   "challenge_recoveries": [
+    "unstack",
+    "look_again"
+   ],
+   "source": "tasks/T987/task.json"
   }
  ]
 }

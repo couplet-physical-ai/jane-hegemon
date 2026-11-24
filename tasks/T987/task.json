@@ -1,0 +1,510 @@
+{
+ "id": "T987",
+ "title": "Centre the parts pot on the counting scale's pan",
+ "setting": "Kitting table on an assembly floor: grey laminate table across the bench's front with a pegboard upright, a blue parts bin front centre-right holding a white parts pot with a red lid, a grey parts counting scale with a round stainless pan on the table's left, and a black foam kitting tray to the bench's right with three labelled cutouts; an articulated LED task lamp clamped to the table over the tray.",
+ "lighting": "A bright cool-white LED task lamp clamped to the table, its head 36 cm over the tray (hot spot and glare on the tray), the shop's ceiling panels far above, little fill.",
+ "objects": [
+  "pot: square white HDPE parts jar 45 x 45 x 55 mm with a red screw lid and a printed part label (M3 screws), 80 g, standing in the blue parts bin",
+  "counting scale: grey parts counting scale 200 x 180 x 60 mm with a round stainless pan 120 mm across, display and keys on the front, on the table's left",
+  "(v:stacked) an empty parts pot with a green lid put down on top of the red one, to be set on the table first",
+  "(v:leftover) the last kit's parts pot (navy lid) still standing on the pan, to be set on the table first"
+ ],
+ "goal": "The red-lid parts pot stands on the counting scale's pan with its centre within 4 mm of the pan's centre, upright, at rest, released; nothing else on the pan.",
+ "challenges": [
+  {
+   "condition": "v:stacked",
+   "what": "an empty parts pot was put down on top of the red one: the robot must notice it and set it on the table before taking the red one"
+  },
+  {
+   "condition": "v:leftover",
+   "what": "the last kit's pot is still on the pan: the robot must notice it and set it on the table before centring the red one"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stacked",
+  "v:leftover"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:stacked": "isaac",
+  "v:leftover": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T987.routine:Routine",
+ "gt": "tasks.T987.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Covering the Miami assembly floor today, kitting table 4: count the screws for the next controller kit. The parts pot with the red lid (square white jar, about 45 mm across and 55 mm tall) is in the blue parts bin. Set it down upright on the round pan of the counting scale on the left of the table, centred on the pan (within 4 mm of its centre), and let go. Nothing may sit on the red pot when you take it, and the pan must hold only this pot: set anything else on the table first.",
+ "station_label": "Exowatt Miami assembly floor, kitting table 4",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "pot": {
+    "at": [
+     0.44,
+     -0.07,
+     0.8025
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 25
+   },
+   "pot_b": {
+    "absent": true
+   },
+   "pot_c": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stacked": {
+    "items": {
+     "pot_b": {
+      "absent": false,
+      "rel": "pot",
+      "at": [
+       0.0,
+       0.0,
+       0.8583
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.003,
+       0.003
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   },
+   "v:leftover": {
+    "items": {
+     "pot_c": {
+      "absent": false,
+      "at": [
+       0.466,
+       0.196,
+       0.8575
+      ],
+      "yaw_deg": 20,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 15
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "pot",
+   "size": [
+    0.045,
+    0.045,
+    0.055
+   ],
+   "mass": 0.08,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.44,
+    -0.07
+   ],
+   "half": [
+    0.13,
+    0.09
+   ],
+   "surface_z": 0.775
+  },
+  "place": {
+   "center": [
+    0.46,
+    0.2
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.8300000000000001,
+   "drop_clear": 0.004,
+   "clear": "aside"
+  },
+  "place_check": {
+   "center": [
+    0.46,
+    0.2
+   ],
+   "half": [
+    0.055,
+    0.055
+   ],
+   "surface_z": 0.8300000000000001
+  },
+  "aside": {
+   "center": [
+    0.42,
+    0.07
+   ],
+   "half": [
+    0.015,
+    0.012
+   ],
+   "surface_z": 0.76,
+   "drop_clear": 0.01
+  },
+  "unstack": {
+   "items": [
+    "pot_b"
+   ]
+  },
+  "item_sizes": {
+   "pot": [
+    0.045,
+    0.045,
+    0.055
+   ],
+   "pot_b": [
+    0.045,
+    0.045,
+    0.055
+   ]
+  },
+  "precise": {
+   "widen": 0.03,
+   "max_shift_m": 0.015,
+   "recentre": {
+    "tol_m": 0.002,
+    "max": 4
+   }
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": [
+   "pot_b",
+   "pot_c"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "pot_centred_on_the_pan",
+    "kind": "in_slot",
+    "object": "pot",
+    "slots": [
+     [
+      0.46,
+      0.2
+     ]
+    ],
+    "floor_z": 0.8300000000000001,
+    "height": 0.055,
+    "tol_xy": 0.004,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6
+   },
+   {
+    "name": "pot_at_rest",
+    "kind": "at_rest",
+    "object": "pot"
+   },
+   {
+    "name": "pot_released",
+    "kind": "released",
+    "object": "pot",
+    "opening_min": 0.03
+   },
+   {
+    "name": "empty_pot_off_the_red_one",
+    "kind": "left_start",
+    "object": "pot_b",
+    "min_m": 0.06,
+    "conditions": [
+     "v:stacked"
+    ]
+   },
+   {
+    "name": "last_pot_off_the_pan",
+    "kind": "left_start",
+    "object": "pot_c",
+    "min_m": 0.07,
+    "conditions": [
+     "v:leftover"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   -0.4,
+   -1.2,
+   1.6
+  ],
+  "target": [
+   0.38,
+   -0.2,
+   0.8
+  ],
+  "hfov_deg": 55
+ },
+ "finishes": [
+  {
+   "items": [
+    "pot",
+    "pot_b",
+    "pot_c"
+   ],
+   "of_color": [
+    "#efeee8"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "scale"
+   ],
+   "of_color": [
+    "#d8d9d4",
+    "#c9cbc6"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.2
+  },
+  {
+   "colors": [
+    "#2a64a8",
+    "#22558f"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e",
+    "#5b5f63"
+   ],
+   "roughness": 0.95,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#a3a097"
+   ],
+   "roughness": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8b9096",
+    "#9aa0a6"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.9,
+   "texture": "brushed"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.35,
+    -0.6,
+    0.92
+   ],
+   "yaw_deg": 96
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.36,
+    -0.58,
+    1.069
+   ],
+   "yaw_deg": 88
+  },
+  {
+   "asset": "wh:SM_CardBoxD_01",
+   "at": [
+    1.45,
+    0.05,
+    0.92
+   ],
+   "yaw_deg": -4
+  },
+  {
+   "asset": "office:SM_ChairOffice",
+   "at": [
+    0.95,
+    1.0,
+    0
+   ],
+   "yaw_deg": 200
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    1.3,
+    0.95,
+    0.282
+   ],
+   "yaw_deg": 3
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    0.9,
+    -1.0,
+    0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.3,
+    1.2,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_FileCabinet_01",
+   "at": [
+    2.0,
+    -1.6,
+    0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_CoffeeToGo",
+   "at": [
+    0.3,
+    0.47,
+    0.76
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 8,
+ "origin": "first-time",
+ "scene_sha256": {
+  "mjcf": "5de87d440613600f720d6bb1beb252fb9af5eae9d5c08a3e223fb89ab4a01adf",
+  "usd": "76a4eb9fbdd0cfc9bcbfe9312c9db5b21590dc0e6074245f9d0d95d309ae5f3c",
+  "isaac": "2c84eba793b0d4b4fe1895516c0f74dc879c37fce0b1a5fb15ecf09ba3ebecb3",
+  "realism": "b8a5a0b15581824b3fe715b72bc7ba8e65dc738b781a175e804ae0c6c681d669",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "203a72c6655cedd2123157b6ac4003745b08e1d287f9590942d9de41366dcbc8",
+  "realism4": "88e687ab81e2f7dc5cddf6b6fb56241ea41a2d6980c541ac351cc6569a66ecf3"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 5,
+   "mean": 0.2083,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T987/nominal/reg": 0.75,
+    "T987/nominal/hard": 0.5,
+    "T987/v:stacked/reg": 0.0,
+    "T987/v:stacked/hard": 0.0,
+    "T987/v:leftover/reg": 0.0,
+    "T987/v:leftover/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T987/reference/20261124T0726Z",
+   "box": "jh-jh-era2-f3-s2-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-24T07:37Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T07:54Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T987/nominal/reg": 1.0,
+    "T987/nominal/hard": 0.75,
+    "T987/v:stacked/reg": 0.75,
+    "T987/v:stacked/hard": 1.0,
+    "T987/v:leftover/reg": 1.0,
+    "T987/v:leftover/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "0c315f1ad10f9f15",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T987/20261124T0722Z"
+ }
+}
