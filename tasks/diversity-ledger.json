@@ -7286,7 +7286,7 @@
    "family": "wiping-cleaning",
    "batch": "E2 step 3 wiping",
    "lineage": 11,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "wipe"
    ],
