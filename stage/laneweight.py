@@ -44,6 +44,19 @@ def particle_cap(exam: dict | None) -> int | None:
     return int((exam.get("era2") or {}).get("particle_lanes_max", PARTICLE_CAP))
 
 
+LANE_EXAM_KEYS = ("era", "families", "era2", "task_family", "graduated", "first_time")
+
+
+def job_keys(exam: dict | None) -> dict:
+    """era2-l11-gate-fix (review item 1 note): stage/lanes.py JobRun._weights has always read stage/exam.py's
+    pack/exam.json (lineage 1's), so no lineage ever got lane weights. From lineage 11 the lane job carries the part of
+    its OWN exam the weights need (`lane_exam`), only when that exam has `gpu_kinds` or an explicit `era2.lane_weight`;
+    otherwise {} and the job, and so every scheduler decision, is exactly as before (keyless: pack/exam.json, no weights)."""
+    if not isinstance(exam, dict) or (exam.get("gpu_kinds") is None and ((exam.get("era2") or {}).get("lane_weight") is None)):
+        return {}
+    return {"lane_exam": {k: exam[k] for k in LANE_EXAM_KEYS if k in exam}}
+
+
 def scenario_of(spec: dict) -> str | None:
     return (spec.get("jh") or {}).get("scenario") or (spec.get("floor") or {}).get("scenario")
 

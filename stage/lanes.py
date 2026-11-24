@@ -1426,7 +1426,9 @@ class JobRun:
         (lineage 8): no weights (every cell 1), no cap."""
         self.cw: dict[str, int] = {}
         self.pcap: int | None = None
-        ex = exam.exam_json()
+        # the job's own exam (stage/laneweight.py job_keys: lineage 11+, only with gpu_kinds or era2.lane_weight); else
+        # stage/exam.py's pack/exam.json exactly as before (lineage 1's: no weights, every lineage 1-10 job unchanged)
+        ex = self.job.get("lane_exam") or exam.exam_json()
         wt = LW.weights(ex)
         if not wt:
             return
@@ -1445,10 +1447,14 @@ class JobRun:
         """D122 addendum item 8 (exam gpu_kinds, lineage 11+): each cell's GPU kind. A scored arm's cells by the exam's
         fixed map (stage/gpukind.py: scenario, seed, rep, help on/off; never the arm, night or time); a job that names
         `gpu_kind` (a night's rehearsal legs, stage/round.py) puts every cell on it; other jobs (the day) are not routed.
-        A cell runs only on a box of its kind and waits otherwise: never moved. Without the key: None (today)."""
+        A cell runs only on a box of its kind and waits otherwise: never moved. Without the key: None (today).
+        The map is the one the JOB carries (stage/round.py exam_job_keys from the lineage exam, GK.of_job), never
+        stage/exam.py's pack/exam.json (lineage 1's: era2-l11-gate-review item 9)."""
         self.kinds: dict[str, str] | None = None
         self.gk_exam: dict | None = None
-        ex = exam.exam_json()
+        self.kind_gone: dict[str, float] = {}       # kind -> since when it has had no lane (the wait limit's clock)
+        self.box_refused: dict[str, str] = {}       # box id -> why its GPU model is not its type's kind (logged once)
+        ex = GK.of_job(self.job)
         if GK.spec_of(ex) is None:
             return
         self.gk_exam = ex
@@ -1465,7 +1471,52 @@ class JobRun:
                                                     int(s["seed"]), int(jh.get("rep") or 0), l2))
 
     def _box_kind(self, b: dict) -> str | None:
-        return GK.kind_of_type(self.gk_exam, b.get("type")) if self.gk_exam is not None else None
+        """The kind a box's lanes may take: its instance type's, unless its recorded GPU model (READY.json `gpu`, the
+        nvidia-smi name) is another model, then none (refused, logged once with an event: D122 addendum item 2)."""
+        if self.gk_exam is None:
+            return None
+        gpu = None
+        with contextlib.suppress(Exception):
+            gpu = self.ops.gpu(b["id"])
+        k, why = GK.box_kind(self.gk_exam, b.get("type"), gpu)
+        if why and b["id"] not in self.box_refused:
+            self.box_refused[b["id"]] = why
+            log(f"{self.id}: {b.get('name') or b['id']} refused for scored cells: {why}")
+            with contextlib.suppress(Exception):
+                append_event(self.job.get("events_path"), {"event": "gpu-kind-box-refused", "job": self.id, "box": b["id"],
+                                                           "name": b.get("name"), "why": why, "ts": self.now()})
+        return k
+
+    def _kind_waits(self, boxes: dict, present: set[str]) -> None:
+        """D122 addendum item 2 (exam gpu_kinds.max_wait_min): a map-routed scored cell whose kind has had NO lane (no box
+        of the kind usable or busy) for longer than the wait limit ends as an invalid row "gpu kind unavailable": never
+        run on the other kind. Only queued cells (never a running one); the arm's 90 % bar (the core, D113) then decides
+        whether the arm, and so the generation, is void. A job that names its kind (a night's rehearsal) waits inside its
+        own time cap instead (addendum item 4). Without the key: nothing."""
+        if not self.kinds or self.job.get("gpu_kind") or not self._is_scored_arm():
+            return
+        limit = GK.max_wait_s(self.gk_exam)
+        todo = [k for k in self.order if self.cells[k]["status"] == "todo" and k in self.kinds]
+        want = {self.kinds[k] for k in todo}
+        now = self.now()
+        for kind in list(self.kind_gone):
+            if kind in present or kind not in want:
+                self.kind_gone.pop(kind, None)
+        for kind in sorted(want - present):
+            since = self.kind_gone.setdefault(kind, now)
+            if limit is None or now - since <= limit:
+                continue
+            gone = [k for k in todo if self.kinds[k] == kind]
+            why = (f"gpu kind unavailable: no lane of kind {kind} for {int((now - since) / 60)} min "
+                   f"(gpu_kinds.max_wait_min {int(limit / 60)}); never run on another kind (D122 addendum item 2)")
+            log(f"{self.id}: {why}: {len(gone)} cell(s) end invalid")
+            with contextlib.suppress(Exception):
+                append_event(self.job.get("events_path"), {"event": "gpu-kind-unavailable", "job": self.id, "kind": kind,
+                                                           "cells": len(gone), "waited_s": round(now - since, 1), "ts": now})
+            for k in gone:
+                self._final_invalid(k, why)
+                self.rows[k]["cutoff"] = True
+            self.kind_gone.pop(kind, None)
 
     # persistence -----------------------------------------------------------------------------------------------
     def save(self) -> None:
@@ -1867,6 +1918,7 @@ class JobRun:
                 pheld[e.get("box")] = pheld.get(e.get("box"), 0) + 1
         avail = {}
         ref_arm = reference_tag() is not None
+        present: set[str | None] = set()   # gpu_kinds only: the kinds that have a lane (busy or free) on a usable box
         for bid, b in boxes.items():
             if (b.get("starved") and not ref_arm) or self.bad_box.get(bid, 0) > self.now():
                 continue
@@ -1874,6 +1926,8 @@ class JobRun:
             # outside the ledger), whichever is larger
             free = int(b.get("lanes_fit") or 0) - max(held.get(bid, 0), int(b.get("lanes_ours") or 0))
             if free <= 0:
+                if self.kinds and int(b.get("lanes_fit") or 0) > 0:
+                    present.add(self._box_kind(b))
                 continue
             try:
                 ok = self.ops.ensure_ready(b, self.job)
@@ -1883,6 +1937,15 @@ class JobRun:
                 ok = False
             if ok:
                 avail[bid] = free
+                if self.kinds:
+                    present.add(self._box_kind(b))
+        if self.kinds:   # D122 addendum item 2: the wait limit of a kind with no lane (gpu_kinds.max_wait_min)
+            self._kind_waits(boxes, {k for k in present if k})
+            todo = [k for k in todo if self.cells[k]["status"] == "todo"]
+            if not todo:
+                self.yield_since = self.first_since = None
+                self._mark_waiting(0)
+                return
         total = sum(avail.values())
         if total <= 0:
             self.yield_since = self.first_since = None

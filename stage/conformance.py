@@ -218,6 +218,10 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
         chk(name, want, fn)
     if (exam.get("champion_repeat") or {}).get("gate"):   # D113: the gate fails closed only on a core with the hook
         chk(CORE_VOID_KEY, True, core_void_hook)   # (the boundary checklist: a mismatch = lineage n is not started)
+    if exam.get("night_gate") is not None or exam.get("gpu_kinds") is not None:   # lineage 11+ only (era2-l11-gate-fix)
+        from stage import l11keys as LK  # noqa: PLC0415
+        for name, want, fn in LK.host_checks(exam):
+            chk(name, want, fn)
     from stage import box as B  # noqa: PLC0415
     from night import jlbuild as JL  # noqa: PLC0415
     want_lib = JL.check_key(exp["night_library"]) if exp["night_library"] else None
@@ -658,6 +662,9 @@ def check(run: Path, tag: str, boxes: bool = True, exam_path: str | None = None)
         if exp.get("lane_boot"):   # D109 rule 2 (stage/bootconf.py): one more bounded probe per box, only with the key
             from stage import bootconf as BC  # noqa: PLC0415
             rows += BC.box_rows(bl, exp, params)
+        if exam.get("gpu_kinds") is not None:   # D122 addendum item 2 / D114 rule 4: a box's GPU model is its lanes' kind
+            from stage import gpukind as GK  # noqa: PLC0415
+            rows += GK.box_rows(bl, exam)
     bad = [r for r in rows if r["ok"] is False]
     warn = [r for r in rows if r["ok"] is None]
     out = {"ts": iso(), "tag": tag, "run": str(run), "exam": str(ep), "expected": exp, "bundle": want_src,

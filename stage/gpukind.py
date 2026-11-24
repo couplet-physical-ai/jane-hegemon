@@ -7,8 +7,15 @@ fixed map, the same for every arm.
       "default": "4500",
       "share": {"6000": 0.10},                 # fraction of scored cells mapped to that kind (fixed at the freeze)
       "salt": "lineage-11",                    # fixed at the freeze
-      "rehearsal": {"6000": [3, 8]}            # night indexes whose rehearsals (both legs) run on that kind; others default
+      "rehearsal": {},                        # night indexes whose rehearsals (both legs) run on a kind; others default
+      "max_wait_min": 120                     # a scored cell whose kind has no lane ends invalid after this (default 120)
     }
+
+Rulings (era2-l11-gate-fix, Nov 24): lineage 11's rehearsals all run on the default kind (`rehearsal: {}`): when the
+exam's arms have different night counts (`night_counts`), a non-empty `rehearsal` map is refused, because no index set
+gives every arm the same number of nights rehearsed on each kind (D122 addendum item 4). The lanes scheduler reads the
+map from the JOB (`gpu_kinds`, put there by stage/round.py exam_job_keys from the lineage exam it labels and caches
+with: `job_keys` / `of_job` below), never from stage/exam.py's pack/exam.json (lineage 1's; review item 9).
 
 Map: u = sha256(salt | scenario | seed | rep | on/off) as a fraction in [0, 1); kinds in sorted name order take
 consecutive slices of [0, 1) by their share, the default the rest. A cell's key holds the task (in the scenario id),
@@ -55,7 +62,99 @@ def spec_of(exam: dict | None) -> dict | None:
     idx = [i for v in reh.values() for i in v]
     if any(not isinstance(i, int) or i < 0 for i in idx) or len(idx) != len(set(idx)):
         raise ValueError("exam gpu_kinds.rehearsal: distinct night indexes >= 0, each under one kind")
+    counts = (exam or {}).get("night_counts")
+    if idx and isinstance(counts, dict) and len({v for v in counts.values()}) > 1:
+        raise ValueError("exam gpu_kinds.rehearsal must be {} when the arms have different night counts (night_counts): "
+                         "no night index set gives every arm the same number of nights rehearsed on each kind "
+                         "(D122 addendum item 4; ruling: lineage 11 rehearses on the default kind only)")
+    mw = g.get("max_wait_min")
+    if mw is not None and (isinstance(mw, bool) or not isinstance(mw, (int, float)) or not mw > 0):
+        raise ValueError("exam gpu_kinds.max_wait_min must be a number of minutes > 0")
     return g
+
+
+DEFAULT_MAX_WAIT_MIN = 120   # see max_wait_s
+
+
+def max_wait_s(exam: dict | None) -> float | None:
+    """How long a scored cell may wait while its kind has NO lane at all (no box of the kind present, or every one refused)
+    before it ends as an invalid row "gpu kind unavailable" (D122 addendum item 2: never moved to the other kind; D113's
+    90 % bar then decides whether the arm, and so the generation, is void). Default 120 min: the 6000 queue normally ends
+    at most ~40 min after the 4500 one at share 0.12 (scratch/era2-l11-gate/kindshare.out, pick-and-place medians), and
+    a lost box needs a relaunch, a lab prepare and a bundle sync before it takes a lane again; 120 min covers both, and is
+    well inside D113 rule 9's 6 h. None without the key."""
+    g = spec_of(exam)
+    if g is None:
+        return None
+    return 60.0 * float(g.get("max_wait_min") or DEFAULT_MAX_WAIT_MIN)
+
+
+def job_keys(exam: dict | None) -> dict:
+    """The lane-job keys of the lineage exam (stage/round.py exam_job_keys): {"gpu_kinds": block} with the key, {} without
+    (the job is then unchanged). The scheduler reads the map from the job it runs (of_job), so the kinds it routes by are
+    the ones round.py labels rehearsals and names caches with: the same exam, one source."""
+    g = spec_of(exam)
+    return {"gpu_kinds": g} if g is not None else {}
+
+
+def of_job(job: dict | None) -> dict | None:
+    """The exam view a lane job carries ({"gpu_kinds": ...}) or None (no key: nothing routes)."""
+    g = (job or {}).get("gpu_kinds")
+    if g is None:
+        return None
+    ex = {"gpu_kinds": g}
+    spec_of(ex)   # a malformed block fails closed here too
+    return ex
+
+
+def box_kind(exam: dict | None, instance_type: str | None, gpu: str | None) -> tuple[str | None, str | None]:
+    """(kind, problem) of a box: its kind by instance type; a box whose GPU model string (nvidia-smi name, READY.json
+    `gpu`) is not that kind's model is refused (kind None, the problem said). A box with no recorded model keeps its
+    type's kind (rows it scores are still checked one by one, lanes.JobRun._scored). (None, None) without the key or for
+    a type of no kind (such a box takes no scored cell)."""
+    k = kind_of_type(exam, instance_type)
+    if k is None:
+        return None, None
+    if gpu and gpu.strip() and gpu.strip() != str(instance_type) and not gpu_matches(exam, k, gpu):
+        return None, (f"GPU model {gpu.strip()!r} is not kind {k}'s ({model_of_kind(exam, k)}) that its instance type "
+                      f"{instance_type} claims")
+    return k, None
+
+
+GPU_NAME_CMD = "timeout 20 nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1"
+
+
+def box_row(exam: dict, name: str, instance_type: str | None, gpu: str | None) -> dict:
+    """stage/conformance.py's row for one box (D114 rule 4 generalised, D122 addendum item 2): its GPU model is the kind
+    its instance type, and so its lanes, claim. ok False (refused) on a mismatch or an unreadable model; ok None (a
+    warning) for a type of no kind, which takes no scored cell anyway."""
+    key = "GPU model is the kind its lanes claim (gpu_kinds)"
+    k = kind_of_type(exam, instance_type)
+    if k is None:
+        return {"where": name, "key": key, "want": "an instance type of a gpu_kinds kind", "have": instance_type, "ok": None}
+    want = model_of_kind(exam, k)
+    if not gpu or not gpu.strip():
+        return {"where": name, "key": key, "want": want, "have": "no nvidia-smi name", "ok": False}
+    kk, why = box_kind(exam, instance_type, gpu)
+    return {"where": name, "key": key, "want": want, "have": gpu.strip(), "ok": kk == k and why is None}
+
+
+def box_rows(boxes: list[dict], exam: dict) -> list[dict]:
+    """One bounded probe per box (nvidia-smi name), only with the key (stage/conformance.py check)."""
+    from stage import box as B  # noqa: PLC0415
+    rows = []
+    for b in boxes:
+        name = b.get("name") or b.get("id") or "?"
+        try:
+            bx = B.Box(id=b["id"], ip=b.get("ip") or b.get("public_ip") or b.get("private_ip") or "", name=b.get("name") or "",
+                       region=b.get("region") or "")
+            rc, out, _err = B.bash(bx, GPU_NAME_CMD, 40)
+            gpu = out.strip().splitlines()[0] if rc == 0 and out.strip() else None
+        except Exception as e:  # noqa: BLE001 - an unreadable box is refused (fail closed)
+            gpu = None
+            name = f"{name} ({e!r}"[:120] + ")"
+        rows.append(box_row(exam, name, b.get("type"), gpu))
+    return rows
 
 
 def cell_key(scenario: str, seed: int, rep: int, l2_on: bool) -> str:
