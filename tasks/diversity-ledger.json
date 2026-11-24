@@ -5941,7 +5941,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 1 lab handling",
    "lineage": 9,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "sort",
     "insert"
@@ -5955,9 +5955,9 @@
     },
     {
      "class": "vial",
-     "colour": "white, navy cap",
+     "colour": "white, green cap",
      "material": "HDPE plastic",
-     "state": "standing; into the blue-tag rack"
+     "state": "standing; into the green-tag rack"
     }
    ],
    "scene_type": "warehouse",

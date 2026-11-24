@@ -91,6 +91,22 @@ class Stage(unittest.TestCase):
             self.assertIn('string finger_pads = "compliant"\n            string lift_height = "max"', txt)
             self.assertEqual(txt.replace('\n            string finger_pads = "compliant"', ""), plain)
 
+    def test_resqueeze_world_key_only_when_asked(self):
+        """task.json resqueeze: true writes the lineage-10 world key (D99 note 17) into the root layer; absent, unchanged."""
+        with tempfile.TemporaryDirectory() as d:
+            lab = Path(d) / "lab"
+            (lab / "scenes" / "stage").mkdir(parents=True)
+            (lab / KS.LAB_STAGE).write_text('#usda 1.0\n(\n    customLayerData = {\n        dictionary renderSettings = {\n'
+                                            '        }\n    }\n)\ndef PhysicsScene "PhysicsScene" (\n)\n{\n}\n')
+            setting = Path(d) / "setting.usda"
+            setting.write_text("#usda 1.0\n")
+            kit = {"condition": "nominal", "seed": 1, "layout": {"items": {}, "lights": {}, "joints": {}}}
+            plain = KS.stage_text({"id": "T999"}, setting, kit, lab)
+            self.assertNotIn("exowatt:resqueeze", plain)
+            txt = KS.stage_text({"id": "T999", "resqueeze": True}, setting, kit, lab)
+            self.assertIn('customLayerData = {\n        string "exowatt:resqueeze" = "1"', txt)
+            self.assertEqual(txt.replace('\n        string "exowatt:resqueeze" = "1"', ""), plain)
+
     def test_era2_prototypes_compile(self):
         for tid, fam in (("T931", 3), ("T971", 7), ("T981", 8)):
             td = ROOT / "tasks" / tid

@@ -175,6 +175,9 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
         if lk:
             i = cld.index("{")
             cld = cld[:i + 1] + "\n        string \"exowatt:era2_look\" = " + json.dumps(lk) + cld[i + 1:]
+    if task.get("resqueeze"):   # D99 note 17, lineage-10 world key beside finger_pads: the lab executor's re-squeeze fix
+        i = cld.index("{")      # (physical-ai-lab 8f26a40 lab_autonomy.executor.stage_resqueeze); absent = unchanged
+        cld = cld[:i + 1] + '\n        string "exowatt:resqueeze" = "1"' + cld[i + 1:]
     for name, ov in sorted((lay.get("lights") or {}).items()):
         body = list(var.pop(name, []))
         if ov.get("off"):

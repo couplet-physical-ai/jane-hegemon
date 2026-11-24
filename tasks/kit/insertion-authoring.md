@@ -32,8 +32,9 @@ tool use).
   - **Compliant finger pads** (lab 936e765, task.json `"finger_pads": "compliant"`): the vendor's rigid pads bounce,
     so the wrist reading swung 2-5 N per frame; compliant pads bring it to ~1 N (touch.md has the table).
   - **The controls layer** (lab a205e38): stop on the low-passed reading for 3 frames in a row (5 N), lift the part
-    16 mm clear before the tare (it sits ~9 mm lower in the pads than the grasp plans), squeeze at 1.6 N*m, grip 38 mm
-    down, spiral at 4 N out to 6.5 mm.
+    16 mm clear before the tare, squeeze at 1.6 N*m, grip 38 mm down, spiral at 4 N out to 6.5 mm. (The "~9 mm lower in
+    the pads" was the 1.6 N*m second squeeze letting go of the part for ~0.1 s, not the pads: lab 8c6d763 fixes the
+    close, on with the compliant pads in the lab branch pads-default; docs/concepts/touch.md, "The part in the pads".)
   GPU results on T911's jig (6 tries per cell): from a 2 mm miss 12/12 seated (0.5 and 0.2 mm clearance), 3 mm 11/12,
   4.5 mm 5/12 (the spiral never sinks; the loose release then leaves the pin on the jig top, where it falls over); the
   hard-profile wrist faults change nothing (3/6 at 4.5 mm); no false stop in free air, no 60 N stop. The tilt option
